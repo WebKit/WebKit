@@ -338,33 +338,6 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'trigger-crash-log-submission',
             'set-build-summary'
         ],
-        'macOS-Sequoia-Release-Site-Isolation-Tests-EWS': [
-            'configure-build',
-            'check-change-relevance',
-            'validate-change',
-            'configuration',
-            'clean-up-git-repo',
-            'clean-webkitbuild-if-base-changed',
-            'prune-coresymbolicationd-cache-if-too-large',
-            'set-credential-helper',
-            'checkout-source',
-            'fetch-branch-references',
-            'checkout-specific-revision',
-            'get-test-expectations-baseline',
-            'show-identifier',
-            'show-webkit-version',
-            'checkout-pull-request',
-            'validate-change-content',
-            'get-updated-test-expectations',
-            'find-modified-layout-tests',
-            'kill-old-processes',
-            'download-built-product',
-            'extract-built-product',
-            'wait-for-crash-collection',
-            'layout-tests-site-isolation',
-            'trigger-crash-log-submission',
-            'set-build-summary'
-        ],
         'macOS-Sequoia-Release-WK2-Intel-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
@@ -1174,7 +1147,6 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
     ]
     wpt_queues = [
         'iOS-27-Simulator-WPT-WK2-Tests-EWS',
-        'macOS-Sequoia-Release-Site-Isolation-Tests-EWS',
     ]
 
     def setUp(self):
@@ -1190,7 +1162,6 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
     ios_layout_test_queues = [name for name in layout_test_queues if name.startswith(('iOS-', 'visionOS-'))]
     mac_layout_test_queues = [name for name in layout_test_queues if name.startswith('macOS-')]
     ios_wpt_queues = ['iOS-27-Simulator-WPT-WK2-Tests-EWS']
-    mac_wpt_queues = ['macOS-Sequoia-Release-Site-Isolation-Tests-EWS']
 
     def queues_that_run(self, *files):
         changed_files = '\n'.join(f'+++ {path}' for path in files)
@@ -1243,7 +1214,7 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
             'LayoutTests/platform/mac-site-isolation/TestExpectations',
             'LayoutTests/platform/mac/imported/w3c/web-platform-tests/dom/foo-expected.txt',
         ]:
-            self.assertEqual(self.queues_that_run(path), set(self.mac_layout_test_queues + self.mac_wpt_queues), path)
+            self.assertEqual(self.queues_that_run(path), set(self.mac_layout_test_queues), path)
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'), everything)
 
     def test_source_and_tooling_changes_run_every_layout_test_queue(self):
@@ -1492,7 +1463,7 @@ class TestFastSkipTriggers(unittest.TestCase):
 
     def test_webcore_change(self):
         self.assertEqual(self.partition('macOS-Sequoia-Release-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
-            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'macos-sequoia-release-wk2-intel-tests-ews', 'macos-release-wk2-stress-tests-ews', 'macos-sequoia-release-site-isolation-tests-ews'],
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'macos-sequoia-release-wk2-intel-tests-ews', 'macos-release-wk2-stress-tests-ews'],
             ['jsc-tests-x86-64-ews-fast'],
         ))
         self.assertEqual(self.partition('WPE-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (

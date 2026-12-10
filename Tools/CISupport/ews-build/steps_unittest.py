@@ -3603,7 +3603,6 @@ class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase)
         return self.check_additional_arguments(['--child-processes=2'], '--child-processes=2 ')
 
     def test_additional_arguments_without_child_processes(self):
-        # mac-site-isolation: nothing from its additionalArguments belongs on the command.
         return self.check_additional_arguments(['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'], '')
 
     def test_additional_arguments_with_driver_options_only(self):
@@ -4021,148 +4020,6 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
             'fast/failing.html': {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'TEXT'},
         })
         return rc
-
-
-class TestRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestCase):
-    def setUp(self):
-        self.longMessage = True
-        self.jsonFileName = 'layout-test-results/full_results.json'
-        return self.setup_test_build_step()
-
-    def tearDown(self):
-        return self.tear_down_test_build_step()
-
-    def configureStep(self):
-        self.setup_step(RunWebKitTestsEWSSiteIsolation())
-        self.property_exceed_failure_limit = 'first_results_exceed_failure_limit'
-        self.property_failures = 'first_run_failures'
-        RunWebKitTestsEWSSiteIsolation.filter_failures_using_results_db = lambda x, failing_tests: ''
-
-    def test_success(self):
-        self.configureStep()
-        self.setProperty('platform', 'mac-sequoia')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        self.setProperty('additionalArguments', ['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'])
-        self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir',
-                        logfiles={'json': self.jsonFileName},
-                        log_environ=False,
-                        timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests imported/w3c/web-platform-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        )
-            .exit(0),
-        )
-        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        return self.run_step()
-
-    def test_failure(self):
-        self.configureStep()
-        self.setProperty('platform', 'mac-sequoia')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        self.setProperty('additionalArguments', ['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'])
-        self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir',
-                        logfiles={'json': self.jsonFileName},
-                        log_environ=False,
-                        timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests imported/w3c/web-platform-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        )
-            .log('stdio', stdout='9 failures found.')
-            .exit(2),
-        )
-        self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        return self.run_step()
-
-    @defer.inlineCallbacks
-    def test_the_run_labels_the_build_site_isolation(self) -> None:
-        # The rows this queue writes carry the label, so the query has to ask for it too. An
-        # unlabelled query is a partial configuration, which matches every other flavor instead.
-        self.configureStep()
-        self.setProperty('platform', 'mac')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir',
-                        logfiles={'json': self.jsonFileName},
-                        log_environ=False,
-                        timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        )
-            .exit(0),
-        )
-        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        yield self.run_step()
-
-        self.assertEqual(self.getProperty('flavor'), 'site-isolation')
-        self.assertEqual(
-            self.get_nth_step(0).results_db_query_configuration(),
-            {'platform': 'mac', 'style': 'release', 'flavor': 'site-isolation'},
-        )
-
-    def test_failure_schedules_site_isolation_rerun(self):
-        self.configureStep()
-        self.setProperty('platform', 'mac-sequoia')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        next_steps = []
-        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
-        self.patch(RunWebKitTestsEWSSiteIsolation, 'evaluateResult', lambda s, r: r)
-        self.get_nth_step(0).evaluateCommand(FAILURE)
-        self.assertTrue(any(isinstance(step, ReRunWebKitTestsEWSSiteIsolation) for step in next_steps))
-        self.assertFalse(any(type(step) is ReRunWebKitTests for step in next_steps))
-
-
-class TestReRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestCase):
-    def setUp(self):
-        self.longMessage = True
-        self.jsonFileName = 'layout-test-results/full_results.json'
-        return self.setup_test_build_step()
-
-    def tearDown(self):
-        return self.tear_down_test_build_step()
-
-    def configureStep(self):
-        self.setup_step(ReRunWebKitTestsEWSSiteIsolation())
-        ReRunWebKitTestsEWSSiteIsolation.filter_failures_using_results_db = lambda x, failing_tests: ''
-
-    @defer.inlineCallbacks
-    def test_the_rerun_keeps_the_site_isolation_label(self) -> None:
-        # ReRunWebKitTests declares no flavor so an ordinary rerun leaves the first run's label
-        # alone; the mixin has to win the MRO here or a site-isolation rerun would go unlabelled.
-        self.configureStep()
-        self.setProperty('platform', 'mac')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
-        self.expectRemoteCommands(
-            ExpectShell(workdir='wkdir',
-                        logfiles={'json': self.jsonFileName},
-                        log_environ=False,
-                        timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        )
-            .exit(0),
-        )
-        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        yield self.run_step()
-
-        self.assertEqual(self.getProperty('flavor'), 'site-isolation')
-
-    def test_failure_schedules_clean_tree_run(self):
-        self.configureStep()
-        self.setProperty('platform', 'mac-sequoia')
-        self.setProperty('fullPlatform', 'mac-sequoia')
-        self.setProperty('configuration', 'release')
-        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
-        self.setProperty('second_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
-        next_steps = []
-        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
-        self.patch(ReRunWebKitTestsEWSSiteIsolation, 'evaluateResult', lambda s, r: r)
-        self.get_nth_step(0).evaluateCommand(FAILURE)
-        self.assertTrue(any(isinstance(step, RunWebKitTestsWithoutChange) for step in next_steps))
-        self.assertTrue(any(isinstance(step, ValidateChange) for step in next_steps))
 
 
 class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
@@ -5142,18 +4999,6 @@ class TestFilterLayoutTestFailuresUsingResultsDB(BuildStepMixinAdditions, unitte
         self.assertEqual(configurations, [{'platform': 'GTK', 'style': 'release', 'flavor': 'wk2', 'architecture': 'x86_64'}])
         self.assertEqual(step.pre_existing_failures_in_results_db, [])
         self.assertEqual(step.failing_tests_filtered, ['failing.html'])
-
-    def test_site_isolation_queries_keep_their_platform(self) -> None:
-        # mac has its own site-isolation post-commit queue, so dropping the platform here would
-        # fold another platform's history for the same test into the verdict.
-        self.setup_step(RunWebKitTestsEWSSiteIsolation())
-        self.setProperty('platform', 'mac')
-        self.setProperty('configuration', 'release')
-        self.setProperty('flavor', 'site-isolation')
-        self.assertEqual(
-            self.get_nth_step(0).results_db_query_configuration(),
-            {'platform': 'mac', 'style': 'release', 'flavor': 'site-isolation'},
-        )
 
     @defer.inlineCallbacks
     def test_caps_number_of_results_db_queries(self):

@@ -635,7 +635,7 @@ class ResultsDBReportMixin(abc.ABC):
         # A step that runs more than one driver (run-webkit-tests -2 -1) queries and reports each
         # driver's results under that driver's flavor, which overrides the build's `flavor`.
         flavor = self.results_db_flavor_override or self.getProperty('flavor', None)
-        if flavor in ('wk1', 'wk2', 'site-isolation'):
+        if flavor in ('wk1', 'wk2'):
             configuration['flavor'] = flavor
         # GTK, WPE and mac bots run on more than one architecture. Pooling their history can excuse a
         # failure on this architecture with failures seen only on another one, and on mac, where most
@@ -5210,22 +5210,6 @@ class RunWebKitTestsWithoutChange(RunWebKitTests):
                 continue
             positional_test_paths.append(argument)
         return positional_test_paths
-
-
-class SiteIsolationResultsDBMixin(object):
-    # Precedes ReRunWebKitTests in the MRO so a rerun keeps this flavor instead of inheriting None.
-    results_db_flavor = 'site-isolation'
-
-
-class RunWebKitTestsEWSSiteIsolation(SiteIsolationResultsDBMixin, RunWebKitTests):
-    name = 'layout-tests-site-isolation'
-
-    def rerun_step(self):
-        return ReRunWebKitTestsEWSSiteIsolation()
-
-
-class ReRunWebKitTestsEWSSiteIsolation(SiteIsolationResultsDBMixin, ReRunWebKitTests):
-    name = 're-run-layout-tests-site-isolation'
 
 
 class AnalyzeLayoutTestsResults(ResultsDBReportMixin, buildstep.BuildStep, AddToLogMixin, GitHubMixin):

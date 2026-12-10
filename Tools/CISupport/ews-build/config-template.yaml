@@ -493,7 +493,7 @@ builders:
     architectures: [x86_64, arm64]
     deployment_target: '15.4'
     rebuild_without_change_on_builder: true
-    triggers: [api-tests-mac-ews, macos-sequoia-release-wk2-tests-ews, macos-sequoia-release-wk2-intel-tests-ews, macos-release-wk2-stress-tests-ews, macos-sequoia-release-site-isolation-tests-ews, jsc-tests-x86-64-ews]
+    triggers: [api-tests-mac-ews, macos-sequoia-release-wk2-tests-ews, macos-sequoia-release-wk2-intel-tests-ews, macos-release-wk2-stress-tests-ews, jsc-tests-x86-64-ews]
     workernames:
       $flatten:
         - {$map: {$eval: "range(0, 3)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
@@ -506,16 +506,10 @@ builders:
     configuration: release
     triggered_by: [macos-sequoia-release-build-ews]
     additionalArguments: ['-2', '-1']
-    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'sequoia-m2pro'\").name"}}
-  - name: macOS-Sequoia-Release-Site-Isolation-Tests-EWS
-    shortname: mac-site-isolation
-    icon: testOnly
-    factory: macOSSiteIsolationFactory
-    platform: mac-sequoia
-    configuration: release
-    triggered_by: [macos-sequoia-release-build-ews]
-    additionalArguments: [imported/w3c/web-platform-tests, --site-isolation-enabled-by-default, --exclude-tests, imported/w3c/web-platform-tests/css]
-    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-sequoia-aircloud'\").name"}}
+    workernames:
+      $flatten:
+        - {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'sequoia-m2pro'\").name"}}
+        - {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-sequoia-aircloud'\").name"}}
   - name: macOS-Sequoia-Release-WK2-Intel-Tests-EWS
     shortname: mac-intel-wk2
     icon: testOnly
@@ -768,9 +762,6 @@ schedulers:
   - type: Triggerable
     name: macos-sequoia-release-wk2-tests-ews
     builderNames: [macOS-Sequoia-Release-WK2-Tests-EWS]
-  - type: Triggerable
-    name: macos-sequoia-release-site-isolation-tests-ews
-    builderNames: [macOS-Sequoia-Release-Site-Isolation-Tests-EWS]
   - type: Triggerable
     name: macos-sequoia-release-wk2-intel-tests-ews
     builderNames: [macOS-Sequoia-Release-WK2-Intel-Tests-EWS]

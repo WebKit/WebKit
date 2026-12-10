@@ -386,21 +386,6 @@ class macOSSwiftExperimentsWK2Factory(macOSWK2Factory):
     excludeFeatureBranches = False
 
 
-class macOSSiteIsolationFactory(TestFactory):
-    findModifiedLayoutTests = True
-    willTriggerCrashLogSubmission = True
-    changeRelevance = relevance.WPT_TESTS
-
-    def __init__(self, platform, configuration=None, architectures=None, triggered_by=None, additionalArguments=None, **kwargs):
-        Factory.__init__(self, platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, triggered_by=triggered_by, additionalArguments=additionalArguments)
-        self.addStep(KillOldProcesses())
-        self.getProduct()
-        self.addStep(WaitForCrashCollection())
-        self.addStep(RunWebKitTestsEWSSiteIsolation())
-        self.addStep(TriggerCrashLogSubmission())
-        self.addStep(SetBuildSummary())
-
-
 class PlayStationBuildFactory(BuildFactory):
     branches = [r'main']
     requiresUserValidation = True
