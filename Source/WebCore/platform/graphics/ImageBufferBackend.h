@@ -170,6 +170,9 @@ public:
     virtual void releaseLayerContentsDisplayDelegate() { }
 
     virtual void prepareForDisplay() { }
+#if USE(SKIA)
+    virtual void useSpareSurfacesForDisplay() { }
+#endif
 
     WEBCORE_EXPORT virtual String debugDescription() const = 0;
 

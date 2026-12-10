@@ -40,6 +40,7 @@
 #include "SkiaRecordingResult.h"
 #include "SkiaUtilities.h"
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
+#include <skia/core/SkBBHFactory.h>
 #include <skia/core/SkPixmap.h>
 #include <skia/gpu/ganesh/GrBackendSurface.h>
 #include <skia/gpu/ganesh/SkSurfaceGanesh.h>
@@ -182,13 +183,20 @@ void ImageBufferSkiaAcceleratedBackend::ensureCanvasRecordingContext()
     // target canvas it delegates to changes.
     lazyInitialize(m_switchableCanvas, makeUnique<SkiaSwitchableCanvas>(size()));
 
-    auto* recordingCanvas = m_pictureRecorder.beginRecording(size().width(), size().height());
+    auto* recordingCanvas = beginPictureRecording();
     m_switchableCanvas->switchToCanvas(recordingCanvas);
 
     lazyInitialize(m_canvasRecordingContext, makeUnique<GraphicsContextSkia>(static_cast<SkCanvas&>(*m_switchableCanvas), RenderingMode::Accelerated, RenderingPurpose::Canvas));
     m_canvasRecordingContext->applyDeviceScaleFactor(resolutionScale());
     m_canvasRecordingContext->beginRecording(GraphicsContextSkia::RecordingMode::Canvas);
     m_hasActiveRecording = true;
+}
+
+SkCanvas* ImageBufferSkiaAcceleratedBackend::beginPictureRecording()
+{
+    // With a bounding box hierarchy, the cull rect of the picture becomes the bounds of what it changes.
+    SkRTreeFactory rtreeFactory;
+    return m_pictureRecorder.beginRecording(size().width(), size().height(), m_needsSurfaceSwitch || !m_spareSurfaces.isEmpty() ? &rtreeFactory : nullptr);
 }
 
 void ImageBufferSkiaAcceleratedBackend::replayCanvasRecordingContextIfNeeded()
@@ -208,6 +216,9 @@ void ImageBufferSkiaAcceleratedBackend::replayCanvasRecordingContextIfNeeded()
     IntRect recordRect(IntPoint(), size());
     auto recordingData = m_canvasRecordingContext->endRecording();
     auto picture = m_pictureRecorder.finishRecordingAsPicture();
+    auto pictureBounds = enclosingIntRect(picture->cullRect());
+    for (auto& spare : m_spareSurfaces)
+        spare.dirtyRect.unite(pictureBounds);
 
     RefPtr<SkiaRecordingResult> recording = SkiaRecordingResult::create(WTF::move(picture), WTF::move(recordingData), recordRect, RenderingMode::Accelerated, false, 1.0);
 
@@ -246,6 +257,7 @@ void ImageBufferSkiaAcceleratedBackend::flushContext()
 
 void ImageBufferSkiaAcceleratedBackend::prepareForDisplay()
 {
+    switchToSpareSurfaceIfNeeded();
     flushContext();
 
 #if USE(COORDINATED_GRAPHICS)
@@ -265,8 +277,10 @@ void ImageBufferSkiaAcceleratedBackend::prepareForDisplay()
 
     ASSERT(grContext == PlatformDisplay::sharedDisplay().skiaGrContext());
 
-    if (auto threadSafeGrContext = m_layerContentsDisplayDelegate->threadSafeGrContext())
+    if (auto threadSafeGrContext = m_layerContentsDisplayDelegate->threadSafeGrContext()) {
         m_layerContentsDisplayDelegate->setDisplayBuffer(CoordinatedPlatformLayerBufferSkiaImage::create(image->platformImage(), threadSafeGrContext));
+        m_needsSurfaceSwitch = !!m_releaseSpareSurfacesTimer;
+    }
 
     // Re-enable recording mode for subsequent drawing operations.
     // This allows batching to occur again after each prepareForDisplay() cycle.
@@ -274,7 +288,7 @@ void ImageBufferSkiaAcceleratedBackend::prepareForDisplay()
         // Clean up state-replayed saves on the surface canvas before switching away.
         m_surface->getCanvas()->restoreToCount(1);
 
-        auto* recordingCanvas = m_pictureRecorder.beginRecording(size().width(), size().height());
+        auto* recordingCanvas = beginPictureRecording();
         m_switchableCanvas->switchToCanvas(recordingCanvas);
 
         // Replay state onto the new recording canvas to give it the exact same save/clip/CTM nesting.
@@ -283,6 +297,66 @@ void ImageBufferSkiaAcceleratedBackend::prepareForDisplay()
         m_hasActiveRecording = true;
     }
 #endif
+}
+
+void ImageBufferSkiaAcceleratedBackend::useSpareSurfacesForDisplay()
+{
+    // Only the canvas recording context follows the switch of surfaces.
+    ASSERT(purpose() == RenderingPurpose::Canvas);
+    if (!m_releaseSpareSurfacesTimer)
+        m_releaseSpareSurfacesTimer = makeUnique<Timer>(*this, &ImageBufferSkiaAcceleratedBackend::releaseSpareSurfaces);
+}
+
+size_t ImageBufferSkiaAcceleratedBackend::memoryCost() const
+{
+    return ImageBufferSkiaSurfaceBackend::memoryCost() * (1 + m_spareSurfaces.size());
+}
+
+void ImageBufferSkiaAcceleratedBackend::switchToSpareSurfaceIfNeeded()
+{
+    // Draws outside of a recording, as after a read in the middle of the frame, go to the surface itself and are not tracked.
+    IntRect surfaceRect { { }, { m_surface->width(), m_surface->height() } };
+    if (!m_hasActiveRecording) {
+        for (auto& spare : m_spareSurfaces)
+            spare.dirtyRect = surfaceRect;
+        return;
+    }
+    auto* grContext = this->grContext();
+    if (!m_needsSurfaceSwitch || !grContext || !PlatformDisplay::sharedDisplay().skiaGLContext()->makeContextCurrent())
+        return;
+    m_needsSurfaceSwitch = false;
+
+    // The compositor releases a frame one or two frames after it replaces it, so the oldest spare is usually free.
+    SpareSurface spare;
+    if (m_spareSurfaces.size() < maxSpareSurfaces) {
+        // SkSurface::makeSurface() would make it unbudgeted.
+        auto renderTarget = SkSurfaces::GetBackendRenderTarget(m_surface.get(), SkSurfaces::BackendHandleAccess::kFlushRead);
+        spare = { SkSurfaces::RenderTarget(grContext, skgpu::Budgeted::kYes, m_surface->imageInfo(), renderTarget.sampleCnt(), kTopLeft_GrSurfaceOrigin, &m_surface->props()), surfaceRect };
+    } else
+        spare = m_spareSurfaces.takeFirst();
+    if (!spare.surface)
+        return;
+
+    // Copy what the spare surface missed. With MSAA, a snapshot only sees what was flushed.
+    SkIRect rect = spare.dirtyRect;
+    if (rect.intersect(m_surface->imageInfo().bounds())) {
+        if (PlatformDisplay::sharedDisplay().msaaSampleCount() > 0)
+            grContext->flush(m_surface.get());
+        SkPaint paint;
+        paint.setBlendMode(SkBlendMode::kSrc);
+        spare.surface->getCanvas()->drawImageRect(m_surface->makeImageSnapshot(), SkRect::Make(rect), SkRect::Make(rect), SkSamplingOptions(), &paint, SkCanvas::kStrict_SrcRectConstraint);
+    }
+
+    // The replay of the recording adds the frame to the dirty rect of the surface that it leaves.
+    m_spareSurfaces.append({ WTF::move(m_surface), IntRect { } });
+    m_surface = WTF::move(spare.surface);
+    m_releaseSpareSurfacesTimer->startOneShot(1_s);
+}
+
+void ImageBufferSkiaAcceleratedBackend::releaseSpareSurfaces()
+{
+    PlatformDisplay::makeSkiaGLContextCurrentIfExists();
+    m_spareSurfaces.clear();
 }
 
 RefPtr<NativeImage> ImageBufferSkiaAcceleratedBackend::copyNativeImage()

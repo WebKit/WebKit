@@ -309,6 +309,14 @@ void ImageBuffer::prepareForDisplay()
         backend->prepareForDisplay();
 }
 
+#if USE(SKIA)
+void ImageBuffer::useSpareSurfacesForDisplay()
+{
+    if (auto* backend = m_backend.get())
+        backend->useSpareSurfacesForDisplay();
+}
+#endif
+
 void ImageBuffer::setBackend(std::unique_ptr<ImageBufferBackend>&& backend)
 {
     if (m_backend.get() == backend.get())

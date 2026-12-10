@@ -152,6 +152,9 @@ public:
     WEBCORE_EXPORT virtual void submitDrawingCommands();
 
     WEBCORE_EXPORT virtual void prepareForDisplay();
+#if USE(SKIA)
+    void useSpareSurfacesForDisplay();
+#endif
 
     WEBCORE_EXPORT IntSize backendSize() const;
 

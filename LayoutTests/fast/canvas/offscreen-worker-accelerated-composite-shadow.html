@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="200" height="150" style="image-rendering: pixelated"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// Frames of the accelerated worker canvas that change pixels outside of the rect they fill keep the rest of the canvas.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 200, 150); },
+    (canvas, context) => { context.globalCompositeOperation = "copy"; context.fillStyle = "green"; context.fillRect(0, 0, 100, 75); context.globalCompositeOperation = "source-over"; },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 75, 100, 75); },
+    (canvas, context) => { context.shadowColor = "green"; context.shadowOffsetX = 100; context.fillStyle = "green"; context.fillRect(0, 0, 100, 75); context.shadowColor = "transparent"; },
+    (canvas, context) => { context.fillStyle = "blue"; context.fillRect(100, 75, 100, 75); },
+]);
+</script>
+</body>

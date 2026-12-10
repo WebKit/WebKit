@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="200" height="150" style="image-rendering: pixelated"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// Frames of the accelerated worker canvas that write and read pixels with putImageData() and getImageData() keep the rest of the canvas.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 200, 150); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 100, 75); },
+    (canvas, context) => { context.putImageData(context.getImageData(0, 0, 100, 75), 0, 75); },
+    (canvas, context) => {
+        const imageData = context.createImageData(100, 75);
+        for (let i = 0; i < imageData.data.length; i += 4)
+            imageData.data.set([0, 128, 0, 255], i);
+        context.putImageData(imageData, 100, 0);
+    },
+    (canvas, context) => { context.fillStyle = "blue"; context.fillRect(100, 75, 50, 75); },
+    (canvas, context) => { context.fillStyle = "blue"; context.fillRect(150, 75, 50, 75); },
+]);
+</script>
+</body>

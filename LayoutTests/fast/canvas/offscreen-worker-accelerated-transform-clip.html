@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="200" height="150" style="image-rendering: pixelated"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// Partial frames of the accelerated worker canvas, with a transform and a clip that last across frames, keep the rest of the canvas.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 200, 150); context.translate(100, 0); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(-100, 0, 50, 75); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(-50, 0, 50, 75); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(-100, 75, 100, 75); },
+    (canvas, context) => { context.save(); context.beginPath(); context.rect(0, 0, 100, 75); context.clip(); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 100, 150); },
+    (canvas, context) => { context.fillStyle = "blue"; context.fillRect(0, 0, 50, 75); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 50, 75); },
+    (canvas, context) => { context.restore(); context.fillStyle = "blue"; context.fillRect(0, 75, 100, 75); },
+]);
+</script>
+</body>
