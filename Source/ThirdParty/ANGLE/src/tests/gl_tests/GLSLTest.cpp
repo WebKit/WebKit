@@ -30281,6 +30281,74 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
 
+// Test the texture functions of EXT_shader_texture_lod, which sample the level of detail that they
+// specify or that their derivatives select, of 2D textures and cube maps whose level 0 is red and
+// level 1 green.
+TEST_P(GLSLBuiltInTest, ShaderTextureLodEXT)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_shader_texture_lod"));
+
+    constexpr char kFS[] = R"(#extension GL_EXT_shader_texture_lod : require
+precision highp float;
+uniform sampler2D s;
+uniform samplerCube c;
+bool isRed(vec4 color) { return color == vec4(1.0, 0.0, 0.0, 1.0); }
+bool isGreen(vec4 color) { return color == vec4(0.0, 1.0, 0.0, 1.0); }
+void main()
+{
+    vec2 uv = vec2(0.375, 0.625);
+    vec3 direction = vec3(1.0, 0.25, -0.25);
+    bool ok = isRed(texture2DLodEXT(s, uv, 0.0)) && isGreen(texture2DLodEXT(s, uv, 1.0));
+    ok = ok && isGreen(texture2DProjLodEXT(s, vec3(uv * 2.0, 2.0), 1.0));
+    ok = ok && isGreen(texture2DProjLodEXT(s, vec4(uv * 4.0, 0.0, 4.0), 1.0));
+    ok = ok && isRed(textureCubeLodEXT(c, direction, 0.0));
+    ok = ok && isGreen(textureCubeLodEXT(c, direction, 1.0));
+    // The derivatives of 1/64 and 1/2 are a quarter and two texels of level 0 per pixel.
+    vec2 small = vec2(1.0 / 64.0, 0.0);
+    vec2 large = vec2(0.5, 0.0);
+    ok = ok && isRed(texture2DGradEXT(s, uv, small, small.yx));
+    ok = ok && isGreen(texture2DGradEXT(s, uv, large, large.yx));
+    ok = ok && isRed(texture2DProjGradEXT(s, vec3(uv * 2.0, 2.0), small, small.yx));
+    ok = ok && isGreen(texture2DProjGradEXT(s, vec4(uv * 2.0, 0.0, 2.0), large, large.yx));
+    ok = ok && isRed(textureCubeGradEXT(c, direction, small.yyx, small.yxy));
+    ok = ok && isGreen(textureCubeGradEXT(c, direction, large.yyx * 2.0, large.yxy * 2.0));
+    gl_FragColor = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), kFS);
+    glUseProgram(program);
+
+    const std::vector<GLColor> red(16, GLColor::red);
+    const std::vector<GLColor> green(4, GLColor::green);
+
+    GLTexture texture;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, red.data());
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, green.data());
+    glTexImage2D(GL_TEXTURE_2D, 2, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, green.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glUniform1i(glGetUniformLocation(program, "s"), 0);
+
+    GLTexture cubeMap;
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cubeMap);
+    for (GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X; face <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z;
+         ++face)
+    {
+        glTexImage2D(face, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, red.data());
+        glTexImage2D(face, 1, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, green.data());
+        glTexImage2D(face, 2, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, green.data());
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glUniform1i(glGetUniformLocation(program, "c"), 1);
+
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Test that gl_FragDepthEXT of EXT_frag_depth is the depth of the fragment, which the depth test
 // compares instead of the depth of the primitive.
 TEST_P(GLSLBuiltInTest, FragDepthEXT)

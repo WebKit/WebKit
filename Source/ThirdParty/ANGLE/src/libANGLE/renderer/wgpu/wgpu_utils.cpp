@@ -332,6 +332,10 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // gl_FragDepthEXT is the frag_depth output of WGSL.
     glExtensions->fragDepthEXT = true;
 
+    // The texture functions with an explicit level of detail or explicit derivatives are
+    // textureSampleLevel() and textureSampleGrad() of WGSL.
+    glExtensions->shaderTextureLodEXT = true;
+
     // Explicit context entry points are supported.
     glExtensions->explicitContextANGLE = true;
 

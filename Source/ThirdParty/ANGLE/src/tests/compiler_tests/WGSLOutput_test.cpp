@@ -3343,6 +3343,32 @@ fn wgslMain() -> ANGLE_Output_Annotated
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// Test that the texture functions of EXT_shader_texture_lod are textureSampleLevel() and
+// textureSampleGrad().
+TEST_F(WGSLOutputTest, ShaderTextureLodEXT)
+{
+    const std::string &shaderString =
+        R"(#extension GL_EXT_shader_texture_lod : require
+        precision highp float;
+
+        uniform sampler2D s;
+        uniform samplerCube c;
+        uniform vec2 d;
+
+        void main()
+        {
+            gl_FragColor = texture2DLodEXT(s, d, 1.0) + texture2DGradEXT(s, d, d, d) +
+                           texture2DProjGradEXT(s, vec3(d, 2.0), d, d) +
+                           textureCubeGradEXT(c, vec3(d, 1.0), vec3(d, 0.0), vec3(d, 0.0));
+        })";
+    const std::string &mainString =
+        R"(  (ANGLE_output_global.gl_FragColor_) = ((((textureSampleLevel(ANGLE_texture_s, ANGLE_sampler_s, ((ANGLE_defaultUniformBlock)._ud).xy, 1.0f)) + (textureSampleGrad(ANGLE_texture_s, ANGLE_sampler_s, ((ANGLE_defaultUniformBlock)._ud).xy, (ANGLE_defaultUniformBlock)._ud, (ANGLE_defaultUniformBlock)._ud))) + (textureSampleGrad(ANGLE_texture_s, ANGLE_sampler_s, (vec3<f32>((ANGLE_defaultUniformBlock)._ud, 2.0f)).xy / (vec3<f32>((ANGLE_defaultUniformBlock)._ud, 2.0f)).z, (ANGLE_defaultUniformBlock)._ud, (ANGLE_defaultUniformBlock)._ud))) + (textureSampleGrad(ANGLE_texture_c, ANGLE_sampler_c, (vec3<f32>((ANGLE_defaultUniformBlock)._ud, 1.0f)).xyz, vec3<f32>((ANGLE_defaultUniformBlock)._ud, 0.0f), vec3<f32>((ANGLE_defaultUniformBlock)._ud, 0.0f))));
+)";
+    getResources()->EXT_shader_texture_lod = 1;
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 // Test that gl_FragDepthEXT of EXT_frag_depth is the frag_depth output.
 TEST_F(WGSLOutputTest, FragDepthEXT)
 {

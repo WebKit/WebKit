@@ -1982,12 +1982,17 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
         }
         break;
 
+        // texture2DGradEXT(), texture2DProjGradEXT() and textureCubeGradEXT() of
+        // EXT_shader_texture_lod are textureGrad() and textureProjGrad() of ESSL 1.00.
         case EOpTextureProjGrad:
         case EOpTextureProjGradOffset:
+        case EOpTexture2DProjGradEXT:
             isProj = true;
             [[fallthrough]];
         case EOpTextureGrad:
         case EOpTextureGradOffset:
+        case EOpTexture2DGradEXT:
+        case EOpTextureCubeGradEXT:
         {
             pIndex    = 1;
             dpdxIndex = 2;
