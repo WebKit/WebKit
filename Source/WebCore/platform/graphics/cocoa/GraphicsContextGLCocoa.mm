@@ -303,10 +303,13 @@ bool GraphicsContextGLCocoa::platformInitializeContext()
 bool GraphicsContextGLCocoa::platformInitializeExtensions()
 {
 #if PLATFORM(MAC)
-    // For creating the EGL surface from an IOSurface.
+    // For the images of the BGRA drawing buffers.
     if (!enableExtensionsImpl({ "GL_EXT_texture_format_BGRA8888"_s }))
         return false;
 #endif
+    // For binding the images of the drawing buffers to the drawing buffer texture.
+    if (!enableExtensionsImpl({ "GL_OES_EGL_image"_s }))
+        return false;
     // For flip blit.
     if (!m_isForWebGL2 && !enableExtensionsImpl({ "GL_NV_framebuffer_blit"_s }))
         return false;
@@ -412,12 +415,7 @@ RetainPtr<IOSurfaceRef> GraphicsContextGLCocoa::copySurfaceBuffer(SurfaceBuffer 
 
     ScopedTexture destinationTexture;
     GL_BindTexture(TEXTURE_2D, destinationTexture);
-
-    if (!EGL_BindTexImage(m_displayObj, destination.pbuffer(), EGL_BACK_BUFFER))
-        return nullptr;
-    auto destinationTexImageCleanup = makeScopeExit([&] {
-        EGL_ReleaseTexImage(m_displayObj, destination.pbuffer(), EGL_BACK_BUFFER);
-    });
+    GL_EGLImageTargetTexture2DOES(TEXTURE_2D, destination.image());
     // Restores the bindings after the scoped framebuffers below are deleted, as deleting a bound
     // framebuffer resets the binding to 0.
     auto framebufferBindingCleanup = makeScopeExit([&] {
@@ -435,18 +433,11 @@ RetainPtr<IOSurfaceRef> GraphicsContextGLCocoa::copySurfaceBuffer(SurfaceBuffer 
     // NOTE: Custom FBO since client might have modified default framebuffer state.
 
     ScopedFramebuffer sourceFBO;
-    auto sourceTexImageCleanup = makeScopeExit([&] {
-        if (sourceTexture)
-            EGL_ReleaseTexImage(m_displayObj, source.pbuffer(), EGL_BACK_BUFFER);
-    });
     GCGLuint sourceTextureName = m_texture;
     if (bufferType == SurfaceBuffer::DisplayBuffer) {
         sourceTexture.emplace();
         GL_BindTexture(TEXTURE_2D, *sourceTexture);
-        if (!EGL_BindTexImage(m_displayObj, source.pbuffer(), EGL_BACK_BUFFER)) {
-            sourceTexture.reset();
-            return nullptr;
-        }
+        GL_EGLImageTargetTexture2DOES(TEXTURE_2D, source.image());
         sourceTextureName = *sourceTexture;
     }
 
@@ -478,32 +469,32 @@ void GraphicsContextGLCocoa::setDrawingBufferColorSpace(const ColorSpace& colorS
         forceContextLost();
 }
 
-IOSurfacePbuffer& GraphicsContextGLCocoa::drawingBuffer()
+IOSurfaceEGLImage& GraphicsContextGLCocoa::drawingBuffer()
 {
     return m_drawingBuffers[m_currentDrawingBufferIndex % maxReusedDrawingBuffers];
 }
 
-IOSurfacePbuffer& GraphicsContextGLCocoa::displayBuffer()
+IOSurfaceEGLImage& GraphicsContextGLCocoa::displayBuffer()
 {
     return m_drawingBuffers[(m_currentDrawingBufferIndex + maxReusedDrawingBuffers - 1u) % maxReusedDrawingBuffers];
 }
 
-IOSurfacePbuffer& GraphicsContextGLCocoa::copyBuffer()
+IOSurfaceEGLImage& GraphicsContextGLCocoa::copyBuffer()
 {
     return m_drawingBuffers[(m_currentDrawingBufferIndex + 1) % maxReusedDrawingBuffers];
 }
 
-IOSurfacePbuffer& GraphicsContextGLCocoa::surfaceBuffer(SurfaceBuffer buffer)
+IOSurfaceEGLImage& GraphicsContextGLCocoa::surfaceBuffer(SurfaceBuffer buffer)
 {
     if (buffer == SurfaceBuffer::DisplayBuffer)
         return displayBuffer();
     return drawingBuffer();
 }
 
-IOSurfacePbuffer GraphicsContextGLCocoa::createDrawingBuffer()
+IOSurfaceEGLImage GraphicsContextGLCocoa::createDrawingBuffer()
 {
     if (auto spare = takeSpareDrawingBuffer())
-        return createPbuffer(WTF::move(spare));
+        return createImage(WTF::move(spare));
 
     const auto size = getInternalFramebufferSize();
     IOSurface::IOSurfaceOptions options;
@@ -517,38 +508,46 @@ IOSurfacePbuffer GraphicsContextGLCocoa::createDrawingBuffer()
     if (m_resourceOwner)
         surface->setOwnershipIdentity(m_resourceOwner);
 
-    return createPbuffer(WTF::move(surface));
+    return createImage(WTF::move(surface));
 }
 
-IOSurfacePbuffer GraphicsContextGLCocoa::createPbuffer(std::unique_ptr<IOSurface>&& surface)
+IOSurfaceEGLImage GraphicsContextGLCocoa::createImage(std::unique_ptr<IOSurface>&& surface)
 {
-    const auto size = getInternalFramebufferSize();
-    const bool usingAlpha = contextAttributes().alpha;
-    const EGLint surfaceAttributes[] = {
-        EGL_WIDTH, size.width(),
-        EGL_HEIGHT, size.height(),
-        EGL_IOSURFACE_PLANE_ANGLE, 0,
-        EGL_TEXTURE_TARGET, EGL_TEXTURE_2D,
-        EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, usingAlpha ? GL_BGRA_EXT : GL_RGB,
-        EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA,
-        EGL_TEXTURE_TYPE_ANGLE, GL_UNSIGNED_BYTE,
-        // Only has an effect on the iOS Simulator.
-        EGL_IOSURFACE_USAGE_HINT_ANGLE, EGL_IOSURFACE_WRITE_HINT_ANGLE,
-        EGL_NONE, EGL_NONE
-    };
-    EGLSurface pbuffer = EGL_CreatePbufferFromClientBuffer(m_displayObj, EGL_IOSURFACE_ANGLE, surface->surface(), m_configObj, surfaceAttributes);
-    if (!pbuffer)
+    RetainPtr device = metalDevice(m_displayObj);
+    if (!device)
         return { };
-    return IOSurfacePbuffer { WTF::move(surface), pbuffer };
+    const auto size = getInternalFramebufferSize();
+    RetainPtr descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:size.width() height:size.height() mipmapped:NO];
+    // EGL_ANGLE_metal_texture_client_buffer requires that ANGLE can render to the texture.
+    [descriptor setUsage:MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget];
+    RetainPtr texture = adoptNS([device newTextureWithDescriptor:descriptor.get() iosurface:surface->surface() plane:0]);
+    if (!texture)
+        return { };
+    // Without alpha, the image is RGB8. ANGLE keeps the B, G, R order of the texture, and keeps the
+    // fourth byte at one.
+    Vector<EGLint, 3> attributes;
+    if (!contextAttributes().alpha)
+        attributes.appendList({ EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_RGB });
+    attributes.append(EGL_NONE);
+    // The image takes a reference of its own to the texture.
+    EGLImage image = EGL_CreateImageKHR(m_displayObj, EGL_NO_CONTEXT, EGL_METAL_TEXTURE_ANGLE, reinterpret_cast<EGLClientBuffer>(texture.get()), attributes.span().data());
+    if (!image)
+        return { };
+    return IOSurfaceEGLImage { WTF::move(surface), image };
 }
 
+// Releases the image of the drawing buffer from the drawing buffer texture, which leaves the texture
+// without an image.
 void GraphicsContextGLCocoa::releaseDrawingBuffer()
 {
-    if (auto& buffer = drawingBuffer())
-        EGL_ReleaseTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER);
+    ScopedRestoreTextureBinding restoreBinding(TEXTURE_BINDING_2D, TEXTURE_2D);
+    GL_BindTexture(TEXTURE_2D, m_texture);
+    GL_TexImage2D(TEXTURE_2D, 0, RGBA, 0, 0, 0, RGBA, UNSIGNED_BYTE, nullptr);
 }
 
-// The caller releases the drawing buffer first.
+// Binding the image of the next drawing buffer to the drawing buffer texture releases the image of
+// the current drawing buffer from it. If there is no next drawing buffer, the texture is left without
+// an image.
 bool GraphicsContextGLCocoa::bindNextDrawingBuffer()
 {
     ASSERT(!getInternalFramebufferSize().isEmpty());
@@ -559,43 +558,43 @@ bool GraphicsContextGLCocoa::bindNextDrawingBuffer()
     if (buffer.isInUse())
         retireDrawingBuffer(buffer);
     else if (buffer && m_failNextDrawingBufferAllocation) {
-        EGL_DestroySurface(m_displayObj, buffer.pbuffer());
+        EGL_DestroyImageKHR(m_displayObj, buffer.image());
         buffer = { };
     }
-    if (std::exchange(m_failNextDrawingBufferAllocation, false))
+    if (std::exchange(m_failNextDrawingBufferAllocation, false)) {
+        releaseDrawingBuffer();
         return false;
+    }
     if (!buffer) {
         buffer = createDrawingBuffer();
-        if (!buffer)
+        if (!buffer) {
+            releaseDrawingBuffer();
             return false;
+        }
     }
 
     ScopedRestoreTextureBinding restoreBinding(TEXTURE_BINDING_2D, TEXTURE_2D);
     GL_BindTexture(TEXTURE_2D, m_texture);
-    if (!EGL_BindTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER)) {
-        EGL_DestroySurface(m_displayObj, buffer.pbuffer());
-        buffer = { };
-        return false;
-    }
+    GL_EGLImageTargetTexture2DOES(TEXTURE_2D, buffer.image());
     return true;
 }
 
+// The drawing buffer texture keeps the image of the current drawing buffer until the caller binds
+// the next drawing buffer or deletes the texture.
 void GraphicsContextGLCocoa::freeDrawingBuffers()
 {
-    // Note: due to a ANGLE bug in ReleaseTexImage, the current context should be the context owning the pbuffer and the texture.
-    releaseDrawingBuffer();
     for (auto& buffer : m_drawingBuffers) {
         if (buffer) {
-            EGL_DestroySurface(m_displayObj, buffer.pbuffer());
+            EGL_DestroyImageKHR(m_displayObj, buffer.image());
             buffer = { };
         }
     }
     m_spareDrawingBuffers.clear();
 }
 
-void GraphicsContextGLCocoa::retireDrawingBuffer(IOSurfacePbuffer& buffer)
+void GraphicsContextGLCocoa::retireDrawingBuffer(IOSurfaceEGLImage& buffer)
 {
-    EGL_DestroySurface(m_displayObj, buffer.pbuffer());
+    EGL_DestroyImageKHR(m_displayObj, buffer.image());
     auto surface = buffer.takeSurface();
     buffer = { };
     if (!surface)
@@ -677,18 +676,11 @@ void GraphicsContextGLCocoa::destroyPbufferAndDetachIOSurface(void* handle)
 #if ENABLE(WEBXR)
 GCGLExternalImage GraphicsContextGLCocoa::createExternalImage(ExternalImageSource&& source, GCGLenum internalFormat, GCGLint layer)
 {
-    EGLDeviceEXT eglDevice = EGL_NO_DEVICE_EXT;
-    if (!EGL_QueryDisplayAttribEXT(platformDisplay(), EGL_DEVICE_EXT, reinterpret_cast<EGLAttrib*>(&eglDevice))) {
+    RetainPtr mtlDevice = metalDevice(platformDisplay());
+    if (!mtlDevice) {
         addError(GCGLErrorCode::InvalidOperation);
         return { };
     }
-
-    id<MTLDevice> rawMtlDevice = nil;
-    if (!EGL_QueryDeviceAttribEXT(eglDevice, EGL_METAL_DEVICE_ANGLE, reinterpret_cast<EGLAttrib*>(&rawMtlDevice))) {
-        addError(GCGLErrorCode::InvalidOperation);
-        return { };
-    }
-    RetainPtr<id<MTLDevice>> mtlDevice = rawMtlDevice;
 
     RetainPtr<id<MTLTexture>> texture = WTF::switchOn(WTF::move(source),
     [&](EGLImageSourceIOSurfaceHandle&& ioSurface) -> RetainPtr<id> {
@@ -900,12 +892,12 @@ void GraphicsContextGLCocoa::prepareForDisplayWithFinishedSignal(Function<void()
         return;
     }
     prepareTexture();
-    // The release records the work that completes the contents of the drawing buffer, such as the
-    // robust resource initialization of contents invalidated after the last draw. The reader waits
-    // for the fence, so the release comes before it.
-    releaseDrawingBuffer();
-    insertFinishedSignalOrInvoke(WTF::move(finishedSignal));
+    // Binding the next drawing buffer releases the image of the drawing buffer from the drawing buffer
+    // texture. The release records the work that completes the contents of the drawing buffer, such
+    // as the robust resource initialization of contents invalidated after the last draw. The reader
+    // waits for the fence, so the release comes before it.
     bool success = bindNextDrawingBuffer();
+    insertFinishedSignalOrInvoke(WTF::move(finishedSignal));
     // Schedules the drawing, the release and the fence.
     waitUntilWorkScheduled();
     if (!success)
@@ -926,19 +918,14 @@ RefPtr<PixelBuffer> GraphicsContextGLCocoa::readCompositedResults()
     ScopedTexture texture;
     ScopedRestoreTextureBinding restoreBinding(TEXTURE_BINDING_2D, TEXTURE_2D);
     GL_BindTexture(TEXTURE_2D, texture);
-    if (!EGL_BindTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER))
-        return nullptr;
+    GL_EGLImageTargetTexture2DOES(TEXTURE_2D, buffer.image());
     GL_TexParameteri(TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     ScopedFramebuffer fbo;
     ScopedRestoreReadFramebufferBinding fboBinding(m_isForWebGL2, m_state.boundReadFBO, fbo);
     GL_FramebufferTexture2D(fboBinding.framebufferTarget(), GL_COLOR_ATTACHMENT0, TEXTURE_2D, texture, 0);
     ASSERT(GL_CheckFramebufferStatus(fboBinding.framebufferTarget()) == GL_FRAMEBUFFER_COMPLETE);
 
-    auto result = readPixelsForPaintResults();
-
-    EGLBoolean releaseOk = EGL_ReleaseTexImage(m_displayObj, buffer.pbuffer(), EGL_BACK_BUFFER);
-    ASSERT_UNUSED(releaseOk, releaseOk);
-    return result;
+    return readPixelsForPaintResults();
 }
 
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
