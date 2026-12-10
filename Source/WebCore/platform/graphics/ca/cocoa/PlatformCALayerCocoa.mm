@@ -59,6 +59,7 @@
 #import <wtf/Lock.h>
 #import <wtf/MachSendRight.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -326,9 +327,7 @@ void PlatformCALayerCocoa::commonInit()
 
     if (usesTiledBackingLayer()) {
         RetainPtr tiledBackingLayer = static_cast<WebTiledBackingLayer*>(m_layer.get());
-        CheckedPtr tileController = [tiledBackingLayer.get() createTileController:this];
-
-        lazyInitialize(m_customSublayers, makeUnique<PlatformCALayerList>(tileController->containerLayers()));
+        [tiledBackingLayer createTileController:this];
     }
 
     if ([m_layer respondsToSelector:@selector(setUsesWebKitBehavior:)]) {
@@ -1218,6 +1217,18 @@ void PlatformCALayerCocoa::updateContentsFormat()
 #endif
         END_BLOCK_OBJC_EXCEPTIONS
     }
+}
+
+// The tile controller swaps its grids, so read its container layers on every call.
+const PlatformCALayerList* PlatformCALayerCocoa::customSublayers() const
+{
+    if (!usesTiledBackingLayer())
+        return nullptr;
+
+    RetainPtr tiledBackingLayer { checked_objc_cast<WebTiledBackingLayer>(m_layer.get()) };
+    CheckedPtr tiledBacking { [tiledBackingLayer tiledBacking] };
+    m_customSublayers = tiledBacking->containerLayers();
+    return &m_customSublayers;
 }
 
 TiledBacking* PlatformCALayerCocoa::tiledBacking()

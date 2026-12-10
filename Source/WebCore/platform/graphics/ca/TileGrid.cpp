@@ -31,6 +31,8 @@
 
 #include "GraphicsContext.h"
 #include "GraphicsLayerClient.h"
+#include "IOSurface.h"
+#include "ImageBufferBackend.h"
 #include "Logging.h"
 #include "PlatformCALayer.h"
 #include "TileController.h"
@@ -70,6 +72,7 @@ TileGrid::TileGrid(TileController& controller)
 {
     m_containerLayer.get().setName(TileController::tileGridContainerLayerName());
     m_containerLayer.get().setContentsScale(controller.deviceScaleFactor());
+    m_deviceScaleFactor = controller.deviceScaleFactor();
 }
 
 TileGrid::~TileGrid()
@@ -103,7 +106,8 @@ void TileGrid::setScale(float scale)
 
     m_controller->setNeedsRevalidateTiles();
 
-    m_containerLayer.get().setContentsScale(m_controller->deviceScaleFactor());
+    m_deviceScaleFactor = m_controller->deviceScaleFactor();
+    m_containerLayer->setContentsScale(m_deviceScaleFactor);
 
     for (auto& tile : m_tiles.values())
         protect(tile.layer)->setContentsScale(m_controller->deviceScaleFactor());
@@ -127,6 +131,10 @@ void TileGrid::setNeedsDisplay()
         TileIndex tileIndex = entry.key;
         TileInfo& tileInfo = entry.value;
         IntRect tileRect = rectForTileIndex(tileIndex);
+        if (m_controller->paintsTilesOffMainThread()) {
+            invalidateTileContents(tileInfo, tileRect, m_primaryTileCoverageRect);
+            continue;
+        }
 
         RefPtr layer = tileInfo.layer;
         if (tileRect.intersects(m_primaryTileCoverageRect) && layer->superlayer()) {
@@ -197,6 +205,12 @@ void TileGrid::setTileNeedsDisplayInRect(const TileIndex& tileIndex, TileInfo& t
     tileRepaintRect.intersect(repaintRectInTileCoords);
     if (tileRepaintRect.isEmpty())
         return;
+
+    if (m_controller->paintsTilesOffMainThread()) {
+        // Each paint fills a new buffer, so the whole tile is painted again.
+        invalidateTileContents(tileInfo, tileRect, coverageRectInTileCoords);
+        return;
+    }
 
     auto tileLocalRepaintRect = tileRepaintRect;
     tileLocalRepaintRect.moveBy(-tileRect.location());
@@ -428,6 +442,7 @@ void TileGrid::revalidateTiles(OptionSet<ValidationPolicyFlag> validationPolicy)
                 ++tilesInCohort;
                 m_controller->willRemoveTile(*this, tileIndex);
                 tileLayer->removeFromSuperlayer();
+                didUnparentTile(tileInfo);
             } else if (m_controller->shouldAggressivelyRetainTiles() && tileLayer->superlayer()) {
                 // Aggressive tile retention means we'll never remove cohorts, but we need to make sure they're unparented.
                 // We can't immediately unparent cohorts comprised of secondary tiles that never touch the primary coverage rect,
@@ -442,6 +457,7 @@ void TileGrid::revalidateTiles(OptionSet<ValidationPolicyFlag> validationPolicy)
                     } else {
                         m_controller->willRemoveTile(*this, tileIndex);
                         tileLayer->removeFromSuperlayer();
+                        didUnparentTile(tileInfo);
                     }
                     break;
                 }
@@ -473,6 +489,7 @@ void TileGrid::revalidateTiles(OptionSet<ValidationPolicyFlag> validationPolicy)
         for (auto& entry : m_tiles) {
             m_controller->willRemoveTile(*this, entry.key);
             protect(entry.value.layer)->removeFromSuperlayer();
+            didUnparentTile(entry.value);
         }
     }
 
@@ -528,6 +545,9 @@ void TileGrid::revalidateTiles(OptionSet<ValidationPolicyFlag> validationPolicy)
         }
         m_secondaryTileCoverageRects.clear();
     }
+
+    if (m_controller->paintsTilesOffMainThread() && std::ranges::any_of(m_tiles.values(), [](auto& tileInfo) { return tileInfo.isWaitingForPaint() && !tileInfo.paintingGeneration; }))
+        m_controller->setNeedsTilePaintScheduling();
 
     m_controller->didRevalidateTiles(*this, revalidationType, tilesNeedingDisplay);
 }
@@ -641,7 +661,11 @@ IntRect TileGrid::ensureTilesForRect(const FloatRect& rect, HashSet<TileIndex>& 
                 if (shouldChangeTileLayerFrame) {
                     layer->setBounds(FloatRect(FloatPoint(), tileRect.size()));
                     layer->setPosition(tileRect.location());
-                    layer->setNeedsDisplay();
+                    if (m_controller->paintsTilesOffMainThread()) {
+                        releaseTileContents(tileInfo);
+                        setTileNeedsPaint(tileInfo);
+                    } else
+                        layer->setNeedsDisplay();
                 }
             }
 
@@ -651,11 +675,13 @@ IntRect TileGrid::ensureTilesForRect(const FloatRect& rect, HashSet<TileIndex>& 
             }
 
             Ref layer = *tileInfo.layer;
-            if (layer->needsDisplay())
+            if (m_controller->paintsTilesOffMainThread() ? tileInfo.isWaitingForPaint() : layer->needsDisplay())
                 tilesNeedingDisplay.add(tileIndex);
 
-            if (!layer->superlayer())
+            if (!layer->superlayer()) {
                 m_containerLayer.get().appendSublayer(layer);
+                didReparentTile(tileInfo);
+            }
         }
     }
 
@@ -663,6 +689,190 @@ IntRect TileGrid::ensureTilesForRect(const FloatRect& rect, HashSet<TileIndex>& 
         startedNewCohort(currCohort);
 
     return coverageRect;
+}
+
+void TileGrid::setTileNeedsPaint(TileInfo& tileInfo)
+{
+    tileInfo.contentsGeneration.increment();
+    m_controller->setNeedsTilePaintScheduling();
+}
+
+// A tile outside the coverage is not painted until the tile comes back, so the tile drops its contents instead of keeping them until the repaint.
+void TileGrid::invalidateTileContents(TileInfo& tileInfo, const IntRect& tileRect, const IntRect& coverageRectInTileCoords)
+{
+    if (!tileRect.intersects(coverageRectInTileCoords) || !protect(tileInfo.layer)->superlayer())
+        releaseTileContents(tileInfo);
+    setTileNeedsPaint(tileInfo);
+}
+
+void TileGrid::updateTileContents(TileInfo& tileInfo)
+{
+    Ref layer { *tileInfo.layer };
+    if (!tileInfo.contents) {
+        layer->clearContents();
+        return;
+    }
+    layer->setContents(protect(tileInfo.contents->surface()));
+}
+
+void TileGrid::releaseTileContents(TileInfo& tileInfo)
+{
+    tileInfo.contents = nullptr;
+    tileInfo.readyContents = nullptr;
+    tileInfo.shownGeneration = std::nullopt;
+    tileInfo.readyGeneration = std::nullopt;
+    updateTileContents(tileInfo);
+}
+
+void TileGrid::didUnparentTile(TileInfo& tileInfo)
+{
+    if (!m_controller->paintsTilesOffMainThread())
+        return;
+
+    if (tileInfo.contents)
+        tileInfo.contents->setVolatile(true);
+    tileInfo.readyContents = nullptr;
+    tileInfo.readyGeneration = std::nullopt;
+}
+
+void TileGrid::didReparentTile(TileInfo& tileInfo)
+{
+    if (!m_controller->paintsTilesOffMainThread() || !tileInfo.contents)
+        return;
+
+    if (tileInfo.contents->setVolatile(false) == SetNonVolatileResult::Empty)
+        releaseTileContents(tileInfo);
+}
+
+bool TileGrid::tileRectIntersectsVisibleRect(const IntRect& tileRect) const
+{
+    FloatRect visibleRectInTileCoordinates { m_controller->visibleRect() };
+    visibleRectInTileCoordinates.scale(m_scale);
+    return FloatRect { tileRect }.intersects(visibleRectInTileCoordinates);
+}
+
+bool TileGrid::tileNeedsPaint(const TileInfo& tileInfo, const IntRect& tileRect) const
+{
+    return tileInfo.isWaitingForPaint() && protect(tileInfo.layer)->superlayer() == m_containerLayer.ptr() && tileRect.intersects(m_primaryTileCoverageRect);
+}
+
+Vector<TilePaintRequest> TileGrid::startTilePaints(unsigned maximumCount)
+{
+    struct Candidate {
+        TileIndex tileIndex;
+        IntRect tileRect;
+        std::pair<bool, float> priority;
+    };
+    FloatRect visibleRectInTileCoordinates { m_controller->visibleRect() };
+    visibleRectInTileCoordinates.scale(m_scale);
+    Vector<Candidate> candidates;
+    for (auto& [tileIndex, tileInfo] : m_tiles) {
+        IntRect tileRect { rectForTileIndex(tileIndex) };
+        if (tileInfo.paintingGeneration || !tileNeedsPaint(tileInfo, tileRect))
+            continue;
+        float horizontalDistance { std::max({ visibleRectInTileCoordinates.x() - tileRect.maxX(), tileRect.x() - visibleRectInTileCoordinates.maxX(), 0.f }) };
+        float verticalDistance { std::max({ visibleRectInTileCoordinates.y() - tileRect.maxY(), tileRect.y() - visibleRectInTileCoordinates.maxY(), 0.f }) };
+        candidates.append({ tileIndex, tileRect, { !tileRectIntersectsVisibleRect(tileRect), horizontalDistance * horizontalDistance + verticalDistance * verticalDistance } });
+    }
+    size_t count { std::min<size_t>(candidates.size(), maximumCount) };
+    std::ranges::partial_sort(candidates, std::next(candidates.begin(), count), { }, &Candidate::priority);
+
+    Vector<TilePaintRequest> requests;
+    for (auto& candidate : candidates.span().first(count)) {
+        auto& tileInfo { m_tiles.find(candidate.tileIndex)->value };
+        tileInfo.paintingGeneration = tileInfo.contentsGeneration;
+        requests.append({ m_identifier, candidate.tileIndex, tileInfo.contentsGeneration, candidate.tileRect, m_scale, m_deviceScaleFactor });
+    }
+    return requests;
+}
+
+// A paint of an older generation with the same geometry is still shown until the current paint is shown.
+TilePaintOutcome TileGrid::didPaintTile(TilePaintResult&& result)
+{
+    auto& request { result.request };
+    auto iterator { m_tiles.find(request.tileIndex) };
+    if (iterator == m_tiles.end())
+        return TilePaintOutcome::Dropped;
+
+    auto& tileInfo { iterator->value };
+    if (tileInfo.paintingGeneration == request.generation)
+        tileInfo.paintingGeneration = std::nullopt;
+
+    IntRect tileRect { rectForTileIndex(request.tileIndex) };
+    if (tileRect != request.tileRect || m_scale != request.tilingScale || m_deviceScaleFactor != request.deviceScaleFactor)
+        return TilePaintOutcome::Dropped;
+    if (protect(tileInfo.layer)->superlayer() != m_containerLayer.ptr())
+        return TilePaintOutcome::Dropped;
+    if (auto paintedGeneration = tileInfo.paintedGeneration(); paintedGeneration && *paintedGeneration >= request.generation)
+        return TilePaintOutcome::Dropped;
+
+    tileInfo.readyContents = WTF::move(result.surface);
+    tileInfo.readyGeneration = request.generation;
+    return tileRectIntersectsVisibleRect(tileRect) ? TilePaintOutcome::ReadyAndVisible : TilePaintOutcome::Ready;
+}
+
+void TileGrid::didNotPaintTile(const TilePaintRequest& request)
+{
+    auto iterator { m_tiles.find(request.tileIndex) };
+    if (iterator == m_tiles.end())
+        return;
+
+    auto& tileInfo { iterator->value };
+    tileInfo.paintingGeneration = std::nullopt;
+    tileInfo.readyContents = nullptr;
+    tileInfo.readyGeneration = request.generation;
+}
+
+void TileGrid::swapTileContents()
+{
+    for (auto& tileInfo : m_tiles.values()) {
+        if (!tileInfo.readyGeneration)
+            continue;
+        tileInfo.contents = std::exchange(tileInfo.readyContents, nullptr);
+        tileInfo.shownGeneration = std::exchange(tileInfo.readyGeneration, std::nullopt);
+        updateTileContents(tileInfo);
+    }
+}
+
+bool TileGrid::hasVisibleTilesWaitingForPaint() const
+{
+    for (auto& [tileIndex, tileInfo] : m_tiles) {
+        if (!tileInfo.isWaitingForPaint() || protect(tileInfo.layer)->superlayer() != m_containerLayer.ptr())
+            continue;
+        if (tileRectIntersectsVisibleRect(rectForTileIndex(tileIndex)))
+            return true;
+    }
+    return false;
+}
+
+bool TileGrid::hasPaintedContents() const
+{
+    return std::ranges::any_of(m_tiles.values(), [](auto& tileInfo) {
+        return tileInfo.contents || tileInfo.readyContents;
+    });
+}
+
+void TileGrid::addTilePaintingStatistics(TilePaintingStatistics& statistics, IsInLayerTree isInLayerTree) const
+{
+    for (auto& [tileIndex, tileInfo] : m_tiles) {
+        if (tileNeedsPaint(tileInfo, rectForTileIndex(tileIndex)))
+            ++statistics.tilesWaitingForPaint;
+        if (tileInfo.readyGeneration)
+            ++statistics.tilesReadyToShow;
+        if (isInLayerTree == IsInLayerTree::No)
+            continue;
+        if (protect(tileInfo.layer)->superlayer())
+            ++statistics.tileLayerCount;
+        if (tileInfo.contents) {
+            ++statistics.tilesWithContents;
+            statistics.contentsBytes += tileInfo.contents->totalBytes();
+        }
+    }
+}
+
+bool TileGrid::platformCALayerDelegatesDisplay(PlatformCALayer*) const
+{
+    return m_controller->paintsTilesOffMainThread();
 }
 
 IntRect TileGrid::extent() const
@@ -680,6 +890,16 @@ IntRect TileGrid::extent() const
 double TileGrid::retainedTileBackingStoreMemory() const
 {
     double totalBytes = 0;
+    if (m_controller->paintsTilesOffMainThread()) {
+        for (auto& tileInfo : m_tiles.values()) {
+            if (tileInfo.contents)
+                totalBytes += tileInfo.contents->totalBytes();
+            if (tileInfo.readyContents)
+                totalBytes += tileInfo.readyContents->totalBytes();
+        }
+        return totalBytes;
+    }
+
     for (auto& tileInfo : m_tiles.values()) {
         RefPtr layer = tileInfo.layer;
         if (layer->superlayer()) {
@@ -766,6 +986,7 @@ PlatformLayerIdentifier TileGrid::platformCALayerIdentifier() const
 
 void TileGrid::platformCALayerPaintContents(PlatformCALayer* platformCALayer, GraphicsContext& context, const FloatRect&, OptionSet<GraphicsLayerPaintBehavior> layerPaintBehavior)
 {
+    ASSERT(!m_controller->paintsTilesOffMainThread());
 #if PLATFORM(IOS_FAMILY)
     if (pthread_main_np())
         WebThreadLock();

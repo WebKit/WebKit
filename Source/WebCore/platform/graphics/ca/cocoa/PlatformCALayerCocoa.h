@@ -61,7 +61,7 @@ public:
     void appendSublayer(PlatformCALayer&) override;
     void insertSublayer(PlatformCALayer&, size_t index) override;
     void replaceSublayer(PlatformCALayer& reference, PlatformCALayer&) override;
-    const PlatformCALayerList* customSublayers() const LIFETIME_BOUND override { return m_customSublayers.get(); }
+    const PlatformCALayerList* customSublayers() const LIFETIME_BOUND override;
     void adoptSublayers(PlatformCALayer& source) override;
 
     void addAnimationForKey(const String& key, PlatformCAAnimation&) override;
@@ -236,7 +236,7 @@ private:
     AVPlayerLayer *avPlayerLayer() const;
 
     const RetainPtr<NSObject> m_delegate;
-    const std::unique_ptr<PlatformCALayerList> m_customSublayers;
+    mutable PlatformCALayerList m_customSublayers;
     GraphicsLayer::CustomAppearance m_customAppearance { GraphicsLayer::CustomAppearance::None };
     std::unique_ptr<FloatRoundedRect> m_shapeRoundedRect;
 #if ENABLE(SCROLLING_THREAD)
