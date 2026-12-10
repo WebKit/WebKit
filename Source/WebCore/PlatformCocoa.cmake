@@ -7,7 +7,6 @@ endif ()
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/WebCore/Modules")
 configure_file(${WEBCORE_DIR}/WebCore.modulemap ${CMAKE_BINARY_DIR}/WebCore/Modules/module.modulemap COPYONLY)
-configure_file(${WEBCORE_DIR}/WebCore_Private.modulemap ${CMAKE_BINARY_DIR}/WebCore/Modules/module.private.modulemap COPYONLY)
 
 target_compile_options(WebCore PRIVATE
     "$<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/WebCorePrefix.h>")
@@ -1405,6 +1404,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/cv/PlanarImageConverterCV.h
     platform/graphics/cv/VideoFrameCV.h
 
+    platform/ios/AbstractPasteboard.h
     platform/ios/DeviceOrientationUpdateProvider.h
     platform/ios/KeyEventCodesIOS.h
     platform/ios/LegacyTileCache.h
@@ -1903,10 +1903,21 @@ endif ()
 
 # The Swift Clang importer finds WebCore and WebCore_Private as modules via -F only with these in the bundle.
 if (SWIFT_REQUIRED OR NOT WEBKIT_SDK_IS_MACOS)
+    # WebCore_Private's header list gets every header its headers include read from the installed PrivateHeaders.
+    set(_wc_private_modulemap "${CMAKE_BINARY_DIR}/WebCore/Modules/module.private.modulemap")
+    add_custom_command(OUTPUT "${_wc_private_modulemap}"
+        COMMAND ${Python_EXECUTABLE} "${WEBCORE_DIR}/Scripts/generate-private-modulemap.py"
+            "${WEBCORE_DIR}/WebCore_Private.modulemap" "${WebCore_PRIVATE_HEADERS_DIR}" "${_wc_private_modulemap}"
+            --depfile "${_wc_private_modulemap}.d"
+        DEPENDS "${WEBCORE_DIR}/Scripts/generate-private-modulemap.py" "${WEBCORE_DIR}/WebCore_Private.modulemap"
+            "${WebCore_PRIVATE_HEADERS_DIR}/WorkAround173516139.h" WebCore_CopyPrivateHeaders
+        DEPFILE "${_wc_private_modulemap}.d"
+        COMMENT "Generating WebCore's module.private.modulemap"
+        VERBATIM)
     WEBKIT_COPY_MODULE_MAPS(WebCore_CopyModules
         "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebCore.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules"
         PUBLIC "${WEBCORE_DIR}/WebCore.modulemap"
-        PRIVATE "${WEBCORE_DIR}/WebCore_Private.modulemap"
+        PRIVATE "${_wc_private_modulemap}"
         ${_wc_copy_stamp})
     add_dependencies(WebCore WebCore_CopyModules)
 endif ()
@@ -1942,8 +1953,6 @@ set_source_files_properties(
 list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/audio/ios/MediaDeviceRouteController.h
     platform/audio/ios/MediaDeviceRouteLoadURLResult.h
-
-    platform/ios/AbstractPasteboard.h
 
     platform/ios/wak/WAKView.h
 )

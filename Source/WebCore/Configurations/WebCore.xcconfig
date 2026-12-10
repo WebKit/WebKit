@@ -245,7 +245,9 @@ SWIFT_INCLUDE_PATHS = $(BUILT_PRODUCTS_DIR)/swift $(WK_PRIVATE_SDK_DIR)$(WK_ALTE
 SWIFT_OBJC_INTERFACE_HEADER_NAME = WebCoreSwift-Generated.h;
 
 MODULEMAP_FILE = $(SRCROOT)/WebCore.modulemap;
-MODULEMAP_PRIVATE_FILE = $(SRCROOT)/WebCore_Private.modulemap;
+// The private module map gets its full header list at build time so the standard MODULEMAP_PRIVATE_FILE can't be used.
+// via the "Generate module.private.modulemap" and "Copy Private Module Map" build phase.
+WK_MODULEMAP_PRIVATE_FILE = $(SRCROOT)/WebCore_Private.modulemap;
 
 WK_VERIFY_WEBCORE_MODULE = $(WK_ENABLE_MODULE_VERIFIER);
 WK_ENABLE_MODULE_VERIFIER = YES;

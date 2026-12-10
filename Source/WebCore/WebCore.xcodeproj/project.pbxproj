@@ -7608,6 +7608,7 @@
 		5A8EA984E6E737343E65221A /* ImageContentSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = 9696F89359DB2093C05E5988 /* ImageContentSettings.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DECA8791265D4C1DBC7BA7F1 /* PageAnimationAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = 61D2ED4C387044AEAE6FA67C /* PageAnimationAgent.h */; };
 		9C554D2BF88D45A991C78CD1 /* FrameAnimationAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = 3F7DAB2D8C5640B1A62996F7 /* FrameAnimationAgent.h */; };
+		DDD88FA4F1080AE9870CACE4 /* module.private.modulemap in Copy Private Module Map */ = {isa = PBXBuildFile; fileRef = DDB145C5094DBFBFC7EF2569 /* module.private.modulemap */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -7835,6 +7836,17 @@
 				CDBA1F362F8D9FEA00D30314 /* YouTubeCaptionQuirk.js in Product Dependencies */,
 			);
 			name = "Product Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DDAB38FC01679C18442E6B4C /* Copy Private Module Map */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(WK_FRAMEWORK_VERSION_PREFIX)Modules";
+			dstSubfolderSpec = 1;
+			files = (
+				DDD88FA4F1080AE9870CACE4 /* module.private.modulemap in Copy Private Module Map */,
+			);
+			name = "Copy Private Module Map";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -24406,6 +24418,7 @@
 		559364CAA330B1AA490DE2CC /* PhoneNumberPossessionResponseType.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = PhoneNumberPossessionResponseType.idl; sourceTree = "<group>"; };
 		3F7DAB2D8C5640B1A62996F7 /* FrameAnimationAgent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FrameAnimationAgent.h; sourceTree = "<group>"; };
 		7F8B5F35BEE543E688673B33 /* FrameAnimationAgent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FrameAnimationAgent.cpp; sourceTree = "<group>"; };
+		DDB145C5094DBFBFC7EF2569 /* module.private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.private.modulemap; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -31190,6 +31203,7 @@
 				44A28AAB12DFB8AC00AE923B /* MathMLElementFactory.h */,
 				FABE72FC1059C21100D999DD /* MathMLNames.cpp */,
 				44A28AAE12DFB8BF00AE923B /* MathMLNames.h */,
+				DDB145C5094DBFBFC7EF2569 /* module.private.modulemap */,
 				3227A92928BD744B00BC2697 /* Namespace.cpp */,
 				3227A92B28BD744B00BC2697 /* Namespace.h */,
 				3227A92728BD744A00BC2697 /* NodeName.cpp */,
@@ -51237,6 +51251,8 @@
 			buildPhases = (
 				A5E79CEC1E67F2CF00FB8153 /* Make Frameworks Symbolic Link */,
 				93F198A608245E59001E9ABC /* Headers */,
+				DDA562E9CA7F5E8FB8AECB90 /* Generate module.private.modulemap */,
+				DDAB38FC01679C18442E6B4C /* Copy Private Module Map */,
 				3717D7E717ECC573003C276D /* Copy Scripts */,
 				446EE4E7255DF00D00454463 /* Concatenate and Copy Localizable.strings */,
 				93F199FD08245E59001E9ABC /* Resources */,
@@ -51651,6 +51667,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ \"${ACTION}\" = \"installhdrs\" -o \"${ACTION}\" = \"installapi\" ]; then\n    echo \"dependencies: \" > \"${DERIVED_FILES_DIR}/copy-profiling-data.d\"\n    exit 0;\nfi\n\"${SCRIPT_INPUT_FILE_2}\"\n";
+		};
+		DDA562E9CA7F5E8FB8AECB90 /* Generate module.private.modulemap */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			dependencyFile = "$(DERIVED_FILES_DIR)/generate-private-modulemap.d";
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(WK_MODULEMAP_PRIVATE_FILE)",
+				"$(SRCROOT)/Scripts/generate-private-modulemap.py",
+				"$(TARGET_BUILD_DIR)/$(PRIVATE_HEADERS_FOLDER_PATH)/WorkAround173516139.h",
+			);
+			name = "Generate module.private.modulemap";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/module.private.modulemap",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_INPUT_FILE_0}\" \"${TARGET_BUILD_DIR}/${PRIVATE_HEADERS_FOLDER_PATH}\" \"${SCRIPT_OUTPUT_FILE_0}\" --depfile \"${DERIVED_FILES_DIR}/generate-private-modulemap.d\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
