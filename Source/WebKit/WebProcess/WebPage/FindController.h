@@ -124,6 +124,7 @@ private:
 
     bool usesUIProcessFindOverlay() const;
     bool findOverlayIsActive() const;
+    void setLastFindDidRequestOverlay(bool);
     void updateFindPageOverlay(bool shouldShowOverlay);
     void updateFindIndicatorIfNeeded(bool found, OptionSet<FindOptions>, bool shouldShowOverlay);
     unsigned markMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);

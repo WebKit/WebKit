@@ -217,7 +217,7 @@ PluginView* FindController::mainFramePlugIn()
 
 void FindController::countStringMatches(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, CompletionHandler<void(uint32_t)>&& completionHandler)
 {
-    m_lastFindDidRequestOverlay = options.contains(FindOptions::ShowOverlay);
+    setLastFindDidRequestOverlay(options.contains(FindOptions::ShowOverlay));
 
     if (maxMatchCount == std::numeric_limits<unsigned>::max())
         --maxMatchCount;
@@ -468,6 +468,16 @@ bool FindController::findOverlayIsActive() const
     return m_findPageOverlay || (m_lastFindDidRequestOverlay && usesUIProcessFindOverlay());
 }
 
+void FindController::setLastFindDidRequestOverlay(bool lastFindDidRequestOverlay)
+{
+    m_lastFindDidRequestOverlay = lastFindDidRequestOverlay;
+#if PLATFORM(MAC)
+    // Empty the match rects now so that the next find sends the rects again. The UI process may have cleared its copy.
+    if (!lastFindDidRequestOverlay)
+        clearMatchRects();
+#endif
+}
+
 void FindController::updateFindPageOverlay(bool shouldShowOverlay)
 {
 #if PLATFORM(MAC)
@@ -520,7 +530,7 @@ void FindController::findStringIncludingImages(const String& string, OptionSet<F
 
 void FindController::findString(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, CompletionHandler<void(std::optional<FrameIdentifier>, Vector<IntRect>&&, uint32_t, int32_t, bool)>&& completionHandler)
 {
-    m_lastFindDidRequestOverlay = options.contains(FindOptions::ShowOverlay);
+    setLastFindDidRequestOverlay(options.contains(FindOptions::ShowOverlay));
     findString(string, options, maxMatchCount, ShouldReuseLastFoundRange::No, WTF::move(completionHandler));
 }
 
@@ -753,7 +763,7 @@ void FindController::findStringMatches(const String& string, OptionSet<FindOptio
 
 void FindController::scheduleFindUIUpdateAfterFindingAllMatches(bool found, const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, bool shouldUpdateFindIndicator)
 {
-    m_lastFindDidRequestOverlay = options.contains(FindOptions::ShowOverlay);
+    setLastFindDidRequestOverlay(options.contains(FindOptions::ShowOverlay));
     RefPtr webPage { m_webPage.get() };
     protect(webPage->drawingArea())->dispatchAfterEnsuringUpdatedScrollPosition([webPage, found, string, options, maxMatchCount, shouldUpdateFindIndicator] {
         webPage->findController().updateFindUIAfterFindingAllMatches(found, string, options, maxMatchCount, shouldUpdateFindIndicator);
@@ -820,7 +830,7 @@ void FindController::hideFindUI()
     m_findMatches.clear();
     m_lastFoundRange = std::nullopt;
     m_previousFindString = { };
-    m_lastFindDidRequestOverlay = false;
+    setLastFindDidRequestOverlay(false);
 #if ENABLE(VIDEO)
     protect(protect(m_webPage.get())->corePage())->clearFindCaptionTracks();
 #endif
