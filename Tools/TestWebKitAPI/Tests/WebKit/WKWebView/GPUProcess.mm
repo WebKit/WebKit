@@ -30,6 +30,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/UserMediaCaptureUIDelegate.h"
+#import "TestURLSchemeHandler.h"
 #import <WebKit/WKContextPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRefPrivate.h>
@@ -40,6 +41,7 @@
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
+#import <WebKit/_WKProcessPoolConfiguration.h>
 #import <objc/runtime.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
@@ -811,6 +813,154 @@ TEST(GPUProcess, ReportsProcessIdentifierWhenTerminatedAsUnresponsive)
 
     Util::run(&done);
     WKContextSetClient(static_cast<WKContextRef>(processPool.get()), nullptr);
+}
+
+struct DeferredGPUProcessIdleExitFixture {
+    RetainPtr<id<WKURLSchemeTask>> blockedScriptTask;
+    RetainPtr<TestURLSchemeHandler> handler;
+    RetainPtr<WKProcessPool> processPool;
+    RetainPtr<WKWebViewConfiguration> configuration;
+    RetainPtr<TestNavigationDelegate> navigationDelegate;
+    RetainPtr<TestWKWebView> webView;
+    pid_t initialGPUProcessPID { 0 };
+    pid_t initialWebProcessPID { 0 };
+
+    void loadInitialPage()
+    {
+        auto* blockedScriptTaskPtr = &blockedScriptTask;
+        handler = adoptNS([TestURLSchemeHandler new]);
+        [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+            NSString *path = task.request.URL.path;
+            if ([path isEqualToString:@"/page2"])
+                respond(task, "<head><script src='test://b.com/block.js'></script></head><body><canvas id='c' width='50' height='50'></canvas><script>c.getContext('2d').fillRect(0, 0, 50, 50);</script></body>");
+            else if ([path isEqualToString:@"/block.js"])
+                *blockedScriptTaskPtr = task;
+            else
+                respond(task, "<canvas id='c' width='50' height='50'></canvas><script>c.getContext('2d').fillRect(0, 0, 50, 50);</script>");
+        }];
+
+        RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+        processPoolConfiguration.get().pageCacheEnabled = NO;
+        processPoolConfiguration.get().usesWebProcessCache = NO;
+        processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+
+        configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+        [configuration setProcessPool:processPool.get()];
+        [configuration setURLSchemeHandler:handler.get() forURLScheme:@"test"];
+
+        navigationDelegate = adoptNS([TestNavigationDelegate new]);
+        webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:configuration.get()]);
+        [webView setNavigationDelegate:navigationDelegate.get()];
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://a.com/page1"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        [webView waitForNextPresentationUpdate];
+
+        initialGPUProcessPID = [processPool _gpuProcessIdentifier];
+        ASSERT_NE(initialGPUProcessPID, 0);
+        initialWebProcessPID = [webView _webProcessIdentifier];
+        ASSERT_NE(initialWebProcessPID, 0);
+        EXPECT_EQ(1U, [webView gpuToWebProcessConnectionCount]);
+    }
+
+    void swapToBlockedPage2AndTriggerMemoryPressure()
+    {
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://b.com/page2"]]];
+        EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+            return !!blockedScriptTask && [webView _webProcessIdentifier] != initialWebProcessPID && ![webView gpuToWebProcessConnectionCount];
+        }));
+
+        [processPool _setGPUProcessSimulatedMemoryPressureForTesting:YES];
+        EXPECT_EQ(0U, [webView gpuToWebProcessConnectionCount]);
+        EXPECT_EQ([processPool _gpuProcessIdentifier], initialGPUProcessPID);
+    }
+};
+
+TEST(GPUProcess, DoesNotIdleExitDuringCrossSiteNavigationUnderMemoryPressure)
+{
+    DeferredGPUProcessIdleExitFixture fixture;
+    fixture.loadInitialPage();
+    fixture.swapToBlockedPage2AndTriggerMemoryPressure();
+
+    respond(std::exchange(fixture.blockedScriptTask, nil).get(), "");
+    [fixture.navigationDelegate waitForDidFinishNavigation];
+    [fixture.webView waitForNextPresentationUpdate];
+    EXPECT_EQ(1U, [fixture.webView gpuToWebProcessConnectionCount]);
+    EXPECT_EQ([fixture.processPool _gpuProcessIdentifier], fixture.initialGPUProcessPID);
+
+    [fixture.webView _close];
+    fixture.webView = nil;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return ![fixture.processPool _gpuProcessIdentifier];
+    }));
+}
+
+TEST(GPUProcess, DoesNotIdleExitWhenClosingTabWhileAnotherTabOpensUnderMemoryPressure)
+{
+    DeferredGPUProcessIdleExitFixture fixture;
+    fixture.loadInitialPage();
+
+    RetainPtr secondNavigationDelegate = adoptNS([TestNavigationDelegate new]);
+    RetainPtr secondWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:fixture.configuration.get() addToWindow:NO]);
+    [secondWebView setNavigationDelegate:secondNavigationDelegate.get()];
+    [secondWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://b.com/page2"]]];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return !!fixture.blockedScriptTask && [secondWebView _webProcessIdentifier] != fixture.initialWebProcessPID;
+    }));
+
+    [fixture.webView _close];
+    fixture.webView = nil;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return ![secondWebView gpuToWebProcessConnectionCount];
+    }));
+
+    [fixture.processPool _setGPUProcessSimulatedMemoryPressureForTesting:YES];
+    EXPECT_EQ(0U, [secondWebView gpuToWebProcessConnectionCount]);
+    EXPECT_EQ([fixture.processPool _gpuProcessIdentifier], fixture.initialGPUProcessPID);
+
+    [secondWebView addToTestWindow];
+    respond(std::exchange(fixture.blockedScriptTask, nil).get(), "");
+    [secondNavigationDelegate waitForDidFinishNavigation];
+    [secondWebView waitForNextPresentationUpdate];
+    EXPECT_EQ(1U, [secondWebView gpuToWebProcessConnectionCount]);
+    EXPECT_EQ([fixture.processPool _gpuProcessIdentifier], fixture.initialGPUProcessPID);
+
+    [secondWebView _close];
+    secondWebView = nil;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return ![fixture.processPool _gpuProcessIdentifier];
+    }));
+}
+
+TEST(GPUProcess, DeferredIdleExitExpiresWhenWebProcessNeverConnects)
+{
+    DeferredGPUProcessIdleExitFixture fixture;
+    fixture.loadInitialPage();
+    fixture.swapToBlockedPage2AndTriggerMemoryPressure();
+
+    [WKProcessPool _setGPUProcessShutdownPreventingScopeTimeoutForTesting:0.05];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return ![fixture.processPool _gpuProcessIdentifier];
+    }));
+}
+
+TEST(GPUProcess, DeferredIdleExitCompletesWhenWebProcessTerminates)
+{
+    DeferredGPUProcessIdleExitFixture fixture;
+    fixture.loadInitialPage();
+
+    __block bool webContentProcessTerminated = false;
+    [fixture.navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webContentProcessTerminated = true;
+    }];
+    fixture.swapToBlockedPage2AndTriggerMemoryPressure();
+
+    auto newWebProcessPID = [fixture.webView _webProcessIdentifier];
+    kill(newWebProcessPID, SIGKILL);
+    Util::run(&webContentProcessTerminated);
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return ![fixture.processPool _gpuProcessIdentifier];
+    }));
 }
 
 } // namespace TestWebKitAPI

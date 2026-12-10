@@ -30,6 +30,9 @@
 #include "BackgroundProcessResponsivenessTimer.h"
 #include "EnhancedSecurity.h"
 #include "GPUProcessConnectionIdentifier.h"
+#if ENABLE(GPU_PROCESS)
+#include "GPUProcessProxy.h"
+#endif
 #include "LoadedWebArchive.h"
 #include "MessageReceiverMap.h"
 #include "NetworkProcessProxy.h"
@@ -501,6 +504,10 @@ public:
     enum ShutdownPreventingScopeType { };
     using ShutdownPreventingScopeCounter = RefCounter<ShutdownPreventingScopeType>;
     ShutdownPreventingScopeCounter::Token shutdownPreventingScope() { return m_shutdownPreventingScopeCounter.count(); }
+#if ENABLE(GPU_PROCESS)
+    void didCreateGPUProcessConnection();
+    static void setGPUProcessShutdownPreventingScopeTimeoutForTesting(Seconds);
+#endif
 
     void didStartProvisionalLoadForMainFrame(const URL&);
     void didCommitMainFrameLoad(const URL&);
@@ -1008,6 +1015,12 @@ private:
     std::optional<WebProcessWithMediaStreamingToken> m_mediaStreamingActivity;
 
     ShutdownPreventingScopeCounter m_shutdownPreventingScopeCounter;
+#if ENABLE(GPU_PROCESS)
+    void preventGPUProcessShutdownUntilConnection();
+    void clearGPUProcessShutdownPreventingScope();
+    GPUProcessProxy::ShutdownPreventingScopeCounter::Token m_gpuProcessShutdownPreventingScope;
+    RunLoop::Timer m_gpuProcessShutdownPreventingScopeTimer;
+#endif
 
 #if ENABLE(IPC_TESTING_API)
     bool m_ignoreInvalidMessageForTesting { false };

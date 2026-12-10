@@ -551,6 +551,9 @@ WebProcessProxy::WebProcessProxy(WebProcessPool& processPool, WebsiteDataStore* 
         if (RefPtr protectedThis = weakThis; protectedThis && event == RefCounterEvent::Decrement)
             protectedThis->maybeShutDown();
     })
+#if ENABLE(GPU_PROCESS)
+    , m_gpuProcessShutdownPreventingScopeTimer(RunLoop::mainSingleton(), "WebProcessProxy::GPUProcessShutdownPreventingScopeTimer"_s, this, &WebProcessProxy::clearGPUProcessShutdownPreventingScope)
+#endif
     , m_webLockRegistry(websiteDataStore ? makeUniqueWithoutRefCountedCheck<WebLockRegistryProxy>(*this) : nullptr)
     , m_webPermissionController(makeUniqueRefWithoutRefCountedCheck<WebPermissionControllerProxy>(*this))
 {
@@ -1074,6 +1077,7 @@ void WebProcessProxy::shutDown()
         page->disconnectFramesFromPage();
 
 #if ENABLE(GPU_PROCESS)
+    clearGPUProcessShutdownPreventingScope();
     // Any frame this process was asked to record into a snapshot will not be recorded now.
     if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
         gpuProcess->abandonSnapshotFramesOwnedBy(coreProcessIdentifier());
@@ -1222,6 +1226,11 @@ void WebProcessProxy::addExistingWebPage(WebPageProxy& webPage, BeginsUsingDataS
 #endif
     m_pageMap.set(webPage.identifier(), webPage);
     globalPageMap().set(webPage.identifier(), webPage);
+
+#if ENABLE(GPU_PROCESS)
+    if (!isDummyProcessProxy())
+        preventGPUProcessShutdownUntilConnection();
+#endif
 
     logger().setEnabled(this, isAlwaysOnLoggingAllowed());
 
@@ -1740,9 +1749,45 @@ void WebProcessProxy::gpuProcessDidFinishLaunching()
 void WebProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
 {
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "gpuProcessExited: reason=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters());
+    clearGPUProcessShutdownPreventingScope();
     m_gpuProcessConnectionIdentifier = std::nullopt;
     for (Ref page : pages())
         page->gpuProcessExited(reason);
+}
+
+static Seconds gpuProcessShutdownPreventingScopeTimeout { 5_s };
+
+void WebProcessProxy::preventGPUProcessShutdownUntilConnection()
+{
+    if (m_gpuProcessConnectionIdentifier)
+        return;
+
+    RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated();
+    if (!gpuProcess)
+        return;
+
+    m_gpuProcessShutdownPreventingScope = gpuProcess->shutdownPreventingScope();
+    m_gpuProcessShutdownPreventingScopeTimer.startOneShot(gpuProcessShutdownPreventingScopeTimeout);
+}
+
+void WebProcessProxy::setGPUProcessShutdownPreventingScopeTimeoutForTesting(Seconds timeout)
+{
+    gpuProcessShutdownPreventingScopeTimeout = timeout;
+    for (Ref process : allProcesses()) {
+        if (process->m_gpuProcessShutdownPreventingScopeTimer.isActive())
+            process->m_gpuProcessShutdownPreventingScopeTimer.startOneShot(timeout);
+    }
+}
+
+void WebProcessProxy::didCreateGPUProcessConnection()
+{
+    clearGPUProcessShutdownPreventingScope();
+}
+
+void WebProcessProxy::clearGPUProcessShutdownPreventingScope()
+{
+    m_gpuProcessShutdownPreventingScopeTimer.stop();
+    m_gpuProcessShutdownPreventingScope = nullptr;
 }
 #endif
 
