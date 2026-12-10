@@ -15,6 +15,11 @@
 #include "util/EGLWindow.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#if TARGET_OS_OSX
+#    include <IOSurface/IOSurface.h>
+#else
+#    include <IOSurface/IOSurfaceRef.h>
+#endif
 #include <Metal/Metal.h>
 #include <span>
 
@@ -3571,6 +3576,516 @@ TEST_P(ImageTestMetalSRGB, Clear)
 
 namespace
 {
+// The drawing buffer pattern: the images of a ring of IOSurface drawing buffers are bound to one
+// texture in turn. Each frame writes the bound image, binds the image of the next drawing buffer,
+// which releases the written image, and reads the IOSurface of the written image.
+constexpr size_t kDrawingBufferCount   = 3;
+constexpr int kDrawingBufferFrameCount = 7;
+
+// How a frame writes the drawing buffer.
+enum class DrawingBufferWrite
+{
+    // Nothing writes the drawing buffer.
+    None,
+    Clear,
+    Draw,
+    // A draw into the rows of the lower half, which leaves the other rows as they are.
+    ScissoredDraw,
+    // A blit from a single sampled renderbuffer.
+    Blit,
+    // A blit from a multisampled renderbuffer, which resolves it.
+    Resolve,
+    // A clear, then an invalidate of the drawing buffer.
+    ClearThenInvalidate,
+};
+
+// Whether a drawing buffer keeps its image, or gets a new image of a new Metal texture of its
+// IOSurface each time it is bound.
+enum class DrawingBufferImages
+{
+    Kept,
+    NewForEachBind,
+};
+
+using ImageTestMetalDrawingBuffersParams = std::tuple<PlatformParameters,
+                                                      MetalImageInternalFormat,
+                                                      DrawingBufferWrite,
+                                                      DrawingBufferImages,
+                                                      MetalImageRobustInit>;
+
+std::string ImageTestMetalDrawingBuffersPrint(
+    const ::testing::TestParamInfo<ImageTestMetalDrawingBuffersParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    PrintMetalImageFormats(ss, MetalImageTextureFormat::BGRA8Unorm, std::get<1>(info.param));
+    switch (std::get<2>(info.param))
+    {
+        case DrawingBufferWrite::None:
+            ss << "_NoWrite";
+            break;
+        case DrawingBufferWrite::Clear:
+            ss << "_Clear";
+            break;
+        case DrawingBufferWrite::Draw:
+            ss << "_Draw";
+            break;
+        case DrawingBufferWrite::ScissoredDraw:
+            ss << "_ScissoredDraw";
+            break;
+        case DrawingBufferWrite::Blit:
+            ss << "_Blit";
+            break;
+        case DrawingBufferWrite::Resolve:
+            ss << "_Resolve";
+            break;
+        case DrawingBufferWrite::ClearThenInvalidate:
+            ss << "_ClearThenInvalidate";
+            break;
+    }
+    ss << (std::get<3>(info.param) == DrawingBufferImages::Kept ? "_KeptImages"
+                                                                : "_NewImageForEachBind");
+    PrintMetalImageRobustInit(ss, std::get<4>(info.param));
+    return ss.str();
+}
+
+// Holds a reference to an IOSurface.
+class ScopedDrawingBufferIOSurface : angle::NonCopyable
+{
+  public:
+    ScopedDrawingBufferIOSurface() = default;
+    explicit ScopedDrawingBufferIOSurface(IOSurfaceRef surface) : mSurface(surface) {}
+    ScopedDrawingBufferIOSurface(ScopedDrawingBufferIOSurface &&other)
+        : mSurface(std::exchange(other.mSurface, nullptr))
+    {}
+    ~ScopedDrawingBufferIOSurface()
+    {
+        if (mSurface)
+        {
+            CFRelease(mSurface);
+        }
+    }
+    ScopedDrawingBufferIOSurface &operator=(ScopedDrawingBufferIOSurface &&other)
+    {
+        if (mSurface)
+        {
+            CFRelease(mSurface);
+        }
+        mSurface = std::exchange(other.mSurface, nullptr);
+        return *this;
+    }
+    IOSurfaceRef get() const { return mSurface; }
+
+  private:
+    IOSurfaceRef mSurface = nullptr;
+};
+
+// Makes a 'BGRA' IOSurface that holds kMetalImageBackgroundColor in B, G, R, A order.
+ScopedDrawingBufferIOSurface CreateDrawingBufferIOSurface()
+{
+    CFMutableDictionaryRef dictionary = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    auto addInteger = [dictionary](CFStringRef key, int32_t value) {
+        CFNumberRef number = CFNumberCreate(nullptr, kCFNumberSInt32Type, &value);
+        CFDictionaryAddValue(dictionary, key, number);
+        CFRelease(number);
+    };
+    addInteger(kIOSurfaceWidth, kMetalImageSize);
+    addInteger(kIOSurfaceHeight, kMetalImageSize);
+    addInteger(kIOSurfacePixelFormat, 'BGRA');
+    addInteger(kIOSurfaceBytesPerElement, 4);
+    ScopedDrawingBufferIOSurface surface(IOSurfaceCreate(dictionary));
+    CFRelease(dictionary);
+    if (!surface.get())
+    {
+        return surface;
+    }
+    IOSurfaceLock(surface.get(), 0, nullptr);
+    uint8_t *base         = static_cast<uint8_t *>(IOSurfaceGetBaseAddress(surface.get()));
+    const size_t rowBytes = IOSurfaceGetBytesPerRow(surface.get());
+    const GLColor &color  = kMetalImageBackgroundColor;
+    for (int y = 0; y < kMetalImageSize; ++y)
+    {
+        for (int x = 0; x < kMetalImageSize; ++x)
+        {
+            uint8_t *pixel = ANGLE_UNSAFE_TODO(base + y * rowBytes + x * 4);
+            ANGLE_UNSAFE_TODO(pixel[0] = color.B);
+            ANGLE_UNSAFE_TODO(pixel[1] = color.G);
+            ANGLE_UNSAFE_TODO(pixel[2] = color.R);
+            ANGLE_UNSAFE_TODO(pixel[3] = color.A);
+        }
+    }
+    IOSurfaceUnlock(surface.get(), 0, nullptr);
+    return surface;
+}
+
+// Reads the B, G, R, A bytes of the IOSurface as colors of R, G, B, A.
+std::vector<GLColor> ReadDrawingBufferIOSurface(IOSurfaceRef surface)
+{
+    std::vector<GLColor> colors(kMetalImageSize * kMetalImageSize);
+    IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr);
+    const uint8_t *base   = static_cast<const uint8_t *>(IOSurfaceGetBaseAddress(surface));
+    const size_t rowBytes = IOSurfaceGetBytesPerRow(surface);
+    for (int y = 0; y < kMetalImageSize; ++y)
+    {
+        for (int x = 0; x < kMetalImageSize; ++x)
+        {
+            const uint8_t *pixel = ANGLE_UNSAFE_TODO(base + y * rowBytes + x * 4);
+            colors[y * kMetalImageSize + x] =
+                ANGLE_UNSAFE_TODO(GLColor(pixel[2], pixel[1], pixel[0], pixel[3]));
+        }
+    }
+    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, nullptr);
+    return colors;
+}
+
+// A color with distinct channels for each frame.
+GLColor DrawingBufferFrameColor(int frame)
+{
+    return GLColor(
+        static_cast<GLubyte>(0x10 + 0x20 * frame), static_cast<GLubyte>(0xE0 - 0x10 * frame),
+        static_cast<GLubyte>(0x48 + 0x08 * frame), static_cast<GLubyte>(0x30 + 0x18 * frame));
+}
+
+class ImageTestMetalDrawingBuffers : public ANGLETest<ImageTestMetalDrawingBuffersParams>
+{
+  protected:
+    ImageTestMetalDrawingBuffers()
+    {
+        setWindowWidth(kMetalImageSize);
+        setWindowHeight(kMetalImageSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+        setRobustResourceInit(robustInit());
+    }
+
+    MetalImageInternalFormat internalFormat() const { return std::get<1>(GetParam()); }
+    DrawingBufferWrite write() const { return std::get<2>(GetParam()); }
+    DrawingBufferImages images() const { return std::get<3>(GetParam()); }
+    bool robustInit() const { return std::get<4>(GetParam()) == MetalImageRobustInit::Enabled; }
+    GLenum sizedInternalFormat() const
+    {
+        return MetalImageSizedInternalFormat(MetalImageTextureFormat::BGRA8Unorm, internalFormat());
+    }
+
+    bool isSupported()
+    {
+        EGLDisplay display = getEGLWindow()->getDisplay();
+        if (!IsGLExtensionEnabled(kOESExt) || !IsEGLDisplayExtensionEnabled(display, kBaseExt) ||
+            !HasImageNativeMetalTextureExt(display))
+        {
+            return false;
+        }
+        if (getClientMajorVersion() >= 3)
+        {
+            return true;
+        }
+        switch (write())
+        {
+            case DrawingBufferWrite::Blit:
+                return EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_blit") &&
+                       EnsureGLExtensionEnabled("GL_OES_rgb8_rgba8");
+            case DrawingBufferWrite::Resolve:
+                return EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_blit") &&
+                       EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_multisample") &&
+                       EnsureGLExtensionEnabled("GL_OES_rgb8_rgba8");
+            case DrawingBufferWrite::ClearThenInvalidate:
+                return EnsureGLExtensionEnabled("GL_EXT_discard_framebuffer");
+            default:
+                return true;
+        }
+    }
+
+    // Binds the image of the drawing buffer to the drawing buffer texture, which releases the image
+    // that the texture had.
+    void bindDrawingBuffer(size_t index)
+    {
+        EGLDisplay display = getEGLWindow()->getDisplay();
+        if (mImages[index] == EGL_NO_IMAGE_KHR || images() == DrawingBufferImages::NewForEachBind)
+        {
+            if (mImages[index] != EGL_NO_IMAGE_KHR)
+            {
+                eglDestroyImageKHR(display, mImages[index]);
+                mImages[index] = EGL_NO_IMAGE_KHR;
+            }
+            MTLTextureDescriptor *descriptor =
+                [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                   width:kMetalImageSize
+                                                                  height:kMetalImageSize
+                                                               mipmapped:NO];
+            descriptor.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+            ScopedMetalTextureRef textureMtl([GetMtlDevice(display)
+                newTextureWithDescriptor:descriptor
+                               iosurface:mSurfaces[index].get()
+                                   plane:0]);
+            ASSERT_TRUE(textureMtl.get() != nil);
+            mImages[index] = CreateMetalImage(display, textureMtl.get(), internalFormat());
+            ASSERT_EGL_SUCCESS();
+            ASSERT_NE(EGL_NO_IMAGE_KHR, mImages[index]);
+        }
+        glBindTexture(GL_TEXTURE_2D, mTexture);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, mImages[index]);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void blit()
+    {
+        if (getClientMajorVersion() >= 3)
+        {
+            glBlitFramebuffer(0, 0, kMetalImageSize, kMetalImageSize, 0, 0, kMetalImageSize,
+                              kMetalImageSize, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+        else
+        {
+            glBlitFramebufferANGLE(0, 0, kMetalImageSize, kMetalImageSize, 0, 0, kMetalImageSize,
+                                   kMetalImageSize, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+    }
+
+    // Writes the drawing buffer, which is the color attachment of mFramebuffer. Returns the colors
+    // that GL reads from the drawing buffer after the write, given the colors before it.
+    std::optional<std::vector<GLColor>> writeDrawingBuffer(
+        int frame,
+        const std::optional<std::vector<GLColor>> &before)
+    {
+        const GLColor color      = DrawingBufferFrameColor(frame);
+        const GLColor readColor  = MetalImageReadColor(sizedInternalFormat(), color);
+        const Vector4 normalized = color.toNormalizedVector();
+        const std::vector<GLColor> all(kMetalImageSize * kMetalImageSize, readColor);
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glViewport(0, 0, kMetalImageSize, kMetalImageSize);
+        switch (write())
+        {
+            case DrawingBufferWrite::None:
+            {
+                if (!before)
+                {
+                    return std::nullopt;
+                }
+                // An image without alpha reads alpha as one.
+                std::vector<GLColor> after = *before;
+                for (GLColor &c : after)
+                {
+                    c = MetalImageReadColor(sizedInternalFormat(), c);
+                }
+                return after;
+            }
+            case DrawingBufferWrite::Clear:
+                glClearColor(normalized[0], normalized[1], normalized[2], normalized[3]);
+                glClear(GL_COLOR_BUFFER_BIT);
+                return all;
+            case DrawingBufferWrite::Draw:
+            case DrawingBufferWrite::ScissoredDraw:
+            {
+                glUseProgram(mProgram);
+                glUniform4fv(mColorLocation, 1, normalized.data());
+                if (write() == DrawingBufferWrite::ScissoredDraw)
+                {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(0, 0, kMetalImageSize, kMetalImageSize / 2);
+                }
+                drawQuad(mProgram, essl1_shaders::PositionAttrib(), 0.5f);
+                glDisable(GL_SCISSOR_TEST);
+                if (write() == DrawingBufferWrite::Draw)
+                {
+                    return all;
+                }
+                if (!before)
+                {
+                    return std::nullopt;
+                }
+                // Row 0 of the texture is row 0 of the IOSurface.
+                std::vector<GLColor> after = *before;
+                for (size_t i = 0; i < after.size(); ++i)
+                {
+                    const bool written =
+                        static_cast<int>(i) / kMetalImageSize < kMetalImageSize / 2;
+                    after[i] =
+                        MetalImageReadColor(sizedInternalFormat(), written ? color : after[i]);
+                }
+                return after;
+            }
+            case DrawingBufferWrite::Blit:
+            case DrawingBufferWrite::Resolve:
+            {
+                // The color buffer of the source framebuffer has the alpha of the image.
+                const GLenum sourceFormat =
+                    MetalImageHasAlpha(sizedInternalFormat()) ? GL_RGBA8_OES : GL_RGB8_OES;
+                GLRenderbuffer renderbuffer;
+                glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+                if (write() == DrawingBufferWrite::Resolve)
+                {
+                    if (getClientMajorVersion() >= 3)
+                    {
+                        glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, sourceFormat,
+                                                         kMetalImageSize, kMetalImageSize);
+                    }
+                    else
+                    {
+                        glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, 4, sourceFormat,
+                                                              kMetalImageSize, kMetalImageSize);
+                    }
+                }
+                else
+                {
+                    glRenderbufferStorage(GL_RENDERBUFFER, sourceFormat, kMetalImageSize,
+                                          kMetalImageSize);
+                }
+                GLFramebuffer source;
+                glBindFramebuffer(GL_FRAMEBUFFER, source);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                          renderbuffer);
+                EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                glClearColor(normalized[0], normalized[1], normalized[2], normalized[3]);
+                glClear(GL_COLOR_BUFFER_BIT);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER_ANGLE, source);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER_ANGLE, mFramebuffer);
+                blit();
+                glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+                return all;
+            }
+            case DrawingBufferWrite::ClearThenInvalidate:
+            {
+                glClearColor(normalized[0], normalized[1], normalized[2], normalized[3]);
+                glClear(GL_COLOR_BUFFER_BIT);
+                const GLenum attachment = GL_COLOR_ATTACHMENT0;
+                if (getClientMajorVersion() >= 3)
+                {
+                    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+                }
+                else
+                {
+                    glDiscardFramebufferEXT(GL_FRAMEBUFFER, 1, &attachment);
+                }
+                // OpenGL ES 3.0 section 4.5 leaves the invalidated contents undefined. Robust
+                // resource initialization initializes them to zero when the image is released.
+                if (!robustInit())
+                {
+                    return std::nullopt;
+                }
+                return std::vector<GLColor>(
+                    kMetalImageSize * kMetalImageSize,
+                    MetalImageReadColor(sizedInternalFormat(), GLColor::transparentBlack));
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Expects the image of the released drawing buffer to hold the colors, both in its IOSurface
+    // and through GL, read with another texture that the image is bound to.
+    void expectReleasedDrawingBuffer(size_t index, const std::vector<GLColor> &expected)
+    {
+        std::vector<GLColor> expectedBytes(expected.size());
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            const std::array<GLubyte, 4> e = MetalImageBytes(MetalImageTextureFormat::BGRA8Unorm,
+                                                             sizedInternalFormat(), expected[i]);
+            // MetalImageBytes() gives the B, G, R, A order of the IOSurface, which
+            // ReadDrawingBufferIOSurface() reads back as R, G, B, A.
+            expectedBytes[i] = GLColor(e[2], e[1], e[0], e[3]);
+        }
+        ExpectMetalImageColorsNear(expectedBytes,
+                                   ReadDrawingBufferIOSurface(mSurfaces[index].get()), 1,
+                                   "IOSurface bytes");
+
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, mImages[index]);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        ExpectMetalImageColorsNear(expected, ReadMetalImageFramebuffer(), 1,
+                                   "GL readback with another texture");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void testSetUp() override
+    {
+        for (ScopedDrawingBufferIOSurface &surface : mSurfaces)
+        {
+            surface = CreateDrawingBufferIOSurface();
+        }
+    }
+
+    void testTearDown() override
+    {
+        mFramebuffer.reset();
+        mTexture.reset();
+        for (EGLImageKHR &image : mImages)
+        {
+            if (image != EGL_NO_IMAGE_KHR)
+            {
+                eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+                image = EGL_NO_IMAGE_KHR;
+            }
+        }
+    }
+
+    std::array<ScopedDrawingBufferIOSurface, kDrawingBufferCount> mSurfaces;
+    std::array<EGLImageKHR, kDrawingBufferCount> mImages = {EGL_NO_IMAGE_KHR, EGL_NO_IMAGE_KHR,
+                                                            EGL_NO_IMAGE_KHR};
+    GLTexture mTexture;
+    GLFramebuffer mFramebuffer;
+    GLuint mProgram      = 0;
+    GLint mColorLocation = -1;
+};
+}  // anonymous namespace
+
+// Tests that the images of IOSurface drawing buffers that are bound to one texture in turn hold
+// what each frame wrote, in the B, G, R, A or B, G, R, X layout of the IOSurface, once the next
+// image is bound. An image without alpha keeps an alpha of one in the IOSurface.
+TEST_P(ImageTestMetalDrawingBuffers, BindNextImageEachFrame)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    for (const ScopedDrawingBufferIOSurface &surface : mSurfaces)
+    {
+        ASSERT_NE(surface.get(), nullptr);
+    }
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    mProgram       = program;
+    mColorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, mColorLocation);
+
+    glBindTexture(GL_TEXTURE_2D, mTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    ASSERT_NO_FATAL_FAILURE(bindDrawingBuffer(0));
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // The colors that GL reads from each drawing buffer, if they are defined.
+    std::array<std::optional<std::vector<GLColor>>, kDrawingBufferCount> contents;
+    contents.fill(std::vector<GLColor>(
+        kMetalImageSize * kMetalImageSize,
+        MetalImageReadColor(sizedInternalFormat(), kMetalImageBackgroundColor)));
+
+    for (int frame = 0; frame < kDrawingBufferFrameCount; ++frame)
+    {
+        SCOPED_TRACE(testing::Message() << "frame " << frame);
+        const size_t index = frame % kDrawingBufferCount;
+        contents[index]    = writeDrawingBuffer(frame, contents[index]);
+        ASSERT_GL_NO_ERROR();
+
+        ASSERT_NO_FATAL_FAILURE(bindDrawingBuffer((frame + 1) % kDrawingBufferCount));
+        glFinish();
+        if (contents[index])
+        {
+            ASSERT_NO_FATAL_FAILURE(expectReleasedDrawingBuffer(index, *contents[index]));
+        }
+    }
+}
+
+namespace
+{
 auto MetalImageTextureFormats()
 {
     return testing::Values(MetalImageTextureFormat::RGBA8Unorm, MetalImageTextureFormat::BGRA8Unorm,
@@ -3677,6 +4192,27 @@ ANGLE_INSTANTIATE_TEST_COMBINE_3(ImageTestMetalSRGB,
                                  MetalImageTextureFormats(),
                                  MetalImageSRGBInternalFormats(),
                                  MetalImageRobustInits(),
+                                 ES3_METAL());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalDrawingBuffers);
+ANGLE_INSTANTIATE_TEST_COMBINE_4(ImageTestMetalDrawingBuffers,
+                                 ImageTestMetalDrawingBuffersPrint,
+                                 testing::Values(MetalImageInternalFormat::None,
+                                                 MetalImageInternalFormat::BGRA,
+                                                 MetalImageInternalFormat::BGRA8,
+                                                 MetalImageInternalFormat::RGB,
+                                                 MetalImageInternalFormat::RGB8),
+                                 testing::Values(DrawingBufferWrite::None,
+                                                 DrawingBufferWrite::Clear,
+                                                 DrawingBufferWrite::Draw,
+                                                 DrawingBufferWrite::ScissoredDraw,
+                                                 DrawingBufferWrite::Blit,
+                                                 DrawingBufferWrite::Resolve,
+                                                 DrawingBufferWrite::ClearThenInvalidate),
+                                 testing::Values(DrawingBufferImages::Kept,
+                                                 DrawingBufferImages::NewForEachBind),
+                                 MetalImageRobustInits(),
+                                 ES2_METAL(),
                                  ES3_METAL());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalNonRenderTarget);
