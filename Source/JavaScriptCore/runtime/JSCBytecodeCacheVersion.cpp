@@ -34,9 +34,8 @@
 #if OS(UNIX)
 #include <dlfcn.h>
 #if OS(DARWIN)
-#include <mach-o/dyld.h>
 #include <uuid/uuid.h>
-#include <wtf/spi/darwin/dyldSPI.h>
+#include <wtf/darwin/MachOExtras.h>
 #elif OS(QNX)
 #include <sys/link.h>
 #else
@@ -59,7 +58,7 @@ uint32_t computeJSCBytecodeCacheVersion()
         void* jsFunctionAddr = std::bit_cast<void*>(&computeJSCBytecodeCacheVersion);
 #if OS(DARWIN)
         uuid_t uuid;
-        if (const mach_header* header = dyld_image_header_containing_address(jsFunctionAddr); header && _dyld_get_image_uuid(header, uuid)) {
+        if (Dl_info info { }; dladdr(jsFunctionAddr, &info) && machOImageUUID(static_cast<const mach_header*>(info.dli_fbase), uuid)) {
             uuid_string_t uuidString = { };
             uuid_unparse(uuid, uuidString);
             cacheVersion.construct(SuperFastHash::computeHash(uuidString));

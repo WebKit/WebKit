@@ -41,6 +41,7 @@
 #include <wtf/UUID.h>
 #include <wtf/cf/TypeCastsCF.h>
 #include <wtf/darwin/DispatchExtras.h>
+#include <wtf/darwin/MachOExtras.h>
 #include <wtf/posix/POSIXExtras.h>
 #include <wtf/spi/darwin/dyldSPI.h>
 
@@ -196,7 +197,7 @@ void LibraryPathDiagnosticsLogger::logDynamicLibraryInfo(const String& installNa
     }
 
     uuid_t uuid = { 0 };
-    if (!_dyld_get_image_uuid(header, uuid)) {
+    if (!machOImageUUID(header, uuid)) {
         auto utf8 = makeUTF8CString(installName);
         auto span = byteCast<char>(utf8.span());
         logError("No UUID found for %.*s", static_cast<int>(span.size()), span.data());

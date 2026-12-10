@@ -737,6 +737,7 @@ elseif (APPLE)
         darwin/DispatchExtras.h
         darwin/DispatchOSObject.h
         darwin/LibraryPathDiagnostics.h
+        darwin/MachOExtras.h
         darwin/NetworkOSObject.h
         darwin/OSLogPrintStream.h
         darwin/TypeCastsOSObject.h

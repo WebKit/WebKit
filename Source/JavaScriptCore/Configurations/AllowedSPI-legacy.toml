@@ -16,9 +16,7 @@ symbols = [
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",
     "SecTaskCreateWithAuditToken",
-    "_dyld_get_image_uuid",
     "_dyld_get_shared_cache_uuid",
-    "dyld_image_header_containing_address",
     "dyld_shared_cache_file_path",
 ]
 

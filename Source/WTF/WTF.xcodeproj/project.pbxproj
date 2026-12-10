@@ -126,6 +126,7 @@
 		4628C0952E9D026A00462A50 /* AbstractCanMakeCheckedPtr.h in Headers */ = {isa = PBXBuildFile; fileRef = 4628C0942E9D026A00462A50 /* AbstractCanMakeCheckedPtr.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4C7D2A1E2F00000000DA0002 /* DarwinExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 4C7D2A1E2F00000000DA0001 /* DarwinExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46335BED2E778B1300860373 /* DispatchExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 46335BEC2E778B1300860373 /* DispatchExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		E1E5F14C051BE6CAA407F439 /* MachOExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 10C7A6B8408D47C60F6E55FD /* MachOExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46335BEE2E778B1300860374 /* DispatchOSObject.h in Headers */ = {isa = PBXBuildFile; fileRef = 46335BED2E778B1300860374 /* DispatchOSObject.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46335BEF2E778B1300860375 /* NetworkOSObject.h in Headers */ = {isa = PBXBuildFile; fileRef = 46335BEE2E778B1300860375 /* NetworkOSObject.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		463CCFBC2B251D77009AB04E /* SingleThreadIntegralWrapper.h in Headers */ = {isa = PBXBuildFile; fileRef = 463CCFBB2B251D77009AB04E /* SingleThreadIntegralWrapper.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1413,6 +1414,7 @@
 		4628C0942E9D026A00462A50 /* AbstractCanMakeCheckedPtr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AbstractCanMakeCheckedPtr.h; sourceTree = "<group>"; };
 		4C7D2A1E2F00000000DA0001 /* DarwinExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DarwinExtras.h; sourceTree = "<group>"; };
 		46335BEC2E778B1300860373 /* DispatchExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DispatchExtras.h; sourceTree = "<group>"; };
+		10C7A6B8408D47C60F6E55FD /* MachOExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MachOExtras.h; sourceTree = "<group>"; };
 		46335BED2E778B1300860374 /* DispatchOSObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DispatchOSObject.h; sourceTree = "<group>"; };
 		46335BEE2E778B1300860375 /* NetworkOSObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NetworkOSObject.h; sourceTree = "<group>"; };
 		463CCFBB2B251D77009AB04E /* SingleThreadIntegralWrapper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SingleThreadIntegralWrapper.h; sourceTree = "<group>"; };
@@ -2291,6 +2293,7 @@
 				46335BED2E778B1300860374 /* DispatchOSObject.h */,
 				6311592428989A55006A9A12 /* LibraryPathDiagnostics.h */,
 				6311592528989A55006A9A12 /* LibraryPathDiagnostics.mm */,
+				10C7A6B8408D47C60F6E55FD /* MachOExtras.h */,
 				46335BEE2E778B1300860375 /* NetworkOSObject.h */,
 				53FC70CE23FB950C005B1990 /* OSLogPrintStream.h */,
 				53FC70CF23FB950C005B1990 /* OSLogPrintStream.mm */,
@@ -3809,6 +3812,7 @@
 				DD3DC8EA27A4BF8E007E5B61 /* LoggingHashSet.h in Headers */,
 				DD3DC88827A4BF8E007E5B61 /* LoggingHashTraits.h in Headers */,
 				DD3DC91727A4BF8E007E5B61 /* LogInitialization.h in Headers */,
+				E1E5F14C051BE6CAA407F439 /* MachOExtras.h in Headers */,
 				DD3DC89227A4BF8E007E5B61 /* MachSendRight.h in Headers */,
 				E3BFBA792E05EE9F00A38E4F /* MachSendRightAnnotated.h in Headers */,
 				DDF306E027C08654006A526F /* MachVMSPI.h in Headers */,
