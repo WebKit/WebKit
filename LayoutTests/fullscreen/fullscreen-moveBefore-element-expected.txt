@@ -1,0 +1,3 @@
+
+PASS moveBefore() preserves fullscreen when the fullscreen element itself moves
+

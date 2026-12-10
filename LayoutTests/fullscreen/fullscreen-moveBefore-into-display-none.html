@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves fullscreen when the fullscreen element moves into a display:none parent and back</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+html, body { margin: 0; }
+#target { width: 100px; height: 100px; background: green; }
+#hiddenParent { display: none; }
+</style>
+<div id="oldParent"><div id="target"></div></div>
+<div id="hiddenParent"></div>
+<script>
+promise_test(async t => {
+    const target = document.getElementById("target");
+    const oldParent = document.getElementById("oldParent");
+    const hiddenParent = document.getElementById("hiddenParent");
+
+    t.add_cleanup(async () => {
+        if (document.fullscreenElement)
+            await document.exitFullscreen();
+    });
+
+    let request;
+    internals.withUserGesture(() => { request = target.requestFullscreen(); });
+    await request;
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    assert_equals(document.fullscreenElement, target, "fullscreenElement before the move");
+
+    hiddenParent.moveBefore(target, null);
+
+    assert_equals(target.parentElement, hiddenParent, "moved into the display:none parent");
+    assert_equals(document.fullscreenElement, target, "still the fullscreen element with no box");
+    assert_true(target.matches(":fullscreen"), ":fullscreen still matches with no box");
+
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    const hiddenRect = target.getBoundingClientRect();
+    assert_equals(hiddenRect.width, 0, "no box while inside a display:none parent");
+    assert_equals(hiddenRect.height, 0, "no box while inside a display:none parent");
+
+    oldParent.moveBefore(target, null);
+
+    assert_equals(target.parentElement, oldParent, "moved back out to a rendered parent");
+    assert_equals(document.fullscreenElement, target, "still the fullscreen element after moving back");
+
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    const restoredRect = target.getBoundingClientRect();
+    assert_equals(restoredRect.width, window.innerWidth, "renders fullscreen again horizontally");
+    assert_equals(restoredRect.height, window.innerHeight, "renders fullscreen again vertically");
+
+    const change = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+    await document.exitFullscreen();
+    await change;
+
+    assert_equals(document.fullscreenElement, null, "fullscreenElement after exiting");
+    assert_equals(target.getBoundingClientRect().width, 100, "back to its authored width after exiting");
+});
+</script>

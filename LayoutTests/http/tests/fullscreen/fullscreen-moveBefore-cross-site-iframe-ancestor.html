@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves fullscreen when a cross-site iframe ancestor of the fullscreen element moves</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+html, body { margin: 0; }
+#newParent { margin-top: 200px; }
+</style>
+<div id="oldParent"></div>
+<div id="newParent"></div>
+<script>
+function nextMessage(type)
+{
+    return new Promise(resolve => {
+        window.addEventListener("message", function listener(event) {
+            if (event.data?.type !== type)
+                return;
+            window.removeEventListener("message", listener);
+            resolve(event.data);
+        });
+    });
+}
+
+promise_test(async t => {
+    const oldParent = document.getElementById("oldParent");
+    const newParent = document.getElementById("newParent");
+
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("allowfullscreen", "");
+    iframe.src = "http://localhost:8000/fullscreen/resources/fullscreen-moveBefore-child.html";
+
+    const ready = nextMessage("ready");
+    oldParent.appendChild(iframe);
+    await ready;
+
+    t.add_cleanup(async () => {
+        if (document.fullscreenElement)
+            await document.exitFullscreen();
+        iframe.remove();
+    });
+
+    const entered = nextMessage("entered");
+    iframe.contentWindow.postMessage({ type: "enter" }, "*");
+    const enteredState = await entered;
+
+    assert_equals(enteredState.fullscreenId, "target", "child document is fullscreen before the move");
+    assert_equals(document.fullscreenElement, iframe, "iframe is this document's fullscreen element before the move");
+
+    const marked = nextMessage("marked");
+    iframe.contentWindow.postMessage({ type: "mark", value: "survived" }, "*");
+    await marked;
+
+    newParent.moveBefore(iframe, null);
+
+    assert_equals(iframe.parentElement, newParent, "the move happened");
+
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    const report = nextMessage("report");
+    iframe.contentWindow.postMessage({ type: "report" }, "*");
+    const state = await report;
+
+    assert_equals(state.marker, "survived", "the move did not reload the iframe's document");
+    assert_equals(state.fullscreenId, "target", "child document is still fullscreen after the move");
+    assert_true(state.matchesFullscreenPseudo, "child's :fullscreen still matches after the move");
+    assert_true(state.filledViewport, "child's fullscreen element still fills its viewport after the move");
+    assert_equals(document.fullscreenElement, iframe, "iframe is still this document's fullscreen element after the move");
+
+    const exited = nextMessage("exited");
+    iframe.contentWindow.postMessage({ type: "exit" }, "*");
+    const exitState = await exited;
+
+    assert_equals(exitState.fullscreenId, null, "child document exited fullscreen");
+    assert_equals(exitState.width, 50, "child's element is back to its authored width");
+    assert_equals(document.fullscreenElement, null, "this document exited fullscreen");
+});
+</script>

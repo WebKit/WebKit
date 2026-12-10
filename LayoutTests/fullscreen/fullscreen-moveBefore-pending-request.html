@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves a pending fullscreen request when the element moves before it resolves</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+html, body { margin: 0; }
+#target { width: 100px; height: 100px; background: green; }
+</style>
+<div id="oldParent"><div id="target"></div></div>
+<div id="newParent"></div>
+<script>
+promise_test(async t => {
+    const target = document.getElementById("target");
+    const newParent = document.getElementById("newParent");
+
+    t.add_cleanup(async () => {
+        if (document.fullscreenElement)
+            await document.exitFullscreen();
+    });
+
+    let request;
+    internals.withUserGesture(() => { request = target.requestFullscreen(); });
+
+    assert_equals(document.fullscreenElement, null, "the request has not resolved yet");
+
+    newParent.moveBefore(target, null);
+    assert_equals(target.parentElement, newParent, "moved while the request was still pending");
+
+    await request;
+
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    assert_equals(document.fullscreenElement, target, "the pending request completed on the moved element");
+    assert_equals(target.parentElement, newParent, "still in its new parent");
+    assert_true(target.matches(":fullscreen"), ":fullscreen matches");
+
+    const rect = target.getBoundingClientRect();
+    assert_equals(rect.width, window.innerWidth, "fills the viewport horizontally");
+    assert_equals(rect.height, window.innerHeight, "fills the viewport vertically");
+
+    const change = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+    await document.exitFullscreen();
+    await change;
+
+    assert_equals(document.fullscreenElement, null, "fullscreenElement after exiting");
+});
+</script>

@@ -354,6 +354,15 @@ fast/images/apng-acTL-zero-frame-count.html [ Skip ]
 fullscreen [ Skip ]
 http/tests/fullscreen [ Skip ]
 imported/w3c/web-platform-tests/fullscreen [ Skip ]
+
+# These exercise fullscreen state preservation across moveBefore() rather than the fullscreen UI, and pass on iOS.
+fullscreen/fullscreen-moveBefore-element.html [ Pass ]
+fullscreen/fullscreen-moveBefore-ancestor.html [ Pass ]
+fullscreen/fullscreen-moveBefore-nested-iframe-ancestor.html [ Pass ]
+fullscreen/fullscreen-moveBefore-pending-request.html [ Pass ]
+fullscreen/fullscreen-moveBefore-into-display-none.html [ Pass ]
+http/tests/fullscreen/fullscreen-moveBefore-cross-site-iframe-ancestor.html [ Pass ]
+
 compositing/no-compositing-when-full-screen-is-present.html [ Skip ]
 http/tests/site-isolation/viewer-mode-fullscreens-owner-iframe.html [ Skip ]
 webkit.org/b/200308 fast/events/touch/ios/content-observation/non-visible-content-change-in-fullscreen-mode.html [ Skip ]

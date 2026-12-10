@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves fullscreen when an ancestor of the fullscreen element moves</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+html, body { margin: 0; }
+#wrapper { padding: 10px; }
+#target { width: 100px; height: 100px; background: green; }
+</style>
+<div id="oldParent"><div id="wrapper"><div id="target"></div></div></div>
+<div id="newParent"></div>
+<script>
+promise_test(async t => {
+    const target = document.getElementById("target");
+    const wrapper = document.getElementById("wrapper");
+    const oldParent = document.getElementById("oldParent");
+    const newParent = document.getElementById("newParent");
+
+    t.add_cleanup(async () => {
+        if (document.fullscreenElement)
+            await document.exitFullscreen();
+    });
+
+    let request;
+    internals.withUserGesture(() => { request = target.requestFullscreen(); });
+    await request;
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    assert_equals(document.fullscreenElement, target, "fullscreenElement before the move");
+    assert_equals(wrapper.parentElement, oldParent, "wrapper's parent before the move");
+
+    newParent.moveBefore(wrapper, null);
+
+    assert_equals(wrapper.parentElement, newParent, "the move happened");
+    assert_equals(target.parentElement, wrapper, "target rode along inside the moved wrapper");
+    assert_equals(document.fullscreenElement, target, "fullscreenElement after the move");
+    assert_true(target.matches(":fullscreen"), ":fullscreen matches after the move");
+
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    const rect = target.getBoundingClientRect();
+    assert_equals(rect.width, window.innerWidth, "still fills the viewport horizontally after the move");
+    assert_equals(rect.height, window.innerHeight, "still fills the viewport vertically after the move");
+
+    const change = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+    await document.exitFullscreen();
+    await change;
+
+    assert_equals(document.fullscreenElement, null, "fullscreenElement after exiting");
+    assert_equals(target.parentElement, wrapper, "still inside the wrapper after exiting");
+    assert_equals(target.getBoundingClientRect().width, 100, "back to its authored width after exiting");
+});
+</script>

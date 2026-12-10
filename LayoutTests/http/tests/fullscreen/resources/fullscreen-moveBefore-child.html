@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<style>
+html, body { margin: 0; }
+#target { width: 50px; height: 50px; background: green; }
+</style>
+<div id="target"></div>
+<script>
+const target = document.getElementById("target");
+
+function state(type)
+{
+    const rect = target.getBoundingClientRect();
+    return {
+        type,
+        marker: window.marker ?? null,
+        fullscreenId: document.fullscreenElement ? document.fullscreenElement.id : null,
+        matchesFullscreenPseudo: target.matches(":fullscreen"),
+        filledViewport: rect.width === window.innerWidth && rect.height === window.innerHeight,
+        width: rect.width,
+    };
+}
+
+addEventListener("message", async event => {
+    switch (event.data?.type) {
+    case "enter": {
+        let request;
+        internals.withUserGesture(() => { request = target.requestFullscreen(); });
+        await request;
+        if (window.testRunner)
+            await testRunner.updatePresentation();
+        parent.postMessage(state("entered"), "*");
+        break;
+    }
+    case "mark":
+        window.marker = event.data.value;
+        parent.postMessage(state("marked"), "*");
+        break;
+    case "report":
+        parent.postMessage(state("report"), "*");
+        break;
+    case "exit": {
+        const change = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+        await document.exitFullscreen();
+        await change;
+        if (window.testRunner)
+            await testRunner.updatePresentation();
+        parent.postMessage(state("exited"), "*");
+        break;
+    }
+    }
+});
+
+addEventListener("load", () => parent.postMessage(state("ready"), "*"));
+</script>

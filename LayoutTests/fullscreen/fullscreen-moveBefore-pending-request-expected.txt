@@ -1,0 +1,3 @@
+
+PASS moveBefore() preserves a pending fullscreen request when the element moves before it resolves
+
