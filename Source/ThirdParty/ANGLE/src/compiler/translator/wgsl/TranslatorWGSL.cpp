@@ -867,9 +867,11 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpSaturate:
             return {"saturate"};
         case TOperator::EOpMix:
-            if (!argType1->isScalar() && argType2 && argType2->getBasicType() == EbtBool)
+            // mix(x, y, a) with a bool or a bvec a selects the components of y where a is true and
+            // those of x where it is false (GLSL ES 3.00 section 8.3), as select(x, y, a) does.
+            if (argType2->getBasicType() == EbtBool)
             {
-                return {"TODO_Operator"};
+                return {"select"};
             }
             return {"mix"};
         case TOperator::EOpStep:

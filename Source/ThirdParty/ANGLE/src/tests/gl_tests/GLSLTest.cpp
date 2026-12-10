@@ -30268,6 +30268,20 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test that mix(x, y, a) with a bool or a bvec a selects the components of y where a is true and
+// those of x where it is false.
+TEST_P(GLSLBuiltInTest_ES3, MixWithBoolSelector)
+{
+    testESSL3Statements(R"(
+    bool t = ione == 1;
+    bool f = ione == 0;
+    ok = ok && mix(1.0 * one, 2.0, t) == 2.0 && mix(1.0 * one, 2.0, f) == 1.0;
+    ok = ok && mix(vec2(1, 2) * one, vec2(3, 4), bvec2(t, f)) == vec2(3, 2);
+    ok = ok && mix(vec3(1, 2, 3) * one, vec3(4, 5, 6), bvec3(f, t, f)) == vec3(1, 5, 3);
+    ok = ok && mix(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8), bvec4(t, f, f, t)) == vec4(5, 2, 3, 8);
+    ok = ok && mix(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8), bvec4(f)) == vec4(1, 2, 3, 4);)");
+}
+
 // Test that inverse() inverts mat2, mat3 and mat4.
 TEST_P(GLSLBuiltInTest_ES3, Inverse)
 {

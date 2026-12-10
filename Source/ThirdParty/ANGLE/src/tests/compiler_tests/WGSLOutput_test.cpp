@@ -1406,6 +1406,34 @@ fn ANGLE_inverse_2(x : mat4x4<f32>) -> mat4x4<f32> {
         << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that mix() with a bool or bvec selector is select(), whose arguments are in the same order.
+TEST_F(WGSLOutputTest, MixWithBoolSelector)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+        uniform vec3 v;
+        uniform bool b;
+        uniform bvec3 bv;
+
+        out vec4 color;
+
+        void main()
+        {
+            float a = mix(f, 2.0, b);
+            vec3 c = mix(v, vec3(1.0), bv);
+            color = vec4(a, c);
+        })";
+    const std::string &mainString =
+        R"(  var _ua : f32 = (select((ANGLE_defaultUniformBlock)._uf, 2.0f, bool((ANGLE_defaultUniformBlock)._ub)));
+  var _uc : vec3<f32> = (select((ANGLE_defaultUniformBlock)._uv, vec3<f32>(1.0f, 1.0f, 1.0f), (vec3<u32>(0u) != (ANGLE_defaultUniformBlock)._ubv)));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =
