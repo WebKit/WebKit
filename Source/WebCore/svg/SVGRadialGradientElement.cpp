@@ -55,7 +55,7 @@ inline SVGRadialGradientElement::SVGRadialGradientElement(const QualifiedName& t
         didRegistration = true;
         PropertyRegistry::registerProperty<SVGNames::cxAttr, &SVGRadialGradientElement::m_cx>(SVGLengthMode::Width);
         PropertyRegistry::registerProperty<SVGNames::cyAttr, &SVGRadialGradientElement::m_cy>(SVGLengthMode::Height);
-        PropertyRegistry::registerProperty<SVGNames::rAttr, &SVGRadialGradientElement::m_r>(SVGLengthMode::Other);
+        PropertyRegistry::registerProperty<SVGNames::rAttr, &SVGRadialGradientElement::m_r>(SVGLengthMode::Other, SVGLengthNegativeValuesMode::Forbid, "50%"_s);
         PropertyRegistry::registerProperty<SVGNames::fxAttr, &SVGRadialGradientElement::m_fx>(SVGLengthMode::Width);
         PropertyRegistry::registerProperty<SVGNames::fyAttr, &SVGRadialGradientElement::m_fy>(SVGLengthMode::Height);
         PropertyRegistry::registerProperty<SVGNames::frAttr, &SVGRadialGradientElement::m_fr>(SVGLengthMode::Other, SVGLengthNegativeValuesMode::Forbid, "0%"_s);
@@ -79,7 +79,7 @@ void SVGRadialGradientElement::attributeChanged(const QualifiedName& name, const
         protect(m_cy)->setBaseValInternal(SVGLengthValue::construct(SVGLengthMode::Height, newValue, parseError, SVGLengthNegativeValuesMode::Allow, "50%"_s));
         break;
     case AttributeNames::rAttr:
-        protect(m_r)->setBaseValInternal(SVGLengthValue::construct(SVGLengthMode::Other, newValue, parseError, SVGLengthNegativeValuesMode::Allow, "50%"_s));
+        protect(m_r)->setBaseValInternal(SVGLengthValue::construct(SVGLengthMode::Other, newValue, parseError, SVGLengthNegativeValuesMode::Forbid, "50%"_s));
         break;
     case AttributeNames::fxAttr:
         protect(m_fx)->setBaseValInternal(SVGLengthValue::construct(SVGLengthMode::Width, newValue, parseError, SVGLengthNegativeValuesMode::Allow, "50%"_s));
@@ -123,22 +123,22 @@ static void setGradientAttributes(SVGGradientElement& element, RadialGradientAtt
     if (isRadial) {
         SVGRadialGradientElement& radial = downcast<SVGRadialGradientElement>(element);
 
-        if (!attributes.hasCx() && element.hasAttribute(SVGNames::cxAttr))
+        if (!attributes.hasCx() && element.hasParsableAttribute(SVGNames::cxAttr))
             attributes.setCx(radial.cx());
 
-        if (!attributes.hasCy() && element.hasAttribute(SVGNames::cyAttr))
+        if (!attributes.hasCy() && element.hasParsableAttribute(SVGNames::cyAttr))
             attributes.setCy(radial.cy());
 
-        if (!attributes.hasR() && element.hasAttribute(SVGNames::rAttr))
+        if (!attributes.hasR() && element.hasParsableAttribute(SVGNames::rAttr))
             attributes.setR(radial.r());
 
-        if (!attributes.hasFx() && element.hasAttribute(SVGNames::fxAttr))
+        if (!attributes.hasFx() && element.hasParsableAttribute(SVGNames::fxAttr))
             attributes.setFx(radial.fx());
 
-        if (!attributes.hasFy() && element.hasAttribute(SVGNames::fyAttr))
+        if (!attributes.hasFy() && element.hasParsableAttribute(SVGNames::fyAttr))
             attributes.setFy(radial.fy());
 
-        if (!attributes.hasFr() && element.hasAttribute(SVGNames::frAttr))
+        if (!attributes.hasFr() && element.hasParsableAttribute(SVGNames::frAttr))
             attributes.setFr(radial.fr());
     }
 }

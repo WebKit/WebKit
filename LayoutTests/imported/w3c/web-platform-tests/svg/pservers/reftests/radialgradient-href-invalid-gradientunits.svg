@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200">
+  <title>radialGradient: an invalid gradientUnits on the referencing gradient does not hide the template's gradientUnits</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PaintServerTemplates"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute"/>
+  <html:link rel="help" href="https://github.com/w3c/svgwg/issues/1228"/>
+  <html:link rel="match" href="radialgradient-userspaceonuse-ref.svg"/>
+  <rect width="200" height="200" fill="red"/>
+  <radialGradient id="a" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="50">
+    <stop offset="0" stop-color="gold"/>
+    <stop offset="1" stop-color="navy"/>
+  </radialGradient>
+  <radialGradient id="g" href="#a" gradientUnits="bogus"/>
+  <rect width="200" height="200" fill="url(#g)"/>
+</svg>

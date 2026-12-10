@@ -630,14 +630,17 @@ void SVGElement::commitPropertyChange(SVGAnimatedPropertyBase& animatedProperty)
 
     // A change in a style property, e.g SVGRectElement::x should be serialized to
     // the attribute immediately. Otherwise it is okay to be lazy in this regard.
-    if (!propertyRegistry().isAnimatedStylePropertyAttribute(attributeName))
+    bool isOutOfRange = propertyRegistry().isAnimatedPropertyBaseValOutOfRange(*this, attributeName);
+    if (!propertyRegistry().isAnimatedStylePropertyAttribute(attributeName) && !isOutOfRange)
         propertyRegistry().setAnimatedPropertyDirty(*this, attributeName, animatedProperty);
     else {
+        animatedProperty.synchronize();
         setSynchronizedLazyAttribute(attributeName, AtomString { animatedProperty.baseValAsString() });
         // A value the attribute refuses in markup is reset as in markup. The attribute keeps what
         // the script wrote, so this must come after the line above.
         // https://w3c.github.io/svgwg/svg2-draft/types.html#InvalidValues
-        propertyRegistry().resetAnimatedPropertyBaseValIfOutOfRange(*this, attributeName);
+        if (isOutOfRange)
+            propertyRegistry().resetAnimatedPropertyBaseVal(*this, animatedProperty);
     }
 
     setAnimatedSVGAttributesAreDirty();
