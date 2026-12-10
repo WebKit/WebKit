@@ -216,6 +216,7 @@ public:
     // Repaint only if our old bounds and new bounds are different. The caller may pass in newBounds and newOutlineBox if they are known.
     bool repaintAfterLayoutIfNeeded(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, RequiresFullRepaint, const RepaintRects& oldRects, const RepaintRects& newRects);
 
+    void updateReferencedSVGResources();
     void repaintClientsOfReferencedSVGResources() const;
     void repaintRendererOrClientsOfReferencedSVGResources() const;
     void repaintOldAndNewPositionsForSVGRenderer() const;
@@ -504,7 +505,6 @@ private:
     bool shouldWillChangeCreateStackingContext() const;
     void issueRepaintForOutlineAuto(float outlineSize);
     
-    void updateReferencedSVGResources();
     void clearReferencedSVGResources();
 
     const Style::ComputedStyle* textSegmentPseudoStyle(PseudoElementType) const LIFETIME_BOUND;
