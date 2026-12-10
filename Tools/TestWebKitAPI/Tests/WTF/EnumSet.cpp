@@ -28,6 +28,7 @@
 #include "Helpers/Test.h"
 #include <wtf/EnumSet.h>
 #include <wtf/HashSet.h>
+#include <wtf/Vector.h>
 
 namespace TestWebKitAPI {
 
@@ -601,6 +602,92 @@ TEST(WTF_EnumSet, StorageSize)
         };
         EXPECT_EQ(sizeof(EnumSet<Enum>::StorageType), 8u);
     }
+}
+
+enum class WideEnumSetTestFlags : uint8_t {
+    A,
+    B = 63,
+    C = 64,
+    D = 129,
+    HighestEnumValue = D,
+};
+
+TEST(WTF_EnumSet, WideStorageSize)
+{
+    EXPECT_EQ(sizeof(EnumSet<WideEnumSetTestFlags>::StorageType), sizeof(WTF::BitSet<130>));
+}
+
+TEST(WTF_EnumSet, WideContains)
+{
+    using EnumSetType = EnumSet<WideEnumSetTestFlags>;
+    EnumSetType set;
+    EXPECT_TRUE(set.isEmpty());
+    EXPECT_FALSE(set);
+
+    set = { WideEnumSetTestFlags::B, WideEnumSetTestFlags::D };
+    EXPECT_FALSE(set.isEmpty());
+    EXPECT_FALSE(set.contains(WideEnumSetTestFlags::A));
+    EXPECT_TRUE(set.contains(WideEnumSetTestFlags::B));
+    EXPECT_FALSE(set.contains(WideEnumSetTestFlags::C));
+    EXPECT_TRUE(set.contains(WideEnumSetTestFlags::D));
+    EXPECT_EQ(set.size(), 2u);
+    EXPECT_FALSE(set.hasExactlyOneBitSet());
+    EXPECT_FALSE(set.toSingleValue());
+
+    set.remove(WideEnumSetTestFlags::B);
+    EXPECT_TRUE(set.hasExactlyOneBitSet());
+    EXPECT_EQ(set.toSingleValue(), WideEnumSetTestFlags::D);
+}
+
+TEST(WTF_EnumSet, WideOperators)
+{
+    using EnumSetType = EnumSet<WideEnumSetTestFlags>;
+    EnumSetType ab { WideEnumSetTestFlags::A, WideEnumSetTestFlags::B };
+    EnumSetType bcd { WideEnumSetTestFlags::B, WideEnumSetTestFlags::C, WideEnumSetTestFlags::D };
+
+    EXPECT_EQ(ab | bcd, (EnumSetType { WideEnumSetTestFlags::A, WideEnumSetTestFlags::B, WideEnumSetTestFlags::C, WideEnumSetTestFlags::D }));
+    EXPECT_EQ(ab & bcd, WideEnumSetTestFlags::B);
+    EXPECT_EQ(bcd - ab, (EnumSetType { WideEnumSetTestFlags::C, WideEnumSetTestFlags::D }));
+    EXPECT_EQ(ab ^ bcd, (EnumSetType { WideEnumSetTestFlags::A, WideEnumSetTestFlags::C, WideEnumSetTestFlags::D }));
+    EXPECT_TRUE(bcd.containsAny(ab));
+    EXPECT_FALSE(bcd.containsAll(ab));
+    EXPECT_TRUE((ab | bcd).containsAll(ab));
+    EXPECT_TRUE(EnumSetType { WideEnumSetTestFlags::C }.containsOnly(bcd));
+}
+
+TEST(WTF_EnumSet, WideIteration)
+{
+    EnumSet<WideEnumSetTestFlags> set { WideEnumSetTestFlags::D, WideEnumSetTestFlags::A, WideEnumSetTestFlags::C };
+    Vector<WideEnumSetTestFlags> values;
+    for (auto value : set)
+        values.append(value);
+    EXPECT_EQ(values, (Vector { WideEnumSetTestFlags::A, WideEnumSetTestFlags::C, WideEnumSetTestFlags::D }));
+}
+
+TEST(WTF_EnumSet, WideConstexpr)
+{
+    using EnumSetType = EnumSet<WideEnumSetTestFlags>;
+    static constexpr EnumSetType set = EnumSetType { WideEnumSetTestFlags::A } | EnumSetType { WideEnumSetTestFlags::D };
+    static_assert(set.contains(WideEnumSetTestFlags::D));
+    static_assert(!set.contains(WideEnumSetTestFlags::C));
+    static_assert(set.size() == 2);
+    EXPECT_TRUE(set.contains(WideEnumSetTestFlags::A));
+}
+
+TEST(WTF_EnumSet, SizeMatchesStorage)
+{
+    enum class OneByte : uint8_t { A, B = 7, HighestEnumValue = B };
+    enum class TwoBytes : uint8_t { A, B = 8, HighestEnumValue = B };
+    enum class Unbounded : uint8_t { A };
+    static_assert(sizeof(EnumSet<OneByte>) == 1);
+    static_assert(sizeof(EnumSet<TwoBytes>) == 2);
+    static_assert(sizeof(EnumSet<Unbounded>) == 8);
+    static_assert(sizeof(EnumSet<WideEnumSetTestFlags>) == sizeof(EnumSet<WideEnumSetTestFlags>::StorageType));
+
+    static constexpr auto set = EnumSet<TwoBytes>::fromRaw(0x101);
+    static_assert(set.contains(TwoBytes::A) && set.contains(TwoBytes::B) && set.size() == 2);
+    static_assert(set.toRaw() == 0x101);
+    EXPECT_EQ(EnumSet<TwoBytes> { TwoBytes::B }.toRaw(), 0x100u);
 }
 
 } // namespace TestWebKitAPI

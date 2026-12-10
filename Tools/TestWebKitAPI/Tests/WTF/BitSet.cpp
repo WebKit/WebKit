@@ -1517,6 +1517,106 @@ void testBitSetHash()
     ASSERT_EQ(temp2.hash(), temp1.hash());
 }
 
+template<typename WordType>
+void testBitSetNextPossiblyUnset()
+{
+    constexpr size_t wordSize = sizeof(WordType) * CHAR_BIT;
+    WTF::BitSet<size, WordType> bitSet;
+    EXPECT_EQ(bitSet.nextPossiblyUnset(0), 1u);
+    for (size_t i = 0; i < wordSize; ++i)
+        bitSet.set(i);
+    // A full word is skipped.
+    EXPECT_EQ(bitSet.nextPossiblyUnset(0), wordSize);
+    EXPECT_EQ(bitSet.nextPossiblyUnset(wordSize), wordSize + 1);
+}
+
+template<typename WordType>
+constexpr bool testBitSetConstexprStorage()
+{
+    WTF::BitSet<smallSize, WordType> bitSet;
+    bitSet.storage()[0] = 0b101;
+    if (!bitSet.get(0) || bitSet.get(1) || !bitSet.get(2))
+        return false;
+    bitSet.set(1);
+    return bitSet.storage()[0] == 0b111 && bitSet.count() == 3 && bitSet.findBit(1, true) == 1;
+}
+
+TEST(WTF_BitSet, Size_uint8_t) { testBitSetSize<uint8_t>(); }
+TEST(WTF_BitSet, ConstructedEmpty_uint8_t) { testBitSetConstructedEmpty<uint8_t>(); }
+TEST(WTF_BitSet, SetGet_uint8_t) { testBitSetSetGet<uint8_t>(); }
+TEST(WTF_BitSet, TestAndSet_uint8_t) { testBitSetTestAndSet<uint8_t>(); }
+TEST(WTF_BitSet, TestAndClear_uint8_t) { testBitSetTestAndClear<uint8_t>(); }
+TEST(WTF_BitSet, ConcurrentTestAndSet_uint8_t) { testBitSetConcurrentTestAndSet<uint8_t>(); }
+TEST(WTF_BitSet, ConcurrentTestAndClear_uint8_t) { testBitSetConcurrentTestAndClear<uint8_t>(); }
+TEST(WTF_BitSet, Clear_uint8_t) { testBitSetClear<uint8_t>(); }
+TEST(WTF_BitSet, ClearAll_uint8_t) { testBitSetClearAll<uint8_t>(); }
+TEST(WTF_BitSet, Invert_uint8_t) { testBitSetInvert<uint8_t>(); }
+TEST(WTF_BitSet, FindRunOfZeros_uint8_t) { testBitSetFindRunOfZeros<uint8_t>(); }
+TEST(WTF_BitSet, Count_uint8_t) { testBitSetCount<uint8_t>(); }
+TEST(WTF_BitSet, CountAfterSetAll_uint8_t) { testBitSetCountAfterSetAll<uint8_t>(); }
+TEST(WTF_BitSet, IsEmpty_uint8_t) { testBitSetIsEmpty<uint8_t>(); }
+TEST(WTF_BitSet, IsFull_uint8_t) { testBitSetIsFull<uint8_t>(); }
+TEST(WTF_BitSet, Merge_uint8_t) { testBitSetMerge<uint8_t>(); }
+TEST(WTF_BitSet, Filter_uint8_t) { testBitSetFilter<uint8_t>(); }
+TEST(WTF_BitSet, Exclude_uint8_t) { testBitSetExclude<uint8_t>(); }
+TEST(WTF_BitSet, ConcurrentFilter_uint8_t) { testBitSetConcurrentFilter<uint8_t>(); }
+TEST(WTF_BitSet, Subsumes_uint8_t) { testBitSetSubsumes<uint8_t>(); }
+TEST(WTF_BitSet, ForEachSetBit_uint8_t) { testBitSetForEachSetBit<uint8_t>(); }
+TEST(WTF_BitSet, ForEachSetBitWithStartIndex_uint8_t) { testBitSetForEachSetBitWithStartIndex<uint8_t>(); }
+TEST(WTF_BitSet, FindBit_uint8_t) { testBitSetFindBit<uint8_t>(); }
+TEST(WTF_BitSet, Iteration_uint8_t) { testBitSetIteration<uint8_t>(); }
+TEST(WTF_BitSet, MergeAndClear_uint8_t) { testBitSetMergeAndClear<uint8_t>(); }
+TEST(WTF_BitSet, SetAndClear_uint8_t) { testBitSetSetAndClear<uint8_t>(); }
+TEST(WTF_BitSet, SetEachNthBit_uint8_t) { testBitSetSetEachNthBit<uint8_t>(); }
+TEST(WTF_BitSet, ClearEachNthBit_uint8_t) { testBitSetClearEachNthBit<uint8_t>(); }
+TEST(WTF_BitSet, OperatorEqualAccess_uint8_t) { testBitSetOperatorEqual<uint8_t>(); }
+TEST(WTF_BitSet, OperatorNotEqualAccess_uint8_t) { testBitSetOperatorNotEqual<uint8_t>(); }
+TEST(WTF_BitSet, OperatorAssignment_uint8_t) { testBitSetOperatorAssignment<uint8_t>(); }
+TEST(WTF_BitSet, OperatorBitOrAssignment_uint8_t) { testBitSetOperatorBitOrAssignment<uint8_t>(); }
+TEST(WTF_BitSet, OperatorBitAndAssignment_uint8_t) { testBitSetOperatorBitAndAssignment<uint8_t>(); }
+TEST(WTF_BitSet, OperatorBitXorAssignment_uint8_t) { testBitSetOperatorBitXorAssignment<uint8_t>(); }
+TEST(WTF_BitSet, Hash_uint8_t) { testBitSetHash<uint8_t>(); }
+TEST(WTF_BitSet, NextPossiblyUnset_uint8_t) { testBitSetNextPossiblyUnset<uint8_t>(); }
+static_assert(testBitSetConstexprStorage<uint8_t>());
+
+TEST(WTF_BitSet, Size_uint16_t) { testBitSetSize<uint16_t>(); }
+TEST(WTF_BitSet, ConstructedEmpty_uint16_t) { testBitSetConstructedEmpty<uint16_t>(); }
+TEST(WTF_BitSet, SetGet_uint16_t) { testBitSetSetGet<uint16_t>(); }
+TEST(WTF_BitSet, TestAndSet_uint16_t) { testBitSetTestAndSet<uint16_t>(); }
+TEST(WTF_BitSet, TestAndClear_uint16_t) { testBitSetTestAndClear<uint16_t>(); }
+TEST(WTF_BitSet, ConcurrentTestAndSet_uint16_t) { testBitSetConcurrentTestAndSet<uint16_t>(); }
+TEST(WTF_BitSet, ConcurrentTestAndClear_uint16_t) { testBitSetConcurrentTestAndClear<uint16_t>(); }
+TEST(WTF_BitSet, Clear_uint16_t) { testBitSetClear<uint16_t>(); }
+TEST(WTF_BitSet, ClearAll_uint16_t) { testBitSetClearAll<uint16_t>(); }
+TEST(WTF_BitSet, Invert_uint16_t) { testBitSetInvert<uint16_t>(); }
+TEST(WTF_BitSet, FindRunOfZeros_uint16_t) { testBitSetFindRunOfZeros<uint16_t>(); }
+TEST(WTF_BitSet, Count_uint16_t) { testBitSetCount<uint16_t>(); }
+TEST(WTF_BitSet, CountAfterSetAll_uint16_t) { testBitSetCountAfterSetAll<uint16_t>(); }
+TEST(WTF_BitSet, IsEmpty_uint16_t) { testBitSetIsEmpty<uint16_t>(); }
+TEST(WTF_BitSet, IsFull_uint16_t) { testBitSetIsFull<uint16_t>(); }
+TEST(WTF_BitSet, Merge_uint16_t) { testBitSetMerge<uint16_t>(); }
+TEST(WTF_BitSet, Filter_uint16_t) { testBitSetFilter<uint16_t>(); }
+TEST(WTF_BitSet, Exclude_uint16_t) { testBitSetExclude<uint16_t>(); }
+TEST(WTF_BitSet, ConcurrentFilter_uint16_t) { testBitSetConcurrentFilter<uint16_t>(); }
+TEST(WTF_BitSet, Subsumes_uint16_t) { testBitSetSubsumes<uint16_t>(); }
+TEST(WTF_BitSet, ForEachSetBit_uint16_t) { testBitSetForEachSetBit<uint16_t>(); }
+TEST(WTF_BitSet, ForEachSetBitWithStartIndex_uint16_t) { testBitSetForEachSetBitWithStartIndex<uint16_t>(); }
+TEST(WTF_BitSet, FindBit_uint16_t) { testBitSetFindBit<uint16_t>(); }
+TEST(WTF_BitSet, Iteration_uint16_t) { testBitSetIteration<uint16_t>(); }
+TEST(WTF_BitSet, MergeAndClear_uint16_t) { testBitSetMergeAndClear<uint16_t>(); }
+TEST(WTF_BitSet, SetAndClear_uint16_t) { testBitSetSetAndClear<uint16_t>(); }
+TEST(WTF_BitSet, SetEachNthBit_uint16_t) { testBitSetSetEachNthBit<uint16_t>(); }
+TEST(WTF_BitSet, ClearEachNthBit_uint16_t) { testBitSetClearEachNthBit<uint16_t>(); }
+TEST(WTF_BitSet, OperatorEqualAccess_uint16_t) { testBitSetOperatorEqual<uint16_t>(); }
+TEST(WTF_BitSet, OperatorNotEqualAccess_uint16_t) { testBitSetOperatorNotEqual<uint16_t>(); }
+TEST(WTF_BitSet, OperatorAssignment_uint16_t) { testBitSetOperatorAssignment<uint16_t>(); }
+TEST(WTF_BitSet, OperatorBitOrAssignment_uint16_t) { testBitSetOperatorBitOrAssignment<uint16_t>(); }
+TEST(WTF_BitSet, OperatorBitAndAssignment_uint16_t) { testBitSetOperatorBitAndAssignment<uint16_t>(); }
+TEST(WTF_BitSet, OperatorBitXorAssignment_uint16_t) { testBitSetOperatorBitXorAssignment<uint16_t>(); }
+TEST(WTF_BitSet, Hash_uint16_t) { testBitSetHash<uint16_t>(); }
+TEST(WTF_BitSet, NextPossiblyUnset_uint16_t) { testBitSetNextPossiblyUnset<uint16_t>(); }
+static_assert(testBitSetConstexprStorage<uint16_t>());
+
 TEST(WTF_BitSet, Size_uint32_t) { testBitSetSize<uint32_t>(); }
 TEST(WTF_BitSet, ConstructedEmpty_uint32_t) { testBitSetConstructedEmpty<uint32_t>(); }
 TEST(WTF_BitSet, SetGet_uint32_t) { testBitSetSetGet<uint32_t>(); }
@@ -1552,6 +1652,8 @@ TEST(WTF_BitSet, OperatorBitOrAssignment_uint32_t) { testBitSetOperatorBitOrAssi
 TEST(WTF_BitSet, OperatorBitAndAssignment_uint32_t) { testBitSetOperatorBitAndAssignment<uint32_t>(); }
 TEST(WTF_BitSet, OperatorBitXorAssignment_uint32_t) { testBitSetOperatorBitXorAssignment<uint32_t>(); }
 TEST(WTF_BitSet, Hash_uint32_t) { testBitSetHash<uint32_t>(); }
+TEST(WTF_BitSet, NextPossiblyUnset_uint32_t) { testBitSetNextPossiblyUnset<uint32_t>(); }
+static_assert(testBitSetConstexprStorage<uint32_t>());
 
 #if CPU(REGISTER64)
 
@@ -1590,6 +1692,8 @@ TEST(WTF_BitSet, OperatorBitOrAssignment_uint64_t) { testBitSetOperatorBitOrAssi
 TEST(WTF_BitSet, OperatorBitAndAssignment_uint64_t) { testBitSetOperatorBitAndAssignment<uint64_t>(); }
 TEST(WTF_BitSet, OperatorBitXorAssignment_uint64_t) { testBitSetOperatorBitXorAssignment<uint64_t>(); }
 TEST(WTF_BitSet, Hash_uint64_t) { testBitSetHash<uint64_t>(); }
+TEST(WTF_BitSet, NextPossiblyUnset_uint64_t) { testBitSetNextPossiblyUnset<uint64_t>(); }
+static_assert(testBitSetConstexprStorage<uint64_t>());
 
 #endif // CPU(REGISTER64)
 

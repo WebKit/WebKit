@@ -354,7 +354,7 @@ template<typename T>
 constexpr unsigned ctz(T value); // Clients will also need to #include MathExtras.h
 
 template<typename T>
-bool findBitInWord(T word, size_t& startOrResultIndex, size_t endIndex, bool value)
+constexpr bool findBitInWord(T word, size_t& startOrResultIndex, size_t endIndex, bool value)
 {
     static_assert(std::is_unsigned<T>::value, "Type used in findBitInWord must be unsigned");
 
