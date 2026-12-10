@@ -437,6 +437,27 @@ selectors = [
 ]
 requires = ["ENABLE_BLOCKING_OF_WEBCONTENT_FILE_WRITE"]
 
+# Used to show Office, iWork and RTF documents inline as web content by
+# converting them to HTML. There is no public API for this conversion;
+# rdar://192956280 requests that QLPreviewConverter become API.
+[[temporary-usage]]
+request = "rdar://192956280"
+cleanup = "rdar://192956366"
+classes = ["QLPreviewConverter"]
+selectors = [
+    { name = "finishConverting", class = "?" },
+    { name = "finishedAppendingData", class = "?" },
+    { name = "initWithConnection:delegate:response:options:", class = "?" },
+    { name = "previewFileName", class = "?" },
+    { name = "previewResponse", class = "?" },
+    { name = "previewUTI", class = "?" },
+    { name = "safeRequestForRequest:", class = "?" },
+]
+symbols = [
+    "QLPreviewGetSupportedMIMETypes",
+    "QLTypeCopyBestMimeTypeForFileNameAndMimeType",
+]
+
 [[not-web-essential]]
 # This is not really a permanent exception request; it's a bug to change
 # audit-spi to stop tracking WebPrivacy as SPI and instead treat it as a
@@ -1063,3 +1084,23 @@ request = "rdar://194648472"
 selectors = [
     { name = "__openXPC_and_CBApplicationDidBecomeActive__", class = "?" },
 ]
+
+# Used to show documents inline in WebKitLegacy (UIWebView). Modern WebKit does
+# not use these.
+[[not-web-essential]]
+request = "rdar://194668254"
+selectors = [
+    { name = "initWithData:name:uti:options:", class = "?" },
+    { name = "previewRequest", class = "?" },
+]
+symbols = [
+    "QLTypeCopyBestMimeTypeForURLAndMimeType",
+    "QLTypeCopyUTIForURLAndMimeType",
+]
+
+# Used for Apple-specific features (AR Quick Look, USDZ viewing and Visual Look
+# Up) that other browser engines do not implement. Other browsers can build
+# similar features with public QLPreviewController and VisionKit API.
+[[not-web-essential]]
+request = "rdar://194668393"
+classes = ["QLItem"]

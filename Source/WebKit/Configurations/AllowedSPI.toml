@@ -1293,3 +1293,14 @@ selectors = [
     { name = "_endpoint", class = "?" },
     { name = "_setEndpoint:", class = "?" },
 ]
+
+# Used for Apple-specific features (AR Quick Look, USDZ viewing and Visual Look
+# Up) that other browser engines do not implement. Other browsers can build
+# similar features with public QLPreviewController and VisionKit API.
+[[not-web-essential]]
+request = "rdar://194668393"
+selectors = [
+    { name = "initWithDataProvider:contentType:previewTitle:", class = "?" },
+    { name = "setPreviewItemProviderProgress:", class = "?" },
+    { name = "setUseLoadingTimeout:", class = "?" },
+]
