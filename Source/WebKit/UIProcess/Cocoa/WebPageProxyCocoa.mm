@@ -2095,10 +2095,11 @@ void WebPageProxy::setTextIndicatorFromFrame(FrameIdentifier frameID, RefPtr<Web
     if (!frame)
         return;
 
-    if (!textIndicator)
+    if (!textIndicator || !pageClient())
         return;
 
     setTextIndicator(WTF::move(textIndicator), lifetime);
+    m_textIndicatorIsFromWebProcess = true;
 }
 
 void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicator, WebCore::TextIndicatorLifetime lifetime)
@@ -2113,6 +2114,8 @@ void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicat
     m_textIndicatorFadeTimer.stop();
 
     m_textIndicator = textIndicator;
+    m_textIndicatorLifetime = lifetime;
+    m_textIndicatorIsFromWebProcess = false;
 
     CGRect frame = m_textIndicator->textBoundingRectInRootViewCoordinates();
     m_textIndicatorLayer = adoptNS([[WebTextIndicatorLayer alloc] initWithFrame:frame
@@ -2123,7 +2126,7 @@ void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicat
     if (m_textIndicator->presentationTransition() != WebCore::TextIndicatorPresentationTransition::None)
         [m_textIndicatorLayer present];
 
-    if ((TextIndicatorLifetime)lifetime == TextIndicatorLifetime::Temporary)
+    if ((TextIndicatorLifetime)lifetime == TextIndicatorLifetime::Temporary && !m_isTextIndicatorFadeSuspendedForTesting)
         m_textIndicatorFadeTimer.startOneShot(WebCore::timeBeforeFadeStarts);
 }
 
@@ -2147,6 +2150,16 @@ void WebPageProxy::updateTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndi
 
 void WebPageProxy::clearTextIndicator()
 {
+    clearTextIndicatorWithAnimation(WebCore::TextIndicatorDismissalAnimation::FadeOut);
+}
+
+// A web process sends a permanent text indicator only from FindIndicator and only while the find overlay shows.
+void WebPageProxy::clearFindIndicatorShownWithFindOverlay()
+{
+    if (!m_textIndicatorIsFromWebProcess || m_textIndicatorLifetime != TextIndicatorLifetime::Permanent)
+        return;
+
+    m_textIndicatorIsFromWebProcess = false;
     clearTextIndicatorWithAnimation(WebCore::TextIndicatorDismissalAnimation::FadeOut);
 }
 

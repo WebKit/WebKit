@@ -105,6 +105,9 @@ public:
 
 #if PLATFORM(MAC)
     void updateMatchRectsIfNeeded();
+    void frameGeometryChangedInAnotherProcess();
+    void hideFindIndicatorIfStale();
+    void mousePressWasNotHandledByPageOverlays(WebCore::LocalFrame&, const WebCore::PlatformMouseEvent&);
     void willCommitLayerTree(RemoteLayerTreeTransaction&, WebCore::LocalFrame& rootFrame);
 #endif
 
@@ -131,6 +134,7 @@ private:
     unsigned markMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);
     unsigned getMatchCount(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);
     NODELETE void updateMatchIndex(unsigned matchCount, OptionSet<FindOptions>);
+    bool findIndicatorIsStale(WebCore::LocalFrame& selectedFrame);
     void didScrollAffectingFindIndicatorPosition();
 
     RefPtr<WebCore::LocalFrame> frameWithSelection(WebCore::Page*);
@@ -162,6 +166,7 @@ private:
     };
 
     bool shouldSendMatchRects() const;
+    bool findOverlayIsActiveInUIProcess() const;
     void clearMatchRects();
     static Vector<MatchRectsFrameState> matchRectsFrameStates(WebCore::LocalFrame& rootFrame);
 #endif

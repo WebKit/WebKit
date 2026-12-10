@@ -9361,8 +9361,14 @@ void WebPageProxy::didDismissFindOverlayForMouseDown(IPC::Connection& connection
         return;
 
     // A stale press does not end the current find request.
-    if (auto& mouseEventQueue { internals().mouseEventQueue }; !mouseEventQueue.isEmpty() && mouseEventQueue.first()->type() == WebEventType::MouseDown && internals().findRequestState.didReplaceFindUISinceMouseDownWasSent)
+    if (auto& mouseEventQueue { internals().mouseEventQueue }; !mouseEventQueue.isEmpty() && mouseEventQueue.first()->type() == WebEventType::MouseDown && internals().findRequestState.didReplaceFindUISinceMouseDownWasSent) {
+#if PLATFORM(COCOA)
+        // Any find indicator that shows now belongs to the older find.
+        if (RefPtr drawingArea { m_drawingArea }; drawingArea && drawingArea->usesUIProcessFindOverlay())
+            clearFindIndicatorShownWithFindOverlay();
+#endif
         return;
+    }
 
     dismissFindRequest(FindDismissal::MouseDown, mainFrame->process().coreProcessIdentifier());
 }
@@ -9386,16 +9392,20 @@ void WebPageProxy::dismissFindRequest(FindDismissal dismissal, std::optional<Web
     findRequestState.currentRequestID = std::nullopt;
     findRequestState.isWaitingToSendFindSelection = false;
     findRequestState.shouldHideFindUIAfterSelection = false;
+#if PLATFORM(COCOA)
+    // The web process that showed the find indicator may be busy.
+    if (RefPtr drawingArea { m_drawingArea }; dismissal != FindDismissal::PageReset && drawingArea && drawingArea->usesUIProcessFindOverlay())
+        clearFindIndicatorShownWithFindOverlay();
+#endif
 
     switch (dismissal) {
     case FindDismissal::ClientRequest:
         hideFindOverlay();
         broadcastHideFindUI(std::nullopt);
         return;
+    case FindDismissal::MouseDown:
     case FindDismissal::SubframeProvisionalLoad:
         hideFindOverlay();
-        [[fallthrough]];
-    case FindDismissal::MouseDown:
         if (findRequestState.needsHideFindUIBroadcast && !findRequestState.deferredHideFindUIBroadcast)
             broadcastHideFindUI(processThatHidFindUI);
         return;

@@ -67,6 +67,7 @@ public:
 
     void setRootContentsLayerID(std::optional<WebCore::PlatformLayerIdentifier>, std::optional<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID);
     void reset();
+    bool hasRootContentsLayerID() const { return !!m_rootContentsLayerID; }
     void matchRectsDidChange(WebCore::FrameIdentifier rootFrameID);
 
     void show();
