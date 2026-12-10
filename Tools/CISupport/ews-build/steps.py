@@ -1569,7 +1569,37 @@ class UpdateWorkingDirectory(steps.ShellSequence, ShellMixin):
         defer.returnValue(rc)
 
 
-class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
+class MergeQueueFailureMixin(object):
+    CONFLICT_RE = re.compile(r'^CONFLICT \([^)]+\): Merge conflict in (.+)$', re.MULTILINE)
+    MAX_CONFLICTS_TO_LIST = 10
+
+    def conflicting_files(self):
+        files = list(dict.fromkeys(self.CONFLICT_RE.findall(self.log_observer.getStdout())))
+        if not files:
+            return ''
+        lines = [f'- `{file}`' for file in files[:self.MAX_CONFLICTS_TO_LIST]]
+        if len(files) > self.MAX_CONFLICTS_TO_LIST:
+            lines.append(f'- and {len(files) - self.MAX_CONFLICTS_TO_LIST} more')
+        return ' Conflicting files:\n' + '\n'.join(lines)
+
+    def unblock_instructions(self):
+        return f"remove the `{GitHub.BLOCKED_LABEL}` label and re-apply the `{self.getProperty('buildername', '').lower()}` label"
+
+    def _comment_and_finish_build(self, summary, comment, add_blocked_label):
+        build_url = f'{self.master.config.buildbotURL}#/builders/{self.build._builderid}/builds/{self.build.number}'
+        self.setProperty('build_finish_summary', summary)
+        self.setProperty('comment_text', f'{comment} Details: [Build #{self.getProperty("buildnumber", "")}]({build_url})')
+        self.haltOnFailure = False
+        self.build.addStepsAfterCurrentStep([LeaveComment(), BlockPullRequest(add_blocked_label=add_blocked_label)])
+
+    def block_pull_request(self, summary, comment):
+        self._comment_and_finish_build(summary, comment, add_blocked_label=True)
+
+    def remove_from_merge_queue(self, summary, comment):
+        self._comment_and_finish_build(summary, f"{comment} To retry, re-apply the `{self.getProperty('buildername', '').lower()}` label.", add_blocked_label=False)
+
+
+class CheckOutPullRequest(steps.ShellSequence, ShellMixin, MergeQueueFailureMixin):
     name = 'checkout-pull-request'
     description = ['checking-out-pull-request']
     descriptionDone = ['Checked out pull request']
@@ -1577,6 +1607,7 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
 
     def __init__(self, **kwargs):
         super().__init__(timeout=10 * 60, logEnviron=False, **kwargs)
+        self.cherry_pick_command = None
         self.verify_unlanded_commits_command = None
         self.summary = ''
 
@@ -1608,6 +1639,7 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
         skip_cherry_pick = 'git cherry-pick --abort'
         skip_if_already_landed = f'{{ {stopped_mid_cherry_pick} && {nothing_left_to_commit} && {skip_cherry_pick}; }}'
         cherry_pick_or_skip = f'{cherry_pick} || {skip_if_already_landed} || exit 1'
+        self.cherry_pick_command = self.shell_command(f'commits=$(git rev-list --reverse {pr_commits}) && for commit in $commits; do {cherry_pick_or_skip}; done')
         self.verify_unlanded_commits_command = self.shell_command(f'test "$(git rev-parse HEAD)" != "$(git rev-parse {quote(base_ref)})"')
 
         return [
@@ -1616,7 +1648,7 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
             ['git', 'remote', 'set-url', remote, f'{GITHUB_URL}{project}.git'],
             ['git', 'fetch', remote, pr_branch],
             ['git', 'checkout', '--progress', '-B', pr_branch],
-            self.shell_command(f'commits=$(git rev-list --reverse {pr_commits}) && for commit in $commits; do {cherry_pick_or_skip}; done'),
+            self.cherry_pick_command,
             self.verify_unlanded_commits_command,
         ]
 
@@ -1633,17 +1665,26 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
             GIT_USER=username,
             GIT_PASSWORD=access_token,
         )
+        self.log_observer = logobserver.BufferLogObserver()
+        self.addLogObserver('stdio', self.log_observer)
 
         rc = yield super().run()
+        pr_number = self.getProperty('github.number')
+        base = self.getProperty('github.base.ref', DEFAULT_BRANCH)
+        is_merge_queue = self.getProperty('buildername', '').lower() in QUEUES_WITH_PUSH_ACCESS
         if rc == FAILURE and self.last_command == self.verify_unlanded_commits_command:
-            pr_number = self.getProperty('github.number')
-            base = self.getProperty('github.base.ref', DEFAULT_BRANCH)
             self.summary = f'Changes in PR {pr_number} have already landed on {base}'
-            if self.getProperty('buildername', '').lower() in QUEUES_WITH_PUSH_ACCESS:
+            if is_merge_queue:
                 self.setProperty('build_finish_summary', self.summary)
                 self.setProperty('comment_text', f'Changes in PR #{pr_number} have already landed on {base}, blocking PR #{pr_number}. Update the pull request to contain only unlanded changes or close it.')
                 self.haltOnFailure = False
                 self.build.addStepsAfterCurrentStep([LeaveComment(), BlockPullRequest()])
+        elif rc == FAILURE and is_merge_queue:
+            if self.last_command == self.cherry_pick_command:
+                self.summary = f'Merge conflict with {base}'
+                self.block_pull_request(self.summary, f'PR #{pr_number} has merge conflicts with {base}, blocking PR #{pr_number}.{self.conflicting_files()}\n\nRebase the pull request onto {base}, then {self.unblock_instructions()}.')
+            else:
+                self.remove_from_merge_queue('Failed to check out pull request', f'Failed to check out PR #{pr_number}, removing it from the merge queue.')
         defer.returnValue(rc)
 
     def getResultSummary(self):
@@ -2067,11 +2108,13 @@ class ValidateChange(buildstep.BuildStep, AddToLogMixin, GitHubMixin):
         defer.returnValue(FAILURE)
 
     @defer.inlineCallbacks
-    def fail_build(self, reason):
+    def fail_build(self, reason, comment):
         yield self._addToLog('stdio', reason)
-        self.build.results = FAILURE
         self.descriptionDone = reason
-        self.build.buildFinished([reason], FAILURE)
+        self.setProperty('build_finish_summary', reason)
+        self.setProperty('comment_text', comment)
+        self.haltOnFailure = False
+        self.build.addStepsAfterCurrentStep([LeaveComment(), BlockPullRequest(add_blocked_label=False)])
         defer.returnValue(FAILURE)
 
     @defer.inlineCallbacks
@@ -2178,7 +2221,11 @@ class ValidateChange(buildstep.BuildStep, AddToLogMixin, GitHubMixin):
 
         draft = self._is_pr_draft(pr_json) if self.verifyNoDraftForMergeQueue else 0
         if draft == 1:
-            rc = yield self.fail_build("PR {} is a draft pull request".format(pr_number))
+            queue = self.getProperty('buildername', '').lower()
+            rc = yield self.fail_build(
+                f'PR {pr_number} is a draft pull request',
+                f'PR #{pr_number} is a draft, removing it from the merge queue. Mark the pull request as ready for review, then re-apply the `{queue}` label.',
+            )
             return defer.returnValue(rc)
 
         if -1 in (obsolete, pr_closed, blocked, draft):
@@ -2501,6 +2548,10 @@ class DetermineLabelOwner(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
 class BlockPullRequest(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
     name = 'block-pull-request'
 
+    def __init__(self, add_blocked_label=True, **kwargs):
+        self.add_blocked_label = add_blocked_label
+        super().__init__(**kwargs)
+
     @defer.inlineCallbacks
     def run(self):
         pr_number = self.getProperty('github.number', '')
@@ -2521,7 +2572,9 @@ class BlockPullRequest(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
                 repository_url = self.getProperty('repository', '')
                 rc = SUCCESS
                 did_remove_labels = yield self.remove_labels(pr_number, [GitHub.MERGE_QUEUE_LABEL, GitHub.UNSAFE_MERGE_QUEUE_LABEL, GitHub.REQUEST_MERGE_QUEUE_LABEL], repository_url=repository_url)
-                did_add_label = yield self.add_label(pr_number, GitHub.BLOCKED_LABEL, repository_url=repository_url)
+                did_add_label = True
+                if self.add_blocked_label:
+                    did_add_label = yield self.add_label(pr_number, GitHub.BLOCKED_LABEL, repository_url=repository_url)
                 if any((
                     not did_remove_labels,
                     not did_add_label,
@@ -2532,10 +2585,14 @@ class BlockPullRequest(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
         defer.returnValue(rc)
 
     def getResultSummary(self):
+        if self.results == SKIPPED:
+            return buildstep.BuildStep.getResultSummary(self)
+        if not self.add_blocked_label:
+            if self.results == SUCCESS:
+                return {'step': 'Removed merge-queue labels from pull request'}
+            return {'step': 'Failed to remove merge-queue labels from pull request'}
         if self.results == SUCCESS:
             return {'step': f"Added '{GitHub.BLOCKED_LABEL}' label to pull request"}
-        elif self.results == SKIPPED:
-            return buildstep.BuildStep.getResultSummary(self)
         return {'step': f"Failed to add '{GitHub.BLOCKED_LABEL}' label to pull request"}
 
     def doStepIf(self, step):
@@ -8819,7 +8876,7 @@ class ValidateCommitMessage(steps.ShellSequence, ShellMixin, AddToLogMixin):
         return super().getResultSummary()
 
 
-class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
+class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin, MergeQueueFailureMixin):
     name = 'canonicalize-commit'
     description = ['canonicalize-commit']
     descriptionDone = ['Canonicalize Commit']
@@ -8829,6 +8886,7 @@ class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
         super().__init__(logEnviron=False, timeout=300, **kwargs)
         self.rebase_enabled = rebase_enabled
         self.contributors = {}
+        self.rebase_command = None
         self.verify_commit_count_command = None
         self.summary = ''
 
@@ -8853,7 +8911,8 @@ class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
         if self.rebase_enabled:
             if head_ref:
                 commands += [['git', 'checkout', '--progress', head_ref]]
-            commands += [['git', 'pull', remote, base_ref, '--rebase']]
+            self.rebase_command = ['git', 'pull', remote, base_ref, '--rebase']
+            commands.append(self.rebase_command)
             self.verify_commit_count_command = self.shell_command(f'test "$(git rev-list --count FETCH_HEAD..HEAD)" -eq {self.getProperty("commit_count", 1)}')
             commands.append(self.verify_commit_count_command)
             if head_ref:
@@ -8887,18 +8946,25 @@ class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
 
         for command in commands:
             self.commands.append(util.ShellArg(command=command, logname='stdio', haltOnFailure=True))
+        self.log_observer = logobserver.BufferLogObserver()
+        self.addLogObserver('stdio', self.log_observer)
         rc = yield super().run()
 
         if rc == FAILURE:
             self.setProperty('build_summary', '')
 
+        pr_number = self.getProperty('github.number')
         if rc == FAILURE and self.verify_commit_count_command and self.last_command == self.verify_commit_count_command:
-            pr_number = self.getProperty('github.number')
             self.summary = f'Changes already landed on {base_ref}'
             self.setProperty('build_finish_summary', self.summary)
             self.setProperty('comment_text', f'Commits in PR #{pr_number} were dropped when rebasing onto {base_ref} because their changes have already landed, blocking PR #{pr_number}. Update the pull request to contain only unlanded changes, or close it.')
             self.haltOnFailure = False
             self.build.addStepsAfterCurrentStep([LeaveComment(), BlockPullRequest()])
+        elif rc == FAILURE and self.rebase_command and self.last_command == self.rebase_command:
+            self.summary = f'Merge conflict with {base_ref}'
+            self.block_pull_request(self.summary, f'PR #{pr_number} conflicts with changes that landed on {base_ref} while it was being tested, blocking PR #{pr_number}.{self.conflicting_files()}\n\nRebase the pull request onto {base_ref}, then {self.unblock_instructions()}.')
+        elif rc == FAILURE:
+            self.remove_from_merge_queue('Failed to canonicalize pull request', f'Failed to canonicalize PR #{pr_number}, removing it from the merge queue.')
         defer.returnValue(rc)
 
     def getResultSummary(self):
@@ -8912,7 +8978,7 @@ class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
         return super().getResultSummary()
 
 
-class PushPullRequestBranch(shell.ShellCommand, PushedCommitMixin):
+class PushPullRequestBranch(shell.ShellCommand, PushedCommitMixin, MergeQueueFailureMixin):
     name = 'push-pull-request-branch'
     haltOnFailure = True
     MAX_RETRY = 2
@@ -8952,6 +9018,13 @@ class PushPullRequestBranch(shell.ShellCommand, PushedCommitMixin):
                 WaitForDuration(duration=self.RETRY_DELAY),
                 PushPullRequestBranch(),
             ])
+        elif rc == FAILURE:
+            pr_number = self.getProperty('github.number')
+            self.block_pull_request(
+                'Failed to push to pull request branch',
+                f'Failed to push to {self.getProperty("github.head.repo.full_name")}:{head_ref}, blocking PR #{pr_number}. '
+                f'If the branch is on a fork, make sure "Allow edits by maintainers" is enabled on the pull request. To retry, {self.unblock_instructions()}.',
+            )
         return rc
 
     def getResultSummary(self):

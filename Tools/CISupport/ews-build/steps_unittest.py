@@ -8488,6 +8488,100 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_property('build_finish_summary', 'Changes in PR 1234 have already landed on main')
         self.assertEqual([step.name for step in steps_added], ['leave-comment', 'block-pull-request'])
 
+    def configure_failure(self, buildername, failing_command, stdout=''):
+        self.steps_added = []
+        self.setup_step(CheckOutPullRequest())
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.steps_added.extend(steps))
+        self.setProperty('buildername', buildername)
+        self.setProperty('buildnumber', '2345')
+        self.setProperty('github.number', '1234')
+        self.setProperty('github.head.repo.full_name', 'Contributor/WebKit')
+        self.setProperty('github.head.ref', 'eng/pull-request-branch')
+        self.setProperty('github.base.ref', 'main')
+        commands = [
+            ['git', 'config', 'credential.helper', '!echo_credentials() { sleep 1; echo "username=${GIT_USER}"; echo "password=${GIT_PASSWORD}"; }; echo_credentials'],
+            ['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'git remote add Contributor https://github.com/Contributor/WebKit.git || true'],
+            ['git', 'remote', 'set-url', 'Contributor', 'https://github.com/Contributor/WebKit.git'],
+            ['git', 'fetch', 'Contributor', 'eng/pull-request-branch'],
+            ['git', 'checkout', '--progress', '-B', 'eng/pull-request-branch'],
+            ['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/Contributor/eng/pull-request-branch) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+        ]
+        expected = [ExpectShell(workdir='wkdir', timeout=600, log_environ=False, env=self.ENV, command=command).exit(0) for command in commands[:failing_command]]
+        expected.append(ExpectShell(workdir='wkdir', timeout=600, log_environ=False, env=self.ENV, command=commands[failing_command]).log('stdio', stdout=stdout).exit(1))
+        self.expectRemoteCommands(*expected)
+
+    @defer.inlineCallbacks
+    def test_merge_conflict_merge_queue(self):
+        self.configure_failure('Merge-Queue', failing_command=5, stdout=(
+            'Auto-merging Source/WebCore/page/Page.cpp\n'
+            'CONFLICT (content): Merge conflict in Source/WebCore/page/Page.cpp\n'
+            'CONFLICT (add/add): Merge conflict in Tools/Scripts/new_script.py\n'
+            'error: could not apply 1234567... Change\n'
+            'CONFLICT (content): Merge conflict in Source/WebCore/page/Page.cpp\n'
+        ))
+        self.expect_outcome(result=FAILURE, state_string='Merge conflict with main')
+        self.expect_property('build_finish_summary', 'Merge conflict with main')
+        yield self.run_step()
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^PR #1234 has merge conflicts with main, blocking PR #1234\. Conflicting files:\n'
+            r'- `Source/WebCore/page/Page\.cpp`\n- `Tools/Scripts/new_script\.py`\n\n'
+            r'Rebase the pull request onto main, then remove the `merging-blocked` label and re-apply the `merge-queue` label\. '
+            r'Details: \[Build #2345\]\(http.*#/builders/\d+/builds/\d+\)$',
+        )
+        self.assertFalse(self.get_nth_step(0).haltOnFailure)
+        self.assertEqual([step.name for step in self.steps_added], ['leave-comment', 'block-pull-request'])
+        self.assertTrue(self.steps_added[1].add_blocked_label)
+
+    @defer.inlineCallbacks
+    def test_merge_conflict_many_files_unsafe_merge_queue(self):
+        self.configure_failure('Unsafe-Merge-Queue', failing_command=5, stdout=''.join(
+            f'CONFLICT (content): Merge conflict in file{i}.cpp\n' for i in range(12)
+        ))
+        self.expect_outcome(result=FAILURE, state_string='Merge conflict with main')
+        yield self.run_step()
+        self.assertIn(
+            ' Conflicting files:\n' + ''.join(f'- `file{i}.cpp`\n' for i in range(10)) + '- and 2 more\n\n'
+            'Rebase the pull request onto main, then remove the `merging-blocked` label and re-apply the `unsafe-merge-queue` label.',
+            self.getProperty('comment_text'),
+        )
+
+    @defer.inlineCallbacks
+    def test_merge_conflict_merge_queue_no_conflicting_files(self):
+        self.configure_failure('Merge-Queue', failing_command=5)
+        self.expect_outcome(result=FAILURE, state_string='Merge conflict with main')
+        yield self.run_step()
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^PR #1234 has merge conflicts with main, blocking PR #1234\.\n\nRebase the pull request onto main, ',
+        )
+        self.assertEqual([step.name for step in self.steps_added], ['leave-comment', 'block-pull-request'])
+
+    @defer.inlineCallbacks
+    def test_failure_merge_queue(self):
+        self.configure_failure('Merge-Queue', failing_command=3)
+        self.expect_outcome(result=FAILURE, state_string='Failed to checkout and rebase branch from PR 1234')
+        self.expect_property('build_finish_summary', 'Failed to check out pull request')
+        yield self.run_step()
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^Failed to check out PR #1234, removing it from the merge queue\. '
+            r'To retry, re-apply the `merge-queue` label\. '
+            r'Details: \[Build #2345\]\(http.*#/builders/\d+/builds/\d+\)$',
+        )
+        self.assertEqual([step.name for step in self.steps_added], ['leave-comment', 'block-pull-request'])
+        self.assertFalse(self.steps_added[1].add_blocked_label)
+
+    @defer.inlineCallbacks
+    def test_merge_conflict_ews(self):
+        self.configure_failure('macOS-Sequoia-Release-WK2-Tests-EWS', failing_command=5, stdout='CONFLICT (content): Merge conflict in Source/WebCore/page/Page.cpp\n')
+        self.expect_outcome(result=FAILURE, state_string='Failed to checkout and rebase branch from PR 1234')
+        self.expect_no_property('comment_text')
+        self.expect_no_property('build_finish_summary')
+        yield self.run_step()
+        self.assertTrue(self.get_nth_step(0).haltOnFailure)
+        self.assertEqual(self.steps_added, [])
+
     def test_skipped(self):
         self.setup_step(CheckOutPullRequest())
         self.expect_hidden(True)
@@ -12140,15 +12234,23 @@ class TestValidateChange(BuildStepMixinAdditions, unittest.TestCase):
         rc = self.run_step()
         return rc
 
+    @defer.inlineCallbacks
     def test_draft(self):
+        steps_added = []
         self.setup_step(ValidateChange(verifyNoDraftForMergeQueue=True))
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: steps_added.extend(steps))
         ValidateChange.get_pr_json = lambda x, pull_request, repository_url=None, retry=None: self.get_pr(pr_number=pull_request, draft=True)
+        self.setProperty('buildername', 'Merge-Queue')
         self.setProperty('github.number', '1234')
         self.setProperty('repository', 'https://github.com/WebKit/WebKit')
         self.setProperty('github.head.sha', '7496f8ecc4cc8011f19c8cc1bc7b18fe4a88ad5c')
         self.expect_outcome(result=FAILURE, state_string='PR 1234 is a draft pull request')
-        rc = self.run_step()
-        return rc
+        self.expect_property('build_finish_summary', 'PR 1234 is a draft pull request')
+        self.expect_property('comment_text', 'PR #1234 is a draft, removing it from the merge queue. Mark the pull request as ready for review, then re-apply the `merge-queue` label.')
+        yield self.run_step()
+        self.assertFalse(self.get_nth_step(0).haltOnFailure)
+        self.assertEqual([step.name for step in steps_added], ['leave-comment', 'block-pull-request'])
+        self.assertFalse(steps_added[1].add_blocked_label)
 
     def test_no_draft(self):
         self.setup_step(ValidateChange(verifyNoDraftForMergeQueue=True))
@@ -13161,9 +13263,9 @@ class TestBlockPullRequest(BuildStepMixinAdditions, unittest.TestCase):
     def tearDown(self):
         return self.tear_down_test_build_step()
 
-    def configure_step(self, pr_head_sha, pushed_head_sha=None):
+    def configure_step(self, pr_head_sha, pushed_head_sha=None, add_blocked_label=True):
         self.patch(BlockPullRequest, 'get_pr_json', lambda step, pr_number, repository_url=None, retry=0: {'number': int(pr_number), 'head': {'sha': pr_head_sha}})
-        self.setup_step(BlockPullRequest())
+        self.setup_step(BlockPullRequest(add_blocked_label=add_blocked_label))
         self.setProperty('github.number', '1234')
         self.setProperty('github.head.sha', self.ORIGINAL_SHA)
         if pushed_head_sha:
@@ -13190,6 +13292,19 @@ class TestBlockPullRequest(BuildStepMixinAdditions, unittest.TestCase):
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
             yield self.run_step()
         self.expect_blocked()
+
+    @defer.inlineCallbacks
+    def test_success_without_blocked_label(self):
+        self.configure_step(self.ORIGINAL_SHA, add_blocked_label=False)
+        self.setProperty('build_finish_summary', 'PR 1234 is a draft pull request')
+        self.expect_outcome(result=SUCCESS, state_string='Removed merge-queue labels from pull request')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertEqual(self.label_changes, [
+            ('remove', '1234', [GitHub.MERGE_QUEUE_LABEL, GitHub.UNSAFE_MERGE_QUEUE_LABEL, GitHub.REQUEST_MERGE_QUEUE_LABEL]),
+        ])
+        self.assertEqual(self.build.text, ['PR 1234 is a draft pull request'])
+        self.assertEqual(self.build.results, FAILURE)
 
     @defer.inlineCallbacks
     def test_skipped_pull_request_updated(self):
@@ -15609,8 +15724,13 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Canonicalized commits')
         return self.run_step()
 
+    @defer.inlineCallbacks
     def test_failure(self):
         self.setup_step(Canonicalize())
+        self.steps_added = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.steps_added.extend(steps))
+        self.setProperty('buildername', 'Merge-Queue')
+        self.setProperty('buildnumber', '2345')
         self.setProperty('github.number', '1234')
         self.setProperty('github.base.ref', 'main')
         self.setProperty('github.head.ref', 'eng/pull-request-branch')
@@ -15676,10 +15796,24 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
             ).exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to canonicalize commit')
-        return self.run_step()
+        self.expect_property('build_finish_summary', 'Failed to canonicalize pull request')
+        yield self.run_step()
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^Failed to canonicalize PR #1234, removing it from the merge queue\. '
+            r'To retry, re-apply the `merge-queue` label\. '
+            r'Details: \[Build #2345\]\(http.*#/builders/\d+/builds/\d+\)$',
+        )
+        self.assertEqual([step.name for step in self.steps_added], ['leave-comment', 'block-pull-request'])
+        self.assertFalse(self.steps_added[1].add_blocked_label)
 
+    @defer.inlineCallbacks
     def test_failure_rebase_conflict(self):
         self.setup_step(Canonicalize())
+        self.steps_added = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.steps_added.extend(steps))
+        self.setProperty('buildername', 'Unsafe-Merge-Queue')
+        self.setProperty('buildnumber', '2345')
         self.setProperty('github.number', '1234')
         self.setProperty('github.base.ref', 'main')
         self.setProperty('github.head.ref', 'eng/pull-request-branch')
@@ -15711,9 +15845,20 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
             ).exit(1)
             .log('stdio', stdout='CONFLICT (content): Merge conflict in Source/WebCore/platform/ScrollingEffectsController.h\n'),
         )
-        self.expect_outcome(result=FAILURE, state_string='Failed to canonicalize commit')
+        self.expect_outcome(result=FAILURE, state_string='Merge conflict with main')
         self.expect_property('build_summary', '')
-        return self.run_step()
+        self.expect_property('build_finish_summary', 'Merge conflict with main')
+        yield self.run_step()
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^PR #1234 conflicts with changes that landed on main while it was being tested, blocking PR #1234\. Conflicting files:\n'
+            r'- `Source/WebCore/platform/ScrollingEffectsController\.h`\n\n'
+            r'Rebase the pull request onto main, then remove the `merging-blocked` label and re-apply the `unsafe-merge-queue` label\. '
+            r'Details: \[Build #2345\]\(http.*#/builders/\d+/builds/\d+\)$',
+        )
+        self.assertFalse(self.get_nth_step(0).haltOnFailure)
+        self.assertEqual([step.name for step in self.steps_added], ['leave-comment', 'block-pull-request'])
+        self.assertTrue(self.steps_added[1].add_blocked_label)
 
     def test_failure_changes_already_landed(self):
         self.setup_step(Canonicalize())
@@ -15886,6 +16031,8 @@ class TestPushPullRequestBranch(BuildStepMixinAdditions, unittest.TestCase):
     def configure_failure(self, retry_count):
         GitHub.credentials = lambda user=None: ('webkit-commit-queue', 'password')
         self.setup_step(PushPullRequestBranch())
+        self.setProperty('buildername', 'Merge-Queue')
+        self.setProperty('buildnumber', '2345')
         self.setProperty('github.number', '1234')
         self.setProperty('github.head.repo.full_name', 'Contributor/WebKit')
         self.setProperty('github.head.ref', 'eng/pull-request-branch')
@@ -15910,6 +16057,7 @@ class TestPushPullRequestBranch(BuildStepMixinAdditions, unittest.TestCase):
     def test_failure_retry(self):
         self.configure_failure(retry_count=0)
         self.expect_property('push_pull_request_branch_retry_count', 1)
+        self.expect_no_property('comment_text')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
             yield self.run_step()
         self.assertFalse(self.get_nth_step(0).haltOnFailure)
@@ -15920,10 +16068,19 @@ class TestPushPullRequestBranch(BuildStepMixinAdditions, unittest.TestCase):
     def test_failure(self):
         self.configure_failure(retry_count=PushPullRequestBranch.MAX_RETRY)
         self.expect_property('push_pull_request_branch_retry_count', PushPullRequestBranch.MAX_RETRY)
+        self.expect_property('build_finish_summary', 'Failed to push to pull request branch')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
             yield self.run_step()
-        self.assertTrue(self.get_nth_step(0).haltOnFailure)
-        self.assertEqual(self.next_steps, [])
+        self.assertRegex(
+            self.getProperty('comment_text'),
+            r'^Failed to push to Contributor/WebKit:eng/pull-request-branch, blocking PR #1234\. '
+            r'If the branch is on a fork, make sure "Allow edits by maintainers" is enabled on the pull request\. '
+            r'To retry, remove the `merging-blocked` label and re-apply the `merge-queue` label\. '
+            r'Details: \[Build #2345\]\(http.*#/builders/\d+/builds/\d+\)$',
+        )
+        self.assertFalse(self.get_nth_step(0).haltOnFailure)
+        self.assertEqual([step.name for step in self.next_steps], ['leave-comment', 'block-pull-request'])
+        self.assertTrue(self.next_steps[1].add_blocked_label)
 
 
 class TestUpdatePullRequest(BuildStepMixinAdditions, unittest.TestCase):
