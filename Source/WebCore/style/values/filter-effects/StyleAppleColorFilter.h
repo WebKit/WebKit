@@ -40,7 +40,7 @@
 // FIXME: Properly support using WKA in modules.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
-#include <WebKitAdditions/AppleNeutralizeFunction.h>
+#include <WebKitAdditions/ColorSchemeAdjustFunction.h>
 #pragma clang diagnostic pop
 #endif
 
