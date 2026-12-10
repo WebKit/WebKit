@@ -670,6 +670,33 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func getBytesInUseWithEmptyArrayIsZero() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const area of [ browser?.storage?.local, browser?.storage?.sync, browser?.storage?.session ]) {
+                    await area.set({ 'string': 'string', 'array': [1, true, 'string'] })
+
+                    const emptyArrayResult = await area.getBytesInUse([])
+                    browser.test.assertEq(emptyArrayResult, 0, 'An empty key list should count no keys')
+
+                    const nullResult = await area.getBytesInUse(null)
+                    browser.test.assertTrue(nullResult > 0, 'A null key list should count every key')
+
+                    const allKeysResult = await area.getBytesInUse()
+                    browser.test.assertEq(allKeysResult, nullResult, 'No argument should count every key')
+
+                    const missingKeysResult = await area.getBytesInUse([ 'nonexistent' ])
+                    browser.test.assertEq(missingKeysResult, 0, 'A missing key should count no bytes')
+
+                    await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func remove() async throws {
         try await loadAndRun(
             backgroundScript: """

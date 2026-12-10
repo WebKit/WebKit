@@ -159,9 +159,15 @@ void WebExtensionAPIStorageArea::getBytesInUse(WebPageProxyIdentifier webPagePro
         return;
 
     Vector<String> keysVector;
-    if (auto keysArray = keys->asArray(); keysArray)
+    if (auto keysArray = keys->asArray(); keysArray) {
+        // An empty key list means all keys to the UI process, but here it means no keys.
+        if (!keysArray->length()) {
+            callback->call(JSValueMakeNumber(callback->globalContext(), 0));
+            return;
+        }
+
         keysVector = makeStringVector(*keysArray);
-    else if (String key; keys->asString(key))
+    } else if (String key; keys->asString(key))
         keysVector = { key };
 
     WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::StorageGetBytesInUse(webPageProxyIdentifier, m_type, keysVector), [protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<uint64_t, WebExtensionError>&& result) {
