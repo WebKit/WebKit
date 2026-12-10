@@ -330,7 +330,7 @@ void RenderSVGResourceClipper::styleDidChange(Style::Difference diff, const Styl
         protect(layer())->setIsOpportunisticStackingContext(true);
 }
 
-void RenderSVGResourceClipper::clearCacheBeforeLayout()
+void RenderSVGResourceClipper::invalidateCache()
 {
     m_cachedPathClip = std::nullopt;
     m_cachedPathClipRenderer = nullptr;
