@@ -30130,6 +30130,202 @@ void main() {
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(153, 153, 153, 255), 1);
     ASSERT_GL_NO_ERROR();
 }
+
+// Tests of the GLSL built-in functions and operators that WGSL lacks or defines differently. Each
+// test draws with fragment shaders that run statements, which set the bool ok, and checks that they
+// output green, which they do if ok is true. The statements read the uniforms one, ione and uone,
+// which are 1, so that the shader compiler can't fold the expressions that use them.
+class GLSLBuiltInTest : public ANGLETest<>
+{
+  protected:
+    GLSLBuiltInTest()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    // Tests |statements| in an ESSL 1.00 shader, and also in an ESSL 3.00 shader on ES 3.0
+    // contexts. |declarations| are global declarations of the shaders.
+    void testStatements(const char *statements, const char *declarations = "")
+    {
+        testESSL1Statements(statements, declarations);
+        if (getClientMajorVersion() >= 3)
+        {
+            testESSL3Statements(statements, declarations);
+        }
+    }
+
+    void testESSL1Statements(const char *statements, const char *declarations = "")
+    {
+        std::stringstream fs;
+        fs << R"(precision highp float;
+uniform float one;
+uniform int ione;
+)" << kNearFunctions
+           << declarations << R"(
+void main()
+{
+    bool ok = true;
+)" << statements
+           << R"(
+    gl_FragColor = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+        testShaders(essl1_shaders::vs::Simple(), fs.str(), essl1_shaders::PositionAttrib(),
+                    statements);
+    }
+
+    void testESSL3Statements(const char *statements, const char *declarations = "")
+    {
+        std::stringstream fs;
+        fs << R"(#version 300 es
+precision highp float;
+uniform float one;
+uniform int ione;
+uniform uint uone;
+out vec4 color;
+)" << kNearFunctions
+           << declarations << R"(
+void main()
+{
+    bool ok = true;
+)" << statements
+           << R"(
+    color = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+        testShaders(essl3_shaders::vs::Simple(), fs.str(), essl3_shaders::PositionAttrib(),
+                    statements);
+    }
+
+  private:
+    // near() compares floats and vectors with an absolute tolerance.
+    static constexpr char kNearFunctions[] = R"(
+bool near(float a, float b) { return abs(a - b) <= 0.001; }
+bool near(vec2 a, vec2 b) { return all(lessThanEqual(abs(a - b), vec2(0.001))); }
+bool near(vec3 a, vec3 b) { return all(lessThanEqual(abs(a - b), vec3(0.001))); }
+bool near(vec4 a, vec4 b) { return all(lessThanEqual(abs(a - b), vec4(0.001))); }
+)";
+
+    void testShaders(const char *vs,
+                     const std::string &fs,
+                     const char *positionAttrib,
+                     const char *statements)
+    {
+        ANGLE_GL_PROGRAM(program, vs, fs.c_str());
+        glUseProgram(program);
+        glUniform1f(glGetUniformLocation(program, "one"), 1.0f);
+        glUniform1i(glGetUniformLocation(program, "ione"), 1);
+        if (getClientMajorVersion() >= 3)
+        {
+            glUniform1ui(glGetUniformLocation(program, "uone"), 1u);
+        }
+        drawQuad(program, positionAttrib, 0.5f);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green) << statements;
+    }
+};
+
+class GLSLBuiltInTest_ES3 : public GLSLBuiltInTest
+{};
+
+// Test that mod(x, y) of floats is x - y * floor(x / y), whose sign is the sign of y, for all the
+// signs of x and y.
+TEST_P(GLSLBuiltInTest, ModFloat)
+{
+    testStatements(R"(
+    float x = 7.5 * one;
+    ok = ok && near(mod(x, 2.0), 1.5);
+    ok = ok && near(mod(-x, 2.0), 0.5);
+    ok = ok && near(mod(x, -2.0), -0.5);
+    ok = ok && near(mod(-x, -2.0), -1.5);
+    ok = ok && near(mod(x, 2.5 * one), 0.0);
+    ok = ok && near(mod(-2.0 * one, x), 5.5);)");
+}
+
+// Test mod(x, y) of vectors by a float, for all the signs of x and y.
+TEST_P(GLSLBuiltInTest, ModVectorByFloat)
+{
+    testStatements(R"(
+    float y = 2.0 * one;
+    ok = ok && near(mod(vec2(7.5, -7.5) * one, y), vec2(1.5, 0.5));
+    ok = ok && near(mod(vec2(7.5, -7.5) * one, -y), vec2(-0.5, -1.5));
+    ok = ok && near(mod(vec3(7.5, -7.5, -0.25) * one, y), vec3(1.5, 0.5, 1.75));
+    ok = ok && near(mod(vec3(7.5, -7.5, -0.25) * one, -y), vec3(-0.5, -1.5, -0.25));
+    ok = ok && near(mod(vec4(7.5, -7.5, -0.25, 4.0) * one, y), vec4(1.5, 0.5, 1.75, 0.0));
+    ok = ok && near(mod(vec4(7.5, -7.5, -0.25, 4.0) * one, -y), vec4(-0.5, -1.5, -0.25, 0.0));)");
+}
+
+// Test mod(x, y) of vectors by vectors, for all the signs of x and y.
+TEST_P(GLSLBuiltInTest, ModVectorByVector)
+{
+    testStatements(R"(
+    ok = ok && near(mod(vec2(7.5, -7.5) * one, vec2(2.0, -2.0)), vec2(1.5, -1.5));
+    ok = ok && near(mod(vec3(7.5, -7.5, 7.5) * one, vec3(-2.0, 2.0, 3.0)), vec3(-0.5, 0.5, 1.5));
+    ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
+                    vec4(1.5, 0.5, -0.5, -1.5));)");
+}
+// Test constants that are infinities and NaNs, in expressions, in constants and in the initializers
+// of variables. ESSL 1.00 doesn't require infinities, so this only tests that the shaders compile
+// and run.
+TEST_P(GLSLBuiltInTest, NonFiniteConstants)
+{
+    testStatements(R"(
+    const float localInf = 1e40;
+    const vec2 localNaN = vec2(0.0 / 0.0, 1.0);
+    float x = 1.0 / 0.0 * one + localInf + localNaN.x + kInf + kNegInf + kNaN + kVec.x + gInf;
+    ok = ok || x == 0.0;)",
+                   R"(
+const float kInf = 1e40;
+const float kNegInf = -1.0 / 0.0;
+const float kNaN = 0.0 / 0.0;
+const vec2 kVec = vec2(1e40, 2.0);
+float gInf = -1e40;
+)");
+}
+
+// Test the values of the literals and the constant expressions that are infinities, which ESSL 3.00
+// requires (GLSL ES 3.00 sections 4.1.4 and 4.5.1), in expressions.
+TEST_P(GLSLBuiltInTest_ES3, InfinityInExpressions)
+{
+    testESSL3Statements(R"(
+    float x = -1.0 / 0.0;
+    ok = ok && x < -3.0e38 * one && 1e40 * one > 3.0e38 && -1e40 * one < -3.0e38;
+    ok = ok && vec2(1e40, 1.0).x * one > 3.0e38;)");
+}
+
+// Test the values of the constants that are infinities, global and local, of which some are indexed
+// dynamically.
+TEST_P(GLSLBuiltInTest_ES3, InfinityConstants)
+{
+    testESSL3Statements(R"(
+    const float localInf = 2e40;
+    const float localValues[2] = float[2](1.0, -1e40);
+    ok = ok && kInf > 3.0e38 * one && kNegInf < -3.0e38 * one && localInf > 3.0e38 * one;
+    ok = ok && localValues[ione] < -3.0e38 && localValues[ione - 1] == 1.0;
+    ok = ok && kValues[ione] > 3.0e38 && kValues[2 * ione] < -3.0e38 && kValues[0] == 1.0;
+    ok = ok && kVec.x > 3.0e38 * one && kVec.y == 2.0 * one;)",
+                        R"(
+const float kInf = 1e40;
+const float kNegInf = -1.0 / 0.0;
+const float kValues[3] = float[3](1.0, 1e40, -1e40);
+const vec2 kVec = vec2(1e40, 2.0);
+)");
+}
+
+// Test the values of the global variables that are initialized with infinities.
+TEST_P(GLSLBuiltInTest_ES3, InfinityGlobalInitializers)
+{
+    testESSL3Statements(R"(
+    ok = ok && gInf > 3.0e38 * one && gValues[ione] < -3.0e38 && gValues[0] == 1.0 * one;)",
+                        R"(
+float gInf = 1e40;
+float gValues[2] = float[2](1.0, -1e40);
+)");
+}
+
 }  // anonymous namespace
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND_ES32(
@@ -30185,6 +30381,11 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation270),
     ES3_WEBGPU());
+
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(GLSLBuiltInTest, ES3_WEBGPU());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLBuiltInTest_ES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(GLSLBuiltInTest_ES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLMaxVaryingDerivativesTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(

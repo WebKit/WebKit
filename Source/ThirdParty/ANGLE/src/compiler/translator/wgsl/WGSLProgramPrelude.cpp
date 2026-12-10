@@ -5,6 +5,9 @@
 //
 
 #include "compiler/translator/wgsl/WGSLProgramPrelude.h"
+
+#include <cmath>
+
 #include "common/log_utils.h"
 #include "compiler/translator/BaseTypes.h"
 #include "compiler/translator/ImmutableString.h"
@@ -64,6 +67,37 @@ uint64_t InsertIntoMapWithUniqueId(uint64_t &idCounter, TMap<T, uint64_t> &map, 
 bool NeedsEqualHelper(const TType &type)
 {
     return !type.isArray() && (type.getStruct() || type.isMatrix());
+}
+
+const char *GetBuiltInFunctionName(TOperator op)
+{
+    switch (op)
+    {
+        case EOpMod:
+            return "mod";
+        default:
+            UNREACHABLE();
+            return "";
+    }
+}
+
+// Outputs the body of a function that implements a GLSL built-in function. The parameters are
+// named x, y and z.
+void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
+                               TOperator op,
+                               const TType &returnType,
+                               const TVector<TType> &argTypes)
+{
+    switch (op)
+    {
+        // GLSL ES 3.00 section 8.3 defines mod(x, y) as x - y * floor(x / y), but WGSL defines
+        // the % of floats as x - y * trunc(x / y).
+        case EOpMod:
+            sink << "  return x - y * floor(x / y);\n";
+            break;
+        default:
+            UNREACHABLE();
+    }
 }
 }  // namespace
 
@@ -211,8 +245,66 @@ WGSLWrapperFunction WGSLProgramPrelude::notEqual(const TType &type)
             kEndParanthesis};
 }
 
+ImmutableString WGSLProgramPrelude::builtInFunction(TOperator op,
+                                                    const TType &returnType,
+                                                    std::initializer_list<const TType *> argTypes)
+{
+    BuiltInFunction function{op, returnType, {}};
+    for (const TType *argType : argTypes)
+    {
+        if (argType)
+        {
+            function.argTypes.push_back(*argType);
+        }
+    }
+    const FuncId id = InsertIntoMapWithUniqueId(mUniqueFuncId, mBuiltInFunctions, function);
+    return ConcatId(GetBuiltInFunctionName(op), id);
+}
+
+// WGSL rejects the const-expressions that evaluate to infinities and NaNs (WGSL section 15.7.2),
+// and so the literals and bitcasts of constants that would. The bit patterns of these values are
+// read from private variables instead, which makes them runtime expressions.
+constexpr char kPositiveInfinityBits[] = "ANGLE_positiveInfinityBits";
+constexpr char kNegativeInfinityBits[] = "ANGLE_negativeInfinityBits";
+constexpr char kNaNBits[]              = "ANGLE_NaNBits";
+
+ImmutableString WGSLProgramPrelude::nonFiniteFloat(float value)
+{
+    ASSERT(!std::isfinite(value));
+    const char *bits;
+    if (std::isnan(value))
+    {
+        mUsesNaN = true;
+        bits     = kNaNBits;
+    }
+    else if (value > 0)
+    {
+        mUsesPositiveInfinity = true;
+        bits                  = kPositiveInfinityBits;
+    }
+    else
+    {
+        mUsesNegativeInfinity = true;
+        bits                  = kNegativeInfinityBits;
+    }
+    return BuildConcatenatedImmutableString("bitcast<f32>(", bits, ")");
+}
+
 void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
 {
+    if (mUsesPositiveInfinity)
+    {
+        sink << "var<private> " << kPositiveInfinityBits << " : u32 = 0x7f800000u;\n";
+    }
+    if (mUsesNegativeInfinity)
+    {
+        sink << "var<private> " << kNegativeInfinityBits << " : u32 = 0xff800000u;\n";
+    }
+    if (mUsesNaN)
+    {
+        sink << "var<private> " << kNaNBits << " : u32 = 0x7fc00000u;\n";
+    }
+
     auto genPreIncOrDec = [&](ImmutableString addressSpace, const TType &type, ImmutableString op,
                               ImmutableString funcName) {
         TStringStream typeStr;
@@ -391,6 +483,29 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
             }
             sink << ";\n";
         }
+        sink << "}\n";
+    }
+
+    for (const std::pair<const BuiltInFunction, FuncId> &elem : mBuiltInFunctions)
+    {
+        const BuiltInFunction &function     = elem.first;
+        constexpr const char *kParamNames[] = {"x", "y", "z"};
+        ASSERT(function.argTypes.size() <= std::size(kParamNames));
+
+        sink << "fn " << ConcatId(GetBuiltInFunctionName(function.op), elem.second) << "(";
+        for (size_t i = 0; i < function.argTypes.size(); i++)
+        {
+            if (i != 0)
+            {
+                sink << ", ";
+            }
+            sink << kParamNames[i] << " : ";
+            WriteWgslType(sink, function.argTypes[i], {});
+        }
+        sink << ") -> ";
+        WriteWgslType(sink, function.returnType, {});
+        sink << " {\n";
+        OutputBuiltInFunctionBody(sink, function.op, function.returnType, function.argTypes);
         sink << "}\n";
     }
 }

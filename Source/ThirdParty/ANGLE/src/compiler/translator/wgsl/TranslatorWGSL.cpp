@@ -7,6 +7,7 @@
 #include "compiler/translator/wgsl/TranslatorWGSL.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -404,22 +405,12 @@ void OutputWGSLTraverser::emitSingleConstant(const TConstantUnion *const constUn
         case TBasicType::EbtFloat:
         {
             float value = constUnion->getFConst();
-            if (std::isnan(value))
+            if (!std::isfinite(value))
             {
-                UNIMPLEMENTED();
-                // TODO(anglebug.com/42267100): this is not a valid constant in WGPU.
-                // You can't even do something like bitcast<f32>(0xffffffffu).
-                // The WGSL compiler still complains. I think this is because
-                // WGSL supports implementations compiling with -ffastmath and
-                // therefore nans and infinities are assumed to not exist.
-                // See also https://github.com/gpuweb/gpuweb/issues/3749.
-                mSink << "NAN_INVALID";
-            }
-            else if (std::isinf(value))
-            {
-                UNIMPLEMENTED();
-                // see above.
-                mSink << "INFINITY_INVALID";
+                // The declarations of constants that contain infinities and NaNs have been made
+                // non-constant by RewriteNonFiniteConstantDeclarations(), as these are runtime
+                // expressions.
+                mSink << mPrelude->nonFiniteFloat(value);
             }
             else
             {
@@ -591,12 +582,13 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
                 return OperatorInfo{nullptr, mPrelude->matrixDivide(*argType0)};
             }
             return {"/"};
-        // TODO(anglebug.com/42267100): Works different from GLSL for negative numbers.
-        // https://github.com/gpuweb/gpuweb/discussions/2204#:~:text=not%20WGSL%3B%20etc.-,Inconsistent%20mod/%25%20operator,-At%20first%20glance
-        // GLSL does `x - y * floor(x/y)`, WGSL does x - y * trunc(x/y).
+        // GLSL ES 3.00 section 5.9 leaves the integer % undefined when an operand is negative.
         case TOperator::EOpIMod:
-        case TOperator::EOpMod:
             return {"%"};
+        // GLSL ES 3.00 section 8.3 defines mod(x, y) as x - y * floor(x / y), but the % of WGSL
+        // computes x - y * trunc(x / y) for floats, so mod() is a function of the prelude.
+        case TOperator::EOpMod:
+            return {mPrelude->builtInFunction(op, resultType, {argType0, argType1}).data()};
         // TODO(anglebug.com/42267100): bitwise operations can be between scalars and vectors, but
         // not in WGSL.
         case TOperator::EOpBitShiftLeft:
@@ -2809,6 +2801,113 @@ bool AppendVertexShaderDepthCorrectionToMain(TCompiler *compiler,
     return compiler->validateAST(root);
 }
 
+// Returns whether the expression |node| contains a constant that is an infinity or a NaN.
+bool HasNonFiniteConstant(TIntermNode *node)
+{
+    class Finder : public TIntermTraverser
+    {
+      public:
+        Finder() : TIntermTraverser(true, false, false) {}
+
+        void visitConstantUnion(TIntermConstantUnion *node) override
+        {
+            const TConstantUnion *values = node->getConstantValue();
+            for (size_t i = 0; i < node->getType().getObjectSize(); ++i)
+            {
+                const TConstantUnion &value = ANGLE_UNSAFE_TODO(values[i]);
+                if (value.getType() == EbtFloat && !std::isfinite(value.getFConst()))
+                {
+                    mFound = true;
+                }
+            }
+        }
+
+        bool mFound = false;
+    };
+    Finder finder;
+    node->traverse(&finder);
+    return finder.mFound;
+}
+
+// GLSL constants can be infinities and NaNs: the floating point literals that are too large are
+// infinities (GLSL ES 3.00 section 4.1.4), and constant folding generates them as IEEE 754 does
+// (section 4.5.1). WGSL can't express them as const-expressions, so the translator emits them as
+// runtime expressions (see WGSLProgramPrelude::nonFiniteFloat()). This operation makes the
+// declarations whose initializers contain them translatable: the constants become variables, as
+// the initializers of WGSL constants must be const-expressions, and the initializers of the global
+// variables are assigned at the start of main(), as the initializers of WGSL module-scope variables
+// must be const-expressions too.
+[[nodiscard]] bool RewriteNonFiniteConstantDeclarations(TCompiler *compiler, TIntermBlock *root)
+{
+    // Find the constants whose initializers contain infinities or NaNs.
+    class ConstantFinder : public TIntermTraverser
+    {
+      public:
+        ConstantFinder() : TIntermTraverser(true, false, false) {}
+
+        bool visitDeclaration(Visit visit, TIntermDeclaration *node) override
+        {
+            ASSERT(node->getChildCount() == 1);
+            TIntermBinary *initNode = node->getChildNode(0)->getAsBinaryNode();
+            if (initNode && initNode->getLeft()->getQualifier() == EvqConst &&
+                HasNonFiniteConstant(initNode->getRight()))
+            {
+                mConstants.push_back(&initNode->getLeft()->getAsSymbolNode()->variable());
+            }
+            return false;
+        }
+
+        TVector<const TVariable *> mConstants;
+    };
+    ConstantFinder finder;
+    root->traverse(&finder);
+
+    // Replace the constants with variables, global or local like the constants.
+    TIntermSequence &globals = *root->getSequence();
+    for (const TVariable *constant : finder.mConstants)
+    {
+        const bool isGlobal =
+            std::any_of(globals.begin(), globals.end(), [constant](TIntermNode *node) {
+                TIntermDeclaration *declaration = node->getAsDeclarationNode();
+                return declaration && &ViewDeclaration(*declaration).symbol.variable() == constant;
+            });
+        TType *type = new TType(constant->getType());
+        type->setQualifier(isGlobal ? EvqGlobal : EvqTemporary);
+        if (!ReplaceVariable(compiler, root, constant,
+                             new TVariable(&compiler->getSymbolTable(), constant->name(), type,
+                                           constant->symbolType())))
+        {
+            return false;
+        }
+    }
+
+    // Assign the global variables whose initializers contain infinities or NaNs at the start of
+    // main().
+    TIntermSequence initializers;
+    for (TIntermNode *node : globals)
+    {
+        TIntermDeclaration *declaration = node->getAsDeclarationNode();
+        if (!declaration)
+        {
+            continue;
+        }
+        ASSERT(declaration->getChildCount() == 1);
+        TIntermBinary *initNode = declaration->getChildNode(0)->getAsBinaryNode();
+        if (!initNode || !HasNonFiniteConstant(initNode->getRight()))
+        {
+            continue;
+        }
+        TIntermSymbol *symbol = initNode->getLeft()->getAsSymbolNode();
+        declaration->replaceChildNode(initNode, symbol);
+        initializers.push_back(
+            new TIntermBinary(EOpAssign, symbol->deepCopy(), initNode->getRight()));
+    }
+    TIntermSequence *mainSequence = FindMain(root)->getBody()->getSequence();
+    mainSequence->insert(mainSequence->begin(), initializers.begin(), initializers.end());
+
+    return compiler->validateAST(root);
+}
+
 }  // namespace
 
 TranslatorWGSL::TranslatorWGSL(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
@@ -2819,6 +2918,11 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
                                                    const ShCompileOptions &compileOptions,
                                                    const TVariable **defaultUniformBlockOut)
 {
+    if (!RewriteNonFiniteConstantDeclarations(this, root))
+    {
+        return false;
+    }
+
     if (!PullExpressionsIntoFunctions(this, root))
     {
         return false;
