@@ -36,7 +36,6 @@
 #include "RenderTheme.h"
 #include "RenderTreeBuilder.h"
 #include "RenderView.h"
-#include "StyleComputedStyle+SettersInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -46,7 +45,7 @@ using namespace HTMLNames;
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderButton);
 
 RenderButton::RenderButton(HTMLFormControlElement& element, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderFlexibleBox(Type::Button, element, WTF::move(style))
+    : RenderBlockFlow(Type::Button, element, WTF::move(style))
 {
     ASSERT(isRenderButton());
 }
@@ -66,30 +65,6 @@ bool RenderButton::canBeSelectionLeaf() const
 bool RenderButton::hasLineIfEmpty() const
 {
     return elementName() == ElementName::HTML_input;
-}
-
-void RenderButton::setInnerRenderer(RenderBlock& innerRenderer)
-{
-    ASSERT(!m_inner.get());
-    m_inner = innerRenderer;
-}
-
-void RenderButton::updateAnonymousChildStyle(Style::ComputedStyle& childStyle) const
-{
-    childStyle.setFlexGrow(1.0f);
-    // min-inline-size: 0; is needed for correct shrinking.
-    // Use margin-block:auto instead of align-items:center to get safe centering, i.e.
-    // when the content overflows, treat it the same as align-items: flex-start.
-    if (isHorizontalWritingMode()) {
-        childStyle.setMinWidth(0_css_px);
-        childStyle.setMarginTop(CSS::Keyword::Auto { });
-        childStyle.setMarginBottom(CSS::Keyword::Auto { });
-    } else {
-        childStyle.setMinHeight(0_css_px);
-        childStyle.setMarginLeft(CSS::Keyword::Auto { });
-        childStyle.setMarginRight(CSS::Keyword::Auto { });
-    }
-    childStyle.setTextBoxTrim(style().textBoxTrim());
 }
 
 void RenderButton::updateFromElement()
