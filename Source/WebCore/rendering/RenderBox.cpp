@@ -2843,7 +2843,7 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
         return true;
 
     if (isOutOfFlowPositioned() && logicalWidth.isAuto() && !shouldComputeLogicalWidthFromAspectRatio())
-        return style.logicalLeft().isAuto() || style.logicalRight().isAuto();
+        return !style.insetsConstrainLogicalWidth();
 
     // A block-level box whose justify-self is an explicit alignment (i.e. neither normal nor stretch) is sized to fit-content,
     // so there is free space to align it within its containing block along the inline axis.
@@ -3906,7 +3906,7 @@ LayoutUnit RenderBox::availableLogicalHeightUsing(const Style::PreferredSize& lo
 
     // Height of absolutely positioned, non-replaced elements section 5.3 rule 5
     // https://www.w3.org/TR/css-position-3/#abs-non-replaced-height
-    if (CheckedPtr block = dynamicDowncast<RenderBlock>(*this); block && isOutOfFlowPositioned() && style().logicalHeight().isAuto() && !(style().logicalTop().isAuto() || style().logicalBottom().isAuto())) {
+    if (CheckedPtr block = dynamicDowncast<RenderBlock>(*this); block && isOutOfFlowPositioned() && style().logicalHeight().isAuto() && style().insetsConstrainLogicalHeight()) {
         auto computedValues = block->computeLogicalHeight(block->logicalHeight(), 0);
         return computedValues.extent - block->borderAndPaddingLogicalHeight() - block->scrollbarLogicalHeight();
     }
@@ -5054,12 +5054,12 @@ static inline bool shouldComputeLogicalWidthFromAspectRatioAndInsets(const Rende
         return false;
     }
     // When both left and right are set, the out-of-flow positioned box is horizontally constrained and aspect ratio for the logical width is not applicable.
-    auto hasConstrainedWidth = (!style->logicalLeft().isAuto() && !style->logicalRight().isAuto()) || renderer.intrinsicLogicalWidth();
+    auto hasConstrainedWidth = style->insetsConstrainLogicalWidth() || renderer.intrinsicLogicalWidth();
     if (hasConstrainedWidth)
         return false;
 
     // When both top and bottom are set, the out-of-flow positioned box is vertically constrained and it can be used as if it had a non-auto height value.
-    auto hasConstrainedHeight = !style->logicalTop().isAuto() && !style->logicalBottom().isAuto();
+    auto hasConstrainedHeight = style->insetsConstrainLogicalHeight();
     if (!hasConstrainedHeight)
         return false;
     // FIXME: This could probably be omitted and let the callers handle the height check (as they seem to be doing anyway).
@@ -5165,7 +5165,7 @@ bool RenderBox::hasFullyConstrainedLogicalHeight() const
 {
     // CSS Sizing 3 section 3.2.1: "If the size is being computed in a context where
     // it is fully constrained (e.g., because both inset properties are specified), the resulting size is definite."
-    return isOutOfFlowPositioned() && style().logicalHeight().isAuto() && !style().logicalTop().isAuto() && !style().logicalBottom().isAuto();
+    return isOutOfFlowPositioned() && style().logicalHeight().isAuto() && style().insetsConstrainLogicalHeight();
 }
 
 bool RenderBox::shouldComputeLogicalWidthFromAspectRatio() const
@@ -5473,7 +5473,7 @@ bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHei
             return !*containingBlockContentLogicalHeight;
     }
 
-    auto isOutOfFlowPositionedWithImplicitHeight = isOutOfFlowPositioned() && !style().logicalTop().isAuto() && !style().logicalBottom().isAuto();
+    auto isOutOfFlowPositionedWithImplicitHeight = isOutOfFlowPositioned() && style().insetsConstrainLogicalHeight();
     if (logicalHeight.isAuto() && !isOutOfFlowPositionedWithImplicitHeight)
         return true;
 

@@ -143,6 +143,18 @@ inline bool ComputedStyleBase::effectiveWrapInsideAvoid() const
     return m_inheritedRareData->effectiveWrapInsideAvoid;
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+inline bool ComputedStyleBase::isInSpatialPortalScope() const
+{
+    return m_inheritedRareData->isInSpatialPortalScope;
+}
+
+inline bool ComputedStyleBase::hasSpatialPortalAncestor() const
+{
+    return m_inheritedRareData->hasSpatialPortalAncestor;
+}
+#endif
+
 inline bool ComputedStyleBase::insideDefaultButton() const
 {
     return m_inheritedRareData->insideDefaultButton;

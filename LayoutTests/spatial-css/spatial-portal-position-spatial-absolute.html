@@ -2,11 +2,76 @@
 <html>
 <script src="../resources/testharness.js"></script>
 <script src="../resources/testharnessreport.js"></script>
+<style>
+.container { position: relative; width: 300px; height: 200px; }
+.portal { spatial: portal; }
+.content { width: 40px; height: 30px; }
+</style>
 <body>
 <script>
+const cases = [
+    { name: "both block-axis insets", insets: "top: 10px; bottom: 20px", html: `<div class="content"></div>` },
+    { name: "both inline-axis insets", insets: "left: 10px; right: 20px", html: `<div class="content"></div>` },
+    { name: "all insets and a percentage-height child", insets: "inset: 10px", html: `<div style="height: 50%"></div><div class="content"></div>` },
+    { name: "all insets and a percentage-height replaced child", insets: "inset: 10px", html: `<canvas style="height: 50%"></canvas><div class="content"></div>` },
+    { name: "all insets and a column flexbox child", insets: "inset: 10px", html: `<div style="display: flex; flex-direction: column; height: 100%"><div style="flex: 1"></div><div class="content"></div></div>` },
+    { name: "aspect-ratio and both block-axis insets", style: "aspect-ratio: 2", insets: "top: 10px; bottom: 20px", html: `<div class="content"></div>` },
+    { name: "a replaced element and both inline-axis insets", tag: "canvas", insets: "left: 10px; right: 20px" },
+    { name: "a replaced element without an intrinsic size and all insets", tag: "svg", insets: "inset: 10px" },
+    { name: "an inline static position after text", before: "Some text ", style: "display: inline", insets: "top: 10px; left: 20px", html: `<div class="content"></div>` },
+];
+
+const flows = [
+    { name: "horizontal-tb", writingMode: "horizontal-tb", direction: "ltr" },
+    { name: "horizontal-tb, rtl", writingMode: "horizontal-tb", direction: "rtl" },
+    { name: "vertical-lr", writingMode: "vertical-lr", direction: "ltr" },
+    { name: "vertical-rl", writingMode: "vertical-rl", direction: "ltr" },
+];
+
+function layoutRects(container) {
+    const origin = container.getBoundingClientRect();
+    return [...container.querySelectorAll("*")].map(element => {
+        const rect = element.getBoundingClientRect();
+        return `${element.localName}: ${rect.x - origin.x},${rect.y - origin.y} ${rect.width}x${rect.height}`;
+    });
+}
+
+function createContainer(innerHTML, flow = flows[0], inPortal = true) {
+    const container = document.createElement("div");
+    container.className = inPortal ? "container portal" : "container";
+    container.style.writingMode = flow.writingMode;
+    container.style.direction = flow.direction;
+    container.innerHTML = innerHTML;
+    document.body.append(container);
+    return container;
+}
+
+function layOut({ tag = "div", style = "", html = "", before = "" }, position, insets, flow, inPortal = true) {
+    const container = createContainer(`${before}<${tag} style="position: ${position}; ${style}; ${insets}">${html}</${tag}>`, flow, inPortal);
+    try {
+        return layoutRects(container);
+    } finally {
+        container.remove();
+    }
+}
+
+for (const flow of flows) {
+    for (const testCase of cases) {
+        test(() => {
+            assert_array_equals(layOut(testCase, "spatial-absolute", testCase.insets, flow), layOut(testCase, "absolute", "", flow));
+        }, `${testCase.name} (${flow.name}): in a spatial portal, laid out like absolute with auto insets`);
+    }
+}
+
+for (const testCase of cases) {
+    test(() => {
+        assert_array_equals(layOut(testCase, "spatial-absolute", testCase.insets, flows[0], false), layOut(testCase, "absolute", testCase.insets, flows[0], false));
+    }, `${testCase.name}: outside a spatial portal, laid out like absolute`);
+}
+
 test(t => {
     const container = document.createElement("div");
-    container.style.position = "relative";
+    container.style.cssText = "position: relative; spatial: portal";
     container.innerHTML = `<div style="position: spatial-absolute; display: inline; top: 10px; left: 20px; height: 100px"></div>`;
     document.body.append(container);
     t.add_cleanup(() => container.remove());
@@ -14,9 +79,65 @@ test(t => {
     assert_equals(getComputedStyle(target).display, "block", "blockified like an out-of-flow box");
     assert_equals(container.offsetHeight, 0, "takes no space in the flow");
     assert_equals(target.offsetParent, container, "positioned against the nearest positioned ancestor");
-    assert_equals(target.offsetTop, 10);
-    assert_equals(target.offsetLeft, 20);
-}, "position: spatial-absolute is out of flow and positioned from its insets like absolute");
+    assert_equals(target.offsetTop, 0, "insets don't move it on the page");
+    assert_equals(target.offsetLeft, 0, "insets don't move it on the page");
+}, "In a spatial portal, position: spatial-absolute is out of flow and stays at its static position on the page");
+
+test(t => {
+    const container = createContainer(`<div style="position: spatial-absolute; top: 10px; left: 10px"><div class="content"></div></div>`);
+    t.add_cleanup(() => container.remove());
+    const before = layoutRects(container);
+    container.firstElementChild.style.top = "50px";
+    container.firstElementChild.style.left = "60px";
+    assert_array_equals(layoutRects(container), before);
+}, "In a spatial portal, changing the insets doesn't move the box on the page");
+
+test(t => {
+    const expected = layOut({ html: `<div class="content"></div>` }, "absolute", "", flows[0]);
+    const container = createContainer(`<div style="position: absolute; top: 10px; left: 10px; right: 20px"><div class="content"></div></div>`);
+    t.add_cleanup(() => container.remove());
+    layoutRects(container);
+    container.firstElementChild.style.position = "spatial-absolute";
+    assert_array_equals(layoutRects(container), expected);
+}, "In a spatial portal, switching from absolute to spatial-absolute puts the box back at its static position");
+
+test(t => {
+    const insets = "top: 10px; left: 10px; right: 20px";
+    const expected = layOut({ html: `<div class="content"></div>` }, "absolute", insets, flows[0]);
+    const container = createContainer(`<div style="position: spatial-absolute; ${insets}"><div class="content"></div></div>`);
+    t.add_cleanup(() => container.remove());
+    layoutRects(container);
+    container.firstElementChild.style.position = "absolute";
+    assert_array_equals(layoutRects(container), expected);
+}, "In a spatial portal, switching from spatial-absolute to absolute applies the insets again");
+
+test(t => {
+    const expected = layOut({ html: `<div class="content"></div>` }, "absolute", "", flows[0]);
+    const container = createContainer(`<div><div style="position: spatial-absolute; top: 10px; left: 20px"><div class="content"></div></div></div>`);
+    t.add_cleanup(() => container.remove());
+    assert_array_equals(layoutRects(container).slice(1), expected);
+}, "Deeper in a spatial portal, the box still stays at its static position");
+
+test(t => {
+    const insets = "top: 10px; left: 10px; right: 20px";
+    const inPortal = layOut({ html: `<div class="content"></div>` }, "absolute", "", flows[0]);
+    const outsidePortal = layOut({ html: `<div class="content"></div>` }, "absolute", insets, flows[0], false);
+    const container = createContainer(`<div style="position: spatial-absolute; ${insets}"><div class="content"></div></div>`);
+    t.add_cleanup(() => container.remove());
+    assert_array_equals(layoutRects(container), inPortal, "in a spatial portal");
+    container.classList.remove("portal");
+    assert_array_equals(layoutRects(container), outsidePortal, "after spatial: portal is removed");
+    container.classList.add("portal");
+    assert_array_equals(layoutRects(container), inPortal, "after spatial: portal is added back");
+}, "Adding or removing spatial: portal on an ancestor updates the layout");
+
+test(t => {
+    const insets = "top: 10px; left: 20px";
+    const expected = layOut({ html: `<div class="content"></div>` }, "absolute", insets, flows[0], false);
+    const container = createContainer(`<div style="position: spatial-absolute; spatial: portal; ${insets}"><div class="content"></div></div>`, flows[0], false);
+    t.add_cleanup(() => container.remove());
+    assert_array_equals(layoutRects(container), expected);
+}, "A spatial portal outside any spatial portal is laid out like absolute even if it is spatial-absolute itself");
 
 test(t => {
     const dialog = document.createElement("dialog");
