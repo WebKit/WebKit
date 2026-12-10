@@ -609,6 +609,207 @@ struct WKWebExtensionAPIRuntimeTests {
         }
     }
 
+    /// Serves `html` at the root, a plain subframe document at `/subframe` and an SVG document at `/subframe.svg`, loads an extension whose content script
+    /// is `contentScript` into the page, and runs the extension until it finishes.
+    private func loadAndRunWithPage(
+        html: String,
+        contentScript: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                html
+            }
+            Route("/subframe", headerFields: ["Content-Type": "text/html"]) {
+                "Subframe Content"
+            }
+            Route("/subframe.svg", headerFields: ["Content-Type": "image/svg+xml"]) {
+                "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'></svg>"
+            }
+        }
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = try loadWebExtension(
+                manifest: runtimeContentScriptManifest,
+                resources: ["background.js": "browser.test.sendMessage('Load Tab')", "content.js": contentScript]
+            )
+            let context = try #require(manager.context, sourceLocation: sourceLocation)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            try #require(manager.defaultTab?.webView, sourceLocation: sourceLocation).load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func getFrameIdThrowsForInvalidArguments() async throws {
+        let contentScript = """
+            browser.test.assertThrows(() => browser.runtime.getFrameId(), /required argument is missing/, 'Missing target should throw')
+            browser.test.assertThrows(() => browser.runtime.getFrameId(null), /value is invalid, because an object is expected/, 'A null target should throw')
+            browser.test.assertThrows(() => browser.runtime.getFrameId(42), /value is invalid, because an object is expected/, 'A number target should throw')
+            browser.test.assertThrows(() => browser.runtime.getFrameId('main'), /value is invalid, because an object is expected/, 'A string target should throw')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdThrowsForNonFrameObjects() async throws {
+        let contentScript = """
+            const invalidTargets = {
+              'an empty object': {},
+              'document.body': document.body,
+              'document': document,
+              'a div element': document.querySelector('div'),
+            }
+
+            for (const [description, target] of Object.entries(invalidTargets))
+              browser.test.assertThrows(() => browser.runtime.getFrameId(target), /not a valid window or frame element/, `${description} should throw`)
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<div id='content'>Hello</div><iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdThrowsForWindowProxy() async throws {
+        let contentScript = """
+            const windowProxy = new Proxy(window, {})
+            browser.test.assertThrows(() => browser.runtime.getFrameId(windowProxy), /not a valid window or frame element/, 'A Proxy of window should throw')
+
+            browser.test.assertEq(browser.runtime.getFrameId(window), 0, 'The real window should still return the main frame ID')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdThrowsForFencedFrameElement() async throws {
+        let contentScript = """
+            const fencedFrame = document.createElement('fencedframe')
+            document.body.append(fencedFrame)
+
+            browser.test.assertThrows(() => browser.runtime.getFrameId(fencedFrame), /not a valid window or frame element/, 'A fencedframe element should throw')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdForDetachedIFrame() async throws {
+        let contentScript = """
+            const detachedFrame = document.createElement('iframe')
+            browser.test.assertEq(browser.runtime.getFrameId(detachedFrame), -1, 'An iframe element that was never inserted has no frame')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdForRemovedIFrame() async throws {
+        let contentScript = """
+            const frameElement = document.querySelector('iframe')
+            const frameWindow = frameElement.contentWindow
+
+            browser.test.assertTrue(browser.runtime.getFrameId(frameElement) > 0, 'The attached iframe has a frame ID')
+
+            frameElement.remove()
+
+            browser.test.assertEq(browser.runtime.getFrameId(frameElement), -1, 'A removed iframe element has no frame')
+            browser.test.assertEq(browser.runtime.getFrameId(frameWindow), -1, 'The contentWindow of a removed iframe has no frame')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdForEmbedElement() async throws {
+        let contentScript = """
+            (async () => {
+              const embedElement = document.querySelector('embed')
+
+              for (let attempt = 0; attempt < 100 && !(browser.runtime.getFrameId(embedElement) > 0); ++attempt)
+                await new Promise(resolve => setTimeout(resolve, 50))
+
+              const frameId = browser.runtime.getFrameId(embedElement)
+              browser.test.assertTrue(frameId > 0, 'The embed element should have a positive frame ID')
+              browser.test.assertEq(frameId, browser.runtime.getFrameId(embedElement.getSVGDocument().defaultView), 'The embed element and its document window should have the same frame ID')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithPage(html: "<embed src='/subframe.svg' type='image/svg+xml'>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdForObjectElement() async throws {
+        let contentScript = """
+            (async () => {
+              const objectElement = document.querySelector('object')
+
+              for (let attempt = 0; attempt < 100 && !(browser.runtime.getFrameId(objectElement) > 0); ++attempt)
+                await new Promise(resolve => setTimeout(resolve, 50))
+
+              const frameId = browser.runtime.getFrameId(objectElement)
+              browser.test.assertTrue(frameId > 0, 'The object element should have a positive frame ID')
+              browser.test.assertEq(frameId, browser.runtime.getFrameId(objectElement.contentWindow), 'The object element and its contentWindow should have the same frame ID')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithPage(html: "<object data='/subframe' type='text/html'></object>", contentScript: contentScript)
+    }
+
+    @Test
+    func getFrameIdAndGetDocumentIdRejectTheSameTargets() async throws {
+        let contentScript = """
+            const targets = [{}, document, document.body, new Proxy(window, {}), document.createElement('fencedframe')]
+
+            for (const target of targets) {
+              let frameIdError
+              let documentIdError
+
+              try {
+                browser.runtime.getFrameId(target)
+              } catch (error) {
+                frameIdError = error.message
+              }
+
+              try {
+                browser.runtime.getDocumentId(target)
+              } catch (error) {
+                documentIdError = error.message
+              }
+
+              browser.test.assertTrue(!!frameIdError, 'getFrameId() should throw instead of returning a value')
+              browser.test.assertEq(frameIdError.replace('getFrameId', 'getDocumentId'), documentIdError, 'getFrameId() and getDocumentId() should report the same error')
+            }
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithPage(html: "<iframe src='/subframe'></iframe>", contentScript: contentScript)
+    }
+
     @Test
     func getDocumentId() async throws {
         var server = try HTTPServer(protocol: .http) {

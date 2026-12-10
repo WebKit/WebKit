@@ -1379,6 +1379,21 @@ LocalFrame* LocalFrame::contentFrameFromWindowOrFrameElement(JSContextRef contex
     return frameOwner ? dynamicDowncast<LocalFrame>(frameOwner->contentFrame()) : nullptr;
 }
 
+bool LocalFrame::isWindowOrFrameElement(JSContextRef context, JSValueRef valueRef)
+{
+    ASSERT(context);
+    ASSERT(valueRef);
+
+    JSC::JSGlobalObject* globalObject = toJS(context);
+    JSC::JSValue value = toJS(globalObject, valueRef);
+
+    if (JSDOMWindow::toWrapped(globalObject->vm(), value))
+        return true;
+
+    auto* jsNode = dynamicDowncast<JSNode>(value);
+    return jsNode && is<HTMLFrameOwnerElement>(jsNode->wrapped());
+}
+
 void LocalFrame::documentURLOrOriginDidChange()
 {
     if (!isMainFrame())

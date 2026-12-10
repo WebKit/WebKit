@@ -67,7 +67,7 @@ public:
     String getVersion();
     void getPlatformInfo(Ref<WebExtensionCallbackHandler>&&);
     void getBackgroundPage(Ref<WebExtensionCallbackHandler>&&);
-    double getFrameId(JSContextRef, JSValueRef);
+    double getFrameId(JSContextRef, JSValueRef, String& outExceptionString);
     String getDocumentId(JSContextRef, JSValueRef, String& outExceptionString);
 
     void setUninstallURL(const URL&, Ref<WebExtensionCallbackHandler>&&);
