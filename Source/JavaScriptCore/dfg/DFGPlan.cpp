@@ -377,25 +377,40 @@ Plan::CompilationPath Plan::compileInThreadImpl()
         RUN_PHASE(performSSALowering);
         
         // Ideally, these would be run to fixpoint with the object allocation sinking phase.
-        if (Options::usePutStackSinking())
-            RUN_PHASE(performPutStackSinking);
-        changed = false;
-        RUN_PHASE(performArgumentsElimination);
-        // Only run if performArgumentsElimination did something.
-        if (changed) {
-            if (Options::usePutStackSinking())
+        bool ranPutStackSinking = false;
+        if (hasArgumentsEliminationCandidates(dfg)) {
+            if (Options::usePutStackSinking()) {
                 RUN_PHASE(performPutStackSinking);
+                ranPutStackSinking = true;
+            }
+            changed = false;
+            RUN_PHASE(performArgumentsElimination);
+            // Only run if performArgumentsElimination did something.
+            if (changed) {
+                if (Options::usePutStackSinking())
+                    RUN_PHASE(performPutStackSinking);
+            }
         }
         
         RUN_PHASE(performConstantHoisting);
         RUN_PHASE(performGlobalCSE);
         RUN_PHASE(performGraphPackingAndLivenessAnalysis);
         RUN_PHASE(performCFA);
+        changed = false;
         RUN_PHASE(performConstantFolding);
         RUN_PHASE(performCFGSimplification);
+        bool foldedBeforeStrengthReduction = changed;
         RUN_PHASE(performCleanUp); // Reduce the graph size a lot.
         changed = false;
         RUN_PHASE(performStrengthReduction);
+        if (Options::usePutStackSinking() && (!ranPutStackSinking || foldedBeforeStrengthReduction || changed)) {
+            bool changedBeforeSinking = changed;
+            bool introducedValueNodes = false;
+            RUN_PHASE([&](Graph& graph) {
+                return performPutStackSinking(graph, &introducedValueNodes);
+            });
+            changed = changedBeforeSinking || introducedValueNodes;
+        }
         if (Options::useObjectAllocationSinking()) {
             RUN_PHASE(performCriticalEdgeBreaking);
             RUN_PHASE(performObjectAllocationSinking);

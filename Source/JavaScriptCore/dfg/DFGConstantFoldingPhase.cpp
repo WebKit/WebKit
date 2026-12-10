@@ -225,6 +225,8 @@ private:
                     }
                 }
 
+                if (tryNarrowUntypedCompare(node))
+                    changed = true;
                 break;
             }
 
@@ -241,10 +243,15 @@ private:
                     if (isNonStringAndNonBigIntCellConstant(child1Constant)) {
                         node->convertToCompareEqPtr(m_graph.freezeStrong(child1Constant.asCell()), node->child2());
                         changed = true;
-                    } else if (isNonStringAndNonBigIntCellConstant(child2Constant)) {
+                        break;
+                    }
+                    if (isNonStringAndNonBigIntCellConstant(child2Constant)) {
                         node->convertToCompareEqPtr(m_graph.freezeStrong(child2Constant.asCell()), node->child1());
                         changed = true;
+                        break;
                     }
+                    if (tryNarrowUntypedCompare(node))
+                        changed = true;
                 }
                 break;
             }
@@ -2536,6 +2543,41 @@ private:
         unsigned indexInBlock, Node* node, const AbstractValue& baseValue, const StructureSet& set)
     {
         addBaseCheck(indexInBlock, node, baseValue, *m_graph.addStructureSet(set));
+    }
+
+    bool tryNarrowUntypedCompare(Node* node)
+    {
+        if (!node->isBinaryUseKind(UntypedUse))
+            return false;
+
+        const AbstractValue& value1 = m_state.forNode(node->child1());
+        const AbstractValue& value2 = m_state.forNode(node->child2());
+
+        auto canNarrowTo = [&](Edge edge, const AbstractValue& value, auto predicate) {
+            if (predicate(value.m_type))
+                return true;
+            return node->origin.exitOK && predicate(edge->prediction() & value.m_type);
+        };
+
+        auto narrow = [&](UseKind useKind) {
+            node->child1().setUseKind(useKind);
+            node->child2().setUseKind(useKind);
+            if (node->op() == SameValue)
+                node->setOpAndDefaultFlags(CompareStrictEq);
+            node->clearFlags(NodeMustGenerate);
+            return true;
+        };
+
+        if ((node->op() == CompareEq || node->op() == CompareStrictEq || node->op() == SameValue)
+            && canNarrowTo(node->child1(), value1, isBooleanSpeculation)
+            && canNarrowTo(node->child2(), value2, isBooleanSpeculation))
+            return narrow(BooleanUse);
+
+        if (canNarrowTo(node->child1(), value1, isInt32Speculation)
+            && canNarrowTo(node->child2(), value2, isInt32Speculation))
+            return narrow(Int32Use);
+
+        return false;
     }
 
     void addBaseCheck(

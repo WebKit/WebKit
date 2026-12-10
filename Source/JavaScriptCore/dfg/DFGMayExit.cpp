@@ -328,6 +328,9 @@ ExitMode mayExitImpl(Graph& graph, Node* node, StateType& state)
             break;
         [[fallthrough]];
     case CompareEq:
+        if (node->isBinaryUseKind(BooleanUse))
+            break;
+        [[fallthrough]];
     case CompareLess:
     case CompareLessEq:
     case CompareGreater:
