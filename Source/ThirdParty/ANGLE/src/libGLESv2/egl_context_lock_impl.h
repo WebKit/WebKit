@@ -400,6 +400,24 @@ GetContextLock_GetGLContextANGLE(Thread *thread, const gl::Context *ctxPackedObj
     return TryLockContext(ctxPackedObject);
 }
 
+ANGLE_INLINE ScopedContextMutexLock
+GetContextLock_BindTexImageContextANGLE(Thread *thread, const gl::Context *ctxPackedObject)
+{
+    return TryLockContext(ctxPackedObject);
+}
+
+ANGLE_INLINE ScopedContextMutexLock
+GetContextLock_ReleaseTexImageContextANGLE(Thread *thread, const gl::Context *ctxPackedObject)
+{
+    return TryLockContext(ctxPackedObject);
+}
+
+ANGLE_INLINE ScopedContextMutexLock
+GetContextLock_CreateSyncContextANGLE(Thread *thread, const gl::Context *ctxPackedObject)
+{
+    return TryLockContext(ctxPackedObject);
+}
+
 // EGL_ANGLE_metal_shared_event_sync
 ANGLE_INLINE ScopedContextMutexLock GetContextLock_CopyMetalSharedEventANGLE(Thread *thread)
 {

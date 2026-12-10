@@ -500,6 +500,33 @@ void *EGLAPIENTRY eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx)
     return EGL_GetGLContextANGLE(dpy, ctx);
 }
 
+EGLBoolean EGLAPIENTRY eglBindTexImageContextANGLE(EGLDisplay dpy,
+                                                   EGLContext ctx,
+                                                   EGLSurface surface,
+                                                   EGLint buffer)
+{
+    EnsureEGLLoaded();
+    return EGL_BindTexImageContextANGLE(dpy, ctx, surface, buffer);
+}
+
+EGLBoolean EGLAPIENTRY eglReleaseTexImageContextANGLE(EGLDisplay dpy,
+                                                      EGLContext ctx,
+                                                      EGLSurface surface,
+                                                      EGLint buffer)
+{
+    EnsureEGLLoaded();
+    return EGL_ReleaseTexImageContextANGLE(dpy, ctx, surface, buffer);
+}
+
+EGLSync EGLAPIENTRY eglCreateSyncContextANGLE(EGLDisplay dpy,
+                                              EGLContext ctx,
+                                              EGLenum type,
+                                              const EGLAttrib *attrib_list)
+{
+    EnsureEGLLoaded();
+    return EGL_CreateSyncContextANGLE(dpy, ctx, type, attrib_list);
+}
+
 // EGL_ANGLE_external_context_and_surface
 void EGLAPIENTRY eglAcquireExternalContextANGLE(EGLDisplay dpy, EGLSurface drawAndRead)
 {

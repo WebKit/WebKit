@@ -43,6 +43,7 @@
     ],
     "Surface": [
         "BindTexImage",
+        "BindTexImageContext",
         "CopyBuffers",
         "DestroySurface",
         "GetCompositorTiming",
@@ -55,6 +56,7 @@
         "PresentationTime",
         "QuerySuface",
         "ReleaseTexImage",
+        "ReleaseTexImageContext",
         "SurfaceAttrib",
         "SwapBuffers",
         "SwapBuffersWithDamage"

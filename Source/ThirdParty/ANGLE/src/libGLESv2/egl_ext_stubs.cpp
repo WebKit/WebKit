@@ -766,6 +766,35 @@ void *GetGLContextANGLE(Thread *thread, Display *display, gl::Context *context)
     return glContext;
 }
 
+EGLBoolean BindTexImageContextANGLE(Thread *thread,
+                                    ThreadSafeDisplay *display,
+                                    gl::Context *context,
+                                    Surface *surface,
+                                    EGLint buffer)
+{
+    return BindTexImageImpl(thread, display, context, surface, buffer,
+                            "eglBindTexImageContextANGLE");
+}
+
+EGLBoolean ReleaseTexImageContextANGLE(Thread *thread,
+                                       ThreadSafeDisplay *display,
+                                       gl::Context *context,
+                                       Surface *surface,
+                                       EGLint buffer)
+{
+    return ReleaseTexImageImpl(thread, display, context, surface, buffer,
+                               "eglReleaseTexImageContextANGLE");
+}
+
+EGLSync CreateSyncContextANGLE(Thread *thread,
+                               ThreadSafeDisplay *display,
+                               gl::Context *context,
+                               EGLenum type,
+                               const AttributeMap &attrib_list)
+{
+    return CreateSyncImpl(thread, display, context, type, attrib_list, "eglCreateSyncContextANGLE");
+}
+
 EGLBoolean QueryDisplayAttribANGLE(Thread *thread,
                                    Display *display,
                                    EGLint attribute,

@@ -1104,6 +1104,72 @@ CallCapture CaptureGetGLContextANGLE(egl::Thread *thread,
     return CallCapture(angle::EntryPoint::EGLGetGLContextANGLE, std::move(paramBuffer));
 }
 
+CallCapture CaptureBindTexImageContextANGLE(egl::Thread *thread,
+                                            bool isCallValid,
+                                            egl::Display *dpyPacked,
+                                            gl::ContextID ctxPacked,
+                                            SurfaceID surfacePacked,
+                                            EGLint buffer,
+                                            EGLBoolean returnValue)
+{
+    ParamBuffer paramBuffer;
+
+    paramBuffer.addValueParam("dpyPacked", ParamType::Tegl_DisplayPointer, dpyPacked);
+    paramBuffer.addValueParam("ctxPacked", ParamType::TContextID, ctxPacked);
+    paramBuffer.addValueParam("surfacePacked", ParamType::TSurfaceID, surfacePacked);
+    paramBuffer.addValueParam("buffer", ParamType::TEGLint, buffer);
+
+    ParamCapture returnValueCapture("returnValue", ParamType::TEGLBoolean);
+    InitParamValue(ParamType::TEGLBoolean, returnValue, &returnValueCapture.value);
+    paramBuffer.addReturnValue(std::move(returnValueCapture));
+
+    return CallCapture(angle::EntryPoint::EGLBindTexImageContextANGLE, std::move(paramBuffer));
+}
+
+CallCapture CaptureReleaseTexImageContextANGLE(egl::Thread *thread,
+                                               bool isCallValid,
+                                               egl::Display *dpyPacked,
+                                               gl::ContextID ctxPacked,
+                                               SurfaceID surfacePacked,
+                                               EGLint buffer,
+                                               EGLBoolean returnValue)
+{
+    ParamBuffer paramBuffer;
+
+    paramBuffer.addValueParam("dpyPacked", ParamType::Tegl_DisplayPointer, dpyPacked);
+    paramBuffer.addValueParam("ctxPacked", ParamType::TContextID, ctxPacked);
+    paramBuffer.addValueParam("surfacePacked", ParamType::TSurfaceID, surfacePacked);
+    paramBuffer.addValueParam("buffer", ParamType::TEGLint, buffer);
+
+    ParamCapture returnValueCapture("returnValue", ParamType::TEGLBoolean);
+    InitParamValue(ParamType::TEGLBoolean, returnValue, &returnValueCapture.value);
+    paramBuffer.addReturnValue(std::move(returnValueCapture));
+
+    return CallCapture(angle::EntryPoint::EGLReleaseTexImageContextANGLE, std::move(paramBuffer));
+}
+
+CallCapture CaptureCreateSyncContextANGLE(egl::Thread *thread,
+                                          bool isCallValid,
+                                          egl::Display *dpyPacked,
+                                          gl::ContextID ctxPacked,
+                                          EGLenum type,
+                                          const AttributeMap &attrib_listPacked,
+                                          EGLSync returnValue)
+{
+    ParamBuffer paramBuffer;
+
+    paramBuffer.addValueParam("dpyPacked", ParamType::Tegl_DisplayPointer, dpyPacked);
+    paramBuffer.addValueParam("ctxPacked", ParamType::TContextID, ctxPacked);
+    paramBuffer.addValueParam("type", ParamType::TEGLenum, type);
+    paramBuffer.addParam(CaptureAttributeMap(attrib_listPacked));
+
+    ParamCapture returnValueCapture("returnValue", ParamType::TEGLSync);
+    InitParamValue(ParamType::TEGLSync, returnValue, &returnValueCapture.value);
+    paramBuffer.addReturnValue(std::move(returnValueCapture));
+
+    return CallCapture(angle::EntryPoint::EGLCreateSyncContextANGLE, std::move(paramBuffer));
+}
+
 CallCapture CaptureAcquireExternalContextANGLE(egl::Thread *thread,
                                                bool isCallValid,
                                                egl::Display *dpyPacked,

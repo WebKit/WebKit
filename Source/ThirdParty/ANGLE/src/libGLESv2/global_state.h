@@ -109,6 +109,25 @@ ANGLE_INLINE ScopedContextMutexLock LockAndTryMergeContextMutexes(gl::Context *c
 #define ANGLE_EGL_SCOPED_CONTEXT_LOCK_ALWAYS(EP, THREAD, ...) \
     auto shareContextLock = GetContextLock_##EP(THREAD, ##__VA_ARGS__)
 
+EGLBoolean BindTexImageImpl(Thread *thread,
+                            ThreadSafeDisplay *display,
+                            gl::Context *context,
+                            Surface *eglSurface,
+                            EGLint buffer,
+                            const char *entryPointName);
+EGLBoolean ReleaseTexImageImpl(Thread *thread,
+                               ThreadSafeDisplay *display,
+                               gl::Context *context,
+                               Surface *eglSurface,
+                               EGLint buffer,
+                               const char *entryPointName);
+EGLSync CreateSyncImpl(Thread *thread,
+                       ThreadSafeDisplay *display,
+                       gl::Context *context,
+                       EGLenum type,
+                       const AttributeMap &attributes,
+                       const char *entryPointName);
+
 }  // namespace egl
 
 #define ANGLE_SCOPED_GLOBAL_LOCK() egl::ScopedGlobalEGLMutexLock globalMutexLock

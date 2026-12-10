@@ -59,6 +59,18 @@ New Types
 New Procedures and Functions
 
    void *eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+   EGLBoolean eglBindTexImageContextANGLE(EGLDisplay dpy,
+                                          EGLContext ctx,
+                                          EGLSurface surface,
+                                          EGLint buffer);
+   EGLBoolean eglReleaseTexImageContextANGLE(EGLDisplay dpy,
+                                             EGLContext ctx,
+                                             EGLSurface surface,
+                                             EGLint buffer);
+   EGLSync eglCreateSyncContextANGLE(EGLDisplay dpy,
+                                     EGLContext ctx,
+                                     EGLenum type,
+                                     const EGLAttrib *attrib_list);
 
 New Tokens
 
@@ -103,6 +115,21 @@ Additions to the EGL 1.5 Specification
       destruction, an EGL_BAD_CONTEXT error is generated.
     * If <ctx> has never been made current, or is current to another thread,
       an EGL_BAD_ACCESS error is generated."
+
+   Add to section 3.6 "Rendering Surfaces" and section 3.8 "Synchronization
+   Primitives":
+
+   "The calls eglBindTexImageContextANGLE, eglReleaseTexImageContextANGLE, and
+   eglCreateSyncContextANGLE behave identically to eglBindTexImage,
+   eglReleaseTexImage, and eglCreateSync respectively, except that they act on
+   the explicitly passed <ctx> on <dpy> rather than the calling thread's
+   current context.
+
+   <ctx> must belong to <dpy>, must not be destroyed (EGL_BAD_CONTEXT), must
+   have been made current at least once, must not be current to another thread,
+   and if <ctx> is not current to the calling thread then <dpy> must support
+   EGL_ANGLE_explicit_context_not_current (otherwise EGL_BAD_ACCESS is
+   generated)."
 
 Issues
 

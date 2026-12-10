@@ -1206,6 +1206,7 @@
 		4C5E7A022FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */; };
 		7BD3D2432FCDB8A300C386DC /* EGLDisplaySelectionTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp */; };
 		7BD3D2442FCDB8A300C386DC /* EGLDisplayTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62C2DE5A13800327F7F /* EGLDisplayTest.cpp */; };
+		4C5E7A102FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */; };
 		4C5E7A0D2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */; };
 		7BD3D2452FCDB8A300C386DC /* EGLFeatureControlTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62D2DE5A13800327F7F /* EGLFeatureControlTest.cpp */; };
 		7BD3D2462FCDB8A300C386DC /* EGLIOSurfaceClientBufferTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62E2DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp */; };
@@ -1697,6 +1698,7 @@
 		7BFAF6482DE5A13800327F7F /* EGLSyncTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6402DE5A13800327F7F /* EGLSyncTest.cpp */; };
 		7BFAF6492DE5A13800327F7F /* EGLDebugTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6292DE5A13800327F7F /* EGLDebugTest.cpp */; };
 		4C5E7A062FE1000100D1E7A1 /* EGLDeviceLossTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A042FE1000100D1E7A1 /* EGLDeviceLossTest.cpp */; };
+		4C5E7A112FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */; };
 		4C5E7A0E2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */; };
 		4C5E7A032FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */; };
 		7BFAF64A2DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6422DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp */; };
@@ -4244,6 +4246,7 @@
 		7BFAF6412DE5A13800327F7F /* EGLSyncTestMetalSharedEvent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = EGLSyncTestMetalSharedEvent.mm; sourceTree = "<group>"; };
 		7BFAF6422DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLWaitUntilWorkScheduledTest.cpp; sourceTree = "<group>"; };
 		4C5E7A042FE1000100D1E7A1 /* EGLDeviceLossTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLDeviceLossTest.cpp; sourceTree = "<group>"; };
+		4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = EGLExplicitContextIOSurfaceTest.mm; sourceTree = "<group>"; };
 		4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLExplicitContextTest.cpp; sourceTree = "<group>"; };
 		7BFAF6652DE5A7A200327F7F /* system_info_util.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = system_info_util.h; sourceTree = "<group>"; };
 		7BFAF6662DE5A7A200327F7F /* system_info_util.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = system_info_util.cpp; sourceTree = "<group>"; };
@@ -6927,6 +6930,7 @@
 				4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */,
 				7BFAF62B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp */,
 				7BFAF62C2DE5A13800327F7F /* EGLDisplayTest.cpp */,
+				4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */,
 				4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */,
 				7BFAF62D2DE5A13800327F7F /* EGLFeatureControlTest.cpp */,
 				7BFAF62E2DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp */,
@@ -10714,6 +10718,7 @@
 				4C5E7A022FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */,
 				7BD3D2432FCDB8A300C386DC /* EGLDisplaySelectionTest.cpp in Sources */,
 				7BD3D2442FCDB8A300C386DC /* EGLDisplayTest.cpp in Sources */,
+				4C5E7A102FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */,
 				4C5E7A0D2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */,
 				7BD3D2452FCDB8A300C386DC /* EGLFeatureControlTest.cpp in Sources */,
 				7BD3D2462FCDB8A300C386DC /* EGLIOSurfaceClientBufferTest.cpp in Sources */,
@@ -10926,6 +10931,7 @@
 				4C5E7A032FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */,
 				7BFAF65B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp in Sources */,
 				7BFAF65F2DE5A13800327F7F /* EGLDisplayTest.cpp in Sources */,
+				4C5E7A112FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */,
 				4C5E7A0E2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */,
 				7BFAF6582DE5A13800327F7F /* EGLFeatureControlTest.cpp in Sources */,
 				7BFAF6522DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp in Sources */,

@@ -72,6 +72,18 @@ ANGLE_EXPORT void EGLAPIENTRY EGL_UnlockVulkanQueueANGLE(EGLDisplay dpy);
 
 // EGL_ANGLE_explicit_context
 ANGLE_EXPORT void *EGLAPIENTRY EGL_GetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+ANGLE_EXPORT EGLBoolean EGLAPIENTRY EGL_BindTexImageContextANGLE(EGLDisplay dpy,
+                                                                 EGLContext ctx,
+                                                                 EGLSurface surface,
+                                                                 EGLint buffer);
+ANGLE_EXPORT EGLBoolean EGLAPIENTRY EGL_ReleaseTexImageContextANGLE(EGLDisplay dpy,
+                                                                    EGLContext ctx,
+                                                                    EGLSurface surface,
+                                                                    EGLint buffer);
+ANGLE_EXPORT EGLSync EGLAPIENTRY EGL_CreateSyncContextANGLE(EGLDisplay dpy,
+                                                            EGLContext ctx,
+                                                            EGLenum type,
+                                                            const EGLAttrib *attrib_list);
 
 // EGL_ANGLE_external_context_and_surface
 ANGLE_EXPORT void EGLAPIENTRY EGL_AcquireExternalContextANGLE(EGLDisplay dpy,

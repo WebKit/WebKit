@@ -245,6 +245,21 @@ bool ValidateUnlockVulkanQueueANGLE(const ValidationContext *val, const egl::Dis
 bool ValidateGetGLContextANGLE(const ValidationContext *val,
                                const egl::Display *dpyPacked,
                                const gl::Context *ctxPackedObject);
+bool ValidateBindTexImageContextANGLE(const ValidationContext *val,
+                                      const egl::ThreadSafeDisplay *dpyPacked,
+                                      const gl::Context *ctxPackedObject,
+                                      const egl::Surface *surfacePacked,
+                                      EGLint buffer);
+bool ValidateReleaseTexImageContextANGLE(const ValidationContext *val,
+                                         const egl::ThreadSafeDisplay *dpyPacked,
+                                         const gl::Context *ctxPackedObject,
+                                         const egl::Surface *surfacePacked,
+                                         EGLint buffer);
+bool ValidateCreateSyncContextANGLE(const ValidationContext *val,
+                                    const egl::ThreadSafeDisplay *dpyPacked,
+                                    const gl::Context *ctxPackedObject,
+                                    EGLenum type,
+                                    const AttributeMap &attrib_listPacked);
 
 // EGL_ANGLE_external_context_and_surface
 bool ValidateAcquireExternalContextANGLE(const ValidationContext *val,

@@ -1,6 +1,6 @@
 {
   "scripts/egl_angle_ext.xml":
-    "be9bf3932211c4aa7464cb5cb4e85bb1",
+    "4c580e84a3ad9f63d953d116eb1786b2",
   "scripts/gen_proc_table.py":
     "637cfd72ee67e6c12bff49cf3eba409e",
   "scripts/gl_angle_ext.xml":
@@ -8,7 +8,7 @@
   "scripts/registry_xml.py":
     "c6ae38f461f886ab3105d6d0c1cd9324",
   "src/libGLESv2/egl_stubs_getprocaddress_autogen.cpp":
-    "bf5db37a14ea24d97294e17fc1814122",
+    "174797e1a8583b1a5b0f9bd2ff41d50e",
   "src/libGLESv2/proc_table_cl_autogen.cpp":
     "c574d0cc27530b51e3fdc99b13bc740a",
   "src/libOpenCL/libOpenCL_autogen.map":

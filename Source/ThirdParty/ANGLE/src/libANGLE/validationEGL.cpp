@@ -1541,17 +1541,66 @@ bool ValidateSyncAttribute(const ValidationContext *val,
     return true;
 }
 
+bool ValidateExplicitContext(const ValidationContext *val,
+                             const ThreadSafeDisplay *display,
+                             const gl::Context *context)
+{
+    ANGLE_VALIDATION_TRY(ValidateDisplay(val, display));
+
+    if (!display->getExtensions().explicitContextANGLE)
+    {
+        val->setError(EGL_BAD_ACCESS, "EGL_ANGLE_explicit_context is not available.");
+        return false;
+    }
+
+    ANGLE_VALIDATION_TRY(ValidateContext(val, display, context));
+
+    if (context->isDestroyed())
+    {
+        val->setError(EGL_BAD_CONTEXT, "Context is destroyed.");
+        return false;
+    }
+
+    if (!context->hasBeenCurrent())
+    {
+        val->setError(EGL_BAD_ACCESS, "Context has never been current.");
+        return false;
+    }
+
+    if (context != val->eglThread->getContext())
+    {
+        if (context->isCurrentOnAnyThread())
+        {
+            val->setError(EGL_BAD_ACCESS, "Context is current on another thread.");
+            return false;
+        }
+        if (!display->getExtensions().explicitContextNotCurrentANGLE)
+        {
+            val->setError(EGL_BAD_ACCESS,
+                          "EGL_ANGLE_explicit_context_not_current is not available.");
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool ValidateCreateSyncBase(const ValidationContext *val,
                             const ThreadSafeDisplay *display,
+                            const gl::Context *context,
+                            bool explicitContext,
                             EGLenum type,
                             const AttributeMap &attribs,
                             bool isExt)
 {
     ANGLE_VALIDATION_TRY(ValidateDisplay(val, display));
+    if (explicitContext)
+    {
+        ANGLE_VALIDATION_TRY(ValidateExplicitContext(val, display, context));
+    }
     ANGLE_VALIDATION_TRY(attribs.validate(val, display, ValidateSyncAttribute));
 
-    gl::Context *currentContext  = val->eglThread->getContext();
-    egl::Display *currentDisplay = currentContext ? currentContext->getDisplay() : nullptr;
+    const egl::Display *contextDisplay = context ? context->getDisplay() : nullptr;
 
     switch (type)
     {
@@ -1579,16 +1628,19 @@ bool ValidateCreateSyncBase(const ValidationContext *val,
                 }
             }
 
-            if (display != currentDisplay)
+            if (!explicitContext)
             {
-                val->setError(EGL_BAD_MATCH,
-                              "CreateSync can only be called on the current display");
-                return false;
+                if (display != contextDisplay)
+                {
+                    val->setError(EGL_BAD_MATCH,
+                                  "CreateSync can only be called on the current display");
+                    return false;
+                }
+
+                ANGLE_VALIDATION_TRY(ValidateContext(val, contextDisplay, context));
             }
 
-            ANGLE_VALIDATION_TRY(ValidateContext(val, currentDisplay, currentContext));
-
-            if (!currentContext->getExtensions().EGLSyncOES)
+            if (!context->getExtensions().EGLSyncOES)
             {
                 val->setError(EGL_BAD_MATCH,
                               "EGL_SYNC_FENCE_KHR cannot be used without "
@@ -1611,16 +1663,19 @@ bool ValidateCreateSyncBase(const ValidationContext *val,
                 return false;
             }
 
-            if (display != currentDisplay)
+            if (!explicitContext)
             {
-                val->setError(EGL_BAD_MATCH,
-                              "CreateSync can only be called on the current display");
-                return false;
+                if (display != contextDisplay)
+                {
+                    val->setError(EGL_BAD_MATCH,
+                                  "CreateSync can only be called on the current display");
+                    return false;
+                }
+
+                ANGLE_VALIDATION_TRY(ValidateContext(val, contextDisplay, context));
             }
 
-            ANGLE_VALIDATION_TRY(ValidateContext(val, currentDisplay, currentContext));
-
-            if (!currentContext->getExtensions().EGLSyncOES)
+            if (!context->getExtensions().EGLSyncOES)
             {
                 val->setError(EGL_BAD_MATCH,
                               "EGL_SYNC_NATIVE_FENCE_ANDROID cannot be used without "
@@ -1672,17 +1727,20 @@ bool ValidateCreateSyncBase(const ValidationContext *val,
                 return false;
             }
 
-            if (display != currentDisplay)
+            if (!explicitContext)
             {
-                val->setError(EGL_BAD_MATCH,
-                              "CreateSync can only be called on the current display");
-                return false;
+                if (display != contextDisplay)
+                {
+                    val->setError(EGL_BAD_MATCH,
+                                  "CreateSync can only be called on the current display");
+                    return false;
+                }
+
+                ANGLE_VALIDATION_TRY(ValidateContext(val, contextDisplay, context));
             }
 
-            ANGLE_VALIDATION_TRY(ValidateContext(val, currentDisplay, currentContext));
-
             // This should be implied by exposing EGL_KHR_fence_sync
-            ASSERT(currentContext->getExtensions().EGLSyncOES);
+            ASSERT(context->getExtensions().EGLSyncOES);
 
             for (const auto &attributeIter : attribs)
             {
@@ -1737,13 +1795,16 @@ bool ValidateCreateSyncBase(const ValidationContext *val,
                               "EGL_ANGLE_metal_shared_event_sync is not available");
                 return false;
             }
-            if (display != currentDisplay)
+            if (!explicitContext)
             {
-                val->setError(EGL_BAD_MATCH,
-                              "CreateSync can only be called on the current display");
-                return false;
+                if (display != contextDisplay)
+                {
+                    val->setError(EGL_BAD_MATCH,
+                                  "CreateSync can only be called on the current display");
+                    return false;
+                }
+                ANGLE_VALIDATION_TRY(ValidateContext(val, contextDisplay, context));
             }
-            ANGLE_VALIDATION_TRY(ValidateContext(val, currentDisplay, currentContext));
             break;
 
         default:
@@ -4728,7 +4789,8 @@ bool ValidateCreateSync(const ValidationContext *val,
                         EGLenum type,
                         const AttributeMap &attribs)
 {
-    return ValidateCreateSyncBase(val, display, type, attribs, false);
+    return ValidateCreateSyncBase(val, display, val->eglThread->getContext(), false, type, attribs,
+                                  false);
 }
 
 bool ValidateCreateSyncKHR(const ValidationContext *val,
@@ -4736,7 +4798,17 @@ bool ValidateCreateSyncKHR(const ValidationContext *val,
                            EGLenum type,
                            const AttributeMap &attribs)
 {
-    return ValidateCreateSyncBase(val, display, type, attribs, true);
+    return ValidateCreateSyncBase(val, display, val->eglThread->getContext(), false, type, attribs,
+                                  true);
+}
+
+bool ValidateCreateSyncContextANGLE(const ValidationContext *val,
+                                    const ThreadSafeDisplay *display,
+                                    const gl::Context *context,
+                                    EGLenum type,
+                                    const AttributeMap &attribs)
+{
+    return ValidateCreateSyncBase(val, display, context, true, type, attribs, false);
 }
 
 bool ValidateDestroySync(const ValidationContext *val,
@@ -5591,11 +5663,18 @@ bool ValidateCopyBuffers(const ValidationContext *val,
     return true;
 }
 
-bool ValidateBindTexImage(const ValidationContext *val,
-                          const ThreadSafeDisplay *display,
-                          const Surface *surface,
-                          const EGLint buffer)
+bool ValidateBindTexImageBase(const ValidationContext *val,
+                              const ThreadSafeDisplay *display,
+                              const gl::Context *context,
+                              bool explicitContext,
+                              const Surface *surface,
+                              const EGLint buffer)
 {
+    if (explicitContext)
+    {
+        ANGLE_VALIDATION_TRY(ValidateExplicitContext(val, display, context));
+    }
+
     ANGLE_VALIDATION_TRY(ValidateSurface(val, display, surface));
 
     if (buffer != EGL_BACK_BUFFER)
@@ -5628,7 +5707,6 @@ bool ValidateBindTexImage(const ValidationContext *val,
         return false;
     }
 
-    gl::Context *context = val->eglThread->getContext();
     if (context && !context->isContextLost())
     {
         gl::TextureType type = egl_gl::EGLTextureTargetToTextureType(surface->getTextureTarget());
@@ -5645,11 +5723,36 @@ bool ValidateBindTexImage(const ValidationContext *val,
     return true;
 }
 
-bool ValidateReleaseTexImage(const ValidationContext *val,
-                             const ThreadSafeDisplay *display,
-                             const Surface *surface,
-                             const EGLint buffer)
+bool ValidateBindTexImage(const ValidationContext *val,
+                          const ThreadSafeDisplay *display,
+                          const Surface *surface,
+                          const EGLint buffer)
 {
+    return ValidateBindTexImageBase(val, display, val->eglThread->getContext(), false, surface,
+                                    buffer);
+}
+
+bool ValidateBindTexImageContextANGLE(const ValidationContext *val,
+                                      const ThreadSafeDisplay *display,
+                                      const gl::Context *context,
+                                      const Surface *surface,
+                                      const EGLint buffer)
+{
+    return ValidateBindTexImageBase(val, display, context, true, surface, buffer);
+}
+
+bool ValidateReleaseTexImageBase(const ValidationContext *val,
+                                 const ThreadSafeDisplay *display,
+                                 const gl::Context *context,
+                                 bool explicitContext,
+                                 const Surface *surface,
+                                 const EGLint buffer)
+{
+    if (explicitContext)
+    {
+        ANGLE_VALIDATION_TRY(ValidateExplicitContext(val, display, context));
+    }
+
     ANGLE_VALIDATION_TRY(ValidateSurface(val, display, surface));
 
     if (buffer != EGL_BACK_BUFFER)
@@ -5671,6 +5774,24 @@ bool ValidateReleaseTexImage(const ValidationContext *val,
     }
 
     return true;
+}
+
+bool ValidateReleaseTexImage(const ValidationContext *val,
+                             const ThreadSafeDisplay *display,
+                             const Surface *surface,
+                             const EGLint buffer)
+{
+    return ValidateReleaseTexImageBase(val, display, val->eglThread->getContext(), false, surface,
+                                       buffer);
+}
+
+bool ValidateReleaseTexImageContextANGLE(const ValidationContext *val,
+                                         const ThreadSafeDisplay *display,
+                                         const gl::Context *context,
+                                         const Surface *surface,
+                                         const EGLint buffer)
+{
+    return ValidateReleaseTexImageBase(val, display, context, true, surface, buffer);
 }
 
 bool ValidateSwapInterval(const ValidationContext *val,
