@@ -13127,6 +13127,32 @@ class TestDetermineLabelOwner(BuildStepMixinAdditions, unittest.TestCase):
         self.run_step()
         self.expect_property('owners', ['JonWBedard'])
 
+    def run_unsafe_merge_queue(self, base_ref, label_events):
+        self.setup_step(DetermineLabelOwner())
+        self.setProperty('github.number', 17518)
+        self.setProperty('github.base.ref', base_ref)
+        self.setProperty('buildername', 'Unsafe-Merge-Queue')
+        nodes = [{'actor': {'login': login}, 'label': {'name': label}, 'createdAt': '2026-12-09T00:00:00Z'} for login, label in label_events]
+        response = {'data': {'repository': {'pullRequest': {'timelineItems': {'nodes': nodes}}}}}
+        GitHubMixin.query_graph_ql = lambda self, query: response
+
+    def test_unsafe_merge_queue_takes_merge_queue_label_on_feature_branch(self):
+        self.run_unsafe_merge_queue('swift-adoption-experiments', [('JonWBedard', 'merge-queue')])
+        self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17518 determined to be JonWBedard\n')
+        self.run_step()
+        self.expect_property('owners', ['JonWBedard'])
+
+    def test_unsafe_merge_queue_prefers_unsafe_merge_queue_label_on_feature_branch(self):
+        self.run_unsafe_merge_queue('swift-adoption-experiments', [('JonWBedard', 'merge-queue'), ('aj062', 'unsafe-merge-queue')])
+        self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17518 determined to be aj062\n')
+        self.run_step()
+        self.expect_property('owners', ['aj062'])
+
+    def test_unsafe_merge_queue_ignores_merge_queue_label_on_main(self):
+        self.run_unsafe_merge_queue('main', [('JonWBedard', 'merge-queue')])
+        self.expect_outcome(result=FAILURE, state_string='Unable to determine owner of PR 17518\n')
+        self.run_step()
+
     def test_failure(self):
         self.setup_step(DetermineLabelOwner())
         self.setProperty('github.number', 17518)

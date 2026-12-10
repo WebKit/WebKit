@@ -32,7 +32,7 @@ from buildbot.process.results import SUCCESS, FAILURE, CANCELLED, WARNINGS, SKIP
 from buildbot.util import httpclientservice, service
 from buildbot.www.hooks.github import GitHubEventHandler
 from rapidfuzz import fuzz
-from .steps import GitHub
+from .steps import GitHub, is_feature_branch
 from twisted.internet import defer, reactor, task
 from twisted.internet.defer import succeed
 from twisted.python import log
@@ -616,6 +616,10 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             # 'labeled' is usually an ignored action, override it to force build
             payload['action'] = 'synchronize'
             event = 'merge_queue'
+            # Merge-Queue builds with Xcode's default toolchain, which can't build feature branches.
+            if is_feature_branch(payload.get('pull_request', {}).get('base', {}).get('ref')):
+                log.msg(f'PR #{pr_number} ({head_sha}) targets a feature branch, sending it to unsafe-merge-queue')
+                event = 'unsafe_merge_queue'
 
         result = yield super().handle_pull_request(payload, event)
         changes = result[0]

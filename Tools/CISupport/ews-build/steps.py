@@ -2467,6 +2467,10 @@ class DetermineLabelOwner(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
 
         owner = None
         label = builder_name.lower()
+        # events.py sends pull requests for feature branches that are labeled for merge-queue to Unsafe-Merge-Queue.
+        if label == GitHub.UNSAFE_MERGE_QUEUE_LABEL and is_feature_branch(self.getProperty('github.base.ref', DEFAULT_BRANCH)) \
+                and not any(event['label']['name'] == label for event in label_events):
+            label = GitHub.MERGE_QUEUE_LABEL
         for event in reversed(label_events):
             if event['label']['name'] == label:
                 owner = event['actor']['login']

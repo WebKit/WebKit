@@ -309,3 +309,27 @@ class TestRedactChange(unittest.TestCase):
         change = GitHubEventHandlerNoEdits.redact_change(dict(comments=None, files=[]))
         self.assertEqual(change['comments'], '')
         self.assertEqual(change['files'], [])
+
+
+class TestMergeQueueLabels(unittest.TestCase):
+    FILES = TestRedactChange.FILES
+
+    def labeled(self, label, base_ref, number):
+        payload = TestRedactChange.payload(self, 'WebKit/WebKit', number=number)
+        payload['action'] = 'labeled'
+        payload['pull_request']['labels'] = [dict(name=label)]
+        payload['pull_request']['base']['ref'] = base_ref
+        with patch('twisted.internet.task.deferLater', lambda *args, **kwargs: defer.succeed(None)):
+            change, _ = TestRedactChange.handle(self, payload)
+        return change['properties']['event']
+
+    def test_merge_queue_label(self):
+        self.assertEqual(self.labeled('merge-queue', 'main', 1240), 'merge_queue')
+
+    def test_merge_queue_label_on_feature_branch(self):
+        self.assertEqual(self.labeled('merge-queue', 'swift-adoption-experiments', 1250), 'unsafe_merge_queue')
+        self.assertEqual(self.labeled('merge-queue', 'feature/example', 1260), 'unsafe_merge_queue')
+
+    def test_unsafe_merge_queue_label(self):
+        self.assertEqual(self.labeled('unsafe-merge-queue', 'main', 1270), 'unsafe_merge_queue')
+        self.assertEqual(self.labeled('unsafe-merge-queue', 'swift-adoption-experiments', 1280), 'unsafe_merge_queue')
