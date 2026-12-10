@@ -494,6 +494,10 @@ EGLAPI void *EGLAPIENTRY eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
 #endif
 #endif /* EGL_ANGLE_explicit_context */
 
+#ifndef EGL_ANGLE_explicit_context_not_current
+#define EGL_ANGLE_explicit_context_not_current 1
+#endif /* EGL_ANGLE_explicit_context_not_current */
+
 // clang-format on
 
 #endif  // INCLUDE_EGL_EGLEXT_ANGLE_

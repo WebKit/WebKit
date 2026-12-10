@@ -510,6 +510,388 @@ TEST_P(EGLExplicitContextTest, DestroyNonCurrentContext)
     ASSERT_TRUE(getEGLWindow()->makeCurrent());
 }
 
+// Helper holding a non-current explicit context with a color FBO and a simple quad program.
+struct OffscreenExplicitContext
+{
+    EGLDisplay display   = EGL_NO_DISPLAY;
+    EGLContext eglCtx    = EGL_NO_CONTEXT;
+    GLcontextANGLE glCtx = nullptr;
+    GLuint tex           = 0;
+    GLuint fbo           = 0;
+    GLuint vs            = 0;
+    GLuint fs            = 0;
+    GLuint program       = 0;
+    GLint colorLoc       = -1;
+
+    void init(EGLDisplay dpy, EGLConfig config, EGLint majorVersion, EGLint minorVersion)
+    {
+        display                = dpy;
+        const EGLint attribs[] = {
+            EGL_CONTEXT_CLIENT_VERSION,
+            majorVersion,
+            EGL_CONTEXT_MINOR_VERSION,
+            minorVersion,
+            EGL_EXTENSIONS_ENABLED_ANGLE,
+            EGL_TRUE,
+            EGL_NONE,
+        };
+        eglCtx = eglCreateContext(display, config, EGL_NO_CONTEXT, attribs);
+        ASSERT_NE(eglCtx, EGL_NO_CONTEXT);
+        ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, eglCtx));
+        glCtx = static_cast<GLcontextANGLE>(eglGetGLContextANGLE(display, eglCtx));
+        ASSERT_NE(nullptr, glCtx);
+
+        GL_ContextGenTextures(glCtx, 1, &tex);
+        GL_ContextBindTexture(glCtx, GL_TEXTURE_2D, tex);
+        GL_ContextTexImage2D(glCtx, GL_TEXTURE_2D, 0, GL_RGBA, 16, 16, 0, GL_RGBA,
+                             GL_UNSIGNED_BYTE, nullptr);
+        GL_ContextTexParameteri(glCtx, GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        GL_ContextTexParameteri(glCtx, GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        GL_ContextGenFramebuffers(glCtx, 1, &fbo);
+        GL_ContextBindFramebuffer(glCtx, GL_FRAMEBUFFER, fbo);
+        GL_ContextFramebufferTexture2D(glCtx, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                       tex, 0);
+        ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE,
+                         GL_ContextCheckFramebufferStatus(glCtx, GL_FRAMEBUFFER));
+        GL_ContextViewport(glCtx, 0, 0, 16, 16);
+
+        const char *vsSrc =
+            "attribute vec2 a_pos;\n"
+            "void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }\n";
+        const char *fsSrc =
+            "precision mediump float;\n"
+            "uniform vec4 u_color;\n"
+            "void main() { gl_FragColor = u_color; }\n";
+
+        vs = GL_ContextCreateShader(glCtx, GL_VERTEX_SHADER);
+        GL_ContextShaderSource(glCtx, vs, 1, &vsSrc, nullptr);
+        GL_ContextCompileShader(glCtx, vs);
+        fs = GL_ContextCreateShader(glCtx, GL_FRAGMENT_SHADER);
+        GL_ContextShaderSource(glCtx, fs, 1, &fsSrc, nullptr);
+        GL_ContextCompileShader(glCtx, fs);
+        program = GL_ContextCreateProgram(glCtx);
+        GL_ContextAttachShader(glCtx, program, vs);
+        GL_ContextAttachShader(glCtx, program, fs);
+        GL_ContextBindAttribLocation(glCtx, program, 0, "a_pos");
+        GL_ContextLinkProgram(glCtx, program);
+        GLint linked = 0;
+        GL_ContextGetProgramiv(glCtx, program, GL_LINK_STATUS, &linked);
+        ASSERT_NE(0, linked);
+        colorLoc = GL_ContextGetUniformLocation(glCtx, program, "u_color");
+        ASSERT_NE(-1, colorLoc);
+        GL_ContextUseProgram(glCtx, program);
+    }
+
+    void destroy()
+    {
+        if (glCtx != nullptr)
+        {
+            GL_ContextDeleteProgram(glCtx, program);
+            GL_ContextDeleteShader(glCtx, vs);
+            GL_ContextDeleteShader(glCtx, fs);
+            GL_ContextDeleteFramebuffers(glCtx, 1, &fbo);
+            GL_ContextDeleteTextures(glCtx, 1, &tex);
+            glCtx = nullptr;
+        }
+        if (eglCtx != EGL_NO_CONTEXT && display != EGL_NO_DISPLAY)
+        {
+            ASSERT_EGL_TRUE(eglDestroyContext(display, eglCtx));
+            eglCtx = EGL_NO_CONTEXT;
+        }
+    }
+
+    ~OffscreenExplicitContext() { destroy(); }
+};
+
+// A draws without flush, then B draws and reads back. Without serial command-buffer commit ordering
+// on Metal, B's readback waits on A's uncommitted front command buffer and hangs.
+TEST_P(EGLExplicitContextTest, UnflushedDrawOnContextAThenDrawAndReadbackOnContextB)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_explicit_context_not_current"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    OffscreenExplicitContext ctxA;
+    OffscreenExplicitContext ctxB;
+    ASSERT_NO_FATAL_FAILURE(
+        ctxA.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_NO_FATAL_FAILURE(
+        ctxB.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    const float quad[] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+    GLuint vboA        = 0;
+    GLuint vboB        = 0;
+    GL_ContextGenBuffers(ctxA.glCtx, 1, &vboA);
+    GL_ContextBindBuffer(ctxA.glCtx, GL_ARRAY_BUFFER, vboA);
+    GL_ContextBufferData(ctxA.glCtx, GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    GL_ContextEnableVertexAttribArray(ctxA.glCtx, 0);
+    GL_ContextVertexAttribPointer(ctxA.glCtx, 0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+
+    GL_ContextGenBuffers(ctxB.glCtx, 1, &vboB);
+    GL_ContextBindBuffer(ctxB.glCtx, GL_ARRAY_BUFFER, vboB);
+    GL_ContextBufferData(ctxB.glCtx, GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    GL_ContextEnableVertexAttribArray(ctxB.glCtx, 0);
+    GL_ContextVertexAttribPointer(ctxB.glCtx, 0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+
+    // Flush setup work so both contexts start with no open command buffer.
+    GL_ContextFinish(ctxA.glCtx);
+    GL_ContextFinish(ctxB.glCtx);
+
+    // Context A draws red WITHOUT flushing.
+    GL_ContextUniform4f(ctxA.glCtx, ctxA.colorLoc, 1.0f, 0.0f, 0.0f, 1.0f);
+    GL_ContextDrawArrays(ctxA.glCtx, GL_TRIANGLE_STRIP, 0, 4);
+
+    // Context B draws green and reads back immediately (no eglMakeCurrent, no flush on A).
+    GL_ContextUniform4f(ctxB.glCtx, ctxB.colorLoc, 0.0f, 1.0f, 0.0f, 1.0f);
+    GL_ContextDrawArrays(ctxB.glCtx, GL_TRIANGLE_STRIP, 0, 4);
+
+    GLColor pixelB = GLColor::transparentBlack;
+    GL_ContextReadPixels(ctxB.glCtx, 8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixelB);
+    EXPECT_EQ(GLColor::green, pixelB);
+
+    GLColor pixelA = GLColor::transparentBlack;
+    GL_ContextReadPixels(ctxA.glCtx, 8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixelA);
+    EXPECT_EQ(GLColor::red, pixelA);
+
+    GL_ContextDeleteBuffers(ctxA.glCtx, 1, &vboA);
+    GL_ContextDeleteBuffers(ctxB.glCtx, 1, &vboB);
+    ctxA.destroy();
+    ctxB.destroy();
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
+// A's fence is signaled after B draws and calls glFinish.
+TEST_P(EGLExplicitContextTest, FenceOnContextASignaledAfterContextBFinish)
+{
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3);
+
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_explicit_context_not_current"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    OffscreenExplicitContext ctxA;
+    OffscreenExplicitContext ctxB;
+    ASSERT_NO_FATAL_FAILURE(
+        ctxA.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_NO_FATAL_FAILURE(
+        ctxB.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    GL_ContextFinish(ctxA.glCtx);
+    GL_ContextFinish(ctxB.glCtx);
+
+    // Context A clears and inserts a GL fence sync without flushing.
+    GL_ContextClearColor(ctxA.glCtx, 1.0f, 0.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxA.glCtx, GL_COLOR_BUFFER_BIT);
+    GLsync syncA = GL_ContextFenceSync(ctxA.glCtx, GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    ASSERT_NE(nullptr, syncA);
+
+    // Context B clears and calls glFinish; starting B's command buffer commits A's buffer first.
+    GL_ContextClearColor(ctxB.glCtx, 0.0f, 1.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxB.glCtx, GL_COLOR_BUFFER_BIT);
+    GL_ContextFinish(ctxB.glCtx);
+
+    GLint status = GL_UNSIGNALED;
+    GL_ContextGetSynciv(ctxA.glCtx, syncA, GL_SYNC_STATUS, 1, nullptr, &status);
+    EXPECT_GLENUM_EQ(GL_SIGNALED, status);
+    EXPECT_GLENUM_EQ(GL_ALREADY_SIGNALED, GL_ContextClientWaitSync(ctxA.glCtx, syncA, 0, 0));
+
+    GL_ContextDeleteSync(ctxA.glCtx, syncA);
+    ctxA.destroy();
+    ctxB.destroy();
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
+// A reuses one vertex buffer across an interleaved B draw+finish, and A's earlier draw output is
+// not overwritten by the subsequent BufferSubData update.
+TEST_P(EGLExplicitContextTest, BufferReuseOnContextAWhileContextBFinishes)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_explicit_context_not_current"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    OffscreenExplicitContext ctxA;
+    OffscreenExplicitContext ctxB;
+    ASSERT_NO_FATAL_FAILURE(
+        ctxA.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_NO_FATAL_FAILURE(
+        ctxB.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    // Program on A reading per-vertex position + color from one VBO.
+    const char *vsColor =
+        "attribute vec2 a_pos;\n"
+        "attribute vec4 a_color;\n"
+        "varying vec4 v_color;\n"
+        "void main() { v_color = a_color; gl_Position = vec4(a_pos, 0.0, 1.0); }\n";
+    const char *fsColor =
+        "precision mediump float;\n"
+        "varying vec4 v_color;\n"
+        "void main() { gl_FragColor = v_color; }\n";
+
+    GLuint vs   = GL_ContextCreateShader(ctxA.glCtx, GL_VERTEX_SHADER);
+    GLuint fs   = GL_ContextCreateShader(ctxA.glCtx, GL_FRAGMENT_SHADER);
+    GLuint prog = GL_ContextCreateProgram(ctxA.glCtx);
+    GL_ContextShaderSource(ctxA.glCtx, vs, 1, &vsColor, nullptr);
+    GL_ContextCompileShader(ctxA.glCtx, vs);
+    GL_ContextShaderSource(ctxA.glCtx, fs, 1, &fsColor, nullptr);
+    GL_ContextCompileShader(ctxA.glCtx, fs);
+    GL_ContextAttachShader(ctxA.glCtx, prog, vs);
+    GL_ContextAttachShader(ctxA.glCtx, prog, fs);
+    GL_ContextBindAttribLocation(ctxA.glCtx, prog, 0, "a_pos");
+    GL_ContextBindAttribLocation(ctxA.glCtx, prog, 1, "a_color");
+    GL_ContextLinkProgram(ctxA.glCtx, prog);
+    GL_ContextUseProgram(ctxA.glCtx, prog);
+
+    struct Vertex
+    {
+        float x, y;
+        float r, g, b, a;
+    };
+    const Vertex leftRed[4] = {
+        {-1.0f, -1.0f, 1.0f, 0.0f, 0.0f, 1.0f},
+        {0.0f, -1.0f, 1.0f, 0.0f, 0.0f, 1.0f},
+        {-1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f},
+        {0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f},
+    };
+    const Vertex rightGreen[4] = {
+        {0.0f, -1.0f, 0.0f, 1.0f, 0.0f, 1.0f},
+        {1.0f, -1.0f, 0.0f, 1.0f, 0.0f, 1.0f},
+        {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f},
+        {1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f},
+    };
+
+    GLuint vbo = 0;
+    GL_ContextGenBuffers(ctxA.glCtx, 1, &vbo);
+    GL_ContextBindBuffer(ctxA.glCtx, GL_ARRAY_BUFFER, vbo);
+    GL_ContextBufferData(ctxA.glCtx, GL_ARRAY_BUFFER, sizeof(leftRed), leftRed, GL_DYNAMIC_DRAW);
+    GL_ContextEnableVertexAttribArray(ctxA.glCtx, 0);
+    GL_ContextEnableVertexAttribArray(ctxA.glCtx, 1);
+    GL_ContextVertexAttribPointer(ctxA.glCtx, 0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+    GL_ContextVertexAttribPointer(ctxA.glCtx, 1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                                  reinterpret_cast<const void *>(2 * sizeof(float)));
+
+    GL_ContextClearColor(ctxA.glCtx, 0.0f, 0.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxA.glCtx, GL_COLOR_BUFFER_BIT);
+    GL_ContextFinish(ctxA.glCtx);
+    GL_ContextFinish(ctxB.glCtx);
+
+    // Draw left half red on A without flushing.
+    GL_ContextDrawArrays(ctxA.glCtx, GL_TRIANGLE_STRIP, 0, 4);
+
+    // B clears and finishes.
+    GL_ContextClearColor(ctxB.glCtx, 0.0f, 0.0f, 1.0f, 1.0f);
+    GL_ContextClear(ctxB.glCtx, GL_COLOR_BUFFER_BIT);
+    GL_ContextFinish(ctxB.glCtx);
+
+    // Update the same VBO on A to draw the right half green.
+    GL_ContextBufferSubData(ctxA.glCtx, GL_ARRAY_BUFFER, 0, sizeof(rightGreen), rightGreen);
+    GL_ContextDrawArrays(ctxA.glCtx, GL_TRIANGLE_STRIP, 0, 4);
+
+    GLColor leftPixel  = GLColor::transparentBlack;
+    GLColor rightPixel = GLColor::transparentBlack;
+    GL_ContextReadPixels(ctxA.glCtx, 4, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &leftPixel);
+    GL_ContextReadPixels(ctxA.glCtx, 12, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &rightPixel);
+    EXPECT_EQ(GLColor::red, leftPixel);
+    EXPECT_EQ(GLColor::green, rightPixel);
+
+    GL_ContextDeleteBuffers(ctxA.glCtx, 1, &vbo);
+    GL_ContextDeleteProgram(ctxA.glCtx, prog);
+    GL_ContextDeleteShader(ctxA.glCtx, vs);
+    GL_ContextDeleteShader(ctxA.glCtx, fs);
+    ctxA.destroy();
+    ctxB.destroy();
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
+// Destroying a non-current context that currently holds an open (uncommitted) command buffer clears
+// DisplayMtl's last-recording-context pointer so subsequent contexts work safely.
+TEST_P(EGLExplicitContextTest, DestroyContextWithOpenCommandBuffer)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_explicit_context_not_current"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    OffscreenExplicitContext ctxA;
+    OffscreenExplicitContext ctxB;
+    ASSERT_NO_FATAL_FAILURE(
+        ctxA.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_NO_FATAL_FAILURE(
+        ctxB.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    GL_ContextFinish(ctxA.glCtx);
+    GL_ContextFinish(ctxB.glCtx);
+
+    // Leave ctxA with an open uncommitted command buffer and immediately destroy its EGLContext.
+    GL_ContextClearColor(ctxA.glCtx, 1.0f, 0.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxA.glCtx, GL_COLOR_BUFFER_BIT);
+    ctxA.glCtx = nullptr;
+    ASSERT_EGL_TRUE(eglDestroyContext(display, ctxA.eglCtx));
+    ctxA.eglCtx = EGL_NO_CONTEXT;
+
+    // Now record and read back on ctxB; must not touch the destroyed ctxA pointer.
+    GL_ContextClearColor(ctxB.glCtx, 0.0f, 1.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxB.glCtx, GL_COLOR_BUFFER_BIT);
+    GLColor pixelB = GLColor::transparentBlack;
+    GL_ContextReadPixels(ctxB.glCtx, 8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixelB);
+    EXPECT_EQ(GLColor::green, pixelB);
+
+    ctxB.destroy();
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
+// Verify eglWaitUntilWorkScheduledANGLE schedules work recorded across multiple non-current
+// contexts.
+TEST_P(EGLExplicitContextTest, WaitUntilWorkScheduledWithMultipleContexts)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ANGLE_SKIP_TEST_IF(
+        !IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_wait_until_work_scheduled"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_explicit_context_not_current"));
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    OffscreenExplicitContext ctxA;
+    OffscreenExplicitContext ctxB;
+    ASSERT_NO_FATAL_FAILURE(
+        ctxA.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_NO_FATAL_FAILURE(
+        ctxB.init(display, getEGLWindow()->getConfig(), getClientMajorVersion(),
+                  getClientMinorVersion()));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    GL_ContextClearColor(ctxA.glCtx, 1.0f, 0.0f, 0.0f, 1.0f);
+    GL_ContextClear(ctxA.glCtx, GL_COLOR_BUFFER_BIT);
+
+    GL_ContextClearColor(ctxB.glCtx, 0.0f, 0.0f, 1.0f, 1.0f);
+    GL_ContextClear(ctxB.glCtx, GL_COLOR_BUFFER_BIT);
+
+    eglWaitUntilWorkScheduledANGLE(display);
+    EXPECT_EGL_SUCCESS();
+
+    GLColor pixelA = GLColor::transparentBlack;
+    GLColor pixelB = GLColor::transparentBlack;
+    GL_ContextReadPixels(ctxA.glCtx, 8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixelA);
+    GL_ContextReadPixels(ctxB.glCtx, 8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixelB);
+    EXPECT_EQ(GLColor::red, pixelA);
+    EXPECT_EQ(GLColor::blue, pixelB);
+
+    ctxA.destroy();
+    ctxB.destroy();
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
 class EGLExplicitContextUninitializedDisplayTest : public ANGLETest<>
 {};
 

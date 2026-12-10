@@ -3039,6 +3039,7 @@ void *Display::getGLContext(gl::Context *context)
 {
     ASSERT(isInitialized());
     ASSERT(context != nullptr);
+    mImplementation->onGetGLContext();
     return context;
 }
 

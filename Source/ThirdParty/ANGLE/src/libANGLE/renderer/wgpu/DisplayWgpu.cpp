@@ -462,7 +462,8 @@ const webgpu::Format *DisplayWgpu::getFormatForImportedTexture(const egl::Attrib
 
 void DisplayWgpu::generateExtensions(egl::DisplayExtensions *outExtensions) const
 {
-    *outExtensions = mEGLExtensions;
+    *outExtensions                                = mEGLExtensions;
+    outExtensions->explicitContextNotCurrentANGLE = true;
 }
 
 void DisplayWgpu::generateCaps(egl::Caps *outCaps) const

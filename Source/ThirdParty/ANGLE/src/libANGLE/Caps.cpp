@@ -1261,6 +1261,7 @@ std::vector<std::string> DisplayExtensions::getStrings() const
     InsertExtensionString("EGL_NV_context_priority_realtime",                    contextPriorityRealtimeNV,          &extensionStrings);
     InsertExtensionString("EGL_ANGLE_lose_device",                               loseDeviceANGLE,                    &extensionStrings);
     InsertExtensionString("EGL_ANGLE_explicit_context",                          explicitContextANGLE,               &extensionStrings);
+    InsertExtensionString("EGL_ANGLE_explicit_context_not_current",              explicitContextNotCurrentANGLE,     &extensionStrings);
     // clang-format on
 
     return extensionStrings;
