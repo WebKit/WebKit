@@ -1,0 +1,4 @@
+Target
+
+PASS requestFullscreen() fires beforetoggle, then toggle, on the open popover
+

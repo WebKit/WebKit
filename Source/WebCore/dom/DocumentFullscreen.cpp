@@ -397,7 +397,9 @@ void DocumentFullscreen::elementEnterFullscreen(Element& element)
     if (&element == protect(document->fullscreen())->fullscreenElement())
         return;
 
-    document->hidePopoversForTopLayerElement(element, FireEvents::No);
+    // Toggle events fired for an ancestor frame's owner may have removed this element.
+    if (!element.isConnected())
+        return;
 
     auto containingBlockBeforeStyleResolution = SingleThreadWeakPtr<RenderBoxModelObject> { };
     if (CheckedPtr renderer = element.renderer())
@@ -414,6 +416,9 @@ void DocumentFullscreen::elementEnterFullscreen(Element& element)
     queueFullscreenChangeEventForDocument(document);
 
     RenderElement::markRendererDirtyAfterTopLayerChange(protect(element.renderer()).get(), protect(containingBlockBeforeStyleResolution));
+
+    // Unlike the spec, hide popovers after joining the top layer: https://github.com/whatwg/html/issues/13360
+    document->hidePopoversForTopLayerElement(element, FireEvents::Yes);
 }
 
 bool DocumentFullscreen::didEnterFullscreen()

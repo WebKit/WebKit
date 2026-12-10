@@ -1,0 +1,3 @@
+
+PASS Element#requestFullscreen() in an iframe with element removed in parent document's popover beforetoggle
+

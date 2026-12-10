@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Fullscreen an element fires beforetoggle and toggle on the popover that it hides</title>
+<link rel="help" href="https://fullscreen.spec.whatwg.org/#fullscreen-an-element">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/popover.html#hide-popovers-until">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<!-- The button is in the popover, so that its click does not light dismiss the popover. -->
+<div id="popover" popover
+     onbeforetoggle="events.push('beforetoggle ' + event.newState)"
+     ontoggle="events.push('toggle ' + event.newState)"><button id="button">Fullscreen</button></div>
+<div id="target">Target</div>
+
+<script>
+const popover = document.getElementById("popover");
+const button = document.getElementById("button");
+const target = document.getElementById("target");
+let events = [];
+
+promise_test(async (t) => {
+  t.add_cleanup(() => {
+    if (document.fullscreenElement) return document.exitFullscreen();
+  });
+  popover.showPopover();
+  await new Promise((resolve) => popover.addEventListener("toggle", resolve, { once: true }));
+  events = [];
+
+  await test_driver.click(button);
+  await target.requestFullscreen();
+  assert_equals(document.fullscreenElement, target, "the fullscreen element");
+  assert_false(popover.matches(":popover-open"), "the popover is closed");
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_array_equals(events, ["beforetoggle closed", "toggle closed"], "events two frames after requestFullscreen() resolves");
+}, "requestFullscreen() fires beforetoggle, then toggle, on the open popover");
+</script>
