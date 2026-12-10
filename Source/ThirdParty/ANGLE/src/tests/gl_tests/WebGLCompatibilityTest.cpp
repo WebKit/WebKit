@@ -379,6 +379,9 @@ class HardenedContextTestES31 : public HardenedContextTest
 class HardenedContextBlendTest : public HardenedContextTest
 {};
 
+class WebGL2ColorBufferHalfFloatTest : public WebGLCompatibilityTest
+{};
+
 // Context creation would fail if EGL_ANGLE_create_context_webgl_compatibility was not available so
 // the GL extension should always be present
 TEST_P(WebGLCompatibilityTest, ExtensionStringExposed)
@@ -11200,6 +11203,91 @@ void main() {
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests that EXT_color_buffer_half_float makes R16F, RG16F and RGBA16F color-renderable in WebGL 2,
+// and that the clears, draws, blending, glReadPixels and glBlitFramebuffer of their textures and
+// renderbuffers keep values that normalized formats can't represent.
+TEST_P(WebGL2ColorBufferHalfFloatTest, RenderToHalfFloatFormats)
+{
+    // WebGPU renders to and blends r16float, rg16float and rgba16float.
+    if (IsWebGPU())
+    {
+        ASSERT_TRUE(EnsureGLExtensionEnabled("GL_EXT_color_buffer_half_float"));
+    }
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_EXT_color_buffer_half_float"));
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color;
+out vec4 fragColor;
+void main()
+{
+    fragColor = color;
+})";
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, "color");
+    ASSERT_NE(-1, colorLocation);
+
+    constexpr GLsizei kSize                    = 4;
+    const std::pair<GLenum, size_t> kFormats[] = {{GL_R16F, 1}, {GL_RG16F, 2}, {GL_RGBA16F, 4}};
+    for (const auto &[internalFormat, channelCount] : kFormats)
+    {
+        SCOPED_TRACE(testing::Message() << "internalFormat=0x" << std::hex << internalFormat);
+
+        // glReadPixels returns 0 for the missing color channels and 1 for a missing alpha.
+        auto expectPixels = [&, channelCount = channelCount](const std::array<float, 4> &color) {
+            std::array<float, 4 * kSize * kSize> pixels = {};
+            glReadPixels(0, 0, kSize, kSize, GL_RGBA, GL_FLOAT, pixels.data());
+            ASSERT_GL_NO_ERROR();
+            for (size_t i = 0; i < pixels.size(); ++i)
+            {
+                const size_t channel = i % 4;
+                const float expected =
+                    channel < channelCount ? color[channel] : (channel == 3 ? 1.0f : 0.0f);
+                EXPECT_EQ(expected, pixels[i]) << "pixel " << i / 4 << " channel " << channel;
+            }
+        };
+
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kSize, kSize);
+        GLFramebuffer textureFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, textureFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        GLRenderbuffer renderbuffer;
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, internalFormat, kSize, kSize);
+        GLFramebuffer renderbufferFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, renderbufferFramebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  renderbuffer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, kSize, kSize);
+
+        glClearColor(1000.0f, -2.0f, 0.5f, 3.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        expectPixels({1000.0f, -2.0f, 0.5f, 3.0f});
+
+        glUniform4f(colorLocation, -3.0f, 7.0f, 0.25f, 9.0f);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+        expectPixels({-3.0f, 7.0f, 0.25f, 9.0f});
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+        glDisable(GL_BLEND);
+        expectPixels({-6.0f, 14.0f, 0.5f, 18.0f});
+
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, textureFramebuffer);
+        glBlitFramebuffer(0, 0, kSize, kSize, 0, 0, kSize, kSize, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, textureFramebuffer);
+        expectPixels({-6.0f, 14.0f, 0.5f, 18.0f});
+    }
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(WebGLCompatibilityTest);
 
 ANGLE_INSTANTIATE_TEST_ES2(WebGL1CompatibilityTest);
@@ -11224,4 +11312,7 @@ ANGLE_INSTANTIATE_TEST(
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HardenedContextTestES31);
 ANGLE_INSTANTIATE_TEST_ES31(HardenedContextTestES31);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WebGL2ColorBufferHalfFloatTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(WebGL2ColorBufferHalfFloatTest, ES3_WEBGPU());
 }  // namespace angle

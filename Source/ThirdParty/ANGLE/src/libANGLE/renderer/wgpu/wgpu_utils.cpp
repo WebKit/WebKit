@@ -304,6 +304,12 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // Depth/stencil extensions
     glExtensions->packedDepthStencilOES = true;
 
+    // Half-float textures and color buffers. WebGPU samples, filters, renders to, blends and
+    // multisamples r16float, rg16float and rgba16float, with which the format table also emulates
+    // RGB16F and the luminance and alpha formats.
+    glExtensions->textureHalfFloatOES     = true;
+    glExtensions->colorBufferHalfFloatEXT = true;
+
     // Blit extensions
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
