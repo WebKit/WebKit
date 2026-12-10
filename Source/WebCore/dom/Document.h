@@ -803,8 +803,8 @@ public:
     void urlsAffectingQuirksDidChange();
 
     // The page's device scale factor, or 1 without a page.
-    NODELETE float deviceScaleFactor() const { return m_deviceScaleFactor; }
-    void updateDeviceScaleFactor();
+    NODELETE WEBCORE_EXPORT float deviceScaleFactor() const;
+    void updateRenderViewState();
     NODELETE float pixelSnappingScaleFactor() const;
 
     NODELETE WEBCORE_EXPORT bool useElevatedUserInterfaceLevel() const;
@@ -2620,7 +2620,6 @@ private:
     std::optional<HashMap<String, WeakPtr<Element, WeakPtrImplWithEventTargetData>, ASCIICaseInsensitiveHash>> m_accessKeyCache;
 
     RenderPtr<RenderView> m_renderView;
-    float m_deviceScaleFactor { 1 };
     std::unique_ptr<Style::ComputedStyle> m_initialContainingBlockStyle;
 
     // The `initial style` is used to resolve CSS values used outside of element contexts

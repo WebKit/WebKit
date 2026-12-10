@@ -129,7 +129,7 @@ void RenderSVGText::updateCachedNominalTransform()
 void RenderSVGText::layout()
 {
     auto isLayerBasedSVGEngineEnabled = [&]() {
-        return document().settings().layerBasedSVGEngineEnabled();
+        return documentState().layerBasedSVGEngineEnabled;
     };
 
     StackStats::LayoutCheckPoint layoutCheckPoint;
@@ -289,7 +289,7 @@ void RenderSVGText::computePerCharacterLayoutInformation()
 
 bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResult& result, const FloatPoint& pointInParent, HitTestAction hitTestAction)
 {
-    ASSERT(!document().settings().layerBasedSVGEngineEnabled());
+    ASSERT(!documentState().layerBasedSVGEngineEnabled);
 
     if (hitTestAction != HitTestAction::Foreground)
         return false;
@@ -325,7 +325,7 @@ bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResul
 
 bool RenderSVGText::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
-    if (!document().settings().layerBasedSVGEngineEnabled())
+    if (!documentState().layerBasedSVGEngineEnabled)
         return Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction);
 
     auto adjustedLocation = accumulatedOffset + location();
@@ -427,7 +427,7 @@ bool RenderSVGText::hitTestInlineChildren(const HitTestRequest& request, HitTest
 
 void RenderSVGText::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    ASSERT(document().settings().layerBasedSVGEngineEnabled());
+    ASSERT(documentState().layerBasedSVGEngineEnabled);
     applySVGTransform(transform, protect(textElement()), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
@@ -461,7 +461,7 @@ PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInC
 
 bool RenderSVGText::requiresLayer() const
 {
-    if (document().settings().layerBasedSVGEngineEnabled()) {
+    if (documentState().layerBasedSVGEngineEnabled) {
         if (document().settings().layerBasedSVGEngineForceLayerCreationEnabled())
             return true;
         return requiresLayerForSVGIntrinsicReasons();
@@ -471,7 +471,7 @@ bool RenderSVGText::requiresLayer() const
 
 void RenderSVGText::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    if (document().settings().layerBasedSVGEngineEnabled()) {
+    if (documentState().layerBasedSVGEngineEnabled) {
         if (paintInfo.phase == PaintPhase::EventRegion) {
             paintSVGEventRegion(paintInfo, paintOffset);
             return;
@@ -545,7 +545,7 @@ void RenderSVGText::paintInlineChildren(PaintInfo& paintInfo, const LayoutPoint&
     if (paintInfo.phase != PaintPhase::Foreground && paintInfo.phase != PaintPhase::Selection)
         return;
 
-    bool isPrinting = document().printing();
+    bool isPrinting = documentState().printing;
     bool hasSelection = !isPrinting && selectionState() != RenderObject::HighlightState::None;
     bool shouldPaintSelectionHighlight = !(paintInfo.paintBehavior.contains(PaintBehavior::SkipSelectionHighlight));
 
@@ -577,7 +577,7 @@ void RenderSVGText::paintInlineChildren(PaintInfo& paintInfo, const LayoutPoint&
             contextStack.append({ const_cast<RenderElement&>(*renderer), paintInfo, SVGRenderingContext::SaveGraphicsContext });
 
             // FIXME: find out if we can skip children too in LBSE case.
-            if (!document().settings().layerBasedSVGEngineEnabled()) {
+            if (!documentState().layerBasedSVGEngineEnabled) {
                 if (!contextStack.last().isRenderingPrepared() || renderer->hasSelfPaintingLayer()) {
                     box.traverseLineRightwardOnLineSkippingChildren();
                     continue;
@@ -613,7 +613,7 @@ float RenderSVGText::strokeInflation(float strokeWidth) const
     // LBSE tracks non scaling strokes in the subtree, to invalidate cached boxes on ancestor transform
     // changes, so without the flag the stroke width applies as is. The legacy engine relayouts the text
     // on those changes and keeps no such flag: it always has to inspect the runs.
-    if (document().settings().layerBasedSVGEngineEnabled() && !mayHaveNonScalingStrokeInSubtree())
+    if (documentState().layerBasedSVGEngineEnabled && !mayHaveNonScalingStrokeInSubtree())
         return strokeWidth;
 
     // vector-effect is not inherited, so a run may or may not use a non scaling stroke. SVGTextBoxPainter
@@ -640,7 +640,7 @@ void RenderSVGText::updateFromStyle()
 {
     RenderSVGBlock::updateFromStyle();
 
-    if (style().vectorEffect() == VectorEffect::NonScalingStroke && document().settings().layerBasedSVGEngineEnabled())
+    if (style().vectorEffect() == VectorEffect::NonScalingStroke && documentState().layerBasedSVGEngineEnabled)
         setMayHaveNonScalingStrokeInSubtreeIncludingAncestors();
 }
 
@@ -660,7 +660,7 @@ FloatRect RenderSVGText::decoratedBoundingBox() const
 
 FloatRect RenderSVGText::repaintRectInLocalCoordinates(RepaintRectCalculation repaintRectCalculation) const
 {
-    if (document().settings().layerBasedSVGEngineEnabled()) {
+    if (documentState().layerBasedSVGEngineEnabled) {
         auto repaintRect = SVGBoundingBoxComputation::computeRepaintBoundingBox(*this);
 
         if (auto& textShadow = style().textShadow(); !textShadow.isNone())
@@ -680,7 +680,7 @@ FloatRect RenderSVGText::repaintRectInLocalCoordinates(RepaintRectCalculation re
 
 void RenderSVGText::updatePositionAndOverflow(const FloatRect& boundaries)
 {
-    if (document().settings().layerBasedSVGEngineEnabled()) {
+    if (documentState().layerBasedSVGEngineEnabled) {
         m_objectBoundingBox = boundaries;
         m_cachedVisualOverflowRect = std::nullopt;
 
@@ -712,7 +712,7 @@ void RenderSVGText::updateVisualOverflow()
 void RenderSVGText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     auto needsTransformUpdate = [&]() {
-        if (document().settings().layerBasedSVGEngineEnabled())
+        if (documentState().layerBasedSVGEngineEnabled)
             return false;
         if (diff != Style::DifferenceResult::Layout)
             return false;

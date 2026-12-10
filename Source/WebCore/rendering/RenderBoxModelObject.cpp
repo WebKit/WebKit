@@ -800,7 +800,7 @@ bool RenderBoxModelObject::fixedBackgroundPaintsInLocalCoordinates() const
 
 bool RenderBoxModelObject::borderObscuresBackgroundEdge(const FloatSize& contextScale) const
 {
-    auto edges = borderEdges(usedStyle(), document().deviceScaleFactor());
+    auto edges = borderEdges(usedStyle(), documentState().deviceScaleFactor);
 
     for (auto side : allBoxSides) {
         auto& currEdge = edges.at(side);
@@ -822,7 +822,7 @@ bool RenderBoxModelObject::borderObscuresBackground() const
     if (!style().borderImageSource().isNone())
         return false;
 
-    auto edges = borderEdges(usedStyle(), document().deviceScaleFactor());
+    auto edges = borderEdges(usedStyle(), documentState().deviceScaleFactor);
 
     for (auto side : allBoxSides) {
         if (!edges.at(side).obscuresBackground())
@@ -1535,7 +1535,7 @@ static bool applySpatialPortalProjectionToVisibleRects(const RenderBoxModelObjec
     transform = *portalProjection * transform;
     if (!scrollOffset.isZero())
         transform.translateRight(scrollOffset.width(), scrollOffset.height());
-    adjustedRects.transform(transform, renderer.document().deviceScaleFactor());
+    adjustedRects.transform(transform, renderer.documentState().deviceScaleFactor);
     return true;
 }
 #endif
@@ -1629,7 +1629,7 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
             // in the parent's coordinate space that encloses us.
             if (hasLayer() && layer()->isTransformed()) {
                 state.hasPositionFixedDescendant = styleToUse.position() == PositionType::Fixed;
-                adjustedRects.transform(protect(layer())->currentTransform(), document().deviceScaleFactor());
+                adjustedRects.transform(protect(layer())->currentTransform(), documentState().deviceScaleFactor);
             } else if (styleToUse.position() == PositionType::Fixed)
                 state.hasPositionFixedDescendant = true;
         }

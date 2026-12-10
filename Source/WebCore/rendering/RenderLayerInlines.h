@@ -85,7 +85,7 @@ inline bool RenderLayer::hasNonOpacityTransparency() const
     if (hasBlendMode() || isolatesBlending())
         return true;
 
-    if (!renderer().document().settings().layerBasedSVGEngineEnabled())
+    if (!renderer().documentState().layerBasedSVGEngineEnabled)
         return false;
 
     // SVG clip-paths may use clipping masks, if so, flag this layer as transparent.

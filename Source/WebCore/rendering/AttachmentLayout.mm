@@ -78,7 +78,7 @@ void AttachmentLayout::layOutTitle(const RenderAttachment& attachment)
             line.rect.setY(yOffset - origins.last().y);
 
             line.backgroundRect.inflateX(attachmentTitleBackgroundPadding);
-            line.backgroundRect = encloseRectToDevicePixels(line.backgroundRect, attachment.document().deviceScaleFactor());
+            line.backgroundRect = encloseRectToDevicePixels(line.backgroundRect, attachment.documentState().deviceScaleFactor);
         
             // If the text rects are close in size, the curved enclosing background won't
             // look right, so make them the same exact size.
@@ -146,7 +146,7 @@ AttachmentLayout::AttachmentLayout(const RenderAttachment& attachment, Attachmen
         attachmentRect.unite(roundedSubtitleTextRect);
     }
     attachmentRect.inflate(attachmentMargin);
-    attachmentRect = encloseRectToDevicePixels(attachmentRect, attachment.document().deviceScaleFactor());
+    attachmentRect = encloseRectToDevicePixels(attachmentRect, attachment.documentState().deviceScaleFactor);
 }
 
 #endif // PLATFORM(MAC)

@@ -52,6 +52,11 @@ inline RenderView& RenderObject::view() const LIFETIME_BOUND
     return *m_view;
 }
 
+inline const RenderTreeDocumentState& RenderObject::documentState() const LIFETIME_BOUND
+{
+    return m_view->documentState();
+}
+
 inline LocalFrame& RenderObject::frame() const
 {
     return *document().frame();

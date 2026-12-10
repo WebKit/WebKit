@@ -346,11 +346,11 @@ void RenderThemeIOS::paintTextFieldDecorations(const RenderBox& box, const Paint
 
     if (PAL::currentUserInterfaceIdiomIsVision() && shouldPaintFillAndInnerShadow) {
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box.usedStyle(), LayoutRect(rect));
-        auto path = borderShape.pathForOuterShape(protect(box.document())->deviceScaleFactor());
+        auto path = borderShape.pathForOuterShape(box.documentState().deviceScaleFactor);
         context.setFillColor(Color::black.colorWithAlphaByte(10));
         context.drawPath(path);
         context.clipPath(path);
-        paintTextFieldInnerShadow(paintInfo,  borderShape.deprecatedPixelSnappedRoundedRect(protect(box.document())->deviceScaleFactor()));
+        paintTextFieldInnerShadow(paintInfo,  borderShape.deprecatedPixelSnappedRoundedRect(box.documentState().deviceScaleFactor));
     }
 }
 
@@ -666,7 +666,7 @@ void RenderThemeIOS::paintMenuListButtonDecorations(const RenderBox& box, const 
     auto glyphBlockSize = isHorizontalWritingMode ? glyphSize.height() : glyphSize.width();
 
     auto zoom = style->usedZoomForLength();
-    auto deviceScaleFactor = box.document().deviceScaleFactor();
+    auto deviceScaleFactor = box.documentState().deviceScaleFactor;
 
     FloatPoint glyphOrigin;
     glyphOrigin.setY(logicalRect.center().y() - glyphBlockSize / 2.0f);
@@ -1818,7 +1818,7 @@ void RenderThemeIOS::paintSliderTicks(const RenderElement& box, const PaintInfo&
     GraphicsContextStateSaver stateSaver(context);
 
     auto value = input->valueAsNumber();
-    auto deviceScaleFactor = protect(box.document())->deviceScaleFactor();
+    auto deviceScaleFactor = box.documentState().deviceScaleFactor;
     auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
 
     bool isInlineFlipped = (!isHorizontal && box.writingMode().isHorizontal()) || box.writingMode().isInlineFlipped();

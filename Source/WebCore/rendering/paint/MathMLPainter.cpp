@@ -79,8 +79,8 @@ void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInf
     LayoutUnit barY = fraction.borderAndPaddingBefore() + fraction.fractionAscent() - fraction.mathAxisHeight() - thickness / 2;
     LayoutUnit barWidth = fraction.logicalWidth() - fraction.borderAndPaddingLogicalWidth();
 
-    auto barOrigin = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX, barY), fraction.document().deviceScaleFactor());
-    auto barEnd = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX + barWidth, barY + thickness), fraction.document().deviceScaleFactor());
+    auto barOrigin = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX, barY), fraction.documentState().deviceScaleFactor);
+    auto barEnd = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX + barWidth, barY + thickness), fraction.documentState().deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(info.context());
 
@@ -239,7 +239,7 @@ void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, Pain
     auto operatorTopLeft = paintOffset + mathOperator.location();
     operatorTopLeft.move((mathOperator.writingMode().isBidiLTR() ? mathOperator.leadingSpace() : mathOperator.trailingSpace()) + mathOperator.borderLeft() + mathOperator.paddingLeft(), mathOperator.borderAndPaddingBefore());
 
-    mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.document().deviceScaleFactor());
+    mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.documentState().deviceScaleFactor);
 }
 
 void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& paintOffset)
@@ -259,7 +259,7 @@ void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, con
         horizontalOffset += horizontal.kernBeforeDegree + indexWidth + horizontal.kernAfterDegree;
     }
     radicalOperatorTopLeft.move(root.mirrorIfNeeded(horizontalOffset, root.m_radicalOperator.width()), root.m_radicalOperatorTop + root.borderAndPaddingBefore());
-    root.m_radicalOperator.paint(root.usedStyle(), info, radicalOperatorTopLeft, root.document().deviceScaleFactor());
+    root.m_radicalOperator.paint(root.usedStyle(), info, radicalOperatorTopLeft, root.documentState().deviceScaleFactor);
 
     // We draw the radical line.
     LayoutUnit ruleThickness = root.verticalParameters().ruleThickness;
@@ -299,9 +299,9 @@ void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, 
     auto advance = makeGlyphBufferAdvance(protect(mathVariantGlyph.font)->widthForGlyph(mathVariantGlyph.glyph));
     auto location = paintOffset + token.location() + LayoutPoint { token.borderLeft() + token.paddingLeft(), glyphAscent + token.borderAndPaddingBefore() };
     if (token.style().writingMode().isHorizontal())
-        location.setY(roundToDevicePixel(LayoutUnit { location.y() }, token.document().deviceScaleFactor()));
+        location.setY(roundToDevicePixel(LayoutUnit { location.y() }, token.documentState().deviceScaleFactor));
     else
-        location.setX(roundToDevicePixel(LayoutUnit { location.x() }, token.document().deviceScaleFactor()));
+        location.setX(roundToDevicePixel(LayoutUnit { location.x() }, token.documentState().deviceScaleFactor));
 
     info.context().drawGlyphs(protect(*mathVariantGlyph.font), singleElementSpan(mathVariantGlyph.glyph), singleElementSpan(advance), location, token.style().fontCascade().fontDescription().usedFontSmoothing());
 }

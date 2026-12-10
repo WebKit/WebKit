@@ -95,7 +95,7 @@ void EllipsisBoxPainter::paint()
     );
 
     auto visualRect = m_lineBox.ellipsisVisualRect();
-    auto deviceScaleFactor = m_lineBox.formattingContextRoot().document().deviceScaleFactor();
+    auto deviceScaleFactor = m_lineBox.formattingContextRoot().documentState().deviceScaleFactor;
     // Use lineStyle to align with possible baseline adjustment by :first-line/:first-letter.
     auto ascent = LayoutUnit(lineStyle->metricsOfPrimaryFont().ascent());
     auto writingMode = rootStyle->writingMode();
@@ -150,7 +150,7 @@ void EllipsisBoxPainter::paintSelection()
     auto ellipsisText = m_lineBox.ellipsisText();
     constexpr bool canUseSimplifiedTextMeasuring = false;
     rootStyle->fontCascade().adjustSelectionRectForText(canUseSimplifiedTextMeasuring, ellipsisText, visualRect);
-    context.fillRect(snapRectToDevicePixelsWithWritingDirection(visualRect, m_lineBox.formattingContextRoot().document().deviceScaleFactor(), ellipsisText.ltr()), backgroundColor);
+    context.fillRect(snapRectToDevicePixelsWithWritingDirection(visualRect, m_lineBox.formattingContextRoot().documentState().deviceScaleFactor, ellipsisText.ltr()), backgroundColor);
 }
 
 } // namespace Paint

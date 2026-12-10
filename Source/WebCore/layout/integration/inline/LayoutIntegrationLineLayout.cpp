@@ -962,7 +962,7 @@ FloatRect LineLayout::applySVGTextFragments()
     // Move the boxes into the local coordinate system of the RenderSVGText. In LBSE its origin is
     // RenderSVGText::nominalSVGLayoutLocation(), the floored top-left of the text boundaries.
     auto origin = fullBoundaries.location();
-    if (flow().settings().layerBasedSVGEngineEnabled())
+    if (flow().documentState().layerBasedSVGEngineEnabled)
         origin = flooredLayoutPoint(origin);
     for (auto& box : boxes) {
         box.moveHorizontally(-origin.x());

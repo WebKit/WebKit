@@ -91,7 +91,7 @@ std::pair<Path, WindRule> ClipPathScope::computeClipPath(const RenderLayerModelO
             if (!box)
                 return { Path(), WindRule::NonZero };
 
-            auto deviceScaleFactor = renderer.document().deviceScaleFactor();
+            auto deviceScaleFactor = renderer.documentState().deviceScaleFactor;
             auto geometry = computeGeometryForBoxShape(clipPath.referenceBox(), *box);
 
             if (style->border().hasNonRoundCornerShape()) {
@@ -125,7 +125,7 @@ void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLay
     // Layer-aware SVG content below the SVG root is never device-pixel snapped (rendererNeedsPixelSnapping).
     // Snapping applies only to CSS boxes and the SVG root.
     auto paintingOffsetFromRoot = rendererNeedsPixelSnapping(renderer)
-        ? LayoutSize(snapSizeToDevicePixel(offset, LayoutPoint(), renderer.document().deviceScaleFactor()))
+        ? LayoutSize(snapSizeToDevicePixel(offset, LayoutPoint(), renderer.documentState().deviceScaleFactor))
         : offset;
 
     // clippedContentBounds is the reference box for inlines, poorly specified: https://github.com/w3c/csswg-drafts/issues/6383.
@@ -167,7 +167,7 @@ void ClipPathScope::applySVGResourceClip(GraphicsContext& context, RenderLayerMo
         }
     } else {
         auto clipPathObjectBoundingBox = referenceBoxRectForClipPath(renderer, CSSBoxType::BorderBox, offsetFromRoot, clippedContentBounds);
-        svgReferenceBox = snapRectToDevicePixels(LayoutRect(clipPathObjectBoundingBox), renderer.document().deviceScaleFactor());
+        svgReferenceBox = snapRectToDevicePixels(LayoutRect(clipPathObjectBoundingBox), renderer.documentState().deviceScaleFactor);
     }
 
     if (!userSpaceClipTranslation.isZero())

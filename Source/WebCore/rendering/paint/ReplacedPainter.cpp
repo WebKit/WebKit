@@ -137,7 +137,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
             auto contributeToInteractionRegions = (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
                 ? EventRegionContext::ContributeToInteractionRegions::No
                 : EventRegionContext::ContributeToInteractionRegions::Yes;
-            protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(replaced.document().deviceScaleFactor()), replaced, protect(replaced.style()), false, contributeToInteractionRegions);
+            protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(replaced.documentState().deviceScaleFactor), replaced, protect(replaced.style()), false, contributeToInteractionRegions);
         }
 
         if (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
@@ -206,7 +206,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         return;
 
     Color highlightColor;
-    if (!replaced.document().printing() && !paintInfo.paintBehavior.contains(PaintBehavior::ExcludeSelection))
+    if (!replaced.documentState().printing && !paintInfo.paintBehavior.contains(PaintBehavior::ExcludeSelection))
         highlightColor = replaced.calculateHighlightColor();
 
     bool drawSelectionTint = replaced.shouldDrawSelectionTint();
@@ -222,7 +222,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         if (!completelyClippedOut) {
             // Push a clip if we have a border radius, since we want to round the foreground content that gets painted.
             paintInfo.context().save();
-            clipToContentBoxShape(replaced, paintInfo.context(), adjustedPaintOffset, replaced.document().pixelSnappingScaleFactor());
+            clipToContentBoxShape(replaced, paintInfo.context(), adjustedPaintOffset, replaced.documentState().pixelSnappingScaleFactor);
         }
     }
 
@@ -286,7 +286,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
 
         // Push a clip if we have a border radius, since we want to round the foreground content that gets painted.
         paintInfo.context().save();
-        clipToContentBoxShape(widget, paintInfo.context(), adjustedPaintOffset, widget.document().deviceScaleFactor());
+        clipToContentBoxShape(widget, paintInfo.context(), adjustedPaintOffset, widget.documentState().deviceScaleFactor);
     }
 
     if (widget.m_widget && !isSkippedContentRoot(widget))
@@ -299,7 +299,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
         return;
 
     // Paint a partially transparent wash over selected widgets.
-    if (widget.isSelected() && !widget.document().printing()) {
+    if (widget.isSelected() && !widget.documentState().printing) {
         LayoutRect rect = widget.localSelectionRect();
         rect.moveBy(adjustedPaintOffset);
         paintInfo.context().fillRect(snappedIntRect(rect), widget.selectionBackgroundColor());

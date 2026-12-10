@@ -233,7 +233,7 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
 {
     CheckedRef style = renderer.style();
 
-    if (!renderer.localTransform().isIdentity() && !renderer.document().settings().layerBasedSVGEngineEnabled())
+    if (!renderer.localTransform().isIdentity() && !renderer.documentState().layerBasedSVGEngineEnabled)
         writeNameValuePair(ts, "transform"_s, renderer.localTransform());
     writeIfNotDefault(ts, "image rendering"_s, style->imageRendering(), Style::ComputedStyle::initialImageRendering());
     writeIfNotDefault(ts, "opacity"_s, Style::evaluate<float>(style->opacity()), 1.0f);
@@ -427,7 +427,7 @@ static void writeChildren(TextStream& ts, const RenderElement& parent, OptionSet
     TextStream::IndentScope indentScope(ts);
 
     for (CheckedRef child : childrenOfType<RenderObject>(parent)) {
-        if (parent.document().settings().layerBasedSVGEngineEnabled() && child->hasLayer())
+        if (parent.documentState().layerBasedSVGEngineEnabled && child->hasLayer())
             continue;
         write(ts, child, behavior);
     }

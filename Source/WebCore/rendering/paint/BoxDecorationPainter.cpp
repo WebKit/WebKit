@@ -121,7 +121,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         if (compositeOuterShadowAndShapeAsGroup)
             m_paintInfo.context().setCompositeOperation(CompositeOperator::PlusLighter);
         auto borderShape = BorderShapePainter::shapeForBorderRect(m_renderer->usedStyle(), paintRect);
-        borderShape.clipToOuterShape(m_paintInfo.context(), m_renderer->document().pixelSnappingScaleFactor());
+        borderShape.clipToOuterShape(m_paintInfo.context(), m_renderer->documentState().pixelSnappingScaleFactor);
         m_paintInfo.context().beginTransparencyLayer(1);
     }
 
@@ -225,7 +225,7 @@ void BoxDecorationPainter::paintTableDecorations(const RenderTable& table)
         // beginning the layer).
         stateSaver.save();
         auto borderShape = BorderShapePainter::shapeForBorderRect(table.usedStyle(), rect);
-        borderShape.clipToOuterShape(m_paintInfo.context(), table.document().deviceScaleFactor());
+        borderShape.clipToOuterShape(m_paintInfo.context(), table.documentState().deviceScaleFactor);
         m_paintInfo.context().beginTransparencyLayer(1);
     }
 

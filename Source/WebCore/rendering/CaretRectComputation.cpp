@@ -218,7 +218,7 @@ static LayoutRect computeCaretRectForText(const InlineBoxAndOffset& boxAndOffset
         selectionRect.move(textBox->logicalLeftIgnoringInlineDirection(), 0);
 
         // Finally, snap.
-        return snapRectToDevicePixelsWithWritingDirection(selectionRect, textBox->renderer().document().deviceScaleFactor(), textRun.ltr()).x();
+        return snapRectToDevicePixelsWithWritingDirection(selectionRect, textBox->renderer().documentState().deviceScaleFactor, textRun.ltr()).x();
     };
 
     return computeCaretRectForLinePosition(textBox->lineBox(), positionForOffset(boxAndOffset.offset), caretRectMode);

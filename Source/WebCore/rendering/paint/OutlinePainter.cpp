@@ -69,7 +69,7 @@ OutlinePainter::OutlinePainter(const PaintInfo& paintInfo)
 
 static float deviceScaleFactor(const RenderElement& renderer)
 {
-    return renderer.document().deviceScaleFactor();
+    return renderer.documentState().deviceScaleFactor;
 }
 
 static Color outlineColor(const RenderElement& renderer, const Style::ComputedStyle& style)

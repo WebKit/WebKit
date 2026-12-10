@@ -5268,7 +5268,7 @@ void LocalFrameView::scheduleResizeEventIfNeeded()
         return;
 
     CheckedPtr renderView = this->renderView();
-    if (!renderView || renderView->printing())
+    if (!renderView || renderView->documentState().printing)
         return;
 
     RefPtr page = m_frame->page();

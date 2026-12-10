@@ -286,7 +286,7 @@ void TablePainter::paintRowGroupBorder(const RenderTableSection& section, const 
     rect.intersect(paintInfo.rect);
     if (rect.isEmpty())
         return;
-    BorderPainter::drawLineForBoxSide(paintInfo.context(), protect(section.document()), rect, side, section.rowGroupBorderColor(borderColor), borderStyle, 0, 0, antialias);
+    BorderPainter::drawLineForBoxSide(paintInfo.context(), section.documentState().deviceScaleFactor, rect, side, section.rowGroupBorderColor(borderColor), borderStyle, 0, 0, antialias);
 }
 
 void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& section, const PaintInfo& paintInfo, const LayoutPoint& paintOffset, unsigned row, unsigned column, BoxSide borderSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* cell)
@@ -311,7 +311,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
                 paintOffset.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
                 rowGroupRect.y(),
                 section.horizontalRowGroupBorderWidth(cell, rowGroupRect, row, column),
-                Style::evaluate<LayoutUnit>(style->borderTop().width, style->usedZoomForLength(), section.document().deviceScaleFactor()),
+                Style::evaluate<LayoutUnit>(style->borderTop().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
             },
             BoxSide::Top,
             CSSPropertyID::BorderTopColor,
@@ -328,7 +328,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
                 paintOffset.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
                 rowGroupRect.y() + rowGroupRect.height(),
                 section.horizontalRowGroupBorderWidth(cell, rowGroupRect, row, column),
-                Style::evaluate<LayoutUnit>(style->borderBottom().width, style->usedZoomForLength(), section.document().deviceScaleFactor()),
+                Style::evaluate<LayoutUnit>(style->borderBottom().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
             },
             BoxSide::Bottom,
             CSSPropertyID::BorderBottomColor,
@@ -344,7 +344,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
             LayoutRect {
                 rowGroupRect.x(),
                 rowGroupRect.y() + section.offsetTopForRowGroupBorder(cell, borderSide, row),
-                Style::evaluate<LayoutUnit>(style->borderLeft().width, style->usedZoomForLength(), section.document().deviceScaleFactor()),
+                Style::evaluate<LayoutUnit>(style->borderLeft().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
                 section.verticalRowGroupBorderHeight(cell, rowGroupRect, row),
             },
             BoxSide::Left,
@@ -361,7 +361,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
             LayoutRect {
                 rowGroupRect.x() + rowGroupRect.width(),
                 rowGroupRect.y() + section.offsetTopForRowGroupBorder(cell, borderSide, row),
-                Style::evaluate<LayoutUnit>(style->borderRight().width, style->usedZoomForLength(), section.document().deviceScaleFactor()),
+                Style::evaluate<LayoutUnit>(style->borderRight().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
                 section.verticalRowGroupBorderHeight(cell, rowGroupRect, row),
             },
             BoxSide::Right,
@@ -735,7 +735,7 @@ void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo&
     LayoutUnit leftWidth = leftVal.width();
     LayoutUnit rightWidth = rightVal.width();
 
-    float deviceScaleFactor = cell.document().deviceScaleFactor();
+    float deviceScaleFactor = cell.documentState().deviceScaleFactor;
     LayoutUnit leftHalfCollapsedBorder = CollapsedBorderValue::adjustedCollapsedBorderWidth(leftWidth, deviceScaleFactor, false);
     LayoutUnit topHalfCollapsedBorder = CollapsedBorderValue::adjustedCollapsedBorderWidth(topWidth, deviceScaleFactor, false);
     LayoutUnit rightHalfCollapsedBorder = CollapsedBorderValue::adjustedCollapsedBorderWidth(rightWidth, deviceScaleFactor, true);
@@ -769,7 +769,7 @@ void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo&
     for (CollapsedBorder* border = borders.nextBorder(); border; border = borders.nextBorder()) {
         if (!border->borderValue.isSameIgnoringColor(currentBorder))
             continue;
-        BorderPainter::drawLineForBoxSide(graphicsContext, protect(cell.document()), LayoutRect(LayoutPoint(border->x1, border->y1), LayoutPoint(border->x2, border->y2)), border->side, border->borderValue.color(), border->style, 0, 0, antialias);
+        BorderPainter::drawLineForBoxSide(graphicsContext, cell.documentState().deviceScaleFactor, LayoutRect(LayoutPoint(border->x1, border->y1), LayoutPoint(border->x2, border->y2)), border->side, border->borderValue.color(), border->style, 0, 0, antialias);
     }
 }
 

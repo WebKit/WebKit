@@ -285,13 +285,13 @@ void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintO
     auto contentPaintRect = replacedContentPaintRect();
 
     auto contentPaintOffset = paintOffset + location() + contentPaintRect.location();
-    auto snappedPaintOffset = roundPointToDevicePixels(contentPaintOffset, document().deviceScaleFactor());
+    auto snappedPaintOffset = roundPointToDevicePixels(contentPaintOffset, documentState().deviceScaleFactor);
 
     bool clip = !contentBoxRect.contains(contentPaintRect);
     GraphicsContextStateSaver stateSaver(paintInfo.context(), clip);
     if (clip) {
         contentBoxRect.moveBy(paintOffset + location());
-        paintInfo.context().clip(snapRectToDevicePixels(contentBoxRect, document().deviceScaleFactor()));
+        paintInfo.context().clip(snapRectToDevicePixels(contentBoxRect, documentState().deviceScaleFactor));
     }
 
     // Tell the widget to paint now. This is the only time the widget is allowed

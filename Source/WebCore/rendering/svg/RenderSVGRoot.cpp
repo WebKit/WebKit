@@ -398,7 +398,7 @@ void RenderSVGRoot::paintContentsAndDecorations(PaintInfo& paintInfo, const Layo
         auto borderRect = LayoutRect(paintOffset, borderBoxSize());
         auto usedStyle = this->usedStyle();
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle, borderRect);
-        protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(document().deviceScaleFactor()), *this, usedStyle.computedStyle(), false, EventRegionContext::ContributeToInteractionRegions::No);
+        protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(documentState().deviceScaleFactor), *this, usedStyle.computedStyle(), false, EventRegionContext::ContributeToInteractionRegions::No);
     }
 
     if (paintInfo.paintRootBackgroundOnly())

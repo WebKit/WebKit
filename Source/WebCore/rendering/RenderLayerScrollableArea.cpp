@@ -2067,7 +2067,7 @@ void RenderLayerScrollableArea::animatedScrollDidEnd()
 
 float RenderLayerScrollableArea::deviceScaleFactor() const
 {
-    return m_layer.renderer().document().deviceScaleFactor();
+    return m_layer.renderer().documentState().deviceScaleFactor;
 }
 
 void RenderLayerScrollableArea::updateAnchorPositionedAfterScroll()

@@ -229,7 +229,7 @@ IntSize RenderImage::imageSizeForError(CachedImage* newImage) const
 
     FloatSize imageSize;
     if (newImage->willPaintBrokenImage()) {
-        auto brokenImageAndImageScaleFactor = CachedImage::brokenImage(document().deviceScaleFactor());
+        auto brokenImageAndImageScaleFactor = CachedImage::brokenImage(documentState().deviceScaleFactor);
         imageSize = protect(brokenImageAndImageScaleFactor.first)->size();
         imageSize.scale(1 / brokenImageAndImageScaleFactor.second);
     } else if (newImage->hasImage()) {
@@ -305,7 +305,7 @@ bool RenderImage::imageRepresentsNothing() const
         return false;
     if (!imageErrorOccurred() || !altText().isEmpty())
         return false;
-    return view().inNoQuirksMode() || (style().logicalWidth().isAuto() && style().logicalHeight().isAuto());
+    return documentState().inNoQuirksMode() || (style().logicalWidth().isAuto() && style().logicalHeight().isAuto());
 }
 
 void RenderImage::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)
@@ -739,7 +739,7 @@ void RenderImage::paintIncompleteImageOutline(PaintInfo& paintInfo, LayoutPoint 
     context.setStrokeStyle(StrokeStyle::SolidStroke);
     context.setStrokeColor(Color::lightGray);
     context.setFillColor(Color::transparentBlack);
-    context.drawRect(snapRectToDevicePixels(LayoutRect({ paintOffset.x() + borderWidths.left() + padding.left(), paintOffset.y() + borderWidths.top() + padding.top() }, contentSize), document().deviceScaleFactor()), borderWidth);
+    context.drawRect(snapRectToDevicePixels(LayoutRect({ paintOffset.x() + borderWidths.left() + padding.left(), paintOffset.y() + borderWidths.top() + padding.top() }, contentSize), documentState().deviceScaleFactor), borderWidth);
 }
 
 NODELETE static bool isDeferredImage(Element* element)
@@ -756,7 +756,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
     if (paintInfo.phase == PaintPhase::Foreground)
         protect(page())->addRelevantUnpaintedObject(*this, visualOverflowRect());
 
-    float deviceScaleFactor = document().deviceScaleFactor();
+    float deviceScaleFactor = documentState().deviceScaleFactor;
     LayoutUnit missingImageBorderWidth(1 / deviceScaleFactor);
 
     paintIncompleteImageOutline(paintInfo, paintOffset, missingImageBorderWidth);
@@ -829,7 +829,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
             return paintOffset + LayoutPoint { contentHorizontalOffset, contentVerticalOffset };
         };
         auto textOrigin = altTextLocation();
-        textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, document().deviceScaleFactor()));
+        textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, documentState().deviceScaleFactor));
         context.drawBidiText(fontCascade, textRun, textOrigin);
     } else {
         // FIXME: TextBoxPainter has this logic already, maybe we should transition to some painter class.
@@ -842,13 +842,13 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
             visualLeft = borderBoxSize().width() - visualRight;
         visualLeft += adjustedPaintOffset.x();
 
-        visualLeft = roundToDevicePixel(visualLeft, document().deviceScaleFactor());
-        adjustedPaintOffset.setY(roundToDevicePixel(adjustedPaintOffset.y(), document().deviceScaleFactor()));
+        visualLeft = roundToDevicePixel(visualLeft, documentState().deviceScaleFactor);
+        adjustedPaintOffset.setY(roundToDevicePixel(adjustedPaintOffset.y(), documentState().deviceScaleFactor));
 
         auto rotationRect = LayoutRect { visualLeft, adjustedPaintOffset.y(), textWidth, contentLogicalHeight };
         context.concatCTM(Paint::rotation(rotationRect, RotationDirection::Clockwise));
         auto textOrigin = LayoutPoint { visualLeft, adjustedPaintOffset.y() + fontCascade.metricsOfPrimaryFont().ascent() };
-        context.drawBidiText(fontCascade, textRun, roundPointToDevicePixels(textOrigin, document().deviceScaleFactor()));
+        context.drawBidiText(fontCascade, textRun, roundPointToDevicePixels(textOrigin, documentState().deviceScaleFactor));
         context.concatCTM(Paint::rotation(rotationRect, RotationDirection::Counterclockwise));
     }
 }
@@ -865,7 +865,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     }
 
     auto contentBoxRect = this->contentBoxRect();
-    float deviceScaleFactor = document().deviceScaleFactor();
+    float deviceScaleFactor = documentState().deviceScaleFactor;
     LayoutUnit missingImageBorderWidth(1 / deviceScaleFactor);
 
     if (isDeferredImage(element()))
@@ -907,7 +907,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     replacedContentRect.moveBy(paintOffset);
     paintRect.moveBy(paintOffset);
 
-    float snappingScaleFactor = document().pixelSnappingScaleFactor();
+    float snappingScaleFactor = documentState().pixelSnappingScaleFactor;
     bool clip = !contentBoxRect.contains(paintRect);
     GraphicsContextStateSaver stateSaver(context, clip);
     if (clip)
@@ -943,7 +943,7 @@ void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPo
     if (!areaElement || areaElement->imageElement() != element())
         return;
 
-    if (document().printing() || !frame().selection().isFocusedAndActive())
+    if (documentState().printing || !frame().selection().isFocusedAndActive())
         return;
 
     if (paintInfo.context().paintingDisabled() && !paintInfo.context().performingPaintInvalidation())
@@ -953,7 +953,7 @@ void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPo
     if (!areaElementStyle)
         return;
 
-    auto outlineWidth = Style::evaluate<float>(Style::effectiveOutlineWidth(*areaElementStyle), areaElementStyle->usedZoomForLength(), document().deviceScaleFactor());
+    auto outlineWidth = Style::evaluate<float>(Style::effectiveOutlineWidth(*areaElementStyle), areaElementStyle->usedZoomForLength(), documentState().deviceScaleFactor);
     if (!outlineWidth)
         return;
 

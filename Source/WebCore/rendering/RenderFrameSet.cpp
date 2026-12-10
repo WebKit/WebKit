@@ -361,7 +361,7 @@ void RenderFrameSet::layout()
         oldBounds = clippedOverflowRectForRepaint(repaintContainer.get());
     }
 
-    if (!parent()->isRenderFrameSet() && !document().printing()) {
+    if (!parent()->isRenderFrameSet() && !documentState().printing) {
         CheckedRef view = this->view();
         setBorderBoxWidth(view->viewWidth());
         setBorderBoxHeight(view->viewHeight());

@@ -61,7 +61,7 @@ void pushContentsClip(const RenderBox& box, PaintInfo& paintInfo, const LayoutPo
     ASSERT(hasContentsClip(box, paintInfo.phase));
 
     bool isControlClip = paintInfo.phase != PaintPhase::EventRegion && box.hasControlClip();
-    float snappingScaleFactor = box.document().pixelSnappingScaleFactor();
+    float snappingScaleFactor = box.documentState().pixelSnappingScaleFactor;
     FloatRect clipRect = snapRectToDevicePixels((isControlClip ? box.controlClipRect(accumulatedOffset) : box.overflowClipRect(accumulatedOffset, OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, paintInfo.phase)), snappingScaleFactor);
     paintInfo.context().save();
     if (box.usedStyle().hasBorderRadiusOrBorderShape())

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "RenderTreeBuilder.h"
+#include "RenderTreeDocumentState.h"
 #include "RenderTreePosition.h"
 #include "StyleChange.h"
 #include "StyleTreeResolver.h"
@@ -53,6 +54,8 @@ public:
     ~RenderTreeUpdater();
 
     void commit(std::unique_ptr<Style::Update>);
+
+    static RenderTreeDocumentState documentState(const Document&);
 
     static void tearDownRenderers(Element&);
     static void tearDownRenderersForShadowRootInsertion(Element&);

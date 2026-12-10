@@ -111,6 +111,7 @@ private:
 
     NODELETE const Document& document() const;
     NODELETE const RenderView& view() const;
+    NODELETE const RenderTreeDocumentState& documentState() const;
 
     const RenderBoxModelObject& m_renderer;
     const PaintInfo& m_paintInfo;

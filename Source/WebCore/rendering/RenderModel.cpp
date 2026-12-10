@@ -102,7 +102,7 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     if (paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting)) {
         LayoutRect snapshotRect { replacedContentRect() };
         snapshotRect.moveBy(paintOffset);
-        protect(modelElement())->paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, document().deviceScaleFactor()));
+        protect(modelElement())->paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, documentState().deviceScaleFactor));
     }
 
 #if USE(SYSTEM_PREVIEW)
@@ -121,8 +121,7 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
     LayoutRect contentRect = replacedContentRect();
     contentRect.moveBy(paintOffset);
-    RefPtr document = modelElement().document();
-    theme().paintSystemPreviewBadge(paintInfo, snapRectToDevicePixels(contentRect, document->deviceScaleFactor()));
+    theme().paintSystemPreviewBadge(paintInfo, snapRectToDevicePixels(contentRect, documentState().deviceScaleFactor));
 #endif
 }
 

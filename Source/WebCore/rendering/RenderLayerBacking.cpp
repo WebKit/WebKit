@@ -474,7 +474,7 @@ Ref<GraphicsLayer> RenderLayerBacking::createGraphicsLayer(const String& name, G
     graphicsLayer->setAcceleratesDrawing(compositor().acceleratedDrawingEnabled());
 #endif
 
-    if (renderer().isSVGLayerAwareRenderer() && renderer().document().settings().layerBasedSVGEngineEnabled())
+    if (renderer().isSVGLayerAwareRenderer() && renderer().documentState().layerBasedSVGEngineEnabled)
         graphicsLayer->setShouldUpdateRootRelativeScaleFactor(true);
     
     return graphicsLayer;
@@ -1718,7 +1718,7 @@ public:
         , m_location(localRect.location())
         , m_parentGraphicsLayerOffset(toLayoutSize(parentGraphicsLayerRect.location()))
         , m_primaryGraphicsLayerOffset(toLayoutSize(primaryGraphicsLayerRect.location()))
-        , m_pixelSnappingScaleFactor(renderLayer.renderer().document().pixelSnappingScaleFactor())
+        , m_pixelSnappingScaleFactor(renderLayer.renderer().documentState().pixelSnappingScaleFactor)
     {
     }
 
@@ -3683,7 +3683,7 @@ void RenderLayerBacking::updateSystemPreviewBadgeLayerGeometry()
         return;
 
     auto contentRect = renderModel->replacedContentRect();
-    auto snapped = snapRectToDevicePixels(contentRect, renderModel->modelElement().document().pixelSnappingScaleFactor());
+    auto snapped = snapRectToDevicePixels(contentRect, renderModel->documentState().pixelSnappingScaleFactor);
     m_systemPreviewBadgeLayer->setPosition(snapped.location());
     m_systemPreviewBadgeLayer->setSize(snapped.size());
     m_systemPreviewBadgeLayer->setNeedsDisplay();
@@ -5424,7 +5424,7 @@ float RenderLayerBacking::deviceScaleFactor() const
 
 float RenderLayerBacking::pixelSnappingScaleFactor() const
 {
-    return renderer().document().pixelSnappingScaleFactor();
+    return renderer().documentState().pixelSnappingScaleFactor;
 }
 
 float RenderLayerBacking::contentsScaleMultiplierForNewTiles(const GraphicsLayer* layer) const

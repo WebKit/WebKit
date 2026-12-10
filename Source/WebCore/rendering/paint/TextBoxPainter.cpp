@@ -196,7 +196,7 @@ TextBoxPainter::TextBoxPainter(const LayoutIntegration::InlineContent& inlineCon
     , m_paintRect(computePaintRect(paintOffset))
     , m_isFirstLine(m_textBox.displayBox().isFirstFormattedLine())
     , m_isCombinedText(m_renderer->layoutBox().isCombined())
-    , m_isPrinting(m_document->printing())
+    , m_isPrinting(m_renderer->documentState().printing)
     , m_haveSelection(computeHaveSelection())
 {
     ASSERT(paintInfo.phase == PaintPhase::Foreground || paintInfo.phase == PaintPhase::Selection || paintInfo.phase == PaintPhase::TextClip || paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility
@@ -525,11 +525,11 @@ void TextBoxPainter::paintForegroundAndDecorations()
             unsigned endOffset = markedText.endOffset;
             if (startOffset < endOffset) {
                 // Avoid measuring the text when the entire line box is selected as an optimization.
-                auto snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(LayoutRect { m_paintRect }, m_document->deviceScaleFactor(), m_paintTextRun.ltr());
+                auto snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(LayoutRect { m_paintRect }, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
                 if (startOffset || endOffset != m_paintTextRun.length()) {
                     LayoutRect selectionRect = { m_paintRect.x(), m_paintRect.y(), m_paintRect.width(), m_paintRect.height() };
                     fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, selectionRect, startOffset, endOffset);
-                    snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, m_document->deviceScaleFactor(), m_paintTextRun.ltr());
+                    snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
                 }
                 auto decorationPaintRect = writingMode().isHorizontal() ? FloatRect { snappedPaintRect.x(), m_paintRect.y(), snappedPaintRect.width(), snappedPaintRect.height() } : snappedPaintRect;
                 auto decorationPainter = createDecorationPainter(markedText, textDecorationSelectionClipOutRect);
@@ -678,7 +678,7 @@ void TextBoxPainter::paintBackgroundFillForRange(unsigned startOffset, unsigned 
     GraphicsContextStateSaver stateSaver { context };
     updateGraphicsContext(context, TextStyle { color }); // Don't draw text at all!
 
-    auto backgroundRect = snapRectToDevicePixels(backgroundRectForRange(startOffset, endOffset, logicalTop, logicalBottom), m_document->deviceScaleFactor());
+    auto backgroundRect = snapRectToDevicePixels(backgroundRectForRange(startOffset, endOffset, logicalTop, logicalBottom), m_renderer->documentState().deviceScaleFactor);
     if (!textBox().isHorizontal() && !m_isCombinedText) {
         auto glyphRotation = textBox().writingMode().isLineOverLeft() ? RotationDirection::Counterclockwise : RotationDirection::Clockwise;
         if (auto inverseRotation = rotation(m_paintRect, glyphRotation).inverse())
@@ -808,7 +808,7 @@ void TextBoxPainter::paintForeground(const StyledMarkedText& markedText)
     if (markedText.style.textStyles.strokeWidth > 0 && markedText.endOffset < m_paintTextRun.length()) {
         LayoutRect segmentRect { m_paintRect };
         fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, segmentRect, markedText.startOffset, markedText.endOffset);
-        auto snapped = snapRectToDevicePixelsWithWritingDirection(segmentRect, m_document->deviceScaleFactor(), m_paintTextRun.ltr());
+        auto snapped = snapRectToDevicePixelsWithWritingDirection(segmentRect, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
         static constexpr float overflowSlack = 4096;
         bool ltr = m_paintTextRun.ltr();
         FloatRect clipRect;
@@ -893,7 +893,7 @@ TextDecorationPainter TextBoxPainter::createDecorationPainter(const StyledMarked
         fontCascade(),
         markedText.style.textShadow,
         (!markedText.style.textShadow.isNone() && !m_style->appleColorFilter().isNone()) ? m_style->appleColorFilter() : Style::AppleColorFilter::none(),
-        m_document->printing(),
+        m_renderer->documentState().printing,
         writingMode()
     };
 }
@@ -1167,7 +1167,7 @@ void TextBoxPainter::paintBackgroundDecorations(TextDecorationPainter& decoratio
             // so the per-line slots in textDecorationStyles all carry the same value. We pick whichever line
             // we're about to draw just so we have a populated slot to read; the others would do.
             auto& thicknessDecoration = computedTextDecorationType.hasUnderline() ? decoratingBox.textDecorationStyles.underline : computedTextDecorationType.hasOverline() ? decoratingBox.textDecorationStyles.overline : decoratingBox.textDecorationStyles.linethrough;
-            auto textDecorationThickness = resolveTextDecorationThicknessForPaintingBox(thicknessDecoration.thickness, decoratingBox.style.get(), m_document->deviceScaleFactor());
+            auto textDecorationThickness = resolveTextDecorationThicknessForPaintingBox(thicknessDecoration.thickness, decoratingBox.style.get(), m_renderer->documentState().deviceScaleFactor);
             auto underlineOffset = [&] {
                 if (!computedTextDecorationType.hasUnderline())
                     return 0.f;
@@ -1175,7 +1175,7 @@ void TextBoxPainter::paintBackgroundDecorations(TextDecorationPainter& decoratio
                 auto wavyOffset = decoratingBox.textDecorationStyles.underline.decorationStyle == TextDecorationStyle::Wavy ? wavyOffsetFromDecoration() : 0.f;
                 return baseOffset + wavyOffset;
             };
-            auto autoTextDecorationThickness = computedAutoTextDecorationThickness(decoratingBox.style.get(), m_document->deviceScaleFactor());
+            auto autoTextDecorationThickness = computedAutoTextDecorationThickness(decoratingBox.style.get(), m_renderer->documentState().deviceScaleFactor);
             auto overlineOffset = [&] {
                 if (!computedTextDecorationType.hasOverline())
                     return 0.f;
@@ -1199,7 +1199,7 @@ void TextBoxPainter::paintBackgroundDecorations(TextDecorationPainter& decoratio
             };
         };
 
-        decorationPainter.paintBackgroundDecorations(m_style, textRun, computedBackgroundDecorationGeometry(), computedTextDecorationType, decoratingBox.textDecorationStyles, m_document->deviceScaleFactor());
+        decorationPainter.paintBackgroundDecorations(m_style, textRun, computedBackgroundDecorationGeometry(), computedTextDecorationType, decoratingBox.textDecorationStyles, m_renderer->documentState().deviceScaleFactor);
     }
 
     if (m_isCombinedText)
@@ -1269,7 +1269,7 @@ void TextBoxPainter::paintForegroundDecorations(TextDecorationPainter& decoratio
     if (m_isCombinedText)
         m_paintInfo.context().concatCTM(rotation(m_paintRect, RotationDirection::Clockwise));
 
-    auto deviceScaleFactor = m_document->deviceScaleFactor();
+    auto deviceScaleFactor = m_renderer->documentState().deviceScaleFactor;
     for (auto& decoratingBox : decoratingBoxList | std::views::reverse) {
         if (!Paint::computedTextDecorationType(decoratingBox.style.get(), decoratingBox.textDecorationStyles).hasLineThrough())
             continue;
@@ -1434,7 +1434,7 @@ void TextBoxPainter::fillCompositionUnderline(float start, float width, const Co
     // If we're the only box in the path, then we fallback to unconditionally drawing rounded edges.
     // If not, we flatten out the right, left, or both edges depending on whether we're at the start, end, or middle of a path, respectively.
     auto fragmentLocation = textBoxFragmentLocationWithinLayoutBox(m_textBox);
-    auto deviceScaleFactor = m_document->deviceScaleFactor();
+    auto deviceScaleFactor = m_renderer->documentState().deviceScaleFactor;
     if (fragmentLocation.containsAll({ TextBoxFragmentLocationWithinLayoutBox::First, TextBoxFragmentLocationWithinLayoutBox::Last }))
         context.fillRoundedRect(FloatRoundedRect { rect, radii }, underlineColor);
     else if (fragmentLocation == TextBoxFragmentLocationWithinLayoutBox::First)
@@ -1660,7 +1660,7 @@ static void drawWritingToolsUnderline(GraphicsContext& context, const FloatRect&
 void TextBoxPainter::paintPlatformDocumentMarker(const MarkedText& markedText)
 {
     // Never print document markers (rdar://5327887)
-    if (m_document->printing())
+    if (m_renderer->documentState().printing)
         return;
 
     auto bounds = calculateDocumentMarkerBounds(makeIterator(), markedText);
@@ -1726,7 +1726,7 @@ FloatRect TextBoxPainter::computePaintRect(const LayoutPoint& paintOffset)
     boxOrigin.moveBy(localPaintOffset);
     if (writingMode().isVertical()) {
         // This is required by the CTM rotation we do for vertical content.
-        boxOrigin.setX(roundToDevicePixel(LayoutUnit { boxOrigin.x() }, m_document->deviceScaleFactor()));
+        boxOrigin.setX(roundToDevicePixel(LayoutUnit { boxOrigin.x() }, m_renderer->documentState().deviceScaleFactor));
     }
     return { boxOrigin, FloatSize(m_logicalRect.width(), m_logicalRect.height()) };
 }
@@ -1768,7 +1768,7 @@ FloatPoint TextBoxPainter::textOriginFromPaintRect(const FloatRect& paintRect) c
     auto ascent = m_style->metricsOfPrimaryFont().ascent();
     if (writingMode().isVertical()) {
         // FIXME: This is required by the CTM rotation logic. We should eventually (re)move it though.
-        ascent = roundToDevicePixel(LayoutUnit { ascent }, m_document->deviceScaleFactor());
+        ascent = roundToDevicePixel(LayoutUnit { ascent }, m_renderer->documentState().deviceScaleFactor);
     }
 
     auto textOrigin = FloatPoint { paintRect.x(), paintRect.y() + ascent };
@@ -1782,9 +1782,9 @@ FloatPoint TextBoxPainter::textOriginFromPaintRect(const FloatRect& paintRect) c
     }
 
     if (writingMode().isHorizontal())
-        textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, m_document->deviceScaleFactor()));
+        textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, m_renderer->documentState().deviceScaleFactor));
     else
-        textOrigin.setX(roundToDevicePixel(LayoutUnit { textOrigin.x() }, m_document->deviceScaleFactor()));
+        textOrigin.setX(roundToDevicePixel(LayoutUnit { textOrigin.x() }, m_renderer->documentState().deviceScaleFactor));
 
     return textOrigin;
 }

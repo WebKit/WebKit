@@ -127,7 +127,7 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
             isolateMaskForBlending = graphicsElement->shouldIsolateBlending();
     }
 
-    if (!(renderer.document().settings().layerBasedSVGEngineEnabled() && is<RenderSVGText>(renderer))) {
+    if (!(renderer.documentState().layerBasedSVGEngineEnabled && is<RenderSVGText>(renderer))) {
         if (opacity < 1 || hasBlendMode || isolateMaskForBlending || hasIsolation) {
             FloatRect repaintRect = renderer.repaintRectInLocalCoordinates();
             m_paintInfo->context().clip(repaintRect);
@@ -150,7 +150,7 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
 
     // FIXME: Text painting under LBSE reaches this code path, since all text painting code is shared between legacy / LBSE.
     SVGResources* resources = nullptr;
-    if (!renderer.document().settings().layerBasedSVGEngineEnabled())
+    if (!renderer.documentState().layerBasedSVGEngineEnabled)
         resources = SVGResourcesCache::cachedResourcesForRenderer(renderer);
 
     if (!resources) {
@@ -221,7 +221,7 @@ AffineTransform SVGRenderingContext::calculateTransformationToOutermostCoordinat
 {
     AffineTransform absoluteTransform = currentContentTransformation();
 
-    float deviceScaleFactor = renderer.document().deviceScaleFactor();
+    float deviceScaleFactor = renderer.documentState().deviceScaleFactor;
     // Walk up the render tree, accumulating SVG transforms.
     CheckedPtr<const RenderObject> ancestor = &renderer;
     while (ancestor) {

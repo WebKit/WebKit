@@ -331,7 +331,7 @@ bool RenderBlock::isSelfCollapsingBlock() const
         auto handleNonZeroPercentageOrCalc = [&] {
             // While in quirks mode there's always a fixed height ancestor to resolve percent value against (ICB),
             // in standards mode we can only use the containing block.
-            if (view().inQuirksMode())
+            if (documentState().inQuirksMode())
                 return false;
             CheckedPtr containingBlock = this->containingBlock();
             if (!containingBlock) {
@@ -1185,7 +1185,7 @@ static void clipOutOutOfFlowBoxes(const PaintInfo& paintInfo, const RenderBlock&
         LayoutRect borderBox { outOfFlowBox->location(), outOfFlowBox->borderBoxSize() };
         containingBlock.blockStartRelativeToPhysical(borderBox);
         borderBox.moveBy(containingBlockPhysicalPosition);
-        paintInfo.context().clipOut(snapRectToDevicePixels(borderBox, containingBlock.document().deviceScaleFactor()));
+        paintInfo.context().clipOut(snapRectToDevicePixels(borderBox, containingBlock.documentState().deviceScaleFactor));
     }
 }
 
@@ -1232,7 +1232,7 @@ GapRects RenderBlock::selectionGaps(const RenderBlock& rootBlock, const LayoutPo
                 for (CheckedRef outOfFlowBox : *outOfFlowBoxes) {
                     auto borderBox = LayoutRect { absoluteToLocalQuad(outOfFlowBox->localToAbsoluteQuad(FloatRect { outOfFlowBox->borderBoxRect() })).boundingBox() };
                     borderBox.moveBy(borderBoxPosition);
-                    paintInfo->context().clipOut(snapRectToDevicePixels(borderBox, document().deviceScaleFactor()));
+                    paintInfo->context().clipOut(snapRectToDevicePixels(borderBox, documentState().deviceScaleFactor));
                 }
             }
         }
@@ -1385,7 +1385,7 @@ LayoutRect RenderBlock::blockSelectionGap(const RenderBlock& rootBlock, const La
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(logicalLeft, logicalTop, logicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, document().deviceScaleFactor()), selectionBackgroundColor());
+        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selectionBackgroundColor());
     return gapRect;
 }
 
@@ -1401,7 +1401,7 @@ LayoutRect RenderBlock::logicalLeftSelectionGap(const RenderBlock& rootBlock, co
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(rootBlockLogicalLeft, rootBlockLogicalTop, rootBlockLogicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, document().deviceScaleFactor()), selObj->selectionBackgroundColor());
+        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
     return gapRect;
 }
 
@@ -1417,7 +1417,7 @@ LayoutRect RenderBlock::logicalRightSelectionGap(const RenderBlock& rootBlock, c
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(rootBlockLogicalLeft, rootBlockLogicalTop, rootBlockLogicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, document().deviceScaleFactor()), selObj->selectionBackgroundColor());
+        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
     return gapRect;
 }
 
@@ -2605,7 +2605,7 @@ bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() con
 
     auto& logicalHeight = style().logicalHeight();
     if (logicalHeight.isPercentOrCalculated()) {
-        if (view().inQuirksMode()) {
+        if (documentState().inQuirksMode()) {
             // In quirks mode, percentage heights resolve freely unless inside a flex container (does not apply to stretch).
             CheckedPtr ancestor = containingBlock();
             return !ancestor || !ancestor->isFlexibleBoxIncludingDeprecated();

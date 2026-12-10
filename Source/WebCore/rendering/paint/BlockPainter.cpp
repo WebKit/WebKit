@@ -383,7 +383,7 @@ void BlockPainter::paintView(const RenderView& view, PaintInfo& paintInfo, const
     // the layer rather than the layout, the backing store grid is the device scale times the page scale, so
     // snapping an integral position to it can land a fraction of a CSS pixel.
     ASSERT(LayoutPoint(IntPoint(paintOffset.x(), paintOffset.y())) == paintOffset
-        || (view.document().pixelSnappingScaleFactor() != view.document().deviceScaleFactor() && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
+        || (view.documentState().pixelSnappingScaleFactor != view.documentState().deviceScaleFactor && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
 
     // This avoids painting garbage between columns if there is a column gap.
     Ref frameView = view.frameView();
@@ -624,7 +624,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const RenderBlock
             auto borderShape = BorderShapePainter::shapeForBorderRect(block.usedStyle(), borderRect);
             LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block.style().eventListenerRegionTypes());
             bool overrideUserModifyIsEditable = block.isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
-            eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(document->deviceScaleFactor()), block, protect(block.style()), overrideUserModifyIsEditable);
+            eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(block.documentState().deviceScaleFactor), block, protect(block.style()), overrideUserModifyIsEditable);
         }
 
         if (!paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeForeground))
@@ -704,7 +704,7 @@ void BlockPainter::paintAfterContents(const RenderBlock& block, PaintInfo& paint
     auto scrolledOffset = scrolledPaintOffset(block, paintOffset);
 
     // 3. paint selection
-    if (!block.document().printing()) {
+    if (!block.documentState().printing) {
         // Fill in gaps in selection on lines, between blocks and "empty space" when content is skipped.
         block.paintSelection(paintInfo, scrolledOffset);
     }

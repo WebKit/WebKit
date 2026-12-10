@@ -55,8 +55,6 @@ LayoutState::LayoutState(const Document& document, const ElementBox& rootContain
 {
     // It makes absolutely no sense to construct a dedicated layout state for a non-formatting context root (layout would be a no-op).
     ASSERT(root().establishesFormattingContext());
-
-    setCompatibilityMode(document.compatibilityMode());
 }
 
 LayoutState::~LayoutState() = default;

@@ -349,7 +349,7 @@ void FixedTableLayout::layout()
     if (!m_table->collapseBorders())
         return;
 
-    float deviceScaleFactor = m_table->document().deviceScaleFactor();
+    float deviceScaleFactor = m_table->documentState().deviceScaleFactor;
     bool isInlineFlipped = m_table->writingMode().isInlineFlipped();
     LayoutUnit endPosition { pos };
     for (unsigned i = 1; i < nEffCols; i++) {

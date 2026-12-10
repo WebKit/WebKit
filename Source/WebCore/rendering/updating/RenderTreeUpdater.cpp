@@ -726,10 +726,22 @@ void RenderTreeUpdater::storePreviousRenderer(Node& node)
         renderingParent().hasPrecedingInFlowChild = true;
 }
 
+RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& document)
+{
+    return {
+        .compatibilityMode = document.compatibilityMode(),
+        .deviceScaleFactor = document.deviceScaleFactor(),
+        .pixelSnappingScaleFactor = document.pixelSnappingScaleFactor(),
+        .printing = document.printing(),
+        .paginated = document.paginated(),
+        .layerBasedSVGEngineEnabled = document.settings().layerBasedSVGEngineEnabled(),
+    };
+}
+
 void RenderTreeUpdater::updateRenderViewStyle()
 {
     CheckedRef renderView = *m_document->renderView();
-    renderView->setCompatibilityMode(m_document->compatibilityMode());
+    renderView->setDocumentState(documentState(m_document));
 
     if (m_styleUpdate->initialContainingBlockUpdate()) {
         auto style = Style::ComputedStyle::clone(protect(*m_styleUpdate->initialContainingBlockUpdate()));

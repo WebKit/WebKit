@@ -710,10 +710,16 @@ void LocalFrame::setPrinting(bool printing, FloatSize pageSize, FloatSize origin
     ResourceCacheValidationSuppressor validationSuppressor(document->cachedResourceLoader());
 
     protect(view())->adjustMediaTypeForPrinting(printing);
+    document->updateRenderViewState();
 
     // FIXME: Consider invoking Page::updateRendering or an equivalent.
     document->styleScope().didChangeStyleSheetEnvironment();
     document->evaluateMediaQueriesAndReportChanges();
+    if (!view())
+        return;
+
+    // The forced layout below doesn't update style, so transfer the printing state to the render tree first.
+    document->updateStyleIfNeeded();
     if (!view())
         return;
 
@@ -1239,7 +1245,7 @@ void LocalFrame::deviceOrPageScaleFactorChanged()
     }
 
     if (RefPtr document = this->document())
-        document->updateDeviceScaleFactor();
+        document->updateRenderViewState();
 
     if (CheckedPtr root = contentRenderer())
         protect(root->compositor())->deviceOrPageScaleFactorChanged();

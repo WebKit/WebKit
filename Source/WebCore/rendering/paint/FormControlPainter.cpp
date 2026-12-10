@@ -313,7 +313,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                     if (auto textBox = InlineIterator::lineLeftmostTextBoxFor(*buttonTextRenderer)) {
                         auto textVisualRect = textBox->blockStartRelativePhysicalRect();
                         textVisualRect.setLocation(buttonTextRenderer->localToContainerPoint(textVisualRect.location(), &control));
-                        textVisualRect.moveBy(roundPointToDevicePixels(paintOffset, control.document().deviceScaleFactor()));
+                        textVisualRect.moveBy(roundPointToDevicePixels(paintOffset, control.documentState().deviceScaleFactor));
 
                         auto metrics = textBox->style()->fontCascade().metricsOfPrimaryFont();
 
@@ -332,7 +332,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                 }
             }
             // File upload button is display: none (see ::file-selector-button).
-            return roundToDevicePixel(control.marginBoxLogicalHeight(control.containingBlock()->writingMode()), control.document().deviceScaleFactor());
+            return roundToDevicePixel(control.marginBoxLogicalHeight(control.containingBlock()->writingMode()), control.documentState().deviceScaleFactor);
         }();
 
         paintInfo.context().setFillColor(style->visitedDependentColorApplyingColorFilter());
@@ -346,7 +346,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                 textLogicalTop += font.metricsOfPrimaryFont().ascent();
             }
 
-            auto textOrigin = roundPointToDevicePixels({ textLogicalLeft, textLogicalTop }, control.document().deviceScaleFactor());
+            auto textOrigin = roundPointToDevicePixels({ textLogicalLeft, textLogicalTop }, control.documentState().deviceScaleFactor);
             if (!isHorizontalWritingMode) {
                 textOrigin = textOrigin.transposedPoint();
 

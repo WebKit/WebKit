@@ -140,7 +140,7 @@ void RenderViewTransitionCapture::paintReplaced(PaintInfo& paintInfo, const Layo
             srcRect = FloatRect(*viewBox);
         } else {
             // Overflow-visible: scale the full image so the view-box region maps onto replacedContentRect.
-            dstRect = snapRectToDevicePixels(computePaintRectForObjectViewBox(replacedContentRect), document().deviceScaleFactor());
+            dstRect = snapRectToDevicePixels(computePaintRectForObjectViewBox(replacedContentRect), documentState().deviceScaleFactor);
         }
     }
 

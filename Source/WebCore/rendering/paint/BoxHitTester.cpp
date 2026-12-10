@@ -138,7 +138,7 @@ bool BoxHitTester::hitTestBorderContour(const RenderBox& box, const HitTestLocat
     borderRect.moveBy(adjustedLocation);
 
     auto borderShape = BorderShapePainter::shapeForBorderRect(box.usedStyle(), borderRect);
-    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, box.document().deviceScaleFactor());
+    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, box.documentState().deviceScaleFactor);
 }
 
 } // namespace Paint

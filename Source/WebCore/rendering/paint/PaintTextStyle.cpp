@@ -170,7 +170,7 @@ TextStyle computeTextStyle(const RenderText& renderer, const Style::ComputedStyl
     paintStyle.fillColor = adjustColorForPunchedOutBackground(paintStyle.fillColor, renderer, lineStyle);
 
     bool forceBackgroundToWhite = false;
-    if (frame->document() && frame->document()->printing()) {
+    if (renderer.documentState().printing) {
         if (lineStyle.printColorAdjust() == PrintColorAdjust::Economy)
             forceBackgroundToWhite = true;
 

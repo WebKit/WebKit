@@ -199,7 +199,7 @@ void RenderReplaced::intrinsicSizeChanged()
 
 bool RenderReplaced::shouldDrawSelectionTint() const
 {
-    return selectionState() != HighlightState::None && !document().printing();
+    return selectionState() != HighlightState::None && !documentState().printing;
 }
 
 Color RenderReplaced::calculateHighlightColor() const

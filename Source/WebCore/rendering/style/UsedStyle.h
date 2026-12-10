@@ -96,7 +96,7 @@ public:
     template<typename T = LayoutUnit> T columnRuleWidth() const { return evaluateZoomed<T>(Style::effectiveColumnRuleWidth(computedStyle())); }
 
 private:
-    NODELETE float deviceScaleFactor() const { return m_renderer->document().deviceScaleFactor(); }
+    NODELETE float deviceScaleFactor() const { return m_renderer->documentState().deviceScaleFactor; }
     template<typename T, typename Value> T evaluateZoomed(const Value& value) const
     {
         // Zero snaps to zero, so skip fetching the device scale factor.

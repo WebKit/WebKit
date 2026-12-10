@@ -52,7 +52,7 @@ static FloatRoundedRect containingBlockRectForRenderer(const RenderObject& rende
             auto referenceBox = offsetPath.referenceBox();
             auto referenceRect = container.referenceBoxRect(referenceBox);
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(container.usedStyle(), LayoutRect(referenceRect));
-            return borderShape.deprecatedPixelSnappedRoundedRect(container.document().deviceScaleFactor());
+            return borderShape.deprecatedPixelSnappedRoundedRect(container.documentState().deviceScaleFactor);
         },
         [&](const auto& offsetPath) -> FloatRoundedRect {
             auto referenceBox = offsetPath.referenceBox();

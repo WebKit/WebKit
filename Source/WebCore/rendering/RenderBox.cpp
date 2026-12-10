@@ -1043,7 +1043,7 @@ LayoutRect RenderBox::outlineBoundsForRepaint(const RenderLayerModelObject* repa
     // repaint containers. https://bugs.webkit.org/show_bug.cgi?id=23308
     box.move(view().frameView().layoutContext().layoutDelta());
 
-    return LayoutRect(snapRectToDevicePixels(box, document().deviceScaleFactor()));
+    return LayoutRect(snapRectToDevicePixels(box, documentState().deviceScaleFactor));
 }
 
 int RenderBox::reflectionOffset() const
@@ -1904,7 +1904,7 @@ LayoutRect RenderBox::maskClipRect(const LayoutPoint& paintOffset)
         LayoutRect borderImageRect = borderBoxRect();
         
         // Apply outsets to the border box.
-        borderImageRect.expand(protect(style())->maskBorderOutsets(document().deviceScaleFactor()));
+        borderImageRect.expand(protect(style())->maskBorderOutsets(documentState().deviceScaleFactor));
         return borderImageRect;
     }
 
@@ -2224,7 +2224,7 @@ LayoutUnit RenderBox::perpendicularContainingBlockLogicalHeight() const
         if (!containingBlockStyle->logicalMaxHeight().isNone() && !containingBlockStyle->logicalMaxHeight().isMaxContent())
             return false;
         // Quirks mode percentage walk can make auto-height blocks effectively definite.
-        if (view().inQuirksMode())
+        if (documentState().inQuirksMode())
             return false;
         // Multicol flow threads get their height from the column.
         if (containingBlock->isRenderMultiColumnFlow())
@@ -2302,7 +2302,7 @@ auto RenderBox::computeVisibleRectsUsingPaintOffset(const RepaintRects& rects) c
     auto adjustedRects = rects;
 
     if (hasLayer() && layer()->transform())
-        adjustedRects.transform(*layer()->transform(), document().deviceScaleFactor());
+        adjustedRects.transform(*layer()->transform(), documentState().deviceScaleFactor);
 
     adjustedRects.moveBy(location());
     return RenderBoxModelObject::computeVisibleRectsUsingPaintOffset(adjustedRects);
@@ -3182,7 +3182,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
     // height since we don't set a height in RenderView when we're printing. So without this quirk, the 
     // height has nothing to be a percentage of, and it ends up being 0. That is bad.
     auto paginatedContentNeedsBaseHeight = [&] {
-        if (!document().printing() || !computedLogicalHeight.isPercentOrCalculated() || isInline())
+        if (!documentState().printing || !computedLogicalHeight.isPercentOrCalculated() || isInline())
             return false;
         if (isDocumentElementRenderer())
             return true;
@@ -3590,7 +3590,7 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
 
     // For quirks mode, we skip most auto-height containing blocks when computing percentages.
     auto shouldSkipContainingBlockInQuirksMode = [&] {
-        ASSERT(view().inQuirksMode());
+        ASSERT(documentState().inQuirksMode());
         if (containingBlock.isRenderTableCell())
             return false;
         if (containingBlock.isOutOfFlowPositioned())
@@ -3609,7 +3609,7 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
             return false;
         return true;
     };
-    return view().inQuirksMode() && shouldSkipContainingBlockInQuirksMode();
+    return documentState().inQuirksMode() && shouldSkipContainingBlockInQuirksMode();
 }
 
 NODELETE static bool tableCellShouldHaveZeroInitialSize(const RenderTableCell& tableCell, const RenderBox& child, bool scrollsOverflowY)
@@ -4519,7 +4519,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
 
     // Now compute border-image-outset overflow.
     if (style().hasBorderImageOutsets()) {
-        auto borderOutsets = style().borderImageOutsets(document().deviceScaleFactor());
+        auto borderOutsets = style().borderImageOutsets(documentState().deviceScaleFactor);
         convertOutsetsToOverflowCoordinates(borderOutsets, writingMode());
 
         overflowMinX = std::min(overflowMinX, borderBox.x() - borderOutsets.left());
@@ -4764,7 +4764,7 @@ bool RenderBox::hasUnsplittableScrollingOverflow() const
     // Fragmenting scrollbars is only problematic in interactive media, e.g. multicol on a
     // screen. If we're printing, which is non-interactive media, we should allow objects with
     // non-visible overflow to be paginated as normally.
-    if (document().printing())
+    if (documentState().printing)
         return false;
 
     // We do have overflow. We'll still be willing to paginate as long as the block
@@ -4779,7 +4779,7 @@ bool RenderBox::hasUnsplittableScrollingOverflow() const
 
 bool RenderBox::stretchesToViewport() const
 {
-    return view().inQuirksMode() && style().logicalHeight().isAuto() && !style().logicalHeight().isCalcSize() && !isFloatingOrOutOfFlowPositioned() && (isDocumentElementRenderer() || isBody()) && !shouldComputeLogicalHeightFromAspectRatio() && !isInline();
+    return documentState().inQuirksMode() && style().logicalHeight().isAuto() && !style().logicalHeight().isCalcSize() && !isFloatingOrOutOfFlowPositioned() && (isDocumentElementRenderer() || isBody()) && !shouldComputeLogicalHeightFromAspectRatio() && !isInline();
 }
 
 bool RenderBox::isUnsplittableForPagination() const
@@ -5451,7 +5451,7 @@ bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHei
 
     // We need the containing block to have a definite block-size in order to resolve the block-size of the descendant,
     // except when in quirks mode. Flexboxes follow strict behavior even in quirks mode, though.
-    if (!containingBlock || (view().inQuirksMode() && !containingBlock->isFlexibleBoxIncludingDeprecated()))
+    if (!containingBlock || (documentState().inQuirksMode() && !containingBlock->isFlexibleBoxIncludingDeprecated()))
         return false;
 
     return !containingBlock->hasDefiniteLogicalHeight();

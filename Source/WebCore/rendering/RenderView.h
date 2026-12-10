@@ -50,7 +50,7 @@ class RenderView final : public RenderBlockFlow {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderView);
     friend class RenderTreeUpdater;
 public:
-    RenderView(Document&, UniqueRef<Style::ComputedStyle>&&);
+    RenderView(Document&, UniqueRef<Style::ComputedStyle>&&, const RenderTreeDocumentState&);
     virtual ~RenderView();
 
     ASCIILiteral renderName() const override { return "RenderView"_s; }
@@ -81,10 +81,7 @@ public:
     const Layout::InitialContainingBlock& initialContainingBlock() const LIFETIME_BOUND { return m_initialContainingBlock.get(); }
     Layout::LayoutState& layoutState() LIFETIME_BOUND { return m_layoutState; }
 
-    // The document's compatibility mode, so layout doesn't need to read it from the Document.
-    bool inQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::QuirksMode; }
-    bool inLimitedQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::LimitedQuirksMode; }
-    bool inNoQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::NoQuirksMode; }
+    const RenderTreeDocumentState& documentState() const LIFETIME_BOUND { return m_documentState; }
 
     bool needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly() const { return m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly; };
     void setNeedsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly(bool value = true) { m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly = value; }
@@ -123,7 +120,6 @@ public:
 
     RenderSelection& selection() LIFETIME_BOUND { return m_selection; }
 
-    NODELETE bool printing() const;
 
     Vector<FloatRect> localBorderBoxRects() const final;
     void absoluteQuads(Vector<FloatQuad>&, bool* wasFixed) const override;
@@ -247,7 +243,7 @@ protected:
     void willBeDestroyed() override;
 
 private:
-    void setCompatibilityMode(DocumentCompatibilityMode);
+    void setDocumentState(const RenderTreeDocumentState&);
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
@@ -300,7 +296,7 @@ private:
     unsigned m_renderersWithPixelMovingFilterCount { 0 };
     unsigned m_renderersWithCounterNodesCount { 0 };
     bool m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly { false };
-    DocumentCompatibilityMode m_compatibilityMode;
+    RenderTreeDocumentState m_documentState;
     bool m_needsEventRegionUpdateForNonCompositedFrame { false };
 
     TextAutosizingState m_textAutosizingState { TextAutosizingState::Normal };

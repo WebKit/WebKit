@@ -45,7 +45,7 @@ public:
     bool paintNinePieceImage(const LayoutRect&, const UsedStyle&, const Style::BorderImage&, CompositeOperator = CompositeOperator::SourceOver) const;
     bool paintNinePieceImage(const LayoutRect&, const UsedStyle&, const Style::MaskBorder&, CompositeOperator = CompositeOperator::SourceOver) const;
 
-    static void drawLineForBoxSide(GraphicsContext&, const Document&, const FloatRect&, BoxSide, Color, BorderStyle, float adjacentWidth1, float adjacentWidth2, bool antialias = false);
+    static void drawLineForBoxSide(GraphicsContext&, float deviceScaleFactor, const FloatRect&, BoxSide, Color, BorderStyle, float adjacentWidth1, float adjacentWidth2, bool antialias = false);
 
     static std::optional<Path> pathForBorderArea(const LayoutRect&, const UsedStyle&, float deviceScaleFactor, RectEdges<bool> closedEdges = { true });
 
@@ -83,7 +83,7 @@ private:
 
     static Color calculateBorderStyleColor(const BorderStyle&, const BoxSide&, const Color&);
 
-    NODELETE const Document& document() const;
+    NODELETE const RenderTreeDocumentState& documentState() const;
 
     CheckedRef<const RenderElement> m_renderer;
     const PaintInfo& m_paintInfo;

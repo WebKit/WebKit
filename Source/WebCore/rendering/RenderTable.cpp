@@ -652,7 +652,7 @@ void RenderTable::layout()
         for (CheckedPtr section = topSection(); section; section = sectionBelow(section))
             section->layoutRows();
 
-        if (!topSection() && computedLogicalHeight > totalSectionLogicalHeight && !view().inQuirksMode()) {
+        if (!topSection() && computedLogicalHeight > totalSectionLogicalHeight && !documentState().inQuirksMode()) {
             // Completely empty tables (with no sections or anything) should at least honor their
             // overriding or specified height in strict mode, but this value will not be cached.
             shouldCacheContentLogicalHeightForFlexItem = false;
@@ -1234,7 +1234,7 @@ LayoutUnit RenderTable::borderStart() const
     const BorderValue& tableStartBorder = style().borderStart();
     if (tableStartBorder.hasHiddenStyle())
         return 0;
-    auto deviceScaleFactor = document().deviceScaleFactor();
+    auto deviceScaleFactor = documentState().deviceScaleFactor;
     if (tableStartBorder.hasVisibleStyle())
         borderWidth = Style::evaluate<float>(tableStartBorder.width, style().usedZoomForLength(), deviceScaleFactor);
 
@@ -1290,7 +1290,7 @@ LayoutUnit RenderTable::borderEnd() const
     const BorderValue& tableEndBorder = style().borderEnd();
     if (tableEndBorder.hasHiddenStyle())
         return 0;
-    auto deviceScaleFactor = document().deviceScaleFactor();
+    auto deviceScaleFactor = documentState().deviceScaleFactor;
     if (tableEndBorder.hasVisibleStyle())
         borderWidth = Style::evaluate<float>(tableEndBorder.width, style().usedZoomForLength(), deviceScaleFactor);
 
@@ -1371,7 +1371,7 @@ LayoutUnit RenderTable::outerBorderBefore() const
     if (tb.hasHiddenStyle())
         return 0;
     if (tb.hasVisibleStyle()) {
-        auto deviceScaleFactor = document().deviceScaleFactor();
+        auto deviceScaleFactor = documentState().deviceScaleFactor;
         LayoutUnit collapsedBorderWidth = std::max(borderWidth, LayoutUnit(Style::evaluate<float>(tb.width, style().usedZoomForLength(), deviceScaleFactor) / 2));
         borderWidth = floorToDevicePixel(collapsedBorderWidth, deviceScaleFactor);
     }
@@ -1394,7 +1394,7 @@ LayoutUnit RenderTable::outerBorderAfter() const
     if (tb.hasHiddenStyle())
         return 0;
     if (tb.hasVisibleStyle()) {
-        auto deviceScaleFactor = document().deviceScaleFactor();
+        auto deviceScaleFactor = documentState().deviceScaleFactor;
         LayoutUnit collapsedBorderWidth = std::max(borderWidth, LayoutUnit((Style::evaluate<float>(tb.width, style().usedZoomForLength(), deviceScaleFactor) + (1 / deviceScaleFactor)) / 2));
         borderWidth = floorToDevicePixel(collapsedBorderWidth, deviceScaleFactor);
     }
@@ -1410,7 +1410,7 @@ LayoutUnit RenderTable::outerBorderStart() const
     if (tb.hasHiddenStyle())
         return 0;
     if (tb.hasVisibleStyle()) {
-        auto deviceScaleFactor = document().deviceScaleFactor();
+        auto deviceScaleFactor = documentState().deviceScaleFactor;
         return CollapsedBorderValue::adjustedCollapsedBorderWidth(Style::evaluate<float>(tb.width, style().usedZoomForLength(), deviceScaleFactor), deviceScaleFactor, writingMode().isInlineFlipped());
     }
 
@@ -1439,7 +1439,7 @@ LayoutUnit RenderTable::outerBorderEnd() const
     if (tb.hasHiddenStyle())
         return 0;
     if (tb.hasVisibleStyle()) {
-        auto deviceScaleFactor = document().deviceScaleFactor();
+        auto deviceScaleFactor = documentState().deviceScaleFactor;
         return CollapsedBorderValue::adjustedCollapsedBorderWidth(Style::evaluate<float>(tb.width, style().usedZoomForLength(), deviceScaleFactor), deviceScaleFactor, !writingMode().isInlineFlipped());
     }
 

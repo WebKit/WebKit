@@ -53,7 +53,7 @@ SVGTextBoxPainter::SVGTextBoxPainter(const LayoutIntegration::InlineContent& inl
     , m_paintInfo(paintInfo)
     , m_selectableRange(m_textBox.selectableRange())
     , m_paintOffset(paintOffset)
-    , m_haveSelection(!m_renderer->document().printing() && m_renderer->view().selection().highlightStateForTextBox(m_renderer, m_selectableRange) != RenderObject::HighlightState::None)
+    , m_haveSelection(!m_renderer->documentState().printing && m_renderer->view().selection().highlightStateForTextBox(m_renderer, m_selectableRange) != RenderObject::HighlightState::None)
 {
 }
 
@@ -80,7 +80,7 @@ FloatRect selectionRectForTextFragment(const RenderSVGInlineText& renderer, Text
     LayoutRect selectionRect { textOrigin, LayoutSize(0, LayoutUnit(fragment.height * scalingFactor)) };
     TextRun run = constructTextRun(renderer.text(), direction, style, fragment);
     scaledFont.adjustSelectionRectForText(false, run, selectionRect, startPosition, endPosition);
-    FloatRect snappedSelectionRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, renderer.document().deviceScaleFactor(), run.ltr());
+    FloatRect snappedSelectionRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, renderer.documentState().deviceScaleFactor, run.ltr());
     if (scalingFactor == 1)
         return snappedSelectionRect;
 
@@ -101,7 +101,7 @@ void SVGTextBoxPainter::paintSelectionBackground()
     if (renderer().usedStyle().visibility() != UsedVisibility::Visible)
         return;
 
-    ASSERT(!parentRenderer().document().printing());
+    ASSERT(!parentRenderer().documentState().printing);
 
     // Determine whether or not we're selected.
     bool paintSelectedTextOnly = m_paintInfo.phase == PaintPhase::Selection;
@@ -159,7 +159,7 @@ void SVGTextBoxPainter::paint()
 
     bool paintSelectedTextOnly = m_paintInfo.phase == PaintPhase::Selection;
     bool shouldPaintSelectionHighlight = !(m_paintInfo.paintBehavior.contains(PaintBehavior::SkipSelectionHighlight));
-    bool hasSelection = !parentRenderer.document().printing() && m_haveSelection;
+    bool hasSelection = !parentRenderer.documentState().printing && m_haveSelection;
     if (!hasSelection && paintSelectedTextOnly)
         return;
 
@@ -245,7 +245,7 @@ bool SVGTextBoxPainter::acquirePaintingResource(SVGPaintServerHandling& paintSer
 {
     ASSERT(scalingFactor);
     ASSERT(!paintingResourceMode().isEmpty());
-    ASSERT(renderer.document().settings().layerBasedSVGEngineEnabled());
+    ASSERT(renderer.documentState().layerBasedSVGEngineEnabled);
 
     auto& context = paintServerHandling.context();
     if (paintingResourceMode().contains(RenderSVGResourceMode::ApplyToFill)) {
@@ -483,7 +483,7 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
     Path path;
     path.addRect(FloatRect(decorationOrigin, FloatSize(width, thickness)));
 
-    if (decorationRenderer.document().settings().layerBasedSVGEngineEnabled()) {
+    if (decorationRenderer.documentState().layerBasedSVGEngineEnabled) {
         SVGPaintServerHandling paintServerHandling { context };
         if (acquirePaintingResource(paintServerHandling, scalingFactor, decorationRenderer, decorationStyle)) {
             adjustPaintServerForTextScale(context, scalingFactor);
@@ -529,13 +529,13 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
     SVGPaintServerHandling paintServerHandling { context };
 
     auto prepareGraphicsContext = [&]() -> bool {
-        if (renderer().document().settings().layerBasedSVGEngineEnabled())
+        if (renderer().documentState().layerBasedSVGEngineEnabled)
             return acquirePaintingResource(paintServerHandling, scalingFactor, parentRenderer(), style);
         return acquireLegacyPaintingResource(usedContext, scalingFactor, const_cast<RenderBoxModelObject&>(parentRenderer()), style);
     };
 
     auto restoreGraphicsContext = [&]() {
-        if (renderer().document().settings().layerBasedSVGEngineEnabled()) {
+        if (renderer().documentState().layerBasedSVGEngineEnabled) {
             releasePaintingResource(paintServerHandling);
             return;
         }
@@ -550,7 +550,7 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
             // Optimized code path to support gradient/pattern fill/stroke on text without using temporary ImageBuffers / masking.
             RefPtr<const Gradient> gradient;
             RefPtr<const Pattern> pattern;
-            if (renderer().document().settings().layerBasedSVGEngineEnabled()) {
+            if (renderer().documentState().layerBasedSVGEngineEnabled) {
                 CheckedPtr textRootBlock = RenderSVGText::locateRenderSVGTextAncestor(renderer());
                 ASSERT(textRootBlock);
 

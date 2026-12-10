@@ -298,7 +298,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     }
 
     bool forceBackgroundToWhite = false;
-    if (document().printing()) {
+    if (documentState().printing) {
         if (style.printColorAdjust() == PrintColorAdjust::Economy)
             forceBackgroundToWhite = true;
 
@@ -330,7 +330,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         return;
 
     bool colorVisible = bgColor.isVisible();
-    float snappingScaleFactor = document().pixelSnappingScaleFactor();
+    float snappingScaleFactor = documentState().pixelSnappingScaleFactor;
     FloatRect pixelSnappedRect = snapRectToDevicePixels(rect, snappingScaleFactor);
 
     auto borderShapeRespectingBleedAvoidance = [&](RectEdges<bool> closedEdges, bool shrinkForBleedAvoidance = true) {
@@ -720,7 +720,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
     bool fixedAttachment = fillLayer.attachment() == FillAttachment::FixedBackground && !isTransformed;
 
     LayoutRect destinationRect(borderBoxRect);
-    float snappingScaleFactor = renderer.document().pixelSnappingScaleFactor();
+    float snappingScaleFactor = renderer.documentState().pixelSnappingScaleFactor;
     if (!fixedAttachment) {
         LayoutUnit right;
         LayoutUnit bottom;
@@ -899,7 +899,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
 template<typename Layer> LayoutSize BackgroundPainter::calculateFillTileSize(const RenderBoxModelObject& renderer, const Layer& fillLayer, Style::ZoomFactor zoom, const LayoutSize& positioningAreaSize)
 {
     RefPtr image = fillLayer.image().tryStyleImage();
-    auto devicePixelSize = LayoutUnit { 1.0 / renderer.document().deviceScaleFactor() };
+    auto devicePixelSize = LayoutUnit { 1.0 / renderer.documentState().deviceScaleFactor };
 
     using Sizing = typename FillLayerSizingKind<Layer>::type;
 
@@ -1023,7 +1023,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
     const auto borderShape = BorderShapePainter::shapeForBorderRect(usedStyle, paintRect, closedEdges);
 
     bool hasShapedBorder = usedStyle.hasBorderRadiusOrBorderShape();
-    float snappingScaleFactor = document().pixelSnappingScaleFactor();
+    float snappingScaleFactor = documentState().pixelSnappingScaleFactor;
 
     bool hasOpaqueBackground = style.visitedDependentUsedBackgroundColorApplyingColorFilter(m_paintInfo.paintBehavior).isOpaque();
     const auto& zoomFactor = style.usedZoomForLength();
@@ -1313,6 +1313,11 @@ const Document& BackgroundPainter::document() const
 const RenderView& BackgroundPainter::view() const
 {
     return m_renderer.view();
+}
+
+const RenderTreeDocumentState& BackgroundPainter::documentState() const
+{
+    return m_renderer.documentState();
 }
 
 } // namespace Paint

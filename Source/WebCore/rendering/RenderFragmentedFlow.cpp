@@ -178,7 +178,7 @@ void RenderFragmentedFlow::updateLogicalWidth()
 
 bool RenderFragmentedFlow::shouldRepaint(const LayoutRect& r) const
 {
-    if (view().printing() || r.isEmpty())
+    if (documentState().printing || r.isEmpty())
         return false;
 
     return true;

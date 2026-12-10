@@ -97,7 +97,7 @@ static inline LegacyRenderSVGResource* requestPaintingResource(RenderSVGResource
 
     // FIXME: [LBSE] Add support for non-solid color resources in LBSE (gradient/pattern).
     SVGResources* resources = nullptr;
-    if (!renderer.document().settings().layerBasedSVGEngineEnabled())
+    if (!renderer.documentState().layerBasedSVGEngineEnabled)
         resources = SVGResourcesCache::cachedResourcesForRenderer(renderer);
 
     LegacyRenderSVGResource* uriResource = nullptr;
@@ -189,7 +189,7 @@ void LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidation(RenderO
 void LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidationIfNeeded(RenderObject& object, bool needsLayout, SingleThreadWeakHashSet<RenderObject>* visitedRenderers)
 {
     ASSERT(object.node());
-    if (object.document().settings().layerBasedSVGEngineEnabled()) {
+    if (object.documentState().layerBasedSVGEngineEnabled) {
         RELEASE_ASSERT_NOT_REACHED();
         return;
     }
