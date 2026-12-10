@@ -42,6 +42,19 @@ function test()
     });
 
     suite.addTestCase({
+        name: "FailedCrossSiteDocument",
+        description: "Check that the console message for a cross-site document that failed to load has its request.",
+        async test() {
+            const url = "http://localhost:8000/inspector/network/resources/does-not-exist.html";
+
+            let message = await awaitNetworkMessage(`loadFrame(${JSON.stringify(url)})`);
+
+            InspectorTest.expectEqual(message.url, url, "Should have a console message for the document.");
+            InspectorTest.expectEqual(message.request?.url, url, "Should have the request of the document in the console message.");
+        }
+    });
+
+    suite.addTestCase({
         name: "FailedFetch",
         description: "Check that the console message for a request that failed has its request.",
         async test() {

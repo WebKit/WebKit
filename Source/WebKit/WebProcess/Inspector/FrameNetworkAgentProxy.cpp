@@ -56,6 +56,7 @@
 #include <WebCore/Page.h>
 #include <WebCore/PageInspectorController.h>
 #include <WebCore/PlatformStrategies.h>
+#include <WebCore/ProcessIdentifier.h>
 #include <WebCore/ProcessQualified.h>
 #include <WebCore/ResourceLoadTiming.h>
 #include <WebCore/ResourceLoader.h>
@@ -474,6 +475,12 @@ void FrameNetworkAgentProxy::setInitialScriptContent(ResourceLoaderIdentifier re
 void FrameNetworkAgentProxy::mainFrameNavigated(DocumentLoader&)
 {
     m_resourcesData->clear();
+}
+
+// Must match the requestId that ProxyingNetworkAgent mints from qualifyResourceID() for this load's events.
+String FrameNetworkAgentProxy::requestIdentifier(ResourceLoaderIdentifier resourceID) const
+{
+    return IdentifierRegistry::protocolRequestId(Process::identifier(), resourceID);
 }
 
 // WebSocket hooks. Each forwards to ProxyingNetworkAgent keyed by this process and the channel's progress

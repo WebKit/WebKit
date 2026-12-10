@@ -1013,6 +1013,8 @@ static String networkRequestId(InstrumentingAgents& instrumentingAgents, Resourc
 {
     if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
         return networkAgent->requestIdentifier(identifier);
+    if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
+        return networkProxy->requestIdentifier(identifier);
     return IdentifiersFactory::requestId(identifier.toUInt64());
 }
 

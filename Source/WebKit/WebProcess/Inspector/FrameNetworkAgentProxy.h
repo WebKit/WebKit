@@ -100,6 +100,7 @@ public:
 
     void mainFrameNavigated(WebCore::DocumentLoader&) final;
     void setInitialScriptContent(WebCore::ResourceLoaderIdentifier, const String& sourceString) final;
+    String requestIdentifier(WebCore::ResourceLoaderIdentifier) const final;
 
     void didCreateWebSocket(WebCore::WebSocketChannelIdentifier, const URL& requestURL) final;
     void willSendWebSocketHandshakeRequest(WebCore::WebSocketChannelIdentifier, WebCore::ResourceRequest&) final;

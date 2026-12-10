@@ -8,6 +8,10 @@ Test that the console message for a request that failed has its request.
 PASS: Should have a console message for the document.
 PASS: Should have the request of the document in the console message.
 
+-- Running test case: FailedCrossSiteDocument
+PASS: Should have a console message for the document.
+PASS: Should have the request of the document in the console message.
+
 -- Running test case: FailedFetch
 PASS: Should have a console message for the request.
 PASS: Should have the request in the console message.

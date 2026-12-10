@@ -87,6 +87,9 @@ public:
     virtual void willDestroyCachedResource(WebCore::CachedResource&) = 0;
     virtual void mainFrameNavigated(WebCore::DocumentLoader&) = 0;
 
+    // The protocol requestId that this agent reports for the given load, so that other domains (e.g. Console) can refer to the same request.
+    virtual String requestIdentifier(WebCore::ResourceLoaderIdentifier) const = 0;
+
     virtual void didCreateWebSocket(WebCore::WebSocketChannelIdentifier, const URL& requestURL) = 0;
     virtual void willSendWebSocketHandshakeRequest(WebCore::WebSocketChannelIdentifier, WebCore::ResourceRequest&) = 0;
     virtual void didSendWebSocketHandshakeRequest(WebCore::WebSocketChannelIdentifier, const WebCore::ResourceRequest&) = 0;
