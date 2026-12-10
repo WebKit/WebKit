@@ -1104,7 +1104,7 @@ static EGLint yuvColorSpaceHint(CFStringRef matrix)
 // the origin to top left.
 static EGLint iosurfaceOrientation(ImageOrientation::Orientation orientation)
 {
-    // The pbuffer texture image is the surface transformed by: invert y, invert x, swap x and y.
+    // The texture image of the EGLImage is the surface transformed by: invert y, invert x, swap x and y.
     // `InvertX` switches between Left and Right. `InvertY` switches between Top and Bottom.
     // `SwapXY` switches LeftTop to TopLeft. Even number of operations means a rotation, odd
     // number of operations means a rotation and a flip.
@@ -1142,7 +1142,7 @@ static EGLint iosurfaceOrientation(ImageOrientation::Orientation orientation)
 
 namespace {
 
-// A video frame prepared to be bound as a GL_G8_B8R8_2PLANE_420_UNORM_ANGLE pbuffer.
+// A video frame prepared to be bound as a GL_G8_B8R8_2PLANE_420_UNORM_ANGLE EGLImage.
 struct YUVVideoFrameSource {
     RetainPtr<IOSurfaceRef> surface;
     EGLint orientation { 0 };
@@ -1180,50 +1180,49 @@ static std::expected<YUVVideoFrameSource, GraphicsContextGLVideoUploadOutcome> y
     };
 }
 
-// Binds `source` as an oriented YUV pbuffer to a temporary TEXTURE_2D texture and calls `copy` with the texture.
+// Binds `source` as an oriented YUV EGLImage to a temporary TEXTURE_2D texture and calls `copy` with the texture.
 // The GL errors of the copy are not WebGL errors, rather they cause the function to return CopyFailed. The caller
 // must have moved the pending errors aside.
 template<typename CopyFunction>
-static std::expected<void, GraphicsContextGLVideoUploadOutcome> copyFromYUVVideoFrameSource(EGLDisplay display, EGLConfig config, const YUVVideoFrameSource& source, CopyFunction&& copy)
+static std::expected<void, GraphicsContextGLVideoUploadOutcome> copyFromYUVVideoFrameSource(EGLDisplay display, const YUVVideoFrameSource& source, CopyFunction&& copy)
 {
-    ScopedTexture sourceTexture;
-    ScopedRestoreTextureBinding restoreBinding(GL::TEXTURE_BINDING_2D, GL::TEXTURE_2D);
-    GL_BindTexture(GL::TEXTURE_2D, sourceTexture);
-
-    // The pbuffer has the size of the oriented image.
-    auto width = static_cast<EGLint>(IOSurfaceGetWidth(source.surface.get()));
-    auto height = static_cast<EGLint>(IOSurfaceGetHeight(source.surface.get()));
-    if (source.orientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE)
-        std::swap(width, height);
-    const EGLint surfaceAttributes[] = {
-        EGL_WIDTH, width,
-        EGL_HEIGHT, height,
-        EGL_IOSURFACE_PLANE_ANGLE, 0,
-        EGL_TEXTURE_TARGET, EGL_TEXTURE_2D,
+    RetainPtr device = metalDevice(display);
+    if (!device)
+        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::ImageFailed);
+    // The image is the texture of the luma plane. ANGLE reads the chroma plane from its IOSurface.
+    RetainPtr descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm width:IOSurfaceGetWidthOfPlane(source.surface.get(), 0) height:IOSurfaceGetHeightOfPlane(source.surface.get(), 0) mipmapped:NO];
+    // EGL_ANGLE_metal_texture_client_buffer: ANGLE only samples the planes of a YUV image.
+    [descriptor setUsage:MTLTextureUsageShaderRead];
+    RetainPtr luma = adoptNS([device newTextureWithDescriptor:descriptor.get() iosurface:source.surface.get() plane:0]);
+    if (!luma)
+        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::ImageFailed);
+    // The texture image of the image has the size of the oriented frame.
+    const EGLint imageAttributes[] = {
         EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
-        EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA,
-        EGL_TEXTURE_TYPE_ANGLE, GL_UNSIGNED_BYTE,
         EGL_YUV_COLOR_SPACE_HINT_EXT, source.colorSpaceHint,
         EGL_SAMPLE_RANGE_HINT_EXT, source.sampleRangeHint,
         EGL_IOSURFACE_ORIENTATION_ANGLE, source.orientation,
-        // Only has an effect on the iOS Simulator.
-        EGL_IOSURFACE_USAGE_HINT_ANGLE, EGL_IOSURFACE_READ_HINT_ANGLE,
-        EGL_NONE, EGL_NONE
+        EGL_NONE
     };
-    EGLSurface pbuffer = EGL_CreatePbufferFromClientBuffer(display, EGL_IOSURFACE_ANGLE, source.surface.get(), config, surfaceAttributes);
-    if (!pbuffer)
-        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::PbufferFailed);
-    auto pbufferCleanup = makeScopeExit([display, pbuffer] {
-        EGL_DestroySurface(display, pbuffer);
+    // The image takes a reference of its own to the texture.
+    EGLImage image = EGL_CreateImageKHR(display, EGL_NO_CONTEXT, EGL_METAL_TEXTURE_ANGLE, reinterpret_cast<EGLClientBuffer>(luma.get()), imageAttributes);
+    if (!image)
+        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::ImageFailed);
+    auto imageCleanup = makeScopeExit([display, image] {
+        EGL_DestroyImageKHR(display, image);
     });
-    if (!EGL_BindTexImage(display, pbuffer, EGL_BACK_BUFFER))
-        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::PbufferFailed);
+
+    ScopedTexture sourceTexture;
+    ScopedRestoreTextureBinding restoreBinding(GL::TEXTURE_BINDING_2D, GL::TEXTURE_2D);
+    GL_BindTexture(GL::TEXTURE_2D, sourceTexture);
+    GL_EGLImageTargetTexture2DOES(GL::TEXTURE_2D, image);
+    if (GL_GetError() != GL_NO_ERROR)
+        return makeUnexpected(GraphicsContextGLVideoUploadOutcome::ImageFailed);
 
     copy(static_cast<GCGLuint>(sourceTexture));
 
-    EGL_ReleaseTexImage(display, pbuffer, EGL_BACK_BUFFER);
-    // Submit the copy, so that the GPU stops using the video frame's surface soon. Releasing the
-    // pbuffer doesn't submit the work, and the next submission may be much later.
+    // Submit the copy, so that the GPU stops using the video frame's surface soon. Deleting the
+    // texture and the image doesn't submit the work, and the next submission may be much later.
     GL_Flush();
     if (GL_GetError() != GL_NO_ERROR) {
         // Drain the rest of the errors, with an arbitrary limit in case of a driver bug.
@@ -1269,7 +1268,7 @@ bool GraphicsContextGLCocoa::copyTextureFromVideoFrame(VideoFrame& videoFrame, P
     }
     // Move the pending errors aside so that the copy errors can be identified.
     updateErrors();
-    auto result = copyFromYUVVideoFrameSource(platformDisplay(), platformConfig(), *source, [&](GCGLuint sourceTexture) {
+    auto result = copyFromYUVVideoFrameSource(platformDisplay(), *source, [&](GCGLuint sourceTexture) {
         GL_CopyTextureCHROMIUM(sourceTexture, 0, target, texture, level, internalFormat, type, unpackFlipY, unpackPremultiplyAlpha, GL_FALSE);
     });
     if (!result) {
