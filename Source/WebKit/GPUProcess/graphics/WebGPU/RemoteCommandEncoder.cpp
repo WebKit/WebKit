@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteCommandEncoder.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "GPUConnectionToWebProcess.h"
 #include "Logging.h"
@@ -262,4 +262,4 @@ void RemoteCommandEncoder::setLabel(String&& label)
 
 #undef MESSAGE_CHECK
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

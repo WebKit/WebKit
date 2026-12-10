@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteGPUProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "GPUConnectionToWebProcessMessages.h"
 #include "GPUProcessConnection.h"
@@ -313,4 +313,4 @@ void RemoteGPUProxy::updateExternalTexture(::WebGPU::Device& device, const ::Web
 
 } // namespace WebKit
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

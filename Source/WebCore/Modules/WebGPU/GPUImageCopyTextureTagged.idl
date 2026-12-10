@@ -28,6 +28,7 @@
 // FIXME: This has been rename to `GPUCopyExternalImageDestInfo`
 // https://gpuweb.github.io/gpuweb/#gpucopyexternalimagedestinfo
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUImageCopyTextureTagged : GPUImageCopyTexture {
     PredefinedColorSpace colorSpace = "srgb";

@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteGPU.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "GPUConnectionToWebProcess.h"
 #include "Logging.h"
@@ -392,4 +392,4 @@ void RemoteGPU::isValid(WebGPUIdentifier identifier, CompletionHandler<void(bool
 
 #undef MESSAGE_CHECK
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

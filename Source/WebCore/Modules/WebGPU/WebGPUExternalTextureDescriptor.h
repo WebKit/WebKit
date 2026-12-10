@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/IntSize.h>
 #include <WebCore/MediaPlayerIdentifier.h>
 #include <WebCore/VideoFrame.h>
@@ -58,3 +60,5 @@ struct WebGPUExternalTextureDescriptor : public WebGPUObjectDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

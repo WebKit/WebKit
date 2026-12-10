@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "BufferSource.h"
 #include "CanvasElementImage.h"
 #include "EventTarget.h"
@@ -113,3 +115,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

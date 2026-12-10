@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUAdapter.h"
 
+#if ENABLE(WEBGPU)
+
 #include "EventLoop.h"
 #include "Exception.h"
 #include "JSDOMPromiseDeferred.h"
@@ -313,3 +315,5 @@ Ref<GPUAdapterInfo> GPUAdapter::info()
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

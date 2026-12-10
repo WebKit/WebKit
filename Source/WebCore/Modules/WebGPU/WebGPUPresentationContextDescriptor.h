@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCompositorIntegration.h>
 
 namespace WebCore {
@@ -34,3 +36,5 @@ struct WebGPUPresentationContextDescriptor {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

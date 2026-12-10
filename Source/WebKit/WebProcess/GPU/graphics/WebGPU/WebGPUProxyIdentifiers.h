@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteAdapterProxy.h"
 #include "RemoteBindGroupLayoutProxy.h"
@@ -204,4 +204,4 @@ inline WebGPUXRViewIdentifier identifier(const ::WebGPU::XRView& view)
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

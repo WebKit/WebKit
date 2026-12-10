@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucomputepassdescriptor
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUComputePassDescriptor : GPUObjectDescriptorBase {
     GPUComputePassTimestampWrites timestampWrites;

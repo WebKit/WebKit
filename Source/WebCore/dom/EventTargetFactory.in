@@ -21,7 +21,7 @@ DOMWindow
 EventSource
 FileReader
 FontFaceSet
-GPUDevice
+GPUDevice conditional=WEBGPU
 IDBDatabase
 IDBOpenDBRequest
 IDBRequest

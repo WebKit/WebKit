@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUAddressMode.h"
 #include "GPUCompareFunction.h"
 #include "GPUFilterMode.h"
@@ -70,3 +72,5 @@ struct GPUSamplerDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

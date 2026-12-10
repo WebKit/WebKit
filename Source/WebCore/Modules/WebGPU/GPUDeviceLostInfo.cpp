@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUDeviceLostInfo.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 GPUDeviceLostReason GPUDeviceLostInfo::reason() const
@@ -46,4 +48,4 @@ const String& GPUDeviceLostInfo::message() const
 
 }
 
-
+#endif // ENABLE(WEBGPU)

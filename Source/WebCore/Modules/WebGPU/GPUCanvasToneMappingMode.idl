@@ -27,6 +27,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucanvastonemappingmode
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ]
 enum GPUCanvasToneMappingMode {

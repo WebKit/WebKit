@@ -372,6 +372,8 @@ bool Navigator::standalone() const
 
 #endif
 
+#if ENABLE(WEBGPU)
+
 #if HAVE(WEBGPU_IMPLEMENTATION)
 // Used both for the first backing of navigator.gpu and for each one that replaces a lost backing.
 static RefPtr<WebGPUIntegration> createGPUForWebGPU(LocalFrame& frame)
@@ -407,6 +409,8 @@ GPU* Navigator::gpu()
 
     return m_gpuForWebGPU.get();
 }
+
+#endif // ENABLE(WEBGPU)
 
 Page* Navigator::page()
 {

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUShaderModuleCompilationHint.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -45,3 +47,5 @@ Ref<JSON::Object> GPUShaderModuleCompilationHint::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

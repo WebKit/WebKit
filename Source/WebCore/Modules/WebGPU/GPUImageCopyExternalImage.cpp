@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUImageCopyExternalImage.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -41,3 +43,5 @@ Ref<JSON::Object> GPUImageCopyExternalImage::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

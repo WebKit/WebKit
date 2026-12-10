@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUQueue.h"
 
+#if ENABLE(WEBGPU)
+
 #include "BitmapImage.h"
 #include "CachedImage.h"
 #include "CanvasRenderingContext.h"
@@ -1665,3 +1667,5 @@ ExceptionOr<void> GPUQueue::drawElementImageToTexture(const GPUDrawElementImageS
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

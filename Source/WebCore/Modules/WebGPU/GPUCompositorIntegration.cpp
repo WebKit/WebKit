@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCompositorIntegration.h"
 
+#if ENABLE(WEBGPU)
+
 #include "NativeImage.h"
 #include "VideoFrame.h"
 
@@ -61,3 +63,5 @@ void GPUCompositorIntegration::updateContentsHeadroom(float headroom)
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

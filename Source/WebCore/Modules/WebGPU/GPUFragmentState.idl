@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpufragmentstate
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUFragmentState : GPUProgrammableStage {
     required sequence<GPUColorTargetState?> targets;

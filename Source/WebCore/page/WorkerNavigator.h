@@ -52,7 +52,9 @@ public:
     void clearAppBadge(ScriptExecutionContext&, Ref<DeferredPromise>&&);
     NavigatorUAData& userAgentData() const;
 
+#if ENABLE(WEBGPU)
     GPU* gpu();
+#endif
 
 private:
     explicit WorkerNavigator(ScriptExecutionContext&, const String& userAgent, const String& platform, bool isOnline);
@@ -61,7 +63,7 @@ private:
     String m_userAgent;
     String m_platform;
     bool m_isOnline;
-#if HAVE(WEBGPU_IMPLEMENTATION)
+#if ENABLE(WEBGPU) && HAVE(WEBGPU_IMPLEMENTATION)
     const RefPtr<GPU> m_gpuForWebGPU;
 #endif
 };

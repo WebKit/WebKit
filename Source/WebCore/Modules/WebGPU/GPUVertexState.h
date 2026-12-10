@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUProgrammableStage.h"
 #include "GPUVertexBufferLayout.h"
 #include "WebGPUVertexState.h"
@@ -57,3 +59,5 @@ struct GPUVertexState : public GPUProgrammableStage {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

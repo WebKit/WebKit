@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <cstdint>
 
 namespace WebCore {
@@ -36,3 +38,5 @@ enum class GPUBufferMapState : uint8_t {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

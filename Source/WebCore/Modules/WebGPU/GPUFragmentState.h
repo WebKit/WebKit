@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUColorTargetState.h"
 #include "GPUProgrammableStage.h"
 #include "WebGPUFragmentState.h"
@@ -57,3 +59,5 @@ struct GPUFragmentState : public GPUProgrammableStage {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -32,6 +32,7 @@ typedef (sequence<GPUIntegerCoordinate> or GPUExtent3DDict) GPUExtent3D;
 typedef [EnforceRange] unsigned long GPUTextureUsageFlags;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUTextureDescriptor : GPUObjectDescriptorBase {
     required GPUExtent3D size;

@@ -20,6 +20,8 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+#if ENABLE(WEBGPU)
+
 header: <WebGPU/WebGPUCpp.h>
 enum class ::WebGPU::ErrorFilter : uint8_t {
     OutOfMemory,
@@ -349,3 +351,5 @@ header: <WebGPU/WebGPUCpp.h>
 
 header: <WebCore/WebGPUCppAPI.h>
 using OptionSet<::WebGPU::BufferUsage> = OptionSet<::WebGPU::BufferUsage>
+
+#endif

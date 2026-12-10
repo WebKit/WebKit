@@ -368,10 +368,13 @@ RefPtr<VideoFrame> OffscreenCanvas::toVideoFrame()
             return context->surfaceBufferToVideoFrame(CanvasRenderingContext::SurfaceBuffer::DrawingBuffer);
 #endif
 
+#if ENABLE(WEBGPU)
         if (RefPtr context = dynamicDowncast<GPUCanvasContext>(m_context)) {
             if (RefPtr videoFrame = context->surfaceBufferToVideoFrame(CanvasRenderingContext::SurfaceBuffer::DrawingBuffer))
                 return videoFrame;
         }
+#endif
+
     }
 
     RefPtr imageBuffer = makeRenderingResultsAvailable();

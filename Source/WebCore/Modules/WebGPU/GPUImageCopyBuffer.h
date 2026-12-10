@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBuffer.h"
 #include "GPUImageDataLayout.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -51,3 +53,5 @@ struct GPUImageCopyBuffer : public GPUImageDataLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

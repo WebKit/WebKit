@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPassEncoder.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ExceptionOr.h"
 #include "GPUBindGroup.h"
 #include "GPUBuffer.h"
@@ -290,3 +292,5 @@ void GPURenderPassEncoder::end()
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

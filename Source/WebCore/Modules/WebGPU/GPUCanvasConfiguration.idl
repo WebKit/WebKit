@@ -29,6 +29,7 @@
 typedef [EnforceRange] unsigned long GPUTextureUsageFlags;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     JSGenerateToJSObject,
     JSGenerateToNativeObject,

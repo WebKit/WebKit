@@ -26,7 +26,7 @@
 #include "config.h"
 #include "WebGPUDescriptorDeserializers.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "WebGPUBindGroupDescriptor.h"
 #include "WebGPUBindGroupEntry.h"
@@ -502,4 +502,4 @@ std::optional<::WebGPU::VertexState> deserialize(ObjectHeap& objectHeap, const V
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

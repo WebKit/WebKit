@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
@@ -51,3 +53,5 @@ inline OptionSet<::WebGPU::MapMode> convertMapModeFlagsToBacking(GPUMapModeFlags
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

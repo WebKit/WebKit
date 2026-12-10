@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUImageCopyTexture.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUTextureAspect.h"
 #include <wtf/JSONValues.h>
 
@@ -43,3 +45,5 @@ Ref<JSON::Object> GPUImageCopyTexture::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

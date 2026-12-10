@@ -29,6 +29,7 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
 
 // https://github.com/WICG/html-in-canvas
 [
+    Conditional=WEBGPU,
     EnabledBySetting=HTMLInCanvasEnabled,
 ] dictionary GPUDrawElementImageSource {
     required CanvasElementImageSource source;

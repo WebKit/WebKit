@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/WebGPU.h>
 #include <optional>
@@ -85,3 +87,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

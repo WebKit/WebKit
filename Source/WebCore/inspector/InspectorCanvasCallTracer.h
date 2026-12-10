@@ -27,7 +27,6 @@
 #pragma once
 
 #include "ExceptionOr.h"
-#include "GPUDevice.h"
 #include "InspectorCanvas.h"
 #include "InspectorCanvasArguments.h"
 #include "InspectorCanvasProcessedArguments.h"
@@ -36,6 +35,10 @@
 #include <wtf/GetPtr.h>
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
+
+#if ENABLE(WEBGPU)
+#include "GPUDevice.h"
+#endif
 
 namespace WebCore {
 
@@ -62,6 +65,7 @@ public:
         return processArgument<IDLType>(renderingContext, std::forward<ArgumentType>(argument));
     }
 
+#if ENABLE(WEBGPU)
     template<typename IDLType, typename ArgumentType>
     static std::optional<ProcessedArgument> processArgument(GPUDevice& device, ArgumentType&& argument)
     {
@@ -82,6 +86,7 @@ public:
 
         return Processor { }(*inspectorCanvas, std::forward<ArgumentType>(argument));
     }
+#endif // ENABLE(WEBGPU)
 
     template<typename IDLType, typename Receiver, typename ArgumentType>
         requires (requires (Receiver& receiver) { receiver.context(); })
@@ -93,6 +98,7 @@ public:
         return processArgument<IDLType>(*context, std::forward<ArgumentType>(argument));
     }
 
+#if ENABLE(WEBGPU)
     template<typename IDLType, typename Receiver, typename ArgumentType>
         requires (requires (Receiver& receiver) { receiver.device(); })
     static std::optional<ProcessedArgument> processArgument(Receiver& receiver, ArgumentType&& argument)
@@ -102,10 +108,13 @@ public:
             return std::nullopt;
         return processArgument<IDLType>(*device, std::forward<ArgumentType>(argument));
     }
+#endif
 
     static void recordAction(CanvasRenderingContext&, String&&, ProcessedArguments&& = { });
     static void recordAction(const CanvasBase&, String&&, ProcessedArguments&& = { });
+#if ENABLE(WEBGPU)
     static void recordAction(GPUDevice&, String&&, ProcessedArguments&& = { });
+#endif
 
     template<typename IDLType, typename Receiver, typename Result>
     static void recordActionResult(Receiver& receiver, Result& result)
@@ -123,7 +132,10 @@ public:
 
         if constexpr (IsIDLInterface<IDLType>::value) {
             using InterfaceType = typename IDLType::RawType;
-            if constexpr (recordingSwizzleTypeForWebGPUReceiver<InterfaceType>() != RecordingSwizzleType::None
+            if constexpr (false
+#if ENABLE(WEBGPU)
+                || recordingSwizzleTypeForWebGPUReceiver<InterfaceType>() != RecordingSwizzleType::None
+#endif
 #if ENABLE(WEBGL)
                 || recordingSwizzleTypeForWebGLReceiver<InterfaceType>() != RecordingSwizzleType::None
 #endif
@@ -147,7 +159,9 @@ public:
 
     static void recordActionResult(CanvasRenderingContext&, ProcessedArgument&&);
     static void recordActionResult(const CanvasBase&, ProcessedArgument&&);
+#if ENABLE(WEBGPU)
     static void recordActionResult(GPUDevice&, ProcessedArgument&&);
+#endif
 
     template<typename Receiver>
         requires (requires (Receiver& receiver) { receiver.context(); })
@@ -158,6 +172,7 @@ public:
             recordActionResult(*context, WTF::move(result));
     }
 
+#if ENABLE(WEBGPU)
     template<typename Receiver>
         requires (requires (Receiver& receiver) { receiver.device(); })
     static void recordActionResult(Receiver& receiver, ProcessedArgument&& result)
@@ -166,6 +181,7 @@ public:
         if (device)
             recordActionResult(*device, WTF::move(result));
     }
+#endif
 
     template<typename Receiver>
         requires (requires (Receiver& receiver) { receiver.context(); })
@@ -182,6 +198,7 @@ public:
         recordAction(*context, WTF::move(*processedReceiver), WTF::move(name), WTF::move(arguments));
     }
 
+#if ENABLE(WEBGPU)
     template<typename Receiver>
         requires (requires (Receiver& receiver) { receiver.device(); })
     static void recordAction(Receiver& receiver, String&& name, ProcessedArguments&& arguments = { })
@@ -196,12 +213,16 @@ public:
 
         recordAction(*device, WTF::move(*processedReceiver), WTF::move(name), WTF::move(arguments));
     }
+#endif // ENABLE(WEBGPU)
 
 private:
     static RefPtr<InspectorCanvas> enabledInspectorCanvas(CanvasRenderingContext&);
-    static RefPtr<InspectorCanvas> enabledInspectorCanvas(GPUDevice&);
     static void recordAction(CanvasRenderingContext&, ProcessedArgument&& receiver, String&&, ProcessedArguments&&);
+#if ENABLE(WEBGPU)
+    static RefPtr<InspectorCanvas> enabledInspectorCanvas(GPUDevice&);
     static void recordAction(GPUDevice&, ProcessedArgument&& receiver, String&&, ProcessedArguments&&);
+#endif
 };
+
 
 } // namespace WebCore

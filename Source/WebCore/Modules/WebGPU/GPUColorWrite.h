@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBlendFactor.h"
 #include "GPUBlendOperation.h"
 #include "GPUIntegralTypes.h"
@@ -60,3 +62,5 @@ inline uint32_t convertColorWriteFlagsToBacking(GPUColorWriteFlags colorWriteFla
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

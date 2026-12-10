@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUProgrammableStage.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 
@@ -47,3 +49,5 @@ Ref<JSON::Object> GPUProgrammableStage::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

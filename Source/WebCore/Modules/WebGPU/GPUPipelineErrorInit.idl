@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#gpupipelineerror
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUPipelineErrorInit {
     required GPUPipelineErrorReason reason;

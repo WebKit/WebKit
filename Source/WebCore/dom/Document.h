@@ -452,9 +452,12 @@ using RenderingContext = Variant<
     Ref<WebGLRenderingContext>,
     Ref<WebGL2RenderingContext>,
 #endif
+#if ENABLE(WEBGPU)
     Ref<GPUCanvasContext>,
+#endif
     Ref<ImageBitmapRenderingContext>,
     Ref<CanvasRenderingContext2D>
+
 >;
 
 class DocumentParserYieldToken {

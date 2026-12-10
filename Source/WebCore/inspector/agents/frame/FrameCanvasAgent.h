@@ -50,7 +50,10 @@ public:
 
     // InspectorInstrumentation
     void frameNavigated(LocalFrame&);
+#if ENABLE(WEBGPU)
     void didChangeGPUDeviceClientNodes(GPUDevice&) override;
+#endif
+
 
 private:
     bool enabled() const override;

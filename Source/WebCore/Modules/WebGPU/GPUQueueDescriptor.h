@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUObjectDescriptorBase.h"
 
 namespace WebCore {
@@ -33,3 +35,5 @@ struct GPUQueueDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

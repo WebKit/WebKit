@@ -462,11 +462,13 @@ ExceptionOr<std::optional<RenderingContext>> HTMLCanvasElement::getContext(JSC::
         }
 #endif
 
+#if ENABLE(WEBGPU)
         if (RefPtr context = dynamicDowncast<GPUCanvasContext>(m_context)) {
             if (!isWebGPUType(contextId))
                 return { std::nullopt };
             return { context.releaseNonNull() };
         }
+#endif
 
         ASSERT_NOT_REACHED();
         return std::optional<RenderingContext> { std::nullopt };
@@ -531,6 +533,7 @@ ExceptionOr<std::optional<RenderingContext>> HTMLCanvasElement::getContext(JSC::
     }
 #endif
 
+#if ENABLE(WEBGPU)
     if (isWebGPUType(contextId)) {
         if (m_context)
             return getExistingContext();
@@ -545,6 +548,7 @@ ExceptionOr<std::optional<RenderingContext>> HTMLCanvasElement::getContext(JSC::
             return { std::nullopt };
         return { context.releaseNonNull() };
     }
+#endif
 
     if (m_context)
         return getExistingContext();
@@ -565,12 +569,14 @@ RefPtr<CanvasRenderingContext> HTMLCanvasElement::getContext(const String& type)
         return getContextWebGL(HTMLCanvasElement::toWebGLVersion(type));
 #endif
 
+#if ENABLE(WEBGPU)
     if (HTMLCanvasElement::isWebGPUType(type)) {
         RefPtr<GPU> gpu;
         if (RefPtr window = document().window())
             gpu = protect(window->navigator())->gpu();
         return getContextWebGPU(type, gpu);
     }
+#endif
 
     return nullptr;
 }
@@ -722,6 +728,7 @@ ImageBitmapRenderingContext* HTMLCanvasElement::getContextBitmapRenderer(const S
     return dynamicDowncast<ImageBitmapRenderingContext>(m_context);
 }
 
+#if ENABLE(WEBGPU)
 bool HTMLCanvasElement::isWebGPUType(const String& type)
 {
     return type == "webgpu"_s;
@@ -761,6 +768,7 @@ GPUCanvasContext* HTMLCanvasElement::getContextWebGPU(const String& type, GPU* g
 
     return dynamicDowncast<GPUCanvasContext>(m_context);
 }
+#endif // ENABLE(WEBGPU)
 
 #if ENABLE(OFFSCREEN_CANVAS)
 void HTMLCanvasElement::didChangeObservers()
@@ -1014,10 +1022,13 @@ RefPtr<VideoFrame> HTMLCanvasElement::toVideoFrame()
             return context->surfaceBufferToVideoFrame(CanvasRenderingContext::SurfaceBuffer::DrawingBuffer);
 #endif
 
+#if ENABLE(WEBGPU)
         if (RefPtr context = dynamicDowncast<GPUCanvasContext>(m_context)) {
             if (RefPtr videoFrame = context->surfaceBufferToVideoFrame(CanvasRenderingContext::SurfaceBuffer::DrawingBuffer))
                 return videoFrame;
         }
+#endif
+
     }
 
     RefPtr imageBuffer = makeRenderingResultsAvailable();

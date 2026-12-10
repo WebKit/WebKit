@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUImageCopyTexture.h"
 #include "PredefinedColorSpace.h"
 #include "WebGPUImageCopyTextureTagged.h"
@@ -50,3 +52,5 @@ struct GPUImageCopyTextureTagged : public GPUImageCopyTexture {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -30,6 +30,7 @@ typedef [EnforceRange] unsigned long GPUIndex32;
 typedef [EnforceRange] unsigned long GPUShaderStageFlags;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUBindGroupLayoutEntry {
     required GPUIndex32 binding;

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/RefCounted.h>
 #include <wtf/text/WTFString.h>
 
@@ -52,3 +54,5 @@ protected:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

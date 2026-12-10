@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteExternalTextureProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteExternalTextureMessages.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -80,4 +80,4 @@ void RemoteExternalTextureProxy::updateExternalTexture(CVPixelBufferRef)
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

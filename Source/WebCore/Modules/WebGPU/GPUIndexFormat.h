@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -47,3 +49,5 @@ inline ::WebGPU::IndexFormat convertToBacking(GPUIndexFormat indexFormat)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

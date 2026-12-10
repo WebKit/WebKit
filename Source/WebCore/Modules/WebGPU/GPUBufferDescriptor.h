@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBufferUsage.h"
 #include "GPUIntegralTypes.h"
 #include "GPUObjectDescriptorBase.h"
@@ -52,3 +54,5 @@ struct GPUBufferDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

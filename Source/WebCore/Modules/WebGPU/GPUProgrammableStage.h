@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUShaderModule.h"
 #include "WebGPUProgrammableStage.h"
 #include <wtf/Forward.h>
@@ -54,3 +56,5 @@ struct GPUProgrammableStage {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

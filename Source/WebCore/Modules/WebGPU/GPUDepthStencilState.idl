@@ -30,6 +30,7 @@ typedef [EnforceRange] unsigned long GPUStencilValue;
 typedef [EnforceRange] long GPUDepthBias;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUDepthStencilState {
     required GPUTextureFormat format;

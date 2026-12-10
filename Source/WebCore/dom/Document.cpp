@@ -9168,8 +9168,11 @@ std::optional<RenderingContext> Document::getCSSCanvasContext(const String& type
     if (RefPtr renderingContext = dynamicDowncast<ImageBitmapRenderingContext>(*context))
         return RenderingContext { renderingContext.releaseNonNull() };
 
+#if ENABLE(WEBGPU)
     if (RefPtr renderingContext = dynamicDowncast<GPUCanvasContext>(*context))
         return RenderingContext { renderingContext.releaseNonNull() };
+#endif
+
 
     return RenderingContext { downcast<CanvasRenderingContext2D>(*context) };
 }

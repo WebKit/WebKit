@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "EventTarget.h"
 #include "GPUQuerySetDescriptor.h"
 #include "GPUQueryType.h"
@@ -70,3 +72,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

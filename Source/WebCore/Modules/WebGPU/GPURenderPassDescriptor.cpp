@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPassDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 
@@ -54,3 +56,5 @@ Ref<JSON::Object> GPURenderPassDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

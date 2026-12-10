@@ -30,6 +30,7 @@ typedef [EnforceRange] unsigned long GPUIndex32;
 typedef [EnforceRange] unsigned long long GPUSize64;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUVertexAttribute {
     required GPUVertexFormat format;

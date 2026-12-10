@@ -41,9 +41,6 @@
 #include "DrawableImage.h"
 #include "Element.h"
 #include "FloatPoint.h"
-#include "GPUCanvasContext.h"
-#include "GPUDevice.h"
-#include "GPUSupportedFeatures.h"
 #include "Gradient.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
@@ -67,7 +64,6 @@
 #include "JSCanvasTextBaseline.h"
 #include "JSDOMWrapperCache.h"
 #include "JSExecState.h"
-#include "JSGPUDevice.h"
 #include "JSImageBitmapRenderingContext.h"
 #include "JSImageSmoothingQuality.h"
 #include "JSPredefinedColorSpace.h"
@@ -93,6 +89,14 @@
 #include "OffscreenCanvasRenderingContext2D.h"
 #endif
 
+#if ENABLE(WEBGPU)
+#include "GPUCanvasContext.h"
+#include "GPUDevice.h"
+#include "GPUSupportedFeatures.h"
+#include "JSGPUDevice.h"
+#endif
+
+
 namespace WebCore {
 
 using namespace Inspector;
@@ -102,10 +106,12 @@ Ref<InspectorCanvas> InspectorCanvas::create(CanvasRenderingContext& context)
     return adoptRef(*new InspectorCanvas(context));
 }
 
+#if ENABLE(WEBGPU)
 Ref<InspectorCanvas> InspectorCanvas::create(GPUDevice& device)
 {
     return adoptRef(*new InspectorCanvas(device));
 }
+#endif
 
 InspectorCanvas::~InspectorCanvas() = default;
 
@@ -121,6 +127,7 @@ CanvasRenderingContext* InspectorCanvas::canvasContext() const
     return context ? context->ptr() : nullptr;
 }
 
+#if ENABLE(WEBGPU)
 InspectorCanvas::InspectorCanvas(GPUDevice& device)
     : m_identifier(makeString("canvas:"_s, generateInspectorObjectIdentifierString()))
     , m_context(device)
@@ -132,16 +139,19 @@ GPUDevice* InspectorCanvas::deviceContext() const
     auto* device = std::get_if<WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>>(&m_context);
     return device ? device->ptr() : nullptr;
 }
+#endif
 
 bool InspectorCanvas::hasActiveInspectorCanvasCallTracer() const
 {
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& context) {
             return context->hasActiveInspectorCanvasCallTracer();
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& device) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& device) {
             return device->hasActiveInspectorCanvasCallTracer();
         }
+#endif
     );
 }
 
@@ -150,18 +160,22 @@ void InspectorCanvas::setHasActiveInspectorCanvasCallTracer(bool active)
     WTF::switchOn(m_context,
         [active](const WeakRef<CanvasRenderingContext>& context) {
             context->setHasActiveInspectorCanvasCallTracer(active);
-        },
-        [active](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& device) {
+        }
+#if ENABLE(WEBGPU)
+        , [active](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& device) {
             device->setHasActiveInspectorCanvasCallTracer(active);
         }
+#endif
     );
 }
 
+#if ENABLE(WEBGPU)
 static bool canvasContextMatchesDevice(const CanvasRenderingContext& context, const GPUDevice& device)
 {
     auto* gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(context);
     return gpuCanvasContext && gpuCanvasContext->device() == &device;
 }
+#endif
 
 HashSet<HTMLCanvasElement*> InspectorCanvas::canvasElements() const
 {
@@ -173,8 +187,9 @@ HashSet<HTMLCanvasElement*> InspectorCanvas::canvasElements() const
             if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
                 canvasElements.add(canvasElement);
             return canvasElements;
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
             HashSet<HTMLCanvasElement*> canvasElements;
@@ -188,6 +203,7 @@ HashSet<HTMLCanvasElement*> InspectorCanvas::canvasElements() const
             }
             return canvasElements;
         }
+#endif
     );
 }
 
@@ -197,8 +213,9 @@ Vector<IntSize> InspectorCanvas::sizes() const
         [](const WeakRef<CanvasRenderingContext>& weakContext) -> Vector<IntSize> {
             Ref context = weakContext;
             return { context->canvasBase().size() };
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
             Vector<IntSize> sizes;
@@ -211,6 +228,7 @@ Vector<IntSize> InspectorCanvas::sizes() const
             }
             return sizes;
         }
+#endif
     );
 }
 
@@ -226,8 +244,9 @@ Vector<String> InspectorCanvas::cssCanvasNames() const
                     cssCanvasNames.append(cssCanvasName);
             }
             return cssCanvasNames;
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
             Vector<String> cssCanvasNames;
@@ -244,6 +263,7 @@ Vector<String> InspectorCanvas::cssCanvasNames() const
             }
             return cssCanvasNames;
         }
+#endif
     );
 
     std::ranges::sort(cssCanvasNames, codePointCompareLessThan);
@@ -256,11 +276,13 @@ ScriptExecutionContext* InspectorCanvas::scriptExecutionContext() const
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
             return protect(context->canvasBase())->scriptExecutionContext();
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
             return device->scriptExecutionContext();
         }
+#endif
     );
 }
 
@@ -287,11 +309,13 @@ JSC::JSValue InspectorCanvas::resolveContext(JSC::JSGlobalObject* exec)
                 return toJS(exec, globalObject, downcast<WebGL2RenderingContext>(context));
 #endif
             RELEASE_ASSERT_NOT_REACHED();
-        },
-        [&](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [&](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
             return toJS(exec, globalObject, device);
         }
+#endif
     );
 }
 
@@ -301,8 +325,9 @@ HashSet<Ref<Element>> InspectorCanvas::cssCanvasClientNodes() const
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
             return protect(context->canvasBase())->cssCanvasClients();
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
             HashSet<Ref<Element>> cssCanvasClientNodes;
             Locker locker { CanvasRenderingContext::instancesLock() };
@@ -315,6 +340,7 @@ HashSet<Ref<Element>> InspectorCanvas::cssCanvasClientNodes() const
             }
             return cssCanvasClientNodes;
         }
+#endif
     );
 }
 
@@ -325,8 +351,9 @@ size_t InspectorCanvas::memoryCost() const
             Ref context = weakContext;
 
             return context->memoryCost();
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) -> size_t {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) -> size_t {
             Ref device = weakDevice;
 
             CheckedSize memoryCost = device->memoryCost();
@@ -338,6 +365,7 @@ size_t InspectorCanvas::memoryCost() const
             }
             return memoryCost;
         }
+#endif
     );
 }
 
@@ -705,8 +733,9 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
                 result->setContextAttributes(attributes.releaseNonNull());
 
             return result;
-        },
-        [&](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        }
+#if ENABLE(WEBGPU)
+        , [&](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
             auto result = Inspector::Protocol::Canvas::Canvas::create()
@@ -724,6 +753,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
 
             return result;
         }
+#endif
     );
 
     if (auto sizes = this->sizes(); !sizes.isEmpty()) {
@@ -770,8 +800,11 @@ Ref<Inspector::Protocol::Recording::Recording> InspectorCanvas::releaseObjectFor
 
     Inspector::Protocol::Recording::Type type;
     if (!context) {
+#if ENABLE(WEBGPU)
         ASSERT(deviceContext());
+#endif
         type = Inspector::Protocol::Recording::Type::CanvasWebGPU;
+
     } else if (is<CanvasRenderingContext2D>(context)) {
         ASSERT(!isOffscreen);
         type = Inspector::Protocol::Recording::Type::Canvas2D;
@@ -824,8 +857,9 @@ Inspector::Protocol::ErrorStringOr<String> InspectorCanvas::getContentAsDataURL(
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
             return getContentAsDataURL(context);
-        },
-        [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) -> Inspector::Protocol::ErrorStringOr<String> {
+        }
+#if ENABLE(WEBGPU)
+        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) -> Inspector::Protocol::ErrorStringOr<String> {
             Ref device = weakDevice;
             RefPtr<CanvasRenderingContext> context;
             {
@@ -844,6 +878,7 @@ Inspector::Protocol::ErrorStringOr<String> InspectorCanvas::getContentAsDataURL(
                 return makeUnexpected("GPUDevice must be configured for one <canvas>."_s);
             return getContentAsDataURL(*context);
         }
+#endif
     );
 }
 

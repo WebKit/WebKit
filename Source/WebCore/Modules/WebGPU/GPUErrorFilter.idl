@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#enumdef-gpuerrorfilter
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUErrorFilter {
     "out-of-memory",

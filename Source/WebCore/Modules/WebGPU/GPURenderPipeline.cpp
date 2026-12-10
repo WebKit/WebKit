@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPipeline.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBindGroupLayout.h"
 #include "GPUDevice.h"
 #include "InspectorInstrumentation.h"
@@ -299,3 +301,5 @@ void GPURenderPipeline::updateShader(const String& source, bool updateVertexShad
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

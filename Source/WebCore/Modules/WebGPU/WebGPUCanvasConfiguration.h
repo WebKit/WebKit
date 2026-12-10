@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUDevice.h>
 #include <WebCore/WebGPUPredefinedColorSpace.h>
@@ -45,3 +47,5 @@ struct WebGPUCanvasConfiguration {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

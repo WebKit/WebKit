@@ -104,7 +104,9 @@ public:
 #if ENABLE(MEDIA_STREAM)
     JSC::IsoHeapCellType m_heapCellTypeForJSOverconstrainedError;
 #endif
+#if ENABLE(WEBGPU)
     JSC::IsoHeapCellType m_heapCellTypeForJSGPUPipelineError;
+#endif
     JSC::IsoHeapCellType m_heapCellTypeForJSWebTransportError;
 #if ENABLE(WEB_AUTHN)
     JSC::IsoHeapCellType m_heapCellTypeForJSWebAuthnOperationException;

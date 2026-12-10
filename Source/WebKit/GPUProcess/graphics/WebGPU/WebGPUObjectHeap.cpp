@@ -26,7 +26,7 @@
 #include "config.h"
 #include "WebGPUObjectHeap.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteAdapter.h"
 #include "RemoteBindGroup.h"
@@ -578,4 +578,4 @@ ObjectHeap::ExistsAndValid ObjectHeap::objectExistsAndValid(WebGPUIdentifier ide
 
 } // namespace WebKit::WebGPU
 
-#endif // HAVE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

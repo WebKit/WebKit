@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "CanvasElementImage.h"
 #include <wtf/Forward.h>
 
@@ -41,3 +43,5 @@ struct GPUDrawElementImageSource {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUPowerPreference.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <optional>
@@ -49,3 +51,5 @@ struct GPURequestAdapterOptions {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

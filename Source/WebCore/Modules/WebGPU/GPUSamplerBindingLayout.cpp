@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUSamplerBindingLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUSamplerBindingType.h"
 #include <wtf/JSONValues.h>
 
@@ -39,3 +41,5 @@ Ref<JSON::Object> GPUSamplerBindingLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

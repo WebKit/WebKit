@@ -37,7 +37,6 @@
 #include "JSDOMWindow.h"
 #include "JSDOMWindowProperties.h"
 #include "JSDedicatedWorkerGlobalScope.h"
-#include "JSGPUPipelineError.h"
 #include "JSIDBSerializationGlobalObject.h"
 #include "JSObservableArray.h"
 #include "JSPaintWorkletGlobalScope.h"
@@ -70,6 +69,10 @@
 
 #if ENABLE(MEDIA_STREAM)
 #include "JSOverconstrainedError.h"
+#endif
+
+#if ENABLE(WEBGPU)
+#include "JSGPUPipelineError.h"
 #endif
 
 #if ENABLE(WEB_AUTHN)
@@ -112,7 +115,9 @@ JSHeapData::JSHeapData(Heap& heap)
 #if ENABLE(MEDIA_STREAM)
     , m_heapCellTypeForJSOverconstrainedError(JSC::IsoHeapCellType::Args<JSOverconstrainedError>())
 #endif
+#if ENABLE(WEBGPU)
     , m_heapCellTypeForJSGPUPipelineError(JSC::IsoHeapCellType::Args<JSGPUPipelineError>())
+#endif
     , m_heapCellTypeForJSWebTransportError(JSC::IsoHeapCellType::Args<JSWebTransportError>())
 #if ENABLE(WEB_AUTHN)
     , m_heapCellTypeForJSWebAuthnOperationException(JSC::IsoHeapCellType::Args<JSWebAuthnOperationException>())

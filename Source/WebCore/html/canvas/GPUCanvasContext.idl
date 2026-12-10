@@ -27,6 +27,7 @@
 
 [
     ActiveDOMObject,
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     ReportExtraMemoryCost,
     ReportExternalMemoryCost,

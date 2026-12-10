@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
 
@@ -40,3 +42,5 @@ struct GPUExternalTextureBindingLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

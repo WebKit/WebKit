@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCanvasContext.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ContextDestructionObserverInlines.h"
 #include "VideoFrame.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -54,3 +56,5 @@ RefPtr<VideoFrame> GPUCanvasContext::surfaceBufferToVideoFrame(SurfaceBuffer)
 #endif
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

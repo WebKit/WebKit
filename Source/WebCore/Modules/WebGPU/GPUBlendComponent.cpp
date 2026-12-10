@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBlendComponent.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUBlendFactor.h"
 #include "JSGPUBlendOperation.h"
 #include <wtf/JSONValues.h>
@@ -42,3 +44,5 @@ Ref<JSON::Object> GPUBlendComponent::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

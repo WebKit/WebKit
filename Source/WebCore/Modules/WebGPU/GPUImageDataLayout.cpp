@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUImageDataLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -42,3 +44,5 @@ Ref<JSON::Object> GPUImageDataLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

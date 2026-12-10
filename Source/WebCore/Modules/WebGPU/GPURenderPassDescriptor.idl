@@ -28,6 +28,7 @@
 // https://bugs.webkit.org/show_bug.cgi?id=232548 This shouldn't need to be here.
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPURenderPassDescriptor : GPUObjectDescriptorBase {
     required sequence<GPURenderPassColorAttachment?> colorAttachments;

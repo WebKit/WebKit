@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPassDepthStencilAttachment.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPULoadOp.h"
 #include "JSGPUStoreOp.h"
 #include <wtf/JSONValues.h>
@@ -53,3 +55,5 @@ Ref<JSON::Object> GPURenderPassDepthStencilAttachment::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "WebGPUSupportedLimits.h"
 
 namespace WebCore {
@@ -86,3 +88,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

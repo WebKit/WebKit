@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpustoragetexturebindinglayout
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUStorageTextureBindingLayout {
     GPUStorageTextureAccess access = "write-only";

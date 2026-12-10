@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <cstdint>
 
 namespace WebCore {
@@ -46,3 +48,5 @@ using GPUSignedOffset32 = int32_t;
 using GPUFlagsConstant = uint32_t;
 
 }
+
+#endif // ENABLE(WEBGPU)

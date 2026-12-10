@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUColorDict.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -56,3 +58,5 @@ Ref<JSON::Value> toJSON(const GPUColor& color)
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

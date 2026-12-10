@@ -26,6 +26,8 @@
 #include "config.h"
 #include "WGSLLanguageFeatures.h"
 
+#if ENABLE(WEBGPU)
+
 #include "IDLTypes.h"
 
 namespace WebCore {
@@ -49,3 +51,5 @@ void WGSLLanguageFeatures::initializeSetLike(DOMSetAdapter& set) const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

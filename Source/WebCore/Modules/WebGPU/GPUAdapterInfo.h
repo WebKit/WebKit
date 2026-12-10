@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/ASCIICType.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
@@ -62,3 +64,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUDepthStencilState.h>
 #include <WebCore/WebGPUFragmentState.h>
@@ -43,3 +45,5 @@ struct WebGPURenderPipelineDescriptor : public WebGPUPipelineDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)
