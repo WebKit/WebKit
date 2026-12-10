@@ -909,9 +909,8 @@ BorderBoxSize automaticMinimumInlineSize(const PlacedGridItem& gridItem, LayoutU
 
     // In all cases, the size suggestion is additionally clamped by the maximum size in
     // the affected axis, if it’s definite
-    auto& maximumSize = inlineAxisSizes.maximumSize;
-    if (auto fixedMaximumSize = maximumSize.tryFixed())
-        sizeSuggestion = std::min(sizeSuggestion, borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(*fixedMaximumSize, gridItem.usedZoom()), borderAndPadding));
+    if (auto definiteMaximum = definiteMaximumSize(gridItem, inlineAxisSizes.maximumSize, borderAndPadding, gridAreaInlineSize))
+        sizeSuggestion = std::min(sizeSuggestion, *definiteMaximum);
 
     return sizeSuggestion;
 }
@@ -965,9 +964,8 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
 
     // In all cases, the size suggestion is additionally clamped by the maximum size in
     // the affected axis, if it’s definite
-    auto& maximumSize = blockAxisSizes.maximumSize;
-    if (auto fixedMaximumSize = maximumSize.tryFixed())
-        sizeSuggestion = std::min(sizeSuggestion, borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(*fixedMaximumSize, gridItem.usedZoom()), borderAndPadding));
+    if (auto definiteMaximum = definiteMaximumSize(gridItem, blockAxisSizes.maximumSize, borderAndPadding, gridAreaBlockSize))
+        sizeSuggestion = std::min(sizeSuggestion, *definiteMaximum);
 
     return sizeSuggestion;
 }
