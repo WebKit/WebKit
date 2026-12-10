@@ -756,8 +756,16 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
             return {"degrees"};
         case TOperator::EOpAtan:
             return argType1 == nullptr ? OperatorInfo{"atan"} : OperatorInfo{"atan2"};
+        // The geometric functions of WGSL take vectors only, but GLSL defines faceforward(),
+        // reflect() and refract() for floats too (GLSL ES 3.00 section 8.5), which are functions of
+        // the prelude.
         case TOperator::EOpRefract:
-            return argType0->isVector() ? OperatorInfo{"refract"} : OperatorInfo{"TODO_operator"};
+            return argType0->isVector()
+                       ? OperatorInfo{"refract"}
+                       : OperatorInfo{
+                             mPrelude
+                                 ->builtInFunction(op, resultType, {argType0, argType1, argType2})
+                                 .data()};
         case TOperator::EOpDistance:
             return {"distance"};
         case TOperator::EOpLength:
@@ -767,10 +775,18 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpNormalize:
             return argType0->isVector() ? OperatorInfo{"normalize"} : OperatorInfo{"sign"};
         case TOperator::EOpFaceforward:
-            return argType0->isVector() ? OperatorInfo{"faceForward"}
-                                        : OperatorInfo{"TODO_Operator"};
+            return argType0->isVector()
+                       ? OperatorInfo{"faceForward"}
+                       : OperatorInfo{
+                             mPrelude
+                                 ->builtInFunction(op, resultType, {argType0, argType1, argType2})
+                                 .data()};
         case TOperator::EOpReflect:
-            return argType0->isVector() ? OperatorInfo{"reflect"} : OperatorInfo{"TODO_Operator"};
+            return argType0->isVector()
+                       ? OperatorInfo{"reflect"}
+                       : OperatorInfo{
+                             mPrelude->builtInFunction(op, resultType, {argType0, argType1})
+                                 .data()};
         case TOperator::EOpMatrixCompMult:
             return {"TODO_Operator"};
         case TOperator::EOpOuterProduct:

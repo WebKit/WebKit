@@ -68,6 +68,12 @@ const char *GetBuiltInFunctionName(TOperator op)
     {
         case EOpMod:
             return "mod";
+        case EOpFaceforward:
+            return "faceForward";
+        case EOpReflect:
+            return "reflect";
+        case EOpRefract:
+            return "refract";
         default:
             UNREACHABLE();
             return "";
@@ -87,6 +93,27 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
         // the % of floats as x - y * trunc(x / y).
         case EOpMod:
             sink << "  return x - y * floor(x / y);\n";
+            break;
+        // GLSL ES 3.00 section 8.5 defines faceforward(N, I, Nref) as N if dot(Nref, I) < 0 and -N
+        // otherwise, reflect(I, N) as I - 2 * dot(N, I) * N, and refract(I, N, eta) as 0 if
+        // k = 1 - eta * eta * (1 - dot(N, I) * dot(N, I)) is negative and
+        // eta * I - (eta * dot(N, I) + sqrt(k)) * N otherwise. The dot product of floats is their
+        // product.
+        case EOpFaceforward:
+            ASSERT(returnType.isScalar());
+            sink << "  return select(-x, x, z * y < 0.0);\n";
+            break;
+        case EOpReflect:
+            ASSERT(returnType.isScalar());
+            sink << "  return x - 2.0 * y * x * y;\n";
+            break;
+        case EOpRefract:
+            ASSERT(returnType.isScalar());
+            sink << "  let k = 1.0 - z * z * (1.0 - y * x * y * x);\n";
+            sink << "  if (k < 0.0) {\n";
+            sink << "    return 0.0;\n";
+            sink << "  }\n";
+            sink << "  return z * x - (z * y * x + sqrt(k)) * y;\n";
             break;
         default:
             UNREACHABLE();

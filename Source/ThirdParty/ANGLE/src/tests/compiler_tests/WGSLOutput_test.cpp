@@ -1258,6 +1258,53 @@ fn ANGLE_equal_1(a : _uS_0, b : _uS_0) -> bool {
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that faceforward(), reflect() and refract() of floats are functions of the prelude, as the
+// WGSL built-ins take vectors only.
+TEST_F(WGSLOutputTest, GeometricFunctionsOfFloats)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+        uniform vec2 v;
+
+        out vec4 color;
+
+        void main()
+        {
+            float a = faceforward(f, 2.0, f);
+            float b = reflect(f, 2.0);
+            float c = refract(f, 2.0, f);
+            vec2 d = faceforward(v, v, v) + reflect(v, v) + refract(v, v, f);
+            color = vec4(a, b, c, d.x);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_faceForward_0(x : f32, y : f32, z : f32) -> f32 {
+  return select(-x, x, z * y < 0.0);
+}
+fn ANGLE_reflect_1(x : f32, y : f32) -> f32 {
+  return x - 2.0 * y * x * y;
+}
+fn ANGLE_refract_2(x : f32, y : f32, z : f32) -> f32 {
+  let k = 1.0 - z * z * (1.0 - y * x * y * x);
+  if (k < 0.0) {
+    return 0.0;
+  }
+  return z * x - (z * y * x + sqrt(k)) * y;
+}
+)";
+    const std::string &mainString =
+        R"(  var _ua : f32 = (ANGLE_faceForward_0((ANGLE_defaultUniformBlock)._uf, 2.0f, (ANGLE_defaultUniformBlock)._uf));
+  var _ub : f32 = (ANGLE_reflect_1((ANGLE_defaultUniformBlock)._uf, 2.0f));
+  var _uc : f32 = (ANGLE_refract_2((ANGLE_defaultUniformBlock)._uf, 2.0f, (ANGLE_defaultUniformBlock)._uf));
+  var _ud : vec2<f32> = (((faceForward((ANGLE_defaultUniformBlock)._uv, (ANGLE_defaultUniformBlock)._uv, (ANGLE_defaultUniformBlock)._uv)) + (reflect((ANGLE_defaultUniformBlock)._uv, (ANGLE_defaultUniformBlock)._uv))) + (refract((ANGLE_defaultUniformBlock)._uv, (ANGLE_defaultUniformBlock)._uv, (ANGLE_defaultUniformBlock)._uf)));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =
