@@ -1,0 +1,6 @@
+
+RUN(video.src = 'resources/audio-pids-12e-12f.ts')
+EVENT(canplaythrough)
+EXPECTED (video.audioTracks.length == '2') OK
+END OF TEST
+
