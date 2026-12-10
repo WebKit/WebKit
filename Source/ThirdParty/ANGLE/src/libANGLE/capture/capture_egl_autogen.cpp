@@ -1086,6 +1086,24 @@ CallCapture CaptureUnlockVulkanQueueANGLE(egl::Thread *thread,
     return CallCapture(angle::EntryPoint::EGLUnlockVulkanQueueANGLE, std::move(paramBuffer));
 }
 
+CallCapture CaptureGetGLContextANGLE(egl::Thread *thread,
+                                     bool isCallValid,
+                                     egl::Display *dpyPacked,
+                                     gl::ContextID ctxPacked,
+                                     void *returnValue)
+{
+    ParamBuffer paramBuffer;
+
+    paramBuffer.addValueParam("dpyPacked", ParamType::Tegl_DisplayPointer, dpyPacked);
+    paramBuffer.addValueParam("ctxPacked", ParamType::TContextID, ctxPacked);
+
+    ParamCapture returnValueCapture("returnValue", ParamType::TvoidPointer);
+    InitParamValue(ParamType::TvoidPointer, returnValue, &returnValueCapture.value);
+    paramBuffer.addReturnValue(std::move(returnValueCapture));
+
+    return CallCapture(angle::EntryPoint::EGLGetGLContextANGLE, std::move(paramBuffer));
+}
+
 CallCapture CaptureAcquireExternalContextANGLE(egl::Thread *thread,
                                                bool isCallValid,
                                                egl::Display *dpyPacked,

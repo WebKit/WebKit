@@ -574,6 +574,9 @@ class Display final : public angle::ObserverInterface, public ThreadSafeDisplay
     // EGL_ANGLE_lose_device
     egl::Error loseDevice();
 
+    // EGL_ANGLE_explicit_context
+    void *getGLContext(gl::Context *context);
+
     void lockVulkanQueue();
     void unlockVulkanQueue();
 

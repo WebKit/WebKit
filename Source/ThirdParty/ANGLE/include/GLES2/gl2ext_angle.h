@@ -723,6 +723,7 @@ GL_APICALL void GL_APIENTRY glBindMetalRasterizationRateMapANGLE(GLuint framebuf
 #define GL_ANGLE_explicit_context
 typedef void *GLeglDisplayANGLE;
 typedef void *GLeglContextANGLE;
+typedef struct GLcontextANGLE_T *GLcontextANGLE;
 #endif /* GL_ANGLE_explicit_context */
 
 #ifndef GL_ANGLE_trim_memory

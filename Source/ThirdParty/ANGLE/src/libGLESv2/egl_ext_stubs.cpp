@@ -759,6 +759,13 @@ EGLBoolean LoseDeviceANGLE(Thread *thread, Display *display)
     return EGL_TRUE;
 }
 
+void *GetGLContextANGLE(Thread *thread, Display *display, gl::Context *context)
+{
+    void *glContext = display->getGLContext(context);
+    thread->setSuccess();
+    return glContext;
+}
+
 EGLBoolean QueryDisplayAttribANGLE(Thread *thread,
                                    Display *display,
                                    EGLint attribute,

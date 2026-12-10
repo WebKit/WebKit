@@ -22,8 +22,11 @@
 #include <sstream>
 #include <vector>
 
+#include "anglebase/no_destructor.h"
 #include "common/PackedEnums.h"
+#include "common/SimpleMutex.h"
 #include "common/angle_version_info.h"
+#include "common/hash_containers.h"
 #include "common/hash_utils.h"
 #include "common/matrix_utils.h"
 #include "common/platform.h"
@@ -680,6 +683,50 @@ extern void SetCurrentValidContext(Context *context)
 #endif
 }
 
+#if defined(ANGLE_ENABLE_ASSERTS)
+namespace
+{
+struct LiveContexts
+{
+    angle::SimpleMutex mutex;
+    angle::HashSet<const Context *> contexts;
+};
+
+LiveContexts &GetLiveContexts()
+{
+    static angle::base::NoDestructor<LiveContexts> sLiveContexts;
+    return *sLiveContexts;
+}
+
+void RegisterLiveContext(const Context *context)
+{
+    ANGLE_SCOPED_DISABLE_LSAN();
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    live.contexts.insert(context);
+}
+
+void UnregisterLiveContext(const Context *context)
+{
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    live.contexts.erase(context);
+}
+}  // namespace
+
+// static
+bool Context::IsLiveContext(const Context *context)
+{
+    if (context == nullptr)
+    {
+        return false;
+    }
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    return live.contexts.find(context) != live.contexts.end();
+}
+#endif
+
 Context::Context(egl::Display *display,
                  const egl::Config *config,
                  const Context *shareContext,
@@ -775,6 +822,10 @@ Context::Context(egl::Display *display,
 
     // Implementations now require the display to be set at context creation.
     ASSERT(mDisplay);
+
+#if defined(ANGLE_ENABLE_ASSERTS)
+    RegisterLiveContext(this);
+#endif
 }
 
 egl::Error Context::initialize()
@@ -1064,7 +1115,12 @@ void Context::releaseSharedObjects()
     mState.mSemaphoreManager = nullptr;
 }
 
-Context::~Context() {}
+Context::~Context()
+{
+#if defined(ANGLE_ENABLE_ASSERTS)
+    UnregisterLiveContext(this);
+#endif
+}
 
 void Context::setLabel(EGLLabelKHR label)
 {

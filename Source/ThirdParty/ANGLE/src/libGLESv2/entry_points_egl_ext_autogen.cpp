@@ -568,6 +568,45 @@ void EGLAPIENTRY EGL_UnlockVulkanQueueANGLE(EGLDisplay dpy)
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
 
+// EGL_ANGLE_explicit_context
+void *EGLAPIENTRY EGL_GetGLContextANGLE(EGLDisplay dpy, EGLContext ctx)
+{
+
+    Thread *thread = egl::GetCurrentThread();
+    ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
+    void *returnValue;
+    {
+        egl::Display *dpyPacked                    = PackParam<egl::Display *>(dpy);
+        egl::ScopedDisplayLockAndRef dpyPackedLock = GetDisplayAndLockIfValid(dpyPacked);
+        const egl::Display *validDisplay           = dpyPackedLock.get();
+
+        EGL_EVENT(GetGLContextANGLE, "dpy = 0x%016" PRIxPTR ", ctx = 0x%016" PRIxPTR "",
+                  (uintptr_t)dpy, (uintptr_t)ctx);
+
+        gl::ContextID ctxPacked            = PackParam<gl::ContextID>(ctx);
+        egl::ScopedContextRef ctxPackedRef = GetContextRefIfValid(dpyPackedLock.get(), ctxPacked);
+        gl::Context *ctxPackedObject       = ctxPackedRef.get();
+
+        {
+            ANGLE_EGL_SCOPED_CONTEXT_LOCK(GetGLContextANGLE, thread, ctxPackedObject);
+            if (IsEGLValidationEnabled())
+            {
+                ANGLE_EGL_VALIDATE(thread, GetGLContextANGLE, validDisplay, void *, validDisplay,
+                                   ctxPackedObject);
+            }
+            else
+            {
+            }
+
+            returnValue = GetGLContextANGLE(thread, dpyPacked, ctxPackedObject);
+        }
+
+        ANGLE_CAPTURE_EGL(GetGLContextANGLE, true, thread, dpyPacked, ctxPacked, returnValue);
+    }
+    ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
+    return returnValue;
+}
+
 // EGL_ANGLE_external_context_and_surface
 void EGLAPIENTRY EGL_AcquireExternalContextANGLE(EGLDisplay dpy, EGLSurface drawAndRead)
 {

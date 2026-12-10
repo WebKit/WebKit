@@ -332,6 +332,11 @@ angle::CallCapture CaptureLockVulkanQueueANGLE(egl::Thread *thread,
 angle::CallCapture CaptureUnlockVulkanQueueANGLE(egl::Thread *thread,
                                                  bool isCallValid,
                                                  egl::Display *dpyPacked);
+angle::CallCapture CaptureGetGLContextANGLE(egl::Thread *thread,
+                                            bool isCallValid,
+                                            egl::Display *dpyPacked,
+                                            gl::ContextID ctxPacked,
+                                            void *returnValue);
 angle::CallCapture CaptureAcquireExternalContextANGLE(egl::Thread *thread,
                                                       bool isCallValid,
                                                       egl::Display *dpyPacked,

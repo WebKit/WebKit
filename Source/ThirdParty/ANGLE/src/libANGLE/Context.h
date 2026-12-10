@@ -960,6 +960,10 @@ class Context final : public egl::LabeledObject, angle::NonCopyable, public angl
     bool isDestroyed() const { return mIsDestroyed.load(std::memory_order_acquire); }
     void setIsDestroyed() { mIsDestroyed.store(true, std::memory_order_release); }
 
+#if defined(ANGLE_ENABLE_ASSERTS)
+    static bool IsLiveContext(const Context *context);
+#endif
+
     // This function acts as glEnable(GL_COLOR_LOGIC_OP), but it's called from the GLES1 emulation
     // code to implement logicOp using the non-GLES1 functionality (i.e. GL_ANGLE_logic_op).  The
     // ContextPrivateEnable() entry point implementation cannot be used (as ContextPrivate*

@@ -326,6 +326,13 @@ CallCapture ParseCallCapture(const Token &nameToken,
                 paramTokens, strings);
         return CallCapture(EntryPoint::EGLGetFrameTimestampsANDROID, std::move(params));
     }
+    if (strcmp(nameToken, "eglGetGLContextANGLE") == 0)
+    {
+        ParamBuffer params =
+            ParseParameters<std::remove_pointer<PFNEGLGETGLCONTEXTANGLEPROC>::type>(paramTokens,
+                                                                                    strings);
+        return CallCapture(EntryPoint::EGLGetGLContextANGLE, std::move(params));
+    }
     if (strcmp(nameToken, "eglGetMscRateANGLE") == 0)
     {
         ParamBuffer params = ParseParameters<std::remove_pointer<PFNEGLGETMSCRATEANGLEPROC>::type>(

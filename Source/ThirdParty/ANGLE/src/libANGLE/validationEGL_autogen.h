@@ -241,6 +241,11 @@ bool ValidateReleaseDeviceANGLE(const ValidationContext *val, const egl::Device 
 bool ValidateLockVulkanQueueANGLE(const ValidationContext *val, const egl::Display *dpyPacked);
 bool ValidateUnlockVulkanQueueANGLE(const ValidationContext *val, const egl::Display *dpyPacked);
 
+// EGL_ANGLE_explicit_context
+bool ValidateGetGLContextANGLE(const ValidationContext *val,
+                               const egl::Display *dpyPacked,
+                               const gl::Context *ctxPackedObject);
+
 // EGL_ANGLE_external_context_and_surface
 bool ValidateAcquireExternalContextANGLE(const ValidationContext *val,
                                          const egl::ThreadSafeDisplay *dpyPacked,

@@ -70,6 +70,9 @@ ANGLE_EXPORT EGLBoolean EGLAPIENTRY EGL_ReleaseDeviceANGLE(EGLDeviceEXT device);
 ANGLE_EXPORT void EGLAPIENTRY EGL_LockVulkanQueueANGLE(EGLDisplay dpy);
 ANGLE_EXPORT void EGLAPIENTRY EGL_UnlockVulkanQueueANGLE(EGLDisplay dpy);
 
+// EGL_ANGLE_explicit_context
+ANGLE_EXPORT void *EGLAPIENTRY EGL_GetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+
 // EGL_ANGLE_external_context_and_surface
 ANGLE_EXPORT void EGLAPIENTRY EGL_AcquireExternalContextANGLE(EGLDisplay dpy,
                                                               EGLSurface drawAndRead);

@@ -292,5 +292,6 @@ void *CopyMetalSharedEventANGLE(Thread *thread,
 void WaitUntilWorkScheduledANGLE(Thread *thread, egl::Display *dpyPacked);
 void SetValidationEnabledANGLE(Thread *thread, EGLBoolean validationState);
 EGLBoolean LoseDeviceANGLE(Thread *thread, egl::Display *dpyPacked);
+void *GetGLContextANGLE(Thread *thread, egl::Display *dpyPacked, gl::Context *ctxPacked);
 }  // namespace egl
 #endif  // LIBGLESV2_EGL_EXT_STUBS_AUTOGEN_H_

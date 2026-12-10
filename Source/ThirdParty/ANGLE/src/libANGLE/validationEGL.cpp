@@ -7096,6 +7096,41 @@ bool ValidateLoseDeviceANGLE(const ValidationContext *val, const Display *displa
     return true;
 }
 
+bool ValidateGetGLContextANGLE(const ValidationContext *val,
+                               const Display *display,
+                               const gl::Context *context)
+{
+    ANGLE_VALIDATION_TRY(ValidateDisplay(val, display));
+
+    if (!display->getExtensions().explicitContextANGLE)
+    {
+        val->setError(EGL_BAD_ACCESS, "EGL_ANGLE_explicit_context is not available.");
+        return false;
+    }
+
+    ANGLE_VALIDATION_TRY(ValidateContext(val, display, context));
+
+    if (context->isDestroyed())
+    {
+        val->setError(EGL_BAD_CONTEXT, "Context is destroyed.");
+        return false;
+    }
+
+    if (!context->hasBeenCurrent())
+    {
+        val->setError(EGL_BAD_ACCESS, "Context has never been current.");
+        return false;
+    }
+
+    if (context->isCurrentOnAnyThread() && context != val->eglThread->getContext())
+    {
+        val->setError(EGL_BAD_ACCESS, "Context is current on another thread.");
+        return false;
+    }
+
+    return true;
+}
+
 bool ValidateGetCurrentDisplay(const ValidationContext *val)
 {
     return true;

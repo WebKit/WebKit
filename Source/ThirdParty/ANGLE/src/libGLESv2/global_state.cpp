@@ -204,6 +204,16 @@ void GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint entryPoint
                                                                     err::kContextLost);
     }
 }
+
+void GenerateContextLostErrorOnContext(GLcontextANGLE ctx, angle::EntryPoint entryPoint)
+{
+    Context *context = GetContextFromParameter(ctx);
+    if (context->isContextLost())
+    {
+        context->getMutableErrorSetForValidation()->validationError(entryPoint, GL_CONTEXT_LOST,
+                                                                    err::kContextLost);
+    }
+}
 }  // namespace gl
 
 #if defined(ANGLE_PLATFORM_WINDOWS) && !defined(ANGLE_STATIC)

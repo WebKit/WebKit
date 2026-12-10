@@ -1314,6 +1314,31 @@ GLES_EXT_SOURCE_INCLUDES = TEMPLATE_SOURCES_INCLUDES.format(
 using namespace gl;
 """
 
+GLES_CONTEXT_SOURCE_INCLUDES = """\
+#include "libGLESv2/entry_points_gles_context_autogen.h"
+
+#include "common/entry_points_enum_autogen.h"
+#include "common/gl_enum_utils.h"
+#include "libANGLE/Context.h"
+#include "libANGLE/Context.inl.h"
+#include "libANGLE/capture/capture_gles_2_0_autogen.h"
+#include "libANGLE/capture/capture_gles_3_0_autogen.h"
+#include "libANGLE/capture/capture_gles_3_1_autogen.h"
+#include "libANGLE/capture/capture_gles_3_2_autogen.h"
+#include "libANGLE/capture/capture_gles_ext_autogen.h"
+#include "libANGLE/context_private_call.inl.h"
+#include "libANGLE/context_private_call_autogen.h"
+#include "libANGLE/entry_points_utils.h"
+#include "libANGLE/validationES2.h"
+#include "libANGLE/validationES3.h"
+#include "libANGLE/validationES31.h"
+#include "libANGLE/validationES32.h"
+#include "libANGLE/validationESEXT.h"
+#include "libGLESv2/global_state.h"
+
+using namespace gl;
+"""
+
 EGL_HEADER_INCLUDES = """\
 #include <EGL/egl.h>
 #include <export.h>
@@ -2015,13 +2040,19 @@ def get_stubs_header_template(api):
         return ""
 
 
+class ExplicitContext:
+    NONE = 0
+    DISPLAY_AND_CONTEXT = 1
+    CONTEXT = 2
+
+
 def format_entry_point_decl(api, cmd_name, proto, params, explicit_context):
     comma_if_needed = ", " if len(params) > 0 else ""
     stripped = strip_api_prefix(cmd_name)
     decl_params = params[:]
-    if explicit_context:
-        stripped = generate_explicit_context_function_name(stripped)
-        add_explicit_context_parameters(decl_params)
+    if explicit_context != ExplicitContext.NONE:
+        stripped = generate_explicit_context_function_name(stripped, explicit_context)
+        add_explicit_context_parameters(decl_params, explicit_context)
 
     return TEMPLATE_ENTRY_POINT_DECL.format(
         angle_export=entry_point_export(api),
@@ -2166,11 +2197,16 @@ def is_context_lost_acceptable_cmd(cmd_name):
 
 
 def get_context_getter_function(cmd_name, explicit_context):
-    if explicit_context:
+    if explicit_context == ExplicitContext.DISPLAY_AND_CONTEXT:
         if is_context_lost_acceptable_cmd(cmd_name):
             return "GetContext(dpy, ctx)"
         else:
             return "GetValidContext(dpy, ctx)"
+    elif explicit_context == ExplicitContext.CONTEXT:
+        if is_context_lost_acceptable_cmd(cmd_name):
+            return "GetContextFromParameter(ctx)"
+        else:
+            return "GetValidContextFromParameter(ctx)"
     else:
         if is_context_lost_acceptable_cmd(cmd_name):
             return "GetGlobalContext()"
@@ -2182,10 +2218,13 @@ def get_valid_context_check(cmd_name):
     return "ANGLE_LIKELY(context != nullptr)"
 
 
-def get_constext_lost_error_generator(cmd_name, entry_point_name):
+def get_constext_lost_error_generator(cmd_name, entry_point_name, explicit_context):
     # Don't generate context lost errors on commands that accept lost contexts
     if is_context_lost_acceptable_cmd(cmd_name):
         return ""
+
+    if explicit_context == ExplicitContext.CONTEXT:
+        return "GenerateContextLostErrorOnContext(ctx, {name});".format(name=entry_point_name)
 
     return "GenerateContextLostErrorOnCurrentGlobalContext({name});".format(name=entry_point_name)
 
@@ -2443,9 +2482,9 @@ def format_entry_point_def(api, command_node, cmd_name, proto, params, cmd_packe
     decl_params = params[:]
 
     # When generating the explicit context entry point, update the function named and prepend the explicit context parameter
-    if explicit_context:
-        name = generate_explicit_context_function_name(name)
-        add_explicit_context_parameters(decl_params)
+    if explicit_context != ExplicitContext.NONE:
+        name = generate_explicit_context_function_name(name, explicit_context)
+        add_explicit_context_parameters(decl_params, explicit_context)
 
     pass_params = [param_print_argument(api, command_node, param) for param in params]
     format_params = [param_format_string(param) for param in params]
@@ -2624,7 +2663,7 @@ def format_entry_point_def(api, command_node, cmd_name, proto, params, cmd_packe
         "valid_context_check":
             get_valid_context_check(cmd_name),
         "constext_lost_error_generator":
-            get_constext_lost_error_generator(cmd_name, entry_point_name),
+            get_constext_lost_error_generator(cmd_name, entry_point_name, explicit_context),
         "event_comment":
             event_comment,
         "mapbufferrange_return_modification":
@@ -2911,13 +2950,20 @@ def format_context_decl(api, cmd_name, proto, params, template, cmd_packed_gl_en
         maybe_const=maybe_const)
 
 
-def generate_explicit_context_function_name(name):
+def generate_explicit_context_function_name(name, explicit_context):
+    if explicit_context == ExplicitContext.CONTEXT:
+        return "Context" + name
+    assert explicit_context == ExplicitContext.DISPLAY_AND_CONTEXT
     return name + "ContextANGLE"
 
 
-def add_explicit_context_parameters(decl_params):
-    decl_params.insert(0, "GLeglDisplayANGLE dpy")
-    decl_params.insert(1, "GLeglContextANGLE ctx")
+def add_explicit_context_parameters(decl_params, explicit_context):
+    if explicit_context == ExplicitContext.CONTEXT:
+        decl_params.insert(0, "GLcontextANGLE ctx")
+    else:
+        assert explicit_context == ExplicitContext.DISPLAY_AND_CONTEXT
+        decl_params.insert(0, "GLeglDisplayANGLE dpy")
+        decl_params.insert(1, "GLeglContextANGLE ctx")
 
 
 def format_entry_point_export(cmd_name, proto, params, template, explicit_context):
@@ -2925,9 +2971,9 @@ def format_entry_point_export(cmd_name, proto, params, template, explicit_contex
     return_type = proto[:-len(cmd_name)].strip()
     stripped = strip_api_prefix(cmd_name)
     decl_params = params[:]
-    if explicit_context:
-        stripped = generate_explicit_context_function_name(stripped)
-        add_explicit_context_parameters(decl_params)
+    if explicit_context != ExplicitContext.NONE:
+        stripped = generate_explicit_context_function_name(stripped, explicit_context)
+        add_explicit_context_parameters(decl_params, explicit_context)
 
     return template.format(
         name=stripped,
@@ -3030,19 +3076,22 @@ class ANGLEEntryPoints(registry_xml.EntryPoints):
         self.capture_pointer_funcs = []
         self.explicit_context_decls = []
         self.explicit_context_defs = []
+        self.context_decls = []
+        self.context_defs = []
 
         for (cmd_name, command_node, param_text, proto_text) in self.get_infos():
             self.decls.append(
-                format_entry_point_decl(self.api, cmd_name, proto_text, param_text, False))
+                format_entry_point_decl(self.api, cmd_name, proto_text, param_text,
+                                        ExplicitContext.NONE))
             self.defs.append(
                 format_entry_point_def(self.api, command_node, cmd_name, proto_text, param_text,
                                        cmd_packed_enums, packed_param_types, ep_to_object,
                                        xml.sources_by_command[cmd_name],
-                                       xml.sources_by_command_no_suffix, False))
+                                       xml.sources_by_command_no_suffix, ExplicitContext.NONE))
 
             self.export_defs.append(
                 format_entry_point_export(cmd_name, proto_text, param_text, export_template,
-                                          False))
+                                          ExplicitContext.NONE))
 
             if (cmd_name not in ALWAYS_VALID):
                 self.validation_protos.append(
@@ -3071,12 +3120,23 @@ class ANGLEEntryPoints(registry_xml.EntryPoints):
 
             if api == apis.GLES:
                 self.explicit_context_decls.append(
-                    format_entry_point_decl(self.api, cmd_name, proto_text, param_text, True))
+                    format_entry_point_decl(self.api, cmd_name, proto_text, param_text,
+                                            ExplicitContext.DISPLAY_AND_CONTEXT))
                 self.explicit_context_defs.append(
                     format_entry_point_def(self.api, command_node, cmd_name, proto_text,
                                            param_text, cmd_packed_enums, packed_param_types,
                                            ep_to_object, xml.sources_by_command[cmd_name],
-                                           xml.sources_by_command_no_suffix, True))
+                                           xml.sources_by_command_no_suffix,
+                                           ExplicitContext.DISPLAY_AND_CONTEXT))
+                self.context_decls.append(
+                    format_entry_point_decl(self.api, cmd_name, proto_text, param_text,
+                                            ExplicitContext.CONTEXT))
+                self.context_defs.append(
+                    format_entry_point_def(self.api, command_node, cmd_name, proto_text,
+                                           param_text, cmd_packed_enums, packed_param_types,
+                                           ep_to_object, xml.sources_by_command[cmd_name],
+                                           xml.sources_by_command_no_suffix,
+                                           ExplicitContext.CONTEXT))
 
         # Ensure we store GLint64 in the param types for use with the replay interpreter.
         all_param_types.add('GLint64')
@@ -4168,6 +4228,8 @@ def main():
             '../src/libGLESv2/entry_points_gles_3_1_autogen.h',
             '../src/libGLESv2/entry_points_gles_3_2_autogen.cpp',
             '../src/libGLESv2/entry_points_gles_3_2_autogen.h',
+            '../src/libGLESv2/entry_points_gles_context_autogen.cpp',
+            '../src/libGLESv2/entry_points_gles_context_autogen.h',
             '../src/libGLESv2/entry_points_gles_ext_autogen.cpp',
             '../src/libGLESv2/entry_points_gles_ext_autogen.h',
             '../src/libGLESv2/entry_points_gles_ext_explicit_context_autogen.cpp',
@@ -4209,6 +4271,8 @@ def main():
 
     explicit_context_decls = []
     explicit_context_defs = []
+    context_decls = []
+    context_defs = []
 
     # Collect all context-private-state-accessing helper declarations
     context_private_call_protos = []
@@ -4285,6 +4349,9 @@ def main():
 
         explicit_context_decls += eps.explicit_context_decls
         explicit_context_defs += eps.explicit_context_defs
+        if major_version != 1:
+            context_decls += ["\n// OpenGL ES %s" % comment] + eps.context_decls
+            context_defs += ["\n// OpenGL ES %s" % comment] + eps.context_defs
 
     # After we finish with the main entry points, we process the extensions.
     extension_decls = ["extern \"C\" {"]
@@ -4328,6 +4395,12 @@ def main():
         ext_capture_pointer_funcs += eps.capture_pointer_funcs
         explicit_context_decls += eps.explicit_context_decls
         explicit_context_defs += eps.explicit_context_defs
+        if extension_name not in registry_xml.gles1_extensions:
+            context_decls += [comment] + eps.context_decls
+            context_defs += [comment] + eps.context_defs
+            for dupe in xml.ext_dupes[extension_name]:
+                context_defs.append("// Context{} is already defined.\n".format(
+                    strip_api_prefix(dupe)))
 
         for proto, function in zip(eps.context_private_call_protos,
                                    eps.context_private_call_functions):
@@ -4574,6 +4647,17 @@ def main():
     write_file("gles_ext_explicit_context", "GLES extension", TEMPLATE_ENTRY_POINT_SOURCE,
                "\n".join([item for item in explicit_context_defs]), "cpp",
                GLES_EXT_SOURCE_INCLUDES, "libGLESv2", "gl.xml and gl_angle_ext.xml")
+
+    context_decls.insert(0, "extern \"C\" {")
+    context_decls.append("} // extern \"C\"")
+    context_defs.insert(0, "extern \"C\" {")
+    context_defs.append("} // extern \"C\"")
+    write_file("gles_context", "GLES context", TEMPLATE_ENTRY_POINT_HEADER,
+               "\n".join([item for item in context_decls]), "h", GLES_EXT_HEADER_INCLUDES,
+               "libGLESv2", "gl.xml and gl_angle_ext.xml")
+    write_file("gles_context", "GLES context", TEMPLATE_ENTRY_POINT_SOURCE,
+               "\n".join([item for item in context_defs]), "cpp",
+               GLES_CONTEXT_SOURCE_INCLUDES, "libGLESv2", "gl.xml and gl_angle_ext.xml")
 
     write_gl_validation_header("ESEXT", "ES extension", ext_validation_protos,
                                "gl.xml and gl_angle_ext.xml")

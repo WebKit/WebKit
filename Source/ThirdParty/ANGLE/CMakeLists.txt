@@ -18,6 +18,8 @@ elseif (UNIX)
     set(is_linux TRUE)
 endif ()
 
+set(angle_enable_context_entry_points TRUE)
+
 include(Compiler.cmake)
 include(GLESv2.cmake)
 
@@ -320,6 +322,7 @@ if (ENABLE_WEBGL)
         src/libGLESv2/entry_points_egl_ext_autogen.h
         src/libGLESv2/entry_points_gles_2_0_autogen.h
         src/libGLESv2/entry_points_gles_3_0_autogen.h
+        src/libGLESv2/entry_points_gles_context_autogen.h
         src/libGLESv2/entry_points_gles_ext_autogen.h
     )
 

@@ -486,6 +486,14 @@ EGLAPI EGLBoolean EGLAPIENTRY eglLoseDeviceANGLE(EGLDisplay dpy);
 #endif
 #endif /* EGL_ANGLE_lose_device */
 
+#ifndef EGL_ANGLE_explicit_context
+#define EGL_ANGLE_explicit_context 1
+typedef void *(EGLAPIENTRYP PFNEGLGETGLCONTEXTANGLEPROC) (EGLDisplay dpy, EGLContext ctx);
+#ifdef EGL_EGLEXT_PROTOTYPES
+EGLAPI void *EGLAPIENTRY eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+#endif
+#endif /* EGL_ANGLE_explicit_context */
+
 // clang-format on
 
 #endif  // INCLUDE_EGL_EGLEXT_ANGLE_

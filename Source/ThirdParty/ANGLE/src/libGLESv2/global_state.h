@@ -157,8 +157,32 @@ ANGLE_INLINE Context *GetValidContext(GLeglDisplayANGLE dpy, GLeglContextANGLE c
     return (context && !context->isContextLost()) ? context : nullptr;
 }
 
+ANGLE_INLINE void AssertValidContextParameter(const Context *context)
+{
+#if defined(ANGLE_ENABLE_ASSERTS)
+    ASSERT(Context::IsLiveContext(context));
+    ASSERT(!context->isDestroyed());
+    ASSERT(context->hasBeenCurrent());
+    ASSERT(!context->isCurrentOnAnyThread() || egl::GetCurrentThread()->getContext() == context);
+#endif
+}
+
+ANGLE_INLINE Context *GetContextFromParameter(GLcontextANGLE ctx)
+{
+    Context *context = reinterpret_cast<Context *>(ctx);
+    AssertValidContextParameter(context);
+    return context;
+}
+
+ANGLE_INLINE Context *GetValidContextFromParameter(GLcontextANGLE ctx)
+{
+    Context *context = GetContextFromParameter(ctx);
+    return !context->isContextLost() ? context : nullptr;
+}
+
 // Generate a context lost error on the context if it is non-null and lost.
 void GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint entryPoint);
+void GenerateContextLostErrorOnContext(GLcontextANGLE ctx, angle::EntryPoint entryPoint);
 
 #if defined(ANGLE_FORCE_CONTEXT_CHECK_EVERY_CALL)
 // TODO(b/177574181): This should be handled in a backend-specific way.

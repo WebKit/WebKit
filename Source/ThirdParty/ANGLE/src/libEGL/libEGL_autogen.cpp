@@ -493,6 +493,13 @@ void EGLAPIENTRY eglUnlockVulkanQueueANGLE(EGLDisplay dpy)
     return EGL_UnlockVulkanQueueANGLE(dpy);
 }
 
+// EGL_ANGLE_explicit_context
+void *EGLAPIENTRY eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx)
+{
+    EnsureEGLLoaded();
+    return EGL_GetGLContextANGLE(dpy, ctx);
+}
+
 // EGL_ANGLE_external_context_and_surface
 void EGLAPIENTRY eglAcquireExternalContextANGLE(EGLDisplay dpy, EGLSurface drawAndRead)
 {

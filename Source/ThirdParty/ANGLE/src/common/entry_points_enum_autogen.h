@@ -184,6 +184,7 @@ enum class EntryPoint
     EGLGetError,
     EGLGetFrameTimestampSupportedANDROID,
     EGLGetFrameTimestampsANDROID,
+    EGLGetGLContextANGLE,
     EGLGetMscRateANGLE,
     EGLGetNativeClientBufferANDROID,
     EGLGetNextFrameIdANDROID,

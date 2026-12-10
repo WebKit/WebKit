@@ -174,13 +174,14 @@ TLSData *GetDisplayTLS()
 {
     angle::TLSIndex DisplayIndex = GetDisplayTLSIndex();
     ASSERT(DisplayIndex != TLS_INVALID_INDEX);
-    return static_cast<TLSData *>(angle::GetTLSValue(DisplayIndex));
-}
-void SetDisplayTLS(TLSData *tlsData)
-{
-    angle::TLSIndex DisplayIndex = GetDisplayTLSIndex();
-    ASSERT(DisplayIndex != TLS_INVALID_INDEX);
-    angle::SetTLSValue(DisplayIndex, tlsData);
+    TLSData *tlsData = static_cast<TLSData *>(angle::GetTLSValue(DisplayIndex));
+    if (ANGLE_UNLIKELY(tlsData == nullptr))
+    {
+        ANGLE_SCOPED_DISABLE_LSAN();
+        tlsData = new TLSData;
+        angle::SetTLSValue(DisplayIndex, tlsData);
+    }
+    return tlsData;
 }
 #else
 // Tail calls generated during execution of the entry point, to be run at the end of the entry
@@ -191,6 +192,11 @@ thread_local TLSData *gDisplayTLS = nullptr;
 
 TLSData *GetDisplayTLS()
 {
+    if (ANGLE_UNLIKELY(gDisplayTLS == nullptr))
+    {
+        ANGLE_SCOPED_DISABLE_LSAN();
+        gDisplayTLS = new TLSData;
+    }
     return gDisplayTLS;
 }
 #endif
@@ -2633,6 +2639,9 @@ void Display::initDisplayExtensions()
     // EGL_ANGLE_query_renderer_strings is implemented on front end.
     mDisplayExtensions.queryRendererStringsANGLE = true;
 
+    // EGL_ANGLE_explicit_context is implemented on front end.
+    mDisplayExtensions.explicitContextANGLE = true;
+
     mDisplayExtensionString = GenerateExtensionsString(mDisplayExtensions);
 }
 
@@ -3026,6 +3035,13 @@ Error Display::loseDevice()
     return mImplementation->loseDevice();
 }
 
+void *Display::getGLContext(gl::Context *context)
+{
+    ASSERT(isInitialized());
+    ASSERT(context != nullptr);
+    return context;
+}
+
 void Display::lockVulkanQueue()
 {
     return mImplementation->lockVulkanQueue();
@@ -3097,13 +3113,7 @@ egl::Image *Display::getImage(egl::ImageID imageID)
 // static
 void Display::InitTLS()
 {
-    TLSData *tlsData = new TLSData;
-
-#if defined(ANGLE_PLATFORM_APPLE)
-    SetDisplayTLS(tlsData);
-#else
-    gDisplayTLS = tlsData;
-#endif
+    (void)GetDisplayTLS();
 }
 
 // static
