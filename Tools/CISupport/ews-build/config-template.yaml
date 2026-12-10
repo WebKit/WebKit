@@ -128,6 +128,14 @@ workers:
       - {name: win-bot-006, template: win-tests}
       - {name: win-bot-007, template: win-build}
       - {name: win-bot-008, template: win-build}
+      - {name: win-bot-009, template: win-build}
+      - {name: win-bot-010, template: win-build}
+      - {name: win-bot-011, template: win-build}
+      - {name: win-bot-012, template: win-build}
+      - {name: win-bot-013, template: win-tests}
+      - {name: win-bot-014, template: win-tests}
+      - {name: win-bot-015, template: win-tests}
+      - {name: win-bot-016, template: win-tests}
       - {name: webkit-cq-01, template: golden-gate-m4pro, tag: webkit-cq}
       - {name: webkit-cq-02, template: golden-gate-m4pro, tag: webkit-cq}
       - {name: webkit-cq-03, template: golden-gate-m4pro, tag: webkit-cq}
@@ -613,7 +621,7 @@ builders:
     architectures: [x86_64]
     platform: win
     triggers: [win-tests-ews]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'win-build'\").name"}}
+    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'win-build'\").name"}}
   - name: Win-Tests-EWS
     shortname: win-tests
     icon: testOnly
@@ -622,7 +630,7 @@ builders:
     architectures: [x86_64]
     platform: win
     triggered_by: [win-build-ews]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'win-tests'\").name"}}
+    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'win-tests'\").name"}}
   - name: WPE-Build-EWS
     shortname: wpe
     icon: buildOnly

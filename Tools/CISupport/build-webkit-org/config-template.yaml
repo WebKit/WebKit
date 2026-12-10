@@ -232,6 +232,8 @@ workers:
 
       - {name: win-build-bot-001, template: win-build, tag: win-debug}
       - {name: win-build-bot-002, template: win-build, tag: win-release}
+      - {name: win-build-bot-003, template: win-build, tag: win-release}
+      - {name: win-build-bot-004, template: win-build, tag: win-debug}
 
       - {name: playstation-release-build-01, template: playstation}
       - {name: playstation-debug-build-01, template: playstation}
@@ -773,7 +775,7 @@ builders:
     platform: win
     configuration: release
     architectures: [x86_64]
-    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'win-release'\").name"}}
+    workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'win-release'\").name"}}
   - name: Windows-64-bit-Debug-Build
     factory: BuildFactory
     platform: win
@@ -787,7 +789,7 @@ builders:
     platform: win
     configuration: debug
     architectures: [x86_64]
-    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'win-debug'\").name"}}
+    workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'win-debug'\").name"}}
   - name: PlayStation-Debug-Build
     factory: BuildFactory
     platform: playstation
