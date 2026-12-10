@@ -149,7 +149,7 @@ private:
 // The second form composes with Borrow to get the CanBorrow protection for a Vector.
 // Binding the result to a local instead is caught by -Wdangling, because the Borrow
 // temporary would not outlive the statement.
-inline EscapableByteSpan escapableSpan(SpanUInt8 bytes LIFETIME_BOUND)
+inline EscapableByteSpan escapableSpan(SpanUInt8 bytes LIFETIME_BOUND_EXCEPT_FOR_SWIFT)
 {
     return EscapableByteSpan(bytes);
 }

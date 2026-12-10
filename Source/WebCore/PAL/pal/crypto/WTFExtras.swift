@@ -23,7 +23,10 @@
 
 private import CxxStdlib
 public import Foundation
-import wtf
+#if hasAttribute(diagnose)
+@diagnose(UnusedImportAccess, as: ignored, reason: "Some Swift versions require this for the wtf types in public declarations, others don't")
+#endif
+public import wtf
 
 // EscapableByteSpan exposes borrowed C++ bytes to Foundation/CryptoKit consumers with
 // no copy. The remaining `unsafe` uses are the UnsafeRawBufferPointer that

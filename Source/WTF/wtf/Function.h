@@ -80,10 +80,13 @@ public:
     Function(CallableType&& callable)
         : m_callableWrapper(makeCallableWrapper(std::forward<CallableType>(callable))) { }
 
+#ifndef __swift__
+    // Swift 6.5 instantiates this for a closure and reports the unmet constraint, instead of using the block constructor.
     template<typename FunctionType>
         requires (std::is_pointer_v<FunctionType> && std::is_function_v<typename std::remove_pointer_t<FunctionType>>)
     Function(FunctionType f)
         : m_callableWrapper(makeCallableWrapper(std::forward<FunctionType>(f))) { }
+#endif
 
 #if defined(__APPLE__)
     // Always use C++ lambdas to create a WTF::Function in Objective-C++.
@@ -115,6 +118,7 @@ public:
         return *this;
     }
 
+#ifndef __swift__
     template<typename FunctionType>
         requires (std::is_pointer_v<FunctionType> && std::is_function_v<typename std::remove_pointer_t<FunctionType>>)
     Function& operator=(FunctionType f)
@@ -122,6 +126,7 @@ public:
         m_callableWrapper = makeCallableWrapper(std::forward<FunctionType>(f));
         return *this;
     }
+#endif
 
     Function& operator=(std::nullptr_t)
     {
