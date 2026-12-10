@@ -558,7 +558,7 @@ public:
     bool isRenderMathMLRoot() const { return type() == Type::MathMLRoot; }
     bool isRenderMathMLSpace() const { return type() == Type::MathMLSpace; }
     virtual bool isRenderMathMLSquareRoot() const { return false; }
-    virtual bool isRenderMathMLScripts() const { return false; }
+    bool isRenderMathMLScripts() const { return type() == Type::MathMLScripts || type() == Type::MathMLUnderOver; }
     virtual bool isRenderMathMLToken() const { return false; }
     bool isRenderMathMLUnderOver() const { return type() == Type::MathMLUnderOver; }
 #endif // ENABLE(MATHML)

@@ -53,7 +53,6 @@ public:
 private:
     void setAccents(const Accents&);
 
-    bool isRenderMathMLScripts() const final { return false; }
     bool isMathContentCentered() const final { return !shouldMoveLimits(); }
     ASCIILiteral renderName() const final { return "RenderMathMLUnderOver"_s; }
 

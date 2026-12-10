@@ -141,7 +141,7 @@ bool AccessibilityMathMLElement::isMathFenced() const
 
 bool AccessibilityMathMLElement::isMathSubscriptSuperscript() const
 {
-    return m_renderer && protect(m_renderer)->isRenderMathMLScripts() && !isMathMultiscript();
+    return m_renderer && m_renderer->isRenderMathMLScripts() && !isMathUnderOver() && !isMathMultiscript();
 }
 
 bool AccessibilityMathMLElement::isMathRow() const

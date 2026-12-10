@@ -55,7 +55,6 @@ public:
     CheckedPtr<RenderMathMLOperator> unembellishedOperator() const final;
 
 protected:
-    bool isRenderMathMLScripts() const override { return true; }
     ASCIILiteral renderName() const override { return "RenderMathMLScripts"_s; }
     NODELETE MathMLScriptsElement::ScriptType scriptType() const;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
