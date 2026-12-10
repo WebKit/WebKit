@@ -153,13 +153,14 @@ WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS = -Werror ForeignReferenceType -Werror Region
 WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS[sdk=*26.3*] = ;
 
 // Treat these Swift diagnostic groups as errors across all supported SDKs.
-WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImportAccess -Werror NoUsage -Werror NoUseUnstructuredThrowingTask -Werror UnavailableOverride -Werror UnnecessaryEffectMarker;
+WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImportAccess -Werror NoUsage -Werror NoUseUnstructuredThrowingTask -Werror OptionObsoletedByModuleSelectors -Werror UnavailableOverride -Werror UnnecessaryEffectMarker;
 
 // Treat these warnings as errors only with SDKs that ship Swift 6.4 or later. Swift 6.3 lacks the `@diagnose`
 // attribute used to suppress intentional DeprecatedDeclaration and UnusedImportAccess warnings, needs `var`
-// bindings in some places (rdar://170907318) for VariableNeverMutated, and warns on ClangDeclarationImport for
-// headers WebKit can't change, such as the 26.x SDKs' BEDownloads.h.
-WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS = -Werror ClangDeclarationImport -Werror DeprecatedDeclaration -Werror UnusedImportAccess -Werror VariableNeverMutated;
+// bindings in some places (rdar://170907318) for VariableNeverMutated, still enables SuppressedAssociatedTypes
+// (flagged by OldSuppressedAssociatedTypes), and warns on ClangDeclarationImport for headers WebKit can't change,
+// such as the 26.x SDKs' BEDownloads.h.
+WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS = -Werror ClangDeclarationImport -Werror DeprecatedDeclaration -Werror OldSuppressedAssociatedTypes -Werror UnusedImportAccess -Werror VariableNeverMutated;
 WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS[sdk=*26.*] = ;
 
 // Enable the experimental SuppressedAssociatedTypes feature only with SDKs that ship Swift 6.3. Later Swift
