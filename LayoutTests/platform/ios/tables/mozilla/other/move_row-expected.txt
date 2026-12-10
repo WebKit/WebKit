@@ -37,7 +37,7 @@ layer at (0,0) size 800x600
         RenderText {#text} at (46,0) size 4x18
           text run at (46,0) width 4: " "
         RenderButton {INPUT} at (50,0) size 38x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText at (12,2) size 14x15
+          RenderText {#text} at (12,2) size 14x15
             text run at (12,3) width 14: "go"
         RenderText {#text} at (0,0) size 0x0
 layer at (14,146) size 9x13

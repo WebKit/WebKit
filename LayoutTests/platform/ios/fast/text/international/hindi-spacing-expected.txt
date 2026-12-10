@@ -9,7 +9,7 @@ layer at (0,0) size 800x600
         text run at (0,40) width 28: "end."
       RenderBR {BR} at (27,40) size 1x19
       RenderButton {INPUT} at (0,60) size 110x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-        RenderText at (12,2) size 86x14
+        RenderText {#text} at (12,2) size 86x14
           text run at (12,2) width 86: "\x{915}\x{93F}\x{938}\x{940} \x{92D}\x{940} \x{924}\x{930}\x{939} \x{906}\x{917}\x{947} \x{92C}"
       RenderBR {BR} at (109,58) size 1x19
       RenderInline {SPAN} at (0,83) size 120x19

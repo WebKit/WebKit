@@ -44,7 +44,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(22, 26) (18, 22)"
             RenderTableCell {TD} at (371,22) size 126x28 [r=1 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 35x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (8,3) size 19x16
+                RenderText {#text} at (8,3) size 19x16
                   text run at (8,3) width 19: "foo"
             RenderTableCell {TD} at (497,25) size 160x22 [r=1 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19
@@ -61,7 +61,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(20, 14) (16, 10)"
             RenderTableCell {TD} at (371,50) size 126x26 [r=2 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 23x20 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (2,2) size 19x16
+                RenderText {#text} at (2,2) size 19x16
                   text run at (2,2) width 19: "foo"
             RenderTableCell {TD} at (497,52) size 160x22 [r=2 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19
@@ -78,7 +78,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(32, 26) (28, 22)"
             RenderTableCell {TD} at (371,76) size 126x50 [r=3 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 48x45 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (14,14) size 19x16
+                RenderText {#text} at (14,14) size 19x16
                   text run at (14,14) width 19: "foo"
             RenderTableCell {TD} at (497,90) size 160x22 [r=3 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19
@@ -95,7 +95,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(24, 18) (20, 14)"
             RenderTableCell {TD} at (371,126) size 126x30 [r=4 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 27x24 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (4,4) size 19x16
+                RenderText {#text} at (4,4) size 19x16
                   text run at (4,4) width 19: "foo"
             RenderTableCell {TD} at (497,130) size 160x22 [r=4 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19
@@ -112,7 +112,7 @@ layer at (0,0) size 800x381
                 text run at (1,2) width 104: "(25, 26) (21, 22)"
             RenderTableCell {TD} at (371,156) size 126x31 [r=5 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 35x25 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (8,4) size 19x16
+                RenderText {#text} at (8,4) size 19x16
                   text run at (8,4) width 19: "foo"
             RenderTableCell {TD} at (497,160) size 160x23 [r=5 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x20
@@ -129,7 +129,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(26, 28) (22, 24)"
             RenderTableCell {TD} at (371,187) size 126x32 [r=6 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 37x26 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (9,5) size 19x16
+                RenderText {#text} at (9,5) size 19x16
                   text run at (9,5) width 19: "foo"
             RenderTableCell {TD} at (497,192) size 160x22 [r=6 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19
@@ -146,7 +146,7 @@ layer at (0,0) size 800x381
                 text run at (1,1) width 104: "(60, 54) (56, 50)"
             RenderTableCell {TD} at (371,219) size 126x66 [r=7 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (3,3) size 63x60 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
-                RenderText at (22,22) size 19x16
+                RenderText {#text} at (22,22) size 19x16
                   text run at (22,22) width 19: "foo"
             RenderTableCell {TD} at (497,241) size 160x22 [r=7 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 104x19

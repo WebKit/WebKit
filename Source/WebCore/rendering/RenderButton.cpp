@@ -34,8 +34,6 @@
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderTheme.h"
-#include "RenderTreeBuilder.h"
-#include "RenderView.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -65,50 +63,6 @@ bool RenderButton::canBeSelectionLeaf() const
 bool RenderButton::hasLineIfEmpty() const
 {
     return elementName() == ElementName::HTML_input;
-}
-
-void RenderButton::updateFromElement()
-{
-    // If we're an input element, we may need to change our button text.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(formControlElement())) {
-        String value = input->valueWithDefault();
-        setText(value);
-    }
-}
-
-void RenderButton::setText(const String& str)
-{
-    if (!m_buttonText && str.isEmpty())
-        return;
-
-    if (!m_buttonText) {
-        auto newButtonText = createRenderer<RenderTextFragment>(protect(document()), str);
-        m_buttonText = *newButtonText;
-        // FIXME: This mutation should go through the normal RenderTreeBuilder path.
-        if (RenderTreeBuilder::current())
-            RenderTreeBuilder::current()->attach(*this, WTF::move(newButtonText));
-        else
-            RenderTreeBuilder(*protect(document().renderView())).attach(*this, WTF::move(newButtonText));
-        return;
-    }
-
-    if (!str.isEmpty()) {
-        protect(m_buttonText.get())->setText(str.impl());
-        return;
-    }
-    if (RenderTreeBuilder::current())
-        // The renderer is destroyed by this call, so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG RenderTreeBuilder::current()->destroy(*m_buttonText);
-    else
-        // The renderer is destroyed by this call, so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG RenderTreeBuilder(*document().renderView()).destroy(*m_buttonText);
-}
-
-String RenderButton::text() const
-{
-    if (m_buttonText)
-        return m_buttonText->text();
-    return { };
 }
 
 bool RenderButton::canHaveGeneratedChildren() const

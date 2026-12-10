@@ -25,7 +25,7 @@ layer at (0,0) size 800x600
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (54,-1) size 1x19
         RenderButton {INPUT} at (0,20) size 55x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText at (12,3) size 31x14
+          RenderText {#text} at (12,3) size 31x14
             text run at (12,3) width 31 RTL: "\x{5DB}\x{5E4}\x{5EA}\x{5D5}\x{5E8}"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,176) size 784x20

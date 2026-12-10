@@ -11,7 +11,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 321: "This button should have the default submit button title:"
       RenderBlock (anonymous) at (0,77) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (19,3) size 42x16
+          RenderText {#text} at (19,3) size 42x16
             text run at (19,3) width 42: "Submit"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,114) size 769x21
@@ -19,7 +19,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 274: "This button should should have the title \"Foo\":"
       RenderBlock (anonymous) at (0,150) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (28,3) size 24x16
+          RenderText {#text} at (28,3) size 24x16
             text run at (28,3) width 24: "Foo"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,187) size 769x21
@@ -27,7 +27,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 288: "This button should have a single space in its title:"
       RenderBlock (anonymous) at (0,223) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (38,3) size 4x16
+          RenderText {#text} at (38,3) size 4x16
             text run at (38,3) width 4: " "
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,260) size 769x21
@@ -44,7 +44,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 311: "This button should have the default reset button title:"
       RenderBlock (anonymous) at (0,414) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (22,3) size 36x16
+          RenderText {#text} at (22,3) size 36x16
             text run at (22,3) width 36: "Reset"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,451) size 769x21
@@ -52,7 +52,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 274: "This button should should have the title \"Foo\":"
       RenderBlock (anonymous) at (0,487) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (28,3) size 24x16
+          RenderText {#text} at (28,3) size 24x16
             text run at (28,3) width 24: "Foo"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,524) size 769x21
@@ -60,7 +60,7 @@ layer at (0,0) size 785x670
           text run at (0,0) width 288: "This button should have a single space in its title:"
       RenderBlock (anonymous) at (0,560) size 769x22
         RenderButton {INPUT} at (0,0) size 80x21 [bgcolor=#008000] [border: (2px outset #F0F0F0)]
-          RenderText at (38,3) size 4x16
+          RenderText {#text} at (38,3) size 4x16
             text run at (38,3) width 4: " "
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,597) size 769x21

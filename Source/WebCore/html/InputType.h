@@ -152,13 +152,10 @@ public:
     };
 
     static constexpr OptionSet<Type> nonShadowRootTypes = {
-        Type::Button,
         Type::Checkbox,
         Type::Hidden,
         Type::Image,
         Type::Radio,
-        Type::Reset,
-        Type::Submit,
     };
 
     static RefPtr<InputType> createIfDifferent(HTMLInputElement&, const AtomString&, InputType* currentInputType = nullptr);
