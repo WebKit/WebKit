@@ -35,7 +35,6 @@
 #                                              (e.g. progressions in individual tests)
 
 # Filter issues
-svg/batik/text/smallFonts.svg                                                    [ ImageOnlyFailure ]
 svg/batik/text/textFeatures.svg                                                  [ ImageOnlyFailure ]
 svg/crash-svg-filter-empty-viewport.svg                                          [ Failure ]
 svg/filters/feImage-filterUnits-userSpaceOnUse-primitiveUnits-userSpaceOnUse.svg [ ImageOnlyFailure ]
@@ -91,7 +90,6 @@ imported/blink/fast/multicol/span/sole-svg-spanner-with-foreignObject-crash.html
 imported/mozilla/svg/dynamic-pattern-contents-01.svg                                                                                                           [ ImageOnlyFailure ]
 imported/mozilla/svg/dynamic-rect-03.svg                                                                                                                       [ ImageOnlyFailure ]
 imported/mozilla/svg/dynamic-text-03.svg                                                                                                                       [ ImageOnlyFailure ]
-imported/mozilla/svg/filters-and-group-opacity-01.svg                                                                                                          [ ImageOnlyFailure ]
 imported/mozilla/svg/marker-effects-01.svg                                                                                                                     [ ImageOnlyFailure ]
 imported/mozilla/svg/objectBoundingBox-and-clipPath.svg                                                                                                        [ ImageOnlyFailure ]
 imported/mozilla/svg/paint-order-02.svg                                                                                                                        [ ImageOnlyFailure ]

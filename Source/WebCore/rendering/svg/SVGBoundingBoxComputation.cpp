@@ -306,12 +306,7 @@ void SVGBoundingBoxComputation::adjustBoxForClippingAndEffects(const SVGBounding
     if (includeFilter) {
         if (CheckedPtr referencedFilterRenderer = m_renderer->svgFilterResourceFromStyle()) {
             auto repaintRectCalculation = options.contains(DecorationOption::CalculateFastRepaintRect) ? RepaintRectCalculation::Fast : RepaintRectCalculation::Accurate;
-
-            auto resourceRect = referencedFilterRenderer->resourceBoundingBox(m_renderer, repaintRectCalculation);
-            if (box.isEmpty() && options.contains(DecorationOption::UseFilterBoxOnEmptyRect))
-                box = resourceRect;
-            else
-                box.intersect(resourceRect);
+            box = referencedFilterRenderer->resourceBoundingBox(m_renderer, repaintRectCalculation);
         }
     }
 
@@ -341,8 +336,6 @@ void SVGBoundingBoxComputation::adjustBoxForClippingAndEffects(const SVGBounding
 static LayoutRect computeVisualOverflowRectWithOptions(const RenderLayerModelObject& renderer, SVGBoundingBoxComputation::DecorationOptions extraOptions)
 {
     auto options = SVGBoundingBoxComputation::repaintBoundingBoxDecoration | SVGBoundingBoxComputation::DecorationOption::IncludeOutline | extraOptions;
-    if (is<RenderSVGContainer>(renderer))
-        options = options | SVGBoundingBoxComputation::DecorationOption::UseFilterBoxOnEmptyRect;
     auto decoratedBoundingBox = SVGBoundingBoxComputation::computeDecoratedBoundingBox(renderer, options);
     if (decoratedBoundingBox.isEmpty())
         return { };

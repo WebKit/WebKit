@@ -7061,6 +7061,9 @@ IntOutsets RenderLayer::filterOutsets() const
     if (!renderer().hasFilter())
         return { };
 
+    if (renderer().isSVGLayerAwareRenderer() && renderer().svgFilterResourceFromStyle())
+        return { };
+
     if (m_filters)
         return m_filters->calculateOutsets(renderer(), localBoundingBox());
 
