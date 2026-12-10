@@ -61,7 +61,9 @@ public:
 
     Vector<std::tuple<Origin, Ref<LatePath>>> latePaths;
     IndexMap<BasicBlock*, Box<MacroAssembler::Label>> blockLabels;
+    IndexMap<BasicBlock*, MacroAssembler::JumpList> blockJumps;
     BasicBlock* currentBlock { nullptr };
+    BasicBlock* nextBlock { nullptr };
     unsigned indexInBlock { UINT_MAX };
     Code* code { nullptr };
 };
