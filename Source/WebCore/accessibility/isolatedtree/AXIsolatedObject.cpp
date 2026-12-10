@@ -1230,8 +1230,9 @@ Path AXIsolatedObject::elementPath() const
             return path;
     }
 
-    // Multi-line text objects compute their path on-demand from text runs.
-    if (const auto* runs = textRuns(); runs && runs->size() >= 2) {
+    // Multi-line text objects compute their path on-demand from text runs. Text that doesn't support a path,
+    // e.g. visually hidden text that uses the geometry of its parent, keeps its rect.
+    if (const auto* runs = textRuns(); runs && runs->size() >= 2 && supportsPath()) {
         bool isMultiLine = false;
         for (size_t i = 1; i < runs->size(); ++i) {
             if (runs->lineID(i) != runs->lineID(i - 1)) {
