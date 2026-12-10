@@ -39,6 +39,10 @@ class RenderLayerModelObject;
 class RenderObject;
 struct PaintInfo;
 
+namespace Display {
+class Box;
+}
+
 namespace Paint {
 
 // Entry points for painting and hit testing a renderer. They pick the painter or hit tester by renderer type.
@@ -60,6 +64,13 @@ bool hitTestSVG(RenderElement&, const HitTestRequest&, HitTestResult&, const Hit
 // Hit tests the foreground, floats, child block backgrounds and the block background, in that order.
 template<typename HitTestForAction> bool hitTestInActionOrder(HitTestFilter, NOESCAPE const HitTestForAction&);
 bool hitTestAllActions(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter = HitTestFilter::All);
+
+// The display box versions take the box's border box origin. The renderer versions take the parent's offset, and the
+// painters and hit testers add the box's location.
+void paint(const Display::Box&, PaintInfo&, const LayoutPoint& origin);
+void paintAsStackingContainer(const Display::Box&, PaintInfo&, const LayoutPoint& origin);
+bool hitTest(const Display::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+bool hitTestAllActions(const Display::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
 
 template<typename HitTestForAction>
 bool hitTestInActionOrder(HitTestFilter hitTestFilter, NOESCAPE const HitTestForAction& hitTestForAction)

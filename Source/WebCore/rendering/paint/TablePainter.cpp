@@ -141,9 +141,7 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
     for (auto child = Display::firstChildFor(table); child; child.traverseNextSibling()) {
         CheckedRef box = child->renderer();
         if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
-            auto origin = paintOffset + child->offsetInParent();
-            // The painter adds the child's location.
-            Paint::paint(box.get(), info, origin - toLayoutSize(box->location()));
+            Paint::paint(*child, info, paintOffset + child->offsetInParent());
         }
     }
 

@@ -730,8 +730,7 @@ void BlockPainter::paintExcludedChildrenInBorder(const RenderBlock& block, Paint
         return;
 
     auto legendBox = Display::boxFor(*box);
-    // The painter adds the legend's location.
-    Paint::paintAsStackingContainer(*box, paintInfo, paintOffset + legendBox->offsetInParent() - toLayoutSize(box->location()));
+    Paint::paintAsStackingContainer(*legendBox, paintInfo, paintOffset + legendBox->offsetInParent());
 }
 
 void BlockPainter::paintColumnRules(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)

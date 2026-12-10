@@ -29,6 +29,7 @@
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
 #include "BoxHitTester.h"
+#include "DisplayBox.h"
 #include "FormControlHitTester.h"
 #include "FrameSetPainter.h"
 #include "LegacyRenderSVGForeignObject.h"
@@ -454,6 +455,31 @@ bool hitTestAllActions(const RenderBox& box, const HitTestRequest& request, HitT
     return hitTestInActionOrder(hitTestFilter, [&](HitTestAction action) {
         return hitTest(box, request, result, locationInContainer, accumulatedOffset, action);
     });
+}
+
+static LayoutPoint offsetForRenderer(const Display::Box& box, const LayoutPoint& origin)
+{
+    return origin - toLayoutSize(box.renderer().location());
+}
+
+void paint(const Display::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+{
+    paint(protect(box.renderer()), paintInfo, offsetForRenderer(box, origin));
+}
+
+void paintAsStackingContainer(const Display::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+{
+    paintAsStackingContainer(protect(box.renderer()), paintInfo, offsetForRenderer(box, origin));
+}
+
+bool hitTest(const Display::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+{
+    return hitTest(protect(box.renderer()), request, result, locationInContainer, offsetForRenderer(box, origin), action);
+}
+
+bool hitTestAllActions(const Display::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
+{
+    return hitTestAllActions(protect(box.renderer()), request, result, locationInContainer, offsetForRenderer(box, origin), hitTestFilter);
 }
 
 } // namespace Paint
