@@ -16837,6 +16837,44 @@ TEST_P(Texture2DRGTest, TextureRGUNormTest)
     testRGRender(GL_RG8_EXT, GL_RG_EXT);
 }
 
+// Test draws with blending into textures of the unorm formats enabled by the GL_EXT_texture_rg
+// extension, which makes them color-renderable.
+TEST_P(Texture2DRGTest, TextureRGUNormDrawWithBlending)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_rg"));
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(colorLocation, -1);
+
+    for (GLenum format : {GL_RED_EXT, GL_RG_EXT})
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, 1, 1, 0, format, GL_UNSIGNED_BYTE, nullptr);
+
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, 1, 1);
+
+        glClearColor(0.25f, 0.5f, 0.75f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        glUniform4f(colorLocation, 0.5f, 0.25f, 0.0f, 0.0f);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        glDisable(GL_BLEND);
+        ASSERT_GL_NO_ERROR();
+
+        // 0.25 + 0.5 and 0.5 + 0.25 are 0.75, which is 191 in 8-bit unorm.
+        EXPECT_PIXEL_COLOR_NEAR(0, 0, SliceFormatColor(format, GLColor(191, 191, 0, 255)), 1);
+    }
+}
+
 // Test float texture formats enabled by the GL_EXT_texture_rg extension.
 TEST_P(Texture2DRGTest, TextureRGFloatTest)
 {

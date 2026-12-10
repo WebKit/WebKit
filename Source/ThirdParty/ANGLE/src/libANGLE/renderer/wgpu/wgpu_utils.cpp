@@ -289,6 +289,10 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->textureStorageEXT = true;
     glExtensions->rgb8Rgba8OES      = true;
 
+    // Red and red-green textures. WebGPU samples, filters, renders to and blends r8unorm and
+    // rg8unorm, and r16float and rg16float, which GL_OES_texture_half_float adds.
+    glExtensions->textureRgEXT = true;
+
     glExtensions->EGLImageOES                  = true;
     glExtensions->EGLImageExternalOES          = true;
     glExtensions->EGLImageExternalEssl3OES     = true;
