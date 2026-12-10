@@ -82,6 +82,7 @@ if (SWIFT_REQUIRED)
         Buffer.mm
         CommandEncoder.mm
         Queue.mm
+        WGSLModule.mm
     )
     foreach (_f IN LISTS WebGPU_SWIFT_INTEROP_SOURCES)
         list(APPEND WebGPU_UNIFIED_SOURCE_EXCLUDES "(^|/)${_f}( |$)")
@@ -146,6 +147,13 @@ if (SWIFT_REQUIRED)
         ${CMAKE_CURRENT_SOURCE_DIR}/Queue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/StdLibExtras.swift
     )
+
+    if (ENABLE_WEBGPU_SWIFT)
+        target_sources(WebGPU PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/WGSLBridge.swift)
+        # Whole archive, since the linker otherwise drops the members that hold only types and conformances.
+        target_link_libraries(WebGPU PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,WGSL>")
+        target_link_options(WebGPU PRIVATE "LINKER:-unexported_symbol,_$s*4WGSL*")
+    endif ()
 
     webkit_target_add_swift_options(WebGPU
         -I${CMAKE_CURRENT_SOURCE_DIR}/Internal

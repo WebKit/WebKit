@@ -29,7 +29,6 @@
 #import "Device.h"
 #import "Instance.h"
 #import "ShaderModule.h"
-#import "WGSLShaderModule.h"
 #import <dispatch/dispatch.h>
 #import <memory>
 #import <wtf/BlockPtr.h>
@@ -55,8 +54,6 @@ static bool enablePsoLogging();
 
 std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, const String& entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error)
 {
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
-
     if (!entryPoint.length() || !shaderModule.isValid())
         return std::nullopt;
 
@@ -64,7 +61,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         if (const RefPtr pipelineLayoutHint = shaderModule.pipelineLayoutHint(entryPoint)) {
             if (*pipelineLayoutHint == *pipelineLayout) {
                 if (const auto* entryPointInformation = shaderModule.entryPointInformation(entryPoint))
-                    return { { shaderModule.library(), { }, label, { }, *entryPointInformation, wgslConstantValues } };
+                    return { { shaderModule.library(), { }, label, { }, *entryPointInformation } };
             }
         }
     }
@@ -77,71 +74,14 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     if (pipelineLayout && !pipelineLayout->isAutoLayout())
         wgslPipelineLayout = ShaderModule::convertPipelineLayout(*pipelineLayout);
 
-    auto prepareResult = WGSL::prepare(*ast, entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
-    if (std::holds_alternative<WGSL::Error>(prepareResult)) {
-        auto wgslError = std::get<WGSL::Error>(prepareResult);
-        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: wgslError.message().createNSString().get() }];
+    auto compilation = ast->compile(entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr, constants, WGSL::DeviceState {
+        .appleGPUFamily = shaderModule.device().appleGPUFamily(),
+        .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled()
+    });
+    if (!compilation) {
+        if (!compilation.error().isEmpty())
+            *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: compilation.error().createNSString().get() }];
         return std::nullopt;
-    }
-
-    auto& result = std::get<WGSL::PrepareResult>(prepareResult);
-    auto iterator = result.entryPoints.find(entryPoint);
-    if (iterator == result.entryPoints.end())
-        return std::nullopt;
-
-    const auto& entryPointInformation = iterator->value;
-
-    for (const auto& entry : constants) {
-        auto& keyEntry = entry.key;
-        auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry);
-        if (indexIterator == entryPointInformation.specializationConstants.end()) {
-            // Per WebGPU spec: providing a value for an override declared in the
-            // shader module but not statically used by this entry point is valid
-            // and the value is ignored. Returning an invalid pipeline only when
-            // the identifier does not refer to any override in the module.
-            if (ast->containsOverride(keyEntry))
-                continue;
-            return { };
-        }
-
-        const auto& specializationConstant = indexIterator->value;
-        switch (specializationConstant.type) {
-        case WGSL::Reflection::SpecializationConstantType::Boolean: {
-            bool value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
-            break;
-        }
-        case WGSL::Reflection::SpecializationConstantType::Float: {
-            if (entry.value < std::numeric_limits<float>::lowest() || entry.value > std::numeric_limits<float>::max())
-                return std::nullopt;
-            float value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
-            break;
-        }
-        case WGSL::Reflection::SpecializationConstantType::Int: {
-            if (entry.value < std::numeric_limits<int32_t>::min() || entry.value > std::numeric_limits<int32_t>::max())
-                return std::nullopt;
-            int value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
-            break;
-        }
-        case WGSL::Reflection::SpecializationConstantType::Unsigned: {
-            if (entry.value < 0 || entry.value > std::numeric_limits<uint32_t>::max())
-                return std::nullopt;
-            unsigned value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
-            break;
-        }
-        case WGSL::Reflection::SpecializationConstantType::Half: {
-            constexpr double halfMax = 0x1.ffcp15;
-            constexpr double halfLowest = -halfMax;
-            if (entry.value < halfLowest || entry.value > halfMax)
-                return std::nullopt;
-            WGSL::half value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
-            break;
-        }
-        }
     }
 
     if (pipelineLayout && !pipelineLayout->isAutoLayout()) {
@@ -162,21 +102,12 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         }
     }
 
-    auto generationResult = WGSL::generate(*ast, result, wgslConstantValues, WGSL::DeviceState {
-        .appleGPUFamily = shaderModule.device().appleGPUFamily(),
-        .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled()
-    });
-    if (auto* generationError = std::get_if<WGSL::Error>(&generationResult)) {
-        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: generationError->message().createNSString().get() }];
-        return std::nullopt;
-    }
-    auto& msl = std::get<String>(generationResult);
-
-    return { { nil, msl, label, WGSL::DeviceState {
+    bool usesInvariant = compilation->entryPointInformation.usesInvariant;
+    return { { nil, WTF::move(compilation->msl), label, WGSL::DeviceState {
         .appleGPUFamily = shaderModule.device().appleGPUFamily(),
         .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled(),
-        .usesInvariant = entryPointInformation.usesInvariant
-    }, entryPointInformation, wgslConstantValues } };
+        .usesInvariant = usesInvariant
+    }, WTF::move(compilation->entryPointInformation), compilation->resolvedConstantCount, compilation->workgroupSize } };
 }
 
 LibraryCompileRequest libraryCompileRequest(const PreparedLibrary& preparedLibrary)

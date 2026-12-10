@@ -191,3 +191,121 @@ WEBKIT_REUSE_PREFIX_HEADER(wgslc WGSLCore WGSLPrefix.h PREFIX_LANGUAGES CXX)
 install(TARGETS wgslc EXCLUDE_FROM_ALL
     RUNTIME DESTINATION "${LIBEXEC_INSTALL_DIR}"
     BUNDLE DESTINATION "${LIBEXEC_INSTALL_DIR}")
+
+# The Swift WGSL compiler: the standard-library-only Swift module WGSL. WebGPU's WGSLModule.mm chooses between it
+# and WGSLCore at run time, through WebGPU/WGSLBridge.swift.
+if (SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
+# BEGIN WGSL_SOURCES
+        set(WGSL_SOURCES
+        AliasAnalysis.swift
+        AttributeValidator.swift
+        BoundsCheck.swift
+        CallGraph.swift
+        CompilationMessage.swift
+        ConstantFunctions+Numeric.swift
+        ConstantFunctions+Operators.swift
+        ConstantFunctions+Packing.swift
+        ConstantFunctions+Validation.swift
+        ConstantFunctions.swift
+        ConstantValue.swift
+        Constraints.swift
+        ContextProvider.swift
+        EntryPointRewriter.swift
+        Evaluate.swift
+        EvaluationOrderRewriter.swift
+        GlobalSorting.swift
+        GlobalVariableRewriter+Callees.swift
+        GlobalVariableRewriter+DefaultLayout.swift
+        GlobalVariableRewriter+ExplicitLayout.swift
+        GlobalVariableRewriter+Globals.swift
+        GlobalVariableRewriter+Initialization.swift
+        GlobalVariableRewriter+LayoutValidation.swift
+        GlobalVariableRewriter+Packing.swift
+        GlobalVariableRewriter+Reads.swift
+        GlobalVariableRewriter.swift
+        IOValidator.swift
+        Lexer.swift
+        MangleNames.swift
+        MinBindingSizeWriteBack.swift
+        ModuleState.swift
+        Overload.swift
+        Parser+Declarations.swift
+        Parser+Expressions.swift
+        Parser+Statements.swift
+        Parser.swift
+        PipelineConstants.swift
+        PointerRewriter.swift
+        Reflection.swift
+        SourceSpan.swift
+        Token.swift
+        TypeCheck+Calls.swift
+        TypeCheck+Declarations.swift
+        TypeCheck+Expressions.swift
+        TypeCheck+Statements.swift
+        TypeCheck.swift
+        TypeStore.swift
+        Types.swift
+        UniformityAnalysis+Expressions.swift
+        UniformityAnalysis+Statements.swift
+        UniformityAnalysis.swift
+        VisibilityValidator.swift
+        WGSL.swift
+        WGSLEnums.swift
+        WGSLFatal.swift
+        WGSLShaderModule.swift
+
+        AST/ASTAttributes.swift
+        AST/ASTDeclarations.swift
+        AST/ASTExpressions.swift
+        AST/ASTIdentifier.swift
+        AST/ASTNode.swift
+        AST/ASTScopedVisitor.swift
+        AST/ASTStatements.swift
+        AST/ASTStringDumper.swift
+        AST/ASTVisitor.swift
+        AST/IRStorage.swift
+
+        Metal/BinaryEmission.swift
+        Metal/MSLWriter.swift
+        Metal/MTLWorkarounds.swift
+        Metal/MetalCodeGenerator.swift
+        Metal/MetalFunctionWriter+Builtins.swift
+        Metal/MetalFunctionWriter+Declarations.swift
+        Metal/MetalFunctionWriter+Expressions.swift
+        Metal/MetalFunctionWriter+Helpers.swift
+        Metal/MetalFunctionWriter+Statements.swift
+        Metal/MetalFunctionWriter+Types.swift
+        Metal/MetalFunctionWriter.swift
+
+        Support/ByteSink.swift
+        Support/ByteSize.swift
+        Support/CodeUnits.swift
+        Support/ConstEvalArithmetic.swift
+        Support/Containers.swift
+        Support/Half.swift
+        Support/LibM.swift
+        Support/MessageText.swift
+        Support/NumberParsing.swift
+        Support/RecursionBudget.swift
+        Support/WTFHashTable.swift
+        Support/WTFNumberFormat.swift
+    )
+# END WGSL_SOURCES
+
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.swift
+        COMMAND ${Ruby_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/generator/swift.rb --swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/TypeDeclarations.rb
+            ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.swift
+        MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/TypeDeclarations.rb
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/generator/swift.rb
+        VERBATIM)
+    list(APPEND WGSL_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.swift)
+
+    add_library(WGSL STATIC ${WGSL_SOURCES})
+    set_target_properties(WGSL PROPERTIES Swift_MODULE_NAME WGSL)
+    webkit_target_add_swift_options(WGSL
+        "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<CONFIG:Debug>>:-DWGSL_UNOPTIMIZED>"
+    )
+endif ()

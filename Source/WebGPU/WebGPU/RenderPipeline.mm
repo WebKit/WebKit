@@ -1554,7 +1554,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             if (NSString* error = addPipelineLayouts(bindGroupEntries, entryPointInformation.defaultLayout))
                 return callback(returnInvalidRenderPipeline(*this, isAsync, error));
         }
-        if (entryPointInformation.specializationConstants.size() != preparedVertexLibrary->wgslConstantValues.size())
+        if (entryPointInformation.specializationConstants.size() != preparedVertexLibrary->resolvedConstantCount)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Vertex function could not be created"_s));
         vertexOutputs = vertexModule->vertexReturnTypeForEntryPoint(vertexEntryPoint);
         vertexClipDistancesCount = vertexModule->clipDistancesCount(vertexEntryPoint);
@@ -1681,7 +1681,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
                 return callback(returnInvalidRenderPipeline(*this, isAsync, error));
         }
 
-        if (entryPointInformation.specializationConstants.size() != preparedFragmentLibrary->wgslConstantValues.size())
+        if (entryPointInformation.specializationConstants.size() != preparedFragmentLibrary->resolvedConstantCount)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Fragment function failed creation"_s));
     }
 

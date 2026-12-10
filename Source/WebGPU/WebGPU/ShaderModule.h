@@ -30,9 +30,9 @@
 #endif
 
 #import "ASTInterpolateAttribute.h"
-#import "CallGraph.h"
 #import "Device.h"
 #import "WGSL.h"
+#import "WGSLModule.h"
 #import <WebGPU/WebGPUCpp.h>
 #import <variant>
 #import <wtf/CompletionHandler.h>
@@ -43,13 +43,6 @@
 #import <wtf/text/StringHash.h>
 #import <wtf/text/WTFString.h>
 
-
-namespace WGSL {
-namespace AST {
-class Function;
-}
-struct Type;
-}
 
 namespace WebGPU::Metal {
 
@@ -68,7 +61,7 @@ class ShaderModule final : public WebGPU::ShaderModule {
 public:
     struct PendingCheck;
     struct PendingValidationState;
-    static Ref<ShaderModule> create(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
+    static Ref<ShaderModule> create(WGSLSuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
     {
         Ref shaderModule = adoptRef(*new ShaderModule(WTF::move(successfulCheck), WTF::move(source), WTF::move(configuration), WTF::move(pipelineLayoutHints), WTF::move(entryPointInformation), library, device));
         shaderModule->retainASTRecently();
@@ -105,18 +98,18 @@ public:
         ASTHandle& operator=(ASTHandle&&);
         ~ASTHandle();
 
-        WGSL::ShaderModule* get() const { return m_ast; }
-        WGSL::ShaderModule& operator*() const { ASSERT(m_ast); return *m_ast; }
-        WGSL::ShaderModule* operator->() const { ASSERT(m_ast); return m_ast; }
+        WGSLModule* get() const { return m_ast; }
+        WGSLModule& operator*() const { ASSERT(m_ast); return *m_ast; }
+        WGSLModule* operator->() const { ASSERT(m_ast); return m_ast; }
         explicit operator bool() const { return !!m_ast; }
 
     private:
         friend class ShaderModule;
         enum AdoptIncrementedCountTag { AdoptIncrementedCount };
-        ASTHandle(const ShaderModule&, WGSL::ShaderModule&, AdoptIncrementedCountTag);
+        ASTHandle(const ShaderModule&, WGSLModule&, AdoptIncrementedCountTag);
 
         RefPtr<const ShaderModule> m_shaderModule;
-        WGSL::ShaderModule* m_ast { nullptr };
+        WGSLModule* m_ast { nullptr };
     };
 
     ASTHandle ast() const;
@@ -156,7 +149,7 @@ public:
     uint32_t clipDistancesCount(const String&) const;
 
 private:
-    ShaderModule(WGSL::SuccessfulCheck&&, String&& source, WGSL::Configuration&&, HashMap<String, Ref<PipelineLayout>>&&, HashMap<String, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
+    ShaderModule(WGSLSuccessfulCheck&&, String&& source, WGSL::Configuration&&, HashMap<String, Ref<PipelineLayout>>&&, HashMap<String, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
     ShaderModule(String&& source, WGSL::Configuration&&, Ref<PendingCheck>&&, std::unique_ptr<PendingValidationState>&&, Device&);
     ShaderModule(Device&, CheckResult&&);
 
@@ -172,7 +165,7 @@ private:
     RefPtr<PendingCheck> m_pendingCheck;
     std::unique_ptr<PendingValidationState> m_pendingValidationState;
     Vector<CompletionHandler<void(WebGPU::CompilationInfo&&)>> m_pendingCompilationInfoCallbacks;
-    mutable std::unique_ptr<WGSL::ShaderModule> m_ast;
+    mutable std::unique_ptr<WGSLModule> m_ast;
     mutable size_t m_astFootprint { 0 };
     SUPPRESS_UNCOUNTED_MEMBER mutable const ShaderModule* m_prevCachedAST { nullptr };
     SUPPRESS_UNCOUNTED_MEMBER mutable const ShaderModule* m_nextCachedAST { nullptr };
@@ -182,12 +175,6 @@ private:
     const HashMap<String, Ref<PipelineLayout>> m_pipelineLayoutHints;
     const HashMap<String, WGSL::Reflection::EntryPointInformation> m_entryPointInformation;
     const id<MTLLibrary> m_library { nil }; // This is only non-null if we could compile the module early.
-    void populateFragmentInputs(const WGSL::Type&, ShaderModule::FragmentInputs&, const String&);
-    FragmentInputs parseFragmentInputs(const WGSL::AST::Function&, const String& entryPointName);
-    void populateOutputState(const String&, WGSL::Builtin);
-
-    ShaderModule::FragmentOutputs parseFragmentReturnType(const WGSL::Type&, const WGSL::CallGraph::EntryPoint&, const String& entryPointName);
-
     const Ref<Device> m_device;
     HashMap<String, FragmentOutputs> m_fragmentReturnTypeForEntryPoint;
     HashMap<String, FragmentInputs> m_fragmentInputsForEntryPoint;
@@ -211,7 +198,6 @@ private:
         uint32_t clipDistancesCount { 0 }; // Number of clip distances (0 if not used)
     };
     const ShaderModuleState* shaderModuleState(const String&) const;
-    ShaderModuleState& populateShaderModuleState(const String&);
     HashMap<String, ShaderModuleState> m_usageInformationPerEntryPoint;
 };
 
