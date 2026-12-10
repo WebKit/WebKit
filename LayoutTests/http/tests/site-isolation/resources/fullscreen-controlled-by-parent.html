@@ -8,8 +8,14 @@ addEventListener("message", event => {
         internals.withUserGesture(() => document.body.requestFullscreen());
         return;
     }
-    if (event.data === "exit")
+    if (event.data === "exit") {
         document.exitFullscreen();
+        return;
+    }
+    if (event.data === "query") {
+        window.parent.postMessage("state: fullscreenElement=" + (document.fullscreenElement ? document.fullscreenElement.tagName : "null")
+            + " bodyMatchesFullscreen=" + document.body.matches(":fullscreen"), "*");
+    }
 });
 </script>
 <body>iframe</body>
