@@ -108,6 +108,10 @@ public:
     void setContainsDirectionAwareProperty(bool containsDirectionAwareProperty) { m_containsDirectionAwareProperty = containsDirectionAwareProperty; }
     bool hasPropertiesWithRevertRuleOrLayer() const { return m_hasPropertiesWithRevertRuleOrLayer; }
     void setHasPropertiesWithRevertRuleOrLayer(bool value) { m_hasPropertiesWithRevertRuleOrLayer = value; }
+    bool usesTreeCountingFunctions() const { return m_usesTreeCountingFunctions; }
+    void setUsesTreeCountingFunctions(bool value) { m_usesTreeCountingFunctions = value; }
+    bool dependsOnContainer() const { return m_dependsOnContainer; }
+    void setDependsOnContainer(bool value) { m_dependsOnContainer = value; }
 
 private:
     Offset m_specifiedOffset;
@@ -118,6 +122,8 @@ private:
     std::optional<CompositeOperation> m_compositeOperation;
     bool m_containsDirectionAwareProperty { false };
     bool m_hasPropertiesWithRevertRuleOrLayer { false };
+    bool m_usesTreeCountingFunctions { false };
+    bool m_dependsOnContainer { false };
 };
 
 using KeyframesIdentifier = Variant<AtomString, uint64_t>;

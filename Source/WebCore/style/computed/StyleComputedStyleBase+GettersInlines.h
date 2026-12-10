@@ -103,16 +103,6 @@ inline bool ComputedStyleBase::usesViewportUnits() const
     return m_nonInheritedFlags.usesViewportUnits;
 }
 
-inline bool ComputedStyleBase::isContainerDependent() const
-{
-    return m_nonInheritedFlags.isContainerDependent;
-}
-
-inline bool ComputedStyleBase::useTreeCountingFunctions() const
-{
-    return m_nonInheritedFlags.useTreeCountingFunctions;
-}
-
 inline const Color& ComputedStyleBase::colorForHighlight() const
 {
     return m_inheritedRareData->colorForHighlight;
@@ -255,11 +245,6 @@ inline bool ComputedStyleBase::nativeAppearanceDisabled() const
 inline OptionSet<EventListenerRegionType> ComputedStyleBase::eventListenerRegionTypes() const
 {
     return m_inheritedRareData->eventListenerRegionTypes;
-}
-
-inline bool ComputedStyleBase::hasAttrContent() const
-{
-    return m_nonInheritedData->miscData->hasAttrContent;
 }
 
 inline std::optional<size_t> ComputedStyleBase::usedPositionOptionIndex() const

@@ -63,16 +63,6 @@ inline void ComputedStyleBase::setUsesViewportUnits()
     m_nonInheritedFlags.usesViewportUnits = true;
 }
 
-inline void ComputedStyleBase::setIsContainerDependent()
-{
-    m_nonInheritedFlags.isContainerDependent = true;
-}
-
-inline void ComputedStyleBase::setUsesTreeCountingFunctions()
-{
-    m_nonInheritedFlags.useTreeCountingFunctions = true;
-}
-
 inline void ComputedStyleBase::setColorForHighlight(Color&& colorForHighlight)
 {
     if (m_inheritedRareData->colorForHighlight != colorForHighlight)
@@ -146,11 +136,6 @@ inline void ComputedStyleBase::setEffectiveWrapInsideAvoid(bool effectiveWrapIns
 inline void ComputedStyleBase::setEventListenerRegionTypes(OptionSet<EventListenerRegionType> eventListenerTypes)
 {
     SET(m_inheritedRareData, eventListenerRegionTypes, eventListenerTypes);
-}
-
-inline void ComputedStyleBase::setHasAttrContent()
-{
-    SET_NESTED(m_nonInheritedData, miscData, hasAttrContent, true);
 }
 
 inline void ComputedStyleBase::setHasDisplayAffectedByAnimations()

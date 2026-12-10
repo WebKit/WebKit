@@ -465,6 +465,8 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
     adjuster.adjust(style);
 
     blendingKeyframe.setHasPropertiesWithRevertRuleOrLayer(builder.state().hasRevertRuleOrLayerInKeyframeStyle());
+    blendingKeyframe.setUsesTreeCountingFunctions(builder.state().usesTreeCountingFunctions());
+    blendingKeyframe.setDependsOnContainer(builder.state().dependsOnContainer());
 
     return state.takeStyle();
 }
@@ -853,7 +855,8 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 
     setGlobalStateAfterApplyingProperties(builder.state());
 
-    if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle))
+    if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle)
+        && MatchedDeclarationsCache::isCacheable(builder.state()))
         matchedDeclarationsCache->add(style, parentStyle, cacheHash, matchResult);
 }
 

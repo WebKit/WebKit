@@ -36,6 +36,7 @@
 #include "HTMLSelectElement.h"
 #include "NodeDocument.h"
 #include "PseudoElementIdentifier.h"
+#include "StyleBuilderState.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StyleLengthResolution.h"
@@ -82,20 +83,13 @@ bool MatchedDeclarationsCache::isCacheable(const Element& element, const Style::
     // style, which is not part of the cache key.
     if (pseudoElementType && isHighlightPseudoElement(*pseudoElementType))
         return false;
-    // attr() value depends on the element it is being applied to.
-    if (style.hasAttrContent())
-        return false;
-    // So does -internal-auto-base() where a select's attributes rule out base appearance.
+    // -internal-auto-base() depends on the element when a select's attributes rule out base appearance.
     if (auto* select = dynamicDowncast<HTMLSelectElement>(element); select && !select->canHaveBaseAppearance())
         return false;
     if (style.zoom() != Style::ComputedStyle::initialZoom())
         return false;
     if (style.writingMode().computedWritingMode() != Style::ComputedStyle::initialWritingMode()
         || style.writingMode().computedTextDirection() != Style::ComputedStyle::initialDirection())
-        return false;
-    if (style.isContainerDependent())
-        return false;
-    if (style.useTreeCountingFunctions())
         return false;
     if (style.usesAnchorFunctions())
         return false;
@@ -117,6 +111,17 @@ bool MatchedDeclarationsCache::isCacheable(const Element& element, const Style::
 
     // FIXME: counter-style: we might need to resolve cache like for fontSelector here (rdar://103018993).
 
+    return true;
+}
+
+bool MatchedDeclarationsCache::isCacheable(const BuilderState& builderState)
+{
+    if (builderState.usesAttrFunction())
+        return false;
+    if (builderState.dependsOnContainer())
+        return false;
+    if (builderState.usesTreeCountingFunctions())
+        return false;
     return true;
 }
 

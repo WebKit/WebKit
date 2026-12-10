@@ -484,12 +484,6 @@ public:
     inline bool usesViewportUnits() const;
     inline void setUsesViewportUnits();
 
-    inline bool isContainerDependent() const;
-    inline void setIsContainerDependent();
-
-    inline bool useTreeCountingFunctions() const;
-    inline void setUsesTreeCountingFunctions();
-
     inline InsideLink insideLink() const;
     inline void setInsideLink(InsideLink);
 
@@ -557,9 +551,6 @@ public:
 
     inline bool autoRevealsWhenFound() const;
     inline void setAutoRevealsWhenFound();
-
-    inline bool hasAttrContent() const;
-    inline void setHasAttrContent();
 
     inline std::optional<size_t> usedPositionOptionIndex() const;
     inline void setUsedPositionOptionIndex(std::optional<size_t>);
@@ -824,8 +815,6 @@ public:
         unsigned textDecorationLine : TextDecorationLineBits; // Text decorations defined *only* by this element. PREFERRED_TYPE elided to avoid header inclusion.
 
         PREFERRED_TYPE(bool) unsigned usesViewportUnits : 1;
-        PREFERRED_TYPE(bool) unsigned isContainerDependent : 1;
-        PREFERRED_TYPE(bool) unsigned useTreeCountingFunctions : 1;
         PREFERRED_TYPE(bool) unsigned hasExplicitlyInheritedProperties : 1; // Explicitly inherits a non-inherited property.
         PREFERRED_TYPE(bool) unsigned hasAuthorHighlightColors : 1; // Highlight pseudo-element color or background-color comes from the author origin.
         PREFERRED_TYPE(bool) unsigned disallowsFastPathInheritance : 1;

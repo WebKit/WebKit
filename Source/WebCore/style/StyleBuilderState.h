@@ -196,13 +196,17 @@ public:
     NODELETE void setCurrentPropertyInvalidAtComputedValueTime();
 
     NODELETE void setUsesViewportUnits();
-    NODELETE void setIsContainerDependent();
+    void setDependsOnContainer() { m_dependsOnContainer = true; }
+    bool dependsOnContainer() const { return m_dependsOnContainer; }
+    void setUsesAttrFunction() { m_usesAttrFunction = true; }
+    bool usesAttrFunction() const { return m_usesAttrFunction; }
 
     double lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey&, std::optional<CSS::Keyword::ElementScoped>) const;
 
     // Accessors for sibling information used by the sibling-count() and sibling-index() CSS functions.
     NODELETE unsigned siblingCount();
     NODELETE unsigned siblingIndex();
+    bool usesTreeCountingFunctions() const { return m_usesTreeCountingFunctions; }
 
     AnchorPositionedStates* anchorPositionedStates() LIFETIME_BOUND { return m_context.treeResolutionState ? &m_context.treeResolutionState->anchorPositionedStates : nullptr; }
     const std::optional<BuilderPositionTryFallback>& positionTryFallback() const LIFETIME_BOUND { return m_context.positionTryFallback; }
@@ -269,6 +273,7 @@ private:
     BuilderState(ComputedStyle&, BuilderContext&&);
 
     NODELETE void adjustStyleForInterCharacterRuby();
+    NODELETE void setUsesTreeCountingFunctions();
 
     void updateFont();
     void updateFontForTextSizeAdjust();
@@ -301,6 +306,9 @@ private:
     bool m_fontDirty { false };
     bool m_isBuildingKeyframeStyle { false };
     bool m_hasRevertRuleOrLayerInKeyframeStyle { false };
+    bool m_usesTreeCountingFunctions { false };
+    bool m_dependsOnContainer { false };
+    bool m_usesAttrFunction { false };
     bool m_isResolvingContainerQueries { false };
 };
 

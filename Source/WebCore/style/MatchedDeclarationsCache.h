@@ -34,6 +34,7 @@
 
 namespace WebCore::Style {
 
+class BuilderState;
 class Resolver;
 
 class MatchedDeclarationsCache : public CanMakeWeakPtr<MatchedDeclarationsCache> {
@@ -43,6 +44,7 @@ public:
     ~MatchedDeclarationsCache();
 
     static bool isCacheable(const Element&, const Style::ComputedStyle&, const Style::ComputedStyle& parentStyle);
+    static bool isCacheable(const BuilderState&);
     static unsigned computeHash(const MatchResult&, const Style::CustomPropertyData& inheritedCustomProperties);
 
     struct Entry {
