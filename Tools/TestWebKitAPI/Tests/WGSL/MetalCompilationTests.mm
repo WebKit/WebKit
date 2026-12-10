@@ -526,6 +526,23 @@ TEST_F(WGSLMetalCompilationTests, If)
     testCompilation(file("if.wgsl"_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, Int32Minimum)
+{
+    // max() and select() have both int and long overloads in MSL, so these calls compile only if
+    // the minimum i32 value is written as an int expression.
+    testCompilation(
+        "override o: i32 = -2147483648;"
+        "@group(0) @binding(0) var<storage, read_write> out : array<i32>;"
+        "@compute @workgroup_size(1)"
+        "fn main()"
+        "{"
+        "    let v = out[0];"
+        "    out[1] = max(v, -2147483648);"
+        "    out[2] = select(v, i32(-0x80000000), v > 0);"
+        "    out[3] = min(v, o);"
+        "}"_s);
+}
+
 TEST_F(WGSLMetalCompilationTests, LargeStruct)
 {
     expectPrepareError(file("large-struct.wgsl"_s), "The combined byte size of all variables in this function exceeds 32768 bytes"_s);

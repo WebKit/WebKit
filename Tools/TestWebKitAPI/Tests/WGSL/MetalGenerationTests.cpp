@@ -207,4 +207,32 @@ fn main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     EXPECT_EQ(first, generate());
 }
 
+TEST(WGSLMetalGenerationTests, Int32MinimumIsIntTyped)
+{
+    // MSL follows the C++ integer literal rules: -2147483648 is the unary minus applied to 2147483648,
+    // which does not fit in int, so the expression has type long.
+    auto mslSource = translate(R"(
+override o: i32 = -2147483648;
+
+@group(0) @binding(0) var<storage, read_write> out : array<i32>;
+
+@compute @workgroup_size(1)
+fn main() {
+    let v = out[0];
+    out[1] = max(v, -2147483648);
+    out[2] = max(v, i32(-0x80000000));
+    out[3] = max(v, o);
+    out[4] = max(vec2(v), vec2(-2147483648, 2147483647)).x;
+    const a = array(-2147483648, 1);
+    out[5] = a[v];
+})"_s, "main"_s);
+
+    ASSERT_TRUE(mslSource.has_value());
+    EXPECT_FALSE(mslSource->contains("-2147483648"_s));
+    EXPECT_TRUE(mslSource->contains(" = max(local0, (-2147483647 - 1));"_s));
+    EXPECT_TRUE(mslSource->contains(" = max(local0, ((-2147483647 - 1)));"_s));
+    EXPECT_TRUE(mslSource->contains("max(vec<int, 2>(local0), vec<int, 2>((-2147483647 - 1), 2147483647))"_s));
+    EXPECT_TRUE(mslSource->contains("array<int, 2>{(-2147483647 - 1), 1}"_s));
+}
+
 }

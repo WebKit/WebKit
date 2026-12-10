@@ -3857,17 +3857,34 @@ void FunctionDefinitionWriter::visit(AST::BoolLiteral& literal)
     m_body.append(literal.value() ? "true"_s : "false"_s);
 }
 
+// Writes a signed integer that MSL types as int whenever the value fits in int.
+// MSL follows the C++ integer literal rules: a minus sign is a unary operator and
+// not part of the literal, and a decimal literal has the first of int, long and
+// long long that can represent its value. -2147483648 is therefore the negation
+// of the long 2147483648, which is a long. AbstractInt values outside the int
+// range, such as large constant array indices, stay long so they keep their value.
+static void serializeSignedInteger(StringBuilder& builder, int64_t value)
+{
+    if (value == std::numeric_limits<int32_t>::min()) {
+        builder.append("(-2147483647 - 1)"_s);
+        return;
+    }
+    builder.append(value);
+}
+
 void FunctionDefinitionWriter::visit(AST::AbstractIntegerLiteral& literal)
 {
-    m_body.append(literal.value());
     auto& primitiveType = std::get<Types::Primitive>(*literal.inferredType());
-    if (primitiveType.kind == Types::Primitive::U32)
-        m_body.append('u');
+    if (primitiveType.kind == Types::Primitive::U32) {
+        m_body.append(literal.value(), 'u');
+        return;
+    }
+    serializeSignedInteger(m_body, literal.value());
 }
 
 void FunctionDefinitionWriter::visit(AST::Signed32Literal& literal)
 {
-    m_body.append(literal.value());
+    serializeSignedInteger(m_body, literal.value());
 }
 
 void FunctionDefinitionWriter::visit(AST::Unsigned32Literal& literal)
@@ -4421,10 +4438,10 @@ void FunctionDefinitionWriter::serializeConstant(const Type* type, ConstantValue
         [&](const Primitive& primitive) {
             switch (primitive.kind) {
             case Primitive::AbstractInt:
-                m_body.append(std::get<int64_t>(value));
+                serializeSignedInteger(m_body, std::get<int64_t>(value));
                 break;
             case Primitive::I32:
-                m_body.append(std::get<int32_t>(value));
+                serializeSignedInteger(m_body, std::get<int32_t>(value));
                 break;
             case Primitive::U32:
                 m_body.append(std::get<uint32_t>(value), 'u');
