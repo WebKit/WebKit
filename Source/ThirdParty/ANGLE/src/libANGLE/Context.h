@@ -90,7 +90,8 @@ struct VertexAttribute;
 class ErrorSet : angle::NonCopyable
 {
   public:
-    explicit ErrorSet(Debug *debug,
+    explicit ErrorSet(const Context *context,
+                      Debug *debug,
                       const angle::FrontendFeatures &frontendFeatures,
                       const egl::AttributeMap &attribs);
     ~ErrorSet();
@@ -140,6 +141,7 @@ class ErrorSet : angle::NonCopyable
     std::mutex mMutex;
 
     // Error handling and reporting
+    const Context *const mContext;
     Debug *mDebug;
     std::set<GLenum> mErrors;
 
@@ -1093,6 +1095,7 @@ class Context final : public egl::LabeledObject, angle::NonCopyable, public angl
 
     void endTilingImplicit();
     void invalidateTransformFeedbackCapacities(const Buffer *buffer) const;
+    void returnScratchBuffers();
 
     State mState;
     bool mShared;
