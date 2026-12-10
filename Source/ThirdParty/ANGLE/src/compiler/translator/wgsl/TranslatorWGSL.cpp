@@ -2930,6 +2930,63 @@ bool AppendVertexShaderDepthCorrectionToMain(TCompiler *compiler,
     return compiler->validateAST(root);
 }
 
+// dFdx() and dFdy() are the derivatives in the window coordinates of GL (OpenGL ES 3.0 section
+// 3.9.2, GLSL ES 3.00 section 8.9), whose origin is at the lower left corner, and dpdx() and dpdy()
+// of WGSL are the derivatives in the framebuffer coordinates of WebGPU, which the backend flips
+// like gl_FragCoord (see InsertFragCoordCorrection()). This operation multiplies the derivatives by
+// the driver uniforms' fragment flip:
+//
+//     dFdx(p) * flipXY.x
+//     dFdy(p) * flipXY.y
+//
+// fwidth(p), abs(dFdx(p)) + abs(dFdy(p)), is the same in both coordinates.
+[[nodiscard]] bool InsertDerivativesCorrection(TCompiler *compiler,
+                                               TIntermBlock *root,
+                                               const DriverUniform *driverUniforms)
+{
+    class Traverser : public TIntermTraverser
+    {
+      public:
+        Traverser(TSymbolTable *symbolTable, const DriverUniform *driverUniforms)
+            : TIntermTraverser(true, false, false, symbolTable), mDriverUniforms(driverUniforms)
+        {}
+
+        bool visitUnary(Visit visit, TIntermUnary *node) override
+        {
+            correct(node, node->getOp());
+            return true;
+        }
+
+        bool visitAggregate(Visit visit, TIntermAggregate *node) override
+        {
+            correct(node, node->getOp());
+            return true;
+        }
+
+      private:
+        void correct(TIntermTyped *node, TOperator op)
+        {
+            if (op != EOpDFdx && op != EOpDFdy)
+            {
+                return;
+            }
+            TIntermTyped *flipXY =
+                mDriverUniforms->getFlipXY(mSymbolTable, DriverUniformFlip::Fragment);
+            TIntermTyped *flip =
+                (new TIntermSwizzle(flipXY, {op == EOpDFdx ? 0u : 1u}))->fold(nullptr);
+            queueReplacement(
+                new TIntermBinary(node->isVector() ? EOpVectorTimesScalar : EOpMul, node, flip),
+                OriginalNode::BECOMES_CHILD);
+        }
+
+        const DriverUniform *mDriverUniforms;
+    };
+
+    Traverser traverser(&compiler->getSymbolTable(), driverUniforms);
+    root->traverse(&traverser);
+    return traverser.updateTree(compiler, root);
+}
+
 }  // namespace
 
 TranslatorWGSL::TranslatorWGSL(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
@@ -3006,6 +3063,12 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
         {
             return false;
         }
+    }
+
+    if (getShaderType() == GL_FRAGMENT_SHADER &&
+        !InsertDerivativesCorrection(this, root, &driverUniforms))
+    {
+        return false;
     }
 
     // Samplers are legal as function parameters, but samplers within structs or arrays are not

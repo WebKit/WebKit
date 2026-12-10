@@ -325,6 +325,10 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // Occlusion queries use WebGPU occlusion query sets.
     glExtensions->occlusionQueryBooleanEXT = true;
 
+    // dFdx(), dFdy() and fwidth() are the derivatives of WGSL, which the WGSL translator flips like
+    // gl_FragCoord.
+    glExtensions->standardDerivativesOES = true;
+
     // Explicit context entry points are supported.
     glExtensions->explicitContextANGLE = true;
 
