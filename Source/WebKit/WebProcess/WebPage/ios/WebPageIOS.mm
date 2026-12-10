@@ -862,7 +862,7 @@ void WebPage::updateSelectionAppearance()
     if (!editor->hasComposition() && frame->selection().selection().isNone())
         return;
 
-    didChangeSelection(*frame);
+    didChangeOrMoveSelection(*frame);
 }
 
 void WebPage::generateSyntheticEditingCommand(SyntheticEditingCommandType command)

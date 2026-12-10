@@ -349,6 +349,10 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 @interface NSTextSelectionManager (WebKit_SPI)
 @property (weak) id /* <NSTextSelectionManagerDelegate> */ _webkitDelegate;
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+- (void)_selectionDidChange;
+- (void)_selectionGeometryDidChange;
+#endif
 @end
 
 // FIXME: Move this above once <rdar://problem/188247170> is in an SDK.

@@ -53,6 +53,7 @@ struct WebKit::EditorState {
     bool hasComposition;
     bool triggeredByAccessibilitySelectionChange;
     bool isInPlugin;
+    uint64_t selectionChangeIdentifier;
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection;
     bool inputMethodUsesCorrectKeyEventOrder;

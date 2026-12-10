@@ -123,14 +123,6 @@
     return result;
 }
 
-- (NSWritingDirection)writingDirection
-{
-    if (_selectionGeometry.direction() == WebCore::TextDirection::LTR)
-        return NSWritingDirectionLeftToRight;
-
-    return NSWritingDirectionRightToLeft;
-}
-
 - (UITextRange *)range
 {
     return nil;
@@ -161,6 +153,14 @@
 - (CGRect)rect
 {
     return _selectionGeometry.rect();
+}
+
+- (NSWritingDirection)writingDirection
+{
+    if (_selectionGeometry.direction() == WebCore::TextDirection::LTR)
+        return NSWritingDirectionLeftToRight;
+
+    return NSWritingDirectionRightToLeft;
 }
 
 - (BOOL)containsStart

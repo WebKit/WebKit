@@ -445,6 +445,7 @@ public:
 
     enum class ContentRelativeChildViewsSuppressionType : uint8_t { Remove, Restore, TemporarilyRemove };
     void suppressContentRelativeChildViews(ContentRelativeChildViewsSuppressionType);
+    void mainFrameDidCommitLoad();
 
 #if HAVE(REDESIGNED_TEXT_CURSOR)
     void updateCursorAccessoryPlacement();
@@ -1257,8 +1258,16 @@ private:
 
     // FIXME: Perhaps merge these types at some point?
 #if HAVE(APPKIT_GESTURES_SUPPORT)
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+    void selectionHandlesViewportWillChange(ContentRelativeChildViewsSuppressionType);
+    void selectionHandlesViewportChangeHysteresisFired(PAL::HysteresisState);
+#endif
+
     const RetainPtr<WKAppKitGestureController> m_appKitGestureController;
     const RetainPtr<WKTextSelectionController> m_textSelectionController;
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+    const std::unique_ptr<PAL::HysteresisActivity> m_selectionHandlesViewportChangeHysteresis;
+#endif
 #endif
 
 #if ENABLE(ADAPTIVE_DARK_MODE)

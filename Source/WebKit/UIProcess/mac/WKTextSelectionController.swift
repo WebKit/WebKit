@@ -49,6 +49,26 @@ extension WKTextSelectionController {
     @nonobjc
     private var rangeSelectionCount = 0
 
+    @nonobjc
+    private weak var textSelectionManager: NSTextSelectionManager? = nil
+
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    @nonobjc
+    private var handleGeometry: SelectionHandleGeometry? = nil
+
+    @nonobjc
+    private var lastSelectionChangeIdentifier: UInt64? = nil
+
+    @nonobjc
+    private var didReportHandleGeometryForCurrentSelection = false
+
+    @nonobjc
+    private var isViewportChanging = false
+
+    @nonobjc
+    private var isAwaitingFreshEditorState = false
+    #endif
+
     init(view: WKWebView) {
         self.view = view
         super.init()
@@ -64,6 +84,7 @@ extension WKTextSelectionController {
         let manager = NSTextSelectionManager()
         manager._webkitDelegate = self
         view.textSelectionManager = manager
+        textSelectionManager = manager
 
         for case let gestureRecognizer as NSPressGestureRecognizer in manager.gesturesForFailureRequirements {
             gestureRecognizer.buttonMask = 0
@@ -78,7 +99,93 @@ extension WKTextSelectionController {
         let editorState = page.editorState
         view.textSelectionManager?.textSelectionMode =
             editorState.isContentEditable || editorState.isContentRichlyEditable ? .editable : .selectable
+
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        guard isAppKitTouchTextSelectionUIEnabled else {
+            return
+        }
+
+        let previousHandleGeometry = handleGeometry
+        handleGeometry = SelectionHandleGeometry(editorState: editorState)
+
+        let selectionChanged = lastSelectionChangeIdentifier != editorState.selectionChangeIdentifier
+        lastSelectionChangeIdentifier = editorState.selectionChangeIdentifier
+
+        var handleGeometryChanged = previousHandleGeometry != handleGeometry
+        if isAwaitingFreshEditorState && editorState.hasVisualData() {
+            isAwaitingFreshEditorState = false
+            handleGeometryChanged = true
+        }
+
+        guard textSelectionManager != nil else {
+            return
+        }
+
+        if selectionChanged || (handleGeometry != nil && !didReportHandleGeometryForCurrentSelection) {
+            didReportHandleGeometryForCurrentSelection = handleGeometry != nil
+            Logger.viewGestures.log(
+                "[pageProxyID=\(page.logIdentifier())] Selection changed; has handle geometry: \(self.handleGeometry != nil)"
+            )
+            notifySelectionDidChange()
+        } else if handleGeometryChanged {
+            Logger.viewGestures.log(
+                "[pageProxyID=\(page.logIdentifier())] Selection geometry changed; has handle geometry: \(self.handleGeometry != nil)"
+            )
+            notifySelectionGeometryDidChange()
+        }
+        #endif
     }
+
+    func invalidate() {
+        textSelectionManager?._webkitDelegate = nil
+        textSelectionManager = nil
+    }
+
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    func viewportChangeDidBegin() {
+        guard isAppKitTouchTextSelectionUIEnabled else {
+            return
+        }
+
+        Logger.viewGestures.log(
+            "Viewport change began; hiding selection handles: \(self.handleGeometry != nil && !self.isSelectionGestureInProgress)"
+        )
+
+        isViewportChanging = true
+        isAwaitingFreshEditorState = false
+
+        guard handleGeometry != nil, !isSelectionGestureInProgress else {
+            return
+        }
+
+        notifySelectionGeometryDidChange()
+    }
+
+    func viewportChangeDidEnd() {
+        guard isViewportChanging else {
+            return
+        }
+
+        Logger.viewGestures.log("Viewport change ended")
+
+        isViewportChanging = false
+        requestFreshHandleGeometry()
+    }
+
+    func mainFrameDidCommitLoad() {
+        guard isAppKitTouchTextSelectionUIEnabled else {
+            return
+        }
+
+        Logger.viewGestures.log("Main frame committed a load; hiding selection handles until a fresh editor state arrives")
+
+        handleGeometry = nil
+        lastSelectionChangeIdentifier = nil
+        didReportHandleGeometryForCurrentSelection = false
+        notifySelectionDidChange()
+        requestFreshHandleGeometry()
+    }
+    #endif
 
     // Re-extends the selection toward the last drag point as the page autoscrolls. Invoked when the
     // page scrolls so the selection keeps growing into the newly revealed content, mirroring the iOS
@@ -119,6 +226,25 @@ extension WKTextSelectionController {
         let editorState = page.editorState
         return editorState.selectionType == .Caret && editorState.isContentEditable
     }
+
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    var selectionStartCaretRect: NSRect {
+        visibleHandleGeometry?.startCaretRect ?? .zero
+    }
+
+    var selectionEndCaretRect: NSRect {
+        visibleHandleGeometry?.endCaretRect ?? .zero
+    }
+
+    var selectionLineOrientation: Int {
+        // NSTextSelectionLineOrientationRight or NSTextSelectionLineOrientationNormal.
+        visibleHandleGeometry?.isVertical == true ? 1 : 0
+    }
+
+    var selectionHandlesVisibleRect: NSRect {
+        handleVisibleRect ?? .zero
+    }
+    #endif
 
     @objc(isTextSelectedAtPoint:)
     func isTextSelected(at point: NSPoint) -> Bool {
@@ -457,6 +583,75 @@ extension WKTextSelectionController {
 }
 
 extension WKTextSelectionController {
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    private var isAppKitTouchTextSelectionUIEnabled: Bool {
+        view?._protectedPage().get()?.preferences().appKitTouchTextSelectionUIEnabled() ?? false
+    }
+
+    private var isSelectionGestureInProgress: Bool {
+        currentRangeSelectionGranularity != nil
+    }
+
+    private var handleVisibleRect: NSRect? {
+        guard let view else {
+            return nil
+        }
+
+        let insets = view._obscuredContentInsets
+        let bounds = view.bounds
+        var visibleRect = NSRect(
+            x: bounds.minX + insets.left,
+            y: bounds.minY + insets.top,
+            width: max(0, bounds.width - insets.left - insets.right),
+            height: max(0, bounds.height - insets.top - insets.bottom)
+        )
+
+        if let clipRect = handleGeometry?.clipRect, !clipRect.isEmpty {
+            visibleRect = visibleRect.intersection(clipRect)
+        }
+
+        return visibleRect.isEmpty ? nil : visibleRect
+    }
+
+    private var visibleHandleGeometry: SelectionHandleGeometry? {
+        if (isViewportChanging || isAwaitingFreshEditorState) && !isSelectionGestureInProgress {
+            return nil
+        }
+
+        guard handleVisibleRect != nil else {
+            return nil
+        }
+
+        return handleGeometry
+    }
+
+    // FIXME: Call this directly once every supported AppKit has it.
+    private func notifySelectionDidChange() {
+        guard let textSelectionManager, textSelectionManager.responds(to: #selector(NSTextSelectionManager._selectionDidChange)) else {
+            return
+        }
+        textSelectionManager._selectionDidChange()
+    }
+
+    // FIXME: Call this directly once every supported AppKit has it.
+    private func notifySelectionGeometryDidChange() {
+        guard let textSelectionManager, textSelectionManager.responds(to: #selector(NSTextSelectionManager._selectionGeometryDidChange))
+        else {
+            return
+        }
+        textSelectionManager._selectionGeometryDidChange()
+    }
+
+    private func requestFreshHandleGeometry() {
+        guard let page = view?._protectedPage().get() else {
+            return
+        }
+
+        isAwaitingFreshEditorState = true
+        page.scheduleFullEditorStateUpdate()
+    }
+    #endif
+
     private func updateSelection(
         extendingTo point: NSPoint,
         with granularity: NSTextSelection.Granularity,
@@ -478,6 +673,43 @@ extension WKTextSelectionController {
         }
     }
 }
+
+#if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+private struct SelectionHandleGeometry: Equatable {
+    var startCaretRect: NSRect
+    var endCaretRect: NSRect
+    var isVertical: Bool
+    var clipRect: NSRect
+
+    init?(editorState: WebKit.EditorState) {
+        guard editorState.selectionType == .Range, let visualData = Optional(fromCxx: editorState.visualData) else {
+            return nil
+        }
+
+        let selectionRects = Array(visualData.selectionGeometries)
+            .map {
+                WKTextSelectionRect(selectionGeometry: $0, delegate: nil)
+            }
+
+        let startRect = selectionRects.first { $0.containsStart }
+        let endRect = selectionRects.last { $0.containsEnd }
+
+        startCaretRect = startRect.map { Self.caretRect(in: $0, atStart: true) } ?? CGRect(visualData.caretRectAtStart)
+        endCaretRect = endRect.map { Self.caretRect(in: $0, atStart: false) } ?? CGRect(visualData.caretRectAtEnd)
+        isVertical = startRect?.isVertical ?? false
+        clipRect = CGRect(visualData.selectionClipRect)
+    }
+
+    private static func caretRect(in selectionRect: WKTextSelectionRect, atStart: Bool) -> NSRect {
+        let rect = selectionRect.rect
+        let atMinimumEdge = atStart == (selectionRect.writingDirection != .rightToLeft)
+        if selectionRect.isVertical {
+            return NSRect(x: rect.minX, y: atMinimumEdge ? rect.minY : rect.maxY, width: rect.width, height: 0)
+        }
+        return NSRect(x: atMinimumEdge ? rect.minX : rect.maxX, y: rect.minY, width: 0, height: rect.height)
+    }
+}
+#endif
 
 extension WebCore.TextGranularity {
     fileprivate init(_ value: NSTextSelection.Granularity) {

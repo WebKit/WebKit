@@ -497,6 +497,15 @@ AppHighlightsEnabled:
   condition: ENABLE(APP_HIGHLIGHTS)
   defaultValue: false
 
+AppKitTouchTextSelectionUIEnabled:
+  type: bool
+  status: internal
+  humanReadableName: "Touch Text Selection UI"
+  humanReadableDescription: "Use AppKit's selection UI for text selected with direct touch"
+  condition: HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+  excludeFrom: [ WebKitLegacy, WebCore ]
+  defaultValue: false
+
 AppleMailPaginationQuirkEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged

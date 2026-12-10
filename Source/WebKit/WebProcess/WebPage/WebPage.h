@@ -2536,6 +2536,7 @@ private:
     void setEditable(bool);
 
     void didChangeSelectionOrOverflowScrollPosition();
+    void didChangeOrMoveSelection(WebCore::LocalFrame&);
 
     void increaseListLevel();
     void decreaseListLevel();
@@ -3288,6 +3289,7 @@ private:
     std::optional<WebCore::FloatSize> m_viewportSizeForCSSViewportUnits;
 
     bool m_userIsInteracting { false };
+    uint64_t m_selectionChangeIdentifier { 0 };
 #if PLATFORM(COCOA)
     enum class BidiSelectionFlippingState : uint8_t {
         NotFlipping,

@@ -2107,6 +2107,7 @@ EditorState WebPage::editorState(ShouldPerformLayout shouldPerformLayout) const
     // Always return an EditorState with a valid identifier or it will fail to decode and this process will be terminated.
     EditorState result;
     result.identifier = m_internals->lastEditorStateIdentifier.increment();
+    result.selectionChangeIdentifier = m_selectionChangeIdentifier;
 
     // Ref the frame because this function may perform layout, which may cause frame destruction.
     RefPtr frame = corePage()->focusController().focusedOrMainFrame();
@@ -8309,6 +8310,12 @@ void WebPage::didScrollSelection()
 }
 
 void WebPage::didChangeSelection(LocalFrame& frame)
+{
+    ++m_selectionChangeIdentifier;
+    didChangeOrMoveSelection(frame);
+}
+
+void WebPage::didChangeOrMoveSelection(LocalFrame& frame)
 {
     didChangeSelectionOrOverflowScrollPosition();
 

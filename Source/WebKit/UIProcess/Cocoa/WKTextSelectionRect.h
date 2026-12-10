@@ -56,6 +56,9 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 - (instancetype)initWithCGRect:(CGRect)rect;
 - (instancetype)initWithSelectionGeometry:(const WebCore::SelectionGeometry&)selectionGeometry delegate:(nullable id<WKTextSelectionRectDelegate>)delegate;
 
+@property (nonatomic, readonly) BOOL containsStart;
+@property (nonatomic, readonly) BOOL containsEnd;
+
 @end
 
 NS_HEADER_AUDIT_END(nullability, sendability)

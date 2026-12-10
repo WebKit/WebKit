@@ -86,6 +86,7 @@ struct EditorState {
     bool hasComposition { false };
     bool triggeredByAccessibilitySelectionChange { false };
     bool isInPlugin { false };
+    uint64_t selectionChangeIdentifier { 0 };
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection { true };
     bool inputMethodUsesCorrectKeyEventOrder { false };

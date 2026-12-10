@@ -43,10 +43,18 @@ NS_SWIFT_UI_ACTOR
 - (instancetype)initWithView:(WKWebView *)view;
 
 - (void)addTextSelectionManager;
+- (void)invalidate;
 
 - (void)selectionDidChange;
 
 - (void)reextendSelectionForAutoscrollIfNeeded;
+
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+- (void)viewportChangeDidBegin;
+- (void)viewportChangeDidEnd;
+
+- (void)mainFrameDidCommitLoad;
+#endif
 
 @end
 
@@ -54,6 +62,13 @@ NS_SWIFT_UI_ACTOR
 
 @property (nonatomic, readonly) NSRect insertionCursorRect;
 @property (nonatomic, readonly) BOOL selectionIsInsertionPoint;
+
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+@property (nonatomic, readonly) NSRect selectionStartCaretRect;
+@property (nonatomic, readonly) NSRect selectionEndCaretRect;
+@property (nonatomic, readonly) NSInteger selectionLineOrientation;
+@property (nonatomic, readonly) NSRect selectionHandlesVisibleRect;
+#endif
 
 - (BOOL)isTextSelectedAtPoint:(NSPoint)point;
 - (void)showContextMenuAtPoint:(NSPoint)point;

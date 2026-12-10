@@ -356,6 +356,7 @@ void PageClientImpl::didCommitLoadForMainFrame(const String&, bool)
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     impl->invalidateCachedPositionInformation();
 #endif
+    impl->mainFrameDidCommitLoad();
 #if ENABLE(WRITING_TOOLS)
     impl->hideTextAnimationView();
 #endif
