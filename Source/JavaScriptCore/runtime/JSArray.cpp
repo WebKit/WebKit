@@ -844,6 +844,15 @@ std::optional<bool> JSArray::fastIncludes(JSGlobalObject* globalObject, JSValue 
             return false;
         }
 
+        if (searchElement.isString()) {
+            JSString* searchString = asString(searchElement);
+            if (!searchString->isRope() && searchString->getValueImpl()->isAtom()) {
+                int32_t result = arrayIndexOfAtomString(globalObject, vm, data, length, searchString, index);
+                RETURN_IF_EXCEPTION(scope, { });
+                return result != -1;
+            }
+        }
+
         bool searchElementIsUndefined = searchElement.isUndefined();
         for (; index < length; ++index) {
             JSValue value = data[index].get();

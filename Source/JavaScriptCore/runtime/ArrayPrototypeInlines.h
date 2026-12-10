@@ -66,6 +66,30 @@ ALWAYS_INLINE bool arraySpeciesWatchpointIsValid(VM& vm, JSObject* thisObject)
     return thisObject->getDirectOffset(vm, Identifiers::constructorAtom()) == invalidOffset;
 }
 
+ALWAYS_INLINE int32_t arrayIndexOfAtomString(JSGlobalObject* globalObject, VM& vm, const WriteBarrier<Unknown>* data, uint32_t length, JSString* searchString, uint32_t index)
+{
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    ASSERT(!searchString->isRope() && searchString->getValueImpl()->isAtom());
+    RefPtr impl = searchString->getValueImpl();
+    for (; index < length; ++index) {
+        JSValue value = data[index].get();
+        if (!value || !value.isString())
+            continue;
+        JSString* string = asString(value);
+        if (string->isDefinitelyAtom()) {
+            if (string->getValueImpl() == impl)
+                return index;
+            continue;
+        }
+        bool isEqual = string == searchString || string->equal(globalObject, searchString);
+        RETURN_IF_EXCEPTION(scope, { });
+        if (isEqual)
+            return index;
+    }
+    return -1;
+}
+
 ALWAYS_INLINE bool arrayMissingIsConcatSpreadable(VM& vm, JSObject* thisObject)
 {
     JSGlobalObject* globalObject = thisObject->realmMayBeNull();
