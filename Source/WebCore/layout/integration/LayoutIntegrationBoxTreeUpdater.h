@@ -51,8 +51,6 @@ void remove(RenderObject& child);
 // The renderer is content of a formatting context whose root has a live LineLayout or GridLayout. Constant time, except
 // for content of inline boxes, which walks up to the block container.
 inline bool isInLiveFormattingContext(const RenderObject&);
-// The same, or the renderer is such a root.
-inline bool isLaidOutByIntegration(const RenderObject&);
 
 // The text content of the box and the flags derived from it.
 void updateContent(RenderText&);
@@ -85,11 +83,6 @@ inline bool isInLiveFormattingContext(const RenderObject& renderer)
             return false;
     }
     return parent->layoutBox().isInlineIntegrationRoot();
-}
-
-inline bool isLaidOutByIntegration(const RenderObject& renderer)
-{
-    return renderer.layoutBox().isIntegrationRoot() || isInLiveFormattingContext(renderer);
 }
 
 }
