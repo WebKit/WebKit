@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/inspector-test.js"></script>
+<script>
+function loadIFrame(name, url) {
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Resource.MIMEType.Revalidated304");
+
+    function awaitFinishedResource(resource) {
+        if (resource.finished)
+            return Promise.resolve();
+        return resource.awaitEvent(WI.Resource.Event.LoadingDidFinish);
+    }
+
+    async function loadIFrameAndGetMainResource(name, url) {
+        let frameAdded = new Promise((resolve) => {
+            function listener(event) {
+                let childFrame = event.data.childFrame;
+                if (childFrame.mainResource.url.endsWith(url)) {
+                    WI.Frame.removeEventListener(WI.Frame.Event.ChildFrameWasAdded, listener);
+                    resolve(childFrame);
+                }
+            }
+            WI.Frame.addEventListener(WI.Frame.Event.ChildFrameWasAdded, listener);
+        });
+
+        InspectorTest.evaluateInPage(`loadIFrame(${JSON.stringify(name)}, ${JSON.stringify(url)})`);
+        let frame = await frameAdded;
+        await awaitFinishedResource(frame.mainResource);
+        return frame.mainResource;
+    }
+
+    function addRevalidationTestCase({name, description, query}) {
+        suite.addTestCase({
+            name,
+            description,
+            async test() {
+                let token = String(Math.random()).slice(2);
+                let url = `resources/revalidated-iframe.py?token=${token}${query}`;
+
+                let firstResource = await loadIFrameAndGetMainResource("first", url);
+                InspectorTest.expectEqual(firstResource.statusCode, 200, "Initial load should return 200.");
+                InspectorTest.expectEqual(firstResource.mimeType, "text/html", "Initial load MIME type should be text/html.");
+
+                let revalidatedResource = await loadIFrameAndGetMainResource("second", url);
+                InspectorTest.expectEqual(revalidatedResource.statusCode, 304, "Revalidated load should return 304.");
+                InspectorTest.expectEqual(revalidatedResource.responseSource, WI.Resource.ResponseSource.MemoryCache, "Revalidated load should come from the memory cache.");
+                InspectorTest.expectEqual(revalidatedResource.type, WI.Resource.Type.Document, "Revalidated resource type should be Document.");
+                InspectorTest.expectEqual(revalidatedResource.mimeType, "text/html", "Revalidated resource MIME type should remain text/html.");
+                InspectorTest.expectEqual(revalidatedResource.syntheticMIMEType, "text/html", "Revalidated resource synthetic MIME type should be text/html.");
+                InspectorTest.expectEqual(CodeMirror.getMode({}, {name: revalidatedResource.syntheticMIMEType, globalVars: true}).name, "htmlmixed", "CodeMirror should select htmlmixed mode for syntax highlighting.");
+
+                let {content, error} = await revalidatedResource.requestContent();
+                InspectorTest.expectThat(!error, "requestContent() should succeed.");
+                InspectorTest.expectThat(typeof content === "string" && content.includes("revalidated-child-marker"), "Content should contain the iframe HTML.");
+            }
+        });
+    }
+
+    addRevalidationTestCase({
+        name: "Resource.MIMEType.Revalidated304.NoContentTypeHeader",
+        description: "A document revalidated with a 304 response that omits Content-Type should retain its cached text/html MIME type.",
+        query: "",
+    });
+
+    addRevalidationTestCase({
+        name: "Resource.MIMEType.Revalidated304.MismatchedContentTypeHeader",
+        description: "A document revalidated with a 304 response carrying a mismatched Content-Type should retain its cached text/html MIME type.",
+        query: "&bad-content-type=1",
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that documents revalidated with a 304 Not Modified response preserve their original MIME type in Web Inspector.</p>
+</body>
+</html>

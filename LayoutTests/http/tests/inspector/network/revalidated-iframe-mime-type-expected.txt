@@ -1,0 +1,28 @@
+Tests that documents revalidated with a 304 Not Modified response preserve their original MIME type in Web Inspector.
+
+
+== Running test suite: Resource.MIMEType.Revalidated304
+-- Running test case: Resource.MIMEType.Revalidated304.NoContentTypeHeader
+PASS: Initial load should return 200.
+PASS: Initial load MIME type should be text/html.
+PASS: Revalidated load should return 304.
+PASS: Revalidated load should come from the memory cache.
+PASS: Revalidated resource type should be Document.
+PASS: Revalidated resource MIME type should remain text/html.
+PASS: Revalidated resource synthetic MIME type should be text/html.
+PASS: CodeMirror should select htmlmixed mode for syntax highlighting.
+PASS: requestContent() should succeed.
+PASS: Content should contain the iframe HTML.
+
+-- Running test case: Resource.MIMEType.Revalidated304.MismatchedContentTypeHeader
+PASS: Initial load should return 200.
+PASS: Initial load MIME type should be text/html.
+PASS: Revalidated load should return 304.
+PASS: Revalidated load should come from the memory cache.
+PASS: Revalidated resource type should be Document.
+PASS: Revalidated resource MIME type should remain text/html.
+PASS: Revalidated resource synthetic MIME type should be text/html.
+PASS: CodeMirror should select htmlmixed mode for syntax highlighting.
+PASS: requestContent() should succeed.
+PASS: Content should contain the iframe HTML.
+

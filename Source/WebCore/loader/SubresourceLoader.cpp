@@ -477,8 +477,14 @@ void SubresourceLoader::didReceiveResponse(ResourceResponse&& response, Completi
     if (resource && resource->resourceToRevalidate()) {
         if (response.httpStatusCode() == httpStatus304NotModified) {
             // Existing resource is ok, just use it updating the expiration time.
+            RefPtr revalidatedResource = resource->resourceToRevalidate();
             ResourceResponse revalidationResponse = response;
             revalidationResponse.setSource(ResourceResponse::Source::MemoryCacheAfterValidation);
+            // A 304 response omits (or cannot change) the cached representation's Content-Type,
+            // and platform networking layers may sniff a bodyless 304 as text/plain. Carry the
+            // revalidated resource's MIME type so clients such as Web Inspector see the true type.
+            if (String revalidatedMIMEType = revalidatedResource->response().mimeType(); !revalidatedMIMEType.isEmpty())
+                revalidationResponse.setMimeType(WTF::move(revalidatedMIMEType));
             resource->setResponse(ResourceResponse { revalidationResponse });
             MemoryCache::singleton().revalidationSucceeded(*resource, resource->response());
             if (frame && frame->page())

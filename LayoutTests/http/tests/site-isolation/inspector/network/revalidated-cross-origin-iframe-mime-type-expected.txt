@@ -1,0 +1,35 @@
+Tests that reloading a page with a cross-origin iframe whose document revalidates with 304 Not Modified preserves its text/html MIME type under Site Isolation.
+
+
+
+== Running test suite: SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType
+-- Running test case: SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType.AfterReload
+PASS: Cross-origin frame should be attached before the reload.
+PASS: Cross-origin frame's main resource should finish loading before the reload.
+PASS: Cross-origin frame's MIME type should be text/html before the reload.
+Reloading...
+PASS: Main frame should commit the reload.
+PASS: Cross-origin frame should be attached after the reload.
+PASS: Cross-origin frame's main resource should finish loading after the reload.
+PASS: Cross-origin frame's reloaded response should be 304 Not Modified.
+PASS: Cross-origin frame's reloaded response should come from the memory cache.
+PASS: Cross-origin frame's resource type should be Document.
+PASS: Cross-origin frame's MIME type should remain text/html after 304 revalidation.
+PASS: Cross-origin frame's synthetic MIME type should be text/html.
+PASS: CodeMirror should select htmlmixed mode for syntax highlighting.
+PASS: requestContent() should succeed.
+PASS: Content should contain the iframe HTML.
+
+-- Running test case: SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType.MismatchedContentTypeHeader
+PASS: First cross-origin frame should be attached.
+PASS: First cross-origin frame should finish loading.
+PASS: First load should return 200.
+PASS: First load MIME type should be text/html.
+PASS: Second cross-origin frame should be attached.
+PASS: Second cross-origin frame should finish loading.
+PASS: Second load should return 304 Not Modified.
+PASS: Second load should come from the memory cache.
+PASS: Second load MIME type should remain text/html.
+PASS: Second load synthetic MIME type should be text/html.
+PASS: CodeMirror should select htmlmixed mode for syntax highlighting.
+

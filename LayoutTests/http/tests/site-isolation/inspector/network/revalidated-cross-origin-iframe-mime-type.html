@@ -1,0 +1,136 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/frame-load-rows-test-utilities.js"></script>
+<script>
+const crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+
+// Keep the cross-origin process alive across reload (as the WebProcess cache does in Safari)
+// so its MemoryCache holds the iframe document and revalidates it with a conditional request.
+function openPopupKeepingCrossOriginProcessAlive() {
+    let popup = window.open("about:blank", "revalidated-iframe-keep-alive-popup");
+    let iframe = popup.document.createElement("iframe");
+    iframe.onload = () => TestPage.dispatchEventToFrontend("PopupIFrameLoaded");
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/resource-tree-frame.html`;
+    popup.document.body.appendChild(iframe);
+}
+
+function closePopup() {
+    window.open("", "revalidated-iframe-keep-alive-popup")?.close();
+}
+
+function addCrossOriginIFrame(name, url) {
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType.AfterReload",
+        description: "A cross-origin iframe revalidated with a 304 Not Modified response after reload should keep its text/html MIME type.",
+        async test() {
+            try {
+                let crossOriginFrameBeforeReload = await awaitChildFrame((frame) => frame.name === "cross-origin-frame" && frame.mainResource.url.includes("revalidated-iframe.py"), awaitLaunchTimeout);
+                InspectorTest.expectThat(!!crossOriginFrameBeforeReload, "Cross-origin frame should be attached before the reload.");
+                if (!crossOriginFrameBeforeReload)
+                    return;
+
+                InspectorTest.expectEqual(await awaitResourceSettled(crossOriginFrameBeforeReload.mainResource), "finished", "Cross-origin frame's main resource should finish loading before the reload.");
+                InspectorTest.expectEqual(crossOriginFrameBeforeReload.mainResource.mimeType, "text/html", "Cross-origin frame's MIME type should be text/html before the reload.");
+
+                let popupLoaded = InspectorTest.awaitEvent("PopupIFrameLoaded");
+                InspectorTest.evaluateInPage("openPopupKeepingCrossOriginProcessAlive()");
+                await popupLoaded;
+
+                let framesBeforeReload = new Set(WI.networkManager.frames);
+                let mainLoaderBeforeReload = WI.networkManager.mainFrame.loaderIdentifier;
+
+                InspectorTest.log("Reloading...");
+                let pageDidLoad = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+                await InspectorTest.reloadPage();
+                await pageDidLoad;
+
+                let mainFrameCommitted = await pollUntil(() => WI.networkManager.mainFrame?.loaderIdentifier !== mainLoaderBeforeReload);
+                InspectorTest.expectThat(!!mainFrameCommitted, "Main frame should commit the reload.");
+                if (!mainFrameCommitted)
+                    return;
+
+                let crossOriginFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.name === "cross-origin-frame" && frame.mainResource.url.includes("revalidated-iframe.py"), awaitLaunchTimeout);
+                InspectorTest.expectThat(!!crossOriginFrame, "Cross-origin frame should be attached after the reload.");
+                if (!crossOriginFrame)
+                    return;
+
+                let resource = crossOriginFrame.mainResource;
+                InspectorTest.expectEqual(await awaitResourceSettled(resource), "finished", "Cross-origin frame's main resource should finish loading after the reload.");
+                InspectorTest.expectEqual(resource.statusCode, 304, "Cross-origin frame's reloaded response should be 304 Not Modified.");
+                InspectorTest.expectEqual(resource.responseSource, WI.Resource.ResponseSource.MemoryCache, "Cross-origin frame's reloaded response should come from the memory cache.");
+                InspectorTest.expectEqual(resource.type, WI.Resource.Type.Document, "Cross-origin frame's resource type should be Document.");
+                InspectorTest.expectEqual(resource.mimeType, "text/html", "Cross-origin frame's MIME type should remain text/html after 304 revalidation.");
+                InspectorTest.expectEqual(resource.syntheticMIMEType, "text/html", "Cross-origin frame's synthetic MIME type should be text/html.");
+                InspectorTest.expectEqual(CodeMirror.getMode({}, {name: resource.syntheticMIMEType, globalVars: true}).name, "htmlmixed", "CodeMirror should select htmlmixed mode for syntax highlighting.");
+
+                let {content, error} = await resource.requestContent();
+                InspectorTest.expectThat(!error, "requestContent() should succeed.");
+                InspectorTest.expectThat(typeof content === "string" && content.includes("revalidated-child-marker"), "Content should contain the iframe HTML.");
+            } finally {
+                InspectorTest.evaluateInPage("closePopup()");
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.RevalidatedCrossOriginIFrameMIMEType.MismatchedContentTypeHeader",
+        description: "A cross-origin iframe revalidated with a 304 response carrying a mismatched Content-Type should keep its cached text/html MIME type.",
+        async test() {
+            let mainHost = WI.networkManager.mainFrame.urlComponents.host;
+            let remoteHost = mainHost === "localhost" ? "127.0.0.1" : "localhost";
+            let token = String(Math.random()).slice(2);
+            let url = `http://${remoteHost}:8000/inspector/network/resources/revalidated-iframe.py?token=${token}&bad-content-type=1`;
+
+            InspectorTest.evaluateInPage(`addCrossOriginIFrame("first-bad-ct", ${JSON.stringify(url)})`);
+            let firstFrame = await awaitChildFrame((frame) => frame.name === "first-bad-ct" && frame.mainResource.url === url, awaitLaunchTimeout);
+            InspectorTest.expectThat(!!firstFrame, "First cross-origin frame should be attached.");
+            if (!firstFrame)
+                return;
+
+            InspectorTest.expectEqual(await awaitResourceSettled(firstFrame.mainResource), "finished", "First cross-origin frame should finish loading.");
+            InspectorTest.expectEqual(firstFrame.mainResource.statusCode, 200, "First load should return 200.");
+            InspectorTest.expectEqual(firstFrame.mainResource.mimeType, "text/html", "First load MIME type should be text/html.");
+
+            InspectorTest.evaluateInPage(`addCrossOriginIFrame("second-bad-ct", ${JSON.stringify(url)})`);
+            let secondFrame = await awaitChildFrame((frame) => frame.name === "second-bad-ct" && frame.mainResource.url === url, awaitLaunchTimeout);
+            InspectorTest.expectThat(!!secondFrame, "Second cross-origin frame should be attached.");
+            if (!secondFrame)
+                return;
+
+            let resource = secondFrame.mainResource;
+            InspectorTest.expectEqual(await awaitResourceSettled(resource), "finished", "Second cross-origin frame should finish loading.");
+            InspectorTest.expectEqual(resource.statusCode, 304, "Second load should return 304 Not Modified.");
+            InspectorTest.expectEqual(resource.responseSource, WI.Resource.ResponseSource.MemoryCache, "Second load should come from the memory cache.");
+            InspectorTest.expectEqual(resource.mimeType, "text/html", "Second load MIME type should remain text/html.");
+            InspectorTest.expectEqual(resource.syntheticMIMEType, "text/html", "Second load synthetic MIME type should be text/html.");
+            InspectorTest.expectEqual(CodeMirror.getMode({}, {name: resource.syntheticMIMEType, globalVars: true}).name, "htmlmixed", "CodeMirror should select htmlmixed mode for syntax highlighting.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Tests that reloading a page with a cross-origin iframe whose document revalidates with 304 Not Modified preserves its text/html MIME type under Site Isolation.</p>
+<iframe id="cross-origin-frame" name="cross-origin-frame"></iframe>
+<script>
+{
+    let token = sessionStorage.getItem("revalidated-cross-origin-iframe-token");
+    if (!token) {
+        token = String(Math.random()).slice(2);
+        sessionStorage.setItem("revalidated-cross-origin-iframe-token", token);
+    }
+    document.getElementById("cross-origin-frame").src = `http://${crossOriginHost}:8000/inspector/network/resources/revalidated-iframe.py?token=${token}`;
+}
+</script>
+</body>
