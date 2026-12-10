@@ -2588,6 +2588,7 @@ private:
 
     void didRemoveBackForwardItem(WebCore::BackForwardFrameItemIdentifier);
     void invalidateBackForwardListCache();
+    void didRemoveForwardItemsFromBackForwardList(const Vector<WebCore::BackForwardItemIdentifier>&);
     void setCurrentHistoryItemForReattach(Ref<FrameState>&&);
 
     void requestFontAttributesAtSelectionStart(CompletionHandler<void(const WebCore::FontAttributes&)>&&);

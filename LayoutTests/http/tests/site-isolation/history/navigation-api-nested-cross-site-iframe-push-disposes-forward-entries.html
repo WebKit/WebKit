@@ -1,0 +1,56 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=false ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function waitForMessage(expected)
+{
+    return new Promise((resolve) => {
+        addEventListener("message", function listener(event) {
+            if (event.data !== expected)
+                return;
+            removeEventListener("message", listener);
+            resolve();
+        });
+    });
+}
+
+promise_test(async (t) => {
+    // Add the iframes only after the load event, so that they can't hold the document's load event back.
+    if (document.readyState !== "complete")
+        await new Promise((resolve) => addEventListener("load", resolve));
+
+    // Build the entries [entry0, entry1, entry2], then go back so that entry2 is a forward entry.
+    history.pushState(null, "", "?entry1");
+    history.pushState(null, "", "?entry2");
+    await navigation.back().finished;
+
+    assert_equals(navigation.entries().length, 3, "precondition: entries before the grandchild push");
+    assert_true(navigation.canGoForward, "precondition: canGoForward before the grandchild push");
+
+    const forwardEntry = navigation.entries()[2];
+    const forwardEntryDisposed = new Promise((resolve) => {
+        forwardEntry.addEventListener("dispose", () => resolve(true), { once: true });
+    });
+
+    // Add a cross-site iframe, which has a cross-site iframe of its own. The three frames live in three different processes.
+    const iframe = document.createElement("iframe");
+    const ready = waitForMessage("ready");
+    iframe.src = "http://localhost:8000/site-isolation/history/resources/relay-to-cross-site-child.html";
+    document.body.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+    await ready;
+
+    // A push in the grandchild removes every forward entry of the session history.
+    const pushed = waitForMessage("pushed");
+    iframe.contentWindow.postMessage("push-state", "*");
+    await pushed;
+
+    // Session history is updated asynchronously, so wait for the dispose event instead of checking immediately.
+    const timedOut = new Promise((resolve) => t.step_timeout(() => resolve(false), 1000));
+    assert_true(await Promise.race([forwardEntryDisposed, timedOut]), "the forward entry should receive a dispose event");
+    assert_false(navigation.canGoForward, "canGoForward after the grandchild push");
+    assert_equals(navigation.entries().length, 2, "entries after the grandchild push");
+}, "A push navigation in a cross-site grandchild iframe disposes of the main frame's forward Navigation API entries");
+</script>

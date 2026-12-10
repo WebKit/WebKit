@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<script>
+// Pushes a same-document history entry when the parent asks for it, then reports back.
+addEventListener("message", (event) => {
+    if (event.data !== "push-state")
+        return;
+    history.pushState(null, "", "?iframe-push");
+    parent.postMessage("pushed", "*");
+});
+
+parent.postMessage("ready", "*");
+</script>

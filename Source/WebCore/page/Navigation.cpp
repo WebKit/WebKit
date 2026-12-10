@@ -785,6 +785,29 @@ void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIden
     }
 }
 
+void Navigation::disposeOfForwardEntriesForRemovedItems(const Vector<BackForwardItemIdentifier>& removedItemIDs)
+{
+    if (!m_currentEntryIndex || removedItemIDs.isEmpty())
+        return;
+
+    Vector<Ref<NavigationHistoryEntry>> keptEntries;
+    Vector<Ref<NavigationHistoryEntry>> disposedEntries;
+    for (size_t i = 0; i < m_entries.size(); i++) {
+        if (i > *m_currentEntryIndex && removedItemIDs.contains(m_entries[i]->associatedHistoryItem().itemID()))
+            disposedEntries.append(borrow(m_entries)[i]);
+        else
+            keptEntries.append(borrow(m_entries)[i]);
+    }
+
+    if (disposedEntries.isEmpty())
+        return;
+
+    m_entries = WTF::move(keptEntries);
+
+    for (auto& disposedEntry : borrow(disposedEntries))
+        disposedEntry->dispatchDisposeEvent();
+}
+
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#update-the-navigation-api-entries-for-a-same-document-navigation
 void Navigation::updateForNavigation(Ref<HistoryItem>&& item, NavigationNavigationType navigationType, ShouldCopyStateObjectFromCurrentEntry shouldCopyStateObjectFromCurrentEntry, ShouldNotifyCommitted shouldNotifyCommitted)
 {

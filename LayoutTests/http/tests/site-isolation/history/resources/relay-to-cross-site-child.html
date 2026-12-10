@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<body>
+<script>
+// Relays messages between the parent and a cross-site child frame, so that the top frame can talk to its grandchild.
+const child = document.createElement("iframe");
+child.src = "https://localhost:8443/site-isolation/history/resources/push-state-on-message.html";
+
+addEventListener("message", (event) => {
+    if (event.source === parent)
+        child.contentWindow.postMessage(event.data, "*");
+    else
+        parent.postMessage(event.data, "*");
+});
+
+document.body.appendChild(child);
+</script>

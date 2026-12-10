@@ -3476,6 +3476,13 @@ void WebPageProxy::didChangeBackForwardList(WebBackForwardListItem* added, Vecto
 {
     RefPtr protectedPageClient { pageClient() };
 
+    Vector<BackForwardItemIdentifier> removedItemIDs;
+    if (added) {
+        removedItemIDs = WTF::map(removed, [](auto& item) {
+            return item->identifier();
+        });
+    }
+
     if (!m_navigationClient->didChangeBackForwardList(*this, added, removed) && m_loaderClient)
         m_loaderClient->didChangeBackForwardList(*this, added, WTF::move(removed));
 
@@ -3484,6 +3491,12 @@ void WebPageProxy::didChangeBackForwardList(WebBackForwardListItem* added, Vecto
     forEachWebContentProcess([](auto& process, auto pageID) {
         process.send(Messages::WebPage::InvalidateBackForwardListCache(), pageID);
     });
+
+    if (!removedItemIDs.isEmpty()) {
+        forEachWebContentProcess([&](auto& process, auto pageID) {
+            process.send(Messages::WebPage::DidRemoveForwardItemsFromBackForwardList(removedItemIDs), pageID);
+        });
+    }
 
     updateCanGoBackAndForward();
 }

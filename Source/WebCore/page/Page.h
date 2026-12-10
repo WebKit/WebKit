@@ -24,6 +24,7 @@
 #include <WebCore/ActivityState.h>
 #include <WebCore/AnimationFrameRate.h>
 #include <WebCore/BackForwardFrameItemIdentifier.h>
+#include <WebCore/BackForwardItemIdentifier.h>
 #include <WebCore/BoxExtents.h>
 #include <WebCore/Color.h>
 #include <WebCore/DocumentEnums.h>
@@ -1269,6 +1270,8 @@ public:
     void forEachWindowEventLoop(NOESCAPE const Function<void(WindowEventLoop&)>&);
 
     void forEachRootFrameView(NOESCAPE const Function<void(LocalFrameView&)>&);
+
+    WEBCORE_EXPORT void disposeOfNavigationEntriesForRemovedItems(const Vector<BackForwardItemIdentifier>&);
 
     bool shouldDisableCorsForRequestTo(const URL&) const;
     bool shouldAssumeSameSiteForRequestTo(const URL& url) const { return shouldDisableCorsForRequestTo(url); }
