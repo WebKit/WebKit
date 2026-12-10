@@ -61,10 +61,6 @@ uint64_t InsertIntoMapWithUniqueId(uint64_t &idCounter, TMap<T, uint64_t> &map, 
     return iterator->second;
 }
 
-bool NeedsEqualHelper(const TType &type)
-{
-    return !type.isArray() && (type.getStruct() || type.isMatrix());
-}
 
 const char *GetBuiltInFunctionName(TOperator op)
 {
@@ -97,6 +93,11 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
     }
 }
 }  // namespace
+
+bool NeedsEqualFunction(const TType &type)
+{
+    return type.isArray() || type.getStruct() || type.isMatrix();
+}
 
 WGSLWrapperFunction WGSLProgramPrelude::preIncrement(const TType &incrementedType,
                                                      WgslPointerAddressSpace addressSpace)
@@ -208,7 +209,7 @@ WGSLWrapperFunction WGSLProgramPrelude::matrixDivide(const TType &matrixType)
 
 WGSLProgramPrelude::FuncId WGSLProgramPrelude::registerEqual(const TType &type)
 {
-    ASSERT(NeedsEqualHelper(type));
+    ASSERT(NeedsEqualFunction(type));
 
     if (auto iterator = mEqualTypes.find(type); iterator != mEqualTypes.end())
     {
@@ -217,11 +218,20 @@ WGSLProgramPrelude::FuncId WGSLProgramPrelude::registerEqual(const TType &type)
     const FuncId id = mUniqueFuncId++;
     mEqualTypes.emplace(type, id);
 
-    if (const TStructure *structure = type.getStruct())
+    if (type.isArray())
+    {
+        TType elementType = type;
+        elementType.toArrayElementType();
+        if (NeedsEqualFunction(elementType))
+        {
+            registerEqual(elementType);
+        }
+    }
+    else if (const TStructure *structure = type.getStruct())
     {
         for (const TField *field : structure->fields())
         {
-            if (NeedsEqualHelper(*field->type()))
+            if (NeedsEqualFunction(*field->type()))
             {
                 registerEqual(*field->type());
             }
@@ -383,7 +393,7 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
     }
 
     auto writeEqual = [&](const TType &type, const TString &lhs, const TString &rhs) {
-        if (NeedsEqualHelper(type))
+        if (NeedsEqualFunction(type))
         {
             sink << ConcatId("equal", mEqualTypes.at(type)) << "(" << lhs << ", " << rhs << ")";
         }
@@ -404,13 +414,26 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
 
         sink << "fn " << ConcatId("equal", elem.second) << "(a : " << typeStr.str()
              << ", b : " << typeStr.str() << ") -> bool {\n";
-        if (const TStructure *structure = type.getStruct())
+        if (type.isArray())
+        {
+            // Arrays are equal if all of their elements are (GLSL ES 3.00 section 5.7).
+            TType elementType = type;
+            elementType.toArrayElementType();
+            sink << "  for (var i = 0u; i < " << type.getOutermostArraySize() << "u; i++) {\n";
+            sink << "    if (!(";
+            writeEqual(elementType, TString("a[i]"), TString("b[i]"));
+            sink << ")) {\n";
+            sink << "      return false;\n";
+            sink << "    }\n";
+            sink << "  }\n";
+            sink << "  return true;\n";
+        }
+        else if (const TStructure *structure = type.getStruct())
         {
             sink << "  return ";
             bool isFirstField = true;
             for (const TField *field : structure->fields())
             {
-                ASSERT(!field->type()->isArray());
                 TStringStream fieldName;
                 WriteNameOf(fieldName, field->symbolType(), field->name(), kUserVariableNamePrefix);
 

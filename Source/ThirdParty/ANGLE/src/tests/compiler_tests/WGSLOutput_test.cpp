@@ -1208,6 +1208,56 @@ fn ANGLE_mod_2(x : vec3<f32>, y : vec3<f32>) -> vec3<f32> {
     EXPECT_TRUE(notFoundInCode(" % ")) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that == and != of arrays, and of structs that contain arrays, are functions of the prelude
+// that compare all of the elements, and that != of vectors is true if any of the components
+// differ.
+TEST_F(WGSLOutputTest, ArrayEquality)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform vec2 u;
+
+        struct S
+        {
+            vec2 v[2];
+        };
+
+        out vec4 color;
+
+        void main()
+        {
+            vec2 a[2] = vec2[2](u, u);
+            S s = S(a);
+            bool b = a == vec2[2](u, vec2(1.0));
+            bool c = s != S(a);
+            bool d = u != vec2(1.0);
+            color = vec4(b, c, d, 1.0);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_equal_0(a : array<vec2<f32>, 2>, b : array<vec2<f32>, 2>) -> bool {
+  for (var i = 0u; i < 2u; i++) {
+    if (!(all(a[i] == b[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+fn ANGLE_equal_1(a : _uS_0, b : _uS_0) -> bool {
+  return ANGLE_equal_0(a._uv, b._uv);
+}
+)";
+    const std::string &mainString =
+        R"(  var _ub : bool = (ANGLE_equal_0(_ua, array<vec2<f32>, 2>((ANGLE_defaultUniformBlock)._uu, vec2<f32>(1.0f, 1.0f))));
+  var _uc : bool = (!ANGLE_equal_1(_us, _uS_0(_ua)));
+  var _ud : bool = (any(((ANGLE_defaultUniformBlock)._uu) != (vec2<f32>(1.0f, 1.0f))));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =

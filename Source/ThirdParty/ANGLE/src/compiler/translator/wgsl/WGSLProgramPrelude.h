@@ -21,6 +21,10 @@ struct WGSLWrapperFunction
     ImmutableString suffix;
 };
 
+// WGSL has == and != only for scalars and vectors, so the values of the other types are compared
+// with functions of the prelude.
+bool NeedsEqualFunction(const TType &type);
+
 class WGSLProgramPrelude
 {
   public:

@@ -717,49 +717,30 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpNotEqualComponentWise:
             return {"!="};
 
-        // TODO(anglebug.com/42267100): arrays and structs containing arrays are not compared yet.
-        // Comparing vectors results in a component-wise comparison returning a boolean
-        // vector, which is different from GLSL (which use equal(vec, vec) for component-wise
-        // comparison)
+        // GLSL == and != compare whole values (GLSL ES 3.00 section 5.7), but the == and != of WGSL
+        // compare vectors component-wise, returning a boolean vector, and WGSL has no == and != for
+        // structs, arrays and matrices, which are compared with functions of the prelude.
         case TOperator::EOpEqual:
-            if (argType0->isVector() && argType1->isVector())
+            if (NeedsEqualFunction(*argType0))
+            {
+                return OperatorInfo{nullptr, mPrelude->equal(*argType0)};
+            }
+            if (argType0->isVector())
             {
                 return {"==", WGSLWrapperFunction{ImmutableString("all("), ImmutableString(")")}};
             }
-
-            if ((argType0->getStruct() && argType1->getStruct()) ||
-                (argType0->isArray() && argType1->isArray()) ||
-                (argType0->isMatrix() && argType1->isMatrix()))
-
-            {
-                if (argType0->isArray() || argType0->isStructureContainingArrays())
-                {
-                    UNIMPLEMENTED();
-                    return {"TODO_operator"};
-                }
-                return OperatorInfo{nullptr, mPrelude->equal(*argType0)};
-            }
-
             return {"=="};
 
         case TOperator::EOpNotEqual:
-            if ((argType0->isVector() && argType1->isVector()))
+            if (NeedsEqualFunction(*argType0))
             {
-                return {"!=", WGSLWrapperFunction{ImmutableString("all("), ImmutableString(")")}};
-            }
-
-            if ((argType0->getStruct() && argType1->getStruct()) ||
-                (argType0->isArray() && argType1->isArray()) ||
-                (argType0->isMatrix() && argType1->isMatrix()))
-            {
-                if (argType0->isArray() || argType0->isStructureContainingArrays())
-                {
-                    UNIMPLEMENTED();
-                    return {"TODO_operator"};
-                }
                 return OperatorInfo{nullptr, mPrelude->notEqual(*argType0)};
             }
-
+            // Vectors differ if any of their components do.
+            if (argType0->isVector())
+            {
+                return {"!=", WGSLWrapperFunction{ImmutableString("any("), ImmutableString(")")}};
+            }
             return {"!="};
 
         case TOperator::EOpKill:

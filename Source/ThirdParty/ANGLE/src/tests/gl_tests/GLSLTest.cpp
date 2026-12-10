@@ -30268,6 +30268,110 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+
+// Test that == and != of vectors compare the whole vectors: the vectors differ if any of their
+// components do.
+TEST_P(GLSLBuiltInTest, VectorEquality)
+{
+    testStatements(R"(
+    vec2 f2 = vec2(1.0, 2.0) * one;
+    vec3 f3 = vec3(1.0, 2.0, 3.0) * one;
+    vec4 f4 = vec4(1.0, 2.0, 3.0, 4.0) * one;
+    ivec2 i2 = ivec2(1, 2) * ione;
+    ivec3 i3 = ivec3(1, 2, 3) * ione;
+    ivec4 i4 = ivec4(1, 2, 3, 4) * ione;
+    bvec2 b2 = bvec2(ione == 1, ione == 2);
+    bvec3 b3 = bvec3(ione == 1, ione == 2, ione == 1);
+    bvec4 b4 = bvec4(ione == 1, ione == 2, ione == 1, ione == 2);
+    ok = ok && f2 == vec2(1.0, 2.0) && f2 != vec2(1.0, 0.0) && !(f2 != vec2(1.0, 2.0));
+    ok = ok && f3 == vec3(1.0, 2.0, 3.0) && f3 != vec3(1.0, 2.0, 0.0) && !(f3 == vec3(0.0));
+    ok = ok && f4 == vec4(1.0, 2.0, 3.0, 4.0) && f4 != vec4(0.0, 2.0, 3.0, 4.0);
+    ok = ok && i2 == ivec2(1, 2) && i2 != ivec2(1, 0) && !(i2 != ivec2(1, 2));
+    ok = ok && i3 == ivec3(1, 2, 3) && i3 != ivec3(1, 2, 0) && !(i3 == ivec3(0));
+    ok = ok && i4 == ivec4(1, 2, 3, 4) && i4 != ivec4(0, 2, 3, 4);
+    ok = ok && b2 == bvec2(true, false) && b2 != bvec2(true, true) && !(b2 != bvec2(true, false));
+    ok = ok && b3 == bvec3(true, false, true) && b3 != bvec3(true, false, false);
+    ok = ok && b4 == bvec4(true, false, true, false) && b4 != bvec4(false, false, true, false);)");
+}
+
+
+// Test that == and != of uvecs compare the whole vectors.
+TEST_P(GLSLBuiltInTest_ES3, UnsignedVectorEquality)
+{
+    testESSL3Statements(R"(
+    uvec2 u2 = uvec2(1u, 2u) * uone;
+    uvec3 u3 = uvec3(1u, 2u, 3u) * uone;
+    uvec4 u4 = uvec4(1u, 2u, 3u, 4u) * uone;
+    ok = ok && u2 == uvec2(1u, 2u) && u2 != uvec2(1u, 0u) && !(u2 != uvec2(1u, 2u));
+    ok = ok && u3 == uvec3(1u, 2u, 3u) && u3 != uvec3(1u, 2u, 0u) && !(u3 == uvec3(0u));
+    ok = ok && u4 == uvec4(1u, 2u, 3u, 4u) && u4 != uvec4(0u, 2u, 3u, 4u);)");
+}
+
+// Test that == and != of arrays compare all of their elements, for arrays of all the types of
+// elements (GLSL ES 3.00 section 5.7).
+TEST_P(GLSLBuiltInTest_ES3, ArrayEquality)
+{
+    testESSL3Statements(R"(
+    float f[3] = float[3](1.0, 2.0, 3.0 * one);
+    vec2 f2[2] = vec2[2](vec2(1.0), vec2(2.0 * one));
+    vec3 f3[2] = vec3[2](vec3(1.0), vec3(2.0 * one));
+    vec4 f4[2] = vec4[2](vec4(1.0), vec4(2.0 * one));
+    int i[2] = int[2](1, 2 * ione);
+    ivec4 i4[2] = ivec4[2](ivec4(1), ivec4(2 * ione));
+    uint u[2] = uint[2](1u, 2u * uone);
+    uvec3 u3[2] = uvec3[2](uvec3(1u), uvec3(2u * uone));
+    bool b[2] = bool[2](true, ione == 2);
+    bvec2 b2[2] = bvec2[2](bvec2(true), bvec2(ione == 1, false));
+    mat2 m2[2] = mat2[2](mat2(1.0), mat2(2.0 * one));
+    mat3x2 m32[2] = mat3x2[2](mat3x2(1.0), mat3x2(2.0 * one));
+    ok = ok && f == float[3](1.0, 2.0, 3.0) && f != float[3](1.0, 2.0, 0.0);
+    ok = ok && !(f != float[3](1.0, 2.0, 3.0)) && !(f == float[3](0.0, 2.0, 3.0));
+    ok = ok && f2 == vec2[2](vec2(1.0), vec2(2.0)) && f2 != vec2[2](vec2(1.0), vec2(2.0, 0.0));
+    ok = ok && f3 == vec3[2](vec3(1.0), vec3(2.0)) && f3 != vec3[2](vec3(0.0), vec3(2.0));
+    ok = ok && f4 == vec4[2](vec4(1.0), vec4(2.0)) && f4 != vec4[2](vec4(1.0), vec4(0.0));
+    ok = ok && i == int[2](1, 2) && i != int[2](1, 0);
+    ok = ok && i4 == ivec4[2](ivec4(1), ivec4(2)) && i4 != ivec4[2](ivec4(1), ivec4(2, 2, 2, 0));
+    ok = ok && u == uint[2](1u, 2u) && u != uint[2](0u, 2u);
+    ok = ok && u3 == uvec3[2](uvec3(1u), uvec3(2u)) && u3 != uvec3[2](uvec3(1u), uvec3(0u));
+    ok = ok && b == bool[2](true, false) && b != bool[2](true, true);
+    ok = ok && b2 == bvec2[2](bvec2(true), bvec2(true, false));
+    ok = ok && b2 != bvec2[2](bvec2(true), bvec2(true, true));
+    ok = ok && m2 == mat2[2](mat2(1.0), mat2(2.0)) && m2 != mat2[2](mat2(1.0), mat2(0.0));
+    ok = ok && m32 == mat3x2[2](mat3x2(1.0), mat3x2(2.0));
+    ok = ok && m32 != mat3x2[2](mat3x2(1.0), mat3x2(2.0, 0.0, 0.0, 2.0, 0.0, 1.0));)");
+}
+
+// Test that == and != of arrays of structs and of structs that contain arrays compare all of the
+// elements and fields.
+TEST_P(GLSLBuiltInTest_ES3, StructAndArrayEquality)
+{
+    testESSL3Statements(R"(
+    S s = S(1.0 * one, int[2](1, 2), vec2[2](vec2(1.0), vec2(2.0)));
+    S t = s;
+    ok = ok && s == t && !(s != t);
+    t.i[1] = 0;
+    ok = ok && s != t && !(s == t);
+    t = s;
+    t.v[0].y = 0.0;
+    ok = ok && s != t;
+    S a[2] = S[2](s, s);
+    ok = ok && a == S[2](s, s) && !(a != S[2](s, s));
+    ok = ok && a != S[2](s, t) && !(a == S[2](t, s));
+    T n = T(a, 3u * uone);
+    ok = ok && n == T(S[2](s, s), 3u) && n != T(S[2](s, s), 0u) && n != T(S[2](t, s), 3u);)",
+                        R"(
+struct S
+{
+    float f;
+    int i[2];
+    vec2 v[2];
+};
+struct T
+{
+    S s[2];
+    uint u;
+};)");
+}
 }  // anonymous namespace
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND_ES32(
