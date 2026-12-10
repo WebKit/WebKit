@@ -257,9 +257,8 @@ void StructureAlignedMemoryAllocator::initializeStructureAddressSpace()
 
 size_t StructureMemoryManager::computePreferredStructureHeapReservationSize()
 {
-    static size_t cachedSize;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [] {
+    static size_t cachedSize = [] {
+        size_t cachedSize { 0 };
         size_t baseSize { 0 };
 #if PLATFORM(PLAYSTATION) || OS(QNX)
         baseSize = 128 * MB;
@@ -296,7 +295,8 @@ size_t StructureMemoryManager::computePreferredStructureHeapReservationSize()
 #if CPU(ADDRESS64)
         RELEASE_ASSERT(cachedSize - 1 <= StructureID::structureIDMask, "StructureID relies on only the lower 32 bits of Structure addresses varying");
 #endif
-    });
+        return cachedSize;
+    }();
     return cachedSize;
 }
 

@@ -352,11 +352,7 @@ private:
 
 WorkQueue& VMTraps::queue()
 {
-    static LazyNeverDestroyed<Ref<WorkQueue>> workQueue;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
-        workQueue.construct(WorkQueue::create("JSC VMTraps Signal Sender"_s));
-    });
+    static NeverDestroyed<Ref<WorkQueue>> workQueue(WorkQueue::create("JSC VMTraps Signal Sender"_s));
     return workQueue.get();
 }
 

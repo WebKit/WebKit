@@ -1693,12 +1693,7 @@ private:
 
 inline FunctionAllowlist& ensureGlobalDumpAllowlist()
 {
-    static LazyNeverDestroyed<FunctionAllowlist> dumpGraphAllowlist;
-    static std::once_flag initializeAllowlistFlag;
-    std::call_once(initializeAllowlistFlag, [] {
-        const char8_t* allowlistFile = Options::dumpGraphAllowlist();
-        dumpGraphAllowlist.construct(allowlistFile);
-    });
+    static NeverDestroyed<FunctionAllowlist> dumpGraphAllowlist(Options::dumpGraphAllowlist());
     return dumpGraphAllowlist;
 }
 

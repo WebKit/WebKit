@@ -441,21 +441,19 @@ static void addScriptlessLocaleIfNeeded(LocaleSet& availableLocales, StringView 
 
 const LocaleSet& intlAvailableLocales()
 {
-    static LazyNeverDestroyed<LocaleSet> availableLocales;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        availableLocales.construct();
-        ASSERT(availableLocales->isEmpty());
+    static NeverDestroyed<LocaleSet> availableLocales = [] {
+        LocaleSet locales;
         constexpr bool isImmortal = true;
         int32_t count = uloc_countAvailable();
         for (int32_t i = 0; i < count; ++i) {
             String locale = languageTagForLocaleID(uloc_getAvailable(i), isImmortal);
             if (locale.isEmpty())
                 continue;
-            availableLocales->add(locale);
-            addScriptlessLocaleIfNeeded(availableLocales.get(), locale);
+            locales.add(locale);
+            addScriptlessLocaleIfNeeded(locales, locale);
         }
-    });
+        return locales;
+    }();
     return availableLocales;
 }
 
@@ -579,42 +577,38 @@ const uint8_t ducetLevel3Weights[256] = {
 
 const LocaleSet& intlCollatorAvailableLocales()
 {
-    static LazyNeverDestroyed<LocaleSet> availableLocales;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        availableLocales.construct();
-        ASSERT(availableLocales->isEmpty());
+    static NeverDestroyed<LocaleSet> availableLocales = [] {
+        LocaleSet locales;
         constexpr bool isImmortal = true;
         int32_t count = ucol_countAvailable();
         for (int32_t i = 0; i < count; ++i) {
             String locale = languageTagForLocaleID(ucol_getAvailable(i), isImmortal);
             if (locale.isEmpty())
                 continue;
-            availableLocales->add(locale);
-            addScriptlessLocaleIfNeeded(availableLocales.get(), locale);
+            locales.add(locale);
+            addScriptlessLocaleIfNeeded(locales, locale);
         }
-        IntlCollator::checkICULocaleInvariants(availableLocales.get());
-    });
+        IntlCollator::checkICULocaleInvariants(locales);
+        return locales;
+    }();
     return availableLocales;
 }
 
 const LocaleSet& intlSegmenterAvailableLocales()
 {
-    static LazyNeverDestroyed<LocaleSet> availableLocales;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        availableLocales.construct();
-        ASSERT(availableLocales->isEmpty());
+    static NeverDestroyed<LocaleSet> availableLocales = [] {
+        LocaleSet locales;
         constexpr bool isImmortal = true;
         int32_t count = ubrk_countAvailable();
         for (int32_t i = 0; i < count; ++i) {
             String locale = languageTagForLocaleID(ubrk_getAvailable(i), isImmortal);
             if (locale.isEmpty())
                 continue;
-            availableLocales->add(locale);
-            addScriptlessLocaleIfNeeded(availableLocales.get(), locale);
+            locales.add(locale);
+            addScriptlessLocaleIfNeeded(locales, locale);
         }
-    });
+        return locales;
+    }();
     return availableLocales;
 }
 
@@ -857,12 +851,8 @@ String defaultLocale(JSGlobalObject* globalObject)
 
     // If all else fails, ask ICU. It will probably say something bogus like en_us even if the user
     // has configured some other language, but being wrong is better than crashing.
-    static LazyNeverDestroyed<String> icuDefaultLocalString;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        constexpr bool isImmortal = true;
-        icuDefaultLocalString.construct(languageTagForLocaleID(uloc_getDefault(), isImmortal));
-    });
+    constexpr bool isImmortal = true;
+    static NeverDestroyed<String> icuDefaultLocalString(languageTagForLocaleID(uloc_getDefault(), isImmortal));
     if (!icuDefaultLocalString->isEmpty())
         return icuDefaultLocalString.get();
 
@@ -1149,11 +1139,8 @@ JSValue supportedLocales(JSGlobalObject* globalObject, const LocaleSet& availabl
 
 Vector<String> numberingSystemsForLocale(const String& locale)
 {
-    static LazyNeverDestroyed<Vector<String>> availableNumberingSystems;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        availableNumberingSystems.construct();
-        ASSERT(availableNumberingSystems->isEmpty());
+    static NeverDestroyed<Vector<String>> availableNumberingSystems = [] {
+        Vector<String> numberingSystems;
         UErrorCode status = U_ZERO_ERROR;
         auto numberingSystemNames = std::unique_ptr<UEnumeration, ICUDeleter<uenum_close>>(unumsys_openAvailableNames(&status));
         ASSERT(U_SUCCESS(status));
@@ -1166,9 +1153,10 @@ Vector<String> numberingSystemsForLocale(const String& locale)
             ASSERT(U_SUCCESS(status));
             // Only support algorithmic if it is the default fot the locale, handled below.
             if (!unumsys_isAlgorithmic(numsys.get()))
-                availableNumberingSystems->append(String(StringImpl::createStaticStringImpl({ result, static_cast<size_t>(resultLength) })));
+                numberingSystems.append(String(StringImpl::createStaticStringImpl({ result, static_cast<size_t>(resultLength) })));
         }
-    });
+        return numberingSystems;
+    }();
 
     UErrorCode status = U_ZERO_ERROR;
     auto defaultSystem = std::unique_ptr<UNumberingSystem, ICUDeleter<unumsys_close>>(unumsys_open(makeASCIICString(locale).data(), &status));
@@ -1709,15 +1697,13 @@ JSC_DEFINE_HOST_FUNCTION(intlObjectFuncGetCanonicalLocales, (JSGlobalObject* glo
 
 const Vector<String>& intlAvailableCalendars()
 {
-    static LazyNeverDestroyed<Vector<String>> availableCalendars;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
-        auto createImmortalThreadSafeString = [&](String&& string) {
+    static NeverDestroyed<Vector<String>> availableCalendars = [] {
+        auto createImmortalThreadSafeString = [](String&& string) {
             if (string.is8Bit())
                 return StringImpl::createStaticStringImpl(string.span8());
             return StringImpl::createStaticStringImpl(string.span16());
         };
-        availableCalendars.construct();
+        Vector<String> calendars;
 
         // https://tc39.es/proposal-intl-era-monthcode/#sup-availablecalendars
         // proposal-intl-era-monthcode "Calendar Type" table.
@@ -1729,24 +1715,23 @@ const Vector<String>& intlAvailableCalendars()
 #undef CANONICAL_CALENDAR_STRING
         for (auto id : canonicalCalendars) {
             String s(id);
-            availableCalendars->append(createImmortalThreadSafeString(WTF::move(s)));
+            calendars.append(createImmortalThreadSafeString(WTF::move(s)));
         }
 
         // The AvailableCalendars abstract operation returns a List, ordered as if an Array of the same
         // values had been sorted using %Array.prototype.sort% using undefined as comparator
-        std::sort(availableCalendars->begin(), availableCalendars->end(),
+        std::sort(calendars.begin(), calendars.end(),
             [](const String& a, const String& b) {
                 return WTF::codePointCompare(a, b) < 0;
             });
-    });
+        return calendars;
+    }();
     return availableCalendars;
 }
 
 const HashMap<String, CalendarID, ASCIICaseInsensitiveHash>& intlAvailableCalendarIndex()
 {
-    static LazyNeverDestroyed<HashMap<String, CalendarID, ASCIICaseInsensitiveHash>> index;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
+    static NeverDestroyed<HashMap<String, CalendarID, ASCIICaseInsensitiveHash>> index = [] {
         const auto& calendars = intlAvailableCalendars();
         HashMap<String, CalendarID, ASCIICaseInsensitiveHash> table;
         for (CalendarID i = 0; i < calendars.size(); ++i)
@@ -1761,8 +1746,8 @@ const HashMap<String, CalendarID, ASCIICaseInsensitiveHash>& intlAvailableCalend
         addAlias("islamicc"_s, "islamic-civil"_s);
         addAlias("ethiopic-amete-alem"_s, "ethioaa"_s);
 
-        index.construct(WTF::move(table));
-    });
+        return table;
+    }();
     return index.get();
 }
 
@@ -2027,9 +2012,7 @@ static unsigned primaryTimeZoneCount = 0;
 
 static const Vector<TimeZoneEntry>& intlAvailableTimeZoneEntries()
 {
-    static LazyNeverDestroyed<Vector<TimeZoneEntry>> entries;
-    static std::once_flag initializeOnce;
-    std::call_once(initializeOnce, [&] {
+    static NeverDestroyed<Vector<TimeZoneEntry>> entries = [] {
         auto createImmortalThreadSafeString = [](StringView view) -> String {
             if (view.is8Bit())
                 return StringImpl::createStaticStringImpl(view.span8());
@@ -2128,8 +2111,8 @@ static const Vector<TimeZoneEntry>& intlAvailableTimeZoneEntries()
             combined.append({ WTF::move(alias.identifier), primaryEntry->value });
         }
 
-        entries.construct(WTF::move(combined));
-    });
+        return combined;
+    }();
     return entries;
 }
 
@@ -2152,15 +2135,13 @@ TimeZoneID intlPrimaryTimeZoneID(TimeZoneID id)
 // can be shared across VM threads.
 static const HashMap<String, TimeZoneID, ASCIICaseInsensitiveHash>& intlAvailableTimeZoneIndex()
 {
-    static LazyNeverDestroyed<HashMap<String, TimeZoneID, ASCIICaseInsensitiveHash>> index;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
+    static NeverDestroyed<HashMap<String, TimeZoneID, ASCIICaseInsensitiveHash>> index = [] {
         const auto& entries = intlAvailableTimeZoneEntries();
         HashMap<String, TimeZoneID, ASCIICaseInsensitiveHash> table;
         for (TimeZoneID i = 0; i < entries.size(); ++i)
             table.add(entries[i].identifier, i);
-        index.construct(WTF::move(table));
-    });
+        return table;
+    }();
     return index.get();
 }
 

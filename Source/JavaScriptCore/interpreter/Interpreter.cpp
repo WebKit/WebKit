@@ -564,15 +564,13 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #if !ENABLE(LLINT_EMBEDDED_OPCODE_ID) || ASSERT_ENABLED
 HashMap<Opcode, OpcodeID>& Interpreter::opcodeIDTable()
 {
-    static LazyNeverDestroyed<HashMap<Opcode, OpcodeID>> opcodeIDTable;
-
-    static std::once_flag initializeKey;
-    std::call_once(initializeKey, [&] {
-        opcodeIDTable.construct();
+    static NeverDestroyed<HashMap<Opcode, OpcodeID>> opcodeIDTable = [] {
+        HashMap<Opcode, OpcodeID> table;
         const Opcode* opcodeTable = LLInt::opcodeMap();
         for (unsigned i = 0; i < NUMBER_OF_BYTECODE_IDS; ++i)
-            opcodeIDTable->add(opcodeTable[i], static_cast<OpcodeID>(i));
-    });
+            table.add(opcodeTable[i], static_cast<OpcodeID>(i));
+        return table;
+    }();
 
     return opcodeIDTable;
 }

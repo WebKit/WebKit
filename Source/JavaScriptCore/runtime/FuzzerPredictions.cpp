@@ -97,12 +97,7 @@ std::optional<SpeculatedType> FuzzerPredictions::predictionFor(const String& key
 
 FuzzerPredictions& ensureGlobalFuzzerPredictions()
 {
-    static LazyNeverDestroyed<FuzzerPredictions> fuzzerPredictions;
-    static std::once_flag initializeFuzzerPredictionsFlag;
-    std::call_once(initializeFuzzerPredictionsFlag, [] {
-        const char8_t* fuzzerPredictionsFilename = Options::fuzzerPredictionsFile();
-        fuzzerPredictions.construct(fuzzerPredictionsFilename);
-    });
+    static NeverDestroyed<FuzzerPredictions> fuzzerPredictions(Options::fuzzerPredictionsFile());
     return fuzzerPredictions;
 }
 

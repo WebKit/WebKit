@@ -197,11 +197,7 @@ Collector& Collector::globalCollector()
 {
     RELEASE_ASSERT(Options::useGlobalGC());
     // Never destroyed, since it outlives every heap.
-    static Collector* collector;
-    static std::once_flag onceFlag;
-    std::call_once(onceFlag, [] {
-        collector = new Collector;
-    });
+    static Collector* collector = new Collector;
     return *collector;
 }
 

@@ -33,7 +33,6 @@
 #include "YarrCanonicalize.h"
 #include "YarrParser.h"
 #include <limits>
-#include <mutex>
 #include <wtf/BitSet.h>
 #include <wtf/DataLog.h>
 #include <wtf/NeverDestroyed.h>
@@ -1236,11 +1235,7 @@ static std::unique_ptr<CharacterClass> invertedCharacterClass(const CharacterCla
 template<std::unique_ptr<CharacterClass> (*create)()>
 const CharacterClass* YarrPattern::sharedCharacterClass()
 {
-    static LazyNeverDestroyed<std::unique_ptr<CharacterClass>> characterClass;
-    static std::once_flag onceFlag;
-    std::call_once(onceFlag, [] {
-        characterClass.construct(create());
-    });
+    static NeverDestroyed<std::unique_ptr<CharacterClass>> characterClass(create());
     return characterClass->get();
 }
 

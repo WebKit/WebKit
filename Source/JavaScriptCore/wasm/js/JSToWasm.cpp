@@ -210,9 +210,7 @@ static void marshallJSResult(CCallHelpers& jit, const RTT& signature, const Call
 
 MacroAssemblerCodeRef<JITThunkPtrTag> createJSToWasmJITShared()
 {
-    static LazyNeverDestroyed<MacroAssemblerCodeRef<JITThunkPtrTag>> codeRef;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
+    static NeverDestroyed<MacroAssemblerCodeRef<JITThunkPtrTag>> codeRef = [] {
         // JIT version of js_to_wasm_wrapper_entry
         // If you change this, make sure to modify InPlaceInterpreter.asm:op(js_to_wasm_wrapper_entry)
         CCallHelpers jit;
@@ -410,8 +408,8 @@ MacroAssemblerCodeRef<JITThunkPtrTag> createJSToWasmJITShared()
         jit.farJump(GPRInfo::returnValueGPR, ExceptionHandlerPtrTag);
 
         LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::WasmThunk);
-        codeRef.construct(FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "JSToWasm"_s, "JSToWasm"));
-    });
+        return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "JSToWasm"_s, "JSToWasm");
+    }();
     return codeRef.get();
 }
 

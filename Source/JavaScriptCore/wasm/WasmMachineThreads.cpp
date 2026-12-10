@@ -35,11 +35,7 @@ namespace JSC::Wasm {
 
 inline MachineThreads& wasmThreads()
 {
-    static LazyNeverDestroyed<MachineThreads> threads;
-    static std::once_flag once;
-    std::call_once(once, [] {
-        threads.construct();
-    });
+    static NeverDestroyed<MachineThreads> threads;
 
     return threads;
 }

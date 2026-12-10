@@ -110,6 +110,7 @@
 #include <wtf/CryptographicallyRandomNumber.h>
 #include <wtf/ListDump.h>
 #include <wtf/MemoryFootprint.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/RAMSize.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SimpleStats.h>
@@ -222,14 +223,8 @@ NODELETE constexpr bool measurePhaseTiming()
 
 HashMap<const char*, GCTypeMap<SimpleStats>>& timingStats()
 {
-    static HashMap<const char*, GCTypeMap<SimpleStats>>* result;
-    static std::once_flag once;
-    std::call_once(
-        once,
-        [] {
-            result = new HashMap<const char*, GCTypeMap<SimpleStats>>();
-        });
-    return *result;
+    static NeverDestroyed<HashMap<const char*, GCTypeMap<SimpleStats>>> result;
+    return result;
 }
 
 SimpleStats& timingStats(const char* name, CollectionScope scope)

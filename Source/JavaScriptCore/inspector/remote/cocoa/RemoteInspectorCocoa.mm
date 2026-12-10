@@ -90,11 +90,7 @@ void RemoteInspector::updateFromGlobalNotifyState()
 
 RemoteInspector& RemoteInspector::singleton()
 {
-    static LazyNeverDestroyed<RemoteInspector> shared;
-    static dispatch_once_t onceConstructKey;
-    dispatch_once(&onceConstructKey, ^{
-        shared.construct();
-    });
+    static NeverDestroyed<RemoteInspector> shared;
 
 #if PLATFORM(COCOA)
     if (needMachSandboxExtension)

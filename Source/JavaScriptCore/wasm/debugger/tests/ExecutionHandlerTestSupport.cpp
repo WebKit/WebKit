@@ -136,11 +136,7 @@ public:
 private:
     static ThreadSpecific<Worker*>& currentWorker()
     {
-        static ThreadSpecific<Worker*>* worker;
-        static std::once_flag onceFlag;
-        std::call_once(onceFlag, [] {
-            worker = new ThreadSpecific<Worker*>();
-        });
+        static ThreadSpecific<Worker*>* worker = new ThreadSpecific<Worker*>();
         return *worker;
     }
 

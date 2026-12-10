@@ -281,12 +281,11 @@ EncodedJSValue g_wasmToJSCalleeBoxed { };
 
 WasmToJSCallee& WasmToJSCallee::singleton()
 {
-    static LazyNeverDestroyed<Ref<WasmToJSCallee>> callee;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&]() {
-        callee.construct(adoptRef(*new WasmToJSCallee));
-        g_wasmToJSCalleeBoxed = CalleeBits::encodeNativeCallee(&callee.get().get());
-    });
+    static NeverDestroyed<Ref<WasmToJSCallee>> callee = [] {
+        Ref result = adoptRef(*new WasmToJSCallee);
+        g_wasmToJSCalleeBoxed = CalleeBits::encodeNativeCallee(result.ptr());
+        return result;
+    }();
     return callee.get().get();
 }
 
@@ -300,12 +299,11 @@ RestoreFrameCallee::RestoreFrameCallee()
 
 RestoreFrameCallee& RestoreFrameCallee::singleton()
 {
-    static LazyNeverDestroyed<Ref<RestoreFrameCallee>> callee;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&]() {
-        callee.construct(adoptRef(*new RestoreFrameCallee));
-        g_restoreFrameCalleeBoxed = CalleeBits::encodeNativeCallee(&callee.get().get());
-    });
+    static NeverDestroyed<Ref<RestoreFrameCallee>> callee = [] {
+        Ref result = adoptRef(*new RestoreFrameCallee);
+        g_restoreFrameCalleeBoxed = CalleeBits::encodeNativeCallee(result.ptr());
+        return result;
+    }();
     return callee.get().get();
 }
 

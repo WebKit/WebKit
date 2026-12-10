@@ -36,6 +36,7 @@
 #include "PerfLog.h"
 #include "WasmCallee.h"
 #include "YarrJIT.h"
+#include <wtf/NeverDestroyed.h>
 #include <wtf/ScopedPrintStream.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -188,17 +189,10 @@ class BranchCompactionLinkBuffer;
 
 using ThreadSpecificBranchCompactionLinkBuffer = ThreadSpecific<BranchCompactionLinkBuffer, WTF::CanBeGCThread::True>;
 
-static ThreadSpecificBranchCompactionLinkBuffer* threadSpecificBranchCompactionLinkBufferPtr;
-
 static ThreadSpecificBranchCompactionLinkBuffer& threadSpecificBranchCompactionLinkBuffer()
 {
-static std::once_flag flag;
-    std::call_once(
-        flag,
-        [] () {
-            threadSpecificBranchCompactionLinkBufferPtr = new ThreadSpecificBranchCompactionLinkBuffer();
-        });
-    return *threadSpecificBranchCompactionLinkBufferPtr;
+    static NeverDestroyed<ThreadSpecificBranchCompactionLinkBuffer> linkBuffer;
+    return linkBuffer;
 }
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER_AND_EXPORT(BranchCompactionLinkBuffer, WTF_INTERNAL);

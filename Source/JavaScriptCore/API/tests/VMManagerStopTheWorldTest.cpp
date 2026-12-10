@@ -394,11 +394,7 @@ static int abortTest()
 
 static std::vector<std::thread>& threadsList()
 {
-    static std::vector<std::thread>* list;
-    static std::once_flag flag;
-    std::call_once(flag, [] () {
-        list = new std::vector<std::thread>();
-    });
+    static std::vector<std::thread>* list = new std::vector<std::thread>();
     return *list;
 }
 

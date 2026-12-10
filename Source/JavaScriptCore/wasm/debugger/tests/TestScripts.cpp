@@ -28,8 +28,8 @@
 
 #if ENABLE(WEBASSEMBLY_DEBUGGER)
 
-#include <mutex>
 #include <span>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
@@ -145,11 +145,7 @@ static String wasmBytesToJSArray(std::span<const uint8_t> bytes)
 // Each VM runs a different function from the same module.
 String multiVMSameModuleDifferentFunction()
 {
-    static String* cachedScript = nullptr;
-    static std::once_flag once;
-
-    std::call_once(once, [] {
-        cachedScript = new String(makeString(R"script(
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
             // WASM module with 5 different functions
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -184,20 +180,15 @@ String multiVMSameModuleDifferentFunction()
             while (!$.shouldExit())
                 instance.exports.func1();
         )script"_s));
-    });
 
-    return *cachedScript;
+    return cachedScript;
 }
 
 // Multi-VM test script: creates 5 VMs (main + 4 workers) all running WASM in infinite loops
 // All VMs run the same function (func1) from the same module.
 String multiVMSameModuleSameFunction()
 {
-    static String* cachedScript = nullptr;
-    static std::once_flag once;
-
-    std::call_once(once, [] {
-        cachedScript = new String(makeString(R"script(
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
             // WASM module with 5 functions, but all VMs will run func1
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -231,20 +222,15 @@ String multiVMSameModuleSameFunction()
             while (!$.shouldExit())
                 instance.exports.func1();
         )script"_s));
-    });
 
-    return *cachedScript;
+    return cachedScript;
 }
 
 // Multi-VM test script: creates 5 VMs (main + 4 workers) all running WASM in infinite loops
 // Each worker holds two live instances of its module, so a module lookup can be ambiguous.
 String multiVMMultipleInstancesPerModule()
 {
-    static String* cachedScript = nullptr;
-    static std::once_flag once;
-
-    std::call_once(once, [] {
-        cachedScript = new String(makeString(R"script(
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
             R"script(]);
@@ -278,9 +264,8 @@ String multiVMMultipleInstancesPerModule()
             while (!$.shouldExit())
                 instance.exports.func1();
         )script"_s));
-    });
 
-    return *cachedScript;
+    return cachedScript;
 }
 
 // ========== Test Script Registry ==========

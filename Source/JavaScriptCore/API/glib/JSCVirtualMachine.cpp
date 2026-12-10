@@ -53,11 +53,7 @@ static Lock wrapperCacheMutex;
 
 static HashMap<JSContextGroupRef, JSCVirtualMachine*>& wrapperMap() WTF_REQUIRES_LOCK(wrapperCacheMutex)
 {
-    static LazyNeverDestroyed<HashMap<JSContextGroupRef, JSCVirtualMachine*>> shared;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
-        shared.construct();
-    });
+    static NeverDestroyed<HashMap<JSContextGroupRef, JSCVirtualMachine*>> shared;
     return shared;
 }
 

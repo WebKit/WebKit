@@ -37,12 +37,7 @@ namespace JSC::Wasm {
 
 inline TypeInformation& TypeInformation::singleton()
 {
-    static TypeInformation* theOne;
-    static std::once_flag typeInformationFlag;
-
-    std::call_once(typeInformationFlag, [] () {
-        theOne = new TypeInformation;
-    });
+    static TypeInformation* theOne = new TypeInformation;
     return *theOne;
 }
 

@@ -7088,12 +7088,7 @@ auto OMGIRGenerator::origin() -> Origin
 
 static bool shouldDumpIRFor(uint32_t functionIndex)
 {
-    static LazyNeverDestroyed<FunctionAllowlist> dumpAllowlist;
-    static std::once_flag initializeAllowlistFlag;
-    std::call_once(initializeAllowlistFlag, [] {
-        const char8_t* functionAllowlistFile = Options::wasmOMGFunctionsToDump();
-        dumpAllowlist.construct(functionAllowlistFile);
-    });
+    static NeverDestroyed<FunctionAllowlist> dumpAllowlist(Options::wasmOMGFunctionsToDump());
     return dumpAllowlist->shouldDumpWasmFunction(functionIndex);
 }
 

@@ -38,7 +38,6 @@
 #include "VM.h"
 #include "YarrJIT.h"
 #include <array>
-#include <mutex>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -56,15 +55,14 @@ using SharedCommonThunks = std::array<MacroAssemblerCodeRef<JITThunkPtrTag>, num
 
 static const SharedCommonThunks& sharedCommonThunks()
 {
-    static LazyNeverDestroyed<SharedCommonThunks> thunks;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [] {
-        thunks.construct();
+    static NeverDestroyed<SharedCommonThunks> thunks = [] {
+        SharedCommonThunks result;
         unsigned index = 0;
-#define JSC_DEFINE_SHARED_JIT_THUNK(name, func) thunks.get()[index++] = func();
+#define JSC_DEFINE_SHARED_JIT_THUNK(name, func) result[index++] = func();
 JSC_FOR_EACH_VM_INDEPENDENT_COMMON_THUNK(JSC_DEFINE_SHARED_JIT_THUNK)
 #undef JSC_DEFINE_SHARED_JIT_THUNK
-    });
+        return result;
+    }();
     return thunks.get();
 }
 

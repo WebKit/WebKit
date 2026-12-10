@@ -296,12 +296,10 @@ void JSLock::willReleaseLock()
     {
         RefPtr protectedVM { m_vm };
         if (protectedVM) {
-            static bool useLegacyDrain = false;
 #if PLATFORM(COCOA)
-            static std::once_flag once;
-            std::call_once(once, [] {
-                useLegacyDrain = !linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DoesNotDrainTheMicrotaskQueueWhenCallingObjC);
-            });
+            static bool useLegacyDrain = !linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DoesNotDrainTheMicrotaskQueueWhenCallingObjC);
+#else
+            static bool useLegacyDrain = false;
 #endif
 
             if (!m_lockDropDepth || useLegacyDrain)

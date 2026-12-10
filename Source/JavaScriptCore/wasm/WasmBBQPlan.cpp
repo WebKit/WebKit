@@ -66,12 +66,7 @@ BBQPlan::BBQPlan(VM& vm, Ref<ModuleInformation>&& moduleInformation, FunctionCod
 
 FunctionAllowlist& BBQPlan::ensureGlobalBBQAllowlist()
 {
-    static LazyNeverDestroyed<FunctionAllowlist> bbqAllowlist;
-    static std::once_flag initializeAllowlistFlag;
-    std::call_once(initializeAllowlistFlag, [] {
-        const char8_t* functionAllowlistFile = Options::bbqAllowlist();
-        bbqAllowlist.construct(functionAllowlistFile);
-    });
+    static NeverDestroyed<FunctionAllowlist> bbqAllowlist(Options::bbqAllowlist());
     return bbqAllowlist;
 }
 

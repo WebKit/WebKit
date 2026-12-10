@@ -99,13 +99,7 @@ struct FunctionOverridesAssertScope {
 FunctionOverrides& FunctionOverrides::overrides()
 {
     FunctionOverridesAssertScope assertScope;
-    static LazyNeverDestroyed<FunctionOverrides> overrides;
-    static std::once_flag initializeListFlag;
-    std::call_once(initializeListFlag, [] {
-        FunctionOverridesAssertScope assertScope;
-        const char8_t* overridesFileName = Options::functionOverrides();
-        overrides.construct(overridesFileName);
-    });
+    static NeverDestroyed<FunctionOverrides> overrides(Options::functionOverrides());
     return overrides;
 }
     

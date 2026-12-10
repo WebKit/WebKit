@@ -133,11 +133,7 @@ void WebAssemblyBuiltinSet::finalizeCreation()
 
 const WebAssemblyBuiltinRegistry& WebAssemblyBuiltinRegistry::singleton()
 {
-    static std::once_flag onceFlag;
-    static LazyNeverDestroyed<WebAssemblyBuiltinRegistry> registry;
-    std::call_once(onceFlag, [] {
-        registry.construct();
-    });
+    static NeverDestroyed<WebAssemblyBuiltinRegistry> registry;
     return registry.get();
 }
 

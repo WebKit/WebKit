@@ -33,7 +33,6 @@
 #include "ProfilerSupport.h"
 #include "SourceProvider.h"
 #include <fcntl.h>
-#include <mutex>
 #include <wtf/DataLog.h>
 #include <wtf/FileSystem.h>
 #include <wtf/PageBlock.h>
@@ -156,11 +155,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(PerfLog);
 
 PerfLog& PerfLog::singleton()
 {
-    static LazyNeverDestroyed<PerfLog> logger;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [] {
-        logger.construct();
-    });
+    static NeverDestroyed<PerfLog> logger;
     return logger.get();
 }
 

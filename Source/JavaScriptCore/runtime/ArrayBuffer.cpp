@@ -71,11 +71,9 @@ static void zeroFill(void* base, size_t size)
 
 Ref<SharedTask<void(void*)>> ArrayBuffer::primitiveGigacageDestructor()
 {
-    static LazyNeverDestroyed<Ref<SharedTask<void(void*)>>> destructor;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
-        destructor.construct(createSharedTask<void(void*)>([] (void* p) { Gigacage::free(Gigacage::Primitive, p); }));
-    });
+    static NeverDestroyed<Ref<SharedTask<void(void*)>>> destructor(createSharedTask<void(void*)>([](void* p) {
+        Gigacage::free(Gigacage::Primitive, p);
+    }));
     return destructor.get().copyRef();
 }
 

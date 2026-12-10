@@ -45,7 +45,7 @@ namespace JSC {
 class ProfilerSupport {
     WTF_MAKE_TZONE_ALLOCATED(ProfilerSupport);
     WTF_MAKE_NONCOPYABLE(ProfilerSupport);
-    friend class LazyNeverDestroyed<ProfilerSupport>;
+    friend class NeverDestroyed<ProfilerSupport>;
 public:
     enum class Category : uint8_t {
 #define JSC_DEFINE_CATEGORY(name) name,

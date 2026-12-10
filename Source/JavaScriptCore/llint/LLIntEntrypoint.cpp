@@ -59,26 +59,14 @@ static void setFunctionEntrypoint(CodeBlock* codeBlock)
 #if ENABLE(JIT)
     if (Options::useJIT()) {
         if (kind == CodeSpecializationKind::CodeForCall) {
-            static DirectJITCode* jitCode;
-            static std::once_flag onceKey;
-            std::call_once(onceKey, [&] {
-                auto callRef = functionForCallEntryThunk();
-                auto callArityCheckRef = functionForCallArityCheckThunk();
-                jitCode = new DirectJITCode(callRef, callArityCheckRef.code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
-            });
+            static DirectJITCode* jitCode = new DirectJITCode(functionForCallEntryThunk(), functionForCallArityCheckThunk().code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 
             codeBlock->setJITCode(*jitCode);
             return;
         }
         ASSERT(kind == CodeSpecializationKind::CodeForConstruct);
 
-        static DirectJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            auto constructRef = functionForConstructEntryThunk();
-            auto constructArityCheckRef = functionForConstructArityCheckThunk();
-            jitCode = new DirectJITCode(constructRef, constructArityCheckRef.code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
-        });
+        static DirectJITCode* jitCode = new DirectJITCode(functionForConstructEntryThunk(), functionForConstructArityCheckThunk().code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 
         codeBlock->setJITCode(*jitCode);
         return;
@@ -86,26 +74,18 @@ static void setFunctionEntrypoint(CodeBlock* codeBlock)
 #endif // ENABLE(JIT)
 
     if (kind == CodeSpecializationKind::CodeForCall) {
-        static DirectJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
-            jitCode = new DirectJITCode(entrypointTrampoline(jsTrampolineFunctionForCallPrologue), entrypointTrampoline(jsTrampolineFunctionForCallArityCheckPrologue).code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
+        static DirectJITCode* jitCode = new DirectJITCode(entrypointTrampoline(jsTrampolineFunctionForCallPrologue), entrypointTrampoline(jsTrampolineFunctionForCallArityCheckPrologue).code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 #else
-            jitCode = new DirectJITCode(getCodeRef<JSEntryPtrTag>(llint_function_for_call_prologue), getCodePtr<JSEntryPtrTag>(llint_function_for_call_arity_check), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
+        static DirectJITCode* jitCode = new DirectJITCode(getCodeRef<JSEntryPtrTag>(llint_function_for_call_prologue), getCodePtr<JSEntryPtrTag>(llint_function_for_call_arity_check), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 #endif
-        });
         codeBlock->setJITCode(*jitCode);
     } else {
-        static DirectJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
-            jitCode = new DirectJITCode(entrypointTrampoline(jsTrampolineFunctionForConstructPrologue), entrypointTrampoline(jsTrampolineFunctionForConstructArityCheckPrologue).code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
+        static DirectJITCode* jitCode = new DirectJITCode(entrypointTrampoline(jsTrampolineFunctionForConstructPrologue), entrypointTrampoline(jsTrampolineFunctionForConstructArityCheckPrologue).code(), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 #else
-            jitCode = new DirectJITCode(getCodeRef<JSEntryPtrTag>(llint_function_for_construct_prologue), getCodePtr<JSEntryPtrTag>(llint_function_for_construct_arity_check), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
+        static DirectJITCode* jitCode = new DirectJITCode(getCodeRef<JSEntryPtrTag>(llint_function_for_construct_prologue), getCodePtr<JSEntryPtrTag>(llint_function_for_construct_arity_check), JITType::InterpreterThunk, JITCode::ShareAttribute::Shared);
 #endif
-        });
         codeBlock->setJITCode(*jitCode);
     }
 }
@@ -114,26 +94,17 @@ static void setEvalEntrypoint(CodeBlock* codeBlock)
 {
 #if ENABLE(JIT)
     if (Options::useJIT()) {
-        static NativeJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            MacroAssemblerCodeRef<JSEntryPtrTag> codeRef = evalEntryThunk();
-            jitCode = new NativeJITCode(codeRef, JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
-        });
+        static NativeJITCode* jitCode = new NativeJITCode(evalEntryThunk(), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
         codeBlock->setJITCode(*jitCode);
         return;
     }
 #endif // ENABLE(JIT)
 
-    static NativeJITCode* jitCode;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
-        jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineEvalPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineEvalPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #else
-        jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_eval_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_eval_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #endif
-    });
     codeBlock->setJITCode(*jitCode);
 }
 
@@ -141,26 +112,17 @@ static void setProgramEntrypoint(CodeBlock* codeBlock)
 {
 #if ENABLE(JIT)
     if (Options::useJIT()) {
-        static NativeJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            MacroAssemblerCodeRef<JSEntryPtrTag> codeRef = programEntryThunk();
-            jitCode = new NativeJITCode(codeRef, JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
-        });
+        static NativeJITCode* jitCode = new NativeJITCode(programEntryThunk(), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
         codeBlock->setJITCode(*jitCode);
         return;
     }
 #endif // ENABLE(JIT)
 
-    static NativeJITCode* jitCode;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
-        jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineProgramPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineProgramPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #else
-        jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_program_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_program_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #endif
-    });
     codeBlock->setJITCode(*jitCode);
 }
 
@@ -168,26 +130,17 @@ static void setModuleProgramEntrypoint(CodeBlock* codeBlock)
 {
 #if ENABLE(JIT)
     if (Options::useJIT()) {
-        static NativeJITCode* jitCode;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            MacroAssemblerCodeRef<JSEntryPtrTag> codeRef = moduleProgramEntryThunk();
-            jitCode = new NativeJITCode(codeRef, JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
-        });
+        static NativeJITCode* jitCode = new NativeJITCode(moduleProgramEntryThunk(), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
         codeBlock->setJITCode(*jitCode);
         return;
     }
 #endif // ENABLE(JIT)
 
-    static NativeJITCode* jitCode;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
-        jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineModuleProgramPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(entrypointTrampoline(jsTrampolineModuleProgramPrologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #else
-        jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_module_program_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
+    static NativeJITCode* jitCode = new NativeJITCode(getCodeRef<JSEntryPtrTag>(llint_module_program_prologue), JITType::InterpreterThunk, Intrinsic::NoIntrinsic, JITCode::ShareAttribute::Shared);
 #endif
-    });
     codeBlock->setJITCode(*jitCode);
 }
 

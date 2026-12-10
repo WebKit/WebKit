@@ -66,12 +66,7 @@ OMGPlan::OMGPlan(VM& vm, Ref<Module>&& module, FunctionCodeIndex functionIndex, 
 
 FunctionAllowlist& OMGPlan::ensureGlobalOMGAllowlist()
 {
-    static LazyNeverDestroyed<FunctionAllowlist> omgAllowlist;
-    static std::once_flag initializeAllowlistFlag;
-    std::call_once(initializeAllowlistFlag, [] {
-        const char8_t* functionAllowlistFile = Options::omgAllowlist();
-        omgAllowlist.construct(functionAllowlistFile);
-    });
+    static NeverDestroyed<FunctionAllowlist> omgAllowlist(Options::omgAllowlist());
     return omgAllowlist;
 }
 

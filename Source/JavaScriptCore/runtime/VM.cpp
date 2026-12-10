@@ -228,11 +228,7 @@ static bool enableAssembler()
 bool VM::canUseAssembler()
 {
 #if ENABLE(ASSEMBLER)
-    static std::once_flag onceKey;
-    static bool enabled = false;
-    std::call_once(onceKey, [] {
-        enabled = enableAssembler();
-    });
+    static bool enabled = enableAssembler();
     return enabled;
 #else
     return false; // interpreter only
@@ -862,20 +858,12 @@ static Ref<NativeJITCode> jitCodeForCallTrampoline(Intrinsic intrinsic)
     switch (intrinsic) {
 #if ENABLE(WEBASSEMBLY)
     case WasmFunctionIntrinsic: {
-        static LazyNeverDestroyed<Ref<NativeJITCode>> result;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            result.construct(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(js_to_wasm_wrapper_entry), JITType::HostCallThunk, intrinsic)));
-        });
+        static NeverDestroyed<Ref<NativeJITCode>> result(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(js_to_wasm_wrapper_entry), JITType::HostCallThunk, intrinsic)));
         return result.get();
     }
 #endif
     default: {
-        static LazyNeverDestroyed<Ref<NativeJITCode>> result;
-        static std::once_flag onceKey;
-        std::call_once(onceKey, [&] {
-            result.construct(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(llint_native_call_trampoline), JITType::HostCallThunk, NoIntrinsic)));
-        });
+        static NeverDestroyed<Ref<NativeJITCode>> result(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(llint_native_call_trampoline), JITType::HostCallThunk, NoIntrinsic)));
         return result.get();
     }
     }
@@ -883,11 +871,7 @@ static Ref<NativeJITCode> jitCodeForCallTrampoline(Intrinsic intrinsic)
 
 static Ref<NativeJITCode> jitCodeForConstructTrampoline()
 {
-    static LazyNeverDestroyed<Ref<NativeJITCode>> result;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
-        result.construct(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(llint_native_construct_trampoline), JITType::HostCallThunk, NoIntrinsic)));
-    });
+    static NeverDestroyed<Ref<NativeJITCode>> result(adoptRef(*new NativeJITCode(LLInt::getCodeRef<JSEntryPtrTag>(llint_native_construct_trampoline), JITType::HostCallThunk, NoIntrinsic)));
     return result.get();
 }
 

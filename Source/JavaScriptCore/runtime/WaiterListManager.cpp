@@ -66,11 +66,7 @@ Waiter::Waiter(JSPromise* promise)
 
 WaiterListManager& WaiterListManager::singleton()
 {
-    static LazyNeverDestroyed<WaiterListManager> manager;
-    static std::once_flag onceKey;
-    std::call_once(onceKey, [&] {
-        manager.construct();
-    });
+    static NeverDestroyed<WaiterListManager> manager;
     return manager;
 }
 

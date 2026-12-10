@@ -1,9 +1,5 @@
 add_definitions(-D__STDC_WANT_LIB_EXT1__)
 
-target_compile_options(JavaScriptCore PRIVATE
-    "$<$<NOT:$<COMPILE_LANGUAGE:Swift>>:-fno-threadsafe-statics>"
-)
-
 find_library(SECURITY_LIBRARY Security)
 find_library(COREGRAPHICS_LIBRARY CoreGraphics)
 find_library(CORETEXT_LIBRARY CoreText)

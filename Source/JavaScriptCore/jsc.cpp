@@ -2581,13 +2581,7 @@ Worker& Worker::current()
 
 ThreadSpecific<Worker*>& Worker::currentWorker()
 {
-    static ThreadSpecific<Worker*>* result;
-    static std::once_flag flag;
-    std::call_once(
-        flag,
-        [] () {
-            result = new ThreadSpecific<Worker*>();
-        });
+    static ThreadSpecific<Worker*>* result = new ThreadSpecific<Worker*>();
     return *result;
 }
 
@@ -2634,13 +2628,7 @@ String Workers::getReport()
 
 Workers& Workers::singleton()
 {
-    static Workers* result;
-    static std::once_flag flag;
-    std::call_once(
-        flag,
-        [] {
-            result = new Workers();
-        });
+    static Workers* result = new Workers();
     return *result;
 }
 
