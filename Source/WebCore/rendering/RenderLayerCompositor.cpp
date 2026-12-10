@@ -3813,7 +3813,7 @@ Vector<CompositedClipData> RenderLayerCompositor::computeAncestorClippingStack(c
                 CompositedClipData clipData { const_cast<RenderLayer*>(&ancestorLayer), clipRoundedRect, true, cornerCurvatures, box->style().hasBorderShape() };
                 newStack.insert(0, WTF::move(clipData));
                 currentClippedLayer = &ancestorLayer;
-            } else if (box->hasNonVisibleOverflow() && box->usedStyle().hasBorderRadiusOrBorderShape()) {
+            } else if (box->hasNonVisibleOverflow() && !box->hasSingleAxisOverflowClip() && box->usedStyle().hasBorderRadiusOrBorderShape()) {
                 if (haveNonScrollableClippingIntermediateLayer) {
                     pushNonScrollableClip(*currentClippedLayer, ancestorLayer);
                     haveNonScrollableClippingIntermediateLayer = false;

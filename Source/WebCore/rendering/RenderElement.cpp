@@ -2577,6 +2577,12 @@ Overflow RenderElement::effectiveOverflowY() const
     return overflowY;
 }
 
+bool RenderElement::hasSingleAxisOverflowClip() const
+{
+    // https://drafts.csswg.org/css-overflow-3/#corner-clipping
+    return hasNonVisibleOverflow() && (effectiveOverflowX() == Overflow::Visible || effectiveOverflowY() == Overflow::Visible);
+}
+
 FloatRect RenderElement::referenceBoxRect(CSSBoxType boxType) const
 {
     // CSS box model code is implemented in RenderBox::referenceBoxRect().
