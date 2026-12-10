@@ -478,7 +478,7 @@ static void interceptMarketplaceKitNavigation(Ref<API::NavigationAction>&& actio
 
     RefPtr mainFrame = page.mainFrame();
     auto topOrigin = mainFrame ? WebCore::SecurityOriginData::fromURL(mainFrame->url()) : WebCore::SecurityOriginData { };
-    if (!action->shouldOpenExternalSchemes() || !action->isProcessingUserGesture() || action->isRedirect() || topOrigin.isNull()) {
+    if (!action->shouldOpenExternalSchemes() || !action->isProcessingUserGesture() || action->isRedirect() || !mainFrame || topOrigin.isNull()) {
         RELEASE_LOG_ERROR(Loading, "NavigationState: can't handle MarketplaceKit navigation with shouldOpenExternalSchemes: %d, isProcessingUserGesture: %d, isRedirect: %d, requesterTopOriginIsNull: %d", action->shouldOpenExternalSchemes(), action->isProcessingUserGesture(), action->isRedirect(), topOrigin.isNull());
 
         if (!action->isProcessingUserGesture())
@@ -489,15 +489,16 @@ static void interceptMarketplaceKitNavigation(Ref<API::NavigationAction>&& actio
         return;
     }
 
+    RetainPtr originatingURL = mainFrame->url().createNSURL();
     RetainPtr requesterTopOriginURL = topOrigin.toURL().createNSURL();
     RetainPtr url = action->request().url().createNSURL();
 
-    if (!requesterTopOriginURL || !url) {
-        RELEASE_LOG_ERROR(Loading, "NavigationState: can't handle MarketplaceKit navigation with requesterTopOriginURL: %d url: %d", static_cast<bool>(requesterTopOriginURL), static_cast<bool>(url));
+    if (!originatingURL || !requesterTopOriginURL || !url) {
+        RELEASE_LOG_ERROR(Loading, "NavigationState: can't handle MarketplaceKit navigation with originatingURL: %d requesterTopOriginURL: %d url: %d", static_cast<bool>(originatingURL), static_cast<bool>(requesterTopOriginURL), static_cast<bool>(url));
         return;
     }
 
-    [getWKMarketplaceKitClassSingleton() requestAppInstallationWithTopOrigin:requesterTopOriginURL.get() url:url.get() completionHandler:makeBlockPtr([addConsoleError = WTF::move(addConsoleError)](NSError *error) mutable {
+    [getWKMarketplaceKitClassSingleton() requestAppInstallationWithOriginatingURL:originatingURL.get() topOrigin:requesterTopOriginURL.get() url:url.get() completionHandler:makeBlockPtr([addConsoleError = WTF::move(addConsoleError)](NSError *error) mutable {
         if (!error)
             return;
 

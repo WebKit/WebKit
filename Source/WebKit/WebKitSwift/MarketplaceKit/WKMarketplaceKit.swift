@@ -36,15 +36,20 @@ extension WKMarketplaceKit {
     private static let logger = Logger(subsystem: "com.apple.WebKit", category: "Loading")
 
     @concurrent
-    class func requestAppInstallation(withTopOrigin topOrigin: URL, url: URL) async throws {
+    class func requestAppInstallation(withOriginatingURL originatingURL: URL, topOrigin: URL, url: URL) async throws {
         do {
+            // The originatingURL API is available in MarketplaceKit 4.x starting from 4.4.9, and 5.x starting from 5.0.6.
+            #if (canImport(MarketplaceKit, _version: "4.4.9") && !canImport(MarketplaceKit, _version: "5.0.0")) || canImport(MarketplaceKit, _version: "5.0.6")
+            try await AppLibrary.current.requestAppInstallationFromBrowser(for: url, originatingURL: originatingURL)
+            #else
             try await AppLibrary.current.requestAppInstallationFromBrowser(for: url, referrer: topOrigin)
+            #endif
             logger.debug(
-                "WKMarketplaceKit.requestAppInstallation with top origin \(topOrigin, privacy: .sensitive) for \(url, privacy: .sensitive) succeeded"
+                "WKMarketplaceKit.requestAppInstallation with originating URL \(originatingURL, privacy: .sensitive) for \(url, privacy: .sensitive) succeeded"
             )
         } catch {
             logger.error(
-                "WKMarketplaceKit.requestAppInstallation with top origin \(topOrigin, privacy: .sensitive) for \(url, privacy: .sensitive) failed: \(error, privacy: .public)"
+                "WKMarketplaceKit.requestAppInstallation with originating URL \(originatingURL, privacy: .sensitive) for \(url, privacy: .sensitive) failed: \(error, privacy: .public)"
             )
             throw error
         }

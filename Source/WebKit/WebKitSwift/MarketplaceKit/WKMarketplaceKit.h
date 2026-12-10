@@ -32,7 +32,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface WKMarketplaceKit : NSObject
-+ (void)requestAppInstallationWithTopOrigin:(NSURL *)topOrigin url:(NSURL *)url completionHandler:(void (^)(NSError * _Nullable))completionHandler;
++ (void)requestAppInstallationWithOriginatingURL:(NSURL *)originatingURL topOrigin:(NSURL *)topOrigin url:(NSURL *)url completionHandler:(void (^)(NSError * _Nullable))completionHandler;
 @end
 
 NS_ASSUME_NONNULL_END
