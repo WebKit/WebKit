@@ -1463,12 +1463,19 @@ void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingVisible()
 {
     m_shouldLogNextObserverChange = true;
     m_shouldLogNextDisplayRefresh = true;
+    m_findOverlay->visibilityDidChange();
 }
 
 void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingInvisible()
 {
     m_shouldLogNextObserverChange = false;
     m_shouldLogNextDisplayRefresh = false;
+    m_findOverlay->visibilityDidChange();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::didHideContentUntilUpdate()
+{
+    m_findOverlay->visibilityDidChange();
 }
 
 bool RemoteLayerTreeDrawingAreaProxyMac::displayLinkWantsHighFrameRateForTesting() const

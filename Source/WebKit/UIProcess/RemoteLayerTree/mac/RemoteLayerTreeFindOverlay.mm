@@ -665,6 +665,12 @@ void RemoteLayerTreeFindOverlay::setNeedsUpdate()
     addPreCommitHandler(&RemoteLayerTreeFindOverlay::updateFromLayerTree);
 }
 
+void RemoteLayerTreeFindOverlay::visibilityDidChange()
+{
+    updateIsInWindow();
+    setNeedsUpdate();
+}
+
 void RemoteLayerTreeFindOverlay::statisticsForTesting(CompletionHandler<void(Statistics&&)>&& completionHandler)
 {
     if (!isIdleForTesting()) {
@@ -772,11 +778,15 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
 
     attachContainerLayer(rootContentsLayer);
 
+    auto& host { drawingArea->remoteLayerTreeHost() };
+    RetainPtr rootLayer { host.rootLayer() };
+    // The drawing area detaches the root layer while it hides the page content.
+    if (!rootLayer)
+        return;
+
     RefPtr scrollingCoordinator { page->scrollingCoordinatorProxy() };
     if (!scrollingCoordinator)
         return;
-
-    auto& host { drawingArea->remoteLayerTreeHost() };
 
     FindOverlayLayerTreeInputs inputs { .containerBounds = [m_containerLayer bounds], .deviceScale = page->deviceScaleFactor() };
     double pageScale { 1 };
@@ -791,19 +801,19 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
             ++m_layerQueriesUnderLock;
 
         // With delegated page scaling, the page scale is a transform above the root contents layer.
-        if (RetainPtr rootLayer = host.rootLayer()) {
-            ++m_layerQueriesUnderLock;
-            double scale { [containerLayer convertRect:CGRectMake(0, 0, 1, 1) toLayer:rootLayer].size.width };
-            if (std::isfinite(scale) && scale > 0)
-                pageScale = scale;
-            if (auto exposedRect = page->viewExposedRect())
-                inputs.visibleRect.intersect(FloatRect { [containerLayer convertRect:*exposedRect fromLayer:rootLayer] });
-        }
+        ++m_layerQueriesUnderLock;
+        double scale { [containerLayer convertRect:CGRectMake(0, 0, 1, 1) toLayer:rootLayer].size.width };
+        if (std::isfinite(scale) && scale > 0)
+            pageScale = scale;
+        if (auto exposedRect = page->viewExposedRect())
+            inputs.visibleRect.intersect(FloatRect { [containerLayer convertRect:*exposedRect fromLayer:rootLayer] });
 
         inputs.roots = collectRootGeometry(rootContentsLayer, inputs.visibleRect);
     }
 
-    inputs.pageScale = pageScale;
+    // The tiles stretch with the page while the page scale changes.
+    bool isChangingPageScale { drawingArea->isChangingPageScale() };
+    inputs.pageScale = isChangingPageScale && m_tiles ? m_tiles->paintRectGrid.pageScale : pageScale;
     inputs.paintRectGrid = makePaintRectGrid(inputs.containerBounds.size(), inputs.deviceScale, inputs.pageScale);
     FloatRect visibleRect { intersection(inputs.visibleRect, inputs.containerBounds) };
     if (!tilesAreBoundedByView(inputs.paintRectGrid, inputs.containerBounds.size(), visibleRect.size(), drawingArea->size()))
@@ -1110,7 +1120,7 @@ void RemoteLayerTreeFindOverlay::ensureTiledLayer(FindOverlayTiles& overlayTiles
     tiledLayer->setAnchorPoint({ });
     tiledLayer->setDrawsContent(true);
     tiledLayer->setAllowsBackingStoreDetaching(false);
-    tiledLayer->setIsInWindow(true);
+    tiledLayer->setIsInWindow(isInWindow());
     CheckedPtr tiledBacking { tiledLayer->tiledBacking() };
     tiledBacking->setClient(protect(tiledBackingClient()).ptr());
     tiledBacking->setPaintsTilesOffMainThread(true);
@@ -1174,9 +1184,26 @@ void RemoteLayerTreeFindOverlay::flushLayers()
 
 void RemoteLayerTreeFindOverlay::flushLayers(const FloatRect& visibleRect)
 {
+    if (m_drawingArea->isChangingPageScale())
+        return;
+
     SetForScope isFlushingLayers { m_isFlushingLayers, true };
     if (m_tiles && m_tiles->tiledLayer)
         protect(m_tiles->tiledLayer)->flushCompositingState(visibleRect);
+}
+
+// A hidden view can still show its page content, so the tiles stay in the window until the content is hidden too.
+bool RemoteLayerTreeFindOverlay::isInWindow() const
+{
+    Ref<DrawingAreaProxy> drawingArea { m_drawingArea };
+    RefPtr page { drawingArea->page() };
+    return !page || page->isViewVisible() || drawingArea->hasVisibleContent();
+}
+
+void RemoteLayerTreeFindOverlay::updateIsInWindow()
+{
+    if (RefPtr tiledLayer = m_tiles ? m_tiles->tiledLayer : nullptr)
+        tiledLayer->setIsInWindow(isInWindow());
 }
 
 void RemoteLayerTreeFindOverlay::setHoldsTilePaintsForTesting(bool holdsTilePaints)
