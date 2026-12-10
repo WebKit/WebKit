@@ -30,6 +30,7 @@
 #import "CurrentThisInsideBlockGetterTest.h"
 #import "DateTests.h"
 #import "JSCast.h"
+#import "JSContextInternal.h"
 #import "JSContextPrivate.h"
 #import "JSExportTests.h"
 #import "JSScript.h"
@@ -2911,6 +2912,22 @@ static void testToString()
     }
 }
 
+static void testWrapperMapOutlivesVirtualMachine()
+{
+    JSWrapperMap *wrapperMap = nil;
+    __weak JSVirtualMachine *weakVirtualMachine = nil;
+    @autoreleasepool {
+        JSContext *context = [[JSContext alloc] init];
+        weakVirtualMachine = context.virtualMachine;
+        context[@"toStringValue"] = [[ToStringClass alloc] init];
+        checkResult(@"Wrapping an exported object should fill the wrapper map", [[context evaluateScript:@"toStringValue.toString()"] isEqualToObject:@"foo"]);
+        wrapperMap = [context wrapperMap];
+    }
+    checkResult(@"The virtual machine should be destroyed before the wrapper map", !weakVirtualMachine);
+    checkResult(@"The wrapper map should outlive the virtual machine", !!wrapperMap);
+    wrapperMap = nil;
+}
+
 static void testBigIntAPI()
 {
     @autoreleasepool {
@@ -3032,6 +3049,7 @@ void testObjectiveCAPI(const char* filter)
     RUN(checkNegativeNSIntegers());
     RUN(runJITThreadLimitTests());
     RUN(testToString());
+    RUN(testWrapperMapOutlivesVirtualMachine());
     RUN(testBigIntAPI());
 
     RUN(testLoaderResolvesAbsoluteScriptURL());

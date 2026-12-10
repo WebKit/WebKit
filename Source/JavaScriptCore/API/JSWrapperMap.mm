@@ -41,6 +41,7 @@
 #import "WeakGCMapInlines.h"
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/Vector.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(COCOA)
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
@@ -396,6 +397,7 @@ static void copyPrototypeProperties(JSContext *context, Class objcClass, Protoco
 - (JSC::JSObject *)wrapperForObject:(id)object inContext:(JSContext *)context;
 - (JSC::JSObject *)constructorInContext:(JSContext *)context;
 - (JSC::JSObject *)prototypeInContext:(JSContext *)context;
+- (void)invalidate;
 
 @end
 
@@ -422,6 +424,15 @@ static void copyPrototypeProperties(JSContext *context, Class objcClass, Protoco
 {
     JSClassRelease(m_classRef.get());
     [super dealloc];
+}
+
+// JSObjCClassInfo is refcounted, which can keep it alive past the VM's lastChanceToFinalize,
+// so we need to drop VM-derived pointers eagerly.
+- (void)invalidate
+{
+    m_prototype.clear();
+    m_constructor.clear();
+    m_structure.clear();
 }
 
 static JSC::JSObject* allocateConstructorForCustomClass(JSContext *context, const char* className, Class cls)
@@ -609,6 +620,16 @@ typedef std::pair<JSC::JSObject*, JSC::JSObject*> ConstructorPrototypePair;
     return self;
 }
 
+// JSWrapperMap is refcounted, which can keep it alive past the VM's lastChanceToFinalize,
+// so we need to drop VM-derived pointers eagerly.
+- (void)invalidate
+{
+    for (id classInfo in [m_classMap.get() objectEnumerator])
+        [checked_objc_cast<JSObjCClassInfo>(classInfo) invalidate];
+    m_classMap = nullptr;
+    m_cachedJSWrappers = nullptr;
+}
+
 - (JSObjCClassInfo*)classInfoForClass:(Class)cls
 {
     if (!cls)
@@ -668,6 +689,11 @@ typedef std::pair<JSC::JSObject*, JSC::JSObject*> ConstructorPrototypePair;
 }
 
 @end
+
+void invalidateWrapperMap(JSWrapperMap *wrapperMap)
+{
+    [wrapperMap invalidate];
+}
 
 id tryUnwrapObjcObject(JSGlobalContextRef context, JSValueRef value)
 {

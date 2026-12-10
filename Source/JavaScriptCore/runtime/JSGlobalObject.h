@@ -42,7 +42,10 @@
 struct OpaqueJSClass;
 struct OpaqueJSClassContextData;
 
+#if JSC_OBJC_API_ENABLED
 OBJC_CLASS JSWrapperMap;
+void invalidateWrapperMap(JSWrapperMap*); // Defined in JSWrapperMap.mm.
+#endif
 
 namespace Inspector {
 class JSGlobalObjectInspectorController;
