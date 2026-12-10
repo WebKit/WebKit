@@ -125,9 +125,6 @@
             "WTF_GUniquePtr.Basic": {
                 "expected": {"all@Debug": {"status": ["FAIL"], "bug": "webkit.org/b/319221"}}
             },
-            "WTF_ThreadSafeWeakPtr.GetRacingWithLastWeakReferenceRelease": {
-                "expected": {"all": {"status": ["FAIL", "PASS"]}}
-            },
             "WTF_ThreadSafeWeakPtr.ControlBlockFreedUnderReader": {
                 "expected": {"wpe:arm64": {"status": ["TIMEOUT", "PASS"]}}
             },
@@ -261,12 +258,8 @@
             },
             "/webkit/WebKitWebProcessExtension/user-messages": {
                 "expected": {
-                    "wpe:arm64": {"status": ["TIMEOUT", "PASS"], "slow": true, "bug": "webkit.org/b/321565"},
                     "all": {"slow": true, "bug": "webkit.org/b/284812"}
                 }
-            },
-            "/webkit/WebKitWebView/web-process-crashed": {
-                "expected": {"all": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/297780"}}
             }
         }
     },
