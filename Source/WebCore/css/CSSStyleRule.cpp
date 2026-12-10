@@ -265,6 +265,8 @@ ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigne
             styleRuleWithNesting = StyleRuleWithNesting::create(WTF::move(m_styleRule.get()));
         ASSERT(styleRuleWithNesting);
         m_styleRule = *styleRuleWithNesting;
+        if (m_propertiesCSSOMWrapper)
+            m_propertiesCSSOMWrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
     }
 
     if (styleSheet)

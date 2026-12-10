@@ -1,0 +1,5 @@
+
+PASS Top-level CSSStyleRule.style is still connected after insertRule()
+PASS CSSStyleRule.style inside @media is still connected after insertRule()
+PASS Nested CSSStyleRule.style is still connected after insertRule()
+
