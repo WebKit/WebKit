@@ -67,7 +67,7 @@ JSDataView* JSDataView::create(
     }
 
     ConstructionContext context(
-        structure, buffer.copyRef(), byteOffset, byteLength, ConstructionContext::DataView);
+        structure, *buffer, byteOffset, byteLength, ConstructionContext::DataView);
     ASSERT(context);
     JSDataView* result =
         new (NotNull, allocateCell<JSDataView>(vm)) JSDataView(vm, context, buffer.get());
