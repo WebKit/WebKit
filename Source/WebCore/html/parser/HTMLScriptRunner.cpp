@@ -38,6 +38,7 @@
 #include "HTMLScriptRunnerHost.h"
 #include "IgnoreDestructiveWriteCountIncrementer.h"
 #include "InlineClassicScript.h"
+#include "JSExecState.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "MutationObserver.h"
@@ -112,7 +113,8 @@ void HTMLScriptRunner::executePendingScriptAndDispatchEvent(PendingScript& pendi
     if (pendingScript.watchingForLoad())
         stopWatchingForLoad(pendingScript);
 
-    if (RefPtr document = m_document.get(); document && !isExecutingScript())
+    ASSERT(!isExecutingScript());
+    if (RefPtr document = m_document; document && !JSExecState::currentState())
         protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
 
     {
@@ -247,7 +249,8 @@ void HTMLScriptRunner::runScript(ScriptElement& scriptElement, const TextPositio
     // every script element, even if it's not ready to execute yet. There's
     // unfortunately no obvious way to tell if prepareScript is going to
     // execute the script before calling it.
-    if (RefPtr document = m_document; document && document->hasBrowsingContext() && !isExecutingScript())
+    ASSERT(!isExecutingScript() || JSExecState::currentState());
+    if (RefPtr document = m_document; document && document->hasBrowsingContext() && !JSExecState::currentState())
         protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
 
     InsertionPointRecord insertionPointRecord(m_host.inputStream());

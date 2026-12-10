@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>document.close() must not re-enter a module being evaluated</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-document-close">
+<link rel="help" href="https://github.com/whatwg/html/issues/13375">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// document.close() runs "the end" synchronously, which executes any ready deferred script. When
+// close() is called from within a module's evaluation, a deferred module script whose graph includes
+// the module being evaluated must not be linked and evaluated re-entrantly, which ECMA-262 forbids.
+// The module's body must run exactly once, and the page must not crash.
+
+// This module's body calls document.close() the first time it runs.
+const evaluatingModule = "data:text/javascript," + encodeURIComponent(
+  "globalThis.bodyRuns = (globalThis.bodyRuns || 0) + 1; if (globalThis.bodyRuns === 1) document.close();");
+const importerModule = "data:text/javascript," + encodeURIComponent("import " + JSON.stringify(evaluatingModule) + ";");
+
+// In a fresh iframe, writes a deferred module script for deferredSource into an opened document,
+// then evaluates importedSource through import(). evaluatingModule's body calls document.close(),
+// which ends parsing and runs the deferred script while evaluatingModule is being evaluated.
+function reentrancyTest(name, deferredSource, importedSource) {
+  async_test(t => {
+    const iframe = document.body.appendChild(document.createElement("iframe"));
+    t.add_cleanup(() => iframe.remove());
+    const doc = iframe.contentDocument;
+    // Fetch the deferred script's module graph first, then give the deferred script time to become
+    // ready, so that document.close() runs it rather than waiting for it.
+    const preload = doc.createElement("link");
+    preload.rel = "modulepreload";
+    preload.href = deferredSource;
+    preload.onerror = t.unreached_func("modulepreload failed");
+    preload.onload = t.step_func(() => {
+      doc.open();
+      doc.write('<script type="module" src="' + deferredSource + '"><\/script>');
+      t.step_timeout(() => {
+        const script = doc.createElement("script");
+        script.textContent = "import(" + JSON.stringify(importedSource) + ").catch(() => {})";
+        doc.documentElement.appendChild(script);
+        t.step_wait(() => iframe.contentWindow.bodyRuns >= 1, "module body ran").then(t.step_func_done(() => {
+          assert_equals(iframe.contentWindow.bodyRuns, 1, "module body must evaluate exactly once");
+        }));
+      }, 100);
+    });
+    doc.head.appendChild(preload);
+  }, name);
+}
+
+reentrancyTest("document.close() running a deferred script for the module being evaluated",
+  evaluatingModule, evaluatingModule);
+
+reentrancyTest("document.close() running a deferred script for a module being evaluated as a dependency",
+  evaluatingModule, importerModule);
+
+reentrancyTest("document.close() running a deferred script that imports the module being evaluated",
+  importerModule, evaluatingModule);
+
+// A module imports itself and then calls document.close() while its body is still running. Any
+// microtask checkpoint inside close() would continue that import() and evaluate the module again.
+promise_test(async t => {
+  const iframe = document.body.appendChild(document.createElement("iframe"));
+  t.add_cleanup(() => iframe.remove());
+  const doc = iframe.contentDocument;
+  doc.open();
+  doc.write("<p>x</p>");
+  window.selfImportingDocument = doc;
+  const script = document.createElement("script");
+  script.type = "module";
+  script.src = "data:text/javascript," + encodeURIComponent(
+    "globalThis.selfImportingBodyRuns = (globalThis.selfImportingBodyRuns || 0) + 1;" +
+    "if (globalThis.selfImportingBodyRuns === 1) { globalThis.selfImport = import(import.meta.url); selfImportingDocument.close(); }");
+  const loaded = new Promise((resolve, reject) => {
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("module script failed to load"));
+  });
+  document.head.appendChild(script);
+  t.add_cleanup(() => script.remove());
+  await loaded;
+  await window.selfImport;
+  assert_equals(window.selfImportingBodyRuns, 1, "module body must evaluate exactly once");
+}, "document.close() from a module whose body imports itself");
+</script>

@@ -53,6 +53,7 @@ public:
 
     void executeScriptsWaitingForLoad(PendingScript&);
     bool hasScriptsWaitingForStylesheets() const { return m_hasScriptsWaitingForStylesheets; }
+    bool hasScriptsWaitingForParsing() const { return !m_scriptsToExecuteAfterParsing.isEmpty(); }
     void executeScriptsWaitingForStylesheets();
     bool executeScriptsWaitingForParsing();
 
