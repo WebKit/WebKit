@@ -29,6 +29,7 @@ import importlib
 import math
 import os
 import signal
+import sys
 import threading
 import time
 from types import FrameType, ModuleType, TracebackType
@@ -43,6 +44,12 @@ ORIGINAL_SLEEP = time.sleep
 
 # Handlers receive None for the signal number where SIGALRM is unavailable.
 Handler = Callable[[Union[int, None], Union[FrameType, None]], Any]
+
+
+def _alarm(seconds: int) -> None:
+    # Windows has no signal.alarm(), but Timeout.SIGALRM is None there anyway.
+    if sys.platform != 'win32':
+        signal.alarm(seconds)
 
 
 class Timeout(object):
@@ -78,7 +85,7 @@ class Timeout(object):
 
         def __enter__(self) -> None:
             if Timeout.SIGALRM:
-                signal.alarm(0)
+                _alarm(0)
             if self._patch:
                 self._patch.__enter__()
 
@@ -133,7 +140,7 @@ class Timeout(object):
         current = cls.current()
         if not current:
             if Timeout.SIGALRM:
-                signal.alarm(0)
+                _alarm(0)
             return
 
         def handler(signum: int, frame: FrameType | None) -> None:
@@ -149,7 +156,7 @@ class Timeout(object):
         cls.check(current_time=current_time)
         if Timeout.SIGALRM:
             signal.signal(Timeout.SIGALRM, handler)
-            signal.alarm(int(math.ceil(current.alarm_time - current_time)))
+            _alarm(int(math.ceil(current.alarm_time - current_time)))
 
     @classmethod
     def sleep(cls, seconds: float) -> None:
