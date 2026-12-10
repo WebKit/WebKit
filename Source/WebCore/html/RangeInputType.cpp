@@ -172,7 +172,9 @@ void RangeInputType::handleTouchEvent(TouchEvent& event)
     if (element()->isDisabledFormControl())
         return;
 
-    if (event.type() == eventNames().touchendEvent) {
+    if (event.type() == eventNames().touchendEvent || event.type() == eventNames().touchcancelEvent) {
+        if (RefPtr touches = event.targetTouches(); !touches || !touches->length())
+            protect(element())->dispatchFormControlChangeEvent();
         event.setDefaultHandled();
         return;
     }

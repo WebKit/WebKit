@@ -1,0 +1,25 @@
+Tests that dragging an input element with type=range by touch fires change once, when the touch ends or is cancelled, and only if the value changed.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+Drag to the left end, then release:
+PASS changeCount is 0
+PASS slider.value is "0"
+PASS changeCount is 1
+PASS valueAtChange is "0"
+
+Drag to the right end, then cancel the touch:
+PASS changeCount is 0
+PASS slider.value is "100"
+PASS changeCount is 1
+PASS valueAtChange is "100"
+
+Touch the thumb and release without changing the value:
+PASS slider.value is "50"
+PASS changeCount is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -39,6 +39,10 @@ fast/events/touch/zoomed-touch-event-pageXY.html [ Skip ] # Timeout.
 fast/events/touch/multi-touch-inside-nested-iframes.html [ Skip ] # Timeout.
 fast/events/touch/multi-touch-grouped-targets.html [ Skip ] # Timeout.
 
+# libwpe has no touch cancel event, so the test runner cannot send one.
+fast/events/touch/send-oncancel-event.html [ WontFix ]
+fast/events/touch/touch-slider-change-event.html [ WontFix ]
+
 webkit.org/b/278719 fast/events/touch/basic-multi-touch-events-limited.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/basic-multi-touch-events.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/coalesced-multi-touch-moves.html [ Failure ]
@@ -337,7 +341,6 @@ webkit.org/b/327438 editing/async-clipboard/clipboard-read-while-pasting.html [ 
 webkit.org/b/327438 fast/css-grid-layout/flex-content-sized-columns-resize.html [ Timeout ]
 webkit.org/b/327438 fast/dynamic/window-resize-scrollbars-test.html [ Timeout ]
 webkit.org/b/327438 fast/events/clipboard-dataTransferItemList.html [ Timeout ]
-webkit.org/b/327438 fast/events/touch/send-oncancel-event.html [ Timeout ]
 webkit.org/b/327438 fast/fixed-layout/fixed-layout.html [ Timeout ]
 webkit.org/b/327438 media/crash-closing-page-with-media-as-plugin-fallback.html [ Timeout ]
 webkit.org/b/327438 fast/frames/detached-frame-pending-async-script-collected.html [ Timeout ]
