@@ -68,6 +68,8 @@ const char *GetBuiltInFunctionName(TOperator op)
     {
         case EOpMod:
             return "mod";
+        case EOpInverse:
+            return "inverse";
         case EOpOuterProduct:
             return "outerProduct";
         case EOpMatrixCompMult:
@@ -145,6 +147,64 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
                 sink << (i == 0 ? "" : ", ") << "x * y[" << static_cast<int>(i) << "]";
             }
             sink << ");\n";
+            break;
+        // inverse(m) is the inverse of the square matrix m, undefined if m is singular (GLSL
+        // ES 3.00 section 8.6). It is the adjugate of m divided by the determinant of m.
+        case EOpInverse:
+            ASSERT(returnType.isMatrix() && returnType.getCols() == returnType.getRows());
+            switch (returnType.getCols())
+            {
+                case 2:
+                    sink << R"(  let d = x[0][0] * x[1][1] - x[1][0] * x[0][1];
+  return mat2x2<f32>(x[1][1], -x[0][1], -x[1][0], x[0][0]) * (1.0 / d);
+)";
+                    break;
+                case 3:
+                    // The rows of the adjugate are the cross products of the columns of m.
+                    sink << R"(  let r0 = cross(x[1], x[2]);
+  let r1 = cross(x[2], x[0]);
+  let r2 = cross(x[0], x[1]);
+  return transpose(mat3x3<f32>(r0, r1, r2)) * (1.0 / dot(x[0], r0));
+)";
+                    break;
+                case 4:
+                    // The cofactors are computed from the 2x2 minors of the first two columns,
+                    // b00-b05, and of the last two columns, b06-b11.
+                    sink << R"(  let b00 = x[0][0] * x[1][1] - x[0][1] * x[1][0];
+  let b01 = x[0][0] * x[1][2] - x[0][2] * x[1][0];
+  let b02 = x[0][0] * x[1][3] - x[0][3] * x[1][0];
+  let b03 = x[0][1] * x[1][2] - x[0][2] * x[1][1];
+  let b04 = x[0][1] * x[1][3] - x[0][3] * x[1][1];
+  let b05 = x[0][2] * x[1][3] - x[0][3] * x[1][2];
+  let b06 = x[2][0] * x[3][1] - x[2][1] * x[3][0];
+  let b07 = x[2][0] * x[3][2] - x[2][2] * x[3][0];
+  let b08 = x[2][0] * x[3][3] - x[2][3] * x[3][0];
+  let b09 = x[2][1] * x[3][2] - x[2][2] * x[3][1];
+  let b10 = x[2][1] * x[3][3] - x[2][3] * x[3][1];
+  let b11 = x[2][2] * x[3][3] - x[2][3] * x[3][2];
+  let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  return mat4x4<f32>(
+      x[1][1] * b11 - x[1][2] * b10 + x[1][3] * b09,
+      x[0][2] * b10 - x[0][1] * b11 - x[0][3] * b09,
+      x[3][1] * b05 - x[3][2] * b04 + x[3][3] * b03,
+      x[2][2] * b04 - x[2][1] * b05 - x[2][3] * b03,
+      x[1][2] * b08 - x[1][0] * b11 - x[1][3] * b07,
+      x[0][0] * b11 - x[0][2] * b08 + x[0][3] * b07,
+      x[3][2] * b02 - x[3][0] * b05 - x[3][3] * b01,
+      x[2][0] * b05 - x[2][2] * b02 + x[2][3] * b01,
+      x[1][0] * b10 - x[1][1] * b08 + x[1][3] * b06,
+      x[0][1] * b08 - x[0][0] * b10 - x[0][3] * b06,
+      x[3][0] * b04 - x[3][1] * b02 + x[3][3] * b00,
+      x[2][1] * b02 - x[2][0] * b04 - x[2][3] * b00,
+      x[1][1] * b07 - x[1][0] * b09 - x[1][2] * b06,
+      x[0][0] * b09 - x[0][1] * b07 + x[0][2] * b06,
+      x[3][1] * b01 - x[3][0] * b03 - x[3][2] * b00,
+      x[2][0] * b03 - x[2][1] * b01 + x[2][2] * b00) * (1.0 / d);
+)";
+                    break;
+                default:
+                    UNREACHABLE();
+            }
             break;
         default:
             UNREACHABLE();

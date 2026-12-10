@@ -1366,6 +1366,46 @@ TEST_F(WGSLOutputTest, OuterProduct)
         << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that inverse() is a function of the prelude for each size of matrix.
+TEST_F(WGSLOutputTest, Inverse)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform mat2 m2;
+        uniform mat3 m3;
+        uniform mat4 m4;
+
+        out vec4 color;
+
+        void main()
+        {
+            mat2 a = inverse(m2);
+            mat3 b = inverse(m3);
+            mat4 c = inverse(m4);
+            color = vec4(a[0], b[0].x, c[0].x);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_inverse_0(x : mat2x2<f32>) -> mat2x2<f32> {
+  let d = x[0][0] * x[1][1] - x[1][0] * x[0][1];
+  return mat2x2<f32>(x[1][1], -x[0][1], -x[1][0], x[0][0]) * (1.0 / d);
+}
+fn ANGLE_inverse_1(x : mat3x3<f32>) -> mat3x3<f32> {
+  let r0 = cross(x[1], x[2]);
+  let r1 = cross(x[2], x[0]);
+  let r2 = cross(x[0], x[1]);
+  return transpose(mat3x3<f32>(r0, r1, r2)) * (1.0 / dot(x[0], r0));
+}
+fn ANGLE_inverse_2(x : mat4x4<f32>) -> mat4x4<f32> {
+  let b00 = x[0][0] * x[1][1] - x[0][1] * x[1][0];
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("var _uc : mat4x4<f32> = (ANGLE_inverse_2("))
+        << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =

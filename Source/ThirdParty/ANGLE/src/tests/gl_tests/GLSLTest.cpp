@@ -30268,6 +30268,29 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test that inverse() inverts mat2, mat3 and mat4.
+TEST_P(GLSLBuiltInTest_ES3, Inverse)
+{
+    testESSL3Statements(R"(
+    mat2 m2 = inverse(mat2(4, 2, 7, 6) * one);
+    ok = ok && near(m2[0], vec2(0.6, -0.2)) && near(m2[1], vec2(-0.7, 0.4));
+    mat3 a3 = mat3(2, 1, 0, 1, 3, 1, 0, 2, 4) * one;
+    mat3 m3 = inverse(a3);
+    ok = ok && near(m3[0], vec3(10, -4, 1) / 16.0) && near(m3[1], vec3(-4, 8, -2) / 16.0) &&
+         near(m3[2], vec3(2, -4, 5) / 16.0);
+    mat3 i3 = m3 * a3;
+    ok = ok && near(i3[0], vec3(1, 0, 0)) && near(i3[1], vec3(0, 1, 0)) &&
+         near(i3[2], vec3(0, 0, 1));
+    mat4 a4 = mat4(2, 1, 0, 2, 1, 3, 1, 0, 0, 2, 4, 1, 3, 0, 1, 5) * one;
+    mat4 i4 = inverse(a4) * a4;
+    ok = ok && near(i4[0], vec4(1, 0, 0, 0)) && near(i4[1], vec4(0, 1, 0, 0)) &&
+         near(i4[2], vec4(0, 0, 1, 0)) && near(i4[3], vec4(0, 0, 0, 1));
+    i4 = a4 * inverse(a4);
+    ok = ok && near(i4[0], vec4(1, 0, 0, 0)) && near(i4[1], vec4(0, 1, 0, 0)) &&
+         near(i4[2], vec4(0, 0, 1, 0)) && near(i4[3], vec4(0, 0, 0, 1));
+    ok = ok && near(inverse(mat4(2.0 * one))[3], vec4(0, 0, 0, 0.5));)");
+}
+
 // Test that outerProduct(c, r) is the matrix whose column i is c * r[i], for all the sizes of c and
 // r.
 TEST_P(GLSLBuiltInTest_ES3, OuterProduct)

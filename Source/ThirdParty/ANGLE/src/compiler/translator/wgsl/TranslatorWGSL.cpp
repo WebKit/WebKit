@@ -908,9 +908,10 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpDeterminant:
             return {"determinant"};
 
+        // WGSL has no inverse of matrices (GLSL ES 3.00 section 8.6).
+        // https://github.com/gpuweb/gpuweb/issues/4115
         case TOperator::EOpInverse:
-            return {"TODO_Operator"};  // No builtin invert().
-                                       // https://github.com/gpuweb/gpuweb/issues/4115
+            return {mPrelude->builtInFunction(op, resultType, {argType0}).data()};
 
         // TODO(anglebug.com/42267100): these interpolateAt*() are not builtin
         case TOperator::EOpInterpolateAtCentroid:
