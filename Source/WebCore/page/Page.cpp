@@ -5360,7 +5360,7 @@ void Page::recomputeTextAutoSizingInAllFrames()
     });
 }
 
-OptionSet<FilterRenderingMode> Page::preferredFilterRenderingModes(const GraphicsContext& context) const
+OptionSet<FilterRenderingMode> Page::preferredFilterRenderingModes(const GraphicsContext& context, IsRenderingSVGFilter isRenderingSVGFilter) const
 {
     OptionSet<FilterRenderingMode> modes = FilterRenderingMode::Software;
 #if USE(CORE_IMAGE)
@@ -5374,13 +5374,16 @@ OptionSet<FilterRenderingMode> Page::preferredFilterRenderingModes(const Graphic
 #endif
 
     UNUSED_PARAM(context);
+    UNUSED_PARAM(isRenderingSVGFilter);
 
 #if USE(GRAPHICS_CONTEXT_FILTERS)
 #if !HAVE(FIX_FOR_RADAR_104392017)
     if (context.renderingMode() == RenderingMode::Accelerated || !context.knownToHaveFloatBasedBacking()) {
 #endif
+        // A CGStyle is applied in the color space of the destination context, so SVG filters can only use it for sRGB destinations.
         // FIXME: Remove the RenderingMode::PDFDocument check once CG applies filters correctly on PDF contexts (rdar://176473171).
-        if (!context.hasDropShadow() && context.renderingMode() != RenderingMode::PDFDocument && settings().graphicsContextFiltersEnabled())
+        if (!context.hasDropShadow() && context.renderingMode() != RenderingMode::PDFDocument && settings().graphicsContextFiltersEnabled()
+            && (isRenderingSVGFilter == IsRenderingSVGFilter::No || context.colorSpace() == ColorSpace::SRGB()))
             modes.add(FilterRenderingMode::GraphicsContext);
 #if !HAVE(FIX_FOR_RADAR_104392017)
     }

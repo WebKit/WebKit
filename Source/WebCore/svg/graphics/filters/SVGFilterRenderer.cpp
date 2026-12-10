@@ -55,9 +55,6 @@ RefPtr<SVGFilterRenderer> SVGFilterRenderer::create(SVGElement *contextElement, 
     filter->setExpression(WTF::move(expression));
     filter->setEffects(WTF::move(effects));
 
-    if (destinationContext.colorSpace() != ColorSpace::SRGB())
-        preferredRenderingModes.remove(FilterRenderingMode::GraphicsContext);
-
     filter->setFilterRenderingModes(preferredRenderingModes);
 
     LOG_WITH_STREAM(Filters, stream << "SVGFilterRenderer::create - rendering modes " << filter->filterRenderingModes());

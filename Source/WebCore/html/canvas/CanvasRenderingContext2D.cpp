@@ -130,7 +130,7 @@ RefPtr<Filter> CanvasRenderingContext2D::createFilter(const FloatRect& bounds) c
     auto outsets = calculateFilterOutsets(bounds);
     auto filterRegion = bounds + toFloatBoxExtent(outsets);
 
-    auto preferredFilterRenderingModes = page->preferredFilterRenderingModes(*context);
+    auto preferredFilterRenderingModes = page->preferredFilterRenderingModes(*context, state().filter.hasReferenceFilter() ? IsRenderingSVGFilter::Yes : IsRenderingSVGFilter::No);
     auto filter = CSSFilterRenderer::create(*renderer, state().filter, FilterGeometry {
             .referenceBox = bounds,
             .filterRegion = filterRegion,

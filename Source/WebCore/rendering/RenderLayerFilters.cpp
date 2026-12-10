@@ -127,7 +127,7 @@ IntOutsets RenderLayerFilters::calculateOutsets(RenderElement& renderer, const F
 
 GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, GraphicsContext& context, OptionSet<PaintBehavior> paintBehavior, const LayoutRect& filterBoxRect, const LayoutRect& layerBounds, const LayoutRect& dirtyRect, const LayoutRect& layerRepaintRect, const LayoutRect& clipRect, NOESCAPE const Function<void(GraphicsContext&)>& applyAdditionalDestinationClip)
 {
-    auto preferredFilterRenderingModes = protect(renderer.page())->preferredFilterRenderingModes(context);
+    auto preferredFilterRenderingModes = protect(renderer.page())->preferredFilterRenderingModes(context, renderer.style().filter().hasReferenceFilter() ? IsRenderingSVGFilter::Yes : IsRenderingSVGFilter::No);
     auto outsets = calculateOutsets(renderer, filterBoxRect);
 
     LOG_WITH_STREAM(Filters, stream << "RenderLayerFilters " << this << " beginFilterEffect: filterBoxRect " << filterBoxRect

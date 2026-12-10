@@ -35,7 +35,6 @@
 #                                              (e.g. progressions in individual tests)
 
 # Filter issues
-imported/w3c/web-platform-tests/css/filter-effects/fecolormatrix-display-p3.html [ ImageOnlyFailure ]
 svg/batik/text/smallFonts.svg                                                    [ ImageOnlyFailure ]
 svg/batik/text/textFeatures.svg                                                  [ ImageOnlyFailure ]
 svg/crash-svg-filter-empty-viewport.svg                                          [ Failure ]

@@ -298,6 +298,8 @@ enum class EventThrottlingBehavior : bool { Responsive, Unresponsive };
 
 enum class PageIsEditable : bool { No, Yes };
 
+enum class IsRenderingSVGFilter : bool { No, Yes };
+
 enum class CompositingPolicy : bool {
     Normal,
     Conservative, // Used in low memory situations.
@@ -754,7 +756,7 @@ public:
     void setTextAutosizingWidth(float textAutosizingWidth) { m_textAutosizingWidth = textAutosizingWidth; }
     WEBCORE_EXPORT void recomputeTextAutoSizingInAllFrames();
 
-    OptionSet<FilterRenderingMode> preferredFilterRenderingModes(const GraphicsContext&) const;
+    OptionSet<FilterRenderingMode> preferredFilterRenderingModes(const GraphicsContext&, IsRenderingSVGFilter) const;
 
     const FloatBoxExtent& fullscreenInsets() const LIFETIME_BOUND { return m_fullscreenInsets; }
     WEBCORE_EXPORT void setFullscreenInsets(const FloatBoxExtent&);

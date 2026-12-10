@@ -180,7 +180,7 @@ RefPtr<ImageBuffer> FilterImage::resolvedImage(const RenderElement& renderElemen
     if (!styleImage || !styleImage->canDrawAtSize(renderer, size))
         return nullptr;
 
-    auto preferredFilterRenderingModes = protect(renderer->page())->preferredFilterRenderingModes(destinationContext);
+    auto preferredFilterRenderingModes = protect(renderer->page())->preferredFilterRenderingModes(destinationContext, IsRenderingSVGFilter::No);
     auto sourceImageRect = FloatRect { { }, size };
 
     auto renderingOptions(protect(renderer->settings())->showDebugBorders() ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
