@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="./util.js"></script>
+</head>
+<body>
+<input type="text" id="input">
+<script>
+function messageToTop(message) {
+    top.postMessage(message, "*");
+}
+
+if (window.internals) {
+    internals.setMockWebAuthenticationConfiguration({ hid: { stage: "request", subStage: "msg", error: "success", payloadBase64: [testAssertionMessageBase64] } });
+    internals.withUserGesture(() => { input.focus(); });
+}
+
+const requestOptions = {
+    publicKey: {
+        challenge: asciiToUint8Array("123456"),
+        timeout: 100
+    }
+};
+
+navigator.credentials.get(requestOptions).then(() => {
+    messageToTop("FAIL: get() should have rejected for an opaque origin.");
+}, (exception) => {
+    messageToTop("get() rejected with " + exception.name + ".");
+});
+</script>
+</body>
+</html>

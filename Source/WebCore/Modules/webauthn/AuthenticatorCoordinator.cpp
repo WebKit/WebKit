@@ -182,7 +182,12 @@ void AuthenticatorCoordinator::create(const Document& document, CredentialCreati
         return;
     }
 
-    // Step 6. Skipped since SecurityOrigin doesn't have the concept of "opaque origin".
+    // Step 6.
+    if (callerOrigin->isOpaque()) {
+        promise.reject(Exception { ExceptionCode::NotAllowedError, "The origin of the document is opaque."_s });
+        return;
+    }
+
     // Step 7. The effective domain may be represented in various manners, such as a domain or an ip address.
     // Only the domain format of host is permitted in WebAuthN.
     if (URL::hostIsIPAddress(callerOrigin->domain())) {
@@ -314,7 +319,12 @@ void AuthenticatorCoordinator::discoverFromExternalSource(Document& document, Cr
         return;
     }
 
-    // Step 5. Skipped since SecurityOrigin doesn't have the concept of "opaque origin".
+    // Step 5.
+    if (callerOrigin->isOpaque()) {
+        promise.reject(Exception { ExceptionCode::NotAllowedError, "The origin of the document is opaque."_s });
+        return;
+    }
+
     // Step 6. The effective domain may be represented in various manners, such as a domain or an ip address.
     // Only the domain format of host is permitted in WebAuthN.
     if (URL::hostIsIPAddress(callerOrigin->domain())) {
