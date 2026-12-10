@@ -284,6 +284,7 @@ list(APPEND JavaScriptCore_PUBLIC_FRAMEWORK_HEADERS
     API/JSManagedValue.h
     API/JSStringRefCF.h
     API/JSValue.h
+    API/JSValueKeepAlive.h
     API/JSVirtualMachine.h
     API/JavaScriptCore.h
 )
@@ -346,7 +347,19 @@ WEBKIT_COPY_MODULE_MAPS(JavaScriptCore_CopyModules
 add_dependencies(JavaScriptCore JavaScriptCore_CopyModules)
 
 if (SWIFT_REQUIRED)
-    target_sources(JavaScriptCore PRIVATE ${JAVASCRIPTCORE_DIR}/JavaScriptCore.swift)
+    target_sources(JavaScriptCore PRIVATE
+        ${JAVASCRIPTCORE_DIR}/JavaScriptCore.swift
+
+        ${JAVASCRIPTCORE_DIR}/API/swift/Completion.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/Context.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/Exception.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/HostFunction.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/JSCValue.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/JSStringInterop.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/UniqueDeque.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/VirtualMachine.swift
+        ${JAVASCRIPTCORE_DIR}/API/swift/VirtualMachineExecutor.swift
+    )
 
     # An empty list skips generating the Swift -> C++ interop header.
     set(JavaScriptCore_SWIFT_TYPECHECK_SOURCES "")
@@ -358,6 +371,11 @@ if (SWIFT_REQUIRED)
         -enable-library-evolution
         "-library-level api"
         -DJSC_SUPPORTS_SWIFT
+        "-enable-experimental-feature CoroutineAccessors"
+        -I${JAVASCRIPTCORE_DIR}/API/swift/Modules
+        "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${CMAKE_BINARY_DIR}"
     )
     webkit_target_add_swift_availability_macros(JavaScriptCore)
 
