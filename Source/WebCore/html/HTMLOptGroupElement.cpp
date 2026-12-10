@@ -259,7 +259,6 @@ void HTMLOptGroupElement::parseDisabledAttribute(const AtomString& value)
         m_isDisabled = newDisabled;
     }
 
-    recalcSelectOptions();
     if (select)
         select->resetSelectedness(oldSelectedOption.get());
 }
