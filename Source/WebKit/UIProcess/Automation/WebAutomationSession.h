@@ -79,6 +79,8 @@ namespace WebCore {
 class IntPoint;
 class IntRect;
 
+enum class IsNavigationToCurrentFragment : bool;
+
 struct Cookie;
 }
 
@@ -235,7 +237,7 @@ public:
     void downloadDidEnd(DownloadProxy&, WebAutomationSessionDownloadEndStatus);
     // Returns false for a same-document navigation that is not reported because another report follows it, which
     // should then be the one to complete pending navigation commands.
-    bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL);
+    bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL, WebCore::IsNavigationToCurrentFragment);
     void contextCreatedForPage(WebPageProxy&);
     void didCreateFrame(const WebFrameProxy&);
     void willDestroyFrame(const WebFrameProxy&);
@@ -650,7 +652,7 @@ private:
     // when its navigation commits, navigates to a fragment, fails, or is aborted, or when the page load timeout fires.
     void waitForBidiNavigationToCommit(BidiPendingNavigation&, Seconds timeout, Inspector::CommandCallback<void>&&);
     void completeBidiCommitWaits(NOESCAPE const Function<bool(const BidiPendingNavigation&)>&, const Inspector::CommandResult<void>&);
-    bool reportSameDocumentNavigationForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL);
+    bool reportSameDocumentNavigationForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL, WebCore::IsNavigationToCurrentFragment);
     bool hasBidiCommitWaits() const;
 
     // Shared by navigate and reload once the load has been started: records the command's pending navigation and

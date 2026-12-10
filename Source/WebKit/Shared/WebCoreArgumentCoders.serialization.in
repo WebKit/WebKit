@@ -7050,6 +7050,7 @@ using WebCore::CSSValueToSystemColorMap = HashMap<WebCore::CSSValueKey, WebCore:
 
 enum class WebCore::WorkerThreadMode : bool
 enum class WebCore::WillContinueLoading : bool
+enum class WebCore::IsNavigationToCurrentFragment : bool
 enum class WebCore::ShouldRestoreFromBackForwardCache : uint8_t {
     Yes,
     No,

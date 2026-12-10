@@ -112,7 +112,7 @@ private:
     void dispatchDidChangeLocationWithinPage() final;
     void dispatchDidPushStateWithinPage() final;
     void dispatchDidReplaceStateWithinPage() final;
-    void dispatchDidPopStateWithinPage() final;
+    void dispatchDidPopStateWithinPage(WebCore::IsNavigationToCurrentFragment) final;
     
     void dispatchWillClose() final;
     void dispatchDidStartProvisionalLoad() final;

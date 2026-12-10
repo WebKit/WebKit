@@ -1431,7 +1431,7 @@ void FrameLoader::updateURLAndHistory(const URL& newURL, RefPtr<SerializedScript
 
 // This does the same kind of work that didOpenURL does, except it relies on the fact
 // that a higher level already checked that the URLs match and the scrolling is the right thing to do.
-void FrameLoader::loadInSameDocument(URL&& url, RefPtr<SerializedScriptValue> stateObject, const SecurityOrigin* requesterOrigin, bool isNewNavigation, NavigationHistoryBehavior historyHandling)
+void FrameLoader::loadInSameDocument(URL&& url, RefPtr<SerializedScriptValue> stateObject, const SecurityOrigin* requesterOrigin, bool isNewNavigation, IsHistoryTraversal isHistoryTraversal, NavigationHistoryBehavior historyHandling)
 {
     FRAMELOADER_RELEASE_LOG(ResourceLoading, "loadInSameDocument: frame load started");
 
@@ -1513,8 +1513,14 @@ void FrameLoader::loadInSameDocument(URL&& url, RefPtr<SerializedScriptValue> st
     m_client->dispatchDidNavigateWithinPage();
     InspectorInstrumentation::didNavigateWithinPage(protect(m_frame));
 
+    // A navigation to the fragment the document is already at is a fragment navigation too
+    // (https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid), but it changes no hash,
+    // so the client only hears about it here. isNewNavigation cannot tell it from a traversal, because it is
+    // also false for a navigation that replaces the current entry, like location.replace("#foo").
+    auto isNavigationToCurrentFragment = isHistoryTraversal == IsHistoryTraversal::No && !hashChange ? IsNavigationToCurrentFragment::Yes : IsNavigationToCurrentFragment::No;
+
     document->statePopped(stateObject ? stateObject.releaseNonNull() : SerializedScriptValue::nullValue());
-    m_client->dispatchDidPopStateWithinPage();
+    m_client->dispatchDidPopStateWithinPage(isNavigationToCurrentFragment);
     
     if (hashChange) {
         document->enqueueHashchangeEvent(oldURL.string(), url.string());
@@ -4167,7 +4173,9 @@ void FrameLoader::continueFragmentScrollAfterNavigationPolicy(const ResourceRequ
     }
 
     bool isRedirect = m_quickRedirectComing || policyChecker().loadType() == FrameLoadType::RedirectWithLockedBackForwardList;
-    loadInSameDocument(URL { request.url() }, nullptr, requesterOrigin, !isRedirect, historyHandling);
+    // A back/forward load to an entry of another document with the URL of this one also gets here.
+    auto isHistoryTraversal = isBackForwardLoadType(policyChecker().loadType()) ? IsHistoryTraversal::Yes : IsHistoryTraversal::No;
+    loadInSameDocument(URL { request.url() }, nullptr, requesterOrigin, !isRedirect, isHistoryTraversal, historyHandling);
 }
 
 #if ENABLE(DOCUMENT_PIP)
@@ -5006,7 +5014,7 @@ void FrameLoader::loadSameDocumentItem(HistoryItem& item)
     history->setCurrentItem(item);
         
     // loadInSameDocument() actually changes the URL and notifies load delegates of a "fake" load
-    loadInSameDocument(URL { item.url() }, item.stateObject(), nullptr, false);
+    loadInSameDocument(URL { item.url() }, item.stateObject(), nullptr, false, IsHistoryTraversal::Yes);
 
     // Restore user view state from the current history item here since we don't do a normal load.
     if (!scrollingSuppressedByNavigationAPI(protect(frame->document()).get()))
