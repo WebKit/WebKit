@@ -1150,7 +1150,17 @@ CommitDate: {time_c}
             self.assertEqual([command for command in commands if command[0] in ('fetch', 'pull')], [
                 ['fetch', 'origin', 'main:main', '+refs/heads/main:refs/remotes/origin/main'],
             ])
-            self.assertIn(['rebase', '--fork-point', '--autostash', 'refs/remotes/origin/main'], commands)
+            self.assertIn(['rebase', '--fork-point', '--autostash', '--ignore-date', 'refs/remotes/origin/main'], commands)
+
+    def test_pull_up_to_date_skips_rebase(self):
+        with mocks.local.Git(self.path) as mock_git, OutputCapture():
+            repo = local.Git(self.path)
+            with wkmocks.Subprocess(wkmocks.Subprocess.Route(
+                mock_git.executable, 'rebase',
+                cwd=self.path,
+                completion=wkmocks.ProcessCompletion(returncode=1),
+            )):
+                self.assertEqual(repo.pull(rebase=True, branch='main', remote='origin'), 0)
 
     def test_pull_worktree_fetches_remote_tracking_branch(self):
         with mocks.local.Git(self.path, is_worktree=True) as mock_git, OutputCapture():
@@ -1162,8 +1172,19 @@ CommitDate: {time_c}
             commands = [call[0][0][1:] for call in mock_run.call_args_list]
             self.assertEqual([command for command in commands if command[0] in ('fetch', 'pull', 'rebase')], [
                 ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main', '--prune'],
-                ['rebase', '--fork-point', '--autostash', 'refs/remotes/origin/main'],
+                ['rebase', '--fork-point', '--autostash', '--ignore-date', 'refs/remotes/origin/main'],
             ])
+
+    def test_pull_signed(self):
+        for head, signs in ((('branch-a', -1), True), (('main', -2), False)):
+            with mocks.local.Git(self.path, is_worktree=True) as mock_git, OutputCapture():
+                mock_git.head = mock_git.commits[head[0]][head[1]]
+                repo = local.Git(self.path)
+
+                with patch.object(repo, 'commit_signing_enabled', return_value=True), patch('webkitscmpy.local.git.run', wraps=run) as mock_run:
+                    self.assertEqual(repo.pull(rebase=True, branch='main', remote='origin'), 0)
+                commands = [call[0][0][1:] for call in mock_run.call_args_list]
+                self.assertEqual(['filter-branch', '-f', '--commit-filter', 'git commit-tree -S "$@"', 'HEAD...refs/remotes/origin/main'] in commands, signs)
 
     def test_source_remotes_default(self):
         with mocks.local.Git(self.path), OutputCapture():
