@@ -122,4 +122,24 @@ TEST(UseSystemAppearance, SetUseDarkAppearanceForTesting)
     EXPECT_WK_STREQ("rgb(0, 0, 0)", [webView stringByEvaluatingJavaScript:@"getComputedStyle(test).color"]);
 }
 
+#if PLATFORM(IOS_FAMILY)
+
+TEST(UseSystemAppearance, ForcedAppearanceUpdatesPrefersColorScheme)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 300)]);
+    [webView forceLightMode];
+    [webView synchronouslyLoadHTMLString:@"<body></body>"];
+
+    NSString *prefersDarkScript = @"String(matchMedia('(prefers-color-scheme: dark)').matches)";
+    EXPECT_WK_STREQ("false", [webView stringByEvaluatingJavaScript:prefersDarkScript]);
+
+    [webView forceDarkMode];
+    EXPECT_WK_STREQ("true", [webView stringByEvaluatingJavaScript:prefersDarkScript]);
+
+    [webView forceLightMode];
+    EXPECT_WK_STREQ("false", [webView stringByEvaluatingJavaScript:prefersDarkScript]);
+}
+
+#endif // PLATFORM(IOS_FAMILY)
+
 #endif // PLATFORM(COCOA)

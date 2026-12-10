@@ -1288,12 +1288,20 @@ static UIWindowScene *windowScene()
     [self waitUntilActivityStateUpdateDone];
 }
 
+#if PLATFORM(IOS_FAMILY)
+- (void)_forceUserInterfaceStyle:(UIUserInterfaceStyle)style
+{
+    [self setOverrideUserInterfaceStyle:style];
+    [self updateTraitsIfNeeded];
+}
+#endif
+
 - (void)forceLightMode
 {
 #if USE(APPKIT)
     [self setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
 #else
-    [self setOverrideUserInterfaceStyle:UIUserInterfaceStyleLight];
+    [self _forceUserInterfaceStyle:UIUserInterfaceStyleLight];
 #endif
 }
 
@@ -1302,7 +1310,7 @@ static UIWindowScene *windowScene()
 #if USE(APPKIT)
     [self setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
 #else
-    [self setOverrideUserInterfaceStyle:UIUserInterfaceStyleDark];
+    [self _forceUserInterfaceStyle:UIUserInterfaceStyleDark];
 #endif
 }
 
