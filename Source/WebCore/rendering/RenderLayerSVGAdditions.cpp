@@ -770,26 +770,13 @@ std::optional<RenderLayer::SVGLocalToContainerTransform> RenderLayer::computeLoc
 {
     CheckedRef layerModelObject = downcast<RenderLayerModelObject>(rendererRef.get());
     TransformationMatrix transform;
-    CheckedRef style = layerModelObject->style();
 
-    // Fast path: a non-layer SVG renderer caches its nominal transform; move it to the user space origin.
     bool isNonLayerSVG = !rendererRef->hasSelfPaintingLayer() && rendererRef->isSVGLayerAwareRenderer();
-    CheckedPtr useTransformRenderer = (isNonLayerSVG && !is<RenderSVGViewportContainer>(rendererRef.get()))
-        ? dynamicDowncast<RenderSVGModelObject>(rendererRef.get()) : nullptr;
-
-    if (useTransformRenderer) {
-        auto nominal = useTransformRenderer->nominalSVGLayoutLocation();
-        transform.translate(nominal.x().toFloat(), nominal.y().toFloat());
-        transform.multiply(TransformationMatrix(useTransformRenderer->nominalTransform()));
-        transform.translate(-nominal.x().toFloat(), -nominal.y().toFloat());
-    } else {
-        auto referenceBoxRect = layerModelObject->transformReferenceBoxRect(style);
-
-        // For non-layer renderers, undo the alignReferenceBox shift applied in transformReferenceBoxRect().
-        if (isNonLayerSVG)
-            referenceBoxRect.moveBy(layerModelObject->nominalSVGLayoutLocation());
-
-        layerModelObject->applyTransform(transform, style, referenceBoxRect, Style::TransformResolver::allTransformOperations);
+    if (isNonLayerSVG)
+        transform = TransformationMatrix(layerModelObject->userSpaceTransform());
+    else {
+        CheckedRef style = layerModelObject->style();
+        layerModelObject->applyTransform(transform, style, layerModelObject->transformReferenceBoxRect(style), Style::TransformResolver::allTransformOperations);
     }
 
     // For the outermost viewport container (anonymous child of RenderSVGRoot), apply the

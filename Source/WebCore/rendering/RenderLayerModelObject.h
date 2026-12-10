@@ -176,6 +176,7 @@ public:
     AffineTransform computeNominalTransform() const;
     AffineTransform computeUserSpaceTransform() const;
     AffineTransform nominalTransform() const;
+    AffineTransform userSpaceTransform() const;
     virtual void updateCachedNominalTransform() { }
 
     void contentChanged(ContentChangeType, const std::optional<FloatRect>& = std::nullopt);

@@ -1009,6 +1009,11 @@ AffineTransform RenderLayerModelObject::nominalTransform() const
     return cachedNominalTransform().value_or(AffineTransform());
 }
 
+AffineTransform RenderLayerModelObject::userSpaceTransform() const
+{
+    return convertToUserSpaceTransform(nominalTransform());
+}
+
 AffineTransform RenderLayerModelObject::convertToUserSpaceTransform(const AffineTransform& nominalTransform) const
 {
     if (nominalTransform.isIdentity())
