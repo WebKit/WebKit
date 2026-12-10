@@ -1,0 +1,168 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("TimelineRecording.import.discontinuity");
+
+    const categories = [{type: InspectorBackend.Enum.Memory.CategoryDataType.JavaScript, size: 100}];
+    const threads = [{name: "Main", usage: 10, type: InspectorBackend.Enum.CPUProfiler.ThreadInfoType.Main}];
+
+    function makeRecordingJSON({cpuTimestamps, memoryTimestamps, discontinuities}) {
+        let records = [];
+        for (let timestamp of cpuTimestamps)
+            records.push({type: WI.TimelineRecord.Type.CPU, timestamp, usage: 10, threads});
+        for (let timestamp of memoryTimestamps)
+            records.push({type: WI.TimelineRecord.Type.Memory, timestamp, categories});
+        records.sort((a, b) => a.timestamp - b.timestamp);
+
+        let allTimestamps = [...cpuTimestamps, ...memoryTimestamps];
+        return {
+            startTime: Math.min(...allTimestamps),
+            endTime: Math.max(...allTimestamps),
+            discontinuities,
+            instrumentTypes: [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory],
+            records,
+            markers: [],
+            memoryPressureEvents: [],
+        };
+    }
+
+    // A live capture hands each type's first record after a resume the gap.
+    function addLiveRecords(timeline, makeRecord, timestamps, discontinuities) {
+        let takenDiscontinuities = new Set;
+        for (let timestamp of timestamps) {
+            let discontinuity = discontinuities.findLast((item) => !takenDiscontinuities.has(item) && item.endTime <= timestamp) || null;
+            if (discontinuity)
+                takenDiscontinuities.add(discontinuity);
+            timeline.addRecord(makeRecord(timestamp), {discontinuity});
+        }
+    }
+
+    function makeLiveTimelines({cpuTimestamps, memoryTimestamps, discontinuities = []}) {
+        let cpuTimeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+        addLiveRecords(cpuTimeline, (timestamp) => new WI.CPUTimelineRecord({timestamp, usage: 10, threads}), cpuTimestamps, discontinuities);
+
+        let memoryTimeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+        addLiveRecords(memoryTimeline, (timestamp) => new WI.MemoryTimelineRecord(timestamp, categories), memoryTimestamps, discontinuities);
+
+        return {cpuTimeline, memoryTimeline};
+    }
+
+    function checkImportedMatchesLive(importedTimeline, liveTimeline, label) {
+        InspectorTest.expectEqual(importedTimeline.records.length, liveTimeline.records.length, `${label}: import should add every record.`);
+        for (let i = 0; i < liveTimeline.records.length; ++i) {
+            InspectorTest.expectEqual(importedTimeline.records[i].startTime, liveTimeline.records[i].startTime, `${label}: record ${i} should start where a live capture starts it.`);
+            InspectorTest.expectEqual(importedTimeline.records[i].endTime, liveTimeline.records[i].endTime, `${label}: record ${i} should end where a live capture ends it.`);
+        }
+    }
+
+    function checkImportedMatchesLiveForCase(recording, live, {cpuLabel = "CPU", memoryLabel = "Memory"} = {}) {
+        checkImportedMatchesLive(recording.timelineForRecordType(WI.TimelineRecord.Type.CPU), live.cpuTimeline, cpuLabel);
+        checkImportedMatchesLive(recording.timelineForRecordType(WI.TimelineRecord.Type.Memory), live.memoryTimeline, memoryLabel);
+    }
+
+    suite.addTestCase({
+        name: "TimelineRecording.import.discontinuity.GapBetweenSamples",
+        description: "Samples before and after a stop/resume gap, imported: the first sample after the gap should start at the end of the gap.",
+        async test() {
+            let gap = {startTime: 2, endTime: 10};
+            let timestamps = [1, 1.5, 2, 10.5, 11];
+            let input = {cpuTimestamps: timestamps, memoryTimestamps: timestamps, discontinuities: [gap]};
+
+            let recording = await WI.TimelineRecording.import(999, makeRecordingJSON(input), "TEST");
+            let live = makeLiveTimelines(input);
+
+            let importedCPUTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+
+            InspectorTest.expectEqual(importedCPUTimeline.records[3].startTime, gap.endTime, "The first imported CPU sample after the gap should start at the end of the gap.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records[3].startTime, gap.endTime, "The first imported Memory sample after the gap should start at the end of the gap.");
+
+            checkImportedMatchesLive(importedCPUTimeline, live.cpuTimeline, "CPU");
+            checkImportedMatchesLive(importedMemoryTimeline, live.memoryTimeline, "Memory");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.import.discontinuity.FirstSampleAfterGap",
+        description: "A gap before the first sample, imported: with no previous sample there is nothing to chain from, so the first sample keeps its own start time, as in a live capture.",
+        async test() {
+            let gap = {startTime: 2, endTime: 10};
+            let timestamps = [11, 11.5];
+            let input = {cpuTimestamps: timestamps, memoryTimestamps: timestamps, discontinuities: [gap]};
+
+            let recording = await WI.TimelineRecording.import(999, makeRecordingJSON(input), "TEST");
+            let live = makeLiveTimelines(input);
+
+            checkImportedMatchesLiveForCase(recording, live);
+        }
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.import.discontinuity.TwoGapsBeforeOneSample",
+        description: "Two gaps between two samples, imported: the later sample should start at the end of the last gap.",
+        async test() {
+            let gaps = [{startTime: 2, endTime: 3}, {startTime: 4, endTime: 5}];
+            let timestamps = [1, 6];
+            let input = {cpuTimestamps: timestamps, memoryTimestamps: timestamps, discontinuities: gaps};
+
+            let recording = await WI.TimelineRecording.import(999, makeRecordingJSON(input), "TEST");
+            let live = makeLiveTimelines(input);
+
+            let importedCPUTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+
+            InspectorTest.expectEqual(importedCPUTimeline.records[1].startTime, gaps[1].endTime, "The imported CPU sample after two gaps should start at the end of the last gap.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records[1].startTime, gaps[1].endTime, "The imported Memory sample after two gaps should start at the end of the last gap.");
+
+            checkImportedMatchesLive(importedCPUTimeline, live.cpuTimeline, "CPU");
+            checkImportedMatchesLive(importedMemoryTimeline, live.memoryTimeline, "Memory");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.import.discontinuity.OutOfPhaseTypes",
+        description: "CPU and Memory samples at different times around one gap, imported: each type's first sample after the gap should start at the end of the gap.",
+        async test() {
+            let gap = {startTime: 1.7, endTime: 4};
+            let input = {cpuTimestamps: [1, 1.5, 4.5], memoryTimestamps: [1.1, 1.6, 4.05, 4.55], discontinuities: [gap]};
+
+            let recording = await WI.TimelineRecording.import(999, makeRecordingJSON(input), "TEST");
+            let live = makeLiveTimelines(input);
+
+            let importedCPUTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+
+            InspectorTest.expectEqual(importedCPUTimeline.records[2].startTime, gap.endTime, "The first imported CPU sample after the gap should start at the end of the gap.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records[2].startTime, gap.endTime, "The first imported Memory sample after the gap should start at the end of the gap.");
+
+            checkImportedMatchesLive(importedCPUTimeline, live.cpuTimeline, "CPU");
+            checkImportedMatchesLive(importedMemoryTimeline, live.memoryTimeline, "Memory");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.import.discontinuity.NoGaps",
+        description: "Samples without gaps, imported: each sample should start where the previous one ends.",
+        async test() {
+            let timestamps = [1, 1.5, 2];
+            let input = {cpuTimestamps: timestamps, memoryTimestamps: timestamps, discontinuities: []};
+
+            let recording = await WI.TimelineRecording.import(999, makeRecordingJSON(input), "TEST");
+            let live = makeLiveTimelines(input);
+
+            checkImportedMatchesLiveForCase(recording, live);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that an imported timeline recording starts the first CPU and Memory samples after a stop/resume gap at the end of the gap, like a live capture does.</p>
+</body>
+</html>
