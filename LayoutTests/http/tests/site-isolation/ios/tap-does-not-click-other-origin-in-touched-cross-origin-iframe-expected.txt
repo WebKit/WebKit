@@ -1,0 +1,11 @@
+A tap on a cross-origin iframe's own content, right next to a button in a nested frame of another origin, should not click that button. The synthetic click is limited to the origin that handled the touch.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS clickCount is 0
+PASS clickCount is 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

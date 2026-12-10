@@ -1,0 +1,9 @@
+<body style="margin: 0;">
+<script>
+// A touch handler that doesn't handle the touch makes the touch be dispatched to this frame, and the resulting
+// tap is then limited to this frame's origin.
+document.addEventListener("touchstart", () => { }, { passive: true });
+</script>
+<!-- Same site as the embedding frame, but a different origin (port), so it shares a process with this frame. -->
+<iframe style="position: absolute; left: 100px; top: 100px; width: 300px; height: 100px; border: none;" src="http://localhost:8080/site-isolation/resources/tap-target-frame.html"></iframe>
+</body>

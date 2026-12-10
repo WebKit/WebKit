@@ -1,0 +1,48 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script>
+description("A tap on a button in a grandchild frame that is same-site with the top frame (but a different origin), nested in a cross-site frame, should click the button. The origin recorded for the grandchild's touch must not prevent the top frame from forwarding the tap through its cross-site iframe.");
+jsTestIsAsync = true;
+let clickCount = 0;
+
+function waitForMessage(message)
+{
+    return new Promise(resolve => {
+        addEventListener("message", function listener(event) {
+            if (event.data !== message)
+                return;
+            removeEventListener("message", listener);
+            resolve();
+        });
+    });
+}
+
+addEventListener("message", event => {
+    if (event.data === "clicked")
+        ++clickCount;
+});
+
+const ready = waitForMessage("ready");
+
+addEventListener("load", async () => {
+    await ready;
+    await UIHelper.ensurePresentationUpdate();
+
+    // The middle iframe is at (0, 100) and the grandchild fills its top left, so the button spans (0, 100) to (200, 160).
+    const clicked = waitForMessage("clicked");
+    // Hold the touch down so the touchstart reaches the grandchild (recording its origin) before the potential tap is
+    // sent through the top frame; a quick tap would be recognized only after the touches were replayed frame by frame.
+    await UIHelper.sendEventStream(new UIHelper.EventStreamBuilder()
+        .begin(100, 130)
+        .wait(0.5)
+        .end()
+        .takeResult());
+    // Without the fix the tap is dropped and no click ever arrives, so don't wait forever.
+    await Promise.race([clicked, new Promise(resolve => setTimeout(resolve, 1000))]);
+    shouldBe("clickCount", "1");
+
+    finishJSTest();
+});
+</script>
+<iframe style="position: absolute; left: 0; top: 100px; width: 400px; height: 300px; border: none;" src="http://localhost:8000/site-isolation/resources/embed-same-site-as-top-frame-with-touchstart-listener.html"></iframe>

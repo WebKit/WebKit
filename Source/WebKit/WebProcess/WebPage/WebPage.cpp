@@ -4828,7 +4828,8 @@ std::expected<bool, WebCore::RemoteFrameGeometryTransformer> WebPage::dispatchTo
     m_lastInteractionLocation = touchEvent.position();
     CurrentEvent currentEvent(touchEvent);
     auto handleTouchEventResult = handleTouchEvent(frameID, touchEvent, m_page.get());
-    updatePotentialTapSecurityOrigin(touchEvent, handleTouchEventResult.value_or(false));
+    if (handleTouchEventResult.has_value())
+        updatePotentialTapSecurityOrigin(frameID, touchEvent, *handleTouchEventResult);
 
     if (touchEvent.type() == WebEventType::TouchEnd && handleTouchEventResult.value_or(false)) {
         if (RefPtr localMainFrame = this->localMainFrame()) {
@@ -4848,10 +4849,11 @@ void WebPage::didBeginTouchPoint(FloatPoint locationInRootView)
 {
     m_hasAnyActiveTouchPoints = true;
     m_potentialTapSecurityOrigin = nullptr;
+    m_potentialTapSecurityOriginRootFrameID = std::nullopt;
     m_lastTouchLocationBeforeTap = locationInRootView;
 }
 
-void WebPage::updatePotentialTapSecurityOrigin(const WebTouchEvent& touchEvent, bool wasHandled)
+void WebPage::updatePotentialTapSecurityOrigin(FrameIdentifier frameID, const WebTouchEvent& touchEvent, bool wasHandled)
 {
     if (wasHandled)
         return;
@@ -4862,18 +4864,22 @@ void WebPage::updatePotentialTapSecurityOrigin(const WebTouchEvent& touchEvent, 
     if (touchEvent.type() != WebEventType::TouchStart)
         return;
 
-    RefPtr localMainFrame = this->localMainFrame();
-    if (!localMainFrame)
+    RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
+    if (!webFrame)
         return;
 
-    RefPtr document = localMainFrame->document();
+    RefPtr localRootFrame = webFrame->coreLocalFrame();
+    if (!localRootFrame)
+        return;
+
+    RefPtr document = localRootFrame->document();
     if (!document)
         return;
 
-    if (!document->handlingTouchEvent())
+    if (localRootFrame->isMainFrame() && !document->handlingTouchEvent())
         return;
 
-    RefPtr touchEventTargetFrame = localMainFrame;
+    RefPtr touchEventTargetFrame = localRootFrame;
     while (RefPtr localSubframe = dynamicDowncast<LocalFrame>(touchEventTargetFrame->eventHandler().touchEventTargetSubframe()))
         touchEventTargetFrame = WTF::move(localSubframe);
 
@@ -4883,8 +4889,10 @@ void WebPage::updatePotentialTapSecurityOrigin(const WebTouchEvent& touchEvent, 
 
     ASSERT(touches.size() == 1);
 
-    if (auto targetDocument = touchEventTargetFrame->document())
+    if (auto targetDocument = touchEventTargetFrame->document()) {
         m_potentialTapSecurityOrigin = targetDocument->securityOrigin();
+        m_potentialTapSecurityOriginRootFrameID = localRootFrame->frameID();
+    }
 }
 #elif ENABLE(TOUCH_EVENTS)
 void WebPage::touchEvent(Ref<WebTouchEvent>&& touchEventRef, CompletionHandler<void(std::optional<WebEventType>, bool)>&& completionHandler)

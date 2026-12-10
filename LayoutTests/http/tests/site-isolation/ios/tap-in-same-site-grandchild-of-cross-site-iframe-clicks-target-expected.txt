@@ -1,0 +1,10 @@
+A tap on a button in a grandchild frame that is same-site with the top frame (but a different origin), nested in a cross-site frame, should click the button. The origin recorded for the grandchild's touch must not prevent the top frame from forwarding the tap through its cross-site iframe.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS clickCount is 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

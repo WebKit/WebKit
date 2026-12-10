@@ -4224,26 +4224,36 @@ std::optional<WebCore::RemoteUserInputEventData> WebPage::remoteUserInputEventDa
     return WebCore::RemoteUserInputEventData { remoteFrame->frameID(), transformer.transformToRemoteFrameCoordinates(tapLocationInRootView) };
 }
 
+RefPtr<WebCore::SecurityOrigin> WebPage::potentialTapSecurityOrigin(const WebCore::LocalFrame& localRootFrame) const
+{
+    if (m_potentialTapSecurityOriginRootFrameID != localRootFrame.frameID())
+        return nullptr;
+    return m_potentialTapSecurityOrigin;
+}
+
 Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTapAtPosition(std::optional<WebCore::FrameIdentifier> frameID, WebKit::TapIdentifier requestID, WebCore::FloatPoint positionInRootView, bool shouldRequestMagnificationInformation, WebKit::WebEventInputSource inputSource)
 {
     m_potentialTapInputSource = platform(inputSource);
 
-    RefPtr localMainFrame = protect(*m_page)->localMainFrame();
-
     RefPtr localRootFrame = this->localRootFrame(frameID);
     if (localRootFrame)
-        m_potentialTapNode = localRootFrame->nodeRespondingToClickEvents(positionInRootView, m_potentialTapLocation, m_potentialTapSecurityOrigin.get());
+        m_potentialTapNode = localRootFrame->nodeRespondingToClickEvents(positionInRootView, m_potentialTapLocation, potentialTapSecurityOrigin(*localRootFrame));
 
     if (auto remoteUserInputEventData = remoteUserInputEventDataForTapTarget(localRootFrame.get(), protect(m_potentialTapNode).get(), m_potentialTapLocation))
         co_return remoteUserInputEventData;
 
 #if PLATFORM(IOS_FAMILY)
-    auto lastTouchLocation = std::exchange(m_lastTouchLocationBeforeTap, { });
+    std::optional<FloatPoint> lastTouchLocation;
+    if (auto lastTouchLocationInMainFrameRootView = std::exchange(m_lastTouchLocationBeforeTap, { }); lastTouchLocationInMainFrameRootView && localRootFrame) {
+        if (RefPtr localRootView = localRootFrame->view())
+            lastTouchLocation = localRootView->convertFromRootViewAcrossIsolatedFrames(*lastTouchLocationInMainFrameRootView);
+    }
+
     bool ignorePotentialTap = [&] {
         if (!m_potentialTapNode)
             return false;
 
-        if (!localMainFrame)
+        if (!localRootFrame)
             return false;
 
         if (!lastTouchLocation)
@@ -4254,7 +4264,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
             return false;
 
         FloatPoint adjustedLocation;
-        RefPtr lastTouchedNode = localMainFrame->nodeRespondingToClickEvents(*lastTouchLocation, adjustedLocation, m_potentialTapSecurityOrigin.get());
+        RefPtr lastTouchedNode = localRootFrame->nodeRespondingToClickEvents(*lastTouchLocation, adjustedLocation, potentialTapSecurityOrigin(*localRootFrame));
         return lastTouchedNode != m_potentialTapNode;
     }();
 
@@ -4355,7 +4365,7 @@ Awaitable<std::optional<WebCore::FrameIdentifier>> WebPage::commitPotentialTap(s
 #endif
 
     FloatPoint adjustedPoint;
-    RefPtr nodeRespondingToClick = localRootFrame ? localRootFrame->nodeRespondingToClickEvents(m_potentialTapLocation, adjustedPoint, m_potentialTapSecurityOrigin.get()) : nullptr;
+    RefPtr nodeRespondingToClick = localRootFrame ? localRootFrame->nodeRespondingToClickEvents(m_potentialTapLocation, adjustedPoint, potentialTapSecurityOrigin(*localRootFrame)) : nullptr;
     RefPtr frameRespondingToClick = nodeRespondingToClick ? nodeRespondingToClick->document().frame() : nullptr;
 
     if (!frameRespondingToClick) {
@@ -4397,6 +4407,7 @@ void WebPage::clearPotentialTap()
     m_potentialTapNode = nullptr;
     m_potentialTapLocation = FloatPoint();
     m_potentialTapSecurityOrigin = nullptr;
+    m_potentialTapSecurityOriginRootFrameID = std::nullopt;
 }
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
@@ -4549,9 +4560,11 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
     if (RefPtr localMainFrame = m_page->localMainFrame()) {
         if (m_page->isEditable() && node == protect(localMainFrame->document())->body())
             return;
+    }
 
-        if (RefPtr element = dynamicDowncast<Element>(*node))
-            localMainFrame->loader().prefetchDNSIfNeeded(element->absoluteLinkURL());
+    if (RefPtr element = dynamicDowncast<Element>(*node)) {
+        if (RefPtr frame = element->document().frame())
+            frame->loader().prefetchDNSIfNeeded(element->absoluteLinkURL());
     }
 
 #if PLATFORM(MAC)
