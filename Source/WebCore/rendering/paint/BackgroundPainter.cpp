@@ -351,6 +351,17 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         return BorderShapePainter::shapeForBorderRect(m_renderer->usedStyle(), borderRect, closedEdges);
     };
 
+    // The background of a border-shape fills its shaped border edge (the outer edge) or shaped padding edge (the inner edge), which can extend
+    // beyond the border box. It's clipped to that edge below.
+    std::optional<LayoutRect> shapedPaintingExtent;
+    if ((layerClip == FillBox::BorderBox || layerClip == FillBox::PaddingBox) && style->hasBorderShape() && !clippedWithLocalScrolling && backgroundImageStrip.isEmpty()) {
+        auto borderShape = borderShapeRespectingBleedAvoidance(closedEdges, false);
+        auto shapeBounds = layerClip == FillBox::BorderBox ? borderShape.outerShapeBounds(snappingScaleFactor) : borderShape.innerShapeBounds(snappingScaleFactor);
+        auto extent = unionRect(rect, enclosingLayoutRect(shapeBounds));
+        if (extent != rect)
+            shapedPaintingExtent = extent;
+    }
+
     // Fast path for drawing simple color backgrounds.
     if (!isRoot && !clippedWithLocalScrolling && !shouldPaintBackgroundImage && isBorderFill && layer.isLast) {
         if (!colorVisible)
@@ -376,7 +387,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             if (saveRestoreCompositeOp)
                 context.setCompositeOperation(previousOperator);
         } else
-            context.fillRect(pixelSnappedRect, bgColor, op);
+            context.fillRect(shapedPaintingExtent ? snapRectToDevicePixels(*shapedPaintingExtent, snappingScaleFactor) : pixelSnappedRect, bgColor, op);
 
         return;
     }
@@ -413,7 +424,8 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             break;
         }
         case FillBox::ContentBox: {
-            auto borderShape = m_renderer->borderShapeForContentClipping(rect);
+            // The content box is intersected with the shaped padding edge, so the shape's inner edge isn't inset by the padding.
+            auto borderShape = style->hasBorderShape() ? borderShapeRespectingBleedAvoidance(closedEdges, false) : m_renderer->borderShapeForContentClipping(rect);
             borderShape.clipToInnerShape(context, snappingScaleFactor);
             break;
         }
@@ -500,8 +512,8 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         break;
     case FillBox::PaddingBox:
     case FillBox::ContentBox: {
-        // Clip to the padding or content boxes as necessary.
-        if (!clipForBorder) {
+        // Clip to the padding or content boxes as necessary. A border-shape's shaped padding edge replaces the padding box, but not the content box.
+        if (!clipForBorder || (layerClip == FillBox::ContentBox && style->hasBorderShape())) {
             backgroundClipStateSaver.save();
             context.clip(*paddingOrContentClipRect);
         }
@@ -559,7 +571,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     // FIXME: In the bgLayer.hasFiniteBounds() case, we could improve the culling test
     // by verifying whether the background image covers the entire layout rect.
     if (layer.isLast) {
-        LayoutRect backgroundRect(scrolledPaintRect);
+        LayoutRect backgroundRect(shapedPaintingExtent.value_or(scrolledPaintRect));
         bool applyBoxShadowToBackground = boxShadowShouldBeAppliedToBackground(m_renderer, rect.location(), bleedAvoidance, inlineBoxIterator);
         if (applyBoxShadowToBackground || !shouldPaintBackgroundImage || !layer.layer.hasOpaqueImage(m_renderer) || !layer.layer.hasRepeatXY() || layer.layer.size().isEmpty()) {
             if (!applyBoxShadowToBackground)
@@ -602,13 +614,13 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         // Multiline inline boxes paint like the image was one long strip spanning lines. The backgroundImageStrip is this fictional rectangle.
         auto imageRect = backgroundImageStrip.isEmpty() ? scrolledPaintRect : backgroundImageStrip;
         auto paintOffset = backgroundImageStrip.isEmpty() ? rect.location() : backgroundImageStrip.location();
-        auto geometry = calculateFillLayerImageGeometry(m_renderer, protect(m_paintInfo.paintContainer).get(), layer.layer, layer.zoom, paintOffset, imageRect, m_overrideOrigin);
+        auto geometry = calculateFillLayerImageGeometry(m_renderer, protect(m_paintInfo.paintContainer).get(), layer.layer, layer.zoom, paintOffset, imageRect, m_overrideOrigin, shapedPaintingExtent);
 
         CheckedRef<const RenderElement> clientForBackgroundImage = backgroundObject ? *backgroundObject : m_renderer.get();
 
-        geometry.clip(LayoutRect(pixelSnappedRect));
+        geometry.clip(shapedPaintingExtent ? LayoutRect(snapRectToDevicePixels(*shapedPaintingExtent, snappingScaleFactor)) : LayoutRect(pixelSnappedRect));
         // Clip the destination too so drawTiled() can skip tiling when one tile covers the visible area.
-        if (paddingOrContentClipRect)
+        if (paddingOrContentClipRect && !(layerClip == FillBox::PaddingBox && style->hasBorderShape()))
             geometry.clip(LayoutRect(encloseRectToDevicePixels(*paddingOrContentClipRect, snappingScaleFactor)));
         bool isFirstLine = inlineBoxIterator && inlineBoxIterator->lineBox().isFirst();
         if (!geometry.destinationRect.isEmpty() && bgImage->canDrawAtSize(clientForBackgroundImage, geometry.tileSize)) {
@@ -706,17 +718,17 @@ static void pixelSnapBackgroundImageGeometryForPainting(LayoutRect& destinationR
     destinationRect = LayoutRect(snapRectToDevicePixels(destinationRect, scaleFactor));
 }
 
-BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometry(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Style::BackgroundLayer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin)
+BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometry(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Style::BackgroundLayer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin, const std::optional<LayoutRect>& paintingExtent)
 {
-    return calculateFillLayerImageGeometryImpl(renderer, paintContainer, fillLayer, zoom, paintOffset, borderBoxRect, overrideOrigin);
+    return calculateFillLayerImageGeometryImpl(renderer, paintContainer, fillLayer, zoom, paintOffset, borderBoxRect, overrideOrigin, paintingExtent);
 }
 
-BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometry(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Style::MaskLayer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin)
+BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometry(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Style::MaskLayer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin, const std::optional<LayoutRect>& paintingExtent)
 {
-    return calculateFillLayerImageGeometryImpl(renderer, paintContainer, fillLayer, zoom, paintOffset, borderBoxRect, overrideOrigin);
+    return calculateFillLayerImageGeometryImpl(renderer, paintContainer, fillLayer, zoom, paintOffset, borderBoxRect, overrideOrigin, paintingExtent);
 }
 
-template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometryImpl(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Layer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin)
+template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFillLayerImageGeometryImpl(const RenderBoxModelObject& renderer, const RenderLayerModelObject* paintContainer, const Layer& fillLayer, Style::ZoomFactor zoom, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin, const std::optional<LayoutRect>& paintingExtent)
 {
     LayoutUnit left;
     LayoutUnit top;
@@ -727,7 +739,10 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
     bool isTransformed = renderer.isTransformed() || (enclosingLayer && enclosingLayer->hasTransformedAncestor());
     bool fixedAttachment = fillLayer.attachment() == FillAttachment::FixedBackground && !isTransformed;
 
-    LayoutRect destinationRect(borderBoxRect);
+    // The background fills the paintingExtent, which may extend outside of the border box if border-shape is applied.
+    // The positioning area, and so the tile phase, still derive from the border box.
+    auto extent = paintingExtent.value_or(borderBoxRect);
+    LayoutRect destinationRect(extent);
     float snappingScaleFactor = renderer.documentState().pixelSnappingScaleFactor;
     if (!fixedAttachment) {
         LayoutUnit right;
@@ -863,11 +878,18 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
 
     if (backgroundRepeatX == FillRepeat::NoRepeat) {
         LayoutUnit xOffset = left + computedXPosition;
-        if (xOffset > 0)
-            destinationRect.move(xOffset, 0_lu);
-        xOffset = std::min<LayoutUnit>(xOffset, 0);
-        phase.setWidth(-xOffset);
-        destinationRect.setWidth(tileSize.width() + xOffset);
+        if (!fixedAttachment) {
+            // The tile can start before the border box; it's clipped to the painting extent below.
+            destinationRect.setX(borderBoxRect.x() + xOffset);
+            destinationRect.setWidth(tileSize.width());
+            phase.setWidth(0);
+        } else {
+            if (xOffset > 0)
+                destinationRect.move(xOffset, 0_lu);
+            xOffset = std::min<LayoutUnit>(xOffset, 0);
+            phase.setWidth(-xOffset);
+            destinationRect.setWidth(tileSize.width() + xOffset);
+        }
         spaceSize.setWidth(0);
     }
 
@@ -885,12 +907,32 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
     }
     if (backgroundRepeatY == FillRepeat::NoRepeat) {
         LayoutUnit yOffset = top + computedYPosition;
-        if (yOffset > 0)
-            destinationRect.move(0_lu, yOffset);
-        yOffset = std::min<LayoutUnit>(yOffset, 0);
-        phase.setHeight(-yOffset);
-        destinationRect.setHeight(tileSize.height() + yOffset);
+        if (!fixedAttachment) {
+            destinationRect.setY(borderBoxRect.y() + yOffset);
+            destinationRect.setHeight(tileSize.height());
+            phase.setHeight(0);
+        } else {
+            if (yOffset > 0)
+                destinationRect.move(0_lu, yOffset);
+            yOffset = std::min<LayoutUnit>(yOffset, 0);
+            phase.setHeight(-yOffset);
+            destinationRect.setHeight(tileSize.height() + yOffset);
+        }
         spaceSize.setHeight(0);
+    }
+
+    if (!fixedAttachment) {
+        // Tiled axes start at the extent, but their phase was computed from the border box.
+        auto phaseFromExtent = [](LayoutUnit phase, LayoutUnit extentOutset, LayoutUnit period) {
+            if (!extentOutset || period <= 0)
+                return phase;
+            auto adjustedPhase = LayoutUnit::fromFloatRound(fmodf((phase - extentOutset).toFloat(), period.toFloat()));
+            return adjustedPhase < 0 ? adjustedPhase + period : adjustedPhase;
+        };
+        if (backgroundRepeatX != FillRepeat::NoRepeat)
+            phase.setWidth(phaseFromExtent(phase.width(), borderBoxRect.x() - extent.x(), tileSize.width() + spaceSize.width()));
+        if (backgroundRepeatY != FillRepeat::NoRepeat)
+            phase.setHeight(phaseFromExtent(phase.height(), borderBoxRect.y() - extent.y(), tileSize.height() + spaceSize.height()));
     }
 
     if (fixedAttachment) {
@@ -898,7 +940,15 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
         phase.expand(std::max<LayoutUnit>(attachmentPoint.x() - destinationRect.x(), 0), std::max<LayoutUnit>(attachmentPoint.y() - destinationRect.y(), 0));
     }
 
-    destinationRect.intersect(borderBoxRect);
+    auto unclippedDestinationRect = destinationRect;
+    destinationRect.intersect(extent);
+    if (!fixedAttachment && !destinationRect.isEmpty()) {
+        // Clipping the start of a tile that doesn't repeat moves into the tile.
+        if (backgroundRepeatX == FillRepeat::NoRepeat)
+            phase.setWidth(phase.width() + destinationRect.x() - unclippedDestinationRect.x());
+        if (backgroundRepeatY == FillRepeat::NoRepeat)
+            phase.setHeight(phase.height() + destinationRect.y() - unclippedDestinationRect.y());
+    }
 
     auto tileSizeWithoutPixelSnapping = tileSize;
     pixelSnapBackgroundImageGeometryForPainting(destinationRect, tileSize, phase, spaceSize, snappingScaleFactor);

@@ -306,6 +306,22 @@ FloatRect BorderShapePainter::snappedOuterRect(float deviceScaleFactor) const
     return snapRectToDevicePixels(m_borderRect.rect(), deviceScaleFactor);
 }
 
+FloatRect BorderShapePainter::outerShapeBounds(float deviceScaleFactor) const
+{
+    if (requiresPathBasedRendering())
+        return pathForOuterShape(deviceScaleFactor).fastBoundingRect();
+
+    return snappedOuterRect(deviceScaleFactor);
+}
+
+FloatRect BorderShapePainter::innerShapeBounds(float deviceScaleFactor) const
+{
+    if (requiresPathBasedRendering())
+        return pathForInnerShape(deviceScaleFactor).fastBoundingRect();
+
+    return snappedInnerRect(deviceScaleFactor);
+}
+
 FloatRect BorderShapePainter::snappedInnerRect(float deviceScaleFactor) const
 {
     return snapRectToDevicePixels(innerEdgeRect(), deviceScaleFactor);
@@ -814,7 +830,7 @@ Path BorderShapePainter::pathForBorderShapeOuterEdge(float deviceScaleFactor) co
 
     // With a single shape, the outer edge is the outer edge of the stroke.
     if (hasSingleBorderShape()) {
-        if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
+        if (auto strokeArea = strokeAreaPath(deviceScaleFactor); strokeArea && !strokeArea->isEmpty()) {
             if (auto combinedPath = outerPath.combinedWith(*strokeArea, PathBooleanOperation::Union))
                 return *combinedPath;
         }
@@ -830,6 +846,9 @@ Path BorderShapePainter::pathForBorderShapeInnerEdge(float deviceScaleFactor) co
 
     // With a single shape, the inner edge is the inner edge of the stroke.
     if (auto strokeArea = strokeAreaPath(deviceScaleFactor)) {
+        // Without a stroke, the inner edge is the centerline; avoid a boolean operation, which can reconstruct the curves.
+        if (strokeArea->isEmpty())
+            return pathForStrokeCenterline(deviceScaleFactor);
         if (auto innerPath = pathForStrokeCenterline(deviceScaleFactor).combinedWith(*strokeArea, PathBooleanOperation::Difference))
             return *innerPath;
     }
@@ -1145,7 +1164,25 @@ void BorderShapePainter::fillRectWithInnerHoleShape(GraphicsContext& context, co
     if (requiresPathBasedRendering() || hasNonRoundCornerShape()) {
         Path path;
         path.addRect(outerSnapped);
-        addInnerShapeToPath(path, deviceScaleFactor);
+        // Draw a circular or elliptical hole the same way as a border-radius hole, so that they antialias identically (to reduce pixel tolerance in tests).
+        auto addEllipticalHole = [&] {
+            if (!requiresPathBasedRendering())
+                return false;
+
+            auto innerShapePath = pathForInnerShape(deviceScaleFactor);
+            auto* segment = innerShapePath.singleSegmentIfExists();
+            auto* ellipse = segment ? std::get_if<PathEllipseInRect>(&segment->data()) : nullptr;
+            if (!ellipse)
+                return false;
+
+            auto radii = ellipse->rect.size() / 2;
+            path.addRoundedRect(FloatRoundedRect { ellipse->rect, radii, radii, radii, radii });
+            return true;
+        };
+
+        if (!addEllipticalHole())
+            addInnerShapeToPath(path, deviceScaleFactor);
+
         context.setFillRule(WindRule::EvenOdd);
         context.setFillColor(color);
         context.fillPath(path);
