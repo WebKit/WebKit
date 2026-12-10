@@ -1,0 +1,20 @@
+Test that under Site Isolation, console.profile() and console.profileEnd() evaluated from the Console in a cross-origin iframe during a recording started by the frontend are recorded from the iframe's target, and that the Console evaluation script of the record belongs to the iframe's frame.
+
+
+
+== Running test suite: SiteIsolation.Timeline.ConsoleProfileDuringRecordingInCrossOriginFrame
+-- Running test case: SiteIsolation.Timeline.ConsoleProfileDuringRecordingInCrossOriginFrame.ConsoleEvaluations
+PASS: Should find the cross-origin iframe target.
+PASS: The cross-origin iframe's frame should be a child of the main frame.
+PASS: Capturing is active on every target.
+PASS: Capturing should still be active.
+PASS: Capturing stopped.
+PASS: Recorded the console profile "iframe-profile".
+PASS: The record's source code should be the Console evaluation script, which has no resource.
+PASS: The Console evaluation script should belong to the cross-origin iframe.
+PASS: The record should be in the source code timeline of the Console evaluation script.
+PASS: Recorded the console profile "main-frame-profile".
+PASS: The record's source code should be the Console evaluation script, which has no resource.
+PASS: The Console evaluation script should belong to the main frame.
+PASS: The record should be in the source code timeline of the Console evaluation script.
+

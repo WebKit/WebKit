@@ -1,0 +1,69 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.ConsoleProfileDuringRecordingInCrossOriginFrame");
+
+    function frameDescription(frame) {
+        if (frame === WI.networkManager.mainFrame)
+            return "the main frame";
+        if (frame?.mainResource?.url.includes("timeline-frame.html"))
+            return "the cross-origin iframe";
+        return "an unexpected frame";
+    }
+
+    async function recordConsoleProfile(target, title) {
+        let recordPromise = FrameTimelineTest.awaitScriptRecord(target, WI.ScriptTimelineRecord.EventType.ConsoleProfileRecorded);
+        await FrameTimelineTest.evaluateInTarget(target, appendWebInspectorConsoleEvaluationSourceURL(`console.profile("${title}")`));
+        await FrameTimelineTest.evaluateInTarget(target, appendWebInspectorConsoleEvaluationSourceURL(`console.profileEnd("${title}")`));
+        return recordPromise;
+    }
+
+    function checkConsoleEvaluationRecord(record, recording, title, expectedFrame) {
+        InspectorTest.expectEqual(record.details, title, `Recorded the console profile "${title}".`);
+
+        let sourceCode = record.sourceCodeLocation?.sourceCode;
+        InspectorTest.expectThat(sourceCode instanceof WI.Script && !sourceCode.resource && isWebInspectorConsoleEvaluationScript(sourceCode.sourceURL), "The record's source code should be the Console evaluation script, which has no resource.");
+        InspectorTest.expectEqual(frameDescription(sourceCode?.parentFrame), frameDescription(expectedFrame), `The Console evaluation script should belong to ${frameDescription(expectedFrame)}.`);
+
+        let sourceCodeTimeline = recording.sourceCodeTimelines.find((candidate) => candidate.records.includes(record));
+        InspectorTest.expectEqual(sourceCodeTimeline?.sourceCode, sourceCode, "The record should be in the source code timeline of the Console evaluation script.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.ConsoleProfileDuringRecordingInCrossOriginFrame.ConsoleEvaluations",
+        description: "While a recording started by the frontend is active, console.profile() and console.profileEnd() evaluated from the Console in each frame should be recorded from that frame's target, and the Console evaluation script of each record should belong to that frame.",
+        async test() {
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let iframeTarget = await waitForFrameTargetForURLContaining("timeline-frame.html");
+            InspectorTest.expectNotNull(iframeTarget, "Should find the cross-origin iframe target.");
+            let iframe = iframeTarget.executionContext.frame;
+            InspectorTest.expectEqual(iframe.parentFrame, WI.networkManager.mainFrame, "The cross-origin iframe's frame should be a child of the main frame.");
+
+            await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget, iframeTarget]);
+            InspectorTest.pass("Capturing is active on every target.");
+            let recording = WI.timelineManager.activeRecording;
+
+            let iframeRecord = await recordConsoleProfile(iframeTarget, "iframe-profile");
+            let mainFrameRecord = await recordConsoleProfile(mainFrameTarget, "main-frame-profile");
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, WI.TimelineManager.CapturingState.Active, "Capturing should still be active.");
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            checkConsoleEvaluationRecord(iframeRecord, recording, "iframe-profile", iframe);
+            checkConsoleEvaluationRecord(mainFrameRecord, recording, "main-frame-profile", WI.networkManager.mainFrame);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, console.profile() and console.profileEnd() evaluated from the Console in a cross-origin iframe during a recording started by the frontend are recorded from the iframe's target, and that the Console evaluation script of the record belongs to the iframe's frame.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/timeline/resources/timeline-frame.html"></iframe>
+</body>

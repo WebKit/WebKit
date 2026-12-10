@@ -282,7 +282,8 @@ WI.OverviewTimelineView = class OverviewTimelineView extends WI.TimelineView
 
     _addResourceToDataGridIfNeeded(resource)
     {
-        console.assert(resource);
+        // A resource row shows network timing, which only a `WI.Resource` has.
+        console.assert(resource instanceof WI.Resource, resource);
         if (!resource)
             return null;
 
@@ -343,9 +344,27 @@ WI.OverviewTimelineView = class OverviewTimelineView extends WI.TimelineView
         }
 
         if (!dataGridNode.parent) {
-            let parentDataGridNode = sourceCodeTimeline.sourceCodeLocation ? this._addResourceToDataGridIfNeeded(sourceCodeTimeline.sourceCode) : null;
+            let parentResource = sourceCodeTimeline.sourceCodeLocation ? this._parentResourceForSourceCode(sourceCodeTimeline.sourceCode) : null;
+            let parentDataGridNode = parentResource ? this._addResourceToDataGridIfNeeded(parentResource) : null;
             this._insertDataGridNode(dataGridNode, parentDataGridNode);
         }
+    }
+
+    _parentResourceForSourceCode(sourceCode)
+    {
+        if (sourceCode instanceof WI.Resource)
+            return sourceCode;
+
+        if (sourceCode instanceof WI.Script && sourceCode.resource)
+            return sourceCode.resource;
+
+        // A script without a resource (e.g. a Console evaluation) has no resource row, so group it under the document it
+        // ran in, like inline scripts. That is the committed document, not a provisional one.
+        let parentFrame = sourceCode.parentFrame;
+        if (parentFrame)
+            return parentFrame.mainResource || parentFrame.provisionalMainResource || null;
+
+        return null;
     }
 
     _processPendingRepresentedObjects()
