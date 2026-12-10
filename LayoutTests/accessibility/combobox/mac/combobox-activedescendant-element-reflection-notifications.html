@@ -1,0 +1,67 @@
+<!DOCTYPE HTML PUBLIC>
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<input type="text" role="combobox" id="combo" aria-owns="list">
+<ul id="list" role="listbox">
+    <li id="apple" role="option">Apple</li>
+    <li id="banana" role="option">Banana</li>
+</ul>
+</div>
+
+<script>
+var output = "This test ensures that setting ariaActiveDescendantElement on a focused combobox while style and layout are clean posts focus and active-element notifications, and moves focus to the new active descendant.\n\n";
+
+var receivedFocusChanged = false;
+var receivedActiveElementChanged = false;
+var axCombo, focusedElement;
+
+async function setActiveDescendantElement(element, expectedText) {
+    receivedFocusChanged = false;
+    receivedActiveElementChanged = false;
+    combo.offsetWidth;
+    combo.ariaActiveDescendantElement = element;
+    await waitFor(() => receivedFocusChanged && receivedActiveElementChanged);
+    output += `Set ariaActiveDescendantElement to ${expectedText}.\n`;
+    output += expect("receivedFocusChanged", "true");
+    output += expect("receivedActiveElementChanged", "true");
+    await waitFor(() => {
+        focusedElement = accessibilityController.focusedElement;
+        return focusedElement && platformStaticTextValue(focusedElement).includes(expectedText);
+    });
+    output += expect(`platformStaticTextValue(focusedElement).includes("${expectedText}")`, "true");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    combo.focus();
+    axCombo = accessibilityController.accessibleElementById("combo");
+
+    setTimeout(async () => {
+        output += await expectAsync("axCombo.isEqual(accessibilityController.focusedElement)", "true");
+
+        accessibilityController.addNotificationListener((target, notification) => {
+            if (notification === "AXFocusedUIElementChanged")
+                receivedFocusChanged = true;
+            if (notification === "AXActiveElementChanged")
+                receivedActiveElementChanged = true;
+        });
+
+        await setActiveDescendantElement(apple, "Apple");
+        await setActiveDescendantElement(banana, "Banana");
+
+        accessibilityController.removeNotificationListener();
+        content.style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

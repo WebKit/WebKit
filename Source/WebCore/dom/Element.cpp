@@ -2752,12 +2752,13 @@ void Element::setElementAttribute(const QualifiedName& attributeName, Element* e
         return;
     }
 
+    AtomString oldValue = getAttribute(attributeName);
     setAttribute(attributeName, emptyAtom());
 
     explicitlySetAttrElementsMap().set(attributeName, Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> { element });
-    
+
     if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->updateRelations(*this, attributeName);
+        cache->handleReflectedElementAttributeChange(*this, attributeName, oldValue);
 }
 
 std::optional<Vector<Ref<Element>>> Element::elementsArrayForAttributeInternal(const QualifiedName& attributeName) const
@@ -2835,17 +2836,14 @@ void Element::setElementsArrayAttribute(const QualifiedName& attributeName, std:
         return;
     }
 
+    AtomString oldValue = getAttribute(attributeName);
     setAttribute(attributeName, emptyAtom());
 
     auto newElements = copyToVectorOf<WeakPtr<Element, WeakPtrImplWithEventTargetData>>(*elements);
     explicitlySetAttrElementsMap().set(attributeName, WTF::move(newElements));
 
-    if (CheckedPtr cache = document().existingAXObjectCache()) {
-        for (auto element : elements.value()) {
-            // FIXME: Should this pass `element` instead of `*this`?
-            cache->updateRelations(*this, attributeName);
-        }
-    }
+    if (CheckedPtr cache = document().existingAXObjectCache())
+        cache->handleReflectedElementAttributeChange(*this, attributeName, oldValue);
 }
 
 void Element::classAttributeChanged(const AtomString& newClassString, AttributeModificationReason reason)

@@ -4676,6 +4676,18 @@ void AXObjectCache::deferAttributeChangeIfNeeded(Element& element, const Qualifi
     handleAttributeChange(protectedElement.ptr(), attrName, oldValue, newValue);
 }
 
+void AXObjectCache::handleReflectedElementAttributeChange(Element& element, const QualifiedName& attrName, const AtomString& oldValue)
+{
+    updateRelations(element, attrName);
+
+    // A deferred change for this attribute will see the stored elements when it's processed.
+    bool hasDeferredChange = m_deferredAttributeChange.containsIf([&](const auto& change) {
+        return change.element.get() == &element && change.attrName == attrName;
+    });
+    if (!hasDeferredChange)
+        deferAttributeChangeIfNeeded(element, attrName, oldValue, emptyAtom());
+}
+
 void AXObjectCache::handleReferenceTargetChanged()
 {
     relationsNeedUpdate(true);

@@ -1,0 +1,16 @@
+This test ensures that setting ariaActiveDescendantElement on a focused combobox while style and layout are clean posts focus and active-element notifications, and moves focus to the new active descendant.
+
+PASS: axCombo.isEqual(accessibilityController.focusedElement) === true
+Set ariaActiveDescendantElement to Apple.
+PASS: receivedFocusChanged === true
+PASS: receivedActiveElementChanged === true
+PASS: platformStaticTextValue(focusedElement).includes("Apple") === true
+Set ariaActiveDescendantElement to Banana.
+PASS: receivedFocusChanged === true
+PASS: receivedActiveElementChanged === true
+PASS: platformStaticTextValue(focusedElement).includes("Banana") === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

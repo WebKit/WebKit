@@ -528,6 +528,8 @@ public:
     Node* modalNode();
 
     void deferAttributeChangeIfNeeded(Element&, const QualifiedName&, const AtomString&, const AtomString&);
+    // Called by element reflection setters (e.g. ariaActiveDescendantElement) once the elements are stored.
+    void handleReflectedElementAttributeChange(Element&, const QualifiedName&, const AtomString& oldValue);
 
     // True for the attributes in relationAttributes() (aria-labelledby, aria-owns, etc.).
     NODELETE static bool isRelationAttribute(const QualifiedName&);
