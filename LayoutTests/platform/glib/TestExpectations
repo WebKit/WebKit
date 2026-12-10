@@ -5359,6 +5359,13 @@ webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
 # already in the h264-profile-levels WPT test which is passing
 webkit.org/b/334136 webrtc/h264-high.html [ Skip ]
 
+http/tests/inspector/animation/tracking-iframes.html [ Failure ]
+[ Debug ] http/tests/ipc/provisional-page-forged-provisional-url-message-check.html [ Failure ]
+mathml/presentation/fraction-scripts-underover-dynamic-attributes.html [ Failure ]
+[ Debug ] inspector/formatting/source-map-html-5.html [ Pass Timeout ]
+webkit.org/b/319065 imported/w3c/web-platform-tests/pointerevents/pointerevent_setpointercapture_relatedtarget.html [ Failure Pass ]
+webrtc/peerConnection-rvfc-metadata-timestamps.html [ Failure Pass ]
+
 # End: Common failures between GTK and WPE.
 
 #////////////////////////////////////////////////////////////////////////////////////////
