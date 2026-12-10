@@ -344,7 +344,7 @@ void FindController::updateFindUIAfterIncrementalFind(bool found, const String& 
         if (selectedFrame && !options.contains(FindOptions::DoNotSetSelection))
             protect(selectedFrame->selection())->clear();
 
-        hideFindUI();
+        hideFindUI(HideFindUIReason::FindFailed);
 
         completionHandler(idOfFrameContainingString, WTF::move(matchRects), matchCount, m_foundStringMatchIndex.value_or(-1), didWrap == WebCore::DidWrap::Yes);
         return;
@@ -573,6 +573,12 @@ std::optional<int32_t> FindController::indexOfSelectedMatchInFrame(const String&
 
 void FindController::selectLastFoundRange(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, CompletionHandler<void(std::optional<FrameIdentifier>, Vector<IntRect>&&, int32_t, bool)>&& completionHandler)
 {
+    // A press or HideFindUI after the find clears the find string.
+    if (string != m_previousFindString) {
+        completionHandler({ }, { }, { }, { });
+        return;
+    }
+
     findString(string, options, maxMatchCount, ShouldReuseLastFoundRange::Yes, [weakPage = m_webPage, string, options, completionHandler = WTF::move(completionHandler)](std::optional<FrameIdentifier> frameID, Vector<IntRect>&& matchRects, uint32_t, int32_t matchIndex, bool didWrap) mutable {
         if (frameID && options.contains(FindOptions::DetermineMatchIndex)) {
             if (RefPtr webPage = weakPage) {
@@ -825,11 +831,13 @@ void FindController::indicateFindMatch(uint32_t matchIndex)
     m_findIndicator->update(selectedFrame, findOverlayIsActive());
 }
 
-void FindController::hideFindUI()
+void FindController::hideFindUI(HideFindUIReason reason)
 {
     m_findMatches.clear();
     m_lastFoundRange = std::nullopt;
-    m_previousFindString = { };
+    // SelectLastFoundRange can still follow a failed find or a frame load.
+    if (reason == HideFindUIReason::FindDismissed)
+        m_previousFindString = { };
     setLastFindDidRequestOverlay(false);
 #if ENABLE(VIDEO)
     protect(protect(m_webPage.get())->corePage())->clearFindCaptionTracks();
@@ -959,8 +967,10 @@ void FindController::didScrollAffectingFindIndicatorPosition()
 
 bool FindController::mouseEvent(PageOverlay&, const PlatformMouseEvent& mouseEvent)
 {
-    if (mouseEvent.type() == PlatformEvent::Type::MousePressed)
+    if (mouseEvent.type() == PlatformEvent::Type::MousePressed) {
         hideFindUI();
+        m_webPage->send(Messages::WebPageProxy::DidDismissFindOverlayForMouseDown());
+    }
 
     return false;
 }

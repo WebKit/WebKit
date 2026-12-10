@@ -34,6 +34,7 @@
 @class CALayer;
 @class CAMediaTimingFunction;
 @class TestWKWebView;
+@class WKFrameInfo;
 
 namespace TestWebKitAPI {
 
@@ -84,6 +85,9 @@ struct FindStateSnapshot {
     std::optional<FrameFindState> frame(const Vector<unsigned>& path) const;
     Vector<Vector<unsigned>> framesWithSelection() const;
 };
+
+// The web view needs the WebProcessPlugInWithInternals bundle.
+unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
 
 } // namespace TestWebKitAPI
 
