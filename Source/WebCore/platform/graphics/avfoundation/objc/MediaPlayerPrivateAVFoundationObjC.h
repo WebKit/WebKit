@@ -56,7 +56,6 @@ OBJC_CLASS WebCoreAVFMovieObserver;
 
 typedef struct CGImage *CGImageRef;
 typedef struct CF_BRIDGED_TYPE(id) __CVBuffer *CVPixelBufferRef;
-typedef struct OpaqueFigVideoTarget *FigVideoTargetRef;
 typedef NSString *AVMediaCharacteristic;
 typedef double NSTimeInterval;
 
@@ -423,7 +422,7 @@ private:
     bool m_createAssetPending { false };
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-    RetainPtr<FigVideoTargetRef> m_videoTarget;
+    PlatformVideoTarget m_videoTarget;
 #endif
 
 #if ENABLE(WEB_AUDIO) && USE(MEDIATOOLBOX)

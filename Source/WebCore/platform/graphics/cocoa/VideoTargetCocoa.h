@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Apple Inc. All rights reserved.
+ * Copyright (C) 2024-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -27,15 +27,43 @@
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
 
-#include <WebCore/VideoReceiverEndpoint.h>
-#include <WebCore/VideoTarget.h>
+#include <wtf/RefPtr.h>
+#include <wtf/RetainPtr.h>
+#include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
+#include <wtf/ThreadSafeWeakPtr.h>
+#include <wtf/WeakObjCPtr.h>
+#include <xpc/xpc.h>
+
+typedef struct OpaqueFigVideoTarget *FigVideoTargetRef;
+
+OBJC_CLASS AVPlayer;
+OBJC_CLASS AVSampleBufferVideoRenderer;
 
 namespace WebCore {
 
-struct VideoTargetFactory {
-    WEBCORE_EXPORT static PlatformVideoTarget createTargetFromEndpoint(const VideoReceiverEndpoint&);
+class VideoTargetCocoa : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<VideoTargetCocoa, WTF::DestructionThread::Main> {
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(VideoTargetCocoa, WEBCORE_EXPORT);
+public:
+    WEBCORE_EXPORT static RefPtr<VideoTargetCocoa> create(xpc_object_t endpoint);
+
+    WEBCORE_EXPORT ~VideoTargetCocoa();
+
+    WEBCORE_EXPORT void attach(AVPlayer *);
+    WEBCORE_EXPORT void attach(AVSampleBufferVideoRenderer *);
+    WEBCORE_EXPORT void detach();
+
+    WEBCORE_EXPORT bool isAttached() const;
+    WEBCORE_EXPORT bool hasEnded() const;
+
+private:
+    explicit VideoTargetCocoa(RetainPtr<FigVideoTargetRef>&&);
+
+    RetainPtr<FigVideoTargetRef> m_target;
+    WeakObjCPtr<AVPlayer> m_player;
+    WeakObjCPtr<AVSampleBufferVideoRenderer> m_renderer;
 };
 
-}
+} // namespace WebCore
 
-#endif
+#endif // ENABLE(LINEAR_MEDIA_PLAYER)

@@ -26,16 +26,16 @@
 #pragma once
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-#include <wtf/RetainPtr.h>
-typedef struct OpaqueFigVideoTarget *FigVideoTargetRef;
+#include <WebCore/VideoTargetCocoa.h>
+#include <wtf/RefPtr.h>
 #endif
 
 namespace WebCore {
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-using PlatformVideoTarget = RetainPtr<FigVideoTargetRef>;
+using PlatformVideoTarget = RefPtr<VideoTargetCocoa>;
 #else
 using PlatformVideoTarget = void*;
 #endif
 
-}
+} // namespace WebCore

@@ -1619,7 +1619,8 @@ void AudioVideoRendererAVFObjC::ensureVideoRenderer()
         return;
     }
 
-    [m_sampleBufferVideoRenderer addVideoTarget:m_videoTarget.get()];
+    if (m_videoTarget)
+        m_videoTarget->attach(m_sampleBufferVideoRenderer.get());
 
     configureLayerOrVideoRenderer(m_sampleBufferVideoRenderer.get());
 #endif // ENABLE(LINEAR_MEDIA_PLAYER)

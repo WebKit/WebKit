@@ -407,7 +407,7 @@ private:
 #endif
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-    RetainPtr<FigVideoTargetRef> m_videoTarget;
+    PlatformVideoTarget m_videoTarget;
 #endif
 #if HAVE(AVCONTENTKEYSESSION)
 #if ENABLE(ENCRYPTED_MEDIA)

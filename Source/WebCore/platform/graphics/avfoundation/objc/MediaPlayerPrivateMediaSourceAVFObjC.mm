@@ -318,8 +318,8 @@ void MediaPlayerPrivateMediaSourceAVFObjC::load(const URL&, const LoadOptions& o
         m_renderer->setOutputDeviceId(player->audioOutputDeviceIdOverride());
 #endif
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-        if (RetainPtr videoTarget = player->videoTarget())
-            m_renderer->setVideoTarget(videoTarget.get());
+        if (RefPtr videoTarget = player->videoTarget())
+            m_renderer->setVideoTarget(videoTarget);
 #endif
     }
 

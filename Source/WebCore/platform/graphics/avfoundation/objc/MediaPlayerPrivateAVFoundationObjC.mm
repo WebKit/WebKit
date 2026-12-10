@@ -530,7 +530,7 @@ void MediaPlayerPrivateAVFoundationObjC::cancelLoad()
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
     if (m_videoTarget)
-        [m_avPlayer removeVideoTarget:m_videoTarget];
+        m_videoTarget->detach();
 #endif
 
         m_avPlayer = nil;
@@ -1160,7 +1160,7 @@ void MediaPlayerPrivateAVFoundationObjC::createAVPlayer()
 #if ENABLE(LINEAR_MEDIA_PLAYER)
     if (m_videoTarget) {
         INFO_LOG(LOGIDENTIFIER, "Setting videoTarget");
-        [m_avPlayer addVideoTarget:m_videoTarget];
+        m_videoTarget->attach(m_avPlayer.get());
     }
 #endif
 
@@ -4210,13 +4210,13 @@ void MediaPlayerPrivateAVFoundationObjC::setVideoTarget(const PlatformVideoTarge
 
     ALWAYS_LOG(LOGIDENTIFIER, !!videoTarget);
     if (m_videoTarget)
-        [m_avPlayer removeVideoTarget:m_videoTarget];
+        m_videoTarget->detach();
 
     m_videoTarget = videoTarget;
     updateLayerAttachment();
 
     if (m_videoTarget)
-        [m_avPlayer addVideoTarget:m_videoTarget];
+        m_videoTarget->attach(m_avPlayer.get());
 #else
     UNUSED_PARAM(videoTarget);
 #endif
@@ -4237,9 +4237,9 @@ void MediaPlayerPrivateAVFoundationObjC::isInFullscreenOrPictureInPictureChanged
     if (!m_videoTarget || isInFullscreenOrPictureInPicture)
         return;
 
-    if (RetainPtr videoTarget = std::exchange(m_videoTarget, nullptr)) {
+    if (RefPtr videoTarget = std::exchange(m_videoTarget, nullptr)) {
         INFO_LOG(LOGIDENTIFIER, "Clearing videoTarget");
-        [m_avPlayer removeVideoTarget:videoTarget.get()];
+        videoTarget->detach();
     }
 #else
     UNUSED_PARAM(isInFullscreenOrPictureInPicture);

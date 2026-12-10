@@ -6111,9 +6111,9 @@
 		CDAB6D3117C9259500C60B34 /* UserAgentScripts.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAB6D2F17C9259500C60B34 /* UserAgentScripts.h */; };
 		CDAC068324C6A95A002F727F /* VP9UtilitiesCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = CD6FE5B724BCE645009FCDA4 /* VP9UtilitiesCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDAD1A5A27AFC27C00699285 /* MIMETypeUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD1A5727AFBF3900699285 /* MIMETypeUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		CDAD8DF12BEC7EDF00107D24 /* VideoTargetFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDAD8DEE2BEC7B8000107D24 /* VideoTargetFactory.mm */; };
+		CDAD8DF12BEC7EDF00107D24 /* VideoTargetCocoa.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDAD8DEE2BEC7B8000107D24 /* VideoTargetCocoa.mm */; };
 		CDAD8DFB2BED3B0200107D24 /* VideoTarget.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD8DF42BED37E600107D24 /* VideoTarget.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		CDAD8DFC2BED4D2C00107D24 /* VideoTargetFactory.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD8DED2BEC7B8000107D24 /* VideoTargetFactory.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		CDAD8DFC2BED4D2C00107D24 /* VideoTargetCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD8DED2BEC7B8000107D24 /* VideoTargetCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDB6354923F6023A00C0F9DE /* WebAVPlayerController.h in Headers */ = {isa = PBXBuildFile; fileRef = CDA29A2C1CBF73FC00901CCF /* WebAVPlayerController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDB7045A1F7465A1003923DF /* CDMFairPlayStreaming.h in Headers */ = {isa = PBXBuildFile; fileRef = CDB704581F7465A1003923DF /* CDMFairPlayStreaming.h */; };
 		CDB7045B1F7465A1003923DF /* CDMFairPlayStreaming.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CDB704591F7465A1003923DF /* CDMFairPlayStreaming.cpp */; };
@@ -21655,8 +21655,8 @@
 		CDAC996D2F6755560090C819 /* JSDOMConvertBufferSource.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSDOMConvertBufferSource.cpp; sourceTree = "<group>"; };
 		CDAD1A5727AFBF3900699285 /* MIMETypeUtilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MIMETypeUtilities.h; sourceTree = "<group>"; };
 		CDAD1A5827AFBF3900699285 /* MIMETypeUtilities.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MIMETypeUtilities.cpp; sourceTree = "<group>"; };
-		CDAD8DED2BEC7B8000107D24 /* VideoTargetFactory.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VideoTargetFactory.h; sourceTree = "<group>"; };
-		CDAD8DEE2BEC7B8000107D24 /* VideoTargetFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = VideoTargetFactory.mm; sourceTree = "<group>"; };
+		CDAD8DED2BEC7B8000107D24 /* VideoTargetCocoa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VideoTargetCocoa.h; sourceTree = "<group>"; };
+		CDAD8DEE2BEC7B8000107D24 /* VideoTargetCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = VideoTargetCocoa.mm; sourceTree = "<group>"; };
 		CDAD8DF42BED37E600107D24 /* VideoTarget.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VideoTarget.h; sourceTree = "<group>"; };
 		CDAE8C071746B95700532D78 /* PlatformMediaSessionManager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlatformMediaSessionManager.cpp; sourceTree = "<group>"; };
 		CDAE8C081746B95700532D78 /* PlatformMediaSessionManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PlatformMediaSessionManager.h; sourceTree = "<group>"; };
@@ -37731,8 +37731,8 @@
 				1C436D122999889400C59A5E /* UnrealizedCoreTextFont.h */,
 				512FF6D42B312DAD00899005 /* VideoMediaSampleRenderer.h */,
 				512FF6D52B312DAD00899005 /* VideoMediaSampleRenderer.mm */,
-				CDAD8DED2BEC7B8000107D24 /* VideoTargetFactory.h */,
-				CDAD8DEE2BEC7B8000107D24 /* VideoTargetFactory.mm */,
+				CDAD8DED2BEC7B8000107D24 /* VideoTargetCocoa.h */,
+				CDAD8DEE2BEC7B8000107D24 /* VideoTargetCocoa.mm */,
 				CDF994FF24C28136002EA062 /* VideoTrackPrivateWebM.cpp */,
 				CDF994FE24C28136002EA062 /* VideoTrackPrivateWebM.h */,
 				CD6FE5B724BCE645009FCDA4 /* VP9UtilitiesCocoa.h */,
@@ -50724,7 +50724,7 @@
 				0757B13E214AE79900794B0D /* VideoPreset.h in Headers */,
 				A1DD618A2B7EB59400075A92 /* VideoReceiverEndpoint.h in Headers */,
 				CDAD8DFB2BED3B0200107D24 /* VideoTarget.h in Headers */,
-				CDAD8DFC2BED4D2C00107D24 /* VideoTargetFactory.h in Headers */,
+				CDAD8DFC2BED4D2C00107D24 /* VideoTargetCocoa.h in Headers */,
 				CDC939A81E9BDFB100BB768D /* VideoToolboxSoftLink.h in Headers */,
 				BE88E0DF1715D2A200658D98 /* VideoTrack.h in Headers */,
 				CD1F9B1827023A2A00617EB6 /* VideoTrackClient.h in Headers */,
@@ -52546,7 +52546,7 @@
 				41FFD2C42756570F00501BBF /* VideoLayerManagerObjC.mm in Sources */,
 				1F7DDE742B6C66EF001816A1 /* VideoPresentationInterfaceAVKitLegacy.mm in Sources */,
 				3FBC4AF3189881560046EE38 /* VideoPresentationInterfaceIOS.mm in Sources */,
-				CDAD8DF12BEC7EDF00107D24 /* VideoTargetFactory.mm in Sources */,
+				CDAD8DF12BEC7EDF00107D24 /* VideoTargetCocoa.mm in Sources */,
 				26F9A83818A046AC00AEB88A /* ViewportConfiguration.cpp in Sources */,
 				CDED1C3C24CD305700934E12 /* VP9UtilitiesCocoa.mm in Sources */,
 				A14832B1187F61E100DA63A6 /* WAKAppKitStubs.mm in Sources */,

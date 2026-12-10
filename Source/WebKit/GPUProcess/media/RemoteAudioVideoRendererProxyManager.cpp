@@ -196,8 +196,8 @@ void RemoteAudioVideoRendererProxyManager::createManager(RemoteAudioVideoRendere
     });
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-    RetainPtr videoTarget = m_gpuConnectionToWebProcess.get()->videoReceiverEndpointManager().takeVideoTargetForMediaElementIdentifier(mediaElementIdentifier, playerIdentifier);
-    context.renderer->setVideoTarget(videoTarget.get());
+    PlatformVideoTarget videoTarget = m_gpuConnectionToWebProcess.get()->videoReceiverEndpointManager().takeVideoTargetForMediaElementIdentifier(mediaElementIdentifier, playerIdentifier);
+    context.renderer->setVideoTarget(videoTarget);
 #endif
 
     m_renderers.set(identifier, WTF::move(context));
