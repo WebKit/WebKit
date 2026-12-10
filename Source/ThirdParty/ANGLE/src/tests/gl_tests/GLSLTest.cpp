@@ -30268,6 +30268,31 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test that outerProduct(c, r) is the matrix whose column i is c * r[i], for all the sizes of c and
+// r.
+TEST_P(GLSLBuiltInTest_ES3, OuterProduct)
+{
+    testESSL3Statements(R"(
+    ok = ok && outerProduct(vec2(1, 2) * one, vec2(5, 6)) ==
+               mat2x2(5, 10, 6, 12);
+    ok = ok && outerProduct(vec2(1, 2) * one, vec3(5, 6, 7)) ==
+               mat3x2(5, 10, 6, 12, 7, 14);
+    ok = ok && outerProduct(vec2(1, 2) * one, vec4(5, 6, 7, 8)) ==
+               mat4x2(5, 10, 6, 12, 7, 14, 8, 16);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec2(5, 6)) ==
+               mat2x3(5, 10, 15, 6, 12, 18);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec3(5, 6, 7)) ==
+               mat3x3(5, 10, 15, 6, 12, 18, 7, 14, 21);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec4(5, 6, 7, 8)) ==
+               mat4x3(5, 10, 15, 6, 12, 18, 7, 14, 21, 8, 16, 24);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec2(5, 6)) ==
+               mat2x4(5, 10, 15, 20, 6, 12, 18, 24);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec3(5, 6, 7)) ==
+               mat3x4(5, 10, 15, 20, 6, 12, 18, 24, 7, 14, 21, 28);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8)) ==
+               mat4x4(5, 10, 15, 20, 6, 12, 18, 24, 7, 14, 21, 28, 8, 16, 24, 32);)");
+}
+
 // Test that matrixCompMult() multiplies the components of square matrices.
 TEST_P(GLSLBuiltInTest, MatrixCompMult)
 {

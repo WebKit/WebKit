@@ -1338,6 +1338,34 @@ fn ANGLE_matrixCompMult_1(x : mat3x4<f32>, y : mat3x4<f32>) -> mat3x4<f32> {
         << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that outerProduct() is a function of the prelude whose column i is c * r[i].
+TEST_F(WGSLOutputTest, OuterProduct)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform vec2 c;
+        uniform vec3 r;
+
+        out vec4 color;
+
+        void main()
+        {
+            mat3x2 a = outerProduct(c, r);
+            color = vec4(a[0], a[2]);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_outerProduct_0(x : vec2<f32>, y : vec3<f32>) -> mat3x2<f32> {
+  return mat3x2<f32>(x * y[0], x * y[1], x * y[2]);
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("var _ua : mat3x2<f32> = (ANGLE_outerProduct_0("))
+        << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =
