@@ -125,6 +125,16 @@ webgpu::ShaderModuleHandle UtilsWgpu::getCopyShaderModule(ContextWgpu *context, 
         ss << "        out_rgb = out_rgb / srcValue.a;\n";
         ss << "    }\n";
     }
+    // A luminance destination takes its luminance from the red component of the source, and an
+    // alpha destination only the alpha (OpenGL ES 3.0 section 3.8.5, table 3.15). The format table
+    // stores the luminance and alpha formats in RGBA formats, whose red, green and blue components
+    // are the luminance, or 0 without it. So they are sampled as the luminance and alpha formats
+    // are (OpenGL ES 3.0 section 3.8.15, table 3.24).
+    if (key.dstIntendedFormatIsLUMA)
+    {
+        ss << (key.dstIntendedFormatHasLuminanceBits ? "    out_rgb = vec3(out_rgb.r);\n"
+                                                     : "    out_rgb = vec3(0.0);\n");
+    }
     ss << "    var out_a = srcValue.a;\n";
     if (!key.dstIntentedFormatHasAlphaBits)
     {
@@ -555,6 +565,8 @@ angle::Result UtilsWgpu::copyImage(ContextWgpu *context,
     key.srcComponentType                   = srcFormat.componentType;
     key.dstActualFormatID                  = dstActualFormatID;
     key.dstIntentedFormatHasAlphaBits      = dstIntendedFormat.alphaBits != 0;
+    key.dstIntendedFormatIsLUMA            = dstIntendedFormat.isLUMA();
+    key.dstIntendedFormatHasLuminanceBits  = dstIntendedFormat.luminanceBits != 0;
     key.premultiplyAlpha                   = premultiplyAlpha;
     key.unmultiplyAlpha                    = unmultiplyAlpha;
     key.srcFlipY                           = srcFlipY;
