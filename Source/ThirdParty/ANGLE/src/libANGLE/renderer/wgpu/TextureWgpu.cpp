@@ -316,6 +316,7 @@ angle::Result TextureWgpu::copySubImageImpl(const gl::Context *context,
     // The copy reads the source after the updates staged for it. The sync of the framebuffer may
     // have left them staged, as for a draw or a clear that records nothing.
     ANGLE_TRY(colorReadRT->flushImageStagedUpdates(contextWgpu));
+    ANGLE_TRY(framebufferWgpu->getResolvedReadRenderTarget(contextWgpu, &colorReadRT));
 
     const webgpu::Format &dstFormat = contextWgpu->getFormat(internalFormat.sizedInternalFormat);
     angle::FormatID dstIntendedFormatID = dstFormat.getIntendedFormatID();

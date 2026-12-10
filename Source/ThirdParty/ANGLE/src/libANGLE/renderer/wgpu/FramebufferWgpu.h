@@ -82,6 +82,11 @@ class FramebufferWgpu : public FramebufferImpl
                                     GLfloat *xy) const override;
 
     RenderTargetWgpu *getReadPixelsRenderTarget() const;
+    // Replaces the read render target `renderTarget`, whose staged updates are recorded, with the
+    // render target that a read reads: the color buffer that the multisampled color buffer of a
+    // default framebuffer is resolved into, after the resolve, else `renderTarget` itself.
+    angle::Result getResolvedReadRenderTarget(ContextWgpu *contextWgpu,
+                                              RenderTargetWgpu **renderTarget);
 
     angle::Result flushOneColorAttachmentUpdate(const gl::Context *context, uint32_t colorIndexGL);
 

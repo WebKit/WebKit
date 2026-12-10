@@ -36,12 +36,27 @@ class SurfaceWgpu : public SurfaceImpl, public angle::ObserverInterface
         webgpu::ImageHelper texture;
         RenderTargetWgpu renderTarget;
     };
+    // The sample count of the color, depth and stencil buffers of the surface: 4 for the
+    // multisampled configs, whose multisampled color buffer is resolved into the single-sampled
+    // one, else 1.
+    uint32_t getSampleCount() const;
+
     angle::Result createDepthStencilAttachment(const egl::Display *display,
                                                uint32_t width,
                                                uint32_t height,
                                                const webgpu::Format &webgpuFormat,
+                                               uint32_t sampleCount,
                                                webgpu::DeviceHandle device,
                                                AttachmentImage *outDepthStencilAttachment);
+    // Creates the multisampled color buffer, whose render target resolves into the single-sampled
+    // `resolveAttachment` of the same size and format, and stages its robust resource
+    // initialization.
+    angle::Result createMultisampledColorAttachment(const egl::Display *display,
+                                                    uint32_t width,
+                                                    uint32_t height,
+                                                    const webgpu::Format &webgpuFormat,
+                                                    AttachmentImage *resolveAttachment,
+                                                    AttachmentImage *outColorAttachment);
     // Stages the robust resource initialization of a new image of the attachment, or of the image
     // after its contents are destroyed, in place of the updates staged for it before.
     static void StageAttachmentInitialization(AttachmentImage *attachment,
@@ -96,6 +111,9 @@ class OffscreenSurfaceWgpu : public SurfaceWgpu
     EGLClientBuffer mClientBuffer = nullptr;
 
     AttachmentImage mColorAttachment;
+    // The color buffer that the default framebuffer draws into when the config is multisampled,
+    // which is resolved into mColorAttachment.
+    AttachmentImage mMultisampledColorAttachment;
     AttachmentImage mDepthStencilAttachment;
 };
 
@@ -159,7 +177,11 @@ class WindowSurfaceWgpu : public SurfaceWgpu
 
     gl::Extents mCurrentSurfaceSize;
 
+    // The current texture of the swap chain.
     AttachmentImage mColorAttachment;
+    // The color buffer that the default framebuffer draws into when the config is multisampled,
+    // which is resolved into the current texture of the swap chain when it is presented.
+    AttachmentImage mMultisampledColorAttachment;
     AttachmentImage mDepthStencilAttachment;
 };
 

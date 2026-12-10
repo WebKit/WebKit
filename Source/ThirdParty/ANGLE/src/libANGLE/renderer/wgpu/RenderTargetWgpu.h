@@ -51,6 +51,14 @@ class RenderTargetWgpu final : public FramebufferAttachmentRenderTarget
     // Whether updates are staged for the level of the render target.
     bool hasImageStagedUpdates() const;
 
+    // The single-sampled render target that the multisampled color buffer of a default framebuffer
+    // is resolved into, to be presented or read. Null for other render targets.
+    void setResolveTarget(RenderTargetWgpu *resolveTarget) { mResolveTarget = resolveTarget; }
+    RenderTargetWgpu *getResolveTarget() const { return mResolveTarget; }
+    // Records the updates staged for the render target, and resolves it into its resolve target,
+    // whose staged updates the resolve overwrites.
+    angle::Result resolve(ContextWgpu *contextWgpu);
+
     webgpu::TextureViewHandle getTextureView() { return mTextureView; }
     webgpu::ImageHelper *getImage() { return mImage; }
     webgpu::LevelIndex getLevelIndex() const { return mLevelIndex; }
@@ -62,8 +70,9 @@ class RenderTargetWgpu final : public FramebufferAttachmentRenderTarget
     // TODO(liza): move TextureView into ImageHelper.
     webgpu::TextureViewHandle mTextureView;
     webgpu::LevelIndex mLevelIndex{0};
-    uint32_t mLayerIndex      = 0;
-    WGPUTextureFormat mFormat = WGPUTextureFormat_Undefined;
+    uint32_t mLayerIndex             = 0;
+    WGPUTextureFormat mFormat        = WGPUTextureFormat_Undefined;
+    RenderTargetWgpu *mResolveTarget = nullptr;
 };
 }  // namespace rx
 

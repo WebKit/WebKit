@@ -2740,6 +2740,10 @@
 42266907 WGPU : MultisampleResolveTest.ResolveD16Samples/* = SKIP
 // The same, and GL_DEPTH32F_STENCIL8 has no WebGPU format in the backend.
 42266907 WGPU : MultisampleResolveTest.ResolveD32FS8F4Samples/* = SKIP
+// WebGPU draws points of one pixel, whatever gl_PointSize is.
+42266907 WGPU : MultisampleTest.Point/* = SKIP
+// The WebGPU backend doesn't expose GL_OES_sample_variables.
+42266907 WGPU : MultisampleTestES3.CopyTexImage2DFromMsaaDefaultFbo/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3D/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP

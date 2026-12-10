@@ -204,6 +204,51 @@ TEST_P(MultisampleTest, Triangle)
     }
 }
 
+// Test that glCopyTexImage2D from a multisampled surface copies the combination of the samples of
+// each pixel, as reading the pixels does.
+TEST_P(MultisampleTest, CopyTexImage2D)
+{
+    // http://anglebug.com/42262135
+    ANGLE_SKIP_TEST_IF(IsAndroid() && IsNVIDIAShield() && IsOpenGLES());
+    // http://anglebug.com/42264264
+    ANGLE_SKIP_TEST_IF(IsOzone());
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glUseProgram(program);
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+
+    GLBuffer vertexBuffer;
+    const Vector3 vertices[3] = {{-1.0f, -1.0f, 0.0f}, {-1.0f, 1.0f, 0.0f}, {1.0f, -1.0f, 0.0f}};
+    prepareVertexBuffer(vertexBuffer, vertices, 3, positionLocation);
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0, 0, kWindowWidth, kWindowHeight, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // The texture has the pixels of the surface that the Triangle test checks.
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(kWindowWidth / 4, kWindowHeight / 4, GLColor::red);
+
+    const GLColor kMidRed      = {128, 0, 0, 128};
+    constexpr int kErrorMargin = 64;
+    for (int i = 2; i + 2 < kWindowWidth; i += 2)
+    {
+        int j = kWindowHeight - 1 - (i / 2);
+        EXPECT_PIXEL_COLOR_NEAR(i, j, kMidRed, kErrorMargin);
+        EXPECT_PIXEL_COLOR_EQ(i, j - 1, GLColor::red);
+        EXPECT_PIXEL_COLOR_EQ(i, j + 1, GLColor::transparentBlack);
+    }
+}
+
 // Test polygon rendering on a multisampled surface. And rendering is interrupted by a compute pass
 // that converts the index buffer. Make sure the rendering's multisample result is preserved after
 // interruption.
@@ -1601,6 +1646,7 @@ TEST_P(MultisampleResolveTest, SampleCoverageThenResolve)
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND(
     MultisampleTest,
+    ES3_WEBGPU(),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation270),
@@ -1609,6 +1655,7 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND(
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MultisampleTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND_ES31_AND(MultisampleTestES3,
+                                        ES3_WEBGPU(),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation270));

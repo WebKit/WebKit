@@ -193,6 +193,15 @@ egl::ConfigSet DisplayWgpu::generateConfigs()
 
     egl::ConfigSet configSet;
     configSet.add(config);
+
+    // A multisampled config of the same buffers, which has a multisample buffer of 4 samples of
+    // color, depth and stencil (OpenGL ES 3.0 specification, section 3.3), as WebGPU multisamples
+    // only with 4 samples. WebGPU can multisample and resolve BGRA8.
+    egl::Config multisampledConfig   = config;
+    multisampledConfig.sampleBuffers = 1;
+    multisampledConfig.samples       = 4;
+    configSet.add(multisampledConfig);
+
     return configSet;
 }
 

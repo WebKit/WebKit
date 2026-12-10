@@ -479,6 +479,7 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
     // The read comes after the updates staged for the attachment. The sync of the framebuffer may
     // have left them staged, as for a draw or a clear that records nothing.
     ANGLE_TRY(readRT->flushImageStagedUpdates(contextWgpu));
+    ANGLE_TRY(getResolvedReadRenderTarget(contextWgpu, &readRT));
 
     webgpu::ImageHelper *sourceImageHelper = readRT->getImage();
     ANGLE_UNSAFE_TODO(ANGLE_TRY(
@@ -725,6 +726,23 @@ void FramebufferWgpu::updateCurrentSampleCount()
 RenderTargetWgpu *FramebufferWgpu::getReadPixelsRenderTarget() const
 {
     return mRenderTargetCache.getColorRead(mState);
+}
+
+angle::Result FramebufferWgpu::getResolvedReadRenderTarget(ContextWgpu *contextWgpu,
+                                                           RenderTargetWgpu **renderTarget)
+{
+    // The color buffer of a multisampled default framebuffer holds the combination of the samples
+    // of the multisampled color buffer (OpenGL ES 3.0 specification, sections 3.3 and 4.1.3),
+    // which the reads read. The samples are combined when the color buffer is read.
+    RenderTargetWgpu *resolveTarget = (*renderTarget)->getResolveTarget();
+    if (resolveTarget == nullptr)
+    {
+        return angle::Result::Continue;
+    }
+    ASSERT(mState.isDefault());
+    ANGLE_TRY((*renderTarget)->resolve(contextWgpu));
+    *renderTarget = resolveTarget;
+    return angle::Result::Continue;
 }
 
 angle::Result FramebufferWgpu::flushOneColorAttachmentUpdate(const gl::Context *context,
