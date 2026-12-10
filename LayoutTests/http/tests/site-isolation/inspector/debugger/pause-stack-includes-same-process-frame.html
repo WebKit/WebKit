@@ -1,0 +1,142 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function callIntoFrameB()
+{
+    return document.getElementById("frameB").contentWindow.pauseHere();
+}
+
+// An eval'd function has no URL, so only its script identifier can resolve its call frame.
+window.evalCallerOfFrameBTrace = eval(`(function evalCallerOfFrameBTrace() {
+    document.getElementById("frameB").contentWindow.console.trace("trace from frame B");
+})`);
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame");
+
+    function awaitPause(target) {
+        return new Promise((resolve) => {
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.CallFramesDidChange, (event) => {
+                if (event.data.target !== target || !WI.debuggerManager.dataForTarget(target).paused)
+                    return;
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.CallFramesDidChange, listener);
+                resolve();
+            });
+        });
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.PausedStack",
+        description: "The paused stack of a frame target should include call frames of scripts owned by another frame target of the same process.",
+        async test() {
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let frameBTarget = await waitForFrameTargetForURLContaining("same-process-frame.html?B");
+            InspectorTest.expectNotNull(frameBTarget, "Should find the frame target for frame B.");
+            if (!frameBTarget)
+                return;
+
+            InspectorTest.expectEqual(frameBTarget.processIdentifier, mainFrameTarget.processIdentifier, "Frame B should be in the main frame's process.");
+            InspectorTest.expectNotEqual(frameBTarget, mainFrameTarget, "Frame B should have a frame target of its own.");
+
+            let paused = awaitPause(frameBTarget);
+            mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: "callIntoFrameB()", objectGroup: "test"}).catch(() => { });
+            await paused;
+
+            InspectorTest.expectEqual(WI.debuggerManager.activeCallFrame.target, frameBTarget, "Frame B should be the paused target.");
+
+            let callFrames = WI.debuggerManager.dataForTarget(frameBTarget).stackTrace.callFrames;
+            let pauseHereIndex = callFrames.findIndex((callFrame) => callFrame.functionName === "pauseHere");
+            let callerIndex = callFrames.findIndex((callFrame) => callFrame.functionName === "callIntoFrameB");
+            InspectorTest.expectNotEqual(pauseHereIndex, -1, "The stack should include the function that paused.");
+            InspectorTest.expectNotEqual(callerIndex, -1, "The stack should include the main frame's function that called into frame B.");
+            InspectorTest.expectEqual(callerIndex, pauseHereIndex + 1, "The caller should follow the function it called.");
+
+            if (pauseHereIndex !== -1 && callerIndex !== -1) {
+                InspectorTest.expectEqual(callFrames[pauseHereIndex].sourceCodeLocation.sourceCode.target, frameBTarget, "The function that paused should be located in a script of frame B's target.");
+                InspectorTest.expectEqual(callFrames[callerIndex].sourceCodeLocation.sourceCode.target, mainFrameTarget, "The caller should be located in a script of the main frame's target.");
+                InspectorTest.expectEqual(callFrames[callerIndex].target, frameBTarget, "The caller's call frame should belong to the target that paused.");
+            }
+
+            let resumed = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Resumed);
+            await frameBTarget.DebuggerAgent.resume();
+            await resumed;
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.ConsoleTrace",
+        description: "The stack trace of a console.trace() message delivered on a frame target should include call frames of scripts owned by another frame target of the same process.",
+        async test() {
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let frameBTarget = await waitForFrameTargetForURLContaining("same-process-frame.html?B");
+            InspectorTest.expectNotNull(frameBTarget, "Should find the frame target for frame B.");
+            if (!frameBTarget)
+                return;
+
+            let messageAdded = new Promise((resolve) => {
+                let listener = WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, (event) => {
+                    if (event.data.message.type !== WI.ConsoleMessage.MessageType.Trace)
+                        return;
+                    WI.consoleManager.removeEventListener(WI.ConsoleManager.Event.MessageAdded, listener);
+                    resolve(event.data.message);
+                });
+            });
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: "evalCallerOfFrameBTrace()", objectGroup: "test"});
+            let message = await messageAdded;
+
+            InspectorTest.expectEqual(message.target, frameBTarget, "The message should be delivered on frame B's target.");
+
+            let callFrame = message.stackTrace.callFrames.find((callFrame) => callFrame.functionName === "evalCallerOfFrameBTrace");
+            InspectorTest.expectNotNull(callFrame, "The stack trace should include the main frame's function that called console.trace().");
+            if (!callFrame)
+                return;
+
+            InspectorTest.expectFalse(callFrame.nativeCode, "That call frame should not be treated as native code.");
+            InspectorTest.expectEqual(callFrame.sourceCodeLocation?.sourceCode.target, mainFrameTarget, "That call frame should be located in a script of the main frame's target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.ScriptIdentifiers",
+        description: "A script identifier delivered on a frame target should resolve against frame targets of the same process only, and only when delivered on that target.",
+        async test() {
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let frameBTarget = await waitForFrameTargetForURLContaining("same-process-frame.html?B");
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("debugger-frame.html");
+            InspectorTest.expectNotNull(frameBTarget, "Should find the frame target for frame B.");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin iframe's frame target.");
+            if (!frameBTarget || !crossOriginTarget)
+                return;
+
+            InspectorTest.expectNotEqual(crossOriginTarget.processIdentifier, mainFrameTarget.processIdentifier, "The cross-origin iframe should be in another process.");
+
+            let {result} = await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: "callIntoFrameB", objectGroup: "test"});
+            let {details} = await mainFrameTarget.DebuggerAgent.getFunctionDetails.invoke({functionId: result.objectId});
+            let script = WI.debuggerManager.scriptForIdentifier(details.location.scriptId, mainFrameTarget);
+            InspectorTest.expectNotNull(script, "The main frame's target should own the script of callIntoFrameB.");
+            if (!script)
+                return;
+
+            InspectorTest.expectNull(WI.debuggerManager.scriptForIdentifier(script.id, frameBTarget), "Frame B's target should not own the script.");
+            InspectorTest.expectEqual(WI.debuggerManager.scriptForStackTraceIdentifier(script.id, frameBTarget, {deliveredOnTarget: true}), script, "A stack trace delivered on frame B's target should resolve the script of the main frame's target.");
+            InspectorTest.expectNull(WI.debuggerManager.scriptForStackTraceIdentifier(script.id, frameBTarget), "A stack trace that was not delivered on frame B's target should not resolve it.");
+
+            let mainFrameScripts = WI.debuggerManager.dataForTarget(mainFrameTarget).scripts;
+            let notOwnedByCrossOrigin = mainFrameScripts.filter((mainFrameScript) => !WI.debuggerManager.scriptForIdentifier(mainFrameScript.id, crossOriginTarget));
+            InspectorTest.expectNotEmpty(notOwnedByCrossOrigin, "The main frame's target should own scripts that the cross-origin iframe's target does not.");
+
+            let resolved = notOwnedByCrossOrigin.filter((mainFrameScript) => WI.debuggerManager.scriptForStackTraceIdentifier(mainFrameScript.id, crossOriginTarget, {deliveredOnTarget: true}));
+            InspectorTest.expectEmpty(resolved, "A stack trace delivered on the cross-origin iframe's target should not resolve scripts of another process.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that the paused stack and the console.trace() messages of a frame target include call frames of scripts that belong to another frame target of the same process, and that such script identifiers do not resolve across processes.</p>
+<iframe id="frameB" src="resources/same-process-frame.html?B"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/debugger/resources/debugger-frame.html"></iframe>
+</body>

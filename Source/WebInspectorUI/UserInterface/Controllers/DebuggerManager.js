@@ -535,12 +535,28 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (script)
             return script;
 
+        if (!deliveredOnTarget)
+            return null;
+
+        // Only a frame target's connection is bound to a single process, where script identifiers are unique.
+        // A page target also relays events from other processes, so it must not search other targets.
+        if (target instanceof WI.FrameTarget && target.processIdentifier) {
+            for (let [otherTarget, targetData] of this._targetDebuggerDataMap) {
+                if (otherTarget === target || !(otherTarget instanceof WI.FrameTarget) || otherTarget.processIdentifier !== target.processIdentifier)
+                    continue;
+
+                script = targetData.scriptForIdentifier(id);
+                if (script)
+                    return script;
+            }
+        }
+
         // FIXME: <https://webkit.org/b/325881> Remove once no domain delivers stack traces on the page target.
         // Under Site Isolation the page target owns no scripts, but its connection only reaches the main
         // frame's process, so an identifier delivered on it names a script in that process. A payload that is
         // only resolved against the page target, such as a Network initiator, may come from any process, and
         // script identifiers collide across processes.
-        if (!deliveredOnTarget || !(target instanceof WI.PageTarget))
+        if (!(target instanceof WI.PageTarget))
             return null;
 
         let mainFrame = WI.networkManager.mainFrame;
@@ -1070,7 +1086,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
         for (var i = 0; i < callFramesPayload.length; ++i) {
             var callFramePayload = callFramesPayload[i];
-            var sourceCodeLocation = this._sourceCodeLocationFromPayload(target, callFramePayload.location);
+            var sourceCodeLocation = this._sourceCodeLocationFromPayload(target, callFramePayload.location, {deliveredOnTarget: true});
             // FIXME: There may be useful call frames without a source code location (native callframes), should we include them?
             if (!sourceCodeLocation)
                 continue;
@@ -1102,7 +1118,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         }
 
         let stackTrace = new WI.StackTrace(callFrames, {
-            parentStackTrace: WI.StackTrace.fromPayload(target, asyncStackTracePayload),
+            parentStackTrace: WI.StackTrace.fromPayload(target, asyncStackTracePayload, {deliveredOnTarget: true}),
         });
         targetData.updateForPause(stackTrace, pauseReason, pauseData);
 
@@ -1286,10 +1302,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         return null;
     }
 
-    _sourceCodeLocationFromPayload(target, payload)
+    _sourceCodeLocationFromPayload(target, payload, options)
     {
-        let targetData = this.dataForTarget(target);
-        let script = targetData.scriptForIdentifier(payload.scriptId);
+        let script = this.scriptForStackTraceIdentifier(payload.scriptId, target, options);
         if (!script)
             return null;
 

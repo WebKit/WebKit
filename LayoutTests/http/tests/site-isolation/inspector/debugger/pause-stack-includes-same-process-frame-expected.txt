@@ -1,0 +1,36 @@
+CONSOLE MESSAGE: trace from frame B
+Test that the paused stack and the console.trace() messages of a frame target include call frames of scripts that belong to another frame target of the same process, and that such script identifiers do not resolve across processes.
+
+
+
+== Running test suite: SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame
+-- Running test case: SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.PausedStack
+PASS: Should find the frame target for frame B.
+PASS: Frame B should be in the main frame's process.
+PASS: Frame B should have a frame target of its own.
+PASS: Frame B should be the paused target.
+PASS: The stack should include the function that paused.
+PASS: The stack should include the main frame's function that called into frame B.
+PASS: The caller should follow the function it called.
+PASS: The function that paused should be located in a script of frame B's target.
+PASS: The caller should be located in a script of the main frame's target.
+PASS: The caller's call frame should belong to the target that paused.
+
+-- Running test case: SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.ConsoleTrace
+PASS: Should find the frame target for frame B.
+PASS: The message should be delivered on frame B's target.
+PASS: The stack trace should include the main frame's function that called console.trace().
+PASS: That call frame should not be treated as native code.
+PASS: That call frame should be located in a script of the main frame's target.
+
+-- Running test case: SiteIsolation.Debugger.PauseStackIncludesSameProcessFrame.ScriptIdentifiers
+PASS: Should find the frame target for frame B.
+PASS: Should find the cross-origin iframe's frame target.
+PASS: The cross-origin iframe should be in another process.
+PASS: The main frame's target should own the script of callIntoFrameB.
+PASS: Frame B's target should not own the script.
+PASS: A stack trace delivered on frame B's target should resolve the script of the main frame's target.
+PASS: A stack trace that was not delivered on frame B's target should not resolve it.
+PASS: The main frame's target should own scripts that the cross-origin iframe's target does not.
+PASS: A stack trace delivered on the cross-origin iframe's target should not resolve scripts of another process.
+
