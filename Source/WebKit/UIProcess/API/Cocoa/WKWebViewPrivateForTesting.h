@@ -317,6 +317,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (void)_textFragmentRangesWithCompletionHandlerForTesting:(void(^)(NSArray<NSValue *> *fragmentRanges))completionHandler WK_API_AVAILABLE(macos(26.0), ios(26.0), visionos(26.0));
 
 @property (nonatomic, readonly) CGRect _textIndicatorBoundingRectForTesting;
+- (void)_setTextIndicatorFadeSuspendedForTesting:(BOOL)suspended;
 
 @property (nonatomic, readonly) _WKRectEdge _fixedContainerEdges;
 #if TARGET_OS_IPHONE

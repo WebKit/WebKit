@@ -86,6 +86,8 @@ struct FindStateSnapshot {
     Vector<Vector<unsigned>> framesWithSelection() const;
 };
 
+CGRect installedTextIndicatorRect(TestWKWebView *);
+
 // The web view needs the WebProcessPlugInWithInternals bundle.
 unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
 

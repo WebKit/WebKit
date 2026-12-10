@@ -1485,6 +1485,7 @@ void WebPage::frameGeometryChangedInAnotherProcess(Vector<FrameGeometryUpdate>&&
 #endif
 #if PLATFORM(MAC)
     frameInspectorHighlightsNeedUpdate();
+    findController().frameGeometryChangedInAnotherProcess();
 #endif
 }
 
@@ -6042,6 +6043,7 @@ void WebPage::updateRendering()
 
 #if PLATFORM(MAC)
     findController().updateMatchRectsIfNeeded();
+    findController().hideFindIndicatorIfStale();
 #endif
 
 #if PLATFORM(IOS_FAMILY)
