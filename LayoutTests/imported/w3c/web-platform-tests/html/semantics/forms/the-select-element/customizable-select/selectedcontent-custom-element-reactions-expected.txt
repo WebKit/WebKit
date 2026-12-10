@@ -1,0 +1,9 @@
+
+
+PASS The parser's clone of a custom element is upgraded and connected before the next script runs
+PASS selectedIndex runs the reactions of the new and the old clone before returning
+PASS setAttribute() of selected runs the reactions of the new and the old clone before returning
+PASS reset() runs the reactions of the new and the old clone before returning
+PASS Removing the selected option updates selectedcontent and runs the clones' reactions after remove() returns
+PASS Changing the selection from a clone's connectedCallback runs the nested reactions before the nested call returns
+

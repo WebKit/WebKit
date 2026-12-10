@@ -271,6 +271,7 @@ test(() => {
 test(() => {
   const select = makeOptionSelectedSelect();
   const optionOne = select.querySelector('option.one');
+  const optionTwo = select.querySelector('option.two');
   const selectedcontent = select.querySelector('selectedcontent');
 
   assert_equals(selectedcontent.innerHTML, optionOne.innerHTML);
@@ -281,8 +282,13 @@ test(() => {
 
   optionOne.selected = true;
   assert_equals(selectedcontent.innerHTML, optionOne.innerHTML,
-    'Re-assigning option.selected = true should update <selectedcontent> with the modified option contents.');
-}, 'Re-assigning option.selected = true updates the <selectedcontent>.');
+    'Re-assigning option.selected = true on an already-selected option should update <selectedcontent>.');
+
+  optionOne.innerHTML = '<span class=modified>modified again</span> one';
+  optionTwo.selected = false;
+  assert_equals(selectedcontent.innerHTML, optionOne.innerHTML,
+    'Setting option.selected = false on an already-unselected option should update <selectedcontent>.');
+}, 'Setting option.selected updates the <selectedcontent> even without changing selectedness.');
 
 test(() => {
   const select = document.createElement('select');

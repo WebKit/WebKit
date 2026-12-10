@@ -1,0 +1,5 @@
+
+PASS A selectedcontent parsed after an option
+PASS An option removed while the select is parsed
+PASS The multiple attribute added while the select is parsed
+

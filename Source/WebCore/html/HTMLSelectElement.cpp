@@ -1108,8 +1108,7 @@ void HTMLSelectElement::finishParsingChildren()
 {
     HTMLFormControlElement::finishParsingChildren();
 
-    if (isConnected() && shouldCloneOptionsToSelectedContent())
-        cloneOptionsIntoSelectedContent();
+    cloneOptionsIntoSelectedContent();
 }
 
 void HTMLSelectElement::optionElementChildrenChanged()
@@ -2815,7 +2814,11 @@ void HTMLSelectElement::cloneOptionsIntoSelectedContent()
 {
     RELEASE_ASSERT(ScriptDisallowedScope::InMainThread::isScriptAllowed());
 
-    if (!shouldCloneOptionsToSelectedContent() || !m_selectedContentDescendantCount || !updatesSelectedContent())
+    if (!shouldCloneOptionsToSelectedContent())
+        return;
+    m_hasQueuedSelectedContentUpdate = false;
+    // finishParsingChildren() clones them all once they're parsed.
+    if (!isFinishedParsingChildren() || !m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
     for (Ref selectedContent : selectedContentElements())
@@ -2862,21 +2865,28 @@ void HTMLSelectElement::queueSelectedContentUpdate(const HTMLOptionElement& opti
 // https://html.spec.whatwg.org/#queue-an-update-of-a-select's-descendant-selectedcontent-elements
 void HTMLSelectElement::queueSelectedContentUpdate()
 {
+    if (shouldCloneOptionsToSelectedContent() && !isFinishedParsingChildren())
+        return;
     if (m_hasQueuedSelectedContentUpdate || !m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
     m_hasQueuedSelectedContentUpdate = true;
     Ref document = this->document();
     protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
-        RefPtr select = weakThis;
-        if (!select || !std::exchange(select->m_hasQueuedSelectedContentUpdate, false))
-            return;
-
-        if (select->shouldCloneOptionsToSelectedContent())
-            select->cloneOptionsIntoSelectedContent();
-        else
-            select->updateSelectedContentIfEnabled();
+        if (RefPtr select = weakThis)
+            select->performPendingSelectedContentUpdate();
     });
+}
+
+// https://html.spec.whatwg.org/#perform-a-select's-pending-selectedcontent-update
+void HTMLSelectElement::performPendingSelectedContentUpdate()
+{
+    if (!m_hasQueuedSelectedContentUpdate)
+        return;
+    if (shouldCloneOptionsToSelectedContent())
+        cloneOptionsIntoSelectedContent();
+    else
+        updateSelectedContentIfEnabled();
 }
 
 RefPtr<HTMLOptionElement> HTMLSelectElement::firstSelectedOption() const

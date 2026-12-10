@@ -63,7 +63,7 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
     RefPtr select = recalculateDisabledness();
 
     if (insertionType.connectedToDocument) {
-        if (!m_isDisabled && select && !select->shouldCloneOptionsToSelectedContent())
+        if (!m_isDisabled && select)
             select->queueSelectedContentUpdate();
         return NeedsPostConnectionSteps::Yes;
     }
@@ -72,18 +72,8 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
 
 void HTMLSelectedContentElement::postConnectionSteps()
 {
-    RefPtr select = m_owningSelect;
-    if (!select || !select->updatesSelectedContent())
-        return;
-
-    if (select->shouldCloneOptionsToSelectedContent()) {
-        if (!m_isDisabled)
-            select->cloneOptionsIntoSelectedContent(*this);
-        return;
-    }
-
-    if (select->hasPendingSelectedContentUpdate())
-        select->updateSelectedContent();
+    if (RefPtr select = m_owningSelect)
+        select->performPendingSelectedContentUpdate();
 }
 
 void HTMLSelectedContentElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
