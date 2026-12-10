@@ -242,11 +242,13 @@ class TestSendDataToEWS(unittest.TestCase):
                 patch.object(Events, 'sendDataToEWS', lambda _, data, retry=False: calls.append((data['type'], data['status'], retry))):
             self.events.buildStarted(None, dict(build))
             self.events.buildFinished(None, dict(build))
+            self.events.buildFinishedBeforeBaseline(None, dict(build))
             self.events.stepStarted(None, dict(step))
             self.events.stepFinished(None, dict(step))
         self.assertEqual(calls, [
             ('ews-build', 'started', False),
             ('ews-build', 'finished', True),
+            ('ews-build', 'finished', False),
             ('ews-step', 'started', False),
             ('ews-step', 'finished', False),
         ])

@@ -231,7 +231,7 @@ class Events(service.BuildbotService):
         self.sendDataToGitHub(repository, sha, data_to_send, user=GitHub.user_for_queue(self.extractProperty(build, 'buildername')))
 
     @defer.inlineCallbacks
-    def buildFinished(self, key, build):
+    def buildFinished(self, key, build, retry=True):
         if not build.get('properties'):
             build['properties'] = yield self.master.db.builds.getBuildProperties(build.get('buildid'))
 
@@ -267,7 +267,11 @@ class Events(service.BuildbotService):
             "builder_display_name": builder.get('description', '') if isinstance(builder, dict) else builder.description,
         }
 
-        self.sendDataToEWS(data, retry=True)
+        self.sendDataToEWS(data, retry=retry)
+
+    def buildFinishedBeforeBaseline(self, key, build):
+        # A delayed retry could land after the real build finished event and overwrite the final result.
+        return self.buildFinished(key, build, retry=False)
 
     def stepStarted(self, key, step):
         if step.get('name') not in self.STEPS_TO_REPORT:
@@ -315,12 +319,14 @@ class Events(service.BuildbotService):
 
         self._buildStartedConsumer = yield startConsuming(self.buildStarted, ('builds', None, 'new'))
         self._buildCompleteConsumer = yield startConsuming(self.buildFinished, ('builds', None, 'finished'))
+        self._buildFinishedBeforeBaselineConsumer = yield startConsuming(self.buildFinishedBeforeBaseline, ('ews', 'builds', None, 'finished-before-baseline'))
         self._stepStartedConsumer = yield startConsuming(self.stepStarted, ('steps', None, 'started'))
         self._stepFinishedConsumer = yield startConsuming(self.stepFinished, ('steps', None, 'finished'))
 
     def stopService(self):
         self._buildStartedConsumer.stopConsuming()
         self._buildCompleteConsumer.stopConsuming()
+        self._buildFinishedBeforeBaselineConsumer.stopConsuming()
         self._stepStartedConsumer.stopConsuming()
         self._stepFinishedConsumer.stopConsuming()
 

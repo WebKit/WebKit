@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 from typing import Any, Callable, Generator, Iterable, Optional
 from unittest import skip as skipTest
 from unittest.mock import Mock, call, create_autospec, patch
@@ -1416,6 +1417,59 @@ class TestCompileWebKit(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
         return self.run_step()
 
+    @defer.inlineCallbacks
+    def test_success_reports_result_before_rebuilding_without_change(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'release')
+        self.setProperty('triggers', ['mac-tahoe-release-tests-ews'])
+        self.setProperty('rebuild_without_change_on_builder', True)
+        added_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: added_steps.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --release -hideShellScriptEnvironment WK_VALIDATE_DEPENDENCIES=YES WK_ENABLE_SLOW_BUILD_VERIFICATION=YES 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+        yield self.run_step()
+        step_names = [type(step).__name__ for step in added_steps]
+        self.assertIn('Trigger', step_names)
+        self.assertEqual(step_names[step_names.index('Trigger') + 1:step_names.index('Trigger') + 3], ['ReportBuildResultBeforeBaseline', 'RevertAppliedChanges'])
+        self.assertIn('CompileWebKitWithoutChange', step_names)
+
+        for step in added_steps[step_names.index('ReportBuildResultBeforeBaseline') + 1:]:
+            if isinstance(step, (RevertAppliedChanges, CompileWebKitWithoutChange, ArchiveBuiltProduct, UploadFileToS3)):
+                self.assertEqual((step.flunkOnFailure, step.warnOnFailure, step.haltOnFailure), (False, True, True), type(step).__name__)
+
+    @defer.inlineCallbacks
+    def test_success_without_rebuild_does_not_report_result_early(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'release')
+        self.setProperty('triggers', ['mac-tahoe-release-tests-ews'])
+        added_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: added_steps.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --release -hideShellScriptEnvironment WK_VALIDATE_DEPENDENCIES=YES WK_ENABLE_SLOW_BUILD_VERIFICATION=YES 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+        yield self.run_step()
+        step_names = [type(step).__name__ for step in added_steps]
+        self.assertIn('Trigger', step_names)
+        self.assertNotIn('ReportBuildResultBeforeBaseline', step_names)
+        self.assertNotIn('CompileWebKitWithoutChange', step_names)
+
     def test_skip_for_change_without_build_inputs(self):
         # DetermineChangeRelevance sets build_relevant on the merge queue.
         self.setup_step(CompileWebKit(skipUpload=True))
@@ -1820,6 +1874,40 @@ class TestCompileWebKitWithoutChange(BuildStepMixinAdditions, unittest.TestCase)
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to compile WebKit')
         return self.run_step()
+
+    @defer.inlineCallbacks
+    def run_failure_with_follow_up_steps(self, step):
+        self.setup_step(step)
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-monterey')
+        self.setProperty('configuration', 'debug')
+        added_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: added_steps.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --debug -hideShellScriptEnvironment WK_VALIDATE_DEPENDENCIES=YES WK_ENABLE_SLOW_BUILD_VERIFICATION=YES 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .log('stdio', stdout='1 error generated.')
+            .exit(2),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed to compile WebKit')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        return added_steps
+
+    @defer.inlineCallbacks
+    def test_failure_uploads_build_log_when_halting(self):
+        added_steps = yield self.run_failure_with_follow_up_steps(CompileWebKitWithoutChange(haltOnFailure=True))
+        self.assertEqual([step.name for step in added_steps], ['generate-s3-url', 'upload-file-to-s3'])
+        self.assertTrue(all(step.alwaysRun for step in added_steps))
+
+    @defer.inlineCallbacks
+    def test_failure_build_log_upload_does_not_always_run(self):
+        added_steps = yield self.run_failure_with_follow_up_steps(CompileWebKitWithoutChange())
+        self.assertEqual([step.name for step in added_steps], ['generate-s3-url', 'upload-file-to-s3'])
+        self.assertFalse(any(step.alwaysRun for step in added_steps))
 
 
 class TestAnalyzeCompileWebKitResults(BuildStepMixinAdditions, unittest.TestCase):
@@ -9659,6 +9747,30 @@ exit 1''')
             (new_upload_step.file, new_upload_step.links, new_upload_step.content_type, new_upload_step.attempt),
             ('build-log.txt', {'compile-webkit': 'Full build log'}, 'text/plain', 2),
         )
+        self.assertTrue(new_upload_step.flunkOnFailure)
+
+    @defer.inlineCallbacks
+    def test_failure_retry_keeps_failure_handling(self):
+        self.setup_step(UploadFileToS3('WebKitBuild/release.zip', flunkOnFailure=False, warnOnFailure=True, alwaysRun=True), previous_steps=[GenerateS3URL('wpe-x86_64-release')])
+        self.build.s3url = 'https://test-s3-url'
+        steps_added = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: steps_added.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        env=dict(UPLOAD_URL='https://test-s3-url'),
+                        log_environ=False,
+                        command=['python3', 'Tools/Scripts/upload-file-to-url', '--filename', 'WebKitBuild/release.zip'],
+                        timeout=1860,
+                        )
+            .exit(255),
+        )
+        self.expect_outcome(result=WARNINGS, state_string='Failed to upload WebKitBuild/release.zip to S3 (attempt 1 of 3), retrying')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        new_generate_step, new_upload_step = steps_added
+        self.assertEqual((new_upload_step.flunkOnFailure, new_upload_step.warnOnFailure), (False, True))
+        self.assertTrue(new_generate_step.alwaysRun)
+        self.assertTrue(new_upload_step.alwaysRun)
 
     @defer.inlineCallbacks
     def test_failure_after_max_attempts(self):
@@ -17453,6 +17565,71 @@ class TestDisplaySaferCPPResults(BuildStepMixinAdditions, unittest.TestCase):
         self.assertEqual(self.getProperty('comment_text'), expected_comment)
         self.assertEqual(self.getProperty('build_finish_summary'), 'Found 10 new failures in File1.cpp')
         self.assertEqual([LeaveComment(), BlockPullRequest(), SetBuildSummary()], next_steps)
+
+
+class TestReportBuildResultBeforeBaseline(BuildStepMixinAdditions, unittest.TestCase):
+    def setUp(self):
+        self.longMessage = True
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def configure_step(self, started_at):
+        self.setup_step(ReportBuildResultBeforeBaseline())
+        self.build.buildid = 1234
+        self.build.results = WARNINGS
+        build = dict(buildid=1234, builderid=10, number=5, results=None, started_at=started_at, complete_at=None, state_string='triggered')
+
+        original_get = self.master.data.get
+
+        def mock_data_get(path):
+            if path == ('builds', 1234):
+                return defer.succeed(build)
+            return original_get(path)
+
+        self.patch(self.master.data, 'get', mock_data_get)
+        self.produced = []
+        original_produce = self.master.mq.produce
+
+        def mock_produce(routing_key, data):
+            if routing_key[0] == 'ews':
+                self.produced.append((routing_key, data))
+            return original_produce(routing_key, data)
+
+        self.patch(self.master.mq, 'produce', mock_produce)
+
+    @defer.inlineCallbacks
+    def test_success(self):
+        self.configure_step(started_at=datetime.fromtimestamp(1700000000, tz=timezone.utc))
+        self.patch(time, 'time', lambda: 1700000600.5)
+        self.expect_outcome(result=SUCCESS, state_string='Reported build result')
+        yield self.run_step()
+        self.assertEqual(self.produced, [(
+            ('ews', 'builds', '1234', 'finished-before-baseline'),
+            dict(buildid=1234, builderid=10, number=5, results=WARNINGS, started_at=1700000000, complete_at=1700000600, state_string='build successful'),
+        )])
+
+    @defer.inlineCallbacks
+    def test_epoch_started_at(self):
+        self.configure_step(started_at=1700000000)
+        self.expect_outcome(result=SUCCESS, state_string='Reported build result')
+        yield self.run_step()
+        self.assertEqual(self.produced[0][1]['started_at'], 1700000000)
+
+    @defer.inlineCallbacks
+    def test_exception_warns(self):
+        self.configure_step(started_at=1700000000)
+        mock_data_get = self.master.data.get
+        self.patch(self.master.data, 'get', lambda path: defer.fail(RuntimeError('boom')) if path == ('builds', 1234) else mock_data_get(path))
+        self.expect_outcome(result=WARNINGS, state_string='Reported build result (warnings)')
+        yield self.run_step()
+        self.assertEqual(self.produced, [])
+
+    def test_does_not_fail_build(self):
+        step = ReportBuildResultBeforeBaseline()
+        self.assertFalse(step.flunkOnFailure)
+        self.assertFalse(step.haltOnFailure)
 
 
 class TestCheckParentBuildStatus(BuildStepMixinAdditions, unittest.TestCase):

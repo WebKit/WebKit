@@ -25,9 +25,10 @@ from buildbot.process import buildstep, logobserver, properties, remotecommand
 from buildbot.process.results import Results, SUCCESS, FAILURE, CANCELLED, WARNINGS, SKIPPED, EXCEPTION, RETRY
 from buildbot.steps import master, shell, transfer, trigger
 from buildbot.steps.source import git
+from buildbot.util import datetime2epoch
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from shlex import quote
 from typing import Any, Generator, NamedTuple
 from unittest import mock
@@ -3568,7 +3569,7 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
         self.build.stopBuild(reason=MSG_FOR_EXCESSIVE_LOGS, results=FAILURE)
         self.build.buildFinished([MSG_FOR_EXCESSIVE_LOGS], FAILURE)
 
-    def follow_up_steps(self):
+    def follow_up_steps(self, alwaysRun=False):
         if self.getProperty('platform') in self.APPLE_PLATFORMS and USE_S3 and SHOULD_FILTER_LOGS and CURRENT_HOSTNAME in EWS_BUILD_HOSTNAMES + TESTING_ENVIRONMENT_HOSTNAMES:
             return [
                 GenerateS3URL(
@@ -3576,10 +3577,12 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                     extension='txt',
                     additions=f'{self.build.number}',
                     content_type='text/plain',
+                    alwaysRun=alwaysRun,
                 ), UploadFileToS3(
                     'build-log.txt',
                     links={self.name: 'Full build log'},
                     content_type='text/plain',
+                    alwaysRun=alwaysRun,
                 )
             ]
         return []
@@ -3622,13 +3625,16 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                     ))
 
                     if self.getProperty('rebuild_without_change_on_builder', False):
+                        # The author can't act on a failure to build without the change, so it shouldn't fail the build.
+                        warn_on_failure = dict(flunkOnFailure=False, warnOnFailure=True)
                         steps_to_add.extend([
-                            RevertAppliedChanges(),
+                            ReportBuildResultBeforeBaseline(),
+                            RevertAppliedChanges(**warn_on_failure),
                             ValidateChange(verifyPRClosed=False, addURLs=False),
-                            CompileWebKitWithoutChange(),
-                            ArchiveBuiltProduct(),
+                            CompileWebKitWithoutChange(haltOnFailure=True, **warn_on_failure),
+                            ArchiveBuiltProduct(**warn_on_failure),
                             GenerateS3URL(f"{self.getProperty('fullPlatform')}-{self.getProperty('archForUpload')}-{self.getProperty('configuration')}{SUFFIX_WITHOUT_CHANGE}"),
-                            UploadFileToS3(f"WebKitBuild/{self.getProperty('configuration')}.zip", links={self.name: 'Archive without change'}),
+                            UploadFileToS3(f"WebKitBuild/{self.getProperty('configuration')}.zip", links={self.name: 'Archive without change'}, **warn_on_failure),
                         ])
 
         # Using a single addStepsAfterCurrentStep because of https://github.com/buildbot/buildbot/issues/4874
@@ -3650,6 +3656,33 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
         return super().getResultSummary()
 
 
+class ReportBuildResultBeforeBaseline(buildstep.BuildStep):
+    name = 'report-build-result-before-baseline'
+    description = ['reporting build result']
+    descriptionDone = ['Reported build result']
+    flunkOnFailure = False
+    haltOnFailure = False
+
+    @defer.inlineCallbacks
+    def run(self):
+        # The build without the change only serves tester retries. The final build finished event overwrites this result.
+        try:
+            build = dict((yield self.master.data.get(('builds', self.build.buildid))))
+            started_at = build.get('started_at')
+            build.update(
+                started_at=datetime2epoch(started_at) if isinstance(started_at, datetime) else started_at,
+                complete_at=int(time.time()),
+                results=self.build.results,
+                state_string='build successful',
+            )
+            # Consumed by Events.buildFinishedBeforeBaseline, which runs on the webserver master.
+            self.master.mq.produce(('ews', 'builds', str(self.build.buildid), 'finished-before-baseline'), build)
+        except Exception as e:
+            print(f'Failed to report result of build {self.build.buildid} before baseline: {e}')
+            return WARNINGS
+        return SUCCESS
+
+
 class CompileWebKitWithoutChange(CompileWebKit):
     name = 'compile-webkit-without-change'
     haltOnFailure = False
@@ -3661,7 +3694,8 @@ class CompileWebKitWithoutChange(CompileWebKit):
     def evaluateCommand(self, cmd):
         rc = shell.Compile.evaluateCommand(self, cmd)
 
-        self.build.addStepsAfterCurrentStep(self.follow_up_steps())
+        # The full build log is needed to diagnose a failure, even if it halts the build.
+        self.build.addStepsAfterCurrentStep(self.follow_up_steps(alwaysRun=self.haltOnFailure))
 
         if rc == FAILURE and self.retry_build_on_failure:
             message = 'Unable to build WebKit without change, retrying build'
@@ -6076,11 +6110,15 @@ class UploadFileToS3(shell.ShellCommand, AddToLogMixin):
                         extension=generate_step.extension,
                         additions=generate_step.additions,
                         content_type=generate_step.content_type,
+                        alwaysRun=self.alwaysRun,
                     ), UploadFileToS3(
                         self.file,
                         links=self.links,
                         content_type=self.content_type,
                         attempt=self.attempt + 1,
+                        flunkOnFailure=self.flunkOnFailure,
+                        warnOnFailure=self.warnOnFailure,
+                        alwaysRun=self.alwaysRun,
                     )
                 ])
                 self.retrying = True
