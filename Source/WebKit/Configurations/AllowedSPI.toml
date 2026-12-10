@@ -1297,3 +1297,21 @@ selectors = [
     { name = "setPreviewItemProviderProgress:", class = "?" },
     { name = "setUseLoadingTimeout:", class = "?" },
 ]
+
+# Used to donate Private Click Measurement attributions with an App Store app
+# destination. Private Click Measurement is a WebKit-specific feature that other
+# browser engines do not currently implement.
+[[not-web-essential]]
+request = "rdar://194667326"
+classes = [
+    "ASDInstallWebAttributionParamsConfig",
+    "ASDInstallWebAttributionService",
+]
+selectors = [
+    { name = "addInstallWebAttributionParamsWithConfig:completionHandler:", class = "?" },
+    { name = "setAdNetworkRegistrableDomain:", class = "?" },
+    { name = "setAppAdamId:", class = "?" },
+    { name = "setAttributionContext:", class = "?" },
+    { name = "setImpressionId:", class = "?" },
+    { name = "setSourceWebRegistrableDomain:", class = "?" },
+]
