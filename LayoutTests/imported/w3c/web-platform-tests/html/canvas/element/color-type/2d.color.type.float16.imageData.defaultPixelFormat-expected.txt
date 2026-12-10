@@ -1,0 +1,7 @@
+2d.color.type.float16.imageData.defaultPixelFormat
+
+PASS createImageData() and getImageData() default to rgba-unorm8 in a srgb float16 canvas
+PASS createImageData() and getImageData() default to rgba-unorm8 in a srgb-linear float16 canvas
+PASS createImageData() and getImageData() default to rgba-unorm8 in a display-p3 float16 canvas
+PASS createImageData() and getImageData() default to rgba-unorm8 in a display-p3-linear float16 canvas
+

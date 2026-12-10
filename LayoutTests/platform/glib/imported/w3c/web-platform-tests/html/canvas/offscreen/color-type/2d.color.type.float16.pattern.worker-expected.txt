@@ -1,0 +1,6 @@
+
+FAIL A pattern from a float16 canvas keeps float16 precision in a srgb canvas Type error
+FAIL A pattern from a float16 canvas keeps float16 precision in a srgb-linear canvas Type error
+FAIL A pattern from a float16 canvas keeps float16 precision in a display-p3 canvas Type error
+FAIL A pattern from a float16 canvas keeps float16 precision in a display-p3-linear canvas Type error
+

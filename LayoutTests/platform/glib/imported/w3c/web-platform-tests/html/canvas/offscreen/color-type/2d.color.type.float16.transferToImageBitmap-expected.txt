@@ -1,0 +1,8 @@
+2d.color.type.float16.transferToImageBitmap
+
+
+FAIL Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a srgb canvas Type error
+FAIL Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a srgb-linear canvas Type error
+FAIL Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a display-p3 canvas Type error
+FAIL Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a display-p3-linear canvas Type error
+

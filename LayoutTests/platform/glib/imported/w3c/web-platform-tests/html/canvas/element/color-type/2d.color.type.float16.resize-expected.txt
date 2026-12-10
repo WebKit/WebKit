@@ -1,0 +1,7 @@
+2d.color.type.float16.resize
+
+FAIL Resizing a srgb float16 canvas keeps its color type Type error
+FAIL Resizing a srgb-linear float16 canvas keeps its color type Type error
+FAIL Resizing a display-p3 float16 canvas keeps its color type Type error
+FAIL Resizing a display-p3-linear float16 canvas keeps its color type Type error
+

@@ -1,0 +1,6 @@
+
+PASS The extended tone mapping mode does not change the color values of a srgb float16 canvas
+PASS The extended tone mapping mode does not change the color values of a srgb-linear float16 canvas
+PASS The extended tone mapping mode does not change the color values of a display-p3 float16 canvas
+PASS The extended tone mapping mode does not change the color values of a display-p3-linear float16 canvas
+

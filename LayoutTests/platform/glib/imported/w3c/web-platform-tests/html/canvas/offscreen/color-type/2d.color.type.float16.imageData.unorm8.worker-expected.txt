@@ -1,0 +1,6 @@
+
+FAIL putImageData() and getImageData() with rgba-unorm8 data convert to and from a srgb float16 canvas Type error
+FAIL putImageData() and getImageData() with rgba-unorm8 data convert to and from a srgb-linear float16 canvas Type error
+FAIL putImageData() and getImageData() with rgba-unorm8 data convert to and from a display-p3 float16 canvas Type error
+FAIL putImageData() and getImageData() with rgba-unorm8 data convert to and from a display-p3-linear float16 canvas Type error
+

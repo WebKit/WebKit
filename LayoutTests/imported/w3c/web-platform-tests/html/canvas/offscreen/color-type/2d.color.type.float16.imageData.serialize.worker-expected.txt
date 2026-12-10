@@ -1,0 +1,6 @@
+
+PASS Structured cloning keeps the pixelFormat and data of srgb rgba-float16 ImageData
+PASS Structured cloning keeps the pixelFormat and data of srgb-linear rgba-float16 ImageData
+PASS Structured cloning keeps the pixelFormat and data of display-p3 rgba-float16 ImageData
+PASS Structured cloning keeps the pixelFormat and data of display-p3-linear rgba-float16 ImageData
+

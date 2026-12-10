@@ -1,0 +1,6 @@
+
+FAIL putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a srgb canvas Type error
+FAIL putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a srgb-linear canvas Type error
+FAIL putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a display-p3 canvas Type error
+FAIL putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a display-p3-linear canvas Type error
+

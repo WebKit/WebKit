@@ -1,0 +1,6 @@
+
+FAIL Drawing an ImageBitmap of float16 data keeps its precision in a srgb canvas promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL Drawing an ImageBitmap of float16 data keeps its precision in a srgb-linear canvas promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL Drawing an ImageBitmap of float16 data keeps its precision in a display-p3 canvas promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL Drawing an ImageBitmap of float16 data keeps its precision in a display-p3-linear canvas promise_test: Unhandled rejection with value: object "TypeError: Type error"
+

@@ -1,0 +1,6 @@
+
+PASS globalAlpha keeps float16 precision in a srgb canvas
+PASS globalAlpha keeps float16 precision in a srgb-linear canvas
+PASS globalAlpha keeps float16 precision in a display-p3 canvas
+PASS globalAlpha keeps float16 precision in a display-p3-linear canvas
+
