@@ -39,6 +39,8 @@ class Factory(factory.BuildFactory):
     excludeFeatureBranches = True
     requiresUserValidation = False
     changeRelevance = None
+    # A build.webkit.org builder whose last built revision becomes the base for pull requests, see SetBaseRevisionFromPostCommitBuilder.
+    baseRevisionBuilder = None
 
     def __init__(self, platform, configuration=None, architectures=None, buildOnly=True, triggers=None, triggered_by=None, remotes=None, additionalArguments=None, rebuild_without_change_on_builder=False, deployment_target=None, **kwargs):
         factory.BuildFactory.__init__(self)
@@ -61,6 +63,8 @@ class Factory(factory.BuildFactory):
         self.addStep(FetchBranches())
         # CheckOutSource step pulls the latest revision, since we use alwaysUseLatest=True.
         # Therefore we add CheckOutSpecificRevision step to checkout required revision.
+        if self.baseRevisionBuilder:
+            self.addStep(SetBaseRevisionFromPostCommitBuilder(builder=self.baseRevisionBuilder))
         self.addStep(CheckOutSpecificRevision())
         if self.findModifiedLayoutTests:
             self.addStep(GetTestExpectationsBaseline())
@@ -409,6 +413,7 @@ class PlayStationBuildFactory(BuildFactory):
 
 class WinBuildFactory(BuildFactory):
     branches = [r'main']
+    baseRevisionBuilder = 'Windows-64-bit-Release-Build'
 
 
 class WinTestsFactory(TestFactory):

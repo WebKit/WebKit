@@ -7943,6 +7943,185 @@ class TestCheckOutSpecificRevision(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SKIPPED, state_string='Checked out required revision (skipped)')
         return self.run_step()
 
+    def test_failure_on_post_commit_revision_falls_back_to_tip(self):
+        self.setup_step(CheckOutSpecificRevision())
+        self.setProperty('ews_revision', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26')
+        self.setProperty('ews_revision_from_post_commit', True)
+        self.expect_hidden(False)
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=1200,
+                        log_environ=False,
+                        command=['git', 'checkout', '--progress', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26'],
+                        )
+            .log('stdio', stdout='fatal: reference is not a tree')
+            .exit(128),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Checked out required revision (failure)')
+        self.expect_property('ews_revision', None)
+        self.expect_property('ews_revision_from_post_commit', False)
+        return self.run_step()
+
+    def test_failure_on_triggered_revision_keeps_it(self):
+        self.setup_step(CheckOutSpecificRevision())
+        self.setProperty('ews_revision', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26')
+        self.expect_hidden(False)
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=1200,
+                        log_environ=False,
+                        command=['git', 'checkout', '--progress', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26'],
+                        )
+            .exit(128),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Checked out required revision (failure)')
+        self.expect_property('ews_revision', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26')
+        return self.run_step()
+
+
+class TestSetBaseRevisionFromPostCommitBuilder(BuildStepMixinAdditions, unittest.TestCase):
+    REVISION = '5987988571c6c0e7f8297afe999b6454217219cc'
+
+    def setUp(self):
+        self.longMessage = True
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def mock_build_webkit_org(self, status_code=200, builds=None, error=None, content=None):
+        def request(*args, **kwargs):
+            if error:
+                raise error
+            return TwistedAdditions.Response(status_code=status_code, content=content if content is not None else json.dumps(dict(builds=builds or [])).encode('utf-8'))
+        return patch.object(TwistedAdditions, 'request', request)
+
+    def post_commit_build(self, revision=None, age=30 * 60):
+        return dict(number=26536, results=0, complete_at=int(time.time()) - age, properties=dict(got_revision=[revision or self.REVISION, 'CheckOutSource']))
+
+    def setup(self):
+        self.setup_step(SetBaseRevisionFromPostCommitBuilder(builder='Windows-64-bit-Release-Build'))
+        self.setProperty('github.base.ref', 'main')
+        self.setProperty('project', 'WebKit/WebKit')
+
+    def expect_tip(self):
+        self.expect_outcome(result=SUCCESS, state_string='Using the tip of main')
+        self.expect_no_property('ews_revision')
+
+    def test_url(self):
+        step = SetBaseRevisionFromPostCommitBuilder(builder='Windows-64-bit-Release-Build')
+        self.assertEqual(step.url(), 'https://build.webkit.org/api/v2/builders/Windows-64-bit-Release-Build/builds?complete=true&results__le=1&order=-number&limit=1&property=got_revision')
+
+    def test_success(self):
+        with self.mock_build_webkit_org(builds=[self.post_commit_build()]):
+            self.setup()
+            self.expect_outcome(result=SUCCESS, state_string='Using 59879885, last built by Windows-64-bit-Release-Build')
+            self.expect_property('ews_revision', self.REVISION)
+            self.expect_property('ews_revision_from_post_commit', True)
+            return self.run_step()
+
+    def test_within_age_limit(self):
+        with self.mock_build_webkit_org(builds=[self.post_commit_build(age=12 * 60 * 60 - 60)]):
+            self.setup()
+            self.expect_outcome(result=SUCCESS, state_string='Using 59879885, last built by Windows-64-bit-Release-Build')
+            self.expect_property('ews_revision', self.REVISION)
+            return self.run_step()
+
+    def test_too_old(self):
+        with self.mock_build_webkit_org(builds=[self.post_commit_build(age=12 * 60 * 60 + 60)]):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_missing_complete_at(self):
+        build = self.post_commit_build()
+        del build['complete_at']
+        with self.mock_build_webkit_org(builds=[build]):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_no_builds(self):
+        with self.mock_build_webkit_org(builds=[]):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_http_error(self):
+        with self.mock_build_webkit_org(status_code=503):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_unreachable(self):
+        with self.mock_build_webkit_org(error=Exception('Connection refused')):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_not_json(self):
+        with self.mock_build_webkit_org(content=b'<html>Bad Gateway</html>'):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_unexpected_json_shape(self):
+        with self.mock_build_webkit_org(content=json.dumps(['builds']).encode('utf-8')):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_missing_got_revision(self):
+        build = self.post_commit_build()
+        build['properties'] = {}
+        with self.mock_build_webkit_org(builds=[build]):
+            self.setup()
+            self.expect_tip()
+            return self.run_step()
+
+    def test_unexpected_response_shapes(self):
+        rev = self.REVISION
+        ok = dict(complete_at=1796930168, properties=dict(got_revision=[rev, 'CheckOutSource']))
+        for payload in [
+            None, [], 'builds', 42,
+            dict(), dict(builds=None), dict(builds={}), dict(builds='x'), dict(builds=[None]), dict(builds=['x']), dict(builds=[[]]),
+            dict(builds=[dict(ok, properties=None)]), dict(builds=[dict(ok, properties=[])]), dict(builds=[dict(ok, properties='x')]),
+            dict(builds=[dict(complete_at=1796930168)]), dict(builds=[dict(ok, properties=dict(got_revision=None))]),
+            dict(builds=[dict(ok, complete_at=None)]), dict(builds=[dict(ok, complete_at='1796930168')]), dict(builds=[dict(ok, complete_at=True)]),
+            dict(builds=[dict(ok, complete_at=[1796930168])]), dict(builds=[{k: v for k, v in ok.items() if k != 'complete_at'}]),
+            dict(builds=[dict(ok, properties=dict(got_revision=[]))]), dict(builds=[dict(ok, properties=dict(got_revision=[None, 'x']))]),
+            dict(builds=[dict(ok, properties=dict(got_revision=[42, 'x']))]), dict(builds=[dict(ok, properties=dict(got_revision={'value': rev}))]),
+            dict(builds=[dict(ok, properties=dict(got_revision=[[rev], 'x']))]), dict(builds=[dict(ok, properties=dict(got_revision=[rev.upper(), 'x']))]),
+            dict(builds=[dict(ok, properties=dict(got_revision=[rev[:12], 'x']))]), dict(builds=[dict(ok, properties=dict(got_revision=[rev + '\n', 'x']))]),
+        ]:
+            self.assertEqual(SetBaseRevisionFromPostCommitBuilder.revision_from_response(payload), (None, None), payload)
+
+    def test_accepted_response_shapes(self):
+        rev = self.REVISION
+        for got_revision in ([rev, 'CheckOutSource'], [rev], (rev, 'CheckOutSource'), rev):
+            payload = dict(builds=[dict(complete_at=1796930168, properties=dict(got_revision=got_revision))])
+            self.assertEqual(SetBaseRevisionFromPostCommitBuilder.revision_from_response(payload), (rev, 1796930168), got_revision)
+        payload = dict(builds=[dict(complete_at=1796930168.5, properties=dict(got_revision=[rev, 'x'], other=[1, 'x'])), 'ignored'], meta=dict(total=2))
+        self.assertEqual(SetBaseRevisionFromPostCommitBuilder.revision_from_response(payload), (rev, 1796930168.5))
+
+    def test_skipped_when_revision_already_set(self):
+        self.setup()
+        self.setProperty('ews_revision', '1a3425cb92dbcbca12a10aa9514f1b77c76dc26')
+        self.expect_outcome(result=SKIPPED, state_string='Found base revision (skipped)')
+        return self.run_step()
+
+    def test_skipped_for_other_branches(self):
+        self.setup()
+        self.setProperty('github.base.ref', 'safari-7624-branch')
+        self.expect_outcome(result=SKIPPED, state_string='Found base revision (skipped)')
+        return self.run_step()
+
+    def test_skipped_for_other_projects(self):
+        self.setup()
+        self.setProperty('project', 'WebKit/WebKit-security')
+        self.expect_outcome(result=SKIPPED, state_string='Found base revision (skipped)')
+        return self.run_step()
+
 
 class TestCleanWorkingDirectory(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
@@ -17809,6 +17988,23 @@ class TestTrigger(BuildStepMixinAdditions, unittest.TestCase):
         step = Trigger(schedulerNames=['test-scheduler'], triggers=['tester-a'])
         props = step.propertiesToPassToTriggers()
         self.assertNotIsInstance(props['triggers'], properties.Property)
+
+    @defer.inlineCallbacks
+    def test_ews_revision_defaults_to_got_revision(self):
+        step = Trigger(schedulerNames=['test-scheduler'])
+        props = properties.Properties()
+        props.setProperty('got_revision', 'a19a04b9f0da3c35bc886a7e433bcdc1dbe6cadb', 'test')
+        rendered = yield props.render(step.propertiesToPassToTriggers()['ews_revision'])
+        self.assertEqual(rendered, 'a19a04b9f0da3c35bc886a7e433bcdc1dbe6cadb')
+
+    @defer.inlineCallbacks
+    def test_ews_revision_passes_revision_built_on(self):
+        step = Trigger(schedulerNames=['test-scheduler'])
+        props = properties.Properties()
+        props.setProperty('got_revision', 'a19a04b9f0da3c35bc886a7e433bcdc1dbe6cadb', 'test')
+        props.setProperty('ews_revision', '5987988571c6c0e7f8297afe999b6454217219cc', 'test')
+        rendered = yield props.render(step.propertiesToPassToTriggers()['ews_revision'])
+        self.assertEqual(rendered, '5987988571c6c0e7f8297afe999b6454217219cc')
 
     def test_ews_revision_excluded_when_include_revision_false(self):
         step = Trigger(schedulerNames=['test-scheduler'], include_revision=False)

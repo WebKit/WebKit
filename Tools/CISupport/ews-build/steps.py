@@ -60,6 +60,7 @@ if sys.version_info < (3, 9):  # noqa: UP036
 custom_suffix = get_custom_suffix()
 BUG_SERVER_URL = 'https://bugs.webkit.org/'
 COMMITS_INFO_URL = 'https://commits.webkit.org/'
+BUILD_WEBKIT_URL = 'https://build.webkit.org/'
 S3URL = 'https://s3-us-west-2.amazonaws.com/'
 S3_BUCKET = f'ews-archives.webkit{custom_suffix}.org'
 S3_RESULTS_URL = load_password('S3_RESULTS_URL', default=f'https://ews-build{custom_suffix}.s3-us-west-2.amazonaws.com/')
@@ -1260,6 +1261,93 @@ class CleanUpGitIndexLock(shell.ShellCommand, ShellMixin):
             print('Error in sending email for git issue: {}'.format(e))
 
 
+class SetBaseRevisionFromPostCommitBuilder(buildstep.BuildStep, AddToLogMixin):
+    # Builds a pull request on the newest main revision that a build.webkit.org builder built successfully,
+    # instead of on the tip of main. Main moves faster than a build compiles, so this base gets far more
+    # ccache hits, and it compiles, so a broken tip of main doesn't turn every pull request red.
+    # Falls back to the tip of main when the revision can't be found or that build is too old.
+    name = 'set-base-revision-from-post-commit-builder'
+    description = ['Finding base revision']
+    descriptionDone = ['Found base revision']
+    flunkOnFailure = False
+    haltOnFailure = False
+    MAX_AGE = 12 * 60 * 60
+
+    def __init__(self, builder, max_age=None, **kwargs):
+        super().__init__(**kwargs)
+        self.builder = builder
+        self.max_age = self.MAX_AGE if max_age is None else max_age
+        self.summary = ''
+
+    def doStepIf(self, step):
+        if self.getProperty('ews_revision'):
+            return False
+        if self.getProperty('github.base.ref', DEFAULT_BRANCH) != DEFAULT_BRANCH:
+            return False
+        return self.getProperty('project', CANONICAL_GITHUB_PROJECT) in ('', CANONICAL_GITHUB_PROJECT)
+
+    def hideStepIf(self, results, step):
+        return results == SKIPPED
+
+    def url(self):
+        return f'{BUILD_WEBKIT_URL}api/v2/builders/{self.builder}/builds?complete=true&results__le=1&order=-number&limit=1&property=got_revision'
+
+    @classmethod
+    def revision_from_response(cls, payload):
+        # (got_revision, complete_at) of the first build in a Buildbot builds response, or (None, None) for any unexpected shape.
+        builds = payload.get('builds') if isinstance(payload, dict) else None
+        if not isinstance(builds, list) or not builds or not isinstance(builds[0], dict):
+            return None, None
+        properties = builds[0].get('properties')
+        got_revision = properties.get('got_revision') if isinstance(properties, dict) else None
+        # Buildbot sends a property as [value, source].
+        if isinstance(got_revision, (list, tuple)):
+            got_revision = got_revision[0] if got_revision else None
+        if not isinstance(got_revision, str) or not re.fullmatch(r'[0-9a-f]{40}', got_revision):
+            return None, None
+        complete_at = builds[0].get('complete_at')
+        if isinstance(complete_at, bool) or not isinstance(complete_at, (int, float)):
+            return None, None
+        return got_revision, complete_at
+
+    @defer.inlineCallbacks
+    def last_built_revision(self):
+        url = self.url()
+        try:
+            response = yield TwistedAdditions.request(url, logger=lambda content: self._addToLog('stdio', content), timeout=30)
+            if not response or response.status_code != 200:
+                yield self._addToLog('stdio', f'Failed to access {url} with status code: {response.status_code if response else None}\n')
+                return defer.returnValue((None, None))
+            revision, complete_at = self.revision_from_response(response.json())
+            if not revision:
+                yield self._addToLog('stdio', f'No usable revision for {self.builder} in the response from {url}\n')
+            return defer.returnValue((revision, complete_at))
+        except Exception as e:
+            yield self._addToLog('stdio', f'Failed to read a revision from {url}\n    {e}\n')
+            return defer.returnValue((None, None))
+
+    @defer.inlineCallbacks
+    def run(self):
+        self.summary = 'Using the tip of main'
+        revision, complete_at = yield self.last_built_revision()
+        if not revision:
+            return defer.returnValue(SUCCESS)
+        age = time.time() - complete_at
+        if age > self.max_age:
+            yield self._addToLog('stdio', f'{self.builder} last built {revision} {int(age // 60)} minutes ago, which is too old\n')
+            return defer.returnValue(SUCCESS)
+        yield self._addToLog('stdio', f'{self.builder} last built {revision} {int(max(age, 0) // 60)} minutes ago\n')
+        self.setProperty('ews_revision', revision, 'SetBaseRevisionFromPostCommitBuilder')
+        self.setProperty('ews_revision_from_post_commit', True, 'SetBaseRevisionFromPostCommitBuilder')
+        self.summary = f'Using {revision[:HASH_LENGTH_TO_DISPLAY]}, last built by {self.builder}'
+        return defer.returnValue(SUCCESS)
+
+    def getResultSummary(self):
+        if self.results == SKIPPED:
+            return super().getResultSummary()
+        return {'step': self.summary or self.descriptionDone[0]}
+
+
 class CheckOutSpecificRevision(shell.ShellCommand):
     name = 'checkout-specific-revision'
     descriptionDone = ['Checked out required revision']
@@ -1285,9 +1373,17 @@ class CheckOutSpecificRevision(shell.ShellCommand):
             result['stdioLogName'] = None
         return result
 
+    @defer.inlineCallbacks
     def run(self):
         self.command = ['git', 'checkout', '--progress', self.getProperty('ews_revision')]
-        return super().run()
+        rc = yield super().run()
+        if rc != SUCCESS and self.getProperty('ews_revision_from_post_commit'):
+            # SetBaseRevisionFromPostCommitBuilder chose this revision; it isn't required, so a failed checkout
+            # shouldn't stop the build. Clear it, so the build and its testers use the tip of main that
+            # checkout-source already checked out.
+            self.setProperty('ews_revision', None, 'CheckOutSpecificRevision')
+            self.setProperty('ews_revision_from_post_commit', False, 'CheckOutSpecificRevision')
+        return defer.returnValue(rc)
 
 
 class SetCredentialHelper(steps.ShellSequence, ShellMixin):
@@ -3097,7 +3193,8 @@ class Trigger(trigger.Trigger):
         properties_to_pass['parent_builderid'] = properties.Property('builderid')
         properties_to_pass['rebuild_without_change_on_builder'] = properties.Property('rebuild_without_change_on_builder', default=False)
         if self.include_revision:
-            properties_to_pass['ews_revision'] = properties.Property('got_revision')
+            # Testers check out the revision this build was built on: ews_revision if it was set, otherwise the tip of main.
+            properties_to_pass['ews_revision'] = properties.Property('ews_revision', default=properties.Property('got_revision'))
         return properties_to_pass
 
 
