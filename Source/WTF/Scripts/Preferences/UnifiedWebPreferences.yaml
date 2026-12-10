@@ -1114,11 +1114,11 @@ CSSInternalAutoBaseParsingEnabled:
 
 CSSLineClampEnabled:
   type: bool
-  status: preview
+  status: stable
   category: css
   humanReadableName: "CSS line-clamp"
   humanReadableDescription: "Enable CSS line-clamp"
-  defaultValue: false
+  defaultValue: true
 
 CSSLineFitEdgeEnabled:
   type: bool
