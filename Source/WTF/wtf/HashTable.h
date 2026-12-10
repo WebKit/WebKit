@@ -693,6 +693,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     private:
         static_assert(hasOneBitSet(KeyTraits::minimumTableSize) && KeyTraits::minimumTableSize >= StatusBytes::wordSize);
 
+        template<typename, typename, typename, typename, typename, typename, typename> friend class HashMap;
+
         bool isBorrowed() const
         {
             if (!isAllocated())

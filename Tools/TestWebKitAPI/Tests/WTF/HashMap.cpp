@@ -32,6 +32,7 @@
 #include "RefLogger.h"
 #include "Helpers/Test.h"
 #include <string>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/Ref.h>
@@ -1571,6 +1572,86 @@ TEST(WTF_HashMap, InlineWeakPtr)
     for (size_t i = 0; i < 128; ++i)
         map.add(&InlineWeakPtrObject::create().get(), 1);
     EXPECT_LT(map.size(), 16u);
+}
+
+TEST(WTF_HashMapBorrow, ReadWhileBorrowedThenMutateAfter)
+{
+    HashMap<int, int> map { { 1, 10 }, { 2, 20 } };
+    {
+        auto borrowed = borrow(map);
+        EXPECT_EQ(borrowed->get(1), 10);
+        for (auto& entry : borrow(map))
+            entry.value++;
+    }
+    map.add(3, 30);
+    map.remove(1);
+    EXPECT_EQ(map.size(), 2u);
+    EXPECT_EQ(map.get(2), 21);
+}
+
+TEST(WTF_HashMapBorrow, NestedBorrows)
+{
+    HashMap<int, int> map { { 1, 10 } };
+    {
+        auto outer = borrow(map);
+        {
+            auto inner = borrow(map);
+            EXPECT_EQ(inner->size(), 1u);
+        }
+        EXPECT_EQ(outer->size(), 1u);
+    }
+    map.clear();
+    EXPECT_TRUE(map.isEmpty());
+}
+
+TEST(WTF_HashMapBorrowDeathTest, AddWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        auto borrowed = borrow(map);
+        map.add(2, 20);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, AddToEmptyMapWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map;
+        auto borrowed = borrow(map);
+        map.add(1, 10);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, RemoveWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        auto borrowed = borrow(map);
+        map.remove(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, TakeWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        auto borrowed = borrow(map);
+        map.take(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, DestroyWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        auto* map = new HashMap<int, int> { { 1, 10 } };
+        auto borrowed = borrow(*map);
+        delete map;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 } // namespace TestWebKitAPI

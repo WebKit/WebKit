@@ -263,6 +263,11 @@ private:
         return MappedTraits::peek(entry->value);
     }
 
+    // Private for now to hide from the SaferCPP checker until we've finished adoption.
+    template<typename> friend class Borrow;
+    bool setIsBorrowed(bool isBorrowed) const { return m_impl.setIsBorrowed(isBorrowed); }
+    void crashIfBorrowed() const { m_impl.crashIfBorrowed(); }
+
     template<typename K, typename V>
     AddResult inlineSet(K&&, V&&);
 
@@ -419,6 +424,7 @@ template<typename T, typename U, typename V, typename W, typename X, typename Y,
 template<typename HashTranslator, typename TYPE>
 inline bool HashMap<T, U, V, W, X, Y, M>::remove(const TYPE& value)
 {
+    crashIfBorrowed();
     auto it = find<HashTranslator>(value);
     if (it == end())
         return false;
@@ -430,6 +436,7 @@ template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTrai
 template<typename K, typename V>
 auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::inlineSet(K&& key, V&& value) -> AddResult
 {
+    crashIfBorrowed();
     AddResult result = inlineAdd(std::forward<K>(key), std::forward<V>(value));
     if (!result.isNewEntry) {
         // The inlineAdd call above found an existing hash table entry; we need to set the mapped value.
@@ -532,6 +539,7 @@ inline auto HashMap<T, U, V, W, X, Y, M>::getOptional(const KeyType& key) const 
 template<typename T, typename U, typename V, typename W, typename X, typename Y, typename M>
 inline bool HashMap<T, U, V, W, X, Y, M>::remove(iterator it)
 {
+    crashIfBorrowed();
     if (it.m_impl == m_impl.end())
         return false;
     m_impl.internalCheckTableConsistency();
@@ -566,6 +574,7 @@ auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(const KeyType& key) -> Mapped
 template<typename T, typename U, typename V, typename W, typename MappedTraits, typename Y, typename M>
 auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(iterator it) -> MappedTakeType
 {
+    crashIfBorrowed();
     if (it == end()) {
         if constexpr (requires { MappedTraits::emptyTakeValue(); })
             return MappedTraits::emptyTakeValue();
@@ -580,10 +589,13 @@ auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(iterator it) -> MappedTakeTyp
 template<typename T, typename U, typename V, typename W, typename MappedTraits, typename Y, typename M>
 auto HashMap<T, U, V, W, MappedTraits, Y, M>::takeOptional(const KeyType& key) -> std::optional<MappedType>
 {
+    crashIfBorrowed();
     auto it = find(key);
     if (it == end())
         return std::nullopt;
-    return take(it);
+    std::optional<MappedType> result { WTF::move(it->value) };
+    remove(it);
+    return result;
 }
 
 template<typename T, typename U, typename V, typename W, typename MappedTraits, typename Y, typename M>
@@ -664,6 +676,7 @@ template<typename T, typename U, typename V, typename W, typename X, typename Y,
 template<SmartPtr K>
 inline auto HashMap<T, U, V, W, X, Y, M>::take(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) -> MappedTakeType
 {
+    crashIfBorrowed();
     iterator it = find(key);
     if (it == end()) {
         if constexpr (requires { MappedTraits::emptyTakeValue(); })
@@ -700,6 +713,10 @@ bool operator==(const HashMap<T, U, V, W, X, Y, M>& a, const HashMap<T, U, V, W,
 
     return true;
 }
+
+#if !CHECK_HASHTABLE_ITERATORS && !DUMP_HASHTABLE_STATS_PER_TABLE
+static_assert(sizeof(HashMap<int, int>) == sizeof(void*));
+#endif
 
 } // namespace WTF
 
