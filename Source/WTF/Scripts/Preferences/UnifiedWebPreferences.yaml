@@ -1038,11 +1038,11 @@ CSSFontPaletteMixFunctionEnabled:
 
 CSSFontSynthesisStyleObliqueOnlyEnabled:
   type: bool
-  status: preview
+  status: stable
   category: css
   humanReadableName: "CSS font-synthesis-style: oblique-only"
   humanReadableDescription: "Enable the oblique-only value for the font-synthesis-style CSS property"
-  defaultValue: false
+  defaultValue: true
 
 CSSFontVariantEmojiEnabled:
   type: bool
