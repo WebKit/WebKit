@@ -3710,6 +3710,141 @@ TEST(WKDownload, OriginatingFrameAndUserGesture)
     Util::run(&checkedDownload);
 }
 
+TEST(WKDownload, OriginatingFrameTopOrigin)
+{
+    HTTPServer server { {
+        { "/example"_s, { "<a id='link' href='https://example.com/download'>test</a><iframe src='https://webkit.org/webkit'></iframe>"_s } },
+        { "/webkit"_s, { "<a id='link' href='https://example.com/download'>test</a>"_s } },
+        { "/download"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy };
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    __block RetainPtr<WKFrameInfo> mainFrame;
+    __block RetainPtr<WKFrameInfo> childFrame;
+    [webView _frames:^(_WKFrameTreeNode *main) {
+        mainFrame = main.info;
+        childFrame = main.childFrames.firstObject.info;
+    }];
+    ASSERT_TRUE(Util::waitFor(^{
+        return !!childFrame;
+    })) << "The frame tree didn't include the cross-site iframe";
+
+    EXPECT_WK_STREQ([mainFrame topOrigin].host, "example.com");
+    EXPECT_WK_STREQ([childFrame topOrigin].host, "example.com");
+    EXPECT_WK_STREQ([childFrame securityOrigin].host, "webkit.org");
+
+    __block bool checkedDownload { false };
+    __block RetainPtr<WKFrameInfo> originatingFrame { childFrame };
+
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^completionHandler)(WKNavigationActionPolicy)) {
+        EXPECT_WK_STREQ(action.sourceFrame.topOrigin.host, "example.com");
+        completionHandler(WKNavigationActionPolicyDownload);
+    };
+    navigationDelegate.get().navigationActionDidBecomeDownload = ^(WKNavigationAction *, WKDownload *download) {
+        EXPECT_WK_STREQ(download.originatingFrame.topOrigin.host, "example.com");
+        EXPECT_WK_STREQ(download.originatingFrame.securityOrigin.host, originatingFrame.get().securityOrigin.host);
+        checkedDownload = true;
+    };
+
+    void (^check)(const char*) = ^(const char* frameDescription) {
+        checkedDownload = false;
+        [webView _evaluateJavaScript:@"document.getElementById('link').click()" withSourceURL:nil inFrame:originatingFrame.get() inContentWorld:WKContentWorld.pageWorld withUserGesture:YES completionHandler:nil];
+        EXPECT_TRUE(Util::waitFor(^{
+            return checkedDownload;
+        })) << "Clicking the link in the " << frameDescription << " didn't start a download";
+    };
+
+    check("cross-site iframe");
+    originatingFrame = mainFrame;
+    check("main frame");
+}
+
+TEST(WKDownload, OriginatingFrameTopOriginDoesNotChangeWhenThePageNavigates)
+{
+    HTTPServer server { {
+        { "/example"_s, { "<a id='link' href='https://example.com/download'>test</a>"_s } },
+        { "/webkit"_s, { "hello"_s } },
+        { "/download"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy };
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    __block RetainPtr<WKFrameInfo> sourceFrame;
+    __block RetainPtr<WKDownload> download;
+    __block bool didBecomeDownload { false };
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^completionHandler)(WKNavigationActionPolicy)) {
+        if ([action.request.URL.path isEqualToString:@"/download"]) {
+            sourceFrame = action.sourceFrame;
+            return completionHandler(WKNavigationActionPolicyDownload);
+        }
+        completionHandler(WKNavigationActionPolicyAllow);
+    };
+    navigationDelegate.get().navigationActionDidBecomeDownload = ^(WKNavigationAction *, WKDownload *newDownload) {
+        download = newDownload;
+        didBecomeDownload = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+    Util::run(&didBecomeDownload);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/webkit"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView URL].host, "webkit.org");
+
+    EXPECT_WK_STREQ([sourceFrame topOrigin].host, "example.com");
+    EXPECT_WK_STREQ([download originatingFrame].topOrigin.host, "example.com");
+}
+
+TEST(WKDownload, TopOriginOfNewWindowSourceFrame)
+{
+    HTTPServer server { {
+        { "/example"_s, { "<iframe src='https://webkit.org/webkit'></iframe>"_s } },
+        { "/webkit"_s, { "<a id='link' target='_blank' href='https://example.com/other'>test</a>"_s } },
+        { "/other"_s, { "other"_s } }
+    }, HTTPServer::Protocol::HttpsProxy };
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    __block RetainPtr<WKFrameInfo> childFrame;
+    [webView _frames:^(_WKFrameTreeNode *main) {
+        childFrame = main.childFrames.firstObject.info;
+    }];
+    while (!childFrame)
+        Util::spinRunLoop();
+
+    __block bool checkedNewWindowRequest { false };
+    uiDelegate.get().createWebViewWithConfiguration = ^WKWebView *(WKWebViewConfiguration *, WKNavigationAction *action, WKWindowFeatures *) {
+        EXPECT_WK_STREQ(action.sourceFrame.securityOrigin.host, "webkit.org");
+        EXPECT_WK_STREQ(action.sourceFrame.topOrigin.host, "example.com");
+        checkedNewWindowRequest = true;
+        return nil;
+    };
+
+    [webView _evaluateJavaScript:@"document.getElementById('link').click()" withSourceURL:nil inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld withUserGesture:YES completionHandler:nil];
+    Util::run(&checkedNewWindowRequest);
+}
+
 TEST(WKDownload, DestinationFileAlreadyExists)
 {
     HTTPServer server { { { "/"_s, { "hi"_s } } } };

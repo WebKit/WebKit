@@ -69,6 +69,13 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKFrameInfo);
     return retainPtr(wrapper(apiOrigin.get())).autorelease();
 }
 
+- (WKSecurityOrigin *)topOrigin
+{
+    auto& data = _frameInfo->topOrigin();
+    auto apiOrigin = API::SecurityOrigin::create(data);
+    return retainPtr(wrapper(apiOrigin.get())).autorelease();
+}
+
 - (WKWebView *)webView
 {
     RefPtr page = protect(*_frameInfo)->page();

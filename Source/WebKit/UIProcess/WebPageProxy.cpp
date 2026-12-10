@@ -7450,6 +7450,31 @@ Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& f
     return page.releaseNonNull();
 }
 
+SecurityOriginData WebPageProxy::topOriginOfOriginatingFrame(const FrameInfoData& frameInfo)
+{
+    RefPtr webFrame = WebFrameProxy::webFrame(frameInfo.frameID);
+    if (!webFrame)
+        return { };
+    RefPtr page = webFrame->page();
+    if (!page)
+        return { };
+
+    // The web content process names the frame, so only trust a frame of this page, of a page in its browsing context group,
+    // or of the page that created this one (which has no opener when it was opened with noopener).
+    if (page != this && &page->browsingContextGroup() != &browsingContextGroup() && page != m_creatorPage.get()) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "topOriginOfOriginatingFrame: the originating frame belongs to an unrelated page");
+        return { };
+    }
+
+    RefPtr mainFrame = webFrame->mainFrame();
+    return mainFrame ? mainFrame->documentSecurityOriginData() : SecurityOriginData { };
+}
+
+Ref<API::FrameInfo> WebPageProxy::createOriginatingFrameInfo(const FrameInfoData& frameInfo)
+{
+    return API::FrameInfo::create(FrameInfoData { frameInfo }, topOriginOfOriginatingFrame(frameInfo));
+}
+
 URL WebPageProxy::topLevelCreationURL(const URL& url, bool isMainFrame) const
 {
     RefPtr mainFrame = m_mainFrame;
@@ -7523,9 +7548,9 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
         RefPtr<DownloadProxy> download;
 
         if (navigation && (navigation->targetItem() || navigation->isRequestFromClientOrUserInput()))
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), std::nullopt);
+            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), nullptr);
         else
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), navigation ? navigation->originatingFrameInfo() : std::optional(navigationAction->data().originatingFrameInfoData));
+            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), navigation ? navigation->createOriginatingFrameInfo() : createOriginatingFrameInfo(navigationAction->data().originatingFrameInfoData));
 
         download->setDidStartCallback([weakThis = WeakPtr { *this }, navigationAction = WTF::move(navigationAction)] (auto* downloadProxy) {
             RefPtr protectedThis = weakThis.get();
@@ -7597,9 +7622,9 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
         RefPtr<DownloadProxy> download;
 
         if (navigation && (navigation->targetItem() || navigation->isRequestFromClientOrUserInput()))
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), request, downloadOriginatingPage(navigation).ptr(), std::nullopt);
+            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), request, downloadOriginatingPage(navigation).ptr(), nullptr);
         else
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), request, downloadOriginatingPage(navigation).ptr(), navigation ? navigation->originatingFrameInfo() : std::nullopt);
+            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), request, downloadOriginatingPage(navigation).ptr(), navigation ? navigation->createOriginatingFrameInfo() : nullptr);
 
         download->setDidStartCallback([weakThis = WeakPtr { *this }, navigationResponse = navigationResponse.copyRef()] (auto* downloadProxy) {
             RefPtr protectedThis = weakThis.get();
@@ -12611,13 +12636,13 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
     if (!navigationActionData.redirectResponse.isNull() && !SecurityOrigin::create(navigationActionData.redirectResponse.url())->isSameOriginAs(SecurityOrigin::create(request.url())))
         navigation->setHasCrossOriginRedirect();
     if (!navigation->originatingFrameInfo())
-        navigation->setOriginatingFrameInfo(originatingFrameInfoData);
+        navigation->setOriginatingFrameInfo(originatingFrameInfoData, topOriginOfOriginatingFrame(originatingFrameInfoData));
     if (navigationActionData.originatorAdvancedPrivacyProtections)
         navigation->setOriginatorAdvancedPrivacyProtections(*navigationActionData.originatorAdvancedPrivacyProtections);
 
     RefPtr mainFrameNavigation = frame.isMainFrame() ? navigation.get() : nullptr;
     RefPtr originatingFrame = WebFrameProxy::webFrame(navigation->originatingFrameInfo()->frameID);
-    RefPtr sourceFrameInfo = API::FrameInfo::create(FrameInfoData { *navigation->originatingFrameInfo() });
+    RefPtr sourceFrameInfo = navigation->createOriginatingFrameInfo();
 
     bool sourceAndDestinationEqual = originatingFrame == &frame
         || (originatingFrame == mainFrame() && m_provisionalPage && m_provisionalPage->mainFrame() == &frame);
@@ -13807,6 +13832,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
             pageClient->dismissAnyOpenPicker();
 
         newPage->setOpenedByDOM();
+        newPage->m_creatorPage = WeakPtr { *this };
 
         if (!wantsNoOpener && mainFrameURL.protocolIs("https"_s)) {
             if (Site openerSite { mainFrameURL }; !openerSite.isEmpty())

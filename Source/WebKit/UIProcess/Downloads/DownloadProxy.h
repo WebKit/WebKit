@@ -152,7 +152,7 @@ public:
 #endif
 
 private:
-    explicit DownloadProxy(DownloadProxyMap&, WebsiteDataStore&, API::DownloadClient&, const WebCore::ResourceRequest&, const std::optional<FrameInfoData>&, WebPageProxy*);
+    explicit DownloadProxy(DownloadProxyMap&, WebsiteDataStore&, API::DownloadClient&, const WebCore::ResourceRequest&, RefPtr<API::FrameInfo>&&, WebPageProxy*);
 
 
     // IPC::MessageReceiver

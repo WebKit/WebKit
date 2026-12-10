@@ -53,6 +53,11 @@ WK_CLASS_AVAILABLE(macos(10.10), ios(8.0))
  */
 @property (nonatomic, readonly) WKSecurityOrigin *securityOrigin WK_API_AVAILABLE(macos(10.11), ios(9.0));
 
+/*! @abstract The security origin of the main frame of the webpage that contains this frame.
+ @discussion If this frame is the main frame, then topOrigin and securityOrigin will be equivalent
+ */
+@property (nonatomic, readonly) WKSecurityOrigin *topOrigin WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 /*! @abstract The web view of the webpage that contains this frame.
  */
 @property (nonatomic, readonly, weak) WKWebView *webView WK_API_AVAILABLE(macos(10.13), ios(11.0));

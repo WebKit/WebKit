@@ -3444,6 +3444,8 @@ private:
     bool canCreateFrame(WebCore::FrameIdentifier) const;
     Ref<WebPageProxy> downloadOriginatingPage(const API::Navigation*);
     Ref<WebPageProxy> navigationOriginatingPage(const FrameInfoData&);
+    WebCore::SecurityOriginData topOriginOfOriginatingFrame(const FrameInfoData&);
+    Ref<API::FrameInfo> createOriginatingFrameInfo(const FrameInfoData&);
 
     RefPtr<API::Navigation> goToBackForwardItem(WebBackForwardListFrameItem&, WebCore::FrameLoadType, IsSessionRestoreNavigation = IsSessionRestoreNavigation::No, CompletionHandler<void()>&& = [] { }, WebBackForwardListItem* committedItem = nullptr);
 
@@ -4817,6 +4819,7 @@ private:
     RefPtr<WebPageProxy> m_pageToCloneSessionStorageFrom;
     Ref<BrowsingContextGroup> m_browsingContextGroup;
     const std::optional<WebCore::FrameIdentifier> m_openerFrameIdentifier;
+    WeakPtr<WebPageProxy> m_creatorPage;
 
 #if ENABLE(CONTEXT_MENUS)
     bool m_waitingForContextMenuToShow { false };

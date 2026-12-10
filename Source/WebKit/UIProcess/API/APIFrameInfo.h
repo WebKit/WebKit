@@ -50,11 +50,13 @@ class SecurityOrigin;
 class FrameInfo final : public ObjectImpl<Object::Type::FrameInfo> {
 public:
     static Ref<FrameInfo> create(WebKit::FrameInfoData&&);
+    static Ref<FrameInfo> create(WebKit::FrameInfoData&&, WebCore::SecurityOriginData&& topOrigin);
     virtual ~FrameInfo();
 
     bool isMainFrame() const { return m_stateSnapshot.isMainFrame; }
     const WTF::URL& url() const LIFETIME_BOUND { return m_stateSnapshot.url; }
     const WebCore::SecurityOriginData& securityOrigin() const LIFETIME_BOUND { return m_stateSnapshot.securityOrigin; }
+    const WebCore::SecurityOriginData& topOrigin() const LIFETIME_BOUND { return m_topOrigin; }
     Ref<FrameHandle> handle() const;
     WebKit::WebPageProxy* page();
     const WebKit::WebPageProxy* page() const;
@@ -69,7 +71,7 @@ public:
     const WebKit::FrameInfoData& frameInfoData() const LIFETIME_BOUND { return m_data; }
 
 private:
-    FrameInfo(WebKit::FrameInfoData&&);
+    FrameInfo(WebKit::FrameInfoData&&, WebCore::SecurityOriginData&& topOrigin);
 
     struct StateSnapshot {
         const WebCore::CertificateInfo certificateInfo { };
@@ -85,6 +87,7 @@ private:
 
     const WebKit::FrameInfoData m_data;
     const StateSnapshot m_stateSnapshot;
+    const WebCore::SecurityOriginData m_topOrigin;
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refFrameInfo, derefFrameInfo);
 
 } // namespace API

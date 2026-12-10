@@ -6629,4 +6629,36 @@ TEST(SiteIsolation, EnableSiteIsolationOnExistingWebViewHasNoEffect)
     }));
 }
 
+TEST(SiteIsolation, FrameInfoTopOrigin)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<a id='link' href='https://webkit.org/destination'>link</a>"_s } },
+        { "/destination"_s, { "destination"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE([mainFrame _processIdentifier], [childFrame _processIdentifier]);
+    EXPECT_WK_STREQ([mainFrame topOrigin].host, "example.com");
+    EXPECT_WK_STREQ([childFrame securityOrigin].host, "webkit.org");
+    EXPECT_WK_STREQ([childFrame topOrigin].host, "example.com");
+
+    __block bool decidedPolicy = false;
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^completionHandler)(WKNavigationActionPolicy)) {
+        EXPECT_WK_STREQ(action.sourceFrame.securityOrigin.host, "webkit.org");
+        EXPECT_WK_STREQ(action.sourceFrame.topOrigin.host, "example.com");
+        EXPECT_FALSE(action.targetFrame.isMainFrame);
+        EXPECT_WK_STREQ(action.targetFrame.topOrigin.host, "example.com");
+        decidedPolicy = true;
+        completionHandler(WKNavigationActionPolicyCancel);
+    };
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+    Util::run(&decidedPolicy);
+}
+
 } // namespace TestWebKitAPI

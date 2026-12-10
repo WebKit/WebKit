@@ -94,6 +94,7 @@ class Array;
 class AutomationClient;
 class Data;
 class DownloadClient;
+class FrameInfo;
 class InjectedBundleClient;
 class LegacyContextHistoryClient;
 class Navigation;
@@ -320,7 +321,7 @@ public:
     void setEnhancedAccessibility(bool);
     
     // Downloads.
-    Ref<DownloadProxy> createDownloadProxy(WebsiteDataStore&, const WebCore::ResourceRequest&, WebPageProxy* originatingPage, const std::optional<FrameInfoData>&);
+    Ref<DownloadProxy> createDownloadProxy(WebsiteDataStore&, const WebCore::ResourceRequest&, WebPageProxy* originatingPage, RefPtr<API::FrameInfo>&&);
 
     API::LegacyContextHistoryClient& historyClient() LIFETIME_BOUND { return *m_historyClient; }
     WebContextClient& client() LIFETIME_BOUND { return m_client; }
