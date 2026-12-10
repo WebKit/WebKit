@@ -28,14 +28,13 @@
 // https://github.com/WICG/html-in-canvas
 [
     Exposed=Window,
-    InterfaceName=PaintEvent,
     EnabledBySetting=HTMLInCanvasEnabled
 ] interface CanvasPaintEvent : Event {
-  constructor([AtomString] DOMString type, optional CanvasPaintEventInit eventInitDict = {});
+    constructor([AtomString] DOMString type, optional CanvasPaintEventInit eventInitDict = {});
 
-  readonly attribute FrozenArray<Element> changedElements;
+    [CachedAttribute, SameObject] readonly attribute FrozenArray<Element> changedElements;
 };
 
 dictionary CanvasPaintEventInit : EventInit {
-  sequence<Element> changedElements = [];
+    sequence<Element> changedElements = [];
 };
