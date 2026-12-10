@@ -734,6 +734,7 @@ RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& documen
         .pixelSnappingScaleFactor = document.pixelSnappingScaleFactor(),
         .printing = document.printing(),
         .paginated = document.paginated(),
+        .documentClasses = document.documentClasses(),
     };
 }
 

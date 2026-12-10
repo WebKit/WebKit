@@ -95,7 +95,7 @@ void ReplacedPainter::paint(const RenderReplaced& replaced, PaintInfo& paintInfo
 void ReplacedPainter::paintEmbeddedObject(const RenderEmbeddedObject& embeddedObject, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // The relevant repainted object heuristic is not tuned for plugin documents.
-    bool countsTowardsRelevantObjects = !embeddedObject.document().isPluginDocument() && paintInfo.phase == PaintPhase::Foreground;
+    bool countsTowardsRelevantObjects = !embeddedObject.documentState().isPluginDocument() && paintInfo.phase == PaintPhase::Foreground;
 
     if (embeddedObject.isPluginUnavailable()) {
         if (countsTowardsRelevantObjects)

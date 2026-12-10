@@ -112,7 +112,7 @@ bool RenderVideo::updateIntrinsicSize()
 {
     LayoutSize size = calculateIntrinsicSize();
     // Never set the element size to zero when in a media document.
-    if (size.isEmpty() && document().isMediaDocument())
+    if (size.isEmpty() && documentState().isMediaDocument())
         return false;
 
     // Treat the media player's natural size as visually non-empty.
@@ -148,7 +148,7 @@ LayoutSize RenderVideo::calculateIntrinsicSizeInternal()
     // size since they also have audio-only files. By setting the intrinsic
     // size to 300x1 the video will resize itself in these cases, and audio will
     // have the correct height (it needs to be > 0 for controls to render properly).
-    if (videoElement->document().isMediaDocument())
+    if (documentState().isMediaDocument())
         return LayoutSize(defaultSize().width(), 1);
 
     return defaultSize();

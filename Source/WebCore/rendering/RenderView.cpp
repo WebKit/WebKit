@@ -164,7 +164,7 @@ LayoutUnit RenderView::availableLogicalHeight(AvailableLogicalHeightType) const
     Ref frameView = this->frameView();
 #if PLATFORM(IOS_FAMILY)
     // Workaround for <rdar://problem/7166808>.
-    if (document().isPluginDocument() && frameView->useFixedLayout())
+    if (m_documentState.isPluginDocument() && frameView->useFixedLayout())
         return frameView->fixedLayoutSize().height();
 #endif
     if (auto pageAreaLogicalSize = printedPageAreaLogicalSize())
