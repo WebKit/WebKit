@@ -85,6 +85,9 @@
 
 #if ENABLE(ENCRYPTED_MEDIA) && ENABLE(THUNDER)
 #include "CDMThunder.h"
+#if THUNDER_HAS_OCDM_SET_DECRYPTED_FORMAT
+#include "WebKitDecryptorDecoder.h"
+#endif
 #include "WebKitThunderDecryptorGStreamer.h"
 #include "WebKitThunderParser.h"
 #endif
@@ -535,6 +538,9 @@ void registerWebKitGStreamerElements()
             // auto-plug the Thunder decryptor.
             gst_element_register(nullptr, "webkitthunder", GST_RANK_PRIMARY + 100, WEBKIT_TYPE_MEDIA_THUNDER_DECRYPT);
             gst_element_register(nullptr, "webkitthunderparser", GST_RANK_PRIMARY + 101, WEBKIT_TYPE_MEDIA_THUNDER_PARSER);
+#if THUNDER_HAS_OCDM_SET_DECRYPTED_FORMAT
+            gst_element_register(nullptr, "webkitdecryptordec", GST_RANK_PRIMARY + 400, WEBKIT_TYPE_DECRYPTOR_DECODER);
+#endif
         }
 #endif
 

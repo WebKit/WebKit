@@ -123,6 +123,18 @@ DecryptionResult CDMProxyThunder::decrypt(CDMProxyThunder::DecryptionContext& in
     return result;
 }
 
+GRefPtr<GstCaps> CDMProxyThunder::setDecryptedFormat([[maybe_unused]] const GRefPtr<GstCaps>& caps)
+{
+#if THUNDER_HAS_OCDM_SET_DECRYPTED_FORMAT
+    struct OpenCDMSystem* system = &static_cast<const CDMInstanceThunder*>(instance())->thunderSystem();
+    GRefPtr<GstCaps> newCaps;
+    OpenCDMError result = opencdm_gstreamer_set_decrypted_format(system, caps.get(), &newCaps.outPtr());
+    if (result == ERROR_NONE)
+        return newCaps;
+#endif
+    return nullptr;
+}
+
 #undef GST_CAT_DEFAULT
 
 } // namespace WebCore
