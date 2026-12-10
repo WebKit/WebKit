@@ -315,6 +315,30 @@ static void testWebViewCloseQuickly(WebViewTest* test, gconstpointer)
     webView = nullptr;
 }
 
+static void testWebViewReleasesMainResourceOnDispose(WebViewTest* test, gconstpointer)
+{
+    // Use an ephemeral session so this load cannot leave anything in the shared
+    // disk cache that later tests depend on being empty.
+#if ENABLE(2022_GLIB_API)
+    GRefPtr<WebKitNetworkSession> ephemeralSession = adoptGRef(webkit_network_session_new_ephemeral());
+    auto webView = test->createWebView("network-session", ephemeralSession.get(), nullptr);
+#else
+    auto webView = test->createWebView("is-ephemeral", TRUE, nullptr);
+#endif
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    webkit_web_view_load_uri(webView.get(), gServer->getURIForPath("/application-manifest").legacyCStringPointer());
+    test->waitUntilLoadFinished(webView.get());
+
+    g_assert_nonnull(webkit_web_view_get_main_resource(webView.get()));
+
+    // Dispose the view without finalizing it: the main resource must be
+    // released by dispose, otherwise it keeps the main frame alive and the
+    // WebProcess is never terminated.
+    g_object_run_dispose(G_OBJECT(webView.get()));
+
+    g_assert_null(webkit_web_view_get_main_resource(webView.get()));
+}
+
 #if PLATFORM(WPE)
 #if USE(LIBWPE)
 static void testWebViewWebBackend(Test* test, gconstpointer)
@@ -2822,6 +2846,7 @@ void beforeAll()
     WebViewTest::add("WebKitWebView", "web-context", testWebViewWebContext);
     WebViewTest::add("WebKitWebView", "web-context-lifetime", testWebViewWebContextLifetime);
     WebViewTest::add("WebKitWebView", "close-quickly", testWebViewCloseQuickly);
+    WebViewTest::add("WebKitWebView", "releases-main-resource-on-dispose", testWebViewReleasesMainResourceOnDispose);
 #if PLATFORM(WPE)
 #if USE(LIBWPE)
     Test::add("WebKitWebView", "backend", testWebViewWebBackend);
