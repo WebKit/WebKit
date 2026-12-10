@@ -1,0 +1,18 @@
+<p>Leaf iframe that navigates to the other site after it is restored from the back/forward cache</p>
+
+<script>
+    document.body.onload = function () {
+        console.log(`Hello from leaf-iframe ${location.href}`);
+    };
+
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        let otherHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+        // Navigate once the page has finished going back, so the navigation starts after the restored frame tree is
+        // attached to the page again.
+        setTimeout(() => {
+            location.href = `http://${otherHost}:8000/site-isolation/inspector/target/resources/leaf-iframe.html?navigated-on-pageshow`;
+        }, 500);
+    });
+</script>
