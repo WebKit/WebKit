@@ -203,6 +203,11 @@ WI.FolderizedTreeElement = class FolderizedTreeElement extends WI.GeneralTreeEle
         if (!childTreeElement)
             return;
 
+        // Inserting needs a tree outline. A tree element that was removed from its tree outline, with its descendants still
+        // attached to it, can still hear about changes to what they represent, and has nothing to show them in.
+        if (!this.treeOutline)
+            return;
+
         var wasSelected = childTreeElement.selected;
 
         this._removeTreeElement(childTreeElement, true, true);
