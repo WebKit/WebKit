@@ -50,6 +50,8 @@ void testSnapshot()
     SuiteTracer tracer("Snapshot");
     if (!tracer.shouldRun())
         return;
+    if (linuxSkip("Snapshot", "corpses are not implemented on Linux yet"))
+        return;
 
     RefPtr<Process> process = Process::create(getpid());
     if (!process->attach()) {

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -29,14 +30,23 @@
 #if ENABLE(LIB_JSC_TOOLS)
 
 #include "CorpseError.h"
+#include <array>
+#include <span>
 
+#if OS(DARWIN)
 #include <errno.h>
+#include <libproc.h>
 #include <mach/mach.h>
 #include <mach/mach_error.h>
 #include <mach/mach_traps.h>
 #include <signal.h>
 #include <sys/proc.h>
 #include <sys/sysctl.h>
+#else
+#include <limits.h>
+#include <unistd.h>
+#include <wtf/text/MakeString.h>
+#endif
 
 #if USE(APPLE_INTERNAL_SDK)
 #include <sys/proc_private.h>
@@ -45,6 +55,8 @@
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC::Corpse {
+
+#if OS(DARWIN)
 
 bool Process::holdsLiveTask() const
 {
@@ -102,6 +114,47 @@ bool Process::attach()
     }
     return false;
 }
+
+UTF8CString Process::executablePath() const
+{
+    std::array<char, PROC_PIDPATHINFO_MAXSIZE> path;
+    int length = proc_pidpath(m_pid, path.data(), path.size());
+    if (length <= 0)
+        return { };
+    return UTF8CString::fromUTF8(std::span { path }.first(length));
+}
+
+#else
+
+bool Process::holdsLiveTask() const
+{
+    return isAttached();
+}
+
+bool Process::isTranslated() const { return false; }
+
+// FIXME: Attach to processes other than this one.
+bool Process::attach()
+{
+    if (m_pid != getpid()) {
+        Error::report("Could not attach to PID %d: only this process can be attached to", static_cast<int>(m_pid));
+        return false;
+    }
+    m_taskHandle = TaskHandle::adopt(m_pid);
+    return true;
+}
+
+UTF8CString Process::executablePath() const
+{
+    std::array<char, PATH_MAX> path;
+    ASCIICString link = makeLossyASCIICString(makeString("/proc/"_s, m_pid, "/exe"_s));
+    ssize_t length = readlink(link.data(), path.data(), path.size());
+    if (length <= 0 || static_cast<size_t>(length) >= path.size())
+        return { };
+    return UTF8CString::fromUTF8(std::span { path }.first(length));
+}
+
+#endif // OS(DARWIN)
 
 } // namespace JSC::Corpse
 
