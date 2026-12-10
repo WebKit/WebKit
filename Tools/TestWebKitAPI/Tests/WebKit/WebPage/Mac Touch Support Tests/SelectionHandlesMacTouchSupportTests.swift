@@ -24,9 +24,11 @@
 #if HAVE_APPKIT_GESTURES_SUPPORT && HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
 
 import Foundation
+import struct Foundation.URL
 @_spi(Testing) import WebKit
 import _WebKit_SwiftUI
 import SwiftUI
+import struct Swift.String
 import Testing
 @_spi(WebKitAdditions_Testing) private import TestWebKitAPILibrary
 private import Recap
