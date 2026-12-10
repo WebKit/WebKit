@@ -2928,10 +2928,6 @@
 // Blending that reads the source alpha requires a fragment output with alpha in WebGPU, and the WGSL
 // translator keeps the float output of the test.
 42267100 WGPU : GLSLTest_ES3.AlphaBlendNoAlphaChannelInSrcAndDst/* = SKIP
-// The WebGPU backend doesn't draw with incomplete textures.
-42266907 WGPU : GLSLTest_ES3.NamelessStructWithSamplers/* = SKIP
-42266907 WGPU : GLSLTest_ES3.NestedStructWithOnlySamplers/* = SKIP
-42266907 WGPU : GLSLTest_ES3.NestedStructWithSamplers/* = SKIP
 // The WebGPU backend doesn't implement transform feedback.
 42266907 WGPU : GLSLTest_ES3.MaxVaryingWithFeedbackAndGLline/* = SKIP
 42266907 WGPU : GLSLTest_ES3.UnsuccessfulLinkFollowedByAnotherLink/* = SKIP
@@ -2956,8 +2952,6 @@
 42266907 WGPU : SamplerInStructArrayAsFunctionParameterTest.SamplerInStructArrayAsFunctionParameter/* = SKIP
 395659799 WGPU : SimpleOperationTest.BlendEquationGetInteger/* = SKIP
 395659799 WGPU : SimpleOperationTest.DrawsWithNoAttributeData/* = SKIP
-42266907 WGPU : SimpleStateChangeTest.DeleteNonActiveTextureThenDraw/* = SKIP
-42266907 WGPU : SimpleStateChangeTest.DeleteTextureThenDraw/* = SKIP
 42266907 WGPU : SimpleStateChangeTest.DrawArraysThenDrawElements/* = SKIP
 42266907 WGPU : SimpleStateChangeTest.DrawElementsThenDrawElementsNewIndices/* = SKIP
 42266907 WGPU : SimpleStateChangeTest.DrawElementsThenDrawElementsWholeNewIndices/* = SKIP
@@ -3056,6 +3050,15 @@
 
 // WebGPU/Dawn default buffer allocation limit (256MB) is smaller than the 512MB required for this test.
 522063116 WGPU : VertexAttributeTest.VertexBufferConversionOverflow/* = SKIP
+
+// The WGSL translator translates texture() of integer samplers to textureSample(), which WGSL allows
+// only for float textures.
+42267100 WGPU : IncompleteTextureSamplingTestES3.Signed*/* = SKIP
+42267100 WGPU : IncompleteTextureSamplingTestES3.Unsigned*/* = SKIP
+// The WebGPU backend binds float textures as filterable, which rgba32float isn't.
+389145696 WGPU : IncompleteTextureSamplingTestES3.NonFilterableFloat*/* = SKIP
+// The WebGPU backend doesn't implement shadow samplers.
+389145696 WGPU : IncompleteTextureSamplingTestES3.Shadow*/* = SKIP
 
 // WGPU y-flip transforms have a bug when run on NVIDIA GPUs on Linux or Windows.
 468025322 NVIDIA WGPU : CopyTextureVariationsTest.Copy*Texture/ES2_WebGPU__*YFlip* = SKIP

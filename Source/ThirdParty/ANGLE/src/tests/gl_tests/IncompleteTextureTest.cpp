@@ -6,6 +6,9 @@
 
 #include "test_utils/ANGLETest.h"
 
+#include <array>
+#include <cstring>
+#include <sstream>
 #include <vector>
 #include "test_utils/gl_raii.h"
 
@@ -445,10 +448,547 @@ void main()
     EXPECT_PIXEL_EQ(width, height, blackColor[0], blackColor[1], blackColor[2], blackColor[3]);
 }
 
+namespace
+{
+// The formats of the textures that IncompleteTextureSamplingTestES3 samples.
+enum class SampledFormat
+{
+    // RGBA8, which is texture-filterable.
+    Float,
+    // RGBA32F, which isn't texture-filterable without GL_OES_texture_float_linear.
+    NonFilterableFloat,
+    Signed,
+    Unsigned,
+    Depth,
+};
+
+// The ways that IncompleteTextureSamplingTestES3 makes a texture incomplete (OpenGL ES 3.0 section
+// 3.8.13).
+enum class Incompleteness
+{
+    // No image is specified.
+    NoImage,
+    // Only level 0 of a 2x2 texture is specified, and the minification filter requires a mipmap.
+    MipmapFilterWithoutMipmaps,
+    // Only level 0 is specified, and the base level is 1.
+    BaseLevelWithoutImage,
+    // The texture is complete, but the sampler object bound to the texture unit has a minification
+    // filter that requires a mipmap (OpenGL ES 3.0 section 3.8.13.1).
+    SamplerObjectMipmapFilter,
+    // The format isn't texture-filterable, and the magnification filter is LINEAR.
+    LinearFilterOfNonFilterableFormat,
+    // Only the positive X face of a cube map texture is specified.
+    NotCubeComplete,
+};
+
+const char *IncompletenessName(Incompleteness incompleteness)
+{
+    switch (incompleteness)
+    {
+        case Incompleteness::NoImage:
+            return "NoImage";
+        case Incompleteness::MipmapFilterWithoutMipmaps:
+            return "MipmapFilterWithoutMipmaps";
+        case Incompleteness::BaseLevelWithoutImage:
+            return "BaseLevelWithoutImage";
+        case Incompleteness::SamplerObjectMipmapFilter:
+            return "SamplerObjectMipmapFilter";
+        case Incompleteness::LinearFilterOfNonFilterableFormat:
+            return "LinearFilterOfNonFilterableFormat";
+        case Incompleteness::NotCubeComplete:
+            return "NotCubeComplete";
+    }
+    return "";
+}
+
+// Tests that texture lookups of incomplete textures return (0, 0, 0, 1) for non-shadow samplers
+// and 0 for shadow samplers (OpenGL ES 3.0 sections 2.12.9.4 and 3.9.2.1), in vertex and fragment
+// shaders, for each way that a texture is incomplete, and that the texture is sampled once it is
+// complete.
+class IncompleteTextureSamplingTestES3 : public ANGLETest<>
+{
+  protected:
+    IncompleteTextureSamplingTestES3()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    void testIncompleteTextures(GLenum textureType, SampledFormat format)
+    {
+        if (format == SampledFormat::NonFilterableFloat)
+        {
+            // RGBA32F is texture-filterable with GL_OES_texture_float_linear.
+            ANGLE_SKIP_TEST_IF(IsGLExtensionEnabled("GL_OES_texture_float_linear"));
+        }
+
+        std::vector<Incompleteness> incompletenesses = {
+            Incompleteness::NoImage, Incompleteness::MipmapFilterWithoutMipmaps,
+            Incompleteness::BaseLevelWithoutImage, Incompleteness::SamplerObjectMipmapFilter};
+        if (format == SampledFormat::NonFilterableFloat || format == SampledFormat::Signed ||
+            format == SampledFormat::Unsigned)
+        {
+            incompletenesses.push_back(Incompleteness::LinearFilterOfNonFilterableFormat);
+        }
+        if (textureType == GL_TEXTURE_CUBE_MAP)
+        {
+            incompletenesses.push_back(Incompleteness::NotCubeComplete);
+        }
+
+        for (bool vertexShaderSamples : {false, true})
+        {
+            GLuint program = compileProgram(textureType, format, vertexShaderSamples);
+            ASSERT_NE(program, 0u);
+            for (Incompleteness incompleteness : incompletenesses)
+            {
+                SCOPED_TRACE(::testing::Message()
+                             << (vertexShaderSamples ? "vertex shader, " : "fragment shader, ")
+                             << IncompletenessName(incompleteness));
+                testIncompleteTexture(program, textureType, format, incompleteness);
+            }
+            glDeleteProgram(program);
+        }
+    }
+
+  private:
+    static constexpr GLsizei kSize = 2;
+
+    GLuint compileProgram(GLenum textureType, SampledFormat format, bool vertexShaderSamples)
+    {
+        const char *prefix      = format == SampledFormat::Signed     ? "i"
+                                  : format == SampledFormat::Unsigned ? "u"
+                                                                      : "";
+        const char *shadow      = format == SampledFormat::Depth ? "Shadow" : "";
+        const char *samplerType = nullptr;
+        const char *coordinates = nullptr;
+        switch (textureType)
+        {
+            case GL_TEXTURE_2D:
+                samplerType = "sampler2D";
+                coordinates = format == SampledFormat::Depth ? "vec3(0.5, 0.5, kReference)"
+                                                             : "vec2(0.5, 0.5)";
+                break;
+            case GL_TEXTURE_3D:
+                samplerType = "sampler3D";
+                coordinates = "vec3(0.5, 0.5, 0.5)";
+                break;
+            case GL_TEXTURE_2D_ARRAY:
+                samplerType = "sampler2DArray";
+                coordinates = format == SampledFormat::Depth ? "vec4(0.5, 0.5, 1.0, kReference)"
+                                                             : "vec3(0.5, 0.5, 1.0)";
+                break;
+            case GL_TEXTURE_CUBE_MAP:
+                samplerType = "samplerCube";
+                coordinates = format == SampledFormat::Depth ? "vec4(1.0, 0.5, 0.5, kReference)"
+                                                             : "vec3(1.0, 0.5, 0.5)";
+                break;
+            default:
+                ADD_FAILURE() << "Unexpected texture type";
+                return 0;
+        }
+        const char *expectedType = format == SampledFormat::Depth      ? "float"
+                                   : format == SampledFormat::Signed   ? "ivec4"
+                                   : format == SampledFormat::Unsigned ? "uvec4"
+                                                                       : "vec4";
+
+        std::stringstream common;
+        common << "uniform highp " << prefix << samplerType << shadow << " tex;\n"
+               << "uniform highp " << expectedType << " expected;\n"
+               << "const highp float kReference = 0.25;\n"
+               << "vec4 sampleColor()\n"
+               << "{\n"
+               << "    return texture(tex, " << coordinates
+               << ") == expected ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);\n"
+               << "}\n";
+
+        std::stringstream vs;
+        vs << "#version 300 es\n"
+           << "precision highp float;\n"
+           << "in vec4 position;\n";
+        if (vertexShaderSamples)
+        {
+            vs << "out vec4 vertexColor;\n" << common.str();
+        }
+        vs << "void main()\n"
+           << "{\n"
+           << "    gl_Position = position;\n"
+           << (vertexShaderSamples ? "    vertexColor = sampleColor();\n" : "") << "}\n";
+
+        std::stringstream fs;
+        fs << "#version 300 es\n"
+           << "precision highp float;\n"
+           << "out vec4 color;\n"
+           << (vertexShaderSamples ? "in vec4 vertexColor;\n" : common.str());
+        fs << "void main()\n"
+           << "{\n"
+           << "    color = " << (vertexShaderSamples ? "vertexColor" : "sampleColor()") << ";\n"
+           << "}\n";
+
+        return CompileProgram(vs.str().c_str(), fs.str().c_str());
+    }
+
+    // Specifies the images of |level|, or of |level| of the positive X face only.
+    void specifyLevel(GLenum textureType, SampledFormat format, GLint level, bool positiveXFaceOnly)
+    {
+        const GLsizei size = kSize >> level;
+        // The texels of the complete texture differ from (0, 0, 0, 1) in each component.
+        constexpr std::array<GLubyte, 4> kUnormTexel    = {0xFF, 0, 0xFF, 0};
+        constexpr std::array<GLfloat, 4> kFloatTexel    = {1.0f, 0.0f, 1.0f, 0.0f};
+        constexpr std::array<GLbyte, 4> kSignedTexel    = {5, -6, 7, -8};
+        constexpr std::array<GLubyte, 4> kUnsignedTexel = {5, 6, 7, 8};
+        // 0.5, to which the reference 0.25 compares as true with the comparison function LEQUAL.
+        constexpr GLushort kDepthTexel = 0x8000;
+
+        GLenum internalFormat  = GL_NONE;
+        GLenum pixelFormat     = GL_NONE;
+        GLenum type            = GL_NONE;
+        size_t texelSize       = 0;
+        const void *texelValue = nullptr;
+        switch (format)
+        {
+            case SampledFormat::Float:
+                internalFormat = GL_RGBA8;
+                pixelFormat    = GL_RGBA;
+                type           = GL_UNSIGNED_BYTE;
+                texelSize      = 4;
+                texelValue     = kUnormTexel.data();
+                break;
+            case SampledFormat::NonFilterableFloat:
+                internalFormat = GL_RGBA32F;
+                pixelFormat    = GL_RGBA;
+                type           = GL_FLOAT;
+                texelSize      = 16;
+                texelValue     = kFloatTexel.data();
+                break;
+            case SampledFormat::Signed:
+                internalFormat = GL_RGBA8I;
+                pixelFormat    = GL_RGBA_INTEGER;
+                type           = GL_BYTE;
+                texelSize      = 4;
+                texelValue     = kSignedTexel.data();
+                break;
+            case SampledFormat::Unsigned:
+                internalFormat = GL_RGBA8UI;
+                pixelFormat    = GL_RGBA_INTEGER;
+                type           = GL_UNSIGNED_BYTE;
+                texelSize      = 4;
+                texelValue     = kUnsignedTexel.data();
+                break;
+            case SampledFormat::Depth:
+                internalFormat = GL_DEPTH_COMPONENT16;
+                pixelFormat    = GL_DEPTH_COMPONENT;
+                type           = GL_UNSIGNED_SHORT;
+                texelSize      = 2;
+                texelValue     = &kDepthTexel;
+                break;
+        }
+
+        // 2D array textures have kSize layers at each level.
+        const GLsizei depth = textureType == GL_TEXTURE_3D         ? size
+                              : textureType == GL_TEXTURE_2D_ARRAY ? kSize
+                                                                   : 1;
+        std::vector<uint8_t> texels(size * size * depth * texelSize);
+        for (size_t offset = 0; offset < texels.size(); offset += texelSize)
+        {
+            memcpy(texels.data() + offset, texelValue, texelSize);
+        }
+
+        switch (textureType)
+        {
+            case GL_TEXTURE_2D:
+                glTexImage2D(GL_TEXTURE_2D, level, internalFormat, size, size, 0, pixelFormat, type,
+                             texels.data());
+                break;
+            case GL_TEXTURE_3D:
+            case GL_TEXTURE_2D_ARRAY:
+                glTexImage3D(textureType, level, internalFormat, size, size, depth, 0, pixelFormat,
+                             type, texels.data());
+                break;
+            case GL_TEXTURE_CUBE_MAP:
+                for (GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+                     face <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z; ++face)
+                {
+                    glTexImage2D(face, level, internalFormat, size, size, 0, pixelFormat, type,
+                                 texels.data());
+                    if (positiveXFaceOnly)
+                    {
+                        break;
+                    }
+                }
+                break;
+            default:
+                FAIL() << "Unexpected texture type";
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void setExpectedValue(GLuint program, SampledFormat format, bool complete)
+    {
+        GLint location = glGetUniformLocation(program, "expected");
+        ASSERT_NE(location, -1);
+        switch (format)
+        {
+            case SampledFormat::Float:
+            case SampledFormat::NonFilterableFloat:
+                if (complete)
+                {
+                    glUniform4f(location, 1.0f, 0.0f, 1.0f, 0.0f);
+                }
+                else
+                {
+                    glUniform4f(location, 0.0f, 0.0f, 0.0f, 1.0f);
+                }
+                break;
+            // The incomplete integer textures of ANGLE have the largest alpha of RGBA8I and
+            // RGBA8UI, which IncompleteTextureTestES3.IntegerType and UnsignedIntegerType check,
+            // instead of the alpha 1 of OpenGL ES 3.0 sections 2.12.9.4 and 3.9.2.1.
+            case SampledFormat::Signed:
+                if (complete)
+                {
+                    glUniform4i(location, 5, -6, 7, -8);
+                }
+                else
+                {
+                    glUniform4i(location, 0, 0, 0, 127);
+                }
+                break;
+            case SampledFormat::Unsigned:
+                if (complete)
+                {
+                    glUniform4ui(location, 5u, 6u, 7u, 8u);
+                }
+                else
+                {
+                    glUniform4ui(location, 0u, 0u, 0u, 255u);
+                }
+                break;
+            case SampledFormat::Depth:
+                glUniform1f(location, complete ? 1.0f : 0.0f);
+                break;
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void drawAndExpectGreen(GLuint program)
+    {
+        glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(program, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 2, getWindowHeight() / 2, GLColor::green);
+    }
+
+    void testIncompleteTexture(GLuint program,
+                               GLenum textureType,
+                               SampledFormat format,
+                               Incompleteness incompleteness)
+    {
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "tex"), 0);
+
+        GLTexture texture;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(textureType, texture);
+        glTexParameteri(textureType, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(textureType, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        if (format == SampledFormat::Depth)
+        {
+            glTexParameteri(textureType, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+            glTexParameteri(textureType, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+        }
+
+        GLSampler sampler;
+        switch (incompleteness)
+        {
+            case Incompleteness::NoImage:
+                break;
+            case Incompleteness::MipmapFilterWithoutMipmaps:
+                specifyLevel(textureType, format, 0, false);
+                glTexParameteri(textureType, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+                break;
+            case Incompleteness::BaseLevelWithoutImage:
+                specifyLevel(textureType, format, 0, false);
+                glTexParameteri(textureType, GL_TEXTURE_BASE_LEVEL, 1);
+                break;
+            case Incompleteness::SamplerObjectMipmapFilter:
+                specifyLevel(textureType, format, 0, false);
+                glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+                glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                if (format == SampledFormat::Depth)
+                {
+                    glSamplerParameteri(sampler, GL_TEXTURE_COMPARE_MODE,
+                                        GL_COMPARE_REF_TO_TEXTURE);
+                    glSamplerParameteri(sampler, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+                }
+                glBindSampler(0, sampler);
+                break;
+            case Incompleteness::LinearFilterOfNonFilterableFormat:
+                specifyLevel(textureType, format, 0, false);
+                glTexParameteri(textureType, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                break;
+            case Incompleteness::NotCubeComplete:
+                specifyLevel(textureType, format, 0, true);
+                break;
+        }
+        ASSERT_GL_NO_ERROR();
+
+        setExpectedValue(program, format, false);
+        drawAndExpectGreen(program);
+
+        // Make the texture complete.
+        switch (incompleteness)
+        {
+            case Incompleteness::NoImage:
+            case Incompleteness::NotCubeComplete:
+                specifyLevel(textureType, format, 0, false);
+                break;
+            case Incompleteness::MipmapFilterWithoutMipmaps:
+                specifyLevel(textureType, format, 1, false);
+                break;
+            case Incompleteness::BaseLevelWithoutImage:
+                glTexParameteri(textureType, GL_TEXTURE_BASE_LEVEL, 0);
+                break;
+            case Incompleteness::SamplerObjectMipmapFilter:
+                glBindSampler(0, 0);
+                break;
+            case Incompleteness::LinearFilterOfNonFilterableFormat:
+                glTexParameteri(textureType, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                break;
+        }
+        ASSERT_GL_NO_ERROR();
+
+        setExpectedValue(program, format, true);
+        drawAndExpectGreen(program);
+    }
+};
+
+}  // namespace
+
+// Tests sampling incomplete RGBA8 2D textures with sampler2D.
+TEST_P(IncompleteTextureSamplingTestES3, Float2D)
+{
+    testIncompleteTextures(GL_TEXTURE_2D, SampledFormat::Float);
+}
+
+// Tests sampling incomplete RGBA8 3D textures with sampler3D.
+TEST_P(IncompleteTextureSamplingTestES3, Float3D)
+{
+    testIncompleteTextures(GL_TEXTURE_3D, SampledFormat::Float);
+}
+
+// Tests sampling incomplete RGBA8 2D array textures with sampler2DArray.
+TEST_P(IncompleteTextureSamplingTestES3, Float2DArray)
+{
+    testIncompleteTextures(GL_TEXTURE_2D_ARRAY, SampledFormat::Float);
+}
+
+// Tests sampling incomplete RGBA8 cube map textures with samplerCube.
+TEST_P(IncompleteTextureSamplingTestES3, FloatCube)
+{
+    testIncompleteTextures(GL_TEXTURE_CUBE_MAP, SampledFormat::Float);
+}
+
+// Tests sampling incomplete RGBA32F 2D textures with sampler2D.
+TEST_P(IncompleteTextureSamplingTestES3, NonFilterableFloat2D)
+{
+    testIncompleteTextures(GL_TEXTURE_2D, SampledFormat::NonFilterableFloat);
+}
+
+// Tests sampling incomplete RGBA32F 3D textures with sampler3D.
+TEST_P(IncompleteTextureSamplingTestES3, NonFilterableFloat3D)
+{
+    testIncompleteTextures(GL_TEXTURE_3D, SampledFormat::NonFilterableFloat);
+}
+
+// Tests sampling incomplete RGBA32F 2D array textures with sampler2DArray.
+TEST_P(IncompleteTextureSamplingTestES3, NonFilterableFloat2DArray)
+{
+    testIncompleteTextures(GL_TEXTURE_2D_ARRAY, SampledFormat::NonFilterableFloat);
+}
+
+// Tests sampling incomplete RGBA32F cube map textures with samplerCube.
+TEST_P(IncompleteTextureSamplingTestES3, NonFilterableFloatCube)
+{
+    testIncompleteTextures(GL_TEXTURE_CUBE_MAP, SampledFormat::NonFilterableFloat);
+}
+
+// Tests sampling incomplete RGBA8I 2D textures with isampler2D.
+TEST_P(IncompleteTextureSamplingTestES3, Signed2D)
+{
+    testIncompleteTextures(GL_TEXTURE_2D, SampledFormat::Signed);
+}
+
+// Tests sampling incomplete RGBA8I 3D textures with isampler3D.
+TEST_P(IncompleteTextureSamplingTestES3, Signed3D)
+{
+    testIncompleteTextures(GL_TEXTURE_3D, SampledFormat::Signed);
+}
+
+// Tests sampling incomplete RGBA8I 2D array textures with isampler2DArray.
+TEST_P(IncompleteTextureSamplingTestES3, Signed2DArray)
+{
+    testIncompleteTextures(GL_TEXTURE_2D_ARRAY, SampledFormat::Signed);
+}
+
+// Tests sampling incomplete RGBA8I cube map textures with isamplerCube.
+TEST_P(IncompleteTextureSamplingTestES3, SignedCube)
+{
+    testIncompleteTextures(GL_TEXTURE_CUBE_MAP, SampledFormat::Signed);
+}
+
+// Tests sampling incomplete RGBA8UI 2D textures with usampler2D.
+TEST_P(IncompleteTextureSamplingTestES3, Unsigned2D)
+{
+    testIncompleteTextures(GL_TEXTURE_2D, SampledFormat::Unsigned);
+}
+
+// Tests sampling incomplete RGBA8UI 3D textures with usampler3D.
+TEST_P(IncompleteTextureSamplingTestES3, Unsigned3D)
+{
+    testIncompleteTextures(GL_TEXTURE_3D, SampledFormat::Unsigned);
+}
+
+// Tests sampling incomplete RGBA8UI 2D array textures with usampler2DArray.
+TEST_P(IncompleteTextureSamplingTestES3, Unsigned2DArray)
+{
+    testIncompleteTextures(GL_TEXTURE_2D_ARRAY, SampledFormat::Unsigned);
+}
+
+// Tests sampling incomplete RGBA8UI cube map textures with usamplerCube.
+TEST_P(IncompleteTextureSamplingTestES3, UnsignedCube)
+{
+    testIncompleteTextures(GL_TEXTURE_CUBE_MAP, SampledFormat::Unsigned);
+}
+
+// Tests sampling incomplete DEPTH_COMPONENT16 2D textures with sampler2DShadow.
+TEST_P(IncompleteTextureSamplingTestES3, Shadow2D)
+{
+    testIncompleteTextures(GL_TEXTURE_2D, SampledFormat::Depth);
+}
+
+// Tests sampling incomplete DEPTH_COMPONENT16 2D array textures with sampler2DArrayShadow.
+TEST_P(IncompleteTextureSamplingTestES3, Shadow2DArray)
+{
+    testIncompleteTextures(GL_TEXTURE_2D_ARRAY, SampledFormat::Depth);
+}
+
+// Tests sampling incomplete DEPTH_COMPONENT16 cube map textures with samplerCubeShadow.
+TEST_P(IncompleteTextureSamplingTestES3, ShadowCube)
+{
+    testIncompleteTextures(GL_TEXTURE_CUBE_MAP, SampledFormat::Depth);
+}
+
 ANGLE_INSTANTIATE_TEST_ES2(IncompleteTextureTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IncompleteTextureTestES3);
 ANGLE_INSTANTIATE_TEST_ES3(IncompleteTextureTestES3);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IncompleteTextureSamplingTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(IncompleteTextureSamplingTestES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IncompleteTextureTestES31);
 ANGLE_INSTANTIATE_TEST_ES31(IncompleteTextureTestES31);

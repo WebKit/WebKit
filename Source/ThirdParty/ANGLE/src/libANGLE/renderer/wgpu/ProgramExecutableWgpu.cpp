@@ -130,8 +130,8 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
     {
         const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
 
-        const gl::ActiveTexturesCache &completeTextures =
-            contextWgpu->getState().getActiveTexturesCache();
+        const gl::ActiveTextureArray<TextureWgpu *> &activeTextures =
+            contextWgpu->getActiveTextures();
 
         std::vector<WGPUBindGroupEntry> bindings;
         bindings.reserve(mExecutable->getSamplerBindings().size() * 2);
@@ -161,25 +161,26 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
             {
                 GLuint textureUnit = samplerBinding.getTextureUnit(
                     mExecutable->getSamplerBoundTextureUnits(), arrayElement);
-                gl::Texture *texture = completeTextures[textureUnit];
-                gl::Sampler *sampler = contextWgpu->getState().getSampler(textureUnit);
+                TextureWgpu *textureWgpu = activeTextures[textureUnit];
+                gl::Sampler *sampler     = contextWgpu->getState().getSampler(textureUnit);
                 uint32_t samplerSlot = (textureIndex + arrayElement) * 2;
                 uint32_t textureSlot = samplerSlot + 1;
-                if (!texture)
-                {
-                    // TODO(anglebug.com/389145696): no support for incomplete textures.
-                    UNIMPLEMENTED();
-                    return angle::Result::Stop;
-                }
-                const gl::SamplerState *samplerState =
-                    sampler ? &sampler->getSamplerState() : &texture->getSamplerState();
                 if (samplerBinding.format == gl::SamplerFormat::Shadow)
                 {
                     // TODO(anglebug.com/389145696): no support for shadow samplers yet.
                     UNIMPLEMENTED();
                     return angle::Result::Stop;
                 }
-                TextureWgpu *textureWgpu = webgpu::GetImpl(texture);
+                if (!textureWgpu)
+                {
+                    // TODO(anglebug.com/389145696): no support for incomplete multisampled
+                    // textures.
+                    UNIMPLEMENTED();
+                    return angle::Result::Stop;
+                }
+                const gl::SamplerState *samplerState =
+                    sampler ? &sampler->getSamplerState()
+                            : &textureWgpu->getState().getSamplerState();
 
                 // TODO(anglebug.com/389145696): potentially cache sampler.
                 WGPUSamplerDescriptor sampleDesc  = gl_wgpu::GetWgpuSamplerDesc(samplerState);

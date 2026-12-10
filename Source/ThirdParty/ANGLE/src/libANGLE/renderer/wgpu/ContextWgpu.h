@@ -15,6 +15,7 @@
 #include "common/MemoryBuffer.h"
 #include "image_util/loadimage.h"
 #include "libANGLE/renderer/ContextImpl.h"
+#include "libANGLE/renderer/renderer_utils.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
 #include "libANGLE/renderer/wgpu/QueryWgpu.h"
 #include "libANGLE/renderer/wgpu/UtilsWgpu.h"
@@ -369,6 +370,15 @@ class ContextWgpu : public ContextImpl
     // has the size. The contents of the bytes that the resize adds are undefined.
     angle::Result resizeMemoryBuffer(angle::MemoryBuffer *buffer, size_t size);
 
+    // The TextureWgpu of the textures of the active texture units of the program executable, which
+    // setupDraw() updates before the bind groups when the sampler bindings are dirty. The
+    // incomplete textures (OpenGL ES 3.0 section 3.8.13) are replaced by textures that sample as
+    // (0, 0, 0, 1).
+    const gl::ActiveTextureArray<TextureWgpu *> &getActiveTextures() const
+    {
+        return mActiveTextures;
+    }
+
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
     {
@@ -466,6 +476,10 @@ class ContextWgpu : public ContextImpl
 
     angle::Result handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsIterator);
 
+    // Updates mActiveTextures. Creating an incomplete texture uploads its contents, which ends the
+    // render pass, so this is called before the dirty bits that start a render pass are handled.
+    angle::Result updateActiveTextures(const gl::Context *context);
+
     // Whether the active GL occlusion query can be begun in the current render pass.
     bool canBeginOcclusionQueryInRenderPass() const;
     // Begins the active GL occlusion query in the current render pass.
@@ -503,6 +517,9 @@ class ContextWgpu : public ContextImpl
     webgpu::BindGroupHandle mDriverUniformsBindGroup;
 
     webgpu::UtilsWgpu mUtils;
+
+    IncompleteTextureSet mIncompleteTextures;
+    gl::ActiveTextureArray<TextureWgpu *> mActiveTextures = {};
 
     uint64_t mSubmitSerial = 0;
 

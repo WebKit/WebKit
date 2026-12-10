@@ -153,6 +153,8 @@ ContextWgpu::~ContextWgpu() {}
 
 void ContextWgpu::onDestroy(const gl::Context *context)
 {
+    mIncompleteTextures.onDestroy(context);
+    mActiveTextures.fill(nullptr);
     mImageLoadContext = {};
 }
 
@@ -1406,6 +1408,10 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
     }
 
     ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
+    if (executableWgpu->hasDirtySamplerBindings())
+    {
+        ANGLE_TRY(updateActiveTextures(context));
+    }
     if (executableWgpu->checkDirtyUniforms() || executableWgpu->hasDirtySamplerBindings())
     {
         mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
@@ -1815,6 +1821,39 @@ angle::Result ContextWgpu::handleDirtyIndexBuffer(gl::DrawElementsType indexType
     mCommandBuffer.setIndexBuffer(buffer->slice(),
                                   static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)));
     mCurrentIndexBufferType = indexType;
+    return angle::Result::Continue;
+}
+
+angle::Result ContextWgpu::updateActiveTextures(const gl::Context *context)
+{
+    const gl::ProgramExecutable *executable        = mState.getProgramExecutable();
+    const gl::ActiveTexturesCache &textures        = mState.getActiveTexturesCache();
+    const gl::ActiveTextureTypeArray &textureTypes = executable->getActiveSamplerTypes();
+
+    mActiveTextures.fill(nullptr);
+    for (size_t textureUnit : executable->getActiveSamplersMask())
+    {
+        gl::Texture *texture = textures[textureUnit];
+        if (!texture)
+        {
+            // The texture is incomplete. OpenGL ES 3.0 sections 2.12.9.4 and 3.9.2.1: texture
+            // lookups of an incomplete texture return (0, 0, 0, 1) for a non-shadow sampler.
+            // Shadow samplers and multisampled textures aren't supported, so their incomplete
+            // textures aren't created.
+            const gl::TextureType textureType = textureTypes[textureUnit];
+            const gl::SamplerFormat samplerFormat =
+                executable->getSamplerFormatForTextureUnitIndex(textureUnit);
+            if (samplerFormat == gl::SamplerFormat::Shadow ||
+                textureType == gl::TextureType::_2DMultisample ||
+                textureType == gl::TextureType::_2DMultisampleArray)
+            {
+                continue;
+            }
+            ANGLE_TRY(mIncompleteTextures.getIncompleteTexture(context, textureType, samplerFormat,
+                                                               nullptr, &texture));
+        }
+        mActiveTextures[textureUnit] = webgpu::GetImpl(texture);
+    }
     return angle::Result::Continue;
 }
 
