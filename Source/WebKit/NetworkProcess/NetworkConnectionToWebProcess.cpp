@@ -493,10 +493,11 @@ void NetworkConnectionToWebProcess::didClose(IPC::Connection& connection)
     if (RefPtr connection = std::exchange(m_swContextConnection, nullptr))
         connection->stop();
 
+    // Unregister SharedWorker clients before tearing down m_sharedWorkerContextConnection so
+    // WebSharedWorkerServer::removeContextConnection does not spawn a replacement process for
+    // clients owned by this closing process.
+    unregisterSharedWorkerConnection();
     m_sharedWorkerContextConnection = nullptr;
-
-    // Protect ourself as we might be otherwise be deleted during this function.
-    Ref<NetworkConnectionToWebProcess> protector(*this);
 
     // Deferred fetches have to go out before the loaders below are aborted.
     sendAllDeferredFetches();
@@ -538,7 +539,6 @@ void NetworkConnectionToWebProcess::didClose(IPC::Connection& connection)
 #endif
 
     unregisterSWConnection();
-    unregisterSharedWorkerConnection();
 
 #if ENABLE(APPLE_PAY_REMOTE_UI)
     m_paymentCoordinator = nullptr;

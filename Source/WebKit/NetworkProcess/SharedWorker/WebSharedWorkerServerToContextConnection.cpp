@@ -221,12 +221,17 @@ void WebSharedWorkerServerToContextConnection::removeSharedWorkerObject(WebCore:
             NetworkProcess::singleton().send(Messages::NetworkProcessProxy::UnregisterRemoteWorkerClientProcess { RemoteWorkerType::SharedWorker, sharedWorkerObjectIdentifier.processIdentifier(), *identifier }, 0);
     }
 
+    startIdleTerminationTimerIfNeeded();
+}
 
-    if (m_sharedWorkerObjects.isEmpty()) {
-        CONTEXT_CONNECTION_RELEASE_LOG("removeSharedWorkerObject: connection is now idle, starting a timer to terminate it");
-        ASSERT(!m_idleTerminationTimer.isActive());
-        m_idleTerminationTimer.startOneShot(MemoryPressureHandler::singleton().isUnderMemoryPressure() || m_shouldTerminateWhenPossible ? 0_s : idleTerminationDelay);
-    }
+void WebSharedWorkerServerToContextConnection::startIdleTerminationTimerIfNeeded()
+{
+    if (!m_sharedWorkerObjects.isEmpty())
+        return;
+
+    ASSERT(!m_idleTerminationTimer.isActive());
+    CONTEXT_CONNECTION_RELEASE_LOG("startIdleTerminationTimerIfNeeded: connection is now idle, starting a timer to terminate it");
+    m_idleTerminationTimer.startOneShot(MemoryPressureHandler::singleton().isUnderMemoryPressure() || m_shouldTerminateWhenPossible ? 0_s : idleTerminationDelay);
 }
 
 void WebSharedWorkerServerToContextConnection::idleTerminationTimerFired()

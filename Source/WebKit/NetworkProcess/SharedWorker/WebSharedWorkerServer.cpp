@@ -204,8 +204,15 @@ void WebSharedWorkerServer::removeContextConnection(WebSharedWorkerServerToConte
     m_contextConnections.remove(key);
 
     if (auto& sharedWorkerObjects = contextConnection.sharedWorkerObjects(); !sharedWorkerObjects.isEmpty()) {
-        auto requestingProcessIdentifier = sharedWorkerObjects.begin()->key;
-        createContextConnection(site, requestingProcessIdentifier, coep);
+        std::optional<WebCore::ProcessIdentifier> requestingProcessIdentifier;
+        for (auto processIdentifier : borrow(sharedWorkerObjects).keys()) {
+            if (m_connections.contains(processIdentifier)) {
+                requestingProcessIdentifier = processIdentifier;
+                break;
+            }
+        }
+        if (requestingProcessIdentifier)
+            createContextConnection(site, requestingProcessIdentifier, coep);
     }
 }
 
@@ -224,6 +231,8 @@ void WebSharedWorkerServer::contextConnectionCreated(WebSharedWorkerServerToCont
 
         sharedWorker->didCreateContextConnection(contextConnection);
     }
+
+    contextConnection.startIdleTerminationTimerIfNeeded();
 }
 
 void WebSharedWorkerServer::sharedWorkerObjectIsGoingAway(const WebCore::SharedWorkerKey& sharedWorkerKey, WebCore::SharedWorkerObjectIdentifier sharedWorkerObjectIdentifier)
