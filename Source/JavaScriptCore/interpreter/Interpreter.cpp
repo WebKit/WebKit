@@ -1416,7 +1416,7 @@ ALWAYS_INLINE JSValue Interpreter::executeCallImpl(VM& vm, JSObject* function, c
     if (vm.disallowVMEntryCount) [[unlikely]]
         return VM::checkVMEntryPermission();
 
-    RefPtr<JSC::JITCode> jitCode;
+    void* entry = nullptr;
     ProtoCallFrame protoCallFrame;
     {
         DeferTraps deferTraps(vm); // We can't jettison this code if we're about to run it.
@@ -1432,7 +1432,7 @@ ALWAYS_INLINE JSValue Interpreter::executeCallImpl(VM& vm, JSObject* function, c
         {
             AssertNoGC assertNoGC; // Ensure no GC happens. GC can replace CodeBlock in Executable.
             if (isJSCall)
-                jitCode = functionExecutable->generatedJITCodeForCall();
+                entry = functionExecutable->generatedJITCodeAddressForCall();
             protoCallFrame.init(newCodeBlock, globalObject, function, thisValue, context, argsCount, args.data());
         }
     }
@@ -1440,8 +1440,8 @@ ALWAYS_INLINE JSValue Interpreter::executeCallImpl(VM& vm, JSObject* function, c
     // Execute the code:
     scope.release();
     if (isJSCall) {
-        ASSERT(jitCode == functionExecutable->generatedJITCodeForCall().ptr());
-        return JSValue::decode(vmEntryToJavaScript(jitCode->addressForCall(), &vm, &protoCallFrame));
+        ASSERT(entry == functionExecutable->generatedJITCodeAddressForCall());
+        return JSValue::decode(vmEntryToJavaScript(entry, &vm, &protoCallFrame));
     }
 
 #if ENABLE(WEBASSEMBLY)
