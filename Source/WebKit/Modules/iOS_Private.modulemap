@@ -1046,11 +1046,6 @@ framework module WebKit_Private [system] {
     export *
   }
   
-  explicit module WKCertificateInfo {
-    header "WKCertificateInfo.h"
-    export *
-  }
-
   explicit module WKCertificateInfoMac {
     header "WKCertificateInfoMac.h"
     export *
@@ -1433,11 +1428,6 @@ framework module WebKit_Private [system] {
 
   explicit module WKNavigationPrivateForTesting {
     header "WKNavigationPrivateForTesting.h"
-    export *
-  }
-
-  explicit module WKNavigationRef {
-    header "WKNavigationRef.h"
     export *
   }
 
@@ -1973,11 +1963,6 @@ framework module WebKit_Private [system] {
 
   explicit module WKWindowFeaturesPrivate {
     header "WKWindowFeaturesPrivate.h"
-    export *
-  }
-
-  explicit module WKWindowFeaturesRef {
-    header "WKWindowFeaturesRef.h"
     export *
   }
 

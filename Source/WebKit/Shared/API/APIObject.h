@@ -61,7 +61,6 @@ public:
         AuthenticationChallenge,
         AuthenticationDecisionListener,
         CaptionUserPreferencesTestingModeToken,
-        CertificateInfo,
         ContextMenuItem,
         Credential,
         Data,
