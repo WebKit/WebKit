@@ -73,7 +73,6 @@
 [ mac release arm64 Tahoe ] TestWebKitAPI.WKWebView.LocalStorageFetchDataRecords [ Pass Failure ]
 [ mac release arm64 Tahoe ] TestWebKitAPI.WKWebView.LocalStorageNoRecordAfterGetItem [ Pass Failure ]
 
-webkit.org/b/330966 [ ios ] TestWGSL.WebGPUInstanceDestroy.* [ Failure ]
 rdar://159131152 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAndInvalidate/ClientIsA [ Skip ]
 rdar://159131152 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAndInvalidate/ServerIsA [ Skip ]
 rdar://161190329 [ mac Tahoe+ ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendLocalSyncMessageWithDataReply/ClientIsA [ Skip ]
