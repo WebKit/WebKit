@@ -154,6 +154,7 @@ Tests/WebKit/WKWebView/ExitFullscreenOnEnterPiP.mm @nonARC
 Tests/WebKit/WKWebView/ExitPiPOnSuspendVideoElement.mm @nonARC
 Tests/WebKit/WKWebView/FTP.mm @nonARC
 Tests/WebKit/WKWebView/FileSystemAccess.mm @nonARC
+Tests/WebKit/WKWebView/FindAcrossFrames.mm @nonARC
 Tests/WebKit/WKWebView/FindCAPI.mm @nonARC
 Tests/WebKit/WKWebView/FindInPage.mm @nonARC
 Tests/WebKit/WKWebView/FindInPageAPI.mm @nonARC

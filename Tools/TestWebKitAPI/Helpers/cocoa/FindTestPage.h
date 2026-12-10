@@ -28,7 +28,11 @@
 #ifdef __cplusplus
 
 #import "HTTPServer.h"
+#import <CoreGraphics/CoreGraphics.h>
+#import <WebKit/WKNavigationDelegate.h>
 #import <sys/types.h>
+#import <wtf/BlockPtr.h>
+#import <wtf/Function.h>
 #import <wtf/Noncopyable.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
@@ -75,6 +79,25 @@ public:
 private:
     pid_t m_processIdentifier;
 };
+
+RetainPtr<TestNavigationDelegate> navigationDelegateAllowingAnyCertificate(TestWKWebView *);
+
+class HeldNavigationResponse {
+    WTF_MAKE_NONCOPYABLE(HeldNavigationResponse);
+public:
+    HeldNavigationResponse(TestWKWebView *, NSString *url);
+    void cancel();
+
+private:
+    RetainPtr<TestNavigationDelegate> m_navigationDelegate;
+    BlockPtr<void(WKNavigationResponsePolicy)> m_decideResponsePolicy;
+    bool m_didFailProvisionalNavigation { false };
+};
+
+#if PLATFORM(MAC)
+// The main frame's process handles the press before the request.
+void clickWhileMainFrameIsStopped(TestWKWebView *, CGPoint pointInView, NOESCAPE const Function<void()>& request);
+#endif
 
 } // namespace TestWebKitAPI
 
