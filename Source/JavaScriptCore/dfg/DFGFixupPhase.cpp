@@ -1255,7 +1255,7 @@ private:
                         break;
                     }
 
-                    if (node->op() == GetByVal && m_graph.child(node, 1)->shouldSpeculateInt32()) {
+                    if (node->op() == GetByVal && shouldSpeculateInt32Index(node, m_graph.child(node, 1))) {
                         if (m_graph.hasExitSite(node->origin.semantic, OutOfBounds)) {
                             auto old = node->arrayMode();
                             old.setSpeculation(Array::OutOfBounds);
@@ -1452,7 +1452,7 @@ private:
                     }
 
                     // Right now, we only support the pattern MultiPutByVal(Object, Int32, Int32)
-                    if (node->op() == PutByVal && child2->shouldSpeculateInt32() && child3->shouldSpeculateInt32()) {
+                    if (node->op() == PutByVal && shouldSpeculateInt32Index(node, child2) && child3->shouldSpeculateInt32()) {
                         ArrayModes arrayModes = 0;
                         {
                             CodeBlock* profiledBlock = m_graph.baselineCodeBlockFor(node->origin.semantic);
@@ -2642,7 +2642,7 @@ private:
         case InByValMegamorphic: {
             if ((node->child1()->shouldSpeculateObject()
                 || (node->child1()->shouldSpeculateObjectOrOther() && !m_graph.hasExitSite(node->origin.semantic, BadType)))
-                && node->child2()->shouldSpeculateInt32()) {
+                && shouldSpeculateInt32Index(node, node->child2())) {
                 convertToHasIndexedProperty(node);
                 break;
             }
@@ -4650,6 +4650,14 @@ private:
         return m_insertionSet.insertNode(
             m_indexInBlock, SpecNone, GetIndexedPropertyStorage, origin,
             OpInfo(arrayMode.asWord()), Edge(array, KnownCellUse));
+    }
+
+    bool shouldSpeculateInt32Index(Node* node, Edge index)
+    {
+        if (index->shouldSpeculateInt32())
+            return true;
+        return isInt32Speculation(index->prediction() & ~SpecOther)
+            && !m_graph.hasExitSite(node->origin.semantic, BadType);
     }
 
     void setJSArraySaneChainIfPossible(Node* node)

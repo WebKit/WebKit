@@ -221,8 +221,16 @@ ArrayMode ArrayMode::refine(
         return ArrayMode(Array::ForceExit, action());
     }
     
-    if (!isInt32Speculation(index) && !mayBeLargeTypedArray())
-        return ArrayMode(Array::Generic, action());
+    if (!isInt32Speculation(index) && !mayBeLargeTypedArray()) {
+        // A flow-insensitive local initialized to null or undefined is predicted Int32|Other even
+        // when only Int32 indices reach the access; the Int32 index check exits with BadType otherwise.
+        if (!isInt32Speculation(index & ~SpecOther)
+            || type() == Array::Unprofiled
+            || type() == Array::Generic
+            || type() == Array::ForceExit
+            || graph.hasExitSite(node->origin.semantic, BadType))
+            return ArrayMode(Array::Generic, action());
+    }
     
     // If we had exited because of an exotic object behavior, then don't try to specialize.
     if (!isJSArray() && graph.hasExitSite(node->origin.semantic, ExoticObjectMode))
