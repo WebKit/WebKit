@@ -24,6 +24,10 @@ namespace WebCore {
 class SVGElement;
 class Path;
 
-Path pathFromGraphicsElement(const SVGElement&);
+namespace Style {
+class ComputedStyle;
+}
+
+Path pathFromGraphicsElement(const SVGElement&, const Style::ComputedStyle* nonRenderedStyle = nullptr);
 
 } // namespace WebCore

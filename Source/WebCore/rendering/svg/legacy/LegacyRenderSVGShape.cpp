@@ -343,11 +343,6 @@ float LegacyRenderSVGShape::getTotalLength() const
     return hasPath() ? path().length() : createPath()->length();
 }
 
-FloatPoint LegacyRenderSVGShape::getPointAtLength(float distance) const
-{
-    return hasPath() ? path().pointAtLength(distance) : createPath()->pointAtLength(distance);
-}
-
 bool LegacyRenderSVGShape::nodeAtFloatPoint(const HitTestRequest& request, HitTestResult& result, const FloatPoint& pointInParent, HitTestAction hitTestAction)
 {
     // We only draw in the foreground phase, so we only hit-test then.

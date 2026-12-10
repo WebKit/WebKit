@@ -293,11 +293,6 @@ float RenderSVGShape::getTotalLength() const
     return hasPath() ? path().length() : createPath()->length();
 }
 
-FloatPoint RenderSVGShape::getPointAtLength(float distance) const
-{
-    return hasPath() ? path().pointAtLength(distance) : createPath()->pointAtLength(distance);
-}
-
 bool RenderSVGShape::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (hitTestAction != HitTestAction::Foreground)
