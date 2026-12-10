@@ -167,6 +167,7 @@ public:
     static RefPtr<CSSValue> extractFontSynthesisShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractFontVariantShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractHyphenateLimitCharsShorthand(ExtractorState&);
+    static RefPtr<CSSValue> extractInsetShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractLineClampShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractMaskShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractMaskBorderShorthand(ExtractorState&);
@@ -277,6 +278,7 @@ public:
     static void extractFontSynthesisShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractFontVariantShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractHyphenateLimitCharsShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
+    static void extractInsetShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractLineClampShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractMaskShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractMaskBorderShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
@@ -3402,6 +3404,47 @@ inline void ExtractorCustom::extractHyphenateLimitCharsShorthandSerialization(Ex
         builder.append(' ');
         serializationForCSS(builder, context, style, after);
     }
+}
+
+inline RefPtr<CSSValue> ExtractorCustom::extractInsetShorthand(ExtractorState& state)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    bool hasFront = !state.style->insetFront().isAuto();
+    if (hasFront || !state.style->insetBack().isAuto()) {
+        RefPtr sides = extractCoalescingQuadShorthand(state, insetShorthand());
+        if (!sides)
+            return nullptr;
+
+        CSSValueListBuilder depth;
+        depth.append(ExtractorGenerated::extractValue(state, CSSPropertyID::InsetBack).releaseNonNull());
+        if (hasFront)
+            depth.append(ExtractorGenerated::extractValue(state, CSSPropertyID::InsetFront).releaseNonNull());
+        return CSSValueList::createSlashSeparated(sides.releaseNonNull(), CSSValueList::createSpaceSeparated(WTF::move(depth)));
+    }
+#endif
+    return extractCoalescingQuadShorthand(state, insetShorthand());
+}
+
+inline void ExtractorCustom::extractInsetShorthandSerialization(ExtractorState& state, StringBuilder& builder, const CSS::SerializationContext& context)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    bool hasFront = !state.style->insetFront().isAuto();
+    if (hasFront || !state.style->insetBack().isAuto()) {
+        auto offsetBeforeSides = builder.length();
+        extractCoalescingQuadShorthandSerialization(state, builder, context, insetShorthand());
+        if (builder.length() == offsetBeforeSides)
+            return;
+
+        builder.append(" / "_s);
+        ExtractorGenerated::extractValueSerialization(state, builder, context, CSSPropertyID::InsetBack);
+        if (hasFront) {
+            builder.append(' ');
+            ExtractorGenerated::extractValueSerialization(state, builder, context, CSSPropertyID::InsetFront);
+        }
+        return;
+    }
+#endif
+    extractCoalescingQuadShorthandSerialization(state, builder, context, insetShorthand());
 }
 
 inline RefPtr<CSSValue> ExtractorCustom::extractLineClampShorthand(ExtractorState& state)

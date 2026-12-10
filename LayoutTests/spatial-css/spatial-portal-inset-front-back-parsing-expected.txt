@@ -26,4 +26,35 @@ PASS Property inset-back value 'calc(10px + 0.5em)'
 PASS Property inset-back value '-40%'
 PASS Property inset-back value 'calc(50% + 60px)'
 PASS inset-front and inset-back interpolate by computed value
+PASS e.style['inset'] = "1px" should set the property value
+PASS e.style['inset'] = "1px 2px 3px 4px" should set the property value
+PASS e.style['inset'] = "1px / 2px" should set the property value
+PASS e.style['inset'] = "1px / 2px 3px" should set the property value
+PASS e.style['inset'] = "1px 2px / auto 3px" should set the property value
+PASS e.style['inset'] = "1px 2px 3px 4px / -10% calc(1em + 2px)" should set the property value
+PASS e.style['inset'] = "1px / auto" should set the property value
+PASS e.style['inset'] = "1px / auto auto" should set the property value
+PASS e.style['inset'] = "1px / 2px auto" should set the property value
+PASS e.style['inset'] = "1px /" should not set the property value
+PASS e.style['inset'] = "/ 1px" should not set the property value
+PASS e.style['inset'] = "1px / 2px 3px 4px" should not set the property value
+PASS e.style['inset'] = "1px / none" should not set the property value
+PASS e.style['inset'] = "1px 2px 3px 4px 5px / 6px" should not set the property value
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set bottom
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set inset-back
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set inset-front
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set left
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set right
+PASS e.style['inset'] = "1px 2px / 3px 4px" should set top
+PASS e.style['inset'] = "1px 2px / 3px 4px" should not set unrelated longhands
+PASS e.style['inset'] = "1px" should set bottom
+PASS e.style['inset'] = "1px" should set inset-back
+PASS e.style['inset'] = "1px" should set inset-front
+PASS e.style['inset'] = "1px" should set left
+PASS e.style['inset'] = "1px" should set right
+PASS e.style['inset'] = "1px" should set top
+PASS e.style['inset'] = "1px" should not set unrelated longhands
+PASS Property inset value '1px / 2px 3px'
+PASS Property inset value '1px / 10%'
+PASS Property inset value '1px / auto'
 

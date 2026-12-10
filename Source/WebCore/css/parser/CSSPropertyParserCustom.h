@@ -145,6 +145,7 @@ public:
     static bool consumeGridTemplateShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeGridShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeGridAreaShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
+    static bool consumeInsetShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeAlignShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeBlockStepShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeFontShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
@@ -336,6 +337,52 @@ inline bool PropertyParserCustom::consumeCoalescingQuadShorthand(CSSParserTokenR
     result.addPropertyForCurrentShorthand(state, longhands[2], bottom.releaseNonNull(), bottomImplicit);
     result.addPropertyForCurrentShorthand(state, longhands[3], left.releaseNonNull(), leftImplicit);
     return range.atEnd();
+}
+
+inline bool PropertyParserCustom::consumeInsetShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand&, PropertyParserResult& result)
+{
+    static constexpr std::array sideLonghands { CSSPropertyID::Top, CSSPropertyID::Right, CSSPropertyID::Bottom, CSSPropertyID::Left };
+
+    std::array<RefPtr<CSSValue>, sideLonghands.size()> sides;
+    size_t specifiedSideCount = 0;
+    for (; specifiedSideCount < sides.size(); ++specifiedSideCount) {
+        sides[specifiedSideCount] = CSSPropertyParsing::parseStylePropertyLonghand(range, sideLonghands[specifiedSideCount], state);
+        if (!sides[specifiedSideCount])
+            break;
+    }
+    if (!specifiedSideCount)
+        return false;
+
+#if ENABLE(SPATIAL_PORTAL)
+    RefPtr<CSSValue> back;
+    RefPtr<CSSValue> front;
+    if (state.context.propertySettings.spatialPortalEnabled && consumeSlashIncludingWhitespace(range)) {
+        back = CSSPropertyParsing::parseStylePropertyLonghand(range, CSSPropertyID::InsetBack, state);
+        if (!back)
+            return false;
+        front = CSSPropertyParsing::parseStylePropertyLonghand(range, CSSPropertyID::InsetFront, state);
+    }
+#endif
+
+    if (!range.atEnd())
+        return false;
+
+    if (specifiedSideCount < 2)
+        sides[1] = sides[0];
+    if (specifiedSideCount < 3)
+        sides[2] = sides[0];
+    if (specifiedSideCount < 4)
+        sides[3] = sides[1];
+
+    for (auto [index, side] : indexedRange(sides))
+        result.addPropertyForCurrentShorthand(state, sideLonghands[index], WTF::move(side), index < specifiedSideCount ? IsImplicit::No : IsImplicit::Yes);
+
+#if ENABLE(SPATIAL_PORTAL)
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::InsetBack, WTF::move(back));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::InsetFront, WTF::move(front));
+#endif
+
+    return true;
 }
 
 inline bool PropertyParserCustom::consumeFontShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand& shorthand, PropertyParserResult& result)

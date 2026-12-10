@@ -5,6 +5,7 @@
 <script src="../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
 <script src="../imported/w3c/web-platform-tests/css/support/computed-testcommon.js"></script>
 <script src="../imported/w3c/web-platform-tests/css/support/inheritance-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/shorthand-testcommon.js"></script>
 <body>
 <div id="container">
     <div id="target" style="font-size: 40px"></div>
@@ -37,6 +38,44 @@ test(() => {
     assert_equals(getComputedStyle(target).insetBack, "50px");
     animation.cancel();
 }, "inset-front and inset-back interpolate by computed value");
+
+test_valid_value("inset", "1px");
+test_valid_value("inset", "1px 2px 3px 4px");
+test_valid_value("inset", "1px / 2px");
+test_valid_value("inset", "1px / 2px 3px");
+test_valid_value("inset", "1px 2px / auto 3px");
+test_valid_value("inset", "1px 2px 3px 4px / -10% calc(1em + 2px)");
+test_valid_value("inset", "1px / auto", "1px");
+test_valid_value("inset", "1px / auto auto", "1px");
+test_valid_value("inset", "1px / 2px auto", "1px / 2px");
+
+test_invalid_value("inset", "1px /");
+test_invalid_value("inset", "/ 1px");
+test_invalid_value("inset", "1px / 2px 3px 4px");
+test_invalid_value("inset", "1px / none");
+test_invalid_value("inset", "1px 2px 3px 4px 5px / 6px");
+
+test_shorthand_value("inset", "1px 2px / 3px 4px", {
+    "top": "1px",
+    "right": "2px",
+    "bottom": "1px",
+    "left": "2px",
+    "inset-back": "3px",
+    "inset-front": "4px",
+});
+
+test_shorthand_value("inset", "1px", {
+    "top": "1px",
+    "right": "1px",
+    "bottom": "1px",
+    "left": "1px",
+    "inset-back": "auto",
+    "inset-front": "auto",
+});
+
+test_computed_value("inset", "1px / 2px 3px");
+test_computed_value("inset", "1px / 10%");
+test_computed_value("inset", "1px / auto", "1px");
 </script>
 </body>
 </html>

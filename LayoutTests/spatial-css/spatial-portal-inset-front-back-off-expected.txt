@@ -4,3 +4,8 @@ inset-front survives in cssText: false
 inset-back is supported: false
 inset-back computed style is exposed: false
 inset-back survives in cssText: false
+inset with depth insets is supported: false
+inset with depth insets is set: false
+inset: 1px 2px
+cssText: inset: 1px 2px;
+computed inset: 1px 2px

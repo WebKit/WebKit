@@ -150,6 +150,7 @@ private:
     String serializeGridRowColumn() const;
     String serializeGridTemplate() const;
     String serializeHyphenateLimitChars() const;
+    String serializeInset() const;
     String serializeOffset() const;
     String serializePageBreak() const;
     String serializePositionTry() const;
@@ -424,12 +425,13 @@ String ShorthandSerializer::serialize()
     case CSSPropertyID::BorderStyle:
     case CSSPropertyID::BorderWidth:
     case CSSPropertyID::CornerShape:
-    case CSSPropertyID::Inset:
     case CSSPropertyID::Margin:
     case CSSPropertyID::Padding:
     case CSSPropertyID::ScrollMargin:
     case CSSPropertyID::ScrollPadding:
         return serializeQuad();
+    case CSSPropertyID::Inset:
+        return serializeInset();
     case CSSPropertyID::BorderImage:
     case CSSPropertyID::WebkitBorderImage:
         return serializeBorderImage();
@@ -590,7 +592,7 @@ String ShorthandSerializer::serializePair() const
 
 String ShorthandSerializer::serializeQuad() const
 {
-    ASSERT(length() == 4);
+    ASSERT(length() >= 4);
     auto top = serializeLonghandValue(0);
     auto right = serializeLonghandValue(1);
     auto bottom = serializeLonghandValue(2);
@@ -602,6 +604,20 @@ String ShorthandSerializer::serializeQuad() const
     if (right != top)
         return makeString(top, ' ', right);
     return top;
+}
+
+String ShorthandSerializer::serializeInset() const
+{
+    auto sides = serializeQuad();
+#if ENABLE(SPATIAL_PORTAL)
+    auto back = serializeLonghandValue(longhandIndex(4, CSSPropertyID::InsetBack));
+    auto front = serializeLonghandValue(longhandIndex(5, CSSPropertyID::InsetFront));
+    if (front != "auto"_s)
+        return makeString(sides, " / "_s, back, ' ', front);
+    if (back != "auto"_s)
+        return makeString(sides, " / "_s, back);
+#endif
+    return sides;
 }
 
 // The corner shorthands serialize as `<radius> || <shape>`, omitting a

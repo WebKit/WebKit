@@ -17,6 +17,16 @@
         lines.push(`${name} survives in cssText: ${positioned.style.cssText.includes(name)}`);
     }
 
+    lines.push(`inset with depth insets is supported: ${CSS.supports("inset", "1px / 2px")}`);
+
+    positioned.style.inset = "1px / 2px";
+    lines.push(`inset with depth insets is set: ${positioned.style.inset !== ""}`);
+
+    positioned.style.inset = "1px 2px";
+    lines.push(`inset: ${positioned.style.inset}`);
+    lines.push(`cssText: ${positioned.style.cssText}`);
+    lines.push(`computed inset: ${getComputedStyle(positioned).inset}`);
+
     results.textContent = lines.join("\n");
 
     positioned.remove();
