@@ -69,6 +69,7 @@ public:
     void hide();
 
     void setNeedsUpdate();
+    void visibilityDidChange();
     void fadeOutAnimationDidStop(bool finished);
 
     struct Statistics {
@@ -115,6 +116,8 @@ private:
     void setNeedsLayerFlush();
     void flushLayers();
     void flushLayers(const WebCore::FloatRect& visibleRect);
+    bool isInWindow() const;
+    void updateIsInWindow();
     void removeTiles();
     void updateDimmingLayers();
     bool isIdleForTesting() const;

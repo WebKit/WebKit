@@ -253,6 +253,7 @@ private:
     void waitForDidUpdateActivityState(ActivityStateChangeID) final;
     void hideContentUntilPendingUpdate() final;
     void hideContentUntilAnyUpdate() final;
+    virtual void didHideContentUntilUpdate() { }
     bool hasVisibleContent() const final;
 
     WebCore::FloatPoint indicatorLocation() const;

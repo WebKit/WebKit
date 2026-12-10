@@ -1254,6 +1254,91 @@ TEST_P(FindOverlay, OverlayStaysWhenLayerTreeMirrorAttaches)
     [webView _disableMirrorLayerTreeForTesting];
 }
 
+TEST_P(FindOverlay, TilesLeaveWindowWhilePageContentIsHidden)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    CGRect mainMatchRect { scaledRect(textRectInView(webView, { }, @"hello", 1), 2) };
+    setMagnification(webView, 2);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+        return isShownAfterFadingIn(layer) && layer.tileContentsByteCount;
+    }));
+    auto before { findOverlayStatisticsAfterFadeIn(webView) };
+    auto surfaces { paintedTileSurfaces(webView) };
+    ASSERT_FALSE(surfaces.isEmpty());
+
+    [webView setVisibility:NO];
+    __block bool didPrepareToSuspend { false };
+    [webView _processWillSuspendForTesting:^{
+        didPrepareToSuspend = true;
+    }];
+    Util::run(&didPrepareToSuspend);
+    auto after { findOverlayStatistics(webView) };
+    EXPECT_EQ(after.paintCount, before.paintCount);
+    EXPECT_EQ(after.contentsScale, before.contentsScale);
+    EXPECT_TRUE(Util::waitFor([&surfaces] {
+        return std::ranges::all_of(surfaces, [](auto& surface) {
+            uint32_t state { kIOSurfacePurgeableNonVolatile };
+            IOSurfaceSetPurgeable(surface, kIOSurfacePurgeableKeepCurrent, &state);
+            return state != kIOSurfacePurgeableNonVolatile;
+        });
+    }));
+
+    [webView _processDidResumeForTesting];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+}
+
+TEST_P(FindOverlay, OverlayPaintsWhileViewIsHidden)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    CGRect mainMatchRect { textRectInView(webView, { }, @"hello", 1) };
+
+    [webView setVisibility:NO];
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+        return isShownAfterFadingIn(layer) && layer.tileContentsByteCount;
+    }));
+    findOverlayStatistics(webView);
+
+    [webView _setFindOverlayHoldsTilePaintsForTesting:YES];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+    auto values { stableRedValues(webView, { mainDimPoint }) };
+    ASSERT_EQ(values.size(), 1u);
+    EXPECT_NEAR(values[0], dimOverWhite, 2);
+    [webView _setFindOverlayHoldsTilePaintsForTesting:NO];
+    findOverlayStatisticsAfterFadeIn(webView);
+
+    [webView setVisibility:NO];
+    [webView objectByEvaluatingJavaScript:@"document.querySelectorAll('p')[1].style.top = '100px'; true"];
+    CGRect movedMatchRect { textRectInView(webView, { }, @"hello", 1) };
+    CGPoint movedMatchCenter { CGPointMake(CGRectGetMidX(movedMatchRect), CGRectGetMidY(movedMatchRect)) };
+    EXPECT_TRUE(Util::waitFor([&] {
+        for (NSValue *value in [webView _findOverlayHoleRectsForTesting]) {
+            if (CGRectContainsPoint(value.rectValue, movedMatchCenter))
+                return true;
+        }
+        return false;
+    }));
+    findOverlayStatistics(webView);
+
+    [webView _setFindOverlayHoldsTilePaintsForTesting:YES];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        WindowCapture capture { webView };
+        return capture.showsHole(movedMatchRect) && !capture.showsHole(mainMatchRect);
+    }));
+    [webView _setFindOverlayHoldsTilePaintsForTesting:NO];
+}
+
 TEST_P(FindOverlay, TileSurfacesAreReleased)
 {
     loadPage(mainAndChildFrame("hello"_s, "hello"_s));
@@ -1598,6 +1683,49 @@ TEST_P(FindOverlay, HolesStayWhileNewScaleIsPainted)
         return WindowCapture { webView }.showsHole(mainMatchRect);
     }));
     [webView _setFindOverlayHoldsTilePaintsForTesting:NO];
+}
+
+TEST_P(FindOverlay, PinchPaintsOnlyAfterGesture)
+{
+    static constexpr CGFloat deviceScale { 2 };
+    static constexpr CGFloat targetMagnification { 1.5 };
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView setAllowsMagnification:YES];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    findOverlayStatisticsAfterFadeIn(webView);
+
+    NSPoint pinchLocation { [webView convertPoint:CGPointMake(400, 300) toView:nil] };
+    [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseBegan magnification:0];
+    auto atGestureBegin { findOverlayStatistics(webView) };
+    for (unsigned i = 0; i < 40 && [webView magnification] < targetMagnification; ++i)
+        [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseChanged magnification:0.025];
+    auto beforeGestureEnd { findOverlayStatistics(webView) };
+    EXPECT_EQ(beforeGestureEnd.paintCount, atGestureBegin.paintCount);
+    [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseEnded magnification:0];
+
+    CGFloat magnification { 0 };
+    CGFloat previousMagnification { -1 };
+    EXPECT_TRUE(Util::waitFor([&] {
+        [webView waitForNextPresentationUpdate];
+        previousMagnification = std::exchange(magnification, [webView magnification]);
+        return magnification == previousMagnification;
+    }));
+    EXPECT_GE(magnification, targetMagnification);
+    CGFloat contentsScale { deviceScale * magnification };
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [&](auto& layer) {
+        auto scales { distinctTileContentsScales(layer) };
+        return scales.size() == 1 && std::abs(scales[0] - contentsScale) < 0.01;
+    }));
+    [webView waitForNextPresentationUpdate];
+    auto afterGesture { findOverlayStatistics(webView) };
+    EXPECT_NEAR(afterGesture.contentsScale, contentsScale, 0.01);
+    EXPECT_GT(afterGesture.paintedTiles, 0u);
+    // A tile can be painted more than once after the gesture.
+    EXPECT_GE(afterGesture.paintCount - beforeGestureEnd.paintCount, afterGesture.paintedTiles);
 }
 
 TEST_P(FindOverlayWithSiteIsolation, HideDropsPendingPaints)
