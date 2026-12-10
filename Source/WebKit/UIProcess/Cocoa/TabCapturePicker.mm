@@ -30,6 +30,7 @@
 
 #import "CapturePromptUtilities.h"
 #import "MediaPermissionUtilities.h"
+#import "TabCapturePickerBanner.h"
 #import "WKWebViewInternal.h"
 #import "WKWebViewPrivate.h"
 #import "WebInspectorUtilities.h"
@@ -346,7 +347,21 @@ void TabCapturePicker::start()
             protectedThis->scheduleOverlaysUpdate();
     }).get()];
 
+    m_escapeKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:makeBlockPtr([weakThis = WeakPtr { *this }](NSEvent *event) -> NSEvent * {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || ![[event charactersIgnoringModifiers] isEqualToString:@"\e"] || ([event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask))
+            return event;
+        protectedThis->cancel();
+        return nil;
+    }).get()];
+
     updateOverlays();
+
+    // We show the banner asynchronously in case we are called synchronously before the getDisplayMedia prompt is fully torn down.
+    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->showBanner();
+    });
 }
 
 void TabCapturePicker::cancel()
@@ -426,6 +441,39 @@ void TabCapturePicker::installOverlay(WebPageProxy& page)
     m_overlays.append({ WTF::move(overlay), page });
 }
 
+static RetainPtr<NSScreen> bannerScreen(WebPageProxy* requestingPage)
+{
+    RetainPtr requestingWebView = requestingPage ? requestingPage->cocoaView() : nullptr;
+    if (RetainPtr screen = [[requestingWebView window] screen])
+        return screen;
+    return [NSScreen mainScreen];
+}
+
+void TabCapturePicker::showBanner()
+{
+    if (!m_callback)
+        return;
+
+    RefPtr requestingPage = m_requestingPage;
+    m_banner = adoptNS([[WKTabCapturePickerBanner alloc] initWithScreen:bannerScreen(requestingPage) cancelBlock:makeBlockPtr([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->finish(nullptr);
+    }).get()]);
+    // The banner does not become key, so that the overlay of the key window keeps handling Return and Escape.
+    [m_banner orderFrontRegardless];
+
+    m_screenParametersObserver = [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidChangeScreenParametersNotification object:NSApp queue:nil usingBlock:makeBlockPtr([weakThis = WeakPtr { *this }](NSNotification *) {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->updateBannerFrame();
+    }).get()];
+}
+
+void TabCapturePicker::updateBannerFrame()
+{
+    RefPtr requestingPage = m_requestingPage;
+    [m_banner updateFrameForScreen:bannerScreen(requestingPage)];
+}
+
 void TabCapturePicker::selectWindow(NSWindow *window)
 {
     if (!window)
@@ -454,9 +502,17 @@ void TabCapturePicker::stop()
 {
     for (auto& overlay : std::exchange(m_overlays, { }))
         [overlay.view invalidate];
+    if (RetainPtr banner = std::exchange(m_banner, nullptr))
+        [banner invalidate];
     if (m_windowWillCloseObserver) {
         [[NSNotificationCenter defaultCenter] removeObserver:m_windowWillCloseObserver];
         m_windowWillCloseObserver = nullptr;
+    }
+    if (RetainPtr escapeKeyMonitor = std::exchange(m_escapeKeyMonitor, nullptr))
+        [NSEvent removeMonitor:escapeKeyMonitor];
+    if (m_screenParametersObserver) {
+        [[NSNotificationCenter defaultCenter] removeObserver:m_screenParametersObserver];
+        m_screenParametersObserver = nullptr;
     }
     m_selectedWindow = nil;
 }
