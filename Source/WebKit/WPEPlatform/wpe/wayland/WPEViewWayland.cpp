@@ -565,6 +565,10 @@ static gboolean wpeViewWaylandRenderBuffer(WPEView* view, WPEBuffer* buffer, con
         // error is raised.
         auto scale = wpe_view_get_scale(view);
         if (wpe_view_get_width(view) * scale != wpe_buffer_get_width(buffer) || wpe_view_get_height(view) * scale != wpe_buffer_get_height(buffer)) {
+            // The buffer is not attached, so the compositor will never release it.
+            // Release it before reporting the frame as rendered: the next frame may be
+            // rendered right away, and it can reuse this buffer instead of allocating a new one.
+            wpe_view_buffer_released(view, buffer);
             wpe_view_buffer_rendered(view, buffer);
             return TRUE;
         }
