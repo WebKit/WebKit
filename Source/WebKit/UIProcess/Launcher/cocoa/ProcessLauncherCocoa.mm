@@ -332,10 +332,12 @@ void ProcessLauncher::finishLaunchingProcess(ASCIILiteral name, int retriesRemai
 
 void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void()>&& onFailure)
 {
+#if !USE(EXTENSIONKIT)
     uuid_t uuid;
     uuid_generate(uuid);
 
     xpc_connection_set_oneshot_instance(m_xpcConnection.get(), uuid);
+#endif
 
     // Inherit UI process localization. It can be different from child process default localization:
     // 1. When the application and system frameworks simply have different localized resources available, we should match the application.

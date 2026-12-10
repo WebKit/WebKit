@@ -1271,3 +1271,25 @@ symbols = ["CGEnterLockdownModeForPDF"]
 request = "rdar://194647385"
 symbols = ["CGImageSetCachingFlags"]
 requires = ["ENABLE_GPU_PROCESS_MODEL"]
+
+# Used to identify XPC peers, mostly to attribute work done by WebKit's
+# auxiliary processes to the hosting app. Other browsers' extension processes
+# already belong to their app.
+[[not-web-essential]]
+request = "rdar://194648229"
+symbols = ["xpc_connection_get_audit_token"]
+
+# Used to exit WebKit's XPC services cleanly. Other browsers can use exit().
+[[not-web-essential]]
+request = "rdar://194648155"
+symbols = ["xpc_transaction_exit_clean"]
+
+# Used to pass a client certificate key proxy endpoint from the UI process to
+# the Network process. Other browsers can share client certificate identities
+# with their extensions through a keychain access group.
+[[not-web-essential]]
+request = "rdar://194648244"
+selectors = [
+    { name = "_endpoint", class = "?" },
+    { name = "_setEndpoint:", class = "?" },
+]

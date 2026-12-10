@@ -41,3 +41,20 @@ symbols = [
 [[not-web-essential]]
 request = "rdar://194647326"
 symbols = ["cache_simulate_memory_warning_event"]
+
+# Used to check the entitlements of XPC peers (e.g. the app hosting WebKit's
+# auxiliary processes). Other browsers launch their own extension processes and
+# know their peers.
+[[not-web-essential]]
+request = "rdar://194648096"
+symbols = ["xpc_connection_copy_entitlement_value"]
+
+# Used by the Remote Web Inspector to talk to webinspectord, which speaks
+# WebKit's own remote inspector protocol. Other browsers can provide remote
+# developer tools over their own protocol.
+[[not-web-essential]]
+request = "rdar://194648160"
+symbols = [
+    "_CFXPCCreateCFObjectFromXPCMessage",
+    "_CFXPCCreateXPCMessageWithCFObject",
+]

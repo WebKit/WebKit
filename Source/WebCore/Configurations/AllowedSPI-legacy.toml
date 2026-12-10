@@ -121,7 +121,6 @@ classes = [
     "__AVPlayerLayerView",
 ]
 selectors = [
-    { name = "__openXPC_and_CBApplicationDidBecomeActive__", class = "?" },
     { name = "_accessibilityUnregister", class = "?" },
     { name = "_attributedStringForRange:", class = "?" },
     { name = "_classicMode", class = "?" },

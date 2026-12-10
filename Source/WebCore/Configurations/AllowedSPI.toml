@@ -1054,3 +1054,12 @@ symbols = [
     "CGImageGetCachingFlags",
     "CGImageSetCachingFlags",
 ]
+
+# Used to start GameController monitoring, which is only needed because WebKit
+# soft-links GameController.framework. Apps that link GameController.framework
+# get controller monitoring automatically.
+[[not-web-essential]]
+request = "rdar://194648472"
+selectors = [
+    { name = "__openXPC_and_CBApplicationDidBecomeActive__", class = "?" },
+]
