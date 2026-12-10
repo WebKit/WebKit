@@ -26,13 +26,16 @@
 #pragma once
 
 #include <WebCore/File.h>
+#include <WebCore/IntSize.h>
 #include <WebCore/SharedBuffer.h>
 #include <wtf/URL.h>
 
 namespace WebCore {
 
 enum class ShareDataOriginator : bool { Web, User };
-    
+
+constexpr int maximumShareThumbnailDimension = 512;
+
 struct ShareData {
     String title;
     String text;
@@ -43,6 +46,11 @@ struct ShareData {
 struct RawFile {
     String fileName;
     RefPtr<SharedBuffer> fileData;
+
+    // The WebContent process decodes and downscales a shared image file, so that the UI process can show a thumbnail without parsing data from the page.
+    // The pixels have the layout of a bitmap created with ShareableBitmapConfiguration { thumbnailSize }.
+    IntSize thumbnailSize;
+    RefPtr<SharedBuffer> thumbnailPixels;
 };
 
 struct ShareDataWithParsedURL {

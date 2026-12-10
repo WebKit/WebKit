@@ -574,6 +574,8 @@ header: <WebCore/RenderStyleConstants.h>
 [CustomHeader] struct WebCore::RawFile {
     String fileName;
     RefPtr<WebCore::SharedBuffer> fileData;
+    WebCore::IntSize thumbnailSize;
+    RefPtr<WebCore::SharedBuffer> thumbnailPixels;
 };
 
 [AdditionalEncoder=StreamConnectionEncoder] class WebCore::FloatRoundedRect {
