@@ -638,6 +638,51 @@ static std::optional<PortalLayerBacking> portalLayerBacking(WebCore::GraphicsLay
     return PortalLayerBacking { WTF::move(bufferSet), backingStore->isOpaque() };
 }
 
+void ModelProcessModelPlayer::configurePortalSelectionLayers(WebCore::GraphicsLayer* selectionLayer, WebCore::GraphicsLayer* selectionMaskLayer)
+{
+    m_portalSelectionLayer = selectionLayer;
+    m_portalSelectionMaskLayer = selectionMaskLayer;
+    if (selectionMaskLayer)
+        selectionMaskLayer->setOpacity(0);
+    updatePortalSelectionMaskState();
+}
+
+void ModelProcessModelPlayer::setSelectedPortalPromotedChild(std::optional<WebCore::NodeIdentifier> rootNodeID)
+{
+    if (m_selectedPortalChildRootNodeID == rootNodeID)
+        return;
+
+    m_selectedPortalChildRootNodeID = rootNodeID;
+    updatePortalSelectionMaskState();
+}
+
+void ModelProcessModelPlayer::setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&& selections)
+{
+    if (selections.size() > ModelProcessModelPlayerProxy::maximumPortalHostedLayers)
+        selections.shrink(ModelProcessModelPlayerProxy::maximumPortalHostedLayers);
+    for (auto& selection : selections) {
+        if (selection.highlightRects.size() > ModelProcessModelPlayerProxy::maximumSelectionHighlightRects)
+            selection.highlightRects.shrink(ModelProcessModelPlayerProxy::maximumSelectionHighlightRects);
+    }
+
+    if (m_portalHostedLayerSelections == selections)
+        return;
+
+    m_portalHostedLayerSelections = selections;
+    send(Messages::ModelProcessModelPlayerProxy::SetPortalHostedLayerSelections(WTF::move(selections)));
+}
+
+void ModelProcessModelPlayer::updatePortalSelectionMaskState()
+{
+    RefPtr selectionLayer = m_portalSelectionLayer;
+    if (!selectionLayer)
+        return;
+
+    RefPtr selectionMaskLayer = m_portalSelectionMaskLayer;
+    bool suppressFlatSelectionVisuals = selectionMaskLayer && m_selectedPortalChildRootNodeID && m_displayedPortalChildren.contains(*m_selectedPortalChildRootNodeID);
+    selectionLayer->setMaskLayer(suppressFlatSelectionVisuals ? WTF::move(selectionMaskLayer) : nullptr);
+}
+
 void ModelProcessModelPlayer::setPortalPromotedChildren(const Vector<WebCore::PortalPromotedChild>& children)
 {
     m_portalPromotedChildren = children;
@@ -803,6 +848,7 @@ void ModelProcessModelPlayer::setDisplayedPortalChildren(Vector<WebCore::NodeIde
         return;
 
     m_displayedPortalChildren = WTF::move(rootNodeIDs);
+    updatePortalSelectionMaskState();
 
     if (RefPtr client = m_client)
         client->didUpdateHostedPortalChildren(*this);

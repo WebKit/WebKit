@@ -1,0 +1,5 @@
+
+PASS A hosted child behind the portal projects its client rect and text indicator
+PASS A hosted child rotated in 3D projects its client rect and text indicator
+PASS A hosted child without its own transform projects through portal-transform
+

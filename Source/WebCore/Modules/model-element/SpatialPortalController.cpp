@@ -35,6 +35,7 @@
 #include "Document.h"
 #include "DocumentEventLoop.h"
 #include "DocumentPage.h"
+#include "Editing.h"
 #include "Editor.h"
 #include "EditorClient.h"
 #include "Element.h"
@@ -53,6 +54,7 @@
 #include "KeyframeEffectStack.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
+#include "LocalFrameView.h"
 #include "Logging.h"
 #include "Model.h"
 #include "ModelPlayer.h"
@@ -63,6 +65,7 @@
 #include "NodeInlines.h"
 #include "Page.h"
 #include "PlaceholderModelPlayer.h"
+#include "RenderBlock.h"
 #include "RenderBox.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -71,7 +74,9 @@
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
 #include "ResourceError.h"
+#include "SelectionGeometry.h"
 #include "SharedBuffer.h"
+#include "SimpleRange.h"
 #include "StyleAnchorName.h"
 #include "StyleEnvironmentMap.h"
 #include "StylePortalTransform.h"
@@ -748,11 +753,15 @@ void SpatialPortalController::notifySelectionProjectionChanged()
 
 void SpatialPortalController::setSelectedPromotedChild(std::optional<NodeIdentifier> rootNodeID)
 {
-    if (m_selectedPromotedChild == rootNodeID)
-        return;
-
+    bool rootChanged = m_selectedPromotedChild != rootNodeID;
     m_selectedPromotedChild = rootNodeID;
+#if ENABLE(MODEL_PROCESS)
+    UNUSED_PARAM(rootChanged);
     updateSelectionOcclusionState();
+#else
+    if (rootChanged)
+        updateSelectionOcclusionState();
+#endif
 }
 
 bool SpatialPortalController::isNodeInSpatialPortal(const Node& node)
@@ -841,14 +850,205 @@ void SpatialPortalController::updateSelectionOcclusionState()
         return;
 
     bool hasHostedSelectedChild = m_selectedPromotedChild && hostsPromotedChild(*m_selectedPromotedChild);
+#if ENABLE(MODEL_PROCESS)
+    player->setSelectedPortalPromotedChild(hasHostedSelectedChild ? m_selectedPromotedChild : std::nullopt);
+    if (!hasHostedSelectedChild)
+        player->setPortalHostedLayerSelections({ });
+    else if (auto selections = computeHostedLayerSelections())
+        player->setPortalHostedLayerSelections(WTF::move(*selections));
+#else
     bool hasPotentialOccluders = !m_hostedModels.isEmpty() || promotedChildRoots().size() > 1;
     player->setSelectedPortalPromotedChild((hasHostedSelectedChild && hasPotentialOccluders) ? m_selectedPromotedChild : std::nullopt);
+#endif
+}
+
+static FloatSize graphicsLayerOffsetFromRenderer(const GraphicsLayer& graphicsLayer, const RenderLayer* layer)
+{
+    auto offset = graphicsLayer.offsetFromRenderer();
+    if (layer) {
+        if (auto* backing = layer->backing())
+            offset += backing->subpixelOffsetFromRenderer();
+    }
+    return offset;
+}
+
+std::optional<Vector<PortalHostedLayerSelection>> SpatialPortalController::computeHostedLayerSelections() const
+{
+    if (!m_selectedPromotedChild)
+        return Vector<PortalHostedLayerSelection> { };
+
+    RefPtr element = m_portalElement;
+    if (!element)
+        return Vector<PortalHostedLayerSelection> { };
+
+    RefPtr document = element->document();
+    RefPtr frame = document->frame();
+    if (!frame)
+        return Vector<PortalHostedLayerSelection> { };
+
+    RefPtr view = frame->view();
+    if (document->needsStyleRecalc() || (view && view->needsLayout()))
+        return std::nullopt;
+
+    const auto& selection = frame->selection().selection();
+    if (selection.isNone())
+        return Vector<PortalHostedLayerSelection> { };
+
+    auto selectedRootNodeID = *m_selectedPromotedChild;
+    Color tintColor = SRGBA<uint8_t> { 0, 122, 255, 255 };
+    if (selection.hasEditableStyle()) {
+        if (RefPtr editableRoot = selection.rootEditableElement(); editableRoot && editableRoot->renderer()) {
+            Color customColor = CaretBase::computeCaretColor(editableRoot->renderer()->style(), editableRoot.get());
+            if (customColor.isValid()) {
+                if (!customColor.isVisible())
+                    return Vector<PortalHostedLayerSelection> { };
+                tintColor = customColor;
+            }
+        }
+    }
+
+    auto findOwningHostedNodeID = [&](const RenderObject& renderer) -> NodeIdentifier {
+        for (CheckedPtr layer = renderer.enclosingLayer(); layer; layer = layer->parent()) {
+            RefPtr layerElement = layer->renderer().element();
+            if (!layerElement)
+                continue;
+            auto candidateID = layerElement->nodeIdentifier();
+            if (m_promotedChildren.containsIf([&](const auto& child) { return child.rootNodeID == selectedRootNodeID && child.nodeID == candidateID; }))
+                return candidateID;
+            if (candidateID == selectedRootNodeID)
+                break;
+        }
+        return selectedRootNodeID;
+    };
+
+    auto clipAndOffsetInHostedLayer = [](const RenderObject* clipStart, const RenderLayerModelObject& hostedRenderer, const PortalPromotedChild& hostedChild, FloatRect rectInHostedRenderer) -> std::optional<FloatRect> {
+        for (CheckedPtr ancestor = clipStart ? clipStart->containingBlock() : nullptr; ancestor && ancestor != &hostedRenderer && !hostedRenderer.isDescendantOf(ancestor.get()); ancestor = ancestor->containingBlock()) {
+            if (!ancestor->hasNonVisibleOverflow())
+                continue;
+            FloatRect clipRect = ancestor->localToContainerQuad(FloatQuad(FloatRect(ancestor->overflowClipRect({ }))), &hostedRenderer, MapCoordinatesMode::UseTransforms).boundingBox();
+            rectInHostedRenderer.intersect(clipRect);
+            if (rectInHostedRenderer.isEmpty())
+                return std::nullopt;
+        }
+
+        FloatSize layerOffset;
+        if (RefPtr graphicsLayer = hostedChild.layer)
+            layerOffset = graphicsLayerOffsetFromRenderer(*graphicsLayer, hostedRenderer.layer());
+        rectInHostedRenderer.move(-layerOffset);
+        return rectInHostedRenderer;
+    };
+
+    auto mapLocalRectToHostedLayer = [&](const RenderObject& sourceRenderer, const FloatRect& localRect, const RenderLayerModelObject& hostedRenderer, const PortalPromotedChild& hostedChild) -> std::optional<FloatRect> {
+        FloatRect mapped = sourceRenderer.localToContainerQuad(FloatQuad(localRect), &hostedRenderer, MapCoordinatesMode::UseTransforms).boundingBox();
+        return clipAndOffsetInHostedLayer(&sourceRenderer, hostedRenderer, hostedChild, mapped);
+    };
+
+    Vector<PortalHostedLayerSelection> results;
+    auto ensureSelectionEntry = [&](NodeIdentifier nodeID) -> PortalHostedLayerSelection& {
+        auto index = results.findIf([&](const auto& item) {
+            return item.nodeID == nodeID;
+        });
+        if (index != notFound)
+            return results[index];
+        results.append(PortalHostedLayerSelection { .nodeID = nodeID, .tintColor = tintColor });
+        return results.last();
+    };
+
+    auto findPromotedChild = [&](NodeIdentifier nodeID) -> const PortalPromotedChild* {
+        auto index = m_promotedChildren.findIf([&](const auto& item) {
+            return item.rootNodeID == selectedRootNodeID && item.nodeID == nodeID;
+        });
+        return index != notFound ? &m_promotedChildren[index] : nullptr;
+    };
+
+    auto hostedRendererForNode = [](NodeIdentifier nodeID) -> RenderLayerModelObject* {
+        RefPtr nodeElement = dynamicDowncast<Element>(Node::fromIdentifier(nodeID));
+        return nodeElement ? dynamicDowncast<RenderLayerModelObject>(nodeElement->renderer()) : nullptr;
+    };
+
+    auto mapCaret = [&](const VisiblePosition& position) -> std::optional<std::pair<NodeIdentifier, FloatRect>> {
+        RenderBlock* caretPainter = nullptr;
+        LayoutRect localCaret = localCaretRectInRendererForCaretPainting(position, caretPainter);
+        if (!caretPainter || localCaret.isEmpty())
+            return std::nullopt;
+        auto targetNodeID = findOwningHostedNodeID(*caretPainter);
+        const auto* hostedChild = findPromotedChild(targetNodeID);
+        if (!hostedChild)
+            return std::nullopt;
+        CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID);
+        if (!hostedRenderer)
+            return std::nullopt;
+        FloatRect caretFloatRect(localCaret);
+        if (caretFloatRect.width() < 2)
+            caretFloatRect.setWidth(2);
+        auto mapped = mapLocalRectToHostedLayer(*caretPainter, caretFloatRect, *hostedRenderer, *hostedChild);
+        if (!mapped)
+            return std::nullopt;
+        return std::pair { targetNodeID, *mapped };
+    };
+
+    if (selection.isCaret() && selection.isContentEditable()) {
+        if (auto mappedCaret = mapCaret(selection.visibleStart()))
+            ensureSelectionEntry(mappedCaret->first).caretRect = mappedCaret->second;
+    } else if (selection.isRange()) {
+        if (auto selectedRange = selection.toNormalizedRange()) {
+            RefPtr<Node> clipAnchorNode = selection.rootEditableElement();
+            if (!clipAnchorNode)
+                clipAnchorNode = selectedRange->start.container.ptr();
+            CheckedPtr clipRenderer = clipAnchorNode ? clipAnchorNode->renderer() : nullptr;
+            auto targetNodeID = clipRenderer ? findOwningHostedNodeID(*clipRenderer) : selectedRootNodeID;
+            if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
+                if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
+                    auto geometries = RenderObject::collectSelectionGeometries(*selectedRange).geometries;
+                    for (const auto& geometry : geometries) {
+                        FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
+                        if (unprojected.isEmpty())
+                            continue;
+                        if (auto mapped = clipAndOffsetInHostedLayer(clipRenderer.get(), *hostedRenderer, *hostedChild, unprojected))
+                            ensureSelectionEntry(targetNodeID).highlightRects.append(*mapped);
+                    }
+                }
+            }
+
+            if (auto mappedStart = mapCaret(selection.visibleStart()))
+                ensureSelectionEntry(mappedStart->first).startGrabberCaretRect = mappedStart->second;
+            if (auto mappedEnd = mapCaret(selection.visibleEnd()))
+                ensureSelectionEntry(mappedEnd->first).endGrabberCaretRect = mappedEnd->second;
+        }
+    }
+
+    if (frame->editor().hasComposition()) {
+        if (auto compositionRange = frame->editor().compositionRange()) {
+            CheckedPtr compositionRenderer = compositionRange->start.container->renderer();
+            auto targetNodeID = compositionRenderer ? findOwningHostedNodeID(*compositionRenderer) : selectedRootNodeID;
+            if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
+                if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
+                    for (const auto& geometry : RenderObject::collectSelectionGeometries(*compositionRange).geometries) {
+                        FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
+                        if (unprojected.isEmpty())
+                            continue;
+                        if (auto mapped = clipAndOffsetInHostedLayer(compositionRenderer.get(), *hostedRenderer, *hostedChild, unprojected))
+                            ensureSelectionEntry(targetNodeID).highlightRects.append(*mapped);
+                    }
+                }
+            }
+        }
+    }
+
+    results.removeAllMatching([](const auto& item) {
+        return item.isEmpty();
+    });
+    return results;
 }
 
 void SpatialPortalController::promotedChildDidPaint()
 {
     if (RefPtr player = m_modelPlayer)
         player->portalPromotedChildDidPaint();
+#if ENABLE(MODEL_PROCESS)
+    if (m_selectedPromotedChild)
+        updateSelectionOcclusionState();
+#endif
 }
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
@@ -1032,7 +1232,7 @@ std::optional<TransformationMatrix> SpatialPortalController::transformForHostedL
         graphicsLayer = WTF::move(parent);
     }
 
-    auto offsetFromRenderer = promotedChildGraphicsLayer->offsetFromRenderer() + promotedChildBacking->subpixelOffsetFromRenderer();
+    auto offsetFromRenderer = graphicsLayerOffsetFromRenderer(*promotedChildGraphicsLayer, &promotedChild);
     promotedChildTransform.translate(offsetFromRenderer.width(), offsetFromRenderer.height());
     promotedChildTransform.multiply(layerToPromotedChild);
     return promotedChildTransform;

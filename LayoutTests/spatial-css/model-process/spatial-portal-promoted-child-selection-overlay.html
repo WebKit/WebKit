@@ -1,0 +1,65 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+        font: 16px/20px sans-serif;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .card {
+        position: absolute;
+        left: 40px;
+        top: 40px;
+        width: 240px;
+        padding: 12px;
+        background-color: white;
+        transform-style: preserve-3d;
+        transform: translateZ(-100px);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+const selectionOverlay = entities => entities.find(entity => entity.name === "WebKit:PortalSelectionOverlay");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div id="card" class="card"><p id="text">Hello spatial world</p><input id="field" value="Editable"></div>`;
+    const text = portal.querySelector("#text");
+    const field = portal.querySelector("#field");
+
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    await waitForSceneGraph(portal, entities => selectionOverlay(entities), "text selection creates a 3D selection overlay");
+
+    selection.removeAllRanges();
+    await waitForSceneGraph(portal, entities => !selectionOverlay(entities), "clearing text selection removes the 3D selection overlay");
+
+    field.focus();
+    field.setSelectionRange(2, 2);
+    await waitForSceneGraph(portal, entities => selectionOverlay(entities), "editable caret creates a 3D selection overlay");
+
+    field.blur();
+    selection.removeAllRanges();
+    await waitForSceneGraph(portal, entities => !selectionOverlay(entities), "blurring clears the editable caret overlay");
+}, "Selection and editable carets in promoted children render as 3D selection overlays in the ModelProcess portal scene");
+</script>
+</body>
+</html>

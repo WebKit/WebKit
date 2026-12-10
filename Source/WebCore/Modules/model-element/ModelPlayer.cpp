@@ -212,6 +212,10 @@ void ModelPlayer::setSelectedPortalPromotedChild(std::optional<NodeIdentifier>)
 {
 }
 
+void ModelPlayer::setPortalHostedLayerSelections(Vector<PortalHostedLayerSelection>&&)
+{
+}
+
 void ModelPlayer::setPortalTransform(const UsedPortalTransform&)
 {
 }
