@@ -259,7 +259,10 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
     contentTransformation = subtreeContentTransformation * contentTransformation;
 
     ASSERT(!item.needsLayout());
-    Paint::paintSVG(item, info, { });
+    if (Paint::isBoxTreeBox(item))
+        Paint::paint(downcast<RenderBox>(item), info, { });
+    else
+        Paint::paintSVG(item, info, { });
 
     contentTransformation = savedContentTransformation;
 }
