@@ -1541,9 +1541,9 @@ static void removeMarkersPaintedByTextDecorationPainter(const RenderText& render
         });
     }
 
-    // GrammarError marked text that is styled via ::grammar-error is removed from being painted here and it is painted as regular text-decoration at TextDecorationPainter
+    // Same for GrammarError marked text styled via ::grammar-error, unless its text-decoration-line is grammar-error itself.
     auto grammarErrorPseudoStyle = renderer.grammarErrorPseudoStyle();
-    if (grammarErrorPseudoStyle && !grammarErrorPseudoStyle->textDecorationLineInEffect().isNone()) {
+    if (grammarErrorPseudoStyle && !grammarErrorPseudoStyle->textDecorationLineInEffect().isGrammarError()) {
         markedTexts.removeAllMatching([](auto&& markedText) {
             return markedText.type == MarkedText::Type::GrammarError;
         });

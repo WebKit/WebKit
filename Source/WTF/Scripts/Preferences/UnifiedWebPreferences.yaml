@@ -1360,14 +1360,6 @@ CSSTextDecorationInsetEnabled:
   humanReadableDescription: "Enable the text-decoration-inset property, defined in CSS Text Decoration 4"
   defaultValue: true
 
-CSSTextDecorationLineErrorValues:
-  type: bool
-  status: stable
-  category: css
-  humanReadableName: "CSS text-decoration-line: spelling-error/grammar-error"
-  humanReadableDescription: "Enable support for spelling-error and grammar-error values on text-decoration-line"
-  defaultValue: true
-
 CSSTextGroupAlignEnabled:
   type: bool
   status: testable
