@@ -88,7 +88,6 @@ void RenderTextControl::styleDidChange(Style::Difference diff, const Style::Comp
             innerTextRenderer->repaint();
         }
     }
-    formControlElement->updatePlaceholderVisibility();
 }
 
 int RenderTextControl::scrollbarThickness() const
