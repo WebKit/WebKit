@@ -684,6 +684,7 @@ struct DragEventForwardingData;
 struct DynamicViewportSizeUpdate;
 struct EditingRange;
 struct EditorState;
+struct FindOverlayGenerationType;
 struct FrameInfoData;
 struct FrameTreeCreationParameters;
 struct FrameTreeNodeData;
@@ -811,6 +812,7 @@ enum class WindowKind : uint8_t;
 using ActivityStateChangeID = uint64_t;
 using ContextMenuForDragRequestIdentifier = ObjectIdentifier<ContextMenuForDragRequestIdentifierType>;
 using DownloadID = ObjectIdentifier<DownloadIDType>;
+using FindOverlayGeneration = MonotonicObjectIdentifier<FindOverlayGenerationType>;
 using GeolocationIdentifier = ObjectIdentifier<GeolocationIdentifierType>;
 using ImageBufferBackendHandle = Variant<
     WebCore::ShareableBitmapHandle
@@ -4244,6 +4246,7 @@ private:
     };
     Vector<FindMatchLocation> m_findMatchLocations;
     const FindMatchLocation* findMatchLocation(int32_t matchIndex) const;
+    void showFindOverlayForMatchInFrame(WebCore::FrameIdentifier, WebCore::ProcessIdentifier replyingProcessIdentifier, FindOverlayGeneration findOverlayGenerationWhenRequested);
     std::unique_ptr<API::DiagnosticLoggingClient> m_diagnosticLoggingClient;
     std::unique_ptr<API::ResourceLoadClient> m_resourceLoadClient;
 #if ENABLE(CONTEXT_MENUS)
