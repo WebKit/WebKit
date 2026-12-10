@@ -1891,6 +1891,13 @@ void JSObject::convertFromCopyOnWrite(VM& vm)
     })();
     StructureID oldStructureID = structureID();
     Structure* oldStructure = oldStructureID.decode();
+    if (oldStructure->transitionWatchpointSetHasBeenInvalidated()) {
+        // An invalidated watchpoint set has nothing left to fire, so there is nothing to defer.
+        Structure* newStructure = Structure::nonPropertyTransition(vm, oldStructure, transition, nullptr);
+        nukeStructureAndSetButterfly(vm, oldStructureID, newButterfly);
+        setStructure(vm, newStructure);
+        return;
+    }
     {
         DeferredStructureTransitionWatchpointFire deferred(vm, oldStructure);
         Structure* newStructure = Structure::nonPropertyTransition(vm, oldStructure, transition, &deferred);
