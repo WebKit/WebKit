@@ -1753,14 +1753,26 @@ WI.DOMManager = class DOMManager extends WI.Object
         }
     }
 
-    highlightSelector(selectorString, frameId, mode)
+    highlightSelector(selectorString, node, mode)
     {
+        console.assert(node instanceof WI.DOMNode, node);
+        let target = node.owningTarget || WI.assumingMainTarget();
+        // A node of a same-process child frame whose document is not spliced in yet is owned by the parent's
+        // frame target, which would match the selector against the parent's document, so highlight only the node.
+        let inUnsplicedChildDocument = node.owningTarget && node.ownerDocument !== this.frameTargetDocumentForTarget(target);
+        if (!target.hasCommand("DOM.highlightSelector") || inUnsplicedChildDocument) {
+            node.highlight(mode);
+            return;
+        }
+
         this.cancelPendingHighlightHide();
 
-        let target = WI.assumingMainTarget();
+        this.hideDOMNodeHighlight({excludedTargets: new Set([target])});
+
         target.DOMAgent.highlightSelector.invoke({
             selectorString,
-            frameId,
+            // node.frame can fall back to the parent frame, which a frame target would reject.
+            frameId: node.owningTarget ? undefined : node.frame?.id,
             ...WI.DOMManager.buildHighlightConfigs(mode),
         });
     }

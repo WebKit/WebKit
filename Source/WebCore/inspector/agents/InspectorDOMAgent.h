@@ -127,6 +127,7 @@ public:
 #if ENABLE(VIDEO)
     static Ref<Inspector::Protocol::DOM::MediaStats> buildMediaStats(HTMLMediaElement&);
 #endif
+    static std::optional<Vector<Ref<Node>>> nodesMatchingSelectorForHighlight(Document&, const String& selectorString);
 
     // InspectorAgentBase
     void didCreateFrontendAndBackend();

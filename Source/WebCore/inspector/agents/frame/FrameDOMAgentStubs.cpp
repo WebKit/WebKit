@@ -42,9 +42,4 @@ Inspector::CommandResult<String> FrameDOMAgent::getAssociatedDataForNode(int)
 }
 #endif
 
-Inspector::CommandResult<void> FrameDOMAgent::highlightSelector(const String&, const String&, Ref<JSON::Object>&&, RefPtr<JSON::Object>&&, RefPtr<JSON::Object>&&, std::optional<bool>&&)
-{
-    return makeUnexpected("Not supported for frame targets"_s);
-}
-
 } // namespace WebCore
