@@ -30887,6 +30887,104 @@ TEST_P(GLSLBuiltInTest, GeometricFunctionsOfVectors)
                     vec4(0.0, -1.0, 0.0, 0.0));)");
 }
 
+// Test the texture functions of the elements of arrays of samplers, indexed with constant
+// expressions, and with loop indices in ESSL 1.00, next to samplers that are not arrays, in ESSL
+// 1.00 and ESSL 3.00 shaders.
+TEST_P(GLSLBuiltInTest, SamplerArrays)
+{
+    constexpr char kESSL1FS[] = R"(precision highp float;
+uniform sampler2D a[3];
+uniform sampler2D b;
+uniform samplerCube c[2];
+bool near(vec4 x, vec4 y) { return all(lessThan(abs(x - y), vec4(0.01))); }
+vec4 color(float unit) { return vec4(unit * 0.125, 1.0 - unit * 0.125, 0.5, 1.0); }
+void main()
+{
+    const int kLast = 2;
+    vec3 direction = vec3(0.0, 0.0, 1.0);
+    bool ok = near(texture2D(a[0], vec2(0.5)), color(0.0));
+    ok = ok && near(texture2D(a[1], vec2(0.5)), color(1.0));
+    ok = ok && near(texture2D(a[kLast], vec2(0.5)), color(2.0));
+    ok = ok && near(texture2D(b, vec2(0.5)), color(3.0));
+    ok = ok && near(textureCube(c[0], direction), color(4.0));
+    ok = ok && near(textureCube(c[kLast - 1], direction), color(5.0));
+    // Loop indices are constant-index-expressions in ESSL 1.00.
+    for (int i = 0; i < 3; ++i)
+    {
+        ok = ok && near(texture2D(a[i], vec2(0.5)), color(float(i)));
+        ok = ok && near(texture2D(a[kLast - i], vec2(0.5)), color(float(kLast - i)));
+    }
+    for (int i = 1; i >= 0; --i)
+    {
+        ok = ok && near(textureCube(c[i], direction), color(float(i + 4)));
+    }
+    gl_FragColor = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    constexpr char kESSL3FS[] = R"(#version 300 es
+precision highp float;
+uniform sampler2D a[3];
+uniform sampler2D b;
+uniform samplerCube c[2];
+out vec4 fragColor;
+bool near(vec4 x, vec4 y) { return all(lessThan(abs(x - y), vec4(0.01))); }
+vec4 color(float unit) { return vec4(unit * 0.125, 1.0 - unit * 0.125, 0.5, 1.0); }
+void main()
+{
+    const int kLast = 2;
+    vec3 direction = vec3(0.0, 0.0, 1.0);
+    bool ok = near(texture(a[0], vec2(0.5)), color(0.0));
+    ok = ok && near(texture(a[1u], vec2(0.5)), color(1.0));
+    ok = ok && near(texture(a[kLast], vec2(0.5)), color(2.0));
+    ok = ok && near(texture(b, vec2(0.5)), color(3.0));
+    ok = ok && near(texture(c[0], direction), color(4.0));
+    ok = ok && near(textureLod(c[kLast - 1], direction, 0.0), color(5.0));
+    fragColor = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    // The texture of the unit k is 1x1 of color(k).
+    GLTexture textures[6];
+    for (GLuint unit = 0; unit < 6; ++unit)
+    {
+        const GLColor color(static_cast<GLubyte>(unit * 32), static_cast<GLubyte>(255 - unit * 32),
+                            128, 255);
+        const GLenum target = unit < 4 ? GL_TEXTURE_2D : GL_TEXTURE_CUBE_MAP;
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(target, textures[unit]);
+        if (target == GL_TEXTURE_2D)
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+        }
+        else
+        {
+            for (GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+                 face <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z; ++face)
+            {
+                glTexImage2D(face, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+            }
+        }
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+
+    auto test = [&](const char *vs, const char *fs, const char *positionAttrib) {
+        ANGLE_GL_PROGRAM(program, vs, fs);
+        glUseProgram(program);
+        const GLint aUnits[3] = {0, 1, 2};
+        const GLint cUnits[2] = {4, 5};
+        glUniform1iv(glGetUniformLocation(program, "a"), 3, aUnits);
+        glUniform1i(glGetUniformLocation(program, "b"), 3);
+        glUniform1iv(glGetUniformLocation(program, "c"), 2, cUnits);
+        drawQuad(program, positionAttrib, 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green) << fs;
+    };
+    test(essl1_shaders::vs::Simple(), kESSL1FS, essl1_shaders::PositionAttrib());
+    if (getClientMajorVersion() >= 3)
+    {
+        test(essl3_shaders::vs::Simple(), kESSL3FS, essl3_shaders::PositionAttrib());
+    }
+    ASSERT_GL_NO_ERROR();
+}
+
 }  // anonymous namespace
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND_ES32(

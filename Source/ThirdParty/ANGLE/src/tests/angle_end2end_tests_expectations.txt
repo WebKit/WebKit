@@ -2766,7 +2766,6 @@
 42267100 AST WGPU : GLSLTest.InactiveVaryingInVertexActiveInFragment/* = SKIP
 42267100 WGPU : GLSLTest.StructsWithSamplersAsFunctionArgWithPrototype/* = SKIP
 42267100 WGPU : GLSLTest.ArrayOfStructsWithSamplersAsFunctionArg/* = SKIP
-42267100 WGPU : GLSLTest.StructWithSamplerArrayAsFunctionArg/* = SKIP
 42267100 WGPU : GLSLTest.SamplerInStructAsFunctionArg/* = SKIP
 42267100 WGPU : GLSLTest.SamplerInStructAsVoidFunctionArg/* = SKIP
 42267100 WGPU : GLSLTest.SamplersInStructNoNameCollision2/* = SKIP
@@ -2940,7 +2939,6 @@
 42266907 WGPU : PointSpritesTest.* = SKIP
 42266907 WGPU : Sampler2DAsFunctionParameterTest.Sampler2DAsFunctionParameter/* = SKIP
 42266907 WGPU : SamplerArrayAsFunctionParameterTest.SamplerArrayAsFunctionParameter/* = SKIP
-42266907 WGPU : SamplerArrayTest.SamplerArrayDraw/* = SKIP
 42266907 WGPU : SamplerInNestedStructAsFunctionParameterTest.SamplerInNestedStructAsFunctionParameter/* = SKIP
 42266907 WGPU : SamplerInStructArrayAsFunctionParameterTest.SamplerInStructArrayAsFunctionParameter/* = SKIP
 395659799 WGPU : SimpleOperationTest.BlendEquationGetInteger/* = SKIP
@@ -2995,7 +2993,6 @@
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFan/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFanElements/* = SKIP
-42266907 WGPU : UniformTest.UnusedUniformsInSamplerArray/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticaching/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP

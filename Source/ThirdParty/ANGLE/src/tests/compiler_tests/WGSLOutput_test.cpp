@@ -3343,6 +3343,67 @@ fn wgslMain() -> ANGLE_Output_Annotated
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// Test that each element of an array of samplers is a WGSL sampler and texture of its own, which
+// the texture functions of the element indexed with a constant expression use.
+TEST_F(WGSLOutputTest, SamplerArrays)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform sampler2D a[2];
+        uniform samplerCube c[2];
+
+        out vec4 color;
+
+        void main()
+        {
+            const int k = 1;
+            color = texture(a[0], vec2(0.5)) + texture(a[k], vec2(0.5)) +
+                    texture(c[1], vec3(1.0));
+        })";
+    const std::string &declarationsString =
+        R"(@group(1) @binding(@@@@@@) var ANGLE_sampler_a__0 : sampler;
+@group(1) @binding(@@@@@@) var ANGLE_texture_a__0 : texture_2d<f32>;
+@group(1) @binding(@@@@@@) var ANGLE_sampler_a__1 : sampler;
+@group(1) @binding(@@@@@@) var ANGLE_texture_a__1 : texture_2d<f32>;
+@group(1) @binding(@@@@@@) var ANGLE_sampler_c__0 : sampler;
+@group(1) @binding(@@@@@@) var ANGLE_texture_c__0 : texture_cube<f32>;
+@group(1) @binding(@@@@@@) var ANGLE_sampler_c__1 : sampler;
+@group(1) @binding(@@@@@@) var ANGLE_texture_c__1 : texture_cube<f32>;
+)";
+    const std::string &mainString =
+        R"(  (ANGLE_output_global._ucolor) = (((textureSample(ANGLE_texture_a__0, ANGLE_sampler_a__0, (vec2<f32>(0.5f, 0.5f)).xy)) + (textureSample(ANGLE_texture_a__1, ANGLE_sampler_a__1, (vec2<f32>(0.5f, 0.5f)).xy))) + (textureSample(ANGLE_texture_c__1, ANGLE_sampler_c__1, (vec3<f32>(1.0f, 1.0f, 1.0f)).xyz)));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(declarationsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that the texture function of an element of an array of samplers indexed with a loop index,
+// which ESSL 1.00 allows, is the selection of the function of each element.
+TEST_F(WGSLOutputTest, SamplerArraysIndexedWithLoopIndex)
+{
+    const std::string &shaderString =
+        R"(precision highp float;
+
+        uniform sampler2D a[3];
+
+        void main()
+        {
+            vec4 color = vec4(0.0);
+            for (int i = 0; i < 3; ++i)
+            {
+                color += texture2D(a[i], vec2(0.5));
+            }
+            gl_FragColor = color;
+        })";
+    const std::string &loopString =
+        R"(select(select(textureSample(ANGLE_texture_a__0, ANGLE_sampler_a__0, (vec2<f32>(0.5f, 0.5f)).xy), textureSample(ANGLE_texture_a__1, ANGLE_sampler_a__1, (vec2<f32>(0.5f, 0.5f)).xy), (_ui) == 1i), textureSample(ANGLE_texture_a__2, ANGLE_sampler_a__2, (vec2<f32>(0.5f, 0.5f)).xy), (_ui) == 2i))";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(loopString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 // Test that the texture functions of EXT_shader_texture_lod are textureSampleLevel() and
 // textureSampleGrad().
 TEST_F(WGSLOutputTest, ShaderTextureLodEXT)

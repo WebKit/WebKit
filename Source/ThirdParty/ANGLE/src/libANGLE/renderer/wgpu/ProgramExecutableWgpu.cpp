@@ -145,26 +145,22 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
         std::vector<webgpu::TextureViewHandle> textureViews;
         textureViews.reserve(mExecutable->getSamplerBindings().size());
 
+        // Each element of an array of samplers has a sampler and a texture binding of its own
+        // (see WgslAssignLocationsAndSamplerBindings()).
+        uint32_t samplerSlot = 0;
         for (uint32_t textureIndex = 0; textureIndex < mExecutable->getSamplerBindings().size();
              ++textureIndex)
         {
             const gl::SamplerBinding &samplerBinding =
                 mExecutable->getSamplerBindings()[textureIndex];
 
-            if (samplerBinding.textureUnitsCount != 1)
-            {
-                // TODO(anglebug.com/389145696): arrays of samplers not yet supported
-                UNIMPLEMENTED();
-                return angle::Result::Stop;
-            }
             for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
-                 ++arrayElement)
+                 ++arrayElement, samplerSlot += 2)
             {
                 GLuint textureUnit = samplerBinding.getTextureUnit(
                     mExecutable->getSamplerBoundTextureUnits(), arrayElement);
                 TextureWgpu *textureWgpu = activeTextures[textureUnit];
                 gl::Sampler *sampler     = contextWgpu->getState().getSampler(textureUnit);
-                uint32_t samplerSlot = (textureIndex + arrayElement) * 2;
                 uint32_t textureSlot = samplerSlot + 1;
                 if (samplerBinding.format == gl::SamplerFormat::Shadow)
                 {
@@ -545,18 +541,22 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
     // Add the textures/samplers to the second bind group.
     std::vector<WGPUBindGroupLayoutEntry> samplersAndTexturesBindGroupLayoutEntries;
 
-    // For each sampler binding, the translator should have generated 2 WGSL bindings, a sampler and
-    // a texture, with incrementing binding numbers starting from 0.
+    // For each sampler binding, and each element of the arrays of samplers, the translator should
+    // have generated 2 WGSL bindings, a sampler and a texture, with incrementing binding numbers
+    // starting from 0.
+    uint32_t samplerSlot = 0;
     for (size_t i = 0; i < mExecutable->getSamplerBindings().size(); i++)
     {
         const gl::SamplerBinding &samplerBinding = mExecutable->getSamplerBindings()[i];
 
+        for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
+             ++arrayElement, samplerSlot += 2)
         {
             WGPUBindGroupLayoutEntry samplerBindGroupLayoutEntry =
                 WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
             samplerBindGroupLayoutEntry.visibility =
                 WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
-            samplerBindGroupLayoutEntry.binding     = angle::base::checked_cast<uint32_t>(i * 2);
+            samplerBindGroupLayoutEntry.binding            = samplerSlot;
             samplerBindGroupLayoutEntry.buffer.type = WGPUBufferBindingType_BindingNotUsed;
             samplerBindGroupLayoutEntry.texture.sampleType = WGPUTextureSampleType_BindingNotUsed;
             samplerBindGroupLayoutEntry.sampler.type =
@@ -565,16 +565,13 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
                     : WGPUSamplerBindingType_Filtering;
             samplerBindGroupLayoutEntry.storageTexture.access =
                 WGPUStorageTextureAccess_BindingNotUsed;
-
             samplersAndTexturesBindGroupLayoutEntries.push_back(samplerBindGroupLayoutEntry);
-        }
 
-        {
             WGPUBindGroupLayoutEntry textureBindGroupLayoutEntry =
                 WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
             textureBindGroupLayoutEntry.visibility =
                 WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
-            textureBindGroupLayoutEntry.binding = angle::base::checked_cast<uint32_t>(i * 2 + 1);
+            textureBindGroupLayoutEntry.binding     = samplerSlot + 1;
             textureBindGroupLayoutEntry.buffer.type = WGPUBufferBindingType_BindingNotUsed;
             textureBindGroupLayoutEntry.texture.sampleType =
                 gl_wgpu::GetTextureSampleType(samplerBinding.format);

@@ -1804,30 +1804,89 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     constexpr std::string_view kPossibleElems = "xyzw";
 
     // MonomorphizeUnsupportedFunctions() and RewriteStructSamplers() ensure that this is a
-    // reference to the global sampler.
-    TIntermSymbol *samplerNode = args[0]->getAsSymbolNode();
-    // TODO(anglebug.com/389145696): this will fail if it's an array of samplers, which isn't yet
-    // handled.
-    if (!samplerNode)
+    // reference to a global sampler, or to an element of a global array of samplers, which has a
+    // WGSL sampler and texture of its own (see OutputUniformBlocksAndSamplers()).
+    ImmutableString samplerName("");
+    if (TIntermSymbol *samplerNode = args[0]->getAsSymbolNode())
     {
-        UNIMPLEMENTED();
+        samplerName = samplerNode->getName();
+    }
+    else if (TIntermBinary *indexNode = args[0]->getAsBinaryNode())
+    {
+        TIntermSymbol *arrayNode                 = indexNode->getLeft()->getAsSymbolNode();
+        const TIntermConstantUnion *constantNode = indexNode->getRight()->getAsConstantUnion();
+        // GLSL ES 3.00 section 4.1.7.1 allows only constant integral expressions as the indices of
+        // arrays of samplers, but GLSL ES 1.00 appendix A allows constant-index-expressions, which
+        // include the loop indices. As WGSL can't index textures and samplers, the function of
+        // such an index is the selection of the function of each element:
+        //
+        //     select(select(f(s[0]), f(s[1]), i == 1), f(s[2]), i == 2)
+        //
+        // which evaluates the arguments once for each element. Constant-index-expressions have no
+        // side effects, but the other arguments can.
+        if (indexNode->getOp() == EOpIndexIndirect && arrayNode)
+        {
+            const bool argsHaveSideEffects =
+                std::any_of(args.begin() + 1, args.end(),
+                            [](TIntermNode *arg) { return arg->getAsTyped()->hasSideEffects(); });
+            if (argsHaveSideEffects || indexNode->getRight()->hasSideEffects())
+            {
+                markUnhandled(function.name().data());
+                mSink << "TODO_UNHANDLED_TEXTURE_FUNCTION()";
+                return;
+            }
+            const unsigned int arraySize = arrayNode->getType().getOutermostArraySize();
+            const char *indexSuffix = indexNode->getRight()->getBasicType() == EbtUInt ? "u" : "i";
+            for (unsigned int i = 1; i < arraySize; ++i)
+            {
+                mSink << "select(";
+            }
+            for (unsigned int i = 0; i < arraySize; ++i)
+            {
+                TIntermSequence elementArgs(args.begin(), args.end());
+                elementArgs[0] = new TIntermBinary(EOpIndexDirect, arrayNode->deepCopy(),
+                                                   CreateIndexNode(static_cast<int>(i)));
+                emitTextureBuiltin(op, elementArgs, function);
+                if (i != 0)
+                {
+                    mSink << ", (";
+                    indexNode->getRight()->traverse(this);
+                    mSink << ") == " << i << indexSuffix << ")";
+                }
+                if (i + 1 != arraySize)
+                {
+                    mSink << ", ";
+                }
+            }
+            return;
+        }
+        if (indexNode->getOp() == EOpIndexDirect && arrayNode && constantNode)
+        {
+            const TConstantUnion &index = *constantNode->getConstantValue();
+            samplerName                 = BuildConcatenatedImmutableString(
+                arrayNode->getName(), kSamplerArrayElementSeparator,
+                index.getType() == EbtUInt ? index.getUConst()
+                                           : static_cast<unsigned int>(index.getIConst()));
+        }
+    }
+    if (samplerName.empty())
+    {
+        markUnhandled(function.name().data());
         mSink << "TODO_UNHANDLED_TEXTURE_FUNCTION()";
         return;
     }
-    TBasicType samplerType = samplerNode->getType().getBasicType();
+    TBasicType samplerType = args[0]->getAsTyped()->getType().getBasicType();
     ASSERT(IsSampler(samplerType));
 
     bool isProj       = false;
     bool useLevelZero = false;
 
     auto setWgslTextureVarName = [&]() {
-        wgslTextureVarName =
-            BuildConcatenatedImmutableString(kAngleTexturePrefix, samplerNode->getName());
+        wgslTextureVarName = BuildConcatenatedImmutableString(kAngleTexturePrefix, samplerName);
     };
 
     auto setWgslSamplerVarName = [&]() {
-        wgslSamplerVarName =
-            BuildConcatenatedImmutableString(kAngleSamplerPrefix, samplerNode->getName());
+        wgslSamplerVarName = BuildConcatenatedImmutableString(kAngleSamplerPrefix, samplerName);
     };
 
     auto setTextureSampleFunctionNameFromBias = [&]() {

@@ -234,24 +234,31 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
     // locations, alternating between a sampler and its corresponding texture.
     // The WGPU backend will read the same metadata and lay out its bind groups in the same
     // alternating fashion.
+    //
+    // Each element of an array of GLSL samplers has a WGSL sampler and texture of its own, named
+    // with the index of the element.
     angle::HashMap<std::string, size_t> extractedSamplerIndices;
+    int samplerSlot = 0;
     for (uint32_t textureIndex = 0; textureIndex < samplerBindings.size(); ++textureIndex)
     {
-        if (samplerBindings[textureIndex].textureUnitsCount != 1)
-        {
-            // TODO(anglebug.com/389145696): implement sampler arrays.
-            UNIMPLEMENTED();
-            continue;
-        }
         // Get the name of the sampler variable from the uniform metadata.
         uint32_t uniformIndex          = executable.getUniformIndexFromSamplerIndex(textureIndex);
         const std::string &uniformName = executable.getUniformNames()[uniformIndex];
         std::string mappedSamplerName = GetMappedSamplerName(uniformName, &extractedSamplerIndices);
+        const bool isArray             = executable.getUniforms()[uniformIndex].isArray();
 
-        varNameToLocation[std::string(sh::kAngleSamplerPrefix) + mappedSamplerName] =
-            textureIndex * 2;
-        varNameToLocation[std::string(sh::kAngleTexturePrefix) + mappedSamplerName] =
-            textureIndex * 2 + 1;
+        for (uint32_t arrayElement = 0;
+             arrayElement < samplerBindings[textureIndex].textureUnitsCount; ++arrayElement)
+        {
+            std::string name = mappedSamplerName;
+            if (isArray)
+            {
+                name += sh::kSamplerArrayElementSeparator + std::to_string(arrayElement);
+            }
+            varNameToLocation[std::string(sh::kAngleSamplerPrefix) + name] = samplerSlot;
+            varNameToLocation[std::string(sh::kAngleTexturePrefix) + name] = samplerSlot + 1;
+            samplerSlot += 2;
+        }
     }
 
     return WgslReplaceMarkers(shaderSource, varNameToLocation);

@@ -6,6 +6,8 @@
 
 #include "compiler/translator/wgsl/OutputUniformBlocks.h"
 
+#include <optional>
+
 #include <iostream>
 
 #include "GLSLANG/ShaderVars.h"
@@ -350,15 +352,35 @@ bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
         }
 
         // Note that this may output ignored symbols.
-        output << kTextureSamplerBindingMarker << kAngleSamplerPrefix << declSymbol->getName()
-               << " : ";
-        WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Sampler);
-        output << ";\n";
+        auto outputSamplerAndTexture = [&](std::optional<unsigned int> arrayIndex) {
+            auto outputName = [&](const char *prefix) {
+                output << kTextureSamplerBindingMarker << prefix << declSymbol->getName();
+                if (arrayIndex)
+                {
+                    output << kSamplerArrayElementSeparator << *arrayIndex;
+                }
+                output << " : ";
+            };
+            outputName(kAngleSamplerPrefix);
+            WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Sampler);
+            output << ";\n";
 
-        output << kTextureSamplerBindingMarker << kAngleTexturePrefix << declSymbol->getName()
-               << " : ";
-        WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Texture);
-        output << ";\n";
+            outputName(kAngleTexturePrefix);
+            WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Texture);
+            output << ";\n";
+        };
+
+        if (!declType.isArray())
+        {
+            outputSamplerAndTexture(std::nullopt);
+            continue;
+        }
+        // RewriteArrayOfArrayOfOpaqueUniforms() has flattened the arrays of arrays of samplers.
+        ASSERT(!declType.isArrayOfArrays());
+        for (unsigned int i = 0; i < declType.getOutermostArraySize(); ++i)
+        {
+            outputSamplerAndTexture(i);
+        }
     }
 
     return true;

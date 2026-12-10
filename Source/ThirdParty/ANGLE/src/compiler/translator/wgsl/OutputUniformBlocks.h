@@ -38,6 +38,10 @@ const char kTextureSamplerBindingMarker[] = "@group(1) @binding(@@@@@@) var ";
 // constants, respectively.
 const char kAngleSamplerPrefix[] = "ANGLE_sampler_";
 const char kAngleTexturePrefix[] = "ANGLE_texture_";
+// The WGSL samplers and textures of the elements of an array of GLSL samplers are named
+// ANGLE_sampler_<name>__<index> and ANGLE_texture_<name>__<index>, as WGSL has no arrays of
+// samplers and textures. GLSL reserves the identifiers that contain two consecutive underscores.
+const char kSamplerArrayElementSeparator[] = "__";
 
 const char kWrappedStructFieldName[] = "elem";
 
