@@ -50,6 +50,8 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         processRecords.push(record);
         this._captureRecordsForProcess.getOrInsertComputed(processKey, () => []).push(record);
         this._reportingTargetForProcess.set(processKey, target);
+        if (this._expectedTargetForProcess.get(processKey)?.target === target)
+            this._expectedTargetForProcess.delete(processKey);
 
         if (!this._clockProcessKey || !this._isReporting(this._clockProcessKey, processLeaders))
             this._clockProcessKey = processKey;
@@ -66,6 +68,21 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         let aggregateRecords = this._takeAggregateRecords(processLeaders, {flush: true});
         this._resetCapture();
         return aggregateRecords;
+    }
+
+    setReportingTarget(target)
+    {
+        let processKey = WI.TargetManager.processKeyForTarget(target);
+        if (this._reportingTargetForProcess.get(processKey) === target) {
+            this._expectedTargetForProcess.delete(processKey);
+            return;
+        }
+
+        let records = this._captureRecordsForProcess.get(processKey);
+        let lastBinEndTime = this._pendingBinEndTimes.lastValue ?? this._lastBinEndTime;
+        let hasCurrentRecord = records && (isNaN(this._lastBinEndTime) || records.lastValue.timestamp >= this._lastBinEndTime);
+        let startTime = hasCurrentRecord ? records.lastValue.timestamp : (isNaN(lastBinEndTime) ? -Infinity : lastBinEndTime);
+        this._expectedTargetForProcess.set(processKey, {target, startTime});
     }
 
     // Import / Export
@@ -118,6 +135,7 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
     {
         this._captureRecordsForProcess = new Map;
         this._reportingTargetForProcess = new Map;
+        this._expectedTargetForProcess = new Map;
         this._clockProcessKey = null;
         this._pendingBinEndTimes = [];
         this._lastBinEndTime = NaN;
@@ -130,12 +148,23 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         return processLeaders.includes(this._reportingTargetForProcess.get(processKey));
     }
 
+    _lastSampleTimeForExpectedProcess(processKey, startTime)
+    {
+        return Math.max(this._captureRecordsForProcess.get(processKey)?.lastValue.timestamp ?? -Infinity, startTime);
+    }
+
     _isWaitingForProcess(endTime, processLeaders)
     {
         for (let [processKey, records] of this._captureRecordsForProcess) {
             if (records.lastValue.timestamp < endTime && this._isReporting(processKey, processLeaders))
                 return true;
         }
+
+        for (let [processKey, {target, startTime}] of this._expectedTargetForProcess) {
+            if (processLeaders.includes(target) && this._lastSampleTimeForExpectedProcess(processKey, startTime) < endTime)
+                return true;
+        }
+
         return false;
     }
 
@@ -154,6 +183,14 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
                 break;
 
             this._pendingBinEndTimes.shift();
+
+            if (!flush && clockTime - endTime > maximumDelay) {
+                for (let [processKey, {target, startTime}] of this._expectedTargetForProcess) {
+                    if (processLeaders.includes(target) && this._lastSampleTimeForExpectedProcess(processKey, startTime) < endTime)
+                        this._expectedTargetForProcess.delete(processKey);
+                }
+            }
+
             aggregateRecords.push(this.createAggregateRecord(this._lastBinEndTime, endTime, this._captureRecordsForProcess, liveProcessKeys));
             this._lastBinEndTime = endTime;
         }

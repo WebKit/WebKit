@@ -12,6 +12,7 @@ function test()
     // The timelines read only the type and the process of a target.
     const targetA = {identifier: "page-1", type: WI.TargetType.Page, processIdentifier: "A"};
     const targetB = {identifier: "frame-2", type: WI.TargetType.Frame, processIdentifier: "B"};
+    const otherTargetB = {identifier: "frame-3", type: WI.TargetType.Frame, processIdentifier: "B"};
     const WebKitThread = InspectorBackend.Enum.CPUProfiler.ThreadInfoType.WebKit;
 
     function round(value) {
@@ -573,6 +574,208 @@ function test()
             let importedTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
             InspectorTest.expectEqual(importedTimeline.records.length, 2, "Should import every record.");
             InspectorTest.expectEqual(round(importedTimeline.records[1].mainThreadUsage), 44, "Should keep one main thread per process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.HandoverToNewReporter",
+        description: "When another target takes over reporting for a process, records should wait for it as for the previous reporter, so the process does not dip.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            let samples = phaseOffsetSamples();
+
+            let recordCountAtHandover = null;
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, samples.a10);
+                addSample(timeline, leaders, targetB, samples.b10_2);
+                addSample(timeline, leaders, targetA, samples.a10_5);
+                addSample(timeline, leaders, targetB, samples.b10_7);
+
+                InspectorTest.log("The target that reports for B goes away. Another target of B takes over reporting.");
+                leaders = [targetA, otherTargetB];
+                timeline.setReportingTarget(otherTargetB);
+                recordCountAtHandover = addSample(timeline, leaders, targetA, samples.a11).length;
+                addSample(timeline, leaders, otherTargetB, samples.b11_2);
+                addSample(timeline, leaders, targetA, samples.a11_5);
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectEqual(recordCountAtHandover, 0, "A's sample at 11 should wait for the new reporter of B.");
+            InspectorTest.expectEqual(timeline.records.length, phaseOffsetRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, phaseOffsetRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.HandoverToSilentReporter",
+        description: "After a handover, a new reporter that never reports should hold back records for at most two samples, then run without lag, and resume if it reports later.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            let samples = phaseOffsetSamples();
+
+            let recordCountsAfterHandover = [];
+            let recordCountsAfterRecovery = [];
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, samples.a10);
+                addSample(timeline, leaders, targetB, samples.b10_2);
+                addSample(timeline, leaders, targetA, samples.a10_5);
+                addSample(timeline, leaders, targetB, samples.b10_7);
+
+                InspectorTest.log("The target that reports for B goes away. Another target of B takes over, but stays silent.");
+                leaders = [targetA, otherTargetB];
+                timeline.setReportingTarget(otherTargetB);
+                for (let timestamp of [11, 11.5, 12, 12.5, 13, 13.5])
+                    recordCountsAfterHandover.push(addSample(timeline, leaders, targetA, cpuSample(timestamp, [mainThread(40)])).length);
+
+                InspectorTest.log("The new reporter of B later starts reporting.");
+                addSample(timeline, leaders, otherTargetB, cpuSample(13.7, [mainThread(20)]));
+                recordCountsAfterRecovery.push(addSample(timeline, leaders, targetA, cpuSample(14, [mainThread(40)])).length);
+                recordCountsAfterRecovery.push(addSample(timeline, leaders, otherTargetB, cpuSample(14.2, [mainThread(20)])).length);
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCountsAfterHandover, [0, 0, 0, 4, 1, 1], "Records should wait at most two samples for the silent new reporter, then run without lag.");
+            InspectorTest.expectShallowEqual(recordCountsAfterRecovery, [0, 1], "Once the new reporter delivers a sample, records should wait for it again.");
+            let expectedRecords = phaseOffsetRecords.slice(0, 2).concat(
+                {timestamp: 11, usage: 40 + 30 * 0.4, main: 40 + 20 * 0.4, worker: 10 * 0.4},
+                {timestamp: 11.5, usage: 40, main: 40, worker: 0},
+                {timestamp: 12, usage: 40, main: 40, worker: 0},
+                {timestamp: 12.5, usage: 40, main: 40, worker: 0},
+                {timestamp: 13, usage: 40, main: 40, worker: 0},
+                {timestamp: 13.5, usage: 40, main: 40, worker: 0},
+                {timestamp: 14, usage: 40 + 20, main: 40 + 20, worker: 0});
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.ClockHandoverToSlowReporter",
+        description: "When another target takes over reporting for the clock process and is slow to send its first sample, the clock should move to another process while still waiting for the new reporter so the graph neither freezes nor dips.",
+        async test() {
+            const otherTargetA = {identifier: "frame-4", type: WI.TargetType.Frame, processIdentifier: "A"};
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            let samples = phaseOffsetSamples();
+
+            let recordCountBeforeSlowSample = null;
+            let recordCountAtSlowSample = null;
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, samples.a10);
+                addSample(timeline, leaders, targetB, samples.b10_2);
+                addSample(timeline, leaders, targetA, samples.a10_5);
+                addSample(timeline, leaders, targetB, samples.b10_7);
+
+                InspectorTest.log("The target that reports for the clock process A goes away. Another target of A takes over, and is slow to send its first sample.");
+                leaders = [otherTargetA, targetB];
+                timeline.setReportingTarget(otherTargetA);
+                recordCountBeforeSlowSample = addSample(timeline, leaders, targetB, samples.b11_2).length;
+                recordCountAtSlowSample = addSample(timeline, leaders, otherTargetA, cpuSample(11.3, [mainThread(40)])).length;
+                addSample(timeline, leaders, targetB, cpuSample(11.7, [mainThread(20)]));
+                addSample(timeline, leaders, otherTargetA, cpuSample(11.8, [mainThread(40)]));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectEqual(recordCountBeforeSlowSample, 0, "B's sample at 11.2 should wait for the new reporter of A.");
+            InspectorTest.expectEqual(recordCountAtSlowSample, 1, "A's slow sample at 11.3 should complete the pending bin at 11.2.");
+            let expectedRecords = phaseOffsetRecords.slice(0, 2).concat(
+                {timestamp: 11.2, usage: round(40 + (30 * 0.2 + 20 * 0.5) / 0.7), main: 60, worker: round(10 * 0.2 / 0.7)},
+                {timestamp: 11.7, usage: 60, main: 60, worker: 0});
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per bin.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.ClockHandoverToSilentReporter",
+        description: "When another target takes over reporting for the clock process and never reports, the clock should move to another process, wait at most two samples, and then run without lag.",
+        async test() {
+            const otherTargetA = {identifier: "frame-4", type: WI.TargetType.Frame, processIdentifier: "A"};
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            let samples = phaseOffsetSamples();
+
+            let recordCountsAfterHandover = [];
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, samples.a10);
+                addSample(timeline, leaders, targetB, samples.b10_2);
+                addSample(timeline, leaders, targetA, samples.a10_5);
+                addSample(timeline, leaders, targetB, samples.b10_7);
+
+                InspectorTest.log("The target that reports for the clock process A goes away. Another target of A takes over, but never reports.");
+                leaders = [otherTargetA, targetB];
+                timeline.setReportingTarget(otherTargetA);
+                for (let timestamp of [11.2, 11.7, 12.2, 12.7, 13.2, 13.7])
+                    recordCountsAfterHandover.push(addSample(timeline, leaders, targetB, cpuSample(timestamp, [mainThread(20)])).length);
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCountsAfterHandover, [0, 0, 0, 4, 1, 1], "Clock should move to B, wait at most two samples for the silent reporter of A, then run without lag.");
+            let expectedRecords = phaseOffsetRecords.slice(0, 2).concat(
+                {timestamp: 11.2, usage: round((30 * 0.2 + 20 * 0.5) / 0.7), main: 20, worker: round(10 * 0.2 / 0.7)},
+                {timestamp: 11.7, usage: 20, main: 20, worker: 0},
+                {timestamp: 12.2, usage: 20, main: 20, worker: 0},
+                {timestamp: 12.7, usage: 20, main: 20, worker: 0},
+                {timestamp: 13.2, usage: 20, main: 20, worker: 0},
+                {timestamp: 13.7, usage: 20, main: 20, worker: 0});
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per bin.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.ExpectedReporterIsLate",
+        description: "A reporter that is expected but has not reported yet should be waited for, so its first sample is not dropped.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, otherTargetB];
+
+            let recordCounts = [];
+            await expectNoAssertionFailures(() => {
+                timeline.setReportingTarget(otherTargetB);
+                recordCounts.push(addSample(timeline, leaders, targetA, cpuSample(10, [mainThread(40)])).length);
+                recordCounts.push(addSample(timeline, leaders, targetA, cpuSample(10.5, [mainThread(40)])).length);
+                addSample(timeline, leaders, otherTargetB, cpuSample(10.7, [mainThread(20)]));
+                addSample(timeline, leaders, targetA, cpuSample(11, [mainThread(40)]));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCounts, [0, 0], "A's samples should wait for the expected reporter of B.");
+            let expectedRecords = [
+                {timestamp: 10, usage: 40, main: 40, worker: 0},
+                {timestamp: 10.5, usage: 40 + 20 * 0.6, main: 40 + 20 * 0.6, worker: 0},
+                {timestamp: 11, usage: 40 + 20 * 0.4, main: 40 + 20 * 0.4, worker: 0},
+            ];
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.ExpectedReporterNeverReports",
+        description: "A reporter that is expected but never reports should hold back records for at most two samples, then not at all.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, otherTargetB];
+
+            let recordCounts = [];
+            await expectNoAssertionFailures(() => {
+                timeline.setReportingTarget(otherTargetB);
+                for (let timestamp of [10, 10.5, 11, 11.5, 12, 12.5])
+                    recordCounts.push(addSample(timeline, leaders, targetA, cpuSample(timestamp, [mainThread(40)])).length);
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCounts, [0, 0, 0, 4, 1, 1], "Records should wait at most two samples for the silent reporter, then run without lag.");
+            InspectorTest.expectShallowEqual(timeline.records.map((record) => round(record.usage)), [40, 40, 40, 40, 40, 40], "Every record should have A's usage alone.");
+            expectContiguous(timeline);
         }
     });
 
