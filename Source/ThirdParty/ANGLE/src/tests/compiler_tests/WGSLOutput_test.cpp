@@ -1305,6 +1305,39 @@ fn ANGLE_refract_2(x : f32, y : f32, z : f32) -> f32 {
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that matrixCompMult() is a function of the prelude that multiplies the columns of the
+// matrices.
+TEST_F(WGSLOutputTest, MatrixCompMult)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform mat2 m2;
+        uniform mat3x4 m34;
+
+        out vec4 color;
+
+        void main()
+        {
+            mat2 a = matrixCompMult(m2, m2);
+            mat3x4 b = matrixCompMult(m34, m34);
+            color = vec4(a[0], b[0].xy);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_matrixCompMult_0(x : mat2x2<f32>, y : mat2x2<f32>) -> mat2x2<f32> {
+  return mat2x2<f32>(x[0] * y[0], x[1] * y[1]);
+}
+fn ANGLE_matrixCompMult_1(x : mat3x4<f32>, y : mat3x4<f32>) -> mat3x4<f32> {
+  return mat3x4<f32>(x[0] * y[0], x[1] * y[1], x[2] * y[2]);
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("var _ub : mat3x4<f32> = (ANGLE_matrixCompMult_1("))
+        << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =

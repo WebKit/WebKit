@@ -30268,6 +30268,37 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test that matrixCompMult() multiplies the components of square matrices.
+TEST_P(GLSLBuiltInTest, MatrixCompMult)
+{
+    testStatements(R"(
+    mat2 a2 = mat2(1, 2, 3, 4) * one;
+    ok = ok && matrixCompMult(a2, a2) == mat2(1, 4, 9, 16);
+    mat3 a3 = mat3(1, 2, 3, 4, 5, 6, 7, 8, 9) * one;
+    ok = ok && matrixCompMult(a3, a3) == mat3(1, 4, 9, 16, 25, 36, 49, 64, 81);
+    mat4 a4 = mat4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16) * one;
+    ok = ok && matrixCompMult(a4, a4) == mat4(1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169,
+                                              196, 225, 256);)");
+}
+
+// Test that matrixCompMult() multiplies the components of non-square matrices.
+TEST_P(GLSLBuiltInTest_ES3, MatrixCompMultNonSquare)
+{
+    testESSL3Statements(R"(
+    mat2x3 a2_3 = mat2x3(1, 2, 3, 4, 5, 6) * one;
+    ok = ok && matrixCompMult(a2_3, a2_3) == mat2x3(1, 4, 9, 16, 25, 36);
+    mat3x2 a3_2 = mat3x2(1, 2, 3, 4, 5, 6) * one;
+    ok = ok && matrixCompMult(a3_2, a3_2) == mat3x2(1, 4, 9, 16, 25, 36);
+    mat2x4 a2_4 = mat2x4(1, 2, 3, 4, 5, 6, 7, 8) * one;
+    ok = ok && matrixCompMult(a2_4, a2_4) == mat2x4(1, 4, 9, 16, 25, 36, 49, 64);
+    mat4x2 a4_2 = mat4x2(1, 2, 3, 4, 5, 6, 7, 8) * one;
+    ok = ok && matrixCompMult(a4_2, a4_2) == mat4x2(1, 4, 9, 16, 25, 36, 49, 64);
+    mat3x4 a3_4 = mat3x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) * one;
+    ok = ok && matrixCompMult(a3_4, a3_4) == mat3x4(1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144);
+    mat4x3 a4_3 = mat4x3(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) * one;
+    ok = ok && matrixCompMult(a4_3, a4_3) == mat4x3(1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144);)");
+}
+
 
 // Test that == and != of vectors compare the whole vectors: the vectors differ if any of their
 // components do.

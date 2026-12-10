@@ -787,8 +787,9 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
                        : OperatorInfo{
                              mPrelude->builtInFunction(op, resultType, {argType0, argType1})
                                  .data()};
+        // WGSL has no component-wise product of matrices (GLSL ES 3.00 section 8.6).
         case TOperator::EOpMatrixCompMult:
-            return {"TODO_Operator"};
+            return {mPrelude->builtInFunction(op, resultType, {argType0, argType1}).data()};
         case TOperator::EOpOuterProduct:
             return {"TODO_Operator"};
         case TOperator::EOpSign:

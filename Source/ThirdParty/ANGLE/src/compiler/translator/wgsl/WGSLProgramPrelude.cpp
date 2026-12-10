@@ -68,6 +68,8 @@ const char *GetBuiltInFunctionName(TOperator op)
     {
         case EOpMod:
             return "mod";
+        case EOpMatrixCompMult:
+            return "matrixCompMult";
         case EOpFaceforward:
             return "faceForward";
         case EOpReflect:
@@ -114,6 +116,20 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
             sink << "    return 0.0;\n";
             sink << "  }\n";
             sink << "  return z * x - (z * y * x + sqrt(k)) * y;\n";
+            break;
+        // matrixCompMult(x, y) multiplies the components of x and y (GLSL ES 3.00 section 8.6),
+        // which is the product of each of their columns.
+        case EOpMatrixCompMult:
+            ASSERT(returnType.isMatrix());
+            sink << "  return ";
+            WriteWgslType(sink, returnType, {});
+            sink << "(";
+            for (uint8_t i = 0; i < returnType.getCols(); i++)
+            {
+                sink << (i == 0 ? "" : ", ") << "x[" << static_cast<int>(i) << "] * y["
+                     << static_cast<int>(i) << "]";
+            }
+            sink << ");\n";
             break;
         default:
             UNREACHABLE();
