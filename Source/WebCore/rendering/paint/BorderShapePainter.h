@@ -157,6 +157,9 @@ public:
     Path pathForStrokeCenterline(float deviceScaleFactor) const;
 
     Path pathForOuterShape(float deviceScaleFactor) const;
+    // The bounds of the outer shape, expanded outwards by `distance` with the same miter joins as offsetting it. Only for a border-shape.
+    // This is cheaper than the bounds of pathForOuterShape() expanded, because it doesn't need path boolean operations.
+    FloatRect outerShapeBoundsExpandedBy(float distance, float deviceScaleFactor) const;
     // The outer shape, expanded by `bleed`. This is used when the outer edge is going to be clipped to the outer shape, so that antialiasing
     // of the clip is the only thing that produces a partially covered edge.
     Path pathForOuterShapeExpandedForBleed(float bleed, float deviceScaleFactor) const;

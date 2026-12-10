@@ -4454,8 +4454,9 @@ void RenderBox::addVisualEffectOverflow()
     bool hasBorderImageOutsets = style().hasBorderImageOutsets();
     bool hasOutline = style().hasOutlineInVisualOverflow();
     bool hasInflatingFilters = hasFilter() && !computeFilterOutsets().isZero();
+    bool hasBorderShape = style().hasBorderShape();
 
-    if (!hasBoxShadow && !hasBorderImageOutsets && !hasOutline && !hasInflatingFilters)
+    if (!hasBoxShadow && !hasBorderImageOutsets && !hasOutline && !hasInflatingFilters && !hasBorderShape)
         return;
 
     addVisualOverflow(applyVisualEffectOverflow(borderBoxRect()));
@@ -4487,8 +4488,50 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
     LayoutUnit overflowMinY = borderBox.y();
     LayoutUnit overflowMaxY = borderBox.maxY();
     
+    bool hasBorderShape = style().hasBorderShape();
+
+    // A border-shape can extend beyond the border box, and its outer shadows and outline follow the shape, so compute those from the shape.
+    if (hasBorderShape) {
+        auto deviceScaleFactor = document().pixelSnappingScaleFactor();
+        auto zoom = style().usedZoomForLength();
+        auto shape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), borderBox);
+
+        auto addBounds = [&](FloatRect bounds) {
+            // The shape is resolved in physical coordinates, but overflow is block-start relative.
+            switch (writingMode().blockDirection()) {
+            case FlowDirection::TopToBottom:
+            case FlowDirection::LeftToRight:
+                break;
+            case FlowDirection::BottomToTop:
+                bounds.setY(borderBox.y() + borderBox.maxY() - bounds.maxY());
+                break;
+            case FlowDirection::RightToLeft:
+                bounds.setX(borderBox.x() + borderBox.maxX() - bounds.maxX());
+                break;
+            }
+            auto rect = enclosingLayoutRect(bounds);
+            overflowMinX = std::min(overflowMinX, rect.x());
+            overflowMaxX = std::max(overflowMaxX, rect.maxX());
+            overflowMinY = std::min(overflowMinY, rect.y());
+            overflowMaxY = std::max(overflowMaxY, rect.maxY());
+        };
+
+        addBounds(shape.outerShapeBoundsExpandedBy(0, deviceScaleFactor));
+
+        for (const auto& shadow : style().boxShadow()) {
+            if (Style::isInset(shadow))
+                continue;
+            auto bounds = shape.outerShapeBoundsExpandedBy(Style::paintingExtentAndSpread(shadow, zoom).toFloat(), deviceScaleFactor);
+            bounds.move(shadow.location.x().resolveZoom(zoom), shadow.location.y().resolveZoom(zoom));
+            addBounds(bounds);
+        }
+
+        if (style().hasOutlineInVisualOverflow())
+            addBounds(shape.outerShapeBoundsExpandedBy(usedStyle().outlineSize(), deviceScaleFactor));
+    }
+
     // Compute box-shadow overflow first.
-    if (!style().boxShadow().isNone()) {
+    if (!style().boxShadow().isNone() && !hasBorderShape) {
         auto shadowOutsets = Style::shadowOutsetExtent(style().boxShadow(), style().usedZoomForLength());
         // Box-shadow extent's left and top are negative when extends to left and top, respectively, so negate to convert to outsets.
         shadowOutsets.left() = -shadowOutsets.left();
@@ -4512,7 +4555,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
         overflowMaxY = std::max(overflowMaxY, borderBox.maxY() + borderOutsets.bottom());
     }
 
-    if (style().hasOutlineInVisualOverflow()) {
+    if (style().hasOutlineInVisualOverflow() && !hasBorderShape) {
         auto outlineSize = LayoutUnit { usedStyle().outlineSize() };
         overflowMinX = std::min(overflowMinX, borderBox.x() - outlineSize);
         overflowMaxX = std::max(overflowMaxX, borderBox.maxX() + outlineSize);

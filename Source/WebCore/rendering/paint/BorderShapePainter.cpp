@@ -828,6 +828,45 @@ Path BorderShapePainter::pathForOuterShape(float deviceScaleFactor) const
     return pathForOuterRoundedRect(outerSnapped);
 }
 
+FloatRect BorderShapePainter::outerShapeBoundsExpandedBy(float distance, float deviceScaleFactor) const
+{
+    ASSERT(requiresPathBasedRendering());
+
+    // The outer edge of a single shape is the outer edge of the stroke, so expanding it by `distance` is the same as stroking with
+    // `distance` added to half the stroke width. With two shapes, the outer edge is the first path.
+    float expansion = std::max(distance, 0.f);
+    Path path;
+    if (hasSingleBorderShape()) {
+        path = pathForStrokeCenterline(deviceScaleFactor);
+        expansion += borderShapeReference().borderWidths[m_relevantSideForBorderShape].toFloat() / 2;
+    } else
+        path = pathForBorderShape(protect(*m_outerPathOperation), false, deviceScaleFactor);
+
+    // Antialiasing of sharp miter tips can touch pixels just outside the geometric bounds, so pad the result by a device pixel.
+    float antialiasingPadding = 1 / deviceScaleFactor;
+
+    auto bounds = path.fastBoundingRect();
+    if (expansion <= 0) {
+        bounds.inflate(antialiasingPadding);
+        return bounds;
+    }
+
+    auto outline = path.strokeOutline([&](GraphicsContext& context) {
+        context.setStrokeThickness(2 * expansion);
+        context.setLineJoin(LineJoin::Miter);
+        context.setMiterLimit(miterLimitForPath(path));
+    });
+    if (!outline) {
+        // FIXME: On platforms which can't stroke paths to outlines, this doesn't account for miters.
+        bounds.inflate(expansion + antialiasingPadding);
+        return bounds;
+    }
+
+    bounds.unite(outline->fastBoundingRect());
+    bounds.inflate(antialiasingPadding);
+    return bounds;
+}
+
 Path BorderShapePainter::pathForOuterShapeExpandedForBleed(float bleed, float deviceScaleFactor) const
 {
     auto outerPath = pathForOuterShape(deviceScaleFactor);

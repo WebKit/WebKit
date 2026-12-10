@@ -6124,7 +6124,6 @@ webkit.org/b/310409 imported/w3c/web-platform-tests/css/css-scroll-anchoring/ign
 
 fast/repaint/absolute-position-changed.html [ Pass ImageOnlyFailure ]
 
-webkit.org/b/332330 fast/repaint/border-shape-change-repaint.html [ ImageOnlyFailure ]
 
 webkit.org/b/307272 fast/events/no-scroll-on-input-text-selection.html [ Failure ]
 webkit.org/b/307519 imported/w3c/web-platform-tests/css/css-anchor-position/position-area-scrolling-004.tentative.html [ ImageOnlyFailure ]
