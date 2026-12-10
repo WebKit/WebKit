@@ -28,6 +28,7 @@
 
 #include "Document.h"
 #include "DocumentTimeline.h"
+#include "NodeDocument.h"
 #include "ScrollTimeline.h"
 #include "StyleOriginatedTimelinesController.h"
 #include "StyleSingleAnimationRange.h"
