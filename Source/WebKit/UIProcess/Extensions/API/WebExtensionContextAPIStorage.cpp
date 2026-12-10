@@ -162,6 +162,12 @@ void WebExtensionContext::storageRemove(WebPageProxyIdentifier webPageProxyIdent
 {
     auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".remove()"_s);
 
+    // An empty key list would otherwise read as "all keys" when fetching the old values.
+    if (keys.isEmpty()) {
+        completionHandler({ });
+        return;
+    }
+
     Ref storage = storageForType(dataType);
     storage->getValuesForKeys(keys, [this, protectedThis = Ref { *this }, callingAPIName, keys, dataType, completionHandler = WTF::move(completionHandler)](HashMap<String, String> oldValuesAndKeys, const String& errorMessage) mutable {
         if (!errorMessage.isEmpty()) {

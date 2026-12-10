@@ -693,6 +693,75 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func removeEmptyArrayRemovesNothing() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+                  await area.set({ 'keep': 42, 'alsoKeep': 'value' })
+
+                  await area.remove([])
+
+                  const result = await area.get()
+                  browser.test.assertDeepEq(result, { 'keep': 42, 'alsoKeep': 'value' }, `remove([]) should not remove anything from ${areaName}`)
+
+                  await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func removeEmptyArrayDoesNotFireOnChanged() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+
+                  let areaEvents = []
+                  let globalEvents = []
+                  const areaListener = changes => areaEvents.push(changes)
+                  const globalListener = (changes, changedAreaName) => {
+                    if (changedAreaName === areaName)
+                      globalEvents.push({ changes, changedAreaName })
+                  }
+                  area.onChanged.addListener(areaListener)
+                  browser.storage.onChanged.addListener(globalListener)
+
+                  const waitForChange = async key => {
+                    while (!areaEvents.some(changes => key in changes) || !globalEvents.some(event => key in event.changes))
+                      await new Promise(resolve => setTimeout(resolve, 10))
+                  }
+
+                  await area.set({ 'keep': 42 })
+                  await waitForChange('keep')
+                  areaEvents = []
+                  globalEvents = []
+
+                  await area.remove([])
+                  await area.remove([ 'missing' ])
+
+                  // Events are delivered in order, so the marker change arrives after any change caused by the removals.
+                  await area.set({ 'marker': 1 })
+                  await waitForChange('marker')
+
+                  browser.test.assertDeepEq(areaEvents, [ { 'marker': { 'newValue': 1 } } ], `${areaName}.onChanged should only report the marker`)
+                  browser.test.assertDeepEq(globalEvents, [ { 'changes': { 'marker': { 'newValue': 1 } }, 'changedAreaName': areaName } ], `storage.onChanged should only report the marker for ${areaName}`)
+
+                  area.onChanged.removeListener(areaListener)
+                  browser.storage.onChanged.removeListener(globalListener)
+
+                  await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func clear() async throws {
         try await loadAndRun(
             backgroundScript: """
