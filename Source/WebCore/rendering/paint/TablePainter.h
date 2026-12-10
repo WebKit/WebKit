@@ -64,7 +64,7 @@ private:
     // The collapsed borders are painted in one pass per border style, in precedence order.
     template<typename Function> static void paintCollapsedBorderPasses(const RenderTable&, const PaintInfo&, NOESCAPE const Function& paintPass);
     static void paintCollapsedBordersForRow(const RenderTable&, PaintInfo&, const RenderTableRow&, const LayoutPoint& paintOffset);
-    static void paintCollapsedBorders(const RenderTableCell&, PaintInfo&, const LayoutPoint& paintOffset, const CollapsedBorderValue& currentBorder);
+    static void paintCollapsedBorders(const RenderTableCell&, PaintInfo&, const LayoutPoint& origin, const CollapsedBorderValue& currentBorder);
 
     // If currentBorder is set, paints only the collapsed borders of that style.
     static void paintSection(const RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset, const CollapsedBorderValue* currentBorder);

@@ -124,10 +124,10 @@ bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestReq
                 --i;
                 CheckedPtr cell = current.cells[i];
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto rowPoint = section.blockStartRelativeToPhysicalForChild(row, adjustedLocation) + row->location();
-                auto cellPoint = row->blockStartRelativeToPhysicalForChild(*cell, rowPoint);
-                if (Paint::hitTest(*cell, request, result, locationInContainer, cellPoint, action)) {
-                    section.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellPoint));
+                auto cellBox = Display::boxFor(*cell);
+                auto origin = adjustedLocation + Display::boxFor(row)->offsetInParent() + cellBox->offsetInParent();
+                if (Paint::hitTest(*cellBox, request, result, locationInContainer, origin, action)) {
+                    section.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin) + toLayoutSize(cell->location()));
                     return true;
                 }
             }

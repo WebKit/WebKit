@@ -166,9 +166,7 @@ void TablePainter::paintCollapsedBordersForRow(const RenderTable& table, PaintIn
             CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
             if (!cell || cell->hasSelfPaintingLayer())
                 continue;
-            auto origin = paintOffset + child->offsetInParent();
-            // The painter adds the child's location.
-            paintCollapsedBorders(*cell, borderPaintInfo, origin - toLayoutSize(cell->location()), currentBorder);
+            paintCollapsedBorders(*cell, borderPaintInfo, paintOffset + child->offsetInParent(), currentBorder);
         }
     });
 }
@@ -220,9 +218,12 @@ void TablePainter::paintSection(const RenderTableSection& section, PaintInfo& pa
 void TablePainter::paintCell(const RenderTableSection& section, const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     CheckedRef row = downcast<RenderTableRow>(*cell.parent());
-    auto rowBackgroundPaintOffset = section.blockStartRelativeToPhysicalForChild(row, paintOffset);
-    auto rowPaintOffset = rowBackgroundPaintOffset + row->location();
-    auto cellPoint = row->blockStartRelativeToPhysicalForChild(cell, rowPaintOffset);
+    auto rowOrigin = paintOffset + Display::boxFor(row)->offsetInParent();
+    auto cellBox = Display::boxFor(cell);
+    auto cellOrigin = rowOrigin + cellBox->offsetInParent();
+    // The background painting adds the cell's and the row's locations.
+    auto cellPoint = cellOrigin - toLayoutSize(cell.location());
+    auto rowBackgroundPaintOffset = rowOrigin - toLayoutSize(row->location());
     PaintPhase paintPhase = paintInfo.phase;
 
     if (paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) {
@@ -249,7 +250,7 @@ void TablePainter::paintCell(const RenderTableSection& section, const RenderTabl
             paintBackgroundsBehindCell(cell, paintInfo, cellPoint, row, rowBackgroundPaintOffset);
     }
     if ((!cell.hasSelfPaintingLayer() && !row->hasSelfPaintingLayer()))
-        Paint::paint(cell, paintInfo, cellPoint);
+        Paint::paint(*cellBox, paintInfo, cellOrigin);
 }
 
 NODELETE static BoxSide physicalBorderForDirection(const WritingMode writingMode, CollapsedBorderSide side)
@@ -432,8 +433,8 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
         if (!row || row->hasSelfPaintingLayer())
             return;
 
-        auto rowPaintOffset = section.blockStartRelativeToPhysicalForChild(*row, paintOffset) + row->location();
-        auto rowBorderRect = FloatRect { LayoutRect(rowPaintOffset, row->borderBoxSize()) };
+        auto rowOrigin = paintOffset + Display::boxFor(*row)->offsetInParent();
+        auto rowBorderRect = FloatRect { LayoutRect(rowOrigin, row->borderBoxSize()) };
         protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(*row, rowBorderRect, paintInfo.paintBehavior);
     };
 #endif
@@ -494,9 +495,8 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
                 }
 
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto rowPaintOffset = section.blockStartRelativeToPhysicalForChild(row, paintOffset) + row->location();
-                auto cellPoint = row->blockStartRelativeToPhysicalForChild(*cell, rowPaintOffset);
-                paintCollapsedBorders(*cell, paintInfo, cellPoint, *currentBorder);
+                auto rowOrigin = paintOffset + Display::boxFor(row)->offsetInParent();
+                paintCollapsedBorders(*cell, paintInfo, rowOrigin + Display::boxFor(*cell)->offsetInParent(), *currentBorder);
             }
         }
     };
@@ -550,9 +550,8 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
             for (unsigned i = cells.size(); i > 0; --i) {
                 CheckedRef cell = *cells[i - 1];
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto rowPaintOffset = section.blockStartRelativeToPhysicalForChild(row, paintOffset) + row->location();
-                auto cellPoint = row->blockStartRelativeToPhysicalForChild(cell, rowPaintOffset);
-                paintCollapsedBorders(cell, paintInfo, cellPoint, *currentBorder);
+                auto rowOrigin = paintOffset + Display::boxFor(row)->offsetInParent();
+                paintCollapsedBorders(cell, paintInfo, rowOrigin + Display::boxFor(cell)->offsetInParent(), *currentBorder);
             }
         } else {
             for (unsigned i = 0; i < cells.size(); ++i) {
@@ -702,7 +701,7 @@ void TablePainter::paint(const RenderTableRow& row, PaintInfo& paintInfo, const 
         paintCollapsedBordersForRow(*table, paintInfo, row, adjustedPaintOffset);
 }
 
-void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& paintOffset, const CollapsedBorderValue& currentBorder)
+void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& origin, const CollapsedBorderValue& currentBorder)
 {
     ASSERT(paintInfo.phase == PaintPhase::CollapsedTableBorders);
 
@@ -710,7 +709,7 @@ void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo&
         return;
 
     LayoutRect localRepaintRect = paintInfo.rect;
-    LayoutRect paintRect = LayoutRect(paintOffset + cell.location(), cell.borderBoxSize());
+    LayoutRect paintRect = LayoutRect(origin, cell.borderBoxSize());
     if (paintRect.y() - protect(cell.table())->outerBorderTop() >= localRepaintRect.maxY())
         return;
 
