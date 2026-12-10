@@ -1,0 +1,17 @@
+WGSL hexadecimal float literals with f or h suffix must be exactly representable (https://bugs.webkit.org/show_bug.cgi?id=334512).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS inexact f32 hex float (25-bit significand): was rejected
+PASS inexact f32 hex float (>53-bit significand): was rejected
+PASS f32 hex float subnormal underflow: was rejected
+PASS f32 hex float inexact subnormal: was rejected
+PASS exact f32 hex float max normal: compiled
+PASS exact f32 hex float min subnormal: compiled
+PASS exact f32 hex float max subnormal: compiled
+PASS unsuffixed hex float with 25-bit significand: compiled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
