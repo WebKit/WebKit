@@ -32,7 +32,7 @@ messages -> RemoteAudioDestinationManager {
     CreateAudioDestination(WebKit::RemoteAudioDestinationIdentifier identifier, String inputDeviceId, uint32_t numberOfInputChannels, uint32_t numberOfOutputChannels, float sampleRate, float hardwareSampleRate, IPC::Semaphore renderSemaphore, WebCore::SharedMemory::Handle frameCount) -> (uint64_t audioUnitLatency)
     DeleteAudioDestination(WebKit::RemoteAudioDestinationIdentifier identifier)
 
-    StartAudioDestination(WebKit::RemoteAudioDestinationIdentifier identifier) -> (bool isPlaying, uint64_t audioUnitLatency)
+    StartAudioDestination(WebKit::RemoteAudioDestinationIdentifier identifier, uint64_t startFrame) -> (bool isPlaying, uint64_t audioUnitLatency)
     StopAudioDestination(WebKit::RemoteAudioDestinationIdentifier identifier) -> (bool isPlaying)
 #if PLATFORM(COCOA)
     AudioSamplesStorageChanged(WebKit::RemoteAudioDestinationIdentifier identifier, struct WebKit::ConsumerSharedCARingBufferHandle storageHandle)
