@@ -1,0 +1,3 @@
+
+PASS link in the document is not unblocked by a script-inserted target in a shadow root
+

@@ -104,7 +104,7 @@ private:
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ExpectIdTargetObserver);
 
 ExpectIdTargetObserver::ExpectIdTargetObserver(const AtomString& id, HTMLLinkElement& element)
-    : IdTargetObserver(protect(element.treeScope())->idTargetObserverRegistry(), id)
+    : IdTargetObserver(protect(element.document())->idTargetObserverRegistry(), id)
     , m_element(element)
 {
 }
@@ -461,7 +461,7 @@ void HTMLLinkElement::processInternalResourceLink(Element* element)
             return false;
         };
 
-        if (element->isConnected() && (elementMatchesLinkId(m_url.fragmentIdentifier()) || elementMatchesLinkId(PAL::decodeURLEscapeSequences(m_url.fragmentIdentifier()))))
+        if (element->isInDocumentTree() && (elementMatchesLinkId(m_url.fragmentIdentifier()) || elementMatchesLinkId(PAL::decodeURLEscapeSequences(m_url.fragmentIdentifier()))))
             indicatedElement = element;
     } else {
         indicatedElement = document->findAnchor(m_url.fragmentIdentifier());
@@ -546,8 +546,6 @@ void HTMLLinkElement::removingSteps(RemovalType removalType, ContainerNode& oldP
         m_styleScope = nullptr;
     }
 
-    // The observer is registered with the tree scope we are being removed from, so it must not
-    // outlive this removal: a shadow tree scope can be destroyed while this element is still alive.
     m_expectIdTargetObserver = nullptr;
 
     processInternalResourceLink();

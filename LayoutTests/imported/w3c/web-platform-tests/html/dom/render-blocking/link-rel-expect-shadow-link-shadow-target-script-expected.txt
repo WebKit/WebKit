@@ -1,0 +1,3 @@
+
+PASS link in a shadow root is not unblocked by a script-inserted target in its shadow root
+

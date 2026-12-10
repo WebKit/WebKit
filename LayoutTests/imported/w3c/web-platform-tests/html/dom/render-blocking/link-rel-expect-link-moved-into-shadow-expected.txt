@@ -1,0 +1,3 @@
+
+PASS link moved into a shadow root is unblocked by a script-inserted target in the document
+
