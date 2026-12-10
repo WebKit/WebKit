@@ -111,6 +111,19 @@ static bool hasFiniteCoordinates(const FloatRect& rect)
     return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height());
 }
 
+// An absolute tolerance because areEssentiallyEqual() is relative and so never treats a value near 0 as 0.
+static bool areNearlyEqual(FloatPoint a, FloatPoint b)
+{
+    constexpr float tolerance { 1.f / 1024 };
+    return std::abs(a.x() - b.x()) <= tolerance && std::abs(a.y() - b.y()) <= tolerance;
+}
+
+// Unlike AffineTransform::isIdentityOrTranslation(), allows the rounding error of transforms that the layer tree composes.
+static bool isOnlyTranslation(const AffineTransform& transform)
+{
+    return areNearlyEqual(FloatPoint(transform.a(), transform.b()), { 1, 0 }) && areNearlyEqual(FloatPoint(transform.c(), transform.d()), { 0, 1 });
+}
+
 class HeldTilePaints : public ThreadSafeRefCounted<HeldTilePaints, WTF::DestructionThread::Main> {
 public:
     static Ref<HeldTilePaints> create(RemoteLayerTreeFindOverlay& findOverlay) { return adoptRef(*new HeldTilePaints(findOverlay)); }
@@ -922,7 +935,7 @@ Vector<FindOverlayRootGeometry> RemoteLayerTreeFindOverlay::collectRootGeometry(
         if (!layer)
             continue;
 
-        // Round out and clip the holes of roots other than the main frame to draw the same pixels as the web process painter.
+        // Clip the holes of roots other than the main frame to draw the same pixels as the web process painter.
         FindOverlayRootGeometry root { .frameID = frame->frameID(), .generation = frame->findOverlayDataGeneration(), .isMainFrameRoot = layer == rootContentsLayer };
         if (!root.isMainFrameRoot) {
             root.clipRect = visibleRect;
@@ -961,11 +974,13 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayLayerTree
         if (!findOverlayData)
             continue;
 
-        auto addRect { [&root, &matchSearchRect, &matchRects](FloatRect mappedRect) {
+        // Snap the holes because the layers of a root other than the main frame, and so its text, are snapped to device pixels.
+        bool shouldSnapToDevicePixels { root.transformToContainer && isOnlyTranslation(*root.transformToContainer) };
+        auto addRect { [&root, &matchSearchRect, &matchRects, shouldSnapToDevicePixels, scale = inputs.paintRectGrid.scale](FloatRect mappedRect) {
             if (!hasFiniteCoordinates(mappedRect))
                 return;
             if (root.clipRect) {
-                mappedRect = enclosingIntRect(mappedRect);
+                mappedRect = shouldSnapToDevicePixels ? roundRectToDevicePixels(mappedRect, narrowPrecisionToFloat(scale)) : FloatRect { enclosingIntRect(mappedRect) };
                 mappedRect.intersect(*root.clipRect);
             }
             if (mappedRect.intersects(matchSearchRect))
