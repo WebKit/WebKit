@@ -8384,6 +8384,7 @@ imported/w3c/web-platform-tests/editing/other/insertparagraph-in-child-of-head.t
 
 imported/w3c/web-platform-tests/editing/other/exec-command-with-text-editor.tentative.html?type=password [ Pass Failure ]
 imported/w3c/web-platform-tests/editing/other/fire-selection-change-on-deleting-empty-element.html [ Failure ]
+imported/w3c/web-platform-tests/editing/plaintext-only/backspace-end-of-plaintext-only-pre.html [ ImageOnlyFailure ]
 
 webkit.org/b/288546 imported/w3c/web-platform-tests/fullscreen/api/element-ready-allowed.html [ Pass Failure ]
 
