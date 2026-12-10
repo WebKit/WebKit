@@ -2443,7 +2443,7 @@ void FrameLoader::reload(OptionSet<ReloadOption> options, bool isRequestFromClie
     loadWithDocumentLoader(loader.ptr(), frameLoadTypeForReloadOptions(options), { }, AllowNavigationToInvalidURL::Yes);
 }
 
-void FrameLoader::stopAllLoaders(ClearProvisionalItem clearProvisionalItem, StopLoadingPolicy stopLoadingPolicy)
+void FrameLoader::stopAllLoaders(ClearProvisionalItem clearProvisionalItem, StopLoadingPolicy stopLoadingPolicy, NotifyRemoteChildren notifyRemoteChildren)
 {
     if (m_frame->document() && m_frame->document()->backForwardCacheState() == Document::InBackForwardCache)
         return;
@@ -2473,7 +2473,9 @@ void FrameLoader::stopAllLoaders(ClearProvisionalItem clearProvisionalItem, Stop
 
     for (RefPtr child = frame->tree().firstChild(); child; child = child->tree().nextSibling()) {
         if (RefPtr localChild = dynamicDowncast<LocalFrame>(child.get()))
-            localChild->loader().stopAllLoaders(clearProvisionalItem);
+            localChild->loader().stopAllLoaders(clearProvisionalItem, StopLoadingPolicy::PreventDuringUnloadEvents, notifyRemoteChildren);
+        else if (RefPtr remoteChild = dynamicDowncast<RemoteFrame>(child); remoteChild && notifyRemoteChildren == NotifyRemoteChildren::Yes)
+            remoteChild->client().stopAllLoaders(clearProvisionalItem);
     }
 
     FRAMELOADER_RELEASE_LOG_FORWARDABLE(FrameLoaderStopAllLoaders, (uint64_t)m_provisionalDocumentLoader.get(), (uint64_t)m_documentLoader.get());
@@ -2529,7 +2531,7 @@ void FrameLoader::stopAllLoadersAndCheckCompleteness()
     m_checkingLoadCompleteForDetachment = false;
 }
 
-void FrameLoader::stopForUserCancel(DeferCheckLoadComplete deferCheckLoadComplete, AbortOngoingNavigation abortOngoingNavigation)
+void FrameLoader::stopForUserCancel(DeferCheckLoadComplete deferCheckLoadComplete, AbortOngoingNavigation abortOngoingNavigation, NotifyRemoteChildren notifyRemoteChildren)
 {
     if (m_inStopForBackForwardCache)
         return;
@@ -2538,7 +2540,7 @@ void FrameLoader::stopForUserCancel(DeferCheckLoadComplete deferCheckLoadComplet
 
     {
         SetForScope doNotAbortNavigationAPI { m_doNotAbortNavigationAPI, m_doNotAbortNavigationAPI || abortOngoingNavigation == AbortOngoingNavigation::No };
-        stopAllLoaders();
+        stopAllLoaders(ClearProvisionalItem::Yes, StopLoadingPolicy::PreventDuringUnloadEvents, notifyRemoteChildren);
     }
 
     if (abortOngoingNavigation == AbortOngoingNavigation::Yes && frame->document()->settings().navigationAPIEnabled()) {

@@ -1630,6 +1630,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebCore::CDMInstanceHDCPStatus': ['<WebCore/CDMInstanceSession.h>'],
         'WebCore::CDMPrivateLocalStorageAccess': ['<WebCore/CDMPrivate.h>'],
         'WebCore::COEPDisposition': ['<WebCore/CrossOriginEmbedderPolicy.h>'],
+        'WebCore::ClearProvisionalItem': ['<WebCore/FrameLoaderTypes.h>'],
         'WebCore::ColorSchemePreference': ['<WebCore/DocumentLoader.h>'],
         'WebCore::CompositeMode': ['<WebCore/GraphicsTypes.h>'],
         'WebCore::CompositeOperator': ['<WebCore/GraphicsTypes.h>'],

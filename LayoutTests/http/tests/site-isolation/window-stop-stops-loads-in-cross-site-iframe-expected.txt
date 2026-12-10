@@ -1,0 +1,10 @@
+window.stop() in the parent frame should stop pending loads in a cross-site child frame.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS event.data.status is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

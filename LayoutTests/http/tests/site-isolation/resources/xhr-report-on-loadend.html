@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<script>
+let xhr = new XMLHttpRequest();
+xhr.onloadend = () => parent.postMessage({ type: "loadend", status: xhr.status }, "*");
+// delayed-response.py holds the response for several seconds, so the request stays pending until something stops it.
+xhr.open("GET", "delayed-response.py?rand=" + Math.random());
+xhr.send();
+// Tell the parent once the request has been sent.
+setTimeout(() => parent.postMessage({ type: "started" }, "*"), 100);
+</script>

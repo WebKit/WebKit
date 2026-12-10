@@ -590,6 +590,14 @@ bool WebFrame::cancelProvisionalLoadDueToProcessSwap(WebCore::NavigationIdentifi
     return true;
 }
 
+void WebFrame::stopAllLoadersFromParentFrame(WebCore::ClearProvisionalItem clearProvisionalItem)
+{
+    if (clearProvisionalItem == WebCore::ClearProvisionalItem::Yes)
+        destroyProvisionalFrame();
+    if (RefPtr localFrame = coreLocalFrame())
+        localFrame->loader().stopAllLoaders(clearProvisionalItem);
+}
+
 void WebFrame::updateSandboxFlags(SandboxFlags sandboxFlags)
 {
     if (RefPtr localFrame = coreLocalFrame())

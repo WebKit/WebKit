@@ -1305,6 +1305,16 @@ void WebFrameProxy::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentif
     send(Messages::WebFrame::ScrollRectToVisibleContinuingFromFrame(childFrameID, rectInChildFrameView, options));
 }
 
+void WebFrameProxy::stopAllLoadersFromParentFrame(IPC::Connection& connection, WebCore::ClearProvisionalItem clearProvisionalItem)
+{
+    RefPtr parentFrame = this->parentFrame();
+    if (!parentFrame || !parentFrame->process().hasConnection(connection))
+        return;
+    send(Messages::WebFrame::StopAllLoadersFromParentFrame(clearProvisionalItem));
+    if (clearProvisionalItem == WebCore::ClearProvisionalItem::Yes)
+        takeProvisionalFrame();
+}
+
 std::optional<SharedPreferencesForWebProcess> WebFrameProxy::sharedPreferencesForWebProcess() const
 {
     return process().sharedPreferencesForWebProcess();

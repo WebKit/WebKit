@@ -342,4 +342,9 @@ void WebRemoteFrameClient::dispatchCrossOriginBeforeUnloadCheck(const WebCore::S
         page->send(Messages::WebPageProxy::DispatchCrossOriginBeforeUnloadCheckForFrame(m_frame->frameID(), navigatingFrameOrigin));
 }
 
+void WebRemoteFrameClient::stopAllLoaders(WebCore::ClearProvisionalItem clearProvisionalItem)
+{
+    m_frame->send(Messages::WebFrameProxy::StopAllLoadersFromParentFrame(clearProvisionalItem));
+}
+
 }

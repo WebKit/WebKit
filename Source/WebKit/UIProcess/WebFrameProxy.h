@@ -88,6 +88,7 @@ struct NavigationIdentifierType;
 struct NodeIdentifierType;
 struct ScrollRectToVisibleOptions;
 
+enum class ClearProvisionalItem : bool;
 enum class FocusDirection : uint8_t;
 enum class FoundElementInRemoteFrame : bool;
 enum class MouseEventPolicy : uint8_t;
@@ -327,6 +328,7 @@ public:
     void findFocusableElementDescendingIntoRemoteFrame(WebCore::FocusDirection, const WebCore::FocusEventData&, WebCore::ShouldFocusElement, CompletionHandler<void(WebCore::FoundElementInRemoteFrame)>&&);
     void findFocusableElementContinuingFromFrame(WebCore::FocusDirection, WebCore::FrameIdentifier, const WebCore::FocusEventData&, WebCore::ShouldFocusElement);
     void scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier, const WebCore::IntRect&, const WebCore::ScrollRectToVisibleOptions&);
+    void stopAllLoadersFromParentFrame(IPC::Connection&, WebCore::ClearProvisionalItem);
 
     std::optional<WebCore::DocumentSecurityPolicy> documentSecurityPolicy() const { return m_documentSecurityPolicy; }
 

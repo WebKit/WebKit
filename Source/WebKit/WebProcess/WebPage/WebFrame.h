@@ -87,6 +87,7 @@ struct Request;
 struct Result;
 }
 
+enum class ClearProvisionalItem : bool;
 enum class FocusDirection : uint8_t;
 enum class FoundElementInRemoteFrame : bool;
 enum class ShouldFocusElement : bool;
@@ -152,6 +153,7 @@ public:
     void destroyProvisionalFrame();
     void stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier);
     bool cancelProvisionalLoadDueToProcessSwap(WebCore::NavigationIdentifier);
+    void stopAllLoadersFromParentFrame(WebCore::ClearProvisionalItem);
     void updateSandboxFlags(WebCore::SandboxFlags);
     void didAddHistoryItemToBackForwardItem(WebCore::BackForwardFrameItemIdentifier, WebCore::BackForwardItemIdentifier);
     DidCacheOutgoingDocument loadDidCommitInAnotherProcess(WebCore::ProcessIdentifier hostingProcessID, std::optional<WebCore::LayerHostingContextIdentifier>, std::optional<BackForwardItemIdentifiers>&& cacheIdentifiers);

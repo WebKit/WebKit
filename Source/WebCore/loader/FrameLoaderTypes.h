@@ -126,6 +126,8 @@ enum class InitiatedByMainFrame : uint8_t {
 
 enum class ClearProvisionalItem : bool { No, Yes };
 
+enum class NotifyRemoteChildren : bool { No, Yes };
+
 enum class StopLoadingPolicy {
     PreventDuringUnloadEvents,
     AlwaysStopLoading

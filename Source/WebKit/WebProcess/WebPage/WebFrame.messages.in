@@ -29,6 +29,7 @@ messages -> WebFrame {
     CreateProvisionalFrame(struct WebKit::ProvisionalFrameCreationParameters creationParameters)
     DestroyProvisionalFrame();
     StopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigationID)
+    StopAllLoadersFromParentFrame(enum:bool WebCore::ClearProvisionalItem clearProvisionalItem)
     UpdateSandboxFlags(WebCore::SandboxFlags sandboxFlags)
     DidAddHistoryItemToBackForwardItem(WebCore::BackForwardFrameItemIdentifier frameItemID, WebCore::BackForwardItemIdentifier itemID)
     FindFocusableElementDescendingIntoRemoteFrame(enum:uint8_t WebCore::FocusDirection direction, struct WebCore::FocusEventData focusEventData, enum:bool WebCore::ShouldFocusElement shouldFocusElement) -> (enum:bool WebCore::FoundElementInRemoteFrame foundElement)

@@ -41,6 +41,7 @@ class PrivateClickMeasurement;
 class ResourceTiming;
 class SecurityOriginData;
 
+enum class ClearProvisionalItem : bool;
 enum class FocusDirection : uint8_t;
 enum class FoundElementInRemoteFrame : bool;
 enum class RenderAsTextFlag : uint16_t;
@@ -79,6 +80,7 @@ public:
     virtual void findFocusableElementContinuingFromFrame(FocusDirection, WebCore::FrameIdentifier, const FocusEventData&, ShouldFocusElement) = 0;
     virtual void scrollRectToVisibleContinuingFromFrame(FrameIdentifier childFrameID, const IntRect& rectInChildFrameView, const ScrollRectToVisibleOptions&) = 0;
     virtual void dispatchCrossOriginBeforeUnloadCheck(const SecurityOriginData& navigatingFrameOrigin) = 0;
+    virtual void stopAllLoaders(ClearProvisionalItem) = 0;
 
     virtual bool isWebRemoteFrameClient() const { return false; }
     virtual ~RemoteFrameClient() { }
