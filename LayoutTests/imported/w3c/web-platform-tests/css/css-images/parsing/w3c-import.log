@@ -10,13 +10,12 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/conic-gradient-calc-angle-percentage-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/conic-gradient-calc-angle-percentage-valid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/gradient-color-mix-variadic-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/gradient-interpolation-method-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/gradient-interpolation-method-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/parsing/gradient-interpolation-method-valid.html

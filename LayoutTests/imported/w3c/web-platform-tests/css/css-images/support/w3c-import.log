@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/1x1-green.gif
@@ -31,8 +29,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/c-red.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/cat.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/checkerboard.png
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8-intersection-reporter.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8-noSize.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8-parDefault.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8-will-change.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-16x8.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-8x16-noSize.svg
@@ -41,16 +41,20 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/colors-8x16.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/exif-orientation-6-ru.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/external-images.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/frame-with-fitted-object.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/import-green.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/import-red.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/intrinsic-size.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/intrinsic-size.png
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/linear-gradient-viewport-units-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/linear-gradient-viewport-units-ref-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/object-fit-stale-image.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/object-fit-stale-image.py
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/pattern-grg-rgr-grg.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/pattern-grg-rrg-rgg.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/pattern-rgr-grg-rgr.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/pattern-tr.png
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/red-with-green-center-3000x100.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/ruler-h-50%.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/ruler-h-50px.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/ruler-v-100px.png
@@ -60,6 +64,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/square-purple.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/square-teal.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/square-white.png
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/svg-width-100-height-0-viewBox-2-1-green.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/swatch-blue.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/swatch-green.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/support/swatch-lime.png
