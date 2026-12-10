@@ -1,0 +1,3 @@
+
+PASS RTCRtpSynchronizationSource's timestamp is coarsened to the resolution of performance.now()
+

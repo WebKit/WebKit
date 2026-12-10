@@ -69,8 +69,8 @@ public:
     void stop();
 
     RTCRtpParameters getParameters() { return m_backend->getParameters(); }
-    Vector<RTCRtpContributingSource> getContributingSources() const { return m_backend->getContributingSources(); }
-    Vector<RTCRtpSynchronizationSource> getSynchronizationSources() const { return m_backend->getSynchronizationSources(); }
+    Vector<RTCRtpContributingSource> getContributingSources(ScriptExecutionContext&) const;
+    Vector<RTCRtpSynchronizationSource> getSynchronizationSources(ScriptExecutionContext&) const;
 
     MediaStreamTrack& track() LIFETIME_BOUND { return m_track.get(); }
 

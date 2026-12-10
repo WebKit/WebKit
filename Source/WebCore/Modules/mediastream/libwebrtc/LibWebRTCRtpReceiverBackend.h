@@ -59,8 +59,8 @@ private:
     bool isLibWebRTCRtpReceiverBackend() const final { return true; }
 
     RTCRtpParameters getParameters() final;
-    Vector<RTCRtpContributingSource> getContributingSources() const final;
-    Vector<RTCRtpSynchronizationSource> getSynchronizationSources() const final;
+    Vector<RTCRtpContributingSource> getContributingSources(Seconds timeResolution) const final;
+    Vector<RTCRtpSynchronizationSource> getSynchronizationSources(Seconds timeResolution) const final;
     Ref<RTCRtpTransformBackend> rtcRtpTransformBackend() final;
     std::unique_ptr<RTCDtlsTransportBackend> dtlsTransportBackend() final;
     void setJitterBufferTarget(std::optional<double>) final;

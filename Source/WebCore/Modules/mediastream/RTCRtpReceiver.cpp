@@ -36,6 +36,7 @@
 #include "JSDOMPromiseDeferred.h"
 #include "Logging.h"
 #include "PeerConnectionBackend.h"
+#include "Performance.h"
 #include "RTCEncodedStreamProducer.h"
 #include "RTCRtpCapabilities.h"
 #include "ScriptWrappableInlines.h"
@@ -79,6 +80,16 @@ void RTCRtpReceiver::stop()
         m_transform->detachFromReceiver(*this);
 
     m_track->stopTrack(MediaStreamTrack::StopMode::PostEvent);
+}
+
+Vector<RTCRtpContributingSource> RTCRtpReceiver::getContributingSources(ScriptExecutionContext& context) const
+{
+    return m_backend->getContributingSources(Performance::timeResolution(&context));
+}
+
+Vector<RTCRtpSynchronizationSource> RTCRtpReceiver::getSynchronizationSources(ScriptExecutionContext& context) const
+{
+    return m_backend->getSynchronizationSources(Performance::timeResolution(&context));
 }
 
 void RTCRtpReceiver::getStats(Ref<DeferredPromise>&& promise)

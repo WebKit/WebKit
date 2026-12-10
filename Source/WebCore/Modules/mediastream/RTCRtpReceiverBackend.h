@@ -28,6 +28,7 @@
 
 #include "RTCRtpParameters.h"
 #include "RTCRtpSynchronizationSource.h"
+#include <wtf/Seconds.h>
 
 namespace WebCore {
 
@@ -38,8 +39,8 @@ class RTCRtpReceiverBackend {
 public:
     virtual ~RTCRtpReceiverBackend() = default;
     virtual RTCRtpParameters getParameters() { return { }; }
-    virtual Vector<RTCRtpContributingSource> getContributingSources() const { return { }; }
-    virtual Vector<RTCRtpSynchronizationSource> getSynchronizationSources() const { return { }; }
+    virtual Vector<RTCRtpContributingSource> getContributingSources(Seconds) const { return { }; }
+    virtual Vector<RTCRtpSynchronizationSource> getSynchronizationSources(Seconds) const { return { }; }
     virtual Ref<RTCRtpTransformBackend> rtcRtpTransformBackend() = 0;
     virtual std::unique_ptr<RTCDtlsTransportBackend> dtlsTransportBackend() = 0;
     virtual void setJitterBufferTarget(std::optional<double> /* valueInMillisecond */) { }

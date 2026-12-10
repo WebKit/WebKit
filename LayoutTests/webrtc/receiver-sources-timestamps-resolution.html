@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The timestamps of an RTCRtpReceiver's sources are coarsened</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script src="routines.js"></script>
+<script>
+promise_test(async (test) => {
+    if (window.testRunner)
+        testRunner.setUserMediaPermission(true);
+
+    const localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const receiver = await new Promise((resolve, reject) => {
+        createConnections((connection) => {
+            connection.addTrack(localStream.getAudioTracks()[0], localStream);
+        }, (connection) => {
+            connection.ontrack = (event) => resolve(event.receiver);
+        });
+        setTimeout(() => reject("Test timed out"), 5000);
+    });
+    test.add_cleanup(closeConnections);
+
+    let sources = [];
+    for (let i = 0; i < 200 && !sources.length; ++i) {
+        sources = receiver.getSynchronizationSources();
+        if (!sources.length)
+            await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert_greater_than(sources.length, 0, "Synchronization sources");
+    assert_equals(sources[0].timestamp, Math.round(sources[0].timestamp));
+}, "RTCRtpSynchronizationSource's timestamp is coarsened to the resolution of performance.now()");
+</script>
+</body>
+</html>

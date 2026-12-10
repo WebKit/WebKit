@@ -41,8 +41,8 @@ typedef double DOMHighResTimeStamp;
 
     [CallWith=CurrentScriptExecutionContext] static RTCRtpCapabilities? getCapabilities(DOMString kind);
     RTCRtpParameters getParameters();
-    sequence<RTCRtpContributingSource> getContributingSources();
-    sequence<RTCRtpSynchronizationSource> getSynchronizationSources();
+    [CallWith=RelevantScriptExecutionContext] sequence<RTCRtpContributingSource> getContributingSources();
+    [CallWith=RelevantScriptExecutionContext] sequence<RTCRtpSynchronizationSource> getSynchronizationSources();
     Promise<RTCStatsReport> getStats();
     attribute DOMHighResTimeStamp? jitterBufferTarget;
 
