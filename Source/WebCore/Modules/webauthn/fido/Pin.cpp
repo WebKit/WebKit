@@ -67,7 +67,7 @@ NODELETE static bool hasAtLeastFourCodepoints(const String& pin)
     return pin.length() >= 4;
 }
 
-static Vector<uint8_t> decryptForProtocol(PINUVAuthProtocol protocol, const CryptoKeyAES& key, const Vector<uint8_t>& ciphertext)
+Vector<uint8_t> decrypt(PINUVAuthProtocol protocol, const CryptoKeyAES& key, const Vector<uint8_t>& ciphertext)
 {
     if (protocol == PINUVAuthProtocol::kPinProtocol2) {
         // CTAP 2.1 spec 6.5.7: Protocol 2 decrypt
@@ -92,7 +92,7 @@ static Vector<uint8_t> decryptForProtocol(PINUVAuthProtocol protocol, const Cryp
         return { };
     return result.releaseReturnValue();
 }
-static Vector<uint8_t> authenticateForProtocol(PINUVAuthProtocol protocol, const CryptoKeyHMAC& key, const Vector<uint8_t>& message)
+Vector<uint8_t> authenticate(PINUVAuthProtocol protocol, const CryptoKeyHMAC& key, const Vector<uint8_t>& message)
 {
     auto result = CryptoAlgorithmHMAC::platformSign(key, message);
     ASSERT(!result.hasException());
@@ -241,7 +241,7 @@ std::optional<TokenResponse> TokenResponse::parse(PINUVAuthProtocol protocol, co
         return std::nullopt;
     const auto& encryptedToken = it->second.getByteString();
 
-    auto token = decryptForProtocol(protocol, sharedKey, encryptedToken);
+    auto token = decrypt(protocol, sharedKey, encryptedToken);
     if (token.isEmpty())
         return std::nullopt;
 
@@ -254,7 +254,7 @@ std::optional<TokenResponse> TokenResponse::parse(PINUVAuthProtocol protocol, co
 
 Vector<uint8_t> TokenResponse::pinAuth(PINUVAuthProtocol protocol, const Vector<uint8_t>& clientDataHash) const
 {
-    return authenticateForProtocol(protocol, m_token, clientDataHash);
+    return authenticate(protocol, m_token, clientDataHash);
 }
 
 const Vector<uint8_t>& TokenResponse::token() const
@@ -318,7 +318,7 @@ static Vector<uint8_t> deriveProtocolSharedSecret(PINUVAuthProtocol protocol, Ve
     return sharedSecret;
 }
 
-static Vector<uint8_t> encryptForProtocol(PINUVAuthProtocol protocol, const CryptoKeyAES& key, const Vector<uint8_t>& plaintext)
+Vector<uint8_t> encrypt(PINUVAuthProtocol protocol, const CryptoKeyAES& key, const Vector<uint8_t>& plaintext)
 {
     if (protocol == PINUVAuthProtocol::kPinProtocol2) {
         std::array<uint8_t, 16> iv { };
@@ -341,25 +341,13 @@ static Vector<uint8_t> encryptForProtocol(PINUVAuthProtocol protocol, const Cryp
     return result.releaseReturnValue();
 }
 
-struct SharedSecret {
-    CBORValue::MapValue platformKeyAgreementKey;
-    Ref<CryptoKeyAES> aesKey;
-    Ref<CryptoKeyHMAC> hmacKey;
-};
-
-// https://fidoalliance.org/specs/fido-v2.0-ps-20190130/fido-client-to-authenticator-protocol-v2.0-ps-20190130.html#gettingSharedSecret
-static std::optional<SharedSecret> encapsulate(PINUVAuthProtocol protocol, const CryptoKeyEC& peerKey)
+std::optional<SharedSecret> deriveSharedSecret(PINUVAuthProtocol protocol, const CryptoKeyEC& privateKey, const CryptoKeyEC& peerKey)
 {
-    auto keyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
-    if (keyPairResult.hasException())
-        return std::nullopt;
-    auto keyPair = keyPairResult.releaseReturnValue();
-
-    auto sharedKeyResult = CryptoAlgorithmECDH::platformDeriveBits(downcast<CryptoKeyEC>(*keyPair.privateKey), peerKey);
-    if (!sharedKeyResult)
+    auto ecdhResult = CryptoAlgorithmECDH::platformDeriveBits(privateKey, peerKey);
+    if (!ecdhResult)
         return std::nullopt;
 
-    auto sharedSecret = deriveProtocolSharedSecret(protocol, WTF::move(*sharedKeyResult));
+    auto sharedSecret = deriveProtocolSharedSecret(protocol, WTF::move(*ecdhResult));
     if (sharedSecret.isEmpty())
         return std::nullopt;
 
@@ -380,17 +368,37 @@ static std::optional<SharedSecret> encapsulate(PINUVAuthProtocol protocol, const
     if (!hmacKey)
         return std::nullopt;
 
+    return SharedSecret { aesKey.releaseNonNull(), hmacKey.releaseNonNull() };
+}
+
+struct Encapsulation {
+    CBORValue::MapValue platformKeyAgreementKey;
+    SharedSecret sharedSecret;
+};
+
+// https://fidoalliance.org/specs/fido-v2.0-ps-20190130/fido-client-to-authenticator-protocol-v2.0-ps-20190130.html#gettingSharedSecret
+static std::optional<Encapsulation> encapsulate(PINUVAuthProtocol protocol, const CryptoKeyEC& peerKey)
+{
+    auto keyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
+    if (keyPairResult.hasException())
+        return std::nullopt;
+    auto keyPair = keyPairResult.releaseReturnValue();
+
+    auto sharedSecret = deriveSharedSecret(protocol, downcast<CryptoKeyEC>(*keyPair.privateKey), peerKey);
+    if (!sharedSecret)
+        return std::nullopt;
+
     auto rawPublicKeyResult = downcast<CryptoKeyEC>(*keyPair.publicKey).exportRaw();
     if (rawPublicKeyResult.hasException())
         return std::nullopt;
 
-    return SharedSecret { encodeCOSEPublicKey(rawPublicKeyResult.returnValue()), aesKey.releaseNonNull(), hmacKey.releaseNonNull() };
+    return Encapsulation { encodeCOSEPublicKey(rawPublicKeyResult.returnValue()), WTF::move(*sharedSecret) };
 }
 
 std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, const UTF8CString& pin, const CryptoKeyEC& peerKey)
 {
-    auto sharedSecret = encapsulate(protocol, peerKey);
-    if (!sharedSecret)
+    auto encapsulation = encapsulate(protocol, peerKey);
+    if (!encapsulation)
         return std::nullopt;
 
     // The following calculates a SHA-256 digest of the PIN, and shrink to the left 16 bytes.
@@ -399,7 +407,7 @@ std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, 
     auto pinHash = crypto->computeHash();
     pinHash.shrink(16);
 
-    return TokenRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(pinHash), protocol);
+    return TokenRequest(WTF::move(encapsulation->sharedSecret.aesKey), WTF::move(encapsulation->platformKeyAgreementKey), WTF::move(pinHash), protocol);
 }
 
 TokenRequest::TokenRequest(Ref<WebCore::CryptoKeyAES>&& sharedKey, cbor::CBORValue::MapValue&& coseKey, Vector<uint8_t>&& pinHash, PINUVAuthProtocol protocol)
@@ -430,8 +438,8 @@ std::optional<SetPinRequest> SetPinRequest::tryCreate(PINUVAuthProtocol protocol
     if (!newPin)
         return std::nullopt;
 
-    auto sharedSecret = encapsulate(protocol, peerKey);
-    if (!sharedSecret)
+    auto encapsulation = encapsulate(protocol, peerKey);
+    if (!encapsulation)
         return std::nullopt;
 
     const size_t minPaddedPinLength = 64;
@@ -440,16 +448,16 @@ std::optional<SetPinRequest> SetPinRequest::tryCreate(PINUVAuthProtocol protocol
     for (int i = paddedPin.size(); i < 64; i++)
         paddedPin.append('\0');
 
-    auto newPinEnc = encryptForProtocol(protocol, sharedSecret->aesKey, paddedPin);
+    auto newPinEnc = encrypt(protocol, encapsulation->sharedSecret.aesKey, paddedPin);
 
-    auto pinUvAuthParam = authenticateForProtocol(protocol, sharedSecret->hmacKey, newPinEnc);
+    auto pinUvAuthParam = authenticate(protocol, encapsulation->sharedSecret.hmacKey, newPinEnc);
 
-    return SetPinRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(newPinEnc), WTF::move(pinUvAuthParam), protocol);
+    return SetPinRequest(WTF::move(encapsulation->sharedSecret.aesKey), WTF::move(encapsulation->platformKeyAgreementKey), WTF::move(newPinEnc), WTF::move(pinUvAuthParam), protocol);
 }
 
 Vector<uint8_t> encodeAsCBOR(const TokenRequest& request)
 {
-    auto encryptedPin = encryptForProtocol(request.m_protocol, request.sharedKey(), request.m_pinHash);
+    auto encryptedPin = encrypt(request.m_protocol, request.sharedKey(), request.m_pinHash);
 
     return encodePinCommand(Subcommand::kGetPinToken, request.m_protocol, [coseKey = WTF::move(request.m_coseKey), encryptedPin = WTF::move(encryptedPin)] (CBORValue::MapValue* map) mutable {
         map->emplace(static_cast<int64_t>(RequestKey::kKeyAgreement), WTF::move(coseKey));
@@ -483,19 +491,19 @@ std::optional<HmacSecretRequest> HmacSecretRequest::create(PINUVAuthProtocol pro
     if (salt2 && salt2->size() != 32)
         return std::nullopt;
 
-    auto sharedSecret = encapsulate(protocol, *peerKey);
-    if (!sharedSecret)
+    auto encapsulation = encapsulate(protocol, *peerKey);
+    if (!encapsulation)
         return std::nullopt;
 
     Vector<uint8_t> saltsBuffer = salt1;
     if (salt2)
         saltsBuffer.appendVector(*salt2);
 
-    auto saltEnc = encryptForProtocol(protocol, sharedSecret->aesKey, saltsBuffer);
+    auto saltEnc = encrypt(protocol, encapsulation->sharedSecret.aesKey, saltsBuffer);
 
-    auto saltAuth = authenticateForProtocol(protocol, sharedSecret->hmacKey, saltEnc);
+    auto saltAuth = authenticate(protocol, encapsulation->sharedSecret.hmacKey, saltEnc);
 
-    return HmacSecretRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(saltEnc), WTF::move(saltAuth), protocol);
+    return HmacSecretRequest(WTF::move(encapsulation->sharedSecret.aesKey), WTF::move(encapsulation->platformKeyAgreementKey), WTF::move(saltEnc), WTF::move(saltAuth), protocol);
 }
 
 // HmacSecretResponse implementation
@@ -506,7 +514,7 @@ HmacSecretResponse::HmacSecretResponse(Vector<uint8_t>&& decryptedOutput)
 
 std::optional<HmacSecretResponse> HmacSecretResponse::parse(PINUVAuthProtocol protocol, const CryptoKeyAES& sharedKey, const Vector<uint8_t>& encryptedOutput)
 {
-    auto output = decryptForProtocol(protocol, sharedKey, encryptedOutput);
+    auto output = decrypt(protocol, sharedKey, encryptedOutput);
     if (output.isEmpty())
         return std::nullopt;
 
