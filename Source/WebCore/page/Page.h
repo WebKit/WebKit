@@ -630,6 +630,8 @@ public:
 
     WEBCORE_EXPORT void dispatchBeforePrintEvent();
     WEBCORE_EXPORT void dispatchAfterPrintEvent();
+    bool isDispatchingBeforePrintEvent() const { return m_isDispatchingBeforePrintEvent; }
+    void addCanvasRecordingForPrinting(CanvasRenderingContext&);
 
     // Find all the ranges for the matching text.
     // Upon return, indexForSelection will be one of the following:
@@ -1835,6 +1837,8 @@ private:
     OptionSet<ThrottlingReason> m_throttlingReasonsOverridenForTesting;
 
     WeakHashSet<CanvasRenderingContext> m_gpuCanvasesRequestingPacing;
+    WeakHashSet<CanvasRenderingContext> m_canvasesRecordingForPrinting;
+    bool m_isDispatchingBeforePrintEvent { false };
 
     std::optional<FrameLoadType> m_navigationToLogWhenVisible;
 

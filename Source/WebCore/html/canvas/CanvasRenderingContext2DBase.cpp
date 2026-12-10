@@ -57,12 +57,15 @@
 #include "CanvasLayerContextSwitcher.h"
 #include "CanvasPattern.h"
 #include "CanvasPatternSizing.h"
+#include "CanvasPrintRecorder.h"
 #include "CanvasTextRendering.h"
 #include "ColorConversion.h"
 #include "ColorSerialization.h"
 #include "DOMMatrix.h"
 #include "DOMMatrix2DInit.h"
 #include "Document.h"
+#include "DocumentPage.h"
+#include "DocumentQuirks.h"
 #include "DrawableImage.h"
 #include "FloatQuad.h"
 #include "FontCascadeFonts.h"
@@ -287,6 +290,7 @@ CanvasRenderingContext2DBase::CanvasRenderingContext2DBase(CanvasBase& canvas, C
 
 CanvasRenderingContext2DBase::~CanvasRenderingContext2DBase()
 {
+    stopRecordingForPrinting();
     m_unrealizedSaveCount = 0;
     size_t restoreCount = m_stateStack.size() - 1;
     for (size_t i = 0; i < restoreCount; ++i)
@@ -351,6 +355,44 @@ void CanvasRenderingContext2DBase::flushDeferredOperations()
         buffer->flushDrawingContextAsync();
 }
 
+bool CanvasRenderingContext2DBase::drawRecordingForPrinting(GraphicsContext& context, const FloatRect& destination)
+{
+    return m_printRecorder && m_printRecorder->drawRecording(context, destination);
+}
+
+void CanvasRenderingContext2DBase::stopRecordingForPrinting()
+{
+    m_printRecorder = nullptr;
+}
+
+bool CanvasRenderingContext2DBase::shouldRecordForPrinting() const
+{
+    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    if (!canvas)
+        return false;
+    Ref document = canvas->document();
+    RefPtr page = document->page();
+    return page && (page->isDispatchingBeforePrintEvent() || document->printing()) && document->quirks().needsCanvasPrintDisplayListQuirk();
+}
+
+void CanvasRenderingContext2DBase::startRecordingForPrinting()
+{
+    stopRecordingForPrinting();
+
+    // Don't record when a clip or a layer kept the clear from covering the whole canvas.
+    for (auto& savedState : m_stateStack) {
+        if (savedState.hasClip || savedState.targetSwitcher)
+            return;
+    }
+
+    RefPtr page = protect(downcast<HTMLCanvasElement>(canvasBase()))->document().page();
+    RefPtr buffer = this->buffer();
+    if (!page || !buffer)
+        return;
+    m_printRecorder = CanvasPrintRecorder::create(*buffer);
+    page->addCanvasRecordingForPrinting(*this);
+}
+
 void CanvasRenderingContext2DBase::reset()
 {
     // CanvasRenderingContext2D.reset() behaves exactly like width/height self-assignment,
@@ -367,6 +409,8 @@ void CanvasRenderingContext2DBase::clearContentsFromLayer()
 
 void CanvasRenderingContext2DBase::didUpdateCanvasSizeProperties(bool sizeChanged)
 {
+    stopRecordingForPrinting();
+
     m_unrealizedSaveCount = 0;
     size_t restoreCount = m_stateStack.size() - 1;
     for (size_t i = 0; i < restoreCount; ++i)
@@ -395,6 +439,9 @@ void CanvasRenderingContext2DBase::didUpdateCanvasSizeProperties(bool sizeChange
         context.clearRect(FloatRect { { }, canvasBase().size() });
     }
     canvasBase().setOriginClean();
+
+    if (shouldRecordForPrinting()) [[unlikely]]
+        startRecordingForPrinting();
 }
 
 CanvasRenderingContext2DBase::State::State()
@@ -834,10 +881,14 @@ void CanvasRenderingContext2DBase::restore()
     if (!c)
         return;
     c->restore();
+    if (m_printRecorder) [[unlikely]]
+        m_printRecorder->didRestore();
 }
 
 void CanvasRenderingContext2DBase::beginLayer()
 {
+    // Keep CanvasLayerContextSwitcher from holding the recorder, which can be destroyed while the layer is open.
+    stopRecordingForPrinting();
     save();
     realizeSaves();
 
@@ -1574,6 +1625,7 @@ void CanvasRenderingContext2DBase::clipInternal(const Path& path, CanvasFillRule
 
     realizeSaves();
     c->clipPath(path, toWindRule(windingRule));
+    modifiableState().hasClip = true;
 }
 
 void CanvasRenderingContext2DBase::beginCompositeLayer()
@@ -1688,6 +1740,13 @@ void CanvasRenderingContext2DBase::clearRect(double x, double y, double width, d
     context->clearRect(rect);
     if (saved)
         context->restore();
+
+    if (rectContainsCanvas(rect)) {
+        if (shouldRecordForPrinting()) [[unlikely]]
+            startRecordingForPrinting();
+        else
+            stopRecordingForPrinting();
+    }
 }
 
 void CanvasRenderingContext2DBase::fillRect(double x, double y, double width, double height)
@@ -2641,9 +2700,11 @@ Path CanvasRenderingContext2DBase::transformAreaToDevice(const FloatRect& rect) 
 
 bool CanvasRenderingContext2DBase::rectContainsCanvas(const FloatRect& rect) const
 {
-    FloatQuad quad(rect);
-    FloatQuad canvasQuad(backingStoreBounds());
-    return state().transform.mapQuad(quad).containsQuad(canvasQuad);
+    auto& transform = state().transform;
+    // FloatQuad::containsQuad() can reject a quad equal to its own, so compare rects when possible.
+    if (transform.preservesAxisAlignment())
+        return transform.mapRect(rect).contains(backingStoreBounds());
+    return transform.mapQuad(FloatQuad(rect)).containsQuad(FloatQuad(backingStoreBounds()));
 }
 
 template<class T> IntRect CanvasRenderingContext2DBase::calculateCompositingBufferRect(const T& area, IntSize* croppedOffset)
@@ -3106,6 +3167,8 @@ GraphicsContext* CanvasRenderingContext2DBase::drawingContext() const
 {
     if (auto* paintContext = dynamicDowncast<PaintRenderingContext2D>(*this)) [[unlikely]]
         return paintContext->drawingContext();
+    if (m_printRecorder) [[unlikely]]
+        return m_printRecorder.get();
     if (SUPPRESS_UNCOUNTED_LOCAL auto* buffer = this->buffer())
         return &buffer->context();
     return nullptr;
@@ -3371,6 +3434,7 @@ void CanvasRenderingContext2DBase::putImageData(ImageData& data, int dx, int dy,
         pixelBuffer = data.byteArrayPixelBuffer();
 #endif
     willUpdateContents(FloatRect { destRect }, options);
+    stopRecordingForPrinting();
     buffer->putPixelBuffer(*pixelBuffer, sourceRect, destOffset);
 }
 

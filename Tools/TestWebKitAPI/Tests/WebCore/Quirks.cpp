@@ -1841,6 +1841,12 @@ TEST_F(QuirksTest, OnlyGoogleDocsOpensAboutURLsAsAboutBlank)
 }
 #endif // PLATFORM(IOS_FAMILY)
 
+TEST_F(QuirksTest, OnlyGoogleDocsPrintsCanvasesFromDisplayLists)
+{
+    EXPECT_TRUE(resolveQuirksForTopURL("https://docs.google.com/document/d/1/edit"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsCanvasPrintDisplayListQuirk));
+    EXPECT_FALSE(resolveQuirksForTopURL("https://www.google.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsCanvasPrintDisplayListQuirk));
+}
+
 TEST_F(QuirksTest, ClaudeSidebarSelectorMatchesTheAriaLabelExactly)
 {
     auto page = TestPageHarness::create();

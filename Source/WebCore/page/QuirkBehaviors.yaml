@@ -150,6 +150,10 @@ NeedsAmazonDesignMenuViewportUnitQuirk:
   available: iOSFamily
   implementation: custom
 
+# docs.google.com rdar://194298514
+# Prints a canvas from the drawing commands that redraw it during beforeprint, not from its bitmap.
+NeedsCanvasPrintDisplayListQuirk:
+
 NeedsClaudeSidebarViewportUnitQuirk:
   available: iOSFamily
   conditions: [ElementSelector]

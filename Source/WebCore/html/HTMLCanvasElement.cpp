@@ -845,7 +845,10 @@ void HTMLCanvasElement::paint(GraphicsContext& context, const LayoutRect& r)
     clearPendingEntireContentsUpdate();
 
     if (!context.paintingDisabled()) {
-        if (!usesContentsAsLayerContents() || protect(document())->printing() || m_isSnapshotting) {
+        bool isPrinting = protect(document())->printing();
+        // Keep the bitmap for pixelated and crisp-edges image rendering.
+        bool drewRecording = isPrinting && context.imageInterpolationQuality() != InterpolationQuality::DoNotInterpolate && renderingContext->drawRecordingForPrinting(context, snappedIntRect(r));
+        if (!drewRecording && (!usesContentsAsLayerContents() || isPrinting || m_isSnapshotting)) {
             if (renderingContext->compositingResultsNeedUpdating())
                 renderingContext->prepareForDisplay();
             if (renderingContext->isSurfaceBufferTransparentBlack(CanvasRenderingContext::SurfaceBuffer::DisplayBuffer)) {

@@ -1834,6 +1834,7 @@ html/canvas/CanvasLayerContextSwitcher.cpp
 html/canvas/CanvasPaintEvent.cpp
 html/canvas/CanvasPath.cpp
 html/canvas/CanvasPattern.cpp
+html/canvas/CanvasPrintRecorder.cpp
 html/canvas/CanvasRenderingContext.cpp
 html/canvas/CanvasRenderingContext2D.cpp @header:RenderStyleGetters @cost:8
 html/canvas/CanvasRenderingContext2DBase.cpp @header:RenderStyleGetters @cost:9

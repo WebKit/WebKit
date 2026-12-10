@@ -35,10 +35,12 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/Utilities.h"
 #import <WebKit/WKFrameInfoPrivate.h>
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUIDelegate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WKWebpagePreferences.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/BlockPtr.h>
@@ -424,6 +426,61 @@ TEST(Printing, PageMarginsReplacePrintInfoMargins)
             EXPECT_DOUBLE_EQ(positions[i].y - zeroMarginPositions[i].y, top) << styleSheet.UTF8String << " page " << i;
         }
     }
+}
+
+// Canvas text reaches the PDF only when the canvas is printed from its drawing commands.
+static NSString *printedCanvasText(NSString *redraw, NSString *trigger = @"addEventListener('beforeprint', redraw)", NSString *url = @"https://docs.google.com/document/d/1/edit")
+{
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"CanvasLayersEnabled"])
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr html = [NSString stringWithFormat:@"<body style='margin: 0'><canvas width='300' height='50'></canvas><script>"
+        "const context = document.querySelector('canvas').getContext('2d');"
+        "context.font = '20px sans-serif';"
+        "context.fillText('Bitmap', 10, 30);"
+        "function redraw() { %@; context.fillText('Recorded', 10, 30); }"
+        "%@;"
+        "</script></body>", redraw, trigger];
+    [webView synchronouslyLoadHTMLString:html.get() baseURL:[NSURL URLWithString:url]];
+
+    RetainPtr data = TestWebKitAPI::drawPagesToPDF(webView.get(), [webView mainFrame].info._handle, 1);
+    RetainPtr document = adoptNS([[TestPDFDocument alloc] initFromData:data.get()]);
+    if ([document pageCount] != 1)
+        return @"";
+    return [[document pageAtIndex:0] text];
+}
+
+TEST(Printing, CanvasRedrawnFromClearBeforePrintingIsPrintedFromDrawingCommands)
+{
+    NSString *cases[] = {
+        @"context.clearRect(0, 0, 300, 50)",
+        @"context.reset(); context.font = '20px sans-serif'",
+        @"context.canvas.width = 300; context.font = '20px sans-serif'",
+        @"context.save(); context.translate(10, 10); context.clearRect(-10, -10, 300, 50); context.restore()",
+        @"context.clearRect(0, 0, 300, 50); context.beginLayer(); context.canvas.width = 300; context.font = '20px sans-serif'",
+    };
+    for (NSString *redraw : cases)
+        EXPECT_TRUE([printedCanvasText(redraw) containsString:@"Recorded"]) << redraw.UTF8String;
+
+    EXPECT_TRUE([printedCanvasText(@"context.clearRect(0, 0, 300, 50)", @"matchMedia('print').addEventListener('change', event => event.matches && redraw())") containsString:@"Recorded"]);
+}
+
+TEST(Printing, CanvasNotFullyRedrawnBeforePrintingIsPrintedFromBitmap)
+{
+    NSString *cases[] = {
+        @"context.clearRect(0, 0, 100, 50)",
+        @"context.rect(0, 0, 300, 50); context.clip(); context.clearRect(0, 0, 300, 50)",
+        @"context.clearRect(0, 0, 300, 50); context.putImageData(context.createImageData(1, 1), 0, 0)",
+        @"context.canvas.style.imageRendering = 'pixelated'; context.clearRect(0, 0, 300, 50)",
+        @"context.clearRect(0, 0, 300, 50); context.beginLayer(); context.endLayer()",
+    };
+    for (NSString *redraw : cases)
+        EXPECT_FALSE([printedCanvasText(redraw) containsString:@"Recorded"]) << redraw.UTF8String;
+
+    EXPECT_FALSE([printedCanvasText(@"context.clearRect(0, 0, 300, 50)", @"addEventListener('beforeprint', redraw)", @"https://example.com/") containsString:@"Recorded"]);
 }
 #endif // HAVE(PDFKIT)
 
