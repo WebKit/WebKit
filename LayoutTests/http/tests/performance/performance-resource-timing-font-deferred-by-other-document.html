@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/testharness.js"></script>
+<script src="/js-test-resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+promise_test(async () => {
+    const fontURL = new URL("/resources/Ahem.woff?" + Math.random(), location.href).href;
+    const fontFaceRule = `@font-face { font-family: deferredFont; src: url('${fontURL}'); }`;
+
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = `<style>${fontFaceRule}</style><p>This text does not use deferredFont.</p>`;
+    await new Promise(resolve => {
+        iframe.onload = resolve;
+        document.body.appendChild(iframe);
+    });
+    iframe.contentDocument.body.offsetTop;
+    iframe.remove();
+
+    const style = document.createElement("style");
+    style.textContent = fontFaceRule;
+    document.head.appendChild(style);
+    await document.fonts.load("20px deferredFont");
+
+    const entries = performance.getEntriesByName(fontURL);
+    assert_equals(entries.length, 1, "number of resource timing entries for the font");
+    assert_equals(entries[0].initiatorType, "css");
+}, "A font that another document requested but never loaded gets a resource timing entry in the document that loads it");
+</script>
+</body>
+</html>
