@@ -1,0 +1,19 @@
+<p>Middle iframe that writes local storage and embeds a cross-origin leaf iframe</p>
+
+<script>
+    // Local storage is not partitioned by the top-level site here, so only the frames of the test's first page write to it.
+    // Otherwise the page that the test navigates to before going back would overwrite the values.
+    let isFirstPage = parent.location.hostname === "127.0.0.1" && !parent.location.search;
+
+    document.body.onload = function () {
+        if (isFirstPage) {
+            localStorage.clear();
+            localStorage.setItem("writer", "middle");
+        }
+
+        let iframe = document.createElement("iframe");
+        let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+        iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/storage/resources/back-forward-cache-leaf-iframe.html${isFirstPage ? "?write" : ""}`;
+        document.body.append(iframe);
+    };
+</script>
