@@ -23,13 +23,23 @@ namespace rx
 
 namespace
 {
-angle::FormatID intendedFormatForMTLTexture(id<MTLTexture> texture,
-                                            const egl::AttributeMap &attribs)
+struct MetalTextureImageFormat
+{
+    // The GL format of the image and of its targets.
+    GLenum sizedInternalFormat = GL_NONE;
+    // The intended format of the Metal texture.
+    angle::FormatID intendedFormatId = angle::FormatID::NONE;
+    // Whether the image keeps the B, G, R order of the Metal texture, which no GL format gives.
+    bool isBGRX = false;
+};
+
+MetalTextureImageFormat GetMetalTextureImageFormat(id<MTLTexture> texture,
+                                                   const egl::AttributeMap &attribs)
 {
     angle::FormatID angleFormatId = mtl::Format::MetalToAngleFormatID(texture.pixelFormat);
     if (angleFormatId == angle::FormatID::NONE)
     {
-        return angle::FormatID::NONE;
+        return {};
     }
 
     const angle::Format *textureAngleFormat = &angle::Format::Get(angleFormatId);
@@ -45,13 +55,30 @@ angle::FormatID intendedFormatForMTLTexture(id<MTLTexture> texture,
         const auto format = gl::Format(internalFormat, type);
         if (!format.valid())
         {
-            return angle::FormatID::NONE;
+            return {};
         }
 
         sizedInternalFormat = format.info->sizedInternalFormat;
     }
 
-    return angle::Format::InternalFormatToID(sizedInternalFormat);
+    // EGL_ANGLE_metal_texture_client_buffer: the 8-bit RGB internal formats don't define the order
+    // of the components in memory, so an image with one of them keeps the B, G, R order of a
+    // texture that stores B, G, R, A, and doesn't use the fourth byte. This is the layout of RGB
+    // IOSurface pbuffers of 'BGRA' IOSurfaces (EGL_ANGLE_iosurface_client_buffer). The other
+    // internal formats reinterpret the texture in the order of their components.
+    const bool isBGRATexture = texture.pixelFormat == MTLPixelFormatBGRA8Unorm ||
+                               texture.pixelFormat == MTLPixelFormatBGRA8Unorm_sRGB;
+    if (isBGRATexture && sizedInternalFormat == GL_RGB8)
+    {
+        return {sizedInternalFormat, angle::FormatID::B8G8R8X8_UNORM, true};
+    }
+    if (isBGRATexture && sizedInternalFormat == GL_SRGB8)
+    {
+        return {sizedInternalFormat, angle::FormatID::B8G8R8X8_UNORM_SRGB, true};
+    }
+
+    const angle::FormatID intendedFormatId = angle::Format::InternalFormatToID(sizedInternalFormat);
+    return {angle::Format::Get(intendedFormatId).glInternalFormat, intendedFormatId, false};
 }
 }  // anonymous namespace
 
@@ -89,8 +116,8 @@ egl::Error TextureImageSiblingMtl::ValidateClientBuffer(const DisplayMtl *displa
                           "Metal texture usage lacks MTLTextureUsageRenderTarget");
     }
 
-    angle::FormatID angleFormatId = intendedFormatForMTLTexture(texture, attribs);
-    const mtl::Format &format     = display->getPixelFormat(angleFormatId);
+    const MetalTextureImageFormat imageFormat = GetMetalTextureImageFormat(texture, attribs);
+    const mtl::Format &format = display->getPixelFormat(imageFormat.intendedFormatId);
     if (!format.valid())
     {
         return egl::Error(EGL_BAD_ATTRIBUTE, "Unrecognized format");
@@ -135,8 +162,9 @@ angle::Result TextureImageSiblingMtl::initImpl(DisplayMtl *displayMtl)
 {
     mNativeTexture = mtl::Texture::MakeFromMetal((__bridge id<MTLTexture>)(mBuffer));
 
-    angle::FormatID angleFormatId = intendedFormatForMTLTexture(mNativeTexture->get(), mAttribs);
-    mFormat                       = displayMtl->getPixelFormat(angleFormatId);
+    const MetalTextureImageFormat imageFormat =
+        GetMetalTextureImageFormat(mNativeTexture->get(), mAttribs);
+    mFormat = displayMtl->getPixelFormat(imageFormat.intendedFormatId);
 
     if (mNativeTexture->textureType() == MTLTextureType2DArray ||
         mNativeTexture->pixelFormat() != mFormat.metalFormat)
@@ -156,7 +184,12 @@ angle::Result TextureImageSiblingMtl::initImpl(DisplayMtl *displayMtl)
         mNativeTexture->setEstimatedByteSize(resourceSize);
     }
 
-    mGLFormat = gl::Format(mFormat.intendedAngleFormat().glInternalFormat);
+    mGLFormat = gl::Format(imageFormat.sizedInternalFormat);
+    // The targets store the image in the format of its GL format, except in the B, G, R, X layout.
+    mTargetFormat = imageFormat.isBGRX
+                        ? mFormat
+                        : displayMtl->getPixelFormat(angle::Format::InternalFormatToID(
+                              mGLFormat.info->sizedInternalFormat));
 
     mRenderable = mFormat.getCaps().depthRenderable || mFormat.getCaps().colorRenderable;
 
@@ -267,6 +300,7 @@ egl::Error ImageMtl::initialize(const egl::Display *display)
             GetImplAs<TextureImageSiblingMtl>(GetAs<egl::ExternalImageSibling>(mState.source));
 
         mNativeTexture = externalImageSibling->getTexture();
+        mFormat        = externalImageSibling->getTargetFormatMtl();
 
         switch (mNativeTexture->textureType())
         {
