@@ -1480,3 +1480,39 @@ selectors = [
     { name = "accessibilityElementsWithPlugin:", class = "?" },
     { name = "accessibilityHitTest:withPlugin:", class = "?" },
 ]
+
+# Used to mirror the hosting app's accessibility settings into the WebContent
+# process so that system frameworks running there honor them. Other browsers can
+# read these settings with public UIAccessibility API, forward them to their own
+# processes and apply them in their rendering.
+[[not-web-essential]]
+request = "rdar://194668925"
+symbols = [
+    "_AXSInvertColorsSetEnabledApp",
+    "_AXSSetDarkenSystemColorsApp",
+    "_AXSSetEnhanceTextLegibilityEnabledApp",
+    "_AXSSetIncreaseButtonLegibilityApp",
+    "_AXSSetReduceMotionEnabledApp",
+    "_AXSUpdateWebAccessibilitySettings",
+]
+
+# Used to track the application accessibility state for WebKit's accessibility
+# architecture (unblocking the accessibility server for WebContent processes).
+# Other browsers can use the public AXApplicationAccessibilityEnabled() and
+# expose accessible web content with public BrowserEngineKit API
+# (BEAccessibilityRemoteElement / BEAccessibilityRemoteHostElement).
+[[equivalent-api]]
+request = "rdar://194669049"
+symbols = [
+    "_AXSApplicationAccessibilityEnabled",
+    "_AXSApplicationAccessibilitySetEnabled",
+]
+
+# Used on iOS to include links and controls in keyboard navigation when Full
+# Keyboard Access is enabled. There is no public API returning the Full Keyboard
+# Access setting itself, but other browsers can detect that Full Keyboard Access
+# is in use when it queries their accessibility elements, with the public
+# AXRequest.currentRequest.technology (AXTechnologyFullKeyboardAccess).
+[[equivalent-api]]
+request = "rdar://194669220"
+symbols = ["_AXSFullKeyboardAccessEnabled"]
