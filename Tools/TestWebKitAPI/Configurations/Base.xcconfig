@@ -125,7 +125,13 @@ EXCLUDED_SOURCE_FILE_NAMES = $(EXCLUDED_SOURCE_FILE_NAMES_$(WK_COCOA_TOUCH));
 EXCLUDED_SOURCE_FILE_NAMES_ = *IOS.h *IOS.cpp *IOS.mm;
 EXCLUDED_SOURCE_FILE_NAMES_cocoatouch = *Mac.h *Mac.cpp *Mac.mm */mac/*;
 
-OTHER_CFLAGS = $(inherited) --system-header-prefix=WebKit/;
+OTHER_CFLAGS = $(inherited) --system-header-prefix=WebKit/ $(WK_TEST_LIBFUZZER_OTHER_CFLAGS_$(ENABLE_LIBFUZZER));
+OTHER_CFLAGS[sdk=macosx*] = $(inherited) -iframework $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks;
+
+// Test binaries aren't fuzzers, so don't instrument them for libFuzzer coverage in ASan builds. 
+// FIXME: This is a workaround for the linker assertion in rdar://194655729.
+WK_TEST_LIBFUZZER_OTHER_CFLAGS_YES = -fno-sanitize=fuzzer,fuzzer-no-link -fno-sanitize-coverage=inline-8bit-counters,indirect-calls,trace-cmp,pc-table;
+
 OTHER_CFLAGS[sdk=macosx*] = $(inherited) -iframework $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks;
 
 SWIFT_OBJC_INTEROP_MODE = objcxx;
