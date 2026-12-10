@@ -5453,6 +5453,55 @@ TEST(SiteIsolation, RelaxThirdPartyCookieBlockingSubframe)
     runRelaxThirdPartyCookieBlockingSubframeTest(false);
 }
 
+TEST(SiteIsolation, BackForwardLoadInSameSiteGrandchildOfCrossSiteIframeOmitsSameSiteCookies)
+{
+    std::optional<bool> grandchildRequestHadCookie;
+    bool secondGrandchildRequestHadCookie = false;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (1) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/main"_s) {
+                co_await connection.awaitableSend(HTTPResponse({ { { "Set-Cookie"_s, "strict=1; Secure; SameSite=Strict; Path=/"_s } }, "<iframe src='https://webkit.org/iframe'></iframe>"_s }).serialize());
+                continue;
+            }
+            if (path == "/iframe"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<iframe src='https://example.com/grandchild'></iframe>"_s).serialize());
+                continue;
+            }
+            if (path == "/grandchild"_s) {
+                grandchildRequestHadCookie = contains(request.span(), "Cookie: strict=1"_span);
+                co_await connection.awaitableSend(HTTPResponse({ { { "Cache-Control"_s, "no-store"_s } }, "<script>alert('grandchild')</script>"_s }).serialize());
+                continue;
+            }
+            if (path == "/grandchild2"_s) {
+                secondGrandchildRequestHadCookie = contains(request.span(), "Cookie: strict=1"_span);
+                co_await connection.awaitableSend(HTTPResponse({ { { "Cache-Control"_s, "no-store"_s } }, "<script>alert('grandchild2')</script>"_s }).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(404).serialize());
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "grandchild");
+
+    RetainPtr<WKFrameInfo> grandchild = [webView mainFrame].childFrames[0].childFrames[0].info;
+    EXPECT_WK_STREQ(grandchild.get().securityOrigin.host, "example.com");
+
+    // A navigation the grandchild starts itself is same-site, which shows the cookie was stored.
+    [webView evaluateJavaScript:@"location.href = '/grandchild2'" inFrame:grandchild.get() completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "grandchild2");
+    EXPECT_TRUE(secondGrandchildRequestHadCookie);
+
+    grandchildRequestHadCookie = std::nullopt;
+    [webView goBack];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "grandchild");
+    ASSERT_TRUE(grandchildRequestHadCookie.has_value());
+    EXPECT_FALSE(*grandchildRequestHadCookie);
+}
+
 // A compromised WebContent must not read another page's relaxed third-party cookies by spoofing that page's
 // WebPageProxyIdentifier over IPC. Victim WKWebView has _setShouldRelaxThirdPartyCookieBlocking:YES; attacker
 // WKWebView (separate WebContent, IPCTestingAPI enabled) uses CoreIPC to send GetRawCookies carrying the

@@ -92,6 +92,7 @@ class NetworkingContext;
 class Node;
 class Page;
 class PolicyChecker;
+class RemoteFrame;
 class ResourceError;
 class ResourceRequest;
 class ResourceResponse;
@@ -252,6 +253,7 @@ public:
 
     static void addHTTPOriginIfNeeded(ResourceRequest&, const String& origin);
     static void addSameSiteInfoToRequestIfNeeded(ResourceRequest&, const Document* initiator = nullptr);
+    static void addSameSiteInfoToRequestIfNeeded(ResourceRequest&, const RemoteFrame& initiator, const URL& firstPartyForCookies);
     static URL partitionedFirstPartyForCookiesForSubframeNavigation(const Document&);
 
     const LocalFrameLoaderClient& client() const LIFETIME_BOUND { return m_client.get(); }

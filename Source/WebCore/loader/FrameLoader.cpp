@@ -3791,20 +3791,29 @@ void FrameLoader::updateRequestAndAddExtraFields(Frame& targetFrame, ResourceReq
     RefPtr page = targetFrame.page();
     if (request.isSameSiteUnspecified()) {
         RefPtr updatedInitiator = initiator;
+        RefPtr<RemoteFrame> remoteInitiator;
         if (!updatedInitiator && document) {
             updatedInitiator = document.get();
             if (isMainResource && !document->hasUnpartitionedStorageAccess()) {
-                RefPtr ownerFrame = dynamicDowncast<LocalFrame>(localFrame->tree().parent());
-                if (!ownerFrame && m_stateMachine.isDisplayingInitialEmptyDocument()) {
+                RefPtr parentFrame = localFrame->tree().parent();
+                if (!parentFrame)
+                    parentFrame = protect(localFrame->loader().client())->provisionalParentFrame();
+                RefPtr ownerFrame = dynamicDowncast<LocalFrame>(parentFrame);
+                if (!parentFrame && m_stateMachine.isDisplayingInitialEmptyDocument()) {
                     if (RefPtr localOpener = dynamicDowncast<LocalFrame>(localFrame->opener()))
                         ownerFrame = WTF::move(localOpener);
                 }
                 if (ownerFrame)
                     updatedInitiator = ownerFrame->document();
+                else
+                    remoteInitiator = dynamicDowncast<RemoteFrame>(parentFrame);
                 ASSERT(ownerFrame || localFrame->isMainFrame() || localFrame->settings().siteIsolationEnabled());
             }
         }
-        addSameSiteInfoToRequestIfNeeded(request, updatedInitiator.get());
+        if (remoteInitiator)
+            addSameSiteInfoToRequestIfNeeded(request, *remoteInitiator, document->firstPartyForCookies());
+        else
+            addSameSiteInfoToRequestIfNeeded(request, updatedInitiator.get());
     }
 
     // In case of service worker navigation load, we inherit isTopSite from the FetchEvent request directly.
@@ -3930,6 +3939,19 @@ void FrameLoader::addSameSiteInfoToRequestIfNeeded(ResourceRequest& request, con
     }
 
     request.setIsSameSite(initiator->isSameSiteForCookies(request.url()));
+}
+
+void FrameLoader::addSameSiteInfoToRequestIfNeeded(ResourceRequest& request, const RemoteFrame& initiator, const URL& firstPartyForCookies)
+{
+    if (!request.isSameSiteUnspecified())
+        return;
+    if (SecurityPolicy::shouldInheritSecurityOriginFromOwner(request.url())) {
+        request.setIsSameSite(true);
+        return;
+    }
+
+    RegistrableDomain topSite(firstPartyForCookies);
+    request.setIsSameSite(topSite.matches(protect(initiator.frameDocumentSecurityOriginOrOpaque())->data()) && topSite.matches(request.url()));
 }
 
 void FrameLoader::loadPostRequest(FrameLoadRequest&& request, const String& referrer, FrameLoadType loadType, Event* event, RefPtr<const FormSubmission>&& formSubmission, CompletionHandler<void()>&& completionHandler)
