@@ -356,6 +356,25 @@ std::optional<InlineContentBreaker::Result> InlineContentBreaker::simplifiedMini
     return Result { !lineStatus.trailingSoftHyphenWidth ? Result::Action::Wrap : Result::Action::RevertToLastNonOverflowingWrapOpportunity, IsEndOfLine::Yes };
 }
 
+struct OverflowingRun {
+    size_t index { 0 }; // The size of the run list when no run overflows.
+    InlineLayoutUnit nonOverflowingContentWidth { 0 };
+};
+NODELETE static OverflowingRun findOverflowingRun(const InlineContentBreaker::ContinuousContent::RunList& runs, InlineLayoutUnit availableWidth)
+{
+    auto nonOverflowingContentWidth = InlineLayoutUnit { };
+    for (size_t index = 0; index < runs.size(); ++index) {
+        auto& run = runs[index];
+        if (run.inlineItem.isOutOfFlow())
+            continue;
+        auto runLogicalWidth = run.spaceRequired();
+        if (nonOverflowingContentWidth + runLogicalWidth > availableWidth)
+            return { index, nonOverflowingContentWidth };
+        nonOverflowingContentWidth += runLogicalWidth;
+    }
+    return { runs.size(), nonOverflowingContentWidth };
+}
+
 NODELETE static std::optional<size_t> findTrailingRunIndexBeforeBreakableRun(const InlineContentBreaker::ContinuousContent::RunList& runs, size_t breakableRunIndex)
 {
     // When the breaking position is at the beginning of the run, the trailing run is the previous one.
@@ -388,6 +407,27 @@ NODELETE static bool isBreakableRun(const InlineContentBreaker::ContinuousConten
     }
     // Check if this text run needs to stay on the current line.
     return TextUtil::isWrappingAllowed(run.style);
+}
+
+std::optional<InlineContentBreaker::Result::PartialTrailingContent> InlineContentBreaker::breakAtArbitraryPosition(const ContinuousContent& continuousContent, InlineLayoutUnit contentLogicalRight, InlineLayoutUnit availableWidth) const
+{
+    auto& runs = continuousContent.runs();
+    auto [overflowingRunIndex, nonOverflowingContentWidth] = findOverflowingRun(runs, availableWidth);
+    if (overflowingRunIndex == runs.size()) {
+        ASSERT_NOT_REACHED();
+        return { };
+    }
+    auto& overflowingRun = runs[overflowingRunIndex];
+    auto availableWidthForRun = availableWidth - nonOverflowingContentWidth;
+    if (auto* inlineTextItem = dynamicDowncast<InlineTextItem>(overflowingRun.inlineItem); inlineTextItem && availableWidthForRun > 0) {
+        auto wordBreak = TextUtil::breakWord(*inlineTextItem, overflowingRun.style->fontCascade(), overflowingRun.spaceRequired(), availableWidthForRun, contentLogicalRight + nonOverflowingContentWidth);
+        if (wordBreak.length)
+            return Result::PartialTrailingContent { overflowingRunIndex, PartialRun { wordBreak.length, wordBreak.logicalWidth }, { } };
+    }
+    // Break before the overflowing run (and the inline boxes it is the first content of).
+    if (auto trailingRunIndex = findTrailingRunIndexBeforeBreakableRun(runs, overflowingRunIndex))
+        return Result::PartialTrailingContent { *trailingRunIndex, { }, { } };
+    return { };
 }
 
 std::optional<size_t> InlineContentBreaker::overflowWrapOpportunityAfter(const ContinuousContent::RunList& runs, size_t runIndex, const LineStatus& lineStatus) const
@@ -905,19 +945,7 @@ InlineContentBreaker::OverflowingTextContent InlineContentBreaker::processOverfl
     // <span style="word-break: normal">first</span><span style="word-break: break-all">second</span><span style="word-break: normal">third</span>
 
     // First find the overflowing run.
-    auto nonOverflowingContentWidth = InlineLayoutUnit { };
-    auto overflowingRunIndex = runs.size(); 
-    for (size_t index = 0; index < runs.size(); ++index) {
-        auto& run = runs[index];
-        if (run.inlineItem.isOutOfFlow())
-            continue;
-        auto runLogicalWidth = run.spaceRequired();
-        if (nonOverflowingContentWidth + runLogicalWidth > lineStatus.availableWidth) {
-            overflowingRunIndex = index;
-            break;
-        }
-        nonOverflowingContentWidth += runLogicalWidth;
-    }
+    auto [overflowingRunIndex, nonOverflowingContentWidth] = findOverflowingRun(runs, lineStatus.availableWidth);
     if (overflowingRunIndex == runs.size()) {
         // We have to have either an overflowing run or a soft hyphen.
         ASSERT(continuousContent.hasTrailingSoftHyphen() && runs.size());
