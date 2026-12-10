@@ -25,7 +25,7 @@ void Format::initialize(const angle::Format &angleFormat)
     {
         case angle::FormatID::A16_FLOAT:
             mIntendedGLFormat         = GL_ALPHA16F_EXT;
-            mActualImageFormatID      = angle::FormatID::R16_FLOAT;
+            mActualImageFormatID      = angle::FormatID::R16G16B16A16_FLOAT;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
@@ -97,7 +97,7 @@ void Format::initialize(const angle::Format &angleFormat)
 
         case angle::FormatID::A32_FLOAT:
             mIntendedGLFormat         = GL_ALPHA32F_EXT;
-            mActualImageFormatID      = angle::FormatID::R32_FLOAT;
+            mActualImageFormatID      = angle::FormatID::R32G32B32A32_FLOAT;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
@@ -105,7 +105,7 @@ void Format::initialize(const angle::Format &angleFormat)
 
         case angle::FormatID::A8_UNORM:
             mIntendedGLFormat         = GL_ALPHA8_EXT;
-            mActualImageFormatID      = angle::FormatID::R8_UNORM;
+            mActualImageFormatID      = angle::FormatID::R8G8B8A8_UNORM;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
@@ -927,23 +927,24 @@ void Format::initialize(const angle::Format &angleFormat)
 
         case angle::FormatID::L16A16_FLOAT:
             mIntendedGLFormat         = GL_LUMINANCE_ALPHA16F_EXT;
-            mActualImageFormatID      = angle::FormatID::R16G16_FLOAT;
+            mActualImageFormatID      = angle::FormatID::R16G16B16A16_FLOAT;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
             break;
 
         case angle::FormatID::L16_FLOAT:
-            mIntendedGLFormat         = GL_LUMINANCE16F_EXT;
-            mActualImageFormatID      = angle::FormatID::R16_FLOAT;
-            mImageInitializerFunction = nullptr;
-            mIsRenderable             = true;
+            mIntendedGLFormat    = GL_LUMINANCE16F_EXT;
+            mActualImageFormatID = angle::FormatID::R16G16B16A16_FLOAT;
+            mImageInitializerFunction =
+                Initialize4ComponentData<GLhalf, 0x0000, 0x0000, 0x0000, gl::Float16One>;
+            mIsRenderable = true;
 
             break;
 
         case angle::FormatID::L32A32_FLOAT:
             mIntendedGLFormat         = GL_LUMINANCE_ALPHA32F_EXT;
-            mActualImageFormatID      = angle::FormatID::R32G32_FLOAT;
+            mActualImageFormatID      = angle::FormatID::R32G32B32A32_FLOAT;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
@@ -951,19 +952,24 @@ void Format::initialize(const angle::Format &angleFormat)
 
         case angle::FormatID::L32_FLOAT:
             mIntendedGLFormat         = GL_LUMINANCE32F_EXT;
-            mActualImageFormatID      = angle::FormatID::R32_FLOAT;
-            mImageInitializerFunction = nullptr;
+            mActualImageFormatID      = angle::FormatID::R32G32B32A32_FLOAT;
+            mImageInitializerFunction = Initialize4ComponentData<GLfloat, 0x00000000, 0x00000000,
+                                                                 0x00000000, gl::Float32One>;
             mIsRenderable             = true;
 
             break;
 
         case angle::FormatID::L4A4_UNORM:
-            // This format is not implemented in WebGPU.
+            mIntendedGLFormat         = GL_LUMINANCE4_ALPHA4_OES;
+            mActualImageFormatID      = angle::FormatID::R8G8B8A8_UNORM;
+            mImageInitializerFunction = nullptr;
+            mIsRenderable             = true;
+
             break;
 
         case angle::FormatID::L8A8_UNORM:
             mIntendedGLFormat         = GL_LUMINANCE8_ALPHA8_EXT;
-            mActualImageFormatID      = angle::FormatID::R8G8_UNORM;
+            mActualImageFormatID      = angle::FormatID::R8G8B8A8_UNORM;
             mImageInitializerFunction = nullptr;
             mIsRenderable             = true;
 
@@ -971,8 +977,8 @@ void Format::initialize(const angle::Format &angleFormat)
 
         case angle::FormatID::L8_UNORM:
             mIntendedGLFormat         = GL_LUMINANCE8_EXT;
-            mActualImageFormatID      = angle::FormatID::R8_UNORM;
-            mImageInitializerFunction = nullptr;
+            mActualImageFormatID      = angle::FormatID::R8G8B8A8_UNORM;
+            mImageInitializerFunction = Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>;
             mIsRenderable             = true;
 
             break;

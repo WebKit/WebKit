@@ -2702,7 +2702,7 @@
 483423899 WGPU : ClearTestES3.ClearMaxAttachments*/* = SKIP
 // Shader compilation failure
 42267012 WGPU : ClearTestES3.MidRenderPassClearWithGaps/* = SKIP
-42266974 WGPU : Texture2DTest.Tex* = SKIP
+42266974 WGPU : Texture2DTest.TextureSizeCase3/* = SKIP
 42266974 WGPU : Texture2DTest.*Superseding* = SKIP
 529276211 WGPU : MipmapTestES3.GenerateMipmapPreservesOutOfRangeMips/* = SKIP
 389145696 WGPU : MipmapTestES3.GenerateMipmapCubeBaseLevel/* = SKIP
@@ -2969,22 +2969,9 @@
 42266907 WGPU : Texture2DTestWithDrawScale.MipmapsTwice/* = SKIP
 42266907 WGPU : TextureCubeTest.CubeMapFBOScissoredClear/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
-42266907 WGPU : TextureUploadFormatTest.All/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFan/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFanElements/* = SKIP
 42266907 WGPU : UniformTest.UnusedUniformsInSamplerArray/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment1AUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment1LAUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment1LUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment2AUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment2LAByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment2LAUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment4AUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment4LAUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment4LUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment8AUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment8LAUByte/* = SKIP
-42266907 WGPU : UnpackAlignmentTest.Alignment8LUByte/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticaching/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP
@@ -3042,10 +3029,6 @@
 438268609 WGPU : CopyTexImageTest.RGBAToRGBA4CubemapWithIncompatibleFaces/* = SKIP
 // WGPU does not currently resize textures
 438268609 WGPU : CopyTextureTest.CopyOutsideMipmap/* = SKIP
-// Unimplemented format conversions for texture copies
-438268609 WGPU : CopyTextureVariationsTest.Copy*Texture/ES2_WebGPU__AToRGB* = SKIP
-438268609 WGPU : CopyTextureVariationsTest.Copy*Texture/ES2_WebGPU__LToRGB* = SKIP
-438268609 WGPU : CopyTextureVariationsTest.Copy*Texture/ES2_WebGPU__LAToRGB* = SKIP
 
 // WebGPU/Dawn default buffer allocation limit (256MB) is smaller than the 512MB required for this test.
 522063116 WGPU : VertexAttributeTest.VertexBufferConversionOverflow/* = SKIP

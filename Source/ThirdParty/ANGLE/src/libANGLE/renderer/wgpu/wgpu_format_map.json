@@ -151,7 +151,7 @@
       },
     "fallbacks": {
         "A16_FLOAT": {
-        "image": "R16_FLOAT"
+        "image": "R16G16B16A16_FLOAT"
         },
       "A2R10G10B10_SINT_VERTEX": {
         "image": "NONE",
@@ -178,10 +178,10 @@
         "buffer": "R16G16B16A16_FLOAT"
         },
       "A32_FLOAT": {
-        "image": "R32_FLOAT"
+        "image": "R32G32B32A32_FLOAT"
         },
       "A8_UNORM": {
-        "image": "R8_UNORM"
+        "image": "R8G8B8A8_UNORM"
         },
       "ASTC_10x10_SRGB_BLOCK": {
         "image": "R8G8B8A8_UNORM_SRGB"
@@ -297,22 +297,25 @@
         "image": "ETC2_R8G8B8_UNORM_BLOCK"
         },
       "L16_FLOAT": {
-        "image": "R16_FLOAT"
+        "image": "R16G16B16A16_FLOAT"
         },
       "L16A16_FLOAT": {
-        "image": "R16G16_FLOAT"
+        "image": "R16G16B16A16_FLOAT"
         },
       "L32_FLOAT": {
-        "image": "R32_FLOAT"
+        "image": "R32G32B32A32_FLOAT"
         },
       "L32A32_FLOAT": {
-        "image": "R32G32_FLOAT"
+        "image": "R32G32B32A32_FLOAT"
+        },
+      "L4A4_UNORM": {
+        "image": "R8G8B8A8_UNORM"
         },
       "L8_UNORM": {
-        "image": "R8_UNORM"
+        "image": "R8G8B8A8_UNORM"
         },
       "L8A8_UNORM": {
-        "image": "R8G8_UNORM"
+        "image": "R8G8B8A8_UNORM"
         },
       "PALETTE4_R4G4B4A4_UNORM": {
         "image": "R8G8B8A8_UNORM"
