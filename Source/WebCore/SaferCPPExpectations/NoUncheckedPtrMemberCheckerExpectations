@@ -12,7 +12,6 @@ rendering/RenderTableSection.h
 rendering/paint/BackgroundPainter.h
 rendering/paint/InlineBoxPainter.h
 rendering/paint/PaintInfo.h
-style/StyleAdjuster.h
 style/StyleBuilderState.h
 style/StyleResolver.cpp
 style/StyleResolver.h

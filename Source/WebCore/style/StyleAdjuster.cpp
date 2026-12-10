@@ -127,7 +127,7 @@ static bool parentIsMathMLRowOrToken(const Element& element)
 Adjuster::Adjuster(CheckedRef<const Document>&& document, const Style::ComputedStyle& parentStyle, const Style::ComputedStyle* parentBoxStyle, Element* element)
     : m_document(WTF::move(document))
     , m_parentStyle(parentStyle)
-    , m_parentBoxStyle(parentBoxStyle ? *parentBoxStyle : m_parentStyle)
+    , m_parentBoxStyle(parentBoxStyle ? *parentBoxStyle : parentStyle)
     , m_element(element)
 {
 }
@@ -616,7 +616,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 
         // FIXME: Don't support this mutation for pseudo styles like first-letter or first-line, since it's not completely
         // clear how that should work.
-        if (style.display() == DisplayType::InlineFlow && !style.pseudoElementType() && style.writingMode().computedWritingMode() != m_parentStyle.writingMode().computedWritingMode())
+        if (style.display() == DisplayType::InlineFlow && !style.pseudoElementType() && style.writingMode().computedWritingMode() != m_parentStyle->writingMode().computedWritingMode())
             style.setDisplayMaintainingOriginalDisplay(DisplayType::InlineFlowRoot);
 
         // FIXME: according to the specification this should apply as well to -webkit-line-clamp.
@@ -637,7 +637,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 
         // writing-mode does not apply to table row groups, table column groups, table rows, and table columns.
         if (display.isInternalTableBox() && display != DisplayType::TableCell)
-            style.setWritingMode(m_parentStyle.writingMode().computedWritingMode());
+            style.setWritingMode(m_parentStyle->writingMode().computedWritingMode());
 
         // FIXME: Adjust this once CSSWG clarifies exactly how the initial value should compute on other display types.
         // For now, this gives mostly backwards-compatible behavior.
@@ -662,18 +662,18 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             style.setWritingMode(StyleWritingMode::HorizontalTb);
         }
 
-        if (m_parentBoxStyle.display().isDeprecatedFlexibleBox())
+        if (m_parentBoxStyle->display().isDeprecatedFlexibleBox())
             style.setFloating(Float::None);
 
         // https://www.w3.org/TR/css-display/#transformations
         // "A parent with a grid or flex display value blockifies the box’s display type."
-        if (m_parentBoxStyle.display().isFlexibleOrGridFormattingContextBox()) {
+        if (m_parentBoxStyle->display().isFlexibleOrGridFormattingContextBox()) {
             style.setFloating(Float::None);
             style.setDisplayMaintainingOriginalDisplay(style.display().blockified());
         }
 
         // https://www.w3.org/TR/css-ruby-1/#anon-gen-inlinize
-        if (shouldInlinifyForRuby(style, m_parentBoxStyle))
+        if (shouldInlinifyForRuby(style, m_parentBoxStyle.get()))
             style.setDisplayMaintainingOriginalDisplay(style.display().inlinified());
         // https://drafts.csswg.org/css-ruby-1/#bidi
         if (style.display().isRubyContainerOrInternalRubyBox())
@@ -707,7 +707,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         return style.position() == PositionType::Static && !parentBoxStyle.display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox();
     };
 
-    bool hasAutoSpecifiedZIndex = hasAutoZIndex(style, m_parentBoxStyle, m_element.get());
+    bool hasAutoSpecifiedZIndex = hasAutoZIndex(style, m_parentBoxStyle.get(), m_element.get());
 
     // For SVG compatibility purposes we have to consider the 'animatedLocalTransform' besides the ComputedStyle to query
     // if an element has a transform. SVG transforms are not stored on the StyleComputedStyle, and thus we need a special case here.
@@ -736,7 +736,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         if ((m_element && m_document->documentElement() == m_element.get())
             || (m_element && m_element->isCanvasDrawable())
             || (is<HTMLCanvasElement>(m_element.get()) && downcast<HTMLCanvasElement>(*m_element).hasDrawableContent())
-            || hasTransformRelatedProperty(style, m_element.get(), m_parentStyle.usedTransformStyle3D() == TransformStyle3D::Preserve3D)
+            || hasTransformRelatedProperty(style, m_element.get(), m_parentStyle->usedTransformStyle3D() == TransformStyle3D::Preserve3D)
             || shouldTreatAutoZIndexAsZero(style)
             || isInTopLayerOrBackdrop(style, m_element.get()))
             style.setUsedZIndex(0);
@@ -855,12 +855,12 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 
     // Let the theme also have a crack at adjusting the style.
     if (style.appearance() != StyleAppearance::None && style.appearance() != StyleAppearance::Base)
-        adjustThemeStyle(style, protect(m_parentStyle));
+        adjustThemeStyle(style, m_parentStyle.get());
 
     bool hasBaseAppearance = style.usedAppearance() == StyleAppearance::Base;
     if ((hasBaseAppearance || style.inBaseAppearanceSubtree()) && !style.pseudoElementType() && m_element && m_element->supportsBaseAppearance(StyleAppearance::Base)) {
         if (is<SelectPopoverElement>(m_element))
-            hasBaseAppearance = hasBaseAppearance && m_parentStyle.inBaseAppearanceSubtree();
+            hasBaseAppearance = hasBaseAppearance && m_parentStyle->inBaseAppearanceSubtree();
         style.setInBaseAppearanceSubtree(hasBaseAppearance);
     }
 
@@ -887,28 +887,28 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         style.setTransformStyleForcedToFlat(forceToFlat);
     }
 
-    style.setIsEffectivelyTransparent(style.opacity().isTransparent() || m_parentStyle.isEffectivelyTransparent());
+    style.setIsEffectivelyTransparent(style.opacity().isTransparent() || m_parentStyle->isEffectivelyTransparent());
 
     // https://drafts.csswg.org/css-text-4/#wrap-inside
     // wrap-inside is not inherited, but its "avoid" effect applies to soft wrap opportunities within the box's own inline
     // formatting context. Propagate it from an inline box to its in-flow content.
     bool isInlineBox = style.display() == DisplayType::InlineFlow || style.display() == DisplayType::InlineRuby || style.display() == DisplayType::RubyBase;
-    style.setEffectiveWrapInsideAvoid(style.wrapInside() == WrapInside::Avoid || (isInlineBox && m_parentStyle.effectiveWrapInsideAvoid()));
+    style.setEffectiveWrapInsideAvoid(style.wrapInside() == WrapInside::Avoid || (isInlineBox && m_parentStyle->effectiveWrapInsideAvoid()));
 
     if (RefPtr element = dynamicDowncast<SVGElement>(m_element))
         adjustSVGElementStyle(style, *element);
 
     // If the inherited value of justify-items includes the 'legacy' keyword (plus 'left', 'right' or
     // 'center'), 'legacy' computes to the the inherited value. Otherwise, 'auto' computes to 'normal'.
-    if (m_parentBoxStyle.justifyItems().isLegacy() && style.justifyItems().isLegacyNone())
-        style.setJustifyItems(m_parentBoxStyle.justifyItems());
+    if (m_parentBoxStyle->justifyItems().isLegacy() && style.justifyItems().isLegacyNone())
+        style.setJustifyItems(m_parentBoxStyle->justifyItems());
 
 #if HAVE(CORE_MATERIAL)
     auto appleVisualEffect = style.appleVisualEffect();
-    style.setUsedAppleVisualEffectForSubtree(appleVisualEffectNeedsBackdrop(appleVisualEffect) ? appleVisualEffect : m_parentStyle.usedAppleVisualEffectForSubtree());
+    style.setUsedAppleVisualEffectForSubtree(appleVisualEffectNeedsBackdrop(appleVisualEffect) ? appleVisualEffect : m_parentStyle->usedAppleVisualEffectForSubtree());
 #endif
 
-    style.setUsedTouchAction(computeUsedTouchAction(style, m_parentStyle.usedTouchAction()));
+    style.setUsedTouchAction(computeUsedTouchAction(style, m_parentStyle->usedTouchAction()));
 
     // Counterpart in Element::addToTopLayer/removeFromTopLayer!
     auto hasInertAttribute = [] (const Element* element) -> bool {
@@ -938,7 +938,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             style.setEffectiveInert(false);
 #endif
 
-        style.setEventListenerRegionTypes(computeEventListenerRegionTypes(m_document, style, protect(*m_element), m_parentStyle.eventListenerRegionTypes()));
+        style.setEventListenerRegionTypes(computeEventListenerRegionTypes(m_document, style, protect(*m_element), m_parentStyle->eventListenerRegionTypes()));
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
         // Every element will automatically get an interaction region which is not useful, ignoring the `cursor: pointer;` on the body.
@@ -950,7 +950,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             adjustForTextAutosizing(style, protect(*m_element));
     }
 
-    if (m_parentStyle.contentVisibility() != ContentVisibility::Hidden && m_element && ContainmentChecker { style, *m_element }.isSkippedContentRoot())
+    if (m_parentStyle->contentVisibility() != ContentVisibility::Hidden && m_element && ContainmentChecker { style, *m_element }.isSkippedContentRoot())
         style.setUsedContentVisibility(style.contentVisibility());
 
     if (style.contentVisibility() == ContentVisibility::Auto) {
@@ -1025,7 +1025,7 @@ void Adjuster::adjustUsedUserSelect(Style::ComputedStyle& style) const
 
         auto unprefixedValue = style.userSelect();
         if (unprefixedValue == UserSelect::Auto)
-            return m_parentStyle.usedUserSelectIgnoringEffectivelyInert();
+            return m_parentStyle->usedUserSelectIgnoringEffectivelyInert();
 
         return unprefixedValue;
     }();
@@ -1230,7 +1230,7 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
 
     if (documentQuirks.needsGoogleDocsNavigationWidgetScrollQuirk()) {
         static MainThreadNeverDestroyed<const AtomString> className("navigation-widget-content"_s);
-        if (style.visibility() == Visibility::Hidden && m_parentStyle.visibility() == Visibility::Visible && m_element->hasClassName(className))
+        if (style.visibility() == Visibility::Hidden && m_parentStyle->visibility() == Visibility::Visible && m_element->hasClassName(className))
             style.setVisibility(Visibility::Visible);
     }
 
@@ -1299,7 +1299,7 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
 #endif
 
     for (auto& [propertyID, value] : documentQuirks.computedStyleOverrides(*m_element, style))
-        Builder::applyQuirkOverride(style, { .document = m_document, .parentStyle = &m_parentStyle, .element = m_element }, propertyID, value);
+        Builder::applyQuirkOverride(style, { .document = m_document, .parentStyle = m_parentStyle.ptr(), .element = m_element }, propertyID, value);
 
     if (documentQuirks.needsInstagramResizingReelsQuirk(protect(*m_element), style, parentStyle))
         style.setFlexGrow(1);

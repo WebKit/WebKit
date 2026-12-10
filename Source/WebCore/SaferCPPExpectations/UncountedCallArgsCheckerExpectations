@@ -7,6 +7,5 @@ rendering/RenderLayerCompositor.cpp
 rendering/RenderLayerModelObject.cpp
 rendering/RenderObject.cpp
 rendering/paint/BackgroundPainter.cpp
-style/StyleResolver.cpp
 style/computed/StyleComputedStyle.cpp
 style/values/transforms/StyleTransformList.cpp

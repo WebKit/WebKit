@@ -228,8 +228,10 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
         return result;
     }();
 
-    if (unadjustedStyle.relations)
-        commitRelations(WTF::move(unadjustedStyle.relations), m_update.get());
+    if (unadjustedStyle.relations) {
+        CheckedPtr update = m_update;
+        commitRelations(WTF::move(unadjustedStyle.relations), update.get());
+    }
 
     auto style = WTF::move(unadjustedStyle.style);
 
@@ -397,8 +399,8 @@ auto TreeResolver::resolveElement(Element& element, const Style::ComputedStyle* 
         HostElementStyle { element, *update.style });
 
     auto resolveAndAddPseudoElementStyle = [&](const PseudoElementIdentifier& pseudoElementIdentifier) {
-        const Style::ComputedStyle* existingPseudoStyle = existingStyle ? existingStyle->pseudoElementStyle(pseudoElementIdentifier) : nullptr;
-        auto pseudoElementUpdate = resolvePseudoElement(element, pseudoElementIdentifier, update, parent().isInDisplayNoneTree, existingPseudoStyle);
+        CheckedPtr<const Style::ComputedStyle> existingPseudoStyle = existingStyle ? existingStyle->pseudoElementStyle(pseudoElementIdentifier) : nullptr;
+        auto pseudoElementUpdate = resolvePseudoElement(element, pseudoElementIdentifier, update, parent().isInDisplayNoneTree, existingPseudoStyle.get());
 
         auto pseudoElementChanges = [&]() -> OptionSet<Change> {
             if (pseudoElementUpdate) {
@@ -884,7 +886,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
 {
     Ref element = styleable.element;
     Ref document = element->document();
-    auto* currentStyle = element->renderOrDisplayContentsStyle(styleable.pseudoElementIdentifier);
+    CheckedPtr currentStyle = element->renderOrDisplayContentsStyle(styleable.pseudoElementIdentifier);
 
     std::unique_ptr<Style::ComputedStyle> startingStyle;
 
@@ -893,7 +895,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
     // complete and the style is stable.
     auto skipAnimationForAnchorPosition = hasUnresolvedAnchorPosition(styleable) || isTryingPositionOption(styleable);
 
-    auto* oldStyle = [&]() -> const Style::ComputedStyle* {
+    CheckedPtr oldStyle = [&] -> const Style::ComputedStyle* {
         if (auto* styleBefore = beforeResolutionStyle(element.get(), styleable.pseudoElementIdentifier))
             return styleBefore;
 

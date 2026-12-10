@@ -97,8 +97,8 @@ private:
     static OptionSet<EventListenerRegionType> computeEventListenerRegionTypes(const Document&, const Style::ComputedStyle&, const EventTarget&, OptionSet<EventListenerRegionType>);
 
     CheckedRef<const Document> m_document;
-    const Style::ComputedStyle& m_parentStyle;
-    const Style::ComputedStyle& m_parentBoxStyle;
+    const CheckedRef<const Style::ComputedStyle> m_parentStyle;
+    const CheckedRef<const Style::ComputedStyle> m_parentBoxStyle;
     const RefPtr<Element> m_element;
 };
 

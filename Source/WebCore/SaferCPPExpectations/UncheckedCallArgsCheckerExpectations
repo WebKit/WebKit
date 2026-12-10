@@ -20,6 +20,4 @@ rendering/paint/BackgroundPainter.cpp
 rendering/paint/InlineBoxPainter.cpp
 rendering/paint/TextBoxPainter.cpp
 style/MatchResultCache.cpp
-style/MatchedDeclarationsCache.cpp
-style/StyleResolver.cpp
 style/StyleTreeResolver.cpp

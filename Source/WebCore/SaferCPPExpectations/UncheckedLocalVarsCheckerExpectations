@@ -20,5 +20,4 @@ rendering/paint/BackgroundPainter.cpp
 rendering/paint/InlineBoxPainter.cpp
 rendering/paint/TextBoxPainter.cpp
 rendering/paint/TextDecorationPainter.cpp
-style/StyleResolver.cpp
 style/StyleTreeResolver.cpp

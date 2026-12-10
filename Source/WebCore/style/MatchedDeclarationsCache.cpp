@@ -130,7 +130,7 @@ bool MatchedDeclarationsCache::Entry::isUsableAfterHighPriorityProperties(const 
         return false;
 #endif
 
-    return Style::equalForLengthResolution(style, *renderStyle);
+    return Style::equalForLengthResolution(style, protect(*renderStyle));
 }
 
 unsigned MatchedDeclarationsCache::computeHash(const MatchResult& matchResult, const Style::CustomPropertyData& inheritedCustomProperties)
@@ -169,7 +169,7 @@ std::optional<MatchedDeclarationsCache::Result> MatchedDeclarationsCache::find(u
         if (entry.parentRenderStyle->inBaseAppearanceSubtree() != parentStyle.inBaseAppearanceSubtree())
             continue;
 
-        if (parentStyle.inheritedEqual(*entry.parentRenderStyle))
+        if (parentStyle.inheritedEqual(protect(*entry.parentRenderStyle)))
             return std::make_optional(Result { .entry = entry, .inheritedEqual = true });
         partiallyMatchingEntry = &entry;
     }

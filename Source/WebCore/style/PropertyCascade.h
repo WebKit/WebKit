@@ -111,7 +111,7 @@ public:
 
     NODELETE ValueOrReference<HashSet<AnimatableCSSProperty>> overriddenAnimatedProperties() const;
 
-    const MatchResult& matchResult() const LIFETIME_BOUND { return m_matchResult; }
+    const MatchResult& matchResult() const LIFETIME_BOUND { return m_matchResult.get(); }
 
     PropertyBitSet& propertyIsPresent() LIFETIME_BOUND { return m_propertyIsPresent; }
     const PropertyBitSet& propertyIsPresent() const LIFETIME_BOUND { return m_propertyIsPresent; }
@@ -139,7 +139,7 @@ private:
     void setLogicalGroupPropertyIndex(CSSPropertyID, unsigned);
     void sortLogicalGroupPropertyIDs();
 
-    const MatchResult& m_matchResult;
+    const Ref<const MatchResult> m_matchResult;
     const IncludedProperties m_includedProperties;
     const Origin m_maximumOrigin;
     const std::optional<ScopeOrdinal> m_rollbackScope;
@@ -159,7 +159,7 @@ private:
     std::optional<MatchedProperties> m_positionTryFallbackProperties;
 
     struct DelayedRollbackProperty {
-        CSSValue& value;
+        Ref<CSSValue> value;
         const MatchedProperties& properties;
         Origin origin;
     };
