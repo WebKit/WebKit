@@ -642,6 +642,7 @@ void run(const TestConfig* config)
     RUN(testIToDReducedToIToF32Arg());
     RUN_UNARY(testInt52RoundTripUnary, int32Operands());
     RUN(testInt52RoundTripBinary());
+    RUN(testInt52RoundTripTree());
     RUN(testTruncSShrAddUnalignedConstant());
     RUN(testTruncSShrShlSExt32(-64));
     RUN(testTruncSShrShlSExt32(-33));

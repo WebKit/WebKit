@@ -1530,6 +1530,7 @@ void testSShrCompare64(int64_t);
 
 void testInt52RoundTripUnary(int32_t);
 void testInt52RoundTripBinary();
+void testInt52RoundTripTree();
 void testTruncSShrAddUnalignedConstant();
 void testTruncSShrShlSExt32(int32_t);
 
