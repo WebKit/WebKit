@@ -19948,7 +19948,7 @@
             }
         },
         "<single-animation-trigger>": {
-            "grammar": "none | [ <dashed-ident> <animation-action>+ ]+@(no-single-item-opt)",
+            "grammar": "none | [ <dashed-ident> <animation-action>+ ]{1,1}@(no-single-item-opt)",
             "specification": {
                 "category": "animation-triggers",
                 "url": "https://drafts.csswg.org/animation-triggers-1/#propdef-animation-trigger"
