@@ -1590,6 +1590,10 @@ void WebViewImpl::pageClosed()
 {
     updateRemoteAccessibilityRegistration(false);
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    [m_appKitGestureController clearGestureDragState];
+#endif
+
 #if ENABLE(DOCUMENT_PIP)
     // https://wicg.github.io/document-picture-in-picture/#close-on-destroy
     closeDocumentPictureInPictureWindowController();
@@ -5055,7 +5059,7 @@ void WebViewImpl::draggingSessionEnded(NSDraggingSession *session, NSPoint endPo
 {
     sendDragEndToPage(NSPointToCGPoint(endPoint), operation);
 #if HAVE(APPKIT_GESTURES_SUPPORT)
-    [appKitGestureController() clearGestureDragState];
+    [appKitGestureController() draggingSessionEnded:session];
 #endif
 #if ENABLE(DRAG_SOURCE_CUSTOMIZATION)
     [view() _web_draggingSession:session endedAtPoint:endPoint operation:operation];
@@ -8560,11 +8564,6 @@ void WebViewImpl::selectionHandlesViewportChangeHysteresisFired(PAL::HysteresisS
     }
 }
 #endif
-
-void WebViewImpl::setTextSelectionDragGesture(NSGestureRecognizer *gesture, void (^completionHandler)(NSDraggingSession *))
-{
-    [m_appKitGestureController setTextSelectionDragGesture:gesture completionHandler:completionHandler];
-}
 
 void WebViewImpl::invalidateCachedPositionInformation()
 {

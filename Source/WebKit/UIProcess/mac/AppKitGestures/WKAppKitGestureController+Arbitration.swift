@@ -65,6 +65,8 @@ private struct RecognizerPair {
 
 private let scrollViewPanGestureClass: AnyClass? = NSClassFromString("NSScrollViewPanGestureRecognizer")
 
+private let textSelectionDragPressGestureName = "NSTextSelectionManager.DragPress"
+
 extension NSGestureRecognizer {
     fileprivate var isBuiltInScrollViewPan: Bool {
         guard let scrollViewPanGestureClass else {
@@ -216,8 +218,9 @@ extension WKAppKitGestureController {
             return deferringGestureRecognizer.shouldDefer(otherGestureRecognizer)
         }
 
-        // Fail any gestures from the text selection manager if the secondary click GR handles them.
+        // The selection manager's drag press has to begin at the medium press, which the secondary click would hold back.
         return gestureRecognizer === secondaryClickGestureRecognizer && webView.isTextSelectionGesture(otherGestureRecognizer)
+            && otherGestureRecognizer.name != textSelectionDragPressGestureName
     }
 
     @objc(gestureRecognizer:shouldRequireFailureOfGestureRecognizer:)

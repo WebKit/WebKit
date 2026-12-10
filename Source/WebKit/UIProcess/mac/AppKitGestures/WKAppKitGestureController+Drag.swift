@@ -30,10 +30,20 @@ import os
 private import WebCore_Private
 
 extension WKAppKitGestureController {
-    // A text-selection drag WebViewImpl hands over; the completion handler is taken when the drag session begins.
-    struct TextSelectionDrag {
+    // A class, because `@implementation` can't store a `CheckedContinuation` inline.
+    @MainActor
+    final class TextSelectionDrag {
+        typealias Continuation = CheckedContinuation<Isolated<MainActor, NSDraggingSession?>, Never>
+
         let gesture: NSGestureRecognizer
-        var completionHandler: ((NSDraggingSession) -> Void)?
+        var continuation: Continuation?
+        let endPress: @MainActor () -> Void
+
+        init(gesture: NSGestureRecognizer, continuation: Continuation, endPress: @escaping @MainActor () -> Void) {
+            self.gesture = gesture
+            self.continuation = continuation
+            self.endPress = endPress
+        }
     }
 
     // MARK: Gesture Recognizers
@@ -94,6 +104,7 @@ extension WKAppKitGestureController {
         switch gesture.state {
         case .began:
             handleTapCancelled()
+            abandonPendingTextSelectionDrag()
             dragGestureDidReceiveDragStart = false
             dragIdentifier &+= 1
 
@@ -105,7 +116,7 @@ extension WKAppKitGestureController {
         case .changed:
             // Drive WebCore's drag-initiation hysteresis. Once the session exists, AppKit tracks the
             // gesture itself and WebCore is driven by the platform drag callbacks, so we stop feeding it.
-            guard dragGestureHasSentMouseDown, gestureDraggingSession == nil else {
+            guard dragGestureHasSentMouseDown, !currentDragHasSession else {
                 break
             }
 
@@ -123,7 +134,7 @@ extension WKAppKitGestureController {
             // But, if the page prevents dragstart, we won't get startDrag(), so clear the state ourselves.
             support.doAfterProcessingAllPendingMouseEvents { [weak self, expectedDragIdentifier = dragIdentifier] in
                 guard let self, dragIdentifier == expectedDragIdentifier, dragGestureHasSentMouseDown, !dragGestureDidReceiveDragStart,
-                    gestureDraggingSession == nil
+                    !currentDragHasSession
                 else {
                     return
                 }
@@ -172,6 +183,90 @@ extension WKAppKitGestureController {
 
         return shouldDrag
     }
+
+    // MARK: Text-Selection Drags
+
+    // `sendMouseEvents` runs before this suspends, once the drag is registered. `endPress` ends the press of a drag that
+    // doesn't begin.
+    func beginTextSelectionDrag(
+        with gesture: NSGestureRecognizer,
+        sendingMouseEvents sendMouseEvents: () -> Void,
+        endingPress endPress: @escaping @MainActor () -> Void
+    ) async -> NSDraggingSession? {
+        let session = await withCheckedContinuation { (continuation: TextSelectionDrag.Continuation) in
+            if let textSelectionDrag {
+                Logger.viewGestures.log(
+                    """
+                    [pageProxyID=\(self.pageLogIdentifier)] \(#function): \
+                    Replacing prior text-selection drag gesture \
+                    \(textSelectionDrag.gesture.loggingDescription) (still waiting to begin: \
+                    \(textSelectionDrag.continuation != nil))
+                    """
+                )
+                // The gesture's press is the newer one's now, and only a drag that's still waiting has anything to end.
+                endPendingTextSelectionDrag(endingPress: false)
+            }
+
+            textSelectionDrag = TextSelectionDrag(gesture: gesture, continuation: continuation, endPress: endPress)
+            // Our own drag press has ended, so its cleanup is done here in case it's still waiting on the page.
+            dragGestureHasSentMouseDown = false
+            dragGestureDidReceiveDragStart = false
+            dragIdentifier &+= 1
+
+            sendMouseEvents()
+            didSendMouseEventsToBeginTextSelectionDrag()
+        }
+
+        return session.value()
+    }
+
+    private func didSendMouseEventsToBeginTextSelectionDrag() {
+        guard textSelectionDrag != nil else {
+            return
+        }
+
+        // A page that prevents dragstart never starts the drag, so answer nil once its events are handled.
+        Task.immediate { @MainActor [weak self, support, expectedDrag = textSelectionDrag] in
+            await support.doAfterProcessingAllPendingMouseEvents()
+
+            guard let self, let expectedDrag, textSelectionDrag === expectedDrag, !dragGestureDidReceiveDragStart,
+                !currentDragHasSession
+            else {
+                return
+            }
+
+            Logger.viewGestures.log("[pageProxyID=\(self.pageLogIdentifier)] \(#function): Text-selection drag was declined by the page")
+            endPendingTextSelectionDrag(endingPress: true)
+        }
+    }
+
+    // Our drag press is a newer press, so a text-selection drag, even one whose session is still ending, is no longer current.
+    private func abandonPendingTextSelectionDrag() {
+        endPendingTextSelectionDrag(endingPress: false)
+        textSelectionDrag = nil
+    }
+
+    private func endPendingTextSelectionDrag(endingPress: Bool) {
+        guard let textSelectionDrag, let continuation = textSelectionDrag.continuation.take() else {
+            return
+        }
+
+        Logger.viewGestures.log("[pageProxyID=\(self.pageLogIdentifier)] \(#function): Text-selection drag never began")
+        self.textSelectionDrag = nil
+
+        // Ended before resuming the caller, while the gesture's press is still this drag's.
+        let gestureState = textSelectionDrag.gesture.state
+        if endingPress, gestureState == .began || gestureState == .changed {
+            textSelectionDrag.endPress()
+        }
+
+        continuation.resume(returning: Isolated(nil))
+    }
+
+    // Whether the drag in progress has a session, rather than an earlier drag whose session hasn't ended yet.
+    private var currentDragHasSession: Bool {
+        gestureDraggingSession != nil && gestureDraggingSessionDragIdentifier == dragIdentifier
+    }
 }
 
 @objc(Drag)
@@ -187,23 +282,6 @@ extension WKAppKitGestureController {
         return nil
     }
 
-    func setTextSelectionDragGesture(_ gesture: NSGestureRecognizer, completionHandler: @escaping (NSDraggingSession) -> Void) {
-        if let textSelectionDrag {
-            Logger.viewGestures.error(
-                """
-                [pageProxyID=\(self.pageLogIdentifier)] \(#function): \
-                Replacing prior text-selection drag gesture \
-                \(textSelectionDrag.gesture.loggingDescription) (completion handler set: \
-                \(textSelectionDrag.completionHandler != nil)); prior drag never reached \
-                setGestureDraggingSession(_:)
-                """
-            )
-            assertionFailure("A text selection drag gesture is already set")
-        }
-
-        textSelectionDrag = TextSelectionDrag(gesture: gesture, completionHandler: completionHandler)
-    }
-
     func didReceiveDragStart() {
         dragGestureDidReceiveDragStart = true
     }
@@ -214,16 +292,35 @@ extension WKAppKitGestureController {
             return
         }
 
+        gestureDraggingSessionDragIdentifier = dragIdentifier
+
         cancelPointerTrackingIfNeeded()
 
         Logger.viewGestures.log("[pageProxyID=\(self.pageLogIdentifier)] \(#function): Drag session began")
 
-        if let handler = textSelectionDrag?.completionHandler.take() {
-            handler(session)
+        if let continuation = textSelectionDrag?.continuation.take() {
+            continuation.resume(returning: Isolated(session))
         }
     }
 
+    func draggingSessionEnded(_ session: NSDraggingSession) {
+        guard session === gestureDraggingSession else {
+            return
+        }
+
+        // A newer drag can be under way by the time an earlier one's session ends.
+        guard gestureDraggingSessionDragIdentifier == dragIdentifier else {
+            gestureDraggingSession = nil
+            return
+        }
+
+        clearGestureDragState()
+    }
+
     func clearGestureDragState() {
+        // A text-selection drag that ends here never began, and nil makes the selection manager show its menu instead.
+        endPendingTextSelectionDrag(endingPress: true)
+
         gestureDraggingSession = nil
         textSelectionDrag = nil
         dragGestureHasSentMouseDown = false

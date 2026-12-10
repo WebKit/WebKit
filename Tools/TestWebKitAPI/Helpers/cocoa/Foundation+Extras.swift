@@ -269,6 +269,49 @@ public nonisolated(nonsending) func withSwizzledObjectiveCInstanceMethod<Result,
     return try await body()
 }
 
+/// Like `withSwizzledObjectiveCInstanceMethod(replacing:name:with:perform:)`, but passes the method's original implementation to
+/// `makeImplementation`, so that the replacement can call through to it, for instance to observe a call without changing it.
+///
+/// To call the original, cast it to an `@convention(c)` function that takes the receiver and the selector, followed by the
+/// method's arguments:
+///
+/// ```swift
+/// typealias CanReadItem = @convention(c) (NSPasteboard, Selector, [String]) -> Bool
+/// let selector = #selector(NSPasteboard.canReadItem(withDataConformingToTypes:))
+/// try await withSwizzledObjectiveCInstanceMethod(replacing: NSPasteboard.self, name: selector, wrapping: { original in
+///     let canReadItem = unsafe unsafeBitCast(original, to: CanReadItem.self)
+///     let implementation: @convention(block) (NSPasteboard, [String]) -> Bool = { pasteboard, types in
+///         canReadItem(pasteboard, selector, types)
+///     }
+///     return implementation
+/// }) {
+///     // Code under test runs here, with each call observed.
+/// }
+/// ```
+///
+/// - Parameters:
+///   - class: The class whose instance method will be temporarily replaced.
+///   - name: The selector identifying the instance method to swap.
+///   - makeImplementation: Returns an `@convention(block)` closure whose signature matches the method, given the method's
+///     original implementation.
+///   - body: The work to run while the swap is in effect.
+/// - Returns: The value returned by `body`.
+/// - Throws: Rethrows any error thrown by `body`.
+@discardableResult
+public nonisolated(nonsending) func withSwizzledObjectiveCInstanceMethod<Result, Failure>(
+    replacing class: AnyClass,
+    name: Selector,
+    wrapping makeImplementation: (_ originalImplementation: IMP) -> Any,
+    perform body: @concurrent () async throws(Failure) -> sending Result
+) async throws(Failure) -> sending Result where Result: ~Copyable, Failure: Error {
+    guard let targetMethod = unsafe class_getInstanceMethod(`class`, name) else {
+        fatalError("\(`class`) does not respond to \(name)")
+    }
+
+    let implementation = unsafe makeImplementation(method_getImplementation(targetMethod))
+    return try await withSwizzledObjectiveCInstanceMethod(replacing: `class`, name: name, with: implementation, perform: body)
+}
+
 /// Temporarily replaces the implementation of an Objective-C class method with a custom block implementation for the lifetime of `body`.
 ///
 /// For example, given a type

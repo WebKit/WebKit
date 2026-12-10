@@ -73,8 +73,8 @@ NS_SWIFT_UI_ACTOR
 - (BOOL)isTextSelectedAtPoint:(NSPoint)point;
 - (void)showContextMenuAtPoint:(NSPoint)point;
 
-- (void)dragSelectionWithGesture:(NSGestureRecognizer *)gesture completionHandler:(void(^)(NSDraggingSession *))completionHandler;
-- (void)contextMenuForTouchDragAtPoint:(NSPoint)point completionHandler:(void(^)(NSMenu * _Nullable))completionHandler;
+- (void)dragSelectionWithGesture:(NSGestureRecognizer *)gesture completionHandler:(void(^)(NSDraggingSession * _Nullable))completionHandler;
+- (void)contextMenuForDragAtPoint:(NSPoint)point completionHandler:(void(^)(NSMenu * _Nullable))completionHandler;
 
 - (void)beginRangeSelectionAtPoint:(NSPoint)point withGranularity:(NSTextSelectionGranularity)granularity;
 - (void)beginRangeSelectionAtPoint:(NSPoint)point withGranularity:(NSTextSelectionGranularity)granularity modifiers:(NSEventModifierFlags)flags;

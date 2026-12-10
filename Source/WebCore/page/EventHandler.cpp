@@ -2552,8 +2552,10 @@ HandleUserInputEventResult EventHandler::handleMouseMoveEvent(const PlatformMous
     swallowEvent = !dispatchMouseEvent(eventNames().mousemoveEvent, protect(mouseEvent.targetNode()).get(), 0, platformMouseEvent, FireMouseOverOut::Yes);
 
 #if ENABLE(DRAG_SUPPORT)
-    if (!swallowEvent || m_capturesDragging.inabilityReason() == CapturesDragging::InabilityReason::MouseMoveIsCancelled)
-        swallowEvent = handleMouseDraggedEvent(mouseEvent);
+    if (!swallowEvent || m_capturesDragging.inabilityReason() == CapturesDragging::InabilityReason::MouseMoveIsCancelled) {
+        bool startsDragWithoutHysteresis = platformMouseEvent.canInitiateDrag() == PlatformMouseEvent::CanInitiateDrag::WithoutHysteresis;
+        swallowEvent = handleMouseDraggedEvent(mouseEvent, startsDragWithoutHysteresis ? DontCheckDragHysteresis : ShouldCheckDragHysteresis);
+    }
 #endif
 
     return swallowEvent;
@@ -3077,7 +3079,7 @@ bool EventHandler::isSynthesizedContextMenuPressDuringPendingDrag(const Platform
         && event.button() == MouseButton::Right
         && m_mousePressed
         && m_mouseDownMayStartDrag
-        && m_mouseDownEvent.canInitiateDrag() == PlatformMouseEvent::CanInitiateDrag::Yes;
+        && m_mouseDownEvent.canInitiateDrag() != PlatformMouseEvent::CanInitiateDrag::No;
 }
 
 std::optional<EventHandler::PendingDragState> EventHandler::pendingDragStateToPreserveAcross(const PlatformMouseEvent& event) const
@@ -5085,6 +5087,7 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
     
     // Once we're past the hysteresis point, we don't want to treat this gesture as a click
     invalidateClick();
+    m_mouseDownWasSingleClickInSelection = false;
     
     OptionSet<DragOperation> sourceOperationMask;
     

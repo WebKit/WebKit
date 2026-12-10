@@ -42,7 +42,11 @@ enum class SyntheticClickType : uint8_t { NoTap, OneFingerTap, TwoFingerTap };
 // wheel, and gesture events instead of touch events. Default is everything else, including mouse and trackpad input, and touches on other platforms.
 enum class MouseEventInputSource : uint8_t { Default, Touch };
 
-enum class MouseEventCanInitiateDrag : bool { No, Yes };
+enum class MouseEventCanInitiateDrag : uint8_t {
+    No,
+    Yes,
+    WithoutHysteresis, // The press was already told apart from a click, so its drag doesn't wait for movement.
+};
 
 // These button numbers match the ones used in the DOM API, 0 through 2, except for Other which isn't specified.
 // https://w3c.github.io/uievents/#dom-mouseevent-button

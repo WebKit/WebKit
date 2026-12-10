@@ -67,9 +67,9 @@ NS_SWIFT_UI_ACTOR
 
 @interface WKAppKitGestureController (Drag)
 @property (nonatomic, readonly, nullable) NSGestureRecognizer *activeDragGestureRecognizer;
-- (void)setTextSelectionDragGesture:(NSGestureRecognizer *)gesture completionHandler:(void (^)(NSDraggingSession *))completionHandler;
 - (void)didReceiveDragStart;
 - (void)setGestureDraggingSession:(nullable NSDraggingSession *)session;
+- (void)draggingSessionEnded:(NSDraggingSession *)session;
 - (void)clearGestureDragState;
 @end
 

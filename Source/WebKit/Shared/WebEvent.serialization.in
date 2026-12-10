@@ -188,7 +188,12 @@ enum class WebKit::WebEventType : uint32_t {
 };
 
 enum class WebKit::GestureWasCancelled : bool;
-enum class WebCore::MouseEventCanInitiateDrag : bool;
+header: <WebCore/MouseEventTypes.h>
+enum class WebCore::MouseEventCanInitiateDrag : uint8_t {
+    No,
+    Yes,
+    WithoutHysteresis,
+};
 
 using WebCore::PointerID = uint32_t;
 

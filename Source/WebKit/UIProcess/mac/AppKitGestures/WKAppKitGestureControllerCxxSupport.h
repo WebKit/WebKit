@@ -73,7 +73,7 @@ NS_SWIFT_UI_ACTOR
 // Momentum. -resetMomentum destroys the momentum event generator.
 - (void)resetMomentum;
 
-// The page. doAfterProcessingAllPendingMouseEvents: drops its completion when the controller has no web view.
+// The page. doAfterProcessingAllPendingMouseEvents: calls its completion right away when the controller has no web view.
 - (uint8_t)touchActionsAtPoint:(NSPoint)point;
 @property (nonatomic, readonly) WebKit::OptionalTransactionID lastCommittedMainFrameLayerTreeTransactionID;
 - (void)doAfterProcessingAllPendingMouseEvents:(NS_SWIFT_UI_ACTOR void (^)(void))completion NS_SWIFT_NAME(doAfterProcessingAllPendingMouseEvents(_:));

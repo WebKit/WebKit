@@ -372,13 +372,25 @@ extension WKTextSelectionController {
         impl.mouseUp(mouseUp, .Touch)
     }
 
+    // Not async, so that the press is read when AppKit asks, before it replays later touches into it.
     @objc(dragSelectionWithGesture:completionHandler:)
-    func dragSelection(withGesture gesture: NSGestureRecognizer, completionHandler: @escaping @Sendable (NSDraggingSession) -> Void) {
-        guard let view, let page = view._protectedPage().get(), let impl = view._impl() else {
+    func dragSelection(withGesture gesture: NSGestureRecognizer, completionHandler: @escaping (NSDraggingSession?) -> Void) {
+        // Nil tells the selection manager that no drag is coming, so it shows the long-press menu instead.
+        guard let view, let page = view._protectedPage().get(), page.hasRunningProcess(), let impl = view._impl(),
+            // Safety: Swift retains the returned controller.
+            let gestureController = unsafe impl.appKitGestureController()
+        else {
+            completionHandler(nil)
             return
         }
 
         Logger.viewGestures.log("[pageProxyID=\(page.logIdentifier())] \(#function) gesture: \(String(reflecting: gesture))")
+
+        // The touch may have lifted since the selection manager asked.
+        guard gesture.state == .began || gesture.state == .changed else {
+            completionHandler(nil)
+            return
+        }
 
         let locationInWindow = gesture.location(in: nil)
         let windowNumber = impl.windowNumber()
@@ -401,23 +413,31 @@ extension WKTextSelectionController {
 
         guard let mouseDown, let mouseDragged else {
             assertionFailure("NSEvent.mouseEvent(with:...) returned nil for drag-selection synthesis")
+            completionHandler(nil)
             return
         }
 
-        impl.setTextSelectionDragGesture(gesture) { session in
-            guard let session else { return }
+        gesture.addTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
+
+        Task.immediate {
+            let session = await gestureController.beginTextSelectionDrag(
+                with: gesture,
+                sendingMouseEvents: {
+                    impl.mouseDown(mouseDown, .Touch, .WithoutHysteresis)
+                    impl.mouseDragged(mouseDragged, .Touch, .WithoutHysteresis)
+                },
+                endingPress: { [weak self] in
+                    // Otherwise, moving the touch would go on sending pressed mouse moves to the page.
+                    self?.endTextSelectionDragPress(gesture)
+                }
+            )
             completionHandler(session)
         }
-
-        impl.mouseDown(mouseDown, .Touch, .Yes)
-        impl.mouseDragged(mouseDragged, .Touch, .Yes)
-
-        gesture.addTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
     }
 
-    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=335106 Adopt AppKit's selector, which also opts into its touch drag of the selection.
-    @objc(contextMenuForTouchDragAtPoint:completionHandler:)
-    func contextMenuForTouchDrag(at point: NSPoint) async -> NSMenu? {
+    // AppKit takes this as opting into its touch drag of the selection, so -dragSelectionWithGesture:completionHandler: must answer every drag.
+    @objc(contextMenuForDragAtPoint:completionHandler:)
+    func contextMenuForDrag(at point: NSPoint) async -> NSMenu? {
         // The selection manager presents the menu itself, once the drag dwells in place.
         guard let view, let page = view._protectedPage().get() else {
             return nil
@@ -463,28 +483,37 @@ extension WKTextSelectionController {
                 return
             }
 
-            impl.mouseDragged(mouseDragged, .Touch, .Yes)
+            impl.mouseDragged(mouseDragged, .Touch, .WithoutHysteresis)
 
         case .ended, .cancelled, .failed:
-            guard
-                let mouseUp = NSEvent.syntheticMouseEvent(
-                    .leftMouseUp,
-                    location: locationInWindow,
-                    modifierFlags: modifierFlags,
-                    windowNumber: windowNumber,
-                    pressure: 0
-                )
-            else {
-                assertionFailure("NSEvent.mouseEvent(with:...) returned nil for drag-end synthesis")
-                break
-            }
-
-            impl.mouseUp(mouseUp, .Touch, .Yes)
-            gesture.removeTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
+            endTextSelectionDragPress(gesture)
 
         default:
             break
         }
+    }
+
+    private func endTextSelectionDragPress(_ gesture: NSGestureRecognizer) {
+        gesture.removeTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
+
+        guard let view, let impl = view._impl() else {
+            return
+        }
+
+        guard
+            let mouseUp = NSEvent.syntheticMouseEvent(
+                .leftMouseUp,
+                location: gesture.location(in: nil),
+                modifierFlags: gesture.modifierFlags,
+                windowNumber: impl.windowNumber(),
+                pressure: 0
+            )
+        else {
+            assertionFailure("NSEvent.mouseEvent(with:...) returned nil for drag-end synthesis")
+            return
+        }
+
+        impl.mouseUp(mouseUp, .Touch, .Yes)
     }
 
     @objc(beginRangeSelectionAtPoint:withGranularity:modifiers:)

@@ -121,6 +121,9 @@ extension WKAppKitGestureController {
 
     @nonobjc
     final var gestureDraggingSession: NSDraggingSession?
+    // The drag that `gestureDraggingSession` belongs to.
+    @nonobjc
+    final var gestureDraggingSessionDragIdentifier: UInt64 = 0
     @nonobjc
     final var dragGestureHasSentMouseDown = false
     @nonobjc

@@ -184,8 +184,10 @@ static bool isAnalyzableImageForLiveText(const WebKit::InteractionInformationAtP
 - (void)doAfterProcessingAllPendingMouseEvents:(void (^)(void))completion
 {
     RetainPtr webView = [_controller.get() webView];
-    if (!webView)
+    if (!webView) {
+        completion();
         return;
+    }
 
     [webView _protectedPage]->doAfterProcessingAllPendingMouseEvents([completion = makeBlockPtr(completion)] {
         completion();

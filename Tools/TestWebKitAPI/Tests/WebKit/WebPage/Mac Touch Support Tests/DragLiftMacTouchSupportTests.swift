@@ -307,6 +307,264 @@ extension MacTouchSupportTests.DragLift {
         }
         #expect(iframeWasRemoved)
     }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func declinedSelectionDragPresentsLongPressMenu() async throws {
+        try await loadHTMLWithCrazySelected()
+
+        try await page.callJavaScript {
+            "document.addEventListener('dragstart', event => event.preventDefault());"
+        }
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        // A declined drag reports nil to AppKit, which then shows its long-press menu.
+        let drags = try await recordingGestureDrags {
+            let presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await recap.play { composer in
+                    composer.humanTap(at: crazyBounds.center, for: .seconds(1.2))
+                }
+            }
+
+            #expect(presentedMenus.count == 1)
+            let menu = try #require(presentedMenus.menus.first)
+            #expect(containsItem(withIdentifier: _WKMenuItemIdentifierCopy, in: menu))
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        #expect(drags.count == 0)
+        #expect(try await selectedText() == "crazy")
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func movingAfterDeclinedSelectionDragDoesNotDriveThePress() async throws {
+        try await loadHTMLWithCrazySelected()
+        try await recordPressedMouseMoves()
+
+        try await page.callJavaScript {
+            "document.addEventListener('dragstart', event => event.preventDefault());"
+        }
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+        let moveEnd = CGPoint(x: crazyBounds.center.x + 150, y: crazyBounds.center.y)
+
+        _ = try await recordingMenuPresentations(expectingAtLeast: 1) {
+            await recap.play { composer in
+                composer.drag(withStart: crazyBounds.center, end: moveEnd, duration: .seconds(0.6), tapAndWait: .seconds(0.8))
+            }
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        let leftButtonEvents = try await page.callJavaScript(returning: [String].self) { "return window.leftButtonEvents;" }
+
+        // Only the move that starts the drag is sent with the button down; the drag's press ends when it's declined.
+        #expect(leftButtonEvents == ["mousedown", "mouseup"])
+        #expect(try await pressedMouseMoveCount() <= 1)
+    }
+
+    @Test(.disabled(if: appKitOffersTouchDragsOfSelections, "AppKit lifts the selection instead"))
+    func holdingImageInsideSelectionShowsItsMenuWithoutDragging() async throws {
+        try await loadHTMLWithImageInsideSelection()
+
+        let imageBounds = try await screenBounds(ofElementWithID: "image")
+
+        // Our drag press takes the press over the image, and only drags once the touch moves, so the image keeps its menu.
+        let drags = try await recordingGestureDrags {
+            let presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await withMockedImageAnalyzer(response: .success(.init(lines: [])), after: .zero) {
+                    await recap.play { composer in
+                        composer.humanTap(at: imageBounds.center, for: .seconds(2))
+                    }
+                }
+            }
+
+            #expect(presentedMenus.count == 1)
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        #expect(drags.count == 0)
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func holdingImageInsideSelectionLiftsTheSelection() async throws {
+        try await loadHTMLWithImageInsideSelection()
+        try await recordDragAndContextMenuEvents()
+        try await recordPressedMouseMoves()
+
+        let imageBounds = try await screenBounds(ofElementWithID: "image")
+
+        // A real session, so that AppKit presents the menu once the drag dwells.
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, startingRealDrags: true) {
+            presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await withMockedImageAnalyzer(response: .success(.init(lines: [])), after: .zero) {
+                    await recap.play { composer in
+                        composer.humanTap(at: imageBounds.center, for: .seconds(1.2))
+                    }
+                }
+                try await waitForDragEnd()
+            }
+        }
+
+        #expect(drags.gestureNames == ["NSTextSelectionManager.DragPress"])
+        #expect(presentedMenus?.count == 1)
+        let events = try await dragAndContextMenuEvents()
+        #expect(events == ["dragstart", "contextmenu", "dragend"])
+
+        // Our drag press didn't also begin, which would have pressed the mouse a second time.
+        let leftButtonEvents = try await page.callJavaScript(returning: [String].self) { "return window.leftButtonEvents;" }
+        #expect(leftButtonEvents.filter { $0 == "mousedown" }.count == 1)
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func holdingStillOnSelectionInEditableTextLiftsIt() async throws {
+        try await loadHTMLWithCrazySelected(contentEditable: true)
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        // The text input context holds the events that start the drag, so the drag mustn't be taken as declined before then.
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1) {
+            let presentedMenus = try await recordingMenuPresentations {
+                await recap.play { composer in
+                    composer.humanTap(at: crazyBounds.center, for: .seconds(1.2))
+                }
+            }
+
+            #expect(presentedMenus.count == 0)
+        }
+
+        #expect(drags.gestureNames == ["NSTextSelectionManager.DragPress"])
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func movingAfterRefusedSelectionDragDoesNotDriveThePress() async throws {
+        try await loadHTMLWithCrazySelected()
+        try await recordPressedMouseMoves()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+        let moveEnd = CGPoint(x: crazyBounds.center.x + 150, y: crazyBounds.center.y)
+
+        // AppKit refuses the session, so the drag ends before it begins.
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, refusingDrags: true) {
+            _ = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await recap.play { composer in
+                    composer.drag(withStart: crazyBounds.center, end: moveEnd, duration: .seconds(0.6), tapAndWait: .seconds(0.8))
+                }
+            }
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        #expect(drags.count == 1)
+        #expect(try await pressedMouseMoveCount() <= 1)
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func rangeInputTracksAfterSelectionDragOvertakesDragPressCleanup() async throws {
+        let html = """
+            <body style="margin: 0;">
+            <div id="div" style="font-size: 30px;">\(Self.text)</div>
+            <a id="link" href="https://webkit.org" style="font-size: 30px; display: block;">WebKit Link</a>
+            <input id="slider" type="range" min="0" max="10" value="0" style="display: block; margin: 50px; width: 300px;">
+            <script>
+            window.sliderValue = 0;
+            document.getElementById("slider").addEventListener("input", event => window.sliderValue = Number(event.target.value));
+            document.addEventListener("dragstart", event => event.preventDefault());
+            const link = document.getElementById("link");
+            link.addEventListener("click", event => event.preventDefault());
+            // Keeps our drag press's cleanup for the link waiting until the selection's press has begun.
+            link.addEventListener("mouseup", () => {
+                const end = performance.now() + 1000;
+                while (performance.now() < end) { }
+            });
+            </script>
+            </body>
+            """
+        try await page.load(html: html).wait()
+        try await selectCrazy()
+
+        let linkBounds = try await screenBounds(ofElementWithID: "link")
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        _ = try await recordingMenuPresentations(expectingAtLeast: 1) {
+            await recap.play { composer in
+                composer.humanTap(at: linkBounds.center, for: .seconds(0.5))
+                composer.humanTap(at: crazyBounds.center, for: .seconds(1.2))
+            }
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        let sliderBounds = try await screenBounds(ofElementWithID: "slider")
+        await recap.play { composer in
+            composer.drag(
+                withStart: CGPoint(x: sliderBounds.minX + 10, y: sliderBounds.center.y),
+                end: CGPoint(x: sliderBounds.maxX, y: sliderBounds.center.y),
+                duration: .seconds(0.5),
+            )
+        }
+
+        await page.waitForPendingMouseEvents()
+
+        let sliderValue = try await page.callJavaScript(returning: Int.self) { "return window.sliderValue;" }
+        #expect(sliderValue > 0)
+    }
+
+    // This and the next test use real drag sessions, since AppKit gives a stand-in session no drag context menu controller.
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func holdingStillOnSelectionPresentsItsMenuOnceTheDragDwells() async throws {
+        try await loadHTMLWithCrazySelected()
+        try await recordDragAndContextMenuEvents()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, startingRealDrags: true) {
+            presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await recap.play { composer in
+                    composer.humanTap(at: crazyBounds.center, for: .seconds(1.2))
+                }
+                try await waitForDragEnd()
+            }
+        }
+
+        #expect(drags.gestureNames == ["NSTextSelectionManager.DragPress"])
+        let gestureState = try #require(drags.gestureStates.first)
+        #expect(gestureState == .began || gestureState == .changed)
+        #expect(presentedMenus?.count == 1)
+        let menu = try #require(presentedMenus?.menus.first)
+        #expect(containsItem(withIdentifier: _WKMenuItemIdentifierCopy, in: menu))
+        let events = try await dragAndContextMenuEvents()
+        #expect(events == ["dragstart", "contextmenu", "dragend"])
+        #expect(try await selectedText() == "crazy")
+    }
+
+    @Test(.enabled(if: appKitOffersTouchDragsOfSelections, "Needs AppKit to offer WebKit the touch drag of a selection"))
+    func draggingSelectionAwayBeforeTheDwellDoesNotAskForItsMenu() async throws {
+        try await loadHTMLWithCrazySelected()
+        try await recordDragAndContextMenuEvents()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+        let moveEnd = CGPoint(x: crazyBounds.center.x + 200, y: crazyBounds.center.y + 150)
+
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, startingRealDrags: true) {
+            presentedMenus = try await recordingMenuPresentations {
+                await recap.play { composer in
+                    composer.drag(withStart: crazyBounds.center, end: moveEnd, duration: .seconds(0.5), tapAndWait: .seconds(0.45))
+                }
+                try await waitForDragEnd()
+            }
+        }
+
+        #expect(drags.gestureNames == ["NSTextSelectionManager.DragPress"])
+        #expect(presentedMenus?.count == 0)
+        let events = try await dragAndContextMenuEvents()
+        #expect(events == ["dragstart", "dragend"])
+    }
 }
 
 extension MacTouchSupportTests.DragLiftWithSiteIsolation {
@@ -394,6 +652,26 @@ extension MacTouchSupportTests.DragLift {
         try await page.callJavaScript(returning: Int.self) { "return window.contextMenuEventCount;" }
     }
 
+    private func recordDragAndContextMenuEvents() async throws {
+        try await page.callJavaScript {
+            """
+            window.dragAndContextMenuEvents = [];
+            for (const type of ['dragstart', 'dragend', 'contextmenu'])
+                document.addEventListener(type, event => window.dragAndContextMenuEvents.push(event.type));
+            """
+        }
+    }
+
+    private func dragAndContextMenuEvents() async throws -> [String] {
+        try await page.callJavaScript(returning: [String].self) { "return window.dragAndContextMenuEvents;" }
+    }
+
+    private func waitForDragEnd() async throws {
+        try await waitForCondition("The drag ended") {
+            try await dragAndContextMenuEvents().contains("dragend")
+        }
+    }
+
     // The page isn't scrolled or inset, and the view is flipped, so viewport coordinates are view coordinates.
     private func viewBounds(ofElementWithID id: String) async throws -> CGRect {
         CGRect(try await page.callJavaScript(JavaScriptMessages.BoundingClientRect(elementID: id)))
@@ -403,8 +681,100 @@ extension MacTouchSupportTests.DragLift {
         menu.items.contains { $0.identifier?.rawValue == identifier }
     }
 
-    // Stands in for the NSMenu pop-up methods while `body` runs.
+    private func loadHTMLWithCrazySelected(contentEditable: Bool = false) async throws {
+        try await loadHTML(contentEditable: contentEditable)
+        try await selectCrazy()
+    }
+
+    private func selectCrazy() async throws {
+        let crazyRange = try #require(Self.text.utf16Range(of: "crazy"))
+        let crazySelection = JavaScriptSelection.range(
+            base: .init(in: "div", at: crazyRange.lowerBound),
+            extent: .init(in: "div", at: crazyRange.upperBound)
+        )
+        try await page.callJavaScript(JavaScriptMessages.SetSelection(crazySelection))
+        await page.waitForNextPresentationUpdate()
+    }
+
+    private func loadHTMLWithImageInsideSelection() async throws {
+        let baseURL = try #require(Bundle.testResources.resourceURL)
+        let html = #"<div style="font-size: 30px;">Before <img id="image" src="400x400-green.png" width="200" height="200"> after</div>"#
+        try await page.load(html: html, baseURL: baseURL).wait()
+
+        await page.selectAll()
+        await page.waitForNextPresentationUpdate()
+    }
+
+    private func selectedText() async throws -> String {
+        try await page.callJavaScript(returning: String.self) { "return getSelection().toString();" }
+    }
+
+    private func recordPressedMouseMoves() async throws {
+        try await page.callJavaScript {
+            """
+            window.leftButtonEvents = [];
+            window.pressedMouseMoveCount = 0;
+            for (const type of ['mousedown', 'mouseup']) {
+                document.addEventListener(type, event => {
+                    if (!event.button)
+                        window.leftButtonEvents.push(event.type);
+                });
+            }
+            document.addEventListener('mousemove', event => {
+                if (event.buttons & 1)
+                    window.pressedMouseMoveCount++;
+            });
+            """
+        }
+    }
+
+    private func pressedMouseMoveCount() async throws -> Int {
+        try await page.callJavaScript(returning: Int.self) { "return window.pressedMouseMoveCount;" }
+    }
+
+    // A drag can start after `body` returns, so the stand-in stays until `expectedCount` drags have begun, or for 2 seconds.
+    // With `startingRealDrags`, each drag is only observed, and goes on to start for real; with `refusingDrags`, AppKit refuses it.
+    private func recordingGestureDrags(
+        expectingAtLeast expectedCount: Int = 0,
+        startingRealDrags: Bool = false,
+        refusingDrags: Bool = false,
+        during body: @MainActor () async throws -> Void
+    ) async throws -> RecordedGestureDrags {
+        typealias BeginDraggingSession =
+            @MainActor @convention(block) (NSView, NSArray, NSGestureRecognizer, AnyObject) -> NSDraggingSession?
+        typealias OriginalBeginDraggingSession =
+            @convention(c) (NSView, Selector, NSArray, NSGestureRecognizer, AnyObject) -> NSDraggingSession?
+
+        let selector = #selector(NSView.beginDraggingSession(items:gesture:source:))
+        let recorded = RecordedGestureDrags()
+
+        // Safety: `OriginalBeginDraggingSession` matches the C signature of the method's implementation.
+        unsafe try await withSwizzledObjectiveCInstanceMethod(
+            replacing: NSView.self,
+            name: selector,
+            wrapping: { originalImplementation in
+                let original = unsafe unsafeBitCast(originalImplementation, to: OriginalBeginDraggingSession.self)
+                let beginDraggingSession: BeginDraggingSession = { view, items, gesture, source in
+                    recorded.record(gesture)
+                    if refusingDrags {
+                        return nil
+                    }
+                    return startingRealDrags ? original(view, selector, items, gesture, source) : NSDraggingSession()
+                }
+                return beginDraggingSession
+            },
+            perform: {
+                try await body()
+                try await waitUntil { recorded.count >= expectedCount }
+            }
+        )
+
+        return recorded
+    }
+
+    // Stands in for the NSMenu pop-up methods until `expectedCount` menus have been presented, or for 2 seconds.
     private func recordingMenuPresentations(
+        expectingAtLeast expectedCount: Int = 0,
         during body: @MainActor () async throws -> Void
     ) async throws -> RecordedMenuPresentations {
         typealias CompletionBlock = @convention(block) () -> Void
@@ -414,15 +784,15 @@ extension MacTouchSupportTests.DragLift {
         typealias PopUpContextMenuWithEvent = @MainActor @convention(block) (NSMenu.Type, NSMenu, NSEvent, NSView) -> Void
 
         let recorded = RecordedMenuPresentations()
-        let popUpContextMenu: PopUpContextMenu = { _, _, _, _, completion in
-            recorded.record()
+        let popUpContextMenu: PopUpContextMenu = { _, menu, _, _, completion in
+            recorded.record(menu)
             completion?()
         }
-        let popUpMenu: PopUpMenu = { _, _, _ in
-            recorded.record()
+        let popUpMenu: PopUpMenu = { menu, _, _ in
+            recorded.record(menu)
         }
-        let popUpContextMenuWithEvent: PopUpContextMenuWithEvent = { _, _, _, _ in
-            recorded.record()
+        let popUpContextMenuWithEvent: PopUpContextMenuWithEvent = { _, menu, _, _ in
+            recorded.record(menu)
         }
 
         try await withSwizzledObjectiveCClassMethod(
@@ -441,6 +811,7 @@ extension MacTouchSupportTests.DragLift {
                     with: popUpContextMenuWithEvent
                 ) {
                     try await body()
+                    try await waitUntil { recorded.count >= expectedCount }
                 }
             }
         }
@@ -518,6 +889,25 @@ extension MacTouchSupportTestSuite {
     }
 }
 
+// The touch drag of a selection needs AppKit to offer it to WebKit (rdar://188886125).
+private let appKitOffersTouchDragsOfSelections: Bool = {
+    guard let controllerClass = NSClassFromString("NSDragContextMenuController") as? NSObject.Type else {
+        return false
+    }
+    return controllerClass.instancesRespond(to: NSSelectorFromString("setContextMenuProvider:"))
+}()
+
+/// Waits up to 2 seconds for `condition`.
+@MainActor
+private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
+    for _ in 0..<100 {
+        if condition() {
+            return
+        }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+}
+
 /// Set when a request's `Task.immediate` starts, by which point its request is queued ahead of any made later.
 @MainActor
 private final class RequestSentFlag {
@@ -558,13 +948,33 @@ private final class MenuHoldingUIDelegate: NSObject, WKUIDelegate {
     }
 }
 
-/// The number of menus presented while recording.
+/// The gesture-driven drags begun while recording, and the state and name of each one's gesture.
+@MainActor
+private final class RecordedGestureDrags {
+    private(set) var gestureStates: [NSGestureRecognizer.State] = []
+    private(set) var gestureNames: [String?] = []
+
+    var count: Int {
+        gestureStates.count
+    }
+
+    func record(_ gesture: NSGestureRecognizer) {
+        gestureStates.append(gesture.state)
+        gestureNames.append(gesture.name)
+    }
+}
+
+/// The menus presented while recording.
 @MainActor
 private final class RecordedMenuPresentations {
-    private(set) var count = 0
+    private(set) var menus: [NSMenu] = []
 
-    func record() {
-        count += 1
+    var count: Int {
+        menus.count
+    }
+
+    func record(_ menu: NSMenu) {
+        menus.append(menu)
     }
 }
 

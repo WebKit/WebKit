@@ -274,7 +274,7 @@
 {
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     RetainPtr textSelectionController = _impl->textSelectionController();
-    [textSelectionController contextMenuForTouchDragAtPoint:point completionHandler:completionHandler];
+    [textSelectionController contextMenuForDragAtPoint:point completionHandler:completionHandler];
 #else
     completionHandler(nil);
 #endif
