@@ -3599,7 +3599,7 @@ void SpeculativeJIT::compile(Node* node)
     case ArithSign:
         compileArithSign(node);
         break;
-        
+
     case ArithMin:
     case ArithMax: {
         compileArithMinMax(node);
@@ -5711,6 +5711,11 @@ void SpeculativeJIT::compile(Node* node)
 
     case ArrayIsArray: {
         compileArrayIsArray(node);
+        break;
+    }
+
+    case ObjectIsExtensible: {
+        compileObjectIsExtensible(node);
         break;
     }
 
