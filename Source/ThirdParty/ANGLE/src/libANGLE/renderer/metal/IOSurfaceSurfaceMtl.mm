@@ -70,10 +70,13 @@ int FindIOSurfaceFormatIndex(GLenum internalFormat, GLenum type)
     return -1;
 }
 
-// Builds a row-major YCbCr->RGB matrix such that, for normalized samples,
-// rgb[i] = dot(matrix.row(i), float4(y, cb, cr, 1)).  Derived from the Kb/Kr coefficients of ITU-R
-// BT.601, BT.709, BT.2020 and SMPTE 240M, including video/full-range scaling.
-std::array<float, 12> ComputeYCbCrToRGBMatrix(EGLint colorSpaceHint, EGLint rangeHint)
+}  // anonymous namespace
+
+// Derived from the Kb/Kr coefficients of ITU-R BT.601, BT.709, BT.2020 and SMPTE 240M, including
+// video/full-range scaling.
+// static
+std::array<float, 12> IOSurfaceSurfaceMtl::ComputeYCbCrToRGBMatrix(EGLint colorSpaceHint,
+                                                                   EGLint rangeHint)
 {
     float kb, kr;
     switch (colorSpaceHint)
@@ -123,8 +126,6 @@ std::array<float, 12> ComputeYCbCrToRGBMatrix(EGLint colorSpaceHint, EGLint rang
     }
     return m;
 }
-
-}  // anonymous namespace
 
 // IOSurfaceSurfaceMtl implementation.
 IOSurfaceSurfaceMtl::IOSurfaceSurfaceMtl(DisplayMtl *display,
@@ -344,6 +345,44 @@ angle::Result IOSurfaceSurfaceMtl::ensureColorTextureCreated(const gl::Context *
 }
 
 // static
+bool IOSurfaceSurfaceMtl::IsNV12IOSurface(IOSurfaceRef ioSurface)
+{
+    if (IOSurfaceGetPlaneCount(ioSurface) < 2)
+    {
+        return false;
+    }
+    const size_t width  = IOSurfaceGetWidthOfPlane(ioSurface, 0);
+    const size_t height = IOSurfaceGetHeightOfPlane(ioSurface, 0);
+    if (width == 0 || height == 0 || IOSurfaceGetWidthOfPlane(ioSurface, 1) != (width + 1) / 2 ||
+        IOSurfaceGetHeightOfPlane(ioSurface, 1) != (height + 1) / 2)
+    {
+        return false;
+    }
+    // Compressed layouts have elements of multiple samples, e.g. 32x32 samples of 1024 bytes.
+    auto bytesPerSample = [ioSurface](size_t plane) -> size_t {
+        const size_t bytesPerElement = IOSurfaceGetBytesPerElementOfPlane(ioSurface, plane);
+#if TARGET_OS_WATCH
+        // IOSurfaceGetElement{Width,Height}OfPlane are not available on watchOS. Treat
+        // elements as single samples, so compressed layouts are rejected.
+        return bytesPerElement;
+#else
+        const size_t samplesPerElement = IOSurfaceGetElementWidthOfPlane(ioSurface, plane) *
+                                         IOSurfaceGetElementHeightOfPlane(ioSurface, plane);
+        if (samplesPerElement == 0 || bytesPerElement % samplesPerElement != 0)
+        {
+            return 0;
+        }
+        return bytesPerElement / samplesPerElement;
+#endif
+    };
+    if (bytesPerSample(0) != 1 || bytesPerSample(1) != 2)
+    {
+        return false;
+    }
+    return true;
+}
+
+// static
 bool IOSurfaceSurfaceMtl::ValidateAttributes(EGLClientBuffer buffer,
                                              const egl::AttributeMap &attribs)
 {
@@ -351,48 +390,20 @@ bool IOSurfaceSurfaceMtl::ValidateAttributes(EGLClientBuffer buffer,
 
     const EGLAttrib orientation = attribs.get(EGL_IOSURFACE_ORIENTATION_ANGLE, 0);
 
-    // Multiplanar NV12 source for GL_CHROMIUM_copy_texture: requires an 8-bit luma plane and an
-    // 8-bit CbCr plane of half the size, rounded up.  The pbuffer covers the whole surface, with
-    // width and height swapped if the orientation swaps the axes.
+    // Multiplanar NV12 source for GL_CHROMIUM_copy_texture.  The pbuffer covers the whole surface,
+    // with width and height swapped if the orientation swaps the axes.
     if (attribs.get(EGL_TEXTURE_INTERNAL_FORMAT_ANGLE) == GL_G8_B8R8_2PLANE_420_UNORM_ANGLE)
     {
         if (attribs.get(EGL_TEXTURE_TYPE_ANGLE) != GL_UNSIGNED_BYTE)
         {
             return false;
         }
-        if (IOSurfaceGetPlaneCount(ioSurface) < 2)
+        if (!IsNV12IOSurface(ioSurface))
         {
             return false;
         }
-        size_t width  = IOSurfaceGetWidthOfPlane(ioSurface, 0);
-        size_t height = IOSurfaceGetHeightOfPlane(ioSurface, 0);
-        if (width == 0 || height == 0 ||
-            IOSurfaceGetWidthOfPlane(ioSurface, 1) != (width + 1) / 2 ||
-            IOSurfaceGetHeightOfPlane(ioSurface, 1) != (height + 1) / 2)
-        {
-            return false;
-        }
-        // Compressed layouts have elements of multiple samples, e.g. 32x32 samples of 1024 bytes.
-        auto bytesPerSample = [ioSurface](size_t plane) -> size_t {
-            const size_t bytesPerElement = IOSurfaceGetBytesPerElementOfPlane(ioSurface, plane);
-#if TARGET_OS_WATCH
-            // IOSurfaceGetElement{Width,Height}OfPlane are not available on watchOS. Treat
-            // elements as single samples, so compressed layouts are rejected.
-            return bytesPerElement;
-#else
-            const size_t samplesPerElement = IOSurfaceGetElementWidthOfPlane(ioSurface, plane) *
-                                             IOSurfaceGetElementHeightOfPlane(ioSurface, plane);
-            if (samplesPerElement == 0 || bytesPerElement % samplesPerElement != 0)
-            {
-                return 0;
-            }
-            return bytesPerElement / samplesPerElement;
-#endif
-        };
-        if (bytesPerSample(0) != 1 || bytesPerSample(1) != 2)
-        {
-            return false;
-        }
+        size_t width      = IOSurfaceGetWidthOfPlane(ioSurface, 0);
+        size_t height     = IOSurfaceGetHeightOfPlane(ioSurface, 0);
         const bool swapXY = (orientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE) != 0;
         if (swapXY)
         {

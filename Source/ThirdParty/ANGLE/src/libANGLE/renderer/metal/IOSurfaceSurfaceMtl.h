@@ -46,6 +46,15 @@ class IOSurfaceSurfaceMtl : public OffscreenSurfaceMtl
 
     static bool ValidateAttributes(EGLClientBuffer buffer, const egl::AttributeMap &attribs);
 
+    // True if the IOSurface has an 8-bit luma plane and an 8-bit CbCr plane of half the size,
+    // rounded up, such as a '420v' or '420f' IOSurface or one of their compressed variants. Both
+    // YUV pbuffers and YUV EGLImages of Metal textures (TextureImageSiblingMtl) require it.
+    static bool IsNV12IOSurface(IOSurfaceRef ioSurface);
+    // Builds a row-major YCbCr->RGB matrix such that, for normalized samples,
+    // rgb[i] = dot(matrix.row(i), float4(y, cb, cr, 1)), for the EGL_YUV_COLOR_SPACE_HINT_EXT and
+    // EGL_SAMPLE_RANGE_HINT_EXT values.
+    static std::array<float, 12> ComputeYCbCrToRGBMatrix(EGLint colorSpaceHint, EGLint rangeHint);
+
     // Multiplanar YUV (NV12) support for GL_CHROMIUM_copy_texture.  When true, getColorTexture()
     // returns the luma (R8) plane and getChromaTexture() the chroma (RG8) plane.
     bool isYUV() const override { return mIsYUV; }

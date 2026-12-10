@@ -14,6 +14,7 @@
 #include "libANGLE/Display.h"
 #include "libANGLE/renderer/metal/ContextMtl.h"
 #include "libANGLE/renderer/metal/DisplayMtl.h"
+#include "libANGLE/renderer/metal/IOSurfaceSurfaceMtl.h"
 #include "libANGLE/renderer/metal/RenderBufferMtl.h"
 #include "libANGLE/renderer/metal/TextureMtl.h"
 #include "libANGLE/renderer/metal/mtl_utils.h"
@@ -80,6 +81,48 @@ MetalTextureImageFormat GetMetalTextureImageFormat(id<MTLTexture> texture,
     const angle::FormatID intendedFormatId = angle::Format::InternalFormatToID(sizedInternalFormat);
     return {angle::Format::Get(intendedFormatId).glInternalFormat, intendedFormatId, false};
 }
+
+bool IsYUVImage(const egl::AttributeMap &attribs)
+{
+    return attribs.getAsInt(EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_NONE) ==
+           GL_G8_B8R8_2PLANE_420_UNORM_ANGLE;
+}
+
+// EGL_ANGLE_metal_texture_client_buffer: <buffer> of a GL_G8_B8R8_2PLANE_420_UNORM_ANGLE image is
+// the MTLPixelFormatR8Unorm texture of the luma plane of an NV12 IOSurface, with the layout that
+// YUV pbuffers require (EGL_ANGLE_iosurface_client_buffer). The implementation only samples the
+// planes, so <buffer> needs MTLTextureUsageShaderRead rather than MTLTextureUsageRenderTarget.
+egl::Error ValidateYUVClientBuffer(id<MTLTexture> texture, const egl::AttributeMap &attribs)
+{
+    if (attribs.getAsInt(EGL_METAL_TEXTURE_ARRAY_SLICE_ANGLE, 0) != 0)
+    {
+        return egl::Error(EGL_BAD_ATTRIBUTE, "Invalid texture array slice for a YUV image");
+    }
+    if (texture.textureType != MTLTextureType2D || texture.pixelFormat != MTLPixelFormatR8Unorm ||
+        texture.sampleCount != 1)
+    {
+        return egl::Error(EGL_BAD_PARAMETER,
+                          "A YUV image needs a 2D MTLPixelFormatR8Unorm Metal texture");
+    }
+    if ((texture.usage & MTLTextureUsageShaderRead) == 0)
+    {
+        return egl::Error(EGL_BAD_PARAMETER, "Metal texture usage lacks MTLTextureUsageShaderRead");
+    }
+    IOSurfaceRef ioSurface = texture.iosurface;
+    if (!ioSurface || texture.iosurfacePlane != 0 ||
+        !IOSurfaceSurfaceMtl::IsNV12IOSurface(ioSurface))
+    {
+        return egl::Error(EGL_BAD_PARAMETER,
+                          "A YUV image needs a Metal texture of plane 0 of an NV12 IOSurface");
+    }
+    if (texture.width != IOSurfaceGetWidthOfPlane(ioSurface, 0) ||
+        texture.height != IOSurfaceGetHeightOfPlane(ioSurface, 0))
+    {
+        return egl::Error(EGL_BAD_PARAMETER,
+                          "A YUV image needs a Metal texture of the size of the luma plane");
+    }
+    return egl::NoError();
+}
 }  // anonymous namespace
 
 // TextureImageSiblingMtl implementation
@@ -105,6 +148,21 @@ egl::Error TextureImageSiblingMtl::ValidateClientBuffer(const DisplayMtl *displa
         texture.textureType != MTLTextureType2DArray)
     {
         return egl::Error(EGL_BAD_ATTRIBUTE);
+    }
+
+    if (IsYUVImage(attribs))
+    {
+        return ValidateYUVClientBuffer(texture, attribs);
+    }
+
+    // The orientation and the YUV conversion hints are only for YUV images, as for pbuffers
+    // (EGL_ANGLE_iosurface_client_buffer).
+    if (attribs.getAsInt(EGL_IOSURFACE_ORIENTATION_ANGLE, 0) != 0 ||
+        attribs.contains(EGL_YUV_COLOR_SPACE_HINT_EXT) ||
+        attribs.contains(EGL_SAMPLE_RANGE_HINT_EXT))
+    {
+        return egl::Error(EGL_BAD_ATTRIBUTE,
+                          "The orientation and the YUV hints need a YUV internal format");
     }
 
     // The implementation renders to the texture, such as to initialize the alpha of an image whose
@@ -161,6 +219,11 @@ egl::Error TextureImageSiblingMtl::initialize(const egl::Display *display)
 angle::Result TextureImageSiblingMtl::initImpl(DisplayMtl *displayMtl)
 {
     mNativeTexture = mtl::Texture::MakeFromMetal((__bridge id<MTLTexture>)(mBuffer));
+
+    if (IsYUVImage(mAttribs))
+    {
+        return initYUVSource(displayMtl);
+    }
 
     const MetalTextureImageFormat imageFormat =
         GetMetalTextureImageFormat(mNativeTexture->get(), mAttribs);
@@ -222,6 +285,51 @@ angle::Result TextureImageSiblingMtl::initImpl(DisplayMtl *displayMtl)
     return angle::Result::Continue;
 }
 
+angle::Result TextureImageSiblingMtl::initYUVSource(DisplayMtl *displayMtl)
+{
+    // As IOSurfaceSurfaceMtl does for a YUV pbuffer: the luma plane is sampled as R8, the chroma
+    // plane as RG8, and the copy converts them to RGB with the hints and the orientation.
+    IOSurfaceRef ioSurface = mNativeTexture->get().iosurface;
+    ANGLE_MTL_OBJC_SCOPE
+    {
+        MTLTextureDescriptor *chromaDesc = [MTLTextureDescriptor
+            texture2DDescriptorWithPixelFormat:MTLPixelFormatRG8Unorm
+                                         width:IOSurfaceGetWidthOfPlane(ioSurface, 1)
+                                        height:IOSurfaceGetHeightOfPlane(ioSurface, 1)
+                                     mipmapped:NO];
+        chromaDesc.usage                 = MTLTextureUsageShaderRead;
+        angle::ObjCPtr<id<MTLTexture>> chroma =
+            angle::adoptObjCPtr([displayMtl->getMetalDevice() newTextureWithDescriptor:chromaDesc
+                                                                             iosurface:ioSurface
+                                                                                 plane:1]);
+        if (!chroma)
+        {
+            return angle::Result::Stop;
+        }
+        mChromaTexture = mtl::Texture::MakeFromMetal(chroma.get());
+    }
+
+    mIsYUVSource    = true;
+    mFormat         = displayMtl->getPixelFormat(angle::FormatID::R8_UNORM);
+    mTargetFormat   = mFormat;
+    mGLFormat       = gl::Format(GL_G8_B8R8_2PLANE_420_UNORM_ANGLE);
+    mYUVOrientation = mAttribs.getAsInt(EGL_IOSURFACE_ORIENTATION_ANGLE, 0);
+    mYUVToRGBMatrix = IOSurfaceSurfaceMtl::ComputeYCbCrToRGBMatrix(
+        mAttribs.getAsInt(EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_ITU_REC601_EXT),
+        mAttribs.getAsInt(EGL_SAMPLE_RANGE_HINT_EXT, EGL_YUV_NARROW_RANGE_EXT));
+
+    // The image is never written, so it is not renderable. It is texturable so that it can be the
+    // target of glEGLImageTargetTexture2DOES, but the texture is sampler-incomplete
+    // (gl::TextureState::computeSamplerCompleteness()) and only a copy source.
+    mRenderable  = false;
+    mTextureable = true;
+
+    mNativeTexture->setEstimatedByteSize(mNativeTexture->widthAt0() * mNativeTexture->heightAt0() +
+                                         2 * mChromaTexture->widthAt0() *
+                                             mChromaTexture->heightAt0());
+    return angle::Result::Continue;
+}
+
 gl::InitState TextureImageSiblingMtl::getInitState() const
 {
     return mEmulatedAlphaNeedsInit ? gl::InitState::MayNeedInit : gl::InitState::Initialized;
@@ -251,6 +359,7 @@ angle::Result TextureImageSiblingMtl::initializeEmulatedAlpha(const gl::Context 
 void TextureImageSiblingMtl::onDestroy(const egl::Display *display)
 {
     mNativeTexture = nullptr;
+    mChromaTexture = nullptr;
 }
 
 gl::Format TextureImageSiblingMtl::getFormat() const
@@ -270,7 +379,17 @@ bool TextureImageSiblingMtl::isTexturable(const gl::Context *context) const
 
 gl::Extents TextureImageSiblingMtl::getSize() const
 {
-    return mNativeTexture ? mNativeTexture->sizeAt0() : gl::Extents(0, 0, 0);
+    if (!mNativeTexture)
+    {
+        return gl::Extents(0, 0, 0);
+    }
+    gl::Extents size = mNativeTexture->sizeAt0();
+    // The texture image of a YUV source is oriented, as the one of a YUV pbuffer.
+    if ((mYUVOrientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE) != 0)
+    {
+        std::swap(size.width, size.height);
+    }
+    return size;
 }
 
 size_t TextureImageSiblingMtl::getSamples() const
@@ -281,7 +400,6 @@ size_t TextureImageSiblingMtl::getSamples() const
 
 bool TextureImageSiblingMtl::isYUV() const
 {
-    // NOTE(hqle): not supporting YUV image yet.
     return false;
 }
 
@@ -330,6 +448,17 @@ egl::Error ImageMtl::initialize(const egl::Display *display)
     }
 
     return egl::NoError();
+}
+
+const TextureImageSiblingMtl *ImageMtl::getYUVSource() const
+{
+    if (mState.target != EGL_METAL_TEXTURE_ANGLE || !mState.source)
+    {
+        return nullptr;
+    }
+    const TextureImageSiblingMtl *externalImageSibling =
+        GetImplAs<TextureImageSiblingMtl>(GetAs<egl::ExternalImageSibling>(mState.source));
+    return externalImageSibling->isYUVSource() ? externalImageSibling : nullptr;
 }
 
 angle::Result ImageMtl::orphan(const gl::Context *context, egl::ImageSibling *sibling)

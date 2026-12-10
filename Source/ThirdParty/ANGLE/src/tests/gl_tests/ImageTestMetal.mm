@@ -15,6 +15,7 @@
 #include "util/EGLWindow.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreVideo/CoreVideo.h>
 #if TARGET_OS_OSX
 #    include <IOSurface/IOSurface.h>
 #else
@@ -4589,6 +4590,867 @@ ANGLE_INSTANTIATE_TEST_COMBINE_3(ImageTestMetalNonRenderTarget,
                                  testing::ValuesIn(kMetalImageNonRenderTargetUsages),
                                  ES2_METAL(),
                                  ES3_METAL());
+
+// The tests below make YUV EGLImages of the luma plane Metal textures of NV12 IOSurfaces, with
+// EGL_TEXTURE_INTERNAL_FORMAT_ANGLE GL_G8_B8R8_2PLANE_420_UNORM_ANGLE, and copy them with
+// glCopyTextureCHROMIUM and glCopySubTextureCHROMIUM. The copies must be identical to the copies
+// from YUV pbuffers of the same IOSurfaces with the same attributes
+// (EGL_ANGLE_iosurface_client_buffer).
+namespace
+{
+// The pixel format of the NV12 IOSurface.
+enum class YUVImageSurfaceFormat
+{
+    // '420v'
+    VideoRange,
+    // '420f'
+    FullRange,
+    // '&8v0', the lossless compressed '420v'
+    CompressedVideoRange,
+    // '&8f0', the lossless compressed '420f'
+    CompressedFullRange,
+};
+
+enum class YUVImageCopy
+{
+    // glCopyTextureCHROMIUM.
+    CopyTexture,
+    // glCopyTextureCHROMIUM with unpackFlipY.
+    CopyTextureFlipY,
+    // glCopySubTextureCHROMIUM of all of the source.
+    CopySubTexture,
+    // glCopySubTextureCHROMIUM of a part of the source to an offset in the destination.
+    CopySubTextureSubRectangle,
+};
+
+constexpr EGLint kYUVImageColorSpaces[] = {EGL_ITU_REC601_EXT, EGL_ITU_REC709_EXT,
+                                           EGL_ITU_REC2020_EXT, EGL_SMPTE_240M_ANGLE};
+constexpr EGLint kYUVImageRanges[]      = {EGL_YUV_NARROW_RANGE_EXT, EGL_YUV_FULL_RANGE_EXT};
+// Every combination of the orientation bits.
+constexpr EGLint kYUVImageOrientations[] = {
+    0,
+    EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE | EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE | EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE | EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE | EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE |
+        EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE,
+};
+
+// Odd sizes, so that the chroma plane is half of the luma plane rounded up.
+constexpr int kYUVImageWidth  = 23;
+constexpr int kYUVImageHeight = 15;
+
+OSType YUVImageSurfacePixelFormat(YUVImageSurfaceFormat format)
+{
+    switch (format)
+    {
+        case YUVImageSurfaceFormat::VideoRange:
+            return kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
+        case YUVImageSurfaceFormat::FullRange:
+            return kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
+        case YUVImageSurfaceFormat::CompressedVideoRange:
+            return '&8v0';
+        case YUVImageSurfaceFormat::CompressedFullRange:
+            return '&8f0';
+    }
+    return 0;
+}
+
+bool IsCompressedYUVImageSurfaceFormat(YUVImageSurfaceFormat format)
+{
+    return format == YUVImageSurfaceFormat::CompressedVideoRange ||
+           format == YUVImageSurfaceFormat::CompressedFullRange;
+}
+
+class ScopedIOSurfaceRef : angle::NonCopyable
+{
+  public:
+    explicit ScopedIOSurfaceRef(IOSurfaceRef surface = nullptr) : mSurface(surface) {}
+    ~ScopedIOSurfaceRef()
+    {
+        if (mSurface)
+        {
+            CFRelease(mSurface);
+        }
+    }
+    IOSurfaceRef get() const { return mSurface; }
+
+  private:
+    IOSurfaceRef mSurface;
+};
+
+// Creates an IOSurface of the pixel format with CoreVideo, which knows the plane layouts of the
+// compressed formats. Returns nullptr if the system doesn't support the pixel format.
+IOSurfaceRef CreateYUVImageIOSurface(OSType pixelFormat, int width, int height)
+{
+    @autoreleasepool
+    {
+        NSDictionary *attributes = @{
+            (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey : @{},
+            (__bridge NSString *)kCVPixelBufferMetalCompatibilityKey : @YES,
+        };
+        CVPixelBufferRef pixelBuffer = nullptr;
+        if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, pixelFormat,
+                                (__bridge CFDictionaryRef)attributes,
+                                &pixelBuffer) != kCVReturnSuccess)
+        {
+            return nullptr;
+        }
+        IOSurfaceRef surface = CVPixelBufferGetIOSurface(pixelBuffer);
+        if (surface)
+        {
+            CFRetain(surface);
+        }
+        CVPixelBufferRelease(pixelBuffer);
+        return surface;
+    }
+}
+
+uint8_t YUVImageLumaSample(size_t x, size_t y)
+{
+    return static_cast<uint8_t>(16 + (x * 37 + y * 23) % 220);
+}
+
+std::array<uint8_t, 2> YUVImageChromaSample(size_t x, size_t y)
+{
+    return {static_cast<uint8_t>(16 + (x * 53 + y * 17) % 225),
+            static_cast<uint8_t>(16 + (x * 11 + y * 41) % 225)};
+}
+
+// Fills an uncompressed NV12 IOSurface with a different value in each sample.
+void FillYUVImageIOSurface(IOSurfaceRef surface)
+{
+    IOSurfaceLock(surface, 0, nullptr);
+    uint8_t *luma          = static_cast<uint8_t *>(IOSurfaceGetBaseAddressOfPlane(surface, 0));
+    const size_t lumaPitch = IOSurfaceGetBytesPerRowOfPlane(surface, 0);
+    for (size_t y = 0; y < IOSurfaceGetHeightOfPlane(surface, 0); ++y)
+    {
+        for (size_t x = 0; x < IOSurfaceGetWidthOfPlane(surface, 0); ++x)
+        {
+            ANGLE_UNSAFE_TODO(luma[y * lumaPitch + x] = YUVImageLumaSample(x, y));
+        }
+    }
+    uint8_t *chroma          = static_cast<uint8_t *>(IOSurfaceGetBaseAddressOfPlane(surface, 1));
+    const size_t chromaPitch = IOSurfaceGetBytesPerRowOfPlane(surface, 1);
+    for (size_t y = 0; y < IOSurfaceGetHeightOfPlane(surface, 1); ++y)
+    {
+        for (size_t x = 0; x < IOSurfaceGetWidthOfPlane(surface, 1); ++x)
+        {
+            const std::array<uint8_t, 2> cbcr = YUVImageChromaSample(x, y);
+            ANGLE_UNSAFE_TODO(chroma[y * chromaPitch + 2 * x] = cbcr[0]);
+            ANGLE_UNSAFE_TODO(chroma[y * chromaPitch + 2 * x + 1] = cbcr[1]);
+        }
+    }
+    IOSurfaceUnlock(surface, 0, nullptr);
+}
+
+ScopedMetalTextureRef CreateYUVImagePlaneTexture(id<MTLDevice> device,
+                                                 IOSurfaceRef surface,
+                                                 NSUInteger plane,
+                                                 MTLTextureUsage usage)
+{
+    @autoreleasepool
+    {
+        MTLTextureDescriptor *desc = [MTLTextureDescriptor
+            texture2DDescriptorWithPixelFormat:plane == 0 ? MTLPixelFormatR8Unorm
+                                                          : MTLPixelFormatRG8Unorm
+                                         width:IOSurfaceGetWidthOfPlane(surface, plane)
+                                        height:IOSurfaceGetHeightOfPlane(surface, plane)
+                                     mipmapped:NO];
+        desc.usage                 = usage;
+        ScopedMetalTextureRef texture([device newTextureWithDescriptor:desc
+                                                             iosurface:surface
+                                                                 plane:plane]);
+        return texture;
+    }
+}
+
+// Copies the planes of the uncompressed NV12 IOSurface `source` to `dest` with a Metal blit, which
+// compresses them if `dest` is compressed.
+void CopyYUVImageIOSurface(id<MTLDevice> device, IOSurfaceRef source, IOSurfaceRef dest)
+{
+    @autoreleasepool
+    {
+        ScopedMetalCommandQueueRef commandQueue([device newCommandQueue]);
+        id<MTLCommandBuffer> commandBuffer    = [commandQueue commandBuffer];
+        id<MTLBlitCommandEncoder> blitEncoder = [commandBuffer blitCommandEncoder];
+        for (NSUInteger plane = 0; plane < 2; ++plane)
+        {
+            ScopedMetalTextureRef sourceTexture =
+                CreateYUVImagePlaneTexture(device, source, plane, MTLTextureUsageShaderRead);
+            ScopedMetalTextureRef destTexture =
+                CreateYUVImagePlaneTexture(device, dest, plane, MTLTextureUsageShaderRead);
+            ASSERT_TRUE(sourceTexture && destTexture);
+            [blitEncoder copyFromTexture:sourceTexture toTexture:destTexture];
+        }
+        [blitEncoder endEncoding];
+        [commandBuffer commit];
+        [commandBuffer waitUntilCompleted];
+    }
+}
+
+std::vector<EGLint> YUVImageAttributes(EGLint colorSpace, EGLint range, EGLint orientation)
+{
+    return {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+            GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
+            EGL_YUV_COLOR_SPACE_HINT_EXT,
+            colorSpace,
+            EGL_SAMPLE_RANGE_HINT_EXT,
+            range,
+            EGL_IOSURFACE_ORIENTATION_ANGLE,
+            orientation,
+            EGL_NONE};
+}
+
+// Creates the YUV pbuffer of the NV12 IOSurface that is equivalent to the YUV image with the same
+// attributes.
+EGLSurface CreateYUVImageReferencePbuffer(EGLDisplay display,
+                                          EGLConfig config,
+                                          IOSurfaceRef surface,
+                                          EGLint colorSpace,
+                                          EGLint range,
+                                          EGLint orientation)
+{
+    EGLint width  = static_cast<EGLint>(IOSurfaceGetWidthOfPlane(surface, 0));
+    EGLint height = static_cast<EGLint>(IOSurfaceGetHeightOfPlane(surface, 0));
+    if ((orientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE) != 0)
+    {
+        std::swap(width, height);
+    }
+    const EGLint attribs[] = {
+        EGL_WIDTH,
+        width,
+        EGL_HEIGHT,
+        height,
+        EGL_IOSURFACE_PLANE_ANGLE,
+        0,
+        EGL_TEXTURE_TARGET,
+        EGL_TEXTURE_2D,
+        EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+        GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
+        EGL_TEXTURE_TYPE_ANGLE,
+        GL_UNSIGNED_BYTE,
+        EGL_TEXTURE_FORMAT,
+        EGL_TEXTURE_RGBA,
+        EGL_YUV_COLOR_SPACE_HINT_EXT,
+        colorSpace,
+        EGL_SAMPLE_RANGE_HINT_EXT,
+        range,
+        EGL_IOSURFACE_ORIENTATION_ANGLE,
+        orientation,
+        EGL_NONE,
+    };
+    return eglCreatePbufferFromClientBuffer(display, EGL_IOSURFACE_ANGLE, surface, config, attribs);
+}
+
+const char *YUVImageColorSpaceName(EGLint colorSpace)
+{
+    switch (colorSpace)
+    {
+        case EGL_ITU_REC601_EXT:
+            return "_BT601";
+        case EGL_ITU_REC709_EXT:
+            return "_BT709";
+        case EGL_ITU_REC2020_EXT:
+            return "_BT2020";
+        case EGL_SMPTE_240M_ANGLE:
+            return "_SMPTE240M";
+    }
+    return "_Unknown";
+}
+
+std::string YUVImageOrientationName(EGLint orientation)
+{
+    if (orientation == 0)
+    {
+        return "_Identity";
+    }
+    std::string name = "_";
+    if ((orientation & EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE) != 0)
+    {
+        name += "InvertX";
+    }
+    if ((orientation & EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE) != 0)
+    {
+        name += "InvertY";
+    }
+    if ((orientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE) != 0)
+    {
+        name += "SwapXY";
+    }
+    return name;
+}
+
+using ImageTestMetalYUVParams = std::tuple<PlatformParameters,
+                                           YUVImageSurfaceFormat,
+                                           EGLint,
+                                           EGLint,
+                                           EGLint,
+                                           YUVImageCopy,
+                                           MetalImageRobustInit>;
+
+std::string ImageTestMetalYUVPrint(const ::testing::TestParamInfo<ImageTestMetalYUVParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    switch (std::get<1>(info.param))
+    {
+        case YUVImageSurfaceFormat::VideoRange:
+            ss << "_420v";
+            break;
+        case YUVImageSurfaceFormat::FullRange:
+            ss << "_420f";
+            break;
+        case YUVImageSurfaceFormat::CompressedVideoRange:
+            ss << "_Compressed420v";
+            break;
+        case YUVImageSurfaceFormat::CompressedFullRange:
+            ss << "_Compressed420f";
+            break;
+    }
+    ss << YUVImageColorSpaceName(std::get<2>(info.param));
+    ss << (std::get<3>(info.param) == EGL_YUV_FULL_RANGE_EXT ? "_FullRangeHint"
+                                                             : "_NarrowRangeHint");
+    ss << YUVImageOrientationName(std::get<4>(info.param));
+    switch (std::get<5>(info.param))
+    {
+        case YUVImageCopy::CopyTexture:
+            ss << "_CopyTexture";
+            break;
+        case YUVImageCopy::CopyTextureFlipY:
+            ss << "_CopyTextureFlipY";
+            break;
+        case YUVImageCopy::CopySubTexture:
+            ss << "_CopySubTexture";
+            break;
+        case YUVImageCopy::CopySubTextureSubRectangle:
+            ss << "_CopySubTextureSubRectangle";
+            break;
+    }
+    PrintMetalImageRobustInit(ss, std::get<6>(info.param));
+    return ss.str();
+}
+
+struct YUVImageSize
+{
+    int width;
+    int height;
+};
+
+// A color that no copy writes, for the parts of the destination outside of the copy.
+constexpr GLColor kYUVImageDestinationColor(0x10, 0x20, 0x30, 0x40);
+
+// Common functionality of the YUV image tests.
+class ImageTestMetalYUVBase
+{
+  protected:
+    static bool IsSupported(EGLDisplay display)
+    {
+        return IsGLExtensionEnabled(kOESExt) && IsEGLDisplayExtensionEnabled(display, kBaseExt) &&
+               HasImageNativeMetalTextureExt(display) &&
+               IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_iosurface_client_buffer") &&
+               IsGLExtensionEnabled("GL_CHROMIUM_copy_texture");
+    }
+
+    // Creates an NV12 IOSurface of the format filled with FillYUVImageIOSurface(). Returns nullptr
+    // if the system doesn't support the format.
+    static IOSurfaceRef CreateFilledSurface(id<MTLDevice> device,
+                                            YUVImageSurfaceFormat format,
+                                            int width,
+                                            int height)
+    {
+        IOSurfaceRef surface =
+            CreateYUVImageIOSurface(YUVImageSurfacePixelFormat(format), width, height);
+        if (!surface)
+        {
+            return nullptr;
+        }
+        if (!IsCompressedYUVImageSurfaceFormat(format))
+        {
+            FillYUVImageIOSurface(surface);
+            return surface;
+        }
+        ScopedIOSurfaceRef uncompressed(CreateYUVImageIOSurface(
+            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, width, height));
+        EXPECT_NE(uncompressed.get(), nullptr);
+        if (!uncompressed.get())
+        {
+            CFRelease(surface);
+            return nullptr;
+        }
+        FillYUVImageIOSurface(uncompressed.get());
+        CopyYUVImageIOSurface(device, uncompressed.get(), surface);
+        return surface;
+    }
+
+    // Creates the YUV image of the luma plane texture of `surface`.
+    static EGLImageKHR CreateImage(EGLDisplay display,
+                                   id<MTLTexture> luma,
+                                   const std::vector<EGLint> &attribs)
+    {
+        return eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_METAL_TEXTURE_ANGLE,
+                                 reinterpret_cast<EGLClientBuffer>(luma), attribs.data());
+    }
+
+    // Copies `source` with `copy` to a new texture of the size of `destSize`, and reads all of it.
+    static std::vector<GLColor> CopyAndRead(GLuint source,
+                                            YUVImageCopy copy,
+                                            const YUVImageSize &sourceSize,
+                                            const YUVImageSize &destSize)
+    {
+        GLTexture dest;
+        glBindTexture(GL_TEXTURE_2D, dest);
+        const std::vector<GLColor> destColors(destSize.width * destSize.height,
+                                              kYUVImageDestinationColor);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, destSize.width, destSize.height, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, destColors.data());
+        switch (copy)
+        {
+            case YUVImageCopy::CopyTexture:
+            case YUVImageCopy::CopyTextureFlipY:
+                glCopyTextureCHROMIUM(source, 0, GL_TEXTURE_2D, dest, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                      copy == YUVImageCopy::CopyTextureFlipY, GL_FALSE, GL_FALSE);
+                break;
+            case YUVImageCopy::CopySubTexture:
+                glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, dest, 0, 0, 0, 0, 0,
+                                         sourceSize.width, sourceSize.height, GL_FALSE, GL_FALSE,
+                                         GL_FALSE);
+                break;
+            case YUVImageCopy::CopySubTextureSubRectangle:
+                glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, dest, 0, 1, 2, 3, 1,
+                                         sourceSize.width - 5, sourceSize.height - 4, GL_FALSE,
+                                         GL_FALSE, GL_FALSE);
+                break;
+        }
+        EXPECT_GL_NO_ERROR();
+
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dest, 0);
+        EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        std::vector<GLColor> pixels(destSize.width * destSize.height);
+        glReadPixels(0, 0, destSize.width, destSize.height, GL_RGBA, GL_UNSIGNED_BYTE,
+                     pixels.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        EXPECT_GL_NO_ERROR();
+        return pixels;
+    }
+
+    // Expects the two copies to be identical.
+    static void ExpectEqualCopies(const std::vector<GLColor> &expected,
+                                  const std::vector<GLColor> &actual,
+                                  int width)
+    {
+        ASSERT_EQ(expected.size(), actual.size());
+        size_t mismatches = 0;
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            if (expected[i] != actual[i] && ++mismatches <= 8)
+            {
+                ADD_FAILURE() << "at " << i % width << ", " << i / width << ": pbuffer copy "
+                              << expected[i] << ", image copy " << actual[i];
+            }
+        }
+        EXPECT_EQ(0u, mismatches);
+    }
+};
+
+class ImageTestMetalYUV : public ANGLETest<ImageTestMetalYUVParams>, public ImageTestMetalYUVBase
+{
+  protected:
+    ImageTestMetalYUV()
+    {
+        setWindowWidth(64);
+        setWindowHeight(64);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+        setRobustResourceInit(std::get<6>(GetParam()) == MetalImageRobustInit::Enabled);
+    }
+};
+
+}  // anonymous namespace
+
+// Tests that glCopyTextureCHROMIUM and glCopySubTextureCHROMIUM from a target texture of a YUV
+// EGLImage of a Metal texture convert and orient the image exactly as they do from a YUV pbuffer
+// of the same IOSurface with the same attributes.
+TEST_P(ImageTestMetalYUV, CopyMatchesPbuffer)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsSupported(display));
+
+    const YUVImageSurfaceFormat format = std::get<1>(GetParam());
+    const EGLint colorSpace            = std::get<2>(GetParam());
+    const EGLint range                 = std::get<3>(GetParam());
+    const EGLint orientation           = std::get<4>(GetParam());
+    const YUVImageCopy copy            = std::get<5>(GetParam());
+
+    id<MTLDevice> device = GetMtlDevice(display);
+    ScopedIOSurfaceRef surface(
+        CreateFilledSurface(device, format, kYUVImageWidth, kYUVImageHeight));
+    ANGLE_SKIP_TEST_IF(!surface.get() && IsCompressedYUVImageSurfaceFormat(format));
+    ASSERT_NE(surface.get(), nullptr);
+
+    YUVImageSize orientedSize{kYUVImageWidth, kYUVImageHeight};
+    if ((orientation & EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE) != 0)
+    {
+        std::swap(orientedSize.width, orientedSize.height);
+    }
+
+    // The copy from the pbuffer.
+    EGLSurface pbuffer = CreateYUVImageReferencePbuffer(display, window->getConfig(), surface.get(),
+                                                        colorSpace, range, orientation);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbuffer, EGL_NO_SURFACE);
+    std::vector<GLColor> expected;
+    {
+        GLTexture source;
+        glBindTexture(GL_TEXTURE_2D, source);
+        ASSERT_EGL_TRUE(eglBindTexImage(display, pbuffer, EGL_BACK_BUFFER));
+        expected = CopyAndRead(source, copy, orientedSize, orientedSize);
+        EXPECT_EGL_TRUE(eglReleaseTexImage(display, pbuffer, EGL_BACK_BUFFER));
+    }
+    EXPECT_EGL_TRUE(eglDestroySurface(display, pbuffer));
+
+    // The copy from the image.
+    ScopedMetalTextureRef luma =
+        CreateYUVImagePlaneTexture(device, surface.get(), 0, MTLTextureUsageShaderRead);
+    ASSERT_TRUE(luma);
+    EGLImageKHR image =
+        CreateImage(display, luma, YUVImageAttributes(colorSpace, range, orientation));
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image, EGL_NO_IMAGE_KHR);
+    std::vector<GLColor> actual;
+    {
+        GLTexture source;
+        glBindTexture(GL_TEXTURE_2D, source);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+        ASSERT_GL_NO_ERROR();
+        actual = CopyAndRead(source, copy, orientedSize, orientedSize);
+    }
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, image));
+
+    ExpectEqualCopies(expected, actual, orientedSize.width);
+
+    // The copy converted the samples: the pixels differ, and the copied pixels are opaque. All
+    // copies write the pixel (4, 3).
+    const size_t copied = 3 * orientedSize.width + 4;
+    EXPECT_NE(actual[copied], actual[copied + 1]);
+    EXPECT_EQ(255, actual[copied].A);
+}
+
+namespace
+{
+class ImageTestMetalYUVValidation : public ImageTestMetal, public ImageTestMetalYUVBase
+{
+  protected:
+    void testSetUp() override
+    {
+        ImageTestMetal::testSetUp();
+        mDisplay = getEGLWindow()->getDisplay();
+        if (!IsSupported(mDisplay))
+        {
+            return;
+        }
+        mDevice = GetMtlDevice(mDisplay);
+        mSurface.reset(CreateFilledSurface(mDevice, YUVImageSurfaceFormat::VideoRange,
+                                           kYUVImageWidth, kYUVImageHeight));
+        mLuma = CreateYUVImagePlaneTexture(mDevice, mSurface.get(), 0, MTLTextureUsageShaderRead);
+    }
+
+    // Expects eglCreateImageKHR of `buffer` with `attribs` to fail with `error`.
+    void expectCreateImageError(id<MTLTexture> buffer,
+                                const std::vector<EGLint> &attribs,
+                                EGLint error)
+    {
+        EGLImageKHR image = CreateImage(mDisplay, buffer, attribs);
+        EXPECT_EQ(image, EGL_NO_IMAGE_KHR);
+        EXPECT_EGL_ERROR(error);
+        if (image != EGL_NO_IMAGE_KHR)
+        {
+            eglDestroyImageKHR(mDisplay, image);
+        }
+    }
+
+    // Draws a quad that samples the texture bound to GL_TEXTURE_2D with the filter, and expects
+    // the result of sampling an incomplete texture.
+    void expectSamplingIncomplete(GLenum filter)
+    {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, essl1_shaders::Texture2DUniform()), 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glClearColor(1, 1, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 2, getWindowHeight() / 2, GLColor::black);
+    }
+
+    struct SurfaceDeleter
+    {
+        void operator()(IOSurfaceRef surface) const { CFRelease(surface); }
+    };
+
+    EGLDisplay mDisplay   = EGL_NO_DISPLAY;
+    id<MTLDevice> mDevice = nil;
+    std::unique_ptr<std::remove_pointer_t<IOSurfaceRef>, SurfaceDeleter> mSurface;
+    ScopedMetalTextureRef mLuma;
+};
+}  // anonymous namespace
+
+// Tests the errors of eglCreateImageKHR for YUV images of Metal textures and for the YUV
+// attributes.
+TEST_P(ImageTestMetalYUVValidation, InvalidAttributes)
+{
+    ANGLE_SKIP_TEST_IF(!IsSupported(mDisplay));
+    ASSERT_TRUE(mLuma);
+
+    // Invalid values of the hints and of the orientation.
+    expectCreateImageError(mLuma,
+                           YUVImageAttributes(EGL_YUV_FULL_RANGE_EXT, EGL_YUV_NARROW_RANGE_EXT, 0),
+                           EGL_BAD_ATTRIBUTE);
+    expectCreateImageError(mLuma, YUVImageAttributes(EGL_ITU_REC601_EXT, EGL_ITU_REC601_EXT, 0),
+                           EGL_BAD_ATTRIBUTE);
+    expectCreateImageError(mLuma,
+                           YUVImageAttributes(EGL_ITU_REC601_EXT, EGL_YUV_NARROW_RANGE_EXT, 8),
+                           EGL_BAD_ATTRIBUTE);
+
+    // The hints and the orientation need the YUV internal format.
+    ScopedMetalTextureRef rgba = CreateMetalTexture2D(mDevice, 4, 4, MTLPixelFormatRGBA8Unorm, 0);
+    expectCreateImageError(rgba, {EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_ITU_REC709_EXT, EGL_NONE},
+                           EGL_BAD_ATTRIBUTE);
+    expectCreateImageError(rgba, {EGL_SAMPLE_RANGE_HINT_EXT, EGL_YUV_FULL_RANGE_EXT, EGL_NONE},
+                           EGL_BAD_ATTRIBUTE);
+    expectCreateImageError(
+        rgba, {EGL_IOSURFACE_ORIENTATION_ANGLE, EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE, EGL_NONE},
+        EGL_BAD_ATTRIBUTE);
+    EGLImageKHR image = CreateImage(mDisplay, rgba, {EGL_IOSURFACE_ORIENTATION_ANGLE, 0, EGL_NONE});
+    EXPECT_EGL_SUCCESS();
+    EXPECT_NE(image, EGL_NO_IMAGE_KHR);
+    eglDestroyImageKHR(mDisplay, image);
+
+    // The chroma siting hints are not supported.
+    std::vector<EGLint> sitingAttribs = {
+        EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
+        EGL_YUV_CHROMA_HORIZONTAL_SITING_HINT_EXT, EGL_YUV_CHROMA_SITING_0_EXT, EGL_NONE};
+    expectCreateImageError(mLuma, sitingAttribs, EGL_BAD_PARAMETER);
+
+    // An array slice other than 0.
+    std::vector<EGLint> sliceAttribs = {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+                                        GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
+                                        EGL_METAL_TEXTURE_ARRAY_SLICE_ANGLE, 1, EGL_NONE};
+    expectCreateImageError(mLuma, sliceAttribs, EGL_BAD_ATTRIBUTE);
+
+    const std::vector<EGLint> yuvAttribs =
+        YUVImageAttributes(EGL_ITU_REC601_EXT, EGL_YUV_NARROW_RANGE_EXT, 0);
+
+    // <buffer> is not an R8Unorm texture.
+    expectCreateImageError(rgba, yuvAttribs, EGL_BAD_PARAMETER);
+    ScopedMetalTextureRef chroma =
+        CreateYUVImagePlaneTexture(mDevice, mSurface.get(), 1, MTLTextureUsageShaderRead);
+    ASSERT_TRUE(chroma);
+    expectCreateImageError(chroma, yuvAttribs, EGL_BAD_PARAMETER);
+
+    // <buffer> is not a texture of an IOSurface.
+    ScopedMetalTextureRef r8 =
+        CreateMetalTexture2D(mDevice, kYUVImageWidth, kYUVImageHeight, MTLPixelFormatR8Unorm, 0);
+    expectCreateImageError(r8, yuvAttribs, EGL_BAD_PARAMETER);
+
+    // <buffer> is a texture of an IOSurface with one plane.
+    ScopedIOSurfaceRef onePlane(
+        CreateYUVImageIOSurface(kCVPixelFormatType_OneComponent8, kYUVImageWidth, kYUVImageHeight));
+    ASSERT_NE(onePlane.get(), nullptr);
+    ScopedMetalTextureRef onePlaneTexture =
+        CreateYUVImagePlaneTexture(mDevice, onePlane.get(), 0, MTLTextureUsageShaderRead);
+    ASSERT_TRUE(onePlaneTexture);
+    expectCreateImageError(onePlaneTexture, yuvAttribs, EGL_BAD_PARAMETER);
+
+    // <buffer> is smaller than the luma plane.
+    @autoreleasepool
+    {
+        MTLTextureDescriptor *desc =
+            [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm
+                                                               width:kYUVImageWidth - 1
+                                                              height:kYUVImageHeight
+                                                           mipmapped:NO];
+        desc.usage = MTLTextureUsageShaderRead;
+        ScopedMetalTextureRef smaller([mDevice newTextureWithDescriptor:desc
+                                                              iosurface:mSurface.get()
+                                                                  plane:0]);
+        if (smaller)
+        {
+            expectCreateImageError(smaller, yuvAttribs, EGL_BAD_PARAMETER);
+        }
+    }
+
+    // <buffer> can't be sampled.
+    ScopedMetalTextureRef renderOnly =
+        CreateYUVImagePlaneTexture(mDevice, mSurface.get(), 0, MTLTextureUsageRenderTarget);
+    ASSERT_TRUE(renderOnly);
+    expectCreateImageError(renderOnly, yuvAttribs, EGL_BAD_PARAMETER);
+
+    // MTLTextureUsageRenderTarget is not needed, and is allowed.
+    ScopedMetalTextureRef renderable = CreateYUVImagePlaneTexture(
+        mDevice, mSurface.get(), 0, MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget);
+    ASSERT_TRUE(renderable);
+    image = CreateImage(mDisplay, renderable, yuvAttribs);
+    EXPECT_EGL_SUCCESS();
+    EXPECT_NE(image, EGL_NO_IMAGE_KHR);
+    eglDestroyImageKHR(mDisplay, image);
+
+    // The hints and the orientation have defaults.
+    image = CreateImage(
+        mDisplay, mLuma,
+        {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_G8_B8R8_2PLANE_420_UNORM_ANGLE, EGL_NONE});
+    EXPECT_EGL_SUCCESS();
+    EXPECT_NE(image, EGL_NO_IMAGE_KHR);
+    eglDestroyImageKHR(mDisplay, image);
+}
+
+// Tests that a YUV image of a Metal texture is only a copy source: it is not renderable, a
+// framebuffer with its texture is incomplete, sampling its texture returns the result of an
+// incomplete texture, and the uploads and copies into it fail.
+TEST_P(ImageTestMetalYUVValidation, OnlyCopySource)
+{
+    ANGLE_SKIP_TEST_IF(!IsSupported(mDisplay));
+    ASSERT_TRUE(mLuma);
+
+    EGLImageKHR image = CreateImage(
+        mDisplay, mLuma, YUVImageAttributes(EGL_ITU_REC601_EXT, EGL_YUV_NARROW_RANGE_EXT, 0));
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image, EGL_NO_IMAGE_KHR);
+
+    GLRenderbuffer renderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+    glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, image);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    EXPECT_GLENUM_NE(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    expectSamplingIncomplete(GL_NEAREST);
+    expectSamplingIncomplete(GL_LINEAR);
+
+    const std::vector<GLColor> colors(4, GLColor::red);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, colors.data());
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, 2, 2);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // The copy reads the oriented image, which has the size of the luma plane.
+    GLTexture dest;
+    glBindTexture(GL_TEXTURE_2D, dest);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kYUVImageWidth, kYUVImageHeight, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glCopySubTextureCHROMIUM(texture, 0, GL_TEXTURE_2D, dest, 0, 0, 0, 1, 0, kYUVImageWidth,
+                             kYUVImageHeight, GL_FALSE, GL_FALSE, GL_FALSE);
+    EXPECT_GL_ERROR(GL_INVALID_VALUE);
+    glCopySubTextureCHROMIUM(texture, 0, GL_TEXTURE_2D, dest, 0, 0, 0, 0, 0, kYUVImageWidth,
+                             kYUVImageHeight, GL_FALSE, GL_FALSE, GL_FALSE);
+    EXPECT_GL_NO_ERROR();
+
+    eglDestroyImageKHR(mDisplay, image);
+}
+
+// Tests that sampling a texture bound to a YUV pbuffer returns the result of an incomplete
+// texture, as for a YUV image.
+TEST_P(ImageTestMetalYUVValidation, PbufferSamplingIsIncomplete)
+{
+    ANGLE_SKIP_TEST_IF(!IsSupported(mDisplay));
+    ASSERT_NE(mSurface.get(), nullptr);
+
+    EGLSurface pbuffer =
+        CreateYUVImageReferencePbuffer(mDisplay, getEGLWindow()->getConfig(), mSurface.get(),
+                                       EGL_ITU_REC601_EXT, EGL_YUV_NARROW_RANGE_EXT, 0);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbuffer, EGL_NO_SURFACE);
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    ASSERT_EGL_TRUE(eglBindTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+
+    expectSamplingIncomplete(GL_NEAREST);
+    expectSamplingIncomplete(GL_LINEAR);
+
+    EXPECT_EGL_TRUE(eglReleaseTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+    EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, pbuffer));
+}
+
+// Tests that a target texture of a YUV image is an ordinary texture after it is respecified, and
+// that it copies the YUV image again after it is bound to it again, also after the image is
+// destroyed.
+TEST_P(ImageTestMetalYUVValidation, RespecifyAndRebindTarget)
+{
+    ANGLE_SKIP_TEST_IF(!IsSupported(mDisplay));
+    ASSERT_TRUE(mLuma);
+
+    const YUVImageSize size{kYUVImageWidth, kYUVImageHeight};
+    EGLImageKHR image = CreateImage(
+        mDisplay, mLuma, YUVImageAttributes(EGL_ITU_REC709_EXT, EGL_YUV_FULL_RANGE_EXT, 0));
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image, EGL_NO_IMAGE_KHR);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    ASSERT_GL_NO_ERROR();
+    const std::vector<GLColor> yuvCopy =
+        CopyAndRead(texture, YUVImageCopy::CopyTexture, size, size);
+
+    // Respecified: copies its own contents.
+    const std::vector<GLColor> green(size.width * size.height, GLColor::green);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size.width, size.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 green.data());
+    ExpectEqualCopies(green, CopyAndRead(texture, YUVImageCopy::CopyTexture, size, size),
+                      size.width);
+
+    // Bound to the image again, then the image is destroyed: copies the image.
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    ASSERT_GL_NO_ERROR();
+    eglDestroyImageKHR(mDisplay, image);
+    ExpectEqualCopies(yuvCopy, CopyAndRead(texture, YUVImageCopy::CopyTexture, size, size),
+                      size.width);
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalYUV);
+ANGLE_INSTANTIATE_TEST_COMBINE_6(ImageTestMetalYUV,
+                                 ImageTestMetalYUVPrint,
+                                 testing::Values(YUVImageSurfaceFormat::VideoRange,
+                                                 YUVImageSurfaceFormat::FullRange,
+                                                 YUVImageSurfaceFormat::CompressedVideoRange,
+                                                 YUVImageSurfaceFormat::CompressedFullRange),
+                                 testing::ValuesIn(kYUVImageColorSpaces),
+                                 testing::ValuesIn(kYUVImageRanges),
+                                 testing::ValuesIn(kYUVImageOrientations),
+                                 testing::Values(YUVImageCopy::CopyTexture,
+                                                 YUVImageCopy::CopyTextureFlipY,
+                                                 YUVImageCopy::CopySubTexture,
+                                                 YUVImageCopy::CopySubTextureSubRectangle),
+                                 MetalImageRobustInits(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalYUVValidation);
+ANGLE_INSTANTIATE_TEST(ImageTestMetalYUVValidation, ES2_METAL(), ES3_METAL());
 
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
 // tests should be run against.
