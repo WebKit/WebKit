@@ -93,7 +93,6 @@ private:
     void paintReplaced(PaintInfo&, const LayoutPoint&) const final;
 
     void layout() final;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
 
     void visibleInViewportStateChanged() final;
 
