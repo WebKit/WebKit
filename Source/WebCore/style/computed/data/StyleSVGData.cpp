@@ -109,7 +109,6 @@ void SVGData::setBitDefaults()
     inheritedFlags.glyphOrientationVertical = static_cast<unsigned>(ComputedStyle::initialGlyphOrientationVertical());
     inheritedFlags.dominantBaseline = static_cast<unsigned>(ComputedStyle::initialDominantBaseline());
 
-    nonInheritedFlags.alignmentBaseline = static_cast<unsigned>(ComputedStyle::initialAlignmentBaseline());
     nonInheritedFlags.vectorEffect = static_cast<unsigned>(ComputedStyle::initialVectorEffect());
     nonInheritedFlags.bufferedRendering = static_cast<unsigned>(ComputedStyle::initialBufferedRendering());
     nonInheritedFlags.maskType = static_cast<unsigned>(ComputedStyle::initialMaskType());
@@ -164,7 +163,6 @@ void SVGData::InheritedFlags::dumpDifferences(TextStream& ts, const SVGData::Inh
 
 void SVGData::NonInheritedFlags::dumpDifferences(TextStream& ts, const SVGData::NonInheritedFlags& other) const
 {
-    LOG_IF_DIFFERENT_WITH_CAST(AlignmentBaseline, alignmentBaseline);
     LOG_IF_DIFFERENT_WITH_CAST(VectorEffect, vectorEffect);
     LOG_IF_DIFFERENT_WITH_CAST(BufferedRendering, bufferedRendering);
     LOG_IF_DIFFERENT_WITH_CAST(MaskType, maskType);

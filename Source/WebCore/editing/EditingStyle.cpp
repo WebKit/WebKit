@@ -74,6 +74,7 @@
 #include "StyleRule.h"
 #include "StyledElement.h"
 #include "VisibleUnits.h"
+#include <algorithm>
 #include <array>
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -262,6 +263,21 @@ void HTMLElementEquivalent::addToStyle(Element*, EditingStyle* style) const
 {
     style->setProperty(m_propertyID, m_keywordValue->cssText(CSS::defaultSerializationContext()));
 }
+
+// `vertical-align` is a shorthand; check its `baseline-shift` longhand.
+class HTMLVerticalAlignEquivalent : public HTMLElementEquivalent {
+public:
+    HTMLVerticalAlignEquivalent(CSSValueID keywordValue, const QualifiedName& tagName)
+        : HTMLElementEquivalent(CSSPropertyID::VerticalAlign, keywordValue, tagName)
+    {
+    }
+
+    bool propertyExistsInStyle(const EditingStyle& style) const override { return style.m_mutableStyle && protect(style.style())->getPropertyCSSValue(CSSPropertyID::BaselineShift); }
+    bool valueIsPresentInStyle(Element& element, const EditingStyle& style) const override
+    {
+        return matches(element) && protect(style.style())->propertyAsValueID(CSSPropertyID::BaselineShift) == m_keywordValue->valueID();
+    }
+};
 
 class HTMLTextDecorationEquivalent : public HTMLElementEquivalent {
 public:
@@ -1058,8 +1074,8 @@ NODELETE static std::span<const HTMLElementEquivalent* const> htmlElementEquival
         new HTMLFontWeightEquivalent(HTMLNames::bTag),
         new HTMLFontWeightEquivalent(HTMLNames::strongTag),
 
-        new HTMLElementEquivalent(CSSPropertyID::VerticalAlign, CSSValueID::Sub, HTMLNames::subTag),
-        new HTMLElementEquivalent(CSSPropertyID::VerticalAlign, CSSValueID::Super, HTMLNames::supTag),
+        new HTMLVerticalAlignEquivalent(CSSValueID::Sub, HTMLNames::subTag),
+        new HTMLVerticalAlignEquivalent(CSSValueID::Super, HTMLNames::supTag),
         new HTMLElementEquivalent(CSSPropertyID::FontStyle, CSSValueID::Italic, HTMLNames::iTag),
         new HTMLElementEquivalent(CSSPropertyID::FontStyle, CSSValueID::Italic, HTMLNames::emTag),
 
@@ -1906,6 +1922,23 @@ static void reconcileTextDecorationProperties(MutableStyleProperties& style)
         style.removeProperty(CSSPropertyID::TextDecoration);
 }
 
+// vertical-align is a shorthand, which only serializes as itself if the declaration has all of its longhands. Comparing with
+// the computed style leaves out the ones that are already in effect (e.g. baseline-source: auto), so complete the set.
+static void completeVerticalAlignLonghands(MutableStyleProperties& style, const StyleProperties& styleToApply)
+{
+    static constexpr std::array longhands { CSSPropertyID::BaselineSource, CSSPropertyID::AlignmentBaseline, CSSPropertyID::BaselineShift };
+    if (std::ranges::none_of(longhands, [&](auto longhand) { return style.getPropertyCSSValue(longhand); }))
+        return;
+
+    for (auto longhand : longhands) {
+        if (style.getPropertyCSSValue(longhand))
+            continue;
+        auto index = styleToApply.findPropertyIndex(longhand);
+        if (index != -1)
+            style.setProperty(styleToApply.propertyAt(index).toCSSProperty());
+    }
+}
+
 StyleChange::StyleChange(EditingStyle* style, const Position& position)
     : m_applyBold(false)
     , m_applyItalic(false)
@@ -1931,6 +1964,8 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
     bool shouldStyleWithCSS = document->editor().shouldStyleWithCSS();
     if (!shouldStyleWithCSS)
         extractTextStyles(*document, mutableStyle.get(), computedStyle.useFixedFontDefaultSize());
+    if (RefPtr styleToApply = style->style())
+        completeVerticalAlignLonghands(mutableStyle.get(), *styleToApply);
 
     bool shouldAddUnderline = style->underlineChange() == TextDecorationChange::Add;
     bool shouldAddStrikeThrough = style->strikeThroughChange() == TextDecorationChange::Add;
@@ -2032,7 +2067,8 @@ void StyleChange::extractTextStyles(Document& document, MutableStyleProperties& 
         setTextDecorationProperty(style, CSSValueList::createSpaceSeparated(WTF::move(newTextDecoration)), CSSPropertyID::TextDecoration);
     }
 
-    auto verticalAlign = identifierForStyleProperty(style, CSSPropertyID::VerticalAlign);
+    // `vertical-align` is a shorthand, so look at the longhand that holds `sub` and `super`.
+    auto verticalAlign = identifierForStyleProperty(style, CSSPropertyID::BaselineShift);
     switch (verticalAlign) {
     case CSSValueID::Sub:
         style.removeProperty(CSSPropertyID::VerticalAlign);

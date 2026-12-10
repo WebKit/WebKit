@@ -157,6 +157,7 @@ private:
     String serializeLineClamp() const;
     String serializeLegacyLineClamp() const;
     String serializeTextBox() const;
+    String serializeVerticalAlign() const;
     String serializeTextWrap() const;
     String serializeWhiteSpace() const;
     String serializeAnimationRange() const;
@@ -231,7 +232,15 @@ bool ShorthandSerializer::commonSerializationChecks(const Style::Extractor& prop
     ASSERT(m_shorthand.id() != CSSPropertyID::All);
 
     for (unsigned i = 0; i < length(); ++i) {
-        auto longhandValue = properties.propertyValue(longhandProperty(i));
+        auto longhand = longhandProperty(i);
+        if (properties.isDisabledBySettings(longhand)) {
+            // A longhand that is behind a setting (e.g. `baseline-source` of `vertical-align`) can't be extracted, but
+            // can only have its initial value while the setting is off.
+            m_longhandValues[i] = initialCSSValueForLonghand(longhand);
+            continue;
+        }
+
+        auto longhandValue = properties.propertyValue(longhand);
         if (!longhandValue) {
             m_result = emptyString();
             return true;
@@ -499,6 +508,8 @@ String ShorthandSerializer::serialize()
         return serializeTextWrap();
     case CSSPropertyID::TextBox:
         return serializeTextBox();
+    case CSSPropertyID::VerticalAlign:
+        return serializeVerticalAlign();
     case CSSPropertyID::WebkitColumnBreakAfter:
     case CSSPropertyID::WebkitColumnBreakBefore:
         return serializeColumnBreak();
@@ -1736,6 +1747,17 @@ String ShorthandSerializer::serializeTextBox() const
         return textBoxEdge->cssText(m_serializationContext);
 
     return makeString(nameLiteral(textBoxTrim), ' ', textBoxEdge->cssText(m_serializationContext));
+}
+
+String ShorthandSerializer::serializeVerticalAlign() const
+{
+    // [ first | last ] || <'alignment-baseline'> || <'baseline-shift'>
+    // Initial components are omitted, falling back to `baseline` if nothing is left, which also keeps
+    // the CSS 2 values (e.g. `middle`, `sub`, `10px`) serializing as they always have.
+    if (subsequentLonghandsHaveInitialValues(0))
+        return nameString(CSSValueID::Baseline);
+
+    return serializeLonghandsOmittingInitialValues();
 }
 
 String ShorthandSerializer::serializeTextWrap() const

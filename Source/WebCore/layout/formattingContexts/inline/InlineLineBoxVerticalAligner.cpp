@@ -27,6 +27,7 @@
 #include "config.h"
 #include "InlineLineBoxVerticalAligner.h"
 
+#include "BaselineAlignment.h"
 #include "InlineFormattingContext.h"
 #include "InlineLevelBoxInlines.h"
 #include "LayoutBoxGeometry.h"
@@ -50,7 +51,7 @@ InlineLayoutUnit LineBoxVerticalAligner::computeLogicalHeightAndAlign(LineBox& l
         if (rootBox().style().lineBoxContain() != Style::ComputedStyle::initialLineBoxContain())
             return false;
         auto& rootInlineBox = lineBox.rootInlineBox();
-        if (!layoutState().inStandardsMode() || !WTF::holdsAlternative<CSS::Keyword::Baseline>(rootInlineBox.verticalAlign()))
+        if (!layoutState().inStandardsMode() || !isAlignedToParentBaseline(rootInlineBox))
             return false;
         if (rootInlineBox.hasTextEmphasis())
             return false;
@@ -61,7 +62,7 @@ InlineLayoutUnit LineBoxVerticalAligner::computeLogicalHeightAndAlign(LineBox& l
                     return false;
                 // Baseline aligned, non-stretchy direct children are considered to be simple for now.
                 CheckedRef layoutBox = inlineLevelBox.layoutBox();
-                if (&layoutBox->parent() != &rootInlineBox.layoutBox() || !WTF::holdsAlternative<CSS::Keyword::Baseline>(inlineLevelBox.verticalAlign()) || inlineLevelBox.alignmentBaselineOffset())
+                if (&layoutBox->parent() != &rootInlineBox.layoutBox() || !isAlignedToParentBaseline(inlineLevelBox))
                     return false;
 
                 if (inlineLevelBox.isAtomicInlineBox()) {
@@ -140,54 +141,98 @@ InlineLayoutUnit LineBoxVerticalAligner::simplifiedVerticalAlignment(LineBox& li
     return lineBoxLogicalBottom - lineBoxLogicalTop;
 }
 
-InlineLayoutUnit LineBoxVerticalAligner::logicalTopOffsetFromParentBaseline(const InlineLevelBox& inlineLevelBox, const InlineLevelBox& parentInlineBox, IsInlineLevelBoxAlignment isInlineLevelBoxAlignment) const
+AlignmentBaseline LineBoxVerticalAligner::usedAlignmentBaseline(const InlineLevelBox& inlineLevelBox) const
+{
+    auto alignmentBaseline = inlineLevelBox.alignmentBaseline();
+    // The values that vertical-align has always had always apply.
+    if (inlineLevelBox.hasCSS2AlignmentBaseline())
+        return alignmentBaseline;
+    if (!layoutState().shouldUseAlignmentBaseline() || inlineLevelBox.isRootInlineBox())
+        return AlignmentBaseline::Baseline;
+    // FIXME: Atomic inline boxes with baselines of their own (e.g. inline-blocks with text) should align them too.
+    if (inlineLevelBox.isAtomicInlineBox() && !formattingContext().geometryForBox(inlineLevelBox.layoutBox()).hasSynthesizedBaseline())
+        return AlignmentBaseline::Baseline;
+    return alignmentBaseline;
+}
+
+bool LineBoxVerticalAligner::isAlignedToParentBaseline(const InlineLevelBox& inlineLevelBox) const
+{
+    return inlineLevelBox.baselineShift().isZero() && usedAlignmentBaseline(inlineLevelBox) == AlignmentBaseline::Baseline;
+}
+
+// The distance from the baseline of the line (alphabetic, or central in vertical lines) up to the box's baseline of the given type.
+static InlineLayoutUnit offsetFromLineBaseline(const LineBox& lineBox, AlignmentBaseline alignmentBaseline, const InlineLevelBox& inlineLevelBox)
+{
+    if (inlineLevelBox.isAtomicInlineBox())
+        return inlineLevelBox.ascent() - BaselineAlignment::synthesizedBaselineOffsetFromLineOverEdge(alignmentBaseline, inlineLevelBox.ascent() + inlineLevelBox.descent());
+    auto& fontMetrics = inlineLevelBox.primarymetricsOfPrimaryFont();
+    auto offset = BaselineAlignment::baselineOffsetFromAlphabeticBaseline(alignmentBaseline, fontMetrics);
+    if (lineBox.baselineType() == FontBaseline::Ideographic) {
+        // Vertical lines are aligned on the central baseline, which sits this much above the alphabetic one.
+        offset -= fontMetrics.ascent(FontBaseline::Alphabetic) - fontMetrics.ascent(FontBaseline::Ideographic);
+    }
+    return offset;
+}
+
+// Parent alignment point as distance above the parent's baseline.
+InlineLayoutUnit LineBoxVerticalAligner::parentAlignmentOffset(const LineBox& lineBox, AlignmentBaseline alignmentBaseline, const InlineLevelBox& parentInlineBox) const
+{
+    switch (alignmentBaseline) {
+    case AlignmentBaseline::Baseline:
+    case AlignmentBaseline::WebkitBaselineMiddle:
+        return { };
+    case AlignmentBaseline::Middle:
+        return parentInlineBox.primarymetricsOfPrimaryFont().xHeight().value_or(0) / 2;
+    case AlignmentBaseline::TextTop:
+        return parentInlineBox.ascent();
+    case AlignmentBaseline::TextBottom:
+        return -parentInlineBox.descent();
+    default:
+        // The same baseline of the parent as the one of the box.
+        return offsetFromLineBaseline(lineBox, alignmentBaseline, parentInlineBox);
+    }
+}
+
+// Child alignment point as distance below the top of the box.
+InlineLayoutUnit LineBoxVerticalAligner::childAlignmentOffset(const LineBox& lineBox, AlignmentBaseline alignmentBaseline, const InlineLevelBox& inlineLevelBox, IsInlineLevelBoxAlignment isInlineLevelBoxAlignment) const
+{
+    // The geometry of the box, or its layout bounds when computing the line box height.
+    auto ascent = [&] {
+        return isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::Yes
+            ? inlineLevelBox.ascent() : inlineLevelBox.layoutBounds().ascent;
+    };
+
+    switch (alignmentBaseline) {
+    case AlignmentBaseline::Baseline:
+        return ascent();
+    case AlignmentBaseline::Middle:
+    case AlignmentBaseline::WebkitBaselineMiddle:
+        return (isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::Yes
+            ? inlineLevelBox.logicalHeight() : inlineLevelBox.layoutBounds().height()) / 2;
+    case AlignmentBaseline::TextTop:
+        if (isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::No)
+            return { };
+        // Note that text-top aligns with the inline box's font metrics top (ascent) and not the layout bounds top.
+        return inlineLevelBox.ascent() - inlineLevelBox.layoutBounds().ascent;
+    case AlignmentBaseline::TextBottom:
+        if (isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::No)
+            return inlineLevelBox.layoutBounds().height();
+        // Note that text-bottom aligns with the inline box's font metrics bottom (descent) and not the layout bounds bottom.
+        return inlineLevelBox.ascent() + inlineLevelBox.layoutBounds().descent;
+    default:
+        // The same baseline of the box as the one of the parent.
+        return ascent() - offsetFromLineBaseline(lineBox, alignmentBaseline, inlineLevelBox);
+    }
+}
+
+InlineLayoutUnit LineBoxVerticalAligner::topOffsetFromParentBaseline(const LineBox& lineBox, const InlineLevelBox& inlineLevelBox, const InlineLevelBox& parentInlineBox, IsInlineLevelBoxAlignment isInlineLevelBoxAlignment) const
 {
     ASSERT(parentInlineBox.isInlineBox());
 
-    auto ascent = isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::Yes ? inlineLevelBox.ascent() : inlineLevelBox.layoutBounds().ascent;
-    auto height = isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::Yes ? inlineLevelBox.logicalHeight() : inlineLevelBox.layoutBounds().height();
-
-    auto topOffsetFromParentBaseline = WTF::switchOn(inlineLevelBox.verticalAlign(),
-        [&](const CSS::Keyword::Baseline&) -> InlineLayoutUnit {
-            return ascent;
-        },
-        [&](const CSS::Keyword::Sub&) -> InlineLayoutUnit {
-            return ascent - (parentInlineBox.fontSize() / 5 + 1);
-        },
-        [&](const CSS::Keyword::Super&) -> InlineLayoutUnit {
-            return ascent + parentInlineBox.fontSize() / 3 + 1;
-        },
-        [&](const CSS::Keyword::Top&) -> InlineLayoutUnit {
-            ASSERT_NOT_IMPLEMENTED_YET();
-            return { };
-        },
-        [&](const CSS::Keyword::TextTop&) -> InlineLayoutUnit {
-            if (isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::No)
-                return parentInlineBox.ascent();
-            // Note that text-top aligns with the inline box's font metrics top (ascent) and not the layout bounds top.
-            return parentInlineBox.ascent() + (inlineLevelBox.ascent() - inlineLevelBox.layoutBounds().ascent);
-        },
-        [&](const CSS::Keyword::Middle&) -> InlineLayoutUnit {
-            return height / 2 + parentInlineBox.primarymetricsOfPrimaryFont().xHeight().value_or(0) / 2;
-        },
-        [&](const CSS::Keyword::Bottom&) -> InlineLayoutUnit {
-            ASSERT_NOT_IMPLEMENTED_YET();
-            return { };
-        },
-        [&](const CSS::Keyword::TextBottom&) -> InlineLayoutUnit {
-            if (isInlineLevelBoxAlignment == IsInlineLevelBoxAlignment::No)
-                return height - parentInlineBox.descent();
-            // Note that text-bottom aligns with the inline box's font metrics bottom (descent) and not the layout bounds bottom.
-            return (inlineLevelBox.ascent() + inlineLevelBox.layoutBounds().descent) - parentInlineBox.descent();
-        },
-        [&](const CSS::Keyword::WebkitBaselineMiddle&) -> InlineLayoutUnit {
-            return height / 2;
-        },
-        [&](const InlineLayoutUnit& baselineOffset) -> InlineLayoutUnit {
-            return baselineOffset + ascent;
-        }
-    );
-    return topOffsetFromParentBaseline + inlineLevelBox.alignmentBaselineOffset();
+    auto alignmentBaseline = usedAlignmentBaseline(inlineLevelBox);
+    return parentAlignmentOffset(lineBox, alignmentBaseline, parentInlineBox)
+        + childAlignmentOffset(lineBox, alignmentBaseline, inlineLevelBox, isInlineLevelBoxAlignment)
+        + inlineLevelBox.usedBaselineShift(parentInlineBox);
 }
 
 LineBoxVerticalAligner::LineBoxAlignmentContent LineBoxVerticalAligner::computeLineBoxLogicalHeight(LineBox& lineBox) const
@@ -233,7 +278,7 @@ LineBoxVerticalAligner::LineBoxAlignmentContent LineBoxVerticalAligner::computeL
             // A parent without an entry is either a top/bottom aligned box or it is inside one.
             continue;
         }
-        auto inlineBoxTopOffsetFromParentBaseline = logicalTopOffsetFromParentBaseline(inlineLevelBox, parentInlineBox);
+        auto inlineBoxTopOffsetFromParentBaseline = topOffsetFromParentBaseline(lineBox, inlineLevelBox, parentInlineBox);
         // Logical top is relative to the parent inline box's layout bounds.
         // Note that this logical top is not the final logical top of the inline level box.
         // This is the logical top in the context of the layout bounds geometry which may be very different from the inline box's normal geometry.
@@ -264,11 +309,11 @@ LineBoxVerticalAligner::LineBoxAlignmentContent LineBoxVerticalAligner::computeL
             continue;
         // This line box relative aligned inline level box stretches the line box.
         auto inlineLevelBoxHeight = layoutBounds->height();
-        if (WTF::holdsAlternative<CSS::Keyword::Top>(lineBoxRelativeInlineLevelBox.verticalAlign())) {
+        if (lineBoxRelativeInlineLevelBox.baselineShift().isTop()) {
             topAlignedBoxesMaximumHeight = std::max(inlineLevelBoxHeight, topAlignedBoxesMaximumHeight.value_or(0.f));
             continue;
         }
-        if (WTF::holdsAlternative<CSS::Keyword::Bottom>(lineBoxRelativeInlineLevelBox.verticalAlign())) {
+        if (lineBoxRelativeInlineLevelBox.baselineShift().isBottom()) {
             bottomAlignedBoxesMaximumHeight = std::max(inlineLevelBoxHeight, bottomAlignedBoxesMaximumHeight.value_or(0.f));
             continue;
         }
@@ -298,7 +343,7 @@ void LineBoxVerticalAligner::computeRootInlineBoxVerticalPosition(LineBox& lineB
         auto layoutBounds = inlineLevelBox.layoutBounds();
 
         if (inlineLevelBox.hasLineBoxRelativeAlignment()) {
-            if (WTF::holdsAlternative<CSS::Keyword::Top>(inlineLevelBox.verticalAlign()))
+            if (inlineLevelBox.baselineShift().isTop())
                 hasTopAlignedInlineLevelBox = hasTopAlignedInlineLevelBox || affectsRootInlineBoxVerticalPosition(inlineLevelBox);
             continue;
         }
@@ -307,7 +352,7 @@ void LineBoxVerticalAligner::computeRootInlineBoxVerticalPosition(LineBox& lineB
             // A parent without an offset is either a top/bottom aligned box or it is inside one. Aligned subtree content doesn't move the root inline box's baseline.
             continue;
         }
-        auto inlineBoxTopOffsetFromParentBaseline = logicalTopOffsetFromParentBaseline(inlineLevelBox, parentInlineBox);
+        auto inlineBoxTopOffsetFromParentBaseline = topOffsetFromParentBaseline(lineBox, inlineLevelBox, parentInlineBox);
         auto baselineOffsetFromParentBaseline = inlineBoxTopOffsetFromParentBaseline - layoutBounds.ascent;
         auto absoluteBaselineOffset = inlineLevelBoxAbsoluteBaselineOffsetMap.get(&parentInlineBox) + baselineOffsetFromParentBaseline;
         inlineLevelBoxAbsoluteBaselineOffsetMap.add(&inlineLevelBox, absoluteBaselineOffset);
@@ -387,7 +432,7 @@ std::optional<InlineLevelBox::AscentAndDescent> LineBoxVerticalAligner::layoutBo
 
         // ascent/descent here really mean enclosing geometry adjusted by vertical alignemnt, which is in case of baseline alignment is simply layout bounds but
         // e.g. with middle alignment, "ascent and descent" are inline level box height / 2.
-        auto ascent = parentBaselineOffset->value + logicalTopOffsetFromParentBaseline(descendantInlineLevelBox, parentInlineBox);
+        auto ascent = parentBaselineOffset->value + topOffsetFromParentBaseline(lineBox, descendantInlineLevelBox, parentInlineBox);
         if (descendantInlineLevelBox.isInlineBox())
             baselineOffsetMap.add(&descendantInlineLevelBox, ascent - descendantInlineLevelBox.layoutBounds().ascent);
         if (!formattingUtils.inlineLevelBoxAffectsLineBox(descendantInlineLevelBox, lineBox))
@@ -414,7 +459,7 @@ void LineBoxVerticalAligner::alignInlineLevelBoxes(LineBox& lineBox, InlineLayou
             continue;
         }
         auto& parentInlineBox = lineBox.parentInlineBox(inlineLevelBox);
-        auto inlineBoxTopOffsetFromParentBaseline = logicalTopOffsetFromParentBaseline(inlineLevelBox, parentInlineBox, IsInlineLevelBoxAlignment::Yes);
+        auto inlineBoxTopOffsetFromParentBaseline = topOffsetFromParentBaseline(lineBox, inlineLevelBox, parentInlineBox, IsInlineLevelBoxAlignment::Yes);
         auto inlineLevelBoxLogicalTop = parentInlineBox.ascent() - inlineBoxTopOffsetFromParentBaseline;
         inlineLevelBox.setLogicalTop(inlineLevelBoxLogicalTop);
     }
@@ -422,7 +467,7 @@ void LineBoxVerticalAligner::alignInlineLevelBoxes(LineBox& lineBox, InlineLayou
     for (auto index : lineBoxRelativeInlineLevelBoxes) {
         auto& inlineLevelBox = nonRootInlineLevelBoxes[index];
         auto logicalTop = InlineLayoutUnit { };
-        WTF::switchOn(inlineLevelBox.verticalAlign(),
+        WTF::switchOn(inlineLevelBox.baselineShift(),
             [&](const CSS::Keyword::Top&) {
                 auto ascent = inlineLevelBox.layoutBounds().ascent;
                 if (inlineLevelBox.isInlineBox()) {
@@ -460,47 +505,17 @@ InlineLayoutUnit LineBoxVerticalAligner::adjustForAnnotationIfNeeded(LineBox& li
             auto inlineBoxTop = lineBox.inlineLevelBoxAbsoluteTop(inlineLevelBox);
             auto inlineBoxBottom = inlineBoxTop + inlineLevelBox.logicalHeight();
 
-            auto defaultCase = [&] {
-                if (auto aboveSpace = inlineLevelBox.textEmphasisAbove())
-                    lineBoxTop = std::min(lineBoxTop, inlineBoxTop - *aboveSpace);
-                if (auto belowSpace = inlineLevelBox.textEmphasisBelow())
-                    lineBoxBottom = std::max(lineBoxBottom, inlineBoxBottom + *belowSpace);
-            };
+            if (inlineLevelBox.baselineShift().isTop()) {
+                // FIXME: Check if horizontal vs. vertical writing mode should be taken into account.
+                auto annotationSpace = inlineLevelBox.textEmphasisAbove().value_or(0.f) + inlineLevelBox.textEmphasisBelow().value_or(0.f);
+                lineBoxBottom = std::max(lineBoxBottom, inlineBoxBottom + annotationSpace);
+                return;
+            }
 
-            WTF::switchOn(inlineLevelBox.verticalAlign(),
-                [&](const CSS::Keyword::Baseline&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::Sub&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::Super&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::Top&) {
-                    // FIXME: Check if horizontal vs. vertical writing mode should be taking into account.
-                    auto annotationSpace = inlineLevelBox.textEmphasisAbove().value_or(0.f) + inlineLevelBox.textEmphasisBelow().value_or(0.f);
-                    lineBoxBottom = std::max(lineBoxBottom, inlineBoxBottom + annotationSpace);
-                },
-                [&](const CSS::Keyword::TextTop&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::Middle&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::Bottom&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::TextBottom&) {
-                    defaultCase();
-                },
-                [&](const CSS::Keyword::WebkitBaselineMiddle&) {
-                    defaultCase();
-                },
-                [&](const InlineLayoutUnit&) {
-                    defaultCase();
-                }
-            );
+            if (auto aboveSpace = inlineLevelBox.textEmphasisAbove())
+                lineBoxTop = std::min(lineBoxTop, inlineBoxTop - *aboveSpace);
+            if (auto belowSpace = inlineLevelBox.textEmphasisBelow())
+                lineBoxBottom = std::max(lineBoxBottom, inlineBoxBottom + *belowSpace);
         };
 
         adjustLineBoxTopAndBottomForInlineBox(lineBox.rootInlineBox());
@@ -522,7 +537,7 @@ InlineLayoutUnit LineBoxVerticalAligner::adjustForAnnotationIfNeeded(LineBox& li
             rootInlineBox.setLogicalTop(annotationOffset + rootInlineBoxTop);
 
             for (auto& inlineLevelBox : lineBox.nonRootInlineLevelBoxes()) {
-                WTF::switchOn(inlineLevelBox.verticalAlign(),
+                WTF::switchOn(inlineLevelBox.baselineShift(),
                     [&](const CSS::Keyword::Top&) {
                         auto inlineBoxTop = inlineLevelBox.layoutBounds().ascent - inlineLevelBox.ascent();
                         inlineLevelBox.setLogicalTop(inlineLevelBox.textEmphasisAbove().value_or(0.f) + inlineBoxTop);

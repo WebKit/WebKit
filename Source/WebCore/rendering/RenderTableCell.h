@@ -94,6 +94,11 @@ public:
     LayoutUnit cellBaselinePosition() const;
     bool isBaselineAligned() const;
 
+    // Table cells only distinguish these placements of their content. They come from 'align-content', which overrides
+    // 'vertical-align', and otherwise from the longhands of 'vertical-align'.
+    enum class VerticalAlignment : uint8_t { Baseline, Top, Middle, Bottom };
+    VerticalAlignment verticalAlignment() const;
+
     bool computeIntrinsicPadding(LayoutUnit heightConstraint);
     void clearIntrinsicPadding() { setIntrinsicPadding(0, 0); }
 

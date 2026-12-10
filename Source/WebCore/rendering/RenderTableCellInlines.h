@@ -22,6 +22,7 @@
 
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
+#include "StyleBaselineShift.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleContentAlignmentData.h"
 
@@ -67,16 +68,40 @@ inline std::pair<Style::PreferredSize, Style::ZoomFactor> RenderTableCell::style
 
 inline bool RenderTableCell::isBaselineAligned() const
 {
-    if (auto alignContent = style().alignContent(); !alignContent.isNormal())
-        return alignContent.isFirstBaseline();
+    return verticalAlignment() == VerticalAlignment::Baseline;
+}
 
-    auto& verticalAlign = style().verticalAlign();
-    return WTF::holdsAlternative<CSS::Keyword::Baseline>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::TextBottom>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::TextTop>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::Super>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::Sub>(verticalAlign)
-        || WTF::holdsAlternative<Style::VerticalAlign::LengthPercentage>(verticalAlign);
+inline RenderTableCell::VerticalAlignment RenderTableCell::verticalAlignment() const
+{
+    // align-content overrides vertical-align
+    if (auto alignContent = style().alignContent(); !alignContent.isNormal()) {
+        auto resolvedAlignContent = alignContent.resolve();
+        if (resolvedAlignContent.position() == ContentPosition::Baseline)
+            return VerticalAlignment::Baseline;
+        if (resolvedAlignContent.isCentered())
+            return VerticalAlignment::Middle;
+        if (resolvedAlignContent.isStartward())
+            return VerticalAlignment::Top;
+        if (resolvedAlignContent.isEndward())
+            return VerticalAlignment::Bottom;
+        ASSERT_NOT_REACHED(); // Fall through. But we shouldn't get here.
+    }
+
+    auto& baselineShift = style().baselineShift();
+    if (baselineShift.isTop())
+        return VerticalAlignment::Top;
+    if (baselineShift.isBottom())
+        return VerticalAlignment::Bottom;
+
+    switch (style().alignmentBaseline()) {
+    case AlignmentBaseline::Middle:
+        return VerticalAlignment::Middle;
+    case AlignmentBaseline::WebkitBaselineMiddle:
+        // This keeps the cell's content where it is, like top.
+        return VerticalAlignment::Top;
+    default:
+        return VerticalAlignment::Baseline;
+    }
 }
 
 inline bool RenderTableCell::isOrthogonal() const

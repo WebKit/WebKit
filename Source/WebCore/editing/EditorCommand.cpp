@@ -139,6 +139,14 @@ static bool executeToggleStyle(LocalFrame& frame, EditorCommandSource source, Ed
     return applyCommandToFrame(frame, source, action, EditingStyle::create(propertyID, styleIsPresent ? offValue : onValue));
 }
 
+// 'vertical-align' is a shorthand, so whether a value of it is present has to be looked up in the longhand that holds it.
+// Looking up all the longhands of the shorthand would make a box that only matches some of them indeterminate.
+static bool executeToggleVerticalAlign(LocalFrame& frame, EditorCommandSource source, EditAction action, ASCIILiteral onValue)
+{
+    bool styleIsPresent = isStylePresent(protect(frame.editor()), CSSPropertyID::BaselineShift, onValue);
+    return applyCommandToFrame(frame, source, action, EditingStyle::create(CSSPropertyID::VerticalAlign, styleIsPresent ? "baseline"_s : onValue));
+}
+
 static bool executeApplyParagraphStyle(LocalFrame& frame, EditorCommandSource source, EditAction action, CSSPropertyID propertyID, const String& propertyValue)
 {
     auto style = MutableStyleProperties::create();
@@ -1126,12 +1134,12 @@ static bool executeUseCSS(LocalFrame& frame, Event*, EditorCommandSource, const 
 
 static bool executeSubscript(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
 {
-    return executeToggleStyle(frame, source, EditAction::Subscript, CSSPropertyID::VerticalAlign, "baseline"_s, "sub"_s);
+    return executeToggleVerticalAlign(frame, source, EditAction::Subscript, "sub"_s);
 }
 
 static bool executeSuperscript(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
 {
-    return executeToggleStyle(frame, source, EditAction::Superscript, CSSPropertyID::VerticalAlign, "baseline"_s, "super"_s);
+    return executeToggleVerticalAlign(frame, source, EditAction::Superscript, "super"_s);
 }
 
 static bool executeSwapWithMark(LocalFrame& frame, Event*, EditorCommandSource, const String&)
@@ -1509,12 +1517,12 @@ static TriState stateStyleWithCSS(LocalFrame& frame, Event*)
 
 static TriState stateSubscript(LocalFrame& frame, Event*)
 {
-    return stateStyle(frame, CSSPropertyID::VerticalAlign, "sub"_s);
+    return stateStyle(frame, CSSPropertyID::BaselineShift, "sub"_s);
 }
 
 static TriState stateSuperscript(LocalFrame& frame, Event*)
 {
-    return stateStyle(frame, CSSPropertyID::VerticalAlign, "super"_s);
+    return stateStyle(frame, CSSPropertyID::BaselineShift, "super"_s);
 }
 
 static TriState stateTextWritingDirectionLeftToRight(LocalFrame& frame, Event*)

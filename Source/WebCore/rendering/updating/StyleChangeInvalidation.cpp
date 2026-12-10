@@ -919,7 +919,7 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 
         // Our intrinsic padding pushes us down to align with the baseline of other cells on the row. If our vertical-align
         // has changed then so will the padding needed to align with other cells - clear it so we can recalculate it from scratch.
-        if (newStyle->verticalAlign() != oldStyle->verticalAlign() || newStyle->alignContent() != oldStyle->alignContent())
+        if (newStyle->baselineShift() != oldStyle->baselineShift() || newStyle->alignmentBaseline() != oldStyle->alignmentBaseline() || newStyle->alignContent() != oldStyle->alignContent())
             cell->clearIntrinsicPadding();
 
         CheckedPtr table = cell->table();

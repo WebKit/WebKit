@@ -152,12 +152,7 @@ public:
         // All text related properties influence layout.
         if (a.inheritedFlags.textAnchor != b.inheritedFlags.textAnchor
             || a.inheritedFlags.glyphOrientationVertical != b.inheritedFlags.glyphOrientationVertical
-            || a.inheritedFlags.dominantBaseline != b.inheritedFlags.dominantBaseline
-            || a.nonInheritedFlags.alignmentBaseline != b.nonInheritedFlags.alignmentBaseline)
-            return true;
-
-        // Text related properties influence layout.
-        if (a.miscData->baselineShift != b.miscData->baselineShift)
+            || a.inheritedFlags.dominantBaseline != b.inheritedFlags.dominantBaseline)
             return true;
 
         // The x and y properties influence layout.
@@ -427,7 +422,8 @@ public:
                     || a.nonInheritedData().boxData->maxHeight != b.nonInheritedData().boxData->maxHeight)
                     return true;
 
-                if (a.nonInheritedData().boxData->verticalAlign != b.nonInheritedData().boxData->verticalAlign)
+                if (a.nonInheritedData().boxData->baselineShift != b.nonInheritedData().boxData->baselineShift
+                    || a.nonInheritedData().boxData->alignmentBaseline != b.nonInheritedData().boxData->alignmentBaseline)
                     return true;
 
                 if (a.nonInheritedData().boxData->hasAutoUsedZIndex != b.nonInheritedData().boxData->hasAutoUsedZIndex)

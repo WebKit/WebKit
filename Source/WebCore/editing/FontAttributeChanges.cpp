@@ -153,13 +153,13 @@ Ref<EditingStyle> FontAttributeChanges::createEditingStyle() const
     if (m_verticalAlign) {
         switch (*m_verticalAlign) {
         case VerticalAlignChange::Superscript:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Super);
+            style->setProperty(CSSPropertyID::VerticalAlign, "super"_s);
             break;
         case VerticalAlignChange::Subscript:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Sub);
+            style->setProperty(CSSPropertyID::VerticalAlign, "sub"_s);
             break;
         case VerticalAlignChange::Baseline:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Baseline);
+            style->setProperty(CSSPropertyID::VerticalAlign, "baseline"_s);
             break;
         default:
             ASSERT_NOT_REACHED();

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<div id="target"></div>
+<script>
+const target = document.getElementById("target");
+
+function reset()
+{
+    target.removeAttribute("style");
+}
+
+// Every CSS 2 value of vertical-align sets exactly these longhands, and resets the rest.
+const legacyValues = [
+    ["baseline", "baseline", "0px"],
+    ["sub", "baseline", "sub"],
+    ["super", "baseline", "super"],
+    ["top", "baseline", "top"],
+    ["bottom", "baseline", "bottom"],
+    ["middle", "middle", "0px"],
+    ["text-top", "text-top", "0px"],
+    ["text-bottom", "text-bottom", "0px"],
+    ["-webkit-baseline-middle", "-webkit-baseline-middle", "0px"],
+    ["10px", "baseline", "10px"],
+];
+
+for (const [value, alignmentBaseline, baselineShift] of legacyValues) {
+    test(() => {
+        reset();
+        target.style.verticalAlign = value;
+        const computedStyle = getComputedStyle(target);
+        assert_equals(computedStyle.alignmentBaseline, alignmentBaseline, "alignment-baseline");
+        assert_equals(computedStyle.baselineShift, baselineShift, "baseline-shift");
+        assert_equals(target.style.verticalAlign, value, "specified value");
+        assert_equals(computedStyle.verticalAlign, value, "computed value");
+    }, `vertical-align: ${value} sets the longhands and serializes as it was specified`);
+}
+
+test(() => {
+    reset();
+    target.style.cssText = "alignment-baseline: middle; baseline-shift: 5px";
+    target.style.verticalAlign = "sub";
+    const computedStyle = getComputedStyle(target);
+    assert_equals(computedStyle.alignmentBaseline, "baseline");
+    assert_equals(computedStyle.baselineShift, "sub");
+}, "vertical-align resets the longhands it doesn't set");
+
+test(() => {
+    reset();
+    target.style.verticalAlign = "10px middle";
+    const computedStyle = getComputedStyle(target);
+    assert_equals(computedStyle.alignmentBaseline, "middle");
+    assert_equals(computedStyle.baselineShift, "10px");
+    assert_equals(target.style.verticalAlign, "middle 10px");
+}, "vertical-align sets both longhands in any order");
+
+test(() => {
+    reset();
+    target.style.verticalAlign = "baseline 0";
+    assert_equals(target.style.verticalAlign, "baseline");
+    target.style.verticalAlign = "0px baseline";
+    assert_equals(target.style.verticalAlign, "baseline");
+    target.style.verticalAlign = "0";
+    assert_equals(target.style.verticalAlign, "baseline");
+}, "vertical-align serializes a zero baseline-shift as the initial value");
+
+test(() => {
+    reset();
+    target.style.verticalAlign = "sub";
+    target.style.verticalAlign = "baseline baseline";
+    assert_equals(target.style.verticalAlign, "sub", "baseline is only a value of alignment-baseline");
+    target.style.verticalAlign = "sub baseline";
+    assert_equals(target.style.verticalAlign, "sub");
+    target.style.verticalAlign = "baseline sub";
+    assert_equals(target.style.verticalAlign, "sub");
+}, "vertical-align doesn't accept baseline for baseline-shift");
+
+test(() => {
+    reset();
+    target.style.baselineShift = "baseline";
+    assert_equals(target.style.baselineShift, "baseline", "specified value");
+    assert_equals(getComputedStyle(target).baselineShift, "0px", "computed value");
+    assert_equals(getComputedStyle(target).baselineShift, getComputedStyle(document.body).baselineShift, "initial value");
+}, "baseline-shift: baseline computes to the initial value, zero");
+
+test(() => {
+    reset();
+    target.style.verticalAlign = "alphabetic";
+    assert_equals(getComputedStyle(target).alignmentBaseline, "alphabetic");
+    assert_equals(target.style.verticalAlign, "alphabetic");
+}, "vertical-align accepts the other values of alignment-baseline");
+
+test(() => {
+    reset();
+    target.style.cssText = "alignment-baseline: middle";
+    assert_equals(target.style.verticalAlign, "", "only one of the longhands is set");
+    target.style.cssText = "alignment-baseline: middle; baseline-shift: sub";
+    assert_equals(target.style.verticalAlign, "", "baseline-source is not set");
+}, "vertical-align doesn't serialize unless all of its longhands are set");
+
+test(() => {
+    reset();
+    target.style.verticalAlign = "sub";
+    for (const value of ["baseline middle", "sub super", "super 10px", "text-top, bottom", "none", "auto", "first last", "baseline baseline"]) {
+        target.style.verticalAlign = value;
+        assert_equals(target.style.verticalAlign, "sub", value);
+    }
+}, "vertical-align rejects invalid values");
+
+test(() => {
+    reset();
+    target.style.alignmentBaseline = "-webkit-baseline-middle";
+    assert_equals(target.style.alignmentBaseline, "-webkit-baseline-middle");
+}, "alignment-baseline accepts -webkit-baseline-middle");
+
+test(() => {
+    reset();
+    for (const value of ["top", "bottom", "sub", "super", "10%"]) {
+        target.style.baselineShift = value;
+        assert_equals(target.style.baselineShift, value);
+    }
+    target.style.baselineShift = "bottom";
+    target.style.baselineShift = "center";
+    assert_equals(target.style.baselineShift, "bottom", "center is not supported");
+}, "baseline-shift accepts top and bottom");
+
+test(() => {
+    reset();
+    target.style.cssText = "vertical-align: sub !important";
+    assert_equals(target.style.getPropertyPriority("baseline-shift"), "important");
+    assert_equals(target.style.getPropertyPriority("alignment-baseline"), "important");
+    target.style.removeProperty("vertical-align");
+    assert_equals(target.style.length, 0);
+}, "vertical-align can be removed and made important as a shorthand");
+</script>
+</body>
+</html>

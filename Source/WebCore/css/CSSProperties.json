@@ -2333,13 +2333,17 @@
                     "value": "text-before-edge",
                     "status": "deprecated",
                     "comment": "Legacy SVG alias for 'text-top'."
+                },
+                {
+                    "value": "-webkit-baseline-middle",
+                    "status": "non-standard",
+                    "comment": "Centers the box on the parent's alphabetic baseline. Used by the 'align' attribute of <img> and friends."
                 }
             ],
             "codegen-properties": {
                 "computed": {
                     "value": {
-                        "path": ["m_svgData", "nonInheritedFlags"],
-                        "container": "struct",
+                        "path": ["m_nonInheritedData", "boxData"],
                         "kind": "enum",
                         "type": "AlignmentBaseline"
                     }
@@ -3152,25 +3156,30 @@
         },
         "baseline-shift": {
             "animation-type": "by computed value",
-            "initial": "baseline",
+            "initial": "0px",
             "values": [
                 "baseline",
                 "sub",
-                "super"
+                "super",
+                "top",
+                "bottom"
             ],
             "codegen-properties": {
                 "computed": {
                     "value": {
-                        "path": ["m_svgData", "miscData"],
+                        "path": ["m_nonInheritedData", "boxData"],
                         "kind": "reference",
-                        "type": "Style::SVGBaselineShift"
+                        "type": "Style::BaselineShift"
                     }
                 },
-                "parser": "baseline | sub | super | <length-percentage>"
+                "parser": {
+                    "grammar": "baseline | sub | super | top | bottom | <length-percentage>",
+                    "grammar-comment": "The spec's 'center' keyword is not yet supported, and the legacy SVG 'baseline' keyword computes to 0."
+                }
             },
             "specification": {
-                "category": "svg",
-                "url": "https://www.w3.org/TR/SVG11/text.html#BaselineShiftProperty"
+                "category": "css-inline",
+                "url": "https://drafts.csswg.org/css-inline-3/#baseline-shift-property"
             }
         },
         "baseline-source": {
@@ -11779,34 +11788,17 @@
             }
         },
         "vertical-align": {
-            "animation-type": "by computed value",
-            "initial": "baseline",
-            "values": [
-                "baseline",
-                "sub",
-                "super",
-                "top",
-                "text-top",
-                "middle",
-                "bottom",
-                "text-bottom",
-                {
-                    "value": "-webkit-baseline-middle",
-                    "status": "non-standard" 
-                }
+            "longhands": [
+                "baseline-source",
+                "alignment-baseline",
+                "baseline-shift"
             ],
             "codegen-properties": {
-                "computed": {
-                    "value": {
-                        "path": ["m_nonInheritedData", "boxData"],
-                        "kind": "reference",
-                        "type": "Style::VerticalAlign"
-                    }
-                },
                 "parser": {
+                    "function": "consumeVerticalAlignShorthand",
                     "accepts-quirky-length": true,
-                    "grammar": "<<values>> | <length-percentage>",
-                    "grammar-comment": "Current spec has 'vertical-align' specified as a shorthand with grammar '[ first | last] || <<'alignment-baseline'>> || <<'baseline-shift'>>'"
+                    "grammar-unused": "[ first | last ] || <'alignment-baseline'> || <'baseline-shift'>",
+                    "grammar-unused-reason": "Needs support for shorthand grammars."
                 }
             },
             "specification": {

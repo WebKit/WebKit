@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { margin: 0; font: 16px/1.5 Ahem; }
+.line { height: 80px; border-bottom: 1px solid gray; }
+.box { display: inline-block; width: 30px; height: 30px; background: green; }
+.text { background: lightblue; font-size: 24px; line-height: 2; }
+table { border-collapse: collapse; }
+td { height: 100px; width: 60px; padding: 0; border: 1px solid black; }
+</style>
+</head>
+<body>
+<div class="line">xx<span class="box" style="vertical-align: middle"></span>xx<span class="text" style="vertical-align: middle">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: text-top"></span>xx<span class="text" style="vertical-align: text-top">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: text-bottom"></span>xx<span class="text" style="vertical-align: text-bottom">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: -webkit-baseline-middle"></span>xx<span class="text" style="vertical-align: -webkit-baseline-middle">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: top"></span>xx<span class="text" style="vertical-align: top">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: bottom"></span>xx<span class="text" style="vertical-align: bottom">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: sub"></span>xx<span class="text" style="vertical-align: sub">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: super"></span>xx<span class="text" style="vertical-align: super">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: 10px"></span>xx<span class="text" style="vertical-align: 10px">xx</span>xx</div>
+<div class="line">xx<span class="box" style="vertical-align: 50%"></span>xx<span class="text" style="vertical-align: 50%">xx</span>xx</div>
+<table><tr>
+<td style="vertical-align: top"><div class="box"></div></td>
+<td style="vertical-align: middle"><div class="box"></div></td>
+<td style="vertical-align: bottom"><div class="box"></div></td>
+<td style="vertical-align: -webkit-baseline-middle"><div class="box"></div></td>
+</tr></table>
+</body>
+</html>

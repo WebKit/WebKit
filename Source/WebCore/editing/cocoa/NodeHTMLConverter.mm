@@ -638,12 +638,24 @@ String HTMLConverterCaches::propertyValueForNode(Node& node, CSSPropertyID prope
             return "center"_s;
         inherit = true;
         break;
-    case CSSPropertyID::VerticalAlign:
+    // vertical-align is a shorthand of these two longhands (and baseline-source).
+    case CSSPropertyID::BaselineShift:
         switch (element->elementName()) {
         case HTML::sup:
             return "super"_s;
         case HTML::sub:
             return "sub"_s;
+        case HTML::tr:
+        case HTML::th:
+        case HTML::td:
+            inherit = true;
+            break;
+        default:
+            break;
+        }
+        break;
+    case CSSPropertyID::AlignmentBaseline:
+        switch (element->elementName()) {
         case HTML::thead:
         case HTML::tbody:
         case HTML::tfoot:
@@ -1025,16 +1037,18 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
             [attrs setObject:[NSNumber numberWithInteger:NSUnderlineStyleSingle] forKey:NSStrikethroughStyleAttributeName];
     }
 
-    String verticalAlign = _caches->propertyValueForNode(element, CSSPropertyID::VerticalAlign);
-    if (verticalAlign.length()) {
-        if (verticalAlign == "super"_s)
+    // vertical-align is a shorthand, so look at baseline-shift, which holds super, sub and lengths.
+    String baselineShift = _caches->propertyValueForNode(element, CSSPropertyID::BaselineShift);
+    if (baselineShift.length()) {
+        if (baselineShift == "super"_s)
             [attrs setObject:[NSNumber numberWithInteger:1] forKey:NSSuperscriptAttributeName];
-        else if (verticalAlign == "sub"_s)
+        else if (baselineShift == "sub"_s)
             [attrs setObject:[NSNumber numberWithInteger:-1] forKey:NSSuperscriptAttributeName];
     }
 
+    // A shift of zero, which is the initial value, doesn't offset the baseline.
     float baselineOffset = 0.0;
-    if (_caches->floatPropertyValueForNode(element, CSSPropertyID::VerticalAlign, baselineOffset))
+    if (_caches->floatPropertyValueForNode(element, CSSPropertyID::BaselineShift, baselineOffset) && baselineOffset)
         [attrs setObject:@(baselineOffset) forKey:NSBaselineOffsetAttributeName];
 
     String textShadow = _caches->propertyValueForNode(element, CSSPropertyID::TextShadow);
@@ -1375,7 +1389,7 @@ BOOL HTMLConverter::_addAttachmentForElement(Element& element, NSURL *url, BOOL 
 
 #if PLATFORM(IOS_FAMILY)
             float verticalAlign = 0.0;
-            _caches->floatPropertyValueForNode(element, CSSPropertyID::VerticalAlign, verticalAlign);
+            _caches->floatPropertyValueForNode(element, CSSPropertyID::BaselineShift, verticalAlign);
             [textAttachment setBounds:CGRectMake(0, (verticalAlign / 100) * element.clientHeight(), element.clientWidth(), element.clientHeight())];
 #endif
             if (fileWrapper) {
@@ -2093,17 +2107,19 @@ void HTMLConverter::_addTableCellForElement(Element* element)
 
         block = adoptNS([[PlatformNSTextTableBlock alloc] initWithTable:table startingRow:rowNumber rowSpan:rowSpan startingColumn:columnNumber columnSpan:colSpan]);
 
-        String verticalAlign = _caches->propertyValueForNode(*element, CSSPropertyID::VerticalAlign);
+        // vertical-align is a shorthand: top and bottom are values of baseline-shift, middle and baseline are values of alignment-baseline.
+        String baselineShift = _caches->propertyValueForNode(*element, CSSPropertyID::BaselineShift);
+        String alignmentBaseline = _caches->propertyValueForNode(*element, CSSPropertyID::AlignmentBaseline);
 
         _fillInBlock(block.get(), *element, color, cellSpacingVal / 2, 0, NO);
-        if (verticalAlign == "middle"_s)
-            [block setVerticalAlignment:NSTextBlockVerticalAlignmentMiddle];
-        else if (verticalAlign == "bottom"_s)
-            [block setVerticalAlignment:NSTextBlockVerticalAlignmentBottom];
-        else if (verticalAlign == "baseline"_s)
-            [block setVerticalAlignment:NSTextBlockVerticalAlignmentBaseline];
-        else if (verticalAlign == "top"_s)
+        if (baselineShift == "top"_s)
             [block setVerticalAlignment:NSTextBlockVerticalAlignmentTop];
+        else if (baselineShift == "bottom"_s)
+            [block setVerticalAlignment:NSTextBlockVerticalAlignmentBottom];
+        else if (alignmentBaseline == "middle"_s)
+            [block setVerticalAlignment:NSTextBlockVerticalAlignmentMiddle];
+        else if (alignmentBaseline == "baseline"_s)
+            [block setVerticalAlignment:NSTextBlockVerticalAlignmentBaseline];
     } else {
         block = adoptNS([[PlatformNSTextTableBlock alloc] initWithTable:table startingRow:rowNumber rowSpan:rowSpan startingColumn:columnNumber columnSpan:colSpan]);
     }

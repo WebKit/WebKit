@@ -188,6 +188,7 @@ public:
     static bool consumeLineClampShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeHyphenateLimitCharsShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeTextBoxShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
+    static bool consumeVerticalAlignShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeTextWrapShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumeWhiteSpaceShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
     static bool consumePositionTryShorthand(CSSParserTokenRange&, PropertyParserState&, const StylePropertyShorthand&, PropertyParserResult&);
@@ -2247,6 +2248,46 @@ inline bool PropertyParserCustom::consumeTextBoxShorthand(CSSParserTokenRange& r
 
     result.addPropertyForCurrentShorthand(state, CSSPropertyID::TextBoxTrim, WTF::move(textBoxTrim));
     result.addPropertyForCurrentShorthand(state, CSSPropertyID::TextBoxEdge, WTF::move(textBoxEdge));
+    return true;
+}
+
+inline bool PropertyParserCustom::consumeVerticalAlignShorthand(CSSParserTokenRange& range, PropertyParserState& state, const StylePropertyShorthand&, PropertyParserResult& result)
+{
+    // <'vertical-align'> = [ first | last ] || <'alignment-baseline'> || <'baseline-shift'>
+    // https://drafts.csswg.org/css-inline-3/#propdef-vertical-align
+
+    RefPtr<CSSValue> baselineSource;
+    RefPtr<CSSValue> alignmentBaseline;
+    RefPtr<CSSValue> baselineShift;
+
+    auto baselineSourceEnabled = state.context.propertySettings.cssBaselineSourceEnabled;
+    while (!range.atEnd()) {
+        if (baselineSourceEnabled && !baselineSource && (baselineSource = CSSPropertyParsing::parseStylePropertyLonghand(range, CSSPropertyID::BaselineSource, state))) {
+            if (isValueID(*baselineSource, CSSValueID::Auto))
+                return false;
+            continue;
+        }
+        if (!alignmentBaseline && (alignmentBaseline = CSSPropertyParsing::parseStylePropertyLonghand(range, CSSPropertyID::AlignmentBaseline, state)))
+            continue;
+        // `baseline` is accepted in 'baseline-shift' longhand, but only valid here as <'alignment-baseline'>.
+        if (!baselineShift && range.peek().id() != CSSValueID::Baseline && (baselineShift = CSSPropertyParsing::parseStylePropertyLonghand(range, CSSPropertyID::BaselineShift, state)))
+            continue;
+        return false;
+    }
+
+    if (!baselineSource && !alignmentBaseline && !baselineShift)
+        return false;
+
+    if (!baselineSource)
+        baselineSource = CSSKeywordValue::create(CSSValueID::Auto);
+    if (!alignmentBaseline)
+        alignmentBaseline = CSSKeywordValue::create(CSSValueID::Baseline);
+    if (!baselineShift)
+        baselineShift = initialCSSValueForLonghand(CSSPropertyID::BaselineShift);
+
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::BaselineSource, WTF::move(baselineSource));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::AlignmentBaseline, WTF::move(alignmentBaseline));
+    result.addPropertyForCurrentShorthand(state, CSSPropertyID::BaselineShift, WTF::move(baselineShift));
     return true;
 }
 

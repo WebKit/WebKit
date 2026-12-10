@@ -645,7 +645,7 @@ void HTMLElement::applyAlignmentAttributeToStyle(const AtomString& alignment, Mu
         addPropertyToPresentationalHintStyle(style, CSSPropertyID::Float, floatValue);
 
     if (verticalAlignValue != CSSValueID::Invalid)
-        addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, verticalAlignValue);
+        addVerticalAlignToPresentationalHintStyle(style, verticalAlignValue);
 }
 
 bool HTMLElement::hasCustomFocusLogic() const
