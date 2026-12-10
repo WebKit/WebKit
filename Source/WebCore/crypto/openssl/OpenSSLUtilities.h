@@ -28,11 +28,14 @@
 #include "CryptoAlgorithmIdentifier.h"
 #include "CryptoKeyOKP.h"
 #include "OpenSSLCryptoUniquePtr.h"
-#include <openssl/aes.h>
 #include <openssl/evp.h>
 #include <stdint.h>
-#include <wtf/Noncopyable.h>
 #include <wtf/Vector.h>
+
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
+#include <openssl/aes.h>
+#include <wtf/Noncopyable.h>
+#endif
 
 namespace WebCore {
 
@@ -52,6 +55,7 @@ EvpPKeyPtr createOKPPrivateKey(CryptoKeyOKP::NamedCurve, std::span<const uint8_t
 EvpPKeyPtr createOKPPublicKey(CryptoKeyOKP::NamedCurve, std::span<const uint8_t>);
 #endif
 
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
 class AESKey {
     WTF_MAKE_NONCOPYABLE(AESKey);
 public:
@@ -64,5 +68,6 @@ public:
 private:
     AES_KEY m_key;
 };
+#endif
 
 } // namespace WebCore

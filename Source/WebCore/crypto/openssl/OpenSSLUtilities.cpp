@@ -104,6 +104,7 @@ BIGNUMPtr convertToBigNumber(const Vector<uint8_t>& bytes)
     return BIGNUMPtr(BN_bin2bn(bytes.span().data(), bytes.size(), nullptr));
 }
 
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
 bool AESKey::setKey(const Vector<uint8_t>& key, int enc)
 {
     size_t keySize = key.size() * 8;
@@ -130,6 +131,7 @@ AESKey::~AESKey()
 {
     secureZeroBytes(m_key);
 }
+#endif
 
 #if HAVE(OPENSSL_OKP)
 
