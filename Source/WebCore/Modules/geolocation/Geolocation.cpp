@@ -151,7 +151,7 @@ Geolocation::Geolocation(Navigator& navigator)
 
 Geolocation::~Geolocation()
 {
-    ASSERT(m_allowGeolocation != AllowGeolocation::InProgress);
+    ASSERT(m_promptState != PromptState::InProgress);
     revokeAuthorizationTokenIfNecessary();
 }
 
@@ -244,7 +244,7 @@ void Geolocation::resetAllGeolocationPermission()
         return;
     }
 
-    if (m_allowGeolocation == AllowGeolocation::InProgress) {
+    if (m_promptState == PromptState::InProgress) {
         RefPtr page = this->page();
         if (page)
             protect(GeolocationController::from(page))->cancelPermissionRequest(*this);
@@ -281,7 +281,7 @@ Document* Geolocation::document() const
 void Geolocation::stop()
 {
     RefPtr page = this->page();
-    if (page && m_allowGeolocation == AllowGeolocation::InProgress)
+    if (page && m_promptState == PromptState::InProgress)
         protect(GeolocationController::from(page))->cancelPermissionRequest(*this);
     // The frame may be moving to a new page and we want to get the permissions from the new page's client.
     resetIsAllowed();
@@ -380,7 +380,13 @@ void Geolocation::startRequest(GeoNotifier& notifier)
         // if we don't yet have permission, request for permission before calling startUpdating()
         m_pendingForPermissionNotifiers.add(notifier);
         requestPermission();
-    } else if (startUpdating(notifier))
+    } else
+        startUpdatingOrSetFatalError(notifier);
+}
+
+void Geolocation::startUpdatingOrSetFatalError(GeoNotifier& notifier)
+{
+    if (startUpdating(notifier))
         notifier.startTimerIfNeeded();
     else
         notifier.setFatalError(GeolocationPositionError::create(GeolocationPositionError::POSITION_UNAVAILABLE, failedToStartServiceErrorMessage));
@@ -484,7 +490,8 @@ void Geolocation::setIsAllowed(bool allowed, const String& authorizationToken)
 
     // This may be due to either a new position from the service, or a cached
     // position.
-    m_allowGeolocation = allowed ? AllowGeolocation::Yes : AllowGeolocation::No;
+    m_permissionState = allowed ? PermissionState::Granted : PermissionState::Denied;
+    m_promptState = PromptState::None;
     m_authorizationToken = authorizationToken;
     
     if (m_isSuspended)
@@ -622,14 +629,14 @@ void Geolocation::handleError(GeolocationPositionError& error)
 
 void Geolocation::requestPermission()
 {
-    if (m_allowGeolocation > AllowGeolocation::Unknown)
+    if (m_permissionState != PermissionState::Unknown || m_promptState == PromptState::InProgress)
         return;
 
     RefPtr page = this->page();
     if (!page)
         return;
 
-    m_allowGeolocation = AllowGeolocation::InProgress;
+    m_promptState = PromptState::InProgress;
     m_hasBeenRequested = true;
 
     // Ask the embedder: it maintains the geolocation challenge policy itself.
@@ -650,7 +657,8 @@ void Geolocation::revokeAuthorizationTokenIfNecessary()
 
 void Geolocation::resetIsAllowed()
 {
-    m_allowGeolocation = AllowGeolocation::Unknown;
+    m_permissionState = PermissionState::Unknown;
+    m_promptState = PromptState::None;
     revokeAuthorizationTokenIfNecessary();
     m_hasBeenRequested = false;
 }
@@ -727,15 +735,12 @@ void Geolocation::stopUpdating()
 void Geolocation::handlePendingPermissionNotifiers()
 {
     // While we iterate through the list, we need not worry about list being modified as the permission 
-    // is already set to Yes/No and no new listeners will be added to the pending list
+    // has already been answered and no new listeners will be added to the pending list
     for (auto& notifier : m_pendingForPermissionNotifiers) {
         if (isAllowed()) {
             // start all pending notification requests as permission granted.
             // The notifier is always ref'ed by m_oneShots or m_watchers.
-            if (startUpdating(notifier))
-                notifier->startTimerIfNeeded();
-            else
-                notifier->setFatalError(GeolocationPositionError::create(GeolocationPositionError::POSITION_UNAVAILABLE, failedToStartServiceErrorMessage));
+            startUpdatingOrSetFatalError(notifier);
         } else
             notifier->setFatalError(GeolocationPositionError::create(GeolocationPositionError::PERMISSION_DENIED, permissionDeniedErrorMessage));
     }

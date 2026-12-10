@@ -74,7 +74,7 @@ public:
     WEBCORE_EXPORT void setIsAllowed(bool, const String& authorizationToken);
     const String& authorizationToken() const LIFETIME_BOUND { return m_authorizationToken; }
     WEBCORE_EXPORT void resetIsAllowed();
-    bool isAllowed() const { return m_allowGeolocation == AllowGeolocation::Yes; }
+    bool isAllowed() const { return m_permissionState == PermissionState::Granted; }
 
     bool hasBeenRequested() const { return m_hasBeenRequested; }
 
@@ -95,7 +95,7 @@ private:
     void suspend(ReasonForSuspension) override;
     void resume() override;
 
-    bool isDenied() const { return m_allowGeolocation == AllowGeolocation::No; }
+    bool isDenied() const { return m_permissionState == PermissionState::Denied; }
 
     NODELETE Page* page() const;
     SecurityOrigin* securityOrigin() const;
@@ -144,6 +144,7 @@ private:
     void stopUpdating();
 
     void handlePendingPermissionNotifiers();
+    void startUpdatingOrSetFatalError(GeoNotifier&);
 
     void startRequest(GeoNotifier&);
 
@@ -155,7 +156,8 @@ private:
 
     void resumeTimerFired();
 
-    enum class AllowGeolocation : uint8_t { Unknown, InProgress, Yes, No };
+    enum class PermissionState : uint8_t { Unknown, Granted, Denied };
+    enum class PromptState : uint8_t { None, InProgress };
 
     WeakPtr<Navigator> m_navigator;
     GeoNotifierSet m_oneShots;
@@ -167,7 +169,8 @@ private:
     Timer m_resumeTimer;
     GeoNotifierSet m_requestsAwaitingCachedPosition;
 
-    AllowGeolocation m_allowGeolocation { AllowGeolocation::Unknown };
+    PermissionState m_permissionState { PermissionState::Unknown };
+    PromptState m_promptState { PromptState::None };
     bool m_hasBeenRequested { false };
     bool m_isSuspended { false };
     bool m_resetOnResume { false };
