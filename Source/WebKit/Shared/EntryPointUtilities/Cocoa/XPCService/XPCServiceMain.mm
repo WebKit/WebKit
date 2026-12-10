@@ -283,11 +283,10 @@ void XPCServiceEventHandler(xpc_connection_t peer)
 
 int XPCServiceMain(int, const char**)
 {
+#if (PLATFORM(MAC) || PLATFORM(MACCATALYST)) && ASAN_ENABLED
     SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr bootstrap = adoptOSObject(xpc_copy_bootstrap());
 
     if (bootstrap) {
-#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
-#if ASAN_ENABLED
         // EXC_RESOURCE on ASAN builds freezes the process for several minutes: rdar://65027596
         if (auto* disableFreezingOnExcResource = getenv("DISABLE_FREEZING_ON_EXC_RESOURCE")) {
             if (equalIgnoringASCIICase(disableFreezingOnExcResource, "yes"_s) || equalIgnoringASCIICase(disableFreezingOnExcResource, "true"_s) || equalIgnoringASCIICase(disableFreezingOnExcResource, "1"_s)) {
@@ -299,9 +298,8 @@ int XPCServiceMain(int, const char**)
                     WTFLogAlways("debug.toggle_address_reuse is now 1.\n");
             }
         }
-#endif
-#endif
     }
+#endif
 
     xpc_main(XPCServiceEventHandler);
     return 0;

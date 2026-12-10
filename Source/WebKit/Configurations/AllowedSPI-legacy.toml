@@ -392,7 +392,6 @@ symbols = [
     "_UIDragInteractionDefaultLiftDelay",
     "__NSMakeSpecialForwardingCaptureBlock",
     "voucher_replace_default_voucher",
-    "xpc_copy_bootstrap",
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",
     "SecTaskCreateWithAuditToken",
