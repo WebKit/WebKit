@@ -151,25 +151,7 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
         if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && frame && !frame->isMainFrame())
             return false;
 
-        auto url = document->url();
-
-        if (RefPtr parentDocument = document->parentDocument()) {
-            switch (userStyleSheet.matchParentFrame()) {
-            case UserContentMatchParentFrame::ForOpaqueOrigins:
-                if (url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData())
-                    url = parentDocument->url();
-                break;
-
-            case UserContentMatchParentFrame::ForAboutBlank:
-                if (url.isAboutBlank())
-                    url = parentDocument->url();
-                break;
-
-            case UserContentMatchParentFrame::Never:
-                break;
-            }
-        }
-
+        auto url = UserContentURLPattern::urlForMatching(document, userStyleSheet.matchParentFrame());
         return UserContentURLPattern::matchesPatterns(url, userStyleSheet.allowlist(), userStyleSheet.blocklist());
     };
 

@@ -26,8 +26,14 @@
 #include "config.h"
 #include "UserContentURLPattern.h"
 
+#include "Document.h"
+#include "FrameDestructionObserverInlines.h"
+#include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "PublicSuffixStore.h"
 #include "RegistrableDomain.h"
+#include "SecurityOrigin.h"
+#include "UserContentTypes.h"
 #include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
@@ -117,6 +123,43 @@ bool UserContentURLPattern::operator==(const UserContentURLPattern& other) const
 {
     return this == &other || (m_error == other.m_error && m_matchSubdomains == other.m_matchSubdomains
         && m_scheme == other.m_scheme && m_host == other.m_host && m_path == other.m_path);
+}
+
+URL UserContentURLPattern::urlForMatching(const Document& document, UserContentMatchParentFrame matchParentFrame)
+{
+    auto url = document.url();
+
+    bool shouldMatchParentFrame = false;
+    switch (matchParentFrame) {
+    case UserContentMatchParentFrame::ForOpaqueOrigins:
+        shouldMatchParentFrame = url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData();
+        break;
+    case UserContentMatchParentFrame::ForAboutBlank:
+        shouldMatchParentFrame = url.isAboutBlank();
+        break;
+    case UserContentMatchParentFrame::Never:
+        break;
+    }
+
+    if (!shouldMatchParentFrame)
+        return url;
+
+    RefPtr frame = document.frame();
+    RefPtr parentFrame = frame ? frame->tree().parent() : nullptr;
+    if (!parentFrame)
+        return url;
+
+    if (RefPtr localParentFrame = dynamicDowncast<LocalFrame>(*parentFrame)) {
+        if (RefPtr parentDocument = localParentFrame->document())
+            return parentDocument->url();
+        return url;
+    }
+
+    // The parent's document is in another process, so match against its origin, the only part of its URL known here.
+    RefPtr parentOrigin = parentFrame->frameDocumentSecurityOrigin();
+    if (!parentOrigin || parentOrigin->isOpaque())
+        return url;
+    return parentOrigin->toURL();
 }
 
 bool UserContentURLPattern::matchesPatterns(const URL& url, const Vector<String>& allowlist, const Vector<String>& blocklist)

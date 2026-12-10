@@ -844,25 +844,7 @@ void LocalFrame::injectUserScriptImmediately(DOMWrapperWorld& world, const UserS
     if (script.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && !isMainFrame())
         return;
 
-    auto url = document->url();
-
-    if (RefPtr parentDocument = document->parentDocument()) {
-        switch (script.matchParentFrame()) {
-        case UserContentMatchParentFrame::ForOpaqueOrigins:
-            if (url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData())
-                url = parentDocument->url();
-            break;
-
-        case UserContentMatchParentFrame::ForAboutBlank:
-            if (url.isAboutBlank())
-                url = parentDocument->url();
-            break;
-
-        case UserContentMatchParentFrame::Never:
-            break;
-        }
-    }
-
+    auto url = UserContentURLPattern::urlForMatching(*document, script.matchParentFrame());
     if (!UserContentURLPattern::matchesPatterns(url, script.allowlist(), script.blocklist()))
         return;
 
