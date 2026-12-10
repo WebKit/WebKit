@@ -247,10 +247,17 @@ bool JSGenericTypedArrayView<Adaptor>::setWithSpecificType(
     size_t sourceBytes = length * otherElementSize;
     bool overlapping = sameBlock && length && destination < source + sourceBytes && source < destination + destinationBytes;
 
-    // Handle cases (1) and (2A).
-    if (!overlapping
-        || (elementSize == otherElementSize && destination <= source)
-        || type == CopyType::LeftToRight) {
+    // Handle case (1).
+    if (!overlapping) {
+        auto* destinationElements = typedVector() + offset;
+        const auto* sourceElements = other->typedVector() + otherOffset;
+        for (size_t i = 0; i < length; ++i)
+            destinationElements[i] = OtherAdaptor::template convertTo<Adaptor>(sourceElements[i]);
+        return true;
+    }
+
+    // Handle case (2A).
+    if ((elementSize == otherElementSize && destination <= source) || type == CopyType::LeftToRight) {
         for (size_t i = 0; i < length; ++i) {
             setIndexQuicklyToNativeValue(
                 offset + i, OtherAdaptor::template convertTo<Adaptor>(
