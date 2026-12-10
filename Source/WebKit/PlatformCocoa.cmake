@@ -1564,9 +1564,9 @@ webkit_target_add_swift_options(WebKit
     # WebKit.framework/Modules/WebKit.swiftmodule/*.swiftinterface.
     -no-verify-emitted-module-interface
     # -Xcc -D/-f flags shared with PAL/WebGPU come from
-    # _WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS in WebKitMacros.cmake. Only
-    # -I/-isystem/-fmodule-map-file (not in the module-cache hash)
-    # remain per-target here.
+    # _WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS in WebKitMacros.cmake. The
+    # -I/-isystem/-fmodule-map-file flags here are per-target, but a PCM's hash
+    # covers each search path that the module or a module it imports used.
     "-Xcc -DHAVE_CONFIG_H=1"
     "-Xcc -I${CMAKE_BINARY_DIR}"
     "-Xfrontend -disable-cross-import-overlays"
@@ -2476,9 +2476,24 @@ set(WebKit_SWIFT_CLANG_INCLUDE_DIRS
     ${WEBCORE_DIR}/style/computed
 )
 
+# WebCore's Swift passes these paths first to reuse the WebCore_Private PCM that WebKit's builds, which only works
+# while WebKit's list has them in the same order.
+webkit_swift_webcore_private_importer_include_dirs(_webcore_private_include_dirs)
+set(_previous_index -1)
+foreach (_dir IN LISTS _webcore_private_include_dirs)
+    list(FIND WebKit_SWIFT_CLANG_INCLUDE_DIRS "${_dir}" _index)
+    if (_index LESS_EQUAL _previous_index)
+        message(FATAL_ERROR "WebKit_SWIFT_CLANG_INCLUDE_DIRS lacks ${_dir} or has it out of the order of "
+            "webkit_swift_webcore_private_importer_include_dirs(), so WebKit's and WebCore's Swift would each build "
+            "their own WebCore_Private PCM.")
+    endif ()
+    set(_previous_index ${_index})
+endforeach ()
+
 # -Xcc -D/-f flags shared with PAL/WebGPU come from
-# _WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS so all three targets land in the
-# same SwiftModuleCache hash dir. Only -I (not hashed) remains per-target.
+# _WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS so all three targets build the same
+# PCMs. The -I paths stay per-target, but a PCM's hash covers each one that the
+# module or a module it imports found a file through.
 foreach (_dir IN LISTS WebKit_SWIFT_CLANG_INCLUDE_DIRS)
     target_compile_options(WebKit PRIVATE "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xcc -I${_dir}>")
 endforeach ()

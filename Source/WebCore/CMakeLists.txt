@@ -3429,13 +3429,21 @@ if (SWIFT_REQUIRED AND APPLE)
         ${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.swift
     )
 
+    # -Xcc paths precede PAL's header map, as in WebKit's PlatformCocoa.cmake. Clang does not map a header found
+    # through a header map to its module, so a WebCore header's #include <pal/...> is skipped once PAL's module is
+    # loaded, and the declaration stays hidden. Where WebKit's Swift uses WebKit_SWIFT_CLANG_INCLUDE_DIRS, these are
+    # the paths it builds WebCore_Private with, so that WebCore's Swift reuses WebKit's WebCore_Private PCM.
+    if (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
+        set(_swift_importer_include_dirs "${PAL_FRAMEWORK_HEADERS_DIR}")
+    else ()
+        webkit_swift_webcore_private_importer_include_dirs(_swift_importer_include_dirs)
+    endif ()
+    list(TRANSFORM _swift_importer_include_dirs PREPEND "-Xcc -I")
+
     webkit_target_add_swift_options(WebCore
         # WTF's Swift module, which shadows the wtf Clang module.
         "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
-        # -Xcc paths precede PAL's header map, as in WebKit's PlatformCocoa.cmake. Clang does not map a header found
-        # through a header map to its module, so a WebCore header's #include <pal/...> is skipped once PAL's module is
-        # loaded, and the declaration stays hidden.
-        "-Xcc -I${PAL_FRAMEWORK_HEADERS_DIR}"
+        ${_swift_importer_include_dirs}
         "-library-level spi"
     )
 
