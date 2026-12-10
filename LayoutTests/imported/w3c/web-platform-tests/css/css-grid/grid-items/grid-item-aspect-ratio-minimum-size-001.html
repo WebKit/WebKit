@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Automatic minimum width of a grid item with an aspect ratio in a fixed column</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#min-size-auto">
+<link rel="match" href="grid-item-aspect-ratio-minimum-size-001-ref.html">
+<meta name="assert" content="Checks that a grid item with a fixed height and a preferred aspect ratio, in a column without an auto min track sizing function, has its min-content width capped by its max-width as its automatic minimum width.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 200px;
+}
+.item {
+  height: 100px;
+  max-width: 100px;
+  aspect-ratio: 1 / 2;
+  background-color: green;
+}
+.content {
+  width: 150px;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item">
+    <div class="content"></div>
+  </div>
+</div>
