@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>dropEffect and effectAllowed on a constructed DataTransfer</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dnd.html#dom-datatransfer-dropeffect">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dnd.html#dom-datatransfer-effectallowed">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="target"></div>
+<script>
+test(() => {
+    const dataTransfer = new DataTransfer;
+    for (const effect of ["copy", "link", "move", "none"]) {
+        dataTransfer.dropEffect = effect;
+        assert_equals(dataTransfer.dropEffect, effect);
+    }
+}, "Setting dropEffect on a constructed DataTransfer changes its value");
+
+test(() => {
+    const dataTransfer = new DataTransfer;
+    dataTransfer.dropEffect = "copy";
+    for (const effect of ["all", "uninitialized", "copyMove", "Copy", ""]) {
+        dataTransfer.dropEffect = effect;
+        assert_equals(dataTransfer.dropEffect, "copy", `after setting "${effect}"`);
+    }
+}, "Setting dropEffect on a constructed DataTransfer to an invalid value is ignored");
+
+test(() => {
+    const dataTransfer = new DataTransfer;
+    for (const effect of ["copy", "copyLink", "copyMove", "link", "linkMove", "move", "all", "uninitialized", "none"]) {
+        dataTransfer.effectAllowed = effect;
+        assert_equals(dataTransfer.effectAllowed, effect);
+    }
+}, "Setting effectAllowed on a constructed DataTransfer changes its value");
+
+test(() => {
+    const dataTransfer = new DataTransfer;
+    dataTransfer.effectAllowed = "copyMove";
+    for (const effect of ["bogus", "Copy", ""]) {
+        dataTransfer.effectAllowed = effect;
+        assert_equals(dataTransfer.effectAllowed, "copyMove", `after setting "${effect}"`);
+    }
+}, "Setting effectAllowed on a constructed DataTransfer to an invalid value is ignored");
+
+test(() => {
+    const target = document.getElementById("target");
+    const dataTransfer = new DataTransfer;
+    target.addEventListener("dragover", event => {
+        event.dataTransfer.dropEffect = "move";
+    }, { once: true });
+    target.dispatchEvent(new DragEvent("dragover", { dataTransfer }));
+    assert_equals(dataTransfer.dropEffect, "move");
+}, "A dragover listener can set dropEffect on the constructed DataTransfer of a synthetic DragEvent");
+</script>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<div id="source">text</div>
+<div id="editable" contenteditable></div>
+<script>
+test(() => {
+    let seen;
+    getSelection().selectAllChildren(document.getElementById("source"));
+    document.addEventListener("copy", event => {
+        event.clipboardData.dropEffect = "copy";
+        event.clipboardData.effectAllowed = "copyMove";
+        seen = [event.clipboardData.dropEffect, event.clipboardData.effectAllowed];
+    }, { once: true });
+    document.execCommand("copy");
+    assert_array_equals(seen, ["copy", "copyMove"]);
+}, "A copy listener can set dropEffect and effectAllowed on clipboardData");
+
+test(() => {
+    let seen;
+    document.getElementById("editable").focus();
+    document.addEventListener("paste", event => {
+        event.clipboardData.dropEffect = "move";
+        event.clipboardData.effectAllowed = "copy";
+        seen = [event.clipboardData.dropEffect, event.clipboardData.effectAllowed];
+        event.preventDefault();
+    }, { once: true });
+    document.execCommand("paste");
+    assert_array_equals(seen, ["move", "uninitialized"]);
+}, "A paste listener can set dropEffect, and effectAllowed stays unchanged in a read-only store");
+</script>
+</body>
+</html>
