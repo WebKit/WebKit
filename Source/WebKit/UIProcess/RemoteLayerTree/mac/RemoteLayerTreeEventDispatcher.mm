@@ -437,7 +437,7 @@ void RemoteLayerTreeEventDispatcher::startOrStopDisplayLinkOnMainThread()
 {
     ASSERT(isMainRunLoop());
 
-    auto needsDisplayLink = [&]() {
+    auto scrollingNeedsDisplayLink = [&] {
 #if ENABLE(MOMENTUM_EVENT_DISPATCHER)
         if (m_momentumEventDispatcherNeedsDisplayLink)
             return true;
@@ -445,39 +445,58 @@ void RemoteLayerTreeEventDispatcher::startOrStopDisplayLinkOnMainThread()
         if (m_wheelEventActivityHysteresis.state() == PAL::HysteresisState::Started)
             return true;
 
-#if ENABLE(THREADED_ANIMATIONS)
-        {
-            Locker lock { m_animationLock };
-            if (m_monotonicTimelineRegistry && !m_monotonicTimelineRegistry->isEmpty() && m_animationVisibility.hasVisibleMonotonicAnimations())
-                return true;
-        }
-#endif
-
         auto scrollingTree = this->scrollingTree();
         return scrollingTree && scrollingTree->hasNodeWithActiveScrollAnimations();
     }();
 
-    if (needsDisplayLink)
-        startDisplayLinkObserver();
-    else
-        stopDisplayLinkObserver();
-}
+    bool animationsNeedDisplayLink = false;
+    bool animationsWantHighFrameRate = false;
+#if ENABLE(THREADED_ANIMATIONS)
+    {
+        Locker lock { m_animationLock };
+        animationsNeedDisplayLink = m_monotonicTimelineRegistry && !m_monotonicTimelineRegistry->isEmpty() && m_animationVisibility.hasVisibleMonotonicAnimations();
+        animationsWantHighFrameRate = animationsNeedDisplayLink && monotonicAnimationsWantHighFrameRate();
+    }
+#endif
 
-void RemoteLayerTreeEventDispatcher::startDisplayLinkObserver()
-{
-    ASSERT(m_displayLinkClient);
-    if (m_displayRefreshObserverID)
+    if (!scrollingNeedsDisplayLink && !animationsNeedDisplayLink) {
+        stopDisplayLinkObserver();
         return;
+    }
 
     auto* displayLink = this->displayLink();
     if (!displayLink)
         return;
 
-    LOG_WITH_STREAM(DisplayLink, stream << "[UI ] RemoteLayerTreeEventDispatcher::startDisplayLinkObserver");
+    auto framesPerSecond = displayLink->nominalFramesPerSecond();
+    if (!scrollingNeedsDisplayLink && !animationsWantHighFrameRate)
+        framesPerSecond = framesPerSecondNearestFullSpeed(framesPerSecond);
+    startDisplayLinkObserver(framesPerSecond);
+}
+
+void RemoteLayerTreeEventDispatcher::startDisplayLinkObserver(FramesPerSecond framesPerSecond)
+{
+    ASSERT(m_displayLinkClient);
+
+    auto* displayLink = this->displayLink();
+    if (!displayLink)
+        return;
+
+    if (m_displayRefreshObserverID) {
+        if (m_displayRefreshObserverFramesPerSecond == framesPerSecond)
+            return;
+
+        LOG_WITH_STREAM(DisplayLink, stream << "[UI] RemoteLayerTreeEventDispatcher::startDisplayLinkObserver - updating to " << framesPerSecond << "fps");
+        displayLink->setObserverPreferredFramesPerSecond(*protect(m_displayLinkClient), *m_displayRefreshObserverID, framesPerSecond);
+        m_displayRefreshObserverFramesPerSecond = framesPerSecond;
+        return;
+    }
+
+    LOG_WITH_STREAM(DisplayLink, stream << "[UI] RemoteLayerTreeEventDispatcher::startDisplayLinkObserver at " << framesPerSecond << "fps");
 
     m_displayRefreshObserverID = DisplayLinkObserverID::generate();
-    // This display link always runs at the display update frequency (e.g. 120Hz).
-    displayLink->addObserver(*protect(m_displayLinkClient), *m_displayRefreshObserverID, displayLink->nominalFramesPerSecond());
+    m_displayRefreshObserverFramesPerSecond = framesPerSecond;
+    displayLink->addObserver(*protect(m_displayLinkClient), *m_displayRefreshObserverID, framesPerSecond);
 }
 
 void RemoteLayerTreeEventDispatcher::stopDisplayLinkObserver()
@@ -493,6 +512,7 @@ void RemoteLayerTreeEventDispatcher::stopDisplayLinkObserver()
 
     displayLink->removeObserver(*protect(m_displayLinkClient), *m_displayRefreshObserverID);
     m_displayRefreshObserverID = { };
+    m_displayRefreshObserverFramesPerSecond = { };
 }
 
 void RemoteLayerTreeEventDispatcher::removeDisplayLinkClient()
@@ -502,6 +522,7 @@ void RemoteLayerTreeEventDispatcher::removeDisplayLinkClient()
     if (RefPtr processPool = m_processPool.get())
         processPool->displayLinks().stopDisplayLinks(*protect(m_displayLinkClient));
     m_displayRefreshObserverID = { };
+    m_displayRefreshObserverFramesPerSecond = { };
 }
 
 void RemoteLayerTreeEventDispatcher::didRefreshDisplay(PlatformDisplayID displayID)
@@ -778,8 +799,11 @@ void RemoteLayerTreeEventDispatcher::animationsWereRemovedFromNode(RemoteLayerTr
 void RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityAfterCommit()
 {
     ASSERT(isMainRunLoop());
+
     bool hadTimeBasedAnimationsThatMayBeVisible;
     bool hasTimeBasedAnimationsThatMayBeVisible;
+    bool monotonicAnimationsWantedHighFrameRate;
+    bool monotonicAnimationsWantHighFrameRate;
 
     {
         Locker lock { m_animationLock };
@@ -787,11 +811,13 @@ void RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityAfterCommit(
         // even if the scrolling thread already did so since the layer tree transaction was committed.
         m_animationVisibility.setNeedsUpdate();
         hadTimeBasedAnimationsThatMayBeVisible = m_animationVisibility.hasVisibleMonotonicAnimations();
+        monotonicAnimationsWantedHighFrameRate = this->monotonicAnimationsWantHighFrameRate();
         updateAnimatedContentVisibilityIfNeeded(ApplyEffectsToAnimationsThatBecameVisible::Yes);
         hasTimeBasedAnimationsThatMayBeVisible = m_animationVisibility.hasVisibleMonotonicAnimations();
+        monotonicAnimationsWantHighFrameRate = this->monotonicAnimationsWantHighFrameRate();
     }
 
-    if (hadTimeBasedAnimationsThatMayBeVisible != hasTimeBasedAnimationsThatMayBeVisible)
+    if (hadTimeBasedAnimationsThatMayBeVisible != hasTimeBasedAnimationsThatMayBeVisible || monotonicAnimationsWantedHighFrameRate != monotonicAnimationsWantHighFrameRate)
         startOrStopDisplayLinkOnMainThread();
 }
 
@@ -800,6 +826,17 @@ bool RemoteLayerTreeEventDispatcher::hasVisibleMonotonicAnimations()
     Locker lock { m_animationLock };
     ASSERT_IMPLIES(m_animationVisibility.hasVisibleMonotonicAnimations(), m_monotonicTimelineRegistry && !m_monotonicTimelineRegistry->isEmpty());
     return m_animationVisibility.hasVisibleMonotonicAnimations();
+}
+
+bool RemoteLayerTreeEventDispatcher::monotonicAnimationsWantHighFrameRate() const
+{
+    return m_animationVisibility.hasHighImpactMonotonicAnimationsThatMayBeVisible();
+}
+
+bool RemoteLayerTreeEventDispatcher::visibleMonotonicAnimationsWantHighFrameRate()
+{
+    Locker lock { m_animationLock };
+    return m_animationVisibility.hasVisibleMonotonicAnimations() && monotonicAnimationsWantHighFrameRate();
 }
 
 bool RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityIfNeeded(ApplyEffectsToAnimationsThatBecameVisible applyEffectsToAnimationsThatBecameVisible)
@@ -883,6 +920,7 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
     if (m_monotonicTimelineRegistry && animationStacksToUpdate == AnimationStacksToUpdate::All)
         m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
 
+    bool monotonicAnimationsWantedHighFrameRate = monotonicAnimationsWantHighFrameRate();
     if (animationStacksToUpdate == AnimationStacksToUpdate::All) {
         if (auto scrollingTree = this->scrollingTree(); scrollingTree && scrollingTree->hasRecentActivity())
             m_animationVisibility.setNeedsUpdate();
@@ -908,6 +946,9 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
         if (!animationStack->isEmpty())
             m_animationStacks.set(layerID, WTF::move(animationStack));
     }
+
+    if (monotonicAnimationsWantedHighFrameRate != monotonicAnimationsWantHighFrameRate())
+        startOrStopDisplayLink();
 
     return appliedEffects;
 }

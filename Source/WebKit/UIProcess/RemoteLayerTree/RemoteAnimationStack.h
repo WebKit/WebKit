@@ -68,6 +68,7 @@ public:
 
     bool isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
     bool hasTimeBasedAnimations() const { return m_hasTimeBasedAnimations; }
+    bool hasTimeBasedTransformAnimations() const { return m_hasTimeBasedTransformAnimations; }
     bool hasProgressBasedAnimations() const { return m_hasProgressBasedAnimations; }
     bool affectsTransform() const { return m_affectedLayerProperties.contains(LayerProperty::Transform); }
 
@@ -108,6 +109,7 @@ private:
 
     bool m_hasProgressBasedAnimations { false };
     bool m_hasTimeBasedAnimations { false };
+    bool m_hasTimeBasedTransformAnimations { false };
     bool m_filtersAffectBackdrop { false };
 };
 

@@ -125,6 +125,7 @@ public:
     HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const;
     void updateAnimatedContentVisibilityAfterCommit();
     bool hasVisibleMonotonicAnimations();
+    bool visibleMonotonicAnimationsWantHighFrameRate();
 #endif
 
 private:
@@ -145,7 +146,7 @@ private:
     DisplayLink* existingDisplayLink() const;
     NODELETE RemoteLayerTreeDrawingAreaProxyMac& drawingAreaMac() const;
 
-    void startDisplayLinkObserver();
+    void startDisplayLinkObserver(WebCore::FramesPerSecond);
     void stopDisplayLinkObserver();
 
     void startOrStopDisplayLink();
@@ -175,6 +176,7 @@ private:
     bool updateAnimations(AnimationStacksToUpdate = AnimationStacksToUpdate::All);
     enum class ApplyEffectsToAnimationsThatBecameVisible : bool { No, Yes };
     bool updateAnimatedContentVisibilityIfNeeded(ApplyEffectsToAnimationsThatBecameVisible) WTF_REQUIRES_LOCK(m_animationLock);
+    bool monotonicAnimationsWantHighFrameRate() const WTF_REQUIRES_LOCK(m_animationLock);
 #endif
 
 #if ENABLE(MOMENTUM_EVENT_DISPATCHER)
@@ -200,6 +202,7 @@ private:
     const std::unique_ptr<WebCore::WheelEventDeltaFilter> m_wheelEventDeltaFilter;
     std::unique_ptr<RemoteLayerTreeEventDispatcherDisplayLinkClient> m_displayLinkClient;
     std::optional<DisplayLinkObserverID> m_displayRefreshObserverID;
+    std::optional<WebCore::FramesPerSecond> m_displayRefreshObserverFramesPerSecond;
     PAL::HysteresisActivity m_wheelEventActivityHysteresis;
 
     std::atomic<bool> m_fingerDownIntervalIsActive = false;

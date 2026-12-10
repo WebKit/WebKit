@@ -918,7 +918,7 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimationStacks(NOESCAPE const Fu
     }
 }
 
-bool RemoteScrollingCoordinatorProxyIOS::hasHighImpactMonotonicAnimations() const
+bool RemoteScrollingCoordinatorProxyIOS::monotonicAnimationsWantHighFrameRate() const
 {
     return m_animationVisibility.hasHighImpactMonotonicAnimationsThatMayBeVisible();
 }

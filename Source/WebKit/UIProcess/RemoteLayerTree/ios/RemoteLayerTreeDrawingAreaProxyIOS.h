@@ -77,7 +77,7 @@ private:
     const RetainPtr<WKDisplayLinkHandler> m_displayLinkHandler;
 
     bool m_needsDisplayRefreshCallbacksForMonotonicAnimations { false };
-    bool m_hasHighImpactMonotonicAnimations { false };
+    bool m_monotonicAnimationsWantHighFrameRate { false };
 };
 
 } // namespace WebKit

@@ -42,7 +42,6 @@ const startHighImpactAnimation = async target => {
     const acceleratedAnimations = internals.acceleratedAnimationsForElement(target);
     assert_equals(acceleratedAnimations.length, 1);
     assert_equals(acceleratedAnimations[0].property, "translate");
-    assert_true(acceleratedAnimations[0].hasHighImpact, "Animating 'translate' has a high impact");
     await presentationUpdate();
 };
 

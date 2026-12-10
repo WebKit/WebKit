@@ -85,7 +85,7 @@ public:
     HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const override;
     HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const override;
     void progressBasedTimelinesWereUpdatedForNode(const WebCore::ScrollingTreeScrollingNode&) override;
-    bool hasHighImpactMonotonicAnimations() const override;
+    bool monotonicAnimationsWantHighFrameRate() const override;
     bool hasVisibleMonotonicAnimations() const override;
     void setAnimatedContentVisibilityNeedsUpdate() override { m_animationVisibility.setNeedsUpdate(); }
     void updateAnimatedContentVisibilityIfNeeded() override;

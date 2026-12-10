@@ -176,7 +176,7 @@ public:
     virtual String animationStackJSONForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier) const { return emptyString(); }
     virtual HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const { return { }; }
     virtual HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const { return { }; }
-    virtual bool hasHighImpactMonotonicAnimations() const { return false; }
+    virtual bool monotonicAnimationsWantHighFrameRate() const { return false; }
     virtual bool hasVisibleMonotonicAnimations() const { return false; }
     virtual void setAnimatedContentVisibilityNeedsUpdate() { }
     virtual void updateAnimatedContentVisibilityIfNeeded() { }

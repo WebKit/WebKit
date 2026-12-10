@@ -138,6 +138,7 @@ private:
     void setPreferredFramesPerSecond(IPC::Connection&, WebCore::FramesPerSecond) override;
     void windowScreenDidChange(WebCore::PlatformDisplayID) override;
     std::optional<WebCore::FramesPerSecond> displayNominalFramesPerSecond() override;
+    bool displayLinkWantsHighFrameRateForTesting() const override;
 
     void dispatchSetObscuredContentInsets() override;
 

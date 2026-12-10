@@ -463,18 +463,18 @@ void RemoteLayerTreeDrawingAreaProxyIOS::startForcedDisplayRefreshWindow(Seconds
 void RemoteLayerTreeDrawingAreaProxyIOS::updateDisplayRefreshCallbacksForMonotonicAnimations()
 {
     bool needsDisplayRefreshCallbacks = false;
-    bool hasHighImpactMonotonicAnimations = false;
+    bool monotonicAnimationsWantHighFrameRate = false;
     if (RefPtr page = this->page()) {
         if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy()) {
             scrollingCoordinatorProxy->updateAnimatedContentVisibilityIfNeeded();
             needsDisplayRefreshCallbacks = scrollingCoordinatorProxy->hasVisibleMonotonicAnimations();
-            hasHighImpactMonotonicAnimations = needsDisplayRefreshCallbacks && scrollingCoordinatorProxy->hasHighImpactMonotonicAnimations();
+            monotonicAnimationsWantHighFrameRate = needsDisplayRefreshCallbacks && scrollingCoordinatorProxy->monotonicAnimationsWantHighFrameRate();
         }
     }
 
     bool needsDisplayRefreshCallbacksChanged = needsDisplayRefreshCallbacks != m_needsDisplayRefreshCallbacksForMonotonicAnimations;
     m_needsDisplayRefreshCallbacksForMonotonicAnimations = needsDisplayRefreshCallbacks;
-    m_hasHighImpactMonotonicAnimations = hasHighImpactMonotonicAnimations;
+    m_monotonicAnimationsWantHighFrameRate = monotonicAnimationsWantHighFrameRate;
 
     RetainPtr displayLinkHandler = this->displayLinkHandler();
     if (needsDisplayRefreshCallbacks) {
@@ -499,8 +499,8 @@ bool RemoteLayerTreeDrawingAreaProxyIOS::wantsHighFrameRate() const
         return page() && !protect(page()->preferences())->preferPageRenderingUpdatesNear60FPSEnabled();
     };
 
-    ASSERT_IMPLIES(m_hasHighImpactMonotonicAnimations, m_needsDisplayRefreshCallbacksForMonotonicAnimations);
-    return (m_hasHighImpactMonotonicAnimations && shouldUpdateMonotonicAnimationsAtHighFrameRate())
+    ASSERT_IMPLIES(m_monotonicAnimationsWantHighFrameRate, m_needsDisplayRefreshCallbacksForMonotonicAnimations);
+    return (m_monotonicAnimationsWantHighFrameRate && shouldUpdateMonotonicAnimationsAtHighFrameRate())
         || (m_needsDisplayRefreshCallbacksForDrawing && shouldUpdatePageRenderingAtHighFrameRate());
 }
 

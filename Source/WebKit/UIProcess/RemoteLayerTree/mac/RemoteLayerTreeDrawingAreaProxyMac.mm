@@ -1363,6 +1363,17 @@ void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingInvisible()
     m_shouldLogNextDisplayRefresh = false;
 }
 
+bool RemoteLayerTreeDrawingAreaProxyMac::displayLinkWantsHighFrameRateForTesting() const
+{
+#if ENABLE(THREADED_ANIMATIONS)
+    if (RefPtr page = this->page()) {
+        if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
+            return scrollingCoordinatorProxy->monotonicAnimationsWantHighFrameRate();
+    }
+#endif
+    return false;
+}
+
 std::optional<WebCore::FramesPerSecond> RemoteLayerTreeDrawingAreaProxyMac::displayNominalFramesPerSecond()
 {
     if (!m_displayID)

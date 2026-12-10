@@ -107,7 +107,6 @@ public:
     const OptionSet<AcceleratedEffectProperty> composedProperties() const;
 
     NODELETE bool animatesTransformRelatedProperty() const;
-    NODELETE WEBCORE_EXPORT bool hasHighImpact() const;
 
     std::optional<Seconds> timeUntilNextTransformRelatedStep(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
 

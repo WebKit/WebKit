@@ -335,6 +335,11 @@ bool RemoteScrollingCoordinatorProxyMac::hasVisibleMonotonicAnimations() const
     return m_eventDispatcher->hasVisibleMonotonicAnimations();
 }
 
+bool RemoteScrollingCoordinatorProxyMac::monotonicAnimationsWantHighFrameRate() const
+{
+    return m_eventDispatcher->visibleMonotonicAnimationsWantHighFrameRate();
+}
+
 String RemoteScrollingCoordinatorProxyMac::animationStackJSONForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier layerID) const
 {
     String json = emptyString();

@@ -61,7 +61,7 @@ auto RemoteAnimationVisibility::update(CALayer *rootLayer, const Vector<Animated
             continue;
 
         layerIDsThatMayBeVisible.add(animatedLayer.layerID);
-        if (node && node->hasHighImpactMonotonicAnimations())
+        if (node && animatedLayer.animationStack->hasTimeBasedTransformAnimations())
             hasHighImpactMonotonicAnimationsThatMayBeVisible = true;
 
         if (!animatedLayer.animationStack->hasTimeBasedAnimations())

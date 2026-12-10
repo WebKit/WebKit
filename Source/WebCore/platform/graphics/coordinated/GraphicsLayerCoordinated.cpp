@@ -757,10 +757,10 @@ Vector<GraphicsLayer::AcceleratedAnimationForTesting> GraphicsLayerCoordinated::
     Vector<GraphicsLayer::AcceleratedAnimationForTesting> animations;
 #if USE(TEXTURE_MAPPER)
     for (auto& animation : m_animations.animations())
-        animations.append({ animatedPropertyIDAsString(animation.keyframes().property()), animation.state() == TextureMapperAnimation::State::Playing ? 1.0 : 0.0, false, false });
+        animations.append({ animatedPropertyIDAsString(animation.keyframes().property()), animation.state() == TextureMapperAnimation::State::Playing ? 1.0 : 0.0, false });
 #else
     for (const auto& entry : m_animations.animations())
-        animations.append({ animatedPropertyIDAsString(entry.animation->keyframes().property()), entry.playback.state == AcceleratedAnimation::State::Playing ? 1.0 : 0.0, false, false });
+        animations.append({ animatedPropertyIDAsString(entry.animation->keyframes().property()), entry.playback.state == AcceleratedAnimation::State::Playing ? 1.0 : 0.0, false });
 #endif
     return animations;
 }

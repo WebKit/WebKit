@@ -2360,7 +2360,7 @@ window.UIHelper = class UIHelper {
 
     static async displayLinkWantsHighFrameRate()
     {
-        if (!this.isWebKit2() || !this.isIOSFamily())
+        if (!this.isWebKit2())
             return Promise.resolve(false);
 
         const script = `uiController.displayLinkWantsHighFrameRate()`;
