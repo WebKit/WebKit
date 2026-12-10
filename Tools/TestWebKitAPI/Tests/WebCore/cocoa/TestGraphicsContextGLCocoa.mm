@@ -878,6 +878,138 @@ TEST_P(AnyContextAttributeTest, FinishIsSignaled)
     EXPECT_NE(Thread::currentSingleton().uid(), signalThreadUID);
 }
 
+// Tests that the display buffer holds the contents of the frame, through the copy of the surface and
+// through the GL readback, as the drawing buffers are recycled, and after a reshape replaces them.
+TEST_P(AnyContextAttributeTest, DisplayBufferReadbacks)
+{
+    using GL = GraphicsContextGL;
+    auto gl = createTestContext({ 10, 10 });
+    ASSERT_NE(gl, nullptr);
+    for (int i = 0; i < 2 * expectedDisplayBufferPoolSize + 1; ++i) {
+        SCOPED_TRACE(i);
+        if (i == expectedDisplayBufferPoolSize)
+            gl->reshape(12, 12);
+        EXPECT_TRUE(changeContextContents(*gl, i));
+        gl->prepareForDisplay();
+        auto expected = i % 2 ? Color::green : Color::yellow;
+        RefPtr image = gl->copyNativeImage(GL::SurfaceBuffer::DisplayBuffer);
+        ASSERT_NE(image, nullptr);
+        EXPECT_TRUE(nativeImagePixelsIs(expected, *image, FloatPoint(5, 5)));
+        RefPtr readbackImage = gl->GraphicsContextGLANGLE::copyNativeImage(GL::SurfaceBuffer::DisplayBuffer);
+        ASSERT_NE(readbackImage, nullptr);
+        EXPECT_TRUE(nativeImagePixelsIs(expected, *readbackImage, FloatPoint(5, 5)));
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+    }
+}
+
+// Tests that the display buffer is cleared if the contents of the drawing buffer are invalidated
+// before the display. The contents are undefined after the invalidate (OpenGL ES 3.0 section 4.5),
+// and robust resource initialization initializes them to zero when the drawing buffer is released.
+// Without alpha, the alpha is ignored.
+TEST_F(GraphicsContextGLCocoaTest, InvalidatedDrawingBufferIsDisplayedClearedWebGL2)
+{
+    using GL = GraphicsContextGL;
+    for (bool alpha : { false, true }) {
+        SCOPED_TRACE(alpha ? "alpha" : "no alpha");
+        GraphicsContextGLAttributes attributes;
+        attributes.isWebGL2 = true;
+        attributes.alpha = alpha;
+        auto gl = TestedGraphicsContextGLCocoa::create(WTF::move(attributes));
+        ASSERT_NE(gl, nullptr);
+        gl->reshape(10, 10);
+        EXPECT_TRUE(changeContextContents(*gl, 1));
+        const GCGLenum attachment = GL::COLOR_ATTACHMENT0;
+        gl->invalidateFramebuffer(GL::FRAMEBUFFER, std::span { &attachment, 1 });
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+        gl->prepareForDisplay();
+        RefPtr image = gl->copyNativeImage(GL::SurfaceBuffer::DisplayBuffer);
+        ASSERT_NE(image, nullptr);
+        EXPECT_TRUE(nativeImagePixelsIs(alpha ? Color::transparentBlack : Color::black, *image, FloatPoint(5, 5)));
+    }
+}
+
+// Tests that the drawing buffer is released when the next drawing buffer can't be allocated,
+// whatever pixel unpack state the contents left. The release redefines the drawing buffer texture
+// with a size of 0x0, which validates the unpack state and the pixel unpack buffer for the empty
+// image too. The release initializes the contents of the drawing buffer that were invalidated before
+// the display, leaves the default framebuffer incomplete, and keeps the unpack state.
+TEST_F(GraphicsContextGLCocoaTest, DrawingBufferIsReleasedWithAnyUnpackStateWebGL2)
+{
+    using GL = GraphicsContextGL;
+    enum class UnpackState : uint8_t { RowLengthOverflow, SkipRowsOverflow, UnpackBufferTooSmall };
+    for (auto state : { UnpackState::RowLengthOverflow, UnpackState::SkipRowsOverflow, UnpackState::UnpackBufferTooSmall }) {
+        SCOPED_TRACE(static_cast<int>(state));
+        MockGraphicsContextGLClient client;
+        GraphicsContextGLAttributes attributes;
+        attributes.isWebGL2 = true;
+        auto gl = TestedGraphicsContextGLCocoa::create(WTF::move(attributes));
+        ASSERT_NE(gl, nullptr);
+        gl->setClient(&client);
+        gl->reshape(10, 10);
+        EXPECT_TRUE(changeContextContents(*gl, 1));
+        const GCGLenum attachment = GL::COLOR_ATTACHMENT0;
+        gl->invalidateFramebuffer(GL::FRAMEBUFFER, std::span { &attachment, 1 });
+
+        // The byte offsets of the unpack state overflow 32 bits, or are past the end of the buffer.
+        GCGLint rowLength = 0;
+        GCGLint skipRows = 0;
+        GCGLint skipPixels = 0;
+        PlatformGLObject buffer = 0;
+        switch (state) {
+        case UnpackState::RowLengthOverflow:
+            rowLength = 0x40000000;
+            break;
+        case UnpackState::SkipRowsOverflow:
+            rowLength = 0x10000;
+            skipRows = 0x10000;
+            break;
+        case UnpackState::UnpackBufferTooSmall:
+            buffer = gl->createBuffer();
+            gl->bindBuffer(GL::PIXEL_UNPACK_BUFFER, buffer);
+            gl->bufferData(GL::PIXEL_UNPACK_BUFFER, 4, GL::STATIC_DRAW);
+            skipPixels = 2;
+            break;
+        }
+        gl->pixelStorei(GL::UNPACK_ROW_LENGTH, rowLength);
+        gl->pixelStorei(GL::UNPACK_SKIP_ROWS, skipRows);
+        gl->pixelStorei(GL::UNPACK_SKIP_PIXELS, skipPixels);
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+
+        gl->simulateEventForTesting(GraphicsContextGLSimulatedEventForTesting::DisplayBufferAllocationFailure);
+        std::atomic<bool> signalled = false;
+        gl->prepareForDisplayWithFinishedSignal([&signalled] {
+            signalled = true;
+        });
+        while (!signalled)
+            sleep(.1_s);
+        EXPECT_EQ(1, client.contextLostCalls());
+
+        // The display buffer holds the initialized contents.
+        auto* surface = gl->displayBufferSurface();
+        ASSERT_NE(surface, nullptr);
+        auto locker = surface->lock<WebCore::IOSurface::AccessMode::ReadOnly>();
+        ASSERT_TRUE(locker);
+        const auto pixel = locker->surfaceSpan().subspan(5 * surface->bytesPerRow() + 5 * 4, 4);
+        EXPECT_EQ((std::vector<uint8_t> { 0, 0, 0, 0 }), (std::vector<uint8_t> { pixel.begin(), pixel.end() }));
+
+        // The default framebuffer has no image.
+        uint32_t gotValue = 0;
+        gl->readPixels({ 0, 0, 1, 1 }, GL::RGBA, GL::UNSIGNED_BYTE, { reinterpret_cast<uint8_t*>(&gotValue), 4 }, 4, 0, false);
+        EXPECT_EQ(0u, gotValue);
+        EXPECT_EQ(GCGLErrorCode::InvalidFramebufferOperation, gl->getErrors());
+
+        auto getInteger = [&](GCGLenum name) {
+            GCGLint value = -1;
+            gl->getIntegerv(name, std::span { &value, 1 });
+            return value;
+        };
+        EXPECT_EQ(rowLength, getInteger(GL::UNPACK_ROW_LENGTH));
+        EXPECT_EQ(skipRows, getInteger(GL::UNPACK_SKIP_ROWS));
+        EXPECT_EQ(skipPixels, getInteger(GL::UNPACK_SKIP_PIXELS));
+        EXPECT_EQ(static_cast<GCGLint>(buffer), getInteger(GL::PIXEL_UNPACK_BUFFER_BINDING));
+    }
+}
+
 // Tests that WebGL 1 and WebGL 2 contexts report GPU resets.
 TEST_F(GraphicsContextGLCocoaTest, ContextsLoseContextOnReset)
 {
