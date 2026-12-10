@@ -222,7 +222,7 @@
     "TestWebKitPolicyClient": {
         "subtests": {
             "/webkit/WebKitPolicyClient/autoplay-policy": {
-                "expected": {"all": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/222091"}}
+                "expected": {"all": {"status": ["PASS", "TIMEOUT", "FAIL"], "bug": "webkit.org/b/222091"}}
             }
         }
     },
