@@ -115,6 +115,9 @@ class FramebufferWgpu : public FramebufferImpl
         return mEmulatedAlphaAttachmentMask;
     }
 
+    // The WebGPU sample count of the attachments, which the render pipelines must have.
+    uint32_t getCurrentSampleCount() const { return mCurrentSampleCount; }
+
     // Whether the framebuffer is rendered to with a negated y coordinate, so that the bottom row
     // in GL window coordinates is the last row of its images in the y-down WebGPU coordinates. A
     // window surface is flipped, and GL_FRAMEBUFFER_FLIP_Y_MESA (GL_MESA_framebuffer_flip_y)
@@ -152,6 +155,8 @@ class FramebufferWgpu : public FramebufferImpl
                             float clearDepthValue,
                             uint32_t clearStencilValue);
 
+    void updateCurrentSampleCount();
+
     angle::Result blitColorAttachment(const gl::Context *context,
                                       const BlitGeometry &geometry,
                                       RenderTargetWgpu *readRenderTarget,
@@ -184,6 +189,7 @@ class FramebufferWgpu : public FramebufferImpl
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     gl::DrawBufferMask mEmulatedAlphaAttachmentMask;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
+    uint32_t mCurrentSampleCount                 = 1;
 
     // Whether this framebuffer is a window surface, which is rendered to with a negated y
     // coordinate.

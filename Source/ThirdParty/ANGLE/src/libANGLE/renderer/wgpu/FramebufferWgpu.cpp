@@ -669,6 +669,11 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
         }
     }
 
+    if (dirtyDepthStencilAttachment || dirtyColorAttachments.any())
+    {
+        updateCurrentSampleCount();
+    }
+
     // A draw or a clear records the updates staged for the attachments when it starts the render
     // pass, which does the clears of whole attachments with its load operations
     // (startNewRenderPass()). The render pass is ended below, so the draw starts a new one. A clear
@@ -694,6 +699,27 @@ angle::Result FramebufferWgpu::getSamplePosition(const gl::Context *context,
                                                  GLfloat *xy) const
 {
     return angle::Result::Continue;
+}
+
+void FramebufferWgpu::updateCurrentSampleCount()
+{
+    // The front end checks that all the attachments of a complete framebuffer have the same sample
+    // count.
+    mCurrentSampleCount = 1;
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        RenderTargetWgpu *renderTarget = mRenderTargetCache.getColors()[colorIndexGL];
+        if (renderTarget && renderTarget->getImage() && renderTarget->getImage()->isInitialized())
+        {
+            mCurrentSampleCount = renderTarget->getImage()->getSamples();
+            return;
+        }
+    }
+    RenderTargetWgpu *depthStencil = mRenderTargetCache.getDepthStencil();
+    if (depthStencil && depthStencil->getImage() && depthStencil->getImage()->isInitialized())
+    {
+        mCurrentSampleCount = depthStencil->getImage()->getSamples();
+    }
 }
 
 RenderTargetWgpu *FramebufferWgpu::getReadPixelsRenderTarget() const

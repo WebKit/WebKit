@@ -169,6 +169,9 @@ class RenderPipelineDesc final
     bool setStencilReadMask(uint8_t readeMask);
     bool setStencilWriteMask(uint8_t writeMask);
 
+    // The sample count of the attachments, 1 or 4.
+    bool setSampleCount(uint32_t sampleCount);
+
     size_t hash() const;
 
     angle::Result createPipeline(ContextWgpu *context,
@@ -181,7 +184,8 @@ class RenderPipelineDesc final
     std::array<PackedColorTargetState, gl::IMPLEMENTATION_MAX_DRAW_BUFFERS> mColorTargetStates;
     PackedDepthStencilState mDepthStencilState;
     PackedPrimitiveState mPrimitiveState;
-    uint8_t mPad0[3];
+    uint8_t mSampleCount;
+    uint8_t mPad0[2];
 };
 
 constexpr size_t kRenderPipelineDescSize = sizeof(RenderPipelineDesc);
