@@ -83,14 +83,6 @@ RenderFragmentedFlow::RenderFragmentedFlow(Type type, Document& document, Unique
 
 RenderFragmentedFlow::~RenderFragmentedFlow() = default;
 
-void RenderFragmentedFlow::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-
-    if (oldStyle && oldStyle->writingMode().computedWritingMode() != writingMode().computedWritingMode())
-        invalidateFragments();
-}
-
 void RenderFragmentedFlow::removeFlowChildInfo(RenderElement& child)
 {
     if (CheckedPtr box = dynamicDowncast<RenderBox>(child))

@@ -80,7 +80,6 @@ public:
     // Called when a descendant box's layout is finished and it has been positioned within its container.
     virtual void fragmentedFlowDescendantBoxLaidOut(RenderBox*) = 0;
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void repaintRectangleInFragments(const LayoutRect&) const;
 
