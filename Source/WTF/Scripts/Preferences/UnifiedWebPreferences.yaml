@@ -626,12 +626,16 @@ AttachmentElementEnabled:
 
 AttachmentInlineProgressEnabled:
   type: bool
-  status: unstable
+  status: Attachmentinlineprogress_feature_status
   category: dom
   humanReadableName: "Attachment inline download progress"
   humanReadableDescription: "Use the inline download progress design for wide-layout attachments"
   condition: ENABLE(ATTACHMENT_ELEMENT)
-  defaultValue: false
+  defaultValue:
+    default: false
+    WebKit:
+      "HAVE(ISIMAGEDESCRIPTOR_DOWNLOAD_VARIANT)": true
+      default: false
 
 AttachmentWideLayoutEnabled:
   type: bool

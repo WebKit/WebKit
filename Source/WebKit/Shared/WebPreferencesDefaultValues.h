@@ -104,6 +104,12 @@
 #define Unifiedmodelrendering_feature_status Unstable
 #endif
 
+#if HAVE(ISIMAGEDESCRIPTOR_DOWNLOAD_VARIANT)
+#define Attachmentinlineprogress_feature_status Stable
+#else
+#define Attachmentinlineprogress_feature_status Unstable
+#endif
+
 namespace WebKit {
 
 #if HAVE(LIQUID_GLASS)
