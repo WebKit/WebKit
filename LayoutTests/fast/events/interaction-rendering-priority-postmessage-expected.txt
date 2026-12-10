@@ -1,0 +1,11 @@
+Tests that a pending interaction rendering update runs before window.postMessage and MessageChannel tasks.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS windowOrder.join(',') is "raf,first,second"
+PASS channelOrder.join(',') is "raf,first,second"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Window postMessage MessageChannel

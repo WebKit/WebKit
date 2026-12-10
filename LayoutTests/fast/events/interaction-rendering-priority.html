@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<label id="target"><input id="choice" type="radio" name="choice">Choose</label>
+<button id="fastButton">Fast</button>
+<script>
+
+'use strict';
+
+description('Tests that a pending interaction rendering update runs before DOM timers, including delayed timers and mixed timer order.');
+window.jsTestIsAsync = true;
+let order;
+let fastOrder;
+
+function busyWait(milliseconds)
+{
+    const endTime = performance.now() + milliseconds;
+    while (performance.now() < endTime) { }
+}
+
+async function nextFrameSettled()
+{
+    if (UIHelper.isMac() || UIHelper.isIOSFamily())
+        await UIHelper.ensurePresentationUpdate();
+    await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}
+
+async function runBusyHandlerTest()
+{
+    order = [];
+    const done = new Promise((resolve) => {
+        choice.addEventListener('click', () => {
+            target.style.backgroundColor = 'green';
+            // Create the delayed timer first to verify that deferring timers does not
+            // disturb their eligibility order.
+            setTimeout(() => {
+                order.push('delayed timer');
+                shouldBeEqualToString('order.join(\',\')', 'raf,first immediate timer,second immediate timer,1ms timer,delayed timer');
+                resolve();
+            }, 10);
+            setTimeout(() => order.push('first immediate timer'), 0);
+            setTimeout(() => order.push('second immediate timer'), 0);
+            setTimeout(() => order.push('1ms timer'), 1);
+            requestAnimationFrame(() => order.push('raf'));
+
+            busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+        }, { once: true });
+    });
+
+    await UIHelper.activateElement(choice);
+    await done;
+}
+
+async function runFastDelayedTimerTest()
+{
+    await nextFrameSettled();
+
+    fastOrder = [];
+    const done = new Promise((resolve) => {
+        fastButton.addEventListener('click', () => {
+            fastButton.style.backgroundColor = 'blue';
+            setTimeout(() => {
+                fastOrder.push('1ms timer');
+                shouldBeEqualToString('fastOrder.join(\',\')', 'raf,1ms timer');
+                resolve();
+            }, 1);
+            requestAnimationFrame(() => fastOrder.push('raf'));
+        }, { once: true });
+    });
+
+    await UIHelper.activateElement(fastButton);
+    await done;
+}
+
+async function runTest()
+{
+    if (!window.testRunner || !window.internals) {
+        testFailed('This test requires testRunner and internals.');
+        finishJSTest();
+        return;
+    }
+
+    await testRunner.displayAndTrackRepaints();
+    internals.setPageVisibility(true);
+    internals.setPageIsFocusedAndActive(true);
+    await nextFrameSettled();
+
+    await runBusyHandlerTest();
+    await runFastDelayedTimerTest();
+    finishJSTest();
+}
+
+runTest();
+
+</script>
+</body>
+</html>

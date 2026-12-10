@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<button id="windowPostMessageButton">Window postMessage</button>
+<button id="messageChannelButton">MessageChannel</button>
+<script>
+
+'use strict';
+
+description('Tests that a pending interaction rendering update runs before window.postMessage and MessageChannel tasks.');
+window.jsTestIsAsync = true;
+let windowOrder;
+let channelOrder;
+
+function busyWait(milliseconds)
+{
+    const endTime = performance.now() + milliseconds;
+    while (performance.now() < endTime) { }
+}
+
+async function nextFrameSettled()
+{
+    if (UIHelper.isMac() || UIHelper.isIOSFamily())
+        await UIHelper.ensurePresentationUpdate();
+    await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}
+
+async function runWindowPostMessageTest()
+{
+    await nextFrameSettled();
+    windowOrder = [];
+
+    const done = new Promise((resolve) => {
+        function onMessage(event)
+        {
+            windowOrder.push(event.data);
+            if (event.data === 'second') {
+                window.removeEventListener('message', onMessage);
+                shouldBeEqualToString('windowOrder.join(\',\')', 'raf,first,second');
+                resolve();
+            }
+        }
+        window.addEventListener('message', onMessage);
+
+        windowPostMessageButton.addEventListener('click', () => {
+            windowPostMessageButton.style.backgroundColor = 'green';
+            window.postMessage('first', '*');
+            window.postMessage('second', '*');
+            requestAnimationFrame(() => windowOrder.push('raf'));
+            busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+        }, { once: true });
+    });
+
+    await UIHelper.activateElement(windowPostMessageButton);
+    await done;
+}
+
+async function runMessageChannelTest()
+{
+    await nextFrameSettled();
+    channelOrder = [];
+
+    const done = new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => {
+            channelOrder.push(event.data);
+            if (event.data === 'second') {
+                channel.port1.close();
+                channel.port2.close();
+                shouldBeEqualToString('channelOrder.join(\',\')', 'raf,first,second');
+                resolve();
+            }
+        };
+
+        messageChannelButton.addEventListener('click', () => {
+            messageChannelButton.style.backgroundColor = 'blue';
+            channel.port2.postMessage('first');
+            channel.port2.postMessage('second');
+            requestAnimationFrame(() => channelOrder.push('raf'));
+            busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+        }, { once: true });
+    });
+
+    await UIHelper.activateElement(messageChannelButton);
+    await done;
+}
+
+async function runTest()
+{
+    if (!window.testRunner || !window.internals) {
+        testFailed('This test requires testRunner and internals.');
+        finishJSTest();
+        return;
+    }
+
+    await testRunner.displayAndTrackRepaints();
+    internals.setPageVisibility(true);
+    internals.setPageIsFocusedAndActive(true);
+
+    await runWindowPostMessageTest();
+    await runMessageChannelTest();
+    finishJSTest();
+}
+
+runTest();
+
+</script>
+</body>
+</html>

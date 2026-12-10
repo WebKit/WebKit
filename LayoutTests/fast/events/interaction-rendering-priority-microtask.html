@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<button id="target">Click</button>
+<script>
+
+'use strict';
+
+description('Tests that rendering requested by an interaction microtask runs before a DOM timer.');
+window.jsTestIsAsync = true;
+let order;
+
+function busyWait(milliseconds)
+{
+    const endTime = performance.now() + milliseconds;
+    while (performance.now() < endTime) { }
+}
+
+async function nextFrameSettled()
+{
+    if (UIHelper.isMac() || UIHelper.isIOSFamily())
+        await UIHelper.ensurePresentationUpdate();
+    await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}
+
+async function runTest()
+{
+    if (!window.testRunner || !window.internals) {
+        testFailed('This test requires testRunner and internals.');
+        finishJSTest();
+        return;
+    }
+
+    await testRunner.displayAndTrackRepaints();
+    internals.setPageVisibility(true);
+    internals.setPageIsFocusedAndActive(true);
+    await nextFrameSettled();
+
+    order = [];
+    target.addEventListener('click', () => {
+        setTimeout(() => {
+            order.push('timer');
+            shouldBeEqualToString('order.join(\',\')', 'raf,timer');
+            finishJSTest();
+        }, 0);
+
+        queueMicrotask(() => {
+            target.style.backgroundColor = 'green';
+            requestAnimationFrame(() => order.push('raf'));
+
+            // Make the timer eligible before the pending rendering update runs.
+            busyWait((internals.timeToNextRenderingUpdate() || 16) + internals.preferredRenderingUpdateInterval() + 2);
+        });
+    }, { once: true });
+
+    await UIHelper.activateElement(target);
+}
+
+runTest();
+
+</script>
+</body>
+</html>
