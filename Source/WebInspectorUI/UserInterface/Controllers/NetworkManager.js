@@ -41,6 +41,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         this._waitingForMainFrameResourceTreePayload = true;
         this._transitioningPageTarget = false;
+        this._targetsBeforePageTargetTransition = null;
         this._needsAggregatedResourceTreeMerge = false;
         this._networkEventsDuringPageTargetTransition = new Multimap;
 
@@ -301,6 +302,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         // Under Site Isolation, the new page target describes frames in other processes only as placeholders, so merge the
         // aggregated tree after the bootstrap.
         this._needsAggregatedResourceTreeMerge = true;
+
+        // Targets added from now on belong to the new page, and can report their state before the emulated main resource
+        // change below would reset it.
+        this._targetsBeforePageTargetTransition = new Set(WI.targets.filter((target) => target !== WI.pageTarget));
 
         let pageTarget = WI.pageTarget;
         console.assert(pageTarget && !pageTarget.isProvisional, pageTarget);
@@ -1631,7 +1636,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         // but they don't listen for main frame changes.
         if (this._transitioningPageTarget) {
             this._transitioningPageTarget = false;
-            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource);
+
+            let targetsBeforePageTargetTransition = this._targetsBeforePageTargetTransition;
+            this._targetsBeforePageTargetTransition = null;
+            let targetsAddedDuringPageTargetTransition = new Set(WI.targets.filter((target) => !targetsBeforePageTargetTransition?.has(target)));
+
+            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource, {targetsAddedDuringPageTargetTransition});
         }
 
         if (this._needsAggregatedResourceTreeMerge) {

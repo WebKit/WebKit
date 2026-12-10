@@ -646,9 +646,11 @@ WI.Frame = class Frame extends WI.Object
             resource.releaseDisplayName();
     }
 
-    _dispatchMainResourceDidChangeEvent(oldMainResource)
+    _dispatchMainResourceDidChangeEvent(oldMainResource, {targetsAddedDuringPageTargetTransition} = {})
     {
-        this.dispatchEventToListeners(WI.Frame.Event.MainResourceDidChange, {oldMainResource});
+        // `targetsAddedDuringPageTargetTransition` is only given for the main resource change that a page target transition
+        // emulates. Those targets belong to the new page, so listeners should keep what they already reported.
+        this.dispatchEventToListeners(WI.Frame.Event.MainResourceDidChange, {oldMainResource, targetsAddedDuringPageTargetTransition});
     }
 };
 
