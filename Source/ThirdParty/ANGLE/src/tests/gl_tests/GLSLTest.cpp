@@ -30268,6 +30268,77 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+
+// Test expression statements that are not assignments or calls of the functions of the shader:
+// operators, constructors, calls of built-in functions, comparisons, variables, swizzles, indexing
+// and ternaries.
+TEST_P(GLSLBuiltInTest, ExpressionStatements)
+{
+    testStatements(R"(
+    float x = one;
+    vec4 v = vec4(x);
+    float a[2];
+    a[0] = x;
+    x + 1.0;
+    vec4(x);
+    vec3(v.xy, x);
+    S(x);
+    sin(x);
+    dot(v, v);
+    x == 1.0;
+    x;
+    v.zy;
+    a[0];
+    ione > 0 ? x : 2.0;
+    -x;
+    !(x > 0.0);
+    f(x) + 1.0;
+    ok = ok && x == 1.0 && v == vec4(1.0) && a[0] == 1.0 && g == 1.0;)",
+                   R"(
+struct S
+{
+    float f;
+};
+float g = 0.0;
+float f(float x)
+{
+    g += x;
+    return x;
+}
+)");
+}
+
+// Test expression statements of ESSL 3.00 types and in the init and the update expressions of for
+// loops.
+TEST_P(GLSLBuiltInTest_ES3, ExpressionStatements)
+{
+    testESSL3Statements(R"(
+    uint u = uone;
+    int i = 0;
+    float a[2] = float[2](one, 2.0);
+    u + 1u;
+    uvec2(u);
+    float[2](one, 2.0);
+    a;
+    a.length();
+    bitCountOf(u) + 1;
+    for (i + 1; i < 3; i++)
+    {
+        u + 2u;
+    }
+    for (int j = 0; j < 3; j + 1, j++)
+    {
+        u++;
+    }
+    ok = ok && i == 3 && u == 4u && a[1] == 2.0;)",
+                        R"(
+int bitCountOf(uint x)
+{
+    return int(x);
+}
+)");
+}
+
 // Test the built-ins of vectors whose other arguments are floats: min(), max() and clamp() with
 // float bounds, step() with a float edge and smoothstep() with float edges.
 TEST_P(GLSLBuiltInTest, VectorFunctionsWithFloatArguments)

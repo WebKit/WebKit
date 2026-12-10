@@ -3403,3 +3403,39 @@ TEST_F(WGSLOutputTest, VectorFunctionsWithScalarArguments)
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that the expression statements that WGSL doesn't accept as statements, such as the calls
+// of built-in functions, are phony assignments.
+TEST_F(WGSLOutputTest, ExpressionStatements)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+
+        out vec4 color;
+
+        float g(float x)
+        {
+            return x;
+        }
+
+        void main()
+        {
+            float x = f;
+            sin(g(x));
+            g(x) + 1.0;
+            vec2(g(x));
+            g(x);
+            color = vec4(x);
+        })";
+    const std::string &mainString =
+        R"(  _ = sin(_ug(_ux));
+  _ = (_ug(_ux)) + (1.0f);
+  _ = vec2<f32>(_ug(_ux));
+  _ug(_ux);
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+

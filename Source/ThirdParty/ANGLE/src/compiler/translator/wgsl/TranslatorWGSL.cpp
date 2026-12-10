@@ -134,6 +134,34 @@ bool RequiresSemicolonTerminator(TIntermNode &node)
     return true;
 }
 
+// WGSL accepts only assignments, increments, decrements and function calls as expression
+// statements, and rejects the calls of the built-in functions that return a value, which are
+// @must_use. GLSL accepts any expression as a statement (GLSL ES 3.00 section 9), so the other
+// expression statements are emitted as phony assignments, _ = expression;, which WGSL accepts for
+// the values of constructible types.
+bool NeedsPhonyAssignment(TIntermNode &node)
+{
+    TIntermTyped *expression = node.getAsTyped();
+    if (!expression || expression->getType().getBasicType() == EbtVoid)
+    {
+        return false;
+    }
+    if (TIntermBinary *binary = expression->getAsBinaryNode())
+    {
+        return !IsAssignment(binary->getOp());
+    }
+    if (TIntermUnary *unary = expression->getAsUnaryNode())
+    {
+        return !IsAssignment(unary->getOp());
+    }
+    if (TIntermAggregate *aggregate = expression->getAsAggregate())
+    {
+        return aggregate->getOp() != EOpCallFunctionInAST &&
+               aggregate->getOp() != EOpCallInternalRawFunction;
+    }
+    return true;
+}
+
 // For pretty formatting of the resulting WGSL text.
 bool NewlinePad(TIntermNode &node)
 {
@@ -2283,6 +2311,10 @@ bool OutputWGSLTraverser::emitBlock(angle::Span<TIntermNode *> nodes)
         mIndentLevel -= isCase;
         emitIndentation();
         mIndentLevel += isCase;
+        if (!isGlobalScope && NeedsPhonyAssignment(stmtNode))
+        {
+            mSink << "_ = ";
+        }
         stmtNode.traverse(this);
         if (RequiresSemicolonTerminator(stmtNode))
         {
@@ -2569,6 +2601,10 @@ bool OutputWGSLTraverser::emitForLoop(TIntermLoop *loopNode)
 
     if (initNode)
     {
+        if (NeedsPhonyAssignment(*initNode))
+        {
+            mSink << "_ = ";
+        }
         initNode->traverse(this);
     }
     else
@@ -2587,6 +2623,10 @@ bool OutputWGSLTraverser::emitForLoop(TIntermLoop *loopNode)
 
     if (exprNode)
     {
+        if (NeedsPhonyAssignment(*exprNode))
+        {
+            mSink << "_ = ";
+        }
         exprNode->traverse(this);
     }
 
