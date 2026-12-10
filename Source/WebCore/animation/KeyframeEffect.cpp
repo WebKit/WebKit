@@ -1580,10 +1580,8 @@ void KeyframeEffect::setTarget(RefPtr<Element>&& newTarget)
     if (m_target == newTarget)
         return;
 
-    auto& previousTargetStyleable = targetStyleable();
-    RefPtr<Element> protector;
-    if (previousTargetStyleable)
-        protector = previousTargetStyleable->element.ptr();
+    RefPtr protector = m_target;
+    auto previousTargetStyleable = targetStyleable();
     m_target = WTF::move(newTarget);
     didChangeTargetStyleable(previousTargetStyleable);
 }

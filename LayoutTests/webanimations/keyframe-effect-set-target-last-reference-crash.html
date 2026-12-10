@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+function createEffect() {
+    return new KeyframeEffect(document.createElement("div"), { opacity: [0, 1] });
+}
+
+const effects = [];
+for (let i = 0; i < 10; ++i)
+    effects.push(createEffect());
+
+// Collect the element wrappers so each effect holds the only reference to its target.
+if (window.GCController)
+    GCController.collect();
+
+for (const effect of effects) {
+    effect.target = null;
+    effect.target = document.createElement("span");
+}
+</script>
+<p>This test passes if it does not crash.</p>
