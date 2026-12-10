@@ -27,6 +27,7 @@
 
 #if ENABLE(GPU_PROCESS)
 
+#include "Connection.h"
 #include "ImageBufferBackendHandle.h"
 #include "RemoteGraphicsContextProxy.h"
 #include "RemoteRenderingBackendIdentifier.h"
@@ -37,10 +38,6 @@
 #include <wtf/Identified.h>
 #include <wtf/Lock.h>
 #include <wtf/TZoneMalloc.h>
-
-namespace IPC {
-class Connection;
-}
 
 namespace WebKit {
 
@@ -203,6 +200,8 @@ private:
     std::optional<ImageBufferBackendHandle> m_backendHandle;
     RefPtr<IPC::Connection> m_connection;
     WeakPtr<RemoteRenderingBackendProxy> m_renderingBackend;
+    // The connection to the GPU process instance that holds the buffer.
+    std::optional<IPC::Connection::UniqueID> m_gpuProcessConnectionIdentifier;
 };
 
 } // namespace WebKit

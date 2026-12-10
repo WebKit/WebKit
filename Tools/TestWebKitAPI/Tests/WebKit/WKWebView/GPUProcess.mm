@@ -30,6 +30,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/UserMediaCaptureUIDelegate.h"
+#import "TestURLSchemeHandler.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRefPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
@@ -38,6 +39,7 @@
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <objc/runtime.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
 
@@ -503,6 +505,82 @@ TEST(GPUProcess, CanvasBasicCrashHandling)
         done = true;
     }];
     TestWebKitAPI::Util::run(&done);
+}
+
+TEST(GPUProcess, CrashWhileTransferringImageBitmapToWorker)
+{
+    RetainPtr<id<WKURLSchemeTask>> workerScriptTask;
+    bool receivedWorkerScriptRequest = false;
+    RetainPtr schemeHandler = adoptNS([[TestURLSchemeHandler alloc] init]);
+    [schemeHandler setStartURLSchemeTaskHandler:makeBlockPtr([&](WKWebView *, id<WKURLSchemeTask> task) {
+        // Held back so that the ImageBitmap stays in flight until the GPU process has been replaced.
+        workerScriptTask = task;
+        receivedWorkerScriptRequest = true;
+    }).get()];
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"webkit"];
+    // The GPU process waits for a buffer it is asked to claim to arrive before rejecting the claim, so the
+    // web process must not give up on the GPU process first.
+    WKPreferencesSetDoubleValueForKeyForTesting((__bridge WKPreferencesRef)[configuration preferences], 60, WKStringCreateWithUTF8CString("WebProcessGPUProcessTimeoutForTesting"));
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    __block bool webProcessTerminated = false;
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    }];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView synchronouslyLoadHTMLString:@"<canvas id='canvas' width='100' height='100'></canvas>" baseURL:[NSURL URLWithString:@"webkit://webkit.org/"]];
+
+    NSString *transfer = @""
+        "const context = canvas.getContext('2d');"
+        "context.fillStyle = 'green';"
+        "context.fillRect(0, 0, 100, 100);"
+        "const bitmap = await createImageBitmap(canvas);"
+        "const worker = new Worker('worker.js');"
+        "window.workerResult = new Promise(resolve => worker.onmessage = event => resolve(event.data));"
+        "worker.postMessage(bitmap, [bitmap]);"
+        // Waits for the GPU process to have taken the buffer of the transferred bitmap.
+        "context.getImageData(0, 0, 1, 1);"
+        "return bitmap.width;";
+    EXPECT_EQ([[webView objectByCallingAsyncFunction:transfer withArguments:nil] intValue], 0);
+    Util::run(&receivedWorkerScriptRequest);
+
+    auto* processPool = configuration.get().processPool;
+    auto gpuProcessPID = [processPool _gpuProcessIdentifier];
+    ASSERT_NE(gpuProcessPID, 0);
+    kill(gpuProcessPID, 9);
+
+    // The page relaunches the GPU process to restore its canvas.
+    unsigned timeout = 0;
+    while ((![processPool _gpuProcessIdentifier] || [processPool _gpuProcessIdentifier] == gpuProcessPID) && timeout++ < 100)
+        Util::runFor(0.1_s);
+    EXPECT_NE([processPool _gpuProcessIdentifier], 0);
+    EXPECT_NE([processPool _gpuProcessIdentifier], gpuProcessPID);
+
+    // The worker now receives a bitmap whose buffer was lost with the previous GPU process.
+    const char* workerScript = ""
+        "onmessage = event => {"
+        "    const bitmap = event.data;"
+        "    const context = new OffscreenCanvas(100, 100).getContext('2d');"
+        "    context.drawImage(bitmap, 0, 0);"
+        // Waits for the GPU process to have handled the bitmap.
+        "    context.getImageData(0, 0, 1, 1);"
+        "    postMessage(bitmap.width);"
+        "};";
+    RetainPtr response = adoptNS([[NSURLResponse alloc] initWithURL:[workerScriptTask request].URL MIMEType:@"text/javascript" expectedContentLength:strlen(workerScript) textEncodingName:nil]);
+    [workerScriptTask didReceiveResponse:response.get()];
+    [workerScriptTask didReceiveData:[NSData dataWithBytes:workerScript length:strlen(workerScript)]];
+    [workerScriptTask didFinish];
+
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"return await workerResult" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        EXPECT_EQ([result intValue], 100);
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_FALSE(webProcessTerminated);
 }
 
 TEST(GPUProcess, ValidateWebAudioMediaProcessingAssertion)

@@ -225,18 +225,9 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
     }
 
     // Note: sends below will re-enter at ensureGPUProcessConnection.
-    for (auto& [identifier, weakImageBuffer] : m_imageBuffers) {
-        RefPtr imageBuffer  = weakImageBuffer.get();
-        if (!imageBuffer)
-            continue;
-
-        auto useLosslessCompression = WebCore::UseLosslessCompression::No;
-        // Client-allocated backing store survived the GPU process, so hand the same
-        // surface back rather than allocating a replacement.
-        if (auto backingStore = imageBuffer->createBackingStoreHandleForGPUProcess())
-            send(Messages::RemoteRenderingBackend::CreateMappableImageBuffer(imageBuffer->logicalSize(), imageBuffer->renderingMode(), imageBuffer->renderingPurpose(), imageBuffer->resolutionScale(), imageBuffer->colorSpace(), { imageBuffer->pixelFormat(), useLosslessCompression }, WTF::move(*backingStore), identifier, imageBuffer->contextIdentifier()));
-        else
-            send(Messages::RemoteRenderingBackend::CreateImageBuffer(imageBuffer->logicalSize(), imageBuffer->renderingMode(), imageBuffer->renderingPurpose(), imageBuffer->resolutionScale(), imageBuffer->colorSpace(), { imageBuffer->pixelFormat(), useLosslessCompression }, identifier, imageBuffer->contextIdentifier()));
+    for (auto& weakImageBuffer : m_imageBuffers.values()) {
+        if (RefPtr imageBuffer = weakImageBuffer)
+            sendCreateImageBuffer(*imageBuffer);
     }
     for (auto& [identifier, weakImageBufferSet] : m_imageBufferSets) {
         RefPtr imageBufferSet = weakImageBufferSet.get();
@@ -244,6 +235,17 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
             continue;
         send(Messages::RemoteRenderingBackend::CreateImageBufferSet(identifier, imageBufferSet->contextIdentifier()));
     }
+}
+
+void RemoteRenderingBackendProxy::sendCreateImageBuffer(RemoteImageBufferProxy& imageBuffer)
+{
+    auto useLosslessCompression = WebCore::UseLosslessCompression::No;
+    // Client-allocated backing store survived the GPU process, so hand the same
+    // surface back rather than allocating a replacement.
+    if (auto backingStore = imageBuffer.createBackingStoreHandleForGPUProcess())
+        send(Messages::RemoteRenderingBackend::CreateMappableImageBuffer(imageBuffer.logicalSize(), imageBuffer.renderingMode(), imageBuffer.renderingPurpose(), imageBuffer.resolutionScale(), imageBuffer.colorSpace(), { imageBuffer.pixelFormat(), useLosslessCompression }, WTF::move(*backingStore), imageBuffer.renderingResourceIdentifier(), imageBuffer.contextIdentifier()));
+    else
+        send(Messages::RemoteRenderingBackend::CreateImageBuffer(imageBuffer.logicalSize(), imageBuffer.renderingMode(), imageBuffer.renderingPurpose(), imageBuffer.resolutionScale(), imageBuffer.colorSpace(), { imageBuffer.pixelFormat(), useLosslessCompression }, imageBuffer.renderingResourceIdentifier(), imageBuffer.contextIdentifier()));
 }
 
 void RemoteRenderingBackendProxy::didBecomeUnresponsive()
@@ -354,6 +356,8 @@ std::unique_ptr<RemoteSerializedImageBufferProxy> RemoteRenderingBackendProxy::m
     // needed, is asked for after the buffer is re-materialised.
     std::unique_ptr result = makeUnique<RemoteSerializedImageBufferProxy>(imageBuffer.parameters(), imageBuffer.renderingMode(), imageBuffer.memoryCost(), imageBuffer.takeBackendHandleForSerialization(), *this);
     send(Messages::RemoteRenderingBackend::MoveToSerializedBuffer(identifier, result->identifier()));
+    if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection)
+        result->m_gpuProcessConnectionIdentifier = gpuProcessIPCConnection->uniqueID();
     return result;
 }
 
@@ -401,12 +405,27 @@ RefPtr<RemoteImageBufferProxy> RemoteRenderingBackendProxy::moveToImageBuffer(Re
     auto resultIdentifier = result->renderingResourceIdentifier();
     auto addResult = m_imageBuffers.add(resultIdentifier, result);
     ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    if (!isConnectedToGPUProcessHoldingBuffer(serialized)) {
+        // The buffer went away with the GPU process that held it, so recreate it as for any other
+        // buffer that GPU process held.
+        sendCreateImageBuffer(result);
+        return result;
+    }
     send(Messages::RemoteRenderingBackend::MoveToImageBuffer(serialized.identifier(), resultIdentifier, result->contextIdentifier()));
     return result;
 }
 
+bool RemoteRenderingBackendProxy::isConnectedToGPUProcessHoldingBuffer(const RemoteSerializedImageBufferProxy& serialized)
+{
+    ensureGPUProcessConnection();
+    RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection;
+    return gpuProcessIPCConnection && gpuProcessIPCConnection->uniqueID() == serialized.m_gpuProcessConnectionIdentifier;
+}
+
 std::optional<WebCore::ImageBufferTransferIdentifier> RemoteRenderingBackendProxy::moveSerializedBufferToTransferHeap(RemoteSerializedImageBufferProxy& serialized)
 {
+    if (!isConnectedToGPUProcessHoldingBuffer(serialized))
+        return std::nullopt;
     // Waited for, so that the buffer is already in place when the message naming it is sent: a
     // recipient's claim then never has to wait for this process.
     auto sendResult = sendSync(Messages::RemoteRenderingBackend::MoveSerializedBufferToTransferHeap(serialized.identifier()));
