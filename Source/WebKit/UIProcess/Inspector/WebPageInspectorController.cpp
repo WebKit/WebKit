@@ -34,6 +34,7 @@
 #include "ImageOptions.h"
 #include "InspectorBrowserAgent.h"
 #include "InspectorStorageAgent.h"
+#include "InstrumentedFrameRecord.h"
 #include "PageInspectorTarget.h"
 #include "PageInspectorTargetProxy.h"
 #include "ProvisionalFrameProxy.h"
@@ -288,9 +289,9 @@ bool WebPageInspectorController::shouldPauseLoadingForFrame(const ProvisionalFra
     if (!m_frontendRouter->hasFrontends())
         return false;
 
+    // A provisional frame in a frame tree that is not attached to the page yet has no target. See didCreateProvisionalFrame.
     CheckedPtr target = m_targets.get(getTargetID(provisionalFrame));
-    ASSERT(target);
-    return target->isPaused();
+    return target && target->isPaused();
 }
 
 void WebPageInspectorController::setContinueLoadingCallbackForFrame(const ProvisionalFrameProxy& provisionalFrame, WTF::Function<void()>&& callback)
@@ -348,13 +349,27 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
         targetAgent->didCommitProvisionalTarget(oldMainFrameTargetID, mainFrameTargetID);
     }
 
+    // A page restored from the back/forward cache commits with its subframes, which can already have provisional frames.
+    Vector<Ref<WebFrameProxy>> committedFrames;
+    HashSet<WebCore::FrameIdentifier> committedFrameIDs;
+    HashSet<String> committedFrameTargetIDs;
+    if (shouldManageFrameTargets) {
+        for (RefPtr frame = protect(m_inspectedPage)->mainFrame(); frame; frame = frame->traverseNext().frame) {
+            committedFrameIDs.add(frame->frameID());
+            committedFrameTargetIDs.add(getTargetID(*frame));
+            if (RefPtr provisionalFrame = frame->provisionalFrame())
+                committedFrameTargetIDs.add(getTargetID(*provisionalFrame));
+            committedFrames.append(*frame);
+        }
+    }
+
     // Update target list to only include targets belonging to the committed page.
     const Vector targetIDsToRemove = [&] {
         Vector<String> targetIDsToRemove;
         for (auto& [targetID, target] : m_targets) {
             if (targetID == newPageTargetID)
                 continue;
-            if (shouldManageFrameTargets && targetID == mainFrameTargetID)
+            if (committedFrameTargetIDs.contains(targetID))
                 continue;
             targetIDsToRemove.append(targetID);
         }
@@ -384,24 +399,35 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
     for (auto& targetID : targetIDsToRemove)
         m_targets.remove(targetID);
 
-    // Migrate per-process inspector instrumentation: the old process no
-    // longer hosts the page, so unregister there to keep our message-receiver
-    // count balanced, and register on the new process. Unlike a provisional
-    // frame, a provisional page does not register its process when it is created.
-    // FIXME <https://webkit.org/b/328737>: Register it then, so the main document's Network and Page messages are not dropped before commit.
-    Ref newProcess = protect(m_inspectedPage)->mainFrame()->process();
+    if (!shouldManageFrameTargets)
+        return;
 
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        if (oldProcess)
-            m_pageAgent->disableInstrumentationForProcess(*oldProcess, oldWebPageID, shouldNotifyWebProcess);
-        m_pageAgent->enableInstrumentationForProcess(newProcess, newWebPageID);
-    }
+    // Release the registrations of frames that left the tree, including those suspended with the previous document.
+    // The old main frame's registration is for the old process, even when the committed page reuses the frame.
+    // Only the old process's WebPage can be closed; frames of the previous page in other processes are still told.
+    std::optional<InstrumentedFrameRecord::Key> closedPage;
+    if (shouldNotifyWebProcess == ShouldNotifyWebProcess::No)
+        closedPage = InstrumentedFrameRecord::Key { oldProcessID, oldWebPageID };
+    auto unregisterFramesNotInCommittedTree = [&](auto& agent) {
+        if (oldMainFrameID)
+            agent.unregisterFrame(*oldMainFrameID, IsProvisionalFrame::No, closedPage);
+        for (auto frameID : agent.registeredFrameIDs()) {
+            if (committedFrameIDs.contains(frameID))
+                continue;
+            agent.unregisterFrame(frameID, IsProvisionalFrame::No, closedPage);
+            agent.unregisterFrame(frameID, IsProvisionalFrame::Yes, closedPage);
+        }
+    };
+    if (m_pageAgent)
+        unregisterFramesNotInCommittedTree(*m_pageAgent);
+    if (m_networkAgent)
+        unregisterFramesNotInCommittedTree(*m_networkAgent);
 
-    if (m_networkAgent && m_networkAgent->isEnabled()) {
-        if (oldProcess)
-            m_networkAgent->disableInstrumentationForProcess(*oldProcess, oldWebPageID, shouldNotifyWebProcess);
-        m_networkAgent->enableInstrumentationForProcess(newProcess, newWebPageID);
-    }
+    // Unlike a provisional frame, a provisional page does not register its process when it is created. Subframes of a
+    // restored page, including those created before this commit, get their targets and registrations here too.
+    // FIXME <https://webkit.org/b/328737>: Register the main frame when the provisional page is created, so the main document's Network and Page messages are not dropped before commit.
+    for (auto& frame : committedFrames)
+        attachFrame(frame);
 }
 
 void WebPageInspectorController::frameDidPauseForDebugger(WebProcessProxy& process, WebCore::FrameIdentifier frameID)
@@ -494,20 +520,11 @@ void WebPageInspectorController::didCreateFrame(WebFrameProxy& frame)
     if (!shouldManageFrameTargets())
         return;
 
-    constexpr bool isProvisional = false;
-    Ref process = frame.process();
-    addTarget(makeUnique<FrameInspectorTargetProxy>(frame.frameID(), process, isProvisional));
+    // A frame created in a frame tree that is being restored from the back/forward cache is attached with that tree.
+    if (!isInAttachedFrameTree(frame))
+        return;
 
-    if (m_networkAgent && m_networkAgent->isEnabled()) {
-        if (auto pageID = frame.webPageIDInCurrentProcess())
-            m_networkAgent->enableInstrumentationForProcess(process, *pageID);
-    }
-
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        if (auto pageID = frame.webPageIDInCurrentProcess())
-            m_pageAgent->enableInstrumentationForProcess(process, *pageID);
-        m_pageAgent->frameCreated(frame);
-    }
+    attachFrame(frame);
 }
 
 void WebPageInspectorController::willDestroyFrame(const WebFrameProxy& frame)
@@ -518,22 +535,12 @@ void WebPageInspectorController::willDestroyFrame(const WebFrameProxy& frame)
     if (!shouldManageFrameTargets())
         return;
 
-    Ref process = frame.process();
-
-    if (m_networkAgent && m_networkAgent->isEnabled()) {
-        if (auto pageID = frame.webPageIDInCurrentProcess())
-            m_networkAgent->disableInstrumentationForProcess(process, *pageID);
-    }
-
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        if (auto pageID = frame.webPageIDInCurrentProcess())
-            m_pageAgent->disableInstrumentationForProcess(process, *pageID);
-
-        // A WebFrameProxy is destroyed only when the frame is genuinely removed (never on a
-        // process swap, where it persists), so this is the authoritative point to report the
-        // frame's removal to the frontend. See webkit.org/b/308896.
+    // A WebFrameProxy persists across process swaps, so its destruction is when its removal is reported. A frame that
+    // went into the back/forward cache has already left the attached tree and is not reported.
+    if (m_networkAgent)
+        m_networkAgent->unregisterFrame(frame.frameID(), IsProvisionalFrame::No);
+    if (m_pageAgent)
         m_pageAgent->frameDestroyed(frame.frameID());
-    }
 
     removeTarget(getTargetID(frame));
 }
@@ -543,6 +550,11 @@ void WebPageInspectorController::didCreateProvisionalFrame(ProvisionalFrameProxy
     if (!shouldManageFrameTargets())
         return;
 
+    // A frame in a tree that is being restored from the back/forward cache can start loading in another process before
+    // the tree is attached. Its page ID in that process is not known until then, so it is attached with the tree.
+    if (!isInAttachedFrameTree(protect(provisionalFrame.frame())))
+        return;
+
     constexpr bool isProvisional = true;
     addTarget(makeUnique<FrameInspectorTargetProxy>(protect(provisionalFrame.frame())->frameID(), protect(provisionalFrame.process()), isProvisional));
 
@@ -550,13 +562,11 @@ void WebPageInspectorController::didCreateProvisionalFrame(ProvisionalFrameProxy
     // *before* it commits, so the UIProcess agents have a message receiver ready when the child loads
     // its document and fires its initial frameNavigated. didCommitProvisionalFrame is too late: both
     // happen in the child's own process before then. See webkit.org/b/308896 and webkit.org/b/328708.
-    Ref process = provisionalFrame.process();
-    auto pageID = protect(m_inspectedPage)->webPageIDInProcess(process);
-    if (m_networkAgent && m_networkAgent->isEnabled())
-        m_networkAgent->enableInstrumentationForProcess(process, pageID);
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        m_pageAgent->enableInstrumentationForProcess(process, pageID);
-        m_pageAgent->provisionalFrameCreated(protect(provisionalFrame.frame()), process->coreProcessIdentifier());
+    if (m_networkAgent)
+        m_networkAgent->registerProvisionalFrame(provisionalFrame);
+    if (m_pageAgent) {
+        m_pageAgent->registerProvisionalFrame(provisionalFrame);
+        m_pageAgent->provisionalFrameCreated(protect(provisionalFrame.frame()), protect(provisionalFrame.process())->coreProcessIdentifier());
     }
 }
 
@@ -574,23 +584,21 @@ void WebPageInspectorController::willDestroyProvisionalFrame(const ProvisionalFr
     }
     removeTarget(targetId);
 
-    // Balance the enableInstrumentationForProcess() done in didCreateProvisionalFrame for a
-    // provisional frame that is being discarded WITHOUT committing. (On commit, this destructor
-    // early-returns because takeFrameProcess() already nulled m_frameProcess, and the registration
-    // is instead carried forward by didCommitProvisionalFrame.) See webkit.org/b/308896.
-    Ref process = provisionalFrame.process();
-    auto pageID = protect(m_inspectedPage)->webPageIDInProcess(process);
-    if (m_networkAgent && m_networkAgent->isEnabled())
-        m_networkAgent->disableInstrumentationForProcess(process, pageID);
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        m_pageAgent->disableInstrumentationForProcess(process, pageID);
-        m_pageAgent->provisionalFrameDiscarded(protect(provisionalFrame.frame())->frameID(), process->coreProcessIdentifier());
-    }
+    // Only a discarded provisional frame gets here. On commit, didCommitProvisionalFrame carries its registration over.
+    auto frameID = protect(provisionalFrame.frame())->frameID();
+    if (m_networkAgent)
+        m_networkAgent->unregisterFrame(frameID, IsProvisionalFrame::Yes);
+    if (m_pageAgent)
+        m_pageAgent->provisionalFrameDiscarded(frameID, protect(provisionalFrame.process())->coreProcessIdentifier());
 }
 
-void WebPageInspectorController::didCommitProvisionalFrame(WebFrameProxy& frame, WebCore::ProcessIdentifier oldProcessID, std::optional<WebCore::PageIdentifier> oldPageID, WebCore::ProcessIdentifier newProcessID)
+void WebPageInspectorController::didCommitProvisionalFrame(WebFrameProxy& frame, WebCore::ProcessIdentifier oldProcessID, WebCore::ProcessIdentifier newProcessID)
 {
     if (!shouldManageFrameTargets())
+        return;
+
+    // A frame outside the attached tree has no target or registration.
+    if (!isInAttachedFrameTree(frame))
         return;
 
     WebCore::FrameIdentifier frameID = frame.frameID();
@@ -599,9 +607,7 @@ void WebPageInspectorController::didCommitProvisionalFrame(WebFrameProxy& frame,
 
     CheckedPtr targetAgent = m_targetAgent;
 
-    // Under site isolation the frame's target may already be gone (for example a cross-site main-frame
-    // commit wiped this page's frame targets before this late subframe commit arrived). Skip the target
-    // notifications in that case, but still run the instrumentation migration below.
+    // The target may be gone, for example when the frame's previous process terminated.
     if (CheckedPtr newTarget = m_targets.get(newTargetID)) {
         newTarget->didCommitProvisionalTarget();
         targetAgent->didCommitProvisionalTarget(oldTargetID, newTargetID);
@@ -613,22 +619,122 @@ void WebPageInspectorController::didCommitProvisionalFrame(WebFrameProxy& frame,
             targetAgent->targetDestroyed(protect(*oldTarget));
     }
 
-    // The new process was registered in didCreateProvisionalFrame, and that registration now belongs to the
-    // committed frame. Re-registering here would double-count it, so only release the old process; the frame
-    // no longer lives there. See webkit.org/b/308896 and webkit.org/b/328708.
-    RefPtr oldProcess = WebProcessProxy::processForIdentifier(oldProcessID);
+    // The registration made in didCreateProvisionalFrame now belongs to the committed frame.
+    if (m_networkAgent)
+        m_networkAgent->didCommitProvisionalFrame(frameID);
 
-    if (m_networkAgent && m_networkAgent->isEnabled()) {
-        if (oldProcess && oldPageID)
-            m_networkAgent->disableInstrumentationForProcess(*oldProcess, *oldPageID);
-    }
-
-    if (m_pageAgent && m_pageAgent->isEnabled()) {
-        if (oldProcess && oldPageID)
-            m_pageAgent->disableInstrumentationForProcess(*oldProcess, *oldPageID);
+    if (m_pageAgent) {
+        m_pageAgent->didCommitProvisionalFrame(frameID);
         if (oldProcessID != newProcessID)
             m_pageAgent->frameSwappedOutOfProcess(frameID, oldProcessID);
     }
+}
+
+// Detached frames keep their cached document info in the Page agent: WebContent does not send frameNavigated for
+// subframes restored from the back/forward cache.
+void WebPageInspectorController::framesWillDetachForBackForwardCache(const Vector<Ref<WebFrameProxy>>& subtrees)
+{
+    if (!shouldManageFrameTargets())
+        return;
+
+    for (auto& frame : framesInSubtrees(subtrees))
+        detachFrame(frame);
+}
+
+void WebPageInspectorController::framesDidAttachFromBackForwardCache(const Vector<Ref<WebFrameProxy>>& subtrees)
+{
+    if (!shouldManageFrameTargets())
+        return;
+
+    for (auto& frame : framesInSubtrees(subtrees)) {
+        if (isInAttachedFrameTree(frame))
+            attachFrame(frame);
+    }
+}
+
+Vector<Ref<WebFrameProxy>> WebPageInspectorController::framesInSubtrees(const Vector<Ref<WebFrameProxy>>& subtrees)
+{
+    Vector<Ref<WebFrameProxy>> frames;
+    auto appendSubtree = [&](auto& appendSubtree, WebFrameProxy& frame) -> void {
+        frames.append(frame);
+        for (auto& child : frame.childFrames())
+            appendSubtree(appendSubtree, child);
+    };
+    for (auto& frame : subtrees)
+        appendSubtree(appendSubtree, frame);
+    return frames;
+}
+
+// Parent links are intact when a frame is created or attached. Do not use this while a frame is being destroyed:
+// disconnect(), removeChildFrames() and webProcessWillShutDown() clear the links first.
+bool WebPageInspectorController::isInAttachedFrameTree(const WebFrameProxy& frame) const
+{
+    RefPtr root = &frame;
+    while (RefPtr parent = root->parentFrame())
+        root = WTF::move(parent);
+    return root == protect(m_inspectedPage)->mainFrame();
+}
+
+// Gives a frame that joins the attached tree, and its provisional frame, what a new frame gets. Skips what it already has.
+void WebPageInspectorController::attachFrame(WebFrameProxy& frame)
+{
+    // The target of a frame whose subframe process has terminated could never answer.
+    bool needsTarget = frame.webPageIDInCurrentProcess() && !m_targets.contains(getTargetID(frame));
+    RefPtr provisionalFrame = frame.provisionalFrame();
+    bool needsProvisionalTarget = provisionalFrame && !m_targets.contains(getTargetID(*provisionalFrame));
+
+    if (needsTarget) {
+        constexpr bool isProvisional = false;
+        addTarget(makeUnique<FrameInspectorTargetProxy>(frame.frameID(), protect(frame.process()), isProvisional));
+    }
+    if (needsProvisionalTarget) {
+        constexpr bool isProvisional = true;
+        addTarget(makeUnique<FrameInspectorTargetProxy>(frame.frameID(), protect(provisionalFrame->process()), isProvisional));
+    }
+
+    if (m_networkAgent)
+        m_networkAgent->registerFrame(frame);
+
+    if (m_pageAgent) {
+        m_pageAgent->registerFrame(frame);
+        if (needsTarget)
+            m_pageAgent->frameCreated(frame);
+        if (needsProvisionalTarget)
+            m_pageAgent->provisionalFrameCreated(frame, protect(provisionalFrame->process())->coreProcessIdentifier());
+    }
+}
+
+// Unlike destroying a frame, detaching does not report its removal: the frame can be attached again.
+void WebPageInspectorController::detachFrame(WebFrameProxy& frame)
+{
+    auto removeFrameTarget = [&](const String& targetID) {
+        {
+            CheckedPtr target = m_targets.get(targetID);
+            if (!target)
+                return;
+
+            // Disconnecting resumes a paused target, whose resume callback must be called.
+            if (m_frontendRouter->hasFrontends())
+                target->disconnect();
+            else if (target->isPaused())
+                target->resume();
+        }
+        removeTarget(targetID);
+    };
+
+    removeFrameTarget(getTargetID(frame));
+    if (RefPtr provisionalFrame = frame.provisionalFrame())
+        removeFrameTarget(getTargetID(*provisionalFrame));
+
+    auto frameID = frame.frameID();
+    auto unregisterFrame = [&](auto& agent) {
+        agent.unregisterFrame(frameID, IsProvisionalFrame::No);
+        agent.unregisterFrame(frameID, IsProvisionalFrame::Yes);
+    };
+    if (m_pageAgent)
+        unregisterFrame(*m_pageAgent);
+    if (m_networkAgent)
+        unregisterFrame(*m_networkAgent);
 }
 
 InspectorBrowserAgent* WebPageInspectorController::enabledBrowserAgent() const
