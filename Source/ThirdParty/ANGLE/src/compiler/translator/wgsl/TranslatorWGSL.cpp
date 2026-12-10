@@ -8,6 +8,7 @@
 #include "common/unsafe_buffers.h"
 
 #include <iostream>
+#include <limits>
 #include <string_view>
 #include <variant>
 
@@ -494,7 +495,17 @@ void OutputWGSLTraverser::emitSingleConstant(const TConstantUnion *const constUn
 
         case TBasicType::EbtInt:
         {
-            mSink << constUnion->getIConst() << "i";
+            const int value = constUnion->getIConst();
+            if (value == std::numeric_limits<int>::min())
+            {
+                // WGSL literals have no sign, and 2147483648i is out of the range of i32, so the
+                // minimum is an AbstractInt converted into i32.
+                mSink << "i32(" << value << ")";
+            }
+            else
+            {
+                mSink << value << "i";
+            }
         }
         break;
 

@@ -30269,6 +30269,17 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
 
+// Test the int constant -2147483648, the minimum of highp ints, which is the result of constant
+// expressions as it has no literal.
+TEST_P(GLSLBuiltInTest_ES3, MinimumIntConstant)
+{
+    testESSL3Statements(R"(
+    int m = int(0x80000000u);
+    ivec2 v = ivec2(-2147483647 - 1, 1);
+    ok = ok && m < -2147483647 * ione && m + 1 == -2147483647 * ione && v.x == m * ione;
+    ok = ok && uint(m) * uone == 0x80000000u && (m ^ ione) == -2147483647;)");
+}
+
 // Test expression statements that are not assignments or calls of the functions of the shader:
 // operators, constructors, calls of built-in functions, comparisons, variables, swizzles, indexing
 // and ternaries.

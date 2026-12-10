@@ -3439,3 +3439,30 @@ TEST_F(WGSLOutputTest, ExpressionStatements)
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that the int constant -2147483648 is an AbstractInt converted into i32, as the literal
+// 2147483648i is out of the range of i32.
+TEST_F(WGSLOutputTest, MinimumIntConstant)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+        precision highp int;
+
+        uniform int i;
+
+        out vec4 color;
+
+        void main()
+        {
+            int m = i + int(0x80000000u);
+            ivec2 v = ivec2(-2147483647 - 1, i);
+            color = vec4(m, v, 1.0);
+        })";
+    compile(shaderString);
+    EXPECT_TRUE(
+        foundInCode("var _um : i32 = (((ANGLE_defaultUniformBlock)._ui) + (i32(-2147483648)));"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("vec2<i32>(i32(-2147483648), (ANGLE_defaultUniformBlock)._ui)"))
+        << outputCode(SH_WGSL_OUTPUT);
+}
+
