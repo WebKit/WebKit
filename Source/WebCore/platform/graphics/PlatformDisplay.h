@@ -33,6 +33,7 @@
 
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)
 #include "GRefPtrGStreamer.h"
+#include <wtf/Lock.h>
 
 typedef struct _GstGLContext GstGLContext;
 typedef struct _GstGLDisplay GstGLDisplay;
@@ -145,13 +146,18 @@ private:
 
     void terminateEGLDisplay();
 
+#if ENABLE(VIDEO) && USE(GSTREAMER_GL)
+    GstGLDisplay* gstGLDisplayLocked() const WTF_REQUIRES_LOCK(m_gstGLStateLock);
+#endif
+
 #if ENABLE(WEBGL) && !PLATFORM(WIN)
     mutable EGLDisplay m_angleEGLDisplay { nullptr };
 #endif
 
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)
-    mutable GRefPtr<GstGLDisplay> m_gstGLDisplay;
-    mutable GRefPtr<GstGLContext> m_gstGLContext;
+    mutable Lock m_gstGLStateLock;
+    mutable GRefPtr<GstGLDisplay> m_gstGLDisplay WTF_GUARDED_BY_LOCK(m_gstGLStateLock);
+    mutable GRefPtr<GstGLContext> m_gstGLContext WTF_GUARDED_BY_LOCK(m_gstGLStateLock);
 #endif
 
 #if USE(SKIA)
