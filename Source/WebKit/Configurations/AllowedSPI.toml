@@ -1516,3 +1516,16 @@ symbols = [
 [[equivalent-api]]
 request = "rdar://194669220"
 symbols = ["_AXSFullKeyboardAccessEnabled"]
+
+# Used to receive temporary, device-wide overrides to security-related Web
+# Preferences (such as ForceEnhancedSecurity) from the system's Security
+# Overrides store. This is an Apple-specific management feature with no
+# web-visible effect beyond the preferences it sets; other browsers can manage
+# their own settings.
+[[not-web-essential]]
+request = "rdar://194770594"
+classes = ["SecurityOverridesManager"]
+selectors = [
+    { name = "overridesForCategory:completion:", class = "SecurityOverridesManager" },
+]
+requires = ["HAVE_SECURITY_OVERRIDES"]
