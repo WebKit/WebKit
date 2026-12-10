@@ -72,7 +72,9 @@ class TestRunner(object):
         self._port = Host().port_factory.get(port, port_options(options))
         self._driver = self._create_driver()
         self._weston = None
+        self._weston_env = None
         self._monado = None
+        self._monado_env = None
 
         self._build_type = self._port.get_option('configuration')
         common.set_build_types((self._build_type,))
@@ -231,9 +233,11 @@ class TestRunner(object):
         return hasattr(self._options, 'wpe_legacy_api') and self._options.wpe_legacy_api
 
     def _glib_test_env(self, test_program):
+        # The Monado and Weston environments are only set up once the tests to run are known, but
+        # --changed-since lists subtests before that. Listing does not need them.
         if self.is_webxr_test(test_program):
-            return self._monado_env | self._test_env
-        env = self._weston_env if self.is_wpe_platform_wayland_test(test_program) else self._test_env
+            return self._monado_env | self._test_env if self._monado_env else self._test_env
+        env = self._weston_env if self.is_wpe_platform_wayland_test(test_program) and self._weston_env else self._test_env
         if self.is_wpe_platform_test(test_program):
             # WPE Platform tests can run without swrast since nothing is rendered.
             env = dict(env)

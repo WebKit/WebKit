@@ -74,6 +74,24 @@ class ChangedTestsStubTestRunner(StubTestRunner):
         return self._available_glib_test_cases
 
 
+class ListingStubTestRunner(StubTestRunner):
+    def __init__(self, base_directory):
+        super().__init__(base_directory)
+        self._options = optparse.Values({})
+        self._test_env = dict(os.environ)
+        self._weston_env = None
+        self._monado_env = None
+
+    def is_glib_test(self, test_program):
+        return True
+
+    def is_wpe_platform_test(self, test_program):
+        return os.path.basename(os.path.dirname(test_program)) == "WPEPlatform"
+
+    def is_wpe_platform_wayland_test(self, test_program):
+        return self.is_wpe_platform_test(test_program) and "Wayland" in os.path.basename(test_program)
+
+
 class StubExpectations(object):
     def __init__(self, expectations):
         self._expectations = expectations
@@ -303,6 +321,18 @@ class GLibAPITestRunnerTest(unittest.TestCase):
         self._write_sources({path: json.dumps({})})
 
         self.assertEqual(["TestDownloads:/webkit/Downloads/built"], self._changed_tests(glib_test_cases=["/webkit/Downloads/built"]))
+
+    def test_subtests_of_programs_needing_monado_or_weston_are_listed_before_they_are_set_up(self):
+        wpe_platform_directory = os.path.join(self._base_directory, "WPEPlatform")
+        os.mkdir(wpe_platform_directory)
+        runner = ListingStubTestRunner(self._base_directory)
+        for directory, name, subtest in [(self._gtk_directory, "TestWebKitWebXR", "/webkit/WebKitWebXR/leave-immersive-mode"),
+                                         (wpe_platform_directory, "TestWPEPlatformWayland", "/wpe-platform/DisplayWayland/connect")]:
+            test_program = os.path.join(directory, name)
+            with open(test_program, "w") as fd:
+                fd.write(f"#!/bin/sh\necho {subtest}\n")
+            os.chmod(test_program, 0o755)
+            self.assertTrue(runner._is_available_test(f"{name}:{subtest}", {}))
 
     def test_an_expectation_change_is_reported_over_a_source_change(self):
         expectations = "Tools/TestWebKitAPI/glib/TestExpectations.json"
