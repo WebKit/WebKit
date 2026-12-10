@@ -128,7 +128,7 @@ PASS <canvas><div id='target'> contents ok for element not being rendered ("<can
 PASS <img> alt text ignored ("<img alt='abc'>")
 PASS <img> contents ignored ("<img src='about:blank' class='poke'>")
 PASS <svg> text contents preserved ("<div><svg><text>abc</text></svg></div>")
-FAIL <svg><defs> text contents ignored ("<div><svg><defs><text>abc</text></defs></svg></div>") assert_equals: innerText expected "" but got "abc"
+PASS <svg><defs> text contents ignored ("<div><svg><defs><text>abc</text></defs></svg></div>")
 PASS <svg> non-rendered text ignored ("<div><svg><stop>abc</stop></svg></div>")
 PASS <foreignObject> contents preserved ("<svg><foreignObject><span id='target'>abc</span></foreignObject></svg>")
 PASS <select size='1'> contents of options preserved ("<select size='1'><option>abc</option><option>def")
