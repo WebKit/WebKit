@@ -1,13 +1,9 @@
 {
     "TestAuthentication": {
         "subtests": {
-            "/webkit/Authentication/authentication-request": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS"]}}
-            },
             "/webkit/Authentication/authentication-success": {
                 "expected": {
-                    "gtk@Release": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/233509"},
-                    "wpe": {"status": ["PASS", "TIMEOUT", "FAIL"], "bug": "webkit.org/b/281822"}
+                    "gtk@Release": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/233509"}
                 }
             }
         }
@@ -22,11 +18,6 @@
             "/webkit/BackForwardList/navigation": {
                 "expected": {
                     "all": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/224175"}
-                }
-            },
-            "/webkit/WebKitWebView/session-state": {
-                "expected": {
-                    "wpe": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/264508"}
                 }
             }
         }
@@ -151,13 +142,6 @@
             }
         }
     },
-    "TestWebKitFindController": {
-        "subtests": {
-            "/webkit/WebKitFindController/getters": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS"]}}
-            }
-        }
-    },
     "TestWebKitWebContext": {
         "subtests": {
             "/webkit/WebKitWebContext/uri-scheme": {
@@ -179,21 +163,8 @@
             "/webkit/WebKitWebView/fullscreen": {
                 "expected": {"gtk": {"status": ["SKIP"], "bug": "webkit.org/b/248203"}}
             },
-            "/webkit/WebKitWebView/cut-copy-paste/editable": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/263417"}}
-            },
             "/webkit/WebKitWebView/fullscreen-web-process-terminated": {
                 "expected": {"gtk": {"status": ["SKIP"], "bug": "webkit.org/b/248203"}}
-            }
-        }
-    },
-    "TestWebViewEditor": {
-        "subtests": {
-            "/webkit/WebKitWebView/cut-copy-paste/editable": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS", "TIMEOUT"], "bug": "webkit.org/b/263417"}}
-            },
-            "/webkit/WebKitWebView/cut-copy-paste/non-editable": {
-                "expected": {"gtk": {"status": ["FAIL", "TIMEOUT"], "bug": "webkit.org/b/285908"}}
             }
         }
     },
@@ -202,9 +173,6 @@
     },
     "TestInspectorServer": {
         "subtests": {
-           "/webkit/WebKitWebInspectorServer/test-page-list": {
-              "expected": {"gtk": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/216646"}}
-           },
            "/webkit/WebKitWebInspectorServer/http-rejects-untrusted-requests": {
               "expected": {"all": {"status": ["FAIL", "PASS"]}}
            }
@@ -230,26 +198,8 @@
     },
     "TestWebKit": {
         "subtests": {
-            "WebKit.NewFirstVisuallyNonEmptyLayoutForImages": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/85066"}}
-            },
-            "WebKit.SpacebarScrolling": {
-                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/84961"}}
-            },
-            "WebKit.WKConnection": {
-                "expected": {"gtk": {"status": ["FAIL", "TIMEOUT"], "bug": "webkit.org/b/84959"}}
-            },
-            "WebKit.DidAssociateFormControls": {
-                "expected": {"gtk": {"status": ["TIMEOUT"], "bug": "webkit.org/b/120302"}}
-            },
             "WebKit.TerminateTwice": {
                 "expected": {"gtk": {"status": ["SKIP"], "bug": "webkit.org/b/121970"}}
-            },
-            "WebKit.FocusedFrameAfterCrash": {
-                "expected": {"gtk": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/205336"}}
-            },
-            "WebKit.DOMWindowExtensionCrashOnReload": {
-                "expected": {"gtk": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/254002"}}
             },
             "WebKit.LoadPageAfterCrash": {
                 "expected": {"wpe": {"slow": true}}
@@ -286,7 +236,7 @@
                 "expected": {"all": {"slow": true, "bug": "webkit.org/b/260029" }}
             },
             "WTF_Lock.ContendedLongSection": {
-                "expected": {"all": {"slow": true, "status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/260029" }}
+                "expected": {"all": {"slow": true, "bug": "webkit.org/b/260029" }}
             },
             "WTF_Lock.ManyContendedShortSections": {
                 "expected": {"all": {"slow": true, "bug": "webkit.org/b/260029" }}
@@ -372,17 +322,11 @@
             "/webkit/WebKitPolicyClient/autoplay-policy": {
                 "expected": {"gtk": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/222091"},
                              "wpe": {"status": ["PASS", "FAIL", "TIMEOUT"], "bug": "webkit.org/b/281986"}}
-            },
-            "/webkit/WebKitPolicyClient/new-window-policy": {
-                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/281812"}}
             }
         }
     },
     "TestDownloads": {
         "subtests": {
-            "/webkit/Downloads/remote-file-error": {
-                "expected": {"gtk": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/254002"}}
-            },
             "/webkit/Downloads/mime-type": {
                 "expected": {"all": {"status": ["TIMEOUT", "FAIL", "PASS"], "bug": "webkit.org/b/301572"}}
             }
@@ -396,26 +340,13 @@
             }
         }
     },
-    "TestWebKitWebXR": {
-        "subtests": {
-            "/webkit/WebKitWebXR/leave-immersive-mode": {
-                "expected": {"all": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/308258"}}
-            }
-        }
-    },
     "TestWebProcessExtensions": {
         "subtests": {
-            "/webkit/WebKitWebProcessExtension/dom-document-title": {
-                "expected": {"gtk": {"status": ["FAIL", "PASS"]}}
-            },
             "/webkit/WebKitWebProcessExtension/page-id": {
                 "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/264505"}}
             },
             "/webkit/WebKitWebProcessExtension/user-messages": {
                 "expected": {"all": {"slow": true, "bug": "webkit.org/b/284812"}}
-            },
-            "/webkit/WebKitWebView/web-process-crashed": {
-                "expected": {"all": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/297780"}}
             }
         }
     },
@@ -423,9 +354,6 @@
         "subtests": {
             "/webkit/WebKitWebView/web-socket-client-side-certificate": {
                 "expected": {"all": {"status": ["CRASH", "TIMEOUT", "FAIL"], "bug": "webkit.org/b/307757"}}
-            },
-            "/webkit/WebKitWebView/web-socket-tls-errors": {
-                "expected": {"all": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/316365"}}
             }
         }
     },
@@ -446,20 +374,6 @@
         "subtests": {
             "/webkit/WebKitWebView/file-chooser-request": {
                 "expected": {"gtk": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/279352"}}
-            }
-        }
-    },
-    "TestWebsiteData": {
-        "subtests": {
-            "/webkit/WebKitWebsiteData/configuration": {
-                "expected": {"all" : { "status": ["PASS", "FAIL", "TIMEOUT"], "bug": "webkit.org/b/301570"}}
-            }
-        }
-    },
-    "TestInputMethodContext": {
-        "subtests": {
-            "/webkit/WebKitInputMethodContext/simple": {
-                "expected": {"gtk": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/318892"}}
             }
         }
     },
