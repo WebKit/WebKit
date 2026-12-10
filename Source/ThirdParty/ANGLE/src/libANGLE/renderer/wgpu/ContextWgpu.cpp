@@ -310,6 +310,8 @@ void ContextWgpu::updatePipelineMultisampleCoverage()
     if (mRenderPipelineDesc.setMultisampleCoverage(alphaToCoverageEnabled, coverageMask))
     {
         invalidateCurrentRenderPipeline();
+        // Driver uniforms include the coverage mask, for gl_SampleMaskIn.
+        invalidateDriverUniforms();
     }
 }
 
@@ -1966,10 +1968,21 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
     const uint32_t alphaToCoverage = mState.isSampleAlphaToCoverageEnabled();
     ASSERT((alphaToCoverage & ~sh::vk::kDriverUniformsMiscAlphaToCoverageMask) == 0);
 
+    // gl_NumSamples, which is 1 for single-sampled framebuffers.
+    const uint32_t sampleCount = mRenderPipelineDesc.getSampleCount();
+    ASSERT(sampleCount >= 1 && (sampleCount & ~sh::vk::kDriverUniformsMiscSampleCountMask) == 0);
+
+    // The samples that GL_SAMPLE_COVERAGE leaves covered, which gl_SampleMaskIn excludes. They are
+    // all of the samples for single-sampled framebuffers.
+    const uint32_t sampleCoverageMask =
+        mRenderPipelineDesc.getCoverageMask() & sh::vk::kDriverUniformsMiscSampleCoverageMaskMask;
+
     newDriverUniforms.misc =
+        (sampleCount << sh::vk::kDriverUniformsMiscSampleCountOffset) |
         (enabledClipDistances << sh::vk::kDriverUniformsMiscEnabledClipPlanesOffset) |
         (transformDepth << sh::vk::kDriverUniformsMiscTransformDepthOffset) |
-        (alphaToCoverage << sh::vk::kDriverUniformsMiscAlphaToCoverageOffset);
+        (alphaToCoverage << sh::vk::kDriverUniformsMiscAlphaToCoverageOffset) |
+        (sampleCoverageMask << sh::vk::kDriverUniformsMiscSampleCoverageMaskOffset);
 
     // If no change to driver uniforms, return early.
     if (ANGLE_UNSAFE_TODO(memcmp(&newDriverUniforms, &mDriverUniforms, sizeof(DriverUniforms))) ==

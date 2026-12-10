@@ -3578,3 +3578,481 @@ fn ANGLE_bitfieldInsert_1(x : vec2<u32>, y : vec2<u32>, z : i32, w : i32) -> vec
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+class WGSLSampleVariablesOutputTest : public WGSLOutputTest
+{
+  public:
+    WGSLSampleVariablesOutputTest()
+    {
+        getResources()->OES_sample_variables = 1;
+        getResources()->MaxSamples           = 4;
+    }
+};
+
+// Tests that gl_SampleID is the sample_index input, which makes the shader run per sample.
+TEST_F(WGSLSampleVariablesOutputTest, SampleID)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+out vec4 color;
+void main()
+{
+    color = vec4(float(gl_SampleID), 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Input_Global {
+  gl_SampleID_ : i32,
+};
+
+var<private> ANGLE_input_global : ANGLE_Input_Global;
+
+struct ANGLE_Input_Annotated {
+  @builtin(sample_index) gl_SampleID_ : u32,
+};
+
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  (ANGLE_output_global._ucolor) = (vec4<f32>(f32(ANGLE_input_global.gl_SampleID_), 0.0f, 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain(ANGLE_input_annotated : ANGLE_Input_Annotated) -> ANGLE_Output_Annotated
+{
+  ANGLE_input_global.gl_SampleID_ = i32(ANGLE_input_annotated.gl_SampleID_);
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that gl_SamplePosition is computed from the sample_index input and flipped like
+// gl_FragCoord.
+TEST_F(WGSLSampleVariablesOutputTest, SamplePosition)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+out vec4 color;
+void main()
+{
+    color = vec4(gl_SamplePosition, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Input_Global {
+  gl_SampleID_ : i32,
+};
+
+var<private> ANGLE_input_global : ANGLE_Input_Global;
+
+struct ANGLE_Input_Annotated {
+  @builtin(sample_index) gl_SampleID_ : u32,
+};
+
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+var<private> ANGLE_samplePosition : vec2<f32>;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  {
+    (ANGLE_samplePosition) = (vec2<f32>(0.5f, 0.5f));
+    if (((((ANGLEUniforms).misc) >> (6u)) & (63u)) > (1u))
+    {
+      (ANGLE_samplePosition) = (vec2<f32>((vec4<f32>(0.375f, 0.875f, 0.125f, 0.625f))[clamp((ANGLE_input_global.gl_SampleID_), 0, 3)], (vec4<f32>(0.125f, 0.375f, 0.625f, 0.875f))[clamp((ANGLE_input_global.gl_SampleID_), 0, 3)]));
+    }
+    (ANGLE_samplePosition) = ((((ANGLE_samplePosition) - (0.5f)) * ((unpack4x8snorm((ANGLEUniforms).flipXY)).xy)) + (0.5f));
+  }
+  (ANGLE_output_global._ucolor) = (vec4<f32>(ANGLE_samplePosition, 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain(ANGLE_input_annotated : ANGLE_Input_Annotated) -> ANGLE_Output_Annotated
+{
+  ANGLE_input_global.gl_SampleID_ = i32(ANGLE_input_annotated.gl_SampleID_);
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that gl_SampleMaskIn is the sample_mask input without the samples that sample coverage
+// excludes.
+TEST_F(WGSLSampleVariablesOutputTest, SampleMaskIn)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+out vec4 color;
+void main()
+{
+    color = vec4(float(gl_SampleMaskIn[0]), 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Input_Global {
+  gl_SampleMaskIn_ : array<i32, 1>,
+};
+
+var<private> ANGLE_input_global : ANGLE_Input_Global;
+
+struct ANGLE_Input_Annotated {
+  @builtin(sample_mask) gl_SampleMaskIn_ : u32,
+};
+
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+var<private> ANGLE_sampleMaskIn : array<i32, 1>;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_sampleMaskIn)[0i]) = (i32((u32((ANGLE_input_global.gl_SampleMaskIn_)[0i])) & ((((ANGLEUniforms).misc) >> (25u)) & (15u))));
+  (ANGLE_output_global._ucolor) = (vec4<f32>(f32((ANGLE_sampleMaskIn)[0i]), 0.0f, 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain(ANGLE_input_annotated : ANGLE_Input_Annotated) -> ANGLE_Output_Annotated
+{
+  ANGLE_input_global.gl_SampleMaskIn_[0] = bitcast<i32>(ANGLE_input_annotated.gl_SampleMaskIn_);
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that gl_SampleMaskIn has only the bit of the current sample when the shader runs per
+// sample.
+TEST_F(WGSLSampleVariablesOutputTest, SampleMaskInPerSample)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+out vec4 color;
+void main()
+{
+    color = vec4(float(gl_SampleMaskIn[0]), float(gl_SampleID), 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Input_Global {
+  gl_SampleMaskIn_ : array<i32, 1>,
+  gl_SampleID_ : i32,
+};
+
+var<private> ANGLE_input_global : ANGLE_Input_Global;
+
+struct ANGLE_Input_Annotated {
+  @builtin(sample_mask) gl_SampleMaskIn_ : u32,
+  @builtin(sample_index) gl_SampleID_ : u32,
+};
+
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+var<private> ANGLE_sampleMaskIn : array<i32, 1>;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_sampleMaskIn)[0i]) = (i32(((u32((ANGLE_input_global.gl_SampleMaskIn_)[0i])) & ((((ANGLEUniforms).misc) >> (25u)) & (15u))) & ((1u) << (u32(ANGLE_input_global.gl_SampleID_)))));
+  (ANGLE_output_global._ucolor) = (vec4<f32>(f32((ANGLE_sampleMaskIn)[0i]), f32(ANGLE_input_global.gl_SampleID_), 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain(ANGLE_input_annotated : ANGLE_Input_Annotated) -> ANGLE_Output_Annotated
+{
+  ANGLE_input_global.gl_SampleMaskIn_[0] = bitcast<i32>(ANGLE_input_annotated.gl_SampleMaskIn_);
+  ANGLE_input_global.gl_SampleID_ = i32(ANGLE_input_annotated.gl_SampleID_);
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that gl_SampleMask is the sample_mask output, with all of the bits set for single-sampled
+// framebuffers.
+TEST_F(WGSLSampleVariablesOutputTest, SampleMask)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+uniform highp int u_mask;
+out vec4 color;
+void main()
+{
+    gl_SampleMask[0] = u_mask;
+    color = vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+  gl_SampleMask_ : array<i32, 1>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+  @builtin(sample_mask) gl_SampleMask_ : u32,
+};
+
+@group(0) @binding(1) var<uniform> ANGLE_defaultUniformBlock : ANGLE_DefaultUniformBlock;
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+struct ANGLE_DefaultUniformBlock
+{
+  @align(16) _uu_mask : i32,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_output_global.gl_SampleMask_)[0i]) = ((ANGLE_defaultUniformBlock)._uu_mask);
+  (ANGLE_output_global._ucolor) = (vec4<f32>(1.0f, 0.0f, 0.0f, 1.0f));
+  if (((((ANGLEUniforms).misc) >> (6u)) & (63u)) == (1u))
+  {
+    ((ANGLE_output_global.gl_SampleMask_)[0i]) = (-1i);
+  }
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  ANGLE_output_annotated.gl_SampleMask_ = bitcast<u32>(ANGLE_output_global.gl_SampleMask_[0]);
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that gl_NumSamples is the sample count of the driver uniforms.
+TEST_F(WGSLSampleVariablesOutputTest, NumSamples)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+out vec4 color;
+void main()
+{
+    color = vec4(float(gl_NumSamples), 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  _ucolor : vec4<f32>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+;
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  (ANGLE_output_global._ucolor) = (vec4<f32>(f32(i32((((ANGLEUniforms).misc) >> (6u)) & (63u))), 0.0f, 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}

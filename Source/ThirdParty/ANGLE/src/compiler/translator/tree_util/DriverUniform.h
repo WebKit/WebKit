@@ -77,6 +77,7 @@ class DriverUniform
     TIntermTyped *getLastPreRasterizationStage() const;
     TIntermTyped *getTransformDepth() const;
     TIntermTyped *getAlphaToCoverage() const;
+    TIntermTyped *getSampleCoverageMask() const;
     TIntermTyped *getLayeredFramebuffer() const;
     TIntermTyped *getTransformXY() const;
 

@@ -2742,8 +2742,6 @@
 42266907 WGPU : MultisampleResolveTest.ResolveD32FS8F4Samples/* = SKIP
 // WebGPU draws points of one pixel, whatever gl_PointSize is.
 42266907 WGPU : MultisampleTest.Point/* = SKIP
-// The WebGPU backend doesn't expose GL_OES_sample_variables.
-42266907 WGPU : MultisampleTestES3.CopyTexImage2DFromMsaaDefaultFbo/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3D/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
@@ -2790,6 +2788,7 @@
 42267100 WGPU : GLSLTest_ES3.MultipleDeclarationWithCommaOperatorInForLoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.NestedFloorWithLargeMultiplierInside/* = SKIP
 42267100 WGPU : GLSLTest_ES3.NonStructMemberAsFunctionArgument/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SampleIDBeforeFragCoord/* = SKIP
 42267100 WGPU : GLSLTest_ES3.StructConstructorComplexExpressionWithArrayConstant/* = SKIP
 // The WGSL translator asserts on gl_PointSize in ESSL 3.00 shaders, which it doesn't translate.
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawArrays/* = SKIP

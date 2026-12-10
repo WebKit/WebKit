@@ -526,6 +526,79 @@ void main()
     EXPECT_PIXEL_COLOR_NEAR(kCopyWidth / 2, kCopyHeight / 2, kResult, 1);
 }
 
+// Test that gl_SamplePosition is in the pixel space of GL in the multisampled default framebuffer,
+// which some backends flip. A quad that covers one half of the pixel covers only the samples in
+// that half, so the fragment shader, which runs per sample, must see only positions in that half.
+TEST_P(MultisampleTestES3, SamplePositionMatchesCoverage)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_sample_variables"));
+
+    // The quad covers the rectangle `rect` of the normalized device coordinates.
+    constexpr char kVS[] = R"(#version 300 es
+in vec2 position;
+uniform vec4 rect;
+void main()
+{
+    gl_Position = vec4(mix(rect.xy, rect.zw, position * 0.5 + 0.5), 0.0, 1.0);
+})";
+
+    // Green if the sample is in the rectangle `bounds` of the pixel, red otherwise.
+    constexpr char kFS[] = R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+uniform vec4 bounds;
+out vec4 color;
+void main()
+{
+    bool inside = all(greaterThanEqual(gl_SamplePosition, bounds.xy)) &&
+                  all(lessThanEqual(gl_SamplePosition, bounds.zw));
+    color = inside ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    const GLint rectLocation   = glGetUniformLocation(program, "rect");
+    const GLint boundsLocation = glGetUniformLocation(program, "bounds");
+
+    // The halves of the pixel, in the pixel space: xy is the lower left corner and zw the upper
+    // right corner.
+    struct Half
+    {
+        const char *name;
+        std::array<GLfloat, 4> bounds;
+    };
+    constexpr std::array<Half, 4> kHalves = {{
+        {"bottom", {0.0f, 0.0f, 1.0f, 0.5f}},
+        {"top", {0.0f, 0.5f, 1.0f, 1.0f}},
+        {"left", {0.0f, 0.0f, 0.5f, 1.0f}},
+        {"right", {0.5f, 0.0f, 1.0f, 1.0f}},
+    }};
+
+    // Draw into the lower left pixel only.
+    glViewport(0, 0, 1, 1);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+
+    for (const Half &half : kHalves)
+    {
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        // The pixel space of the 1x1 viewport is the normalized device coordinates scaled by 0.5
+        // and moved by 0.5.
+        glUniform4f(rectLocation, half.bounds[0] * 2.0f - 1.0f, half.bounds[1] * 2.0f - 1.0f,
+                    half.bounds[2] * 2.0f - 1.0f, half.bounds[3] * 2.0f - 1.0f);
+        glUniform4fv(boundsLocation, 1, half.bounds.data());
+        drawQuad(program, "position", 0.0);
+        ASSERT_GL_NO_ERROR();
+
+        GLColor pixel;
+        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+        EXPECT_GL_NO_ERROR();
+
+        // No covered sample is outside of the half, and the half covers some samples.
+        EXPECT_EQ(0, pixel.R) << "half: " << half.name;
+        EXPECT_GT(pixel.G, 0) << "half: " << half.name;
+    }
+}
+
 class MultisampleResolveTest : public ANGLETest<>
 {
   protected:

@@ -176,6 +176,7 @@ class RenderPipelineDesc final
     // Alpha to coverage, and the mask of the samples that sample coverage leaves covered. Single
     // sampled pipelines have neither: alpha to coverage disabled and all the samples covered.
     bool setMultisampleCoverage(bool alphaToCoverageEnabled, uint8_t coverageMask);
+    uint8_t getCoverageMask() const { return mCoverageMask; }
 
     size_t hash() const;
 

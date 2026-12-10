@@ -318,6 +318,11 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // Multisampled renderbuffers, which blits resolve.
     glExtensions->framebufferMultisampleANGLE = true;
 
+    // gl_SampleID, gl_SamplePosition, gl_SampleMaskIn, gl_SampleMask and gl_NumSamples. The WGSL
+    // translator implements them with the sample_index and sample_mask built-ins and the driver
+    // uniforms.
+    glExtensions->sampleVariablesOES = true;
+
     // Framebuffers are flipped with the viewport, the scissor and the driver uniforms, as window
     // surfaces are (FramebufferWgpu::getFlipY()).
     glExtensions->framebufferFlipYMESA = true;

@@ -44,6 +44,7 @@
 #include "compiler/translator/tree_util/IntermNode_util.h"
 #include "compiler/translator/tree_util/IntermTraverse.h"
 #include "compiler/translator/tree_util/ReplaceVariable.h"
+#include "compiler/translator/tree_util/RewriteSampleMaskVariable.h"
 #include "compiler/translator/tree_util/RunAtTheEndOfShader.h"
 #include "compiler/translator/util.h"
 #include "compiler/translator/wgsl/OutputUniformBlocks.h"
@@ -2992,6 +2993,232 @@ bool AppendVertexShaderDepthCorrectionToMain(TCompiler *compiler,
     return traverser.updateTree(compiler, root);
 }
 
+// The fragment shader built-ins of OES_sample_variables that the shader uses.
+struct SampleVariablesUsage
+{
+    bool sampleID       = false;
+    bool samplePosition = false;
+    bool sampleMaskIn   = false;
+    bool sampleMask     = false;
+    bool numSamples     = false;
+};
+
+SampleVariablesUsage FindSampleVariablesUsage(const TCompiler &compiler)
+{
+    SampleVariablesUsage usage;
+    for (const ShaderVariable &inputVarying : compiler.getInputVaryings())
+    {
+        if (inputVarying.isBuiltIn())
+        {
+            usage.sampleID       = usage.sampleID || inputVarying.name == "gl_SampleID";
+            usage.samplePosition = usage.samplePosition || inputVarying.name == "gl_SamplePosition";
+            usage.sampleMaskIn   = usage.sampleMaskIn || inputVarying.name == "gl_SampleMaskIn";
+        }
+    }
+    for (const ShaderVariable &outputVariable : compiler.getOutputVariables())
+    {
+        usage.sampleMask = usage.sampleMask ||
+                           (outputVariable.isBuiltIn() && outputVariable.name == "gl_SampleMask");
+    }
+    for (const ShaderVariable &uniform : compiler.getUniforms())
+    {
+        usage.numSamples =
+            usage.numSamples || (uniform.isBuiltIn() && uniform.name == "gl_NumSamples");
+    }
+    return usage;
+}
+
+// WGSL has no built-in for gl_SamplePosition (OES_sample_variables), the position of the sample
+// within the pixel. This operation replaces gl_SamplePosition with a variable that is computed from
+// gl_SampleID at the start of main():
+//
+//     ANGLE_samplePosition = vec2(0.5, 0.5);
+//     if (numSamples > 1u)
+//     {
+//         ANGLE_samplePosition = vec2(vec4(0.375, 0.875, 0.125, 0.625)[gl_SampleID],
+//                                     vec4(0.125, 0.375, 0.625, 0.875)[gl_SampleID]);
+//     }
+//     ANGLE_samplePosition = (ANGLE_samplePosition - 0.5) * flipXY + 0.5;
+//
+// The positions are the standard sample locations of WebGPU, whose only multisampled sample count
+// is 4, in framebuffer coordinates: the origin is at the upper left corner of the pixel. They are
+// flipped like gl_FragCoord (see InsertFragCoordCorrection()), around the center of the pixel, so
+// that they are in the pixel space of GL. The use of gl_SampleID makes the shader run per sample,
+// as the extension requires.
+[[nodiscard]] bool InsertSamplePosition(TCompiler *compiler,
+                                        TIntermBlock *root,
+                                        const DriverUniform *driverUniforms)
+{
+    TSymbolTable *symbolTable       = &compiler->getSymbolTable();
+    const TVariable *samplePosition = static_cast<const TVariable *>(symbolTable->findBuiltIn(
+        ImmutableString("gl_SamplePosition"), compiler->getShaderVersion()));
+    const TVariable *sampleID       = static_cast<const TVariable *>(
+        symbolTable->findBuiltIn(ImmutableString("gl_SampleID"), compiler->getShaderVersion()));
+    ASSERT(samplePosition && sampleID);
+
+    const TType *vec2Type          = StaticType::GetBasic<EbtFloat, EbpHigh, 2>();
+    TVariable *angleSamplePosition = new TVariable(
+        symbolTable, ImmutableString("ANGLE_samplePosition"), vec2Type, SymbolType::AngleInternal);
+    DeclareGlobalVariable(root, angleSamplePosition);
+    if (!ReplaceVariable(compiler, root, samplePosition, angleSamplePosition))
+    {
+        return false;
+    }
+
+    TIntermBlock *block = new TIntermBlock;
+
+    // ANGLE_samplePosition = vec2(0.5, 0.5);
+    constexpr float kPixelCenter[2] = {0.5f, 0.5f};
+    block->appendStatement(new TIntermBinary(EOpAssign, new TIntermSymbol(angleSamplePosition),
+                                             CreateVecNode(kPixelCenter, 2, EbpHigh)));
+
+    // if (numSamples > 1u) { ANGLE_samplePosition = vec2(...[gl_SampleID], ...[gl_SampleID]); }
+    constexpr float kSamplePositions4X[4] = {0.375f, 0.875f, 0.125f, 0.625f};
+    constexpr float kSamplePositions4Y[4] = {0.125f, 0.375f, 0.625f, 0.875f};
+    TIntermTyped *positionX =
+        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4X, 4, EbpHigh),
+                          new TIntermSymbol(sampleID));
+    TIntermTyped *positionY =
+        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4Y, 4, EbpHigh),
+                          new TIntermSymbol(sampleID));
+    TIntermSequence positionArgs    = {positionX, positionY};
+    TIntermBlock *multisampledBlock = new TIntermBlock;
+    multisampledBlock->appendStatement(
+        new TIntermBinary(EOpAssign, new TIntermSymbol(angleSamplePosition),
+                          TIntermAggregate::CreateConstructor(*vec2Type, &positionArgs)));
+    TIntermBinary *isMultisampled =
+        new TIntermBinary(EOpGreaterThan, driverUniforms->getNumSamples(), CreateUIntNode(1));
+    block->appendStatement(new TIntermIfElse(isMultisampled, multisampledBlock, nullptr));
+
+    // ANGLE_samplePosition = (ANGLE_samplePosition - 0.5) * flipXY + 0.5;
+    TIntermTyped *flipXY = driverUniforms->getFlipXY(symbolTable, DriverUniformFlip::Fragment);
+    TIntermBinary *removePivot = new TIntermBinary(EOpSub, new TIntermSymbol(angleSamplePosition),
+                                                   CreateFloatNode(0.5f, EbpHigh));
+    TIntermBinary *flipped     = new TIntermBinary(EOpMul, removePivot, flipXY);
+    TIntermBinary *plusPivot   = new TIntermBinary(EOpAdd, flipped, CreateFloatNode(0.5f, EbpHigh));
+    block->appendStatement(
+        new TIntermBinary(EOpAssign, new TIntermSymbol(angleSamplePosition), plusPivot));
+
+    TIntermSequence *mainSequence = FindMain(root)->getBody()->getSequence();
+    mainSequence->insert(mainSequence->begin(), block);
+
+    return compiler->validateAST(root);
+}
+
+// gl_SampleMaskIn (OES_sample_variables) is the coverage of the fragment, without the samples that
+// GL_SAMPLE_COVERAGE excludes (OpenGL ES 3.0 section 4.1.3), and only the bit of the current sample
+// when the shader runs per sample. The sample_mask input of WGSL is the coverage of the primitive,
+// as WebGPU applies the sample mask of the pipeline after the fragment shader. This operation
+// replaces gl_SampleMaskIn with a variable that is set at the start of main():
+//
+//     ANGLE_sampleMaskIn[0] = int(uint(gl_SampleMaskIn[0]) & sampleCoverageMask);
+//
+// or, when the shader uses gl_SampleID or gl_SamplePosition, which make it run per sample:
+//
+//     ANGLE_sampleMaskIn[0] =
+//         int(uint(gl_SampleMaskIn[0]) & sampleCoverageMask & (1u << uint(gl_SampleID)));
+//
+// where sampleCoverageMask is the mask in the driver uniforms of the samples that sample coverage
+// leaves covered, all of them for single-sampled framebuffers.
+[[nodiscard]] bool InsertSampleMaskInCorrection(TCompiler *compiler,
+                                                TIntermBlock *root,
+                                                const DriverUniform *driverUniforms,
+                                                bool perSampleShading)
+{
+    TSymbolTable *symbolTable     = &compiler->getSymbolTable();
+    const TVariable *sampleMaskIn = static_cast<const TVariable *>(
+        symbolTable->findBuiltIn(ImmutableString("gl_SampleMaskIn"), compiler->getShaderVersion()));
+    ASSERT(sampleMaskIn);
+    ASSERT(sampleMaskIn->getType().getOutermostArraySize() == 1);
+
+    TType *sampleMaskInType = new TType(sampleMaskIn->getType());
+    sampleMaskInType->setQualifier(EvqGlobal);
+    TVariable *angleSampleMaskIn = new TVariable(symbolTable, ImmutableString("ANGLE_sampleMaskIn"),
+                                                 sampleMaskInType, SymbolType::AngleInternal);
+    DeclareGlobalVariable(root, angleSampleMaskIn);
+    if (!ReplaceVariable(compiler, root, sampleMaskIn, angleSampleMaskIn))
+    {
+        return false;
+    }
+
+    const TType *uintType            = StaticType::GetBasic<EbtUInt, EbpHigh>();
+    TIntermSequence sampleMaskInArgs = {
+        new TIntermBinary(EOpIndexDirect, new TIntermSymbol(sampleMaskIn), CreateIndexNode(0))};
+    TIntermTyped *mask = TIntermAggregate::CreateConstructor(*uintType, &sampleMaskInArgs);
+    mask = new TIntermBinary(EOpBitwiseAnd, mask, driverUniforms->getSampleCoverageMask());
+
+    if (perSampleShading)
+    {
+        const TVariable *sampleID = static_cast<const TVariable *>(
+            symbolTable->findBuiltIn(ImmutableString("gl_SampleID"), compiler->getShaderVersion()));
+        ASSERT(sampleID);
+        TIntermSequence sampleIDArgs = {new TIntermSymbol(sampleID)};
+        TIntermTyped *sampleBit =
+            new TIntermBinary(EOpBitShiftLeft, CreateUIntNode(1),
+                              TIntermAggregate::CreateConstructor(*uintType, &sampleIDArgs));
+        mask = new TIntermBinary(EOpBitwiseAnd, mask, sampleBit);
+    }
+
+    TIntermSequence maskArgs  = {mask};
+    TIntermBinary *assignment = new TIntermBinary(
+        EOpAssign,
+        new TIntermBinary(EOpIndexDirect, new TIntermSymbol(angleSampleMaskIn), CreateIndexNode(0)),
+        TIntermAggregate::CreateConstructor(*StaticType::GetBasic<EbtInt, EbpHigh>(), &maskArgs));
+
+    TIntermSequence *mainSequence = FindMain(root)->getBody()->getSequence();
+    mainSequence->insert(mainSequence->begin(), assignment);
+
+    return compiler->validateAST(root);
+}
+
+// Implements the built-ins of OES_sample_variables that WGSL has no direct equivalent of.
+// gl_SampleID is the sample_index input and gl_SampleMaskIn and gl_SampleMask are the sample_mask
+// input and output (see RewritePipelineVariables.cpp).
+[[nodiscard]] bool RewriteSampleVariables(TCompiler *compiler,
+                                          TIntermBlock *root,
+                                          const DriverUniform *driverUniforms)
+{
+    const SampleVariablesUsage usage = FindSampleVariablesUsage(*compiler);
+
+    // gl_NumSamples is the sample count of the draw framebuffer, 1 if it is single-sampled.
+    if (usage.numSamples)
+    {
+        const TVariable *numSamples =
+            static_cast<const TVariable *>(compiler->getSymbolTable().findBuiltIn(
+                ImmutableString("gl_NumSamples"), compiler->getShaderVersion()));
+        ASSERT(numSamples);
+        TIntermSequence args = {driverUniforms->getNumSamples()};
+        TIntermTyped *numSamplesInt =
+            TIntermAggregate::CreateConstructor(*StaticType::GetBasic<EbtInt, EbpLow>(), &args);
+        if (!ReplaceVariableWithTyped(compiler, root, numSamples, numSamplesInt))
+        {
+            return false;
+        }
+    }
+
+    if (usage.sampleMaskIn && !InsertSampleMaskInCorrection(compiler, root, driverUniforms,
+                                                            usage.sampleID || usage.samplePosition))
+    {
+        return false;
+    }
+
+    if (usage.samplePosition && !InsertSamplePosition(compiler, root, driverUniforms))
+    {
+        return false;
+    }
+
+    // The OpenGL ES 3.0 specification, section 4.1.3, changes the coverage only if the framebuffer
+    // is multisampled, but WebGPU discards the fragments of single-sampled framebuffers whose
+    // sample_mask output has bit 0 unset, so write all of the bits of gl_SampleMask for them.
+    if (usage.sampleMask && !RewriteSampleMask(compiler, root, &compiler->getSymbolTable(),
+                                               driverUniforms->getNumSamples()))
+    {
+        return false;
+    }
+
+    return true;
+}
+
 }  // namespace
 
 TranslatorWGSL::TranslatorWGSL(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
@@ -3072,6 +3299,12 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
 
     if (getShaderType() == GL_FRAGMENT_SHADER &&
         !InsertDerivativesCorrection(this, root, &driverUniforms))
+    {
+        return false;
+    }
+
+    if (getShaderType() == GL_FRAGMENT_SHADER &&
+        !RewriteSampleVariables(this, root, &driverUniforms))
     {
         return false;
     }

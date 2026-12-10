@@ -134,13 +134,6 @@ bool GetWgslBuiltinName(std::string glslBuiltinName,
                  ImmutableString("gl_SampleID"), BuiltinAnnotation{ImmutableString("sample_index")},
                  IOType::Input, BuiltInVariable::gl_SampleID(), ImmutableString("u32"),
                  ImmutableString("i32"), ImmutableString("i32")}},
-            // TODO(anglebug.com/42267100): gl_SampleMask is GLSL 4.00 or ARB_sample_shading and
-            // requires some special handling (see Metal).
-            {"gl_SampleMaskIn",
-             GlslToWgslBuiltinMapping{ImmutableString("gl_SampleMaskIn"),
-                                      BuiltinAnnotation{ImmutableString("sample_mask")},
-                                      IOType::Input, nullptr, ImmutableString("u32"),
-                                      ImmutableString("i32"), ImmutableString("i32")}},
             // Just translate FragColor into a location = 0 out variable.
             // TODO(anglebug.com/42267100): maybe ASSERT that there are no user-defined output
             // variables? Is it possible for there to be other output variables when using
@@ -150,11 +143,6 @@ bool GetWgslBuiltinName(std::string glslBuiltinName,
                                       IOType::Output, BuiltInVariable::gl_FragColor(),
                                       ImmutableString("vec4<f32>"), ImmutableString(nullptr),
                                       ImmutableString(nullptr)}},
-            {"gl_SampleMask",
-             GlslToWgslBuiltinMapping{ImmutableString("gl_SampleMask"),
-                                      BuiltinAnnotation{ImmutableString("sample_mask")},
-                                      IOType::Output, nullptr, ImmutableString("u32"),
-                                      ImmutableString("i32"), ImmutableString("i32")}},
             {"gl_FragDepth",
              GlslToWgslBuiltinMapping{
                  ImmutableString("gl_FragDepth"), BuiltinAnnotation{ImmutableString("frag_depth")},
@@ -168,9 +156,10 @@ bool GetWgslBuiltinName(std::string glslBuiltinName,
                                       ImmutableString("f32"), ImmutableString(nullptr),
                                       ImmutableString(nullptr)}},
         });
-    // TODO(anglebug.com/42267100): gl_FragData needs to be emulated. Need something
-    // like spir-v's
-    // third_party/angle/src/compiler/translator/tree_ops/spirv/EmulateFragColorData.h.
+    // gl_FragData, gl_SampleMaskIn and gl_SampleMask are arrays, which WGSL does not allow in the
+    // input and output structs of an entry point, so they are handled by
+    // RewritePipelineVarOutputBuilder::GenerateForFragData() and GenerateForSampleMask().
+    // gl_SamplePosition has no WGSL built-in, and TranslatorWGSL computes it from gl_SampleID.
 
     if (shaderType == GL_VERTEX_SHADER)
     {
@@ -356,6 +345,78 @@ class RewritePipelineVarOutputBuilder
                 toStruct, ".", element, " = ", fromStruct, ".", replacement, "[", i, "];"));
         }
     }
+
+    // gl_SampleMaskIn and gl_SampleMask of OES_sample_variables are arrays of
+    // ceil(gl_MaxSamples / 32) elements, which is 1 element since WebGPU has at most 4 samples. The
+    // shader reads and writes the array in the global struct, and the WGSL main function copies
+    // its element from or to the sample_mask built-in of the annotated struct, reinterpreting the
+    // bits. E.g. for gl_SampleMask:
+    //
+    // struct ANGLE_Output_Global {
+    //   gl_SampleMask_ : array<i32, 1>,
+    // };
+    // struct ANGLE_Output_Annotated {
+    //   @builtin(sample_mask) gl_SampleMask_ : u32,
+    // };
+    // ...
+    //   ANGLE_output_annotated.gl_SampleMask_ =
+    //   bitcast<u32>(ANGLE_output_global.gl_SampleMask_[0]);
+    //
+    // WebGPU ANDs the sample_mask output with the coverage of the fragment and the sample mask of
+    // the pipeline, and ignores the bits of the samples that the framebuffer doesn't have.
+    static bool GenerateForSampleMask(RewritePipelineVarOutput::WgslIOBlock *ioblock,
+                                      RewritePipelineVarOutput::RewrittenVarSet *varsToReplace,
+                                      ImmutableString toStruct,
+                                      ImmutableString fromStruct,
+                                      TCompiler &compiler,
+                                      IOType ioType,
+                                      const std::string &shaderVarName)
+    {
+        ASSERT(compiler.getShaderType() == GL_FRAGMENT_SHADER);
+        const TVariable *sampleMask =
+            static_cast<const TVariable *>(compiler.getSymbolTable().findBuiltIn(
+                ImmutableString(shaderVarName.c_str()), compiler.getShaderVersion()));
+        ASSERT(sampleMask);
+        const TType &sampleMaskType = sampleMask->getType();
+        ASSERT(sampleMaskType.isArray() && !sampleMaskType.isArrayOfArrays());
+        if (sampleMaskType.getOutermostArraySize() != 1)
+        {
+            ANGLE_LOG(ERR) << shaderVarName << " must have one element";
+            return false;
+        }
+        varsToReplace->insert(sampleMask->uniqueId().get());
+
+        ImmutableString builtinReplacement = CreateNameToReplaceBuiltin(sampleMask->name());
+
+        // E.g. `gl_SampleMask_ : array<i32, 1>,`.
+        TStringStream arrayTypeStream;
+        WriteWgslType(arrayTypeStream, sampleMaskType, {});
+        ioblock->angleGlobalMembers.push_back(BuildConcatenatedImmutableString(
+            builtinReplacement, " : ", arrayTypeStream.str().c_str(), ","));
+
+        // E.g. `@builtin(sample_mask) gl_SampleMask_ : u32,`.
+        ioblock->angleAnnotatedMembers.push_back(BuildConcatenatedImmutableString(
+            "@builtin(sample_mask) ", builtinReplacement, " : u32,"));
+
+        if (ioType == IOType::Input)
+        {
+            // E.g. `ANGLE_input_global.gl_SampleMaskIn_[0] =
+            // bitcast<i32>(ANGLE_input_annotated.gl_SampleMaskIn_);`.
+            ioblock->angleConversionFuncs.push_back(BuildConcatenatedImmutableString(
+                toStruct, ".", builtinReplacement, "[0] = bitcast<i32>(", fromStruct, ".",
+                builtinReplacement, ");"));
+        }
+        else
+        {
+            // E.g. `ANGLE_output_annotated.gl_SampleMask_ =
+            // bitcast<u32>(ANGLE_output_global.gl_SampleMask_[0]);`.
+            ioblock->angleConversionFuncs.push_back(BuildConcatenatedImmutableString(
+                toStruct, ".", builtinReplacement, " = bitcast<u32>(", fromStruct, ".",
+                builtinReplacement, "[0]);"));
+        }
+
+        return true;
+    }
 };
 
 // Given a list of `shaderVars` (as well as `compiler` and a list of global variables in the GLSL
@@ -394,6 +455,26 @@ class RewritePipelineVarOutputBuilder
             // TODO(anglebug.com/42267100): declare these as multiple variables.
             UNIMPLEMENTED();
             return false;
+        }
+
+        if (shaderVar.name == "gl_SampleMaskIn" || shaderVar.name == "gl_SampleMask")
+        {
+            ASSERT(ioType ==
+                   (shaderVar.name == "gl_SampleMaskIn" ? IOType::Input : IOType::Output));
+            if (!GenerateForSampleMask(ioblock, varsToReplace, toStruct, fromStruct, compiler,
+                                       ioType, shaderVar.name))
+            {
+                return false;
+            }
+            continue;
+        }
+
+        if (shaderVar.name == "gl_SamplePosition")
+        {
+            // TranslatorWGSL replaced gl_SamplePosition with a variable that it computes from
+            // gl_SampleID, which GenerateMainFunctionAndIOStructs() adds to the inputs.
+            ASSERT(ioType == IOType::Input);
+            continue;
         }
 
         if (kOutputVariableUses)
@@ -566,6 +647,31 @@ bool RewritePipelineVarOutputBuilder::GenerateMainFunctionAndIOStructs(
                     /*toStruct=*/ImmutableString(kBuiltinOutputAnnotatedStructName),
                     /*fromStruct=*/ImmutableString(kBuiltinOutputStructName), compiler,
                     IOType::Output, "gl_Position"))
+            {
+                return false;
+            }
+        }
+    }
+
+    // TranslatorWGSL computes gl_SamplePosition from gl_SampleID, so the shader needs the
+    // sample_index input even if it doesn't use gl_SampleID itself.
+    if (compiler.getShaderType() == GL_FRAGMENT_SHADER)
+    {
+        bool hasSampleID       = false;
+        bool hasSamplePosition = false;
+        for (const ShaderVariable &shaderVar : compiler.getInputVaryings())
+        {
+            hasSampleID       = hasSampleID || shaderVar.name == "gl_SampleID";
+            hasSamplePosition = hasSamplePosition || shaderVar.name == "gl_SamplePosition";
+        }
+
+        if (hasSamplePosition && !hasSampleID)
+        {
+            if (!GenerateForBuiltinVar(
+                    &outVarReplacements.mInputBlock, &outVarReplacements.mAngleInputVars,
+                    /*toStruct=*/ImmutableString(kBuiltinInputStructName),
+                    /*fromStruct=*/ImmutableString(kBuiltinInputAnnotatedStructName), compiler,
+                    IOType::Input, "gl_SampleID"))
             {
                 return false;
             }

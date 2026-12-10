@@ -465,6 +465,16 @@ TIntermTyped *DriverUniform::getAlphaToCoverage() const
                                                &args);
 }
 
+// The samples that GL_SAMPLE_COVERAGE leaves covered, as a uint. Only the WebGPU backend fills it.
+TIntermTyped *DriverUniform::getSampleCoverageMask() const
+{
+    TIntermTyped *miscRef      = createDriverUniformRef(kMisc);
+    TIntermTyped *coverageMask = new TIntermBinary(
+        EOpBitShiftRight, miscRef, CreateUIntNode(vk::kDriverUniformsMiscSampleCoverageMaskOffset));
+    return new TIntermBinary(EOpBitwiseAnd, coverageMask,
+                             CreateUIntNode(vk::kDriverUniformsMiscSampleCoverageMaskMask));
+}
+
 TIntermTyped *DriverUniform::getLayeredFramebuffer() const
 {
     TIntermTyped *miscRef            = createDriverUniformRef(kMisc);
