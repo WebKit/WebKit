@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Test that a local file with a known extension gets the MIME type of its extension, even when its contents look like another type.");
+jsTestIsAsync = true;
+
+var type;
+
+function blobType(url) {
+    return new Promise(resolve => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", url);
+        xhr.responseType = "blob";
+        xhr.onloadend = () => resolve(xhr.response?.type);
+        xhr.send();
+    });
+}
+
+(async () => {
+    type = await blobType("resources/html-with-mp4-extension.mp4");
+    shouldBeEqualToString("type", "video/mp4");
+    type = await blobType("resources/html-with-ps-extension.ps");
+    shouldBeEqualToString("type", "application/postscript");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

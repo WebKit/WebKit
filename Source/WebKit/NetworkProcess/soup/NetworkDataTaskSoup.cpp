@@ -1584,9 +1584,9 @@ void NetworkDataTaskSoup::didGetFileInfo(GFileInfo* info)
         auto contentType = String::fromLatin1(g_file_info_get_content_type(info));
         auto mimeTypeFromExtension = MIMETypeRegistry::mimeTypeForPath(m_response.url().path());
         auto mimeTypeFromContent = extractMIMETypeFromMediaType(contentType);
-        // If an application calls g_app_info_get_default_for_type($ext) then Glib will return "application/x-extension-$ext" in mimeTypeFromExtension which WebKit doesn't know how to handle.
-        // So, only prefer mimeTypeFromExtension if that is a mimeType that WebKit recognizes internally. See: https://gitlab.gnome.org/GNOME/glib/-/issues/2511
-        if (MIMETypeRegistry::canShowMIMEType(mimeTypeFromExtension) || mimeTypeFromContent.isEmpty())
+        // Prefer the MIME type from the extension, and use the one from the content only if the extension is unknown.
+        // Don't check MIMETypeRegistry::canShowMIMEType() here: it calls into the platform MediaPlayer, which must not run in the NetworkProcess.
+        if (mimeTypeFromExtension != defaultMIMEType() || mimeTypeFromContent.isEmpty())
             m_response.setMimeType(WTF::move(mimeTypeFromExtension));
         else
             m_response.setMimeType(WTF::move(mimeTypeFromContent));

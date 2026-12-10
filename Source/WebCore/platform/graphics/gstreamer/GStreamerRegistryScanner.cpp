@@ -358,13 +358,7 @@ GStreamerRegistryScanner::RegistryLookupResult GStreamerRegistryScanner::Element
 GStreamerRegistryScanner::GStreamerRegistryScanner(bool isMediaSource)
     : m_isMediaSource(isMediaSource)
 {
-    if (isInWebProcess())
-        ensureGStreamerInitialized();
-    else {
-        // This is still needed, mostly because of the webkit_web_view_can_show_mime_type() public API (so
-        // running from UIProcess).
-        ensureGStreamerInitializedNonWebProcess();
-    }
+    ensureGStreamerInitialized();
 
     GST_DEBUG_CATEGORY_INIT(webkit_media_gst_registry_scanner_debug, "webkitregistryscanner", 0, "WebKit GStreamer registry scanner");
 

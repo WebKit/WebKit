@@ -42,7 +42,9 @@ String MIMETypeRegistry::mimeTypeForExtension(StringView string)
     // Build any filename with the given extension.
     auto filename = makeString("a."_s, string);
     if (const char* mimeType = xdg_mime_get_mime_type_from_file_name(makeUTF8CString(filename).legacyCStringPointer())) {
-        if (mimeType != XDG_MIME_TYPE_UNKNOWN)
+        // GLib registers application/x-extension-<extension> when an application is made the default handler
+        // for an extension, which is not a real type. See https://gitlab.gnome.org/GNOME/glib/-/issues/2511
+        if (mimeType != XDG_MIME_TYPE_UNKNOWN && !StringView::fromLatin1(mimeType).startsWith("application/x-extension-"_s))
             return String::fromUTF8(mimeType);
     }
 
