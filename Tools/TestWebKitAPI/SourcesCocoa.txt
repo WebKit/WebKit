@@ -331,7 +331,6 @@ Tests/WebKit/WKWebView/ImmersiveVideoMetadata.mm @nonARC
 Tests/WebKit/WKWebView/SpatialPortal.mm @nonARC
 Tests/WebKit/WKWebView/SpeechRecognition.mm @nonARC
 Tests/WebKit/WKWebView/StopSuspendResumeAllMedia.mm @nonARC
-Tests/WebKit/WKWebView/StorageQuota.mm @nonARC
 Tests/WebKit/WKWebView/JSBuffer.mm @nonARC
 Tests/WebKit/WKWebView/SwitchInputTests.mm @nonARC
 Tests/WebKit/WKWebView/SystemColors.mm @nonARC

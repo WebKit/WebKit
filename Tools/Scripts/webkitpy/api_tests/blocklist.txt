@@ -946,7 +946,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.WebKit.CookieAcceptPolicy
 [ mac ] TestWebKitAPI.WebKit.CookieCachePruning
 [ mac ] TestWebKitAPI.WebKit.DefaultDeviceIdHashSaltsDirectory
-[ mac ] TestWebKitAPI.WebKit.DefaultQuota
 [ mac ] TestWebKitAPI.WebKit.DeviceIdHashSaltsDirectory
 [ mac ] TestWebKitAPI.WebKit.DownloadNavigationResponseFromMemoryCache
 [ mac ] TestWebKitAPI.WebKit.LocalStorageCorruptedDatabase
