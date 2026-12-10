@@ -296,7 +296,10 @@ protected:
     static RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(bool enabled, WithInternals withInternals = WithInternals::No)
     {
         RetainPtr configuration { withInternals == WithInternals::Yes ? retainPtr([WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES]) : adoptNS([WKWebViewConfiguration new]) };
-        setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", enabled);
+        if (enabled)
+            setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", true);
+        else
+            setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", false);
         return configuration;
     }
 
@@ -2494,7 +2497,7 @@ TEST_P(FindOverlayWithSiteIsolation, ScrollIntoCoverageShowsHolesAtOnce)
 void FindOverlay::checkDocumentOverlayIsNotDimmed(DocumentOverlayInstallOrder installOrder)
 {
     RetainPtr configuration { [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES] };
-    setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", true);
+    setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", true);
     loadPage(mainAndChildFrame("hello"_s, "hello"_s), configuration);
 
     auto installDocumentOverlay { [this] {
@@ -2581,7 +2584,7 @@ TEST_P(FindOverlay, OverlayFollowsLiveResize)
 TEST_P(FindOverlayWithSiteIsolation, MainFramePDFUsesWebProcessOverlay)
 {
     RetainPtr configuration { configurationForWebViewTestingUnifiedPDF() };
-    setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", true);
+    setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", true);
     FindTestPage page { "/test.pdf"_s, GetParam(), configuration, FindTestFixtures::pdfResources() };
     RetainPtr webView { page.webView() };
     RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
@@ -2868,6 +2871,7 @@ TEST_P(FindOverlay, PreferenceTurnedOffUsesWebProcessOverlay)
 TEST_P(FindOverlay, WebProcessSettingDoesNotTurnOnUIProcessOverlay)
 {
     RetainPtr configuration { [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES] };
+    setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", true);
     setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", false);
     loadPage(mainAndChildFrame("hello"_s, "hello"_s), configuration);
     [webView objectByEvaluatingJavaScript:@"internals.settings.setFindOverlayInUIProcessEnabled(true)"];
@@ -2881,6 +2885,34 @@ TEST_P(FindOverlay, WebProcessSettingDoesNotTurnOnUIProcessOverlay)
     waitForRenderingUpdateInMainFrame(webView);
     [webView waitForNextPresentationUpdate];
     EXPECT_TRUE(findOverlayLayerStates(webView).isEmpty());
+}
+
+TEST_P(FindOverlay, DefaultConfigurationUsesUIProcessOverlayOnlyWithSiteIsolation)
+{
+    loadPage(mainAndChildFrame("nothing"_s, "hello"_s), nil);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 2u);
+    if (GetParam() == SiteIsolation::On) {
+        EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView _findMatchRectsByFrameForTesting] count] == 1;
+        }));
+    } else {
+        EXPECT_TRUE(Util::waitFor([&] {
+            auto values { windowRedValues(webView, { mainDimPoint }) };
+            return values.size() == 1 && values[0] <= dimOverWhite + 2;
+        }));
+        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 0u);
+    }
+    expectPageDimmed(webView);
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), GetParam() == SiteIsolation::On ? 1u : 0u);
+    auto childMatchRects { unselectedMatchRects(webView, @"hello", { { 0 } }) };
+    EXPECT_EQ(childMatchRects.size(), 1u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, childMatchRects);
+    }));
 }
 
 TEST_P(FindOverlay, SubframeProvisionalLoadFadesWholeOverlay)
@@ -3523,7 +3555,7 @@ TEST_P(FindOverlayWithSiteIsolation, UncompositedChildFrameMatchDimsPage)
         SCOPED_TRACE(childFrame == ChildFrame::ZeroSize ? "zero-size frame" : "visibility: hidden frame");
         auto root { mainAndChildFrame("nothing"_s, "hello"_s) };
         root.children[0].iframeAttributes = childFrame == ChildFrame::ZeroSize ? "width='0' height='0' style='border: none'"_s : "style='visibility: hidden; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
-        FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess(GetParam() == SiteIsolation::On) };
+        FindTestPage page { root, GetParam() };
         RetainPtr webView { page.webView() };
         RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
         [webView _setFindDelegate:findDelegate];
@@ -4030,7 +4062,7 @@ TEST_P(FindOverlay, UncompositedChildFrameNextToDisplayNoneFrameDimsPageForFindS
         root.children[0].iframeAttributes = childFrame == ChildFrame::ZeroSize ? "width='0' height='0' style='border: none'"_s : "style='visibility: hidden; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
         root.children.append(root.children[0]);
         root.children[1].iframeAttributes = "style='display: none'"_s;
-        FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess(GetParam() == SiteIsolation::On) };
+        FindTestPage page { root, GetParam() };
         RetainPtr webView { page.webView() };
         if (GetParam() == SiteIsolation::On) {
             ASSERT_TRUE(hasOwnProcess(webView, { 0 }));

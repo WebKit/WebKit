@@ -1512,12 +1512,17 @@ void RemoteLayerTreeDrawingAreaProxyMac::clearFindOverlayMatchRectsInProcess(Web
     m_findOverlay->clearMatchRectsInProcess(processIdentifier);
 }
 
+static bool shouldUseUIProcessFindOverlay(const WebPreferences& preferences)
+{
+    return preferences.findOverlayInUIProcessEnabled() && (preferences.siteIsolationEnabled() || preferences.alwaysUseFindOverlayInUIProcess());
+}
+
 // Called during the layer tree commit because a fade stops if a CA commit detaches the container.
 void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
 {
     RefPtr page { this->page() };
     // A web process can commit before it receives a preference change, so also check the preference here.
-    if (mainFrameData.usesUIProcessFindOverlay && page && page->preferences().findOverlayInUIProcessEnabled())
+    if (mainFrameData.usesUIProcessFindOverlay && page && shouldUseUIProcessFindOverlay(page->preferences()))
         m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
     else
         m_findOverlay->reset();
