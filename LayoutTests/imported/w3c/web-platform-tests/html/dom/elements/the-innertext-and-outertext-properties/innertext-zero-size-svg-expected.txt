@@ -1,0 +1,4 @@
+abc
+
+PASS innerText includes the text of an svg element with a zero size
+

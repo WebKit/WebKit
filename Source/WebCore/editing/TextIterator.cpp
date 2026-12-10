@@ -220,7 +220,7 @@ static inline bool fullyClipsContents(const Node& node, TextIteratorBehaviors be
         return element && !element->hasDisplayContents();
     }
     CheckedPtr box = dynamicDowncast<RenderBox>(*renderer);
-    if (!box || !box->hasNonVisibleOverflow())
+    if (!box || !box->hasNonVisibleOverflow() || box->isRenderSVGRoot())
         return false;
 
     // Quirk to keep copy/paste in the CodeMirror editor version used in Jenkins working.

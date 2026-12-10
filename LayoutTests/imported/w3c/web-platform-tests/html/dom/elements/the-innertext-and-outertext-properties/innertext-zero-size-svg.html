@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>innerText includes the text of an svg element with a zero size</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dom.html#the-innertext-idl-attribute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="target"><svg width="0" height="0"><text y="20">abc</text></svg></div>
+<script>
+test(() => {
+  assert_true(document.getElementById("target").innerText.includes("abc"));
+}, "innerText includes the text of an svg element with a zero size");
+</script>
