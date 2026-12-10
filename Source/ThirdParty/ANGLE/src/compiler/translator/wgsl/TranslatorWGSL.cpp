@@ -1119,12 +1119,41 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
             return {"atomicExchange"};
         case TOperator::EOpAtomicCompSwap:
             return {"atomicCompareExchangeWeak"};  // TODO(anglebug.com/42267100): returns a struct.
+        // The integer functions of GLSL ES 3.10 section 8.8. The WGSL built-ins have the same
+        // results for the arguments for which GLSL defines them.
         case TOperator::EOpBitfieldExtract:
+            // The offset and bits arguments are ints, and u32 in WGSL.
+            return {
+                mPrelude->builtInFunction(op, resultType, {argType0, argType1, argType2}).data()};
         case TOperator::EOpBitfieldInsert:
+            // The offset and bits arguments are both ints, and u32 in WGSL.
+            return {
+                mPrelude->builtInFunction(op, resultType, {argType0, argType1, argType2, argType2})
+                    .data()};
         case TOperator::EOpBitfieldReverse:
+            return {"reverseBits"};
+        // bitCount(), findLSB() and findMSB() return ints for uints too, but the WGSL built-ins
+        // return values of the type of their argument, which i32() reinterprets as GLSL requires:
+        // the -1 of findLSB() and findMSB() for zero is 0xffffffff for u32.
         case TOperator::EOpBitCount:
         case TOperator::EOpFindLSB:
         case TOperator::EOpFindMSB:
+        {
+            const char *name = op == TOperator::EOpBitCount  ? "countOneBits"
+                               : op == TOperator::EOpFindLSB ? "firstTrailingBit"
+                                                             : "firstLeadingBit";
+            if (argType0->getBasicType() != EbtUInt)
+            {
+                return {name};
+            }
+            ASSERT(resultType.getBasicType() == EbtInt);
+            const ImmutableString conversion =
+                resultType.isVector()
+                    ? BuildConcatenatedImmutableString(
+                          "vec", static_cast<int>(resultType.getNominalSize()), "<i32>(")
+                    : ImmutableString("i32(");
+            return {name, WGSLWrapperFunction{conversion, ImmutableString(")")}};
+        }
         case TOperator::EOpUaddCarry:
         case TOperator::EOpUsubBorrow:
         case TOperator::EOpUmulExtended:

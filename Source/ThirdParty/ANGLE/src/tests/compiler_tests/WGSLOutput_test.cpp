@@ -3466,3 +3466,44 @@ TEST_F(WGSLOutputTest, MinimumIntConstant)
         << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that the integer functions of ESSL 3.10 are the WGSL built-ins, with u32 offsets and bits,
+// and with their results converted into ints for uints.
+TEST_F(WGSLOutputTest, IntegerFunctions)
+{
+    const std::string &shaderString =
+        R"(#version 310 es
+        precision highp float;
+        precision highp int;
+
+        uniform int i;
+        uniform uvec2 u;
+
+        out vec4 color;
+
+        void main()
+        {
+            int a = bitfieldExtract(i, 1, i);
+            uvec2 b = bitfieldInsert(u, u, i, 2);
+            int c = bitfieldReverse(i) + bitCount(i) + findLSB(i) + findMSB(i);
+            ivec2 d = bitCount(u) + findLSB(u) + findMSB(u);
+            color = vec4(a, b.x, c, d.x);
+        })";
+    const std::string &preludeString =
+        R"(fn ANGLE_bitfieldExtract_0(x : i32, y : i32, z : i32) -> i32 {
+  return extractBits(x, u32(y), u32(z));
+}
+fn ANGLE_bitfieldInsert_1(x : vec2<u32>, y : vec2<u32>, z : i32, w : i32) -> vec2<u32> {
+  return insertBits(x, y, u32(z), u32(w));
+}
+)";
+    const std::string &mainString =
+        R"(  var _ua : i32 = (ANGLE_bitfieldExtract_0((ANGLE_defaultUniformBlock)._ui, 1i, (ANGLE_defaultUniformBlock)._ui));
+  var _ub : vec2<u32> = (ANGLE_bitfieldInsert_1((ANGLE_defaultUniformBlock)._uu, (ANGLE_defaultUniformBlock)._uu, (ANGLE_defaultUniformBlock)._ui, 2i));
+  var _uc : i32 = ((((reverseBits((ANGLE_defaultUniformBlock)._ui)) + (countOneBits((ANGLE_defaultUniformBlock)._ui))) + (firstTrailingBit((ANGLE_defaultUniformBlock)._ui))) + (firstLeadingBit((ANGLE_defaultUniformBlock)._ui)));
+  var _ud : vec2<i32> = (((vec2<i32>(countOneBits((ANGLE_defaultUniformBlock)._uu))) + (vec2<i32>(firstTrailingBit((ANGLE_defaultUniformBlock)._uu)))) + (vec2<i32>(firstLeadingBit((ANGLE_defaultUniformBlock)._uu))));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(preludeString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+

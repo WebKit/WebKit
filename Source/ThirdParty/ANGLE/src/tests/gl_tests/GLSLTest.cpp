@@ -30180,8 +30180,19 @@ void main()
 
     void testESSL3Statements(const char *statements, const char *declarations = "")
     {
+        testESSL3xStatements("300", statements, declarations);
+    }
+
+    void testESSL31Statements(const char *statements, const char *declarations = "")
+    {
+        testESSL3xStatements("310", statements, declarations);
+    }
+
+  private:
+    void testESSL3xStatements(const char *version, const char *statements, const char *declarations)
+    {
         std::stringstream fs;
-        fs << R"(#version 300 es
+        fs << "#version " << version << R"( es
 precision highp float;
 precision highp int;
 uniform float one;
@@ -30197,11 +30208,12 @@ void main()
            << R"(
     color = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
 })";
-        testShaders(essl3_shaders::vs::Simple(), fs.str(), essl3_shaders::PositionAttrib(),
+        const bool isESSL31 = strcmp(version, "310") == 0;
+        testShaders(isESSL31 ? essl31_shaders::vs::Simple() : essl3_shaders::vs::Simple(), fs.str(),
+                    isESSL31 ? essl31_shaders::PositionAttrib() : essl3_shaders::PositionAttrib(),
                     statements);
     }
 
-  private:
     // near() compares floats and vectors with an absolute tolerance.
     static constexpr char kNearFunctions[] = R"(
 bool near(float a, float b) { return abs(a - b) <= 0.001; }
@@ -30268,6 +30280,92 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+
+class GLSLBuiltInTest_ES31 : public GLSLBuiltInTest
+{};
+
+// Test bitfieldExtract() of ints and uints, scalars and vectors, including the sign extension of
+// ints, zero bits and extracting all 32 bits.
+TEST_P(GLSLBuiltInTest_ES31, BitfieldExtract)
+{
+    testESSL31Statements(R"(
+    int i = 0x7654321 * ione;
+    uint u = 0xf0000123u * uone;
+    int o = 4 * ione;
+    ok = ok && bitfieldExtract(i, o, 8) == 0x32 && bitfieldExtract(i, 0, 4) == 1;
+    ok = ok && bitfieldExtract(i, o, 4) == 2 && bitfieldExtract(-i, 0, 4) == -1;
+    ok = ok && bitfieldExtract(-1 * ione, 3, 5) == -1 && bitfieldExtract(i, 8, 0) == 0;
+    ok = ok && bitfieldExtract(i, 0, 32) == i && bitfieldExtract(u, 0, 32) == u;
+    ok = ok && bitfieldExtract(u, 28, 4) == 0xfu && bitfieldExtract(u, o, 8) == 0x12u;
+    ok = ok && bitfieldExtract(u, 0, 0) == 0u;
+    ok = ok && bitfieldExtract(ivec2(i, -i), o, 4) == ivec2(2, -3);
+    ok = ok && bitfieldExtract(ivec3(i, 0x80, 0xf0) * ione, o, 4) == ivec3(2, -8, -1);
+    ok = ok && bitfieldExtract(ivec4(i), 24, 4) == ivec4(7);
+    ok = ok && bitfieldExtract(uvec2(u, 0x80u), o, 4) == uvec2(2u, 8u);
+    ok = ok && bitfieldExtract(uvec3(u), 0, 12) == uvec3(0x123u);
+    ok = ok && bitfieldExtract(uvec4(u, 1u, 2u, 3u), 0, 1) == uvec4(1u, 1u, 0u, 1u);)");
+}
+
+// Test bitfieldInsert() of ints and uints, scalars and vectors, including zero bits and inserting
+// all 32 bits.
+TEST_P(GLSLBuiltInTest_ES31, BitfieldInsert)
+{
+    testESSL31Statements(R"(
+    int i = 0x7654321 * ione;
+    uint u = 0xf0000123u * uone;
+    int o = 4 * ione;
+    ok = ok && bitfieldInsert(i, 0xab, o, 8) == 0x7654ab1 && bitfieldInsert(i, -1, 0, 4) == 0x765432f;
+    ok = ok && bitfieldInsert(i, 0, o, 0) == i && bitfieldInsert(i, -2, 0, 32) == -2;
+    ok = ok && bitfieldInsert(u, 0xau, 28, 4) == 0xa0000123u && bitfieldInsert(u, 0u, o, 8) == 0xf0000003u;
+    ok = ok && bitfieldInsert(u, 7u, 0, 32) == 7u;
+    ok = ok && bitfieldInsert(ivec2(i, 0), ivec2(0xf), o, 4) == ivec2(0x76543f1, 0xf0);
+    ok = ok && bitfieldInsert(ivec3(0), ivec3(1, 2, 3) * ione, 30, 2) == ivec3(0x40000000, int(0x80000000u), int(0xc0000000u));
+    ok = ok && bitfieldInsert(ivec4(-1), ivec4(0), o, 8) == ivec4(int(0xfffff00fu));
+    ok = ok && bitfieldInsert(uvec2(u, 0u), uvec2(0u, 0xffu), 0, 8) == uvec2(0xf0000100u, 0xffu);
+    ok = ok && bitfieldInsert(uvec3(0u), uvec3(1u) * uone, 31, 1) == uvec3(0x80000000u);
+    ok = ok && bitfieldInsert(uvec4(u), uvec4(0u), 0, 32) == uvec4(0u);)");
+}
+
+// Test bitfieldReverse() and bitCount() of ints and uints, scalars and vectors.
+TEST_P(GLSLBuiltInTest_ES31, BitfieldReverseAndBitCount)
+{
+    testESSL31Statements(R"(
+    int i = 0x7654321 * ione;
+    uint u = 0xf0000123u * uone;
+    ok = ok && bitfieldReverse(1 * ione) == int(0x80000000u) && bitfieldReverse(-1 * ione) == -1;
+    ok = ok && bitfieldReverse(u) == 0xc480000fu && bitfieldReverse(0u * uone) == 0u;
+    ok = ok && bitfieldReverse(ivec2(i, 0)) == ivec2(int(0x84c2a6e0u), 0);
+    ok = ok && bitfieldReverse(uvec3(1u, 2u, 3u) * uone) == uvec3(0x80000000u, 0x40000000u, 0xc0000000u);
+    ok = ok && bitfieldReverse(ivec4(2) * ione) == ivec4(0x40000000);
+    ok = ok && bitCount(i) == 12 && bitCount(-1 * ione) == 32 && bitCount(0 * ione) == 0;
+    ok = ok && bitCount(u) == 8 && bitCount(0xffffffffu * uone) == 32;
+    ok = ok && bitCount(ivec2(i, -i)) == ivec2(12, 21) && bitCount(uvec2(u, 0u)) == ivec2(8, 0);
+    ok = ok && bitCount(ivec3(1, 3, 7) * ione) == ivec3(1, 2, 3) && bitCount(uvec3(u)) == ivec3(8);
+    ok = ok && bitCount(ivec4(0, 1, 3, -1) * ione) == ivec4(0, 1, 2, 32);
+    ok = ok && bitCount(uvec4(0u, 1u, 3u, 0xffffffffu) * uone) == ivec4(0, 1, 2, 32);)");
+}
+
+// Test findLSB() and findMSB() of ints and uints, scalars and vectors, including zero, which is -1,
+// and the negative ints, for which findMSB() is the most significant zero bit.
+TEST_P(GLSLBuiltInTest_ES31, FindLSBAndFindMSB)
+{
+    testESSL31Statements(R"(
+    int i = 0x7654320 * ione;
+    uint u = 0xf0000120u * uone;
+    ok = ok && findLSB(i) == 5 && findLSB(0 * ione) == -1 && findLSB(-1 * ione) == 0;
+    ok = ok && findLSB(u) == 5 && findLSB(0u * uone) == -1 && findLSB(0x80000000u * uone) == 31;
+    ok = ok && findMSB(i) == 26 && findMSB(0 * ione) == -1 && findMSB(-1 * ione) == -1;
+    ok = ok && findMSB(-2 * ione) == 0 && findMSB(int(0x80000000u) * ione) == 30;
+    ok = ok && findMSB(-i) == 26 && findMSB(1 * ione) == 0;
+    ok = ok && findMSB(u) == 31 && findMSB(0u * uone) == -1 && findMSB(1u * uone) == 0;
+    ok = ok && findLSB(ivec2(i, 0)) == ivec2(5, -1) && findLSB(uvec2(u, 0u)) == ivec2(5, -1);
+    ok = ok && findLSB(ivec3(1, 2, 4) * ione) == ivec3(0, 1, 2);
+    ok = ok && findLSB(uvec4(1u, 2u, 0u, 8u) * uone) == ivec4(0, 1, -1, 3);
+    ok = ok && findMSB(ivec2(i, -i)) == ivec2(26, 26) && findMSB(uvec2(u, 0u)) == ivec2(31, -1);
+    ok = ok && findMSB(ivec3(-1, -2, 3) * ione) == ivec3(-1, 0, 1);
+    ok = ok && findMSB(uvec4(1u, 2u, 0u, 0xffu) * uone) == ivec4(0, 1, -1, 7);)");
+}
+
 
 // Test the int constant -2147483648, the minimum of highp ints, which is the result of constant
 // expressions as it has no literal.
@@ -30678,6 +30776,9 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(GLSLBuiltInTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLBuiltInTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(GLSLBuiltInTest_ES3, ES3_WEBGPU());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLBuiltInTest_ES31);
+ANGLE_INSTANTIATE_TEST_ES31_AND(GLSLBuiltInTest_ES31, ES31_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLMaxVaryingDerivativesTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(

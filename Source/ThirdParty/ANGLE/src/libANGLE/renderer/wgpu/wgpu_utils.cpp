@@ -461,7 +461,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glCaps->maxVaryingVectors        = rx::LimitToInt(limitsWgpu.maxInterStageShaderVariables);
     glCaps->maxCombinedTextureImageUnits =
         rx::LimitToInt(limitsWgpu.maxSamplersPerShaderStage * kShaderStageCount);
-    glCaps->maxCombinedShaderOutputResources = 0;
+    // The fragment shader outputs are the only shader output resources, as there are no images or
+    // shader storage blocks.
+    glCaps->maxCombinedShaderOutputResources = glCaps->maxDrawBuffers;
 
     glCaps->maxUniformLocations                = maxUniformVectors;
     glCaps->maxAtomicCounterBufferBindings     = 0;
