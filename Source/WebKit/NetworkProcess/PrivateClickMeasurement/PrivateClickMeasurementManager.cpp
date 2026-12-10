@@ -529,7 +529,7 @@ void PrivateClickMeasurementManager::fireConversionRequest(const PrivateClickMea
             auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
             crypto->addBytes(publicKeyData->span());
 
-            auto keyID = base64URLEncodeToString(crypto->computeHash());
+            String keyID = base64URLEncodeToString(crypto->computeHash());
             if (keyID != attribution.sourceSecretToken()->keyIDBase64URL)
                 return;
 
@@ -549,7 +549,7 @@ void PrivateClickMeasurementManager::fireConversionRequest(const PrivateClickMea
                     auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
                     crypto->addBytes(publicKeyData->span());
 
-                    auto keyID = base64URLEncodeToString(crypto->computeHash());
+                    String keyID = base64URLEncodeToString(crypto->computeHash());
                     if (keyID != attribution.attributionTriggerData()->destinationSecretToken->keyIDBase64URL)
                         return;
 
@@ -575,7 +575,7 @@ void PrivateClickMeasurementManager::fireConversionRequest(const PrivateClickMea
         auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
         crypto->addBytes(publicKeyData->span());
 
-        auto keyID = base64URLEncodeToString(crypto->computeHash());
+        String keyID = base64URLEncodeToString(crypto->computeHash());
         if (!attribution.attributionTriggerData()->destinationSecretToken || keyID != attribution.attributionTriggerData()->destinationSecretToken->keyIDBase64URL)
             return;
 

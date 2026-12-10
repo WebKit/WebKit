@@ -86,7 +86,7 @@ NSArray *toWebAPI(const Vector<WebExtensionScriptInjectionResultParameters>& par
 
         ASSERT(parameters.documentIdentifier);
         if (parameters.documentIdentifier)
-            result[@"documentId"] = parameters.documentIdentifier.value().toString().createNSString().get();
+            result[@"documentId"] = createNSString(parameters.documentIdentifier.value().toString()).get();
 
         if (parameters.error)
             result[@"error"] = parameters.error.value().createNSString().get();

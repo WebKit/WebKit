@@ -4487,7 +4487,7 @@ JSC_DEFINE_HOST_FUNCTION(functionSetHostTimeZone, (JSGlobalObject* globalObject,
     String tz { callFrame->argument(0).toWTFString(globalObject) };
     RETURN_IF_EXCEPTION(scope, { });
 
-    return JSValue::encode(jsBoolean(WTF::setHostTimeZoneForTesting(tz)));
+    return JSValue::encode(jsBoolean(WTF::setHostTimeZoneForTesting(tz.impl())));
 }
 
 // Returns true if Debug ASSERTs are enabled.

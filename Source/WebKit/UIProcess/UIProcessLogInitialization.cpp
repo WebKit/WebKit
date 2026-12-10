@@ -41,9 +41,9 @@ void initializeLoggingIfNecessary()
 {
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        WTF::logChannels().initializeLogChannelsIfNecessary(wtfLogLevelString());
-        WebCore::logChannels().initializeLogChannelsIfNecessary(webCoreLogLevelString());
-        WebKit::logChannels().initializeLogChannelsIfNecessary(webKitLogLevelString());
+        WTF::logChannels().initializeLogChannelsIfNecessary(wtfLogLevelString().releaseImpl());
+        WebCore::logChannels().initializeLogChannelsIfNecessary(webCoreLogLevelString().releaseImpl());
+        WebKit::logChannels().initializeLogChannelsIfNecessary(webKitLogLevelString().releaseImpl());
     });
 }
 

@@ -126,11 +126,11 @@ JSValue IntlListFormat::format(JSGlobalObject* globalObject, JSValue list) const
     const auto stringList = stringListFromIterable(globalObject, list);
     RETURN_IF_EXCEPTION(scope, { });
 
-    auto result = m_listFormat.format(stringList.span());
+    auto result = m_listFormat.format(WTF::map(stringList, [](auto& string) { return RefPtr { string.impl() }; }).span());
     if (!result)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
-    return jsString(vm, WTF::move(*result));
+    return jsString(vm, String { WTF::move(*result) });
 }
 
 // https://tc39.es/proposal-intl-list-format/#sec-Intl.ListFormat.prototype.formatToParts
@@ -142,7 +142,7 @@ JSValue IntlListFormat::formatToParts(JSGlobalObject* globalObject, JSValue list
     const auto stringList = stringListFromIterable(globalObject, list);
     RETURN_IF_EXCEPTION(scope, { });
 
-    auto formattedList = m_listFormat.formatToParts(stringList.span());
+    auto formattedList = m_listFormat.formatToParts(WTF::map(stringList, [](auto& string) { return RefPtr { string.impl() }; }).span());
     if (!formattedList)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
@@ -150,7 +150,7 @@ JSValue IntlListFormat::formatToParts(JSGlobalObject* globalObject, JSValue list
     if (!parts)
         return throwOutOfMemoryError(globalObject, scope);
 
-    StringView resultStringView = formattedList->string;
+    StringView resultStringView = formattedList->string.get();
 
     auto literalString = jsNontrivialString(vm, "literal"_s);
     auto elementString = jsNontrivialString(vm, "element"_s);

@@ -557,7 +557,7 @@ bool WebPageProxy::isValidPerformActionOnElementAuthorizationToken(const String&
 
 void WebPageProxy::performActionOnElement(uint32_t action)
 {
-    auto authorizationToken = createVersion4UUIDString();
+    String authorizationToken = createVersion4UUIDString();
 
     m_performActionOnElementAuthTokens.add(authorizationToken);
 

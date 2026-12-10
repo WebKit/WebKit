@@ -151,7 +151,7 @@ TEST(WTF_TextBreakIterator, Behaviors)
 {
     {
         auto string = u"ぁぁ"_str;
-        auto locale = AtomString("ja"_str);
+        RefPtr locale = "ja"_atom;
         CachedTextBreakIterator strictIterator({ string }, { }, TextBreakIterator::LineMode { TextBreakIterator::LineMode::Behavior::Strict }, locale);
         EXPECT_EQ(strictIterator.following(0), 2);
         CachedTextBreakIterator looseIterator({ string }, { }, TextBreakIterator::LineMode { TextBreakIterator::LineMode::Behavior::Loose }, locale);
@@ -159,7 +159,7 @@ TEST(WTF_TextBreakIterator, Behaviors)
     }
     {
         auto string = u"中〜"_str;
-        auto locale = AtomString("zh-Hans"_str);
+        RefPtr locale = "zh-Hans"_atom;
         CachedTextBreakIterator strictIterator({ string }, { }, TextBreakIterator::LineMode { TextBreakIterator::LineMode::Behavior::Strict }, locale);
         EXPECT_EQ(strictIterator.following(0), 2);
         CachedTextBreakIterator looseIterator({ string }, { }, TextBreakIterator::LineMode { TextBreakIterator::LineMode::Behavior::Loose }, locale);
@@ -189,7 +189,7 @@ TEST(WTF_TextBreakIterator, ICULine)
     auto context = u"th"_str;
     auto string = u"is is some text"_str;
     ASSERT(!context.is8Bit());
-    WTF::TextBreakIteratorICU iterator(string, context.span16(), WTF::TextBreakIteratorICU::LineMode { WTF::TextBreakIteratorICU::LineMode::Behavior::Default }, AtomString("en_US"_str));
+    WTF::TextBreakIteratorICU iterator(string, context.span16(), WTF::TextBreakIteratorICU::LineMode { WTF::TextBreakIteratorICU::LineMode::Behavior::Default }, "en_US"_atom);
 
     {
         unsigned wordBoundaries[] = { 3, 6, 11, 15 };
@@ -249,7 +249,7 @@ TEST(WTF_TextBreakIterator, ICUCharacter)
 {
     auto context = u"==>"_str;
     auto string = u" कि <=="_str;
-    WTF::TextBreakIteratorICU iterator(string, context.span16(), WTF::TextBreakIteratorICU::CharacterMode { }, AtomString("hi_IN"_str));
+    WTF::TextBreakIteratorICU iterator(string, context.span16(), WTF::TextBreakIteratorICU::CharacterMode { }, "hi_IN"_atom);
 
     {
         unsigned wordBoundaries[] = { 1, 3, 4, 5, 6, 7 };
@@ -280,7 +280,7 @@ TEST(WTF_TextBreakIterator, Line)
     auto context = u"th"_str;
     auto string = u"is is some text"_str;
     ASSERT(!context.is8Bit());
-    WTF::CachedTextBreakIterator iterator(string, context.span16(), WTF::TextBreakIterator::LineMode { WTF::TextBreakIterator::LineMode::Behavior::Default }, AtomString("en_US"_str));
+    WTF::CachedTextBreakIterator iterator(string, context.span16(), WTF::TextBreakIterator::LineMode { WTF::TextBreakIterator::LineMode::Behavior::Default }, "en_US"_atom);
 
     {
         unsigned wordBoundaries[] = { 3, 6, 11, 15 };
@@ -321,7 +321,7 @@ TEST(WTF_TextBreakIterator, CFWord)
 {
     auto context = u"th"_str;
     auto string = u"is is some text"_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::Word, AtomString("en_US"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::Word, "en_US"_atom);
 
     {
         unsigned wordBoundaries[] = { 2, 5, 10, 15 };
@@ -376,7 +376,7 @@ TEST(WTF_TextBreakIterator, CFSentence)
 {
     auto context = u"Th"_str;
     auto string = u"is is some text. And some more text."_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::Sentence, AtomString("en_US"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::Sentence, "en_US"_atom);
     auto result = iterator.following(1);
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, 17U);
@@ -386,7 +386,7 @@ TEST(WTF_TextBreakIterator, CFLine)
 {
     auto context = u"th"_str;
     auto string = u"is is some text"_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::LineBreak, AtomString("en_US"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::LineBreak, "en_US"_atom);
 
     {
         unsigned wordBoundaries[] = { 3, 6, 11, 15 };
@@ -444,7 +444,7 @@ TEST(WTF_TextBreakIterator, CFWordBoundary)
 {
     auto context = u"th"_str;
     auto string = u"is is some text"_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::WordBoundary, AtomString("en_US"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::WordBoundary, "en_US"_atom);
 
     {
         unsigned wordBoundaries[] = { 2, 3, 5, 6, 10, 11, 15 };
@@ -491,7 +491,7 @@ TEST(WTF_TextBreakIterator, CFComposedCharacter)
 {
     auto context = u"==>"_str;
     auto string = u" कि <=="_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::ComposedCharacter, AtomString("hi_IN"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::ComposedCharacter, "hi_IN"_atom);
 
     {
         unsigned wordBoundaries[] = { 1, 3, 4, 5, 6, 7 };
@@ -521,7 +521,7 @@ TEST(WTF_TextBreakIterator, CFBackwardDeletion)
 {
     auto context = u"==>"_str;
     auto string = u" कि <=="_str;
-    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::BackwardDeletion, AtomString("hi_IN"_str));
+    WTF::TextBreakIteratorCF iterator(string, context, WTF::TextBreakIteratorCF::Mode::BackwardDeletion, "hi_IN"_atom);
 
     {
         unsigned wordBoundaries[] = { 1, 2, 3, 4, 5, 6, 7 };
@@ -554,7 +554,7 @@ TEST(WTF_TextBreakIterator, CFStringTokenizerSetTextWithPriorContext)
     // instead of CFRangeMake(0, m_stringLength + m_priorContextLength), which
     // truncated the end of the string when prior context was non-empty.
     auto string = u"some words here"_str;
-    WTF::TextBreakIteratorCF iterator(string, { }, WTF::TextBreakIteratorCF::Mode::LineBreak, AtomString("en_US"_str));
+    WTF::TextBreakIteratorCF iterator(string, { }, WTF::TextBreakIteratorCF::Mode::LineBreak, "en_US"_atom);
 
     // Now call setText with a non-empty prior context, exercising the bug fix.
     auto context = u"hello "_str;

@@ -918,7 +918,7 @@ std::optional<HmacSecretParameters> CtapAuthenticator::prepareHmacSecretParamete
     std::optional<AuthenticationExtensionsClientInputs::PRFValues> selectedValues;
 
     if (prfInputs.evalByCredential && credentialId) {
-        auto credentialIdString = base64URLEncodeToString(borrow(*credentialId)->span());
+        String credentialIdString = base64URLEncodeToString(borrow(*credentialId)->span());
         for (const auto& entry : borrow(*prfInputs.evalByCredential)) {
             if (entry.key == credentialIdString) {
                 selectedValues = entry.value;

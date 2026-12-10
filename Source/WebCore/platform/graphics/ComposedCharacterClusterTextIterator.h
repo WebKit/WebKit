@@ -34,7 +34,7 @@ class ComposedCharacterClusterTextIterator {
 public:
     // The passed in char16_t pointer starts at 'currentIndex'. The iterator operates on the range [currentIndex, lastIndex].
     ComposedCharacterClusterTextIterator(std::span<const char16_t> characters, unsigned currentIndex, unsigned lastIndex)
-        : m_iterator(characters, { }, TextBreakIterator::CaretMode { }, nullAtom())
+        : m_iterator(characters, { }, TextBreakIterator::CaretMode { }, nullptr)
         , m_characters(characters)
         , m_originalIndex(currentIndex)
         , m_currentIndex(currentIndex)

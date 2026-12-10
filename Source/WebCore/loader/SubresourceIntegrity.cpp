@@ -285,7 +285,7 @@ void reportHashesIfNeeded(const CachedResource& resource)
         String hash = ""_s;
         if (canExposeHashes) {
             auto digest = resource.cryptographicDigest(hashAlgorithm.value());
-            hash = addHashPrefix(hashAlgorithm.value(), base64EncodeToString(borrow(digest.value)->span()));
+            hash = addHashPrefix(hashAlgorithm.value(), base64EncodeToString(borrow(digest.value)->span()).get());
         }
         Ref report = createReportFormData("csp-hash"_s, documentURL, document->httpUserAgent(), [&](auto& body) {
             body.setString("documentURL"_s, documentURL.strippedForUseAsReferrer().string);
@@ -328,7 +328,7 @@ bool doBytesMatchMetadataList(ResourceResponse::Tainting tainting, NOESCAPE cons
         //   1. Let result be the result of applying algorithm to bytes.
         //   2. Return the result of base64 encoding result.
         auto digest = digestForAlgorithm(algorithm);
-        auto actualValue = base64EncodeToString(borrow(digest.value)->span());
+        String actualValue = base64EncodeToString(borrow(digest.value)->span());
 
         // 4. If actualValue is a case-sensitive match for expectedValue, return true.
         if (actualValue == expectedValue)

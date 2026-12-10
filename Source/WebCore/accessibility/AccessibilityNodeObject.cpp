@@ -4020,8 +4020,8 @@ static String selectedOptionLabels(const AccessibilityObject& selectedContent, c
 
     auto& language = select.effectiveLang();
     ListFormatter formatter { makeASCIICString(language.isEmpty() || !language.string().containsOnlyASCII() ? defaultLanguage() : language.string()), ListFormatter::Type::Conjunction, ListFormatter::Style::Long };
-    auto list = formatter.format(labels.span());
-    return list ? WTF::move(*list) : makeStringByJoining(labels.span(), ", "_s);
+    auto list = formatter.format(WTF::map(labels, [](auto& label) { return RefPtr { label.impl() }; }).span());
+    return list ? String { WTF::move(*list) } : makeStringByJoining(labels.span(), ", "_s);
 }
 
 String AccessibilityNodeObject::textUnderElement(TextUnderElementMode mode) const

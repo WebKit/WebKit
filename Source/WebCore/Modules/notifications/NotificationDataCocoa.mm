@@ -127,7 +127,7 @@ NSDictionary *NotificationData::dictionaryRepresentation() const
         WebNotificationOriginKey : originString.createNSString().get(),
         WebNotificationDirectionKey : @((unsigned long)direction),
         WebNotificationServiceWorkerRegistrationURLKey : serviceWorkerRegistrationURL.string().createNSString().get(),
-        WebNotificationUUIDStringKey : notificationID.toString().createNSString().get(),
+        WebNotificationUUIDStringKey : createNSString(notificationID.toString()).get(),
         WebNotificationSessionIDKey : @(sourceSession.toUInt64()),
         WebNotificationCreationTimeKey : @(creationTime.secondsSinceEpoch().value()),
         WebNotificationDataKey: WTF::toNSData(borrow(data)->span()).autorelease(),

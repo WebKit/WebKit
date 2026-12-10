@@ -425,7 +425,7 @@ String WebAutomationSession::handleForWebPageProxy(const WebPageProxy& webPagePr
     if (iter != m_webPageHandleMap.end())
         return iter->value;
 
-    String handle = makeString("page-"_s, asASCIIUppercase(createVersion4UUIDString()));
+    String handle = makeString("page-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
 
     auto firstAddResult = m_webPageHandleMap.add(webPageProxy.identifier(), handle);
     RELEASE_ASSERT(firstAddResult.isNewEntry);
@@ -516,7 +516,7 @@ String WebAutomationSession::handleForWebFrameID(std::optional<FrameIdentifier> 
     if (iter != m_webFrameHandleMap.end())
         return iter->value;
 
-    String handle = makeString("frame-"_s, asASCIIUppercase(createVersion4UUIDString()));
+    String handle = makeString("frame-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
 
     auto firstAddResult = m_webFrameHandleMap.add(*frameID, handle);
     RELEASE_ASSERT(firstAddResult.isNewEntry);
@@ -560,7 +560,7 @@ static const URL& currentOrInitialURL(const WebFrameProxy& frame)
 String WebAutomationSession::clientWindowHandleForPage(const WebPageProxy& page)
 {
     auto addResult = m_webPageClientWindowHandleMap.ensure(page.identifier(), [] {
-        return makeString("window-"_s, asASCIIUppercase(createVersion4UUIDString()));
+        return makeString("window-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
     });
     if (addResult.isNewEntry)
         m_clientWindowHandleWebPageMap.add(addResult.iterator->value, page.identifier());
@@ -4432,7 +4432,7 @@ static std::optional<String> base64EncodedBidiScreenshotData(const RefPtr<WebCor
     if (data.isEmpty())
         return std::nullopt;
 
-    auto base64EncodedData = WTF::base64EncodeToStringReturnNullIfOverflow(std::as_bytes(data.span()));
+    String base64EncodedData = WTF::base64EncodeToStringReturnNullIfOverflow(std::as_bytes(data.span()));
     if (base64EncodedData.isNull())
         return std::nullopt;
 

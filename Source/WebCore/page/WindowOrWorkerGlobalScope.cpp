@@ -47,7 +47,7 @@ ExceptionOr<String> WindowOrWorkerGlobalScope::btoa(const String& stringToEncode
     if (!stringToEncode.containsOnlyLatin1())
         return Exception { ExceptionCode::InvalidCharacterError };
 
-    auto encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode);
+    String encodedString = base64EncodeToStringReturnNullIfOverflow(stringToEncode);
     if (!encodedString)
         return Exception { ExceptionCode::OutOfMemoryError };
 
@@ -59,7 +59,7 @@ ExceptionOr<String> WindowOrWorkerGlobalScope::atob(const String& encodedString)
     if (encodedString.isNull())
         return String();
 
-    auto decodedData = base64DecodeToString(encodedString, { Base64DecodeOption::ValidatePadding, Base64DecodeOption::IgnoreWhitespace });
+    String decodedData = base64DecodeToString(encodedString, { Base64DecodeOption::ValidatePadding, Base64DecodeOption::IgnoreWhitespace });
     if (decodedData.isNull())
         return Exception { ExceptionCode::InvalidCharacterError };
 

@@ -692,7 +692,7 @@ JSValue IntlDurationFormat::format(JSGlobalObject* globalObject, ISO8601::Durati
     if (!result)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
-    return jsString(vm, WTF::move(*result));
+    return jsString(vm, String { WTF::move(*result) });
 }
 
 // https://tc39.es/proposal-intl-duration-format/#sec-Intl.DurationFormat.prototype.formatToParts
@@ -742,7 +742,7 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
     }
     ASSERT(stringList.size() == groupedElements.size());
 
-    auto formattedList = m_listFormat.formatToParts(stringList.span());
+    auto formattedList = m_listFormat.formatToParts(WTF::map(stringList, [](auto& string) { return RefPtr { string.impl() }; }).span());
     if (!formattedList)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
@@ -750,7 +750,7 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
     if (!parts)
         return throwOutOfMemoryError(globalObject, scope);
 
-    StringView resultStringView = formattedList->string;
+    StringView resultStringView = formattedList->string.get();
 
     auto literalString = jsNontrivialString(vm, "literal"_s);
 

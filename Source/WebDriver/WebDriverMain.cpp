@@ -48,7 +48,7 @@ int main(int argc, char** argv)
 
     WTF::initializeMainThread();
 #if !LOG_DISABLED || !RELEASE_LOG_DISABLED
-    WebDriver::logChannels().initializeLogChannelsIfNecessary(WebDriver::logLevelString());
+    WebDriver::logChannels().initializeLogChannelsIfNecessary(WebDriver::logLevelString().releaseImpl());
 #endif
 
     auto service = makeUnique<WebDriver::WebDriverService>();

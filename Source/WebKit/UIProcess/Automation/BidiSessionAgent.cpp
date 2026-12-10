@@ -133,7 +133,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
 {
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!events->length(), InvalidParameter, "At least one event name must be provided."_s);
 
-    auto subscriptionID = WTF::createVersion4UUIDString();
+    String subscriptionID = WTF::createVersion4UUIDString();
 
     HashSet<AtomString> atomEventNames;
     for (const auto& event : events.get()) {

@@ -1177,7 +1177,7 @@ NetworkSessionCocoa::NetworkSessionCocoa(const NetworkSessionCreationParameters&
 
 #if HAVE(CFNETWORK_SEPARATE_CREDENTIAL_STORAGE)
     if (parameters.dataStoreIdentifier && !m_sessionID.isEphemeral())
-        configuration.get().URLCredentialStorage = adoptNS([[NSURLCredentialStorage alloc] _initWithIdentifier:parameters.dataStoreIdentifier->toString().createNSString().get() private:NO]).get();
+        configuration.get().URLCredentialStorage = adoptNS([[NSURLCredentialStorage alloc] _initWithIdentifier:createNSString(parameters.dataStoreIdentifier->toString()).get() private:NO]).get();
 #endif
 
 // FIXME: rdar://152673570 Stop using `_usesNWLoader` as it is deprecated

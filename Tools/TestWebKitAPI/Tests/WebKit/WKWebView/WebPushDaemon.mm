@@ -1380,7 +1380,7 @@ public:
     {
         auto identifier = m_notificationProvider.lastNotificationDataStoreIdentifier();
         if (m_dataStoreIdentifier)
-            EXPECT_WK_STREQ(m_dataStoreIdentifier->toString(), identifier);
+            EXPECT_WK_STREQ(String { m_dataStoreIdentifier->toString() }, identifier);
         else
             EXPECT_NULL(identifier);
     }

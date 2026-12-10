@@ -1168,7 +1168,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     }
 
     RetainPtr notification = adoptNS([[NSUserNotification alloc] init]);
-    notification.get().identifier = notificationData.notificationID.toString().createNSString().get();
+    notification.get().identifier = createNSString(notificationData.notificationID.toString()).get();
     notification.get().title = notificationData.title.createNSString().get();
     notification.get().subtitle = host.createNSString().get();
     notification.get().informativeText = notificationData.body.createNSString().get();
@@ -1257,7 +1257,7 @@ ALLOW_NONLITERAL_FORMAT_END
 
     content.get().userInfo = retainPtr(notificationData.dictionaryRepresentation()).get();
 
-    RetainPtr request = [UNNotificationRequest requestWithIdentifier:notificationData.notificationID.toString().createNSString().get() content:content.get() trigger:nil];
+    RetainPtr request = [UNNotificationRequest requestWithIdentifier:createNSString(notificationData.notificationID.toString()).get() content:content.get() trigger:nil];
     RetainPtr<UNUserNotificationCenter> center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:notificationCenterBundleIdentifier.get()]);
     if (!center)
         RELEASE_LOG_ERROR(Push, "Failed to instantiate UNUserNotificationCenter center");
@@ -1326,7 +1326,7 @@ void WebPushDaemon::cancelNotification(PushClientConnection& connection, WebCore
     auto placeholderBundleIdentifier = platformNotificationCenterBundleIdentifier(identifier.pushPartition);
     RetainPtr center = adoptNS([[m_userNotificationCenterClass.get() alloc] initWithBundleIdentifier:placeholderBundleIdentifier.get()]);
 
-    RetainPtr identifiers = @[ notificationID.toString().createNSString().get() ];
+    RetainPtr identifiers = @[ createNSString(notificationID.toString()).get() ];
     [center removePendingNotificationRequestsWithIdentifiers:identifiers.get()];
     [center removeDeliveredNotificationsWithIdentifiers:identifiers.get()];
 }

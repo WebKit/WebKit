@@ -245,7 +245,7 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
     URL frameURL;
     bool mainFrameContext = false;
     RequestMethod requestMethod = readRequestMethod(initiatingDocumentLoader.request().httpMethod()).value_or(RequestMethod::None);
-    auto requestId = WTF::UUID::createVersion4Weak().toString();
+    String requestId = WTF::UUID::createVersion4Weak().toString();
     double frameId;
     double parentFrameId;
 

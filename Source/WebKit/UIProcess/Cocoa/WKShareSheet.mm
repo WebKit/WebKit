@@ -565,7 +565,7 @@ static void appendFilesAsShareableURLs(RetainPtr<NSMutableArray>&& shareDataArra
 
 + (NSURL *)createRandomSharingDirectoryForFile:(NSURL *)temporaryDirectory
 {
-    RetainPtr randomDirectory = createVersion4UUIDString().createNSString();
+    RetainPtr randomDirectory = createNSString(createVersion4UUIDString());
     if (![randomDirectory length] || !temporaryDirectory)
         return nil;
     RetainPtr dataPath = [temporaryDirectory URLByAppendingPathComponent:randomDirectory.get() isDirectory:YES];

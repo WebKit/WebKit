@@ -112,7 +112,7 @@ void NetworkResourcesData::ResourceData::decodeDataToContent()
         m_content = protect(m_decoder)->decodeAndFlush(buffer->span()).releaseImpl();
     } else {
         m_base64Encoded = true;
-        m_content = base64EncodeToString(buffer->span()).releaseImpl();
+        m_content = base64EncodeToString(buffer->span());
     }
 }
 

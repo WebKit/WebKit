@@ -254,9 +254,9 @@ void AuxiliaryProcess::shutDown()
 void AuxiliaryProcess::applyProcessCreationParameters(AuxiliaryProcessCreationParameters&& parameters)
 {
 #if !LOG_DISABLED || !RELEASE_LOG_DISABLED
-    WTF::logChannels().initializeLogChannelsIfNecessary(parameters.wtfLoggingChannels);
-    WebCore::logChannels().initializeLogChannelsIfNecessary(parameters.webCoreLoggingChannels);
-    WebKit::logChannels().initializeLogChannelsIfNecessary(parameters.webKitLoggingChannels);
+    WTF::logChannels().initializeLogChannelsIfNecessary(parameters.wtfLoggingChannels.impl());
+    WebCore::logChannels().initializeLogChannelsIfNecessary(parameters.webCoreLoggingChannels.impl());
+    WebKit::logChannels().initializeLogChannelsIfNecessary(parameters.webKitLoggingChannels.impl());
 #endif
 #if ENABLE(CORE_IPC_SIGNPOSTS)
     if (parameters.shouldEnableIPCSignposts)

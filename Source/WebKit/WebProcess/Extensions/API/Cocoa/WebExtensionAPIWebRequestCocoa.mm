@@ -272,7 +272,7 @@ static NSMutableDictionary *webRequestDetailsForResourceLoad(const ResourceLoadI
     } mutableCopy];
 
     if (resourceLoad.documentID)
-        result[@"documentId"] = resourceLoad.documentID.value().toString().createNSString().get();
+        result[@"documentId"] = createNSString(resourceLoad.documentID.value().toString()).get();
 
     return result;
 }

@@ -44,9 +44,9 @@ public:
     }
 
 private:
-    String logLevelString() final
+    RefPtr<StringImpl> logLevelString() final
     {
-        return WebKit::logLevelString();
+        return WebKit::logLevelString().releaseImpl();
     }
 };
 
@@ -58,7 +58,7 @@ WTF::LogChannels& logChannels()
 
 WTFLogChannel* getLogChannel(const String& name)
 {
-    return logChannels().getLogChannel(name);
+    return logChannels().getLogChannel(name.impl());
 }
 
 #else

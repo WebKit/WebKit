@@ -144,7 +144,7 @@ void clearWheelEventTestMonitor(WebCore::LocalFrame& frame)
 void setLogChannelToAccumulate(const String& name)
 {
 #if !LOG_DISABLED
-    logChannels().setLogChannelToAccumulate(name);
+    logChannels().setLogChannelToAccumulate(name.impl());
 #else
     UNUSED_PARAM(name);
 #endif

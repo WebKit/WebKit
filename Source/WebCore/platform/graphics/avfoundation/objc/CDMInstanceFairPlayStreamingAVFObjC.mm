@@ -808,7 +808,7 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
             callback(SharedBuffer::create(), emptyString(), false, Failed);
             return;
         }
-        auto psshString = base64EncodeToString(fairPlayPssh->makeContiguous()->span());
+        String psshString = base64EncodeToString(fairPlayPssh->makeContiguous()->span());
         initializationData = [NSJSONSerialization dataWithJSONObject:@{ @"pssh": psshString.createNSString().get() } options:NSJSONWritingPrettyPrinted error:nil];
     }
 #endif

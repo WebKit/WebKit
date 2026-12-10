@@ -9836,7 +9836,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
         return 0;
     JSContextRef context = [[self mainFrame] globalContext];
     RefPtr notification = WebCore::JSNotification::toWrapped(toJS(context)->vm(), toJS(toJS(context), jsNotification));
-    return notification->identifier().toString().createNSString().autorelease();
+    return createNSString(notification->identifier().toString()).autorelease();
 #else
     return nil;
 #endif

@@ -149,7 +149,7 @@
 - (NSString *)notificationID
 {
 #if ENABLE(NOTIFICATIONS)
-    return _private->_internal->notificationID.toString().createNSString().autorelease();
+    return createNSString(_private->_internal->notificationID.toString()).autorelease();
 #else
     return 0;
 #endif

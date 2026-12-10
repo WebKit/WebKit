@@ -422,7 +422,7 @@ static JSValueRef textForError(JSContextRef context, JSObjectRef, JSObjectRef, s
 
 static JSValueRef createUUID(JSContextRef context, JSObjectRef function, JSObjectRef thisObject, size_t argumentCount, const JSValueRef arguments[], JSValueRef* exception)
 {
-    return toJSValue(context, createVersion4UUIDString().convertToASCIIUppercase());
+    return toJSValue(context, String { convertToASCIIUppercase(createVersion4UUIDString()) });
 }
 
 String WebAutomationSessionProxy::errorTypeFromJavaScriptExceptionName(const String& exceptionName)

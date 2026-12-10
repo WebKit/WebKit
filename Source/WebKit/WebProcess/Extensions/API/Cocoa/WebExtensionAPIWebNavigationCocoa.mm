@@ -64,7 +64,7 @@ static NSDictionary *toWebAPI(WebExtensionFrameParameters frameInfo)
         result[frameIdKey] = @(toWebAPI(frameInfo.frameIdentifier.value()));
 
     if (frameInfo.documentIdentifier)
-        result[documentIdKey] = frameInfo.documentIdentifier.value().toString().createNSString().get();
+        result[documentIdKey] = createNSString(frameInfo.documentIdentifier.value().toString()).get();
 
     return [result copy];
 }
@@ -206,7 +206,7 @@ void WebExtensionContextProxy::dispatchWebNavigationEvent(WebExtensionEventListe
     } mutableCopy];
 
     if (frameParameters.documentIdentifier)
-        navigationDetails[documentIdKey] = frameParameters.documentIdentifier.value().toString().createNSString().get();
+        navigationDetails[documentIdKey] = createNSString(frameParameters.documentIdentifier.value().toString()).get();
 
     enumerateNamespaceObjects([&](auto& namespaceObject) {
         Ref webNavigationObject = namespaceObject.webNavigation();
