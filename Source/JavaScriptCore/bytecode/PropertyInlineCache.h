@@ -131,6 +131,8 @@ class PropertyInlineCache {
     WTF_MAKE_TZONE_ALLOCATED(PropertyInlineCache);
 public:
 
+    enum class SlowPathMode : uint8_t { Optimize, Megamorphic, GaveUp };
+
     ~PropertyInlineCache();
 
     void initGetByIdSelf(const ConcurrentJSLockerBase&, CodeBlock*, Structure* inlineAccessBaseStructure, PropertyOffset);
@@ -220,15 +222,8 @@ private:
     void setCacheType(const ConcurrentJSLockerBase&, CacheType);
 
 protected:
-    PropertyInlineCache(PropertyInlineCacheType icType, AccessType accessType, CodeOrigin codeOrigin)
-        : codeOrigin(codeOrigin)
-        , accessType(accessType)
-        , m_icType(icType)
-    {
-    }
-
-    PropertyInlineCache(PropertyInlineCacheType icType)
-        : PropertyInlineCache(icType, AccessType::GetById, { })
+    explicit PropertyInlineCache(PropertyInlineCacheType icType)
+        : m_icType(icType)
     { }
 
     void initializeWithUnitHandler(CodeBlock*, Ref<InlineCacheHandler>&&);
@@ -238,7 +233,6 @@ protected:
 public:
     static constexpr ptrdiff_t offsetOfByIdSelfEncodedOffset() { return OBJECT_OFFSETOF(PropertyInlineCache, m_byIdSelfEncodedOffset); }
     static constexpr ptrdiff_t offsetOfInlineAccessBaseStructureID() { return OBJECT_OFFSETOF(PropertyInlineCache, m_inlineAccessBaseStructureID); }
-    static constexpr ptrdiff_t offsetOfInlineHolder() { return OBJECT_OFFSETOF(PropertyInlineCache, m_inlineHolder); }
     static constexpr ptrdiff_t offsetOfCountdown() { return OBJECT_OFFSETOF(PropertyInlineCache, countdown); }
     static constexpr ptrdiff_t offsetOfCallSiteIndex() { return OBJECT_OFFSETOF(PropertyInlineCache, callSiteIndex); }
     static constexpr ptrdiff_t offsetOfHandler() { return OBJECT_OFFSETOF(PropertyInlineCache, m_handler); }
@@ -247,6 +241,11 @@ public:
     InlineCacheHandler* firstHandler() const { return m_handler.get(); }
 
     JSGlobalObject* globalObject() const { return m_globalObject; }
+
+    CodeOrigin codeOrigin(CodeBlock*) const;
+
+    SlowPathMode slowPathMode() const { return m_slowPathMode; }
+    void setSlowPathMode(SlowPathMode mode) { m_slowPathMode = mode; }
 
     inline ScalarRegisterSet usedRegisters() const;
 
@@ -283,8 +282,6 @@ public:
         }
     }
 
-    CodeOrigin codeOrigin { };
-
     PropertyOffset byIdSelfOffset() const { return decodeByIdSelfOffset(m_byIdSelfEncodedOffset); }
     void setByIdSelfOffset(PropertyOffset offset) { m_byIdSelfEncodedOffset = encodeByIdSelfOffset(offset); }
 
@@ -295,7 +292,6 @@ public:
 
     int32_t m_byIdSelfEncodedOffset { 0 };
     WriteBarrierStructureID m_inlineAccessBaseStructureID;
-    JSCell* m_inlineHolder { nullptr };
     CacheableIdentifier m_identifier;
 
     JSGlobalObject* m_globalObject { nullptr };
@@ -318,7 +314,10 @@ public:
     uint8_t countdown { 1 };
     uint8_t repatchCount { 0 };
     uint8_t numberOfCoolDowns { 0 };
-    bool resetByGC : 1 { false };
+protected:
+    SlowPathMode m_slowPathMode { SlowPathMode::Optimize };
+    Checkpoint m_checkpoint { noCheckpoints };
+public:
     bool tookSlowPath : 1 { false };
     bool everConsidered : 1 { false };
     bool prototypeIsKnownObject : 1 { false }; // Only relevant for InstanceOf.
@@ -382,9 +381,9 @@ public:
 // handling in the handler prologue/epilogue. The lazy save/restore pattern also means that
 // simple load/store handlers (the common case) pay no frame-setup cost at all.
 //
-// The terminal handler is always the slow-path. It calls m_slowOperation
-// to fall back to the C++ runtime. The slow path may generate and prepend a new
-// InlineCacheHandler to the front of the list (LIFO ordering).
+// The terminal handler is always the slow-path. It calls a shared slow-path operation
+// that dispatches on (accessType, m_slowPathMode) to fall back to the C++ runtime.
+// The slow path may generate and prepend a new InlineCacheHandler to the front of the list (LIFO ordering).
 //
 // Cached-field fast path (m_inlinedHandler):
 //
@@ -440,21 +439,22 @@ public:
         : PropertyInlineCache(PropertyInlineCacheType::Handler)
     { }
 
-    HandlerPropertyInlineCache(AccessType accessType, CodeOrigin codeOrigin)
-        : PropertyInlineCache(PropertyInlineCacheType::Handler, accessType, codeOrigin)
-    { }
-
     void initializeFromUnlinkedPropertyInlineCache(VM&, CodeBlock*, const BaselineUnlinkedPropertyInlineCache&);
     void initializeFromDFGUnlinkedPropertyInlineCache(CodeBlock*, const DFG::UnlinkedPropertyInlineCache&);
 
     void setInlinedHandler(CodeBlock*, Ref<InlineCacheHandler>&&);
     void clearInlinedHandler(CodeBlock*);
 
-    static constexpr ptrdiff_t offsetOfSlowOperation() { return OBJECT_OFFSETOF(HandlerPropertyInlineCache, m_slowOperation); }
+    static constexpr ptrdiff_t offsetOfInlineHolder() { return OBJECT_OFFSETOF(HandlerPropertyInlineCache, m_inlineHolder); }
 
-    CodePtr<OperationPtrTag> m_slowOperation;
+    JSCell* m_inlineHolder { nullptr };
     RefPtr<InlineCacheHandler> m_inlinedHandler;
 };
+
+#if CPU(ADDRESS64)
+static_assert(sizeof(PropertyInlineCache) == 48);
+static_assert(sizeof(HandlerPropertyInlineCache) == 64);
+#endif
 
 // RepatchingPropertyInlineCache
 // =============================
@@ -485,7 +485,7 @@ public:
 //      fills the bytes before it with nops when they are too few for a jump). The stub
 //      holds all accumulated AccessCases compiled together by InlineCacheCompiler::compile().
 //      Like a handler IC stub, it keeps callFrameRegister untouched and returns on a
-//      hit. On a miss it calls m_slowOperation itself and then returns.
+//      hit. On a miss it calls the slow-path operation directly and then returns.
 //
 // The stub uses one of two dispatch strategies, chosen when the stub is (re)generated:
 //
@@ -536,7 +536,6 @@ class RepatchingPropertyInlineCache final : public PropertyInlineCache {
     WTF_MAKE_NONCOPYABLE(RepatchingPropertyInlineCache);
 public:
     RepatchingPropertyInlineCache();
-    RepatchingPropertyInlineCache(AccessType, CodeOrigin);
     ~RepatchingPropertyInlineCache();
 
     ALWAYS_INLINE bool considerBufferingStructure(VM&, CodeBlock*, Structure*, CacheableIdentifier);
@@ -561,9 +560,6 @@ public:
     CodeLocationLabel<JITStubRoutinePtrTag> startLocation;
     CodeLocationLabel<JSInternalPtrTag> doneLocation;
     CodeLocationLabel<JITStubRoutinePtrTag> slowPathStartLocation;
-    CodeLocationCall<JSInternalPtrTag> m_slowPathCallLocation;
-    // Mirrors the target of m_slowPathCallLocation so that a stub can call it on a miss.
-    CodePtr<OperationPtrTag> m_slowOperation;
     std::unique_ptr<PolymorphicAccess> m_stub;
 
 private:

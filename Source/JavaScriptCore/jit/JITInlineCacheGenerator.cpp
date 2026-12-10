@@ -87,7 +87,6 @@ void JITInlineCacheGenerator::finalize(
     auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(*m_propertyCache);
     repatchingIC.startLocation = start;
     repatchingIC.doneLocation = fastPath.locationOf<JSInternalPtrTag>(m_done);
-    repatchingIC.m_slowPathCallLocation = slowPath.locationOf<JSInternalPtrTag>(m_slowPathCall);
     repatchingIC.slowPathStartLocation = slowPath.locationOf<JITStubRoutinePtrTag>(m_slowPathBegin);
 }
 
@@ -188,7 +187,7 @@ static void generateGetByIdInlineAccessBaselineDataIC(CCallHelpers& jit, GPRReg 
         jit.load32(CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()), scratch1GPR);
         outSlowCases.append(jit.branch32(CCallHelpers::NotEqual, scratch1GPR, CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfInlineAccessBaseStructureID())));
         jit.load32SignedExtendTo64(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfByIdSelfEncodedOffset()), scratch1GPR);
-        jit.loadPtr(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfInlineHolder()), resultGPR);
+        jit.loadPtr(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfInlineHolder()), resultGPR);
         loadPropertyWithEncodedOffset(jit, resultGPR, scratch1GPR, resultGPR);
         break;
     }

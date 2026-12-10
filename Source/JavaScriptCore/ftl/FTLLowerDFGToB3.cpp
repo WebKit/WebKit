@@ -4718,15 +4718,13 @@ private:
                     notCell.link(&jit);
                 generator->slowPathJump().link(&jit);
                 CCallHelpers::Label slowPathBegin = jit.label();
-                CCallHelpers::Call slowPathCall;
-                downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operationGetByValWithThisOptimize;
-                slowPathCall = callOperation(
+                callOperation(
                     *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                     exceptions.get(), operationGetByValWithThisOptimize, resultGPR,
-                    baseGPR, propertyGPR, thisValueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                    baseGPR, propertyGPR, thisValueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                 jit.jump().linkTo(done, &jit);
 
-                generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                generator->reportSlowPathBegin(slowPathBegin);
 
                 jit.addLinkTask([=] (LinkBuffer& linkBuffer) {
                     generator->finalize(linkBuffer, linkBuffer);
@@ -4857,15 +4855,13 @@ private:
                         notCell.link(&jit);
                     generator->slowPathJump().link(&jit);
                     CCallHelpers::Label slowPathBegin = jit.label();
-                    CCallHelpers::Call slowPathCall;
-                    downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operationGetPrivateNameOptimize;
-                    slowPathCall = callOperation(
+                    callOperation(
                         *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                         exceptions.get(), operationGetPrivateNameOptimize, resultGPR,
-                        baseGPR, propertyGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                        baseGPR, propertyGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                     jit.jump().linkTo(done, &jit);
 
-                    generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                    generator->reportSlowPathBegin(slowPathBegin);
 
                     jit.addLinkTask([=] (LinkBuffer& linkBuffer) {
                         generator->finalize(linkBuffer, linkBuffer);
@@ -5001,15 +4997,13 @@ private:
                     notCell.link(&jit);
                 generator->slowPathJump().link(&jit);
                 CCallHelpers::Label slowPathBegin = jit.label();
-                CCallHelpers::Call slowPathCall;
-                downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = appropriatePrivateAccessFunction(accessType);
-                slowPathCall = callOperation(
+                callOperation(
                     *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                     exceptions.get(), appropriatePrivateAccessFunction(accessType), InvalidGPRReg,
-                    baseGPR, brandGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                    baseGPR, brandGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                 jit.jump().linkTo(done, &jit);
 
-                generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                generator->reportSlowPathBegin(slowPathBegin);
 
                 jit.addLinkTask([=] (LinkBuffer& linkBuffer) {
                     generator->finalize(linkBuffer, linkBuffer);
@@ -5221,15 +5215,13 @@ private:
 
                 generator->slowPathJump().link(&jit);
                 CCallHelpers::Label slowPathBegin = jit.label();
-                CCallHelpers::Call slowPathCall;
-                downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operation;
-                slowPathCall = callOperation(
+                callOperation(
                     *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                     exceptions.get(), operation, InvalidGPRReg,
-                    baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                    baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                 jit.jump().linkTo(done, &jit);
 
-                generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                generator->reportSlowPathBegin(slowPathBegin);
 
                 jit.addLinkTask([=] (LinkBuffer& linkBuffer) {
                     generator->finalize(linkBuffer, linkBuffer);
@@ -5626,16 +5618,14 @@ private:
 
                         generator->slowPathJump().link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
                         auto* operation = appropriatePutByIdOptimizeFunction(accessType);
-                        downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operation;
-                        slowPathCall = callOperation(
+                        callOperation(
                             *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                             exceptions.get(), operation, InvalidGPRReg,
-                            params[1].gpr(), params[0].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                            params[1].gpr(), params[0].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=](LinkBuffer& linkBuffer) {
@@ -6625,15 +6615,13 @@ IGNORE_CLANG_WARNINGS_END
                         notCell.link(&jit);
                     generator->slowPathJump().link(&jit);
                     CCallHelpers::Label slowPathBegin = jit.label();
-                    CCallHelpers::Call slowPathCall;
-                    downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operationGetByValOptimize;
-                    slowPathCall = callOperation(
+                    callOperation(
                         *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                         exceptions.get(), operationGetByValOptimize, resultGPR,
-                        baseGPR, propertyGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                        baseGPR, propertyGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                     jit.jump().linkTo(done, &jit);
 
-                    generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                    generator->reportSlowPathBegin(slowPathBegin);
 
                     jit.addLinkTask([=](LinkBuffer& linkBuffer) {
                         generator->finalize(linkBuffer, linkBuffer);
@@ -7341,16 +7329,14 @@ IGNORE_CLANG_WARNINGS_END
 
                     generator->slowPathJump().link(&jit);
                     CCallHelpers::Label slowPathBegin = jit.label();
-                    CCallHelpers::Call slowPathCall;
                     auto operation = isDirect ? (ecmaMode.isStrict() ? operationDirectPutByValStrictOptimize : operationDirectPutByValSloppyOptimize) : (ecmaMode.isStrict() ? operationPutByValStrictOptimize : operationPutByValSloppyOptimize);
-                    downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operation;
-                    slowPathCall = callOperation(
+                    callOperation(
                         *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                         exceptions.get(), operation, InvalidGPRReg,
-                        baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                        baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                     jit.jump().linkTo(done, &jit);
 
-                    generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                    generator->reportSlowPathBegin(slowPathBegin);
 
                     jit.addLinkTask([=](LinkBuffer& linkBuffer) {
                         generator->finalize(linkBuffer, linkBuffer);
@@ -7987,24 +7973,21 @@ IGNORE_CLANG_WARNINGS_END
 
                         slowCases.link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
 
                         if constexpr (kind == DelByKind::ByIdStrict || kind == DelByKind::ByIdSloppy) {
-                            downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                            slowPathCall = callOperation(
+                            callOperation(
                                 *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                                 exceptions.get(), optimizationFunction, returnGPR,
-                                base, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                                base, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         } else {
-                            downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                            slowPathCall = callOperation(
+                            callOperation(
                                 *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                                 exceptions.get(), optimizationFunction, returnGPR,
-                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         }
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=](LinkBuffer& linkBuffer) {
@@ -17822,29 +17805,25 @@ IGNORE_CLANG_WARNINGS_END
 
                         slowCases.link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
                         if constexpr (type == AccessType::InById) {
-                            downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                            slowPathCall = callOperation(
+                            callOperation(
                                 *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                                 exceptions.get(), optimizationFunction, returnGPR,
-                                base, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                                base, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         } else if constexpr (type == AccessType::InByVal) {
-                            downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                            slowPathCall = callOperation(
+                            callOperation(
                                 *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                                 exceptions.get(), optimizationFunction, returnGPR,
-                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                         } else {
-                            downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                            slowPathCall = callOperation(
+                            callOperation(
                                 *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                                 exceptions.get(), optimizationFunction, returnGPR,
-                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                                base, subscript, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         }
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=](LinkBuffer& linkBuffer) {
@@ -18365,15 +18344,13 @@ IGNORE_CLANG_WARNINGS_END
 
                         slowCases.link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
-                        downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                        slowPathCall = callOperation(
+                        callOperation(
                             *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                             exceptions.get(), optimizationFunction, resultGPR,
-                            valueGPR, prototypeGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                            valueGPR, prototypeGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=] (LinkBuffer& linkBuffer) {
@@ -19300,16 +19277,14 @@ IGNORE_CLANG_WARNINGS_END
 
                 generator->slowPathJump().link(&jit);
                 CCallHelpers::Label slowPathBegin = jit.label();
-                CCallHelpers::Call slowPathCall;
                 auto operation = ecmaMode.isStrict() ? operationPutByValStrictOptimize : operationPutByValSloppyOptimize;
-                downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = operation;
-                slowPathCall = callOperation(
+                callOperation(
                     *state, params.unavailableRegisters(), jit, nodeSemanticOrigin,
                     exceptions.get(), operation, InvalidGPRReg,
-                    baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr)).call();
+                    baseGPR, propertyGPR, valueGPR, CCallHelpers::TrustedImmPtr(generator->propertyCache()), CCallHelpers::TrustedImmPtr(nullptr));
                 jit.jump().linkTo(done, &jit);
 
-                generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                generator->reportSlowPathBegin(slowPathBegin);
 
                 jit.addLinkTask([=] (LinkBuffer& linkBuffer) {
                     generator->finalize(linkBuffer, linkBuffer);
@@ -21409,15 +21384,13 @@ IGNORE_CLANG_WARNINGS_END
 
                         generator->slowPathJump().link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
-                        downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                        slowPathCall = callOperation(
+                        callOperation(
                             *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                             exceptions.get(), optimizationFunction, params[0].gpr(),
-                            params[1].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                            params[1].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=] (LinkBuffer& linkBuffer) {
@@ -21480,15 +21453,13 @@ IGNORE_CLANG_WARNINGS_END
 
                         generator->slowPathJump().link(&jit);
                         CCallHelpers::Label slowPathBegin = jit.label();
-                        CCallHelpers::Call slowPathCall;
-                        downcast<RepatchingPropertyInlineCache>(*generator->propertyCache()).m_slowOperation = optimizationFunction;
-                        slowPathCall = callOperation(
+                        callOperation(
                             *state, params.unavailableRegisters(), jit, semanticNodeOrigin,
                             exceptions.get(), optimizationFunction, params[0].gpr(),
-                            params[1].gpr(), params[2].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache())).call();
+                            params[1].gpr(), params[2].gpr(), CCallHelpers::TrustedImmPtr(generator->propertyCache()));
                         jit.jump().linkTo(done, &jit);
 
-                        generator->reportSlowPathCall(slowPathBegin, slowPathCall);
+                        generator->reportSlowPathBegin(slowPathBegin);
 
                         jit.addLinkTask(
                             [=] (LinkBuffer& linkBuffer) {

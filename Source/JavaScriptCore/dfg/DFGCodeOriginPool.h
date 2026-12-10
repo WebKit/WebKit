@@ -45,6 +45,7 @@ public:
     CallSiteIndex addCodeOrigin(CodeOrigin);
     CallSiteIndex addUniqueCallSiteIndex(CodeOrigin);
     NODELETE CallSiteIndex lastCallSite() const;
+    // Runtime mutations after compilation must hold the owning CodeBlock::m_lock.
     DisposableCallSiteIndex addDisposableCallSiteIndex(CodeOrigin);
     void removeDisposableCallSiteIndex(DisposableCallSiteIndex);
     void shrinkToFit();

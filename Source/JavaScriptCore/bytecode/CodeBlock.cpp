@@ -2019,7 +2019,7 @@ void CodeBlock::getICStatusMap(const ConcurrentJSLocker&, ICStatusMap& result)
 #if ENABLE(JIT)
     if (JITCode::isJIT(jitType())) {
         forEachPropertyInlineCache([&](PropertyInlineCache& propertyCache) {
-            result.add(propertyCache.codeOrigin, ICStatus()).iterator->value.propertyCache = &propertyCache;
+            result.add(propertyCache.codeOrigin(this), ICStatus()).iterator->value.propertyCache = &propertyCache;
             return IterationStatus::Continue;
         });
         if (JSC::JITCode::isOptimizingJIT(jitType())) {
@@ -2231,6 +2231,7 @@ HandlerInfo* CodeBlock::handlerForIndex(unsigned index, RequiredHandler required
 DisposableCallSiteIndex CodeBlock::newExceptionHandlingCallSiteIndex(CallSiteIndex originalCallSite)
 {
 #if ENABLE(DFG_JIT)
+    ASSERT(m_lock.isHeld());
     RELEASE_ASSERT(JSC::JITCode::isOptimizingJIT(jitType()));
     RELEASE_ASSERT(canGetCodeOrigin(originalCallSite));
     ASSERT(!!handlerForIndex(originalCallSite.bits()));
@@ -3771,7 +3772,7 @@ std::optional<CodeOrigin> CodeBlock::findPC(void* pc)
         std::optional<CodeOrigin> result;
         forEachPropertyInlineCache([&](PropertyInlineCache& propertyCache) {
             if (propertyCache.containsPC(pc)) {
-                result = propertyCache.codeOrigin;
+                result = propertyCache.codeOrigin(this);
                 return IterationStatus::Done;
             }
             return IterationStatus::Continue;

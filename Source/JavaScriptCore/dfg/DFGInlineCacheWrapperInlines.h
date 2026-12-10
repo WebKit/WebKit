@@ -35,7 +35,7 @@ namespace JSC::DFG {
 template<typename GeneratorType>
 void InlineCacheWrapper<GeneratorType>::finalize(LinkBuffer& fastPath, LinkBuffer& slowPath)
 {
-    m_generator.reportSlowPathCall(m_slowPath->label(), m_slowPath->call());
+    m_generator.reportSlowPathBegin(m_slowPath->label());
     if (m_generator.propertyCache())
         m_generator.finalize(fastPath, slowPath);
 }

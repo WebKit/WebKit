@@ -1428,7 +1428,7 @@ void InlineCacheCompiler::emitICStubEpilogue(CCallHelpers& jit)
 void InlineCacheCompiler::emitSlowPathCallForRepatchingIC()
 {
     CCallHelpers& jit = *m_jit;
-    auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(m_propertyCache);
+    ASSERT(is<RepatchingPropertyInlineCache>(m_propertyCache));
     JIT_COMMENT(jit, "slow path");
 
     InlineCacheCompiler::SpillState spillState = preserveLiveRegistersToStackForCall();
@@ -1443,67 +1443,144 @@ void InlineCacheCompiler::emitSlowPathCallForRepatchingIC()
     CCallHelpers::TrustedImmPtr propertyCache(&m_propertyCache);
     CCallHelpers::TrustedImmPtr profile(nullptr);
     bool hasResult = true;
+    CodePtr<OperationPtrTag> slowOperation;
     switch (m_propertyCache.accessType) {
     case AccessType::GetById:
-    case AccessType::GetByIdDirect:
-    case AccessType::InById:
-    case AccessType::GetPrivateNameById:
         jit.setupArguments<decltype(operationGetByIdOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationGetByIdOptimize;
+        break;
+    case AccessType::GetByIdDirect:
+        jit.setupArguments<decltype(operationGetByIdDirectOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationGetByIdDirectOptimize;
+        break;
+    case AccessType::InById:
+        jit.setupArguments<decltype(operationInByIdOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationInByIdOptimize;
+        break;
+    case AccessType::GetPrivateNameById:
+        jit.setupArguments<decltype(operationGetPrivateNameByIdOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationGetPrivateNameByIdOptimize;
         break;
     case AccessType::DeleteByIdStrict:
-    case AccessType::DeleteByIdSloppy:
         jit.setupArguments<decltype(operationDeleteByIdStrictOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationDeleteByIdStrictOptimize;
+        break;
+    case AccessType::DeleteByIdSloppy:
+        jit.setupArguments<decltype(operationDeleteByIdSloppyOptimize)>(baseGPR, propertyCache);
+        slowOperation = operationDeleteByIdSloppyOptimize;
         break;
     case AccessType::GetByIdWithThis:
         jit.setupArguments<decltype(operationGetByIdWithThisOptimize)>(baseGPR, m_propertyCache.thisGPR(), propertyCache);
+        slowOperation = operationGetByIdWithThisOptimize;
         break;
     case AccessType::GetByVal:
-    case AccessType::InByVal:
         jit.setupArguments<decltype(operationGetByValOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache, profile);
+        slowOperation = operationGetByValOptimize;
+        break;
+    case AccessType::InByVal:
+        jit.setupArguments<decltype(operationInByValOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache, profile);
+        slowOperation = operationInByValOptimize;
         break;
     case AccessType::GetByValWithThis:
         jit.setupArguments<decltype(operationGetByValWithThisOptimize)>(baseGPR, m_propertyCache.propertyGPR(), m_propertyCache.thisGPR(), propertyCache, profile);
+        slowOperation = operationGetByValWithThisOptimize;
         break;
     case AccessType::GetPrivateName:
-    case AccessType::HasPrivateName:
         jit.setupArguments<decltype(operationGetPrivateNameOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache);
+        slowOperation = operationGetPrivateNameOptimize;
+        break;
+    case AccessType::HasPrivateName:
+        jit.setupArguments<decltype(operationHasPrivateNameOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache);
+        slowOperation = operationHasPrivateNameOptimize;
         break;
     case AccessType::HasPrivateBrand:
-        jit.setupArguments<decltype(operationGetPrivateNameOptimize)>(baseGPR, m_propertyCache.brandGPR(), propertyCache);
+        jit.setupArguments<decltype(operationHasPrivateBrandOptimize)>(baseGPR, m_propertyCache.brandGPR(), propertyCache);
+        slowOperation = operationHasPrivateBrandOptimize;
         break;
     case AccessType::CheckPrivateBrand:
-    case AccessType::SetPrivateBrand:
         jit.setupArguments<decltype(operationCheckPrivateBrandOptimize)>(baseGPR, m_propertyCache.brandGPR(), propertyCache);
+        slowOperation = operationCheckPrivateBrandOptimize;
+        hasResult = false;
+        break;
+    case AccessType::SetPrivateBrand:
+        jit.setupArguments<decltype(operationSetPrivateBrandOptimize)>(baseGPR, m_propertyCache.brandGPR(), propertyCache);
+        slowOperation = operationSetPrivateBrandOptimize;
         hasResult = false;
         break;
     case AccessType::DeleteByValStrict:
-    case AccessType::DeleteByValSloppy:
         jit.setupArguments<decltype(operationDeleteByValStrictOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache);
+        slowOperation = operationDeleteByValStrictOptimize;
+        break;
+    case AccessType::DeleteByValSloppy:
+        jit.setupArguments<decltype(operationDeleteByValSloppyOptimize)>(baseGPR, m_propertyCache.propertyGPR(), propertyCache);
+        slowOperation = operationDeleteByValSloppyOptimize;
         break;
     case AccessType::InstanceOf:
         jit.setupArguments<decltype(operationInstanceOfOptimize)>(baseGPR, m_propertyCache.prototypeGPR(), propertyCache);
+        slowOperation = operationInstanceOfOptimize;
         break;
     case AccessType::PutByIdStrict:
-    case AccessType::PutByIdSloppy:
-    case AccessType::PutByIdDirectStrict:
-    case AccessType::PutByIdDirectSloppy:
-    case AccessType::DefinePrivateNameById:
-    case AccessType::SetPrivateNameById:
         jit.setupArguments<decltype(operationPutByIdStrictOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdStrictOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByIdSloppy:
+        jit.setupArguments<decltype(operationPutByIdSloppyOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdSloppyOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByIdDirectStrict:
+        jit.setupArguments<decltype(operationPutByIdDirectStrictOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdDirectStrictOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByIdDirectSloppy:
+        jit.setupArguments<decltype(operationPutByIdDirectSloppyOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdDirectSloppyOptimize;
+        hasResult = false;
+        break;
+    case AccessType::DefinePrivateNameById:
+        jit.setupArguments<decltype(operationPutByIdDefinePrivateFieldStrictOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdDefinePrivateFieldStrictOptimize;
+        hasResult = false;
+        break;
+    case AccessType::SetPrivateNameById:
+        jit.setupArguments<decltype(operationPutByIdSetPrivateFieldStrictOptimize)>(valueGPR, baseGPR, propertyCache);
+        slowOperation = operationPutByIdSetPrivateFieldStrictOptimize;
         hasResult = false;
         break;
     case AccessType::PutByValStrict:
-    case AccessType::PutByValSloppy:
-    case AccessType::PutByValDirectStrict:
-    case AccessType::PutByValDirectSloppy:
-    case AccessType::DefinePrivateNameByVal:
-    case AccessType::SetPrivateNameByVal:
         jit.setupArguments<decltype(operationPutByValStrictOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationPutByValStrictOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByValSloppy:
+        jit.setupArguments<decltype(operationPutByValSloppyOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationPutByValSloppyOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByValDirectStrict:
+        jit.setupArguments<decltype(operationDirectPutByValStrictOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationDirectPutByValStrictOptimize;
+        hasResult = false;
+        break;
+    case AccessType::PutByValDirectSloppy:
+        jit.setupArguments<decltype(operationDirectPutByValSloppyOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationDirectPutByValSloppyOptimize;
+        hasResult = false;
+        break;
+    case AccessType::DefinePrivateNameByVal:
+        jit.setupArguments<decltype(operationPutByValDefinePrivateFieldOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationPutByValDefinePrivateFieldOptimize;
+        hasResult = false;
+        break;
+    case AccessType::SetPrivateNameByVal:
+        jit.setupArguments<decltype(operationPutByValSetPrivateFieldOptimize)>(baseGPR, m_propertyCache.propertyGPR(), valueGPR, propertyCache, profile);
+        slowOperation = operationPutByValSetPrivateFieldOptimize;
         hasResult = false;
         break;
     }
-    jit.move(CCallHelpers::TrustedImmPtr(&repatchingIC.m_slowOperation), GPRInfo::nonArgGPR0);
-    jit.call(CCallHelpers::Address(GPRInfo::nonArgGPR0), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     if (hasResult)
         jit.setupResults(valueGPR);
 
@@ -1578,11 +1655,12 @@ void InlineCacheCompiler::emitDataICJumpNextHandler(CCallHelpers& jit)
     jit.farJump(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfJumpTarget()), JITStubRoutinePtrTag);
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationGetByIdOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::GetById::baseGPR;
     using BaselineJITRegisters::GetById::propertyCacheGPR;
@@ -1590,12 +1668,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByIdSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 1>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1603,7 +1679,6 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "get_by_id_slow"_s, "DataIC get_by_id_slow");
 }
@@ -1621,12 +1696,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisSlowPathCodeGenerato
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByIdWithThisSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, thisGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(operationGetByIdWithThisOptimize);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1634,16 +1707,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisSlowPathCodeGenerato
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "get_by_id_with_this_slow"_s, "DataIC get_by_id_with_this_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByValSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationGetByValOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::GetByVal::baseGPR;
     using BaselineJITRegisters::GetByVal::propertyGPR;
@@ -1653,12 +1726,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByValSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyGPR, propertyCacheGPR, profileGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1666,16 +1737,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "get_by_val_slow"_s, "DataIC get_by_val_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationGetPrivateNameOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::PrivateBrand::baseGPR;
     using BaselineJITRegisters::PrivateBrand::propertyGPR;
@@ -1684,12 +1755,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameSlowPathCodeGenerator
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetPrivateNameSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1697,7 +1766,6 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameSlowPathCodeGenerator
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "get_private_name_slow"_s, "DataIC get_private_name_slow");
 }
@@ -1717,12 +1785,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisSlowPathCodeGenerat
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByValWithThisSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyGPR, thisGPR, propertyCacheGPR, profileGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 3>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(operationGetByValWithThisOptimize);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1730,16 +1796,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisSlowPathCodeGenerat
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "get_by_val_with_this_slow"_s, "DataIC get_by_val_with_this_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationPutByIdStrictOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::PutById::baseGPR;
     using BaselineJITRegisters::PutById::valueGPR;
@@ -1748,12 +1814,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::PutByIdSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(valueGPR, baseGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1761,16 +1825,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "put_by_id_slow"_s, "DataIC put_by_id_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByValSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperatoin = decltype(operationPutByValStrictOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::PutByVal::baseGPR;
     using BaselineJITRegisters::PutByVal::propertyGPR;
@@ -1781,11 +1845,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::PutByValSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
-    jit.setupArguments<SlowOperatoin>(baseGPR, propertyGPR, valueGPR, propertyCacheGPR, profileGPR);
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.setupArguments<SlowOperation>(baseGPR, propertyGPR, valueGPR, propertyCacheGPR, profileGPR);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1793,7 +1856,6 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "put_by_val_slow"_s, "DataIC put_by_val_slow");
 }
@@ -1811,12 +1873,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> instanceOfSlowPathCodeGenerator(VM&
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::InstanceOfSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(valueGPR, protoGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(operationInstanceOfOptimize);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1824,16 +1884,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> instanceOfSlowPathCodeGenerator(VM&
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "instanceof_slow"_s, "DataIC instanceof_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> delByIdSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationDeleteByIdStrictOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::DelById::baseGPR;
     using BaselineJITRegisters::DelById::propertyCacheGPR;
@@ -1841,12 +1901,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> delByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::DeleteByIdSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 1>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1854,16 +1912,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> delByIdSlowPathCodeGenerator(VM& vm
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "del_by_id_slow"_s, "DataIC del_by_id_slow");
 }
 
+template<auto slowOperation>
 static MacroAssemblerCodeRef<JITThunkPtrTag> delByValSlowPathCodeGenerator(VM& vm)
 {
     CCallHelpers jit;
 
-    using SlowOperation = decltype(operationDeleteByValStrictOptimize);
+    using SlowOperation = std::remove_pointer_t<decltype(slowOperation)>;
 
     using BaselineJITRegisters::DelByVal::baseGPR;
     using BaselineJITRegisters::DelByVal::propertyGPR;
@@ -1872,12 +1930,10 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> delByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::DeleteByValSlowPath);
 
-    // Call slow operation
     InlineCacheCompiler::emitICStubPrepareForCall(jit);
     jit.prepareCallOperation(vm);
     jit.setupArguments<SlowOperation>(baseGPR, propertyGPR, propertyCacheGPR);
-    static_assert(preferredArgumentGPR<SlowOperation, 2>() == propertyCacheGPR, "Needed for branch to slow operation via PropertyCache");
-    jit.call(CCallHelpers::Address(propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), OperationPtrTag);
+    jit.callOperation<OperationPtrTag>(slowOperation);
     InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
 
     jit.emitNonPatchableExceptionCheck(vm).linkThunk(CodeLocationLabel(vm.getCTIStub(CommonJITThunkID::HandleException).retaggedCode<NoPtrTag>()), &jit);
@@ -1885,7 +1941,6 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> delByValSlowPathCodeGenerator(VM& v
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
-    // While sp is extended, it is OK. Jump target will adjust it.
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "del_by_val_slow"_s, "DataIC del_by_val_slow");
 }
@@ -1894,89 +1949,74 @@ MacroAssemblerCodeRef<JITThunkPtrTag> InlineCacheCompiler::generateSlowPathCode(
 {
     switch (type) {
     case AccessType::GetById:
+        return vm.getCTIStub(getByIdSlowPathCodeGenerator<operationGetByIdOptimize>);
     case AccessType::GetByIdDirect:
+        return vm.getCTIStub(getByIdSlowPathCodeGenerator<operationGetByIdDirectOptimize>);
     case AccessType::InById:
-    case AccessType::GetPrivateNameById: {
-        using ArgumentTypes = FunctionTraits<decltype(operationGetByIdOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationGetByIdDirectOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationInByIdOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationGetPrivateNameByIdOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(getByIdSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(getByIdSlowPathCodeGenerator<operationInByIdOptimize>);
+    case AccessType::GetPrivateNameById:
+        return vm.getCTIStub(getByIdSlowPathCodeGenerator<operationGetPrivateNameByIdOptimize>);
 
     case AccessType::GetByIdWithThis:
         return vm.getCTIStub(getByIdWithThisSlowPathCodeGenerator);
 
     case AccessType::GetByVal:
-    case AccessType::InByVal: {
-        using ArgumentTypes = FunctionTraits<decltype(operationGetByValOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationInByValOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(getByValSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(getByValSlowPathCodeGenerator<operationGetByValOptimize>);
+    case AccessType::InByVal:
+        return vm.getCTIStub(getByValSlowPathCodeGenerator<operationInByValOptimize>);
 
-    case AccessType::GetByValWithThis: {
+    case AccessType::GetByValWithThis:
         return vm.getCTIStub(getByValWithThisSlowPathCodeGenerator);
-    }
 
     case AccessType::GetPrivateName:
+        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator<operationGetPrivateNameOptimize>);
     case AccessType::HasPrivateBrand:
+        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator<operationHasPrivateBrandOptimize>);
     case AccessType::HasPrivateName:
+        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator<operationHasPrivateNameOptimize>);
     case AccessType::CheckPrivateBrand:
-    case AccessType::SetPrivateBrand: {
-        using ArgumentTypes = FunctionTraits<decltype(operationGetPrivateNameOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationHasPrivateBrandOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationHasPrivateNameOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationCheckPrivateBrandOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationSetPrivateBrandOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator<operationCheckPrivateBrandOptimize>);
+    case AccessType::SetPrivateBrand:
+        return vm.getCTIStub(getPrivateNameSlowPathCodeGenerator<operationSetPrivateBrandOptimize>);
 
     case AccessType::PutByIdStrict:
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdStrictOptimize>);
     case AccessType::PutByIdSloppy:
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdSloppyOptimize>);
     case AccessType::PutByIdDirectStrict:
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdDirectStrictOptimize>);
     case AccessType::PutByIdDirectSloppy:
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdDirectSloppyOptimize>);
     case AccessType::DefinePrivateNameById:
-    case AccessType::SetPrivateNameById: {
-        using ArgumentTypes = FunctionTraits<decltype(operationPutByIdStrictOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByIdSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByIdDirectStrictOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByIdDirectSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByIdDefinePrivateFieldStrictOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByIdSetPrivateFieldStrictOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(putByIdSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdDefinePrivateFieldStrictOptimize>);
+    case AccessType::SetPrivateNameById:
+        return vm.getCTIStub(putByIdSlowPathCodeGenerator<operationPutByIdSetPrivateFieldStrictOptimize>);
 
     case AccessType::PutByValStrict:
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationPutByValStrictOptimize>);
     case AccessType::PutByValSloppy:
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationPutByValSloppyOptimize>);
     case AccessType::PutByValDirectStrict:
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationDirectPutByValStrictOptimize>);
     case AccessType::PutByValDirectSloppy:
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationDirectPutByValSloppyOptimize>);
     case AccessType::DefinePrivateNameByVal:
-    case AccessType::SetPrivateNameByVal: {
-        using ArgumentTypes = FunctionTraits<decltype(operationPutByValStrictOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByValSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationDirectPutByValSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationDirectPutByValStrictOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByValDefinePrivateFieldOptimize)>::ArgumentTypes, ArgumentTypes>);
-        static_assert(std::same_as<FunctionTraits<decltype(operationPutByValSetPrivateFieldOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(putByValSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationPutByValDefinePrivateFieldOptimize>);
+    case AccessType::SetPrivateNameByVal:
+        return vm.getCTIStub(putByValSlowPathCodeGenerator<operationPutByValSetPrivateFieldOptimize>);
 
     case AccessType::InstanceOf:
         return vm.getCTIStub(instanceOfSlowPathCodeGenerator);
 
     case AccessType::DeleteByIdStrict:
-    case AccessType::DeleteByIdSloppy: {
-        using ArgumentTypes = FunctionTraits<decltype(operationDeleteByIdStrictOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationDeleteByIdSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(delByIdSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(delByIdSlowPathCodeGenerator<operationDeleteByIdStrictOptimize>);
+    case AccessType::DeleteByIdSloppy:
+        return vm.getCTIStub(delByIdSlowPathCodeGenerator<operationDeleteByIdSloppyOptimize>);
 
     case AccessType::DeleteByValStrict:
-    case AccessType::DeleteByValSloppy: {
-        using ArgumentTypes = FunctionTraits<decltype(operationDeleteByValStrictOptimize)>::ArgumentTypes;
-        static_assert(std::same_as<FunctionTraits<decltype(operationDeleteByValSloppyOptimize)>::ArgumentTypes, ArgumentTypes>);
-        return vm.getCTIStub(delByValSlowPathCodeGenerator);
-    }
+        return vm.getCTIStub(delByValSlowPathCodeGenerator<operationDeleteByValStrictOptimize>);
+    case AccessType::DeleteByValSloppy:
+        return vm.getCTIStub(delByValSlowPathCodeGenerator<operationDeleteByValSloppyOptimize>);
     }
 
     RELEASE_ASSERT_NOT_REACHED();
@@ -3753,7 +3793,7 @@ void InlineCacheCompiler::generateAccessCase(unsigned index, AccessCase& accessC
             CallLinkInfo::emitDataICFastPath(jit);
         } else {
             jit.move(scratchGPR, BaselineJITRegisters::Call::calleeGPR);
-            m_callLinkInfos[index] = makeUnique<OptimizingCallLinkInfo>(m_propertyCache.codeOrigin, nullptr);
+            m_callLinkInfos[index] = makeUnique<OptimizingCallLinkInfo>(m_propertyCache.codeOrigin(m_jit->codeBlock()), nullptr);
             auto* callLinkInfo = m_callLinkInfos[index].get();
             callLinkInfo->setUpCall(CallLinkInfo::Call);
             CallLinkInfo::emitFastPath(jit, callLinkInfo);
@@ -4472,7 +4512,7 @@ void InlineCacheCompiler::emitProxyObjectAccess(unsigned index, AccessCase& acce
         CallLinkInfo::emitDataICFastPath(jit);
     } else {
         jit.move(scratchGPR, BaselineJITRegisters::Call::calleeGPR);
-        m_callLinkInfos[index] = makeUnique<OptimizingCallLinkInfo>(m_propertyCache.codeOrigin, nullptr);
+        m_callLinkInfos[index] = makeUnique<OptimizingCallLinkInfo>(m_propertyCache.codeOrigin(m_jit->codeBlock()), nullptr);
         auto* callLinkInfo = m_callLinkInfos[index].get();
         callLinkInfo->setUpCall(CallLinkInfo::Call);
         CallLinkInfo::emitFastPath(jit, callLinkInfo);
@@ -5361,7 +5401,6 @@ AccessGenerationResult InlineCacheCompiler::compile(const GCSafeConcurrentJSLock
     }
 
     auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(m_propertyCache);
-    RELEASE_ASSERT(repatchingIC.m_slowOperation);
 
     m_failAndRepatch.link(&jit);
     emitSlowPathCallForRepatchingIC();
@@ -5411,9 +5450,9 @@ AccessGenerationResult InlineCacheCompiler::compile(const GCSafeConcurrentJSLock
         return AccessGenerationResult::GaveUp;
     }
 
-    dataLogLnIf(InlineCacheCompilerInternal::verbose, FullCodeOrigin(codeBlock, m_propertyCache.codeOrigin), ": Generating polymorphic access stub for ", listDump(keys));
+    dataLogLnIf(InlineCacheCompilerInternal::verbose, FullCodeOrigin(codeBlock, m_propertyCache.codeOrigin(codeBlock)), ": Generating polymorphic access stub for ", listDump(keys));
 
-    MacroAssemblerCodeRef<JITStubRoutinePtrTag> code = FINALIZE_CODE_FOR(codeBlock, linkBuffer, JITStubRoutinePtrTag, categoryName(m_propertyCache.accessType), "%s", toUTF8CString("Access stub for ", *codeBlock, " ", m_propertyCache.codeOrigin, " with start: ", repatchingIC.startLocation, " with return point ", successLabel, ": ", listDump(keys)));
+    MacroAssemblerCodeRef<JITStubRoutinePtrTag> code = FINALIZE_CODE_FOR(codeBlock, linkBuffer, JITStubRoutinePtrTag, categoryName(m_propertyCache.accessType), "%s", toUTF8CString("Access stub for ", *codeBlock, " ", m_propertyCache.codeOrigin(codeBlock), " with start: ", repatchingIC.startLocation, " with return point ", successLabel, ": ", listDump(keys)));
 
     CodeBlock* owner = codeBlock;
     FixedVector<StructureID> weakStructures(WTF::move(m_weakStructures));
@@ -8249,9 +8288,9 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
     }
 
     auto keys = FixedVector<Ref<AccessCase>> { Ref { accessCase } };
-    dataLogLnIf(InlineCacheCompilerInternal::verbose, FullCodeOrigin(codeBlock, m_propertyCache.codeOrigin), ": Generating polymorphic access stub handler for ", listDump(keys));
+    dataLogLnIf(InlineCacheCompilerInternal::verbose, FullCodeOrigin(codeBlock, m_propertyCache.codeOrigin(codeBlock)), ": Generating polymorphic access stub handler for ", listDump(keys));
 
-    MacroAssemblerCodeRef<JITStubRoutinePtrTag> code = FINALIZE_CODE_FOR(codeBlock, linkBuffer, JITStubRoutinePtrTag, categoryName(m_propertyCache.accessType), "%s", toUTF8CString("Access stub handler for ", *codeBlock, " ", m_propertyCache.codeOrigin, ": ", listDump(keys)));
+    MacroAssemblerCodeRef<JITStubRoutinePtrTag> code = FINALIZE_CODE_FOR(codeBlock, linkBuffer, JITStubRoutinePtrTag, categoryName(m_propertyCache.accessType), "%s", toUTF8CString("Access stub handler for ", *codeBlock, " ", m_propertyCache.codeOrigin(codeBlock), ": ", listDump(keys)));
 
     if (statelessType) {
         auto stub = createPreCompiledICJITStubRoutine(WTF::move(code), vm, codeBlock);

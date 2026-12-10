@@ -43,17 +43,25 @@ static constexpr bool verbose = false;
 PropertyInlineCache::~PropertyInlineCache() = default;
 
 RepatchingPropertyInlineCache::RepatchingPropertyInlineCache()
-    : RepatchingPropertyInlineCache(AccessType::GetById, { })
-{
-}
-
-RepatchingPropertyInlineCache::RepatchingPropertyInlineCache(AccessType accessType, CodeOrigin codeOrigin)
-    : PropertyInlineCache(PropertyInlineCacheType::Repatching, accessType, codeOrigin)
+    : PropertyInlineCache(PropertyInlineCacheType::Repatching)
     , bufferingCountdown(Options::initialRepatchBufferingCountdown())
 {
 }
 
 RepatchingPropertyInlineCache::~RepatchingPropertyInlineCache() = default;
+
+CodeOrigin PropertyInlineCache::codeOrigin(CodeBlock* codeBlock) const
+{
+#if ENABLE(DFG_JIT)
+    if (codeBlock->hasCodeOrigins()) {
+        ASSERT(codeBlock->m_lock.isHeld());
+        return codeBlock->codeOrigin(callSiteIndex);
+    }
+#else
+    UNUSED_PARAM(codeBlock);
+#endif
+    return CodeOrigin(BytecodeIndex(callSiteIndex.bits(), m_checkpoint));
+}
 
 int32_t PropertyInlineCache::encodeByIdSelfOffset(PropertyOffset offset)
 {
@@ -496,7 +504,6 @@ void PropertyInlineCache::reconcileWeakReferencesAtGCEnd(const ConcurrentJSLocke
         return;
 
     reset(locker, codeBlock);
-    resetByGC = true;
 }
 
 bool PropertyInlineCache::hasDeadWeakReferenceAtGCEnd(VM& vm) const
@@ -633,73 +640,6 @@ ALWAYS_INLINE void PropertyInlineCache::setCacheType(const ConcurrentJSLockerBas
     m_cacheType = newCacheType;
 }
 
-NODELETE static CodePtr<OperationPtrTag> slowOperationFromUnlinkedPropertyInlineCache(const UnlinkedPropertyInlineCache& unlinkedPropertyCache)
-{
-    switch (unlinkedPropertyCache.accessType) {
-    case AccessType::DeleteByValStrict:
-        return operationDeleteByValStrictOptimize;
-    case AccessType::DeleteByValSloppy:
-        return operationDeleteByValSloppyOptimize;
-    case AccessType::DeleteByIdStrict:
-        return operationDeleteByIdStrictOptimize;
-    case AccessType::DeleteByIdSloppy:
-        return operationDeleteByIdSloppyOptimize;
-    case AccessType::GetByVal:
-        return operationGetByValOptimize;
-    case AccessType::InstanceOf:
-        return operationInstanceOfOptimize;
-    case AccessType::InByVal:
-        return operationInByValOptimize;
-    case AccessType::InById:
-        return operationInByIdOptimize;
-    case AccessType::GetById:
-        return operationGetByIdOptimize;
-    case AccessType::GetByIdDirect:
-        return operationGetByIdDirectOptimize;
-    case AccessType::GetByIdWithThis:
-        return operationGetByIdWithThisOptimize;
-    case AccessType::GetByValWithThis:
-        return operationGetByValWithThisOptimize;
-    case AccessType::HasPrivateName:
-        return operationHasPrivateNameOptimize;
-    case AccessType::HasPrivateBrand:
-        return operationHasPrivateBrandOptimize;
-    case AccessType::GetPrivateName:
-        return operationGetPrivateNameOptimize;
-    case AccessType::GetPrivateNameById:
-        return operationGetPrivateNameByIdOptimize;
-    case AccessType::PutByIdStrict:
-        return operationPutByIdStrictOptimize;
-    case AccessType::PutByIdSloppy:
-        return operationPutByIdSloppyOptimize;
-    case AccessType::PutByIdDirectStrict:
-        return operationPutByIdDirectStrictOptimize;
-    case AccessType::PutByIdDirectSloppy:
-        return operationPutByIdDirectSloppyOptimize;
-    case AccessType::PutByValStrict:
-        return operationPutByValStrictOptimize;
-    case AccessType::PutByValSloppy:
-        return operationPutByValSloppyOptimize;
-    case AccessType::PutByValDirectStrict:
-        return operationDirectPutByValStrictOptimize;
-    case AccessType::PutByValDirectSloppy:
-        return operationDirectPutByValSloppyOptimize;
-    case AccessType::DefinePrivateNameById:
-        return operationPutByIdDefinePrivateFieldStrictOptimize;
-    case AccessType::SetPrivateNameById:
-        return operationPutByIdSetPrivateFieldStrictOptimize;
-    case AccessType::DefinePrivateNameByVal:
-        return operationPutByValDefinePrivateFieldOptimize;
-    case AccessType::SetPrivateNameByVal:
-        return operationPutByValSetPrivateFieldOptimize;
-    case AccessType::SetPrivateBrand:
-        return operationSetPrivateBrandOptimize;
-    case AccessType::CheckPrivateBrand:
-        return operationCheckPrivateBrandOptimize;
-    }
-    return { };
-}
-
 PropertyInlineCache::Registers PropertyInlineCache::registers() const
 {
     if (auto* repatching = dynamicDowncast<RepatchingPropertyInlineCache>(*this))
@@ -819,12 +759,10 @@ void HandlerPropertyInlineCache::initializeFromUnlinkedPropertyInlineCache(VM& v
     m_identifier = unlinkedPropertyCache.m_identifier;
     m_globalObject = codeBlock->globalObject();
     callSiteIndex = CallSiteIndex(BytecodeIndex(unlinkedPropertyCache.bytecodeIndex.offset()));
-    codeOrigin = CodeOrigin(unlinkedPropertyCache.bytecodeIndex);
+    m_checkpoint = unlinkedPropertyCache.bytecodeIndex.checkpoint();
     initializeWithUnitHandler(codeBlock, InlineCacheCompiler::generateSlowPathHandler(vm, accessType));
     propertyIsInt32 = unlinkedPropertyCache.propertyIsInt32;
     canBeMegamorphic = unlinkedPropertyCache.canBeMegamorphic;
-
-    m_slowOperation = slowOperationFromUnlinkedPropertyInlineCache(unlinkedPropertyCache);
 }
 
 #if ENABLE(DFG_JIT)
@@ -842,9 +780,9 @@ void HandlerPropertyInlineCache::initializeFromDFGUnlinkedPropertyInlineCache(Co
     }
     m_identifier = unlinkedPropertyCache.m_identifier;
     callSiteIndex = unlinkedPropertyCache.callSiteIndex;
-    codeOrigin = unlinkedPropertyCache.codeOrigin;
-    if (codeOrigin.inlineCallFrame())
-        m_globalObject = baselineCodeBlockForInlineCallFrame(codeOrigin.inlineCallFrame())->globalObject();
+    CodeOrigin origin = codeBlock->codeOrigin(callSiteIndex);
+    if (origin.inlineCallFrame())
+        m_globalObject = baselineCodeBlockForInlineCallFrame(origin.inlineCallFrame())->globalObject();
     else
         m_globalObject = codeBlock->globalObject();
     initializeWithUnitHandler(codeBlock, InlineCacheCompiler::generateSlowPathHandler(codeBlock->vm(), accessType));
@@ -854,8 +792,6 @@ void HandlerPropertyInlineCache::initializeFromDFGUnlinkedPropertyInlineCache(Co
     propertyIsString = unlinkedPropertyCache.propertyIsString;
     prototypeIsKnownObject = unlinkedPropertyCache.prototypeIsKnownObject;
     canBeMegamorphic = unlinkedPropertyCache.canBeMegamorphic;
-
-    m_slowOperation = slowOperationFromUnlinkedPropertyInlineCache(unlinkedPropertyCache);
 }
 #endif
 

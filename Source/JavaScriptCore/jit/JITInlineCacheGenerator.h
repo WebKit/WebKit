@@ -66,10 +66,9 @@ protected:
 public:
     PropertyInlineCache* propertyCache() const { return m_propertyCache; }
 
-    void reportSlowPathCall(CCallHelpers::Label slowPathBegin, CCallHelpers::Call call)
+    void reportSlowPathBegin(CCallHelpers::Label slowPathBegin)
     {
         m_slowPathBegin = slowPathBegin;
-        m_slowPathCall = call;
     }
 
     CCallHelpers::Label slowPathBegin() const { return m_slowPathBegin; }
@@ -89,8 +88,8 @@ public:
             propertyCache.bytecodeIndex = codeOrigin.bytecodeIndex();
             UNUSED_PARAM(callSiteIndex);
         } else {
-            propertyCache.codeOrigin = codeOrigin;
             propertyCache.callSiteIndex = callSiteIndex;
+            UNUSED_PARAM(codeOrigin);
         }
         if constexpr (std::is_same_v<std::decay_t<PropertyInlineCache>, JSC::PropertyInlineCache>) {
             downcast<RepatchingPropertyInlineCache>(propertyCache).m_usedRegisters = usedRegisters.toScalarRegisterSet();
@@ -116,7 +115,6 @@ public:
     CCallHelpers::Label m_start;
     CCallHelpers::Label m_done;
     CCallHelpers::Label m_slowPathBegin;
-    CCallHelpers::Call m_slowPathCall;
 };
 
 class JITByIdGenerator : public JITInlineCacheGenerator {
