@@ -743,3 +743,16 @@ PASS: Should have one record per sample.
 PASS: Every record should export like its sample.
 PASS: Records should follow each other in time.
 
+-- Running test case: ProcessSampleTimeline.CaptureWithFrameTargetLeader
+PASS: The frame target that was added first should lead its process.
+timeline-record-type-cpu:
+PASS: Should start tracking on the frame target that leads its process.
+PASS: Should not start tracking on the frame target that does not lead its process.
+PASS: Should drop a sample from the frame target that does not lead its process.
+PASS: Should keep a sample from the frame target that leads its process.
+PASS: The other frame target should lead its process once the leader is removed.
+timeline-record-type-cpu:
+PASS: Should start tracking on the frame target that now leads its process.
+PASS: Should not add a record before the frame target that now leads its process reports.
+PASS: Should keep the late sample from the frame target that now leads its process.
+

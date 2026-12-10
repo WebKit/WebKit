@@ -110,6 +110,32 @@ function test()
         return new WI.TimelineRecording("process-sample-timeline-recording", "Test", instruments);
     }
 
+    // An empty recording is reused, and it was created with the default instruments.
+    function addMissingInstruments(timelineTypes) {
+        let activeRecording = WI.timelineManager.activeRecording;
+        for (let type of timelineTypes) {
+            if (activeRecording.isEmpty() && !activeRecording.instruments.some((instrument) => instrument.timelineRecordType === type))
+                activeRecording.addInstrument(WI.Instrument.createForTimelineType(type));
+        }
+    }
+
+    // Commands sent to these frame targets go nowhere, so capturing waits for them until they are removed.
+    function addFrameTarget(identifier, processIdentifier) {
+        let connection = {
+            _sendCommandToBackendWithCallback() { },
+            _sendCommandToBackendExpectingPromise() { return Promise.resolve(); },
+            dispatchProvisionalMessages() { },
+            close() { },
+        };
+        let target = new WI.FrameTarget(null, identifier, "Frame", connection, {processIdentifier});
+        WI.targetManager.addTarget(target);
+        return target;
+    }
+
+    function nextTimestamp(timeline) {
+        return Math.max(...Array.from(timeline.processRecords.values(), (samples) => samples.lastValue.timestamp)) + 0.1;
+    }
+
     function addSampleToRecording(recording, processLeaders, target, record) {
         let timeline = recording.timelineForRecordType(record.type);
         for (let aggregateRecord of timeline.addProcessRecord(target, record, processLeaders))
@@ -1147,13 +1173,7 @@ function test()
             let timelineTypes = [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory];
             let originalTimelineTypes = WI.timelineManager.enabledTimelineTypes;
             WI.timelineManager.enabledTimelineTypes = timelineTypes;
-
-            // An empty recording is reused, and it was created with the default instruments.
-            for (let type of timelineTypes) {
-                let activeRecording = WI.timelineManager.activeRecording;
-                if (activeRecording.isEmpty() && !activeRecording.instruments.some((instrument) => instrument.timelineRecordType === type))
-                    activeRecording.addInstrument(WI.Instrument.createForTimelineType(type));
-            }
+            addMissingInstruments(timelineTypes);
 
             const newRecording = true;
             WI.timelineManager.startCapturing(newRecording);
@@ -1179,6 +1199,107 @@ function test()
                 InspectorTest.expectEqual(timeline.records.length, samples.length, "Should have one record per sample.");
                 InspectorTest.expectThat(timeline.records.every((record, i) => JSON.stringify(record.toJSON()) === JSON.stringify(samples[i]?.toJSON())), "Every record should export like its sample.");
                 expectContiguous(timeline);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CaptureWithFrameTargetLeader",
+        description: "A capture should start CPU tracking on the leader of each process, drop the samples of a target that does not lead its process, and wait for a new leader.",
+        async test() {
+            const processIdentifier = "process-sample-timeline-frames";
+            let leader = addFrameTarget("process-sample-timeline-leader", processIdentifier);
+            let otherTarget = addFrameTarget("process-sample-timeline-other", processIdentifier);
+            let originalTimelineTypes = WI.timelineManager.enabledTimelineTypes;
+            let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
+            let handleProcessLeaderChanged = null;
+
+            try {
+                await Promise.resolve();
+                InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(otherTarget), leader, "The frame target that was added first should lead its process.");
+
+                let timelineTypes = [WI.TimelineRecord.Type.CPU];
+                WI.timelineManager.enabledTimelineTypes = timelineTypes;
+                addMissingInstruments(timelineTypes);
+
+                let starts = [];
+                WI.timelineManager.willStartTrackingForTarget = function(target, domain) {
+                    starts.push({target, domain});
+                    return originalWillStartTrackingForTarget.call(this, target, domain);
+                };
+
+                const newRecording = true;
+                WI.timelineManager.startCapturing(newRecording);
+                let recording = WI.timelineManager.activeRecording;
+
+                let cases = [
+                    {
+                        timeline: recording.timelineForRecordType(WI.TimelineRecord.Type.CPU),
+                        domain: "CPUProfiler",
+                        addSample: (target, timestamp) => WI.timelineManager.cpuProfilerTrackingUpdated(target, {timestamp, usage: 1, threads: []}),
+                    },
+                ];
+                await Promise.all(cases.map(async ({timeline}) => {
+                    while (!timeline.records.length)
+                        await timeline.awaitEvent(WI.Timeline.Event.RecordAdded);
+                }));
+
+                for (let {timeline, domain, addSample} of cases) {
+                    InspectorTest.log(`${timeline.type}:`);
+                    InspectorTest.expectThat(starts.some((start) => start.target === leader && start.domain === domain), "Should start tracking on the frame target that leads its process.");
+                    InspectorTest.expectFalse(starts.some((start) => start.target === otherTarget), "Should not start tracking on the frame target that does not lead its process.");
+
+                    let timestamp = nextTimestamp(timeline);
+                    addSample(otherTarget, timestamp);
+                    InspectorTest.expectFalse(timeline.processRecords.has(processIdentifier), "Should drop a sample from the frame target that does not lead its process.");
+                    addSample(leader, timestamp);
+                    InspectorTest.expectEqual(timeline.processRecords.get(processIdentifier)?.length, 1, "Should keep a sample from the frame target that leads its process.");
+                }
+
+                // Without Site Isolation, TimelineManager does not start a new leader (https://webkit.org/b/331589). Start it
+                // when it is picked, as TimelineManager does with Site Isolation.
+                handleProcessLeaderChanged = (event) => {
+                    if (event.data.leader !== otherTarget || WI.networkManager.enabledPageForSiteIsolation)
+                        return;
+                    recording.startInstrumentationForProcessLeader(otherTarget);
+                };
+                WI.targetManager.addEventListener(WI.TargetManager.Event.ProcessLeaderChanged, handleProcessLeaderChanged);
+
+                // Messages are dispatched in batches, so a sample of the main process can come right after the leader is
+                // removed, before the election that picks the next leader.
+                let mainLeader = WI.targetManager.processLeaderForTarget(WI.assumingMainTarget());
+                let recordCounts = cases.map(({timeline}) => timeline.records.length);
+                WI.targetManager.removeTarget(leader);
+                for (let {timeline, addSample} of cases)
+                    addSample(mainLeader, nextTimestamp(timeline));
+                await Promise.resolve();
+                InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(otherTarget), otherTarget, "The other frame target should lead its process once the leader is removed.");
+
+                for (let [i, {timeline, domain, addSample}] of cases.entries()) {
+                    InspectorTest.log(`${timeline.type}:`);
+                    InspectorTest.expectThat(starts.some((start) => start.target === otherTarget && start.domain === domain), "Should start tracking on the frame target that now leads its process.");
+                    InspectorTest.expectEqual(timeline.records.length, recordCounts[i], "Should not add a record before the frame target that now leads its process reports.");
+
+                    // The new leader's first sample is older than the main process's newest one, but arrives after it.
+                    let timestamp = nextTimestamp(timeline);
+                    addSample(mainLeader, timestamp);
+                    addSample(otherTarget, timestamp - 0.01);
+                    InspectorTest.expectEqual(timeline.processRecords.get(processIdentifier)?.length, 2, "Should keep the late sample from the frame target that now leads its process.");
+                }
+            } finally {
+                if (handleProcessLeaderChanged)
+                    WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, handleProcessLeaderChanged);
+                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
+                    WI.timelineManager.stopCapturing();
+                if (!leader.isDestroyed)
+                    WI.targetManager.removeTarget(leader);
+                if (!otherTarget.isDestroyed)
+                    WI.targetManager.removeTarget(otherTarget);
+                while (WI.timelineManager.capturingState !== WI.TimelineManager.CapturingState.Inactive)
+                    await WI.timelineManager.awaitEvent(WI.TimelineManager.Event.CapturingStateChanged);
+
+                WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
+                WI.timelineManager.enabledTimelineTypes = originalTimelineTypes;
             }
         }
     });

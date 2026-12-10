@@ -49,7 +49,8 @@ WI.MemoryInstrument = class MemoryInstrument extends WI.Instrument
 
     startInstrumentationForProcessLeader(target)
     {
-        // Only the main target is instrumented.
+        // FIXME: <https://webkit.org/b/333645> Only the main target is instrumented, so the Memory timeline leaves out
+        // cross-origin iframes.
         if (target !== WI.mainTarget || WI.timelineManager.isTrackingDomainForTarget(target, "Memory"))
             return;
 

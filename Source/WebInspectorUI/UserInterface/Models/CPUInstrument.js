@@ -34,31 +34,49 @@ WI.CPUInstrument = class CPUInstrument extends WI.Instrument
 
     startInstrumentation(initiatingTarget)
     {
-        let target = WI.assumingMainTarget();
-        if (target === initiatingTarget)
-            return;
+        // FIXME: <https://webkit.org/b/333646> After the main frame's process crashes, the page target keeps the dead
+        // process identifier, so it can lead a process that no longer exists.
+        let timeline = WI.timelineManager.activeRecording.timelineForRecordType(this.timelineRecordType);
+        for (let target of WI.targetManager.processLeaders) {
+            // A page target that starts a capture also starts its own CPUProfiler. A frame target never does.
+            let startsItself = target === initiatingTarget && target.type === WI.TargetType.Page;
+            if (!startsItself && !this._startTrackingForTarget(target))
+                continue;
 
-        WI.timelineManager.willStartTrackingForTarget(target, "CPUProfiler");
-        target.CPUProfilerAgent.startTracking();
+            // The first records wait for every leader, including the initiating page target, which can report second.
+            timeline.setReportingTarget(target);
+        }
     }
 
     startInstrumentationForTarget(target)
     {
-        // Nothing to do, a page target that replaces the main target is instrumented once it leads its process.
+        // Nothing to do, a target is instrumented once it leads its process.
     }
 
     startInstrumentationForProcessLeader(target)
     {
-        // Only the main target is instrumented.
-        if (target !== WI.mainTarget || WI.timelineManager.isTrackingDomainForTarget(target, "CPUProfiler"))
-            return;
-
-        WI.timelineManager.willStartTrackingForTarget(target, "CPUProfiler");
-        target.CPUProfilerAgent.startTracking();
+        // Wait for the new leader as for the previous one, so that its process does not drop out for a sample.
+        if (this._startTrackingForTarget(target))
+            WI.timelineManager.activeRecording.timelineForRecordType(this.timelineRecordType).setReportingTarget(target);
     }
 
     stopInstrumentation()
     {
         // Nothing to do, TimelineManager stops every domain that is tracking.
+    }
+
+    // Private
+
+    _startTrackingForTarget(target)
+    {
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): The CPUProfiler domain did not exist on frame targets.
+        if (!target.hasDomain("CPUProfiler"))
+            return false;
+
+        if (!WI.timelineManager.isTrackingDomainForTarget(target, "CPUProfiler")) {
+            WI.timelineManager.willStartTrackingForTarget(target, "CPUProfiler");
+            target.CPUProfilerAgent.startTracking();
+        }
+        return true;
     }
 };

@@ -175,6 +175,16 @@ WI.TargetManager = class TargetManager extends WI.Object
         return this.processLeaderForTarget(target) === target;
     }
 
+    electProcessLeadersIfNeeded()
+    {
+        // Messages from the backend are dispatched in batches, so a message can follow a target change in the same task.
+        if (!this._processLeaderElectionScheduled)
+            return;
+
+        this._processLeaderElectionScheduled = false;
+        this._electProcessLeaders();
+    }
+
     targetForIdentifier(targetId)
     {
         if (!targetId)
@@ -444,15 +454,12 @@ WI.TargetManager = class TargetManager extends WI.Object
 
     _scheduleProcessLeaderElection()
     {
-        // Elect once per task, after its target changes. `targetCreated` initializes a target before it adds it.
+        // Elect after the target changes of a task, unless `electProcessLeadersIfNeeded` runs it sooner. `targetCreated` initializes a target before it adds it.
         if (this._processLeaderElectionScheduled)
             return;
 
         this._processLeaderElectionScheduled = true;
-        queueMicrotask(() => {
-            this._processLeaderElectionScheduled = false;
-            this._electProcessLeaders();
-        });
+        queueMicrotask(() => this.electProcessLeadersIfNeeded());
     }
 
     _electProcessLeaders()
