@@ -247,6 +247,11 @@ class Port(object):
     def should_retry_crashes(self):
         return False
 
+    def should_report_crashes_passing_on_retry_as_flaky(self):
+        """Whether a test that crashed unexpectedly but then passed when retried is reported as flaky.
+        By default it is still a regression, since even an intermittent crash can be a real bug."""
+        return False
+
     def default_child_processes(self, **kwargs):
         """Return the number of DumpRenderTree instances to use for this port."""
         return self._executive.cpu_count()

@@ -274,7 +274,8 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
     for test_name, result in iteritems(initial_results.results_by_name):
         # Note that if a test crashed in the original run, we ignore
         # whether or not it crashed when we retried it (if we retried it),
-        # and always consider the result not flaky.
+        # and consider the result not flaky, unless the port reports
+        # crashes that pass on retry as flaky.
         pixel_tests_enabled = enabled_pixel_tests_in_retry or port_obj._options.pixel_tests or bool(result.reftest_type)
 
         # We're basically trying to find the first non-skip expectation, and use that expectation object for the remainder of the loop.
@@ -317,8 +318,13 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
                 continue
         elif result_type == test_expectations.CRASH:
             if test_name in initial_results.unexpected_results_by_name:
-                num_regressions += 1
-                test_dict['report'] = 'REGRESSION'
+                if port_obj.should_report_crashes_passing_on_retry_as_flaky() and retry_results and test_name in retry_results.expected_results_by_name:
+                    actual.append(keywords[retry_results.expected_results_by_name[test_name].type])
+                    num_flaky += 1
+                    test_dict['report'] = 'FLAKY'
+                else:
+                    num_regressions += 1
+                    test_dict['report'] = 'REGRESSION'
         elif result_type == test_expectations.MISSING:
             if test_name in initial_results.unexpected_results_by_name:
                 num_missing += 1
