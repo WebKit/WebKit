@@ -746,7 +746,7 @@ NODELETE static LayoutUnit fitContentSize(BorderBoxSize minContentSize, BorderBo
     return std::max(minContentSize, std::min(maxContentSize, stretchFit)).value;
 }
 
-LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit columnsSize, const IntegrationUtils& integrationUtils)
+LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit gridAreaInlineSize, const IntegrationUtils& integrationUtils)
 {
     auto& inlineAxisSizes = placedGridItem.inlineAxisSizes();
     ASSERT(inlineAxisSizes.maximumSize.isFixed() || inlineAxisSizes.maximumSize.isNone());
@@ -765,8 +765,8 @@ LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit 
         // its margins (in the appropriate axis) are auto, sets the box’s used size to the length
         // necessary to make its outer size as close to filling the alignment container as possible.
         if (isStretchedForAutomaticSize(placedGridItem, inlineAxisSizes, placedGridItem.inlineAxisAlignment())) {
-            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, columnsSize);
-            return stretchFitSize(borderAndPadding, columnsSize, usedMarginsForStretchFit).value;
+            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, gridAreaInlineSize);
+            return stretchFitSize(borderAndPadding, gridAreaInlineSize, usedMarginsForStretchFit).value;
         }
 
         // Otherwise, a grid item with a preferred aspect ratio and normal self-alignment is sized
@@ -779,18 +779,18 @@ LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit 
             // from the block size instead; see usedSizesForAspectRatioItem().
             // This only runs during grid item sizing, when the grid area is definite.
             ASSERT(hasAutomaticSizeAssumingDefiniteGridArea(placedGridItem, LogicalBoxAxis::Block));
-            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, columnsSize);
-            return stretchFitSize(borderAndPadding, columnsSize, usedMarginsForStretchFit).value;
+            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, gridAreaInlineSize);
+            return stretchFitSize(borderAndPadding, gridAreaInlineSize, usedMarginsForStretchFit).value;
         }
 
         // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
         // Otherwise (self-alignment is not stretch, and does not behave as stretch), a non-replaced
         // grid item with an automatic size is sized to its fit-content size in the axis.
         if (!placedGridItem.isReplacedElement()) {
-            auto minContentBorderBoxWidth = minContentSize(placedGridItem, LogicalBoxAxis::Inline, columnsSize, integrationUtils);
-            auto maxContentBorderBoxWidth = maxContentSize(placedGridItem, LogicalBoxAxis::Inline, columnsSize, integrationUtils);
-            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, columnsSize);
-            auto stretchFitBorderBoxWidth = stretchFitSize(borderAndPadding, columnsSize, usedMarginsForStretchFit);
+            auto minContentBorderBoxWidth = minContentSize(placedGridItem, LogicalBoxAxis::Inline, gridAreaInlineSize, integrationUtils);
+            auto maxContentBorderBoxWidth = maxContentSize(placedGridItem, LogicalBoxAxis::Inline, gridAreaInlineSize, integrationUtils);
+            auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, gridAreaInlineSize);
+            auto stretchFitBorderBoxWidth = stretchFitSize(borderAndPadding, gridAreaInlineSize, usedMarginsForStretchFit);
             return fitContentSize(minContentBorderBoxWidth, maxContentBorderBoxWidth, stretchFitBorderBoxWidth);
         }
 
@@ -802,7 +802,7 @@ LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit 
     }
 
     if (preferredSize.isFixed() || preferredSize.isPercent() || preferredSize.isCalculated())
-        return borderBoxSizeForSpecifiedSize(placedGridItem.boxSizing(), Style::evaluate<LayoutUnit>(preferredSize, columnsSize, placedGridItem.usedZoom()), borderAndPadding).value;
+        return borderBoxSizeForSpecifiedSize(placedGridItem.boxSizing(), Style::evaluate<LayoutUnit>(preferredSize, gridAreaInlineSize, placedGridItem.usedZoom()), borderAndPadding).value;
 
     ASSERT_NOT_IMPLEMENTED_YET();
     return { };
@@ -972,7 +972,7 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
     return sizeSuggestion;
 }
 
-LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit rowsSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
+LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
 {
     auto& blockAxisSizes = placedGridItem.blockAxisSizes();
     ASSERT(blockAxisSizes.maximumSize.isFixed() || blockAxisSizes.maximumSize.isNone());
@@ -993,7 +993,7 @@ LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit b
         // necessary to make its outer size as close to filling the alignment container as possible.
         if (isStretchedForAutomaticSize(placedGridItem, blockAxisSizes, placedGridItem.blockAxisAlignment())) {
             auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, blockAxisSizes, gridAreaInlineSize);
-            return stretchFitSize(borderAndPadding, rowsSize, usedMarginsForStretchFit).value;
+            return stretchFitSize(borderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit).value;
         }
 
         // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
@@ -1001,7 +1001,7 @@ LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit b
         // grid item with an automatic size is sized to its fit-content size in the axis.
         if (!placedGridItem.isReplacedElement() && !preferredAspectRatio(placedGridItem.layoutBox())) {
             auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, blockAxisSizes, gridAreaInlineSize);
-            auto stretchFitBorderBoxHeight = stretchFitSize(borderAndPadding, rowsSize, usedMarginsForStretchFit);
+            auto stretchFitBorderBoxHeight = stretchFitSize(borderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit);
 
             auto& integrationUtils = formattingContext.integrationUtils();
             auto minContentBorderBoxHeight = minContentSize(placedGridItem, LogicalBoxAxis::Block, gridAreaInlineSize, integrationUtils);
@@ -1017,14 +1017,14 @@ LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit b
     }
 
     if (preferredSize.isFixed() || preferredSize.isPercent() || preferredSize.isCalculated())
-        return borderBoxSizeForSpecifiedSize(placedGridItem.boxSizing(), Style::evaluate<LayoutUnit>(preferredSize, rowsSize, placedGridItem.usedZoom()), borderAndPadding).value;
+        return borderBoxSizeForSpecifiedSize(placedGridItem.boxSizing(), Style::evaluate<LayoutUnit>(preferredSize, gridAreaBlockSize, placedGridItem.usedZoom()), borderAndPadding).value;
 
     ASSERT_NOT_IMPLEMENTED_YET();
     return { };
 }
 
 LayoutUnit inlineMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& trackSizingFunctions,
-    LayoutUnit borderAndPadding, LayoutUnit columnsSize, const IntegrationUtils& integrationUtils, LayoutUnit gridAreaBlockSize)
+    LayoutUnit borderAndPadding, LayoutUnit gridAreaInlineSize, const IntegrationUtils& integrationUtils, LayoutUnit gridAreaBlockSize)
 {
     auto& minimumSize = gridItem.inlineAxisSizes().minimumSize;
     return WTF::switchOn(minimumSize,
@@ -1032,15 +1032,15 @@ LayoutUnit inlineMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFu
             return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(fixed, gridItem.usedZoom()), borderAndPadding).value;
         },
         [&](const Style::MinimumSize::Percentage& percentage) {
-            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, columnsSize), borderAndPadding).value;
+            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, gridAreaInlineSize), borderAndPadding).value;
         },
         [&](const Style::MinimumSize::Calc& calculated) {
-            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, columnsSize, gridItem.usedZoom()), borderAndPadding).value;
+            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, gridAreaInlineSize, gridItem.usedZoom()), borderAndPadding).value;
         },
         [&](const CSS::Keyword::Auto&) -> LayoutUnit {
             // The grid area is resolved by now, so it is what the automatic minimum size is clamped
             // to, rather than the sum of the max track sizing functions used during track sizing.
-            return automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, columnsSize, columnsSize, integrationUtils, gridAreaBlockSize, gridAreaBlockSize).value;
+            return automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, gridAreaInlineSize, gridAreaInlineSize, integrationUtils, gridAreaBlockSize, gridAreaBlockSize).value;
         },
         [](const auto&) -> LayoutUnit {
             ASSERT_NOT_IMPLEMENTED_YET();
@@ -1049,7 +1049,7 @@ LayoutUnit inlineMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFu
 }
 
 LayoutUnit blockMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& trackSizingFunctions,
-    LayoutUnit borderAndPadding, LayoutUnit rowsSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
+    LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
 {
     auto& minimumSize = gridItem.blockAxisSizes().minimumSize;
     return WTF::switchOn(minimumSize,
@@ -1057,15 +1057,15 @@ LayoutUnit blockMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFun
             return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(fixed, gridItem.usedZoom()), borderAndPadding).value;
         },
         [&](const Style::MinimumSize::Percentage& percentage) {
-            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, rowsSize), borderAndPadding).value;
+            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, gridAreaBlockSize), borderAndPadding).value;
         },
         [&](const Style::MinimumSize::Calc& calculated) {
-            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, rowsSize, gridItem.usedZoom()), borderAndPadding).value;
+            return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, gridAreaBlockSize, gridItem.usedZoom()), borderAndPadding).value;
         },
         [&](const CSS::Keyword::Auto&) -> LayoutUnit {
             // The grid area is resolved by now, so it is what the automatic minimum size is clamped
             // to, rather than the sum of the max track sizing functions used during track sizing.
-            return automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, rowsSize, rowsSize, formattingContext, gridAreaInlineSize, gridAreaInlineSize).value;
+            return automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, gridAreaBlockSize, gridAreaBlockSize, formattingContext, gridAreaInlineSize, gridAreaInlineSize).value;
         },
         [](const auto&) -> LayoutUnit {
             ASSERT_NOT_IMPLEMENTED_YET();
