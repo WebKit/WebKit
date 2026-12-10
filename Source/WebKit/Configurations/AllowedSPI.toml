@@ -1265,13 +1265,6 @@ symbols = [
 request = "rdar://194669932"
 symbols = ["CGEnterLockdownModeForPDF"]
 
-# Used to tune CoreGraphics' image caching. Memory and performance optimization
-# with no web-visible effect; images render the same without it.
-[[not-web-essential]]
-request = "rdar://194647385"
-symbols = ["CGImageSetCachingFlags"]
-requires = ["ENABLE_GPU_PROCESS_MODEL"]
-
 # Used to identify XPC peers, mostly to attribute work done by WebKit's
 # auxiliary processes to the hosting app. Other browsers' extension processes
 # already belong to their app.
