@@ -520,6 +520,9 @@ angle::Result FramebufferWgpu::blitRanges(const gl::Context *context, const gl::
 
     // The geometry of each pair of a source and a destination subresource is computed with the
     // level sizes of their render targets, which flip them as for readPixels() (getReadArea()).
+    // The shader computes the quotient of the exact mapping for m < 2^16
+    // (UtilsWgpu::getBlitShaderModule()).
+    constexpr uint32_t kMaxExactDstCount = 1 << 16;
     if (blitColor)
     {
         RenderTargetWgpu *readRenderTarget = readFBOWgpu->getReadPixelsRenderTarget();
@@ -532,9 +535,9 @@ angle::Result FramebufferWgpu::blitRanges(const gl::Context *context, const gl::
                 mRenderTargetCache.getColorDraw(mState, drawBufferIdx);
             ASSERT(drawRenderTarget);
 
-            const BlitGeometry geometry =
-                GetBlitGeometry(ranges, *readFBOWgpu, GetRenderTargetLevelSize(readRenderTarget),
-                                *this, GetRenderTargetLevelSize(drawRenderTarget));
+            const BlitGeometry geometry = GetBlitGeometry(
+                ranges, *readFBOWgpu, GetRenderTargetLevelSize(readRenderTarget), *this,
+                GetRenderTargetLevelSize(drawRenderTarget), filter, kMaxExactDstCount);
             ANGLE_TRY(
                 blitColorAttachment(context, geometry, readRenderTarget, drawRenderTarget, filter));
         }
@@ -547,9 +550,10 @@ angle::Result FramebufferWgpu::blitRanges(const gl::Context *context, const gl::
 
         if (readRT && drawRT)
         {
+            // Depth and stencil blits are GL_NEAREST.
             const BlitGeometry geometry =
                 GetBlitGeometry(ranges, *readFBOWgpu, GetRenderTargetLevelSize(readRT), *this,
-                                GetRenderTargetLevelSize(drawRT));
+                                GetRenderTargetLevelSize(drawRT), GL_NEAREST, kMaxExactDstCount);
             ANGLE_TRY(blitDepthStencilAttachment(context, geometry, readRT, drawRT, blitDepth,
                                                  blitStencil));
         }

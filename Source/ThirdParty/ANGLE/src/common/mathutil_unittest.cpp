@@ -1244,4 +1244,39 @@ TEST(MathUtilTest, CeilDivide)
     }
 }
 
+// Test FloorModulo with all the signs of the numerator and the limits of int64_t.
+TEST(MathUtilTest, FloorModulo)
+{
+    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+    static_assert(rx::FloorModulo(-7, 2) == 1);
+
+    EXPECT_EQ(1, rx::FloorModulo(7, 2));
+    EXPECT_EQ(0, rx::FloorModulo(6, 2));
+    EXPECT_EQ(0, rx::FloorModulo(0, 5));
+    EXPECT_EQ(4, rx::FloorModulo(4, 5));
+    EXPECT_EQ(4, rx::FloorModulo(-1, 5));
+    EXPECT_EQ(0, rx::FloorModulo(-6, 2));
+    EXPECT_EQ(1, rx::FloorModulo(-7, 2));
+
+    EXPECT_EQ(0, rx::FloorModulo(kMax, 1));
+    EXPECT_EQ(0, rx::FloorModulo(kMin, 1));
+    EXPECT_EQ(0, rx::FloorModulo(kMin, 2));
+    EXPECT_EQ(1, rx::FloorModulo(kMax, 3));
+    EXPECT_EQ(1, rx::FloorModulo(kMin, 3));
+    EXPECT_EQ(0, rx::FloorModulo(kMax, kMax));
+    EXPECT_EQ(kMax - 1, rx::FloorModulo(kMin, kMax));
+    EXPECT_EQ(kMax - 1, rx::FloorModulo(-1, kMax));
+
+    // The quotient and the remainder make up the numerator.
+    for (int64_t numerator = -20; numerator <= 20; ++numerator)
+    {
+        for (int64_t denominator = 1; denominator <= 7; ++denominator)
+        {
+            EXPECT_EQ(numerator, rx::FloorDivide(numerator, denominator) * denominator +
+                                     rx::FloorModulo(numerator, denominator));
+        }
+    }
+}
+
 }  // anonymous namespace

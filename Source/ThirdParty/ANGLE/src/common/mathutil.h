@@ -1551,6 +1551,15 @@ inline constexpr int64_t CeilDivide(int64_t numerator, int64_t denominator)
     return numerator / denominator + (numerator % denominator > 0 ? 1 : 0);
 }
 
+// numerator - FloorDivide(numerator, denominator) * denominator, which is in [0, denominator), for
+// a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorModulo(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    const int64_t remainder = numerator % denominator;
+    return remainder < 0 ? remainder + denominator : remainder;
+}
+
 #if defined(__has_builtin)
 #    define ANGLE_HAS_BUILTIN(x) __has_builtin(x)
 #else

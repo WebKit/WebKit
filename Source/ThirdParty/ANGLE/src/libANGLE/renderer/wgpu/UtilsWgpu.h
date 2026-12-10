@@ -41,6 +41,22 @@ struct CopyVertex
     float texCoord[2];
 };
 
+// The vertices of a blit carry the mapping from destination pixels to source texels, which the
+// fragment shader applies to its position, so that the source coordinate of each pixel center is
+// not interpolated. The source coordinate of the center of destination texel dstOrigin + m is
+// texOffset + m * texScale. The source texel is computed with the exact integer mapping in
+// |nearest| where it has one, see BlitAxis.
+struct BlitVertex
+{
+    float position[2];
+    float texScale[2];
+    float texOffset[2];
+    // (q0.x, q0.y, a.x, a.y), (r0.x, r0.y, b.x, b.y), (d.x, d.y, srcBase.x, srcBase.y),
+    // (srcSign.x, srcSign.y, dstOrigin.x, dstOrigin.y), where dstOrigin is dstBegin. r0, b and d
+    // are unsigned.
+    int32_t nearest[4][4];
+};
+
 struct CopyKey
 {
     GLenum srcComponentType;
@@ -223,12 +239,14 @@ class UtilsWgpu : angle::NonCopyable
                                    const ClearPipelineKey &key,
                                    const CachedPipeline **cachedPipelineOut);
 
-    // A dstFormatID of NONE means no color target.
+    // A dstFormatID of NONE means no color target. The vertices are CopyVertex, or BlitVertex with
+    // blitVertexLayout.
     angle::Result createPipeline(ContextWgpu *context,
                                  angle::FormatID dstFormatID,
                                  const WGPUDepthStencilState *depthStencilState,
                                  const webgpu::ShaderModuleHandle &shader,
                                  webgpu::BindGroupLayoutHandle bindGroupLayout,
+                                 bool blitVertexLayout,
                                  CachedPipeline *cachedPipelineOut);
 
     // This method is intended for copying and blitting operations that use a simple quad
