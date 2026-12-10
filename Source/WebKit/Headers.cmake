@@ -254,8 +254,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     Shared/API/c/WKActionMenuItemTypes.h
     Shared/API/c/WKActionMenuTypes.h
     Shared/API/c/WKImmediateActionTypes.h
-    Shared/API/c/WKRenderLayer.h
-    Shared/API/c/WKRenderObject.h
     Shared/API/c/WKUserContentURLPattern.h
 
     Shared/API/c/cf/WKErrorCF.h

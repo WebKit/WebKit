@@ -939,16 +939,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKRenderLayer {
-    header "WKRenderLayer.h"
-    export *
-  }
-
-  explicit module WKRenderObject {
-    header "WKRenderObject.h"
-    export *
-  }
-
   explicit module WKResourceCacheManager {
     header "WKResourceCacheManager.h"
     export *

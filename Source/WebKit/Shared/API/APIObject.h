@@ -70,8 +70,6 @@ public:
         Image,
         PageHandle,
         ProtectionSpace,
-        RenderLayer,
-        RenderObject,
         ResourceLoadInfo,
         SecurityOrigin,
         SessionState,
