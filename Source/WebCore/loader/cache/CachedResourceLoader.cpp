@@ -81,6 +81,7 @@
 #include "Page.h"
 #include "PingLoader.h"
 #include "PlatformStrategies.h"
+#include "RemoteFrame.h"
 #include "RenderElement.h"
 #include "ResourceLoadInfo.h"
 #include "ResourceTiming.h"
@@ -875,12 +876,27 @@ bool CachedResourceLoader::canRequestInContentDispositionAttachmentSandbox(Cache
 
     // FIXME: Do we want to expand this to all resource types that the mixed content checker would consider active content?
     switch (type) {
-    case CachedResource::Type::MainResource:
-        if (RefPtr ownerElement = frame() ? frame()->ownerElement() : nullptr) {
-            document = ownerElement->document();
+    case CachedResource::Type::MainResource: {
+        RefPtr frame = this->frame();
+        if (!frame)
+            return true;
+
+        RefPtr parentFrame = frame->tree().parent();
+        if (!parentFrame)
+            parentFrame = protect(frame->loader().client())->provisionalParentFrame();
+        if (!parentFrame)
+            return true;
+
+        if (RefPtr localParentFrame = dynamicDowncast<LocalFrame>(*parentFrame)) {
+            document = localParentFrame->document();
             break;
         }
-        return true;
+
+        if (!is<RemoteFrame>(*parentFrame))
+            return true;
+        auto securityPolicy = parentFrame->frameDocumentSecurityPolicy();
+        return !securityPolicy || !securityPolicy->isContentDispositionAttachmentSandboxed;
+    }
     case CachedResource::Type::CSSStyleSheet:
         document = m_document.get();
         break;

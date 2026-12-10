@@ -7492,6 +7492,7 @@ struct WebCore::DocumentSecurityPolicy {
     WebCore::IsSecureContext isSecureContext;
     std::optional<WebCore::AgentClusterIdentifier> agentClusterIdentifier;
     bool isSandboxedOrigin;
+    bool isContentDispositionAttachmentSandboxed;
 };
 
 struct WebCore::MessageForTesting {

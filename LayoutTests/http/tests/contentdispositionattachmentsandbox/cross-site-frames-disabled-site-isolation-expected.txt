@@ -1,0 +1,13 @@
+This test verifies that cross-site frames, which load in another process with site isolation, are disabled when 'Content-Disposition: attachment' sandboxing is enabled. The test passes if the text of the cross-site frame, "FAIL: this cross-site frame loaded.", is not dumped.
+
+
+
+--------
+Frame: '<!--frame1-->'
+--------
+
+
+--------
+Frame: '<!--frame2-->'
+--------
+

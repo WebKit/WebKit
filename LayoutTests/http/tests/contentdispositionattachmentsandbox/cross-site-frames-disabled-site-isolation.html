@@ -1,0 +1,13 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script>
+if (window.testRunner) {
+    testRunner.dumpChildFramesAsText();
+    if (testRunner.setShouldDownloadContentDispositionAttachments)
+        testRunner.setShouldDownloadContentDispositionAttachments(false);
+}
+if (window.internals)
+    internals.settings.setContentDispositionAttachmentSandboxEnabled(true);
+</script>
+<p>This test verifies that cross-site frames, which load in another process with site isolation, are disabled when 'Content-Disposition: attachment' sandboxing is enabled. The test passes if the text of the cross-site frame, "FAIL: this cross-site frame loaded.", is not dumped.</p>
+<iframe src="resources/cross-site-frames-frame.py"></iframe>
