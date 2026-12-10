@@ -266,6 +266,8 @@ public:
 
     void updateAnchorPositionedAfterScroll() final;
 
+    void updateAnimationTriggersAfterScroll() final;
+
     void createScrollbarsController() final;
 
     NODELETE std::optional<FrameIdentifier> rootFrameID() const final;

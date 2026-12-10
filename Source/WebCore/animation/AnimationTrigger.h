@@ -32,11 +32,13 @@
 #include <WebCore/StyleSingleAnimationTimeline.h>
 #include <WebCore/Styleable.h>
 #include <wtf/Ref.h>
-#include <wtf/WeakHashSet.h>
+#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
 class WebAnimation;
+
+enum class AnimationTriggerTransition : bool { Activation, Deactivation };
 
 class AnimationTrigger : public RefCounted<AnimationTrigger> {
 
@@ -64,9 +66,15 @@ public:
     void removeAnimation(WebAnimation&);
     Vector<Ref<WebAnimation>> animations() const;
 
+    void update();
+
 private:
     explicit AnimationTrigger(const Styleable&);
     explicit AnimationTrigger(Ref<AnimationTimeline>&&, std::optional<AnimationTriggerBehavior>);
+
+    void scheduleUpdate() const;
+
+    enum class State : uint8_t { Pending, Active, Inactive };
 
     RefPtr<AnimationTimeline> m_timeline;
     WeakStyleable m_declaringStyleable;
@@ -74,7 +82,7 @@ private:
     AnimationTriggerBehavior m_behavior { AnimationTriggerBehavior::Once };
     ResolvableTimelineRange m_activationRange;
     ResolvableTimelineRange m_activeRange;
-    WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animations;
+    WeakHashMap<WebAnimation, State, WeakPtrImplWithEventTargetData> m_animations;
 };
 
 } // namespace WebCore

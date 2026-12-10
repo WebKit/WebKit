@@ -48,6 +48,7 @@
 #include "RenderLayerScrollableArea.h"
 
 #include "AnchorPositionEvaluator.h"
+#include "AnimationTriggersController.h"
 #include "Chrome.h"
 #include "ContainerNodeInlines.h"
 #include "DebugPageOverlays.h"
@@ -2073,6 +2074,12 @@ float RenderLayerScrollableArea::deviceScaleFactor() const
 void RenderLayerScrollableArea::updateAnchorPositionedAfterScroll()
 {
     Style::AnchorPositionEvaluator::updateScrollAdjustments(protect(m_layer.renderer().view()));
+}
+
+void RenderLayerScrollableArea::updateAnimationTriggersAfterScroll()
+{
+    if (CheckedPtr animationTriggersController = protect(m_layer.renderer().document())->animationTriggersController())
+        animationTriggersController->scrollableAreaDidScroll(*this);
 }
 
 std::optional<FrameIdentifier> RenderLayerScrollableArea::rootFrameID() const

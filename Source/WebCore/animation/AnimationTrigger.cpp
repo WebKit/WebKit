@@ -118,7 +118,11 @@ void AnimationTrigger::setSource(const Style::SingleAnimationTimeline& source)
         }
     );
 
+    if (m_source == source)
+        return;
+
     m_source = source;
+    scheduleUpdate();
 }
 
 void AnimationTrigger::resolveNamedSource()
@@ -133,12 +137,26 @@ void AnimationTrigger::resolveNamedSource()
             namedSourceTimeline = styleOriginatedTimelinesController->activeNamedTimelineForElement(*name, *declaringStyleable);
     }
 
+    if (m_timeline == namedSourceTimeline)
+        return;
+
     m_timeline = WTF::move(namedSourceTimeline);
+    scheduleUpdate();
+}
+
+void AnimationTrigger::scheduleUpdate() const
+{
+    // FIXME: Is it likely that a trigger will be associated with animations attached
+    // to different document timelines?
+    for (Ref animation : animations()) {
+        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline()))
+            documentTimeline->scheduleUpdateForTriggeredAnimation();
+    }
 }
 
 void AnimationTrigger::addAnimation(WebAnimation& animation)
 {
-    m_animations.add(animation);
+    m_animations.add(animation, State::Pending);
 }
 
 void AnimationTrigger::removeAnimation(WebAnimation& animation)
@@ -148,7 +166,56 @@ void AnimationTrigger::removeAnimation(WebAnimation& animation)
 
 Vector<Ref<WebAnimation>> AnimationTrigger::animations() const
 {
-    return copyToVectorOf<Ref<WebAnimation>>(m_animations);
+    Vector<Ref<WebAnimation>> animations;
+    for (auto [animation, state] : m_animations)
+        animations.append(animation);
+    return animations;
+}
+
+void AnimationTrigger::update()
+{
+    if (m_animations.isEmptyIgnoringNullReferences())
+        return;
+
+    RefPtr timeline = m_timeline;
+    if (!timeline)
+        return;
+
+    auto currentTime = timeline->currentTime();
+    if (!currentTime)
+        return;
+
+    // Ranges only apply to progress-based timelines.
+    auto contains = [&](const ResolvableTimelineRange& range) {
+        if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(timeline)) {
+            auto interval = scrollTimeline->intervalForAttachmentRange(range);
+            return *currentTime >= interval.first && *currentTime <= interval.second;
+        }
+        return true;
+    };
+
+    // The trigger activates upon entering its activation range and deactivates upon exiting its active
+    // range, which is always a superset of the activation range.
+    auto isWithinActivationRange = contains(m_activationRange);
+    auto isWithinActiveRange = isWithinActivationRange || contains(m_activeRange);
+
+    for (Ref animation : animations()) {
+        // Running an action for a previous animation may have detached this one.
+        auto it = m_animations.find(animation);
+        if (it == m_animations.end())
+            continue;
+
+        auto& state = it->value;
+        if (state != State::Active) {
+            if (!isWithinActivationRange)
+                continue;
+            state = State::Active;
+            animation->triggerDidTransition(AnimationTriggerTransition::Activation);
+        } else if (!isWithinActiveRange) {
+            state = State::Inactive;
+            animation->triggerDidTransition(AnimationTriggerTransition::Deactivation);
+        }
+    }
 }
 
 } // namespace WebCore

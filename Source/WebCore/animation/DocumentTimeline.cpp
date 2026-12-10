@@ -184,7 +184,8 @@ bool DocumentTimeline::shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionS
         }
     }
 #endif
-    return !m_animations.isEmpty() || !m_pendingAnimationEvents.isEmpty() || !m_acceleratedAnimationsPendingRunningStateChange.isEmpty();
+    return !m_animations.isEmpty() || !m_pendingAnimationEvents.isEmpty() || !m_acceleratedAnimationsPendingRunningStateChange.isEmpty()
+        || m_hasPendingTriggeredAnimations;
 }
 
 AnimationTimeline::ShouldUpdateAnimationsAndSendEvents DocumentTimeline::documentWillUpdateAnimationsAndSendEvents()
@@ -202,6 +203,8 @@ AnimationTimeline::ShouldUpdateAnimationsAndSendEvents DocumentTimeline::documen
     // procedure is run and enqueued events are dispatched in the next frame. However, events that are enqueued while
     // this procedure is running should not schedule animation resolution until the event queue has been cleared.
     m_shouldScheduleAnimationResolutionForNewPendingEvents = false;
+
+    m_hasPendingTriggeredAnimations = false;
 
     return AnimationTimeline::ShouldUpdateAnimationsAndSendEvents::Yes;
 }
@@ -553,5 +556,14 @@ Ref<AcceleratedTimeline> DocumentTimeline::createAcceleratedRepresentation() con
     return AcceleratedTimeline::create(m_acceleratedTimelineIdentifier, convertedOriginTime);
 }
 #endif
+
+void DocumentTimeline::scheduleUpdateForTriggeredAnimation()
+{
+    if (m_hasPendingTriggeredAnimations)
+        return;
+
+    m_hasPendingTriggeredAnimations = true;
+    scheduleAnimationResolution();
+}
 
 } // namespace WebCore

@@ -52,6 +52,7 @@ class AnimationEffect;
 class AnimationEventBase;
 class AnimationTimeline;
 class AnimationTrigger;
+enum class AnimationTriggerTransition : bool;
 class Document;
 class KeyframeEffect;
 
@@ -161,6 +162,8 @@ public:
 
     AnimationTrigger* trigger() const { return m_trigger.get(); }
     void setTrigger(RefPtr<AnimationTrigger>&&);
+
+    void triggerDidTransition(AnimationTriggerTransition);
 
     bool needsTick() const;
     enum class ShouldDispatchProgressEvent : bool { No, Yes };

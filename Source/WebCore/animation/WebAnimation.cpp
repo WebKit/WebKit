@@ -1604,6 +1604,11 @@ void WebAnimation::tick(ShouldDispatchProgressEvent shouldDispatchProgressEvent)
     }
 }
 
+void WebAnimation::triggerDidTransition(AnimationTriggerTransition)
+{
+    // FIXME: Run the trigger action matching this transition.
+}
+
 void WebAnimation::maybeMarkAsReady()
 {
     // https://drafts.csswg.org/web-animations-2/#ready
@@ -2093,6 +2098,9 @@ void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
         return;
 
     protect(m_trigger)->addAnimation(*this);
+
+    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
+        documentTimeline->scheduleUpdateForTriggeredAnimation();
 }
 
 } // namespace WebCore

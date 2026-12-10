@@ -91,6 +91,8 @@ public:
     void scheduleAcceleratedEffectStackUpdate();
 #endif
 
+    void scheduleUpdateForTriggeredAnimation();
+
 private:
     DocumentTimeline(Document&, Seconds);
 
@@ -117,6 +119,7 @@ private:
     unsigned m_numberOfAnimationTimelineInvalidationsForTesting { 0 };
     bool m_animationResolutionScheduled { false };
     bool m_shouldScheduleAnimationResolutionForNewPendingEvents { true };
+    bool m_hasPendingTriggeredAnimations { false };
 };
 
 } // namespace WebCore

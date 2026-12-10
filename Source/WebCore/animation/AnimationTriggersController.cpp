@@ -29,6 +29,7 @@
 #include "AnimationTrigger.h"
 #include "CSSAnimation.h"
 #include "Document.h"
+#include "DocumentTimeline.h"
 #include "ElementInlines.h"
 #include "EventLoop.h"
 #include "KeyframeEffect.h"
@@ -103,6 +104,23 @@ std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNa
     return Style::ScopedName { trigger[0].name.value };
 }
 
+void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& scrollableArea)
+{
+    // FIXME: it ought to be more efficient to maintain a list of triggers with pending animations.
+    forEachTrigger([&](AnimationTrigger& trigger) {
+        RefPtr sourceTimeline = dynamicDowncast<ScrollTimeline>(trigger.timeline());
+        if (!sourceTimeline || sourceTimeline->sourceScrollableArea() != &scrollableArea)
+            return false;
+        for (Ref animation : trigger.animations()) {
+            if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
+                documentTimeline->scheduleUpdateForTriggeredAnimation();
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
 void AnimationTriggersController::documentDidResolveStyle()
 {
     ScopedTimelines::documentDidResolveStyle();
@@ -131,6 +149,14 @@ void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const St
     });
     for (Ref cssAnimation : triggeredCSSAnimations)
         syncAnimationWithScopedTimelines(cssAnimation);
+}
+
+void AnimationTriggersController::updateTriggers()
+{
+    forEachTrigger([](AnimationTrigger& trigger) {
+        protect(trigger)->update();
+        return false;
+    });
 }
 
 void AnimationTriggersController::syncAnimationWithScopedTimelines(CSSAnimation& animation) const

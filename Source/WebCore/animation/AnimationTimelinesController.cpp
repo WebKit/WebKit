@@ -27,6 +27,7 @@
 #include "AnimationTimelinesController.h"
 
 #include "AnimationEventBase.h"
+#include "AnimationTriggersController.h"
 #include "CSSAnimation.h"
 #include "CSSTransition.h"
 #include "ContainerNodeInlines.h"
@@ -150,7 +151,15 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         // https://drafts.csswg.org/scroll-animations-1/#event-loop
         if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(timeline))
             m_updatedScrollTimelines.append(*scrollTimeline);
+    }
 
+    // Progress-based timelines have now been updated so we can update animation triggers
+    // which may depend on those.
+    if (CheckedPtr animationTriggersController = document->animationTriggersController())
+        animationTriggersController->updateTriggers();
+
+    // Finally, we can update animations.
+    for (auto& timeline : timelinesToUpdate) {
         for (auto& animation : copyToVector(timeline->relevantAnimations())) {
             if (animation->isSkippedContentAnimation())
                 continue;

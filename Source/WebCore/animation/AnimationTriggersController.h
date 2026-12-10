@@ -35,6 +35,8 @@
 
 namespace WebCore {
 
+class ScrollableArea;
+
 namespace Style {
 struct SingleAnimationTimeline;
 }
@@ -49,6 +51,8 @@ public:
 
     void registerNamedTimeline(const AtomString&, const Styleable&, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
 
+    void scrollableAreaDidScroll(const ScrollableArea&);
+    void updateTriggers();
     void documentDidResolveStyle() final;
     void updateNamedTimelineMapForTriggerScope(const Style::NameScope&, const Styleable&);
 
