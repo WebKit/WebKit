@@ -85,6 +85,7 @@ private:
     void updateFormattingContextRootRendererBeforeLayout();
     void clearGridItemGridAreas();
     void updateGridItemGridAreas(const Layout::UsedTrackPositions&, const Layout::GridItemRects&);
+    void updateOverridingSizesForStretchedGridItems(const Layout::GridItemRects&);
     void updateFormattingContextRootRenderer(LayoutUnit usedBlockContentSize, const Layout::GridItemRects&, size_t autoRepeatColumnsCount, size_t autoRepeatRowsCount, size_t leadingImplicitColumnsCount, size_t leadingImplicitRowsCount, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks);
     void layoutOutOfFlowBoxes(const Layout::UsedTrackPositions&);
     void updateOverflow(RenderGrid&);

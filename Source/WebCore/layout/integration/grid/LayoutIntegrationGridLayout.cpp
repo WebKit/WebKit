@@ -343,6 +343,18 @@ void GridLayout::updateGridItemGridAreas(const Layout::UsedTrackPositions& usedT
     }
 }
 
+void GridLayout::updateOverridingSizesForStretchedGridItems(const Layout::GridItemRects& gridItemRects)
+{
+    for (auto& gridItemRect : gridItemRects) {
+        CheckedRef renderer = downcast<RenderBox>(*gridItemRect.layoutBox->rendererForIntegration());
+        ASSERT(!renderer->writingMode().isOrthogonal(gridBoxRenderer().writingMode()));
+        if (renderer->hasStretchedLogicalWidth())
+            renderer->setOverridingBorderBoxLogicalWidth(gridItemRect.borderBoxRect.width());
+        if (renderer->hasStretchedLogicalHeight())
+            renderer->setOverridingBorderBoxLogicalHeight(gridItemRect.borderBoxRect.height());
+    }
+}
+
 void GridLayout::updateFormattingContextRootRenderer(LayoutUnit usedBlockContentSize, const Layout::GridItemRects& gridItemRects, size_t autoRepeatColumnsCount, size_t autoRepeatRowsCount, size_t leadingImplicitColumnsCount, size_t leadingImplicitRowsCount, const BitVector& collapsedColumnTracks, const BitVector& collapsedRowTracks)
 {
     CheckedRef renderGrid = gridBoxRenderer();
@@ -447,6 +459,7 @@ void GridLayout::layout()
     updateGridContent(baselines);
     updateGridItemRenderers(previousGridItemRects);
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
+    updateOverridingSizesForStretchedGridItems(gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
 
     CheckedRef renderGrid = gridBoxRenderer();
