@@ -82,9 +82,13 @@ void VirtualService::startDiscoveryInternal()
         switch (config.transport) {
         case WebCore::AuthenticatorTransport::Nfc:
         case WebCore::AuthenticatorTransport::Ble:
-        case WebCore::AuthenticatorTransport::Usb:
-            observer->authenticatorAdded(CtapAuthenticator::create(CtapHidDriver::create(VirtualHidConnection::create(authenticatorId, config, WeakPtr { downcast<VirtualAuthenticatorManager>(*observer) })), authenticatorInfoForConfig(config)));
+        case WebCore::AuthenticatorTransport::Usb: {
+            RefPtr ctapAuthenticator = downcast<VirtualAuthenticatorManager>(*observer).ctapAuthenticator(authenticatorId);
+            if (!ctapAuthenticator)
+                break;
+            observer->authenticatorAdded(CtapAuthenticator::create(CtapHidDriver::create(VirtualHidConnection::create(ctapAuthenticator.releaseNonNull())), authenticatorInfoForConfig(config)));
             break;
+        }
         case WebCore::AuthenticatorTransport::Internal:
             observer->authenticatorAdded(LocalAuthenticator::create(VirtualLocalConnection::create(config)));
             break;

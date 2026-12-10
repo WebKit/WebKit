@@ -28,21 +28,18 @@
 #if ENABLE(WEB_AUTHN)
 
 #include "HidConnection.h"
-#include "VirtualAuthenticatorConfiguration.h"
+#include "VirtualCtapAuthenticator.h"
 #include <WebCore/FidoHidMessage.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebKit {
-struct VirtualAuthenticatorConfiguration;
-class VirtualAuthenticatorManager;
 
 class VirtualHidConnection final : public HidConnection {
 public:
-    static Ref<VirtualHidConnection> create(const String& authenticatorId, const VirtualAuthenticatorConfiguration&, const WeakPtr<VirtualAuthenticatorManager>&);
+    static Ref<VirtualHidConnection> create(Ref<VirtualCtapAuthenticator>&&);
     virtual ~VirtualHidConnection() = default;
 
 private:
-    explicit VirtualHidConnection(const String& authenticatorId, const VirtualAuthenticatorConfiguration&, const WeakPtr<VirtualAuthenticatorManager>&);
+    explicit VirtualHidConnection(Ref<VirtualCtapAuthenticator>&&);
 
     void initialize() final;
     void terminate() final;
@@ -52,14 +49,11 @@ private:
     void parseRequest();
 
     void receiveHidMessage(fido::FidoHidMessage&&);
-    void recieveResponseCode(fido::CtapDeviceResponseCode);
 
-    WeakPtr<VirtualAuthenticatorManager> m_manager;
-    VirtualAuthenticatorConfiguration m_configuration;
+    const Ref<VirtualCtapAuthenticator> m_authenticator;
     std::optional<fido::FidoHidMessage> m_requestMessage;
     Vector<uint8_t> m_nonce;
     uint32_t m_currentChannel { fido::kHidBroadcastChannel };
-    String m_authenticatorId;
 };
 } // namespace WebKit
 #endif
