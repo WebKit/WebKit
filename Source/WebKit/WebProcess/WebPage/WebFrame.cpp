@@ -1616,10 +1616,8 @@ inline DocumentLoader* WebFrame::policySourceDocumentLoader() const
         return nullptr;
 
     RefPtr mainFrameDocument = document->mainFrameDocument();
-    if (!mainFrameDocument) {
-        LOG_ONCE(SiteIsolation, "Unable to properly calculate WebFrame::policySourceDocumentLoader() without access to the main frame document ");
-        return nullptr;
-    }
+    if (!mainFrameDocument)
+        return document->loader();
 
     WeakPtr mainFrameDocumentLoader = mainFrameDocument->loader();
     if (!mainFrameDocumentLoader)

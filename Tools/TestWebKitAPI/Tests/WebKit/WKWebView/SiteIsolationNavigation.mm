@@ -5692,6 +5692,36 @@ TEST(SiteIsolation, InactiveSchedulingPolicyChangeAfterLoadApplies)
     }));
 }
 
+TEST(SiteIsolation, TopNavigationFromCrossSiteIframeKeepsOriginatorPrivacyProtections)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "iframe"_s } },
+        { "/destination"_s, { "<script>window.result = document.referrer;</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    [preferences _setNetworkConnectionIntegrityPolicy:_WKWebsiteNetworkConnectionIntegrityPolicyNone];
+    [configuration setDefaultWebpagePreferences:preferences.get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    [navigationDelegate setDecidePolicyForNavigationActionWithPreferences:^(WKNavigationAction *, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        [preferences _setNetworkConnectionIntegrityPolicy:_WKWebsiteNetworkConnectionIntegrityPolicyEnabled | _WKWebsiteNetworkConnectionIntegrityPolicySanitizeLookalikeCharacters | _WKWebsiteNetworkConnectionIntegrityPolicyEnhancedTelemetry];
+        decisionHandler(WKNavigationActionPolicyAllow, preferences);
+    }];
+
+    [webView evaluateJavaScript:@"top.location = 'https://domain3.com/destination'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ("https://domain3.com/destination", [webView URL].absoluteString);
+
+    NSString *referrer = [webView objectByEvaluatingJavaScript:@"window.result"];
+    EXPECT_TRUE([referrer hasPrefix:@"https://webkit.org/"]) << "document.referrer was '" << referrer.UTF8String << "'";
+}
+
 } // namespace TestWebKitAPI
 #endif
 #endif
