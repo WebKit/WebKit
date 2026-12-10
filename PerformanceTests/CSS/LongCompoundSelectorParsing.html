@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<script>
+
+const simpleSelectorCount = 10000;
+let compound = "";
+for (let i = 0; i < simpleSelectorCount; ++i)
+    compound += ".c" + i;
+
+let iteration = 0;
+
+PerfTestRunner.measureTime({
+    description: "Measures parsing a stylesheet whose rule has a compound selector with " + simpleSelectorCount + " simple selectors.",
+    run: function() {
+        const sheets = [];
+        const texts = [];
+        for (let i = 0; i < 10; ++i) {
+            sheets.push(new CSSStyleSheet());
+            texts.push(compound + ".iteration" + iteration++ + " { color: green }");
+        }
+        const start = PerfTestRunner.now();
+        for (let i = 0; i < 10; ++i)
+            sheets[i].replaceSync(texts[i]);
+        const time = PerfTestRunner.now() - start;
+        if (sheets[0].cssRules.length != 1)
+            PerfTestRunner.logFatalError("The selector failed to parse.");
+        return time;
+    }
+});
+</script>
+</body>
+</html>
