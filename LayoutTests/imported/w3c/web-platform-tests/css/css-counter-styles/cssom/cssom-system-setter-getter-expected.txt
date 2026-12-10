@@ -1,0 +1,11 @@
+
+PASS fixed -> cyclic is ignored
+PASS fixed -> numeric is ignored
+PASS fixed -> extends is ignored
+PASS fixed -> fixed with a different first symbol value is applied
+PASS extends -> fixed is ignored
+PASS extends -> numeric is ignored
+PASS extends -> extends with a different name is applied
+PASS cyclic -> fixed is ignored
+PASS cyclic -> numeric is ignored
+

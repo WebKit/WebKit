@@ -223,6 +223,8 @@ void CSSCounterStyleRule::setSystem(const String& text)
     // and abort these steps.
     // (It's okay to change an aspect of the algorithm, like the first symbol value of a `fixed` system.)
     // https://www.w3.org/TR/css-counter-styles-3/#the-csscounterstylerule-interface
+    if (system != descriptors().m_system)
+        return;
     auto systemData = extractSystemDataFromCSSValue(WTF::move(systemValue), system);
     CSSStyleSheet::RuleMutationScope mutationScope(this);
     mutableDescriptors().setSystemData(WTF::move(systemData));
