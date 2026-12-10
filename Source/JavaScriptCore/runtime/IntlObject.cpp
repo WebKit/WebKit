@@ -1947,10 +1947,11 @@ static bool isValidTimeZoneNameFromICUTimeZone(StringView timeZoneName)
         return false;
     if (timeZoneName.startsWith("Etc/"_s))
         return true;
-    // IANA time zone names include '/'. Some of them are not including, but it is in backward links.
-    // And ICU already resolved these backward links.
+    // ICU's canonical enumeration only returns primary zones, never aliases. Some real IANA zones
+    // have no '/' (for example, CST6CDT, EST5EDT, MST7MDT, and PST8PDT in tzdb 2026e), so keep
+    // them unless they are ICU-specific non-IANA names.
     if (!timeZoneName.contains('/'))
-        return timeZoneName == "UTC"_s || timeZoneName == "GMT"_s;
+        return !isNonIANA(timeZoneName);
     return true;
 }
 

@@ -85,9 +85,6 @@ test/built-ins/Uint8Array/prototype/setFromBase64/trailing-garbage.js:
 test/intl402/DateTimeFormat/prototype/format/german-weekday-no-year.js:
   default: 3
   strict mode: 3
-test/intl402/DateTimeFormat/timezone-case-insensitive.js:
-  default: 3
-  strict mode: 3
 test/intl402/Locale/constructor-options-firstDayOfWeek-valid.js:
   default: 3
   strict mode: 3
@@ -139,19 +136,7 @@ test/intl402/Locale/prototype/getTextInfo/script-unregistered-or-privateuse.js:
 test/intl402/Locale/prototype/numberingSystem/canonicalize-case.js:
   default: 3
   strict mode: 3
-test/intl402/Temporal/ZonedDateTime/from/timezone-case-insensitive.js:
-  default: 3
-  strict mode: 3
-test/intl402/Temporal/ZonedDateTime/iana-legacy-names.js:
-  default: 3
-  strict mode: 3
 test/intl402/Temporal/ZonedDateTime/links.js:
-  default: 3
-  strict mode: 3
-test/intl402/Temporal/ZonedDateTime/prototype/equals/timezone-case-insensitive.js:
-  default: 3
-  strict mode: 3
-test/intl402/Temporal/ZonedDateTime/timezone-case-insensitive.js:
   default: 3
   strict mode: 3
 test/language/destructuring/binding/keyed-destructuring-property-reference-target-evaluation-order-with-bindings.js:
