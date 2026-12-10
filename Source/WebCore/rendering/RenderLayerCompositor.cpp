@@ -3385,6 +3385,7 @@ bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, R
         || requiresCompositingForSpatialPortal(renderer)
         || requiresCompositingForSpatialPortalHosting(*renderer.layer())
         || requiresCompositingForScreenCaptureProtection(renderer)
+        || requiresCompositingForRequestedSeparatedImage(renderer)
         || requiresCompositingForFrame(renderer, queryData)
         || requiresCompositingForPlugin(renderer, queryData)
         || requiresCompositingForOverflowScrolling(*renderer.layer(), queryData)
@@ -3474,6 +3475,7 @@ bool RenderLayerCompositor::requiresOwnBackingStore(const RenderLayer& layer, co
         || requiresCompositingForSpatialPortal(renderer)
         || requiresCompositingForSpatialPortalHosting(layer)
         || requiresCompositingForScreenCaptureProtection(renderer)
+        || requiresCompositingForRequestedSeparatedImage(renderer)
         || requiresCompositingForFrame(renderer, queryData)
         || requiresCompositingForPlugin(renderer, queryData)
         || requiresCompositingForOverflowScrolling(layer, queryData)
@@ -3892,7 +3894,24 @@ bool RenderLayerCompositor::isCompositedPlugin(const RenderObject& renderer)
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
 bool RenderLayerCompositor::isSeparated(const RenderObject& renderer)
 {
-    return renderer.style().usedTransformStyle3D() == TransformStyle3D::Separated;
+    if (renderer.style().usedTransformStyle3D() == TransformStyle3D::Separated)
+        return true;
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    return isRequestedSeparatedImage(renderer);
+#else
+    return false;
+#endif
+}
+#endif
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+bool RenderLayerCompositor::isRequestedSeparatedImage(const RenderObject& renderer)
+{
+    CheckedPtr renderImage = dynamicDowncast<RenderImage>(renderer);
+    if (!renderImage || !renderImage->settings().separatedImageSelectionEnabled())
+        return false;
+    RefPtr element = renderImage->element();
+    return element && protect(element->document())->isSeparatedImageRequested(*element);
 }
 #endif
 
@@ -4236,6 +4255,16 @@ bool RenderLayerCompositor::requiresCompositingForModel(RenderLayerModelObject& 
 #endif
 
     return false;
+}
+
+bool RenderLayerCompositor::requiresCompositingForRequestedSeparatedImage(RenderLayerModelObject& renderer) const
+{
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    return isRequestedSeparatedImage(renderer);
+#else
+    UNUSED_PARAM(renderer);
+    return false;
+#endif
 }
 
 bool RenderLayerCompositor::requiresCompositingForScreenCaptureProtection(RenderLayerModelObject& renderer) const

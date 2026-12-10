@@ -1911,6 +1911,11 @@ void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStable
     UNUSED_PARAM(inStableState);
 #endif
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (inStableState)
+        separatedImageSelector().pageScaleFactorDidSettle();
+#endif
+
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     // The UI process derives the content-to-screen scale it hands to VoiceOver by round-tripping a unit rect
     // through contentsToRootView(). Element rects stay in unzoomed contents coordinates when scaling is

@@ -99,6 +99,10 @@
 #include "SpatialImageControls.h"
 #endif
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+#include <WebKitAdditions/SeparatedImageSelector.h>
+#endif
+
 #if ENABLE(SMART_IMAGE_RESIZER)
 #include <WebKitAdditions/RenderImageAdditions.cpp>
 #endif
@@ -209,6 +213,10 @@ void RenderImage::willBeDestroyed()
 #if ENABLE(SMART_IMAGE_RESIZER)
     view().unregisterImageForSmartImageResizer(*this);
 #endif
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (RefPtr element = this->element())
+        protect(page())->separatedImageSelector().forgetImage(*element);
+#endif
     loadedImageWillBeDestroyed(m_styleImage.get());
     RenderReplaced::willBeDestroyed();
 }
@@ -284,6 +292,13 @@ void RenderImage::styleDidChange(Style::Difference diff, const Style::ComputedSt
             repaintOrMarkForLayout(ImageSizeChangeForAltText);
         m_needsToSetSizeForAltText = false;
     }
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (oldStyle && (oldStyle->opacity() != style().opacity() || oldStyle->visibility() != style().visibility())) {
+        if (RefPtr element = this->element())
+            protect(page())->separatedImageSelector().scheduleReconsideration(*element);
+    }
+#endif
 }
 
 bool RenderImage::imageRepresentsNothing() const
@@ -320,6 +335,13 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
 
     if (&image != m_styleImage.get())
         return;
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (RefPtr cachedImage = this->cachedImage(); cachedImage && !cachedImage->isLoading()) {
+        if (RefPtr element = this->element())
+            protect(page())->separatedImageSelector().scheduleReconsideration(*element);
+    }
+#endif
 
     auto paintedSize = hasDecodedImage() ? ReplacedElementIntrinsicSizing { }.resolve(imageNaturalDimensions()).size() : FloatSize { };
     incrementVisuallyNonEmptyPixelCountIfNeeded(flooredIntSize(paintedSize));
@@ -383,6 +405,12 @@ std::optional<FloatSize> RenderImage::usedImageSize() const
 void RenderImage::setImage(RefPtr<Style::Image>&& image)
 {
     ASSERT(hasInitializedStyle());
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (image != m_styleImage) {
+        if (RefPtr element = this->element())
+            protect(page())->separatedImageSelector().forgetImage(*element);
+    }
+#endif
     setLoadedImage(m_styleImage, WTF::move(image));
 }
 
@@ -657,6 +685,11 @@ void RenderImage::imageFinishedLoading(const Style::Image& image)
 
     if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
         protect(page())->didFinishLoadingImageForElement(*imageElement);
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (&image == m_styleImage.get())
+        protect(page())->separatedImageSelector().considerImage(*this);
+#endif
 
     RenderReplaced::imageFinishedLoading(image);
 }
@@ -1186,6 +1219,13 @@ void RenderImage::layout()
 
     if (hasShadowContent())
         layoutShadowContent(oldSize);
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (contentBoxRect().size() != oldSize) {
+        if (RefPtr element = this->element())
+            protect(page())->separatedImageSelector().scheduleReconsideration(*element);
+    }
+#endif
 
     if (contentBoxRect().size().width() == oldSize.width())
         return;

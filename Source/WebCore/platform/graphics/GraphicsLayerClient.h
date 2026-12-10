@@ -138,6 +138,12 @@ public:
     virtual bool useGiantTiles() const { return false; }
     virtual bool cssUnprefixedBackdropFilterEnabled() const { return false; }
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    // Whether WebKit picks images to become separated image layers. While it does, separated image layers aren't tiled,
+    // and aren't redrawn at a higher scale when the page zooms in.
+    virtual bool separatedImageSelectionEnabled() const { return false; }
+#endif
+
     virtual bool needsPixelAligment() const { return false; }
 
     virtual bool needsIOSDumpRenderTreeMainFrameRenderViewLayerIsAlwaysOpaqueHack(const GraphicsLayer&) const { return false; }

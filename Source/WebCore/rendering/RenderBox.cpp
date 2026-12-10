@@ -5417,6 +5417,9 @@ bool RenderBox::requiresLayer() const
 #if ENABLE(SPATIAL_PORTAL)
         || style().spatial() == SpatialType::Portal
 #endif
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+        || RenderLayerCompositor::isRequestedSeparatedImage(*this)
+#endif
         || !style().usedZIndex().isAuto();
 }
 

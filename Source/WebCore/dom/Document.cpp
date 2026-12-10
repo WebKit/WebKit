@@ -493,6 +493,10 @@
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+#include <WebKitAdditions/SeparatedImageSelector.h>
+#endif
+
 #define DOCUMENT_RELEASE_LOG(channel, fmt, ...) RELEASE_LOG(channel, "%p - [pageID=%" PRIu64 ", frameID=%" PRIu64 ", isMainFrame=%d] Document::" fmt, this, pageID() ? pageID()->toUInt64() : 0, frameID() ? frameID()->toUInt64() : 0, this->isTopDocument(), ##__VA_ARGS__)
 #define DOCUMENT_RELEASE_LOG_ERROR(channel, fmt, ...) RELEASE_LOG_ERROR(channel, "%p - [pageID=%" PRIu64 ", frameID=%" PRIu64 ", isMainFrame=%d] Document::" fmt, this, pageID() ? pageID()->toUInt64() : 0, frameID() ? frameID()->toUInt64() : 0, this->isTopDocument(), ##__VA_ARGS__)
 
@@ -9815,6 +9819,16 @@ void Document::unblockRenderingOn(Element& element)
     if (m_renderBlockingElements.computeIsEmpty())
         removeVisualUpdatePreventedReasons(VisualUpdatesPreventedReason::RenderBlocking);
 }
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+
+bool Document::isSeparatedImageRequested(const Element& element) const
+{
+    RefPtr page = this->page();
+    return page && page->separatedImageSelector().isSelected(element);
+}
+
+#endif
 
 // https://html.spec.whatwg.org/multipage/links.html#process-internal-resource-links
 void Document::processInternalResourceLinks(Element* element)

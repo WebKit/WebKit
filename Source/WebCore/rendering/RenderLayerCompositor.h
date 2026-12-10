@@ -330,6 +330,9 @@ public:
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
     static bool isSeparated(const RenderObject&);
 #endif
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    static bool isRequestedSeparatedImage(const RenderObject&);
+#endif
 
 #if ENABLE(SPATIAL_PORTAL)
     static bool isSpatialPortal(const RenderObject&);
@@ -577,6 +580,7 @@ private:
     NODELETE bool requiresCompositingForSpatialPortal(RenderLayerModelObject&) const;
     bool requiresCompositingForSpatialPortalHosting(const RenderLayer&) const;
     bool requiresCompositingForScreenCaptureProtection(RenderLayerModelObject&) const;
+    bool requiresCompositingForRequestedSeparatedImage(RenderLayerModelObject&) const;
 
     // Layout-dependent
     bool requiresCompositingForPlugin(RenderLayerModelObject&, RequiresCompositingData&) const;

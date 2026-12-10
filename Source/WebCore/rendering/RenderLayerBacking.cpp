@@ -151,6 +151,10 @@
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+#include <WebKitAdditions/SeparatedImageSelector.h>
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderLayerBacking);
@@ -2956,6 +2960,20 @@ void RenderLayerBacking::clearInteractionRegions()
 void RenderLayerBacking::updateSeparatedProperties()
 {
     bool isSeparated = RenderLayerCompositor::isSeparated(renderer());
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (RenderLayerCompositor::isRequestedSeparatedImage(renderer()) && renderer().style().usedTransformStyle3D() != TransformStyle3D::Separated) {
+        using enum SeparatedImageSelector::LayerEligibility;
+        CheckedRef renderImage = downcast<RenderImage>(renderer());
+        auto eligibility = SeparatedImageSelector::layerEligibility(renderImage);
+        if (eligibility == NotYetDecoded)
+            return;
+        m_graphicsLayer->setIsSeparated(eligibility == Eligible);
+        m_graphicsLayer->setIsSeparatedImage(eligibility == Eligible);
+        return;
+    }
+#endif
+
     m_graphicsLayer->setIsSeparated(isSeparated);
 
     const auto& renderImage = dynamicDowncast<RenderImage>(renderer());
@@ -5529,6 +5547,13 @@ bool RenderLayerBacking::cssUnprefixedBackdropFilterEnabled() const
 {
     return renderer().settings().cssUnprefixedBackdropFilterEnabled();
 }
+
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+bool RenderLayerBacking::separatedImageSelectionEnabled() const
+{
+    return renderer().settings().separatedImageSelectionEnabled();
+}
+#endif
 
 void RenderLayerBacking::logFilledVisibleFreshTile(unsigned blankPixelCount)
 {

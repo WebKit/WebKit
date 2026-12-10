@@ -397,6 +397,7 @@ private:
 
     FloatPoint computePositionRelativeToBase(float& pageScale) const;
 
+    float effectivePageScaleFactorForContentsScale(float pageScaleFactor) const;
     bool requiresTiledLayer(float pageScaleFactor) const;
     void changeLayerTypeTo(PlatformCALayer::LayerType);
     void setupContentsLayer(PlatformCALayer*, CompositingCoordinatesOrientation = defaultContentsOrientation);
