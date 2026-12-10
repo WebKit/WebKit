@@ -2707,12 +2707,16 @@
 389145696 WGPU : MipmapTestES3.*Texture3D* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
-// The WebGPU backend does not implement glCopyBufferSubData.
-42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
-42266907 WGPU : UniformBufferTest.CopySubDataPartialOverwritePreservesRemainingUniformData/* = SKIP
-// The WebGPU backend does not implement buffer mapping.
-42266907 WGPU : UniformBufferTest.DrawThenUpdateThenDraw/* = SKIP
-42266907 WGPU : UniformBufferTest.VeryLargeReadback/* = SKIP
+// The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
+// section 2.10.3). The backend maps a copy of the contents, and writes it back only for
+// GL_MAP_WRITE_BIT.
+42266907 WGPU : BufferDataTestES3.MapWriteAndReadManySmallDynamicBuffers/* = SKIP
+// The test reads a pixel away from the center of a point of gl_PointSize 100, and WebGPU draws
+// points of one pixel.
+42266907 WGPU : IndexedBufferCopyTest.IndexRangeBug/* = SKIP
+// The vertex buffers of the pipelines step per vertex, so the per-instance attributes read the data
+// of each vertex, which WebGPU rejects when the buffer has the data of fewer vertices.
+42266907 WGPU : BufferDataTestES3.DrawWithPerInstanceVertexBufferWithoutDataStore/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
 42266907 WGPU : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 

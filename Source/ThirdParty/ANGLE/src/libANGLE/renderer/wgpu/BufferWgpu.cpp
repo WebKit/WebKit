@@ -46,6 +46,11 @@ WGPUBufferUsage GetDefaultWGPUBufferUsageForBinding(gl::BufferBinding binding)
 
         case gl::BufferBinding::CopyRead:
         case gl::BufferBinding::CopyWrite:
+            // The data of a buffer specified on a copy target is usually read or written by the
+            // copies, and the buffer can be bound to the vertex and index targets after.
+            return WGPUBufferUsage_Vertex | WGPUBufferUsage_Index | WGPUBufferUsage_CopySrc |
+                   WGPUBufferUsage_CopyDst;
+
         case gl::BufferBinding::ShaderStorage:
         case gl::BufferBinding::Texture:
         case gl::BufferBinding::TransformFeedback:
@@ -164,12 +169,18 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
                                      size_t offset,
                                      BufferFeedback *feedback)
 {
-    ContextWgpu *contextWgpu = webgpu::GetImpl(context);
-
     // SAFETY: glBufferSubData passes size bytes at data.
     angle::Span<const uint8_t> source =
         ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size));
+    return writeData(webgpu::GetImpl(context), offset, source, feedback);
+}
 
+angle::Result BufferWgpu::writeData(ContextWgpu *contextWgpu,
+                                    size_t offset,
+                                    angle::Span<const uint8_t> source,
+                                    BufferFeedback *feedback)
+{
+    const size_t size = source.size();
     ASSERT(mBuffer.valid());
     const bool aligned = offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
                          size % webgpu::kBufferCopyToBufferAlignment == 0;
@@ -225,7 +236,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
         // TODO: WebGPU drops writes with an offset or a size that is not a multiple of 4. These
         // still take this path for buffers that cannot be copied from, which have no copy of their
         // contents.
-        const DawnProcTable *wgpu = webgpu::GetProcs(context);
+        const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
         webgpu::QueueHandle queue = contextWgpu->getQueue();
         webgpu::GetPerfCounters().bufferWrites++;
         wgpu->queueWriteBuffer(queue.get(), mBuffer.getBuffer().get(), writeOffset,
@@ -278,6 +289,61 @@ angle::Result BufferWgpu::replaceWithShadowData(ContextWgpu *contextWgpu, Buffer
     return angle::Result::Continue;
 }
 
+angle::Result BufferWgpu::readData(ContextWgpu *contextWgpu,
+                                   size_t offset,
+                                   angle::Span<uint8_t> dest)
+{
+    const size_t size = dest.size();
+    ASSERT(offset + size <= mBuffer.requestedSize());
+    if (size == 0)
+    {
+        return angle::Result::Continue;
+    }
+    if (mContentsAreZero)
+    {
+        std::ranges::fill(dest, 0);
+        return angle::Result::Continue;
+    }
+    if (!mShadowData.empty())
+    {
+        dest.copy_from(mShadowData.subspan(offset, size));
+        return angle::Result::Continue;
+    }
+
+    // A buffer that is mapped for writing, as after glBufferData, has the contents of the mapped
+    // range in the mapping, which no command can use while it is mapped.
+    const std::optional<webgpu::BufferMapState> &mappedState = mBuffer.getMappedState();
+    if (mappedState.has_value() && (mappedState->mode & WGPUMapMode_Write) &&
+        mappedState->offset <= offset && offset + size <= mappedState->offset + mappedState->size)
+    {
+        dest.copy_from(mBuffer.getMapWritePointer(offset, size));
+        return angle::Result::Continue;
+    }
+
+    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+    if (!(wgpu->bufferGetUsage(mBuffer.getBuffer().get()) & WGPUBufferUsage_CopySrc))
+    {
+        // Only the pixel pack buffers have no CopySrc usage. They have MapRead usage instead, and
+        // are read after the commands that write them are submitted.
+        ASSERT(mBuffer.canMapForRead());
+        ANGLE_TRY(mBuffer.unmap());
+        ANGLE_TRY(contextWgpu->flush(webgpu::RenderPassClosureReason::BufferReadback));
+        ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Read, offset, size));
+        // SAFETY: getMapReadPointer() returns the mapping of the size bytes at offset.
+        dest.copy_from(ANGLE_UNSAFE_BUFFERS(
+            angle::Span<const uint8_t>(mBuffer.getMapReadPointer(offset, size), size)));
+        return mBuffer.unmap();
+    }
+
+    // Copies the range to a staging buffer after the commands recorded so far, and waits for them.
+    webgpu::BufferReadback readback;
+    ANGLE_TRY(mBuffer.readDataImmediate(
+        contextWgpu, offset, size, webgpu::RenderPassClosureReason::BufferReadback, &readback));
+    // SAFETY: readDataImmediate() reads size bytes to readback.data.
+    dest.copy_from(ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(readback.data, size)));
+    return angle::Result::Continue;
+}
+
 angle::Result BufferWgpu::copySubData(const gl::Context *context,
                                       BufferImpl *source,
                                       GLintptr sourceOffset,
@@ -285,6 +351,72 @@ angle::Result BufferWgpu::copySubData(const gl::Context *context,
                                       GLsizeiptr size,
                                       BufferFeedback *feedback)
 {
+    // The OpenGL ES 3.0 specification, section 2.10.5: the copy replaces the size bytes at
+    // destOffset with those at sourceOffset of the source, which can be this buffer when the
+    // ranges don't overlap. The front end validates the ranges.
+    ContextWgpu *contextWgpu  = webgpu::GetImpl(context);
+    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+    BufferWgpu *sourceWgpu    = GetAs<BufferWgpu>(source);
+    const size_t copySize     = static_cast<size_t>(size);
+    const size_t srcOffset    = static_cast<size_t>(sourceOffset);
+    const size_t dstOffset    = static_cast<size_t>(destOffset);
+    if (copySize == 0)
+    {
+        return angle::Result::Continue;
+    }
+    ASSERT(sourceWgpu->mBuffer.valid() && mBuffer.valid());
+
+    webgpu::BufferHelper &srcBuffer = sourceWgpu->mBuffer;
+    const bool aligned              = srcOffset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+                                      dstOffset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+                                      copySize % webgpu::kBufferCopyToBufferAlignment == 0;
+    const bool canCopy =
+        (wgpu->bufferGetUsage(srcBuffer.getBuffer().get()) & WGPUBufferUsage_CopySrc) &&
+        (wgpu->bufferGetUsage(mBuffer.getBuffer().get()) & WGPUBufferUsage_CopyDst);
+
+    // WebGPU copies buffers in multiples of 4 bytes only. Copy the others on the CPU, with the
+    // writes of glBufferSubData, which handle the bytes around the range.
+    if (!aligned || !canCopy)
+    {
+        angle::MemoryBuffer data;
+        ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&data, copySize));
+        ANGLE_TRY(sourceWgpu->readData(contextWgpu, srcOffset, data.span()));
+        return writeData(contextWgpu, dstOffset, data.span(), feedback);
+    }
+
+    // The data written to a mapping, as by glBufferData, is in the buffer once it is unmapped. A
+    // copy can't use a mapped buffer.
+    ANGLE_TRY(srcBuffer.unmap());
+    ANGLE_TRY(mBuffer.unmap());
+
+    // The copy comes after the commands recorded so far, which read the earlier contents.
+    webgpu::CommandEncoderHandle commandEncoder;
+    ANGLE_TRY(contextWgpu->getCurrentCommandEncoder(webgpu::RenderPassClosureReason::BufferCopy,
+                                                    &commandEncoder));
+    const webgpu::BufferSlice srcSlice = srcBuffer.slice().subslice(srcOffset, copySize);
+    const webgpu::BufferSlice dstSlice = mBuffer.slice().subslice(dstOffset, copySize);
+    if (sourceWgpu == this)
+    {
+        // WebGPU doesn't copy a buffer to itself. Copy through a temporary buffer.
+        webgpu::BufferHelper temporary;
+        ANGLE_TRY(temporary.initBuffer(wgpu, contextWgpu->getDevice(), copySize,
+                                       WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
+                                       webgpu::MapAtCreation::No));
+        webgpu::CopyBufferToBuffer(wgpu, commandEncoder, srcSlice,
+                                   temporary.slice().subslice(0, copySize));
+        webgpu::CopyBufferToBuffer(wgpu, commandEncoder, temporary.slice().subslice(0, copySize),
+                                   dstSlice);
+    }
+    else
+    {
+        webgpu::CopyBufferToBuffer(wgpu, commandEncoder, srcSlice, dstSlice);
+    }
+    srcBuffer.markUsedByUnsubmittedCommands(contextWgpu);
+    mBuffer.markUsedByUnsubmittedCommands(contextWgpu);
+
+    // The copy of the contents on the CPU is made again from the buffer when a write needs it.
+    mShadowData.destroy();
+    mContentsAreZero = false;
     return angle::Result::Continue;
 }
 
@@ -293,7 +425,10 @@ angle::Result BufferWgpu::map(const gl::Context *context,
                               void **mapPtr,
                               BufferFeedback *feedback)
 {
-    return angle::Result::Continue;
+    // OES_mapbuffer maps the whole buffer for writing.
+    ASSERT(access == GL_WRITE_ONLY_OES);
+    return mapRange(context, 0, static_cast<size_t>(mState.getSize()), GL_MAP_WRITE_BIT, mapPtr,
+                    feedback);
 }
 
 angle::Result BufferWgpu::mapRange(const gl::Context *context,
@@ -303,6 +438,35 @@ angle::Result BufferWgpu::mapRange(const gl::Context *context,
                                    void **mapPtr,
                                    BufferFeedback *feedback)
 {
+    // The OpenGL ES 3.0 specification, section 2.10.3: the mapping is the range of length bytes at
+    // offset. The buffers of the GPU can't be mapped while commands use them, and WebGPU maps a
+    // buffer only for reading or for writing, with a usage that excludes the others. So the
+    // mapping is a copy of the range on the CPU, which unmap() writes back to the buffer, after the
+    // commands that are recorded before it, if MAP_WRITE_BIT is set.
+    //
+    // The contents of the range are read back for MAP_READ_BIT, and for MAP_WRITE_BIT without
+    // MAP_INVALIDATE_RANGE_BIT and MAP_INVALIDATE_BUFFER_BIT, as the bytes that the application
+    // doesn't write keep their contents when they are written back. That includes the bytes
+    // that MAP_FLUSH_EXPLICIT_BIT doesn't flush, as glFlushMappedBufferRange() doesn't reach the
+    // backend: their contents are undefined, and the earlier contents are fine. The invalidated
+    // contents are undefined, and are zeros. MAP_UNSYNCHRONIZED_BIT allows a mapping that doesn't
+    // wait for the commands that use the buffer, and the mapping waits for them only to read.
+    ContextWgpu *contextWgpu = webgpu::GetImpl(context);
+    ASSERT(offset + length <= mBuffer.requestedSize());
+    ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&mMapData, length));
+    const bool invalidates =
+        (access & (GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
+    if ((access & GL_MAP_READ_BIT) || !invalidates)
+    {
+        ANGLE_TRY(readData(contextWgpu, offset, mMapData.span()));
+    }
+    else
+    {
+        mMapData.fill(0);
+    }
+    mMapOffset = offset;
+    mMapAccess = access;
+    *mapPtr    = mMapData.data();
     return angle::Result::Continue;
 }
 
@@ -310,7 +474,14 @@ angle::Result BufferWgpu::unmap(const gl::Context *context,
                                 GLboolean *result,
                                 BufferFeedback *feedback)
 {
-    *result = GL_TRUE;
+    // The front end validates that the buffer is mapped.
+    if ((mMapAccess & GL_MAP_WRITE_BIT) && !mMapData.empty())
+    {
+        ANGLE_TRY(writeData(webgpu::GetImpl(context), mMapOffset, mMapData.span(), feedback));
+    }
+    mMapData.clear();
+    mMapAccess = 0;
+    *result    = GL_TRUE;
     return angle::Result::Continue;
 }
 
