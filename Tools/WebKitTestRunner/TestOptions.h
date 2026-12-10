@@ -51,6 +51,7 @@ public:
     bool accessibilityIsolatedTreeMode() const { return boolWebPreferenceFeatureValue("IsAccessibilityIsolatedTreeEnabled", false); }
     bool lockdownModeEnabled() const { return boolWebPreferenceFeatureValue("LockdownModeEnabled", false); }
     bool usesBackForwardCache() const { return boolWebPreferenceFeatureValue("UsesBackForwardCache", false); }
+    bool filterLinkDecorationByDefaultEnabled() const { return boolWebPreferenceFeatureValue("FilterLinkDecorationByDefaultEnabled", false); }
 
     bool allowsLinkPreview() const { return boolTestRunnerFeatureValue("allowsLinkPreview"); }
     bool appHighlightsEnabled() const { return boolTestRunnerFeatureValue("appHighlightsEnabled"); }

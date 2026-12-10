@@ -338,6 +338,7 @@ public:
     void setAppBoundDomains(WKArrayRef originURLs, CompletionHandler<void(WKTypeRef)>&&);
     void setManagedDomains(WKArrayRef originURLs, CompletionHandler<void(WKTypeRef)>&&);
     void statisticsResetToConsistentState();
+    void setStatisticsScriptWrittenStorageRemovalEnabled(bool);
 
     void removeAllCookies(CompletionHandler<void(WKTypeRef)>&&);
 
@@ -609,6 +610,7 @@ private:
     void installUserScript(const TestInvocation&);
 
     void ensureViewSupportsOptionsForTest(const TestInvocation&);
+    void configureWebsiteDataStoreForTest(const TestInvocation&);
     TestOptions testOptionsForTest(const TestCommand&, TestFeatures testHeaderFeatures) const;
     TestFeatures platformSpecificFeatureDefaultsForTest(const TestCommand&) const;
     TestFeatures platformSpecificFeatureOverridesDefaultsForTest(const TestCommand&) const;
@@ -921,6 +923,7 @@ private:
 
     std::unique_ptr<EventSenderProxy> m_eventSenderProxy;
     WKRetainPtr<WKWebsiteDataStoreRef> m_websiteDataStore;
+    std::optional<bool> m_scriptWrittenStorageRemovalEnabled;
 
     WorkQueueManager m_workQueueManager;
 

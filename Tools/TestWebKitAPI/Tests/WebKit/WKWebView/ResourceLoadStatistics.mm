@@ -45,6 +45,7 @@
 #import <WebKit/WKWebsiteDataRecordPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
@@ -2757,3 +2758,142 @@ TEST(ResourceLoadStatistics, YouTubeGoogleStorageAccessReachesOtherPagesAndSurvi
 }
 
 #endif // PLATFORM(MAC)
+
+#if WK_HAVE_C_SPI
+
+// Resource load statistics, and so data removal, only run in persistent sessions.
+static RetainPtr<WKWebsiteDataStore> createDataStoreForScriptWrittenStorageRemovalTest(const TestWebKitAPI::HTTPServer& server)
+{
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
+    [storeConfiguration setProxyConfiguration:@{
+        (NSString *)kCFStreamPropertyHTTPProxyHost: @"127.0.0.1",
+        (NSString *)kCFStreamPropertyHTTPProxyPort: @(server.port()),
+    }];
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setResourceLoadStatisticsEnabled:YES];
+    return dataStore;
+}
+
+// Creating the web view adds its page to the data store, which is where the store reads the page's
+// FilterLinkDecorationByDefaultEnabled preference.
+static RetainPtr<TestWKWebView> createWebViewForScriptWrittenStorageRemovalTest(WKWebsiteDataStore *dataStore, BOOL filterLinkDecorationByDefault)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:dataStore];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"FilterLinkDecorationByDefaultEnabled"]) {
+            [[configuration preferences] _setEnabled:filterLinkDecorationByDefault forFeature:feature];
+            break;
+        }
+    }
+    return adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100) configuration:configuration.get()]);
+}
+
+static void removeAllWebsiteDataAndStatistics(WKWebsiteDataStore *dataStore)
+{
+    bool done = false;
+    [dataStore removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:[&] {
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    done = false;
+    [dataStore _clearResourceLoadStatistics:[&] {
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+}
+
+// Writes localStorage for site.example, makes its user interaction expire, processes statistics, and returns whether
+// site.example still has localStorage.
+static bool siteHasLocalStorageAfterStatisticsProcessing(WKWebsiteDataStore *dataStore, TestWKWebView *webView)
+{
+    using namespace TestWebKitAPI;
+
+    // The persistent data store's directories are shared with other tests. Clear them after the web views are created,
+    // so the network session is created with the policy that the data store's first page decided.
+    removeAllWebsiteDataAndStatistics(dataStore);
+
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://site.example/write"]]];
+    [delegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"value", [webView stringByEvaluatingJavaScript:@"localStorage.getItem('test')"]);
+
+    auto dataStoreRef = (__bridge WKWebsiteDataStoreRef)dataStore;
+    auto markDone = [](void* context) {
+        *static_cast<bool*>(context) = true;
+    };
+
+    // Matches the layout tests: use the testing removal window, and give site.example user interaction that has
+    // expired, so the general removal policy would remove its script-written storage.
+    bool done = false;
+    WKWebsiteDataStoreSetResourceLoadStatisticsFirstPartyWebsiteDataRemovalModeForTesting(dataStoreRef, true, &done, markDone);
+    Util::run(&done);
+
+    done = false;
+    WKRetainPtr host = adoptWK(WKStringCreateWithUTF8CString("http://site.example"));
+    WKWebsiteDataStoreSetStatisticsExpiredStatistic(dataStoreRef, host.get(), 30, true, false, false, &done, markDone);
+    Util::run(&done);
+
+    WKWebsiteDataStoreSetStatisticsMinimumTimeBetweenDataRecordsRemoval(dataStoreRef, 3600);
+
+    done = false;
+    [dataStore _processStatisticsAndDataRecords:[&] {
+        done = true;
+    }];
+    Util::run(&done);
+
+    done = false;
+    bool hasLocalStorage = false;
+    [dataStore fetchDataRecordsOfTypes:[NSSet setWithObject:WKWebsiteDataTypeLocalStorage] completionHandler:[&](NSArray<WKWebsiteDataRecord *> *records) {
+        for (WKWebsiteDataRecord *record in records) {
+            if ([record.displayName isEqualToString:@"site.example"])
+                hasLocalStorage = true;
+        }
+        done = true;
+    }];
+    Util::run(&done);
+
+    removeAllWebsiteDataAndStatistics(dataStore);
+    return hasLocalStorage;
+}
+
+static TestWebKitAPI::HTTPServer scriptWrittenStorageRemovalTestServer()
+{
+    return TestWebKitAPI::HTTPServer({
+        { "http://site.example/write"_s, { "<script>localStorage.setItem('test', 'value')</script>"_s } },
+    });
+}
+
+TEST(ResourceLoadStatistics, ScriptWrittenStorageRemovedWithoutFilterLinkDecorationByDefault)
+{
+    auto server = scriptWrittenStorageRemovalTestServer();
+    RetainPtr dataStore = createDataStoreForScriptWrittenStorageRemovalTest(server);
+    RetainPtr webView = createWebViewForScriptWrittenStorageRemovalTest(dataStore.get(), NO);
+
+    EXPECT_FALSE(siteHasLocalStorageAfterStatisticsProcessing(dataStore.get(), webView.get()));
+}
+
+TEST(ResourceLoadStatistics, ScriptWrittenStorageRetainedWithFilterLinkDecorationByDefault)
+{
+    auto server = scriptWrittenStorageRemovalTestServer();
+    RetainPtr dataStore = createDataStoreForScriptWrittenStorageRemovalTest(server);
+    RetainPtr webView = createWebViewForScriptWrittenStorageRemovalTest(dataStore.get(), YES);
+
+    EXPECT_TRUE(siteHasLocalStorageAfterStatisticsProcessing(dataStore.get(), webView.get()));
+}
+
+TEST(ResourceLoadStatistics, ScriptWrittenStorageRemovalDecidedByFirstWebViewInDataStore)
+{
+    auto server = scriptWrittenStorageRemovalTestServer();
+    RetainPtr dataStore = createDataStoreForScriptWrittenStorageRemovalTest(server);
+    RetainPtr firstWebView = createWebViewForScriptWrittenStorageRemovalTest(dataStore.get(), YES);
+
+    // A later page with the opposite preference must not change the data store's policy.
+    RetainPtr secondWebView = createWebViewForScriptWrittenStorageRemovalTest(dataStore.get(), NO);
+
+    EXPECT_TRUE(siteHasLocalStorageAfterStatisticsProcessing(dataStore.get(), secondWebView.get()));
+}
+
+#endif // WK_HAVE_C_SPI

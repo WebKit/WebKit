@@ -205,7 +205,8 @@ public:
     void setDomainsWithUserInteractionAsFirstParty(const Vector<WebCore::RegistrableDomain>&);
     void setDomainsWithCrossPageStorageAccess(const HashMap<TopFrameDomain, Vector<SubResourceDomain>>&);
     void grantCrossPageStorageAccess(const TopFrameDomain&, const SubResourceDomain&);
-    NODELETE void setAgeCapForClientSideCookies(std::optional<Seconds>);
+    enum class ShouldCapAllClientSideCookies : bool { No, Yes };
+    NODELETE void setAgeCapForClientSideCookies(std::optional<Seconds>, ShouldCapAllClientSideCookies);
     void setExemptAllowlistedCookiesFromITP(bool exempt) { m_exemptAllowlistedCookiesFromITP = exempt; }
     bool exemptAllowlistedCookiesFromITP() const { return m_exemptAllowlistedCookiesFromITP; }
     bool hasStorageAccess(const WebCore::RegistrableDomain& resourceDomain, const WebCore::RegistrableDomain& firstPartyDomain, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>) const;

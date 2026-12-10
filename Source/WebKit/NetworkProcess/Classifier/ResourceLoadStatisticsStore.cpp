@@ -643,12 +643,24 @@ void ResourceLoadStatisticsStore::updateClientSideCookiesAgeCap()
     capTime = m_parameters.clientSideCookiesAgeCapTime;
 #endif
 
-    RunLoop::mainSingleton().dispatch([store = Ref { m_store.get() }, seconds = capTime] () {
+    auto shouldCapAllClientSideCookies = m_scriptWrittenStorageRemovalEnabled ? NetworkStorageSession::ShouldCapAllClientSideCookies::Yes : NetworkStorageSession::ShouldCapAllClientSideCookies::No;
+    RunLoop::mainSingleton().dispatch([store = Ref { m_store }, seconds = capTime, shouldCapAllClientSideCookies] {
         if (CheckedPtr networkSession = store->networkSession()) {
             if (CheckedPtr storageSession = networkSession->networkStorageSession())
-                storageSession->setAgeCapForClientSideCookies(seconds);
+                storageSession->setAgeCapForClientSideCookies(seconds, shouldCapAllClientSideCookies);
         }
     });
+}
+
+void ResourceLoadStatisticsStore::setScriptWrittenStorageRemovalEnabled(bool enabled)
+{
+    assertIsCurrent(m_workQueue);
+
+    if (m_scriptWrittenStorageRemovalEnabled == enabled)
+        return;
+
+    m_scriptWrittenStorageRemovalEnabled = enabled;
+    updateClientSideCookiesAgeCap();
 }
 
 bool ResourceLoadStatisticsStore::shouldRemoveDataRecords() const
@@ -2897,8 +2909,19 @@ bool ResourceLoadStatisticsStore::shouldRemoveAllWebsiteDataFor(const DomainData
 
 bool ResourceLoadStatisticsStore::shouldRemoveAllButCookiesFor(const DomainData& resourceStatistic, bool shouldCheckForGrandfathering)
 {
-    bool isRemovalEnabled = firstPartyWebsiteDataRemovalMode() != FirstPartyWebsiteDataRemovalMode::None || resourceStatistic.dataRemovalFrequency != DataRemovalFrequency::Never;
+    // When script-written storage removal is disabled, only domains explicitly scheduled for removal (e.g. navigated to
+    // with link decoration from a prevalent resource) have their script-written storage removed.
+    bool isGeneralRemovalEnabled = firstPartyWebsiteDataRemovalMode() != FirstPartyWebsiteDataRemovalMode::None && m_scriptWrittenStorageRemovalEnabled;
+    bool isRemovalEnabled = isGeneralRemovalEnabled || resourceStatistic.dataRemovalFrequency != DataRemovalFrequency::Never;
     bool isResourceGrandfathered = shouldCheckForGrandfathering && resourceStatistic.grandfathered;
+
+    if (!isRemovalEnabled) {
+        // Script-written storage is retained, but an expired user interaction record is privacy-sensitive data that is
+        // no longer needed. Checking it drops the record, matching what happens when removal is enabled.
+        if (!m_scriptWrittenStorageRemovalEnabled && firstPartyWebsiteDataRemovalMode() != FirstPartyWebsiteDataRemovalMode::None && !isResourceGrandfathered)
+            hasHadUnexpiredRecentUserInteraction(resourceStatistic, OperatingDatesWindow::Long);
+        return false;
+    }
 
     OperatingDatesWindow window { };
     switch (firstPartyWebsiteDataRemovalMode()) {
@@ -2914,7 +2937,7 @@ bool ResourceLoadStatisticsStore::shouldRemoveAllButCookiesFor(const DomainData&
         window = OperatingDatesWindow::ForReproTesting;
     }
 
-    return isRemovalEnabled && !isResourceGrandfathered && !hasHadUnexpiredRecentUserInteraction(resourceStatistic, window);
+    return !isResourceGrandfathered && !hasHadUnexpiredRecentUserInteraction(resourceStatistic, window);
 }
 
 bool ResourceLoadStatisticsStore::shouldEnforceSameSiteStrictFor(DomainData& resourceStatistic, bool shouldCheckForGrandfathering)

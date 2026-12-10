@@ -244,6 +244,7 @@ NetworkSession::NetworkSession(const NetworkSessionCreationParameters& parameter
     , m_thirdPartyCookieBlockingMode(parameters.resourceLoadStatisticsParameters.thirdPartyCookieBlockingMode)
     , m_sameSiteStrictEnforcementEnabled(parameters.resourceLoadStatisticsParameters.sameSiteStrictEnforcementEnabled)
     , m_firstPartyWebsiteDataRemovalMode(parameters.resourceLoadStatisticsParameters.firstPartyWebsiteDataRemovalMode)
+    , m_scriptWrittenStorageRemovalEnabled(parameters.resourceLoadStatisticsParameters.scriptWrittenStorageRemovalEnabled)
     , m_standaloneApplicationDomain(parameters.resourceLoadStatisticsParameters.standaloneApplicationDomain)
     , m_persistedDomains(parameters.resourceLoadStatisticsParameters.persistedDomains)
     , m_privateClickMeasurement(managerOrProxy(*this, parameters))
@@ -461,6 +462,7 @@ void NetworkSession::forwardResourceLoadStatisticsSettings()
     resourceLoadStatistics->setThirdPartyCookieBlockingMode(m_thirdPartyCookieBlockingMode);
     resourceLoadStatistics->setSameSiteStrictEnforcementEnabled(m_sameSiteStrictEnforcementEnabled);
     resourceLoadStatistics->setFirstPartyWebsiteDataRemovalMode(m_firstPartyWebsiteDataRemovalMode, [] { });
+    resourceLoadStatistics->setScriptWrittenStorageRemovalEnabled(m_scriptWrittenStorageRemovalEnabled, [] { });
     resourceLoadStatistics->setStandaloneApplicationDomain(m_standaloneApplicationDomain, [] { });
     resourceLoadStatistics->setPersistedDomains(m_persistedDomains);
 }
@@ -526,6 +528,15 @@ void NetworkSession::setShouldEnbleSameSiteStrictEnforcement(WebCore::SameSiteSt
     m_sameSiteStrictEnforcementEnabled = enabled;
     if (RefPtr resourceLoadStatistics = m_resourceLoadStatistics)
         resourceLoadStatistics->setSameSiteStrictEnforcementEnabled(enabled);
+}
+
+void NetworkSession::setScriptWrittenStorageRemovalEnabled(bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    m_scriptWrittenStorageRemovalEnabled = enabled;
+    if (RefPtr resourceLoadStatistics = m_resourceLoadStatistics)
+        resourceLoadStatistics->setScriptWrittenStorageRemovalEnabled(enabled, WTF::move(completionHandler));
+    else
+        completionHandler();
 }
 
 void NetworkSession::setExemptAllowlistedCookiesFromITP(bool exempt)

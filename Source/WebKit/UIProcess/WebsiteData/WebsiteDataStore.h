@@ -215,7 +215,8 @@ public:
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     bool computeIsOptInCookiePartitioningEnabled() const;
 #endif
-    void propagateSettingUpdates();
+    void propagateSettingUpdates(WebPageProxy* = nullptr);
+    void lockScriptWrittenStorageRemovalEnabledIfNeeded(WebPageProxy&);
 
 #if PLATFORM(IOS_FAMILY)
     String resolvedCookieStorageDirectory();
@@ -313,6 +314,7 @@ public:
     void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsShouldEnbleSameSiteStrictEnforcementForTesting(bool enabled, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsFirstPartyWebsiteDataRemovalModeForTesting(bool enabled, CompletionHandler<void()>&&);
+    void setScriptWrittenStorageRemovalEnabledForTesting(bool enabled, CompletionHandler<void()>&&);
     void setExemptAllowlistedCookiesFromITP(bool);
     void setResourceLoadStatisticsToSameSiteStrictCookiesForTesting(const URL&, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsFirstPartyHostCNAMEDomainForTesting(const URL& firstPartyURL, const URL& cnameURL, CompletionHandler<void()>&&);
@@ -730,6 +732,9 @@ private:
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     std::optional<bool> m_cachedIsOptInCookiePartitioningEnabled;
 #endif
+    // Locked when the first page is added so script-written storage removal and the client-side cookie cap stay
+    // consistent for the lifetime of this data store, including across network process relaunches.
+    std::optional<bool> m_lockedScriptWrittenStorageRemovalEnabled;
 
 #if PLATFORM(COCOA)
     const RefPtr<EnhancedSecuritySitesHolder> m_enhancedSecuritySites;

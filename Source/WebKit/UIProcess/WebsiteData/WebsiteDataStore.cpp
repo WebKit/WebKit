@@ -1818,6 +1818,13 @@ void WebsiteDataStore::setResourceLoadStatisticsFirstPartyWebsiteDataRemovalMode
     protect(networkProcess())->setFirstPartyWebsiteDataRemovalModeForTesting(m_sessionID, mode, WTF::move(completionHandler));
 }
 
+void WebsiteDataStore::setScriptWrittenStorageRemovalEnabledForTesting(bool enabled, CompletionHandler<void()>&& completionHandler)
+{
+    // Overrides the locked value so it also survives a network process relaunch.
+    m_lockedScriptWrittenStorageRemovalEnabled = enabled;
+    protect(networkProcess())->setScriptWrittenStorageRemovalEnabled(m_sessionID, enabled, WTF::move(completionHandler));
+}
+
 void WebsiteDataStore::setResourceLoadStatisticsToSameSiteStrictCookiesForTesting(const URL& url, CompletionHandler<void()>&& completionHandler)
 {
     protect(networkProcess())->setToSameSiteStrictCookiesForTesting(m_sessionID, WebCore::RegistrableDomain { url }, WTF::move(completionHandler));
@@ -2351,11 +2358,14 @@ bool WebsiteDataStore::computeIsOptInCookiePartitioningEnabled() const
 }
 #endif
 
-void WebsiteDataStore::propagateSettingUpdates()
+void WebsiteDataStore::propagateSettingUpdates(WebPageProxy* page)
 {
     // Intentionally above the guards below: this setting has nothing to do with the network process,
     // and is needed even on ports without OPT_IN_PARTITIONED_COOKIES.
     updateIsolatedSiteStoreSettings();
+
+    if (page)
+        lockScriptWrittenStorageRemovalEnabledIfNeeded(*page);
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     RefPtr networkProcess = networkProcessIfExists();
@@ -2472,6 +2482,7 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
         WTF::move(persistedDomains),
         WTF::move(resourceLoadStatisticsManualPrevalentResource),
     };
+    resourceLoadStatisticsParameters.scriptWrittenStorageRemovalEnabled = m_lockedScriptWrittenStorageRemovalEnabled.value_or(true);
 
     NetworkSessionCreationParameters networkSessionParameters;
     networkSessionParameters.sessionID = m_sessionID;
@@ -3139,16 +3150,31 @@ void WebsiteDataStore::addPage(WebPageProxy& page)
 {
     m_pages.add(page);
 
-    propagateSettingUpdates();
+    propagateSettingUpdates(&page);
 
     updateServiceWorkerInspectability();
+}
+
+void WebsiteDataStore::lockScriptWrittenStorageRemovalEnabledIfNeeded(WebPageProxy& page)
+{
+    if (m_lockedScriptWrittenStorageRemovalEnabled)
+        return;
+
+    // The first page's preference decides for the lifetime of this data store. Later pages and preference changes
+    // are ignored so data removal and the cookie cap do not change while the session is in use.
+    bool enabled = !protect(page.preferences())->filterLinkDecorationByDefaultEnabled();
+    m_lockedScriptWrittenStorageRemovalEnabled = enabled;
+
+    // If the network session does not exist yet, it is created with this value (see parameters()).
+    if (RefPtr networkProcess = networkProcessIfExists())
+        networkProcess->setScriptWrittenStorageRemovalEnabled(m_sessionID, enabled, [] { });
 }
 
 void WebsiteDataStore::removePage(WebPageProxy& page)
 {
     m_pages.remove(page);
 
-    propagateSettingUpdates();
+    propagateSettingUpdates(&page);
 
     updateServiceWorkerInspectability();
 }

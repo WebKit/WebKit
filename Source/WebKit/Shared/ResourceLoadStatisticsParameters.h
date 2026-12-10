@@ -50,6 +50,7 @@ struct ResourceLoadStatisticsParameters {
     HashSet<WebCore::RegistrableDomain> persistedDomains;
     WebCore::RegistrableDomain manualPrevalentResource;
     bool exemptAllowlistedCookiesFromITP { false };
+    bool scriptWrittenStorageRemovalEnabled { true };
 };
 
 } // namespace WebKit
