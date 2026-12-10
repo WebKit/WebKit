@@ -29,6 +29,7 @@
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 
+#include "MessageSenderInlines.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
 #include <WebCore/AttachmentIcon.h>
