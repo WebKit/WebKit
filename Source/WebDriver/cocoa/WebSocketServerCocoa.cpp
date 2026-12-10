@@ -343,11 +343,15 @@ void WebSocketServer::didCloseConnection(const WebSocketMessageHandler::Connecti
         m_messageHandler.clientDisconnected(connection);
 }
 
-void WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
+bool WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
 {
     ASSERT(connection);
+    if (!m_openConnections.contains(connection))
+        return false;
+
     RELEASE_LOG(WebDriverBiDi, "Sending message: %s", makeUTF8CString(message));
     sendText(connection.get(), makeUTF8CString(message).span());
+    return true;
 }
 
 void WebSocketServer::disconnect()

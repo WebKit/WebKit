@@ -3471,15 +3471,22 @@ CommandResult<void> WebAutomationSession::processBidiMessage(const String& messa
     return { };
 }
 
+void WebAutomationSession::discardBidiEventHandles(const String& realm, Ref<JSON::Array>&& handles, CommandCallback<void>&& callback)
+{
+    auto target = JSON::Object::create();
+    target->setString("realm"_s, realm);
+    m_bidiProcessor->scriptAgent().disown(WTF::move(handles), WTF::move(target), WTF::move(callback));
+}
+
 CommandResult<void> WebAutomationSession::emitActiveBidiScriptRealmCreatedEvents()
 {
     m_bidiProcessor->scriptAgent().emitEventsForActiveRealms();
     return { };
 }
 
-void WebAutomationSession::sendBidiMessage(const String& message)
+void WebAutomationSession::sendBidiMessage(const String& message, RefPtr<JSON::Object>&& discardHandlesOnFailure)
 {
-    m_domainNotifier->bidiMessageSent(message);
+    m_domainNotifier->bidiMessageSent(message, WTF::move(discardHandlesOnFailure));
 }
 #endif // ENABLE(WEBDRIVER_BIDI)
 
@@ -4630,6 +4637,55 @@ static RefPtr<WebFrameProxy> frameControlledBySession(const WebAutomationSession
         return nullptr;
 
     return frame;
+}
+
+void WebAutomationSession::canSendBidiScriptMessage(IPC::Connection& connection, const String& sessionIdentifier, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, CompletionHandler<void(bool)>&& completionHandler)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_COMPLETION_BASE(realmIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection, completionHandler(false));
+    if (sessionIdentifier != m_sessionIdentifier || !m_frontendRouter->hasFrontends())
+        return completionHandler(false);
+
+    RefPtr frame = frameControlledBySession(*this, connection, frameID);
+    if (!frame || !m_bidiProcessor->eventIsEnabled(BidiEventNames::Script::Message, bidiSubscriptionScopeForFrame(*frame)))
+        return completionHandler(false);
+
+    completionHandler(m_bidiProcessor->scriptAgent().realmIdentifierForBrowsingContext(effectiveHandleForWebFrameProxy(*frame)) == realmIdentifier);
+}
+
+void WebAutomationSession::bidiScriptMessageSent(IPC::Connection& connection, const String& sessionIdentifier, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, const String& channel, const String& serializedMessage, const String& handle, CompletionHandler<void(bool)>&& completionHandler)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_COMPLETION_BASE(realmIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection, completionHandler(false));
+    if (sessionIdentifier != m_sessionIdentifier || !m_frontendRouter->hasFrontends())
+        return completionHandler(false);
+
+    RefPtr frame = frameControlledBySession(*this, connection, frameID);
+    CheckedRef scriptAgent = m_bidiProcessor->scriptAgent();
+    RefPtr source = frame ? scriptAgent->sourceForFrame(*frame, realmIdentifier) : nullptr;
+    if (!source)
+        return completionHandler(false);
+
+    RefPtr value = JSON::Value::parseJSON(serializedMessage);
+    RefPtr object = value ? value->asObject() : nullptr;
+    if (!object || !Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiScript::RemoteValueType>(object->getString("type"_s)))
+        return completionHandler(false);
+
+    // Page code can change the serialized value through a JSON hook.
+    if (handle.isEmpty() ? !!object->getValue("handle"_s) : object->getString("handle"_s) != handle)
+        return completionHandler(false);
+
+    RefPtr<JSON::Object> discardHandlesOnFailure;
+    if (!handle.isEmpty()) {
+        auto handles = JSON::Array::create();
+        handles->pushString(handle);
+        discardHandlesOnFailure = JSON::Object::create();
+        discardHandlesOnFailure->setString("realm"_s, source->asObject()->getString("realm"_s));
+        discardHandlesOnFailure->setArray("handles"_s, WTF::move(handles));
+    }
+
+    auto data = scriptAgent->remoteValueFromSerializedValue(*object);
+    completionHandler(m_bidiProcessor->emitScriptMessage(channel, WTF::move(data), source.releaseNonNull(), WTF::move(discardHandlesOnFailure)));
 }
 
 void WebAutomationSession::logEntryAdded(IPC::Connection& connection, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, JSC::MessageSource messageSource, JSC::MessageLevel messageLevel, JSC::MessageType messageType, const String& messageText, WallTime timestamp, std::optional<String>&& serializedConsoleArguments, Vector<Inspector::InitiatorCallFrame>&& stackFrames)

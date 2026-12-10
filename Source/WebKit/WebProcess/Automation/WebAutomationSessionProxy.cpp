@@ -101,12 +101,15 @@
 #if ENABLE(WEBDRIVER_BIDI)
 #include "InjectedBundle.h"
 #include <JavaScriptCore/CallData.h>
+#include <JavaScriptCore/CallFrameInlines.h>
 #include <JavaScriptCore/Error.h>
 #include <JavaScriptCore/JSLock.h>
+#include <JavaScriptCore/JSNativeStdFunction.h>
 #include <JavaScriptCore/JSPromise.h>
 #include <JavaScriptCore/MarkedVector.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <JavaScriptCore/ScriptCallStack.h>
+#include <JavaScriptCore/ThrowScope.h>
 #include <JavaScriptCore/TopExceptionScope.h>
 #include <JavaScriptCore/WeakInlines.h>
 #include <WebCore/AutomationInstrumentation.h>
@@ -740,12 +743,14 @@ JSObjectRef WebAutomationSessionProxy::scriptObjectForFrame(WebFrame& frame)
     JSValueRef callFunctionWithUserActivationFunction = JSValueMakeUndefined(context);
     JSValueRef isPromiseFunction = JSValueMakeUndefined(context);
     JSValueRef textForErrorFunction = JSValueMakeUndefined(context);
+    JSValueRef createBidiChannelFunction = JSValueMakeUndefined(context);
 #if ENABLE(WEBDRIVER_BIDI)
     callFunctionWithUserActivationFunction = JSObjectMakeFunctionWithCallback(context, nullptr, callFunctionWithUserActivation);
     isPromiseFunction = JSObjectMakeFunctionWithCallback(context, nullptr, isPromise);
     textForErrorFunction = JSObjectMakeFunctionWithCallback(context, nullptr, textForError);
+    createBidiChannelFunction = JSObjectMakeFunctionWithCallback(context, nullptr, createBidiChannel);
 #endif
-    JSValueRef arguments[] = { sessionIdentifier, currentFrameIdentifier, evaluateFunction, createUUIDFunction, isValidNodeIdentifierFunction, isKnownReferenceFunction, addKnownReferenceFunction, shadowRootForElementFunction, bidiRemoteValueTypeFunction, frameIdentifierForWindowProxyFunction, shadowRootModeFunction, accessibilityPropertiesForElementFunction, callFunctionWithUserActivationFunction, isPromiseFunction, textForErrorFunction };
+    JSValueRef arguments[] = { sessionIdentifier, currentFrameIdentifier, evaluateFunction, createUUIDFunction, isValidNodeIdentifierFunction, isKnownReferenceFunction, addKnownReferenceFunction, shadowRootForElementFunction, bidiRemoteValueTypeFunction, frameIdentifierForWindowProxyFunction, shadowRootModeFunction, accessibilityPropertiesForElementFunction, callFunctionWithUserActivationFunction, isPromiseFunction, textForErrorFunction, createBidiChannelFunction };
     JSObjectRef scriptObject = const_cast<JSObjectRef>(JSObjectCallAsFunction(context, scriptObjectFunction, nullptr, std::size(arguments), arguments, &exception));
     if (exception || !scriptObject || !JSValueIsObject(context, scriptObject))
         return nullptr;
@@ -1995,6 +2000,87 @@ void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
+JSValueRef WebAutomationSessionProxy::createBidiChannel(JSContextRef context, JSObjectRef, JSObjectRef, size_t argumentCount, const JSValueRef rawArguments[], JSValueRef* exception)
+{
+    auto arguments = unsafeMakeSpan(rawArguments, argumentCount);
+    if (arguments.size() != 5)
+        return JSValueMakeUndefined(context);
+
+    RefPtr proxy = WebProcess::singleton().automationSessionProxy();
+    auto sessionIdentifier = toStringIgnoringExceptions(context, arguments[0]);
+    if (!proxy || proxy->sessionIdentifier() != sessionIdentifier)
+        return JSValueMakeUndefined(context);
+
+    auto rawFrameID = JSValueToNumber(context, arguments[1], exception);
+    if (!WebCore::FrameIdentifier::isValidIdentifier(rawFrameID))
+        return JSValueMakeUndefined(context);
+
+    WebCore::FrameIdentifier frameID(rawFrameID);
+    RefPtr frame = WebProcess::singleton().webFrame(frameID);
+    RefPtr localFrame = frame ? frame->coreLocalFrame() : nullptr;
+    auto realm = localFrame ? proxy->realmIdentifierForFrame(*localFrame) : std::nullopt;
+    if (!realm || frame->jsContext() != context)
+        return JSValueMakeUndefined(context);
+
+    auto* globalObject = toJS(context);
+    JSC::JSLockHolder locker(globalObject);
+    if (JSValueToBoolean(context, arguments[3])) {
+        if (auto* owner = proxy->scriptObject(toGlobalRef(globalObject)))
+            proxy->m_bidiHandleOwners.set(frameID, JSC::Weak<JSC::JSObject> { toJS(owner) });
+    }
+
+    auto channel = toStringIgnoringExceptions(context, arguments[2]);
+    JSC::JSValue serializer = toJS(globalObject, arguments[4]);
+    auto* function = JSC::JSNativeStdFunction::create(globalObject->vm(), globalObject, 1, emptyString(), [sessionIdentifier = WTF::move(sessionIdentifier), frameID, realm = *realm, channel = WTF::move(channel), serializer](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) -> JSC::EncodedJSValue {
+        RefPtr proxy = WebProcess::singleton().automationSessionProxy();
+        if (proxy && proxy->sessionIdentifier() == sessionIdentifier) {
+            auto* globalObject = callFrame->jsCallee()->realm();
+            JSValueRef exception = nullptr;
+            proxy->sendBidiScriptMessage(toGlobalRef(globalObject), frameID, realm, channel, const_cast<JSObjectRef>(toRef(globalObject, serializer)), toRef(globalObject, callFrame->argument(0)), &exception);
+            if (exception) {
+                auto scope = DECLARE_THROW_SCOPE(globalObject->vm());
+                JSC::throwException(globalObject, scope, toJS(globalObject, exception));
+            }
+        }
+        return JSC::JSValue::encode(JSC::jsUndefined());
+    }, serializer);
+    return toRef(globalObject, function);
+}
+
+void WebAutomationSessionProxy::sendBidiScriptMessage(JSGlobalContextRef context, WebCore::FrameIdentifier frameID, RealmIdentifier realm, const String& channel, JSObjectRef serializer, JSValueRef message, JSValueRef* exception)
+{
+    RefPtr frame = WebProcess::singleton().webFrame(frameID);
+    RefPtr localFrame = frame ? frame->coreLocalFrame() : nullptr;
+    RefPtr page = frame ? frame->page() : nullptr;
+    if (!page || !page->isControlledByAutomation() || !localFrame || realmIdentifierForFrame(*localFrame) != realm)
+        return;
+
+    RefPtr connection = WebProcess::singleton().parentProcessConnection();
+    if (!connection)
+        return;
+    // The realm creation message must reach the UI process before the subscription check.
+    auto reply = connection->sendSync(Messages::WebAutomationSession::CanSendBidiScriptMessage(m_sessionIdentifier, frameID, realm), 0, IPC::Timeout::infinity(), IPC::SendSyncOption::MaintainOrderingWithAsyncMessages);
+    auto [enabled] = reply.takeReplyOr(false);
+    if (!enabled || realmIdentifierForFrame(*localFrame) != realm || WebProcess::singleton().automationSessionProxy() != this)
+        return;
+
+    // The serializer belongs to the channel's realm and keeps the channel's own options.
+    auto result = JSObjectCallAsFunction(context, serializer, nullptr, 1, &message, exception);
+    if (!result || *exception || !JSValueIsArray(context, result))
+        return;
+
+    auto resultArray = const_cast<JSObjectRef>(result);
+    auto serialized = toStringIgnoringExceptions(context, JSObjectGetPropertyAtIndex(context, resultArray, 0, nullptr));
+    auto handle = toStringIgnoringExceptions(context, JSObjectGetPropertyAtIndex(context, resultArray, 1, nullptr));
+    connection->sendWithAsyncReply(Messages::WebAutomationSession::BidiScriptMessageSent(m_sessionIdentifier, frameID, realm, channel, serialized, handle), [sessionIdentifier = m_sessionIdentifier, pageID = page->identifier(), frameID, realm, handle](bool forwarded) {
+        if (forwarded || handle.isEmpty())
+            return;
+        RefPtr proxy = WebProcess::singleton().automationSessionProxy();
+        if (proxy && proxy->sessionIdentifier() == sessionIdentifier)
+            proxy->releaseBidiHandles(pageID, frameID, realm, { handle }, [](auto&&) { });
+    }, 0);
+}
+
 std::optional<RealmIdentifier> WebAutomationSessionProxy::realmIdentifierForFrame(WebCore::LocalFrame& frame) const
 {
     RefPtr window = frame.window();

@@ -4194,7 +4194,7 @@
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/327241"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/call_function/channel.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
+        "expected": { "gtk": { "status": ["PASS"]}, "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/call_function/invalid.py": {
         "expected": { "all": { "status": ["PASS"] }},
@@ -4453,13 +4453,13 @@
         "expected": { "all": { "status": ["PASS"] }},
         "subtests": {
             "test_channel[default]": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
+                "expected": { "gtk": { "status": ["PASS"]}, "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
             },
             "test_channel[with serializationOptions]": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
+                "expected": { "gtk": { "status": ["PASS"]}, "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
             },
             "test_channel[with ownership]": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
+                "expected": { "gtk": { "status": ["PASS"]}, "all": { "status": ["FAIL"], "bug": "webkit.org/b/288057"}}
             }
         }
     },
@@ -4599,7 +4599,7 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288061 - Sandbox realm support not yet implemented"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/message/message.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288065"}}
+        "expected": { "gtk": { "status": ["PASS"]}, "all": { "status": ["SKIP"], "bug": "webkit.org/b/288065"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/realm_created/realm_created.py": {
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288066"}},
@@ -5995,10 +5995,10 @@
     "imported/w3c/webdriver/tests/bidi/script/message/user_context_tentative.py": {
         "subtests": {
             "test_user_context[default]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288065"}}
+                "expected": {"gtk": {"status": ["PASS"]}, "mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288065"}}
             },
             "test_user_context[new]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288065"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/286790", "note": "browsingContext.create opens the tab in the default user context"}, "mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288065"}}
             }
         }
     },

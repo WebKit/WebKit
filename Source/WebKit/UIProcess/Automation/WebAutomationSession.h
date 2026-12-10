@@ -354,8 +354,9 @@ public:
 
 #if ENABLE(WEBDRIVER_BIDI)
     Inspector::CommandResult<void> processBidiMessage(const String&) override;
+    void discardBidiEventHandles(const String& realm, Ref<JSON::Array>&& handles, Inspector::CommandCallback<void>&&) override;
     Inspector::CommandResult<void> emitActiveBidiScriptRealmCreatedEvents() override;
-    void sendBidiMessage(const String&);
+    void sendBidiMessage(const String&, RefPtr<JSON::Object>&& discardHandlesOnFailure = nullptr);
     WebDriverBidiProcessor& bidiProcessor() const LIFETIME_BOUND { return m_bidiProcessor; }
 #endif
 
@@ -494,6 +495,8 @@ private:
     void addKnownNodeReference(WebCore::FrameIdentifier, const String& nodeHandle);
     void isKnownNodeReference(WebCore::FrameIdentifier, const String& nodeHandle, CompletionHandler<void(bool)>&&);
 #if ENABLE(WEBDRIVER_BIDI)
+    void canSendBidiScriptMessage(IPC::Connection&, const String& sessionIdentifier, WebCore::FrameIdentifier, RealmIdentifier, CompletionHandler<void(bool)>&&);
+    void bidiScriptMessageSent(IPC::Connection&, const String& sessionIdentifier, WebCore::FrameIdentifier, RealmIdentifier, const String& channel, const String& serializedMessage, const String& handle, CompletionHandler<void(bool)>&&);
     void logEntryAdded(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier, JSC::MessageSource, JSC::MessageLevel, JSC::MessageType, const String& messageText, WallTime, std::optional<String>&& serializedConsoleArguments, Vector<Inspector::InitiatorCallFrame>&& stackFrames);
     void scriptRealmCreated(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&&);
     void scriptRealmDestroyed(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier);

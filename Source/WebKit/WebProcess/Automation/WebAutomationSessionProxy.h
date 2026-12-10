@@ -148,6 +148,8 @@ private:
     void deleteCookie(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& cookieName, CompletionHandler<void(std::optional<String>)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
+    static JSValueRef createBidiChannel(JSContextRef, JSObjectRef, JSObjectRef, size_t, const JSValueRef[], JSValueRef*);
+    void sendBidiScriptMessage(JSGlobalContextRef, WebCore::FrameIdentifier, RealmIdentifier, const String& channel, JSObjectRef serializer, JSValueRef message, JSValueRef* exception);
     void runPreloadScript(WebFrame&, const String& functionDeclaration);
     std::optional<RealmIdentifier> realmIdentifierForFrame(WebCore::LocalFrame&) const;
     std::optional<RealmIdentifier> ensureRealmForFrame(WebCore::LocalFrame&);

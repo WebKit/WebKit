@@ -209,7 +209,7 @@ static bool validateChannelValue(const JSON::Object& object)
     return true;
 }
 
-static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
+static bool validateLocalValue(const JSON::Value& jsonValue)
 {
     auto object = jsonValue.asObject();
     if (!object)
@@ -220,12 +220,8 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
         return !!WebDriverBidiProcessor::parseRemoteReference(*object);
 
     auto type = object->getString("type"_s);
-    if (type == "channel"_s) {
-        if (!validateChannelValue(*object))
-            return false;
-        usesChannel = true;
-        return true;
-    }
+    if (type == "channel"_s)
+        return validateChannelValue(*object);
 
     if (type == "string"_s || type == "bigint"_s || type == "date"_s)
         return !object->getString("value"_s).isNull();
@@ -265,7 +261,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
             return false;
 
         for (auto& value : *values) {
-            if (!validateLocalValue(value.get(), usesChannel))
+            if (!validateLocalValue(value.get()))
                 return false;
         }
         return true;
@@ -282,9 +278,9 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
                 return false;
 
             Ref key = pair->get(0);
-            if (key->asString().isNull() && !validateLocalValue(key, usesChannel))
+            if (key->asString().isNull() && !validateLocalValue(key))
                 return false;
-            if (!validateLocalValue(pair->get(1), usesChannel))
+            if (!validateLocalValue(pair->get(1)))
                 return false;
         }
         return true;
@@ -314,18 +310,17 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     else
         ASYNC_FAIL_WITH_PREDEFINED_ERROR(InvalidParameter);
 
-    bool usesChannel = false;
     auto argumentsArray = JSON::Array::create();
     if (arguments) {
         for (size_t i = 0; i < arguments->length(); ++i) {
             Ref argument = arguments->get(i);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get(), usesChannel), InvalidParameter);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get()), InvalidParameter);
             argumentsArray->pushValue(WTF::move(argument));
         }
     }
 
     if (optionalThis)
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis, usesChannel), InvalidParameter);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis), InvalidParameter);
 
     if (optionalSerializationOptions) {
         auto result = WebDriverBidiProcessor::validateSerializationOptions(*optionalSerializationOptions);
@@ -364,7 +359,6 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     }
 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sandbox.isEmpty(), NotImplemented, "Sandbox targets are not supported yet."_s);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(usesChannel, NotImplemented, "Channels are not supported yet."_s);
 
     // FIXME: Handle the `resultOwnership` option.
     // https://bugs.webkit.org/show_bug.cgi?id=328254

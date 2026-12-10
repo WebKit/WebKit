@@ -64,6 +64,7 @@ public:
 
     void processBidiMessage(const String&);
     void sendBidiMessage(const String&);
+    bool emitScriptMessage(const String& channel, Ref<Inspector::Protocol::BidiScript::RemoteValue>&&, Ref<Inspector::Protocol::BidiScript::Source>&&, RefPtr<JSON::Object>&& discardHandlesOnFailure);
 
     void sessionWillEnd();
 
@@ -96,7 +97,13 @@ public:
     static Inspector::CommandResult<void> validateSerializationOptions(const JSON::Object&);
 
 private:
+    struct ScriptMessageDelivery {
+        RefPtr<JSON::Object> discardHandlesOnFailure;
+        bool forwarded { false };
+    };
+
     WeakPtr<WebAutomationSession> m_session;
+    ScriptMessageDelivery* m_scriptMessageDelivery { nullptr };
 
     const Ref<Inspector::FrontendRouter> m_frontendRouter;
     const Ref<Inspector::BackendDispatcher> m_backendDispatcher;

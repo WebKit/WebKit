@@ -45,6 +45,7 @@
 #if ENABLE(WEBDRIVER_BIDI)
 #include "WebSocketServer.h"
 #include <cstdint>
+#include <wtf/Scope.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
 #endif
@@ -3405,6 +3406,10 @@ void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& message)
     }
 
     auto params = message->getObject("params"_s);
+    auto discardHandlesOnFailure = makeScopeExit([&] {
+        if (RefPtr handles = params ? params->getObject("discardHandlesOnFailure"_s) : nullptr)
+            m_host->sendCommandToBackend("discardBidiEventHandles"_s, WTF::move(handles), [](auto&&) { });
+    });
     RefPtr<WebSocketServer> server = m_bidiServer.get();
     if (!server) {
         RELEASE_LOG(WebDriverBiDi, "Session::dispatchBidiMessage: No BiDi server associated with the session.");
@@ -3444,7 +3449,8 @@ void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& message)
             return;
         }
 
-        server->sendMessage(this->id(), bidiMessage->toJSONString());
+        if (server->sendEvent(this->id(), bidiMessage->toJSONString()))
+            discardHandlesOnFailure.release();
         return;
     }
 

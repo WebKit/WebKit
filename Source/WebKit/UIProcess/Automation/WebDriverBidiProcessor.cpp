@@ -48,6 +48,7 @@
 #include <JavaScriptCore/InspectorFrontendRouter.h>
 #include <JavaScriptCore/MathCommon.h>
 #include <cmath>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringToIntegerConversion.h>
@@ -316,7 +317,21 @@ void WebDriverBidiProcessor::sendBidiMessage(const String& message)
     else
         msgObj->setString("type"_s, "event"_s);
 
+    if (m_scriptMessageDelivery) {
+        m_scriptMessageDelivery->forwarded = true;
+        session->sendBidiMessage(msgObj->toJSONString(), WTF::move(m_scriptMessageDelivery->discardHandlesOnFailure));
+        return;
+    }
+
     session->sendBidiMessage(msgObj->toJSONString());
+}
+
+bool WebDriverBidiProcessor::emitScriptMessage(const String& channel, Ref<Inspector::Protocol::BidiScript::RemoteValue>&& data, Ref<Inspector::Protocol::BidiScript::Source>&& source, RefPtr<JSON::Object>&& discardHandlesOnFailure)
+{
+    ScriptMessageDelivery delivery { WTF::move(discardHandlesOnFailure) };
+    SetForScope scriptMessageDelivery(m_scriptMessageDelivery, &delivery);
+    m_scriptDomainNotifier->message(channel, WTF::move(data), WTF::move(source));
+    return delivery.forwarded;
 }
 
 bool WebDriverBidiProcessor::eventIsEnabled(const String& eventName, const HashSet<String>& contexts)
