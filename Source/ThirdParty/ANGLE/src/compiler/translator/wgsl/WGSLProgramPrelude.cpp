@@ -65,6 +65,37 @@ bool NeedsEqualHelper(const TType &type)
 {
     return !type.isArray() && (type.getStruct() || type.isMatrix());
 }
+
+const char *GetBuiltInFunctionName(TOperator op)
+{
+    switch (op)
+    {
+        case EOpMod:
+            return "mod";
+        default:
+            UNREACHABLE();
+            return "";
+    }
+}
+
+// Outputs the body of a function that implements a GLSL built-in function. The parameters are
+// named x, y and z.
+void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
+                               TOperator op,
+                               const TType &returnType,
+                               const TVector<TType> &argTypes)
+{
+    switch (op)
+    {
+        // GLSL ES 3.00 section 8.3 defines mod(x, y) as x - y * floor(x / y), but WGSL defines
+        // the % of floats as x - y * trunc(x / y).
+        case EOpMod:
+            sink << "  return x - y * floor(x / y);\n";
+            break;
+        default:
+            UNREACHABLE();
+    }
+}
 }  // namespace
 
 WGSLWrapperFunction WGSLProgramPrelude::preIncrement(const TType &incrementedType,
@@ -209,6 +240,22 @@ WGSLWrapperFunction WGSLProgramPrelude::notEqual(const TType &type)
 {
     return {BuildConcatenatedImmutableString("!", ConcatId("equal", registerEqual(type)), "("),
             kEndParanthesis};
+}
+
+ImmutableString WGSLProgramPrelude::builtInFunction(TOperator op,
+                                                    const TType &returnType,
+                                                    std::initializer_list<const TType *> argTypes)
+{
+    BuiltInFunction function{op, returnType, {}};
+    for (const TType *argType : argTypes)
+    {
+        if (argType)
+        {
+            function.argTypes.push_back(*argType);
+        }
+    }
+    const FuncId id = InsertIntoMapWithUniqueId(mUniqueFuncId, mBuiltInFunctions, function);
+    return ConcatId(GetBuiltInFunctionName(op), id);
 }
 
 void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
@@ -391,6 +438,29 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
             }
             sink << ";\n";
         }
+        sink << "}\n";
+    }
+
+    for (const std::pair<const BuiltInFunction, FuncId> &elem : mBuiltInFunctions)
+    {
+        const BuiltInFunction &function     = elem.first;
+        constexpr const char *kParamNames[] = {"x", "y", "z"};
+        ASSERT(function.argTypes.size() <= std::size(kParamNames));
+
+        sink << "fn " << ConcatId(GetBuiltInFunctionName(function.op), elem.second) << "(";
+        for (size_t i = 0; i < function.argTypes.size(); i++)
+        {
+            if (i != 0)
+            {
+                sink << ", ";
+            }
+            sink << kParamNames[i] << " : ";
+            WriteWgslType(sink, function.argTypes[i], {});
+        }
+        sink << ") -> ";
+        WriteWgslType(sink, function.returnType, {});
+        sink << " {\n";
+        OutputBuiltInFunctionBody(sink, function.op, function.returnType, function.argTypes);
         sink << "}\n";
     }
 }
