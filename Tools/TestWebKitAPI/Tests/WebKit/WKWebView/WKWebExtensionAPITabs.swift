@@ -849,9 +849,13 @@ struct WKWebExtensionAPITabsTests {
             """
 
         let manager = try loadWebExtension(manifest: tabsManifest, resources: ["background.js": backgroundScript])
+        let defaultWindow = try requireNonNil(manager.defaultWindow)
 
-        try await Task.sleep(for: .seconds(5))
-        try manager.checkCollectedFailures()
+        defaultWindow.openNewTab()
+
+        expectEqual(defaultWindow.tabs.count, 2)
+
+        try await manager.run()
     }
 
     @Test
