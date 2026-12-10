@@ -730,7 +730,7 @@ void BidiScriptAgent::removePreloadScript(const String& script, Inspector::Comma
     });
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(index == notFound, NoSuchScript);
 
-    auto removedScript = WTF::move(m_preloadScripts[index]);
+    auto removedScript = WTF::move(borrow(m_preloadScripts)[index]);
     m_preloadScripts.removeAt(index);
     updatePreloadScriptsForPages(removedScript, [callback = WTF::move(callback)] {
         callback({ });

@@ -55,6 +55,7 @@
 #include "VTTRegionList.h"
 #include "WebCoreOpaqueRootInlines.h"
 #include <limits.h>
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
@@ -155,7 +156,7 @@ static void removeDisallowedAttributes(Node& node)
             if (!isAllowedAttribute(attribute.name()))
                 disallowedAttributes.append(attribute.name());
         }
-        for (const auto& name : disallowedAttributes)
+        for (const auto& name : borrow(disallowedAttributes))
             element->removeAttribute(name);
     }
 

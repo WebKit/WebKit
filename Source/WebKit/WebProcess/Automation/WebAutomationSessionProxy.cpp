@@ -91,6 +91,7 @@
 #include <WebCore/ScriptDisallowedScope.h>
 #include <WebCore/ShadowRoot.h>
 #include <WebCore/WindowProxy.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
@@ -2051,7 +2052,7 @@ void WebAutomationSessionProxy::runPreloadScriptsForFrame(WebFrame& frame)
     // Record the Window before JavaScript can reenter this function.
     m_windowsWithPreloadsRun.add(*window);
 
-    for (const auto& functionDeclaration : functionDeclarations) {
+    for (const auto& functionDeclaration : borrow(functionDeclarations)) {
         if (frame.coreLocalFrame() != coreFrame || coreFrame->document() != document || !coreFrame->page() || !page->isControlledByAutomation())
             return;
         runPreloadScript(frame, functionDeclaration);
