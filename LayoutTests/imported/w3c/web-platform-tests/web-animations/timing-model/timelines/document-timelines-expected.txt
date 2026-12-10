@@ -1,4 +1,5 @@
 
 PASS Document timelines report current time relative to navigationStart
 PASS Child frames do not report negative initial times
+PASS Document timeline current time remains valid for a hidden iframe
 

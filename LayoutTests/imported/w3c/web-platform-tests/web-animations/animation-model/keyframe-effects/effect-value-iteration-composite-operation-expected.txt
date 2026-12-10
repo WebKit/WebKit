@@ -1,5 +1,5 @@
 
-PASS iteration composition of discrete type animation (align-content)
+FAIL iteration composition of discrete type animation (align-content) assert_equals: Animated align-content style at 50s of the first iteration expected "flow-end" but got "flex-end"
 PASS iteration composition of <length> type animation
 PASS iteration composition of <percentage> type animation
 PASS iteration composition of <color> type animation

@@ -23,4 +23,8 @@ PASS Changing pseudoElement to a non-null invalid pseudo-selector 'before' throw
 PASS Changing pseudoElement to a non-null invalid pseudo-selector ':abc' throws a SyntaxError
 PASS Changing pseudoElement to a non-null invalid pseudo-selector '::abc' throws a SyntaxError
 FAIL Changing pseudoElement to ::placeHOLDER works assert_equals: expected (string) "::placeholder" but got (object) null
+FAIL Changing pseudoElement to ::view-transition-old(camelCase) preserves custom-ident case as ::view-transition-old(camelCase) assert_equals: expected (string) "::view-transition-old(camelCase)" but got (object) null
+FAIL Changing pseudoElement to ::VIEW-TRANSITION-OLD(camelCase) preserves custom-ident case as ::view-transition-old(camelCase) assert_equals: expected (string) "::view-transition-old(camelCase)" but got (object) null
+FAIL Changing pseudoElement to ::highlight(camelCase) preserves custom-ident case as ::highlight(camelCase) assert_equals: expected (string) "::highlight(camelCase)" but got (object) null
+FAIL Changing pseudoElement to ::HIGHLIGHT(camelCase) preserves custom-ident case as ::highlight(camelCase) assert_equals: expected (string) "::highlight(camelCase)" but got (object) null
 

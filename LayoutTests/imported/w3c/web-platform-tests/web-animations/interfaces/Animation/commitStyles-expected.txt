@@ -15,6 +15,10 @@ PASS Commits value after the active interval
 PASS Commits the intermediate value of an animation in the middle of stack
 PASS Commits the intermediate value of an animation up to the middle of the stack
 PASS Commits styles for an animation that has been removed
+PASS Calling commitStyles() on a canceled animation with a removed replace state does not throw
+PASS Does not commit the value of the replacing animation when committing a canceled animation with a removed replace state
+PASS Does not commit values of animations with a higher composite order when the animation is not in effect
+PASS Commits values of animations with a lower composite order when the animation is not in effect
 PASS Commit composites on top of the underlying value
 PASS Commit styles of an animation when another animation runs with a different prop
 PASS Commits logical properties

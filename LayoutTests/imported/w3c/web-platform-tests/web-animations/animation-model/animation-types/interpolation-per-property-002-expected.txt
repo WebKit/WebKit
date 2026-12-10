@@ -209,9 +209,9 @@ PASS position-anchor uses discrete animation when animating between "auto" and "
 PASS position-anchor uses discrete animation when animating between "auto" and "--anchor" with effect easing
 PASS position-anchor uses discrete animation when animating between "auto" and "--anchor" with keyframe easing
 PASS position-visibility (type: discrete) has testInterpolation function
-PASS position-visibility uses discrete animation when animating between "always" and "anchors-valid" with linear easing
-PASS position-visibility uses discrete animation when animating between "always" and "anchors-valid" with effect easing
-PASS position-visibility uses discrete animation when animating between "always" and "anchors-valid" with keyframe easing
+PASS position-visibility uses discrete animation when animating between "always" and "anchor-valid" with linear easing
+PASS position-visibility uses discrete animation when animating between "always" and "anchor-valid" with effect easing
+PASS position-visibility uses discrete animation when animating between "always" and "anchor-valid" with keyframe easing
 PASS position-try-fallbacks (type: discrete) has testInterpolation function
 PASS position-try-fallbacks uses discrete animation when animating between "none" and "flip-block" with linear easing
 PASS position-try-fallbacks uses discrete animation when animating between "none" and "flip-block" with effect easing

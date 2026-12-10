@@ -1,0 +1,4 @@
+
+PASS An easing on a keyframe with no value for the target property is not applied
+PASS Control: the same easing on a keyframe that does specify the property is applied
+

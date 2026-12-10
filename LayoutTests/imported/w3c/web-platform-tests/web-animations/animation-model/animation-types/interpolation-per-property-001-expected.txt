@@ -5,17 +5,17 @@ PASS alignment-baseline uses discrete animation when animating between "baseline
 PASS alignment-baseline uses discrete animation when animating between "baseline" and "middle" with effect easing
 PASS alignment-baseline uses discrete animation when animating between "baseline" and "middle" with keyframe easing
 PASS align-content (type: discrete) has testInterpolation function
-PASS align-content uses discrete animation when animating between "flex-start" and "flex-end" with linear easing
-PASS align-content uses discrete animation when animating between "flex-start" and "flex-end" with effect easing
-PASS align-content uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing
+FAIL align-content uses discrete animation when animating between "flex-start" and "flex-end" with linear easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-content uses discrete animation when animating between "flex-start" and "flex-end" with effect easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-content uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS align-items (type: discrete) has testInterpolation function
-PASS align-items uses discrete animation when animating between "flex-start" and "flex-end" with linear easing
-PASS align-items uses discrete animation when animating between "flex-start" and "flex-end" with effect easing
-PASS align-items uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing
+FAIL align-items uses discrete animation when animating between "flex-start" and "flex-end" with linear easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-items uses discrete animation when animating between "flex-start" and "flex-end" with effect easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-items uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS align-self (type: discrete) has testInterpolation function
-PASS align-self uses discrete animation when animating between "flex-start" and "flex-end" with linear easing
-PASS align-self uses discrete animation when animating between "flex-start" and "flex-end" with effect easing
-PASS align-self uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing
+FAIL align-self uses discrete animation when animating between "flex-start" and "flex-end" with linear easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-self uses discrete animation when animating between "flex-start" and "flex-end" with effect easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
+FAIL align-self uses discrete animation when animating between "flex-start" and "flex-end" with keyframe easing assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS anchor-name (type: discrete) has testInterpolation function
 PASS anchor-name uses discrete animation when animating between "none" and "--anchor" with linear easing
 PASS anchor-name uses discrete animation when animating between "none" and "--anchor" with effect easing

@@ -175,8 +175,8 @@ PASS position-anchor (type: discrete) has testAddition function
 PASS position-anchor: "--anchor" onto "auto"
 PASS position-anchor: "auto" onto "--anchor"
 PASS position-visibility (type: discrete) has testAddition function
-PASS position-visibility: "anchors-valid" onto "always"
-PASS position-visibility: "always" onto "anchors-valid"
+PASS position-visibility: "anchor-valid" onto "always"
+PASS position-visibility: "always" onto "anchor-valid"
 PASS position-try-fallbacks (type: discrete) has testAddition function
 PASS position-try-fallbacks: "flip-block" onto "none"
 PASS position-try-fallbacks: "none" onto "flip-block"

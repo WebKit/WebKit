@@ -4,14 +4,14 @@ PASS alignment-baseline (type: discrete) has testAccumulation function
 PASS alignment-baseline: "middle" onto "baseline"
 PASS alignment-baseline: "baseline" onto "middle"
 PASS align-content (type: discrete) has testAccumulation function
-PASS align-content: "flex-end" onto "flex-start"
-PASS align-content: "flex-start" onto "flex-end"
+FAIL align-content: "flex-end" onto "flex-start" assert_equals: The value should be flow-end at 0ms expected "flow-end" but got "flex-end"
+FAIL align-content: "flex-start" onto "flex-end" assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS align-items (type: discrete) has testAccumulation function
-PASS align-items: "flex-end" onto "flex-start"
-PASS align-items: "flex-start" onto "flex-end"
+FAIL align-items: "flex-end" onto "flex-start" assert_equals: The value should be flow-end at 0ms expected "flow-end" but got "flex-end"
+FAIL align-items: "flex-start" onto "flex-end" assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS align-self (type: discrete) has testAccumulation function
-PASS align-self: "flex-end" onto "flex-start"
-PASS align-self: "flex-start" onto "flex-end"
+FAIL align-self: "flex-end" onto "flex-start" assert_equals: The value should be flow-end at 0ms expected "flow-end" but got "flex-end"
+FAIL align-self: "flex-start" onto "flex-end" assert_equals: The value should be flow-start at 0ms expected "flow-start" but got "flex-start"
 PASS anchor-name (type: discrete) has testAccumulation function
 PASS anchor-name: "--anchor" onto "none"
 PASS anchor-name: "none" onto "--anchor"
