@@ -34,6 +34,7 @@ namespace OpenSSL {
 std::unique_ptr<WebCore::CertificateInfo> createCertificateInfo(std::optional<long>&&, SSL*);
 WebCore::CertificateInfo::CertificateChain createCertificateChain(X509_STORE_CTX*);
 std::optional<WebCore::CertificateSummary> createSummaryInfo(const Vector<uint8_t>& pem);
+WEBCORE_EXPORT std::optional<Seconds> convertASN1TimeToSeconds(const ASN1_TIME*);
 
 String tlsVersion(const SSL*);
 String tlsCipherName(const SSL*);

@@ -245,7 +245,7 @@ static String getSubjectName(const X509* x509)
     return bio.getDataAsString();
 }
 
-static std::optional<Seconds> convertASN1TimeToSeconds(const ASN1_TIME* ans1Time)
+std::optional<Seconds> convertASN1TimeToSeconds(const ASN1_TIME* ans1Time)
 {
     if (!ans1Time)
         return std::nullopt;
@@ -288,9 +288,8 @@ static std::optional<Seconds> convertASN1TimeToSeconds(const ASN1_TIME* ans1Time
     if ((ans1Time->length >= digitLength + 2) && isASCIIDigit(data[8]) && isASCIIDigit(data[9]))
         time.tm_sec = (data[8] - '0') * 10 + (data[9] - '0');
 
-    auto gmtTime = mktime(&time);
-    auto localTimeOffset = calculateLocalTimeOffset(gmtTime * 1000.0);
-    return Seconds(gmtTime + (localTimeOffset.offset / 1000.0));
+    auto days = dateToDaysFrom1970(time.tm_year + 1900, time.tm_mon, time.tm_mday);
+    return Seconds(days * secondsPerDay + timeToMS(time.tm_hour, time.tm_min, time.tm_sec, 0) / msPerSecond);
 }
 
 static void getSubjectAltName(const X509* x509, Vector<String>& dnsNames, Vector<String>& ipAddresses)

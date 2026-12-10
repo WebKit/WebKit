@@ -29,7 +29,12 @@
 
 #include <WebCore/OpenSSLHelper.h>
 
-using namespace WebCore;
+#if OS(WINDOWS)
+#include <cstdlib>
+#include <ctime>
+#include <string>
+#include <wtf/Scope.h>
+#endif
 
 namespace TestWebKitAPI {
 
@@ -37,6 +42,43 @@ namespace Curl {
 
 class OpenSSLHelperTests : public testing::Test {
 };
+
+#if OS(WINDOWS)
+TEST(OpenSSLHelper, CertificateValidityIsUTC)
+{
+    std::string previousTimeZone = getenv("TZ") ? getenv("TZ") : "";
+    auto restoreTimeZone = makeScopeExit([&] {
+        EXPECT_EQ(0, _putenv_s("TZ", previousTimeZone.c_str()));
+        _tzset();
+    });
+
+    struct {
+        const char* encoded;
+        double expected;
+    } dates[] = {
+        { "250115120000Z", 1736942400 },
+        { "250715120000Z", 1752580800 },
+        { "20280115120000Z", 1831550400 },
+        { "20280715120000Z", 1847275200 },
+    };
+
+    // Change only the CRT time zone, not the Windows system time zone.
+    for (auto* timeZone : { "UTC0", "CET-1CEST" }) {
+        ASSERT_EQ(0, _putenv_s("TZ", timeZone));
+        _tzset();
+        for (auto& date : dates) {
+            SCOPED_TRACE(timeZone);
+            SCOPED_TRACE(date.encoded);
+            std::unique_ptr<ASN1_TIME, decltype(&ASN1_TIME_free)> time(ASN1_TIME_new(), ASN1_TIME_free);
+            ASSERT_TRUE(time);
+            ASSERT_EQ(1, ASN1_TIME_set_string(time.get(), date.encoded));
+            auto seconds = OpenSSL::convertASN1TimeToSeconds(time.get());
+            ASSERT_TRUE(seconds);
+            EXPECT_EQ(date.expected, seconds->seconds());
+        }
+    }
+}
+#endif
 
 TEST(OpenSSLHelper, IPv6AddressCompression)
 {
