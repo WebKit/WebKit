@@ -117,7 +117,7 @@ template<MemoryOrder order, typename T>
 NODELETE SUPPRESS_NODELETE ALWAYS_INLINE void fenceAfterReadModifyWriteIfNecessary()
 {
     if constexpr (order == MemoryOrder::FullyFenced) {
-#if CPU(X86) || CPU(X86_64) || (CPU(ARM64) && defined(__ARM_FEATURE_ATOMICS))
+#if CPU(X86) || CPU(X86_64) || HAVE(LSE_INSTRUCTION)
         if constexpr ((std::is_integral_v<T> || std::is_pointer_v<T> || std::is_enum_v<T>) && sizeof(T) <= sizeof(uint64_t))
             static_assert(std::atomic_ref<T>::is_always_lock_free);
         else
@@ -224,6 +224,10 @@ struct Atomic {
     {
         exchange<MemoryOrder::FullyFenced>(desired);
     }
+
+    // This is a store with Release ordering and a trailing store-store fence: earlier loads and
+    // stores will not move below it, and later stores will not move above it.
+    NODELETE void storeWithStoreFence(T desired);
 
     template<MemoryOrder orderSuccess = MemoryOrder::SeqCst, MemoryOrder orderFailure = defaultCompareExchangeFailureOrder(orderSuccess)>
     ALWAYS_INLINE bool compareExchangeWeak(T expected, T desired)
@@ -747,6 +751,19 @@ ALWAYS_INLINE Dependency Atomic<T>::loadAndFence(T& output) const
     output = value;
     return dependency;
 #endif
+}
+
+template<typename T>
+NODELETE SUPPRESS_NODELETE ALWAYS_INLINE void Atomic<T>::storeWithStoreFence(T desired)
+{
+#if HAVE(LSE_INSTRUCTION)
+    if constexpr ((std::is_integral_v<T> || std::is_pointer_v<T> || std::is_enum_v<T>) && sizeof(T) <= sizeof(uint64_t)) {
+        storeFullyFenced(desired);
+        return;
+    }
+#endif
+    store<MemoryOrder::Release>(desired);
+    storeStoreFence();
 }
 
 template<typename InputType, typename ValueType>
