@@ -2033,7 +2033,15 @@ static std::optional<LayoutUnit> stackingAxisBaselineForGridLanes(const RenderGr
 
 std::optional<LayoutUnit> RenderGrid::firstLineBaseline() const
 {
-    if ((isWritingModeRoot() && !isFlexItem()) || !currentGrid().hasGridItems() || shouldApplyLayoutContainment())
+    if ((isWritingModeRoot() && !isFlexItem()) || shouldApplyLayoutContainment())
+        return { };
+
+    if (m_gridLayout) {
+        ASSERT(m_hasGridFormattingContextLayout.value_or(false));
+        return m_gridLayout->firstLineBaseline();
+    }
+
+    if (!currentGrid().hasGridItems())
         return { };
 
     if (hasStackingAxisRows())
@@ -2063,7 +2071,15 @@ std::optional<LayoutUnit> RenderGrid::firstLineBaseline() const
 
 std::optional<LayoutUnit> RenderGrid::lastLineBaseline() const
 {
-    if (isWritingModeRoot() || !currentGrid().hasGridItems() || shouldApplyLayoutContainment())
+    if (isWritingModeRoot() || shouldApplyLayoutContainment())
+        return { };
+
+    if (m_gridLayout) {
+        ASSERT(m_hasGridFormattingContextLayout.value_or(false));
+        return m_gridLayout->lastLineBaseline();
+    }
+
+    if (!currentGrid().hasGridItems())
         return { };
 
     if (hasStackingAxisRows())
