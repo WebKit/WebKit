@@ -147,6 +147,10 @@ struct Content {
 
     NODELETE WTF::String altText() const;
 
+    // css-content-3 <content-replacement>: a single image and nothing else.
+    // Whether the box is actually replaced depends on what it is, see ComputedStyle::contentReplacementImage().
+    RefPtr<Style::Image> tryReplacementImage() const;
+
     bool operator==(const Content&) const = default;
 
 private:

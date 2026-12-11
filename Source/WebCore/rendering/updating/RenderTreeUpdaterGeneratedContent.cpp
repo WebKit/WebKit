@@ -632,6 +632,12 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Glyph
 
 void RenderTreeUpdater::GeneratedContent::createContentRenderers(RenderTreeBuilder& builder, RenderElement& pseudoRenderer, const Style::ComputedStyle& style, PseudoElementType pseudoElementType)
 {
+    // If the renderer is the image, there is no content to generate inside it.
+    if (is<RenderImage>(pseudoRenderer)) {
+        ASSERT_NOT_REACHED();
+        return;
+    }
+
     if (auto* contentData = style.content().tryData()) {
         Ref document = pseudoRenderer.document();
         for (auto& contentItem : contentData->visible) {
@@ -741,10 +747,12 @@ void RenderTreeUpdater::GeneratedContent::updateBeforeOrAfterPseudoElement(Eleme
     if (!pseudoElementRenderer)
         return;
 
-    if (styleChanges.contains(Style::Change::Renderer))
-        createContentRenderers(m_updater.m_builder, *pseudoElementRenderer, *updateStyle, pseudoElementType);
-    else
-        updateStyleForContentRenderers(*pseudoElementRenderer, *updateStyle);
+    if (!is<RenderImage>(*pseudoElementRenderer)) {
+        if (styleChanges.contains(Style::Change::Renderer))
+            createContentRenderers(m_updater.m_builder, *pseudoElementRenderer, *updateStyle, pseudoElementType);
+        else
+            updateStyleForContentRenderers(*pseudoElementRenderer, *updateStyle);
+    }
 
     if (m_updater.renderView().hasQuotesNeedingUpdate()) {
         for (CheckedRef textRenderer : descendantsOfType<RenderText>(*pseudoElementRenderer)) {

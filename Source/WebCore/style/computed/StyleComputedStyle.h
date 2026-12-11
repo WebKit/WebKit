@@ -32,11 +32,15 @@
 
 namespace WebCore {
 
+class Settings;
+
 namespace Layout {
 class Box;
 }
 
 namespace Style {
+
+class Image;
 
 class ComputedStyle final : public ComputedStyleProperties {
 public:
@@ -145,6 +149,7 @@ public:
     LayoutBoxExtent borderImageOutsets(float deviceScaleFactor) const;
     LayoutBoxExtent maskBorderOutsets(float deviceScaleFactor) const;
     inline bool hasBorderImageOutsets() const;
+    RefPtr<Image> contentReplacementImage(const Settings&) const; // The image that `content` replaces this element with, if any.
 
     // MARK: - Used Values
 

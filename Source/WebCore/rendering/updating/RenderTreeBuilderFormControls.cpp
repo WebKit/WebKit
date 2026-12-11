@@ -34,6 +34,7 @@
 #include "RenderBlockFlow.h"
 #include "RenderBlockInlines.h"
 #include "RenderButton.h"
+#include "RenderImage.h"
 #include "RenderMenuList.h"
 #include "RenderTreeBuilderBlock.h"
 #include "RenderTreeUpdaterGeneratedContent.h"
@@ -132,7 +133,9 @@ void RenderTreeBuilder::FormControls::updatePseudoElement(PseudoElementType type
         return;
     }
 
-    if (existingPseudoElement && existingPseudoElement->style().content() == pseudoStyle->content()) {
+    RefPtr replacementImage = pseudoStyle->contentReplacementImage(renderer.document().settings());
+
+    if (existingPseudoElement && existingPseudoElement->style().content() == pseudoStyle->content() && is<RenderImage>(*existingPseudoElement) == !!replacementImage) {
         CheckedRef pseudoElementRenderer = *existingPseudoElement;
         auto pseudoElementStyle = Style::ComputedStyle::clone(*pseudoStyle);
         pseudoElementRenderer->setStyle(WTF::move(pseudoElementStyle));
@@ -151,13 +154,17 @@ void RenderTreeBuilder::FormControls::updatePseudoElement(PseudoElementType type
     Ref document = renderer.document();
     auto pseudoElementStyle = Style::ComputedStyle::clone(*pseudoStyle);
 
-    RenderPtr<RenderBlockFlow> pseudoElement = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, document, WTF::move(pseudoElementStyle));
+    RenderPtr<RenderBox> pseudoElement;
+    if (replacementImage)
+        pseudoElement = createRenderer<RenderImage>(RenderObject::Type::Image, document, WTF::move(pseudoElementStyle), replacementImage.get());
+    else
+        pseudoElement = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, document, WTF::move(pseudoElementStyle));
     pseudoElement->initializeStyle();
 
     if (!renderer.isChildAllowed(*pseudoElement, protect(pseudoElement->style())))
         return;
 
-    if (pseudoElement->style().content().isData())
+    if (!replacementImage && pseudoElement->style().content().isData())
         RenderTreeUpdater::GeneratedContent::createContentRenderers(m_builder, *pseudoElement, protect(pseudoElement->style()), type);
 
     renderer.setPseudoElementRenderer(type, *pseudoElement.get());

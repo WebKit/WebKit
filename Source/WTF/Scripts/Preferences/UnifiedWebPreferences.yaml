@@ -972,6 +972,22 @@ CSSConstrainedDynamicRangeLimitEnabled:
   humanReadableDescription: "Enable support for CSS dynamic-range-limit value constrained"
   defaultValue: false
 
+CSSContentReplacementForBeforeAfterEnabled:
+  type: bool
+  category: css
+  status: internal
+  humanReadableName: "CSS content replacement on ::before/::after"
+  humanReadableDescription: "Make ::before and ::after with 'content: <image>' replaced elements rather than containers of a replaced element"
+  defaultValue: false
+
+CSSContentReplacementForPseudoElementsEnabled:
+  type: bool
+  category: css
+  status: stable
+  humanReadableName: "CSS content replacement on pseudo-elements"
+  humanReadableDescription: "Make pseudo-elements other than ::before and ::after (e.g. ::checkmark, ::picker-icon) with 'content: <image>' replaced elements rather than containers of a replaced element"
+  defaultValue: true
+
 CSSCornerShapeEnabled:
   type: bool
   category: css
