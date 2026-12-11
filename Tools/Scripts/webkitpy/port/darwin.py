@@ -47,6 +47,18 @@ _log = logging.getLogger(__name__)
 
 class DarwinPort(ApplePort):
 
+    # Matched case-sensitively against API test and suite names, so word boundaries come from CamelCase. A plain
+    # case-insensitive 'media' substring also matches names such as DispatchImmediately, Intermediate, UserMediated,
+    # MediaQueryList and ParseMediaAndStyleRules, and a plain 'capture' matches DuplicateNamedCaptureGroup,
+    # WebGPUUncapturedErrorCallback and TopScrollPocketCapture.
+    API_TEST_MEDIA_REGEX = re.compile('|'.join([
+        r'Media(?!ted|Query|AndStyleRules)', r'(?<![a-z])media',
+        r'WebAudio', r'AudioContext(?!Menu)', r'AudioSession', r'RemoteAudio', r'AVFoundation', r'AirPlay', r'PlaybackSession',
+        r'\.MSE', r'ManagedMSE', r'NowPlaying', r'CrashedAudibleIFrame',
+        r'(?:Screen|Audio|Video|Camera|Microphone|Mute|Tab)Capture', r'Capture(?:Device|Mute)', r'StartingToCapture',
+        r'(?<=\.)(?:DISABLED_)?Capture',
+    ]))
+
     CURRENT_VERSION = DARWIN_CURRENT_VERSION
     SDK = None
 
@@ -129,9 +141,21 @@ class DarwinPort(ApplePort):
         return parallel, blocklisted
 
     def sharding_groups(self, suite=None):
+        if suite != 'api-tests':
+            return {
+                'media': lambda shard: any(name in (shard if isinstance(shard, str) else shard.name).lower() for name in ('media', 'webaudio')),
+            }
+
+        # Only groups that are shared by every Darwin port belong here. Ports with per-worker isolation, such as the
+        # iOS simulators where each worker has its own device, must not serialize tests that only share state on macOS.
         return {
-            'media': lambda shard: any(name in (shard if isinstance(shard, str) else shard.name).lower() for name in ('media', 'webaudio')),
+            'media': lambda shard: bool(DarwinPort.API_TEST_MEDIA_REGEX.search(shard if isinstance(shard, str) else shard.name)),
         }
+
+    @staticmethod
+    def api_test_substring_matcher(*patterns):
+        """Return a sharding filter matching API test or suite names that contain a pattern, ignoring case."""
+        return lambda shard: any(pattern in (shard if isinstance(shard, str) else shard.name).lower() for pattern in patterns)
 
     def default_timeout_ms(self):
         if self.get_option('guard_malloc'):

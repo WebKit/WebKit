@@ -83,6 +83,71 @@ class RunnerTest(unittest.TestCase):
             'TestWebKitAPI.WebKit': ['TestWebKitAPI.WebKit.A'],
         })
 
+    def test_shard_tests_by_group_splits_mixed_suites(self):
+        tests = [
+            'TestWebKitAPI.WebKit.WebAudioAndGetUserMedia',
+            'TestWebKitAPI.WebKit.OtherTest',
+            'TestWebKitAPI.WebKit.MSEHasMediaStreamingActivity',
+            'TestWebKitAPI.WebPushDTest.A',
+            'TestWebKitAPI.WebPushDTest.B',
+            'TestWebKitAPI.Plain.A',
+        ]
+        groups = {
+            'TestWebKitAPI.WebKit.WebAudioAndGetUserMedia': 'media',
+            'TestWebKitAPI.WebKit.MSEHasMediaStreamingActivity': 'media',
+            'TestWebKitAPI.WebPushDTest': 'webpushd',
+        }
+
+        def group_for_test(test):
+            return groups.get(test) or groups.get(suite_name(test))
+
+        shards, shard_groups = Runner._shard_tests_by_group(tests, False, group_for_test)
+        self.assertEqual(shards, {
+            'TestWebKitAPI.WebKit[media]': [tests[0], tests[2]],
+            'TestWebKitAPI.WebKit': [tests[1]],
+            'TestWebKitAPI.WebPushDTest': tests[3:5],
+            'TestWebKitAPI.Plain': [tests[5]],
+        })
+        self.assertEqual(shard_groups, {
+            'TestWebKitAPI.WebKit[media]': 'media',
+            'TestWebKitAPI.WebKit': None,
+            'TestWebKitAPI.WebPushDTest': 'webpushd',
+            'TestWebKitAPI.Plain': None,
+        })
+
+    def test_shard_tests_by_group_without_groups_matches_shard_tests(self):
+        tests = ['TestWebKitAPI.A.1', 'TestWebKitAPI.A.2', 'TestWebKitAPI.B.1']
+        for fully_parallel in (False, True):
+            shards, shard_groups = Runner._shard_tests_by_group(tests, fully_parallel, lambda test: None)
+            self.assertEqual(shards, Runner._shard_tests(tests, fully_parallel))
+            self.assertEqual(set(shard_groups.values()), {None})
+
+    def test_shard_tests_by_group_fully_parallel_keeps_groups(self):
+        tests = ['TestWebKitAPI.WebKit.Media', 'TestWebKitAPI.WebKit.Other']
+        shards, shard_groups = Runner._shard_tests_by_group(tests, True, lambda test: 'media' if 'Media' in test else None)
+        self.assertEqual(shards, {'TestWebKitAPI.WebKit.Media.0': [tests[0]], 'TestWebKitAPI.WebKit.Other.1': [tests[1]]})
+        self.assertEqual(shard_groups, {'TestWebKitAPI.WebKit.Media.0': 'media', 'TestWebKitAPI.WebKit.Other.1': None})
+
+    def test_shard_tests_by_group_media_false_positives_stay_ungrouped(self):
+        from webkitpy.port.darwin import DarwinPort
+        false_positives = [
+            'TestIPC.ConnectionRunLoopTest.RunLoopWaitForAndDispatchImmediately', 'TestWebKitAPI.SiteIsolation.ImmediateActionOverText',
+            'TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyUserMediatedHTTPFallbackInitialLoad', 'TestWebKitAPI.SiteIsolation.EditMenuAvoidsControlsInIntermediateCrossOriginFrame',
+            'TestWebKitAPI.MediaQueryListCapacity.SingleQueryListIsTightlySized', 'TestWebKitAPI.CSSParser.ParseMediaAndStyleRulesNestedToRuleListLimitStackUse',
+            'TestWebKitAPI.JavaScriptCore_RegularExpression.DuplicateNamedCaptureGroupSimple', 'TestWebKitAPI.WebGPUUncapturedErrorCallback.IsOptional',
+            'TestWebKitAPI.URLPatternTest.ExplicitRegexGroupMatchesAndReturnsCapture', 'TestWebKitAPI.WKScrollViewTests.TopScrollPocketCaptureColorAfterSettingHardStyle',
+            'TestWebKitAPI.SiteIsolation.MouseCaptureOutsideSubframeDuringDrag',
+        ]
+        real = ['TestWebKitAPI.WebKit.MSEHasMediaStreamingActivity', 'TestWebKitAPI.TabCaptureTest.PicksTab']
+
+        def group_for_test(test):
+            return 'media' if DarwinPort.API_TEST_MEDIA_REGEX.search(test) or DarwinPort.API_TEST_MEDIA_REGEX.search(suite_name(test)) else None
+
+        shards, shard_groups = Runner._shard_tests_by_group(real + false_positives, False, group_for_test)
+        self.assertEqual({name for name, group in shard_groups.items() if group == 'media'}, {'TestWebKitAPI.WebKit', 'TestWebKitAPI.TabCaptureTest'})
+        grouped_tests = [test for name, group in shard_groups.items() if group == 'media' for test in shards[name]]
+        self.assertEqual(sorted(grouped_tests), sorted(real))
+
     def test_chunk_shards_splits_large_shards(self):
         shards = {
             'TestWebKitAPI.Big': [f'TestWebKitAPI.Big.Test{index}' for index in range(5)],
@@ -180,7 +245,7 @@ class RunnerRunTest(unittest.TestCase):
         self.assertEqual(task_pool.call_count, 0)
 
     def test_parallel_safety_never_uses_more_workers_than_requested(self):
-        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target'], num_workers=1)
+        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target'], num_workers=1)  # Run raises this to the port default when groups exist.
 
         self.assertEqual(task_pool.call_args.kwargs['workers'], 1)
         self.assertEqual(task_pool.call_args.kwargs['mutually_exclusive_groups'], [])
@@ -340,3 +405,49 @@ class CommandForPortTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def _run_normal(self, tests, test_groups, all_groups, num_workers=6, fully_parallel=False):
+        options = dict(test_parallel_safety=None, fully_parallel=fully_parallel)
+        port = MagicMock()
+        port.get_option.side_effect = lambda name: options.get(name)
+        port.filter_api_tests_by_blocklist.return_value = (tests, [])
+        port.sharding_groups.return_value = {group: None for group in all_groups}
+        port.default_child_processes.return_value = 6
+        port.group_for_shard.side_effect = lambda shard, suite=None: test_groups.get(shard)
+        with patch('webkitpy.api_tests.runner.TaskPool') as task_pool:
+            Runner(port, MagicMock()).run(tests, num_workers)
+        return task_pool
+
+    def test_only_active_groups_are_passed_to_the_pool(self):
+        tests = ['TestWebKitAPI.WebKit.Media', 'TestWebKitAPI.WebKit.Other', 'TestWebKitAPI.Plain.A']
+        all_groups = ['media', 'webpushd', 'web-inspector', 'keychain-auth', 'ui-focus']
+        task_pool = self._run_normal(tests, {'TestWebKitAPI.WebKit.Media': 'media'}, all_groups)
+
+        self.assertEqual(task_pool.call_args.kwargs['mutually_exclusive_groups'], ['media'])
+        calls = self._calls(task_pool, run_shard)
+        grouped = {call.args[1]: call.kwargs.get('group') for call in calls}
+        self.assertEqual(grouped, {'TestWebKitAPI.WebKit[media]': 'media', 'TestWebKitAPI.WebKit': None, 'TestWebKitAPI.Plain': None})
+        self.assertEqual([call.args[2:] for call in calls if call.args[1] == 'TestWebKitAPI.WebKit[media]'], [('TestWebKitAPI.WebKit.Media',)])
+        # Grouped shards are dispatched first.
+        self.assertEqual(calls[0].kwargs.get('group'), 'media')
+
+    def test_suite_level_group_applies_to_all_tests_in_the_suite(self):
+        tests = ['TestWebKitAPI.WebPushDTest.A', 'TestWebKitAPI.WebPushDTest.B', 'TestWebKitAPI.Plain.A']
+        task_pool = self._run_normal(tests, {'TestWebKitAPI.WebPushDTest': 'webpushd'}, ['media', 'webpushd'])
+
+        self.assertEqual(task_pool.call_args.kwargs['mutually_exclusive_groups'], ['webpushd'])
+        self.assertEqual({call.args[1]: call.kwargs.get('group') for call in self._calls(task_pool, run_shard)},
+                         {'TestWebKitAPI.WebPushDTest': 'webpushd', 'TestWebKitAPI.Plain': None})
+
+    def test_no_active_groups_passes_no_groups(self):
+        task_pool = self._run_normal(['TestWebKitAPI.Plain.A'], {}, ['media', 'webpushd'])
+        self.assertEqual(task_pool.call_args.kwargs['mutually_exclusive_groups'], [])
+
+    def test_every_active_group_is_passed_to_the_pool(self):
+        tests = ['TestWebKitAPI.A.1', 'TestWebKitAPI.B.1', 'TestWebKitAPI.C.1']
+        groups = {'TestWebKitAPI.A': 'media', 'TestWebKitAPI.B': 'webpushd', 'TestWebKitAPI.C': 'ui-focus'}
+        task_pool = self._run_normal(tests, groups, ['media', 'webpushd', 'ui-focus'], num_workers=1)  # Run raises this to the port default when groups exist.
+
+        self.assertEqual(sorted(task_pool.call_args.kwargs['mutually_exclusive_groups']), ['media', 'ui-focus', 'webpushd'])
+        self.assertEqual(task_pool.call_args.kwargs['workers'], 3)
+        self.assertEqual(sorted(call.kwargs['group'] for call in self._calls(task_pool, run_shard)), ['media', 'ui-focus', 'webpushd'])
