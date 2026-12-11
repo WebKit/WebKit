@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>object - error event for a javascript: URL is fired from a queued task</title>
+<link rel="help" href="https://html.spec.whatwg.org/#the-object-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+<script>
+  // The steps to (re)determine what the object element represents run in a
+  // task queued on the DOM manipulation task source, so the error event must
+  // not be dispatched synchronously from insertion, attribute changes, or a
+  // forced layout.
+
+  function waitForError(t, object) {
+    return new Promise(resolve => {
+      object.onload = t.unreached_func('No load event expected');
+      object.onerror = resolve;
+    });
+  }
+
+  function runInSyncPhase(object, steps) {
+    let inSyncPhase = true;
+    let firedSynchronously = false;
+    object.addEventListener('error', () => {
+      if (inSyncPhase)
+        firedSynchronously = true;
+    });
+    steps();
+    inSyncPhase = false;
+    return () => firedSynchronously;
+  }
+
+  promise_test(async t => {
+    const object = document.createElement('object');
+    t.add_cleanup(() => object.remove());
+    object.data = 'javascript:"x"';
+    const error = waitForError(t, object);
+    const firedSynchronously = runInSyncPhase(object, () => {
+      document.body.append(object);
+    });
+    const event = await error;
+    assert_false(firedSynchronously(), 'error event must not fire during insertion');
+    assert_true(event.isTrusted, 'error event should be trusted');
+    assert_false(event.bubbles, 'error event should not bubble');
+    assert_false(event.cancelable, 'error event should not be cancelable');
+  }, 'error event is not fired synchronously on insertion');
+
+  promise_test(async t => {
+    const object = document.createElement('object');
+    t.add_cleanup(() => object.remove());
+    object.data = 'javascript:"x"';
+    const error = waitForError(t, object);
+    const firedSynchronously = runInSyncPhase(object, () => {
+      document.body.append(object);
+      object.getBoundingClientRect();
+    });
+    await error;
+    assert_false(firedSynchronously(), 'error event must not fire during a forced layout');
+  }, 'error event is not fired synchronously by a forced layout after insertion');
+
+  promise_test(async t => {
+    const object = document.createElement('object');
+    t.add_cleanup(() => object.remove());
+    object.data = 'javascript:"x"';
+    object.textContent = 'fallback';
+    const error = waitForError(t, object);
+    const firedSynchronously = runInSyncPhase(object, () => {
+      document.body.append(object);
+      object.getBoundingClientRect();
+    });
+    await error;
+    assert_false(firedSynchronously(), 'error event must not fire during a forced layout');
+  }, 'error event is not fired synchronously by a forced layout when the object has fallback content');
+
+  promise_test(async t => {
+    const object = document.createElement('object');
+    t.add_cleanup(() => object.remove());
+    document.body.append(object);
+    object.getBoundingClientRect();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const error = waitForError(t, object);
+    const firedSynchronously = runInSyncPhase(object, () => {
+      object.data = 'javascript:"x"';
+      object.getBoundingClientRect();
+    });
+    await error;
+    assert_false(firedSynchronously(), 'error event must not fire while setting data or during a forced layout');
+  }, 'error event is not fired synchronously when data is set on a connected object');
+</script>
