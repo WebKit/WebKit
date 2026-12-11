@@ -414,6 +414,7 @@ public:
 
     ExceptionOr<Ref<DOMRectList>> inspectorHighlightRects();
     ExceptionOr<Ref<DOMRectList>> inspectorFrameHighlightRects();
+    ExceptionOr<Ref<DOMRectList>> inspectorLocalRootHighlightRects();
     ExceptionOr<unsigned> inspectorGridOverlayCount();
     ExceptionOr<unsigned> inspectorFlexOverlayCount();
     ExceptionOr<unsigned> inspectorPaintRectCount();

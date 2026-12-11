@@ -15,6 +15,13 @@ PASS: Should draw the highlight over '#iframe-fixed' after the iframe scrolls.
 PASS: Should not leave the highlight where '#iframe-fixed' was before the iframe scrolls.
 PASS: Should remove the highlight.
 
+-- Running test case: NestedFrameFixedElementFollowsNestedFrameScroll
+PASS: Should get a nodeId for '#nested-fixed'.
+PASS: Should draw the highlight over '#nested-fixed'.
+PASS: Should draw the highlight over '#nested-fixed' after the nested frame scrolls.
+PASS: Should not leave the highlight where '#nested-fixed' was before the nested frame scrolls.
+PASS: Should remove the highlight.
+
 -- Running test case: MainFrameTargetFixedElementFollowsMainFrameScroll
 PASS: Should get a nodeId for '#fixed-header'.
 PASS: Should draw the highlight over '#fixed-header'.

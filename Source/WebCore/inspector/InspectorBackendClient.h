@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/FloatQuad.h>
 #include <WebCore/FrameIdentifier.h>
 #include <optional>
 #include <wtf/CompletionHandler.h>
@@ -99,6 +100,7 @@ public:
     virtual void frameDebuggerDidContinue(FrameIdentifier) { }
     virtual void debuggerDidPause() { }
     virtual unsigned paintRectCount() const { return 0; }
+    virtual Vector<FloatQuad> highlightQuadsForLocalRootForTesting(LocalFrame&) const { return { }; }
     virtual void didSetSearchingForNode(bool) { }
     virtual void elementSelectionChanged(bool) { }
     virtual void timelineRecordingChanged(bool) { }

@@ -670,6 +670,7 @@ enum LayerType {
     unsigned long inspectorFlexOverlayCount();
     DOMRectList inspectorHighlightRects();
     DOMRectList inspectorFrameHighlightRects();
+    DOMRectList inspectorLocalRootHighlightRects();
     unsigned long inspectorPaintRectCount();
     undefined paintInspectorOverlay();
 
