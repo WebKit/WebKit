@@ -52,6 +52,27 @@ body {
 <div aria-label="Overly long value">
     <button data-test-id="account-settings-dropdown-menu-toggle-button"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button>
 </div>
+<div aria-label="Icon attribute">
+    <button icon="controls_icon-person-24"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button>
+</div>
+<div aria-label="Wrapped icon">
+    <button class="primary" data-test-id="user-settings-dropdown-menu"><span aria-hidden="true"><svg role="presentation" width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></span></button>
+</div>
+<div aria-label="Shadow host icon">
+    <icon-button class="header-account-button" icon="controls_icon-person-24">
+        <template shadowrootmode="open"><button part="button" class="primary"><span aria-hidden="true"><svg role="presentation" width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></span></button></template>
+    </icon-button>
+</div>
+<div aria-label="Shadow host without hint">
+    <icon-button variant="primary">
+        <template shadowrootmode="open"><button part="button" class="primary"><span aria-hidden="true"><svg role="presentation" width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></span></button></template>
+    </icon-button>
+</div>
+<div aria-label="Shadow host with labeled button">
+    <icon-button icon="controls_icon-person-24">
+        <template shadowrootmode="open"><button part="button" class="primary" aria-label="Account"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button></template>
+    </icon-button>
+</div>
 
 <script>
 addEventListener("load", async () => {
@@ -61,11 +82,21 @@ addEventListener("load", async () => {
     testRunner.dumpAsText();
     testRunner.waitUntilDone();
 
-    document.body.textContent = await UIHelper.requestDebugText({
-        normalize: true,
+    const options = {
         nodeIdentifierInclusion: "interactive",
         includeAccessibilityAttributes: true,
-    });
+    };
+
+    const rawDebugText = await UIHelper.requestDebugText(options);
+    const summaries = [];
+    for (const searchTerm of ["class=settings-button", "class=primary data-test-id", "class=primary icon="]) {
+        const nodeIdentifier = UIHelper.nodeIdentifierFromDebugText(rawDebugText, searchTerm);
+        const { summary } = await UIHelper.performTextExtractionInteractionResult("click", { nodeIdentifier });
+        summaries.push(summary);
+    }
+
+    const debugText = await UIHelper.requestDebugText({ ...options, normalize: true });
+    document.body.textContent = [debugText, ...summaries].join("\n");
 
     testRunner.notifyDone();
 });

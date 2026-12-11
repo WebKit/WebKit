@@ -16,7 +16,7 @@ root
         button uid=…
             image alt=Profile
     label='Recognized class'
-        button uid=… class=settings-button
+        button uid=… class=settings-button data-test-id=user-settings-dropdown-menu
     label='Text and icon'
         button uid=… 'Settings'
     label='Two icons'
@@ -27,3 +27,16 @@ root
         button uid=…
     label='Overly long value'
         button uid=…
+    label='Icon attribute'
+        button uid=… icon=controls_icon-person-24
+    label='Wrapped icon'
+        button uid=… class=primary data-test-id=user-settings-dropdown-menu
+    label='Shadow host icon'
+        button uid=… class=primary icon=controls_icon-person-24
+    label='Shadow host without hint'
+        button uid=… class=primary
+    label='Shadow host with labeled button'
+        button uid=… label=Account
+Clicked on button with class “settings-button” with data-test-id “user-settings-dropdown-menu”
+Clicked on button with class “primary” with data-test-id “user-settings-dropdown-menu”
+Clicked on button with class “primary” with icon “controls_icon-person-24”

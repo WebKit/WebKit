@@ -1295,7 +1295,7 @@ static std::optional<std::pair<String, String>> recognizedDataAttributeForItem(c
     if (!itemLacksLabelingAttributes(item))
         return std::nullopt;
 
-    if (item.children.size() != 1 || !isUninformativeImage(borrow(item.children)[0], item, nullptr, aggregator))
+    if (item.children.size() > 1 || (item.children.size() == 1 && !isUninformativeImage(borrow(item.children)[0], item, nullptr, aggregator)))
         return std::nullopt;
 
 #if PLATFORM(COCOA)
@@ -1689,12 +1689,10 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
             parts.append(token);
             cachedParts.append(WTF::move(token));
         }
-        if (classes.isEmpty() && idValue.isEmpty()) {
-            if (auto dataAttribute = recognizedDataAttributeForItem(item, aggregator)) {
-                auto token = makeString(dataAttribute->first, '=', quoteValue(redactedAndEscaped(aggregator, dataAttribute->second), streamlined));
-                parts.append(token);
-                cachedParts.append(WTF::move(token));
-            }
+        if (auto dataAttribute = recognizedDataAttributeForItem(item, aggregator)) {
+            auto token = makeString(dataAttribute->first, '=', quoteValue(redactedAndEscaped(aggregator, dataAttribute->second), streamlined));
+            parts.append(token);
+            cachedParts.append(WTF::move(token));
         }
     }
 

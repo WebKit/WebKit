@@ -917,15 +917,22 @@ static constexpr auto minimumDataAttributeHintLength = 6;
 static constexpr auto maximumDataAttributeHintLength = 39;
 static constexpr auto maximumDataAttributeHintCandidates = 5;
 
-static Vector<std::pair<String, String>> dataAttributeHintCandidates(const Element& element)
+static bool isHintAttributeName(const AtomString& name)
 {
-    Vector<std::pair<String, String>> candidates;
+    return name.startsWith("data-"_s) || name == "icon"_s || name == "icon-name"_s;
+}
+
+static void appendAttributeHintCandidates(const Element& element, Vector<std::pair<String, String>>& candidates)
+{
     if (!element.hasAttributes())
-        return candidates;
+        return;
 
     for (auto& attribute : element.attributes()) {
+        if (candidates.size() >= maximumDataAttributeHintCandidates)
+            return;
+
         auto& name = attribute.localName();
-        if (!name.startsWith("data-"_s))
+        if (!isHintAttributeName(name))
             continue;
 
         auto value = normalizeText(attribute.value());
@@ -936,8 +943,17 @@ static Vector<std::pair<String, String>> dataAttributeHintCandidates(const Eleme
             continue;
 
         candidates.append({ name, WTF::move(value) });
-        if (candidates.size() >= maximumDataAttributeHintCandidates)
-            break;
+    }
+}
+
+static Vector<std::pair<String, String>> dataAttributeHintCandidates(const Element& element)
+{
+    Vector<std::pair<String, String>> candidates;
+    appendAttributeHintCandidates(element, candidates);
+
+    if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(element.parentNode()); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent) {
+        if (RefPtr host = shadowRoot->host())
+            appendAttributeHintCandidates(*host, candidates);
     }
 
     return candidates;
@@ -3322,18 +3338,19 @@ static bool hasNoRenderedTextOrLabeledChild(Element& element)
     return true;
 }
 
-static bool hasSingleUnlabeledIconChild(Element& element)
+static RefPtr<Element> onlyElementChild(Element& element)
 {
-    RefPtr<Element> icon;
+    RefPtr<Element> onlyChild;
     for (Ref child : childrenOfType<Element>(element)) {
-        if (icon)
-            return false;
-        icon = child.ptr();
+        if (onlyChild)
+            return nullptr;
+        onlyChild = child.ptr();
     }
+    return onlyChild;
+}
 
-    if (!icon || !icon->attributeWithoutSynchronization(HTMLNames::titleAttr).isEmpty())
-        return false;
-
+static bool isUnlabeledIcon(Element& icon)
+{
     if (RefPtr image = dynamicDowncast<HTMLImageElement>(icon))
         return normalizeText(image->altText()).isEmpty();
 
@@ -3341,6 +3358,19 @@ static bool hasSingleUnlabeledIconChild(Element& element)
         return svgAltText(*svg).isEmpty();
 
     return false;
+}
+
+static bool hasSingleUnlabeledIconChild(Element& element)
+{
+    RefPtr icon = onlyElementChild(element);
+    if (!icon || !icon->attributeWithoutSynchronization(HTMLNames::titleAttr).isEmpty())
+        return false;
+
+    if (isUnlabeledIcon(*icon))
+        return true;
+
+    RefPtr wrappedIcon = onlyElementChild(*icon);
+    return wrappedIcon && wrappedIcon->attributeWithoutSynchronization(HTMLNames::titleAttr).isEmpty() && isUnlabeledIcon(*wrappedIcon);
 }
 
 static String textDescription(Element& element, Vector<String>& stringsToValidate, bool isTargetElement = true)
@@ -3441,7 +3471,7 @@ static String textDescription(Element& element, Vector<String>& stringsToValidat
         }
     }
 
-    if (needsParentContext && !hasAccessibleName && is<HTMLButtonElement>(element) && hasSingleUnlabeledIconChild(element) && hasNoRenderedTextOrLabeledChild(element)) {
+    if (!hasAccessibleName && is<HTMLButtonElement>(element) && hasSingleUnlabeledIconChild(element) && hasNoRenderedTextOrLabeledChild(element)) {
         if (auto candidates = dataAttributeHintCandidates(element); !candidates.isEmpty()) {
             Borrow borrowedCandidates = candidates;
             auto& [name, value] = borrowedCandidates->first();
