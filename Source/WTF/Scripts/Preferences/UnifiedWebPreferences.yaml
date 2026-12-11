@@ -6397,11 +6397,11 @@ SpatialPortalEnabled:
 
 SpatialVideoRenderingEnabled:
   type: bool
-  status: testable
+  status: stable
   category: media
   humanReadableName: "Spatial Video Rendering"
   humanReadableDescription: "Render projected/spatial (APMP) video onto a draggable projection in the media controls"
-  defaultValue: false
+  defaultValue: true
 
 # FIXME: Is this implemented for WebKitLegacy? If not, this should be excluded from WebKitLegacy entirely.
 SpeakerSelectionRequiresUserGesture:
