@@ -5580,6 +5580,13 @@ ExceptionOr<void> Internals::setPageShouldSuppressHDR(bool shouldSuppressHDR)
     return { };
 }
 
+bool Internals::pageSuppressesScrollbarAnimations()
+{
+    RefPtr document = contextDocument();
+    RefPtr page = document ? document->page() : nullptr;
+    return page && page->shouldSuppressScrollbarAnimations();
+}
+
 bool Internals::pageIsTakingSnapshotsForApplicationSuspension()
 {
     RefPtr document = contextDocument();
