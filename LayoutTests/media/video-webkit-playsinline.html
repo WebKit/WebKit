@@ -35,6 +35,13 @@ function testPlaysInline(requiresPlaysInline, hasWebkitPlaysInline, expectedDisp
             await testExpectedEventually('internals.isChangingPresentationMode(video)', false);
 
         await testExpectedEventually('video.webkitDisplayingFullscreen', expectedDisplayingFullscreen);
+
+        // Wait for the exit to complete before the next test requests fullscreen: a request made
+        // while an exit is still pending is rejected. Removing the fullscreen element would start
+        // that exit without a way to observe when it finishes.
+        if (expectedDisplayingFullscreen)
+            await document.exitFullscreen();
+
         document.body.removeChild(video);
         runNextTest();
     });
