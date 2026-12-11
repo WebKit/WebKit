@@ -53,7 +53,12 @@ using namespace TestWebKitAPI;
 
 static bool downloadIsDone;
 
+#if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+static NSString * const pagesDocumentPreviewMIMEType = @"text/html";
+#else
 static NSString * const pagesDocumentPreviewMIMEType = @"application/pdf";
+#endif
+static NSString * const pagesDocumentPreviewMIMETypeLegacy = @"application/pdf";
 
 static RetainPtr<NSURL> pagesDocumentURL()
 {
@@ -481,7 +486,7 @@ TEST(QuickLook, ReloadAndSameDocumentNavigation)
 
 - (void)webView:(WebView *)webView decidePolicyForMIMEType:(NSString *)type request:(NSURLRequest *)request frame:(WebFrame *)frame decisionListener:(id<WebPolicyDecisionListener>)listener
 {
-    EXPECT_WK_STREQ(pagesDocumentPreviewMIMEType, type);
+    EXPECT_WK_STREQ(pagesDocumentPreviewMIMETypeLegacy, type);
     [listener use];
 }
 
@@ -560,6 +565,17 @@ TEST(QuickLook, LoadFromMemoryCache)
     TestProtocol.additionalResponseHeaders = nil;
     [TestProtocol unregister];
 }
+
+// This test will time out if the iWork document doesn't load successfully with the provided password.
+TEST(QuickLook, LoadPasswordProtectedPagesDocument)
+{
+    NSURL *passwordProtectedDocumentURL = [NSBundle.test_resourcesBundle URLForResource:@"password-protected" withExtension:@"pages"];
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero]);
+    [webView _setQuickLookPasswordForTesting:@"test"];
+
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:passwordProtectedDocumentURL]];
+}
+
 #endif
 
 #endif // USE(QUICK_LOOK)

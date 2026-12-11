@@ -359,8 +359,10 @@ private:
     bool isLocalFileLoadAllowed(const URL&);
 #endif
 
-#if USE(QUICK_LOOK)
+#if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
     void removeQuickLookTemporaryFilesIfNeeded(const String& folder);
+    void sendDidFinishQuickLookResourceLoadMessage();
+    void writeTemporaryQuickLookData(const WebCore::FragmentedSharedBuffer&);
 #endif
 
     NetworkResourceLoadParameters m_parameters;

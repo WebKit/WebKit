@@ -137,7 +137,11 @@ private:
 #if USE(QUICK_LOOK)
     const RetainPtr<WebPreviewConverterDelegate> m_platformDelegate;
     RetainPtr<QLPreviewConverter> m_platformConverter;
+#if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    URL m_temporaryFileURL;
+    bool m_convertFromURL { true };
 #endif
+#endif // USE(QUICK_LOOK)
 };
 
 } // namespace WebCore

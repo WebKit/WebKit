@@ -3937,6 +3937,11 @@ static WebCore::IntDegrees activeOrientation(WKWebView *webView)
 
 - (void)_showPasswordViewWithDocumentName:(NSString *)documentName passwordHandler:(void (^)(NSString *))passwordHandler
 {
+    if (_quickLookPasswordForTesting) {
+        passwordHandler(_quickLookPasswordForTesting);
+        [self _didRequestPasswordForDocument];
+        return;
+    }
     ASSERT(!_passwordView);
     _passwordView = adoptNS([[WKPasswordView alloc] initWithFrame:self.bounds documentName:documentName]);
     [_passwordView setUserDidEnterPassword:passwordHandler];

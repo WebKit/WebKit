@@ -606,6 +606,10 @@ struct LiveResizeSnapshotState {
 #if ENABLE(SYSTEM_TEXT_EXTRACTION)
     std::optional<WTF::UUID> _textExtractionIdentifier;
 #endif
+
+#if PLATFORM(IOS_FAMILY)
+    RetainPtr<NSString> _quickLookPasswordForTesting;
+#endif
 }
 
 - (BOOL)_isValid;

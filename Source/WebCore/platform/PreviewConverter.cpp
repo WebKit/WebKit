@@ -32,6 +32,7 @@
 #include "PreviewConverterClient.h"
 #include "PreviewConverterProvider.h"
 #include <wtf/RunLoop.h>
+#include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -85,11 +86,14 @@ void PreviewConverter::updateMainResource()
         return;
     }
 
-#if !ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+#if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    if (m_convertFromURL)
+        return;
+#endif // ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+
     provider->provideMainResourceForPreviewConverter(*this, [this, protectedThis = Ref { *this }](Ref<FragmentedSharedBuffer>&& buffer) {
         appendFromBuffer(WTF::move(buffer));
     });
-#endif
 }
 
 void PreviewConverter::receivedTemporaryFileURL(URL&& temporaryFileURL)
@@ -97,7 +101,6 @@ void PreviewConverter::receivedTemporaryFileURL(URL&& temporaryFileURL)
     platformReceivedTemporaryFileURL(WTF::move(temporaryFileURL));
 }
 
-#if !ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
 void PreviewConverter::appendFromBuffer(const FragmentedSharedBuffer& buffer)
 {
     while (buffer.size() > m_lengthAppended) {
@@ -106,7 +109,6 @@ void PreviewConverter::appendFromBuffer(const FragmentedSharedBuffer& buffer)
         m_lengthAppended += newData.size();
     }
 }
-#endif // !ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
 
 void PreviewConverter::finishUpdating()
 {
@@ -261,6 +263,11 @@ void PreviewConverter::delegateDidReceiveData(const FragmentedSharedBuffer& data
         });
     }
 
+#if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    if (m_state != State::Converting)
+        return;
+#endif
+
     ASSERT(m_state == State::Converting);
     if (data.isEmpty())
         return;
@@ -274,6 +281,10 @@ void PreviewConverter::delegateDidReceiveData(const FragmentedSharedBuffer& data
 
 void PreviewConverter::delegateDidFinishLoading()
 {
+#if ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    if (m_state != State::Converting)
+        return;
+#endif
     ASSERT(m_state == State::Converting);
     m_state = State::FinishedConverting;
 

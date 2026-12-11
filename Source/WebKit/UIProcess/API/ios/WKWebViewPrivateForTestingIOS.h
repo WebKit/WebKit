@@ -111,6 +111,8 @@
 
 - (void)_linkIndicatorBoundingRectAtPointForTesting:(CGPoint)point completionHandler:(void (^)(CGRect))completionHandler;
 
+- (void)_setQuickLookPasswordForTesting:(NSString *)password;
+
 // Returns the rect that -[WKContentView _zoomToRevealFocusedElement] reveals: the selection's bounding
 // rect intersected with the focused element's interaction rect, both in main-frame coordinates.
 @property (nonatomic, readonly) CGRect _rectToRevealWhenZoomingToFocusedElementForTesting;
@@ -123,6 +125,8 @@
 - (void)_hasActiveContextMenuInteractionInFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))completionHandler;
 
 @property (nonatomic, readonly) NSArray<NSNumber *> *_processIdentifiersWithVisibilityPropagationForTesting;
+
+@property (nonatomic, readonly) NSString *_quickLookPasswordForTesting;
 
 @end
 

@@ -1831,16 +1831,6 @@ void NetworkResourceLoader::didFinishLoading(const NetworkLoadMetrics& originalN
     if (shouldCaptureExtraNetworkLoadMetrics())
         connection->addNetworkLoadInformationMetrics(coreIdentifier(), networkLoadMetrics);
 
-#if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
-    if (isMainResource() && PreviewConverter::supportsMIMEType(m_response.mimeType())) {
-        URL temporaryQuickLookFileURL = URL::fileURLWithFileSystemPath(m_temporaryQuickLookFilename);
-        m_temporaryQuickLookFileHandle = { };
-        auto handle = SandboxExtension::createHandle(m_temporaryQuickLookFilename, SandboxExtension::Type::ReadOnly);
-        if (handle)
-            send(Messages::WebResourceLoader::DidFinishQuickLookResourceLoad(temporaryQuickLookFileURL, WTF::move(*handle)));
-    }
-#endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
-
     if (m_cacheEntryForValidation) {
         ASSERT(m_response.httpStatusCode() == httpStatus304NotModified);
         LOG(NetworkCache, "(NetworkProcess) revalidated");
@@ -1866,6 +1856,10 @@ void NetworkResourceLoader::didFinishLoading(const NetworkLoadMetrics& originalN
                 return;
             contentFilter->stopFilteringMainResource();
         }
+#endif
+
+#if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    sendDidFinishQuickLookResourceLoadMessage();
 #endif
         send(Messages::WebResourceLoader::DidFinishResourceLoad(networkLoadMetrics));
     }
@@ -2661,6 +2655,10 @@ void NetworkResourceLoader::continueDidRetrieveCacheEntryAfterLocalNetworkAccess
 void NetworkResourceLoader::sendResultForCacheEntry(std::unique_ptr<NetworkCache::Entry> entry)
 {
     auto dispatchDidFinishResourceLoad = [&] {
+#if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+        sendDidFinishQuickLookResourceLoadMessage();
+#endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+
         NetworkLoadMetrics metrics;
         metrics.markComplete();
         if (shouldCaptureExtraNetworkLoadMetrics()) {
@@ -2694,6 +2692,14 @@ void NetworkResourceLoader::sendResultForCacheEntry(std::unique_ptr<NetworkCache
             return;
         }
 #endif
+
+#if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+        if (entry->buffer()) {
+            writeTemporaryQuickLookData(*entry->buffer());
+            sendDidFinishQuickLookResourceLoadMessage();
+        }
+#endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+
         send(Messages::WebResourceLoader::DidReceiveResource(WTF::move(*handle)));
         return;
     }
@@ -3251,23 +3257,8 @@ void NetworkResourceLoader::sendDidReceiveDataMessage(const FragmentedSharedBuff
 #endif
 
 #if USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
-    if (isMainResource() && PreviewConverter::supportsMIMEType(m_response.mimeType())) {
-        if (m_temporaryQuickLookFilename.isEmpty()) {
-            String extension = MIMETypeRegistry::preferredExtensionForMIMEType(m_response.mimeType());
-            String uniqueTemporaryDirectory = FileSystem::createTemporaryDirectory("QuickLook"_s);
-            removeQuickLookTemporaryFilesIfNeeded(FileSystem::parentPath(uniqueTemporaryDirectory));
-            m_temporaryQuickLookFilename = FileSystem::pathByAppendingComponent(uniqueTemporaryDirectory, m_response.url().lastPathComponent().toString());
-            m_temporaryQuickLookFileHandle = FileSystem::openFile(m_temporaryQuickLookFilename, FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::User);
-        }
-        constexpr uint64_t maxFileSize = 1024 * 1024 * 1024;
-        auto currentSize = FileSystem::fileSize(m_temporaryQuickLookFilename);
-        if (currentSize && *currentSize > maxFileSize) {
-            m_temporaryQuickLookFileHandle = { };
-            FileSystem::deleteFile(m_temporaryQuickLookFilename);
-        } else
-            m_temporaryQuickLookFileHandle.write(buffer.copyData().span());
-    }
-#endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+    writeTemporaryQuickLookData(buffer);
+#endif
 
     // Transfer memory footprint of the buffer to the receiving WebProcess. We have to use the
     // default ledger rather than the network ledger here since the latter requires an entitlement.
@@ -3344,6 +3335,36 @@ void NetworkResourceLoader::removeQuickLookTemporaryFilesIfNeeded(const String& 
             FileSystem::deleteEmptyDirectory(tempQuickLookDirectory);
         }
     });
+}
+
+void NetworkResourceLoader::sendDidFinishQuickLookResourceLoadMessage()
+{
+    if (isMainResource() && PreviewConverter::supportsMIMEType(m_response.mimeType())) {
+        URL temporaryQuickLookFileURL = URL::fileURLWithFileSystemPath(m_temporaryQuickLookFilename);
+        m_temporaryQuickLookFileHandle = { };
+        auto handle = SandboxExtension::createHandle(m_temporaryQuickLookFilename, SandboxExtension::Type::ReadOnly);
+        if (handle)
+            send(Messages::WebResourceLoader::DidFinishQuickLookResourceLoad(temporaryQuickLookFileURL, WTF::move(*handle)));
+    }
+}
+
+void NetworkResourceLoader::writeTemporaryQuickLookData(const WebCore::FragmentedSharedBuffer& buffer)
+{
+    if (isMainResource() && PreviewConverter::supportsMIMEType(m_response.mimeType())) {
+        if (m_temporaryQuickLookFilename.isEmpty()) {
+            String uniqueTemporaryDirectory = FileSystem::createTemporaryDirectory("QuickLook"_s);
+            removeQuickLookTemporaryFilesIfNeeded(FileSystem::parentPath(uniqueTemporaryDirectory));
+            m_temporaryQuickLookFilename = FileSystem::pathByAppendingComponent(uniqueTemporaryDirectory, m_response.url().lastPathComponent().toString());
+            m_temporaryQuickLookFileHandle = FileSystem::openFile(m_temporaryQuickLookFilename, FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::User);
+        }
+        constexpr uint64_t maxFileSize = 1024 * 1024 * 1024;
+        auto currentSize = FileSystem::fileSize(m_temporaryQuickLookFilename);
+        if (currentSize && *currentSize > maxFileSize) {
+            m_temporaryQuickLookFileHandle = { };
+            FileSystem::deleteFile(m_temporaryQuickLookFilename);
+        } else
+            buffer.forEachSegment([&](auto span) { m_temporaryQuickLookFileHandle.write(span); });
+    }
 }
 #endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
 
