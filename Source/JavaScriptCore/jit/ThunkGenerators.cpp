@@ -1634,6 +1634,105 @@ MacroAssemblerCodeRef<JITThunkPtrTag> objectIsThunkGenerator(VM& vm)
     return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "is");
 }
 
+// Covers the in-capacity case of JSArray::pushInline for a few arguments. Everything else, including a
+// store that needs a write barrier, falls back to arrayProtoFuncPush before anything is written.
+MacroAssemblerCodeRef<JITThunkPtrTag> arrayPushThunkGenerator(VM& vm)
+{
+    static constexpr unsigned maxArgumentCount = 8;
+
+    SpecializedThunkJIT jit(vm);
+    GPRReg arrayGPR = GPRInfo::regT0;
+    GPRReg countGPR = GPRInfo::regT1;
+    GPRReg butterflyGPR = GPRInfo::regT2;
+    GPRReg lengthGPR = GPRInfo::regT3;
+    GPRReg scratchGPR = GPRInfo::regT4;
+    GPRReg indexGPR = GPRInfo::regT5;
+    GPRReg valueGPR = GPRInfo::regT6;
+
+    CCallHelpers::BaseIndex argumentAt(GPRInfo::callFrameRegister, indexGPR, CCallHelpers::TimesEight, virtualRegisterForArgumentIncludingThis(1).offset() * static_cast<int>(sizeof(Register)));
+
+    jit.load32(CCallHelpers::lowWordFor(CallFrameSlot::argumentCountIncludingThis), countGPR);
+    jit.sub32(CCallHelpers::TrustedImm32(1), countGPR);
+    jit.appendFailure(jit.branchTest32(CCallHelpers::Zero, countGPR));
+    jit.appendFailure(jit.branch32(CCallHelpers::Above, countGPR, CCallHelpers::TrustedImm32(maxArgumentCount)));
+
+    jit.loadCellArgument(SpecializedThunkJIT::ThisArgument, arrayGPR);
+    jit.appendFailure(jit.branchIfNotType(arrayGPR, ArrayType));
+
+    jit.load8(CCallHelpers::Address(arrayGPR, JSCell::indexingTypeAndMiscOffset()), scratchGPR);
+    jit.and32(CCallHelpers::TrustedImm32(IndexingModeMask), scratchGPR);
+    auto isContiguous = jit.branch32(CCallHelpers::Equal, scratchGPR, CCallHelpers::TrustedImm32(ArrayWithContiguous));
+    jit.appendFailure(jit.branch32(CCallHelpers::NotEqual, scratchGPR, CCallHelpers::TrustedImm32(ArrayWithInt32)));
+
+    jit.move(CCallHelpers::TrustedImm32(0), indexGPR);
+    auto int32CheckLoop = jit.label();
+    jit.loadValue(argumentAt, valueGPR);
+    jit.appendFailure(jit.branchIfNotInt32(valueGPR));
+    jit.add32(CCallHelpers::TrustedImm32(1), indexGPR);
+    jit.branch32(CCallHelpers::Below, indexGPR, countGPR).linkTo(int32CheckLoop, &jit);
+    auto doStore = jit.jump();
+
+    isContiguous.link(&jit);
+    auto noBarrierNeeded = jit.barrierBranch(vm, arrayGPR, scratchGPR);
+    jit.move(CCallHelpers::TrustedImm32(0), indexGPR);
+    auto cellCheckLoop = jit.label();
+    jit.loadValue(argumentAt, valueGPR);
+    jit.appendFailure(jit.branchIfCell(valueGPR));
+    jit.add32(CCallHelpers::TrustedImm32(1), indexGPR);
+    jit.branch32(CCallHelpers::Below, indexGPR, countGPR).linkTo(cellCheckLoop, &jit);
+    noBarrierNeeded.link(&jit);
+
+    doStore.link(&jit);
+    jit.loadPtr(CCallHelpers::Address(arrayGPR, JSObject::butterflyOffset()), butterflyGPR);
+    jit.load32(CCallHelpers::Address(butterflyGPR, Butterfly::offsetOfPublicLength()), lengthGPR);
+    jit.add32(lengthGPR, countGPR, scratchGPR);
+    jit.appendFailure(jit.branch32(CCallHelpers::Above, scratchGPR, CCallHelpers::Address(butterflyGPR, Butterfly::offsetOfVectorLength())));
+    jit.store32(scratchGPR, CCallHelpers::Address(butterflyGPR, Butterfly::offsetOfPublicLength()));
+
+    jit.move(CCallHelpers::TrustedImm32(0), indexGPR);
+    auto storeLoop = jit.label();
+    jit.loadValue(argumentAt, valueGPR);
+    jit.storeValue(valueGPR, CCallHelpers::BaseIndex(butterflyGPR, lengthGPR, CCallHelpers::TimesEight));
+    jit.add32(CCallHelpers::TrustedImm32(1), lengthGPR);
+    jit.add32(CCallHelpers::TrustedImm32(1), indexGPR);
+    jit.branch32(CCallHelpers::Below, indexGPR, countGPR).linkTo(storeLoop, &jit);
+
+    jit.returnInt32(lengthGPR);
+
+    return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "push");
+}
+
+// Covers JSArray::pop of a non-hole last element of a non-empty Int32 or Contiguous array.
+MacroAssemblerCodeRef<JITThunkPtrTag> arrayPopThunkGenerator(VM& vm)
+{
+    SpecializedThunkJIT jit(vm);
+    GPRReg valueGPR = GPRInfo::regT0;
+    GPRReg arrayGPR = GPRInfo::regT1;
+    GPRReg butterflyGPR = GPRInfo::regT2;
+    GPRReg lengthGPR = GPRInfo::regT3;
+    GPRReg scratchGPR = GPRInfo::regT4;
+
+    jit.loadCellArgument(SpecializedThunkJIT::ThisArgument, arrayGPR);
+    jit.appendFailure(jit.branchIfNotType(arrayGPR, ArrayType));
+    jit.load8(CCallHelpers::Address(arrayGPR, JSCell::indexingTypeAndMiscOffset()), scratchGPR);
+    jit.and32(CCallHelpers::TrustedImm32(IndexingModeMask), scratchGPR);
+    auto isContiguous = jit.branch32(CCallHelpers::Equal, scratchGPR, CCallHelpers::TrustedImm32(ArrayWithContiguous));
+    jit.appendFailure(jit.branch32(CCallHelpers::NotEqual, scratchGPR, CCallHelpers::TrustedImm32(ArrayWithInt32)));
+    isContiguous.link(&jit);
+
+    jit.loadPtr(CCallHelpers::Address(arrayGPR, JSObject::butterflyOffset()), butterflyGPR);
+    jit.load32(CCallHelpers::Address(butterflyGPR, Butterfly::offsetOfPublicLength()), lengthGPR);
+    jit.appendFailure(jit.branchTest32(CCallHelpers::Zero, lengthGPR));
+    jit.sub32(CCallHelpers::TrustedImm32(1), lengthGPR);
+    jit.loadValue(CCallHelpers::BaseIndex(butterflyGPR, lengthGPR, CCallHelpers::TimesEight), valueGPR);
+    jit.appendFailure(jit.branchIfEmpty(valueGPR));
+    jit.storeTrustedValue(JSValue(), CCallHelpers::BaseIndex(butterflyGPR, lengthGPR, CCallHelpers::TimesEight));
+    jit.store32(lengthGPR, CCallHelpers::Address(butterflyGPR, Butterfly::offsetOfPublicLength()));
+    jit.returnJSValue(valueGPR);
+
+    return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "pop");
+}
+
 } // namespace JSC
 
 #endif // ENABLE(JIT)

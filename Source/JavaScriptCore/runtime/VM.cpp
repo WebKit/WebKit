@@ -811,6 +811,10 @@ NODELETE static ThunkGenerator thunkGeneratorForIntrinsic(Intrinsic intrinsic)
 #endif
     case RandomIntrinsic:
         return randomThunkGenerator;
+    case ArrayPushIntrinsic:
+        return arrayPushThunkGenerator;
+    case ArrayPopIntrinsic:
+        return arrayPopThunkGenerator;
     case ObjectIsIntrinsic:
         return objectIsThunkGenerator;
     case BoundFunctionCallIntrinsic:
