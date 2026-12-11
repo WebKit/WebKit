@@ -1270,3 +1270,31 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Used for grapheme cluster boundaries (caret movement, font fallback) and
+# Backspace boundaries. Other engines implement these themselves with ICU
+# grapheme breaking and their own Backspace rules (e.g. Blink's
+# BackspaceStateMachine).
+[[not-web-essential]]
+request = "rdar://194857647"
+symbols = ["CFStringGetRangeOfCharacterClusterAtIndex"]
+
+# Used to convert attributed strings (pasted or dropped rich text, inserted
+# attributed strings) to HTML. Other browsers can use public
+# -[NSAttributedString dataFromRange:documentAttributes:error:] with
+# NSHTMLTextDocumentType.
+[[equivalent-api]]
+request = "rdar://194857637"
+selectors = [
+    { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
+]
+
+# Used to set and read URL titles for the pasteboard and share sheet. Other
+# browsers can use public LPLinkMetadata, as WebKit does when
+# HAVE(LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517) is set.
+[[equivalent-api]]
+request = "rdar://194857350"
+selectors = [
+    { name = "_setTitle:", class = "?" },
+    { name = "_title", class = "?" },
+]
+requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]

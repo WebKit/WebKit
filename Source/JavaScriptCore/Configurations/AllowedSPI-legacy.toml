@@ -8,11 +8,7 @@ AQ0G30Z3lhRRWx7MhtQj8fC3Fgdc3bSMfACcCUyuqmqrPYv69JUIN03k5apQygF3Nx/cwBhOXA==
 '''
 
 [[legacy]]
-selectors = [
-    { name = "minimizedLanguagesFromLanguages:", class = "?" },
-]
 symbols = [
-    "CFStringGetRangeOfCharacterClusterAtIndex",
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",
     "SecTaskCreateWithAuditToken",
