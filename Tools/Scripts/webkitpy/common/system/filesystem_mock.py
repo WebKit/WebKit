@@ -304,6 +304,9 @@ class MockFileSystem(object):
         self.files[source] = None
         self.written_files[source] = None
 
+    def replace(self, source, destination):
+        self.move(source, destination)
+
     def _slow_but_correct_normpath(self, path):
         return re.sub(re.escape(os.path.sep), self.sep, os.path.normpath(path))
 

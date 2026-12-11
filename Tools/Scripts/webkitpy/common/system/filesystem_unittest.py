@@ -350,3 +350,14 @@ class RealFileSystemTest(unittest.TestCase, GenericFileSystemTests):
         def filter_this_dir(fs, dirpath):
             return dirpath != self._this_dir
         self.assertFalse(self._this_dir in fs.dirs_under(parentDir, filter_this_dir))
+
+    def test_replace(self):
+        fs = FileSystem()
+        with fs.mkdtemp() as tempdir:
+            src = fs.join(tempdir, 'src.txt')
+            dst = fs.join(tempdir, 'dst.txt')
+            fs.write_text_file(src, 'new')
+            fs.write_text_file(dst, 'old')
+            fs.replace(src, dst)
+            self.assertFalse(fs.exists(src))
+            self.assertEqual(fs.read_text_file(dst), 'new')

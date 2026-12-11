@@ -973,7 +973,7 @@ class TestRunWebKitTests(BuildStepMixinAdditions, unittest.TestCase):
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -992,7 +992,7 @@ class TestRunWebKitTests(BuildStepMixinAdditions, unittest.TestCase):
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0)
             .log('stdio', stdout='''Unexpected flakiness: timeouts (2)
                               imported/blink/storage/indexeddb/blob-valid-before-commit.html [ Timeout Pass ]
@@ -1012,7 +1012,7 @@ class TestRunWebKitTests(BuildStepMixinAdditions, unittest.TestCase):
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(2)
             .log('stdio', stdout='9 failures found.'),
         )
@@ -1031,7 +1031,7 @@ class TestRunWebKitTests(BuildStepMixinAdditions, unittest.TestCase):
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(255)
             .log('stdio', stdout='''=> Results: 2/5 tests passed (40.0%)
 
@@ -1067,7 +1067,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(255)
             .log('stdio', stdout='''=> Results: 2/2 tests passed (100.0%)
 
@@ -1093,7 +1093,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --debug --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(2)
             .log('stdio', stdout='Unexpected error.'),
         )
@@ -1111,7 +1111,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --debug --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(254)
             .log('stdio', stdout='Unexpected error.'),
         )
@@ -1133,7 +1133,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name GTK-Linux-64-bit-Release-Tests --build-number 103 --buildbot-worker gtk103 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --gtk --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --enable-core-dumps-nolimit 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1154,7 +1154,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name WPE-Linux-64-bit-Release-Tests --build-number 103 --buildbot-worker wpe103 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --wpe --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --enable-core-dumps-nolimit 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1176,7 +1176,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name WPE-Linux-64-bit-Release-Tests-GPU --build-number 103 --buildbot-worker wpe103 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --wpe --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --enable-core-dumps-nolimit --gl-rendering-backend=gpu 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1198,7 +1198,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name WPE-Linux-64-bit-Release-Tests-Skia-GPU --build-number 103 --buildbot-worker wpe103 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --wpe --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --enable-core-dumps-nolimit --gl-rendering-backend=gpu --skia-rendering-backend=gpu 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1216,7 +1216,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                 log_environ=False,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 300 --exit-after-n-failures 500 --debug --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --site-isolation-enabled-by-default 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0)
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1307,7 +1307,7 @@ class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=10800,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name Apple-iOS-14-Simulator-Debug-Build --build-number 101 --buildbot-worker bot100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --debug --dump-render-tree --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -1326,7 +1326,7 @@ class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=10800,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name Apple-iOS-14-Simulator-Debug-Build --build-number 101 --buildbot-worker bot100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --dump-render-tree --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ) .log('stdio', stdout='9 failures found.')
             .exit(2),
         )
@@ -1362,7 +1362,7 @@ class TestRunWorldLeaksTests(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=10800,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --debug --world-leaks --results-directory layout-test-results/world-leaks-layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='world-leaks-tests')
@@ -1379,7 +1379,7 @@ class TestRunWorldLeaksTests(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=10800,
                 command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
                          f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --world-leaks --results-directory layout-test-results/world-leaks-layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
-                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
             ) .log('stdio', stdout='9 failures found.')
             .exit(2),
         )
