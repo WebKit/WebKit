@@ -5353,12 +5353,12 @@ webkit.org/b/329970 [ Debug ] media/video-orientation.html [ Failure Pass ]
 
 webkit.org/b/333729 webaudio/audioworklet-bad-array-type.html [ Pass Crash ]
 webkit.org/b/334135 [ x86_64 ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Crash Pass ]
-webkit.org/b/334136 webrtc/h264-baseline.html [ Failure Pass Timeout ]
 webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
 
-# This test isn't spec compliant, it should re-negotiate H.264 levels, something similar is done
-# already in the h264-profile-levels WPT test which is passing
+# These tests are not spec compliant, they should re-negotiate H.264 levels, something similar is done
+# already in the h264-profile-levels WPT test which is passing.
 webkit.org/b/334136 webrtc/h264-high.html [ Skip ]
+webkit.org/b/334136 webrtc/h264-baseline.html [ Skip ]
 
 http/tests/inspector/animation/tracking-iframes.html [ Failure ]
 [ Debug ] http/tests/ipc/provisional-page-forged-provisional-url-message-check.html [ Failure ]
