@@ -95,6 +95,7 @@
 #import <WebKit/_WKTextManipulationToken.h>
 #import <WebKit/_WKUserInitiatedAction.h>
 #import <WebKit/_WKUserStyleSheet.h>
+#import <WebKit/_WKVisitedLinkStore.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
@@ -5720,6 +5721,46 @@ TEST(SiteIsolation, TopNavigationFromCrossSiteIframeKeepsOriginatorPrivacyProtec
 
     NSString *referrer = [webView objectByEvaluatingJavaScript:@"window.result"];
     EXPECT_TRUE([referrer hasPrefix:@"https://webkit.org/"]) << "document.referrer was '" << referrer.UTF8String << "'";
+}
+
+TEST(SiteIsolation, VisitedLinkTableIsNotSentBeforeRemotePageIsCreated)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    RetainPtr visitedLinkStore = adoptNS([[_WKVisitedLinkStore alloc] init]);
+    [visitedLinkStore addVisitedLinkWithURL:[NSURL URLWithString:@"https://example.com/visited"]];
+    [configuration _setVisitedLinkStore:visitedLinkStore.get()];
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    ASSERT_NE(iframeProcess, [webView _webProcessIdentifier]);
+
+    auto unhandledMessageNamesInWebProcess = [](WKProcessPool *processPool, pid_t pid, NSUInteger& count) {
+        __block bool done { false };
+        __block RetainPtr<NSArray<NSString *>> result;
+        __block NSUInteger blockCount { 0 };
+        [processPool _getUnhandledMessagesInWebProcessForTesting:pid completionHandler:^(NSNumber *messageCount, NSArray<NSString *> *names) {
+            blockCount = messageCount.unsignedIntegerValue;
+            result = names;
+            done = true;
+        }];
+        Util::run(&done);
+        count = blockCount;
+        return result;
+    };
+
+    for (pid_t pid : { [webView _webProcessIdentifier], iframeProcess }) {
+        NSUInteger count { 0 };
+        auto names = unhandledMessageNamesInWebProcess([configuration processPool], pid, count);
+        EXPECT_EQ(count, 0u) << "unhandled messages in process " << pid << ": " << [[names componentsJoinedByString:@", "] UTF8String];
+    }
 }
 
 } // namespace TestWebKitAPI
