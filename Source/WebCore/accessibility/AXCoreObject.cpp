@@ -47,6 +47,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextDecorationPainter.h"
 #include <wtf/Deque.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
@@ -1174,10 +1175,12 @@ AXCoreObject::AccessibilityChildrenVector AXCoreObject::selectedListItems()
     return selectedListItems;
 }
 
-void AXCoreObject::ariaTreeRows(AccessibilityChildrenVector& rows, AccessibilityChildrenVector& ancestors)
+void AXCoreObject::ariaTreeRows(OrderedHashSet<Ref<AXCoreObject>>& rows, HashSet<Ref<AXCoreObject>>& ancestors)
 {
-    auto ownedObjects = this->ownedObjects();
-    ancestors.append(*this);
+    if (!ancestors.add(*this).isNewEntry)
+        return;
+
+    OrderedHashSet<Ref<AXCoreObject>> ownedObjects(this->ownedObjects());
 
     // The ordering of rows is first DOM children *not* in aria-owns, followed by all specified
     // in aria-owns.
@@ -1191,10 +1194,8 @@ void AXCoreObject::ariaTreeRows(AccessibilityChildrenVector& rows, Accessibility
 
             // The result set may already contain the child through aria-owns. For example,
             // a treeitem sitting under the tree root, which is owned elsewhere in the tree.
-            if (rows.contains(child))
+            if (!rows.add(child).isNewEntry)
                 continue;
-
-            rows.append(child);
         }
 
         // Now see if this item also has rows hiding inside of it.
@@ -1214,25 +1215,23 @@ void AXCoreObject::ariaTreeRows(AccessibilityChildrenVector& rows, Accessibility
             // Hopefully a flow that does not occur often in practice, but if someone were to include
             // the owned child ealier in the top level of the tree, then reference via aria-owns later,
             // move it to the right place.
-            if (rows.contains(child))
-                rows.removeFirst(child);
-
-            rows.append(child);
+            rows.remove(child);
+            rows.add(child);
         }
 
         // Now see if this item also has rows hiding inside of it.
         child->ariaTreeRows(rows, ancestors);
     }
 
-    ancestors.removeLast();
+    ancestors.remove(*this);
 }
 
 AXCoreObject::AccessibilityChildrenVector AXCoreObject::ariaTreeRows()
 {
-    AccessibilityChildrenVector rows;
-    AccessibilityChildrenVector ancestors;
+    OrderedHashSet<Ref<AXCoreObject>> rows;
+    HashSet<Ref<AXCoreObject>> ancestors;
     ariaTreeRows(rows, ancestors);
-    return rows;
+    return copyToVector(rows);
 }
 
 bool AXCoreObject::isActiveDescendantOfFocusedContainer() const
