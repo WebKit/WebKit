@@ -84,6 +84,7 @@ struct WebPreferencesStore {
     WebPreferencesStore isolatedCopy() && { return { crossThreadCopy(WTF::move(m_values)), crossThreadCopy(WTF::move(m_overriddenDefaults)), crossThreadCopy(WTF::move(m_overriddenValues)) }; }
 
     static ValueMap& defaults();
+    static bool defaultBoolValueForKey(const String& key, bool fallback);
 };
 
 } // namespace WebKit

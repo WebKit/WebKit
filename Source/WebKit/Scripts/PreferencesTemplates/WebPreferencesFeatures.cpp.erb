@@ -34,6 +34,13 @@
 #include <wtf/ExperimentalFeatureNames.h>
 #include <wtf/NeverDestroyed.h>
 
+#if USE(GLIB)
+// The defaults file may change these at runtime.
+#define FEATURE_DEFAULT_VALUE(name, key) WebPreferencesStore::defaultBoolValueForKey(key, DEFAULT_VALUE_FOR_ ## name)
+#else
+#define FEATURE_DEFAULT_VALUE(name, key) DEFAULT_VALUE_FOR_ ## name
+#endif
+
 namespace WebKit {
 
 const Vector<RefPtr<API::Object>>& WebPreferences::features()
@@ -44,7 +51,7 @@ const Vector<RefPtr<API::Object>>& WebPreferences::features()
 <%- if @pref.condition -%>
 #if <%= @pref.condition %>
 <%- end -%>
-        API::Feature::create(<%= @pref.humanReadableName %>""_s, "<%= @pref.name %>"_s, <%= @pref.apiStatus %>, <%= @pref.apiCategory %>, <%= @pref.humanReadableDescription %>""_s, DEFAULT_VALUE_FOR_<%= @pref.name %>, <%= @pref.hidden %>),
+        API::Feature::create(<%= @pref.humanReadableName %>""_s, "<%= @pref.name %>"_s, <%= @pref.apiStatus %>, <%= @pref.apiCategory %>, <%= @pref.humanReadableDescription %>""_s, FEATURE_DEFAULT_VALUE(<%= @pref.name %>, WebPreferencesKey::<%= @pref.nameLower %>Key()), <%= @pref.hidden %>),
 <%- if @pref.condition -%>
 #endif
 <%- end -%>
@@ -136,7 +143,7 @@ void WebPreferences::resetAllInternalDebugFeatures()
 <%- if @pref.condition -%>
 #if <%= @pref.condition %>
 <%- end -%>
-    set<%= @pref.name %>(DEFAULT_VALUE_FOR_<%= @pref.name %>);
+    set<%= @pref.name %>(FEATURE_DEFAULT_VALUE(<%= @pref.name %>, WebPreferencesKey::<%= @pref.nameLower %>Key()));
 <%- if @pref.condition -%>
 #endif
 <%- end -%>

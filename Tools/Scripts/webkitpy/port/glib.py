@@ -112,6 +112,8 @@ class GLibPort(Port):
         if 'G_DEBUG' not in environment.keys():
             environment['G_DEBUG'] = 'fatal-criticals'
         environment['GSETTINGS_BACKEND'] = 'memory'
+        # Ignore the system WebKit defaults file.
+        environment['WEBKIT_DEFAULTS_FILE'] = ''
 
         environment['TEST_RUNNER_INJECTED_BUNDLE_FILENAME'] = self._build_path('lib', 'libTestRunnerInjectedBundle.so')
         environment['WEBKIT_EXEC_PATH'] = self._build_path('bin')

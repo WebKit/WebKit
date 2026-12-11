@@ -43,6 +43,7 @@
 #endif
 
 #if USE(GLIB)
+#include "DefaultsFile.h"
 #include <glib-unix.h>
 #endif
 
@@ -54,6 +55,9 @@ namespace WebKit {
 
 AuxiliaryProcessMainCommon::AuxiliaryProcessMainCommon()
 {
+#if USE(GLIB)
+    applyDefaultsFileEnvironment();
+#endif
 #if ENABLE(BREAKPAD)
     installBreakpadExceptionHandler();
 #endif
