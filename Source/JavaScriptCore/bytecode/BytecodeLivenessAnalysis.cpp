@@ -41,7 +41,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FullBytecodeLiveness);
 BytecodeLivenessAnalysis::BytecodeLivenessAnalysis(CodeBlock* codeBlock)
     : m_graph(codeBlock, codeBlock->instructions())
 {
-    runLivenessFixpoint(codeBlock, codeBlock->instructions(), m_graph);
+    m_liveness.compute(codeBlock, codeBlock->instructions(), m_graph);
 
     if (Options::dumpBytecodeLivenessResults()) [[unlikely]]
         dumpResults(codeBlock);
@@ -49,7 +49,7 @@ BytecodeLivenessAnalysis::BytecodeLivenessAnalysis(CodeBlock* codeBlock)
 
 std::unique_ptr<FullBytecodeLiveness> BytecodeLivenessAnalysis::computeFullLiveness(CodeBlock* codeBlock)
 {
-    FastBitVector out;
+    FastBitVector out(codeBlock->numCalleeLocals());
 
     size_t size = codeBlock->instructions().size();
     auto result = makeUnique<FullBytecodeLiveness>(size);
@@ -58,15 +58,14 @@ std::unique_ptr<FullBytecodeLiveness> BytecodeLivenessAnalysis::computeFullLiven
         if (block.isEntryBlock() || block.isExitBlock())
             continue;
 
-        out = block.out();
+        m_liveness.copyLiveAtTailOfBlock(block.index(), out);
+        auto handlerBlockIndex = handlerBlockIndexForBlock(codeBlock, m_graph, block);
 
-        auto use = [&] (unsigned bitIndex) {
-            // This is the use functor, so we set the bit.
+        auto use = [&](unsigned bitIndex) {
             out[bitIndex] = true;
         };
 
-        auto def = [&] (unsigned bitIndex) {
-            // This is the def functor, so we clear the bit.
+        auto def = [&](unsigned bitIndex) {
             out[bitIndex] = false;
         };
 
@@ -80,10 +79,11 @@ std::unique_ptr<FullBytecodeLiveness> BytecodeLivenessAnalysis::computeFullLiven
                 ASSERT(checkpoint < instruction->size());
                 bytecodeIndex = bytecodeIndex.withCheckpoint(checkpoint);
 
-                stepOverBytecodeIndexDef(codeBlock, instructions, m_graph, bytecodeIndex, def);
-                stepOverBytecodeIndexUseInExceptionHandler(codeBlock, instructions, m_graph, bytecodeIndex, use);
+                stepOverBytecodeIndexDef(codeBlock, instructions, bytecodeIndex, def);
+                if (handlerBlockIndex)
+                    m_liveness.mergeLiveAtHeadOfBlock(*handlerBlockIndex, out);
                 result->m_usesAfter[result->toIndex(bytecodeIndex)] = out; // AfterUse point.
-                stepOverBytecodeIndexUse(codeBlock, instructions, m_graph, bytecodeIndex, use);
+                stepOverBytecodeIndexUse(codeBlock, instructions, bytecodeIndex, use);
                 result->m_usesBefore[result->toIndex(bytecodeIndex)] = out; // BeforeUse point.
             }
         }
@@ -152,7 +152,8 @@ void BytecodeLivenessAnalysis::dumpResults(CodeBlock* codeBlock)
         }
 
         dataLogF("Live variables:");
-        FastBitVector liveAfter = block.out();
+        FastBitVector liveAfter(codeBlock->numCalleeLocals());
+        m_liveness.copyLiveAtTailOfBlock(block.index(), liveAfter);
         dumpBitVector(liveAfter);
         dataLogF("\n");
     }

@@ -62,17 +62,10 @@ void BytecodeBasicBlock<OpcodeTraits>::addLength(unsigned bytecodeLength)
 template<typename OpcodeTraits>
 void BytecodeBasicBlock<OpcodeTraits>::shrinkToFit()
 {
-    m_delta.shrinkToFit();
-    m_successors.shrinkToFit();
-}
-
-template<typename OpcodeTraits>
-static bool isJumpTarget(typename OpcodeTraits::OpcodeID opcodeID, const Vector<typename BytecodeBasicBlock<OpcodeTraits>::InstructionStreamType::Offset, 32>& jumpTargets, unsigned bytecodeOffset)
-{
-    if (opcodeID == op_catch)
-        return true;
-
-    return std::binary_search(jumpTargets.begin(), jumpTargets.end(), bytecodeOffset);
+    if (m_delta.capacity() > deltaInlineCapacity)
+        m_delta.shrinkToFit();
+    if (m_successors.capacity() > successorsInlineCapacity)
+        m_successors.shrinkToFit();
 }
 
 template<typename OpcodeTraits>
@@ -82,14 +75,36 @@ auto BytecodeBasicBlock<OpcodeTraits>::computeImpl(Block* codeBlock, const Instr
     BasicBlockVector basicBlocks;
     Vector<typename InstructionStreamType::Offset, 32> jumpTargets;
     computePreciseJumpTargets(codeBlock, instructions, jumpTargets);
+    ASSERT(std::ranges::is_sorted(jumpTargets));
 
     auto linkBlocks = [&] (BytecodeBasicBlock<OpcodeTraits>& from, BytecodeBasicBlock<OpcodeTraits>& to) {
         from.addSuccessor(to);
     };
 
+    auto startsBlockAfter = [](typename OpcodeTraits::OpcodeID opcodeID) {
+        return isBranch(opcodeID) || isTerminal(opcodeID) || isThrow(opcodeID);
+    };
+
+    auto isJumpTarget = [&](typename OpcodeTraits::OpcodeID opcodeID, size_t& cursor, unsigned bytecodeOffset) {
+        while (cursor < jumpTargets.size() && jumpTargets[cursor] < bytecodeOffset)
+            ++cursor;
+        if (opcodeID == op_catch)
+            return true;
+        return cursor < jumpTargets.size() && jumpTargets[cursor] == bytecodeOffset;
+    };
+
     {
-        // Create the entry and exit basic blocks.
-        basicBlocks.reserveCapacity(jumpTargets.size() + 2);
+        // Blocks hold inline buffers, so size the vector once to avoid moving them on growth.
+        unsigned numberOfBlocks = 3;
+        bool leaderFollows = false;
+        size_t jumpTargetCursor = 0;
+        for (const auto& instruction : instructions) {
+            auto opcodeID = instruction->opcodeID();
+            if (leaderFollows || isJumpTarget(opcodeID, jumpTargetCursor, instruction.offset()))
+                ++numberOfBlocks;
+            leaderFollows = startsBlockAfter(opcodeID);
+        }
+        basicBlocks.reserveInitialCapacity(numberOfBlocks);
         {
             // Entry block.
             basicBlocks.constructAndAppend(BytecodeBasicBlock<OpcodeTraits>::EntryBlock, basicBlocks.size());
@@ -104,31 +119,29 @@ auto BytecodeBasicBlock<OpcodeTraits>::computeImpl(Block* codeBlock, const Instr
             return &basicBlocks.last();
         };
         bool nextInstructionIsLeader = false;
+        jumpTargetCursor = 0;
         for (const auto& instruction : instructions) {
             auto bytecodeOffset = instruction.offset();
             auto opcodeID = instruction->opcodeID();
 
             bool createdBlock = false;
-            // If the current bytecode is a jump target, then it's the leader of its own basic block.
-            if (nextInstructionIsLeader || isJumpTarget<OpcodeTraits>(opcodeID, jumpTargets, bytecodeOffset)) {
+            if (nextInstructionIsLeader || isJumpTarget(opcodeID, jumpTargetCursor, bytecodeOffset)) {
                 current = appendBlock(instruction);
                 createdBlock = true;
                 nextInstructionIsLeader = false;
             }
 
-            // If the current bytecode is a branch or a return, then the next instruction is the leader of its own basic block.
-            if (isBranch(opcodeID) || isTerminal(opcodeID) || isThrow(opcodeID))
+            if (startsBlockAfter(opcodeID))
                 nextInstructionIsLeader = true;
 
             if (createdBlock)
                 continue;
 
-            // Otherwise, just add to the length of the current block.
             current->addLength(instruction->size());
         }
         // Exit block.
         basicBlocks.constructAndAppend(BytecodeBasicBlock<OpcodeTraits>::ExitBlock, basicBlocks.size());
-        basicBlocks.shrinkToFit();
+        ASSERT(basicBlocks.size() == numberOfBlocks);
         ASSERT(basicBlocks.last().isExitBlock());
     }
     // After this point, we never change basicBlocks.

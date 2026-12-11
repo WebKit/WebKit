@@ -29,6 +29,7 @@
 #include <bit>
 #include <span>
 #include <wtf/BitVector.h>
+#include <wtf/FastBitVector.h>
 #include <wtf/GraphOrdering.h>
 #include <wtf/SparseBitVector.h>
 #include <wtf/StdLibExtras.h>
@@ -59,7 +60,7 @@ private:
 
     static size_t wordsForBits(unsigned numBits)
     {
-        return (numBits + wordBits - 1) / wordBits;
+        return (static_cast<size_t>(numBits) + wordBits - 1) / wordBits;
     }
 
 public:
@@ -136,6 +137,12 @@ public:
                 m_sparse.clear();
         }
 
+        void release()
+        {
+            m_dense.clear();
+            m_sparse = { };
+        }
+
         void copyFromDense(std::span<const uint64_t> source)
         {
             ASSERT(m_storage == Storage::Dense);
@@ -177,6 +184,47 @@ public:
             workset.copyFromDense(denseTailSlice(block->index()));
         else
             workset.copyFromSparse(sparseTail(block->index()));
+    }
+
+    void copyLiveAtHeadInto(FastBitVector& destination, typename CFG::Node block) const
+    {
+        ASSERT(m_computed);
+        ASSERT(destination.numBits() == Adapter::numIndices());
+        if (m_storage == Storage::Dense) {
+            copyDenseInto(destination, denseHeadSlice(block->index()));
+            return;
+        }
+        destination.clearAll();
+        sparseHead(block->index()).forEachSetBit([&](unsigned bit) {
+            destination[bit] = true;
+        });
+    }
+
+    void copyLiveAtTailInto(FastBitVector& destination, typename CFG::Node block) const
+    {
+        ASSERT(m_computed);
+        ASSERT(destination.numBits() == Adapter::numIndices());
+        if (m_storage == Storage::Dense) {
+            copyDenseInto(destination, denseTailSlice(block->index()));
+            return;
+        }
+        destination.clearAll();
+        sparseTail(block->index()).forEachSetBit([&](unsigned bit) {
+            destination[bit] = true;
+        });
+    }
+
+    void mergeLiveAtHeadInto(FastBitVector& destination, typename CFG::Node block) const
+    {
+        ASSERT(m_computed);
+        ASSERT(destination.numBits() == Adapter::numIndices());
+        if (m_storage == Storage::Dense) {
+            mergeDenseInto(destination, denseHeadSlice(block->index()));
+            return;
+        }
+        sparseHead(block->index()).forEachSetBit([&](unsigned bit) {
+            destination[bit] = true;
+        });
     }
 
 private:
@@ -451,7 +499,7 @@ protected:
 
     void compute()
     {
-        uint64_t denseMatrixBits = static_cast<uint64_t>(m_cfg.numNodes()) * Adapter::numIndices();
+        uint64_t denseMatrixBits = static_cast<uint64_t>(m_cfg.numNodes()) * static_cast<uint64_t>(wordsForBits(Adapter::numIndices())) * wordBits;
         constexpr uint64_t denseMatrixBitBudget = 64 * 1024 * 1024; // 8 MB per live-set matrix.
         bool useSparse = denseMatrixBits > denseMatrixBitBudget;
 #if ASSERT_ENABLED
@@ -464,6 +512,61 @@ protected:
             computeSparse();
         else
             computeDense();
+    }
+
+    void releaseWorkset()
+    {
+        m_workset.release();
+    }
+
+    // Compacts live-at-head for [0, numKept) and live-at-tail from tailNodeIndices[b] in place.
+    // Distinct tailNodeIndices[b] >= b ensures every destination slot precedes remaining sources.
+    void compact(std::span<const unsigned> tailNodeIndices)
+    {
+        ASSERT(m_computed);
+        size_t numKept = tailNodeIndices.size();
+        if (m_storage == Storage::Dense) {
+            if (!m_wordsPerSet)
+                return;
+            size_t oldHalfWords = denseHalfWords();
+            size_t oldNumNodes = oldHalfWords / m_wordsPerSet;
+            ASSERT(numKept <= oldNumNodes);
+            if (numKept == oldNumNodes) {
+#if ASSERT_ENABLED
+                for (size_t b = 0; b < numKept; ++b)
+                    ASSERT(tailNodeIndices[b] == b);
+#endif
+                return;
+            }
+            size_t newHalfWords = numKept * m_wordsPerSet;
+            std::span<uint64_t> store = m_denseStore.mutableSpan();
+            for (size_t b = 0; b < numKept; ++b) {
+                unsigned tailNode = tailNodeIndices[b];
+                ASSERT(tailNode >= b && tailNode < oldNumNodes);
+                auto source = store.subspan(oldHalfWords + static_cast<size_t>(tailNode) * m_wordsPerSet, m_wordsPerSet);
+                auto destination = store.subspan(newHalfWords + b * m_wordsPerSet, m_wordsPerSet);
+                memcpySpan(destination, source);
+            }
+            m_denseStore.shrink(2 * newHalfWords);
+            m_denseStore.shrinkToFit();
+            return;
+        }
+        size_t oldNumNodes = sparseHalfSize();
+        ASSERT(numKept <= oldNumNodes);
+        if (numKept == oldNumNodes) {
+#if ASSERT_ENABLED
+            for (size_t b = 0; b < numKept; ++b)
+                ASSERT(tailNodeIndices[b] == b);
+#endif
+            return;
+        }
+        for (size_t b = 0; b < numKept; ++b) {
+            unsigned tailNode = tailNodeIndices[b];
+            ASSERT(tailNode >= b && tailNode < oldNumNodes);
+            m_sparseStore[numKept + b] = WTF::move(m_sparseStore[oldNumNodes + tailNode]);
+        }
+        m_sparseStore.shrink(2 * numKept);
+        m_sparseStore.shrinkToFit();
     }
 
     void computeDense()
@@ -720,6 +823,37 @@ private:
                 if (!b.contains(index))
                     func(this->indexToValue(static_cast<unsigned>(index)));
             });
+    }
+
+    static void copyDenseInto(FastBitVector& destination, std::span<const uint64_t> source)
+    {
+        auto dest = destination.unsafeWords().words();
+        if (dest.empty())
+            return;
+        ASSERT(dest.size() <= source.size() * 2);
+#if CPU(LITTLE_ENDIAN)
+        memcpySpan(asWritableBytes(dest), asBytes(source).first(dest.size_bytes()));
+#else
+        for (size_t i = 0; i < dest.size(); ++i) {
+            uint64_t word = source[i / 2];
+            dest[i] = static_cast<uint32_t>((i & 1) ? (word >> 32) : word);
+        }
+#endif
+    }
+
+    static void mergeDenseInto(FastBitVector& destination, std::span<const uint64_t> source)
+    {
+        auto dest = destination.unsafeWords().words();
+        size_t numDestWords = dest.size();
+        ASSERT(numDestWords <= source.size() * 2);
+        size_t pairs = numDestWords / 2;
+        for (size_t i = 0; i < pairs; ++i) {
+            uint64_t word = source[i];
+            dest[i * 2] |= static_cast<uint32_t>(word);
+            dest[i * 2 + 1] |= static_cast<uint32_t>(word >> 32);
+        }
+        if (numDestWords & 1)
+            dest[numDestWords - 1] |= static_cast<uint32_t>(source[pairs]);
     }
 
     size_t denseHalfWords() const { return m_denseStore.size() / 2; }
