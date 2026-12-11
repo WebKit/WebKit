@@ -162,6 +162,12 @@ WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImp
 WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS = -Werror ClangDeclarationImport -Werror DeprecatedDeclaration -Werror UnusedImportAccess -Werror VariableNeverMutated;
 WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS[sdk=*26.*] = ;
 
+// Treat these warnings as errors only with SDKs that ship Swift 6.5 or later. Earlier Swift versions don't
+// recognize these diagnostic groups and would emit UnknownWarningGroup warnings.
+WK_SWIFT_6_5_FATAL_DIAGNOSTIC_FLAGS = -Werror PublicImportOfProjectInternalModule -Werror UnstableGlobalActorShared;
+WK_SWIFT_6_5_FATAL_DIAGNOSTIC_FLAGS[sdk=*26.*] = ;
+WK_SWIFT_6_5_FATAL_DIAGNOSTIC_FLAGS[sdk=*27.*] = ;
+
 // Enable the experimental SuppressedAssociatedTypes feature only with SDKs that ship Swift 6.3. Later Swift
 // versions deprecate it in favor of SE-503, which SuppressedAssociatedTypesWithDefaults enables.
 WK_SWIFT_SUPPRESSED_ASSOCIATED_TYPES_FLAGS = ;
@@ -175,6 +181,6 @@ WK_SWIFT_CLANG_DEPLOYMENT_TARGET_macosx = -clang-target $(CURRENT_ARCH)-apple-ma
 
 // rdar://170129992: remove -track-system-dependencies when resolved
 // FIXME(rdar://189511928, rdar://189512247): remove -disable-round-trip-debug-types when both are resolved
-OTHER_SWIFT_FLAGS = $(inherited) $(WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS) -Xcc -fvisibility=hidden $(WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS) $(WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS) -enable-upcoming-feature ExistentialAny $(WK_SWIFT_MEMORY_SAFETY_FLAGS) $(WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS) $(WK_SWIFT_CLANG_DEPLOYMENT_TARGET) $(WK_SANITIZER_OTHER_SWIFT_FLAGS) -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature NonisolatedNonsendingByDefault -track-system-dependencies -enable-experimental-feature ImportCxxMembersLazily $(WK_SWIFT_SUPPRESSED_ASSOCIATED_TYPES_FLAGS) -enable-experimental-feature SuppressedAssociatedTypesWithDefaults -enable-experimental-feature ForeignReferenceTypeInheritance -Xfrontend -disable-round-trip-debug-types -enable-experimental-feature SafeInteropWrappers;
+OTHER_SWIFT_FLAGS = $(inherited) $(WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS) -Xcc -fvisibility=hidden $(WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS) $(WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS) $(WK_SWIFT_6_5_FATAL_DIAGNOSTIC_FLAGS) -enable-upcoming-feature ExistentialAny $(WK_SWIFT_MEMORY_SAFETY_FLAGS) $(WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS) $(WK_SWIFT_CLANG_DEPLOYMENT_TARGET) $(WK_SANITIZER_OTHER_SWIFT_FLAGS) -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature NonisolatedNonsendingByDefault -track-system-dependencies -enable-experimental-feature ImportCxxMembersLazily $(WK_SWIFT_SUPPRESSED_ASSOCIATED_TYPES_FLAGS) -enable-experimental-feature SuppressedAssociatedTypesWithDefaults -enable-experimental-feature ForeignReferenceTypeInheritance -Xfrontend -disable-round-trip-debug-types -enable-experimental-feature SafeInteropWrappers;
 
 OTHER_LIBTOOLFLAGS = -no_warning_for_no_symbols;

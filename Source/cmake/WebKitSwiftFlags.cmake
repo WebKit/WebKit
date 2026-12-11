@@ -228,6 +228,15 @@ function(webkit_add_swift_compiler_version_options)
             "-Werror VariableNeverMutated"
         )
     endif ()
+
+    # Treat these warnings as errors only from Swift 6.5, as CommonBase.xcconfig does for SDKs that ship it.
+    # Earlier Swift versions don't recognize these diagnostic groups and would emit UnknownWarningGroup warnings.
+    if (CMAKE_Swift_COMPILER_VERSION VERSION_GREATER_EQUAL 6.5)
+        webkit_add_swift_options(
+            "-Werror PublicImportOfProjectInternalModule"
+            "-Werror UnstableGlobalActorShared"
+        )
+    endif ()
 endfunction()
 
 webkit_add_swift_options(
