@@ -1571,6 +1571,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     tools/IntegrityInlines.h
     tools/LLVMProfiling.h
     tools/SourceProfiler.h
+    tools/SourceProfilerTypes.h
 
     wasm/WasmAddressType.h
     wasm/WasmBaselineData.h

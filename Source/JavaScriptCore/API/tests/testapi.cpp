@@ -56,6 +56,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 extern "C" void initializeWTFForTesting();
 extern "C" void configureJSCForTesting();
 extern "C" int testLaunchJSCFromNonMainThread(const char* filter);
+extern "C" int testSourceProfilerInstallationPrecedence(const char* filter);
 extern "C" int testCAPIViaCpp(const char* filter);
 extern "C" void JSSynchronousGarbageCollectForDebugging(JSContextRef);
 
@@ -146,6 +147,7 @@ public:
     void heapMembershipChanges();
     void testBigInt();
     void sourceProfiler();
+    void sourceProfilerInstallationPrecedence();
 
     NODELETE int failed() const { return m_failed; }
 
@@ -1292,26 +1294,66 @@ static String sourceFromPayload(const JSC::SourceProfiler::Payload& payload)
     return unsafeMakeSpan(static_cast<const char16_t*>(payload.sourceStr), payload.sourceLength);
 }
 
+static void legacyProfilerHookForTesting(JSC::SourceProfiler::Type, const JSC::SourceProfiler::Payload*)
+{
+}
+
 void TestAPI::sourceProfiler()
 {
     using JSC::SourceProfiler::Type;
+    using JSC::SourceProfiler::Version;
+
+    check(!JSC::SourceProfiler::g_profilerHook, "SourceProfiler test should start without g_profilerHook");
+    check(!g_jscConfig.sourceProfiler.handler, "SourceProfiler test should start without a handler");
 
     struct ProfiledSource {
         Type type;
         String source;
         unsigned order;
+        // v1.1
+        JSC::JSGlobalObject* globalObject;
+        String sourceCodeText;
+        bool hasSourceCode;
     };
     static NeverDestroyed<Vector<ProfiledSource>> profiledSources;
     static unsigned profileCounter;
+
+    static constexpr JSC::SourceProfiler::ProfilerHandler recordProfile = [](Type type, const JSC::SourceProfiler::Payload* payload) {
+        profiledSources->append({
+            type,
+            sourceFromPayload(*payload),
+            ++profileCounter,
+            payload->globalObject,
+            payload->sourceCode ? payload->sourceCode->view().toString() : String(),
+            !!payload->sourceCode,
+        });
+    };
+
+    const auto& supported = JSC::SourceProfiler::supportedVersions();
+    std::optional<Version> olderVersion;
+    for (Version version : supported.versions) {
+    bool isLegacyVersion = version == Version { 1, 0 };
     profiledSources->clear();
     profileCounter = 0;
     {
         auto resetHook = makeScopeExit([] {
+            JSC::SourceProfiler::clearHandler();
             JSC::SourceProfiler::g_profilerHook = nullptr;
         });
-        JSC::SourceProfiler::g_profilerHook = [](Type type, const JSC::SourceProfiler::Payload* payload) {
-            profiledSources->append({ type, sourceFromPayload(*payload), ++profileCounter });
-        };
+
+        JSC::SourceProfiler::g_profilerHook = isLegacyVersion ? recordProfile : nullptr;
+        bool installed = JSC::SourceProfiler::setHandler(recordProfile, version);
+        if (isLegacyVersion)
+            check(!installed, "setHandler should defer to g_profilerHook");
+        else
+            check(installed, "setHandler should accept version ", version.major, ".", version.minor);
+
+        check(g_jscConfig.sourceProfiler.handler == recordProfile && g_jscConfig.sourceProfiler.version == version, "the handler should be installed with version ", version.major, ".", version.minor);
+
+        check(!JSC::SourceProfiler::setHandler([](Type, const JSC::SourceProfiler::Payload*) { }, version), "the same version should not replace the installed handler (version ", version.major, ".", version.minor, ")");
+        if (olderVersion)
+            check(!JSC::SourceProfiler::setHandler([](Type, const JSC::SourceProfiler::Payload*) { }, *olderVersion), "an older version should not replace the installed handler (", olderVersion->major, ".", olderVersion->minor, " vs ", version.major, ".", version.minor, ")");
+        check(g_jscConfig.sourceProfiler.handler == recordProfile && g_jscConfig.sourceProfiler.version == version, "the installed handler should remain version ", version.major, ".", version.minor);
 
         check(!!evaluateScript("var programTestBlurb = 'PROGRAM_TEST_BLURB';"), "program should evaluate");
         check(!!evaluateScript("(function () { return 'FUNCTION_TEST_BLURB'; })();"), "function should evaluate");
@@ -1337,9 +1379,15 @@ void TestAPI::sourceProfiler()
                 ++matchCount;
             }
         }
-        if (!check(matchCount == 1, "SourceProfiler should see ", description, " source once"))
+        if (!check(matchCount == 1, "SourceProfiler should see ", description, " source once (version ", version.major, ".", version.minor, ")"))
             return;
-        check(match->order == expectedOrder, "SourceProfiler should see ", description, " source in order ", expectedOrder, ", got ", match->order);
+        check(match->order == expectedOrder, "SourceProfiler should see ", description, " source in order ", expectedOrder, ", got ", match->order, " (version ", version.major, ".", version.minor, ")");
+
+        // Since version 1.1.
+        JSC::JSGlobalObject* expectedGlobalObject = context;
+        check(match->globalObject == expectedGlobalObject, "SourceProfiler should report the global object for ", description, " source (version ", version.major, ".", version.minor, ")");
+        if (check(match->hasSourceCode, "SourceProfiler should report the SourceCode for ", description, " source (version ", version.major, ".", version.minor, ")"))
+            check(match->sourceCodeText == match->source, "the SourceCode for ", description, " source should match the reported source (version ", version.major, ".", version.minor, ")");
     };
 
     // The hook fires for all source JSC compiles, not just the sources under test. In order, the profiles are:
@@ -1359,6 +1407,83 @@ void TestAPI::sourceProfiler()
     checkProfile(Type::Module, "MODULE_TEST_BLURB"_s, 9, "module");
 
     profiledSources->clear();
+    olderVersion = version;
+    }
+}
+
+void TestAPI::sourceProfilerInstallationPrecedence()
+{
+    using JSC::SourceProfiler::Type;
+    using JSC::SourceProfiler::Version;
+
+    // configureJSCForTesting() sets g_profilerHook directly, without calling
+    // setHandler(), allowing us to test here that this is installed correctly.
+    check(g_jscConfig.initializeHasBeenCalled, "JSC should be initialized (and the first VM created) before checking g_profilerHook");
+    check(g_jscConfig.sourceProfiler.handler == legacyProfilerHookForTesting, "the first VM should install g_profilerHook as a handler");
+    check(g_jscConfig.sourceProfiler.version == (Version { 1, 0 }), "the installed g_profilerHook should be v1.0");
+    JSC::SourceProfiler::g_profilerHook = nullptr;
+    check(JSC::SourceProfiler::clearHandler(), "clearHandler should remove the installed handler");
+
+    const auto& supported = JSC::SourceProfiler::supportedVersions();
+    if (check(!supported.versions.empty(), "there should be supported versions")) {
+        check(supported.versions.front() == (Version { 1, 0 }), "min supported version should be 1.0");
+        check(supported.versions.back() == JSC::SourceProfiler::currentVersion, "max supported version should be the current version");
+        for (size_t i = 1; i < supported.versions.size(); ++i)
+            check(supported.versions[i - 1] < supported.versions[i], "the supported versions should be sorted from min to max");
+    }
+
+    static JSC::JSGlobalObject* testGlobalObject;
+    static unsigned defaultVersionReports;
+    static unsigned maxSupportedVersionReports;
+    testGlobalObject = context;
+    defaultVersionReports = 0;
+    maxSupportedVersionReports = 0;
+
+    static auto matchesProgram = [](Type type, const JSC::SourceProfiler::Payload* payload) {
+        return type == Type::Program && payload->globalObject == testGlobalObject && payload->sourceCode->view().contains("CONFIG_HOOK_TEST_BLURB"_s);
+    };
+
+    auto reset = makeScopeExit([] {
+        JSC::SourceProfiler::clearHandler();
+    });
+
+    check(!JSC::SourceProfiler::isActive(), "SourceProfiler should start without a handler");
+
+    check(JSC::SourceProfiler::setHandler([](Type type, const JSC::SourceProfiler::Payload* payload) {
+        if (matchesProgram(type, payload))
+            ++defaultVersionReports;
+    }), "setHandler should accept the default (current) version");
+    check(JSC::SourceProfiler::isActive(), "setHandler should activate SourceProfiler");
+    check(g_jscConfig.sourceProfiler.version == JSC::SourceProfiler::currentVersion, "setHandler should default to the current version");
+
+    check(!!evaluateScript("var configHookTestBlurb = 'CONFIG_HOOK_TEST_BLURB';"), "program should evaluate");
+    check(defaultVersionReports == 1, "the first handler should report the program, got ", defaultVersionReports);
+
+    check(JSC::SourceProfiler::clearHandler(), "clearHandler should return true when a handler was installed");
+    check(JSC::SourceProfiler::setHandler([](Type type, const JSC::SourceProfiler::Payload* payload) {
+        if (matchesProgram(type, payload))
+            ++defaultVersionReports;
+    }, Version { 1, 0 }), "version 1.0 should be supported");
+
+    Version newer = JSC::SourceProfiler::currentVersion;
+    check(JSC::SourceProfiler::setHandler([](Type type, const JSC::SourceProfiler::Payload* payload) {
+        if (matchesProgram(type, payload))
+            ++maxSupportedVersionReports;
+    }, newer), "the current version should be supported");
+    check(g_jscConfig.sourceProfiler.version == newer, "a handler with a supported newer version should take precedence and replace installed handlers with older versions");
+
+    // Test attempt to request unsupported versions.
+    check(!JSC::SourceProfiler::setHandler([](Type, const JSC::SourceProfiler::Payload*) { }, Version { JSC::SourceProfiler::majorVersion, JSC::SourceProfiler::minorVersion + 1 }), "an unsupported larger minor version should be rejected");
+    check(!JSC::SourceProfiler::setHandler([](Type, const JSC::SourceProfiler::Payload*) { }, Version { JSC::SourceProfiler::majorVersion + 1, 0 }), "an unsupported larger major version should be rejected");
+    check(g_jscConfig.sourceProfiler.version == newer, "rejected versions should not change the installed handler");
+    check(!!evaluateScript("var configHookTestBlurb2 = 'CONFIG_HOOK_TEST_BLURB';"), "program should evaluate");
+    check(defaultVersionReports == 1 && maxSupportedVersionReports == 1, "only the expected (newest version) handler should report, got ", defaultVersionReports, " and ", maxSupportedVersionReports);
+
+    check(JSC::SourceProfiler::clearHandler(), "clearHandler should return true when a handler was installed");
+    check(!JSC::SourceProfiler::isActive(), "clearHandler should deactivate SourceProfiler");
+    check(!JSC::SourceProfiler::clearHandler(), "clearHandler should return false when there is no handler");
+    check(!!evaluateScript("var configHookTestBlurb3 = 'CONFIG_HOOK_TEST_BLURB';"), "program should evaluate");
+    check(defaultVersionReports == 1 && maxSupportedVersionReports == 1, "no handler should report after clearHandler");
 }
 
 void initializeWTFForTesting(void)
@@ -1370,6 +1495,11 @@ void configureJSCForTesting()
 {
     JSC::Config::configureForTesting();
     JSC::Options::machExceptionHandlerSandboxPolicy = JSC::Options::SandboxPolicy::Allow;
+
+    // Set before testLaunchJSCFromNonMainThread() creates the first VM, so that
+    // VM installs it. testSourceProfilerInstallationPrecedence(), which runs
+    // immediately after, checks and clears it.
+    JSC::SourceProfiler::g_profilerHook = legacyProfilerHookForTesting;
 }
 
 #define RUN(test) do {                                 \
@@ -1471,6 +1601,25 @@ int testLaunchJSCFromNonMainThread(const char* filter)
 
     other.join();
     return 0;
+}
+
+int testSourceProfilerInstallationPrecedence(const char* filter)
+{
+    int failed = 0;
+    if (!filter || WTF::findIgnoringASCIICaseWithoutLength("sourceProfilerInstallationPrecedence()", filter) != WTF::notFound) {
+        TestAPI tester;
+        tester.sourceProfilerInstallationPrecedence();
+        dataLog("sourceProfilerInstallationPrecedence(): OK!\n");
+        failed = tester.failed();
+    }
+
+    // Must be cleared here to avoid any additional overhead to other tests.
+    JSC::SourceProfiler::g_profilerHook = nullptr;
+
+    if (g_jscConfig.initializeHasBeenCalled)
+        JSC::SourceProfiler::clearHandler();
+
+    return failed;
 }
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

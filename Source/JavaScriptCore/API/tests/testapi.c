@@ -86,6 +86,7 @@ void testObjectiveCAPI(const char*);
 void initializeWTFForTesting(void);
 void configureJSCForTesting(void);
 int testLaunchJSCFromNonMainThread(const char* filter);
+int testSourceProfilerInstallationPrecedence(const char* filter);
 int testCAPIViaCpp(const char* filter);
 
 bool assertTrue(bool value, const char* message);
@@ -1701,6 +1702,8 @@ int main(int argc, char* argv[])
     const char* filter = argc > 1 ? argv[1] : NULL;
     // This test needs to run before anything else.
     failed += testLaunchJSCFromNonMainThread(filter);
+    // Run immediately after the above to avoid any SourceProfiler hook overhead.
+    failed += testSourceProfilerInstallationPrecedence(filter);
 
 #if JSC_OBJC_API_ENABLED
     testObjectiveCAPI(filter);

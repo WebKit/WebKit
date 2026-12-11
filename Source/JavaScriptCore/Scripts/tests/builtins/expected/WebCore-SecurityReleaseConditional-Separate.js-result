@@ -279,7 +279,7 @@ void SecurityReleaseConditionalBuiltinsWrapper::exportNames(const JSC::BuiltinNa
 JSC::FunctionExecutable* codeName##Generator(JSC::VM& vm) \
 {\
     JSVMClientData* clientData = downcast<JSVMClientData>(vm.clientData); \
-    return clientData->builtinFunctions().securityReleaseConditionalBuiltins().codeName##Executable()->link(vm, nullptr, clientData->builtinFunctions().securityReleaseConditionalBuiltins().codeName##Source(), std::nullopt, s_##codeName##Intrinsic); \
+    return clientData->builtinFunctions().securityReleaseConditionalBuiltins().codeName##Executable()->link(vm, nullptr, clientData->builtinFunctions().securityReleaseConditionalBuiltins().codeName##Source(), nullptr, std::nullopt, s_##codeName##Intrinsic); \
 }
 WEBCORE_FOREACH_SECURITYRELEASECONDITIONAL_BUILTIN_CODE(DEFINE_BUILTIN_GENERATOR)
 #undef DEFINE_BUILTIN_GENERATOR
