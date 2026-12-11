@@ -389,14 +389,9 @@ static NSNumber *_currentBadge;
         [controller updateTitleForBadgeChange];
 }
 
-- (void)_processPendingPushMessages
+- (void)_processPendingWebPushWork
 {
-    [[self persistentDataStore] _getPendingPushMessages:^(NSArray<NSDictionary *> *pendingPushMessages) {
-        for (NSDictionary *message in pendingPushMessages) {
-            [[self persistentDataStore] _processPushMessage:message completionHandler:^(bool success) {
-            }];
-        }
-    }];
+    [[self persistentDataStore] _processPendingWebPushWorkWithCompletionHandler:^{ }];
 }
 
 - (void)_handleURLEvent:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent
@@ -404,7 +399,7 @@ static NSNumber *_currentBadge;
     NSAppleEventDescriptor *directAEDesc = [event paramDescriptorForKeyword:keyDirectObject];
     NSURL *url = [NSURL URLWithString:[directAEDesc stringValue]];
     if ([[url scheme] isEqualToString:@"x-webkit-app-launch"])
-        [self _processPendingPushMessages];
+        [self _processPendingWebPushWork];
 }
 
 - (void)awakeFromNib
