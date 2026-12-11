@@ -245,9 +245,9 @@ void RemoteFrame::reportMixedContentViolation(bool blocked, const URL& target) c
     m_client->reportMixedContentViolation(blocked, target);
 }
 
-void RemoteFrame::addResourceTimingFromChild(ResourceTiming&& resourceTiming)
+void RemoteFrame::addResourceTimingFromChild(FrameIdentifier childFrameID, ResourceTiming&& resourceTiming)
 {
-    m_client->addResourceTimingFromChild(WTF::move(resourceTiming));
+    m_client->addResourceTimingFromChild(childFrameID, WTF::move(resourceTiming));
 }
 
 SecurityOrigin* RemoteFrame::frameDocumentSecurityOrigin() const

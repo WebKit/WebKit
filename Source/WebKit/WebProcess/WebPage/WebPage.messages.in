@@ -918,7 +918,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 
     DispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier frameID)
     RenderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier frameID)
-    AddResourceTimingFromSubframe(WebCore::FrameIdentifier parentFrameID, WebCore::ResourceTiming resourceTiming)
+    AddResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming resourceTiming)
 
     FrameWasFocusedInAnotherProcess(std::optional<WebCore::FrameIdentifier> frameID)
     FocusedFrameProcessDidTerminate(WebCore::FrameIdentifier frameID)

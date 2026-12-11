@@ -11434,15 +11434,22 @@ void WebPage::renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier 
         objectElement->renderFallbackContent();
 }
 
-void WebPage::addResourceTimingFromSubframe(WebCore::FrameIdentifier parentFrameID, WebCore::ResourceTiming&& resourceTiming)
+void WebPage::addResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&& resourceTiming)
 {
-    RefPtr frame = WebProcess::singleton().webFrame(parentFrameID);
-    if (!frame)
+    RefPtr childFrame = WebProcess::singleton().webFrame(childFrameID);
+    if (!childFrame)
         return;
 
-    RefPtr localFrame = frame->coreLocalFrame();
+    RefPtr coreChildFrame = childFrame->coreFrame();
+    if (!coreChildFrame)
+        return;
+
+    RefPtr localFrame = dynamicDowncast<WebCore::LocalFrame>(coreChildFrame->tree().parent());
     if (!localFrame || !localFrame->document())
         return;
+
+    if (RefPtr ownerElement = coreChildFrame->ownerElement())
+        resourceTiming.overrideInitiatorType(ownerElement->localName());
 
     WebCore::ResourceTimingInformation::addResourceTimingToDocument(*protect(localFrame->document()), WTF::move(resourceTiming));
 }

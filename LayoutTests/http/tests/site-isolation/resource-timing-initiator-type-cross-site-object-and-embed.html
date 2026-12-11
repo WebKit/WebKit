@@ -1,0 +1,46 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that the resource timing entry for a cross-site document loaded by an object or embed element reports the element name as its initiator type.");
+jsTestIsAsync = true;
+
+const crossSiteURL = "http://localhost:8000/site-isolation/resources/frame-with-text.html";
+const iframeURL = crossSiteURL + "?iframe";
+const objectURL = crossSiteURL + "?object";
+const embedURL = crossSiteURL + "?embed";
+
+function initiatorTypeFor(url)
+{
+    const entries = performance.getEntriesByName(url);
+    return entries.length ? entries[0].initiatorType : null;
+}
+
+async function waitForEntry(url)
+{
+    for (let i = 0; i < 100; ++i) {
+        if (performance.getEntriesByName(url).length)
+            return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+}
+
+onload = async () => {
+    await waitForEntry(iframeURL);
+    await waitForEntry(objectURL);
+    await waitForEntry(embedURL);
+
+    shouldBeEqualToString("initiatorTypeFor(iframeURL)", "iframe");
+    shouldBeEqualToString("initiatorTypeFor(objectURL)", "object");
+    shouldBeEqualToString("initiatorTypeFor(embedURL)", "embed");
+    finishJSTest();
+};
+</script>
+<iframe src="http://localhost:8000/site-isolation/resources/frame-with-text.html?iframe"></iframe>
+<object type="text/html" data="http://localhost:8000/site-isolation/resources/frame-with-text.html?object"></object>
+<embed type="text/html" src="http://localhost:8000/site-isolation/resources/frame-with-text.html?embed">
+</body>
+</html>

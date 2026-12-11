@@ -111,7 +111,7 @@ public:
 
     void updateScrollingMode() final;
     void reportMixedContentViolation(bool blocked, const URL& target) const final;
-    void addResourceTimingFromChild(ResourceTiming&&);
+    void addResourceTimingFromChild(FrameIdentifier childFrameID, ResourceTiming&&);
 
     String debugDescription() const final;
 

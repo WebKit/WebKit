@@ -1040,7 +1040,7 @@ void SubresourceLoader::reportResourceTiming(const NetworkLoadMetrics& networkLo
         && document->frame()->loader().shouldReportResourceTimingToParentFrame()) {
         if (RefPtr remoteParent = dynamicDowncast<RemoteFrame>(document->frame()->tree().parent())) {
             resourceTiming.overrideInitiatorType(document->frame()->ownerElement() ? document->frame()->ownerElement()->localName() : "iframe"_s);
-            remoteParent->addResourceTimingFromChild(WTF::move(resourceTiming));
+            remoteParent->addResourceTimingFromChild(document->frame()->frameID(), WTF::move(resourceTiming));
             return;
         }
     }

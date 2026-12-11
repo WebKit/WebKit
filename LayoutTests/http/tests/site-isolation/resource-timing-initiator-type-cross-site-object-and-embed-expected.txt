@@ -1,0 +1,12 @@
+Tests that the resource timing entry for a cross-site document loaded by an object or embed element reports the element name as its initiator type.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS initiatorTypeFor(iframeURL) is "iframe"
+PASS initiatorTypeFor(objectURL) is "object"
+PASS initiatorTypeFor(embedURL) is "embed"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

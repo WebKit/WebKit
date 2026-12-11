@@ -23265,9 +23265,22 @@ void WebPageProxy::renderFallbackContentInFrameOwnerElement(IPC::Connection& con
     sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::RenderFallbackContentInFrameOwnerElement(frameID));
 }
 
-void WebPageProxy::addResourceTimingFromSubframe(WebCore::FrameIdentifier parentFrameID, WebCore::ResourceTiming&& resourceTiming)
+void WebPageProxy::addResourceTimingFromSubframe(IPC::Connection& connection, WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&& resourceTiming)
 {
-    sendToProcessContainingFrame(parentFrameID, Messages::WebPage::AddResourceTimingFromSubframe(parentFrameID, WTF::move(resourceTiming)));
+    RefPtr childFrame = WebFrameProxy::webFrame(childFrameID);
+    if (!childFrame)
+        return;
+
+    MESSAGE_CHECK_BASE(childFrame->page() == this, connection);
+    Ref process = WebProcessProxy::fromConnection(connection);
+    if (&childFrame->process() != process.ptr() && &childFrame->provisionalLoadProcess() != process.ptr())
+        return;
+
+    RefPtr parentFrame = childFrame->parentFrame();
+    if (!parentFrame)
+        return;
+
+    sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::AddResourceTimingFromSubframe(childFrameID, WTF::move(resourceTiming)));
 }
 
 void WebPageProxy::broadcastFocusedFrameToOtherProcesses(IPC::Connection& connection, std::optional<WebCore::FrameIdentifier>&& frameID)
