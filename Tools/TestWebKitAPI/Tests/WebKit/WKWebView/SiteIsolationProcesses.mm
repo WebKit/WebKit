@@ -838,6 +838,31 @@ TEST(SiteIsolation, ProcessReuse)
     EXPECT_EQ(countWebPages(webView), 2u);
 }
 
+TEST(SiteIsolation, ClosePageFromPresentationUpdateCompletedByIframeCommit)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr<TestWKWebView> webView;
+    RetainPtr<TestNavigationDelegate> navigationDelegate;
+    std::tie(webView, navigationDelegate) = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    // Keep the iframe's process busy so that its commit is the one that completes the presentation update.
+    [webView evaluateJavaScript:@"const start = Date.now(); while (Date.now() - start < 500) { }" inFrame:[webView firstChildFrame] completionHandler:nil];
+
+    __block bool closed = false;
+    [webView _doAfterNextPresentationUpdate:^{
+        [webView _close];
+        closed = true;
+    }];
+    Util::run(&closed);
+}
+
 TEST(SiteIsolation, ProcessTerminationReason)
 {
     HTTPServer server({

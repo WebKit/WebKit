@@ -281,16 +281,24 @@ void RemoteLayerTreeDrawingAreaProxy::sendUpdateGeometry()
     });
 }
 
-ProcessState& RemoteLayerTreeDrawingAreaProxy::processStateForConnection(IPC::Connection& connection) LIFETIME_BOUND
+ProcessState* RemoteLayerTreeDrawingAreaProxy::processStateForConnectionIfExists(IPC::Connection& connection) LIFETIME_BOUND
 {
     for (auto& [key, value] : m_remotePageProcessState) {
         RefPtr webProcess = WebProcessProxy::processForIdentifier(key);
         if (webProcess && webProcess->hasConnection(connection))
-            return value;
+            return &value;
     }
 
-    RELEASE_ASSERT(webProcessProxy().hasConnection(connection));
-    return m_webPageProxyProcessState;
+    if (webProcessProxy().hasConnection(connection))
+        return &m_webPageProxyProcessState;
+    return nullptr;
+}
+
+ProcessState& RemoteLayerTreeDrawingAreaProxy::processStateForConnection(IPC::Connection& connection) LIFETIME_BOUND
+{
+    auto* state = processStateForConnectionIfExists(connection);
+    RELEASE_ASSERT(state);
+    return *state;
 }
 
 void RemoteLayerTreeDrawingAreaProxy::forEachProcessState(NOESCAPE const Function<void(ProcessState&, WebProcessProxy&)>& callback)
@@ -477,11 +485,10 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
     for (auto& [frameID, edges] : borrow(bundle.fixedContainerEdges))
         page->didReceiveFixedContainerEdges(connection, frameID, edges);
 
-    WeakPtr weakThis { *this };
-
     for (auto& transaction : borrowedTransactions) {
         commitLayerTreeTransaction(connection, CheckedRef { transaction.first.get() }.get(), transaction.second,  transaction.first->remoteContextHostedIdentifier() ? std::nullopt : bundle.mainFrameData, bundle.pageData, bundle.transactionID);
-        if (!weakThis)
+        // Committing can re-enter code that disconnects this connection's process from the drawing area.
+        if (!processStateForConnectionIfExists(connection))
             return;
     }
 
@@ -512,16 +519,22 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
             m_frameDurations.removeFirst();
     }
 
-    {
-        ProcessState& state = processStateForConnection(connection);
-        if (state.canSendDisplayDidRefresh(*this) && completedCommit.delayState == CommitDelayState::Delayed) {
-            LOG_WITH_STREAM(RemoteLayerTree, stream << "RemoteLayerTreeDrawingAreaProxy::commitLayerTree - sending missed didRefreshDisplay");
-            didRefreshDisplay(&connection);
-        } else if (!state.pendingCommits.size()) {
+    bool shouldSendMissedDidRefreshDisplay = [&] {
+        auto* state = processStateForConnectionIfExists(connection);
+        if (!state)
+            return false;
+        if (completedCommit.delayState == CommitDelayState::Delayed)
+            return state->canSendDisplayDidRefresh(*this);
+        if (state->delayedCommits)
+            state->delayedCommits--;
+        if (!state->pendingCommits.size())
             LOG_WITH_STREAM(RemoteLayerTree, stream << "RemoteLayerTreeDrawingAreaProxy::commitLayerTree all pending commits received, waiting for display did refresh");
-        }
-        if (completedCommit.delayState != CommitDelayState::Delayed && state.delayedCommits)
-            state.delayedCommits--;
+        return false;
+    }();
+
+    if (shouldSendMissedDidRefreshDisplay) {
+        LOG_WITH_STREAM(RemoteLayerTree, stream << "RemoteLayerTreeDrawingAreaProxy::commitLayerTree - sending missed didRefreshDisplay");
+        didRefreshDisplay(&connection);
     }
 
     updateSlowFrameIndicator();
