@@ -1296,7 +1296,7 @@ inline size_t JSObject::butterflyTotalSize()
     return Butterfly::totalSize(preCapacity, structure->outOfLineCapacity(), hasIndexingHeader, indexingPayloadSizeInBytes);
 }
 
-inline int indexRelativeToBase(PropertyOffset offset)
+inline constexpr int indexRelativeToBase(PropertyOffset offset)
 {
     if (isOutOfLineOffset(offset))
         return offsetInOutOfLineStorage(offset) + Butterfly::indexOfPropertyStorage();
@@ -1304,7 +1304,16 @@ inline int indexRelativeToBase(PropertyOffset offset)
     return JSObject::offsetOfInlineStorage() / sizeof(EncodedJSValue) + offsetInInlineStorage(offset);
 }
 
-inline int offsetRelativeToBase(PropertyOffset offset)
+inline constexpr PropertyOffset propertyOffsetFromIndexRelativeToBase(int index)
+{
+    ASSERT(index);
+    static_assert(!(JSObject::offsetOfInlineStorage() % sizeof(EncodedJSValue)));
+    if (index >= 0)
+        return index - static_cast<int>(JSObject::offsetOfInlineStorage() / sizeof(EncodedJSValue));
+    return firstOutOfLineOffset + Butterfly::indexOfPropertyStorage() - 1 - index;
+}
+
+inline constexpr int offsetRelativeToBase(PropertyOffset offset)
 {
     if (isOutOfLineOffset(offset))
         return offsetInOutOfLineStorage(offset) * sizeof(EncodedJSValue) + Butterfly::offsetOfPropertyStorage();

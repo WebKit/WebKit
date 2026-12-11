@@ -285,14 +285,10 @@ public:
 
     CodeOrigin codeOrigin { };
 
-    PropertyOffset byIdSelfOffset() const { return decodeByIdSelfOffset(m_byIdSelfEncodedOffset); }
-    void setByIdSelfOffset(PropertyOffset offset) { m_byIdSelfEncodedOffset = encodeByIdSelfOffset(offset); }
+    PropertyOffset byIdSelfOffset() const { return m_byIdSelfEncodedOffset ? propertyOffsetFromIndexRelativeToBase(m_byIdSelfEncodedOffset) : invalidOffset; }
+    void setByIdSelfOffset(PropertyOffset offset) { m_byIdSelfEncodedOffset = isValidOffset(offset) ? indexRelativeToBase(offset) : 0; }
 
-    // The JIT loads the cached property from base + offset when the encoding is non-negative
-    // (inline storage) and from butterfly + offset when it is negative (out-of-line storage).
-    static int32_t encodeByIdSelfOffset(PropertyOffset);
-    static PropertyOffset decodeByIdSelfOffset(int32_t);
-
+    // Signed slot index relative to the object (non-negative, inline) or butterfly (negative, out-of-line); 0 means unset.
     int32_t m_byIdSelfEncodedOffset { 0 };
     WriteBarrierStructureID m_inlineAccessBaseStructureID;
     JSCell* m_inlineHolder { nullptr };

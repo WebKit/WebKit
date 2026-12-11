@@ -430,53 +430,28 @@ void AssemblyHelpers::emitStoreStructureWithTypeInfo(AssemblyHelpers& jit, Trust
     }
 }
 
-void AssemblyHelpers::loadProperty(GPRReg object, GPRReg offset, GPRReg result)
+void AssemblyHelpers::loadPropertyWithEncodedOffset(GPRReg object, GPRReg encodedOffset, GPRReg result)
 {
-    ASSERT(noOverlap(offset, result));
-    Jump isInline = branch32(LessThan, offset, TrustedImm32(firstOutOfLineOffset));
-
+    ASSERT(noOverlap(object, encodedOffset));
+    ASSERT(noOverlap(encodedOffset, result));
+    move(object, result);
+    Jump isInline = branch64(GreaterThanOrEqual, encodedOffset, TrustedImm32(0));
     loadPtr(Address(object, JSObject::butterflyOffset()), result);
-    neg32(offset);
-    signExtend32ToPtr(offset, offset);
-    Jump ready = jump();
-
     isInline.link(this);
-    addPtr(
-        TrustedImm32(
-            static_cast<int32_t>(JSObject::offsetOfInlineStorage()) -
-            (static_cast<int32_t>(firstOutOfLineOffset) - 2) * static_cast<int32_t>(sizeof(EncodedJSValue))),
-        object, result);
-
-    ready.link(this);
-
-    loadValue(
-        BaseIndex(
-            result, offset, TimesEight, (firstOutOfLineOffset - 2) * sizeof(EncodedJSValue)),
-        result);
+    loadValue(BaseIndex(result, encodedOffset, TimesEight), result);
 }
 
-void AssemblyHelpers::storeProperty(GPRReg value, GPRReg object, GPRReg offset, GPRReg scratch)
+void AssemblyHelpers::storePropertyWithEncodedOffset(GPRReg value, GPRReg object, GPRReg encodedOffset, GPRReg scratch)
 {
-    // Actually, object can be the same to scratch.
-    ASSERT(noOverlap(offset, scratch));
+    // Actually, object can be the same as scratch.
+    ASSERT(noOverlap(object, encodedOffset));
+    ASSERT(noOverlap(encodedOffset, scratch));
     ASSERT(noOverlap(value, scratch));
-    Jump isInline = branch32(LessThan, offset, TrustedImm32(firstOutOfLineOffset));
-
+    move(object, scratch);
+    Jump isInline = branch64(GreaterThanOrEqual, encodedOffset, TrustedImm32(0));
     loadPtr(Address(object, JSObject::butterflyOffset()), scratch);
-    neg32(offset);
-    signExtend32ToPtr(offset, offset);
-    Jump ready = jump();
-
     isInline.link(this);
-    addPtr(
-        TrustedImm32(
-            static_cast<int32_t>(JSObject::offsetOfInlineStorage()) -
-            (static_cast<int32_t>(firstOutOfLineOffset) - 2) * static_cast<int32_t>(sizeof(EncodedJSValue))),
-        object, scratch);
-
-    ready.link(this);
-
-    storeValue(value, BaseIndex(scratch, offset, TimesEight, (firstOutOfLineOffset - 2) * sizeof(EncodedJSValue)));
+    storeValue(value, BaseIndex(scratch, encodedOffset, TimesEight));
 }
 
 template<uint32_t primaryMask, ptrdiff_t primaryEntriesOffset, uint32_t secondaryMask, ptrdiff_t secondaryEntriesOffset>
@@ -586,8 +561,8 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicProperty(VM& vm, GPRRe
     loadPtr(Address(scratch3GPR, Entry::offsetOfHolder()), scratch2GPR);
     auto missed = branchTestPtr(Zero, scratch2GPR);
     moveConditionally64(Equal, scratch2GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch2GPR, scratch1GPR);
-    load16(Address(scratch3GPR, Entry::offsetOfOffset()), scratch2GPR);
-    loadProperty(scratch1GPR, scratch2GPR, resultGPR);
+    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
+    loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, resultGPR);
     auto done = jump();
 
     missed.link(this);
@@ -607,8 +582,8 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicPrivateProperty(VM& vm
             vm, baseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
     slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfHolder()), TrustedImmPtr(JSCell::seenMultipleCalleeObjects())));
-    load16(Address(scratch3GPR, Entry::offsetOfOffset()), scratch2GPR);
-    loadProperty(baseGPR, scratch2GPR, resultGPR);
+    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
+    loadPropertyWithEncodedOffset(baseGPR, scratch2GPR, resultGPR);
 
     return slowCases;
 }
@@ -623,8 +598,8 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicGetterSetter(VM& vm, G
 
     loadPtr(Address(scratch3GPR, Entry::offsetOfHolder()), scratch1GPR);
     moveConditionally64(Equal, scratch1GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch1GPR, scratch1GPR);
-    load16(Address(scratch3GPR, Entry::offsetOfOffset()), scratch2GPR);
-    loadProperty(scratch1GPR, scratch2GPR, resultGPR);
+    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
+    loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, resultGPR);
 
     return slowCases;
 }
@@ -688,14 +663,14 @@ std::tuple<AssemblyHelpers::JumpList, AssemblyHelpers::JumpList> AssemblyHelpers
     Label cacheHit = label();
     reallocatingCases.append(branchTest8(NonZero, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfReallocating())));
     load32(Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfNewStructureID()), scratch2GPR);
-    load16(Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfOffset()), scratch3GPR);
+    load16SignedExtendTo64(Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfEncodedOffset()), scratch3GPR);
     auto replaceCase = branch32(Equal, scratch2GPR, scratch1GPR);
 
     // We only support non-allocating transition. This means we do not need to nuke Structure* for transition here.
     store32(scratch2GPR, Address(baseGPR, JSCell::structureIDOffset()));
 
     replaceCase.link(this);
-    storeProperty(valueGPR, baseGPR, scratch3GPR, scratch1GPR);
+    storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch3GPR, scratch1GPR);
     auto done = jump();
 
     // Secondary cache lookup

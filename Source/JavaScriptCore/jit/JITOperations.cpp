@@ -1232,7 +1232,7 @@ JSC_DEFINE_JIT_OPERATION(operationPutByMegamorphicReallocating, void, (VM* vmPoi
 
     Structure* oldStructure = WTF::opaque(baseObject->structure());
     Structure* newStructure = WTF::opaque(entry->m_newStructureID.decode());
-    PropertyOffset offset = entry->m_offset;
+    PropertyOffset offset = entry->offset();
 
     ASSERT(oldStructure == entry->m_oldStructureID.decode());
     Butterfly* newButterfly = baseObject->allocateMoreOutOfLineStorage(vm, oldStructure->outOfLineCapacity(), newStructure->outOfLineCapacity());

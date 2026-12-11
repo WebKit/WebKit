@@ -5436,14 +5436,14 @@ AccessGenerationResult InlineCacheCompiler::compile(const GCSafeConcurrentJSLock
 }
 
 template<bool ownProperty>
-static void loadHandlerImpl(CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR)
+static void loadHandlerImpl(CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg scratch2GPR)
 {
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch2GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch2GPR);
     if constexpr (ownProperty)
-        jit.loadProperty(baseGPR, scratch2GPR, resultGPR);
+        jit.loadPropertyWithEncodedOffset(baseGPR, scratch2GPR, resultGPR);
     else {
-        jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfHolder()), scratch1GPR);
-        jit.loadProperty(scratch1GPR, scratch2GPR, resultGPR);
+        jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfHolder()), resultGPR);
+        jit.loadPropertyWithEncodedOffset(resultGPR, scratch2GPR, resultGPR);
     }
 }
 
@@ -5464,7 +5464,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadHandlerImpl()
     CCallHelpers::JumpList fallThrough;
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
-    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch1GPR, scratch2GPR);
+    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -5639,8 +5639,8 @@ static void getterHandlerImpl(CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGP
 {
     jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfHolder()), scratch1GPR);
     jit.moveConditionally64(CCallHelpers::Equal, scratch1GPR, CCallHelpers::TrustedImm32(0), baseGPR, scratch1GPR, scratch1GPR);
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch2GPR);
-    jit.loadProperty(scratch1GPR, scratch2GPR, scratch1GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch2GPR);
+    jit.loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, scratch1GPR);
     getterCallFromGetterSetterImpl(jit, baseGPR, resultGPR, propertyCacheGPR, scratch1GPR);
 }
 
@@ -5839,8 +5839,8 @@ MacroAssemblerCodeRef<JITThunkPtrTag> putByIdReplaceHandler()
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
-    jit.storeProperty(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+    jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -5857,8 +5857,8 @@ static void transitionHandlerImpl(VM& vm, CCallHelpers& jit, CCallHelpers::JumpL
 {
     if constexpr (!allocating) {
         JIT_COMMENT(jit, "storeProperty");
-        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
-        jit.storeProperty(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+        jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+        jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
         jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
     } else {
         JIT_COMMENT(jit, "allocating");
@@ -5912,8 +5912,11 @@ static void transitionHandlerImpl(VM& vm, CCallHelpers& jit, CCallHelpers::JumpL
         jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
 
         JIT_COMMENT(jit, "storeProperty");
-        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
-        jit.storeProperty(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+        jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+        jit.jitAssert([&] {
+            return jit.branch64(CCallHelpers::LessThan, scratch1GPR, CCallHelpers::TrustedImm32(0));
+        });
+        jit.storeValue(valueGPR, CCallHelpers::BaseIndex(scratch2GPR, scratch1GPR, CCallHelpers::TimesEight));
     }
 }
 
@@ -6101,8 +6104,8 @@ static void setterHandlerImpl(CCallHelpers& jit, GPRReg baseGPR, GPRReg valueGPR
 {
     jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfHolder()), scratch1GPR);
     jit.moveConditionally64(CCallHelpers::Equal, scratch1GPR, CCallHelpers::TrustedImm32(0), baseGPR, scratch1GPR, scratch1GPR);
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch2GPR);
-    jit.loadProperty(scratch1GPR, scratch2GPR, scratch1GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch2GPR);
+    jit.loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, scratch1GPR);
 
     jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
 
@@ -6262,9 +6265,9 @@ MacroAssemblerCodeRef<JITThunkPtrTag> deleteByIdDeleteHandler()
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
     jit.moveTrustedValue(JSValue(), scratch3GPR);
-    jit.storeProperty(scratch3GPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.storePropertyWithEncodedOffset(scratch3GPR, baseGPR, scratch1GPR, scratch2GPR);
     jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
 
     jit.move(MacroAssembler::TrustedImm32(true), resultGPR);
@@ -6379,7 +6382,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValLoadHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
 
-    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch1GPR, scratch2GPR);
+    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -6498,7 +6501,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValNonStringPrimitiveKeyLoadHa
     fallThrough.append(emitNonStringPrimitiveKeyCheck<keyType>(jit, propertyGPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch1GPR, scratch2GPR);
+    loadHandlerImpl<ownProperty>(jit, baseGPR, resultGPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -6572,8 +6575,8 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyReplac
     fallThrough.append(emitNonStringPrimitiveKeyCheck<keyType>(jit, propertyGPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
-    jit.storeProperty(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+    jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -6811,8 +6814,8 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValReplaceHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
 
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
-    jit.storeProperty(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+    jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
 
@@ -7181,9 +7184,9 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> deleteByValDeleteHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
 
-    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOffset()), scratch1GPR);
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
     jit.moveTrustedValue(JSValue(), scratch3GPR);
-    jit.storeProperty(scratch3GPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.storePropertyWithEncodedOffset(scratch3GPR, baseGPR, scratch1GPR, scratch2GPR);
     jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
 
     jit.move(MacroAssembler::TrustedImm32(true), resultGPR);
@@ -7600,10 +7603,13 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                             code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionNonAllocatingHandler).retagged<JITStubRoutinePtrTag>();
                         else if (!allocatingInline)
                             code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionReallocatingOutOfLineHandler).retagged<JITStubRoutinePtrTag>();
-                        else if (!reallocating)
+                        else if (!reallocating) {
+                            ASSERT(isOutOfLineOffset(accessCase.offset()));
                             code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionNewlyAllocatingHandler).retagged<JITStubRoutinePtrTag>();
-                        else
+                        } else {
+                            ASSERT(isOutOfLineOffset(accessCase.offset()));
                             code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionReallocatingHandler).retagged<JITStubRoutinePtrTag>();
+                        }
                         auto stub = createPreCompiledICJITStubRoutine(WTF::move(code), vm, codeBlock);
                         connectWatchpointSets(stub.get(), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
                         return finishPreCompiledCodeGeneration(WTF::move(stub));
@@ -7971,6 +7977,7 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                                 return vm.getCTIStub(nonAlloc).retagged<JITStubRoutinePtrTag>();
                             if (!allocatingInline)
                                 return vm.getCTIStub(reallocOOL).retagged<JITStubRoutinePtrTag>();
+                            ASSERT(isOutOfLineOffset(accessCase.offset()));
                             if (!reallocating)
                                 return vm.getCTIStub(newlyAlloc).retagged<JITStubRoutinePtrTag>();
                             return vm.getCTIStub(realloc).retagged<JITStubRoutinePtrTag>();

@@ -118,7 +118,8 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
     }();
 
     result->m_structureID = accessCase.structureID();
-    result->m_offset = accessCase.offset();
+    PropertyOffset offset = accessCase.offset();
+    result->m_encodedOffset = isValidOffset(offset) ? indexRelativeToBase(offset) : 0;
     result->m_uid = propertyCache.identifier().uid();
     if (!result->m_uid)
         result->m_uid = accessCase.uid();

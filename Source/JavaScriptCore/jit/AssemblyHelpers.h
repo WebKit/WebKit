@@ -185,9 +185,8 @@ public:
         load64(address, valueGPR);
     }
     
-    // Note that these clobber offset.
-    void loadProperty(GPRReg objectGPR, GPRReg offsetGPR, GPRReg resultGPR);
-    void storeProperty(GPRReg valueGPR, GPRReg objectGPR, GPRReg offsetGPR, GPRReg scratchGPR);
+    void loadPropertyWithEncodedOffset(GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg resultGPR);
+    void storePropertyWithEncodedOffset(GPRReg valueGPR, GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg scratchGPR);
 
     JumpList loadMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     // lookupBaseGPR supplies the StructureID for the lookup and may be scratch1GPR. Own properties load from baseGPR.

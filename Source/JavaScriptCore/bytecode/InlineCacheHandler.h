@@ -110,7 +110,7 @@ public:
     static constexpr ptrdiff_t offsetOfNext() { return OBJECT_OFFSETOF(InlineCacheHandler, m_next); }
     static constexpr ptrdiff_t offsetOfUid() { return OBJECT_OFFSETOF(InlineCacheHandler, m_uid); }
     static constexpr ptrdiff_t offsetOfStructureID() { return OBJECT_OFFSETOF(InlineCacheHandler, m_structureID); }
-    static constexpr ptrdiff_t offsetOfOffset() { return OBJECT_OFFSETOF(InlineCacheHandler, m_offset); }
+    static constexpr ptrdiff_t offsetOfEncodedOffset() { return OBJECT_OFFSETOF(InlineCacheHandler, m_encodedOffset); }
     static constexpr ptrdiff_t offsetOfNewStructureID() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newStructureID); }
     static constexpr ptrdiff_t offsetOfNewSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newSize); }
     static constexpr ptrdiff_t offsetOfOldSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_oldSize); }
@@ -121,7 +121,8 @@ public:
     static constexpr ptrdiff_t offsetOfModuleVariableSlot() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s3.m_moduleVariableSlot); }
 
     StructureID structureID() const { return m_structureID; }
-    PropertyOffset offset() const { return m_offset; }
+    int32_t encodedOffset() const { return m_encodedOffset; }
+    PropertyOffset offset() const { return m_encodedOffset ? propertyOffsetFromIndexRelativeToBase(m_encodedOffset) : invalidOffset; }
     JSCell* holder() const { return u.s1.m_holder; }
     size_t newSize() const { return u.s2.m_newSize; }
     size_t oldSize() const { return u.s2.m_oldSize; }
@@ -147,7 +148,7 @@ protected:
     RefPtr<InlineCacheHandler> m_next;
     CodePtr<JITStubRoutinePtrTag> m_callTarget;
     CodePtr<JITStubRoutinePtrTag> m_jumpTarget;
-    PropertyOffset m_offset { invalidOffset };
+    int32_t m_encodedOffset { 0 };
     CacheType m_cacheType { CacheType::Unset };
     bool m_makesJSCalls { false };
     UniquedStringImpl* m_uid { nullptr };
