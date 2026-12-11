@@ -187,7 +187,7 @@ private:
     Vector<AST::BinaryExpression*> m_shortCircuitedOperators;
     HashMap<AST::CallExpression*, AST::Expression*> m_viewByteLengths;
     HashMap<AST::CallExpression*, AST::Expression*> m_viewBoundsExprs;
-    HashSet<AST::CallExpression*> m_packedBufferViewCalls;
+    HashSet<const AST::CallExpression*> m_packedBufferViewCalls;
     AST::IndexAccessExpression* m_currentIndexAccess { nullptr };
     AST::CallExpression* m_currentIndexAccessBufferView { nullptr };
     HashSet<const AST::Function*> m_currentEntryPointFunctions;
@@ -534,6 +534,11 @@ Packing RewriteGlobalVariables::pack(Packing expectedPacking, AST::Expression& e
         );
         callee.m_inferredType = m_shaderModule.types().u32Type();
         auto& argument = m_shaderModule.astBuilder().construct<std::remove_cvref_t<decltype(expression)>>(expression);
+        if constexpr (std::is_same_v<std::remove_cvref_t<decltype(expression)>, AST::IndexAccessExpression>)
+            m_shaderModule.moveBoundBufferViewForIndexAccess(&expression, &argument);
+        else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(expression)>, AST::CallExpression>)
+            m_shaderModule.moveBoundBufferViewsForCall(&expression, &argument);
+        m_shaderModule.moveBufferViewBoundsSizeExpr(&expression, &argument);
         auto& call = m_shaderModule.astBuilder().construct<AST::CallExpression>(
             SourceSpan::empty(),
             callee,
@@ -784,6 +789,17 @@ Packing RewriteGlobalVariables::getPacking(AST::CallExpression& call)
     if (call.isBufferViewCall()) {
         rewriteBufferViewCall(call, m_currentFunction);
         return Packing::Either;
+    }
+
+    if (const auto* bufferViewCall = m_shaderModule.bufferViewForBoundsSizeExpr(&call)) {
+        // Synthesized bounds-size calls share their offset/size AST nodes with the owning
+        // bufferView/bufferArrayView call (plus u32 literals and the buffer length expression),
+        // and are always appended after the argument containing that bufferView call.
+        // rewriteBufferViewCall() has already packed the shared offset/size arguments in place
+        // (including any packed globals or nested buffer views), so skipping argument packing
+        // here is safe and prevents double-unpacking them.
+        ASSERT_UNUSED(bufferViewCall, m_packedBufferViewCalls.contains(bufferViewCall));
+        return Packing::Unpacked;
     }
 
     if (auto target = dynamicDowncast<AST::IdentifierExpression>(call.target())) {

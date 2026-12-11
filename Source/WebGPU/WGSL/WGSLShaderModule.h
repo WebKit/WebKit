@@ -195,6 +195,17 @@ public:
         auto it = m_boundBufferViewsForIndexAccess.find(access);
         return it == m_boundBufferViewsForIndexAccess.end() ? nullptr : &it->value;
     }
+    void moveBoundBufferViewForIndexAccess(const AST::IndexAccessExpression* from, const AST::IndexAccessExpression* to)
+    {
+        if (from == to)
+            return;
+        auto it = m_boundBufferViewsForIndexAccess.find(from);
+        if (it == m_boundBufferViewsForIndexAccess.end())
+            return;
+        auto binding = WTF::move(it->value);
+        m_boundBufferViewsForIndexAccess.remove(it);
+        m_boundBufferViewsForIndexAccess.set(to, WTF::move(binding));
+    }
 
     void addBoundBufferViewForCall(const AST::CallExpression* call, BufferViewBoundsBinding&& binding)
     {
@@ -205,6 +216,17 @@ public:
         auto it = m_boundBufferViewsForCall.find(call);
         return it == m_boundBufferViewsForCall.end() ? nullptr : &it->value;
     }
+    void moveBoundBufferViewsForCall(const AST::CallExpression* from, const AST::CallExpression* to)
+    {
+        if (from == to)
+            return;
+        auto it = m_boundBufferViewsForCall.find(from);
+        if (it == m_boundBufferViewsForCall.end())
+            return;
+        auto bindings = WTF::move(it->value);
+        m_boundBufferViewsForCall.remove(it);
+        m_boundBufferViewsForCall.set(to, WTF::move(bindings));
+    }
 
     void setBufferViewBoundsSizeExpr(const AST::Expression* sizeExpr, const AST::CallExpression* bufferViewCall)
     {
@@ -213,6 +235,17 @@ public:
     const AST::CallExpression* bufferViewForBoundsSizeExpr(const AST::Expression* sizeExpr) const
     {
         return m_bufferViewBoundsSizeExprs.get(sizeExpr);
+    }
+    void moveBufferViewBoundsSizeExpr(const AST::Expression* from, const AST::Expression* to)
+    {
+        if (from == to)
+            return;
+        auto it = m_bufferViewBoundsSizeExprs.find(from);
+        if (it == m_bufferViewBoundsSizeExprs.end())
+            return;
+        auto* bufferViewCall = it->value;
+        m_bufferViewBoundsSizeExprs.remove(it);
+        m_bufferViewBoundsSizeExprs.set(to, bufferViewCall);
     }
 
     struct BufferViewCheck {

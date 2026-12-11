@@ -1317,6 +1317,131 @@ TEST_F(WGSLMetalCompilationTests, BufferViewPaddingSafeMatrixAndVec3)
         checkLiteral("(*__wgslAssignDst).x = __wgslAssignSrc.x"_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, BufferViewPackedBoundsPreserved)
+{
+    auto compileAndExtractEntryPoint = [](const String& wgsl) -> String {
+        auto checkResult = staticCheck(wgsl);
+        EXPECT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(checkResult));
+        auto& successfulCheck = std::get<WGSL::SuccessfulCheck>(checkResult);
+        auto maybePrepare = prepare(successfulCheck);
+        EXPECT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybePrepare));
+        auto generationResult = generate(successfulCheck, std::get<WGSL::PrepareResult>(maybePrepare));
+        EXPECT_TRUE(std::holds_alternative<String>(generationResult));
+        auto msl = std::get<String>(generationResult);
+        auto metalCompilationResult = metalCompile(msl);
+        EXPECT_TRUE(std::holds_alternative<id<MTLLibrary>>(metalCompilationResult));
+        if (std::holds_alternative<id<MTLLibrary>>(metalCompilationResult))
+            EXPECT_TRUE(std::get<id<MTLLibrary>>(metalCompilationResult) != nil);
+        auto kernelPos = msl.find("[[kernel]]"_s);
+        EXPECT_NE(kernelPos, notFound);
+        return kernelPos == notFound ? emptyString() : msl.substring(kernelPos);
+    };
+
+    // Reading a packed vec3 element from a bufferArrayView must keep the __wgsl_bv_bounds scope
+    // after wrapping the IndexAccessExpression in __unpack, evaluating nextOffset() once.
+    {
+        auto entryPoint = compileAndExtractEntryPoint(
+            "requires buffer_view;\n"
+            "@group(0) @binding(0) var<storage, read_write> globalBuf: buffer;\n"
+            "@group(0) @binding(1) var<storage, read_write> counter: atomic<u32>;\n"
+            "@group(0) @binding(2) var<storage, read_write> idx: u32;\n"
+            "@group(0) @binding(3) var<storage, read_write> outv: vec3<f32>;\n"
+            "fn nextOffset() -> u32 { return atomicAdd(&counter, 16u); }\n"
+            "@compute @workgroup_size(1) fn main() {\n"
+            "    let i = idx;\n"
+            "    let v = (*bufferArrayView<array<vec3<f32>>>(&globalBuf, nextOffset(), 16u))[i];\n"
+            "    outv = v;\n"
+            "}\n"_s);
+        EXPECT_TRUE(entryPoint.contains("__wgsl_bv_bounds __wgslBV0 = __wgslBufferArrayViewBounds("_s));
+        EXPECT_TRUE(entryPoint.contains("__wgslBV0.offset"_s));
+        EXPECT_TRUE(entryPoint.contains("__wgslBV0.size"_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewOffset("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewSize("_s));
+        auto firstCall = entryPoint.find("function0("_s);
+        EXPECT_NE(firstCall, notFound);
+        EXPECT_EQ(entryPoint.find("function0("_s, firstCall + 1), notFound);
+    }
+
+    // Packed struct, fixed-size vec3 array, swizzle, and bufferView struct with runtime vec3 array.
+    {
+        auto entryPoint = compileAndExtractEntryPoint(
+            "requires buffer_view;\n"
+            "struct S { v: vec3<f32> };\n"
+            "struct WithRuntime { header: u32, data: array<vec3<f32>> };\n"
+            "@group(0) @binding(0) var<storage, read_write> globalBuf: buffer;\n"
+            "@group(0) @binding(1) var<storage, read_write> counter: atomic<u32>;\n"
+            "@group(0) @binding(2) var<storage, read_write> idx: u32;\n"
+            "@group(0) @binding(3) var<storage, read_write> outv: vec3<f32>;\n"
+            "fn nextOffset() -> u32 { return atomicAdd(&counter, 16u); }\n"
+            "@compute @workgroup_size(1) fn main() {\n"
+            "    let i = idx;\n"
+            "    let s = (*bufferArrayView<array<S>>(&globalBuf, nextOffset(), 16u))[i];\n"
+            "    let a = (*bufferArrayView<array<array<vec3<f32>, 2>>>(&globalBuf, nextOffset(), 32u))[i];\n"
+            "    let sw = (*bufferArrayView<array<vec3<f32>>>(&globalBuf, nextOffset(), 16u))[i].xy;\n"
+            "    let r = (*bufferView<WithRuntime>(&globalBuf, nextOffset())).data[i];\n"
+            "    outv = s.v + a[0] + vec3<f32>(sw, 0.0) + r;\n"
+            "}\n"_s);
+        EXPECT_TRUE(entryPoint.contains("__wgslBufferArrayViewBounds("_s));
+        EXPECT_TRUE(entryPoint.contains("__wgslBufferViewBounds("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewOffset("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewSize("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferViewOffset("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferViewSize("_s));
+    }
+
+    // CallExpression wrapped in __pack must retain its bound buffer views, and nested packed
+    // bufferArrayView arguments must not be double-unpacked.
+    {
+        auto entryPoint = compileAndExtractEntryPoint(
+            "requires buffer_view;\n"
+            "struct S { v: vec3<f32> };\n"
+            "@group(0) @binding(0) var<storage, read_write> globalBuf: buffer;\n"
+            "@group(0) @binding(1) var<storage, read_write> counter: atomic<u32>;\n"
+            "@group(0) @binding(2) var<storage, read_write> outS: S;\n"
+            "fn nextOffset() -> u32 { return atomicAdd(&counter, 16u); }\n"
+            "fn readStruct(p: ptr<storage, array<u32>, read_write>) -> S {\n"
+            "    return S(vec3<f32>(f32((*p)[0]), f32(arrayLength(p)), 0.0));\n"
+            "}\n"
+            "@compute @workgroup_size(1) fn main() {\n"
+            "    outS = readStruct(bufferArrayView<array<u32>>(&globalBuf, u32((*bufferArrayView<array<vec3<f32>>>(&globalBuf, nextOffset(), 16u))[0].xy.x), 16u));\n"
+            "}\n"_s);
+        auto firstBounds = entryPoint.find("__wgslBufferArrayViewBounds("_s);
+        EXPECT_NE(firstBounds, notFound);
+        auto secondBounds = entryPoint.find("__wgslBufferArrayViewBounds("_s, firstBounds + 1);
+        EXPECT_NE(secondBounds, notFound);
+        EXPECT_EQ(entryPoint.find("__wgslBufferArrayViewBounds("_s, secondBounds + 1), notFound);
+        auto firstCall = entryPoint.find("function0("_s);
+        EXPECT_NE(firstCall, notFound);
+        EXPECT_EQ(entryPoint.find("function0("_s, firstCall + 1), notFound);
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewOffset("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewSize("_s));
+        EXPECT_FALSE(entryPoint.contains("__unpack(__unpack("_s));
+    }
+
+    // A packed global used in the offset expression of a bufferArrayView passed to a call
+    // must still be unpacked once (and not double-unpacked) when bounds-size packing is skipped.
+    {
+        auto entryPoint = compileAndExtractEntryPoint(
+            "requires buffer_view;\n"
+            "struct S { v: vec3<f32> };\n"
+            "@group(0) @binding(0) var<storage, read_write> globalBuf: buffer;\n"
+            "@group(0) @binding(1) var<storage, read_write> offsetSrc: S;\n"
+            "@group(0) @binding(2) var<storage, read_write> outS: S;\n"
+            "fn extractOffset(s: S) -> u32 { return u32(s.v.x); }\n"
+            "fn readStruct(p: ptr<storage, array<u32>, read_write>) -> S {\n"
+            "    return S(vec3<f32>(f32((*p)[0]), f32(arrayLength(p)), 0.0));\n"
+            "}\n"
+            "@compute @workgroup_size(1) fn main() {\n"
+            "    outS = readStruct(bufferArrayView<array<u32>>(&globalBuf, extractOffset(offsetSrc), 16u));\n"
+            "}\n"_s);
+        EXPECT_TRUE(entryPoint.contains("__wgsl_bv_bounds __wgslBV0 = __wgslBufferArrayViewBounds("_s));
+        EXPECT_TRUE(entryPoint.contains("__unpack("_s));
+        EXPECT_FALSE(entryPoint.contains("__unpack(__unpack("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewOffset("_s));
+        EXPECT_FALSE(entryPoint.contains("__wgslBufferArrayViewSize("_s));
+    }
+}
+
 TEST_F(WGSLMetalCompilationTests, ArrayLengthWithHeaderDoesNotEnableBufferView)
 {
     auto checkResult = staticCheck(
