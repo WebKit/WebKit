@@ -28,8 +28,10 @@
                 case "resuming":
                     testExpected("video.paused", false);
                     consoleWrite("");
-                    if (++resumeCount == 2)
+                    if (++resumeCount == 2) {
                         endTest();
+                        break;
+                    }
                     state = "playing";
                     setTimeout(checkState, 100);
                     break;
