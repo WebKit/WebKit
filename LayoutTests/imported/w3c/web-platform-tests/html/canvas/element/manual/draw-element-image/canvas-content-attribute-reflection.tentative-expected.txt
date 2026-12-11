@@ -1,0 +1,427 @@
+
+PASS canvas.title: typeof IDL attribute
+PASS canvas.title: IDL get with DOM attribute unset
+PASS canvas.title: setAttribute() to ""
+PASS canvas.title: setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.title: setAttribute() to undefined
+PASS canvas.title: setAttribute() to 7
+PASS canvas.title: setAttribute() to 1.5
+PASS canvas.title: setAttribute() to "5%"
+PASS canvas.title: setAttribute() to "+100"
+PASS canvas.title: setAttribute() to ".5"
+PASS canvas.title: setAttribute() to true
+PASS canvas.title: setAttribute() to false
+PASS canvas.title: setAttribute() to object "[object Object]"
+PASS canvas.title: setAttribute() to NaN
+PASS canvas.title: setAttribute() to Infinity
+PASS canvas.title: setAttribute() to -Infinity
+PASS canvas.title: setAttribute() to "\0"
+PASS canvas.title: setAttribute() to null
+PASS canvas.title: setAttribute() to object "test-toString"
+PASS canvas.title: setAttribute() to object "test-valueOf"
+PASS canvas.title: IDL set to ""
+PASS canvas.title: IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.title: IDL set to undefined
+PASS canvas.title: IDL set to 7
+PASS canvas.title: IDL set to 1.5
+PASS canvas.title: IDL set to "5%"
+PASS canvas.title: IDL set to "+100"
+PASS canvas.title: IDL set to ".5"
+PASS canvas.title: IDL set to true
+PASS canvas.title: IDL set to false
+PASS canvas.title: IDL set to object "[object Object]"
+PASS canvas.title: IDL set to NaN
+PASS canvas.title: IDL set to Infinity
+PASS canvas.title: IDL set to -Infinity
+PASS canvas.title: IDL set to "\0"
+PASS canvas.title: IDL set to null
+PASS canvas.title: IDL set to object "test-toString"
+PASS canvas.title: IDL set to object "test-valueOf"
+PASS canvas.lang: typeof IDL attribute
+PASS canvas.lang: IDL get with DOM attribute unset
+PASS canvas.lang: setAttribute() to ""
+PASS canvas.lang: setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.lang: setAttribute() to undefined
+PASS canvas.lang: setAttribute() to 7
+PASS canvas.lang: setAttribute() to 1.5
+PASS canvas.lang: setAttribute() to "5%"
+PASS canvas.lang: setAttribute() to "+100"
+PASS canvas.lang: setAttribute() to ".5"
+PASS canvas.lang: setAttribute() to true
+PASS canvas.lang: setAttribute() to false
+PASS canvas.lang: setAttribute() to object "[object Object]"
+PASS canvas.lang: setAttribute() to NaN
+PASS canvas.lang: setAttribute() to Infinity
+PASS canvas.lang: setAttribute() to -Infinity
+PASS canvas.lang: setAttribute() to "\0"
+PASS canvas.lang: setAttribute() to null
+PASS canvas.lang: setAttribute() to object "test-toString"
+PASS canvas.lang: setAttribute() to object "test-valueOf"
+PASS canvas.lang: IDL set to ""
+PASS canvas.lang: IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.lang: IDL set to undefined
+PASS canvas.lang: IDL set to 7
+PASS canvas.lang: IDL set to 1.5
+PASS canvas.lang: IDL set to "5%"
+PASS canvas.lang: IDL set to "+100"
+PASS canvas.lang: IDL set to ".5"
+PASS canvas.lang: IDL set to true
+PASS canvas.lang: IDL set to false
+PASS canvas.lang: IDL set to object "[object Object]"
+PASS canvas.lang: IDL set to NaN
+PASS canvas.lang: IDL set to Infinity
+PASS canvas.lang: IDL set to -Infinity
+PASS canvas.lang: IDL set to "\0"
+PASS canvas.lang: IDL set to null
+PASS canvas.lang: IDL set to object "test-toString"
+PASS canvas.lang: IDL set to object "test-valueOf"
+PASS canvas.dir: typeof IDL attribute
+PASS canvas.dir: IDL get with DOM attribute unset
+PASS canvas.dir: setAttribute() to ""
+PASS canvas.dir: setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.dir: setAttribute() to undefined
+PASS canvas.dir: setAttribute() to 7
+PASS canvas.dir: setAttribute() to 1.5
+PASS canvas.dir: setAttribute() to "5%"
+PASS canvas.dir: setAttribute() to "+100"
+PASS canvas.dir: setAttribute() to ".5"
+PASS canvas.dir: setAttribute() to true
+PASS canvas.dir: setAttribute() to false
+PASS canvas.dir: setAttribute() to object "[object Object]"
+PASS canvas.dir: setAttribute() to NaN
+PASS canvas.dir: setAttribute() to Infinity
+PASS canvas.dir: setAttribute() to -Infinity
+PASS canvas.dir: setAttribute() to "\0"
+PASS canvas.dir: setAttribute() to null
+PASS canvas.dir: setAttribute() to object "test-toString"
+PASS canvas.dir: setAttribute() to object "test-valueOf"
+PASS canvas.dir: setAttribute() to "ltr"
+PASS canvas.dir: setAttribute() to "xltr"
+PASS canvas.dir: setAttribute() to "ltr\0"
+PASS canvas.dir: setAttribute() to "tr"
+PASS canvas.dir: setAttribute() to "LTR"
+PASS canvas.dir: setAttribute() to "rtl"
+PASS canvas.dir: setAttribute() to "xrtl"
+PASS canvas.dir: setAttribute() to "rtl\0"
+PASS canvas.dir: setAttribute() to "tl"
+PASS canvas.dir: setAttribute() to "RTL"
+PASS canvas.dir: setAttribute() to "auto"
+PASS canvas.dir: setAttribute() to "xauto"
+PASS canvas.dir: setAttribute() to "auto\0"
+PASS canvas.dir: setAttribute() to "uto"
+PASS canvas.dir: setAttribute() to "AUTO"
+PASS canvas.dir: IDL set to ""
+PASS canvas.dir: IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.dir: IDL set to undefined
+PASS canvas.dir: IDL set to 7
+PASS canvas.dir: IDL set to 1.5
+PASS canvas.dir: IDL set to "5%"
+PASS canvas.dir: IDL set to "+100"
+PASS canvas.dir: IDL set to ".5"
+PASS canvas.dir: IDL set to true
+PASS canvas.dir: IDL set to false
+PASS canvas.dir: IDL set to object "[object Object]"
+PASS canvas.dir: IDL set to NaN
+PASS canvas.dir: IDL set to Infinity
+PASS canvas.dir: IDL set to -Infinity
+PASS canvas.dir: IDL set to "\0"
+PASS canvas.dir: IDL set to null
+PASS canvas.dir: IDL set to object "test-toString"
+PASS canvas.dir: IDL set to object "test-valueOf"
+PASS canvas.dir: IDL set to "ltr"
+PASS canvas.dir: IDL set to "xltr"
+PASS canvas.dir: IDL set to "ltr\0"
+PASS canvas.dir: IDL set to "tr"
+PASS canvas.dir: IDL set to "LTR"
+PASS canvas.dir: IDL set to "rtl"
+PASS canvas.dir: IDL set to "xrtl"
+PASS canvas.dir: IDL set to "rtl\0"
+PASS canvas.dir: IDL set to "tl"
+PASS canvas.dir: IDL set to "RTL"
+PASS canvas.dir: IDL set to "auto"
+PASS canvas.dir: IDL set to "xauto"
+PASS canvas.dir: IDL set to "auto\0"
+PASS canvas.dir: IDL set to "uto"
+PASS canvas.dir: IDL set to "AUTO"
+PASS canvas.className (<canvas class>): typeof IDL attribute
+PASS canvas.className (<canvas class>): IDL get with DOM attribute unset
+PASS canvas.className (<canvas class>): setAttribute() to ""
+PASS canvas.className (<canvas class>): setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.className (<canvas class>): setAttribute() to undefined
+PASS canvas.className (<canvas class>): setAttribute() to 7
+PASS canvas.className (<canvas class>): setAttribute() to 1.5
+PASS canvas.className (<canvas class>): setAttribute() to "5%"
+PASS canvas.className (<canvas class>): setAttribute() to "+100"
+PASS canvas.className (<canvas class>): setAttribute() to ".5"
+PASS canvas.className (<canvas class>): setAttribute() to true
+PASS canvas.className (<canvas class>): setAttribute() to false
+PASS canvas.className (<canvas class>): setAttribute() to object "[object Object]"
+PASS canvas.className (<canvas class>): setAttribute() to NaN
+PASS canvas.className (<canvas class>): setAttribute() to Infinity
+PASS canvas.className (<canvas class>): setAttribute() to -Infinity
+PASS canvas.className (<canvas class>): setAttribute() to "\0"
+PASS canvas.className (<canvas class>): setAttribute() to null
+PASS canvas.className (<canvas class>): setAttribute() to object "test-toString"
+PASS canvas.className (<canvas class>): setAttribute() to object "test-valueOf"
+PASS canvas.className (<canvas class>): IDL set to ""
+PASS canvas.className (<canvas class>): IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.className (<canvas class>): IDL set to undefined
+PASS canvas.className (<canvas class>): IDL set to 7
+PASS canvas.className (<canvas class>): IDL set to 1.5
+PASS canvas.className (<canvas class>): IDL set to "5%"
+PASS canvas.className (<canvas class>): IDL set to "+100"
+PASS canvas.className (<canvas class>): IDL set to ".5"
+PASS canvas.className (<canvas class>): IDL set to true
+PASS canvas.className (<canvas class>): IDL set to false
+PASS canvas.className (<canvas class>): IDL set to object "[object Object]"
+PASS canvas.className (<canvas class>): IDL set to NaN
+PASS canvas.className (<canvas class>): IDL set to Infinity
+PASS canvas.className (<canvas class>): IDL set to -Infinity
+PASS canvas.className (<canvas class>): IDL set to "\0"
+PASS canvas.className (<canvas class>): IDL set to null
+PASS canvas.className (<canvas class>): IDL set to object "test-toString"
+PASS canvas.className (<canvas class>): IDL set to object "test-valueOf"
+PASS canvas.autofocus: typeof IDL attribute
+PASS canvas.autofocus: IDL get with DOM attribute unset
+PASS canvas.autofocus: setAttribute() to ""
+PASS canvas.autofocus: setAttribute() to " foo "
+PASS canvas.autofocus: setAttribute() to undefined
+PASS canvas.autofocus: setAttribute() to null
+PASS canvas.autofocus: setAttribute() to 7
+PASS canvas.autofocus: setAttribute() to 1.5
+PASS canvas.autofocus: setAttribute() to "5%"
+PASS canvas.autofocus: setAttribute() to "+100"
+PASS canvas.autofocus: setAttribute() to ".5"
+PASS canvas.autofocus: setAttribute() to true
+PASS canvas.autofocus: setAttribute() to false
+PASS canvas.autofocus: setAttribute() to object "[object Object]"
+PASS canvas.autofocus: setAttribute() to NaN
+PASS canvas.autofocus: setAttribute() to Infinity
+PASS canvas.autofocus: setAttribute() to -Infinity
+PASS canvas.autofocus: setAttribute() to "\0"
+PASS canvas.autofocus: setAttribute() to object "test-toString"
+PASS canvas.autofocus: setAttribute() to object "test-valueOf"
+PASS canvas.autofocus: setAttribute() to "autofocus"
+PASS canvas.autofocus: IDL set to ""
+PASS canvas.autofocus: IDL set to " foo "
+PASS canvas.autofocus: IDL set to undefined
+PASS canvas.autofocus: IDL set to null
+PASS canvas.autofocus: IDL set to 7
+PASS canvas.autofocus: IDL set to 1.5
+PASS canvas.autofocus: IDL set to "5%"
+PASS canvas.autofocus: IDL set to "+100"
+PASS canvas.autofocus: IDL set to ".5"
+PASS canvas.autofocus: IDL set to true
+PASS canvas.autofocus: IDL set to false
+PASS canvas.autofocus: IDL set to object "[object Object]"
+PASS canvas.autofocus: IDL set to NaN
+PASS canvas.autofocus: IDL set to Infinity
+PASS canvas.autofocus: IDL set to -Infinity
+PASS canvas.autofocus: IDL set to "\0"
+PASS canvas.autofocus: IDL set to object "test-toString"
+PASS canvas.autofocus: IDL set to object "test-valueOf"
+PASS canvas.hidden: typeof IDL attribute
+PASS canvas.hidden: IDL get with DOM attribute unset
+PASS canvas.hidden: setAttribute() to ""
+PASS canvas.hidden: setAttribute() to " foo "
+PASS canvas.hidden: setAttribute() to undefined
+PASS canvas.hidden: setAttribute() to null
+PASS canvas.hidden: setAttribute() to 7
+PASS canvas.hidden: setAttribute() to 1.5
+PASS canvas.hidden: setAttribute() to "5%"
+PASS canvas.hidden: setAttribute() to "+100"
+PASS canvas.hidden: setAttribute() to ".5"
+PASS canvas.hidden: setAttribute() to true
+PASS canvas.hidden: setAttribute() to false
+PASS canvas.hidden: setAttribute() to object "[object Object]"
+PASS canvas.hidden: setAttribute() to NaN
+PASS canvas.hidden: setAttribute() to Infinity
+PASS canvas.hidden: setAttribute() to -Infinity
+PASS canvas.hidden: setAttribute() to "\0"
+PASS canvas.hidden: setAttribute() to object "test-toString"
+PASS canvas.hidden: setAttribute() to object "test-valueOf"
+PASS canvas.hidden: setAttribute() to "hidden"
+PASS canvas.hidden: IDL set to ""
+PASS canvas.hidden: IDL set to " foo "
+PASS canvas.hidden: IDL set to undefined
+PASS canvas.hidden: IDL set to null
+PASS canvas.hidden: IDL set to 7
+PASS canvas.hidden: IDL set to 1.5
+PASS canvas.hidden: IDL set to "5%"
+PASS canvas.hidden: IDL set to "+100"
+PASS canvas.hidden: IDL set to ".5"
+PASS canvas.hidden: IDL set to true
+PASS canvas.hidden: IDL set to false
+PASS canvas.hidden: IDL set to object "[object Object]"
+PASS canvas.hidden: IDL set to NaN
+PASS canvas.hidden: IDL set to Infinity
+PASS canvas.hidden: IDL set to -Infinity
+PASS canvas.hidden: IDL set to "\0"
+PASS canvas.hidden: IDL set to object "test-toString"
+PASS canvas.hidden: IDL set to object "test-valueOf"
+PASS canvas.inert: typeof IDL attribute
+PASS canvas.inert: IDL get with DOM attribute unset
+PASS canvas.inert: setAttribute() to ""
+PASS canvas.inert: setAttribute() to " foo "
+PASS canvas.inert: setAttribute() to undefined
+PASS canvas.inert: setAttribute() to null
+PASS canvas.inert: setAttribute() to 7
+PASS canvas.inert: setAttribute() to 1.5
+PASS canvas.inert: setAttribute() to "5%"
+PASS canvas.inert: setAttribute() to "+100"
+PASS canvas.inert: setAttribute() to ".5"
+PASS canvas.inert: setAttribute() to true
+PASS canvas.inert: setAttribute() to false
+PASS canvas.inert: setAttribute() to object "[object Object]"
+PASS canvas.inert: setAttribute() to NaN
+PASS canvas.inert: setAttribute() to Infinity
+PASS canvas.inert: setAttribute() to -Infinity
+PASS canvas.inert: setAttribute() to "\0"
+PASS canvas.inert: setAttribute() to object "test-toString"
+PASS canvas.inert: setAttribute() to object "test-valueOf"
+PASS canvas.inert: setAttribute() to "inert"
+PASS canvas.inert: IDL set to ""
+PASS canvas.inert: IDL set to " foo "
+PASS canvas.inert: IDL set to undefined
+PASS canvas.inert: IDL set to null
+PASS canvas.inert: IDL set to 7
+PASS canvas.inert: IDL set to 1.5
+PASS canvas.inert: IDL set to "5%"
+PASS canvas.inert: IDL set to "+100"
+PASS canvas.inert: IDL set to ".5"
+PASS canvas.inert: IDL set to true
+PASS canvas.inert: IDL set to false
+PASS canvas.inert: IDL set to object "[object Object]"
+PASS canvas.inert: IDL set to NaN
+PASS canvas.inert: IDL set to Infinity
+PASS canvas.inert: IDL set to -Infinity
+PASS canvas.inert: IDL set to "\0"
+PASS canvas.inert: IDL set to object "test-toString"
+PASS canvas.inert: IDL set to object "test-valueOf"
+PASS canvas.accessKey: typeof IDL attribute
+PASS canvas.accessKey: IDL get with DOM attribute unset
+PASS canvas.accessKey: setAttribute() to ""
+PASS canvas.accessKey: setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.accessKey: setAttribute() to undefined
+PASS canvas.accessKey: setAttribute() to 7
+PASS canvas.accessKey: setAttribute() to 1.5
+PASS canvas.accessKey: setAttribute() to "5%"
+PASS canvas.accessKey: setAttribute() to "+100"
+PASS canvas.accessKey: setAttribute() to ".5"
+PASS canvas.accessKey: setAttribute() to true
+PASS canvas.accessKey: setAttribute() to false
+PASS canvas.accessKey: setAttribute() to object "[object Object]"
+PASS canvas.accessKey: setAttribute() to NaN
+PASS canvas.accessKey: setAttribute() to Infinity
+PASS canvas.accessKey: setAttribute() to -Infinity
+PASS canvas.accessKey: setAttribute() to "\0"
+PASS canvas.accessKey: setAttribute() to null
+PASS canvas.accessKey: setAttribute() to object "test-toString"
+PASS canvas.accessKey: setAttribute() to object "test-valueOf"
+PASS canvas.accessKey: IDL set to ""
+PASS canvas.accessKey: IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.accessKey: IDL set to undefined
+PASS canvas.accessKey: IDL set to 7
+PASS canvas.accessKey: IDL set to 1.5
+PASS canvas.accessKey: IDL set to "5%"
+PASS canvas.accessKey: IDL set to "+100"
+PASS canvas.accessKey: IDL set to ".5"
+PASS canvas.accessKey: IDL set to true
+PASS canvas.accessKey: IDL set to false
+PASS canvas.accessKey: IDL set to object "[object Object]"
+PASS canvas.accessKey: IDL set to NaN
+PASS canvas.accessKey: IDL set to Infinity
+PASS canvas.accessKey: IDL set to -Infinity
+PASS canvas.accessKey: IDL set to "\0"
+PASS canvas.accessKey: IDL set to null
+PASS canvas.accessKey: IDL set to object "test-toString"
+PASS canvas.accessKey: IDL set to object "test-valueOf"
+PASS canvas.tabIndex: typeof IDL attribute
+PASS canvas.tabIndex: setAttribute() to -36
+PASS canvas.tabIndex: setAttribute() to -1
+PASS canvas.tabIndex: setAttribute() to 0
+PASS canvas.tabIndex: setAttribute() to 1
+PASS canvas.tabIndex: setAttribute() to 2147483647
+PASS canvas.tabIndex: setAttribute() to -2147483648
+PASS canvas.tabIndex: setAttribute() to "-1"
+PASS canvas.tabIndex: setAttribute() to "-0"
+PASS canvas.tabIndex: setAttribute() to "0"
+PASS canvas.tabIndex: setAttribute() to "1"
+PASS canvas.tabIndex: setAttribute() to "\t7"
+PASS canvas.tabIndex: setAttribute() to "\f7"
+PASS canvas.tabIndex: setAttribute() to " 7"
+PASS canvas.tabIndex: setAttribute() to "\n7"
+PASS canvas.tabIndex: setAttribute() to "\r7"
+PASS canvas.tabIndex: setAttribute() to "7\v"
+PASS canvas.tabIndex: setAttribute() to 1.5
+PASS canvas.tabIndex: setAttribute() to "5%"
+PASS canvas.tabIndex: setAttribute() to "+100"
+PASS canvas.tabIndex: setAttribute() to object "2"
+PASS canvas.tabIndex: setAttribute() to object "3"
+PASS canvas.tabIndex: IDL set to -36
+PASS canvas.tabIndex: IDL set to -1
+PASS canvas.tabIndex: IDL set to 0
+PASS canvas.tabIndex: IDL set to 1
+PASS canvas.tabIndex: IDL set to 2147483647
+PASS canvas.tabIndex: IDL set to -2147483648
+PASS canvas.content: typeof IDL attribute
+PASS canvas.content: IDL get with DOM attribute unset
+PASS canvas.content: setAttribute() to ""
+PASS canvas.content: setAttribute() to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.content: setAttribute() to undefined
+PASS canvas.content: setAttribute() to 7
+PASS canvas.content: setAttribute() to 1.5
+PASS canvas.content: setAttribute() to "5%"
+PASS canvas.content: setAttribute() to "+100"
+PASS canvas.content: setAttribute() to ".5"
+PASS canvas.content: setAttribute() to true
+PASS canvas.content: setAttribute() to false
+PASS canvas.content: setAttribute() to object "[object Object]"
+PASS canvas.content: setAttribute() to NaN
+PASS canvas.content: setAttribute() to Infinity
+PASS canvas.content: setAttribute() to -Infinity
+PASS canvas.content: setAttribute() to "\0"
+PASS canvas.content: setAttribute() to null
+PASS canvas.content: setAttribute() to object "test-toString"
+PASS canvas.content: setAttribute() to object "test-valueOf"
+PASS canvas.content: setAttribute() to "fallback"
+PASS canvas.content: setAttribute() to "xfallback"
+PASS canvas.content: setAttribute() to "fallback\0"
+PASS canvas.content: setAttribute() to "allback"
+PASS canvas.content: setAttribute() to "FALLBACK"
+PASS canvas.content: setAttribute() to "fallbacK"
+PASS canvas.content: setAttribute() to "drawable"
+PASS canvas.content: setAttribute() to "xdrawable"
+PASS canvas.content: setAttribute() to "drawable\0"
+PASS canvas.content: setAttribute() to "rawable"
+PASS canvas.content: setAttribute() to "DRAWABLE"
+PASS canvas.content: IDL set to ""
+PASS canvas.content: IDL set to " \0\x01\x02\x03\x04\x05\x06\x07 \b\t\n\v\f\r\x0e\x0f \x10\x11\x12\x13\x14\x15\x16\x17 \x18\x19\x1a\x1b\x1c\x1d\x1e\x1f  foo "
+PASS canvas.content: IDL set to undefined
+PASS canvas.content: IDL set to 7
+PASS canvas.content: IDL set to 1.5
+PASS canvas.content: IDL set to "5%"
+PASS canvas.content: IDL set to "+100"
+PASS canvas.content: IDL set to ".5"
+PASS canvas.content: IDL set to true
+PASS canvas.content: IDL set to false
+PASS canvas.content: IDL set to object "[object Object]"
+PASS canvas.content: IDL set to NaN
+PASS canvas.content: IDL set to Infinity
+PASS canvas.content: IDL set to -Infinity
+PASS canvas.content: IDL set to "\0"
+PASS canvas.content: IDL set to null
+PASS canvas.content: IDL set to object "test-toString"
+PASS canvas.content: IDL set to object "test-valueOf"
+PASS canvas.content: IDL set to "fallback"
+PASS canvas.content: IDL set to "xfallback"
+PASS canvas.content: IDL set to "fallback\0"
+PASS canvas.content: IDL set to "allback"
+PASS canvas.content: IDL set to "FALLBACK"
+PASS canvas.content: IDL set to "fallbacK"
+PASS canvas.content: IDL set to "drawable"
+PASS canvas.content: IDL set to "xdrawable"
+PASS canvas.content: IDL set to "drawable\0"
+PASS canvas.content: IDL set to "rawable"
+PASS canvas.content: IDL set to "DRAWABLE"
+(Note: missing tests for types tokenlist.)

@@ -79,6 +79,7 @@
 #include "WebCoreOpaqueRoot.h"
 #include <JavaScriptCore/JSCInlines.h>
 #include <math.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/RAMSize.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringBuilder.h>
@@ -175,7 +176,7 @@ void HTMLCanvasElement::attributeChanged(const QualifiedName& name, const AtomSt
             didUpdateSizeProperties();
     }
 
-    if (name == contentAttr)
+    if (name == contentAttr && toValidCanvasContent(oldValue) != toValidCanvasContent(newValue))
         invalidateStyleAndRenderersForSubtree();
 
     HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
@@ -225,12 +226,21 @@ ExceptionOr<void> HTMLCanvasElement::setWidth(unsigned value)
 
 const AtomString& HTMLCanvasElement::canvasContentForBindings() const
 {
-    return attributeWithoutSynchronization(contentAttr);
+    static MainThreadNeverDestroyed<const AtomString> fallbackValue("fallback"_s);
+    static MainThreadNeverDestroyed<const AtomString> drawableValue("drawable"_s);
+    switch (canvasContent()) {
+    case CanvasContent::Fallback:
+        return fallbackValue;
+    case CanvasContent::Drawable:
+        return drawableValue;
+    }
+    ASSERT_NOT_REACHED();
+    return fallbackValue;
 }
 
 CanvasContent HTMLCanvasElement::canvasContent() const
 {
-    return toValidCanvasContent(canvasContentForBindings());
+    return toValidCanvasContent(attributeWithoutSynchronization(contentAttr));
 }
 
 bool HTMLCanvasElement::hasDrawableContent() const
