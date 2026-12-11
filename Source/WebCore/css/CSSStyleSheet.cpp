@@ -694,7 +694,7 @@ CSSStyleSheet::RuleMutationScope::~RuleMutationScope()
 {
     if (RefPtr styleSheet = m_styleSheet) {
         styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName);
-        styleSheet->contents().clearHasNestingRulesCache();
+        styleSheet->contents().clearHasImplicitScopeRulesCache();
         if (m_mutationType == RuleInsertion && styleSheet->length() == m_previousRuleCount)
             return;
         auto mutation = (m_insertedRuleIndex && *m_insertedRuleIndex == m_previousRuleCount) ? StyleSheetMutation::RuleAppend : StyleSheetMutation::Other;

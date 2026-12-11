@@ -12,12 +12,12 @@ sheet.replaceSync(".y { color: blue; }");
 shouldBe("sheet.cssRules.length", "1");
 shouldBeEqualToString("sheet.cssRules[0].cssText", ".y { color: blue; }");
 
-// Same, with contents that are not cacheable and so stay in place across both calls.
-const nested = new CSSStyleSheet();
-nested.replaceSync(".p { & .q { color: red; } }");
-nested.replaceSync(".r { & .s { color: blue; } }");
-shouldBe("nested.cssRules.length", "1");
-shouldBeEqualToString("nested.cssRules[0].selectorText", ".r");
+// Same, with contents that are not cacheable (implicit @scope) and so stay in place across both calls.
+const uncacheable = new CSSStyleSheet();
+uncacheable.replaceSync("@scope { } .p { & .q { color: red; } }");
+uncacheable.replaceSync("@scope { } .r { & .s { color: blue; } }");
+shouldBe("uncacheable.cssRules.length", "2");
+shouldBeEqualToString("uncacheable.cssRules[1].selectorText", ".r");
 
 // Replacing after the sheet has been adopted takes the general path.
 const adopted = new CSSStyleSheet();
