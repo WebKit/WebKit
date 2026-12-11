@@ -753,15 +753,6 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (!this.isCapturing())
             return;
 
-        // The removal of a leader can come just before this sample, in the same batch of messages. Elect the next
-        // leader first, so that its process is not left out of a record.
-        WI.targetManager.electProcessLeadersIfNeeded();
-
-        // A previous leader can still deliver a sample. A process whose frames are all orphaned has no leader.
-        let leader = WI.targetManager.processLeaderForTarget(target);
-        if (leader && leader !== target)
-            return;
-
         this._addProcessRecord(target, new WI.CPUTimelineRecord(event));
     }
 
@@ -1586,6 +1577,15 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
     _addProcessRecord(target, record)
     {
+        // The removal of a leader can come just before this sample, in the same batch of messages. Elect the next
+        // leader first, so that its process is not left out of a record.
+        WI.targetManager.electProcessLeadersIfNeeded();
+
+        // A previous leader can still deliver a sample. A process whose frames are all orphaned has no leader.
+        let leader = WI.targetManager.processLeaderForTarget(target);
+        if (leader && leader !== target)
+            return;
+
         let timeline = this._activeRecording.timelineForRecordType(record.type);
         for (let aggregateRecord of timeline.addProcessRecord(target, record, WI.targetManager.processLeaders))
             this._addRecord(aggregateRecord);

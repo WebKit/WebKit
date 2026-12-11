@@ -1205,7 +1205,7 @@ function test()
 
     suite.addTestCase({
         name: "ProcessSampleTimeline.CaptureWithFrameTargetLeader",
-        description: "A capture should start CPU tracking on the leader of each process, drop the samples of a target that does not lead its process, and wait for a new leader.",
+        description: "A capture should start CPU and Memory tracking on the leader of each process, drop the samples of a target that does not lead its process, and wait for a new leader.",
         async test() {
             const processIdentifier = "process-sample-timeline-frames";
             let leader = addFrameTarget("process-sample-timeline-leader", processIdentifier);
@@ -1218,7 +1218,7 @@ function test()
                 await Promise.resolve();
                 InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(otherTarget), leader, "The frame target that was added first should lead its process.");
 
-                let timelineTypes = [WI.TimelineRecord.Type.CPU];
+                let timelineTypes = [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory];
                 WI.timelineManager.enabledTimelineTypes = timelineTypes;
                 addMissingInstruments(timelineTypes);
 
@@ -1237,6 +1237,11 @@ function test()
                         timeline: recording.timelineForRecordType(WI.TimelineRecord.Type.CPU),
                         domain: "CPUProfiler",
                         addSample: (target, timestamp) => WI.timelineManager.cpuProfilerTrackingUpdated(target, {timestamp, usage: 1, threads: []}),
+                    },
+                    {
+                        timeline: recording.timelineForRecordType(WI.TimelineRecord.Type.Memory),
+                        domain: "Memory",
+                        addSample: (target, timestamp) => WI.timelineManager.memoryTrackingUpdated(target, {timestamp, categories: [{type: InspectorBackend.Enum.Memory.CategoryDataType.Page, size: 1}]}),
                     },
                 ];
                 await Promise.all(cases.map(async ({timeline}) => {
@@ -1286,6 +1291,11 @@ function test()
                     addSample(otherTarget, timestamp - 0.01);
                     InspectorTest.expectEqual(timeline.processRecords.get(processIdentifier)?.length, 2, "Should keep the late sample from the frame target that now leads its process.");
                 }
+
+                let memoryTimeline = cases[1].timeline;
+                let mainSamples = memoryTimeline.processRecords.get(WI.TargetManager.processKeyForTarget(mainLeader));
+                let memoryRecords = memoryTimeline.records.slice(recordCounts[1]);
+                InspectorTest.expectThat(memoryRecords.length && memoryRecords.every((record) => record.totalSize > mainSamples.findLast((sample) => sample.timestamp <= record.timestamp).totalSize), "No Memory record should leave out the process whose leader was removed.");
             } finally {
                 if (handleProcessLeaderChanged)
                     WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, handleProcessLeaderChanged);
@@ -1299,6 +1309,63 @@ function test()
                     await WI.timelineManager.awaitEvent(WI.TimelineManager.Event.CapturingStateChanged);
 
                 WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
+                WI.timelineManager.enabledTimelineTypes = originalTimelineTypes;
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.StopFinishedByRemovingLeader",
+        description: "When removing a leader finishes stopping, the last Memory records should still include its process.",
+        async test() {
+            const processIdentifier = "process-sample-timeline-stopping";
+            let leader = addFrameTarget("process-sample-timeline-stopping-leader", processIdentifier);
+            let otherTarget = addFrameTarget("process-sample-timeline-stopping-other", processIdentifier);
+            let originalTimelineTypes = WI.timelineManager.enabledTimelineTypes;
+
+            try {
+                await Promise.resolve();
+
+                let timelineTypes = [WI.TimelineRecord.Type.Memory];
+                WI.timelineManager.enabledTimelineTypes = timelineTypes;
+                addMissingInstruments(timelineTypes);
+
+                const newRecording = true;
+                WI.timelineManager.startCapturing(newRecording);
+                let timeline = WI.timelineManager.activeRecording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+                while (!timeline.records.length)
+                    await timeline.awaitEvent(WI.Timeline.Event.RecordAdded);
+
+                // The records after the leader's sample wait for its next one, which never comes.
+                const leaderSize = 2 ** 40;
+                let addSample = (target, timestamp, size) => WI.timelineManager.memoryTrackingUpdated(target, {timestamp, categories: [{type: InspectorBackend.Enum.Memory.CategoryDataType.Page, size}]});
+                let mainLeader = WI.targetManager.processLeaderForTarget(WI.assumingMainTarget());
+                let timestamp = nextTimestamp(timeline);
+                addSample(leader, timestamp, leaderSize);
+                addSample(mainLeader, timestamp + 0.1, 1);
+                addSample(mainLeader, timestamp + 0.2, 1);
+
+                WI.timelineManager.stopCapturing();
+
+                // The main target reports that it stopped before it answers a later command.
+                await InspectorTest.evaluateInPage("0");
+                InspectorTest.expectEqual(WI.timelineManager.capturingState, WI.TimelineManager.CapturingState.Stopping, "Capturing should wait for the frame target that leads its process.");
+
+                let recordCount = timeline.records.length;
+                WI.targetManager.removeTarget(leader);
+                InspectorTest.expectEqual(WI.timelineManager.capturingState, WI.TimelineManager.CapturingState.Inactive, "Removing the leader should finish stopping.");
+
+                let lastRecords = timeline.records.slice(recordCount);
+                InspectorTest.expectThat(lastRecords.length && lastRecords.every((record) => record.totalSize >= leaderSize), "The last records should include the process whose leader was removed.");
+            } finally {
+                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
+                    WI.timelineManager.stopCapturing();
+                if (!leader.isDestroyed)
+                    WI.targetManager.removeTarget(leader);
+                if (!otherTarget.isDestroyed)
+                    WI.targetManager.removeTarget(otherTarget);
+                while (WI.timelineManager.capturingState !== WI.TimelineManager.CapturingState.Inactive)
+                    await WI.timelineManager.awaitEvent(WI.TimelineManager.Event.CapturingStateChanged);
                 WI.timelineManager.enabledTimelineTypes = originalTimelineTypes;
             }
         }

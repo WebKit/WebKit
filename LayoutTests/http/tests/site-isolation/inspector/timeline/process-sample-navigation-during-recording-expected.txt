@@ -1,0 +1,40 @@
+Tests that under Site Isolation, the CPU and Memory timelines keep recording the right processes when an iframe navigates across origins or the page swaps process during a capture.
+
+
+
+== Running test suite: SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording
+-- Running test case: SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.Setup
+PASS: Should find the frame target of the cross-origin iframe.
+PASS: The cross-origin iframe should be in another process.
+
+-- Running test case: SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.FrameNavigatesIntoMainProcess
+PASS: Capturing is active.
+PASS: The CPU timeline should combine the iframe's process before the navigation.
+PASS: The Memory timeline should have samples of the iframe's process before the navigation.
+PASS: The iframe's process has no leader after the navigation.
+PASS: Should find the frame target created by the navigation.
+PASS: The navigated frame should be in the main process.
+PASS: The page target should lead the main process.
+PASS: A provisional frame target should never be started for CPUProfiler or Memory.
+PASS: A frame of the main process should not be started, the page target reports for it.
+PASS: The iframe's old process should get no more CPU samples.
+PASS: The iframe's old process should get no more Memory samples.
+PASS: Capturing stopped.
+
+-- Running test case: SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.PageSwapWithCrossOriginIframe
+PASS: Capturing is active.
+PASS: Should find the frame target of the cross-origin iframe.
+PASS: The page target created by the navigation should be the main target.
+PASS: Should find the frame target of the cross-origin iframe created by the navigation.
+PASS: The new cross-origin iframe should be in another process.
+PASS: The CPU timeline should combine the new iframe's process.
+PASS: The CPU timeline should have samples of the new main process.
+PASS: The new page target should report once that CPUProfiler started.
+PASS: The new iframe's frame target should report once that CPUProfiler started.
+PASS: The Memory timeline should have samples of the new iframe's process.
+PASS: The Memory timeline should have samples of the new main process.
+PASS: The new page target should report once that Memory started.
+PASS: The new iframe's frame target should report once that Memory started.
+PASS: Capturing should still be active.
+PASS: Capturing stopped.
+

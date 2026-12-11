@@ -1,0 +1,49 @@
+Tests that under Site Isolation, the Memory timeline includes the process of cross-origin iframes, counts each process once, and keeps recording and stops when the iframe that reports for a process is removed, added or disabled.
+
+
+== Running test suite: SiteIsolation.Timeline.MemoryCrossOriginIframes
+-- Running test case: SiteIsolation.Timeline.MemoryCrossOriginIframes.RecordsEveryProcess
+PASS: Should find the frame targets of the cross-origin iframes.
+PASS: The cross-origin iframes should be in another process than the page.
+PASS: The two cross-origin iframes of one site should share a process.
+PASS: Capturing is active.
+PASS: Should add a Memory record that includes the cross-origin iframes' process.
+PASS: The record should add up the latest sample of each process.
+PASS: The record should include what the two cross-origin iframes allocated.
+PASS: Memory should start only on the leader of each process.
+PASS: Only the leader of each process should send Memory updates.
+PASS: The Memory timeline should have samples of the two processes.
+PASS: A sample from a frame target that does not lead its process should be dropped.
+PASS: Memory pressure in the cross-origin iframes' process should add one marker.
+PASS: Memory pressure in the main process should add one marker.
+
+-- Running test case: SiteIsolation.Timeline.MemoryCrossOriginIframes.LeaderRemoved
+PASS: The other cross-origin iframe's frame target should lead the process.
+PASS: The frontend should start Memory on the new leader.
+PASS: Samples of the new leader should be kept for the process.
+PASS: No record should leave out what the remaining cross-origin iframe allocated.
+PASS: After the handover, memory pressure in the cross-origin iframe's process should add one marker.
+PASS: The process should have no leader once its last iframe is removed.
+PASS: The process should get no more samples.
+PASS: The Memory timeline should leave out the process.
+PASS: Capturing stopped.
+
+-- Running test case: SiteIsolation.Timeline.MemoryCrossOriginIframes.LeaderDisabledDuringCapture
+PASS: Capturing is active.
+PASS: The added iframe should commit a frame target.
+PASS: The added iframe leads its process.
+PASS: A provisional frame target should never be started for Memory.
+PASS: The added frame target should be started once it leads its process.
+PASS: Disabling the Memory domain should report once that the added frame target stopped.
+PASS: Capturing should stay active.
+PASS: Capturing stopped.
+PASS: The added frame target should not report another stop.
+
+-- Running test case: SiteIsolation.Timeline.MemoryCrossOriginIframes.StopWhileLeaderStartIsInFlight
+PASS: Capturing is active.
+PASS: The added iframe should commit a frame target.
+PASS: Capturing should stop when the added iframe leads its process.
+PASS: Capturing stopped.
+PASS: The added frame target should report once that Memory started.
+PASS: The added frame target should report once that Memory stopped.
+

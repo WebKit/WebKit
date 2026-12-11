@@ -243,6 +243,9 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
 
     capturingStopped(endTime)
     {
+        // The removal of a leader can finish the stop, before the election that picks the next leader.
+        WI.targetManager.electProcessLeadersIfNeeded();
+
         // Capturing has stopped, so add the records that still wait for a process to report.
         for (let timeline of this._timelines.values()) {
             if (timeline instanceof WI.ProcessSampleTimeline) {

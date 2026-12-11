@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-WI.MemoryInstrument = class MemoryInstrument extends WI.Instrument
+WI.MemoryInstrument = class MemoryInstrument extends WI.ProcessSampleInstrument
 {
     // Protected
 
@@ -32,34 +32,13 @@ WI.MemoryInstrument = class MemoryInstrument extends WI.Instrument
         return WI.TimelineRecord.Type.Memory;
     }
 
-    startInstrumentation(initiatingTarget)
+    get trackingDomain()
     {
-        let target = WI.assumingMainTarget();
-        if (target === initiatingTarget)
-            return;
+        return "Memory";
+    }
 
-        WI.timelineManager.willStartTrackingForTarget(target, "Memory");
+    startTrackingForTarget(target)
+    {
         target.MemoryAgent.startTracking();
-    }
-
-    startInstrumentationForTarget(target)
-    {
-        // Nothing to do, a page target that replaces the main target is instrumented once it leads its process.
-    }
-
-    startInstrumentationForProcessLeader(target)
-    {
-        // FIXME: <https://webkit.org/b/333645> Only the main target is instrumented, so the Memory timeline leaves out
-        // cross-origin iframes.
-        if (target !== WI.mainTarget || WI.timelineManager.isTrackingDomainForTarget(target, "Memory"))
-            return;
-
-        WI.timelineManager.willStartTrackingForTarget(target, "Memory");
-        target.MemoryAgent.startTracking();
-    }
-
-    stopInstrumentation()
-    {
-        // Nothing to do, TimelineManager stops every domain that is tracking.
     }
 };

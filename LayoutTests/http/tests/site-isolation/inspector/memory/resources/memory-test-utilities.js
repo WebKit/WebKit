@@ -1,11 +1,14 @@
 TestPage.registerInitializer(() => {
     window.MemoryTest = {};
 
-    // Keep every Memory event with the target that sent it. The events do not reach TimelineManager or MemoryManager,
-    // so that starting a target directly does not start a Timeline capture.
+    // Keep every Memory event with the target that sent it. Unless `forwardEvents` is set, the events do not reach
+    // TimelineManager or MemoryManager, so that starting a target directly does not start a Timeline capture.
+    MemoryTest.forwardEvents = false;
+
     let events = [];
     let eventListeners = [];
     for (let name of ["memoryPressure", "trackingStart", "trackingUpdate", "trackingComplete"]) {
+        let original = WI.MemoryObserver.prototype[name];
         WI.MemoryObserver.prototype[name] = function(...args) {
             let event = {target: this._target, name, args};
             events.push(event);
@@ -15,6 +18,9 @@ TestPage.registerInitializer(() => {
                     listener.resolve(event);
                 }
             }
+
+            if (MemoryTest.forwardEvents)
+                return original.apply(this, args);
         };
     }
 
