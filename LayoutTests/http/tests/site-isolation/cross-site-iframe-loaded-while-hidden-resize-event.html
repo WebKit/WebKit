@@ -1,0 +1,38 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<div id="container" style="display: none"><iframe id="frame" src="http://localhost:8000/site-isolation/resources/resize-event-counter.html"></iframe></div>
+<script>
+description("Tests that a cross-site iframe that loaded inside a display:none container gets a resize event when it is shown.");
+jsTestIsAsync = true;
+
+let shown = false;
+let remainingQueries = 100;
+addEventListener("message", (event) => {
+    if (event.data == "loaded") {
+        frame.contentWindow.postMessage("getResizeCount", "*");
+        return;
+    }
+    const resizeCount = parseInt(event.data.split(":")[1]);
+    if (!shown) {
+        if (resizeCount)
+            testFailed("Got a resize event while hidden.");
+        else
+            testPassed("No resize event while hidden.");
+        shown = true;
+        container.style.display = "block";
+        frame.contentWindow.postMessage("getResizeCount", "*");
+        return;
+    }
+    if (resizeCount) {
+        testPassed("Got a resize event after being shown.");
+        finishJSTest();
+        return;
+    }
+    if (!--remainingQueries) {
+        testFailed("No resize event after being shown.");
+        finishJSTest();
+        return;
+    }
+    setTimeout(() => frame.contentWindow.postMessage("getResizeCount", "*"), 10);
+});
+</script>

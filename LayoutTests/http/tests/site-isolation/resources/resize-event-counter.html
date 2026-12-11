@@ -1,0 +1,9 @@
+<script>
+let resizeCount = 0;
+addEventListener("resize", () => ++resizeCount);
+addEventListener("message", (event) => {
+    if (event.data == "getResizeCount")
+        parent.postMessage("resizeCount:" + resizeCount, "*");
+});
+onload = () => parent.postMessage("loaded", "*");
+</script>

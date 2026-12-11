@@ -1510,8 +1510,12 @@ void WebFrame::updateLocalFrameRect(WebCore::LocalFrame& localFrame, WebCore::In
     auto rectChanged = oldRect != newRect;
 
     if (rectChanged) {
-        if (isInitialFrameRect == IsInitialFrameRect::Yes)
-            frameView->primeResizeEventBaseline(newRect.size());
+        if (isInitialFrameRect == IsInitialFrameRect::Yes) {
+            RefPtr document = localFrame.document();
+            bool loadedWhileHidden = document && document->loadEventFinished() && !frameView->ownerHasRendererInParentFrameProcess();
+            if (!loadedWhileHidden)
+                frameView->primeResizeEventBaseline(loadedWhileHidden ? IntSize { } : newRect.size());
+        }
 
         frameView->setFrameRect(newRect);
     }

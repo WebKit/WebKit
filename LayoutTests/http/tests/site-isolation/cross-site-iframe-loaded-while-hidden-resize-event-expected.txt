@@ -1,0 +1,11 @@
+Tests that a cross-site iframe that loaded inside a display:none container gets a resize event when it is shown.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS No resize event while hidden.
+PASS Got a resize event after being shown.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
