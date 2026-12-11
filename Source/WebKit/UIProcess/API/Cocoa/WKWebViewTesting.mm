@@ -1967,6 +1967,15 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return textIndicator->textBoundingRectInRootViewCoordinates();
 }
 
+- (NSUInteger)_textAnimationIndicatorCountForTesting
+{
+#if ENABLE(WRITING_TOOLS)
+    return _page->textAnimationIndicatorCountForTesting();
+#else
+    return 0;
+#endif
+}
+
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
 - (void)_enableColorExtensionBehaviorForHorizontalBannerViewOverlaysForTesting
 {

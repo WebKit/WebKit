@@ -1798,6 +1798,7 @@ webkit.org/b/139862 editing/spelling/editing-multiple-words-with-markers.html [ 
 webkit.org/b/139903 editing/spelling/grammar-paste.html [ Timeout Pass ]
 
 editing/spelling/grammar-text-effect-not-reapplied.html [ Skip ]
+editing/spelling/grammar-text-effect-indicators-released.html [ Skip ]
 
 # This test will run slowly in debug mode, but is plenty fast in release.
 [ Debug ] js/slow-stress/emscripten-memops.html [ Skip ]

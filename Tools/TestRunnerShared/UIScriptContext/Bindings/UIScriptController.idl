@@ -115,6 +115,7 @@ interface UIScriptController {
     undefined toggleCapsLock(object callback);
     undefined setContinuousSpellCheckingEnabled(boolean enabled);
     undefined setSpellCheckerResults(object results);
+    readonly attribute unsigned long textAnimationIndicatorCount;
 
     readonly attribute unsigned long keyboardWillHideCount;
     readonly attribute boolean keyboardIsAutomaticallyShifted;
