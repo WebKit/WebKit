@@ -53,12 +53,12 @@ inline std::optional<FloatSize> RenderElement::usedZoomedImageSize() const
 
 inline bool RenderElement::isFixedPositioned() const
 {
-    return isOutOfFlowPositioned() && style().position() == PositionType::Fixed;
+    return isOutOfFlowPositioned() && style().position() == Style::PositionType::Fixed;
 }
 
 inline bool RenderElement::isAbsolutelyPositioned() const
 {
-    return isOutOfFlowPositioned() && style().position() == PositionType::Absolute;
+    return isOutOfFlowPositioned() && style().position() == Style::PositionType::Absolute;
 }
 
 inline bool RenderElement::isBlockLevelBox() const

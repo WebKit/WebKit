@@ -4349,7 +4349,7 @@ bool RenderLayerCompositor::requiresCompositingForPosition(RenderLayerModelObjec
     if (isFixed && !layer.isStackingContext())
         return false;
     
-    bool isSticky = renderer.isInFlowPositioned() && position == PositionType::Sticky;
+    bool isSticky = renderer.isInFlowPositioned() && position == Style::PositionType::Sticky;
     if (!isFixed && !isSticky)
         return false;
 
@@ -6126,7 +6126,7 @@ std::optional<ScrollingNodeID> RenderLayerCompositor::updateScrollingNodeForView
     RefPtr scrollingCoordinator = this->scrollingCoordinator();
 
     auto nodeType = ScrollingNodeType::Fixed;
-    if (layer.renderer().style().position() == PositionType::Sticky)
+    if (layer.renderer().style().position() == Style::PositionType::Sticky)
         nodeType = ScrollingNodeType::Sticky;
     else
         ASSERT(layer.renderer().isFixedPositioned());

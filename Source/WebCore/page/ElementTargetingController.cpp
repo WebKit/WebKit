@@ -757,7 +757,7 @@ static std::optional<TargetedElementInfo> targetedElementInfo(Element& element, 
 
     FloatRect boundsInClientCoordinates;
     RectEdges<bool> offsetEdges;
-    PositionType positionType = PositionType::Static;
+    Style::PositionType positionType = Style::PositionType::Static;
     {
         WeakPtr renderer = element.renderer();
         if (!renderer)

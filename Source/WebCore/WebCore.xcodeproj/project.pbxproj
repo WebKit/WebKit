@@ -5546,6 +5546,7 @@
 		BC97E23A109144950010D361 /* HTMLAllCollection.h in Headers */ = {isa = PBXBuildFile; fileRef = BC97E238109144950010D361 /* HTMLAllCollection.h */; };
 		BC97E413109154FA0010D361 /* JSHTMLAllCollection.h in Headers */ = {isa = PBXBuildFile; fileRef = BC97E411109154FA0010D361 /* JSHTMLAllCollection.h */; };
 		BC9ABA192DED227400F7E52D /* StyleInset.h in Headers */ = {isa = PBXBuildFile; fileRef = BC9ABA162DECC6AE00F7E52D /* StyleInset.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		4EB57C32CF0DFC92DFAC99AC /* StylePositionType.h in Headers */ = {isa = PBXBuildFile; fileRef = EC94DAAC26EF9E159C660739 /* StylePositionType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC9ABA1A2DED228100F7E52D /* StyleMargin.h in Headers */ = {isa = PBXBuildFile; fileRef = BC9ABA102DECC1CA00F7E52D /* StyleMargin.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC9ABA1B2DED228B00F7E52D /* StylePadding.h in Headers */ = {isa = PBXBuildFile; fileRef = BC9ABA122DECC1CA00F7E52D /* StylePadding.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC9CC61C2E79E4ED00592740 /* TimelineRangeValue.h in Headers */ = {isa = PBXBuildFile; fileRef = BC9CC61B2E79E4ED00592740 /* TimelineRangeValue.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -20381,6 +20382,8 @@
 		BC9ABA102DECC1CA00F7E52D /* StyleMargin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleMargin.h; sourceTree = "<group>"; };
 		BC9ABA122DECC1CA00F7E52D /* StylePadding.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StylePadding.h; sourceTree = "<group>"; };
 		BC9ABA162DECC6AE00F7E52D /* StyleInset.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleInset.h; sourceTree = "<group>"; };
+		C3B30F9B138E16129822A525 /* StylePositionType.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StylePositionType.cpp; sourceTree = "<group>"; };
+		EC94DAAC26EF9E159C660739 /* StylePositionType.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StylePositionType.h; sourceTree = "<group>"; };
 		BC9BE3E92CFE1CFF00D8C2CA /* StyleBoxShadow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleBoxShadow.h; sourceTree = "<group>"; };
 		BC9BE3EA2CFE1CFF00D8C2CA /* StyleBoxShadow.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleBoxShadow.cpp; sourceTree = "<group>"; };
 		BC9BE3EB2CFE1D1300D8C2CA /* CSSBoxShadow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSBoxShadow.h; sourceTree = "<group>"; };
@@ -39164,6 +39167,8 @@
 			isa = PBXGroup;
 			children = (
 				BC9ABA162DECC6AE00F7E52D /* StyleInset.h */,
+				C3B30F9B138E16129822A525 /* StylePositionType.cpp */,
+				EC94DAAC26EF9E159C660739 /* StylePositionType.h */,
 			);
 			path = position;
 			sourceTree = "<group>";
@@ -50072,6 +50077,7 @@
 				BC452A4A2ECF977300FD066C /* StylePositionTryFallback.h in Headers */,
 				BC452A492ECF8B3C00FD066C /* StylePositionTryFallbacks.h in Headers */,
 				BC452A482ECF8AEB00FD066C /* StylePositionTryFallbackTactic.h in Headers */,
+				4EB57C32CF0DFC92DFAC99AC /* StylePositionType.h in Headers */,
 				BC6F799B2EC251D40049BA02 /* StylePositionVisibility.h in Headers */,
 				BC675B6E2DEE8BB700AD4D79 /* StylePreferredSize.h in Headers */,
 				BC6A7EB52FDCDCDE00872C12 /* StylePrimitiveData.h in Headers */,

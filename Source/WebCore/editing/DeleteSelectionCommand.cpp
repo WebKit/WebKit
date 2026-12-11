@@ -104,7 +104,7 @@ NODELETE static bool isSpecialHTMLElement(const Node& node)
     if (renderer->style().floating() != Float::None)
         return true;
 
-    if (renderer->style().position() != PositionType::Static)
+    if (renderer->style().position() != Style::PositionType::Static)
         return true;
 
     return false;

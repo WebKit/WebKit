@@ -933,18 +933,6 @@ TextStream& operator<<(TextStream& ts, PointerEvents pointerEvents)
     return ts;
 }
 
-TextStream& operator<<(TextStream& ts, PositionType position)
-{
-    switch (position) {
-    case PositionType::Static: ts << "static"_s; break;
-    case PositionType::Relative: ts << "relative"_s; break;
-    case PositionType::Absolute: ts << "absolute"_s; break;
-    case PositionType::Sticky: ts << "sticky"_s; break;
-    case PositionType::Fixed: ts << "fixed"_s; break;
-    }
-    return ts;
-}
-
 TextStream& operator<<(TextStream& ts, PrintColorAdjust colorAdjust)
 {
     switch (colorAdjust) {

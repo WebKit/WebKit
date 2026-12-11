@@ -55,15 +55,15 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKTargetedElementInfo);
 - (_WKTargetedElementPosition)positionType
 {
     switch (_info->positionType()) {
-    case WebCore::PositionType::Static:
+    case WebCore::Style::PositionType::Static:
         return _WKTargetedElementPositionStatic;
-    case WebCore::PositionType::Relative:
+    case WebCore::Style::PositionType::Relative:
         return _WKTargetedElementPositionRelative;
-    case WebCore::PositionType::Absolute:
+    case WebCore::Style::PositionType::Absolute:
         return _WKTargetedElementPositionAbsolute;
-    case WebCore::PositionType::Sticky:
+    case WebCore::Style::PositionType::Sticky:
         return _WKTargetedElementPositionSticky;
-    case WebCore::PositionType::Fixed:
+    case WebCore::Style::PositionType::Fixed:
         return _WKTargetedElementPositionFixed;
     }
 }

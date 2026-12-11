@@ -1798,7 +1798,7 @@ bool RenderBox::backgroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect) c
 static bool isCandidateForOpaquenessTest(const RenderBox& childBox)
 {
     CheckedRef childStyle = childBox.style();
-    if (childStyle->position() != PositionType::Static && childBox.containingBlock() != childBox.parent())
+    if (childStyle->position() != Style::PositionType::Static && childBox.containingBlock() != childBox.parent())
         return false;
     if (childBox.usedStyle().visibility() != UsedVisibility::Visible)
         return false;
@@ -1839,7 +1839,7 @@ bool RenderBox::foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, u
         childLocalRect.moveBy(-childLocation);
         if (childLocalRect.y() < 0 || childLocalRect.x() < 0) {
             // If there is unobscured area above/left of a static positioned box then the rect is probably not covered.
-            if (childBox->style().position() == PositionType::Static)
+            if (childBox->style().position() == Style::PositionType::Static)
                 return false;
             continue;
         }

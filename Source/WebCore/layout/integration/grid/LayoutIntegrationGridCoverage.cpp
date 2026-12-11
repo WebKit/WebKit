@@ -513,7 +513,7 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         // its containing block, which for a grid item is its grid area. GFC does not yet set the
         // grid-area size on the item, so such percentages would incorrectly resolve against the
         // grid container's content box. Keep these items on the legacy path.
-        if (gridItemStyle->position() == PositionType::Relative || gridItemStyle->position() == PositionType::Sticky) {
+        if (gridItemStyle->position() == Style::PositionType::Relative || gridItemStyle->position() == Style::PositionType::Sticky) {
             auto hasPercentageInsetOffset = gridItemStyle->insetBox().anyOf([](const Style::InsetEdge& insetEdge) {
                 return insetEdge.isPercentOrCalculated();
             });

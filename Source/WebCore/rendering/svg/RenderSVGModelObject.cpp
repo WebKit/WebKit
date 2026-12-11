@@ -160,7 +160,7 @@ auto RenderSVGModelObject::computeVisibleRectsInContainer(const RepaintRects& re
 const RenderElement* RenderSVGModelObject::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     ASSERT(ancestorToStopAt != this);
-    ASSERT(style().position() == PositionType::Static);
+    ASSERT(style().position() == Style::PositionType::Static);
 
     bool ancestorSkipped;
     WeakPtr container = this->container(ancestorToStopAt, ancestorSkipped);
@@ -281,7 +281,7 @@ std::optional<FloatPoint3D> RenderSVGModelObject::cachedTransformOriginForRefere
 
 void RenderSVGModelObject::mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode> mode, TransformState& transformState) const
 {
-    ASSERT(style().position() == PositionType::Static);
+    ASSERT(style().position() == Style::PositionType::Static);
 
     if (isTransformed())
         mode.remove(MapCoordinatesMode::IsFixed);

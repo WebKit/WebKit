@@ -10476,7 +10476,7 @@
                         "path": ["m_nonInheritedFlags"],
                         "container": "struct",
                         "kind": "enum",
-                        "type": "PositionType"
+                        "type": "Style::PositionType"
                     }
                 },
                 "parser": "<<values>>"

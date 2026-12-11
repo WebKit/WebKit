@@ -346,7 +346,7 @@ RenderLayerBacking::RenderLayerBacking(RenderLayer& layer)
 #if ENABLE(FULLSCREEN_API)
     auto isFullsizeBackdrop = [](const RenderElement& renderer) -> bool {
         CheckedRef style = renderer.style();
-        if (style->pseudoElementType() != PseudoElementType::Backdrop || style->position() != PositionType::Fixed)
+        if (style->pseudoElementType() != PseudoElementType::Backdrop || style->position() != Style::PositionType::Fixed)
             return false;
 
         if (!style->transform().isNone() || !style->offsetPath().isNone() || !style->clip().isAuto() || Style::hasImageInAnyLayer(style->maskLayers()) || !style->maskBorderSource().isNone())

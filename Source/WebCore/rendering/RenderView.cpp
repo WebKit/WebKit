@@ -106,7 +106,7 @@ RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& sty
 
     invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
     
-    setPositionState(PositionType::Absolute); // to 0,0 :)
+    setPositionState(Style::PositionType::Absolute); // to 0,0 :)
 
     ASSERT(isRenderView());
 }

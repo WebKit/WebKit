@@ -407,7 +407,7 @@ auto RenderLayerModelObject::computeVisibleRectsInSVGContainer(const RepaintRect
 void RenderLayerModelObject::mapLocalToSVGContainer(const RenderLayerModelObject* ancestorContainer, TransformState& transformState, OptionSet<MapCoordinatesMode> mode, bool* wasFixed) const
 {
     ASSERT(is<RenderSVGModelObject>(this) || is<RenderSVGBlock>(this));
-    ASSERT(style().position() == PositionType::Static);
+    ASSERT(style().position() == Style::PositionType::Static);
 
     if (ancestorContainer == this)
         return;

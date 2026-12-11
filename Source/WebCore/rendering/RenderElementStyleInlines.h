@@ -85,7 +85,7 @@ inline bool RenderElement::canContainAbsolutelyPositionedObjects(const Style::Co
 {
     auto& style = styleToUse ? *styleToUse : this->style();
     return mayContainOutOfFlowPositionedObjects(styleToUse)
-        || style.position() != PositionType::Static
+        || style.position() != Style::PositionType::Static
         || (isRenderBlock() && style.willChange().createsContainingBlockForAbsolutelyPositioned(isDocumentElementRenderer()));
 }
 

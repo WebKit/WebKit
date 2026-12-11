@@ -3420,6 +3420,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     style/values/pointerevents/StyleTouchAction.h
 
     style/values/position/StyleInset.h
+    style/values/position/StylePositionType.h
 
     style/values/primitives/StyleCalcSizeValue+Evaluation.h
     style/values/primitives/StyleCalcSizeValue.h

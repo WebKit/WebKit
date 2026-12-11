@@ -228,7 +228,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
             } else
                 box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
 
-            if (oldStyle->position() != PositionType::Static && newStyle.hasOutOfFlowPosition())
+            if (oldStyle->position() != Style::PositionType::Static && newStyle.hasOutOfFlowPosition())
                 protect(box->parent())->setChildNeedsLayout();
         }
 
@@ -617,7 +617,7 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     auto invalidateStaticPositionForDisplayChange = [&] {
         if (!box->isOutOfFlowPositioned() || oldStyle->originalDisplay().isBlockType() == newStyle->originalDisplay().isBlockType())
             return;
-        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(PositionType::Static, *box)) {
+        if (CheckedPtr ancestor = RenderObject::containingBlockForPositionType(Style::PositionType::Static, *box)) {
             ancestor->setNeedsLayout();
             ancestor->setOutOfFlowChildNeedsStaticPositionLayout();
         }

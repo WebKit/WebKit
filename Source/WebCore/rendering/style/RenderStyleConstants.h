@@ -27,6 +27,7 @@
 #pragma once
 
 #include <WebCore/BoxSides.h>
+#include <WebCore/StylePositionType.h>
 #include <initializer_list>
 #include <limits>
 #include <optional>
@@ -217,15 +218,6 @@ enum class OutlineStyle : uint8_t {
     Dashed,
     Solid,
     Double
-};
-
-enum class PositionType : uint8_t {
-    Static = 0,
-    Relative = 1,
-    Absolute = 2,
-    Sticky = 3,
-    // This value is required to pack our bits efficiently in RenderObject.
-    Fixed = 6
 };
 
 enum class Float : uint8_t {
@@ -1283,7 +1275,6 @@ WTF::TextStream& operator<<(WTF::TextStream&, OverflowWrap);
 WTF::TextStream& operator<<(WTF::TextStream&, PointerEvents);
 WTF::TextStream& operator<<(WTF::TextStream&, PortalActionType);
 WTF::TextStream& operator<<(WTF::TextStream&, PositionContextType);
-WTF::TextStream& operator<<(WTF::TextStream&, PositionType);
 WTF::TextStream& operator<<(WTF::TextStream&, PrintColorAdjust);
 WTF::TextStream& operator<<(WTF::TextStream&, PseudoElementType);
 WTF::TextStream& operator<<(WTF::TextStream&, QuoteType);

@@ -794,7 +794,7 @@ bool RenderBlock::simplifiedLayout()
 
 static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, const RenderBoxModelObject& containingBlock)
 {
-    if (positionedChild.style().position() != PositionType::Fixed)
+    if (positionedChild.style().position() != Style::PositionType::Fixed)
         return;
 
     bool hasStaticBlockPosition = positionedChild.style().hasStaticBlockPosition(containingBlock.isHorizontalWritingMode());
@@ -803,9 +803,9 @@ static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, co
         return;
 
     CheckedPtr parent = positionedChild.parent();
-    while (parent && !is<RenderView>(*parent) && parent->style().position() != PositionType::Absolute)
+    while (parent && !is<RenderView>(*parent) && parent->style().position() != Style::PositionType::Absolute)
         parent = parent->parent();
-    if (!parent || parent->style().position() != PositionType::Absolute)
+    if (!parent || parent->style().position() != Style::PositionType::Absolute)
         return;
 
     if (hasStaticInlinePosition) {

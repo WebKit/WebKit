@@ -1023,7 +1023,7 @@ static inline void markRendererAndParentForLayout(RenderBox& renderer)
     renderer.setChildNeedsLayout(MarkingBehavior::OnlyThis);
     if (renderer.shouldInvalidateContentWidths())
         renderer.invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
-    CheckedPtr parentBlock = RenderObject::containingBlockForPositionType(PositionType::Static, renderer);
+    CheckedPtr parentBlock = RenderObject::containingBlockForPositionType(Style::PositionType::Static, renderer);
     if (!parentBlock) {
         ASSERT_NOT_REACHED();
         return;
@@ -1111,7 +1111,7 @@ void RenderBoxModelObject::removeOutOfFlowBoxesIfNeededOnStyleChange(const Style
     if (!wasContainingBlockForFixedContent && isContainingBlockForFixedContent) {
         // We are a new containing block for all out-of-flow boxes. Find first ancestor that has our fixed positioned boxes and remove them.
         // They will be inserted into our positioned objects list during their static position layout.
-        if (CheckedPtr containingBlock = RenderObject::containingBlockForPositionType(PositionType::Fixed, *this))
+        if (CheckedPtr containingBlock = RenderObject::containingBlockForPositionType(Style::PositionType::Fixed, *this))
             containingBlock->removeOutOfFlowBoxes(this, ContainingBlockState::NewContainingBlock);
     }
 
@@ -1119,7 +1119,7 @@ void RenderBoxModelObject::removeOutOfFlowBoxesIfNeededOnStyleChange(const Style
         // We are a new containing block for absolute positioning.
         // Remove our absolutely positioned descendants from their current containing block.
         // They will be inserted into our positioned objects list during layout.
-        if (CheckedPtr containingBlock = RenderObject::containingBlockForPositionType(PositionType::Absolute, *this))
+        if (CheckedPtr containingBlock = RenderObject::containingBlockForPositionType(Style::PositionType::Absolute, *this))
             containingBlock->removeOutOfFlowBoxes(this, ContainingBlockState::NewContainingBlock);
     }
 }
@@ -1513,7 +1513,7 @@ static bool applySpatialPortalProjectionToVisibleRects(const RenderBoxModelObjec
     if (!portalProjection)
         return false;
 
-    if (renderer.style().position() == PositionType::Fixed)
+    if (renderer.style().position() == Style::PositionType::Fixed)
         state.hasPositionFixedDescendant = true;
     LayoutSize scrollOffset;
     if (CheckedPtr containerBox = dynamicDowncast<RenderBox>(localContainer))
@@ -1546,7 +1546,7 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
     CheckedRef styleToUse = style();
 
     // Paint offset cache is only valid for root-relative, non-fixed position repainting
-    if (view().frameView().layoutContext().isPaintOffsetCacheEnabled() && !container && styleToUse->position() != PositionType::Fixed && !context.options.contains(VisibleRectContext::Option::UseEdgeInclusiveIntersection))
+    if (view().frameView().layoutContext().isPaintOffsetCacheEnabled() && !container && styleToUse->position() != Style::PositionType::Fixed && !context.options.contains(VisibleRectContext::Option::UseEdgeInclusiveIntersection))
         return computeVisibleRectsUsingPaintOffset(rects);
 
     auto adjustedRects = rects;
@@ -1620,9 +1620,9 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
             // We are now in our parent container's coordinate space. Apply our transform to obtain a bounding box
             // in the parent's coordinate space that encloses us.
             if (hasLayer() && layer()->isTransformed()) {
-                state.hasPositionFixedDescendant = styleToUse->position() == PositionType::Fixed;
+                state.hasPositionFixedDescendant = styleToUse->position() == Style::PositionType::Fixed;
                 adjustedRects.transform(protect(layer())->currentTransform(), documentState().deviceScaleFactor);
-            } else if (styleToUse->position() == PositionType::Fixed)
+            } else if (styleToUse->position() == Style::PositionType::Fixed)
                 state.hasPositionFixedDescendant = true;
         }
 

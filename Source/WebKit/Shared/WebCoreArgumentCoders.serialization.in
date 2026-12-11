@@ -537,7 +537,7 @@ header: <WebCore/ElementTargetingTypes.h>
     Vector<Vector<String>> selectors
     WebCore::FloatRect boundsInRootView
     WebCore::FloatRect boundsInClientCoordinates
-    WebCore::PositionType positionType
+    WebCore::Style::PositionType positionType
     Vector<WebCore::FrameIdentifier> childFrameIdentifiers
     Vector<WebCore::FrameIdentifier> remoteFrameIdentifiers
     HashSet<URL> mediaAndLinkURLs;
@@ -571,7 +571,7 @@ header: <WebCore/ElementTargetingTypes.h>
 };
 
 header: <WebCore/RenderStyleConstants.h>
-[CustomHeader] enum class WebCore::PositionType : uint8_t {
+[CustomHeader] enum class WebCore::Style::PositionType : uint8_t {
     Static,
     Relative,
     Absolute,

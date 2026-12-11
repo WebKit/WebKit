@@ -87,7 +87,7 @@ void RenderTreeUpdater::ViewTransition::updatePseudoElementTree(RenderElement* d
     WeakPtr viewTransitionContainingBlock = documentElementRenderer->view().viewTransitionContainingBlock();
     if (!viewTransitionContainingBlock) {
         auto containingBlockStyle = Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(documentElementRenderer->view().style()), Style::DisplayType::BlockFlow);
-        containingBlockStyle->setPosition(PositionType::Fixed);
+        containingBlockStyle->setPosition(Style::PositionType::Fixed);
         containingBlockStyle->setPointerEvents(PointerEvents::None);
 
         auto containingBlockRect = activeViewTransition->containingBlockRect();

@@ -68,7 +68,7 @@ struct TargetedElementInfo {
     Vector<Vector<String>> selectors;
     FloatRect boundsInRootView;
     FloatRect boundsInClientCoordinates;
-    PositionType positionType { PositionType::Static };
+    Style::PositionType positionType { Style::PositionType::Static };
     Vector<FrameIdentifier> childFrameIdentifiers;
     Vector<FrameIdentifier> remoteFrameIdentifiers;
     HashSet<URL> mediaAndLinkURLs;

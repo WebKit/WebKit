@@ -257,7 +257,7 @@ inline bool ComputedStyle::hasOutlineInVisualOverflow() const
 
 inline bool ComputedStyle::hasOutOfFlowPosition() const
 {
-    return position() == PositionType::Absolute || position() == PositionType::Fixed;
+    return isOutOfFlowPosition(position());
 }
 
 inline bool ComputedStyle::hasPositionedMask() const

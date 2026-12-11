@@ -1319,7 +1319,7 @@ bool Quirks::needsClaudeSidebarViewportUnitQuirk(Element& element, const Style::
     if (!m_quirksData.isBehaviorEnabled(QuirkBehaviorID::NeedsClaudeSidebarViewportUnitQuirk))
         return false;
 
-    if (style.position() != PositionType::Fixed)
+    if (style.position() != Style::PositionType::Fixed)
         return false;
 
     if (!behaviorAppliesToNode(QuirkBehaviorID::NeedsClaudeSidebarViewportUnitQuirk, &element))
@@ -1440,7 +1440,7 @@ std::optional<Quirks::TikTokOverflowingContentQuirkType> Quirks::needsTikTokOver
     if (parentStyle.display() != Style::DisplayType::BlockFlex)
         return { };
 
-    if (parentStyle.position() != PositionType::Fixed)
+    if (parentStyle.position() != Style::PositionType::Fixed)
         return { };
 
     if (!element.hasClass())

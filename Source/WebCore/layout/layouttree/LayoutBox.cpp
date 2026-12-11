@@ -163,22 +163,22 @@ bool Box::establishesIndependentFormattingContext() const
 
 bool Box::isRelativelyPositioned() const
 {
-    return m_style.position() == PositionType::Relative;
+    return m_style.position() == Style::PositionType::Relative;
 }
 
 bool Box::isStickyPositioned() const
 {
-    return m_style.position() == PositionType::Sticky;
+    return m_style.position() == Style::PositionType::Sticky;
 }
 
 bool Box::isAbsolutelyPositioned() const
 {
-    return m_style.position() == PositionType::Absolute || isFixedPositioned(); 
+    return m_style.position() == Style::PositionType::Absolute || isFixedPositioned();
 }
 
 bool Box::isFixedPositioned() const
 {
-    return m_style.position() == PositionType::Fixed;
+    return m_style.position() == Style::PositionType::Fixed;
 }
 
 bool Box::isFloatingPositioned() const

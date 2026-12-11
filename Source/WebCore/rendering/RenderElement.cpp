@@ -560,7 +560,7 @@ bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style
 
         // Note that RenderObject::setNeedsLayout issues setLayerNeedsFullRepaint on renderers with layers.
         if (is<RenderBox>(*this)) {
-            if (oldStyle.position() != newStyle.position() && oldStyle.position() == PositionType::Static) {
+            if (oldStyle.position() != newStyle.position() && oldStyle.position() == Style::PositionType::Static) {
                 ASSERT(diff == Style::DifferenceResult::Layout);
                 return RequiredRepaint::RendererOnly;
             }
@@ -2623,7 +2623,7 @@ void RenderElement::establishesTopLayerWillChange()
     // Remove from the current containing block's out-of-flow list. The renderer will be
     // re-inserted into the correct containing block's list during the next layout.
     RenderBoxModelObject::removeOutOfFlowBox(*renderBox);
-    if (CheckedPtr parent = RenderObject::containingBlockForPositionType(PositionType::Static, *renderBox))
+    if (CheckedPtr parent = RenderObject::containingBlockForPositionType(Style::PositionType::Static, *renderBox))
         parent->setChildNeedsLayout();
     renderBox->setNeedsLayout();
 }

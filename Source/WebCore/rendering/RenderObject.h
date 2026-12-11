@@ -797,7 +797,7 @@ public:
     
     inline void setNeedsLayoutAndInvalidateContentLogicalWidths();
 
-    void setPositionState(PositionType);
+    void setPositionState(Style::PositionType);
     void clearPositionedState() { m_stateBitfields.clearPositionedState(); }
 
     void setFloating(bool b = true) { m_stateBitfields.setFlag(StateFlag::Floating, b); }
@@ -835,7 +835,7 @@ public:
 
     // Returns the containing block level element for this element.
     WEBCORE_EXPORT RenderBlock* containingBlock() const;
-    static RenderBlock* containingBlockForPositionType(PositionType, const RenderObject&);
+    static RenderBlock* containingBlockForPositionType(Style::PositionType, const RenderObject&);
 
     // Convert the given local point to absolute coordinates. If OptionSet<MapCoordinatesMode> includes UseTransforms, take transforms into account.
     WEBCORE_EXPORT FloatPoint localToAbsolute(const FloatPoint& localPoint = FloatPoint(), OptionSet<MapCoordinatesMode> = { }, bool* wasFixed = nullptr) const;
@@ -1310,12 +1310,18 @@ private:
         bool isStickilyPositioned() const { return m_positionedState == IsStickilyPositioned; }
         bool isPositioned() const { return m_positionedState != IsStaticallyPositioned; }
 
-        void setPositionedState(PositionType positionState)
+        void setPositionedState(Style::PositionType position)
         {
-            // This mask maps PositionType::Fixed and PositionType::Absolute to IsOutOfFlowPositioned, saving one bit.
-            m_positionedState = static_cast<PositionedState>(static_cast<uint32_t>(positionState) & 0x3);
+            if (isOutOfFlowPosition(position))
+                m_positionedState = IsOutOfFlowPositioned;
+            else if (position == Style::PositionType::Relative)
+                m_positionedState = IsRelativelyPositioned;
+            else if (position == Style::PositionType::Sticky)
+                m_positionedState = IsStickilyPositioned;
+            else
+                m_positionedState = IsStaticallyPositioned;
         }
-        void clearPositionedState() { m_positionedState = static_cast<unsigned>(PositionType::Static); }
+        void clearPositionedState() { m_positionedState = IsStaticallyPositioned; }
 
         ALWAYS_INLINE HighlightState selectionState() const { return static_cast<HighlightState>(m_selectionState); }
         ALWAYS_INLINE void setSelectionState(HighlightState selectionState) { m_selectionState = static_cast<uint32_t>(selectionState); }
@@ -1449,9 +1455,9 @@ inline RenderFragmentedFlow* RenderObject::enclosingFragmentedFlow() const
     return locateEnclosingFragmentedFlow();
 }
 
-inline void RenderObject::setPositionState(PositionType position)
+inline void RenderObject::setPositionState(Style::PositionType position)
 {
-    ASSERT((position != PositionType::Absolute && position != PositionType::Fixed) || isRenderBox());
+    ASSERT(!isOutOfFlowPosition(position) || isRenderBox());
     m_stateBitfields.setPositionedState(position);
 }
 

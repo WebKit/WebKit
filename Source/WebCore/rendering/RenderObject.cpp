@@ -779,9 +779,9 @@ RenderBlock* RenderElement::nearestNonAnonymousContainingBlockIncludingSelf() co
     return downcast<RenderBlock>(renderer);
 }
 
-RenderBlock* RenderObject::containingBlockForPositionType(PositionType positionType, const RenderObject& renderer)
+RenderBlock* RenderObject::containingBlockForPositionType(Style::PositionType positionType, const RenderObject& renderer)
 {
-    if (positionType == PositionType::Static || positionType == PositionType::Relative || positionType == PositionType::Sticky) {
+    if (positionType == Style::PositionType::Static || positionType == Style::PositionType::Relative || positionType == Style::PositionType::Sticky) {
         auto containingBlockForObjectInFlow = [&] {
             auto* ancestor = renderer.parent();
             while (ancestor && ((ancestor->isInline() && !ancestor->isBlockLevelReplacedOrAtomicInline()) || !ancestor->isRenderBlock()))
@@ -800,14 +800,14 @@ RenderBlock* RenderObject::containingBlockForPositionType(PositionType positionT
         return ancestor->nearestNonAnonymousContainingBlockIncludingSelf();
     };
 
-    if (positionType == PositionType::Absolute) {
+    if (positionType == Style::PositionType::Absolute) {
         CheckedPtr ancestor = renderer.parent();
         while (ancestor && !ancestor->canContainAbsolutelyPositionedObjects())
             ancestor = ancestor->parent();
         return containingBlockForOutOfFlowBox(ancestor.get());
     }
 
-    if (positionType == PositionType::Fixed) {
+    if (positionType == Style::PositionType::Fixed) {
         CheckedPtr ancestor = renderer.parent();
         while (ancestor && !ancestor->canContainFixedPositionObjects()) {
             if (isInTopLayerOrBackdrop(ancestor->style(), ancestor->element()))
@@ -825,7 +825,7 @@ RenderBlock* RenderObject::containingBlock() const
 {
     // FIXME: See https://bugs.webkit.org/show_bug.cgi?id=270977 for RenderLineBreak special treatment.
     if (isAnyOf<RenderText, RenderLineBreak>(*this))
-        return containingBlockForPositionType(PositionType::Static, *this);
+        return containingBlockForPositionType(Style::PositionType::Static, *this);
 
     auto containingBlockForRenderer = [](const auto& renderer) -> RenderBlock* {
         if (isInTopLayerOrBackdrop(renderer.style(), renderer.element()))
@@ -1948,10 +1948,10 @@ static inline RenderElement* containerForElement(const RenderObject& renderer, c
         return &renderElement->view();
     }
     auto position = renderElement->style().position();
-    if (position == PositionType::Static || position == PositionType::Relative || position == PositionType::Sticky)
+    if (position == Style::PositionType::Static || position == Style::PositionType::Relative || position == Style::PositionType::Sticky)
         return renderElement->parent();
     auto* parent = renderElement->parent();
-    if (position == PositionType::Absolute) {
+    if (position == Style::PositionType::Absolute) {
         for (; parent && !parent->canContainAbsolutelyPositionedObjects(); parent = parent->parent()) {
             if (repaintContainerSkipped && repaintContainer == parent)
                 *repaintContainerSkipped = true;

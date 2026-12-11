@@ -596,7 +596,7 @@ LayoutUnit PositionedLayoutConstraints::resolveAlignmentShift(LayoutUnit unusedS
         // See https://www.w3.org/TR/css-align-3/#auto-safety-position
 
         auto containingRange = m_originalContainingRange;
-        if (m_defaultAnchorBox && PositionType::Fixed == m_style->position() && OverflowAlignment::Default == m_alignment.overflow()) {
+        if (m_defaultAnchorBox && Style::PositionType::Fixed == m_style->position() && OverflowAlignment::Default == m_alignment.overflow()) {
             // We didn't modify the m_containingRange to include scrollable area for positioning,
             // but we should allow it for overflow management if we can scroll to reach that overflow.
             if (auto renderView = dynamicDowncast<RenderView>(m_container.get())) {
@@ -670,7 +670,7 @@ ItemPosition PositionedLayoutConstraints::resolveAlignmentValue() const
 
 std::pair<bool, bool> PositionedLayoutConstraints::containerAllowsInfiniteOverflow() const
 {
-    if (!(m_container->hasPotentiallyScrollableOverflow() || (is<RenderView>(m_container) && PositionType::Fixed != m_style->position())))
+    if (!(m_container->hasPotentiallyScrollableOverflow() || (is<RenderView>(m_container) && Style::PositionType::Fixed != m_style->position())))
         return { false, false };
     auto* containerBox = dynamicDowncast<RenderBox>(m_container.get());
     ASSERT(containerBox);
