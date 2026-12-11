@@ -34,5 +34,6 @@ dictionary KeyframeAnimationOptions : KeyframeEffectOptions {
     [EnabledBySetting=WebAnimationsCustomFrameRateEnabled] (FramesPerSecond or AnimationFrameRatePreset) frameRate = "auto";
     (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) rangeStart = "normal";
     (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) rangeEnd = "normal";
-    [EnabledBySetting=AnimationTriggersEnabled] AnimationTrigger? trigger;
+    // FIXME: Add support for `trigger`.
+    // AnimationTrigger? trigger;
 };

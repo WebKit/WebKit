@@ -27,7 +27,4 @@
     EnabledBySetting=AnimationTriggersEnabled,
     Exposed=Window
 ] interface AnimationTrigger {
-    [CallWith=CurrentDocument] constructor(optional AnimationTriggerOptions options = {});
-    attribute AnimationTimeline? timeline;
-    attribute AnimationTriggerBehavior behavior;
 };

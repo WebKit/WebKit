@@ -23,13 +23,8 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-[
-    EnabledBySetting=AnimationTriggersEnabled
-] dictionary AnimationTriggerOptions {
-    AnimationTimeline? timeline;
-    AnimationTriggerBehavior? behavior = "once";
-    (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) activationRangeStart = "normal";
-    (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) activationRangeEnd = "normal";
-    (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) activeRangeStart = "auto";
-    (TimelineRangeOffset or CSSNumericValue or CSSOMKeywordValue or DOMString) activeRangeEnd = "auto";
-};
+#pragma once
+
+namespace WebCore {
+
+} // namespace WebCore

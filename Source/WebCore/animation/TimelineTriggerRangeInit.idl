@@ -23,10 +23,13 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#pragma once
-
-namespace WebCore {
-
-enum class AnimationTriggerBehavior : uint8_t { Once, Repeat, Alternate, State };
-
-} // namespace WebCore
+// https://github.com/w3c/csswg-drafts/pull/14459
+[
+    EnabledBySetting=AnimationTriggersEnabled
+] dictionary TimelineTriggerRangeInit {
+    AnimationTimeline? timeline;
+    (DOMString or TimelineRangeOffset) activationRangeStart = "normal";
+    (DOMString or TimelineRangeOffset) activationRangeEnd = "normal";
+    (DOMString or TimelineRangeOffset) activeRangeStart = "auto";
+    (DOMString or TimelineRangeOffset) activeRangeEnd = "auto";
+};

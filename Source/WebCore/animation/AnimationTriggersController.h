@@ -25,12 +25,12 @@
 
 #pragma once
 
-#include "AnimationTrigger.h"
 #include "ResolvableTimelineRange.h"
 #include "ScopedTimelines.h"
 #include "ScrollAxis.h"
 #include "StyleNameScope.h"
 #include "Styleable.h"
+#include "TimelineTrigger.h"
 #include <wtf/WeakHashMap.h>
 
 namespace WebCore {
@@ -63,10 +63,10 @@ private:
     Vector<Ref<WebAnimation>> animationsAssociatedWithTimeline(ScrollTimeline&) const override;
     bool isAwaitingScopedTimelineResolution(const CSSAnimation&) const override;
 
-    RefPtr<AnimationTrigger> triggerForTimeline(ScrollTimeline&) const;
-    void forEachTrigger(NOESCAPE const Function<bool(AnimationTrigger&)>&) const;
+    RefPtr<TimelineTrigger> triggerForTimeline(ScrollTimeline&) const;
+    void forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>&) const;
 
-    WeakHashMap<ScrollTimeline, Ref<AnimationTrigger>> m_triggers;
+    WeakHashMap<ScrollTimeline, Ref<TimelineTrigger>> m_triggers;
 };
 
 } // namespace WebCore

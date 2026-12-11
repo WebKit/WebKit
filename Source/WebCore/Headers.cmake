@@ -772,8 +772,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     animation/AnimationTimeline.h
     animation/AnimationTimelinesController.h
     animation/AnimationTrigger.h
-    animation/AnimationTriggerBehavior.h
-    animation/AnimationTriggerOptions.h
+    animation/AnimationTriggerAction.h
     animation/BasicEffectTiming.h
     animation/CSSAnimation.h
     animation/CompositeOperation.h
@@ -800,6 +799,9 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     animation/StyleOriginatedAnimation.h
     animation/TimelineRangeOffset.h
     animation/TimelineRangeValue.h
+    animation/TimelineTrigger.h
+    animation/TimelineTriggerRange.h
+    animation/TimelineTriggerRangeInit.h
     animation/ViewTimeline.h
     animation/WebAnimation.h
     animation/WebAnimationTime.h

@@ -23,4 +23,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-enum AnimationTriggerBehavior { "once", "repeat", "alternate", "state" };
+#pragma once
+
+namespace WebCore {
+
+// https://drafts.csswg.org/animation-triggers-1/#animation-actions
+enum class AnimationTriggerAction : uint8_t { Play, Pause, Reset, PlayOnce, PlayForwards, PlayBackwards, Replay, None };
+
+} // namespace WebCore

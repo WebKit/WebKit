@@ -13,7 +13,6 @@ FAIL Animation.frameRate produces expected style change events assert_own_proper
 PASS Animation.playState produces expected style change events
 PASS Animation.replaceState produces expected style change events
 PASS Animation.pending produces expected style change events
-FAIL Animation.trigger produces expected style change events assert_own_property: Should have a test for 'trigger' property expected property "trigger" missing
 PASS Animation.onfinish produces expected style change events
 PASS Animation.oncancel produces expected style change events
 PASS Animation.onremove produces expected style change events

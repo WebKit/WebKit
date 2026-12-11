@@ -982,8 +982,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/animation/AnimationPlaybackEventInit.idl \
     $(WebCore)/animation/AnimationTimeline.idl \
     $(WebCore)/animation/AnimationTrigger.idl \
-    $(WebCore)/animation/AnimationTriggerBehavior.idl \
-    $(WebCore)/animation/AnimationTriggerOptions.idl \
+    $(WebCore)/animation/AnimationTriggerAction.idl \
     $(WebCore)/animation/CSSAnimation.idl \
     $(WebCore)/animation/CSSAnimationEvent.idl \
     $(WebCore)/animation/CSSTransition.idl \
@@ -1013,6 +1012,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/animation/ScrollTimeline.idl \
     $(WebCore)/animation/ScrollTimelineOptions.idl \
     $(WebCore)/animation/TimelineRangeOffset.idl \
+    $(WebCore)/animation/TimelineTriggerRangeInit.idl \
     $(WebCore)/animation/ViewTimeline.idl \
     $(WebCore)/animation/ViewTimelineOptions.idl \
     $(WebCore)/animation/WebAnimation.idl \

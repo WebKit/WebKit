@@ -26,7 +26,6 @@
 #include "config.h"
 #include "AnimationTriggersController.h"
 
-#include "AnimationTrigger.h"
 #include "CSSAnimation.h"
 #include "Document.h"
 #include "DocumentTimeline.h"
@@ -38,6 +37,7 @@
 #include "Page.h"
 #include "Settings.h"
 #include "StyleableInlines.h"
+#include "TimelineTrigger.h"
 #include "ViewTimeline.h"
 #include "WebAnimation.h"
 #include "WebAnimationTypes.h"
@@ -54,7 +54,7 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
 
     auto& timelines = this->timelines(name);
 
-    RefPtr trigger = [&] -> RefPtr<AnimationTrigger> {
+    RefPtr trigger = [&] -> RefPtr<TimelineTrigger> {
         for (auto& timeline : timelines) {
             if (RefPtr viewTimeline = dynamicDowncast<ViewTimeline>(timeline); viewTimeline && viewTimeline->subjectStyleable() == subject) {
                 if (RefPtr existingTrigger = triggerForTimeline(*viewTimeline))
@@ -65,7 +65,7 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
     }();
 
     if (!trigger) {
-        trigger = AnimationTrigger::create(subject);
+        trigger = TimelineTrigger::create(subject);
         Ref timeline = ViewTimeline::create({ name }, ScrollAxis::Block, CSS::Keyword::Auto { }, Style::ZoomFactor::none());
         timeline->setSubject(subject);
         m_triggers.add(timeline, Ref { *trigger });
@@ -77,7 +77,7 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
     trigger->setActiveRange(WTF::move(activeRange));
 }
 
-RefPtr<AnimationTrigger> AnimationTriggersController::triggerForTimeline(ScrollTimeline& timeline) const
+RefPtr<TimelineTrigger> AnimationTriggersController::triggerForTimeline(ScrollTimeline& timeline) const
 {
     auto it = m_triggers.find(timeline);
     if (it == m_triggers.end())
@@ -85,7 +85,7 @@ RefPtr<AnimationTrigger> AnimationTriggersController::triggerForTimeline(ScrollT
     return it->value.ptr();
 }
 
-void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(AnimationTrigger&)>& function) const
+void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>& function) const
 {
     forEachTimeline([&](ScrollTimeline& timeline) {
         if (RefPtr trigger = triggerForTimeline(timeline))
@@ -107,7 +107,7 @@ std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNa
 void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& scrollableArea)
 {
     // FIXME: it ought to be more efficient to maintain a list of triggers with pending animations.
-    forEachTrigger([&](AnimationTrigger& trigger) {
+    forEachTrigger([&](TimelineTrigger& trigger) {
         RefPtr sourceTimeline = dynamicDowncast<ScrollTimeline>(trigger.timeline());
         if (!sourceTimeline || sourceTimeline->sourceScrollableArea() != &scrollableArea)
             return false;
@@ -125,7 +125,7 @@ void AnimationTriggersController::documentDidResolveStyle()
 {
     ScopedTimelines::documentDidResolveStyle();
 
-    forEachTrigger([](AnimationTrigger& trigger) {
+    forEachTrigger([](TimelineTrigger& trigger) {
         trigger.resolveNamedSource();
         return false;
     });
@@ -140,7 +140,7 @@ void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const St
     // Updating the scope only updates the triggers declared within the scope element, but animations within
     // the scope element may no longer see the triggers they used to, so their triggers are resolved again.
     Vector<Ref<CSSAnimation>> triggeredCSSAnimations;
-    forEachTrigger([&](AnimationTrigger& trigger) {
+    forEachTrigger([&](TimelineTrigger& trigger) {
         for (Ref animation : trigger.animations()) {
             if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation); cssAnimation && cssAnimation->owningElement())
                 triggeredCSSAnimations.append(cssAnimation.releaseNonNull());
@@ -153,7 +153,7 @@ void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const St
 
 void AnimationTriggersController::updateTriggers()
 {
-    forEachTrigger([](AnimationTrigger& trigger) {
+    forEachTrigger([](TimelineTrigger& trigger) {
         protect(trigger)->update();
         return false;
     });

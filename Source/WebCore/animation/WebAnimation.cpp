@@ -1626,20 +1626,7 @@ bool WebAnimation::isHeldAtStartByTrigger() const
 
 std::pair<AnimationTriggerAction, AnimationTriggerAction> WebAnimation::triggerActions() const
 {
-    if (!m_trigger)
-        return { AnimationTriggerAction::None, AnimationTriggerAction::None };
-
-    switch (m_trigger->behavior()) {
-    case AnimationTriggerBehavior::Once:
-        return { AnimationTriggerAction::PlayOnce, AnimationTriggerAction::None };
-    case AnimationTriggerBehavior::Repeat:
-        return { AnimationTriggerAction::Play, AnimationTriggerAction::Reset };
-    case AnimationTriggerBehavior::Alternate:
-        return { AnimationTriggerAction::PlayForwards, AnimationTriggerAction::PlayBackwards };
-    case AnimationTriggerBehavior::State:
-        return { AnimationTriggerAction::Play, AnimationTriggerAction::Pause };
-    }
-    RELEASE_ASSERT_NOT_REACHED();
+    return { AnimationTriggerAction::None, AnimationTriggerAction::None };
 }
 
 void WebAnimation::runTriggerAction(AnimationTriggerAction action)
@@ -2167,12 +2154,12 @@ void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
         return;
 
     if (RefPtr previousTrigger = std::exchange(m_trigger, WTF::move(trigger)))
-        previousTrigger->removeAnimation(*this);
+        previousTrigger->animationWasDetached(*this);
 
     if (!m_trigger)
         return;
 
-    protect(m_trigger)->addAnimation(*this);
+    protect(m_trigger)->animationWasAttached(*this);
 
     if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
         documentTimeline->scheduleUpdateForTriggeredAnimation();

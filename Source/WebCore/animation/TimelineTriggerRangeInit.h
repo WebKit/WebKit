@@ -26,19 +26,20 @@
 #pragma once
 
 #include <WebCore/AnimationTimeline.h>
-#include <WebCore/AnimationTriggerBehavior.h>
-#include <WebCore/TimelineRangeValue.h>
+#include <WebCore/TimelineRangeOffset.h>
+#include <wtf/Variant.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
-struct AnimationTriggerOptions {
+using TimelineTriggerRangeValue = Variant<String, TimelineRangeOffset>;
+
+struct TimelineTriggerRangeInit {
     std::optional<RefPtr<AnimationTimeline>> timeline;
-    std::optional<AnimationTriggerBehavior> behavior;
-    TimelineRangeValue activationRangeStart;
-    TimelineRangeValue activationRangeEnd;
-    TimelineRangeValue activeRangeStart;
-    TimelineRangeValue activeRangeEnd;
+    TimelineTriggerRangeValue activationRangeStart;
+    TimelineTriggerRangeValue activationRangeEnd;
+    TimelineTriggerRangeValue activeRangeStart;
+    TimelineTriggerRangeValue activeRangeEnd;
 };
 
 } // namespace WebCore

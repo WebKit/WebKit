@@ -974,8 +974,7 @@ set(WebCore_NON_SVG_IDL_FILES
     animation/AnimationPlaybackEventInit.idl
     animation/AnimationTimeline.idl
     animation/AnimationTrigger.idl
-    animation/AnimationTriggerBehavior.idl
-    animation/AnimationTriggerOptions.idl
+    animation/AnimationTriggerAction.idl
     animation/CSSAnimation.idl
     animation/CSSAnimationEvent.idl
     animation/CSSTransition.idl
@@ -1001,6 +1000,7 @@ set(WebCore_NON_SVG_IDL_FILES
     animation/ScrollTimeline.idl
     animation/ScrollTimelineOptions.idl
     animation/TimelineRangeOffset.idl
+    animation/TimelineTriggerRangeInit.idl
     animation/ViewTimeline.idl
     animation/ViewTimelineOptions.idl
     animation/WebAnimation.idl
