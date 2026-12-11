@@ -158,7 +158,7 @@ private:
 
     String m_name;
     Protected<JSValueRef> m_error;
-    std::optional<WebExtensionMessageSenderParameters> m_senderParameters;
+    const std::optional<WebExtensionMessageSenderParameters> m_senderParameters;
     bool m_usesStructuredCloneMessageSerialization { false };
 
     const RefPtr<WebExtensionAPIEvent> m_onMessage;

@@ -1362,7 +1362,7 @@ namespace JSC {
         unsigned localScopeCount() const { return m_localScopeCount; }
     private:
         JSInstructionStreamWriter m_writer;
-        std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
+        const std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
 
         bool m_outOfMemoryDuringConstruction { false };
         OpcodeID m_lastOpcodeID { op_debug };

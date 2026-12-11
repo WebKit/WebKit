@@ -53,7 +53,7 @@ private:
     bool m_accessedBestFitImage { false };
     ImageWithResolution m_bestFitImage;
     float m_deviceScaleFactor { 1 };
-    Vector<ImageWithResolution> m_images;
+    const Vector<ImageWithResolution> m_images;
     Vector<size_t> m_sortedIndices;
 };
 

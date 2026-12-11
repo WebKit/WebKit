@@ -119,7 +119,7 @@ private:
     std::optional<Content> m_content;
 #endif
     const RetainPtr<WebCoreScreenCaptureKitHelper> m_captureHelper;
-    UniqueRef<ScreenCaptureKitSelection> m_contentSelection;
+    const UniqueRef<ScreenCaptureKitSelection> m_contentSelection;
     RetainPtr<CMSampleBufferRef> m_currentFrame;
     RefPtr<ScreenCaptureSessionSource> m_sessionSource;
     RetainPtr<SCStreamConfiguration> m_streamConfiguration;

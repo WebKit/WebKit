@@ -577,7 +577,7 @@ public:
     NODELETE bool eitherUnicode() const { return unicode() || unicodeSets(); }
     bool dotAll() const { return m_flags.contains(Flags::DotAll); }
 
-    std::unique_ptr<ByteDisjunction> m_body;
+    const std::unique_ptr<ByteDisjunction> m_body;
     OptionSet<Flags> m_flags;
     // Each BytecodePattern is associated with a RegExp, each RegExp is associated
     // with a VM.  Cache a pointer to our VM's m_regExpAllocator.

@@ -59,7 +59,7 @@ private:
 
     WeakPtr<Navigator> m_navigator;
     PluginInfo m_info;
-    Vector<Ref<DOMMimeType>> m_mimeTypes;
+    const Vector<Ref<DOMMimeType>> m_mimeTypes;
 };
 
 } // namespace WebCore

@@ -80,7 +80,7 @@ private:
     Sampler(UniqueSamplerIdentifier&&, const WebGPU::SamplerDescriptor&, Device&);
     Sampler(Device&);
 
-    std::optional<UniqueSamplerIdentifier> m_samplerIdentifier;
+    const std::optional<UniqueSamplerIdentifier> m_samplerIdentifier;
     String m_label;
     WebGPU::AddressMode m_addressModeU { WebGPU::AddressMode::ClampToEdge };
     WebGPU::AddressMode m_addressModeV { WebGPU::AddressMode::ClampToEdge };

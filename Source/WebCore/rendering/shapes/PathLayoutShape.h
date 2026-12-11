@@ -46,7 +46,7 @@ public:
     void buildDisplayPaths(DisplayPaths&) const override;
 
 private:
-    Vector<Vector<FloatPoint>> m_polylines;
+    const Vector<Vector<FloatPoint>> m_polylines;
     FloatRect m_bounds;
 };
 

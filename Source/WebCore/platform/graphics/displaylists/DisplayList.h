@@ -69,7 +69,7 @@ public:
 private:
     WEBCORE_EXPORT DisplayList(Vector<Item>&& items);
 
-    Vector<Item> m_items;
+    const Vector<Item> m_items;
     mutable WeakHashSet<RenderingResourceObserver> m_observers;
 };
 

@@ -160,7 +160,7 @@ private:
     void willBlock(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
     void didUnblock(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
 
-    Box<Lock> m_lock;
+    const Box<Lock> m_lock;
     const Ref<AutomaticThreadCondition> m_workAvailable;
     Condition m_clientBecameIdle;
     // Created with the pool and never changed.

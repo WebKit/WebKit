@@ -115,7 +115,7 @@ public:
 #if PLATFORM(WIN) && USE(CAIRO)
     String name;
 #elif USE(CORE_TEXT)
-    RetainPtr<CTFontDescriptorRef> fontDescriptor;
+    const RetainPtr<CTFontDescriptorRef> fontDescriptor;
 #elif USE(CAIRO)
     const RefPtr<cairo_font_face_t> m_fontFace;
 #elif USE(SKIA)

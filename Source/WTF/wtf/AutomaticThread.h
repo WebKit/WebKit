@@ -197,7 +197,7 @@ private:
     void start(const AbstractLocker&);
 
 protected:
-    Box<Lock> m_lock;
+    const Box<Lock> m_lock;
     const Ref<AutomaticThreadCondition> m_condition;
     Seconds m_timeout;
     ThreadType m_threadType { ThreadType::Unknown };

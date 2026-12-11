@@ -54,8 +54,8 @@ private:
 
 
     WeakPtr<Navigator> m_navigator;
-    Vector<Ref<DOMPlugin>> m_publiclyVisiblePlugins;
-    Vector<Ref<DOMPlugin>> m_additionalWebVisibilePlugins;
+    const Vector<Ref<DOMPlugin>> m_publiclyVisiblePlugins;
+    const Vector<Ref<DOMPlugin>> m_additionalWebVisibilePlugins;
 };
 
 } // namespace WebCore

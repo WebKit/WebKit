@@ -100,7 +100,7 @@ private:
     KeyAlgorithm algorithm() const final;
     CryptoKey::Data data() const final;
 
-    PlatformRSAKeyContainer m_platformKey;
+    const PlatformRSAKeyContainer m_platformKey;
 
     bool m_restrictedToSpecificHash;
     CryptoAlgorithmIdentifier m_hash;

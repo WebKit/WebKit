@@ -83,7 +83,7 @@ public:
     void buildDisplayPaths(DisplayPaths&) const override;
 
 private:
-    FloatPolygon m_polygon;
+    const FloatPolygon m_polygon;
     float m_borderBoxLogicalWidth { 0.f };
 };
 

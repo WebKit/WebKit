@@ -57,7 +57,7 @@ private:
 
     WeakPtr<DrawingAreaProxy> m_drawingArea;
     DrawingAreaIdentifier m_identifier;
-    std::span<IPC::ReceiverName> m_names;
+    const std::span<IPC::ReceiverName> m_names;
     const Ref<WebProcessProxy> m_process;
     const WebCore::PageIdentifier m_webPageID;
 };

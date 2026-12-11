@@ -51,7 +51,7 @@ private:
     explicit DOMMimeTypeArray(Navigator&, Vector<Ref<DOMMimeType>>&&);
     
     WeakPtr<Navigator> m_navigator;
-    Vector<Ref<DOMMimeType>> m_types;
+    const Vector<Ref<DOMMimeType>> m_types;
 };
 
 } // namespace WebCore

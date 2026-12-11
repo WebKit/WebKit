@@ -334,7 +334,7 @@ private:
     // Prevents dispatching multiple idle stop handlers for a single stop cycle.
     Atomic<bool> m_hasDispatchedIdleStopHandler { false };
 
-    Box<Lock> m_trapSignalingLock;
+    const Box<Lock> m_trapSignalingLock;
     Box<Condition> m_condition;
 
 #if ENABLE(SIGNAL_BASED_VM_TRAPS)

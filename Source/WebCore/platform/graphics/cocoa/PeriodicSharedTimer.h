@@ -64,7 +64,7 @@ private:
     bool m_active WTF_GUARDED_BY_LOCK(m_activeLock) { false };
     ThreadSafeWeakHashSet<Client> m_clients WTF_GUARDED_BY_LOCK(m_activeLock);
     OSObjectPtr<dispatch_queue_t> m_queue;
-    OSObjectPtr<dispatch_source_t> m_timer;
+    const OSObjectPtr<dispatch_source_t> m_timer;
 };
 
 } // namespace WebCore
