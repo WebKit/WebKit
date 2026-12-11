@@ -581,6 +581,11 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
     if (style.width().isSizingKeywordOrAuto() || style.height().isSizingKeywordOrAuto() || style.height().isPercentOrCalculated())
         return false;
 
+    // The descendants of a single-axis scroll container can be snap areas of the nearest scroll container in its overflow: clip
+    // axis, which only updates its snap offsets when it lays out.
+    if (style.overflowX() == Overflow::Clip || style.overflowY() == Overflow::Clip)
+        return false;
+
     if (renderer.pageSettings().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer())
         return false;
 
