@@ -478,6 +478,14 @@ public:
     std::optional<unsigned> tryGetConstantStringLength(Edge);
     void loadStringCharacters(Node*, GPRReg stringGPR, GPRReg implGPR, GPRReg offsetGPR, GPRReg lengthGPR);
 
+    struct Int32Range {
+        int64_t min;
+        int64_t max;
+    };
+    Int32Range int32RangeFor(Node*, unsigned depth);
+    Int32Range int32RangeForLocal(Node*);
+    bool shouldCheckInt32Overflow(Node*);
+
     UniquedStringImpl* identifierUID(unsigned index)
     {
         return m_graph.identifiers()[index];
@@ -2007,6 +2015,7 @@ public:
     Vector<SilentRegisterSavePlan> m_plans;
     bool m_underSilentSpill { false };
     std::optional<unsigned> m_outOfLineStreamIndex;
+    std::optional<Vector<Int32Range>> m_localInt32Ranges;
 };
 
 
