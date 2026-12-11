@@ -460,7 +460,7 @@ extension WKTextSelectionController {
 
         gesture.addTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
 
-        Task.immediate {
+        Task.immediate { [self] in
             let session = await gestureController.beginTextSelectionDrag(
                 with: gesture,
                 sendingMouseEvents: {

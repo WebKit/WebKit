@@ -155,8 +155,8 @@ WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImp
 // Treat these warnings as errors only with SDKs that ship Swift 6.4 or later. Swift 6.3 lacks the `@diagnose`
 // attribute used to suppress intentional DeprecatedDeclaration and UnusedImportAccess warnings, needs `var`
 // bindings in some places (rdar://170907318) for VariableNeverMutated, and warns on ClangDeclarationImport for
-// headers WebKit can't change, such as the 26.x SDKs' BEDownloads.h.
-WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS = -Werror ClangDeclarationImport -Werror DeprecatedDeclaration -Werror UnusedImportAccess -Werror VariableNeverMutated;
+// headers WebKit can't change, such as the 26.x SDKs' BEDownloads.h. Swift 6.3 doesn't recognize ImplicitStrongCapture.
+WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS = -Werror ClangDeclarationImport -Werror DeprecatedDeclaration -Werror ImplicitStrongCapture -Werror UnusedImportAccess -Werror VariableNeverMutated;
 WK_SWIFT_6_4_FATAL_DIAGNOSTIC_FLAGS[sdk=*26.*] = ;
 
 // Treat these warnings as errors only with SDKs that ship Swift 6.5 or later. Earlier Swift versions don't
