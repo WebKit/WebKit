@@ -8013,6 +8013,13 @@
    },
    {
       "emails" : [
+         "s_hosie@apple.com"
+      ],
+      "github" : "shosie-work",
+      "name" : "Simon Hosie"
+   },
+   {
+      "emails" : [
          "simon.lewis@apple.com"
       ],
       "expertise" : "Security",
