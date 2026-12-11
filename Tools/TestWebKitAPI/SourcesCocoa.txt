@@ -326,6 +326,7 @@ Tests/WebKit/WKWebView/SiteIsolationInput.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationMediaAndPrinting.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationNavigation.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationProcesses.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationSystemPreview.mm @nonARC
 Tests/WebKit/WKWebView/SnapshotStore.mm @nonARC
 Tests/WebKit/WKWebView/ImmersiveVideoMetadata.mm @nonARC
 Tests/WebKit/WKWebView/SpatialPortal.mm @nonARC
