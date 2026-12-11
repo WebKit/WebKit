@@ -88,6 +88,8 @@ public:
 
     WEBCORE_EXPORT static void registerURLSchemeAsHandledBySchemeHandler(const String&);
     WEBCORE_EXPORT static bool schemeIsHandledBySchemeHandler(StringView);
+    static Vector<String> allURLSchemesRegisteredAsHandledBySchemeHandler();
+    static uint64_t urlSchemesHandledBySchemeHandlerGeneration(); // Incremented each time a new scheme is registered.
 
     // Allow resources from some schemes to load on a page, regardless of its
     // Content Security Policy.

@@ -20,6 +20,7 @@
 
 #include "config.h"
 #include "GStreamerCommon.h"
+#include "LegacySchemeRegistry.h"
 
 #if USE(GSTREAMER)
 
@@ -325,7 +326,9 @@ bool isProtocolAllowed(const WTF::URL& url)
     };
 
     auto protocol = url.protocol();
-    bool isAllowed = !protocol.isEmpty() && (allowedProtocols->contains<StringViewHashTranslator>(protocol) || isProtocolAllowedByEnvironment(protocol));
+    bool isAllowed = !protocol.isEmpty() && (allowedProtocols->contains<StringViewHashTranslator>(protocol)
+        || isProtocolAllowedByEnvironment(protocol)
+        || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(protocol));
 
     GST_DEBUG("URL: %s", makeUTF8CString(url.string()));
     GST_DEBUG("Requested protocol: %s (allowed: %s)", makeUTF8CString(protocol), isAllowed ? "yes" : "no");

@@ -30,14 +30,17 @@
 #include "GStreamerTest.h"
 
 #include "Helpers/WebCoreTestUtilities.h"
+#include <WebCore/GRefPtrGStreamer.h>
 #include <WebCore/GStreamerCodecUtilities.h>
 #include <WebCore/GStreamerCommon.h>
 #include <WebCore/GUniquePtrGStreamer.h>
 #include <WebCore/IntSize.h>
+#include <WebCore/LegacySchemeRegistry.h>
 #if USE(GSTREAMER_GL)
 #include <WebCore/PlatformDisplay.h>
 #endif
 #include <WebCore/PlatformVideoColorSpace.h>
+#include <WebCore/WebKitWebSourceGStreamer.h>
 #include <wtf/URL.h>
 #include <wtf/glib/GMallocString.h>
 #include <wtf/text/MakeString.h>
@@ -392,6 +395,48 @@ TEST_F(GStreamerTest, protocolValidationEnvironmentVariable)
 
     g_unsetenv("WEBKIT_GST_ALLOWED_URI_PROTOCOLS");
 }
+
+static bool elementFactorySupportsProtocol(const char* factoryName, const char* protocol)
+{
+    GRefPtr<GstElementFactory> factory = adoptGRef(gst_element_factory_find(factoryName));
+    if (!factory)
+        return false;
+    auto* protocols = gst_element_factory_get_uri_protocols(factory.get());
+    return protocols && g_strv_contains(protocols, protocol);
+}
+
+TEST_F(GStreamerTest, protocolValidationWithSchemeHandlers)
+{
+    ASSERT_FALSE(isProtocolAllowed(WTF::URL { "test-media-scheme://example.com/video.mp4"_s }));
+
+    auto generation = LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration();
+    LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler("test-media-scheme"_s);
+
+    ASSERT_TRUE(isProtocolAllowed(WTF::URL { "test-media-scheme://example.com/video.mp4"_s }));
+    ASSERT_EQ(LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration(), generation + 1);
+
+    LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler("test-media-scheme"_s);
+    ASSERT_EQ(LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration(), generation + 1);
+}
+
+#if ENABLE(VIDEO)
+TEST_F(GStreamerTest, webKitWebSrcRefreshUriProtocols)
+{
+    registerWebKitGStreamerElements();
+
+    LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler("test-late-media-scheme"_s);
+    ASSERT_FALSE(elementFactorySupportsProtocol("webkitwebsrc", "test-late-media-scheme"));
+
+    webKitWebSrcRefreshUriProtocols();
+    ASSERT_TRUE(elementFactorySupportsProtocol("webkitwebsrc", "test-late-media-scheme"));
+
+    auto uri = makeString("test-late-media-scheme://example.com/video.mp4"_s);
+    GUniqueOutPtr<GError> error;
+    GRefPtr<GstElement> element = gst_element_make_from_uri(GST_URI_SRC, makeUTF8CString(uri).legacyCStringPointer(), nullptr, &error.outPtr());
+    ASSERT_TRUE(element);
+    ASSERT_STREQ(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(gst_element_get_factory(element.get()))), "webkitwebsrc");
+}
+#endif
 
 #if USE(GSTREAMER_GL)
 TEST_F(GStreamerTest, concurrentGLContextInitialization)

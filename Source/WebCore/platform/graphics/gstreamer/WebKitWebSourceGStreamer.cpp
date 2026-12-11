@@ -26,6 +26,7 @@
 #include "GStreamerCommon.h"
 #include "GUniquePtrGStreamer.h"
 #include "HTTPHeaderNames.h"
+#include "LegacySchemeRegistry.h"
 #include "MediaPlayerPrivateGStreamer.h"
 #include "PlatformMediaResourceLoader.h"
 #include "PolicyChecker.h"
@@ -871,7 +872,7 @@ static gboolean webKitWebSrcUnLockStop(GstBaseSrc* baseSrc)
 
 static bool urlHasSupportedProtocol(const URL& url)
 {
-    return url.isValid() && url.protocolIsInHTTPFamilyOrBlob();
+    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
 }
 
 // uri handler interface
@@ -881,10 +882,27 @@ static GstURIType webKitWebSrcUriGetType(GType)
     return GST_URI_SRC;
 }
 
+static Lock protocolsLock;
+static uint64_t cachedSchemesGeneration WTF_GUARDED_BY_LOCK(protocolsLock);
+static GPtrArray* cachedProtocols WTF_GUARDED_BY_LOCK(protocolsLock);
+
 const gchar* const* webKitWebSrcGetProtocols(GType)
 {
-    static std::array<const char*, 4> protocols { "http", "https", "blob" };
-    return protocols.data();
+    // GStreamer hands out the returned array uncopied, so it is cached and replaced ones are leaked.
+    auto generation = LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration();
+    Locker locker { protocolsLock };
+    if (!cachedProtocols || generation != cachedSchemesGeneration) {
+        auto schemes = LegacySchemeRegistry::allURLSchemesRegisteredAsHandledBySchemeHandler();
+        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 4);
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("http"));
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("https"));
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("blob"));
+        for (auto& scheme : schemes)
+            g_ptr_array_add(cachedProtocols, gStrdup(makeUTF8CString(scheme)));
+        g_ptr_array_add(cachedProtocols, nullptr);
+        cachedSchemesGeneration = generation;
+    }
+    return reinterpret_cast<const gchar* const*>(cachedProtocols->pdata);
 }
 
 static URL convertPlaybinURI(String&& uriString)
@@ -1279,6 +1297,15 @@ bool webKitSrcIsCrossOrigin(WebKitWebSrc* src, const SecurityOrigin& origin)
 bool webKitSrcIsSeekable(WebKitWebSrc* src)
 {
     return webKitWebSrcIsSeekable(GST_BASE_SRC(src));
+}
+
+void webKitWebSrcRefreshUriProtocols()
+{
+    // The factory's URI protocols are a snapshot from its creation, and gst_element_register()
+    // keeps an existing static factory as-is.
+    if (GRefPtr factory = adoptGRef(gst_element_factory_find("webkitwebsrc")))
+        gst_registry_remove_feature(gst_registry_get(), GST_PLUGIN_FEATURE_CAST(factory.get()));
+    gst_element_register(nullptr, "webkitwebsrc", GST_RANK_PRIMARY + 100, WEBKIT_TYPE_WEB_SRC);
 }
 
 void webKitWebSrcSetPlayer(WebKitWebSrc* src, ThreadSafeWeakPtr<WebCore::MediaPlayerPrivateGStreamer>&& player)

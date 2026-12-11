@@ -43,6 +43,7 @@
 #include "InbandMetadataTextTrackPrivateGStreamer.h"
 #include "InbandTextTrackPrivateGStreamer.h"
 #include "IntRect.h"
+#include "LegacySchemeRegistry.h"
 #include "Logging.h"
 #include "MIMETypeRegistry.h"
 #include "MediaPlayer.h"
@@ -367,6 +368,11 @@ void MediaPlayerPrivateGStreamer::load(const String& urlString)
     if (!ensureGStreamerInitialized()) {
         loadingFailed(MediaPlayer::NetworkState::FormatError, MediaPlayer::ReadyState::HaveNothing, true);
         return;
+    }
+    static uint64_t registeredSchemesGeneration { 0 }; // load() is main-thread only.
+    if (auto generation = LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration(); generation != registeredSchemesGeneration) {
+        registeredSchemesGeneration = generation;
+        webKitWebSrcRefreshUriProtocols();
     }
 
     RefPtr player = m_player.get();

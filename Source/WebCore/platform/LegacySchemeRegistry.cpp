@@ -67,6 +67,7 @@ static NeverDestroyed<URLSchemesMap> makeNeverDestroyedSchemeSet(ASCIILiteralSpa
 }
 
 static Lock schemeRegistryLock;
+static uint64_t s_schemesHandledBySchemeHandlerGeneration WTF_GUARDED_BY_LOCK(schemeRegistryLock);
 
 static const URLSchemesMap& allBuiltinSchemes()
 {
@@ -256,13 +257,26 @@ void LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler(const Strin
         return;
 
     Locker locker { schemeRegistryLock };
-    schemesHandledBySchemeHandler().add(scheme);
+    if (schemesHandledBySchemeHandler().add(scheme).isNewEntry)
+        ++s_schemesHandledBySchemeHandlerGeneration;
+}
+
+uint64_t LegacySchemeRegistry::urlSchemesHandledBySchemeHandlerGeneration()
+{
+    Locker locker { schemeRegistryLock };
+    return s_schemesHandledBySchemeHandlerGeneration;
 }
 
 bool LegacySchemeRegistry::schemeIsHandledBySchemeHandler(StringView scheme)
 {
     Locker locker { schemeRegistryLock };
     return schemesHandledBySchemeHandler().contains<StringViewHashTranslator>(scheme);
+}
+
+Vector<String> LegacySchemeRegistry::allURLSchemesRegisteredAsHandledBySchemeHandler()
+{
+    Locker locker { schemeRegistryLock };
+    return copyToVector(schemesHandledBySchemeHandler());
 }
 
 NODELETE static URLSchemesMap& schemesAllowingDatabaseAccessInPrivateBrowsing()
