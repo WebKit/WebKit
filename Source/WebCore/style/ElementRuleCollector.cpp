@@ -790,6 +790,17 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
     SelectorChecker::CheckingContext context(m_mode);
     context.styleScopeOrdinal = matchRequest.styleScopeOrdinal;
 
+    auto nextAncestor = [](const Element& current, bool& isShadowHost) -> const Element* {
+        if (isShadowHost)
+            return nullptr;
+        if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(current.parentNode())) {
+            if (shadowRoot->mode() != ShadowRootMode::UserAgent)
+                isShadowHost = true;
+            return shadowRoot->host();
+        }
+        return current.parentElement();
+    };
+
     Vector<ScopingRootWithDistance> scopingRoots;
     auto isWithinScope = [&](auto& rule) {
         auto previousScopingRoots = WTF::move(scopingRoots);
@@ -799,19 +810,11 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
         auto findScopingRoots = [&](const auto& selectorList) {
             unsigned distance = 0;
             RefPtr ancestor = &element();
-            bool shadowHostCrossed = false;
-            // Scope root traversal normally stops at shadow boundaries so document-scoped rules don't
-            // leak into shadow trees. However, slotted elements live in the light DOM, so the traversal
-            // must cross the shadow host to find scope roots in the containing document.
-            bool stopsAtShadowBoundary = element().containingShadowRoot() || context.styleScopeOrdinal == Style::ScopeOrdinal::Shadow;
-            while (ancestor && !shadowHostCrossed) {
+            bool isShadowHost = context.styleScopeOrdinal == Style::ScopeOrdinal::Shadow;
+            while (ancestor) {
                 auto subContext = context;
-                if (stopsAtShadowBoundary) {
-                    if (auto* shadowRoot = ancestor->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent) {
-                        subContext.styleScopeOrdinal = Style::ScopeOrdinal::Shadow;
-                        shadowHostCrossed = true;
-                    }
-                }
+                if (isShadowHost)
+                    subContext.styleScopeOrdinal = Style::ScopeOrdinal::Shadow;
                 for (const auto& selector : selectorList) {
                     auto appendIfMatch = [&] (std::optional<ScopingRootWithDistance> previousScopingRoot = { }) {
                         if (previousScopingRoot) {
@@ -837,7 +840,7 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
                 }
 
                 ++distance;
-                ancestor = ancestor->parentOrShadowHostElement();
+                ancestor = nextAncestor(*ancestor, isShadowHost);
             }
         };
         /* 
@@ -850,7 +853,10 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
                 auto subContext = context;
                 subContext.scope = scopingRoot;
                 CheckedPtr ancestor = &element();
+                bool isShadowHost = context.styleScopeOrdinal == Style::ScopeOrdinal::Shadow;
                 while (ancestor) {
+                    if (isShadowHost)
+                        subContext.styleScopeOrdinal = Style::ScopeOrdinal::Shadow;
                     auto match = checker.match(selector, *ancestor, subContext);
                     if (match)
                         return true;
@@ -858,7 +864,7 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
                         // The end of the scope can't be an ancestor of the start of the scope.
                         return false;
                     }
-                    ancestor = ancestor->parentOrShadowHostElement();
+                    ancestor = nextAncestor(*ancestor, isShadowHost);
                 }
                 return false;
             };
