@@ -927,10 +927,10 @@ CSSBorderRadiusSideShorthandsEnabled:
 CSSBorderShapeEnabled:
   type: bool
   category: css
-  status: testable
+  status: stable
   humanReadableName: "CSS border-shape property"
   humanReadableDescription: "Enable support for CSS border-shape property"
-  defaultValue: false
+  defaultValue: true
 
 CSSCalcMixEnabled:
   type: bool
