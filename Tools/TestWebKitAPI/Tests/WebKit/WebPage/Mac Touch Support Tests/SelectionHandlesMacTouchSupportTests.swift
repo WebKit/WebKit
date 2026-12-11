@@ -41,6 +41,10 @@ private func selectionManagerHitTestsHandles() -> Bool {
     class_respondsToSelector(NSTextSelectionManager.self, NSSelectorFromString("_selectionHandlesContainPoint:"))
 }
 
+private func selectionManagerAwaitsRangeSelectionEnd() -> Bool {
+    selectionManagerHitTestsHandles()
+}
+
 extension MacTouchSupportTests {
     @MainActor
     @Suite(
@@ -107,6 +111,11 @@ extension MacTouchSupportTests.SelectionHandles {
         let dotFrame = try #require(handle.value(forKey: "dotFrame") as? NSValue).rectValue
         let dotCenterInWindow = handle.convert(NSPoint(x: dotFrame.midX, y: dotFrame.midY), to: nil)
         return screenBounds(ofPointInWindowCoordinates: dotCenterInWindow)
+    }
+
+    private var calloutBarIsVisible: Bool {
+        let presenter = webView?.textSelectionManager?.value(forKey: "calloutBarPresenter") as? NSObject
+        return presenter?.value(forKey: "visible") as? Bool == true
     }
 
     private var endHandleFrameInWindow: NSRect? {
@@ -222,6 +231,8 @@ extension MacTouchSupportTests.SelectionHandles {
         let extended = try #require(try await page.callJavaScript("return getSelection().toString()") as? String)
         #expect(extended.hasPrefix("crazy ones."))
         #expect(extended.contains("misfits"))
+
+        #expect(try await wait { calloutBarIsVisible })
     }
 
     private func longPressToSelectCrazy() async throws {
@@ -370,6 +381,7 @@ extension MacTouchSupportTests.SelectionHandles {
     }
 
     private func scrollOverflowScrollerWithTouch(by distance: CGFloat) async throws {
+        _ = try await wait { calloutBarIsVisible }
         let calloutBarFrames = calloutBarScreenFrames.map { $0.insetBy(dx: -10, dy: -10) }
 
         let boxBounds = try await screenBounds(ofElementWithID: "box")
@@ -441,6 +453,63 @@ extension MacTouchSupportTests.SelectionHandles {
         try #require(scrollTop > 200)
         let hidden = try await waitForHandles(visible: false)
         #expect(hidden, "scrollTop \(scrollTop); end handle \(String(describing: endHandleFrameInWindow))")
+    }
+
+    private func selectionDelegateRect(forKey key: String) -> NSRect? {
+        let delegate = webView?.textSelectionManager?.value(forKey: "_webkitDelegate") as? NSObject
+        return (delegate?.value(forKey: key) as? NSValue)?.rectValue
+    }
+
+    @Test
+    func firstLineRectCoversTheFirstLineOfTheSelection() async throws {
+        try await loadHTML()
+
+        try await page.callJavaScript(
+            """
+            const text = document.getElementById('div').firstChild;
+            getSelection().setBaseAndExtent(text, text.data.indexOf('crazy'), text, text.data.length);
+            """
+        )
+        await page.waitForNextPresentationUpdate()
+
+        let lineTops = try #require(
+            try await page.callJavaScript(
+                "return [...new Set([...getSelection().getRangeAt(0).getClientRects()].map(rect => Math.round(rect.top)))].length"
+            ) as? Int
+        )
+        try #require(lineTops > 1)
+
+        try #require(try await wait { selectionDelegateRect(forKey: "selectionFirstLineRect")?.isEmpty == false })
+        let firstLineRect = try #require(selectionDelegateRect(forKey: "selectionFirstLineRect"))
+        let startCaretRect = try #require(selectionDelegateRect(forKey: "selectionStartCaretRect"))
+        let endCaretRect = try #require(selectionDelegateRect(forKey: "selectionEndCaretRect"))
+
+        #expect(abs(firstLineRect.minX - startCaretRect.minX) < 1, "first line \(firstLineRect), start caret \(startCaretRect)")
+        #expect(abs(firstLineRect.minY - startCaretRect.minY) < 1, "first line \(firstLineRect), start caret \(startCaretRect)")
+        #expect(firstLineRect.maxX > startCaretRect.maxX, "first line \(firstLineRect), start caret \(startCaretRect)")
+        #expect(firstLineRect.maxY <= endCaretRect.minY + 1, "first line \(firstLineRect), end caret \(endCaretRect)")
+    }
+
+    @Test(
+        .enabled(
+            if: selectionManagerAwaitsRangeSelectionEnd(),
+            "The text selection manager doesn't bring up the callout bar after a range selection for WebKit"
+        )
+    )
+    func longPressShowsCalloutBar() async throws {
+        try await loadHTML()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        await recap.play { composer in
+            composer.humanTap(at: CGPoint(x: crazyBounds.midX, y: crazyBounds.midY), for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        #expect(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
+        #expect(try await wait { calloutBarIsVisible })
     }
 
     @Test

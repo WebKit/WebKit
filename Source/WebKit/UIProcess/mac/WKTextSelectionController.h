@@ -68,6 +68,7 @@ NS_SWIFT_UI_ACTOR
 @property (nonatomic, readonly) NSRect selectionEndCaretRect;
 @property (nonatomic, readonly) NSInteger selectionLineOrientation;
 @property (nonatomic, readonly) NSRect selectionHandlesVisibleRect;
+@property (nonatomic, readonly) NSRect selectionFirstLineRect;
 #endif
 
 - (BOOL)isTextSelectedAtPoint:(NSPoint)point;
@@ -81,6 +82,7 @@ NS_SWIFT_UI_ACTOR
 - (void)continueRangeSelectionAtPoint:(NSPoint)point;
 - (void)endRangeSelectionAtPoint:(NSPoint)point;
 #if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+- (void)endRangeSelectionAtPoint:(NSPoint)point completionHandler:(void(^)(BOOL selectionChanged))completionHandler NS_SWIFT_DISABLE_ASYNC;
 - (void)beginRangeSelectionAdjustmentWithBaseIsStart:(BOOL)baseIsStart;
 #endif
 

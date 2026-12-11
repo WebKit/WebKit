@@ -76,6 +76,12 @@ extension WKTextSelectionController {
 
     @nonobjc
     private var pendingSelectionAdjustmentPoint: NSPoint? = nil
+
+    @nonobjc
+    private var selectionAdjustmentsFinishedHandlers: [() -> Void] = []
+
+    @nonobjc
+    private var selectionChangeIdentifierAtRangeSelectionStart: UInt64? = nil
     #endif
 
     init(view: WKWebView) {
@@ -259,6 +265,19 @@ extension WKTextSelectionController {
 
     var selectionHandlesVisibleRect: NSRect {
         handleVisibleRect ?? .zero
+    }
+
+    var selectionFirstLineRect: NSRect {
+        guard isHandleGeometryCurrent, let handleGeometry, let visibleRect = handleVisibleRect else {
+            return .zero
+        }
+
+        let visibleFirstLineRect = handleGeometry.firstLineRect.intersection(visibleRect)
+        if !visibleFirstLineRect.isEmpty {
+            return visibleFirstLineRect
+        }
+
+        return handleGeometry.selectionRects.lazy.map { $0.intersection(visibleRect) }.first { !$0.isEmpty } ?? .zero
     }
     #endif
 
@@ -547,6 +566,7 @@ extension WKTextSelectionController {
         currentRangeSelectionGranularity = granularity
         #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
         adjustmentBaseIsStart = nil
+        selectionChangeIdentifierAtRangeSelectionStart = page.editorState.selectionChangeIdentifier
         #endif
 
         let rangeSelection = resetRangeSelectionState()
@@ -606,6 +626,7 @@ extension WKTextSelectionController {
 
         currentRangeSelectionGranularity = .character
         adjustmentBaseIsStart = baseIsStart
+        selectionChangeIdentifierAtRangeSelectionStart = page.editorState.selectionChangeIdentifier
         impl.beginSuppressingSingleClickGestureForTextSelection()
 
         guard !page.editorState.isInPlugin, let handleGeometry else {
@@ -685,6 +706,34 @@ extension WKTextSelectionController {
 
         currentRangeSelectionGranularity = nil
     }
+
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    @objc(endRangeSelectionAtPoint:completionHandler:)
+    func endRangeSelection(at point: NSPoint, completionHandler: @escaping @Sendable (Bool) -> Void) {
+        let selectionChangeIdentifierAtStart = selectionChangeIdentifierAtRangeSelectionStart
+        selectionChangeIdentifierAtRangeSelectionStart = nil
+
+        endRangeSelection(at: point)
+
+        guard isAppKitTouchTextSelectionUIEnabled, let page = view?._protectedPage().get(), let selectionChangeIdentifierAtStart else {
+            completionHandler(false)
+            return
+        }
+
+        Task.immediate {
+            // A handle drag can end with its last move still queued.
+            await self.waitForSelectionAdjustments()
+
+            await withCheckedContinuation { continuation in
+                page.callAfterNextPresentationUpdate(consuming: .init(continuation))
+            }
+
+            let selectionChanged = page.editorState.selectionChangeIdentifier != selectionChangeIdentifierAtStart
+            Logger.viewGestures.log("[pageProxyID=\(page.logIdentifier())] Range selection ended; selection changed: \(selectionChanged)")
+            completionHandler(selectionChanged)
+        }
+    }
+    #endif
 }
 
 extension WKTextSelectionController {
@@ -696,6 +745,7 @@ extension WKTextSelectionController {
         #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
         isSendingSelectionAdjustment = false
         pendingSelectionAdjustmentPoint = nil
+        selectionAdjustmentsDidFinish()
         #endif
         rangeSelectionCount += 1
         return rangeSelectionCount
@@ -731,8 +781,12 @@ extension WKTextSelectionController {
         return visibleRect.isEmpty ? nil : visibleRect
     }
 
+    private var isHandleGeometryCurrent: Bool {
+        isSelectionGestureInProgress || (!isViewportChanging && !isAwaitingFreshEditorState)
+    }
+
     private var visibleHandleGeometry: SelectionHandleGeometry? {
-        if (isViewportChanging || isAwaitingFreshEditorState) && !isSelectionGestureInProgress {
+        if !isHandleGeometryCurrent {
             return nil
         }
 
@@ -801,7 +855,26 @@ extension WKTextSelectionController {
             if let pendingPoint = self.pendingSelectionAdjustmentPoint {
                 self.pendingSelectionAdjustmentPoint = nil
                 self.sendSelectionAdjustment(to: pendingPoint, baseIsStart: nextBaseIsStart)
+            } else {
+                self.selectionAdjustmentsDidFinish()
             }
+        }
+    }
+
+    private func waitForSelectionAdjustments() async {
+        guard isSendingSelectionAdjustment else {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            selectionAdjustmentsFinishedHandlers.append { continuation.resume() }
+        }
+    }
+
+    private func selectionAdjustmentsDidFinish() {
+        let handlers = selectionAdjustmentsFinishedHandlers
+        selectionAdjustmentsFinishedHandlers = []
+        for handler in handlers {
+            handler()
         }
     }
 
@@ -845,6 +918,8 @@ private struct SelectionHandleGeometry: Equatable {
     var endCaretRect: NSRect
     var isVertical: Bool
     var clipRect: NSRect
+    var firstLineRect: NSRect
+    var selectionRects: [NSRect]
 
     init?(editorState: WebKit.EditorState) {
         guard editorState.selectionType == .Range, let visualData = Optional(fromCxx: editorState.visualData) else {
@@ -858,6 +933,26 @@ private struct SelectionHandleGeometry: Equatable {
 
         let startRect = selectionRects.first { $0.containsStart }
         let endRect = selectionRects.last { $0.containsEnd }
+
+        // The pieces that follow the start and share its line. Not by line number, which merged pieces lose.
+        firstLineRect = .zero
+        if let startIndex = selectionRects.firstIndex(where: { $0.containsStart }) {
+            let startPiece = selectionRects[startIndex].rect
+            let isVerticalLine = selectionRects[startIndex].isVertical
+            firstLineRect = startPiece
+            for selectionRect in selectionRects[(startIndex + 1)...] {
+                let piece = selectionRect.rect
+                let sharesStartLine =
+                    isVerticalLine
+                    ? piece.minX < startPiece.maxX && piece.maxX > startPiece.minX
+                    : piece.minY < startPiece.maxY && piece.maxY > startPiece.minY
+                guard sharesStartLine else {
+                    break
+                }
+                firstLineRect = firstLineRect.union(piece)
+            }
+        }
+        self.selectionRects = selectionRects.map(\.rect)
 
         startCaretRect = startRect.map { Self.caretRect(in: $0, atStart: true) } ?? CGRect(visualData.caretRectAtStart)
         endCaretRect = endRect.map { Self.caretRect(in: $0, atStart: false) } ?? CGRect(visualData.caretRectAtEnd)
