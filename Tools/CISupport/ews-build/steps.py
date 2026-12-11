@@ -3487,6 +3487,9 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
         # DetermineChangeRelevance only sets this on the merge queue.
         return bool(self.getProperty('build_relevant', True))
 
+    def will_upload_built_product(self):
+        return bool(self.getProperty('triggers', None) or not self.skipUpload)
+
     @defer.inlineCallbacks
     def run(self):
         platform = self.getProperty('platform')
@@ -3507,6 +3510,7 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                 build_command += [additionalArgument]
         if '--cmake' in (additionalArguments or []):
             self.env['PATH'] = cmake_tools_path(self.getProperty('builddir'))
+        will_upload = self.will_upload_built_product()
         if platform in self.APPLE_PLATFORMS:
             use_cmake = '--cmake' in (additionalArguments or [])
             if architecture:
@@ -3515,10 +3519,17 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
             if use_cmake:
                 cmake_args = []
                 if buildOnly:
-                    # Tests run on separate machines. Package debug info as
-                    # dSYMs and only include line tables to reduce size.
-                    build_command += ['--dsym']
-                    cmake_args += [f'-DCMAKE_{lang}_FLAGS=-gline-tables-only' for lang in ('C', 'CXX', 'OBJC', 'OBJCXX')]
+                    flags_suffix = '_DEBUG' if configuration == 'debug' else ''
+                    if will_upload:
+                        # Tests run on separate machines. Package debug info as
+                        # dSYMs and only include line tables to reduce size.
+                        build_command += ['--dsym']
+                        debug_flag = '-gline-tables-only'
+                    else:
+                        # Non-uploading build-only bots never archive or run their
+                        # binaries, so skip debug info and dSYM generation.
+                        debug_flag = '-g0'
+                    cmake_args += [f'-DCMAKE_{lang}_FLAGS{flags_suffix}={debug_flag}' for lang in ('C', 'CXX', 'OBJC', 'OBJCXX')]
                 if deployment_target and platform == 'mac':
                     cmake_args += [f'-DCMAKE_OSX_DEPLOYMENT_TARGET={deployment_target}']
                 swift_toolchain_identifier = self.getProperty('swift_toolchain_identifier')
@@ -3540,13 +3551,27 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                 build_command += ['WK_VALIDATE_DEPENDENCIES=YES']
                 build_command += ['WK_ENABLE_SLOW_BUILD_VERIFICATION=YES']
                 if buildOnly:
-                    # For build-only bots, the expectation is that tests will be run on separate machines,
-                    # so we need to package debug info as dSYMs. Only generating line tables makes
-                    # this much faster than full debug info, and crash logs still have line numbers.
-                    # Some projects (namely lldbWebKitTester) require full debug info, and may override this.
-                    build_command += ['DEBUG_INFORMATION_FORMAT=dwarf-with-dsym', 'CLANG_DEBUG_INFORMATION_LEVEL=$(WK_OVERRIDE_DEBUG_INFORMATION_LEVEL:default=line-tables-only)']
+                    if will_upload:
+                        # For uploading build-only bots, tests run on separate machines,
+                        # so we need to package debug info as dSYMs. Only generating line tables makes
+                        # this much faster than full debug info, and crash logs still have line numbers.
+                        # Some projects (namely lldbWebKitTester) require full debug info, and may override this.
+                        build_command += [
+                            'DEBUG_INFORMATION_FORMAT=dwarf-with-dsym',
+                            'CLANG_DEBUG_INFORMATION_LEVEL=\\$\\(WK_OVERRIDE_DEBUG_INFORMATION_LEVEL:default=line-tables-only\\)',
+                        ]
+                    else:
+                        # Non-uploading build-only bots never archive or run their binaries, so skip
+                        # debug info and suppress GenerateDSYMFile/dsymutil even on targets whose
+                        # project settings default to dwarf-with-dsym.
+                        build_command += [
+                            'GCC_GENERATE_DEBUGGING_SYMBOLS=NO',
+                            'DEBUG_INFORMATION_FORMAT=dwarf',
+                        ]
                 if deployment_target and platform == 'mac':
                     build_command += [f'MACOSX_DEPLOYMENT_TARGET={deployment_target}']
+        elif buildOnly and not will_upload and platform in ('playstation', 'gtk', 'wpe'):
+            build_command += ['--cmakeargs=-DGENERATE_DEBUG_INFO=OFF']
 
         build_command += customBuildFlag(platform, self.getProperty('fullPlatform'))
 
@@ -3606,13 +3631,13 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
             elif platform == 'gtk':
                 steps_to_add.append(InstallGtkDependencies())
             if shouldBuildJSCOnly(self.getProperty('group'), platform):
-                steps_to_add.append(CompileJSCWithoutChange())
+                steps_to_add.append(CompileJSCWithoutChange(skipUpload=self.skipUpload))
             else:
-                steps_to_add.append(CompileWebKitWithoutChange())
+                steps_to_add.append(CompileWebKitWithoutChange(skipUpload=self.skipUpload))
             steps_to_add.append(AnalyzeCompileWebKitResults())
         else:
             triggers = self.getProperty('triggers', None)
-            if triggers or not self.skipUpload:
+            if self.will_upload_built_product():
                 steps_to_add += [ArchiveBuiltProduct()]
                 if USE_S3 and CURRENT_HOSTNAME in EWS_BUILD_HOSTNAMES + TESTING_ENVIRONMENT_HOSTNAMES:
                     steps_to_add.extend([
@@ -3636,7 +3661,7 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                             ReportBuildResultBeforeBaseline(),
                             RevertAppliedChanges(**warn_on_failure),
                             ValidateChange(verifyPRClosed=False, addURLs=False),
-                            CompileWebKitWithoutChange(haltOnFailure=True, **warn_on_failure),
+                            CompileWebKitWithoutChange(skipUpload=self.skipUpload, haltOnFailure=True, **warn_on_failure),
                             ArchiveBuiltProduct(**warn_on_failure),
                             GenerateS3URL(f"{self.getProperty('fullPlatform')}-{self.getProperty('archForUpload')}-{self.getProperty('configuration')}{SUFFIX_WITHOUT_CHANGE}"),
                             UploadFileToS3(f"WebKitBuild/{self.getProperty('configuration')}.zip", links={self.name: 'Archive without change'}, **warn_on_failure),
