@@ -1,0 +1,11 @@
+Test that a local file with a known extension gets the MIME type of its extension, even when its contents look like another type.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS type is "video/mp4"
+PASS type is "application/postscript"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
