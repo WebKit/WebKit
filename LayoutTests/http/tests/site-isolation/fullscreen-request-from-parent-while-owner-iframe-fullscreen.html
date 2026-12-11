@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("Tests that the main frame can move fullscreen to one of its own elements after making a cross-site iframe element itself fullscreen, since the iframe's document has no fullscreen element.");
+jsTestIsAsync = true;
+
+let requestResult;
+
+function requestFullscreen(element)
+{
+    return new Promise(resolve => {
+        internals.withUserGesture(() => {
+            element.requestFullscreen().then(() => resolve("resolved"), error => resolve(error.name));
+        });
+    });
+}
+
+onload = async () => {
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+
+    requestResult = await requestFullscreen(document.getElementById("frame"));
+    shouldBeEqualToString("requestResult", "resolved");
+    shouldBeEqualToString("document.fullscreenElement.id", "frame");
+
+    requestResult = await requestFullscreen(document.getElementById("other"));
+    shouldBeEqualToString("requestResult", "resolved");
+    shouldBeEqualToString("document.fullscreenElement.id", "other");
+
+    await document.exitFullscreen();
+    finishJSTest();
+};
+</script>
+<iframe id="frame" allowfullscreen src="http://localhost:8000/site-isolation/resources/fullscreen-controlled-by-parent.html"></iframe>
+<div id="other">other</div>

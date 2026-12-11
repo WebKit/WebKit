@@ -1,0 +1,14 @@
+Tests that the main frame can move fullscreen to one of its own elements after making a cross-site iframe element itself fullscreen, since the iframe's document has no fullscreen element.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS requestResult is "resolved"
+PASS document.fullscreenElement.id is "frame"
+PASS requestResult is "resolved"
+PASS document.fullscreenElement.id is "other"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+other

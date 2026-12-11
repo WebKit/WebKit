@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<script>
+document.addEventListener("fullscreenchange", () => {
+    window.parent.postMessage(document.fullscreenElement ? "entered" : "exited", "*");
+});
+addEventListener("message", event => {
+    if (event.data === "enter") {
+        internals.withUserGesture(() => document.body.requestFullscreen());
+        return;
+    }
+    if (event.data === "exit")
+        document.exitFullscreen();
+});
+</script>
+<body>iframe</body>

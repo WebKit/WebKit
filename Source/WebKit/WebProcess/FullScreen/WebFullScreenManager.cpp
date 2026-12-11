@@ -54,6 +54,7 @@
 #include <WebCore/LocalFrameViewInlines.h>
 #include <WebCore/MIMETypeRegistry.h>
 #include <WebCore/NodeDocument.h>
+#include <WebCore/RemoteFrame.h>
 #include <WebCore/RenderImage.h>
 #include <WebCore/RenderLayerBacking.h>
 #include <WebCore/RenderView.h>
@@ -975,6 +976,9 @@ void WebFullScreenManager::enterFullScreenForOwnerElements(WebCore::FrameIdentif
     RefPtr coreFrame = webFrame->coreFrame();
     if (!coreFrame)
         return completionHandler();
+
+    if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(coreFrame))
+        remoteFrame->setHasFullscreenElement(true);
 
     Vector<Ref<Element>> elements;
     for (Ref frame : inclusiveAncestorFrames(*coreFrame)) {

@@ -53,6 +53,7 @@
 #include "Page.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "QualifiedName.h"
+#include "RemoteFrame.h"
 #include "RenderBlock.h"
 #include "RenderVideoInlines.h"
 #include "SVGElementTypeHelpers.h"
@@ -291,13 +292,19 @@ void DocumentFullscreen::requestFullscreen(Ref<Element>&& element, FullscreenChe
 
         // A descendant browsing context's document has a non-empty fullscreen element stack.
         bool descendantHasNonEmptyStack = false;
-        for (RefPtr descendant = protectedThis->frame() ? protectedThis->frame()->tree().traverseNext() : nullptr; descendant; descendant = descendant->tree().traverseNext()) {
-            auto* localFrame = dynamicDowncast<LocalFrame>(descendant.get());
-            if (!localFrame)
-                continue;
-            if (protect(protect(localFrame->document())->fullscreen())->fullscreenElement()) {
-                descendantHasNonEmptyStack = true;
-                break;
+        if (RefPtr frame = protectedThis->frame()) {
+            for (Ref descendant : descendantFrames(*frame)) {
+                if (RefPtr localFrame = dynamicDowncast<LocalFrame>(descendant)) {
+                    if (protect(protect(localFrame->document())->fullscreen())->fullscreenElement()) {
+                        descendantHasNonEmptyStack = true;
+                        break;
+                    }
+                    continue;
+                }
+                if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(descendant); remoteFrame && remoteFrame->hasFullscreenElement()) {
+                    descendantHasNonEmptyStack = true;
+                    break;
+                }
             }
         }
         if (descendantHasNonEmptyStack)
@@ -605,7 +612,11 @@ void DocumentFullscreen::finishExitFullscreen(Frame& currentFrame, ExitMode mode
 
     // Let descendantDocs be an ordered set consisting of doc’s descendant browsing contexts' active documents whose fullscreen element is non-null, if any, in tree order.
     Vector<Ref<Document>> descendantDocuments;
-    for (RefPtr descendant = currentFrame.tree().traverseNext(); descendant; descendant = descendant->tree().traverseNext()) {
+    for (Ref descendant : descendantFrames(currentFrame)) {
+        if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(descendant)) {
+            remoteFrame->setHasFullscreenElement(false);
+            continue;
+        }
         RefPtr localFrame = dynamicDowncast<LocalFrame>(descendant);
         if (!localFrame)
             continue;

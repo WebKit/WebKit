@@ -106,6 +106,9 @@ public:
     void setColorSchemePreference(ColorSchemePreference colorSchemePreference) { m_colorSchemePreference = colorSchemePreference; }
     NODELETE ColorSchemePreference colorSchemePreference() const final;
 
+    bool hasFullscreenElement() const { return m_hasFullscreenElement; }
+    void setHasFullscreenElement(bool hasFullscreenElement) { m_hasFullscreenElement = hasFullscreenElement; }
+
     void updateScrollingMode() final;
     void reportMixedContentViolation(bool blocked, const URL& target) const final;
     void addResourceTimingFromChild(ResourceTiming&&);
@@ -153,6 +156,7 @@ private:
     ColorSchemePreference m_colorSchemePreference;
     bool m_preventsParentFromBeingComplete { true };
     bool m_hasStartedDetaching { false };
+    bool m_hasFullscreenElement { false };
 };
 
 } // namespace WebCore
