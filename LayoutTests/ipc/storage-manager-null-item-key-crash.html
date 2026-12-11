@@ -1,0 +1,68 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<title>Web storage messages carrying a null key or value must not crash the network process</title>
+<p>This test passes if WebKit does not crash.</p>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+</script>
+<script type="module">
+if (!window.IPC) {
+    testRunner?.notifyDone();
+} else {
+
+const { CoreIPC } = await import('./coreipc.js');
+const storage = CoreIPC.Networking.NetworkStorageManager;
+const connection = 0;
+
+const opaqueOrigin = { data: { variantType: 'WebCore::OpaqueOriginIdentifierProcessQualified', variant: { object: 1, processIdentifier: 1 } } };
+const origin = { topOrigin: opaqueOrigin, clientOrigin: opaqueOrigin };
+
+function connectToStorageArea(type, sourceIdentifier) {
+    let identifier;
+    storage.ConnectToStorageAreaSync(connection, { type, sourceIdentifier, namespaceIdentifier: { optionalValue: 1 }, origin }, (reply) => {
+        identifier = reply.identifier.optionalValue;
+    });
+    return identifier;
+}
+
+// A null String is not a valid key or value: hashing one dereferences a null StringImpl. A lookup
+// in an empty table returns early without ever reaching the hash function, so each area is also
+// populated with a real item and then tried again.
+function sendNullKeysAndValues(identifier, done) {
+    const implIdentifier = 1;
+    const urlString = 'https://webkit.org/';
+
+    storage.SetItem(connection, { identifier, implIdentifier, key: null, value: 'value', urlString });
+    storage.SetItem(connection, { identifier, implIdentifier, key: 'key', value: null, urlString });
+    storage.RemoveItem(connection, { identifier, implIdentifier, key: null, urlString });
+
+    storage.SetItem(connection, { identifier, implIdentifier, key: 'key', value: 'value', urlString }, () => {
+        storage.SetItem(connection, { identifier, implIdentifier, key: null, value: 'value', urlString });
+        storage.RemoveItem(connection, { identifier, implIdentifier, key: null, urlString }, done);
+    });
+}
+
+function log(message) {
+    document.body.appendChild(document.createTextNode(message));
+    document.body.appendChild(document.createElement('br'));
+}
+
+// WebCore::StorageType::Session, backed by MemoryStorageArea and so by WebCore::StorageMap.
+const sessionIdentifier = connectToStorageArea(0, 1);
+if (sessionIdentifier === undefined) {
+    log('FAIL: could not connect to a session storage area, so the null keys below were never sent.');
+    testRunner?.notifyDone();
+} else {
+    sendNullKeysAndValues(sessionIdentifier, () => {
+        // WebCore::StorageType::Local, which may be backed by SQLiteStorageArea and its own item
+        // cache. It is not available for every origin, so only exercise it when the connect works.
+        const localIdentifier = connectToStorageArea(1, 2);
+        if (localIdentifier === undefined)
+            testRunner?.notifyDone();
+        else
+            sendNullKeysAndValues(localIdentifier, () => testRunner?.notifyDone());
+    });
+}
+
+}
+</script>

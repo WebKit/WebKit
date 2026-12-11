@@ -2042,6 +2042,8 @@ void NetworkStorageManager::setItem(IPC::Connection& connection, StorageAreaIden
 {
     releaseAssertIsCurrent(workQueue());
 
+    MESSAGE_CHECK_COMPLETION(!key.isNull() && !value.isNull(), connection, completionHandler(true, HashMap<String, String> { }));
+
     bool hasError = false;
     HashMap<String, String> allItems;
     RefPtr storageArea = m_storageAreaRegistry->getStorageArea(identifier);
@@ -2064,6 +2066,8 @@ void NetworkStorageManager::setItem(IPC::Connection& connection, StorageAreaIden
 void NetworkStorageManager::removeItem(IPC::Connection& connection, StorageAreaIdentifier identifier, StorageAreaImplIdentifier implIdentifier, String&& key, String&& urlString, CompletionHandler<void(bool, HashMap<String, String>&&)>&& completionHandler)
 {
     releaseAssertIsCurrent(workQueue());
+
+    MESSAGE_CHECK_COMPLETION(!key.isNull(), connection, completionHandler(true, HashMap<String, String> { }));
 
     bool hasError = false;
     HashMap<String, String> allItems;
