@@ -2073,6 +2073,75 @@ TEST_F(QuirksTest, HomeViewTableQuirksApplyOnlyOnHomeView)
     }
 }
 
+TEST_F(QuirksTest, DesktopUserAgentAppliesOnlyOnHomeViewToTheListedSites)
+{
+    {
+        ScopedHomeViewOverride homeView { true };
+        for (auto url : { "https://netflix.com/"_s, "https://www.netflix.com/watch/1"_s, "https://www.messenger.com/"_s, "https://www.webex.com/"_s, "https://www.hulu.com/"_s, "https://zoom.us/"_s, "https://us02web.zoom.us/j/1"_s, "https://zoom.com/"_s, "https://www.tiktok.com/"_s, "https://www.disneyplus.com/"_s, "https://www.max.com/"_s, "https://meet.google.com/abc-defg-hij"_s, "https://apps.google.com/meet/"_s, "https://apps.google.com/meet/?authuser=0"_s, "https://apps.google.com/u/0/meet/"_s })
+            EXPECT_TRUE(WebCore::Quirks::needsDesktopUserAgent(URL { url })) << url.characters();
+
+        for (auto url : { "https://www.example.com/"_s, "https://notzoom.us/"_s, "https://mail.google.com/"_s, "https://apps.google.com/"_s, "https://apps.google.com/meet/settings"_s, "https://meet.example.com/"_s })
+            EXPECT_FALSE(WebCore::Quirks::needsDesktopUserAgent(URL { url })) << url.characters();
+    }
+
+    {
+        ScopedHomeViewOverride notHomeView { false };
+        EXPECT_FALSE(WebCore::Quirks::needsDesktopUserAgent(URL { "https://www.netflix.com/"_s }));
+        EXPECT_FALSE(WebCore::Quirks::needsDesktopUserAgent(URL { "https://meet.google.com/abc-defg-hij"_s }));
+    }
+}
+
+static Vector<String> injectedStyleSheetsForTopURL(ASCIILiteral urlString)
+{
+    Vector<String> styleSheets;
+    for (const auto& behavior : resolveQuirksForTopURL(urlString).behaviorsMatching(WebCore::QuirkBehaviorID::NeedsStyleSheetInjectedQuirk))
+        styleSheets.append(behavior.styleSheet);
+    return styleSheets;
+}
+
+TEST_F(QuirksTest, HomeViewPopupsAreHiddenByInjectedStyleSheetsOnlyOnHomeView)
+{
+    struct Site {
+        ASCIILiteral url;
+        ASCIILiteral selector;
+    };
+    static constexpr std::array sites {
+        Site { "https://accounts.google.com/signin/identifier"_s, "div[data-tag*='passkey_first_auth_factor_error'] iframe"_s },
+        Site { "https://accounts.google.com/v3/signin/identifier"_s, "div[data-tag*='passkey_first_auth_factor_error'] iframe"_s },
+        Site { "https://accounts.google.com/signin/identifier?continue=https%3A%2F%2Fwww.google.com%2F"_s, "div[data-tag*='passkey_first_auth_factor_error'] iframe"_s },
+        Site { "https://accounts.google.com/v3/signin/identifier?flowName=GlifWebSignIn"_s, "div[data-tag*='passkey_first_auth_factor_error'] iframe"_s },
+        Site { "https://goal.com/"_s, "div.modal_modal___IHnY.component-modal.modal_fade-in__PHe0E"_s },
+        Site { "https://www.goal.com/en-us/news?x=1"_s, "div.modal_modal___IHnY.component-modal.modal_fade-in__PHe0E"_s },
+        Site { "https://loveandlemons.com/"_s, "div#subscribe-popup"_s },
+        Site { "https://www.goal.com/"_s, "div.modal_modal___IHnY.component-modal.modal_fade-in__PHe0E"_s },
+        Site { "https://www.latimes.com/"_s, "modality-custom-element[name^=metering]"_s },
+        Site { "https://www.latimes.com/"_s, "DIV.modality-content"_s },
+        Site { "https://www.loveandlemons.com/"_s, "div#subscribe-popup"_s },
+    };
+
+    {
+        ScopedHomeViewOverride homeView { true };
+        for (auto& site : sites) {
+            auto styleSheets = injectedStyleSheetsForTopURL(site.url);
+            ASSERT_EQ(styleSheets.size(), 1u) << site.url.characters();
+            EXPECT_TRUE(styleSheets[0].contains(StringView { site.selector })) << site.url.characters();
+            EXPECT_TRUE(styleSheets[0].contains("visibility: hidden"_s)) << site.url.characters();
+            // Quirk style sheets are cascaded above every author origin, so !important would be redundant.
+            EXPECT_FALSE(styleSheets[0].contains("!important"_s)) << site.url.characters();
+        }
+
+        EXPECT_TRUE(injectedStyleSheetsForTopURL("https://accounts.google.com/signin/challenge"_s).isEmpty());
+        EXPECT_TRUE(injectedStyleSheetsForTopURL("https://mail.google.com/signin/identifier"_s).isEmpty());
+        EXPECT_TRUE(injectedStyleSheetsForTopURL("https://www.example.com/"_s).isEmpty());
+    }
+
+    {
+        ScopedHomeViewOverride notHomeView { false };
+        for (auto& site : sites)
+            EXPECT_TRUE(injectedStyleSheetsForTopURL(site.url).isEmpty()) << site.url.characters();
+    }
+}
+
 TEST_F(QuirksTest, HomeViewTableQuirksDoNotLeakOntoOtherSites)
 {
     using enum WebCore::QuirkBehaviorID;

@@ -170,6 +170,11 @@ NeedsDeferKeyDownAndKeyPressTimersUntilNextEditingCommandQuirk:
   available: iOSFamily
   implementation: custom
 
+# Sites whose mobile layout does not work on a TV; they get the desktop user agent.
+NeedsDesktopUserAgentQuirk:
+  available: appleTV
+  implementation: custom
+
 NeedsDisableDOMPasteAccessQuirk:
   implementation: custom
 
