@@ -28,14 +28,20 @@
 #if USE(CG)
 
 #import "Helpers/Test.h"
+#import <CoreText/CoreText.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/ColorSpace.h>
+#import <WebCore/DisplayList.h>
+#import <WebCore/DisplayListRecorderImpl.h>
 #import <WebCore/FloatRoundedRect.h>
+#import <WebCore/FontCascade.h>
+#import <WebCore/FontPlatformData.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/IOSurface.h>
 #import <WebCore/NativeImage.h>
 #import <WebCore/Path.h>
+#import <WebCore/TextRun.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 
 @interface TestDrawingLayer : CALayer
@@ -67,6 +73,61 @@ RetainPtr<CGImageRef> greenImage()
     GraphicsContextCG ctx(cgContext.get());
     ctx.fillRect(FloatRect(0, 0, contextWidth, contextHeight), Color::green);
     return adoptCF(CGBitmapContextCreateImage(cgContext.get()));
+}
+
+static float glyphPeak(const Color& color, bool extended, std::optional<float> replayHeadroom = std::nullopt)
+{
+    constexpr size_t width = 128;
+    constexpr size_t height = 128;
+    Vector<float> pixels(FillWith { }, width * height * 4, 0);
+    RetainPtr colorSpace = adoptCF(CGColorSpaceCreateWithName(extended ? kCGColorSpaceExtendedLinearSRGB : kCGColorSpaceLinearSRGB));
+    RetainPtr bitmap = adoptCF(CGBitmapContextCreate(pixels.mutableSpan().data(), width, height, 32, width * 4 * sizeof(float), colorSpace.get(), kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast));
+    EXPECT_TRUE(bitmap);
+    if (!bitmap)
+        return 0;
+
+    RetainPtr nativeFont = adoptCF(CTFontCreateWithName(CFSTR("Helvetica-Bold"), 100, nullptr));
+    FontCascade font { FontPlatformData { WTF::move(nativeFont), 100 } };
+    GraphicsContextCG context { bitmap.get() };
+    context.setFillColor(color);
+    context.translate(0, height);
+    context.scale({ 1, -1 });
+    TextRun run { String { "H"_s } };
+    if (replayHeadroom) {
+        auto initialState = context.state();
+        initialState.didApplyChanges();
+        auto recorder = DisplayList::RecorderImpl::create(initialState, { }, context.getCTM(), context.colorSpace(), DisplayList::Recorder::DrawGlyphsMode::Deconstruct);
+        font.drawText(recorder.get(), run, { 0, 0 });
+        auto list = recorder->takeDisplayList();
+        context.setFillColor(Color { ExtendedRec2100Linear<float> { *replayHeadroom, *replayHeadroom, *replayHeadroom, 1 } });
+        context.translate(10, 110);
+        context.drawDisplayList(list.get());
+    } else
+        font.drawText(context, run, { 10, 110 });
+
+    float peak = 0;
+    for (size_t i = 0; i < pixels.size(); i += 4) {
+        if (pixels[i + 3] > 0.99f)
+            peak = std::max(peak, pixels[i]);
+    }
+    return peak;
+}
+
+TEST(GraphicsContextTests, Rec2100GlyphPixels)
+{
+    for (float value : { 1.f, 2.f, 4.f }) {
+        Color color { ExtendedRec2100Linear<float> { value, value, value, 1 } };
+        EXPECT_NEAR(value, glyphPeak(color, true), 0.01);
+        EXPECT_NEAR(1, glyphPeak(color, false), 0.01);
+    }
+    EXPECT_NEAR(1, glyphPeak(Color { ExtendedSRGBA<float> { 2, 2, 2, 1 } }, true), 0.01);
+}
+
+TEST(GraphicsContextTests, Rec2100CachedGlyphUsesReplayColor)
+{
+    Color color { ExtendedRec2100Linear<float> { 4, 4, 4, 1 } };
+    for (float value : { 4.f, 1.f, 2.f })
+        EXPECT_NEAR(value, glyphPeak(color, true, value), 0.01);
 }
 
 TEST(GraphicsContextTests, DrawNativeImageDoesNotLeakCompositeOperator)

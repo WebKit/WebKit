@@ -561,6 +561,37 @@ void RenderText::updateLayoutBoxContent()
     LayoutIntegration::BoxTreeUpdater::updateContent(*this);
 }
 
+#if HAVE(SUPPORT_HDR_DISPLAY)
+static bool textStyleHasHDRContent(const Style::ComputedStyle& style)
+{
+    if (style.dynamicRangeLimit().toPlatformDynamicRangeLimit() == PlatformDynamicRangeLimit::standard())
+        return false;
+    auto isHDR = [](const Color& color) {
+        return color.isRec2100Color() && color.isVisible() && color.headroom() > 1;
+    };
+    // Check both link colors so backing allocation cannot reveal visited state.
+    if (isHDR(style.textFillColorResolvingCurrentColorApplyingColorFilter())
+        || isHDR(style.visitedLinkTextFillColorResolvingCurrentColorApplyingColorFilter()))
+        return true;
+    bool hasStroke = style.hasExplicitlySetStrokeColor() ? style.strokeWidth().isPossiblyPositive() : style.textStrokeWidth().isPositive();
+    if (hasStroke) {
+        if (style.hasExplicitlySetStrokeColor()) {
+            if (isHDR(style.strokeColorResolvingCurrentColorApplyingColorFilter()) || isHDR(style.visitedLinkStrokeColorResolvingCurrentColorApplyingColorFilter()))
+                return true;
+        } else if (isHDR(style.textStrokeColorResolvingCurrentColorApplyingColorFilter()) || isHDR(style.visitedLinkTextStrokeColorResolvingCurrentColorApplyingColorFilter()))
+            return true;
+    }
+    return !style.textEmphasisStyle().isNone()
+        && (isHDR(style.textEmphasisColorResolvingCurrentColorApplyingColorFilter())
+            || isHDR(style.visitedLinkTextEmphasisColorResolvingCurrentColorApplyingColorFilter()));
+}
+
+bool RenderText::hasHDRContent() const
+{
+    return textStyleHasHDRContent(style()) || (mayHaveFirstLineStyle() && textStyleHasHDRContent(firstLineStyle()));
+}
+#endif
+
 void RenderText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     // There is no need to ever schedule repaints from a style change of a text run, since
@@ -569,6 +600,18 @@ void RenderText::styleDidChange(Style::Difference diff, const Style::ComputedSty
     // need to relayout.
     if (diff == Style::DifferenceResult::Layout)
         setNeedsLayoutAndInvalidateContentLogicalWidths();
+
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    bool hasHDR = hasHDRContent();
+    if (hasHDR)
+        protect(document())->setHasHDRContent();
+    if (hasHDR || (oldStyle && textStyleHasHDRContent(*oldStyle))) {
+        if (CheckedPtr layer = enclosingLayer()) {
+            layer->setNeedsPostLayoutCompositingUpdate();
+            layer->setNeedsCompositingConfigurationUpdate();
+        }
+    }
+#endif
 
     CheckedRef newStyle = style();
     if (!oldStyle || oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())

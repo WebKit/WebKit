@@ -59,6 +59,12 @@ Color::Color(std::optional<ColorDataForIPC>&& colorData)
     }
 }
 
+float Color::headroom() const
+{
+    auto linear = toColorTypeLossy<ExtendedRec2100Linear<float>>().resolved();
+    return std::max({ linear.red, linear.green, linear.blue });
+}
+
 std::optional<ColorDataForIPC> Color::data() const
 {
     if (!isValid())

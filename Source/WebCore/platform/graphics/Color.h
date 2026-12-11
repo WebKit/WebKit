@@ -110,6 +110,12 @@ public:
     bool usesColorFunctionSerialization() const;
 
     ColorSpaceName colorSpace() const;
+    bool isRec2100Color() const
+    {
+        auto space = colorSpace();
+        return space == ColorSpaceName::ExtendedRec2100Linear || space == ColorSpaceName::ExtendedRec2100PQ || space == ColorSpaceName::ExtendedRec2100HLG;
+    }
+    WEBCORE_EXPORT float headroom() const;
     WEBCORE_EXPORT std::optional<ColorDataForIPC> data() const;
 
     bool isOpaque() const { return isOutOfLine() ? asOutOfLine().resolvedAlpha() == 1.0 : asInline().resolved().alpha == 255; }

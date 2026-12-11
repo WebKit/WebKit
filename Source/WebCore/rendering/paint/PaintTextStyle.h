@@ -56,6 +56,7 @@ struct TextPaintStyle {
     Color strokeColor;
     Color emphasisMarkColor;
     float strokeWidth { 0 };
+    float maximumColorHeadroom { 1 };
     // This is not set for -webkit-text-fill-color.
     bool hasExplicitlySetFillColor { false };
     Style::SVGPaintOrder paintOrder { CSS::Keyword::Normal { } };

@@ -34,6 +34,7 @@
 #include "LocalFrameView.h"
 #include "Page.h"
 #include "PaintInfo.h"
+#include "PlatformDynamicRangeLimit.h"
 #include "PlatformRenderTheme.h"
 #include "RenderElement.h"
 #include "RenderObjectDocument.h"
@@ -43,6 +44,7 @@
 #include "RenderView.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <limits>
 
 #if __has_include(<WebKitAdditions/AXCustomColorModeController.h>)
 #include <WebKitAdditions/AXCustomColorModeController.h>
@@ -60,7 +62,7 @@ bool TextPaintStyle::operator==(const TextPaintStyle& other) const
 {
     return fillColor == other.fillColor && strokeColor == other.strokeColor && emphasisMarkColor == other.emphasisMarkColor
         && strokeWidth == other.strokeWidth && paintOrder == other.paintOrder && lineJoin == other.lineJoin
-        && lineCap == other.lineCap && miterLimit == other.miterLimit;
+        && lineCap == other.lineCap && miterLimit == other.miterLimit && maximumColorHeadroom == other.maximumColorHeadroom;
 }
 
 namespace Paint {
@@ -128,6 +130,15 @@ TextStyle computeTextStyle(const RenderText& renderer, const Style::ComputedStyl
     Ref frame = renderer.frame();
     RefPtr frameView = frame->view();
     TextStyle paintStyle;
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    if (frame->settings().supportHDRDisplayEnabled() && !renderer.document().printing()) {
+        auto limit = effectiveDynamicRangeLimit(lineStyle.dynamicRangeLimit().toPlatformDynamicRangeLimit(), renderer.page().shouldSuppressHDR(), PlatformDynamicRangeLimit::standard());
+        if (limit == PlatformDynamicRangeLimit::noLimit())
+            paintStyle.maximumColorHeadroom = std::numeric_limits<float>::max();
+        else if (limit != PlatformDynamicRangeLimit::standard())
+            paintStyle.maximumColorHeadroom = headroomForDynamicRangeLimit(limit, std::max(1.f, renderer.page().displayEDRHeadroom().headroom), renderer.page().shouldSuppressHDR());
+    }
+#endif
 
     auto viewportSize = frameView ? frameView->size() : IntSize();
     paintStyle.strokeWidth = lineStyle.usedStrokeWidth(viewportSize);
@@ -244,6 +255,21 @@ TextStyle computeTextSelectionStyle(const TextStyle& textPaintStyle, const Rende
     return selectionPaintStyle;
 }
 
+static Color textColorWithHeadroom(const Color& color, float headroom)
+{
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    if (color.isRec2100Color() && color.headroom() > headroom) {
+        auto linear = color.toColorTypeLossy<ExtendedRec2100Linear<float>>().resolved();
+        // Scale the channels together to preserve chromaticity when reducing brightness.
+        float scale = headroom / std::max({ linear.red, linear.green, linear.blue });
+        return Color { ExtendedRec2100Linear<float> { linear.red * scale, linear.green * scale, linear.blue * scale, linear.alpha } };
+    }
+#else
+    UNUSED_PARAM(headroom);
+#endif
+    return color;
+}
+
 void updateGraphicsContext(GraphicsContext& context, const TextStyle& paintStyle, FillColorType fillColorType)
 {
     TextDrawingModeFlags mode = context.textDrawingMode();
@@ -255,13 +281,14 @@ void updateGraphicsContext(GraphicsContext& context, const TextStyle& paintStyle
         mode = newMode;
     }
 
-    Color fillColor = fillColorType == FillColorType::EmphasisMark ? paintStyle.emphasisMarkColor : paintStyle.fillColor;
+    Color fillColor = textColorWithHeadroom(fillColorType == FillColorType::EmphasisMark ? paintStyle.emphasisMarkColor : paintStyle.fillColor, paintStyle.maximumColorHeadroom);
     if (mode.contains(TextDrawingMode::Fill) && (fillColor != context.fillColor()))
         context.setFillColor(fillColor);
 
     if (mode & TextDrawingMode::Stroke) {
-        if (paintStyle.strokeColor != context.strokeColor())
-            context.setStrokeColor(paintStyle.strokeColor);
+        auto strokeColor = textColorWithHeadroom(paintStyle.strokeColor, paintStyle.maximumColorHeadroom);
+        if (strokeColor != context.strokeColor())
+            context.setStrokeColor(strokeColor);
         if (paintStyle.strokeWidth != context.strokeThickness())
             context.setStrokeThickness(paintStyle.strokeWidth);
         context.setLineJoin(paintStyle.lineJoin);
