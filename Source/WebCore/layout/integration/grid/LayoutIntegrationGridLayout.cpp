@@ -33,6 +33,7 @@
 #include "LayoutIntegrationBoxGeometryUpdater.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LocalFrameViewInlines.h"
+#include "PositionedLayoutConstraints.h"
 #include "RenderGrid.h"
 #include "RenderView.h"
 #include "StyleKeyword+Logging.h"
@@ -201,8 +202,52 @@ static std::optional<LayoutUnit> inlineAxisContainingBlockSize(const RenderGrid&
     return gridContainerRenderer.containingBlockLogicalWidthForContent();
 }
 
+static bool resolvesAgainstContainingBlock(const auto& size)
+{
+    return size.isStretch() || size.isPercentOrCalculated() || size.isCalcSize();
+}
+
+static MinMaxSizeConstraints outOfFlowInlineAxisMinMaxForIntrinsicSizing(const RenderGrid& gridContainerRenderer)
+{
+    ASSERT(gridContainerRenderer.isOutOfFlowPositioned());
+    CheckedRef gridContainerStyle = gridContainerRenderer.style();
+    auto& minWidthStyle = gridContainerStyle->logicalMinWidth();
+    auto& maxWidthStyle = gridContainerStyle->logicalMaxWidth();
+
+    // https://drafts.csswg.org/css-position-3/#abspos-layout
+    // "Because an absolutely positioned box does not affect the size of its containing block, its
+    // available space is always definite."
+    // "Percentages, however, are resolved against the absolute-position containing block size."
+    std::optional<PositionedLayoutConstraints> inlineConstraints;
+    std::optional<LayoutUnit> containingSize;
+    if (resolvesAgainstContainingBlock(minWidthStyle) || resolvesAgainstContainingBlock(maxWidthStyle)) {
+        inlineConstraints.emplace(gridContainerRenderer, LogicalBoxAxis::Inline);
+        containingSize = inlineConstraints->containingSize();
+        if (minWidthStyle.isStretch() || maxWidthStyle.isStretch())
+            inlineConstraints->computeInsets();
+    }
+
+    auto boxSizing = gridContainerStyle->boxSizing();
+    auto borderAndPaddingWidth = gridContainerRenderer.borderAndPaddingLogicalWidth();
+    auto gridContainerZoom = gridContainerStyle->usedZoomForLength();
+    auto resolvedConstraintForComputedSize = [&](auto& size) -> std::optional<LayoutUnit> {
+        if (size.isStretch()) {
+            ASSERT(!size.isCalcSize());
+            return inlineConstraints->availableContentSpace();
+        }
+        if constexpr (std::same_as<std::remove_cvref_t<decltype(size)>, Style::MinimumSize>)
+            return minimumSizeConstraint(size, containingSize.value_or(0_lu), boxSizing, borderAndPaddingWidth, gridContainerZoom);
+        else
+            return maximumSizeConstraint(size, containingSize, boxSizing, borderAndPaddingWidth, gridContainerZoom);
+    };
+    return { resolvedConstraintForComputedSize(minWidthStyle), resolvedConstraintForComputedSize(maxWidthStyle) };
+}
+
 static MinMaxSizeConstraints inlineAxisMinMaxSizeConstraints(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
 {
+    if (isComputingIntrinsicSize == IsComputingIntrinsicSize::Yes && gridContainerRenderer.isOutOfFlowPositioned())
+        return outOfFlowInlineAxisMinMaxForIntrinsicSizing(gridContainerRenderer);
+
     CheckedRef gridContainerStyle = gridContainerRenderer.style();
     auto gridContainerZoom = gridContainerStyle->usedZoomForLength();
     auto boxSizing = gridContainerStyle->boxSizing();
@@ -211,9 +256,6 @@ static MinMaxSizeConstraints inlineAxisMinMaxSizeConstraints(const RenderGrid& g
     auto& maxWidthStyle = gridContainerStyle->maxWidth();
 
     // Only a percentage, calc(), stretch or calc-size() resolves against the containing block, so only those can be cyclic.
-    auto resolvesAgainstContainingBlock = [](auto& size) {
-        return size.isStretch() || size.isPercentOrCalculated() || size.isCalcSize();
-    };
     auto containingBlockSize = [&] -> std::optional<LayoutUnit> {
         if (isComputingIntrinsicSize == IsComputingIntrinsicSize::Yes && (resolvesAgainstContainingBlock(minWidthStyle) || resolvesAgainstContainingBlock(maxWidthStyle)) && containingBlockInlineSizeDependsOnContent(gridContainerRenderer))
             return { };
