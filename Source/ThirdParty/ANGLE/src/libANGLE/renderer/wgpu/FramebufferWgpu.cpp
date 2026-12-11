@@ -815,6 +815,21 @@ angle::Result FramebufferWgpu::startNewRenderPass(ContextWgpu *contextWgpu)
     ANGLE_TRY(flushAttachmentUpdatesForRenderPass(contextWgpu, &newRenderPass));
     ANGLE_TRY(contextWgpu->startRenderPass(newRenderPass));
 
+    // The uploads to the attachments after this end the render pass.
+    for (size_t colorIndexGL : mState.getColorAttachmentsMask())
+    {
+        RenderTargetWgpu *renderTarget = mRenderTargetCache.getColorDraw(mState, colorIndexGL);
+        contextWgpu->onImageUsedByRenderPass(renderTarget->getImage());
+        if (RenderTargetWgpu *resolveTarget = renderTarget->getResolveTarget())
+        {
+            contextWgpu->onImageUsedByRenderPass(resolveTarget->getImage());
+        }
+    }
+    if (RenderTargetWgpu *renderTarget = mRenderTargetCache.getDepthStencil())
+    {
+        contextWgpu->onImageUsedByRenderPass(renderTarget->getImage());
+    }
+
     return angle::Result::Continue;
 }
 

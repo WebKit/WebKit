@@ -28,6 +28,11 @@
 namespace rx
 {
 
+namespace webgpu
+{
+class ImageHelper;
+}  // namespace webgpu
+
 class ContextWgpu : public ContextImpl
 {
   private:
@@ -324,9 +329,24 @@ class ContextWgpu : public ContextImpl
     // The render pass begins in the command encoder when it ends. Until then, its commands are kept
     // in the command buffer, and its descriptor may still change. Everything that records into the
     // command encoder ends the render pass first (getCurrentCommandEncoder()), so that it comes
-    // after the render pass.
+    // after the render pass, except the updates of the images that the render pass doesn't use
+    // (getCommandEncoderForImageUpdate()).
     angle::Result startRenderPass(const webgpu::PackedRenderPassDescriptor &desc);
     angle::Result endRenderPass(webgpu::RenderPassClosureReason closureReason);
+    // Identifies the current render pass. Changes at each render pass to a value larger than the
+    // serials of the render passes of all contexts so far.
+    uint64_t getRenderPassSerial() const { return mRenderPassSerial; }
+    // Records that the current render pass uses |image|, as an attachment or as a texture that its
+    // draws sample.
+    void onImageUsedByRenderPass(webgpu::ImageHelper *image);
+    // The command encoder for a copy into |image|, or a clear of it, that comes before the commands
+    // of the current render pass when the render pass doesn't use the image, as the render pass
+    // begins in the command encoder when it ends. The commands of the render pass are issued before
+    // the update, and don't use the image, so they don't see it either way. Ends the render pass
+    // when it uses the image, as its commands must not see the update.
+    angle::Result getCommandEncoderForImageUpdate(const webgpu::ImageHelper *image,
+                                                  webgpu::RenderPassClosureReason closureReason,
+                                                  webgpu::CommandEncoderHandle *outHandle);
 
     bool hasActiveRenderPass() const { return mRenderPassDesc.has_value(); }
     // The current render pass is the one of the draw framebuffer, which a clear started, and the
@@ -395,6 +415,8 @@ class ContextWgpu : public ContextImpl
 
     // The buffers of the default uniforms of the draws (see webgpu::BufferPool).
     webgpu::BufferPool &getDefaultUniformBufferPool() { return mDefaultUniformBufferPool; }
+    // The buffers that the uploads to the images are copied from (see webgpu::BufferPool).
+    webgpu::BufferPool &getUploadBufferPool() { return mUploadBufferPool; }
 
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
@@ -525,6 +547,7 @@ class ContextWgpu : public ContextImpl
     // ends (endRenderPass()).
     std::optional<webgpu::PackedRenderPassDescriptor> mRenderPassDesc;
     bool mDrawsContinueRenderPass = false;
+    uint64_t mRenderPassSerial    = 0;
     uint64_t mUnsubmittedCommandsSerial;
 
     webgpu::CommandBuffer mCommandBuffer;
@@ -567,6 +590,7 @@ class ContextWgpu : public ContextImpl
     gl::ActiveTextureArray<TextureWgpu *> mActiveTextures = {};
     webgpu::SamplerCache mSamplerCache;
     webgpu::BufferPool mDefaultUniformBufferPool;
+    webgpu::BufferPool mUploadBufferPool;
 
     uint64_t mSubmitSerial = 0;
 

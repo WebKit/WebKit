@@ -399,6 +399,24 @@ angle::Result ProgramExecutableWgpu::getUniformBlockBindGroup(ContextWgpu *conte
     return angle::Result::Continue;
 }
 
+void ProgramExecutableWgpu::onTexturesUsedByRenderPass(ContextWgpu *contextWgpu)
+{
+    const gl::ActiveTextureArray<TextureWgpu *> &activeTextures = contextWgpu->getActiveTextures();
+    for (const gl::SamplerBinding &samplerBinding : mExecutable->getSamplerBindings())
+    {
+        for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
+             ++arrayElement)
+        {
+            const GLuint textureUnit = samplerBinding.getTextureUnit(
+                mExecutable->getSamplerBoundTextureUnits(), arrayElement);
+            if (TextureWgpu *textureWgpu = activeTextures[textureUnit])
+            {
+                contextWgpu->onImageUsedByRenderPass(textureWgpu->getImage());
+            }
+        }
+    }
+}
+
 angle::CheckedNumeric<size_t> ProgramExecutableWgpu::getDefaultUniformAlignedSize(
     ContextWgpu *context,
     gl::ShaderType shaderType) const

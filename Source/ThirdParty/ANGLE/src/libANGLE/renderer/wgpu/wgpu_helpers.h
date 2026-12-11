@@ -14,6 +14,7 @@
 #include <optional>
 #include <vector>
 
+#include "common/MemoryBuffer.h"
 #include "common/span.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/ImageIndex.h"
@@ -74,6 +75,24 @@ struct SubresourceUpdate
         box               = newBox;
     }
 
+    // An upload of |data|, which is in memory until the update is recorded.
+    SubresourceUpdate(UpdateSource targetUpdateSource,
+                      gl::LevelIndex newTargetLevel,
+                      uint32_t newLayerIndex,
+                      uint32_t newLayerCount,
+                      const gl::Box &newBox,
+                      std::shared_ptr<angle::MemoryBuffer> data,
+                      const WGPUTexelCopyBufferLayout &dataLayout)
+    {
+        updateSource      = targetUpdateSource;
+        textureCpuData    = std::move(data);
+        textureDataLayout = dataLayout;
+        targetLevel       = newTargetLevel;
+        layerIndex        = newLayerIndex;
+        layerCount        = newLayerCount;
+        box               = newBox;
+    }
+
     SubresourceUpdate(UpdateSource targetUpdateSource,
                       gl::LevelIndex newTargetLevel,
                       uint32_t newLayerIndex,
@@ -116,7 +135,11 @@ struct SubresourceUpdate
     uint32_t sourceLevel                   = 0;
     WGPUTextureFormat sourceFormat         = WGPUTextureFormat_Undefined;
     angle::FormatID sourceIntendedFormatID = angle::FormatID::NONE;
+    // The data of an upload, in a buffer or in memory. The data in memory is copied to a buffer of
+    // the uploads of the submission (ContextWgpu::getUploadBufferPool()) when the update is
+    // recorded.
     BufferHandle textureData;
+    std::shared_ptr<angle::MemoryBuffer> textureCpuData;
     WGPUTexelCopyBufferLayout textureDataLayout;
 
     gl::LevelIndex targetLevel;
@@ -304,6 +327,12 @@ class ImageHelper : public angle::Subject
                                  WGPUTextureAspect aspect,
                                  WGPUTextureFormat format,
                                  TextureViewHandle *textureViewOut);
+    // Records that the current render pass of |context| uses the image.
+    void markUsedByRenderPass(const ContextWgpu *context);
+    // Whether the current render pass of |context| may use the image. Can also be true when only a
+    // render pass of another context, which began later, uses it.
+    bool isUsedByRenderPass(const ContextWgpu *context) const;
+
     // Expires when the texture is replaced or released. The caches of the objects that keep views
     // of the texture, such as bind groups, release them then, so that they don't keep the texture.
     std::weak_ptr<const void> getTextureLifetime() const { return mTextureLifetime; }
@@ -368,6 +397,10 @@ class ImageHelper : public angle::Subject
     std::vector<CachedTextureView> mTextureViews;
     // See getTextureLifetime(). Null without a texture.
     std::shared_ptr<const void> mTextureLifetime;
+    // The largest ContextWgpu::getRenderPassSerial() of the render passes that use the image. A
+    // context that is current on another thread can begin a render pass between the render passes
+    // of a context, so a later use must not replace the serial of an earlier one.
+    uint64_t mRenderPassSerial                 = 0;
     WGPUTextureDescriptor mTextureDescriptor   = {};
     bool mInitialized                          = false;
 

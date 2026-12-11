@@ -2975,6 +2975,7 @@
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
+42266907 WGPU : SamplingUpdateOrderTestES3.UploadFromPixelUnpackBufferBetweenDraws/* = SKIP
 // The render passes don't set the depth slice of 3D attachments.
 42266907 WGPU : TextureLevelDefinitionTestES3.*3D/*Rendered = SKIP
 42266907 WGPU : TextureLevelDefinitionTestES3.AddLevelBetweenDrawsToLevel3D/* = SKIP

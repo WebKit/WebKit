@@ -51,6 +51,10 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     angle::Result getUniformBlockBindGroup(ContextWgpu *contextWgpu,
                                            webgpu::BindGroupHandle *outBindGroup);
 
+    // Records that the current render pass of |contextWgpu| uses the textures of the texture units
+    // of the samplers, which the bind group of the samplers and the textures binds.
+    void onTexturesUsedByRenderPass(ContextWgpu *contextWgpu);
+
     angle::Result resizeUniformBlockMemory(const gl::ShaderMap<size_t> &requiredBufferSize);
 
     std::shared_ptr<BufferAndLayout> &getSharedDefaultUniformBlock(gl::ShaderType shaderType)

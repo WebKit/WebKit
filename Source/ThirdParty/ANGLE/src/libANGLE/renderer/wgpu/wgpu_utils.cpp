@@ -290,9 +290,10 @@ uint64_t AllocateBufferPoolSerial()
 }
 }  // namespace
 
-BufferPool::BufferPool(WGPUBufferUsage usage, size_t blockSize)
+BufferPool::BufferPool(WGPUBufferUsage usage, size_t blockSize, WriteMode writeMode)
     : mUsage(usage | WGPUBufferUsage_CopyDst),
       mBlockSize(rx::roundUpPow2(blockSize, size_t{4})),
+      mWriteMode(writeMode),
       mSubmissionSerial(AllocateBufferPoolSerial())
 {}
 
@@ -309,13 +310,15 @@ bool BufferPool::allocate(const DawnProcTable *wgpu,
     {
         Block &block        = mBlocks[mCurrentBlock];
         const size_t offset = rx::roundUpPow2(block.usedSize, alignment);
-        if (offset <= block.data.size() && size <= block.data.size() - offset)
+        if (offset <= block.size && size <= block.size - offset)
         {
             block.usedSize              = offset + size;
             allocationOut->buffer       = block.buffer;
             allocationOut->bufferSerial = block.serial;
             allocationOut->offset       = offset;
-            allocationOut->data         = angle::Span<uint8_t>(block.data).subspan(offset, size);
+            allocationOut->data = mWriteMode == WriteMode::OnFlush
+                                      ? angle::Span<uint8_t>(block.data).subspan(offset, size)
+                                      : angle::Span<uint8_t>();
             return true;
         }
     }
@@ -336,14 +339,20 @@ bool BufferPool::allocate(const DawnProcTable *wgpu,
     {
         return false;
     }
-    block.serial = AllocateBufferPoolSerial();
-    block.data.resize(blockSize);
+    block.serial   = AllocateBufferPoolSerial();
+    block.size     = blockSize;
     block.usedSize = size;
+    if (mWriteMode == WriteMode::OnFlush)
+    {
+        block.data.resize(blockSize);
+    }
 
     allocationOut->buffer       = block.buffer;
     allocationOut->bufferSerial = block.serial;
     allocationOut->offset       = 0;
-    allocationOut->data         = angle::Span<uint8_t>(block.data).subspan(0, size);
+    allocationOut->data         = mWriteMode == WriteMode::OnFlush
+                                      ? angle::Span<uint8_t>(block.data).subspan(0, size)
+                                      : angle::Span<uint8_t>();
 
     mCurrentBlock = mBlocks.size();
     mBlocks.push_back(std::move(block));
@@ -361,9 +370,12 @@ void BufferPool::flush(const DawnProcTable *wgpu, const QueueHandle &queue)
             continue;
         }
         usedBlockCount = blockIndex + 1;
-        GetPerfCounters().bufferWrites++;
-        wgpu->queueWriteBuffer(queue.get(), block.buffer.get(), 0, block.data.data(),
-                               rx::roundUpPow2(block.usedSize, size_t{4}));
+        if (mWriteMode == WriteMode::OnFlush)
+        {
+            GetPerfCounters().bufferWrites++;
+            wgpu->queueWriteBuffer(queue.get(), block.buffer.get(), 0, block.data.data(),
+                                   rx::roundUpPow2(block.usedSize, size_t{4}));
+        }
         block.usedSize = 0;
     }
 
@@ -371,7 +383,7 @@ void BufferPool::flush(const DawnProcTable *wgpu, const QueueHandle &queue)
     // allocations, nor the blocks that a submission of more data than usual needed.
     constexpr size_t kMaxKeptBlockCount = 4;
     mBlocks.resize(std::min(mBlocks.size(), std::max(usedBlockCount, kMaxKeptBlockCount)));
-    std::erase_if(mBlocks, [this](const Block &block) { return block.data.size() > mBlockSize; });
+    std::erase_if(mBlocks, [this](const Block &block) { return block.size > mBlockSize; });
     mCurrentBlock     = 0;
     mSubmissionSerial = AllocateBufferPoolSerial();
 }

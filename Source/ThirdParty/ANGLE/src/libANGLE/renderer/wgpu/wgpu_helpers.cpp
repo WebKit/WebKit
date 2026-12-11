@@ -207,10 +207,11 @@ angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl:
         return angle::Result::Continue;
     }
 
+    // The copies come before the current render pass, unless it uses the image.
     std::optional<CommandEncoderHandle> encoder;
     auto ensureEncoder = [&]() -> angle::Result {
-        ANGLE_TRY(contextWgpu->getCurrentCommandEncoder(
-            webgpu::RenderPassClosureReason::CopyBufferToTexture, &encoder.emplace()));
+        ANGLE_TRY(contextWgpu->getCommandEncoderForImageUpdate(
+            this, webgpu::RenderPassClosureReason::CopyBufferToTexture, &encoder.emplace()));
         return angle::Result::Continue;
     };
 
@@ -254,6 +255,23 @@ angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl:
                 WGPUTexelCopyBufferInfo copyInfo = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
                 copyInfo.layout                  = srcUpdate.textureDataLayout;
                 copyInfo.buffer                  = srcUpdate.textureData.get();
+                if (srcUpdate.textureCpuData)
+                {
+                    // The data is written to a region of a buffer of the uploads of the submission,
+                    // which the copy reads. The copies of a submission have regions of their own.
+                    const angle::MemoryBuffer &data = *srcUpdate.textureCpuData;
+                    BufferPool::Allocation allocation;
+                    ANGLE_CHECK_GL_ALLOC(contextWgpu,
+                                         contextWgpu->getUploadBufferPool().allocate(
+                                             mProcTable, contextWgpu->getDevice(), data.size(),
+                                             kCopyBufferAlignment, &allocation));
+                    GetPerfCounters().bufferWrites++;
+                    mProcTable->queueWriteBuffer(contextWgpu->getQueue().get(),
+                                                 allocation.buffer.get(), allocation.offset,
+                                                 data.data(), data.size());
+                    copyInfo.buffer = allocation.buffer.get();
+                    copyInfo.layout.offset += allocation.offset;
+                }
                 mProcTable->commandEncoderCopyBufferToTexture(encoder.value().get(), &copyInfo,
                                                               &dst, &copyExtent);
             }
@@ -399,9 +417,10 @@ angle::Result ImageHelper::encodeClear(ContextWgpu *contextWgpu, const Subresour
         return angle::Result::Continue;
     }
 
+    // The clear comes before the current render pass, unless it uses the image.
     CommandEncoderHandle encoder;
-    ANGLE_TRY(contextWgpu->getCurrentCommandEncoder(webgpu::RenderPassClosureReason::StagedClear,
-                                                    &encoder));
+    ANGLE_TRY(contextWgpu->getCommandEncoderForImageUpdate(
+        this, webgpu::RenderPassClosureReason::StagedClear, &encoder));
 
     const ClearUpdate &clearData = update.clearData;
     const bool isDepthStencil    = clearData.hasDepth || clearData.hasStencil;
@@ -478,19 +497,16 @@ angle::Result ImageHelper::stageTextureUpload(ContextWgpu *contextWgpu,
     {
         return angle::Result::Continue;
     }
-    mProcTable                  = webgpu::GetProcs(contextWgpu);
-    webgpu::DeviceHandle device = contextWgpu->getDevice();
+    mProcTable = webgpu::GetProcs(contextWgpu);
     gl::LevelIndex levelGL(index.getLevelIndex());
-    BufferHelper bufferHelper;
-    WGPUBufferUsage usage = WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst;
-    ANGLE_TRY(
-        bufferHelper.initBuffer(mProcTable, device, allocationSize, usage, MapAtCreation::Yes));
+    // The data is converted into memory, and copied to a buffer when the update is recorded, so
+    // that the upload needs no buffer of its own (see flushSingleLevelUpdates()).
+    auto data = std::make_shared<angle::MemoryBuffer>();
+    ANGLE_CHECK_GL_ALLOC(contextWgpu, data->resize(allocationSize));
     LoadImageFunctionInfo loadFunctionInfo = webgpuFormat.getTextureLoadFunction(type);
-    angle::Span<uint8_t> data              = bufferHelper.getMapWritePointer(0, allocationSize);
     loadFunctionInfo.loadFunction(contextWgpu->getImageLoadContext(), glExtents.width,
                                   glExtents.height, glExtents.depth, pixels, inputRowPitch,
-                                  inputDepthPitch, data.data(), outputRowPitch, outputDepthPitch);
-    ANGLE_TRY(bufferHelper.unmap());
+                                  inputDepthPitch, data->data(), outputRowPitch, outputDepthPitch);
 
     WGPUTexelCopyBufferLayout textureDataLayout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
     textureDataLayout.bytesPerRow               = outputRowPitch;
@@ -498,10 +514,10 @@ angle::Result ImageHelper::stageTextureUpload(ContextWgpu *contextWgpu,
 
     const SubresourceCopyRegion copyRegion = GetSubresourceCopyRegion(index, destOffset, glExtents);
 
-    appendSubresourceUpdate(levelGL,
-                            SubresourceUpdate(UpdateSource::Texture, levelGL, copyRegion.layerIndex,
-                                              copyRegion.layerCount, copyRegion.copyBox,
-                                              bufferHelper.getBuffer(), textureDataLayout));
+    appendSubresourceUpdate(
+        levelGL, SubresourceUpdate(UpdateSource::Texture, levelGL, copyRegion.layerIndex,
+                                   copyRegion.layerCount, copyRegion.copyBox, std::move(data),
+                                   textureDataLayout));
     return angle::Result::Continue;
 }
 
@@ -737,6 +753,16 @@ void ImageHelper::resetImage()
     mInitialized         = false;
     mFirstAllocatedLevel = gl::LevelIndex(0);
     onTextureChanged();
+}
+
+void ImageHelper::markUsedByRenderPass(const ContextWgpu *context)
+{
+    mRenderPassSerial = std::max(mRenderPassSerial, context->getRenderPassSerial());
+}
+
+bool ImageHelper::isUsedByRenderPass(const ContextWgpu *context) const
+{
+    return context->hasActiveRenderPass() && mRenderPassSerial >= context->getRenderPassSerial();
 }
 
 void ImageHelper::onTextureChanged()

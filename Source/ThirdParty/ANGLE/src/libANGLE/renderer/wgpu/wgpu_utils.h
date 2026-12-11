@@ -475,17 +475,24 @@ struct PerfCounters
 PerfCounters &GetPerfCounters();
 
 // Suballocates the data that the commands of a submission read from a few large buffers, so that
-// data that changes from draw to draw, such as the default uniforms, doesn't need a buffer of its
-// own. The data of the allocations stays in memory until flush() writes it to the buffers with a
-// queue write for each buffer, before the submission of the commands. The next submission reuses
-// the regions of the buffers: a queue write happens after the submissions before it, so it doesn't
-// change the data that they read.
+// data that changes from draw to draw, such as the default uniforms, or the data of the uploads to
+// textures, doesn't need a buffer of its own. The data of an allocation is written with a queue
+// write, which happens before the submission of the commands: with WriteMode::OnFlush, the data of
+// the allocations stays in memory until flush() writes it with a queue write for each buffer, and
+// with WriteMode::Immediate, the user of the pool writes the data of each allocation. The next
+// submission reuses the regions of the buffers: a queue write happens after the submissions before
+// it, so it doesn't change the data that they read.
 class BufferPool : angle::NonCopyable
 {
   public:
+    enum class WriteMode
+    {
+        OnFlush,
+        Immediate,
+    };
     // The buffers have the usages |usage| and CopyDst. |blockSize| is the size of the buffers that
     // the allocations of up to that size share.
-    BufferPool(WGPUBufferUsage usage, size_t blockSize);
+    BufferPool(WGPUBufferUsage usage, size_t blockSize, WriteMode writeMode);
     ~BufferPool();
 
     struct Allocation
@@ -495,7 +502,8 @@ class BufferPool : angle::NonCopyable
         // address of the WGPUBuffer after it is released.
         uint64_t bufferSerial = 0;
         uint64_t offset       = 0;
-        // The data of the allocation, which flush() writes to the buffer.
+        // The data of the allocation, which flush() writes to the buffer. Empty with
+        // WriteMode::Immediate.
         angle::Span<uint8_t> data;
     };
     // Allocates |size| bytes at an offset that is a multiple of |alignment|, a power of two.
@@ -505,8 +513,8 @@ class BufferPool : angle::NonCopyable
                   size_t size,
                   size_t alignment,
                   Allocation *allocationOut);
-    // Writes the data of the allocations to the buffers, for the submission that follows. The
-    // allocations after this are for the next submission.
+    // Writes the data of the allocations to the buffers with WriteMode::OnFlush, for the submission
+    // that follows. The allocations after this are for the next submission.
     void flush(const DawnProcTable *wgpu, const QueueHandle &queue);
     // Identifies the submission that the allocations are for, among the submissions of all the
     // pools.
@@ -518,12 +526,15 @@ class BufferPool : angle::NonCopyable
     {
         BufferHandle buffer;
         uint64_t serial = 0;
-        std::vector<uint8_t> data;
+        size_t size     = 0;
         size_t usedSize = 0;
+        // The data of the allocations with WriteMode::OnFlush.
+        std::vector<uint8_t> data;
     };
 
     WGPUBufferUsage mUsage;
     size_t mBlockSize;
+    WriteMode mWriteMode;
     std::vector<Block> mBlocks;
     // The blocks before this one have no room for the allocations.
     size_t mCurrentBlock = 0;

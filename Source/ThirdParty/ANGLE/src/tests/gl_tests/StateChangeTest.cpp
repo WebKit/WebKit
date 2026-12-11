@@ -16432,6 +16432,187 @@ TEST_P(SamplingUpdateOrderTest, EGLImageTargetChangeBetweenDraws)
     EXPECT_EGL_TRUE(eglDestroyImageKHR(display, greenImage));
 }
 
+// Tests uploads to the bound texture between draws that sample it.
+TEST_P(SamplingUpdateOrderTest, UploadBetweenDrawsThatSampleTexture)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    drawColumn(1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::blue);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::blue});
+}
+
+// Tests an upload to a part of the bound texture between draws that sample it. The texture has a
+// red and a green texel, and the upload changes the red one.
+TEST_P(SamplingUpdateOrderTest, PartialUploadBetweenDrawsThatSampleTexture)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::green}, GL_CLAMP_TO_EDGE);
+    setCoord(0.25f, 0.5f);
+    drawColumn(0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::blue);
+    drawColumn(1);
+    setCoord(0.75f, 0.5f);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::blue, GLColor::green});
+}
+
+// Tests two uploads to the bound texture without a draw between them, between draws that sample
+// it.
+TEST_P(SamplingUpdateOrderTest, TwoUploadsBetweenDrawsThatSampleTexture)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::blue);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::blue});
+}
+
+// Tests an upload to a texture that no draw sampled before it, between draws that sample other
+// textures.
+TEST_P(SamplingUpdateOrderTest, UploadOfTextureNotSampledBeforeBetweenDraws)
+{
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture otherTexture;
+    initTexture(otherTexture, {GLColor::blue}, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, otherTexture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    drawColumn(1);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests an upload to a texture that an earlier draw sampled, and that is not bound when it is
+// updated, between draws.
+TEST_P(SamplingUpdateOrderTest, UploadOfTextureSampledBeforeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture blueTexture;
+    initTexture(blueTexture, {GLColor::blue}, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, blueTexture);
+    drawColumn(1);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    drawColumn(2);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    drawColumn(3);
+    expectColumns({GLColor::red, GLColor::blue, GLColor::blue, GLColor::green});
+}
+
+// Tests an upload to a texture between a draw that samples it and a draw to another framebuffer,
+// which is in another render pass on the backends that use render passes.
+TEST_P(SamplingUpdateOrderTest, UploadBetweenDrawsInOtherRenderPasses)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+
+    GLTexture colorTexture;
+    glBindTexture(GL_TEXTURE_2D, colorTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    drawColumn(0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::green});
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::green});
+}
+
+// Tests an upload to the texture of the color attachment between draws to it. The upload
+// overwrites what the first draw drew.
+TEST_P(SamplingUpdateOrderTest, UploadToColorAttachmentBetweenDraws)
+{
+    GLTexture colorTexture;
+    glBindTexture(GL_TEXTURE_2D, colorTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, colorTexture);
+    const std::vector<GLColor> greenPixels(kColumnWidth * kHeight, GLColor::green);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kColumnWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE,
+                    greenPixels.data());
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(1);
+    expectColumns({GLColor::green, GLColor::red});
+}
+
+// Tests an upload to the source texture of the EGL image of the bound texture between draws that
+// sample it.
+TEST_P(SamplingUpdateOrderTest, UploadToEGLImageSourceBetweenDraws)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_EGL_image") ||
+                       !IsEGLDisplayExtensionEnabled(display, "EGL_KHR_image_base") ||
+                       !IsEGLDisplayExtensionEnabled(display, "EGL_KHR_gl_texture_2D_image"));
+
+    GLTexture source;
+    initTexture(source, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    EGLImageKHR image = eglCreateImageKHR(
+        display, window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(source.get())), nullptr);
+    ASSERT_EGL_SUCCESS();
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::green});
+
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, image));
+}
+
+// Tests an upload from a pixel unpack buffer to the bound texture between draws that sample it.
+TEST_P(SamplingUpdateOrderTestES3, UploadFromPixelUnpackBufferBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    GLBuffer unpackBuffer;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(GLColor), &GLColor::green, GL_STATIC_DRAW);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::green});
+}
+
 // Tests redefining the level 0 of the bound texture with another size between draws, which
 // replaces the image of the texture.
 TEST_P(SamplingUpdateOrderTest, TextureRedefinitionOfOtherSizeBetweenDraws)
@@ -17169,6 +17350,12 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
     EXPECT_EQ(0u, counts.samplers);
     EXPECT_EQ(0u, counts.textureViews);
     EXPECT_EQ(0u, counts.bindGroups);
+    // No draw samples a texture before its upload, so the copies of the uploads come before the
+    // render pass of the draws, from a buffer of the uploads that the frame 0 created, which each
+    // upload writes.
+    EXPECT_EQ(1u, counts.renderPasses);
+    EXPECT_EQ(0u, counts.buffers);
+    EXPECT_EQ(static_cast<uint64_t>(kTextureCount + 1), counts.bufferWrites);
 
     for (int draw = 0; draw < kTextureCount; ++draw)
     {

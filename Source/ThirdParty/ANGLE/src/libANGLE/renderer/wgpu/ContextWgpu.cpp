@@ -89,6 +89,9 @@ constexpr angle::PackedEnumMap<webgpu::RenderPassClosureReason, const char *>
 // The size of the buffers of the default uniforms. The default uniforms of each shader stage of
 // each draw take minUniformBufferOffsetAlignment bytes or more, 256 bytes on most devices.
 constexpr size_t kDefaultUniformBufferPoolBlockSize = 256 * 1024;
+// The size of the buffers that the uploads to images are copied from. The larger uploads have a
+// buffer of their own.
+constexpr size_t kUploadBufferPoolBlockSize = 1024 * 1024;
 
 // The number of occlusion queries that a render pass can have. A render pass has one for each GL
 // occlusion query that is active during its draw calls. The render pass ends when it needs more.
@@ -98,6 +101,15 @@ constexpr uint32_t kOcclusionQueryCount = 256;
 // increase across all contexts, so that a buffer can keep the largest serial of the commands that
 // use it: a use by another context does not hide an unsubmitted use by this one.
 uint64_t AllocateUnsubmittedCommandsSerial()
+{
+    static std::atomic<uint64_t> sNextSerial{1};
+    return sNextSerial++;
+}
+
+// Returns a serial that identifies a render pass. The serials increase across all contexts, so that
+// an image can keep the largest serial of the render passes that use it, as a buffer keeps the
+// serial of the unsubmitted commands that use it.
+uint64_t AllocateRenderPassSerial()
 {
     static std::atomic<uint64_t> sNextSerial{1};
     return sNextSerial++;
@@ -143,7 +155,12 @@ ContextWgpu::ContextWgpu(const gl::State &state, gl::ErrorSet *errorSet, Display
     : ContextImpl(state, errorSet),
       mDisplay(display),
       mUnsubmittedCommandsSerial(AllocateUnsubmittedCommandsSerial()),
-      mDefaultUniformBufferPool(WGPUBufferUsage_Uniform, kDefaultUniformBufferPoolBlockSize)
+      mDefaultUniformBufferPool(WGPUBufferUsage_Uniform,
+                                kDefaultUniformBufferPoolBlockSize,
+                                webgpu::BufferPool::WriteMode::OnFlush),
+      mUploadBufferPool(WGPUBufferUsage_CopySrc,
+                        kUploadBufferPoolBlockSize,
+                        webgpu::BufferPool::WriteMode::Immediate)
 {
     mNewRenderPassDirtyBits = DirtyBits{
         DIRTY_BIT_RENDER_PIPELINE_BINDING,  // The pipeline needs to be bound for each renderpass
@@ -177,6 +194,7 @@ void ContextWgpu::onDestroy(const gl::Context *context)
     mActiveTextures.fill(nullptr);
     mSamplerCache.clear();
     mDefaultUniformBufferPool.destroy();
+    mUploadBufferPool.destroy();
     mImageLoadContext = {};
 }
 
@@ -260,8 +278,10 @@ angle::Result ContextWgpu::flush(webgpu::RenderPassClosureReason closureReason)
             wgpu, wgpu->commandEncoderFinish(mCurrentCommandEncoder.get(), nullptr));
         mCurrentCommandEncoder            = nullptr;
 
-        // The commands read the default uniforms that were allocated since the last submission.
+        // The commands read the default uniforms and the uploads that were allocated since the last
+        // submission.
         mDefaultUniformBufferPool.flush(wgpu, getQueue());
+        mUploadBufferPool.flush(wgpu, getQueue());
 
         webgpu::GetPerfCounters().submits++;
         wgpu->queueSubmit(getQueue().get(), 1, &commandBuffer.get());
@@ -404,6 +424,26 @@ angle::Result ContextWgpu::getCurrentCommandEncoder(webgpu::RenderPassClosureRea
                                                     webgpu::CommandEncoderHandle *outHandle)
 {
     if (hasActiveRenderPass())
+    {
+        ANGLE_TRY(endRenderPass(closureReason));
+    }
+    ensureCommandEncoderCreated();
+    *outHandle = mCurrentCommandEncoder;
+    return angle::Result::Continue;
+}
+
+void ContextWgpu::onImageUsedByRenderPass(webgpu::ImageHelper *image)
+{
+    ASSERT(hasActiveRenderPass());
+    image->markUsedByRenderPass(this);
+}
+
+angle::Result ContextWgpu::getCommandEncoderForImageUpdate(
+    const webgpu::ImageHelper *image,
+    webgpu::RenderPassClosureReason closureReason,
+    webgpu::CommandEncoderHandle *outHandle)
+{
+    if (image->isUsedByRenderPass(this))
     {
         ANGLE_TRY(endRenderPass(closureReason));
     }
@@ -1522,6 +1562,7 @@ angle::Result ContextWgpu::startRenderPass(const webgpu::PackedRenderPassDescrip
 
     // The render pass begins in the command encoder when it ends (endRenderPass()).
     mRenderPassDesc                 = desc;
+    mRenderPassSerial               = AllocateRenderPassSerial();
     mRenderPassHasOcclusionQuerySet = mOcclusionQuerySet != nullptr;
     mDirtyBits |= mNewRenderPassDirtyBits;
 
@@ -2163,9 +2204,11 @@ angle::Result ContextWgpu::handleDirtyBindGroups(DirtyBits::Iterator *dirtyBitsI
     mCommandBuffer.setBindGroup(sh::kDefaultUniformBlockBindGroup, defaultUniformBindGroup,
                                 defaultUniformDynamicOffsets);
 
-    // The texture bind group is looked up by handleDirtyTextures().
+    // The texture bind group is looked up by handleDirtyTextures(). The uploads to its textures
+    // after this end the render pass.
     ASSERT(mSamplerAndTextureBindGroup);
     mCommandBuffer.setBindGroup(sh::kTextureAndSamplerBindGroup, mSamplerAndTextureBindGroup);
+    executableWgpu->onTexturesUsedByRenderPass(this);
 
     // Creating the driver uniform bind group is handled by handleDirtyDriverUniforms().
     mCommandBuffer.setBindGroup(sh::kDriverUniformBindGroup, mDriverUniformsBindGroup);
