@@ -459,6 +459,7 @@ size_t SamplerCache::KeyHash::operator()(const Key &key) const
 }
 
 void GenerateCaps(const WGPULimits &limitsWgpu,
+                  bool float32Filterable,
                   gl::Caps *glCaps,
                   gl::TextureCapsMap *glTextureCapsMap,
                   gl::Extensions *glExtensions,
@@ -503,6 +504,12 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // RGB16F and the luminance and alpha formats.
     glExtensions->textureHalfFloatOES     = true;
     glExtensions->colorBufferHalfFloatEXT = true;
+
+    // The bind groups declare float textures with the filterable float sample type, which WebGPU
+    // allows for r32float, rg32float and rgba32float only with the float32-filterable feature. It
+    // also lets them be filtered, so the 32-bit float formats are filterable exactly when the
+    // device has the feature. InitMinimumTextureCapsMap() makes them filterable with the extension.
+    glExtensions->textureFloatLinearOES = float32Filterable;
 
     // Blit extensions
     glExtensions->framebufferBlitANGLE = true;

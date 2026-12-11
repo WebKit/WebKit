@@ -123,8 +123,10 @@ egl::Error DisplayWgpu::initialize(egl::Display *display)
 
     initializeFeatures();
 
-    webgpu::GenerateCaps(mLimitsWgpu, &mGLCaps, &mGLTextureCaps, &mGLExtensions, &mGLLimitations,
-                         &mEGLCaps, &mEGLExtensions, &mMaxSupportedClientVersion);
+    const bool float32Filterable =
+        mProcTable.deviceHasFeature(mDevice.get(), WGPUFeatureName_Float32Filterable);
+    webgpu::GenerateCaps(mLimitsWgpu, float32Filterable, &mGLCaps, &mGLTextureCaps, &mGLExtensions,
+                         &mGLLimitations, &mEGLCaps, &mEGLExtensions, &mMaxSupportedClientVersion);
 
     return egl::NoError();
 }
@@ -542,7 +544,13 @@ egl::Error DisplayWgpu::createWgpuDevice()
 
     mAdapter = adapterResult.adapter;
 
-    std::vector<WGPUFeatureName> requiredFeatures;  // empty for now
+    // r32float, rg32float and rgba32float textures are filterable with float32-filterable. The
+    // bind groups of the programs need it to sample them (GenerateCaps()).
+    std::vector<WGPUFeatureName> requiredFeatures;
+    if (mProcTable.adapterHasFeature(mAdapter.get(), WGPUFeatureName_Float32Filterable))
+    {
+        requiredFeatures.push_back(WGPUFeatureName_Float32Filterable);
+    }
 
     // Request everything the adapter supports instead of the WebGPU default limits, which are
     // lower than what the hardware supports (e.g. 8192 for maxTextureDimension2D, 256 for

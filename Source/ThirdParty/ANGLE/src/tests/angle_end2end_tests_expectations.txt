@@ -2939,8 +2939,12 @@
 // only for float textures.
 42267100 WGPU : IncompleteTextureSamplingTestES3.Signed*/* = SKIP
 42267100 WGPU : IncompleteTextureSamplingTestES3.Unsigned*/* = SKIP
-// The WebGPU backend binds float textures as filterable, which rgba32float isn't.
+// The WebGPU backend binds float textures as filterable, which rgba32float isn't without the
+// float32-filterable feature. The tests skip themselves where the device has it.
 389145696 WGPU : IncompleteTextureSamplingTestES3.NonFilterableFloat*/* = SKIP
+// The WebGPU backend has no texture format for GL_RGB32F, and crashes.
+42266907 WGPU : Texture2DFloatTestES3.TextureFloatLinearTest/* = SKIP
+42266907 WGPU : Texture2DFloatTestES3.TextureFloatSampleBasicTest/* = SKIP
 // The WebGPU backend doesn't implement shadow samplers.
 389145696 WGPU : IncompleteTextureSamplingTestES3.Shadow*/* = SKIP
 

@@ -18533,9 +18533,11 @@ class Texture2DFloatTest : public Texture2DTest
             case GL_RGB:
                 numComponents = 3;
                 break;
+            case GL_RG:
             case GL_LUMINANCE_ALPHA:
                 numComponents = 2;
                 break;
+            case GL_RED:
             case GL_LUMINANCE:
             case GL_ALPHA:
                 numComponents = 1;
@@ -18676,6 +18678,13 @@ TEST_P(Texture2DFloatTestES2, TextureFloatSampleBasicTest)
     testFloatTextureSample(GL_RGB, GL_RGB, GL_FLOAT);
 }
 
+// Test texture sampling for the ES3 R32F and RG32F texture formats
+TEST_P(Texture2DFloatTestES3, TextureFloatSampleRedAndRedGreenTest)
+{
+    testFloatTextureSample(GL_R32F, GL_RED, GL_FLOAT);
+    testFloatTextureSample(GL_RG32F, GL_RG, GL_FLOAT);
+}
+
 // Test texture sampling for ES3 half float texture formats
 TEST_P(Texture2DFloatTestES3, TextureHalfFloatSampleBasicTest)
 {
@@ -18752,6 +18761,16 @@ TEST_P(Texture2DFloatTestES3, TextureFloatLinearTest)
     testFloatTextureLinear(GL_RGBA32F, GL_RGBA, GL_FLOAT);
     testFloatTextureLinear(GL_RGB32F, GL_RGB, GL_FLOAT);
 }
+
+// Test linear sampling for the ES3 R32F and RG32F formats
+TEST_P(Texture2DFloatTestES3, TextureFloatLinearRedAndRedGreenTest)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_texture_float_linear"));
+
+    testFloatTextureLinear(GL_R32F, GL_RED, GL_FLOAT);
+    testFloatTextureLinear(GL_RG32F, GL_RG, GL_FLOAT);
+}
+
 // Test linear sampling for ES2 32F formats
 TEST_P(Texture2DFloatTestES2, TextureFloatLinearTest)
 {
@@ -31095,7 +31114,7 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(Texture2DRGTest,
                                        ES3_EMULATE_COPY_TEX_IMAGE());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DFloatTestES3);
-ANGLE_INSTANTIATE_TEST_ES3(Texture2DFloatTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DFloatTestES3, ES3_WEBGPU());
 
 ANGLE_INSTANTIATE_TEST_ES2(Texture2DFloatTestES2);
 

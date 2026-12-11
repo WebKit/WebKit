@@ -581,6 +581,7 @@ class SamplerCache : angle::NonCopyable
 };
 
 void GenerateCaps(const WGPULimits &limitWgpu,
+                  bool float32Filterable,
                   gl::Caps *glCaps,
                   gl::TextureCapsMap *glTextureCapsMap,
                   gl::Extensions *glExtensions,
