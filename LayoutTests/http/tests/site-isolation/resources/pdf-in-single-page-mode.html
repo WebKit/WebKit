@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<body style="margin: 0;">
+<embed id="plugin" src="/pdf/resources/non-linearized.pdf" style="display: block; width: 400px; height: 300px;">
+<script>
+addEventListener("load", () => {
+    const plugin = document.getElementById("plugin");
+    internals.registerPDFTest(() => {
+        internals.setPDFDisplayModeForTesting(plugin, "SinglePageDiscrete");
+        top.postMessage({ pdfInSinglePageMode: true }, "*");
+    }, plugin);
+});
+</script>
+</body>
+</html>
