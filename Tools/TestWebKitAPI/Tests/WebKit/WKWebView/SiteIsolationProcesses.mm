@@ -271,6 +271,7 @@ TEST(SiteIsolation, CrossSiteIframeWithPendingNavigationIsRemovedWhenMainFrameCo
     heldDecision(WKNavigationActionPolicyCancel);
 }
 
+
 TEST(SiteIsolation, ConcurrentPopupNavigationsToSameSiteShareProcessWhenOneFails)
 {
     HTTPServer server({

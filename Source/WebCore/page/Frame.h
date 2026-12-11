@@ -93,6 +93,8 @@ public:
     Settings& settings() const LIFETIME_BOUND { return m_settings.get(); }
     Frame& mainFrame() { return *m_mainFrame; }
     const Frame& mainFrame() const { return *m_mainFrame; }
+    Frame* mainFrameIfExists() { return m_mainFrame.get(); }
+    const Frame* mainFrameIfExists() const { return m_mainFrame.get(); }
     bool isMainFrame() const { return this == m_mainFrame.get(); }
     WEBCORE_EXPORT void disownOpener(NotifyUIProcess = NotifyUIProcess::No);
     WEBCORE_EXPORT void updateOpener(Frame&, NotifyUIProcess = NotifyUIProcess::Yes);

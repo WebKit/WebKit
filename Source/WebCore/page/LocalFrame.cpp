@@ -265,12 +265,12 @@ LocalFrame::~LocalFrame()
 
 RefPtr<const LocalFrame> LocalFrame::localMainFrame() const
 {
-    return dynamicDowncast<const LocalFrame>(mainFrame());
+    return dynamicDowncast<const LocalFrame>(mainFrameIfExists());
 }
 
 RefPtr<LocalFrame> LocalFrame::localMainFrame()
 {
-    return dynamicDowncast<LocalFrame>(mainFrame());
+    return dynamicDowncast<LocalFrame>(mainFrameIfExists());
 }
 
 JSC::Debugger* LocalFrame::debugger() const
