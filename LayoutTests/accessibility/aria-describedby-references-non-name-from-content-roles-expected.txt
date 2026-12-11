@@ -1,0 +1,22 @@
+This test ensures that aria-describedby and aria-labelledby use the content of referenced elements whose role does not support name from content.
+
+PASS: descriptionFor('alert-input').includes('Alert text') === true
+PASS: descriptionFor('status-input').includes('Status text') === true
+PASS: descriptionFor('group-input').includes('Group text') === true
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('labelledby-button')) === 'Alert label'
+PASS: descriptionFor('dynamic-input').includes('Error message') === false
+PASS: descriptionFor('dynamic-input').includes('Error message') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+Alert text
+
+Status text
+
+Group text
+
+Alert label
+
+Error message

@@ -58,18 +58,21 @@
 
 <script>
 
-    description("This tests all the cases where nameFrom: author is used instead of nameFrom: contents. This means that if these elements are used in aria-labelledby they should not return their inner text. The button should retain its aria-label.");
+    description("This tests elements whose roles do not support name from content. When they are referenced by aria-labelledby, they still contribute their inner text, so the button's name comes from them rather than from its aria-label.");
 
     var labelledby = "";
+    var expectedName = "";
     for (var k = 1; k < 41; k++) {
         labelledby += "test" + k + " ";
+        expectedName += (k > 1 ? " " : "") + document.getElementById("test" + k).innerText;
     }
     document.getElementById("button").setAttribute("aria-labelledby", labelledby);
 
     if (window.accessibilityController) {
         var buttonAccName = platformValueForW3CName(accessibilityController.accessibleElementById("button"));
         var button = document.getElementById("button");
-        shouldBeTrue("buttonAccName == button.getAttribute('aria-label')");
+        shouldBeTrue("buttonAccName == expectedName");
+        shouldBeTrue("buttonAccName != button.getAttribute('aria-label')");
         shouldBeTrue("buttonAccName != button.innerText");
 
         document.getElementById("content").style.visibility = "hidden";
