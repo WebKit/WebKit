@@ -51,6 +51,9 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
     auto defaultValues = defaultFontVariationValues(*typeface);
     bool hasWeightVariationAxis = defaultValues.contains(FontVariationAxisTag::wght);
     bool hasSlopeVariationAxis = defaultValues.contains(FontVariationAxisTag::slnt) || defaultValues.contains(FontVariationAxisTag::ital);
+    auto size = description.adjustedSizeForFontFace(fontCreationContext.sizeAdjust());
+    auto features = FontCache::computeFeatures(description, fontCreationContext);
+
     if (!defaultValues.isEmpty()) {
         Vector<SkFontArguments::VariationPosition::Coordinate> variationsToBeApplied;
         auto applyVariation = [&](const FontTag& tag, float value) {
@@ -81,7 +84,8 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
             applyVariation(FontVariationAxisTag::slnt, -slope);
         }
 
-        // FIXME: optical sizing.
+        if (description.opticalSizing() == FontOpticalSizing::Auto)
+            applyVariation(FontVariationAxisTag::opsz, size);
 
         const auto& variations = description.variationSettings();
         for (auto& variation : variations)
@@ -90,9 +94,6 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
         if (!variationsToBeApplied.isEmpty())
             typeface = retrieveOrAddCachedTypeface(variationsToBeApplied);
     }
-
-    auto size = description.adjustedSizeForFontFace(fontCreationContext.sizeAdjust());
-    auto features = FontCache::computeFeatures(description, fontCreationContext);
 
     FontPlatformData platformData(WTF::move(typeface), size, computeSyntheticBold(hasWeightVariationAxis, description, fontCreationContext), computeSyntheticItalic(hasSlopeVariationAxis, description, fontCreationContext), description.orientation(), description.widthVariant(), description.textRenderingMode(), WTF::move(features), fontCreationContext.metricsOverrides(), this);
     platformData.updateSizeWithFontSizeAdjust(description.fontSizeAdjust(), description.usedSize());

@@ -276,9 +276,6 @@ webkit.org/b/161962 fast/forms/implicit-submission.html [ Failure Pass ]
 
 webkit.org/b/305558 fast/text/non-integral-initial-letter-simple.html [ ImageOnlyFailure ]
 
-# @font-face: missing integration between size-adjust and optical-size
-webkit.org/b/256457 imported/w3c/web-platform-tests/css/css-fonts/variations/variable-opsz-size-adjust.html [ ImageOnlyFailure ]
-
 # We render the focus ring differently
 fast/images/image-map-outline-with-scale-transform.html [ ImageOnlyFailure ]
 

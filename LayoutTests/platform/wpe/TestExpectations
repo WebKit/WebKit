@@ -344,9 +344,6 @@ webkit.org/b/214290 imported/w3c/web-platform-tests/css/css-text/hyphens/hyphens
 
 webkit.org/b/212351 fast/events/mouse-cursor-update-during-raf.html [ Failure ]
 
-# @font-face: missing integration between size-adjust and optical-size
-webkit.org/b/256457 imported/w3c/web-platform-tests/css/css-fonts/variations/variable-opsz-size-adjust.html [ ImageOnlyFailure ]
-
 # Test failing since async overflow scrolling was activated in WPE.
 webkit.org/b/315291 [ Release ] css3/filters/composited-during-animation.html [ Pass Timeout ]
 
