@@ -78,16 +78,27 @@ public:
     {
         return adoptRef(*new CommandEncoder(commandBuffer, device, uniqueId));
     }
+    static Ref<CommandEncoder> createDeferred(Device& device, uint64_t uniqueId, NSString* _Nullable label = nil)
+    {
+        return adoptRef(*new CommandEncoder(device, uniqueId, label));
+    }
     static Ref<CommandEncoder> createInvalid(Device& device)
     {
         return adoptRef(*new CommandEncoder(device));
     }
 #if ENABLE(WEBGPU_SWIFT)
-    inline Ref<CommandBuffer> createCommandBuffer(id<MTLCommandBuffer> commandBuffer, Device& device, id<MTLSharedEvent> sharedEvent, uint64_t sharedEventSignalValue)
+    inline Ref<CommandBuffer> createCommandBuffer(id<MTLCommandBuffer> _Nullable commandBuffer, Device& device, id<MTLSharedEvent> _Nullable sharedEvent, uint64_t sharedEventSignalValue, NSString* _Nullable label = nil)
     {
-        Ref result = CommandBuffer::create(commandBuffer, device, sharedEvent, sharedEventSignalValue, WTF::move(m_onCommitHandlers), *this);
-        result->setPriorCommandBuffers(std::exchange(m_priorCommandBuffers, { }));
-        return result;
+        m_isValid = false;
+        if (commandBuffer) {
+            Ref result = CommandBuffer::create(commandBuffer, device, sharedEvent, sharedEventSignalValue, WTF::move(m_onCommitHandlers), *this);
+            result->setPriorCommandBuffers(std::exchange(m_priorCommandBuffers, { }));
+            return result;
+        }
+        auto deferredState = std::exchange(m_deferredState, nullptr);
+        if (label && deferredState)
+            setDeferredStateLabel(*deferredState, label);
+        return CommandBuffer::createDeferred(device, sharedEvent, sharedEventSignalValue, WTF::move(m_onCommitHandlers), *this, WTF::move(deferredState));
     }
 #endif
 
@@ -122,7 +133,11 @@ public:
 
     Device& device() const { return m_device; }
 
-    bool isValid() const final { return m_commandBuffer; }
+    bool isValid() const final { return m_isValid; }
+    bool isDeferred() const { return m_isValid && !m_commandBuffer; }
+    id<MTLCommandBuffer> _Nullable ensureCommandBuffer();
+    bool canRecordDeferredRenderPass(MTLRenderPassDescriptor*) const;
+    void appendRecordedRenderPass(RecordedRenderPassPtr&&);
     void lock(bool);
     bool isLocked() const { return m_state == EncoderState::Locked; }
 
@@ -198,7 +213,11 @@ public:
 
 private:
     CommandEncoder(id<MTLCommandBuffer>, Device&, uint64_t uniqueId);
+    CommandEncoder(Device&, uint64_t uniqueId, NSString* _Nullable label);
     CommandEncoder(Device&);
+    void registerDefaultOnCommitHandler();
+    DeferredCommandBufferState& ensureDeferredState();
+    DeferredCommandBufferStatePtr takeDeferredState();
 
     NODELETE bool validatePopDebugGroup() const;
 
@@ -216,6 +235,9 @@ private:
     void releasePriorCommandBuffers();
 
     id<MTLCommandBuffer> _Nullable m_commandBuffer { nil };
+    DeferredCommandBufferStatePtr m_deferredState;
+    RetainPtr<NSString> m_label;
+    bool m_isValid { false };
     Vector<RetainPtr<id<MTLCommandBuffer>>> m_priorCommandBuffers;
     uint32_t m_renderCommandEncoderCount { 0 };
     id<MTLCommandEncoder> _Nullable m_existingCommandEncoder { nil };

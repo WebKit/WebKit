@@ -98,6 +98,49 @@ Queue::~Queue()
         endEncoding(stagingEncoder, m_commandBuffer);
 }
 
+static constexpr uint32_t maxRenderPassesPerSharedCommandBuffer = 64;
+
+void Queue::endOpenStagingEncoder()
+{
+    if (m_blitCommandEncoder && m_blitCommandEncoder == encoderForBuffer(m_commandBuffer)) {
+        endEncoding(m_blitCommandEncoder, m_commandBuffer);
+        m_blitCommandEncoder = nil;
+    } else if (m_stagedCopyEncoder && m_stagedCopyEncoder == encoderForBuffer(m_commandBuffer)) {
+        endEncoding(m_stagedCopyEncoder, m_commandBuffer);
+        m_stagedCopyEncoder = nil;
+    }
+}
+
+id<MTLCommandBuffer> Queue::ensureSharedCommandBuffer(size_t incomingRenderPassCount)
+{
+    if (m_commandBuffer && m_sharedCommandBufferRenderPassCount && m_sharedCommandBufferRenderPassCount + incomingRenderPassCount > maxRenderPassesPerSharedCommandBuffer)
+        finalizeBlitCommandEncoder();
+
+    if (!m_commandBuffer) {
+        auto *commandBufferDescriptor = [MTLCommandBufferDescriptor new];
+        m_commandBuffer = commandBufferWithDescriptor(commandBufferDescriptor);
+        m_sharedCommandBufferRenderPassCount = 0;
+        m_blitCommandEncoder = nil;
+        m_stagedCopyEncoder = nil;
+    }
+    return m_commandBuffer;
+}
+
+void Queue::schedulePendingCommandBufferFlush()
+{
+    if (!m_commandBuffer || m_pendingCommandBufferFlushScheduled)
+        return;
+
+    m_pendingCommandBufferFlushScheduled = true;
+    scheduleWork([weakThis = ThreadSafeWeakPtr { *this }] {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return;
+        protectedThis->m_pendingCommandBufferFlushScheduled = false;
+        protectedThis->finalizeBlitCommandEncoder();
+    });
+}
+
 id<MTLBlitCommandEncoder> Queue::ensureBlitCommandEncoder()
 {
     if (m_blitCommandEncoder && m_blitCommandEncoder == encoderForBuffer(m_commandBuffer))
@@ -112,6 +155,20 @@ id<MTLBlitCommandEncoder> Queue::ensureBlitCommandEncoder()
             // See ensureStagedCopyEncoder(): committing beats orphaning the work already encoded.
             commitMTLCommandBuffer(m_commandBuffer);
             m_commandBuffer = nil;
+            m_sharedCommandBufferRenderPassCount = 0;
+            return nil;
+        }
+        setEncoderForBuffer(m_commandBuffer, m_blitCommandEncoder);
+        return m_blitCommandEncoder;
+    }
+
+    if (m_commandBuffer) {
+        m_stagedCopyEncoder = nil;
+        m_blitCommandEncoder = [m_commandBuffer blitCommandEncoder];
+        if (!m_blitCommandEncoder) {
+            commitMTLCommandBuffer(m_commandBuffer);
+            m_commandBuffer = nil;
+            m_sharedCommandBufferRenderPassCount = 0;
             return nil;
         }
         setEncoderForBuffer(m_commandBuffer, m_blitCommandEncoder);
@@ -121,6 +178,7 @@ id<MTLBlitCommandEncoder> Queue::ensureBlitCommandEncoder()
     auto *commandBufferDescriptor = [MTLCommandBufferDescriptor new];
     auto blitCommandBuffer = commandBufferWithDescriptor(commandBufferDescriptor);
     m_commandBuffer = blitCommandBuffer;
+    m_sharedCommandBufferRenderPassCount = 0;
     m_stagedCopyEncoder = nil;
     m_blitCommandEncoder = [m_commandBuffer blitCommandEncoder];
     setEncoderForBuffer(m_commandBuffer, m_blitCommandEncoder);
@@ -143,6 +201,20 @@ id<MTLComputeCommandEncoder> Queue::ensureStagedCopyEncoder()
             // off the encoders, so leaving it here would orphan it and drop that work; commit it.
             commitMTLCommandBuffer(m_commandBuffer);
             m_commandBuffer = nil;
+            m_sharedCommandBufferRenderPassCount = 0;
+            return nil;
+        }
+        setEncoderForBuffer(m_commandBuffer, m_stagedCopyEncoder);
+        return m_stagedCopyEncoder;
+    }
+
+    if (m_commandBuffer) {
+        m_blitCommandEncoder = nil;
+        m_stagedCopyEncoder = [m_commandBuffer computeCommandEncoder];
+        if (!m_stagedCopyEncoder) {
+            commitMTLCommandBuffer(m_commandBuffer);
+            m_commandBuffer = nil;
+            m_sharedCommandBufferRenderPassCount = 0;
             return nil;
         }
         setEncoderForBuffer(m_commandBuffer, m_stagedCopyEncoder);
@@ -152,6 +224,7 @@ id<MTLComputeCommandEncoder> Queue::ensureStagedCopyEncoder()
     auto *commandBufferDescriptor = [MTLCommandBufferDescriptor new];
     auto stagingCommandBuffer = commandBufferWithDescriptor(commandBufferDescriptor);
     m_commandBuffer = stagingCommandBuffer;
+    m_sharedCommandBufferRenderPassCount = 0;
     m_blitCommandEncoder = nil;
     m_stagedCopyEncoder = [m_commandBuffer computeCommandEncoder];
     setEncoderForBuffer(m_commandBuffer, m_stagedCopyEncoder);
@@ -160,8 +233,8 @@ id<MTLComputeCommandEncoder> Queue::ensureStagedCopyEncoder()
 
 void Queue::finalizeBlitCommandEncoder()
 {
-    // Finalizes the queue-owned staging command buffer, whichever encoder type is
-    // currently open on it (blit, or the compute staged-copy encoder).
+    // Finalizes the queue-owned shared command buffer, whether it holds staging encoders,
+    // coalesced deferred render passes, or both.
     if (m_blitCommandEncoder || m_stagedCopyEncoder) {
         id<MTLCommandEncoder> stagingEncoder = m_blitCommandEncoder;
         if (!stagingEncoder)
@@ -172,11 +245,11 @@ void Queue::finalizeBlitCommandEncoder()
         m_stagedCopyEncoder = nil;
         m_commandBuffer = nil;
     } else if (m_commandBuffer) {
-        // A staging command buffer with no encoder open: reachable if encoder creation failed. Its
-        // already-encoded work must still reach the GPU in order, so commit rather than drop.
         commitMTLCommandBuffer(m_commandBuffer);
         m_commandBuffer = nil;
     }
+    m_sharedCommandBufferRenderPassCount = 0;
+    m_pendingCommandBufferFlushScheduled = false;
 }
 
 // Host mirror of the MSL `WebKitStagedCopyArgs` declared in the kernel source below. The two
@@ -317,6 +390,8 @@ void Queue::makeInvalid()
     m_blitCommandEncoder = nil;
     m_stagedCopyEncoder = nil;
     m_commandBuffer = nil;
+    m_sharedCommandBufferRenderPassCount = 0;
+    m_pendingCommandBufferFlushScheduled = false;
     m_temporaryBuffer = nil;
 }
 
@@ -373,7 +448,7 @@ void Queue::onSubmittedWorkScheduled(Function<void()>&& completionHandler)
 NSString* Queue::errorValidatingSubmit(const Vector<Ref<WebGPU::Metal::CommandBuffer>>& commands) const
 {
     for (Ref command : commands) {
-        if (!isValidToUseWith(command.get(), *this) || command->bufferMapCount() || command->commandBuffer().status >= MTLCommandBufferStatusCommitted)
+        if (!isValidToUseWith(command.get(), *this) || command->bufferMapCount() || (!command->isDeferred() && command->commandBuffer().status >= MTLCommandBufferStatusEnqueued))
             return command->lastError() ?: @"Validation failure.";
     }
 
@@ -429,6 +504,7 @@ void Queue::flushDeferredCommits()
 
 void Queue::waitForAllCommitedWorkToComplete()
 {
+    finalizeBlitCommandEncoder();
     flushDeferredCommits();
     id<MTLCommandBuffer> commandBuffer = nil;
     do {
@@ -645,30 +721,36 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
         });
     }
 
-    finalizeBlitCommandEncoder();
-
-    Vector<std::pair<id<MTLCommandBuffer>, Ref<CommandBuffer>>, 4> commandBuffersToSubmit;
-    commandBuffersToSubmit.reserveInitialCapacity(commands.size());
-    HashSet<const void*> seenCommandBuffers;
+    struct SubmitEntry {
+        Ref<CommandBuffer> apiCommandBuffer;
+        RetainPtr<id<MTLCommandBuffer>> mtlCommandBuffer;
+        bool isDeferred { false };
+    };
+    Vector<SubmitEntry, 4> entriesToSubmit;
+    entriesToSubmit.reserveInitialCapacity(commands.size());
+    HashSet<const CommandBuffer*> seenCommandBuffers;
     const bool useHashSet = commands.size() > 4;
     NSString* validationError = nil;
     for (auto& command : commands) {
-        id<MTLCommandBuffer> mtlBuffer = command->commandBuffer();
         bool isDuplicate = false;
-        if (mtlBuffer) {
-            if (useHashSet)
-                isDuplicate = !seenCommandBuffers.add((__bridge const void*)mtlBuffer).isNewEntry;
-            else {
-                for (const auto& existing : commandBuffersToSubmit) {
-                    if (existing.first == mtlBuffer) {
-                        isDuplicate = true;
-                        break;
-                    }
+        if (useHashSet)
+            isDuplicate = !seenCommandBuffers.add(command.ptr()).isNewEntry;
+        else {
+            for (const auto& existing : entriesToSubmit) {
+                if (existing.apiCommandBuffer.ptr() == command.ptr()) {
+                    isDuplicate = true;
+                    break;
                 }
             }
         }
-        if (mtlBuffer && !isDuplicate)
-            commandBuffersToSubmit.append({ mtlBuffer, command.copyRef() });
+        if (isDuplicate) {
+            validationError = command->lastError() ?: @"Command buffer appears twice.";
+            break;
+        }
+        if (command->isDeferred())
+            entriesToSubmit.append({ command.copyRef(), nil, true });
+        else if (id<MTLCommandBuffer> mtlBuffer = command->commandBuffer())
+            entriesToSubmit.append({ command.copyRef(), mtlBuffer, false });
         else {
             validationError = command->lastError() ?: @"Command buffer appears twice.";
             break;
@@ -676,14 +758,48 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
     }
 
     invalidateCommandBuffers(WTF::move(commands), [&](CommandBuffer& command) {
-        validationError ? command.makeInvalid(command.lastError() ?: validationError) : command.makeInvalidDueToCommit(@"command buffer was submitted");
+        if (validationError)
+            command.makeInvalid(command.lastError() ?: validationError);
+        else if (command.isDeferred())
+            command.markDeferredSubmitted(@"command buffer was submitted");
+        else
+            command.makeInvalidDueToCommit(@"command buffer was submitted");
     });
     if (validationError) {
         device->generateAValidationError(@"Command buffer appears twice.");
         return;
     }
 
-    for (auto& [commandBuffer, apiCommandBuffer] : commandBuffersToSubmit) {
+    for (auto& entry : entriesToSubmit) {
+        Ref apiCommandBuffer = entry.apiCommandBuffer;
+        if (entry.isDeferred) {
+            apiCommandBuffer->preCommitHandler();
+            endOpenStagingEncoder();
+            size_t passCount = apiCommandBuffer->deferredRenderPassCount();
+            if (passCount || apiCommandBuffer->hasSharedEvent() || apiCommandBuffer->hasPendingDeferredState()) {
+                id<MTLCommandBuffer> sharedCommandBuffer = ensureSharedCommandBuffer(passCount);
+                m_sharedCommandBufferRenderPassCount += apiCommandBuffer->replayDeferredIntoCommandBuffer(sharedCommandBuffer, *this);
+                apiCommandBuffer->attachSharedCommandBuffer(sharedCommandBuffer);
+                if (apiCommandBuffer->hasPostCommitHandlers() || apiCommandBuffer->hasSharedEvent() || m_sharedCommandBufferRenderPassCount >= maxRenderPassesPerSharedCommandBuffer) {
+                    finalizeBlitCommandEncoder();
+                    if (apiCommandBuffer->hasPostCommitHandlers())
+                        flushDeferredCommits();
+                    apiCommandBuffer->postCommitHandler();
+                } else
+                    schedulePendingCommandBufferFlush();
+            } else {
+                apiCommandBuffer->attachSharedCommandBuffer(m_commandBuffer);
+                if (apiCommandBuffer->hasPostCommitHandlers()) {
+                    finalizeBlitCommandEncoder();
+                    flushDeferredCommits();
+                    apiCommandBuffer->postCommitHandler();
+                } else if (m_commandBuffer)
+                    schedulePendingCommandBufferFlush();
+            }
+            continue;
+        }
+
+        finalizeBlitCommandEncoder();
         apiCommandBuffer->preCommitHandler();
         // A command encoder that overflowed one MTLCommandBuffer's render encoder budget spilled the
         // filled buffers here. They hold the commands encoded before this one, so they have to be
@@ -691,15 +807,18 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
         auto priorCommandBuffers = apiCommandBuffer->takePriorCommandBuffers();
         for (auto& priorCommandBuffer : borrow(priorCommandBuffers))
             commitMTLCommandBuffer(priorCommandBuffer.get());
-        commitMTLCommandBuffer(commandBuffer);
+        commitMTLCommandBuffer(entry.mtlCommandBuffer.get());
         if (apiCommandBuffer->hasPostCommitHandlers())
             flushDeferredCommits();
         apiCommandBuffer->postCommitHandler();
     }
 
-    if ([MTLCaptureManager sharedCaptureManager].isCapturing && device->shouldStopCaptureAfterSubmit()) {
-        flushDeferredCommits();
-        [[MTLCaptureManager sharedCaptureManager] stopCapture];
+    if ([MTLCaptureManager sharedCaptureManager].isCapturing) {
+        finalizeBlitCommandEncoder();
+        if (device->shouldStopCaptureAfterSubmit()) {
+            flushDeferredCommits();
+            [[MTLCaptureManager sharedCaptureManager] stopCapture];
+        }
     }
 }
 
@@ -1059,7 +1178,7 @@ void Queue::copyBuffer(id<MTLBuffer> source, uint64_t sourceOffset, id<MTLBuffer
 
 bool Queue::isIdle() const
 {
-    return m_submittedCommandBufferCount == m_completedCommandBufferCount && !m_blitCommandEncoder && !m_stagedCopyEncoder;
+    return !m_commandBuffer && m_submittedCommandBufferCount == m_completedCommandBufferCount && !m_blitCommandEncoder && !m_stagedCopyEncoder;
 }
 
 NSString* Queue::errorValidatingWriteTexture(const WebGPU::TexelCopyTextureInfo& destination, const WebGPU::TexelCopyBufferLayout& dataLayout, const WebGPU::Extent3D& size, size_t dataByteSize, const Texture& texture) const

@@ -105,30 +105,20 @@ RefPtr<WebGPU::CommandEncoder> Device::createCommandEncoder(const WebGPU::Comman
     captureFrameIfNeeded();
     // https://gpuweb.github.io/gpuweb/#dom-gpudevice-createcommandencoder
 
-    auto *commandBufferDescriptor = [MTLCommandBufferDescriptor new];
-    auto commandBuffer = protect(m_defaultQueue)->commandBufferWithDescriptor(commandBufferDescriptor);
-    if (!commandBuffer)
-        return CommandEncoder::createInvalid(*this);
-
-    commandBuffer.label = descriptor.label.createNSString().get();
-
-    auto commandEncoder = CommandEncoder::create(commandBuffer, *this, generateCommandEncoderId());
+    auto commandEncoder = CommandEncoder::createDeferred(*this, generateCommandEncoderId(), descriptor.label.createNSString().get());
     m_commandEncoderMap.set(commandEncoder->uniqueId(), commandEncoder.ptr());
     return commandEncoder;
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CommandEncoder);
 
-CommandEncoder::CommandEncoder(id<MTLCommandBuffer> commandBuffer, Device& device, uint64_t uniqueId)
-    : m_commandBuffer(commandBuffer)
-    , m_device(device)
-    , m_uniqueId(uniqueId)
+void CommandEncoder::registerDefaultOnCommitHandler()
 {
 #if CPU(X86_64) && (PLATFORM(MAC) || PLATFORM(MACCATALYST))
     m_managedTextures = [NSMutableSet set];
     m_managedBuffers = [NSMutableSet set];
 #endif
-    if (device.isShaderValidationEnabled()) {
+    if (m_device->isShaderValidationEnabled()) {
         m_retainedBuffers = [NSMutableSet set];
         m_retainedTextures = [NSMutableSet set];
         m_retainedICBs = [NSMutableSet set];
@@ -168,6 +158,24 @@ CommandEncoder::CommandEncoder(id<MTLCommandBuffer> commandBuffer, Device& devic
 
         return true;
     });
+}
+
+CommandEncoder::CommandEncoder(id<MTLCommandBuffer> commandBuffer, Device& device, uint64_t uniqueId)
+    : m_commandBuffer(commandBuffer)
+    , m_isValid(!!commandBuffer)
+    , m_device(device)
+    , m_uniqueId(uniqueId)
+{
+    registerDefaultOnCommitHandler();
+}
+
+CommandEncoder::CommandEncoder(Device& device, uint64_t uniqueId, NSString* label)
+    : m_label(label)
+    , m_isValid(true)
+    , m_device(device)
+    , m_uniqueId(uniqueId)
+{
+    registerDefaultOnCommitHandler();
 }
 
 CommandEncoder::CommandEncoder(Device& device)
@@ -231,7 +239,7 @@ void CommandEncoder::rotateCommandBufferIfNeeded()
 void CommandEncoder::addDeferredPassReplay(Function<void(id<MTLCommandBuffer>)>&& replay)
 {
     finalizeBlitCommandEncoder();
-    if (!m_commandBuffer || m_existingCommandEncoder || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
+    if (!ensureCommandBuffer() || m_existingCommandEncoder || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
         return;
 
     Ref queue = m_device->getQueue();
@@ -255,9 +263,80 @@ void CommandEncoder::addDeferredPassReplay(Function<void(id<MTLCommandBuffer>)>&
     m_renderCommandEncoderCount = 0;
 }
 
+DeferredCommandBufferState& CommandEncoder::ensureDeferredState()
+{
+    if (!m_deferredState) {
+        m_deferredState = createDeferredCommandBufferState();
+        if (m_label)
+            setDeferredStateLabel(*m_deferredState, m_label.get());
+    }
+    return *m_deferredState;
+}
+
+DeferredCommandBufferStatePtr CommandEncoder::takeDeferredState()
+{
+    return std::exchange(m_deferredState, nullptr);
+}
+
+void CommandEncoder::appendRecordedRenderPass(RecordedRenderPassPtr&& pass)
+{
+    if (!m_isValid)
+        return;
+    if (m_commandBuffer) {
+        auto state = createDeferredCommandBufferState();
+        appendRecordedRenderPassToDeferredState(*state, WTF::move(pass));
+        m_renderCommandEncoderCount += replayDeferredStateIntoCommandBuffer(*state, m_commandBuffer, m_device->getQueue());
+        return;
+    }
+    appendRecordedRenderPassToDeferredState(ensureDeferredState(), WTF::move(pass));
+}
+
+id<MTLCommandBuffer> CommandEncoder::ensureCommandBuffer()
+{
+    if (!m_isValid)
+        return nil;
+
+    if (m_commandBuffer)
+        return m_commandBuffer;
+
+    auto *commandBufferDescriptor = [MTLCommandBufferDescriptor new];
+    id<MTLCommandBuffer> commandBuffer = m_device->getQueue()->commandBufferWithDescriptor(commandBufferDescriptor);
+    if (!commandBuffer) {
+        m_isValid = false;
+        m_deferredState = nullptr;
+        return nil;
+    }
+
+    if (m_label)
+        commandBuffer.label = m_label.get();
+    m_commandBuffer = commandBuffer;
+
+    if (auto deferredState = std::exchange(m_deferredState, nullptr))
+        m_renderCommandEncoderCount += replayDeferredStateIntoCommandBuffer(*deferredState, m_commandBuffer, m_device->getQueue());
+
+    return m_commandBuffer;
+}
+
+bool CommandEncoder::canRecordDeferredRenderPass(MTLRenderPassDescriptor* descriptor) const
+{
+    if (m_commandBuffer || !m_isValid)
+        return false;
+
+    if (m_device->enableEncoderTimestamps())
+        return false;
+
+    if (descriptor.sampleBufferAttachments[0].sampleBuffer || descriptor.visibilityResultBuffer || descriptor.rasterizationRateMap)
+        return false;
+
+    return true;
+}
+
 id<MTLRenderCommandEncoder> CommandEncoder::makeRenderCommandEncoder(MTLRenderPassDescriptor* descriptor)
 {
     ASSERT(!m_existingCommandEncoder);
+    if (!ensureCommandBuffer())
+        return nil;
+    rotateCommandBufferIfNeeded();
     id<MTLRenderCommandEncoder> renderCommandEncoder = [m_commandBuffer renderCommandEncoderWithDescriptor:descriptor];
     if (!renderCommandEncoder)
         return nil;
@@ -312,6 +391,9 @@ void CommandEncoder::encodeDeferredRenderPassTimestamps(MTLRenderPassDescriptor*
 
 id<MTLBlitCommandEncoder> CommandEncoder::ensureBlitCommandEncoder()
 {
+    if (!ensureCommandBuffer())
+        return nil;
+
     if (m_commandBuffer.status >= MTLCommandBufferStatusEnqueued) {
         m_blitCommandEncoder = nil;
         return nil;
@@ -440,12 +522,12 @@ Ref<ComputePassEncoder> CommandEncoder::beginComputePass(const WebGPU::ComputePa
     if (NSString* error = errorValidatingComputePassDescriptor(descriptor))
         return ComputePassEncoder::createInvalid(*this, m_device, error);
 
-    if (m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
+    if (m_commandBuffer && m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
         return ComputePassEncoder::createInvalid(*this, m_device, @"command buffer has already been committed");
 
     finalizeBlitCommandEncoder();
 
-    if (!m_device->isValid())
+    if (!m_device->isValid() || !ensureCommandBuffer())
         return ComputePassEncoder::createInvalid(*this, m_device, @"GPUDevice was invalid, this will be an error submitting the command buffer");
 
     MTLComputePassDescriptor* computePassDescriptor = [MTLComputePassDescriptor new];
@@ -482,6 +564,8 @@ void CommandEncoder::setExistingEncoder(id<MTLCommandEncoder> encoder)
 
 void CommandEncoder::discardCommandBuffer()
 {
+    m_isValid = false;
+    m_deferredState = nullptr;
     releasePriorCommandBuffers();
     m_device->getQueue()->discardProvisionalTextureClears(m_uniqueId);
 
@@ -781,6 +865,8 @@ void CommandEncoder::runClearEncoder(NSMutableDictionary<NSNumber*, TextureAndCl
             mtlAttachment.slice = 0;
             mtlAttachment.depthPlane = textureAndClearColor.depthPlane;
         }
+        if (!ensureCommandBuffer())
+            return;
         clearRenderCommandEncoder = [m_commandBuffer renderCommandEncoderWithDescriptor:clearDescriptor];
         setExistingEncoder(clearRenderCommandEncoder);
         didCreateRenderCommandEncoder();
@@ -825,7 +911,7 @@ RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginRenderPass(const WebGPU::
     if (NSString* error = errorValidatingRenderPassDescriptor(descriptor))
         return RenderPassEncoder::createInvalid(*this, m_device, error);
 
-    if (m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
+    if (m_commandBuffer && m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
         return RenderPassEncoder::createInvalid(*this, m_device, @"command buffer has already been committed");
 
     // Before anything in this pass is attached to m_commandBuffer, including the timestamps buffer
@@ -841,6 +927,8 @@ RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginRenderPass(const WebGPU::
     }
 
     if (m_device->enableEncoderTimestamps() || counterSampleBuffer.buffer) {
+        if (!ensureCommandBuffer())
+            return RenderPassEncoder::createInvalid(*this, m_device, @"failed to allocate command buffer");
         if (counterSampleBuffer.buffer) {
             mtlDescriptor.sampleBufferAttachments[0].sampleBuffer = counterSampleBuffer.buffer;
             mtlDescriptor.sampleBufferAttachments[0].startOfVertexSampleIndex = timestampWriteIndex(descriptor.timestampWrites->beginningOfPassWriteIndex, MTLCounterDontSample, counterSampleBuffer.offset);
@@ -1148,6 +1236,12 @@ RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginRenderPass(const WebGPU::
 
 Ref<RenderPassEncoder> CommandEncoder::createRenderPassEncoder(const WebGPU::RenderPassDescriptor& descriptor, NSUInteger visibilityResultBufferSize, bool depthReadOnly, bool stencilReadOnly, id<MTLBuffer> visibilityResultBuffer, uint64_t maxDrawCount, MTLRenderPassDescriptor* mtlDescriptor)
 {
+    if (canRecordDeferredRenderPass(mtlDescriptor)) {
+        Ref renderPassEncoder = RenderPassEncoder::create(nil, descriptor, visibilityResultBufferSize, depthReadOnly, stencilReadOnly, *this, visibilityResultBuffer, maxDrawCount, m_device, mtlDescriptor);
+        renderPassEncoder->beginDeferredRecording(mtlDescriptor, canDeferRenderCommandEncoder(mtlDescriptor));
+        return renderPassEncoder;
+    }
+
     if (canDeferRenderCommandEncoder(mtlDescriptor)) {
         Ref renderPassEncoder = RenderPassEncoder::create(nil, descriptor, visibilityResultBufferSize, depthReadOnly, stencilReadOnly, *this, visibilityResultBuffer, maxDrawCount, m_device, mtlDescriptor);
         renderPassEncoder->deferRenderCommandEncoder(mtlDescriptor);
@@ -1798,9 +1892,11 @@ bool CommandEncoder::encoderIsCurrent(id<MTLCommandEncoder> commandEncoder) cons
 
 void CommandEncoder::makeInvalid(NSString* errorString)
 {
-    if (!m_commandBuffer || m_commandBuffer.status >= MTLCommandBufferStatusCommitted)
+    if (!m_isValid || (m_commandBuffer && m_commandBuffer.status >= MTLCommandBufferStatusEnqueued))
         return;
 
+    m_isValid = false;
+    m_deferredState = nullptr;
     endEncoding(m_existingCommandEncoder);
     m_blitCommandEncoder = nil;
     m_existingCommandEncoder = nil;
@@ -2493,8 +2589,30 @@ RefPtr<WebGPU::CommandBuffer> CommandEncoder::finish(const WebGPU::CommandBuffer
 
     finalizeBlitCommandEncoder();
 
+#if CPU(X86_64) && (PLATFORM(MAC) || PLATFORM(MACCATALYST))
+    if (!m_commandBuffer && (m_managedBuffers.count || m_managedTextures.count))
+        ensureCommandBuffer();
+#endif
+
+    if (!m_commandBuffer) {
+        auto deferredState = takeDeferredState();
+        if (deferredState && !descriptor.label.isEmpty())
+            setDeferredStateLabel(*deferredState, descriptor.label.createNSString().get());
+        m_isValid = false;
+        m_existingCommandEncoder = nil;
+
+        auto result = CommandBuffer::createDeferred(m_device, m_sharedEvent, m_sharedEventSignalValue, WTF::move(m_onCommitHandlers), *this, WTF::move(deferredState));
+        m_sharedEvent = nil;
+        m_cachedCommandBuffer = result.ptr();
+        result->setBufferMapCount(m_bufferMapCount);
+        if (m_makeSubmitInvalid)
+            result->makeInvalid(m_lastErrorString);
+        return result;
+    }
+
     auto *commandBuffer = m_commandBuffer;
     m_commandBuffer = nil;
+    m_isValid = false;
     m_existingCommandEncoder = nil;
 
     commandBuffer.label = descriptor.label.createNSString().get();
@@ -2538,6 +2656,9 @@ void CommandEncoder::insertDebugMarker(String&& markerLabel)
 
     finalizeBlitCommandEncoder();
 
+    if (!ensureCommandBuffer())
+        return;
+
     // There's no direct way of doing this, so we just push/pop an empty debug group.
     [m_commandBuffer pushDebugGroup:markerLabel.createNSString().get()];
     [m_commandBuffer popDebugGroup];
@@ -2568,7 +2689,8 @@ void CommandEncoder::popDebugGroup()
     finalizeBlitCommandEncoder();
 
     --m_debugGroupStackSize;
-    [m_commandBuffer popDebugGroup];
+    if (ensureCommandBuffer())
+        [m_commandBuffer popDebugGroup];
 }
 
 void CommandEncoder::pushDebugGroup(String&& groupLabel)
@@ -2583,7 +2705,8 @@ void CommandEncoder::pushDebugGroup(String&& groupLabel)
     finalizeBlitCommandEncoder();
 
     ++m_debugGroupStackSize;
-    [m_commandBuffer pushDebugGroup:groupLabel.createNSString().get()];
+    if (ensureCommandBuffer())
+        [m_commandBuffer pushDebugGroup:groupLabel.createNSString().get()];
 }
 
 NODELETE static bool validateResolveQuerySet(const QuerySet& querySet, uint32_t firstQuery, uint32_t queryCount, const Buffer& destination, uint64_t destinationOffset)
@@ -2653,6 +2776,8 @@ void CommandEncoder::resolveQuerySet(const QuerySet& querySet, uint32_t firstQue
     case WebGPU::QueryType::Timestamp: {
         // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
         finalizeBlitCommandEncoder();
+        if (!ensureCommandBuffer())
+            return;
         id<MTLSharedEvent> workaround = m_device->resolveTimestampsSharedEvent();
         // The signal value does not matter, the event alone prevents reordering
         [m_commandBuffer encodeSignalEvent:workaround value:1];
@@ -2689,7 +2814,11 @@ void CommandEncoder::writeTimestamp(QuerySet& querySet, uint32_t queryIndex)
 
 void CommandEncoder::setLabel(String&& label)
 {
-    m_commandBuffer.label = label.createNSString().get();
+    m_label = label.createNSString();
+    if (m_commandBuffer)
+        m_commandBuffer.label = m_label.get();
+    else if (m_deferredState)
+        setDeferredStateLabel(*m_deferredState, m_label.get());
 }
 
 void CommandEncoder::lock(bool shouldLock)
@@ -2771,7 +2900,7 @@ void CommandEncoder::trackEncoder(CommandEncoder& commandEncoder, HashSet<uint64
 
 void CommandEncoder::addOnCommitHandler(Function<bool(CommandBuffer&, CommandEncoder&)>&& onCommitHandler)
 {
-    if (!m_commandBuffer)
+    if (!m_isValid)
         return;
     m_onCommitHandlers.append(WTF::move(onCommitHandler));
 }
@@ -2780,8 +2909,13 @@ void CommandEncoder::addOnCommitHandler(Function<bool(CommandBuffer&, CommandEnc
 bool CommandEncoder::useResidencySet(id<MTLResidencySet> residencySet)
 {
     if (residencySet && m_currentResidencySetCount < 32) {
-        [m_commandBuffer useResidencySet:residencySet];
-        [residencySet requestResidency];
+        if (m_commandBuffer) {
+            [m_commandBuffer useResidencySet:residencySet];
+            [residencySet requestResidency];
+        } else if (m_isValid)
+            appendResidencySetToDeferredState(ensureDeferredState(), residencySet);
+        else
+            return false;
         ++m_currentResidencySetCount;
         return true;
     }

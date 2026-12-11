@@ -227,11 +227,18 @@ extension WebGPU.Metal.CommandEncoder {
 
         finalizeBlitCommandEncoder()
 
+        #if arch(x86_64) && (WTF_PLATFORM_MAC || WTF_PLATFORM_MACCATALYST)
+        if m_commandBuffer == nil && ((m_managedBuffers?.count ?? 0) != 0 || (m_managedTextures?.count ?? 0) != 0) {
+            _ = ensureCommandBuffer()
+        }
+        #endif
+
         let commandBuffer = m_commandBuffer
         m_commandBuffer = nil
         m_existingCommandEncoder = nil
 
-        commandBuffer?.label = CxxBridging.convertWTFStringToNSString(descriptor.label)
+        let commandBufferLabel = CxxBridging.convertWTFStringToNSString(descriptor.label)
+        commandBuffer?.label = commandBufferLabel
 
         #if arch(x86_64) && (WTF_PLATFORM_MAC || WTF_PLATFORM_MACCATALYST)
         if (m_managedBuffers?.count ?? 0) != 0 || (m_managedTextures?.count ?? 0) != 0 {
@@ -261,7 +268,7 @@ extension WebGPU.Metal.CommandEncoder {
         }
         #endif // arch(x86_64) && (WTF_PLATFORM_MAC || WTF_PLATFORM_MACCATALYST)
 
-        let result = createCommandBuffer(commandBuffer, m_device.ptr(), m_sharedEvent, m_sharedEventSignalValue)
+        let result = createCommandBuffer(commandBuffer, m_device.ptr(), m_sharedEvent, m_sharedEventSignalValue, commandBufferLabel)
         m_sharedEvent = nil
         m_cachedCommandBuffer = CxxBridging.commandBufferThreadSafeWeakPtr(result.ptr())
         result.ptr().setBufferMapCount(m_bufferMapCount)
@@ -541,7 +548,10 @@ extension WebGPU.Metal.CommandEncoder {
                 mtlAttachment?.slice = 0
                 mtlAttachment?.depthPlane = Int(textureAndClearColor.depthPlane)
             }
-            clearRenderCommandEncoder = m_commandBuffer?.makeRenderCommandEncoder(descriptor: clearDescriptor)
+            guard let commandBuffer = ensureCommandBuffer() else {
+                return
+            }
+            clearRenderCommandEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: clearDescriptor)
             setExistingEncoder(clearRenderCommandEncoder)
             didCreateRenderCommandEncoder()
         }
@@ -1059,6 +1069,9 @@ extension WebGPU.Metal.CommandEncoder {
         }
 
         if m_device.ptr().enableEncoderTimestamps() || counterSampleBuffer.buffer != nil {
+            guard let commandBuffer = ensureCommandBuffer() else {
+                return WebGPU.Metal.RenderPassEncoder.createInvalid(self, m_device.ptr(), "failed to allocate command buffer")
+            }
             if let buffer = counterSampleBuffer.buffer, let timestampWrites = optionalTimestampWrites {
                 mtlDescriptor.sampleBufferAttachments[0].sampleBuffer = buffer
                 mtlDescriptor.sampleBufferAttachments[0].startOfVertexSampleIndex = timestampWriteIndex(
@@ -1075,10 +1088,10 @@ extension WebGPU.Metal.CommandEncoder {
                     mtlDescriptor.sampleBufferAttachments[0].endOfVertexSampleIndex
                 mtlDescriptor.sampleBufferAttachments[0].endOfFragmentSampleIndex =
                     mtlDescriptor.sampleBufferAttachments[0].endOfVertexSampleIndex
-                m_device.ptr().trackTimestampsBuffer(m_commandBuffer, buffer)
+                m_device.ptr().trackTimestampsBuffer(commandBuffer, buffer)
             } else {
                 mtlDescriptor.sampleBufferAttachments[0].sampleBuffer =
-                    counterSampleBuffer.buffer ?? m_device.ptr().timestampsBuffer(m_commandBuffer, 4)
+                    counterSampleBuffer.buffer ?? m_device.ptr().timestampsBuffer(commandBuffer, 4)
                 mtlDescriptor.sampleBufferAttachments[0].startOfVertexSampleIndex = 0
                 mtlDescriptor.sampleBufferAttachments[0].endOfVertexSampleIndex = 1
                 mtlDescriptor.sampleBufferAttachments[0].startOfFragmentSampleIndex = 2
@@ -2358,10 +2371,13 @@ extension WebGPU.Metal.CommandEncoder {
         if Optional(fromCxx: querySet.type()) == WebGPU.QueryType.Timestamp {
             // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
             finalizeBlitCommandEncoder()
+            guard let commandBuffer = ensureCommandBuffer() else {
+                return false
+            }
             let workaround = m_device.ptr().resolveTimestampsSharedEvent()
             // The signal value does not matter, the event alone prevents reordering.
-            m_commandBuffer?.encodeSignalEvent(workaround, value: 1)
-            m_commandBuffer?.encodeWaitForEvent(workaround, value: 1)
+            commandBuffer.encodeSignalEvent(workaround, value: 1)
+            commandBuffer.encodeWaitForEvent(workaround, value: 1)
             guard ensureBlitCommandEncoder() != nil else {
                 return false
             }
@@ -2650,9 +2666,13 @@ extension WebGPU.Metal.CommandEncoder {
             timestampsWrites.setCommandEncoder(self)
         }
 
+        guard let commandBuffer = ensureCommandBuffer() else {
+            return WebGPU.Metal.ComputePassEncoder.createInvalid(self, m_device.ptr(), "failed to allocate command buffer")
+        }
+
         if m_device.ptr().enableEncoderTimestamps() || counterSampleBuffer.buffer != nil {
             computePassDescriptor.sampleBufferAttachments[0].sampleBuffer =
-                counterSampleBuffer.buffer ?? m_device.ptr().timestampsBuffer(m_commandBuffer, 2)
+                counterSampleBuffer.buffer ?? m_device.ptr().timestampsBuffer(commandBuffer, 2)
 
             if let timestampWrites = optionalTimestampWrites {
                 computePassDescriptor.sampleBufferAttachments[0].startOfEncoderSampleIndex = timestampWriteIndex(
@@ -2672,10 +2692,10 @@ extension WebGPU.Metal.CommandEncoder {
             }
 
             if let buffer = counterSampleBuffer.buffer {
-                m_device.ptr().trackTimestampsBuffer(m_commandBuffer, buffer)
+                m_device.ptr().trackTimestampsBuffer(commandBuffer, buffer)
             }
         }
-        guard let computeCommandEncoder = m_commandBuffer?.makeComputeCommandEncoder(descriptor: computePassDescriptor) else {
+        guard let computeCommandEncoder = commandBuffer.makeComputeCommandEncoder(descriptor: computePassDescriptor) else {
             return WebGPU.Metal.ComputePassEncoder.createInvalid(self, m_device.ptr(), "computeCommandEncoder is null")
         }
 

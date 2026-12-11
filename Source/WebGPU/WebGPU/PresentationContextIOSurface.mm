@@ -657,6 +657,7 @@ void PresentationContextIOSurface::present(uint32_t currentIndex)
     waitForInFlightFrameSlot();
 
     Ref deviceQueue = device->getQueue();
+    deviceQueue->finalizeBlitCommandEncoder();
 
     if (auto texture = m_renderBuffers[currentIndex].luminanceClampTexture; texture && m_computePipelineState) {
         deviceQueue->resolveProvisionalTextureClears();

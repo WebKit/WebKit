@@ -28,6 +28,7 @@
 
 #import "APIConversions.h"
 #import "Device.h"
+#import "Queue.h"
 #import "Texture.h"
 #import <wtf/TZoneMallocInlines.h>
 
@@ -124,6 +125,8 @@ void PresentationContextCoreAnimation::present(uint32_t)
     auto* frame = currentFrame();
     if (!frame)
         return;
+    if (m_configuration)
+        m_configuration->device->getQueue()->finalizeBlitCommandEncoder();
     [frame->drawable present];
     m_currentFrame = std::nullopt;
 }

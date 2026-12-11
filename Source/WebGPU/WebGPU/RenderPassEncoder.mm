@@ -194,11 +194,20 @@ if (!m_parentEncoder->isLocked() || m_parentEncoder->isFinished()) { \
     protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]); \
     m_renderCommandEncoder = nil; \
     m_deferredDescriptor = nil; \
+    m_recordedPass = nullptr; \
     return; \
 } \
-if (!materializeRenderCommandEncoder() || !m_parentEncoder->isValid() || !protect(m_parentEncoder)->encoderIsCurrent(m_renderCommandEncoder)) { \
+if (m_recordedPass) { \
+    if (!m_parentEncoder->isValid() || !protect(m_parentEncoder)->encoderIsCurrent(nil)) { \
+        m_renderCommandEncoder = nil; \
+        m_deferredDescriptor = nil; \
+        m_recordedPass = nullptr; \
+        return; \
+    } \
+} else if (!materializeRenderCommandEncoder() || !m_parentEncoder->isValid() || !protect(m_parentEncoder)->encoderIsCurrent(m_renderCommandEncoder)) { \
     m_renderCommandEncoder = nil; \
     m_deferredDescriptor = nil; \
+    m_recordedPass = nullptr; \
     return; \
 }
 
@@ -230,7 +239,9 @@ void RenderPassEncoder::setVertexBuffer(id<MTLRenderCommandEncoder> commandEncod
         if (m_isDeferringEncoding && m_deferredState) {
             if (!m_parentEncoder->submitWillBeInvalid())
                 m_deferredState->commands.append(DeferredRenderState::SetVertexBuffer { buffer, offset, bufferIndex });
-        } else
+        } else if (m_recordedPass && !commandEncoder)
+            recordSetVertexBuffer(*m_recordedPass, buffer, offset, bufferIndex);
+        else
             [commandEncoder setVertexBuffer:buffer offset:offset atIndex:bufferIndex];
         return;
     }
@@ -240,7 +251,9 @@ void RenderPassEncoder::setVertexBuffer(id<MTLRenderCommandEncoder> commandEncod
         if (m_isDeferringEncoding && m_deferredState) {
             if (!m_parentEncoder->submitWillBeInvalid())
                 m_deferredState->commands.append(DeferredRenderState::SetVertexBuffer { buffer, offset, bufferIndex });
-        } else
+        } else if (m_recordedPass && !commandEncoder)
+            recordSetVertexBuffer(*m_recordedPass, buffer, offset, bufferIndex);
+        else
             [commandEncoder setVertexBuffer:buffer offset:offset atIndex:bufferIndex];
         m_existingVertexBuffers[bufferIndex] = key;
     }
@@ -252,7 +265,9 @@ void RenderPassEncoder::setFragmentBuffer(id<MTLRenderCommandEncoder> commandEnc
         if (m_isDeferringEncoding && m_deferredState) {
             if (!m_parentEncoder->submitWillBeInvalid())
                 m_deferredState->commands.append(DeferredRenderState::SetFragmentBuffer { buffer, offset, bufferIndex });
-        } else
+        } else if (m_recordedPass && !commandEncoder)
+            recordSetFragmentBuffer(*m_recordedPass, buffer, offset, bufferIndex);
+        else
             [commandEncoder setFragmentBuffer:buffer offset:offset atIndex:bufferIndex];
         return;
     }
@@ -262,7 +277,9 @@ void RenderPassEncoder::setFragmentBuffer(id<MTLRenderCommandEncoder> commandEnc
         if (m_isDeferringEncoding && m_deferredState) {
             if (!m_parentEncoder->submitWillBeInvalid())
                 m_deferredState->commands.append(DeferredRenderState::SetFragmentBuffer { buffer, offset, bufferIndex });
-        } else
+        } else if (m_recordedPass && !commandEncoder)
+            recordSetFragmentBuffer(*m_recordedPass, buffer, offset, bufferIndex);
+        else
             [commandEncoder setFragmentBuffer:buffer offset:offset atIndex:bufferIndex];
         m_existingFragmentBuffers[bufferIndex] = key;
     }
@@ -276,7 +293,9 @@ void RenderPassEncoder::setVertexBytes(id<MTLRenderCommandEncoder> commandEncode
             bytes.append(span);
             m_deferredState->commands.append(DeferredRenderState::SetVertexBytes { WTF::move(bytes), bufferIndex });
         }
-    } else
+    } else if (m_recordedPass && !commandEncoder)
+        recordSetVertexBytes(*m_recordedPass, span, bufferIndex);
+    else
         [commandEncoder setVertexBytes:span.data() length:span.size() atIndex:bufferIndex];
     m_existingVertexBuffers[bufferIndex] = { };
 }
@@ -288,7 +307,9 @@ void RenderPassEncoder::setFragmentBytes(id<MTLRenderCommandEncoder> commandEnco
             bytes.append(span);
             m_deferredState->commands.append(DeferredRenderState::SetFragmentBytes { WTF::move(bytes), bufferIndex });
         }
-    } else
+    } else if (m_recordedPass && !commandEncoder)
+        recordSetFragmentBytes(*m_recordedPass, span, bufferIndex);
+    else
         [commandEncoder setFragmentBytes:span.data() length:span.size() atIndex:bufferIndex];
     m_existingFragmentBuffers[bufferIndex] = { };
 }
@@ -462,17 +483,33 @@ RenderPassEncoder::RenderPassEncoder(CommandEncoder& parentEncoder, Device& devi
 
 RenderPassEncoder::~RenderPassEncoder()
 {
-    if (m_renderCommandEncoder || m_deferredDescriptor)
+    if (m_renderCommandEncoder || m_deferredDescriptor || m_recordedPass)
         m_parentEncoder->makeInvalid(@"GPURenderPassEncoder.finish was never called");
 
     m_renderCommandEncoder = nil;
     m_deferredDescriptor = nil;
+    m_recordedPass = nullptr;
 }
 
 id<MTLRenderCommandEncoder> RenderPassEncoder::materializeRenderCommandEncoder() const
 {
-    if (m_renderCommandEncoder || !m_deferredDescriptor)
+    if (m_renderCommandEncoder)
         return m_renderCommandEncoder;
+
+    if (m_recordedPass) {
+        auto recordedPass = std::exchange(m_recordedPass, nullptr);
+        m_deferredDescriptor = nil;
+        m_renderCommandEncoder = m_parentEncoder->makeRenderCommandEncoder(recordedRenderPassDescriptor(*recordedPass));
+        if (m_renderCommandEncoder) {
+            if (NSString* label = recordedRenderPassLabel(*recordedPass))
+                m_renderCommandEncoder.label = label;
+            replayRecordedRenderPassCommands(*recordedPass, m_renderCommandEncoder);
+        }
+        return m_renderCommandEncoder;
+    }
+
+    if (!m_deferredDescriptor)
+        return nil;
 
     // No render pass state can have been recorded yet: every entry point that records state
     // materializes the encoder first, so there is nothing to replay here the way splitRenderPass does.
@@ -757,6 +794,7 @@ NSString* RenderPassEncoder::errorValidatingAndBindingBuffers()
     if (!m_pipeline)
         return @"pipeline is not set";
 
+    id<MTLRenderCommandEncoder> commandEncoder = isRecordingDeferredCommands() ? nil : renderCommandEncoder();
     auto& requiredBufferIndices = m_pipeline->requiredBufferIndices();
     for (auto& [bufferIndex, _] : requiredBufferIndices) {
         auto& bufferAndOffset = m_vertexBuffers[bufferIndex];
@@ -764,12 +802,12 @@ NSString* RenderPassEncoder::errorValidatingAndBindingBuffers()
             return [NSString stringWithFormat:@"Buffer1 index[%u] is missing", bufferIndex];
 
         if (bufferAndOffset.offset < bufferAndOffset.buffer.length)
-            setVertexBuffer(renderCommandEncoder(), bufferAndOffset.buffer, bufferAndOffset.offset, bufferIndex);
+            setVertexBuffer(commandEncoder, bufferAndOffset.buffer, bufferAndOffset.offset, bufferIndex);
         else if (bufferAndOffset.size) {
             makeInvalid(@"offset >= buffer.length && buffer.size");
             return @"offset >= buffer.length && buffer.size";
         } else
-            setVertexBuffer(renderCommandEncoder(), m_device->placeholderBuffer(), 0, bufferIndex);
+            setVertexBuffer(commandEncoder, m_device->placeholderBuffer(), 0, bufferIndex);
     }
 
     auto bindGroupSpaceUsedPlusVertexBufferSpaceUsed = checkedSum<uint32_t>(maxBindGroupIndex(), 1, maxVertexBufferIndex(), 1);
@@ -824,6 +862,26 @@ bool RenderPassEncoder::issuedDrawCall() const
 
 void RenderPassEncoder::setCachedRenderPassState(id<MTLRenderCommandEncoder> commandEncoder)
 {
+    if (!m_isDeferringEncoding && m_recordedPass && !commandEncoder) {
+        if (m_viewport && m_viewportNeedsApplying) {
+            recordSetViewport(*m_recordedPass, *m_viewport);
+#if !CPU(X86_64)
+            m_viewportNeedsApplying = false;
+#endif
+        }
+        if (m_blendColor)
+            recordSetBlendColor(*m_recordedPass, m_blendColor->r, m_blendColor->g, m_blendColor->b, m_blendColor->a);
+        if (m_stencilReferenceValue && m_stencilReferenceValueNeedsApplying) {
+            recordSetStencilReference(*m_recordedPass, *m_stencilReferenceValue);
+            m_stencilReferenceValueNeedsApplying = false;
+        }
+        if (m_scissorRect && m_scissorRectNeedsApplying) {
+            recordSetScissorRect(*m_recordedPass, *m_scissorRect);
+            m_scissorRectNeedsApplying = false;
+        }
+        return;
+    }
+
     if (m_viewport && m_viewportNeedsApplying) {
         [commandEncoder setViewport:*m_viewport];
 #if !CPU(X86_64)
@@ -908,6 +966,8 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
         flushDeferredStateToMetalEncoder();
 
     if (!m_isDeferringEncoding && allowDeferral && m_canDeferEncoding && !m_hasEncodedToMetalEncoder && !passWasSplit && !indirectBuffer && !needsValidationLayerWorkaround && !m_occlusionQueryActive && !m_debugGroupStackSize && !pipeline->isPipelineStateReady() && m_device->getQueue()->canDeferPass()) {
+        if (isRecordingDeferredCommands() && !materializeRenderCommandEncoder())
+            return false;
         m_isDeferringEncoding = true;
         m_deferredState = makeUnique<DeferredRenderState>();
         for (auto& [_, bindGroup] : m_bindGroups)
@@ -921,7 +981,8 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
         return false;
     }
 
-    id<MTLRenderCommandEncoder> commandEncoder = renderCommandEncoder();
+    bool recording = !m_isDeferringEncoding && isRecordingDeferredCommands();
+    id<MTLRenderCommandEncoder> commandEncoder = recording ? nil : renderCommandEncoder();
     auto pipelineIdentifier = pipeline->uniqueId();
     for (auto& [groupIndex, bindGroup] : m_bindGroups) {
         Ref group = bindGroup;
@@ -979,18 +1040,22 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
         }
         setCachedRenderPassState(nil);
     } else {
-        if (id<MTLRenderPipelineState> renderPipelineState = pipeline->renderPipelineState())
-            [commandEncoder setRenderPipelineState:renderPipelineState];
-        else {
+        id<MTLRenderPipelineState> renderPipelineState = pipeline->renderPipelineState();
+        if (!renderPipelineState) {
             makeInvalid(@"Render pipeline could not compile");
             return false;
         }
-        if (pipeline->depthStencilState())
-            [commandEncoder setDepthStencilState:pipeline->depthStencilState()];
-        [commandEncoder setCullMode:pipeline->cullMode()];
-        [commandEncoder setFrontFacingWinding:pipeline->frontFace()];
-        [commandEncoder setDepthClipMode:effectiveDepthClipMode];
-        [commandEncoder setDepthBias:pipeline->depthBias() slopeScale:pipeline->depthBiasSlopeScale() clamp:pipeline->depthBiasClamp()];
+        if (recording && m_recordedPass)
+            recordSetPipelineState(*m_recordedPass, renderPipelineState, pipeline->depthStencilState(), pipeline->cullMode(), pipeline->frontFace(), effectiveDepthClipMode, pipeline->depthBias(), pipeline->depthBiasSlopeScale(), pipeline->depthBiasClamp());
+        else {
+            [commandEncoder setRenderPipelineState:renderPipelineState];
+            if (pipeline->depthStencilState())
+                [commandEncoder setDepthStencilState:pipeline->depthStencilState()];
+            [commandEncoder setCullMode:pipeline->cullMode()];
+            [commandEncoder setFrontFacingWinding:pipeline->frontFace()];
+            [commandEncoder setDepthClipMode:effectiveDepthClipMode];
+            [commandEncoder setDepthBias:pipeline->depthBias() slopeScale:pipeline->depthBiasSlopeScale() clamp:pipeline->depthBiasClamp()];
+        }
         m_hasEncodedToMetalEncoder = true;
         setCachedRenderPassState(commandEncoder);
     }
@@ -1059,6 +1124,12 @@ void RenderPassEncoder::draw(uint32_t vertexCount, uint32_t instanceCount, uint3
     if (m_isDeferringEncoding) {
         if (m_deferredState && !m_parentEncoder->submitWillBeInvalid())
             m_deferredState->commands.append(DeferredRenderState::Draw { m_primitiveType, firstVertex, vertexCount, instanceCount, firstInstance });
+        return;
+    }
+
+    if (isRecordingDeferredCommands()) {
+        if (!m_parentEncoder->submitWillBeInvalid())
+            recordDrawPrimitives(*m_recordedPass, m_primitiveType, firstVertex, vertexCount, instanceCount, firstInstance);
         return;
     }
 
@@ -1497,9 +1568,20 @@ void RenderPassEncoder::drawIndexed(uint32_t indexCount, uint32_t instanceCount,
     if (useIndirectCall == IndexCall::IndirectDraw || useIndirectCall == IndexCall::CachedIndirectDraw) {
         if (indexBuffer.length / indexSizeInBytes < verticesPerPrimitive(m_primitiveType))
             return;
+        if (isRecordingDeferredCommands()) {
+            if (!m_parentEncoder->submitWillBeInvalid())
+                recordDrawIndexedIndirectCached(*m_recordedPass, m_primitiveType, m_indexType, indexBuffer, indirectBuffer, indirectBufferOffset);
+            return;
+        }
         [renderCommandEncoder() drawIndexedPrimitives:m_primitiveType indexType:m_indexType indexBuffer:indexBuffer indexBufferOffset:0 indirectBuffer:indirectBuffer indirectBufferOffset:indirectBufferOffset];
-    } else if (useIndirectCall == IndexCall::Draw)
+    } else if (useIndirectCall == IndexCall::Draw) {
+        if (isRecordingDeferredCommands()) {
+            if (!m_parentEncoder->submitWillBeInvalid())
+                recordDrawIndexedPrimitives(*m_recordedPass, m_primitiveType, indexCount, m_indexType, indexBuffer, indexBufferOffsetInBytes, instanceCount, baseVertex, firstInstance);
+            return;
+        }
         [renderCommandEncoder() drawIndexedPrimitives:m_primitiveType indexCount:indexCount indexType:m_indexType indexBuffer:indexBuffer indexBufferOffset:indexBufferOffsetInBytes instanceCount:instanceCount baseVertex:baseVertex baseInstance:firstInstance];
+    }
 }
 
 void RenderPassEncoder::drawIndexedIndirect(Buffer& indirectBuffer, uint64_t indirectOffset)
@@ -1675,6 +1757,7 @@ void RenderPassEncoder::endPass()
         protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]);
         m_renderCommandEncoder = nil;
         m_deferredDescriptor = nil;
+        m_recordedPass = nullptr;
         return;
     }
 
@@ -1685,6 +1768,7 @@ void RenderPassEncoder::endPass()
             parentEncoder->endEncoding(m_renderCommandEncoder);
         m_renderCommandEncoder = nil;
         m_deferredDescriptor = nil;
+        m_recordedPass = nullptr;
         parentEncoder->lock(false);
         parentEncoder->makeInvalid([NSString stringWithFormat:@"RenderPassEncoder.endPass failure, m_debugGroupStackSize = %llu, m_occlusionQueryActive = %d, isValid = %d, error = %@", m_debugGroupStackSize, m_occlusionQueryActive, passIsValid, m_lastErrorString]);
         return;
@@ -1693,9 +1777,27 @@ void RenderPassEncoder::endPass()
     if (!parentEncoder->isValid() || !parentEncoder->encoderIsCurrent(m_renderCommandEncoder)) {
         m_renderCommandEncoder = nil;
         m_deferredDescriptor = nil;
+        m_recordedPass = nullptr;
         parentEncoder->lock(false);
         parentEncoder->makeInvalid(@"RenderPassEncoder.endPass: the pass no longer holds the command encoder");
         return;
+    }
+
+    bool hasTexturesToClear = m_attachmentsToClear.count || (m_depthStencilAttachmentToClear && (m_clearDepthAttachment || m_clearStencilAttachment));
+
+    if (m_recordedPass) {
+        if (hasTexturesToClear || m_queryBufferIndicesToClear.size()) {
+            materializeRenderCommandEncoder();
+            if (!m_renderCommandEncoder) {
+                parentEncoder->lock(false);
+                return;
+            }
+        } else {
+            parentEncoder->appendRecordedRenderPass(std::exchange(m_recordedPass, nullptr));
+            m_deferredDescriptor = nil;
+            parentEncoder->lock(false);
+            return;
+        }
     }
 
     // A pass that never materialized its encoder encoded nothing, so there is no encoder to end. It
@@ -1716,7 +1818,6 @@ void RenderPassEncoder::endPass()
     auto endEncoder = ^{
         m_parentEncoder->endEncoding(m_renderCommandEncoder);
     };
-    bool hasTexturesToClear = m_attachmentsToClear.count || (m_depthStencilAttachmentToClear && (m_clearDepthAttachment || m_clearStencilAttachment));
 
     if (hasTexturesToClear) {
         endEncoder();
@@ -1780,7 +1881,7 @@ bool RenderPassEncoder::setCommandEncoder(const BindGroupEntryUsageData::Resourc
             if (externalTexture)
                 externalTexture->setCommandEncoder(m_parentEncoder);
     });
-    return !!renderCommandEncoder();
+    return !m_parentEncoder->submitWillBeInvalid() && (isRecordingDeferredCommands() || !!renderCommandEncoder());
 }
 
 void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>> apiBundles)
@@ -2178,6 +2279,11 @@ void RenderPassEncoder::insertDebugMarker(String&& markerLabel)
     if (!prepareTheEncoderState())
         return;
 
+    if (isRecordingDeferredCommands()) {
+        recordInsertDebugMarker(*m_recordedPass, markerLabel.createNSString().get());
+        return;
+    }
+
     [m_renderCommandEncoder insertDebugSignpost:markerLabel.createNSString().get()];
 }
 
@@ -2202,15 +2308,18 @@ void RenderPassEncoder::makeInvalid(NSString* errorString)
 
     if (!m_renderCommandEncoder) {
         // A deferred pass has no encoder to hand back, but it is still holding the parent encoder, so
-        // drop the descriptor to keep the destructor from reporting it as never finished.
+        // drop the descriptor/recording to keep the destructor from reporting it as never finished.
+        bool wasDeferred = m_deferredDescriptor || m_recordedPass;
         m_deferredDescriptor = nil;
-        parentEncoder->makeInvalid([NSString stringWithFormat:@"RenderPassEncoder.makeInvalid, rason = %@", errorString]);
+        m_recordedPass = nullptr;
+        parentEncoder->makeInvalid(wasDeferred ? errorString : [NSString stringWithFormat:@"RenderPassEncoder.makeInvalid, rason = %@", errorString]);
         return;
     }
 
     parentEncoder->setLastError(errorString);
     parentEncoder->endEncoding(m_renderCommandEncoder);
     m_renderCommandEncoder = nil;
+    m_recordedPass = nullptr;
 }
 
 void RenderPassEncoder::makeInvalid(String&& error)
@@ -2235,6 +2344,10 @@ void RenderPassEncoder::popDebugGroup()
     }
 
     --m_debugGroupStackSize;
+    if (isRecordingDeferredCommands()) {
+        recordPopDebugGroup(*m_recordedPass);
+        return;
+    }
     [m_renderCommandEncoder popDebugGroup];
 }
 
@@ -2250,6 +2363,10 @@ void RenderPassEncoder::pushDebugGroup(String&& groupLabel)
         return;
 
     ++m_debugGroupStackSize;
+    if (isRecordingDeferredCommands()) {
+        recordPushDebugGroup(*m_recordedPass, groupLabel.createNSString().get());
+        return;
+    }
     [m_renderCommandEncoder pushDebugGroup:groupLabel.createNSString().get()];
 }
 
@@ -2355,16 +2472,34 @@ void RenderPassEncoder::setBindGroup(uint32_t groupIndex, const BindGroup* group
     auto parentEncoder = m_parentEncoder;
     if (m_isDeferringEncoding && m_deferredState && !parentEncoder->submitWillBeInvalid())
         m_deferredState->appendBindGroupResources(group);
-    for (const auto& resource : group.resources()) {
-        if (!m_isDeferringEncoding && (resource.renderStages & (MTLRenderStageVertex | MTLRenderStageFragment)) && resource.mtlResources.size())
-            [renderCommandEncoder() useResources:&borrow(resource.mtlResources)[0] count:resource.mtlResources.size() usage:resource.usage stages:resource.renderStages];
+    if (!m_isDeferringEncoding && isRecordingDeferredCommands()) {
+        bool hasRenderStageResources = false;
+        for (const auto& resource : group.resources()) {
+            if ((resource.renderStages & (MTLRenderStageVertex | MTLRenderStageFragment)) && resource.mtlResources.size())
+                hasRenderStageResources = true;
 
-        ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
-        for (size_t i = 0, sz = resource.mtlResources.size(); i < sz; ++i) {
-            auto& resourceUsage = resource.resourceUsages[i];
-            parentEncoder->addResidentResource(resource.mtlResources[i]);
-            addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
-            setCommandEncoder(resourceUsage.resource);
+            ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
+            for (size_t i = 0, sz = resource.mtlResources.size(); i < sz; ++i) {
+                auto& resourceUsage = resource.resourceUsages[i];
+                parentEncoder->addResidentResource(resource.mtlResources[i]);
+                addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
+                setCommandEncoder(resourceUsage.resource);
+            }
+        }
+        if (hasRenderStageResources && m_recordedPass)
+            recordUseBindGroupResources(*m_recordedPass, group);
+    } else {
+        for (const auto& resource : group.resources()) {
+            if (!m_isDeferringEncoding && (resource.renderStages & (MTLRenderStageVertex | MTLRenderStageFragment)) && resource.mtlResources.size())
+                [renderCommandEncoder() useResources:&borrow(resource.mtlResources)[0] count:resource.mtlResources.size() usage:resource.usage stages:resource.renderStages];
+
+            ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
+            for (size_t i = 0, sz = resource.mtlResources.size(); i < sz; ++i) {
+                auto& resourceUsage = resource.resourceUsages[i];
+                parentEncoder->addResidentResource(resource.mtlResources[i]);
+                addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
+                setCommandEncoder(resourceUsage.resource);
+            }
         }
     }
 
@@ -2578,7 +2713,10 @@ void RenderPassEncoder::setViewport(float x, float y, float width, float height,
 
 void RenderPassEncoder::setLabel(String&& label)
 {
-    m_renderCommandEncoder.label = label.createNSString().get();
+    NSString* nsLabel = label.createNSString().get();
+    if (m_recordedPass)
+        setRecordedRenderPassLabel(*m_recordedPass, nsLabel);
+    m_renderCommandEncoder.label = nsLabel;
 }
 
 #undef CHECKED_SET_PSO
