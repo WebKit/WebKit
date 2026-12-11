@@ -109,6 +109,8 @@ const JSStaticValue* JSWebExtensionAPITestCPP::staticValues()
 {
     static const JSStaticValue values[] = {
         { "onAlarm", onAlarm, nullptr, kJSPropertyAttributeNone },
+        { "incognito", isIncognito, nullptr, kJSPropertyAttributeNone },
+        { "isUserGestureActive", isUserGestureActive, nullptr, kJSPropertyAttributeNone },
         { "QUOTA_BYTES", quotaBytes, nullptr, kJSPropertyAttributeNone },
         { nullptr, nullptr, nullptr, kJSPropertyAttributeNone },
     };
@@ -1132,6 +1134,32 @@ JSValueRef JSWebExtensionAPITestCPP::onAlarm(JSContextRef context, JSObjectRef o
     RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.onAlarm in %" PUBLIC_LOG_STRING " world", makeUTF8CString(toDebugString(impl->contentWorldType())));
 
     SUPPRESS_UNCOUNTED_ARG return toJS(context, getPtr(impl->onAlarm()));
+}
+
+JSValueRef JSWebExtensionAPITestCPP::isIncognito(JSContextRef context, JSObjectRef object, JSStringRef propertyName, JSValueRef* exception)
+{
+    UNUSED_PARAM(propertyName);
+
+    RefPtr impl = toWebExtensionAPITestCPP(context, object);
+    if (!impl) [[unlikely]]
+        return JSValueMakeUndefined(context);
+
+    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.incognito in %" PUBLIC_LOG_STRING " world", makeUTF8CString(toDebugString(impl->contentWorldType())));
+
+    SUPPRESS_UNCOUNTED_ARG return JSValueMakeBoolean(context, impl->isIncognito());
+}
+
+JSValueRef JSWebExtensionAPITestCPP::isUserGestureActive(JSContextRef context, JSObjectRef object, JSStringRef propertyName, JSValueRef* exception)
+{
+    UNUSED_PARAM(propertyName);
+
+    RefPtr impl = toWebExtensionAPITestCPP(context, object);
+    if (!impl) [[unlikely]]
+        return JSValueMakeUndefined(context);
+
+    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.isUserGestureActive in %" PUBLIC_LOG_STRING " world", makeUTF8CString(toDebugString(impl->contentWorldType())));
+
+    SUPPRESS_UNCOUNTED_ARG return JSValueMakeBoolean(context, impl->isUserGestureActive());
 }
 
 JSValueRef JSWebExtensionAPITestCPP::quotaBytes(JSContextRef context, JSObjectRef object, JSStringRef propertyName, JSValueRef* exception)

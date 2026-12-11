@@ -53,6 +53,9 @@
     // Returns if a user gesture is active.
     boolean isProcessingUserGesture();
 
+    // Whether the current code is running in the context of a user gesture.
+    readonly attribute boolean isUserGestureActive;
+
     // Logs a message during testing.
     [NeedsScriptContext] void log([ValuesAllowed] any message);
 
