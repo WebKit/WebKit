@@ -101,8 +101,10 @@ std::unique_ptr<ImageBufferSkiaAcceleratedBackend> ImageBufferSkiaAcceleratedBac
     if (backendSize.isEmpty())
         return nullptr;
 
-    // We always want to accelerate the canvas when Accelerated2DCanvas setting is true, even if skia CPU is enabled.
-    if (parameters.purpose != RenderingPurpose::Canvas && !ProcessCapabilities::canUseAcceleratedBuffers())
+    // We always want to accelerate the canvas when Accelerated2DCanvas setting is true, even if skia CPU is enabled,
+    // and the buffers drawn into it too.
+    bool isForCanvas = parameters.purpose == RenderingPurpose::Canvas || creationContext.isDrawnIntoCanvas;
+    if (!isForCanvas && !ProcessCapabilities::canUseAcceleratedBuffers())
         return nullptr;
 
 #if !PLATFORM(WIN)
@@ -118,9 +120,13 @@ std::unique_ptr<ImageBufferSkiaAcceleratedBackend> ImageBufferSkiaAcceleratedBac
     RELEASE_ASSERT(grContext);
 
     auto imageInfo = SkImageInfo::Make(backendSize.width(), backendSize.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, parameters.colorSpace.platformColorSpace());
-    auto msaaSampleCount = PlatformDisplay::sharedDisplay().msaaSampleCount();
+    // Only canvas, and the buffers drawn into a canvas (e.g. for canvas filters), use MSAA. Layer tiles are
+    // painted without it, so the other buffers, which hold the same kind of content (e.g. the source and
+    // result images of CSS filters), don't need it either. A multisampled surface takes sample count + 1
+    // times the memory of a regular one.
+    auto msaaSampleCount = isForCanvas ? PlatformDisplay::sharedDisplay().msaaSampleCount() : 0;
     uint32_t flags = 0;
-    if (parameters.purpose == RenderingPurpose::Canvas && msaaSampleCount && shouldEnableDynamicMSAA()) {
+    if (msaaSampleCount && shouldEnableDynamicMSAA()) {
         flags |= SkSurfaceProps::kDynamicMSAA_Flag;
         msaaSampleCount = 1;
     }
@@ -129,7 +135,9 @@ std::unique_ptr<ImageBufferSkiaAcceleratedBackend> ImageBufferSkiaAcceleratedBac
     if (!surface || !surface->getCanvas())
         return nullptr;
 
-    return create(parameters, creationContext, WTF::move(surface));
+    auto backend = create(parameters, creationContext, WTF::move(surface));
+    backend->m_usesMSAA = msaaSampleCount > 0;
+    return backend;
 }
 
 std::unique_ptr<ImageBufferSkiaAcceleratedBackend> ImageBufferSkiaAcceleratedBackend::create(const ImageBufferParameters& parameters, const ImageBufferCreationContext&, sk_sp<SkSurface>&& surface)
@@ -340,7 +348,7 @@ void ImageBufferSkiaAcceleratedBackend::switchToSpareSurfaceIfNeeded()
     // Copy what the spare surface missed. With MSAA, a snapshot only sees what was flushed.
     SkIRect rect = spare.dirtyRect;
     if (rect.intersect(m_surface->imageInfo().bounds())) {
-        if (PlatformDisplay::sharedDisplay().msaaSampleCount() > 0)
+        if (m_usesMSAA)
             grContext->flush(m_surface.get());
         SkPaint paint;
         paint.setBlendMode(SkBlendMode::kSrc);
@@ -371,15 +379,14 @@ RefPtr<NativeImage> ImageBufferSkiaAcceleratedBackend::createNativeImageReferenc
     replayCanvasRecordingContextIfNeeded();
 
     auto* grContext = this->grContext();
+    auto& display = PlatformDisplay::sharedDisplay();
+    ASSERT(!grContext || grContext == display.skiaGrContext());
 
-    // If we're using MSAA, we need to flush the surface before calling makeImageSnapshot(),
+    // If the surface uses MSAA, we need to flush it before calling makeImageSnapshot(),
     // because that call doesn't force the MSAA resolution, which can produce outdated results
     // in the resulting SkImage.
-    auto& display = PlatformDisplay::sharedDisplay();
-    if (grContext && display.msaaSampleCount() > 0 && display.skiaGLContext()->makeContextCurrent()) {
-        ASSERT(grContext == display.skiaGrContext());
+    if (grContext && m_usesMSAA && display.skiaGLContext()->makeContextCurrent())
         grContext->flush(m_surface.get());
-    }
 
     return NativeImage::create(m_surface->makeImageSnapshot(), grContext);
 }

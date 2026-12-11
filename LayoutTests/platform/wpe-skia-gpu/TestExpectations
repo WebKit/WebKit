@@ -190,7 +190,6 @@ webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/alignment-bas
 webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-alignment-baseline.html?class=alphabetic [ ImageOnlyFailure Pass ]
 webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-auto.html?class=horizontal-tb,expect-alphabetic [ ImageOnlyFailure Pass ]
 webkit.org/b/334447 fullscreen/fullscreen-env-initial.html [ ImageOnlyFailure Pass ]
-webkit.org/b/334447 svg/filters/feImage-element-primitive-subregion.svg [ ImageOnlyFailure Pass ]
 
 # Flaky text results.
 webkit.org/b/334447 imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-cues-sorted-before-dispatch.html [ Failure Pass ]

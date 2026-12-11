@@ -34,6 +34,7 @@
 #include "FontRenderOptions.h"
 #include "GLContext.h"
 #include "ImageBuffer.h"
+#include "ImageBufferSkiaAcceleratedBackend.h"
 #include "IntRect.h"
 #include "NativeImage.h"
 #include "NotImplemented.h"
@@ -1106,6 +1107,21 @@ void GraphicsContextSkia::fillRectWithRoundedHole(const FloatRect& outerRect, co
     m_canvas.drawDRRect(SkRRect::MakeRect(outerRect), innerRRect, paint);
 }
 
+RefPtr<ImageBuffer> GraphicsContextSkia::createImageBuffer(const FloatSize& size, float resolutionScale, const ColorSpace& colorSpace, std::optional<RenderingMode> renderingMode, std::optional<RenderingMethod> renderingMethod, ImageBufferFormat pixelFormat) const
+{
+    // A buffer drawn into an accelerated canvas (e.g. for a canvas filter or layer) is accelerated and uses
+    // MSAA like the canvas, so that its content is antialiased like the rest of the canvas. The buffers of a
+    // CPU canvas are created like other buffers, even when an accelerated one is requested.
+    if (m_renderingPurpose == RenderingPurpose::Canvas && m_renderingMode == RenderingMode::Accelerated && renderingMode.value_or(renderingModeForCompatibleBuffer()) == RenderingMode::Accelerated) {
+        ImageBufferCreationContext creationContext;
+        creationContext.isDrawnIntoCanvas = true;
+        if (auto imageBuffer = ImageBuffer::create<ImageBufferSkiaAcceleratedBackend>(size, resolutionScale, colorSpace, pixelFormat, RenderingPurpose::Unspecified, creationContext))
+            return imageBuffer;
+    }
+
+    return GraphicsContext::createImageBuffer(size, resolutionScale, colorSpace, renderingMode, renderingMethod, pixelFormat);
+}
+
 // FIXME: Make this a GraphicsContextSkia static function, and use it throughout WebCore.
 static sk_sp<SkSurface> createAcceleratedSurface(const IntSize& size)
 {
@@ -1118,7 +1134,8 @@ static sk_sp<SkSurface> createAcceleratedSurface(const IntSize& size)
 
     auto imageInfo = SkImageInfo::Make(size.width(), size.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
     SkSurfaceProps properties = FontRenderOptions::singleton().createSurfaceProps();
-    auto surface = SkSurfaces::RenderTarget(grContext, skgpu::Budgeted::kNo, imageInfo, PlatformDisplay::sharedDisplay().msaaSampleCount(), kTopLeft_GrSurfaceOrigin, &properties);
+    // No MSAA: the surface is only used to draw an image into a pattern tile.
+    auto surface = SkSurfaces::RenderTarget(grContext, skgpu::Budgeted::kNo, imageInfo, 0, kTopLeft_GrSurfaceOrigin, &properties);
     if (!surface || !surface->getCanvas())
         return nullptr;
 

@@ -86,6 +86,7 @@ private:
 
     bool m_hasActiveRecording : 1 { false };
     bool m_needsSurfaceSwitch : 1 { false };
+    bool m_usesMSAA : 1 { false };
 
     // While the compositor holds a frame, the next one goes to a spare surface instead of a copy-on-write of the whole surface.
     struct SpareSurface {

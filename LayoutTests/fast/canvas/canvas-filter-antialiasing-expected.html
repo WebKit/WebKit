@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>The edges of shapes drawn with a canvas filter that doesn't change black and white, or in a canvas layer, should be antialiased like the edges of shapes drawn directly.</p>
+<svg width="0" height="0" style="position: absolute"></svg>
+<canvas id="css-filter" width="200" height="200"></canvas>
+<canvas id="svg-filter" width="200" height="200"></canvas>
+<canvas id="layer" width="200" height="200"></canvas>
+<script>
+function draw(id)
+{
+    const context = document.getElementById(id).getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 200, 200);
+    context.fillStyle = "black";
+    context.beginPath();
+    context.moveTo(20, 20);
+    context.lineTo(180, 60);
+    context.lineTo(60, 180);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.arc(140, 140, 40, 0, 2 * Math.PI);
+    context.fill();
+}
+
+draw("css-filter");
+draw("svg-filter");
+draw("layer");
+</script>
+</body>
+</html>

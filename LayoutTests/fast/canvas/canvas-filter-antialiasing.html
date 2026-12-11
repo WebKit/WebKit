@@ -1,0 +1,46 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CanvasLayersEnabled=true ] -->
+<html>
+<head>
+<!-- Drawing the same path through another MSAA surface can still change a few edge pixels slightly. Without the same MSAA settings, edge pixels differ by 35 or more. -->
+<meta name="fuzzy" content="maxDifference=0-8; totalPixels=0-1000">
+</head>
+<body>
+<p>The edges of shapes drawn with a canvas filter that doesn't change black and white, or in a canvas layer, should be antialiased like the edges of shapes drawn directly.</p>
+<svg width="0" height="0" style="position: absolute">
+    <filter id="identity" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+    </filter>
+</svg>
+<canvas id="css-filter" width="200" height="200"></canvas>
+<canvas id="svg-filter" width="200" height="200"></canvas>
+<canvas id="layer" width="200" height="200"></canvas>
+<script>
+function draw(id, filter, useLayer)
+{
+    const context = document.getElementById(id).getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 200, 200);
+    if (filter)
+        context.filter = filter;
+    if (useLayer)
+        context.beginLayer();
+    context.fillStyle = "black";
+    context.beginPath();
+    context.moveTo(20, 20);
+    context.lineTo(180, 60);
+    context.lineTo(60, 180);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.arc(140, 140, 40, 0, 2 * Math.PI);
+    context.fill();
+    if (useLayer)
+        context.endLayer();
+}
+
+draw("css-filter", "grayscale(100%)");
+draw("svg-filter", "url(#identity)");
+draw("layer", null, true);
+</script>
+</body>
+</html>

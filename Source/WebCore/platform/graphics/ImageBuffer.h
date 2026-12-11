@@ -79,6 +79,10 @@ struct ImageBufferCreationContext {
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
     DynamicContentScalingResourceCache dynamicContentScalingResourceCache;
 #endif
+#if USE(SKIA)
+    // A buffer drawn into a canvas, e.g. for a canvas filter, is accelerated and uses MSAA like the canvas.
+    bool isDrawnIntoCanvas { false };
+#endif
     ProcessIdentity resourceOwner;
 
     ImageBufferCreationContext() = default;
