@@ -3734,21 +3734,25 @@ template <class TreeBuilder> typename TreeBuilder::ImportSpecifier Parser<LexerT
         break;
     }
 
-    case ImportSpecifierType::DefaultImport: {
+    case ImportSpecifierType::DefaultImport:
+    case ImportSpecifierType::SourceImport: {
         // ImportedDefaultBinding :
         // ImportedBinding
         ASSERT(matchSpecIdentifier());
         localNameToken = m_token;
         localName = m_token.m_data.ident;
-        importedName = Identifiers::defaultAtom().impl();
+        importedName = specifierType == ImportSpecifierType::SourceImport ? Identifiers::starSourcePrivateName().impl() : Identifiers::defaultAtom().impl();
         next();
         break;
     }
     }
 
+    // Namespace objects and module source objects are stored in a variable of the importing module.
+    auto importType = specifierType == ImportSpecifierType::NamespaceImport || specifierType == ImportSpecifierType::SourceImport ? DeclarationImportType::ImportedNamespace : DeclarationImportType::Imported;
+
     semanticFailIfTrue(isPossiblyEscapedAwait(localNameToken), "Cannot use 'await' as an imported binding name");
     semanticFailIfTrue(localNameToken.m_type & KeywordTokenFlag, "Cannot use keyword as imported binding name");
-    DeclarationResultMask declarationResult = declareVariable(localName, DeclarationType::ConstDeclaration, (specifierType == ImportSpecifierType::NamespaceImport) ? DeclarationImportType::ImportedNamespace : DeclarationImportType::Imported);
+    DeclarationResultMask declarationResult = declareVariable(localName, DeclarationType::ConstDeclaration, importType);
     if (declarationResult != DeclarationResult::Valid) {
         failIfTrueIfStrict(declarationResult & DeclarationResult::InvalidStrictMode, "Cannot declare an imported binding named ", localName, " in strict mode");
         semanticFailIfTrue(declarationResult & DeclarationResult::InvalidDuplicateDeclaration, "Cannot declare an imported binding name twice: '", localName, "'");
@@ -3791,7 +3795,7 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseImportDeclara
     next();
 
     auto specifierList = context.createImportSpecifierList();
-    auto type = ImportDeclarationNode::ImportType::Normal;
+    auto phase = ModulePhase::Evaluation;
 
     if (match(STRING)) {
         // import ModuleSpecifier ;
@@ -3807,24 +3811,45 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseImportDeclara
         }
 
         failIfFalse(autoSemiColon(), "Expected a ';' following a targeted import declaration");
-        return context.createImportDeclaration(importLocation, type, specifierList, moduleName, attributesList);
+        return context.createImportDeclaration(importLocation, phase, specifierList, moduleName, attributesList);
     }
 
     bool isFinishedParsingImport = false;
-    bool hasImportDefer = false;
     if (Options::useImportDefer() && matchContextualKeyword(Identifiers::deferAtom().impl())) [[unlikely]] {
         SavePoint deferSavePoint = createSavePoint(context);
         next();
         if (match(TIMES)) {
             // import defer NameSpaceImport FromClause ;
-            type = ImportDeclarationNode::ImportType::Deferred;
-            hasImportDefer = true;
+            phase = ModulePhase::Defer;
         } else
             // import defer FromClause ;
             restoreSavePoint(context, deferSavePoint);
+    } else if (Options::useSourcePhaseImports() && matchContextualKeyword(Identifiers::sourceAtom().impl())) [[unlikely]] {
+        SavePoint sourceSavePoint = createSavePoint(context);
+        next();
+        bool isSourcePhase = matchSpecIdentifier();
+        if (isSourcePhase && matchContextualKeyword(Identifiers::fromAtom().impl())) {
+            // "import source from" is ambiguous until we see the next token.
+            //     import source from "mod";      // Default import, named |source|.
+            //     import source from from "mod"; // Source phase import, named |from|.
+            SavePoint fromSavePoint = createSavePoint(context);
+            next();
+            isSourcePhase = matchContextualKeyword(Identifiers::fromAtom().impl());
+            restoreSavePoint(context, fromSavePoint);
+        }
+        if (isSourcePhase)
+            phase = ModulePhase::Source;
+        else
+            restoreSavePoint(context, sourceSavePoint);
     }
 
-    if (matchSpecIdentifier() && !hasImportDefer) {
+    if (phase == ModulePhase::Source) {
+        // import source ImportedBinding FromClause ;
+        auto specifier = parseImportClauseItem(context, ImportSpecifierType::SourceImport);
+        failIfFalse(specifier, "Cannot parse the source phase import");
+        context.appendImportSpecifier(specifierList, specifier);
+        isFinishedParsingImport = true;
+    } else if (matchSpecIdentifier() && phase != ModulePhase::Defer) {
         // ImportedDefaultBinding :
         // ImportedBinding
         auto specifier = parseImportClauseItem(context, ImportSpecifierType::DefaultImport);
@@ -3879,7 +3904,7 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseImportDeclara
 
     failIfFalse(autoSemiColon(), "Expected a ';' following a targeted import declaration");
 
-    return context.createImportDeclaration(importLocation, type, specifierList, moduleName, attributesList);
+    return context.createImportDeclaration(importLocation, phase, specifierList, moduleName, attributesList);
 }
 
 template <typename LexerType>
@@ -5655,7 +5680,7 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseMemberExpres
         next();
         JSTextPosition expressionEnd = lastTokenEndPosition();
         bool isImportMeta = false;
-        bool deferred = false;
+        auto phase = ModulePhase::Evaluation;
         if (consume(DOT)) {
             if (matchContextualKeyword(Identifiers::metaAtom().impl())) [[likely]] {
                 semanticFailIfFalse(m_scriptMode == JSParserScriptMode::Module, "import.meta is only valid inside modules");
@@ -5666,10 +5691,18 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseMemberExpres
             } else if (Options::useImportDefer() && matchContextualKeyword(Identifiers::deferAtom().impl())) {
                 // ImportCall : import . defer ImportCallArguments
                 // https://tc39.es/proposal-defer-import-eval/#sec-import-call-runtime-semantics-evaluation
-                deferred = true;
+                phase = ModulePhase::Defer;
+                next();
+                expressionEnd = lastTokenEndPosition();
+            } else if (Options::useSourcePhaseImports() && matchContextualKeyword(Identifiers::sourceAtom().impl())) {
+                // ImportCall : import . source ImportCallArguments
+                // https://tc39.es/proposal-source-phase-imports/#sec-import-call-runtime-semantics-evaluation
+                phase = ModulePhase::Source;
                 next();
                 expressionEnd = lastTokenEndPosition();
             } else {
+                if (Options::useSourcePhaseImports())
+                    failIfTrue(match(IDENT), Options::useImportDefer() ? "\"import.\" can only be followed with meta, defer or source" : "\"import.\" can only be followed with meta or source");
                 failIfTrue(match(IDENT), Options::useImportDefer() ? "\"import.\" can only be followed with meta or defer" : "\"import.\" can only be followed with meta");
                 failDueToUnexpectedToken();
             }
@@ -5689,7 +5722,7 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseMemberExpres
                 }
             }
             consumeOrFail(CLOSEPAREN, "import call expects one or two arguments");
-            base = context.createImportExpr(location, expr, optionExpression, deferred, expressionStart, expressionEnd, lastTokenEndPosition());
+            base = context.createImportExpr(location, expr, optionExpression, phase, expressionStart, expressionEnd, lastTokenEndPosition());
         }
     } else {
         const bool isAsync = matchContextualKeyword(Identifiers::asyncAtom().impl());

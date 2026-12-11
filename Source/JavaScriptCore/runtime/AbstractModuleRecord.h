@@ -29,8 +29,10 @@
 #include <JavaScriptCore/JSGenerator.h>
 #include <JavaScriptCore/JSInternalFieldObjectImpl.h>
 #include <JavaScriptCore/ModuleMap.h>
+#include <JavaScriptCore/ModulePhase.h>
 #include <JavaScriptCore/ScriptFetchParameters.h>
 #include <JavaScriptCore/ScriptFetcher.h>
+#include <ranges>
 #include <wtf/OrderedHashMap.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/RefPtr.h>
@@ -93,11 +95,13 @@ public:
             Local,
             Indirect,
             Namespace,
+            Source,
         };
 
         NODELETE static ExportEntry createLocal(const Identifier& exportName, const Identifier& localName);
         NODELETE static ExportEntry createIndirect(const Identifier& exportName, const Identifier& importName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
         NODELETE static ExportEntry createNamespace(const Identifier& exportName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
+        NODELETE static ExportEntry createSource(const Identifier& exportName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
 
         Type type;
         ScriptFetchParameters::Type moduleRequestType { ScriptFetchParameters::Type::JavaScript };
@@ -107,9 +111,7 @@ public:
         Identifier localName;
     };
 
-    enum class ModulePhase : uint8_t { Evaluation, Defer };
-
-    enum class ImportEntryType { Single, Namespace };
+    enum class ImportEntryType { Single, Namespace, Source };
     struct ImportEntry {
         ImportEntryType type;
         ModulePhase phase { ModulePhase::Evaluation };
@@ -190,6 +192,7 @@ public:
     const Identifier& moduleKey() const { return m_moduleKey; }
     ScriptFetchParameters::Type moduleType() const;
     const Vector<ModuleRequest>& requestedModules() const LIFETIME_BOUND { return m_requestedModules; }
+    auto requestedModulesToLink() const LIFETIME_BOUND { return m_requestedModules | std::views::filter([](const ModuleRequest& request) { return request.m_phase != ModulePhase::Source; }); }
     ModuleMap<LoadedModuleRequest>& loadedModules() LIFETIME_BOUND { return m_loadedModules; }
     const ModuleMap<LoadedModuleRequest>& loadedModules() const LIFETIME_BOUND { return m_loadedModules; }
     const ExportEntries& exportEntries() const LIFETIME_BOUND { return m_exportEntries; }
@@ -232,6 +235,16 @@ public:
     AbstractModuleRecord* hostResolveImportedModule(JSGlobalObject*, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
 
     JSModuleNamespaceObject* getModuleNamespace(JSGlobalObject*, ModulePhase = ModulePhase::Evaluation);
+
+    // Returns nullptr if the module does not have a source representation.
+    JSObject* moduleSource();
+
+    // A module that is imported only at the source phase is not linked, so it does not have a module environment.
+    // This creates the place where the binding "*source*" of a Resolution lives. It is called when a module that has
+    // a source phase import of this module is linked, which comes before any read of a re-export of that import.
+    void materializeSourceEnvironment(JSGlobalObject*);
+
+    JSModuleEnvironment* environmentForBinding(const Identifier& localName);
 
     void gatherAsynchronousTransitiveDependencies(OrderedHashSet<AbstractModuleRecord*>& result, HashSet<AbstractModuleRecord*>& seen);
     bool readyForSyncExecution();
@@ -306,6 +319,7 @@ private:
 
 protected:
     WriteBarrier<JSModuleEnvironment> m_moduleEnvironment;
+    WriteBarrier<JSModuleEnvironment> m_sourceEnvironment;
 
     ModuleMap<LoadedModuleRequest> m_loadedModules;
 
