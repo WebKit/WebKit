@@ -143,6 +143,10 @@
 
 namespace WebKit {
 
+#if ENABLE(VIRTUAL_AUDIO_DEVICES)
+class VirtualAudioDeviceDataReceiver;
+#endif
+
 struct PrivateClickMeasurementAndMetadata {
     WebCore::PrivateClickMeasurement pcm;
     String sourceDescription;
@@ -600,6 +604,12 @@ public:
 
     std::optional<WebCore::DevicePostureType> currentDevicePostureType;
     bool forceNeedsSecureInputReevaluation { false };
+
+#if ENABLE(VIRTUAL_AUDIO_DEVICES)
+    // Receivers of the audio rendered on the virtual audio devices, in any web process of the page.
+    // A receiver removes itself when its sender socket is closed.
+    Vector<Ref<VirtualAudioDeviceDataReceiver>> virtualAudioDeviceReceivers;
+#endif
 
     explicit Internals(WebPageProxy&, bool processInheritedFromOpener);
 
