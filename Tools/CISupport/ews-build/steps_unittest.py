@@ -11204,10 +11204,20 @@ TEST_F(SuiteFixture,
 '''
 
     def test_cpp_test_spans(self):
-        self.assertEqual(FindModifiedAPITests._test_spans_from_content(self.CPP), [('WTF_Vector', 'Basic', 3, 7), ('SuiteFixture', 'MultiLine', 8, 11)])
+        self.assertEqual(FindModifiedAPITests._test_spans_from_content(self.CPP), [('WTF_Vector', 'Basic', 3, 6), ('SuiteFixture', 'MultiLine', 8, 11)])
 
     def test_swift_test_spans_ignore_string_literals(self):
-        self.assertEqual(FindModifiedAPITests._test_spans_from_content(self.SWIFT, swift=True), [('ExampleTests', 'first', 2, 8), ('ExampleTests', 'second', 9, 11)])
+        self.assertEqual(FindModifiedAPITests._test_spans_from_content(self.SWIFT, swift=True), [('ExampleTests', 'first', 2, 7), ('ExampleTests', 'second', 9, 10)])
+
+    def test_a_helper_between_tests_touches_neither_test(self):
+        content = 'TEST(Suite, First)\n{\n}\n\nstatic void helper()\n{\n}\n\nTEST(Suite, Second)\n{\n}\n'
+        self.assertEqual(FindModifiedAPITests._test_spans_from_content(content), [('Suite', 'First', 1, 3), ('Suite', 'Second', 9, 11)])
+        tests = FindModifiedAPITests._tests_in_file('Tools/TestWebKitAPI/Tests/WebKit/Example.mm', content, '@@ -6 +6 @@\n')
+        self.assertEqual([test['touched'] for test in tests], [False, False])
+
+    def test_a_test_without_a_closing_brace_line_ends_before_the_next_test(self):
+        content = 'TEST(Suite, OneLine) { }\n\nTEST(Suite, Next)\n{\n}\n'
+        self.assertEqual(FindModifiedAPITests._test_spans_from_content(content), [('Suite', 'OneLine', 1, 2), ('Suite', 'Next', 3, 5)])
 
     def test_changed_line_ranges(self):
         self.assertEqual(FindModifiedAPITests._changed_line_ranges('@@ -3,0 +4,2 @@\n+a\n+b\n@@ -10 +12 @@\n-c\n+d\n@@ -5,2 +4,0 @@\n'), [(4, 5), (12, 12), (4, 4)])
