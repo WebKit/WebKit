@@ -1270,3 +1270,159 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Used as a fallback by the legacy prefixed EME implementation. Other browsers can
+# use public +[AVContentKeySession contentKeySessionWithKeySystem:storageDirectoryAtURL:]
+# and -processContentKeyRequestWithIdentifier:initializationData:options:.
+[[equivalent-api]]
+request = "rdar://194867273"
+selectors = [
+    { name = "initWithStorageDirectoryAtURL:", class = "?" },
+    { name = "processContentKeyRequestInitializationData:options:", class = "?" },
+]
+
+# AVFoundation, VideoToolbox and MediaToolbox SPI used by WebKit's media
+# implementation (media selection option IDs, MIME type checks, default video
+# color attributes, the legacy FairPlay key system and the visionOS video target).
+# Other browser engines can provide their own media implementation.
+[[not-web-essential]]
+request = "rdar://194138704"
+selectors = [
+    { name = "canParseExtendedMIMEType:", class = "?" },
+    { name = "optionID", class = "?" },
+]
+symbols = [
+    "FigVideoTargetCreateWithVideoReceiverEndpointID",
+    "VTGetDefaultColorAttributesWithHints",
+    "VTGetGVADecoderAvailability",
+]
+
+# WebKit methods added at runtime to a subclass of AVKit's __AVPlayerLayerView for
+# fullscreen and picture-in-picture video. Other browsers can use public
+# AVPictureInPictureController and their own fullscreen UI.
+[[equivalent-api]]
+request = "rdar://194867085"
+selectors = [
+    { name = "setVideoView:", class = "?" },
+    { name = "transferVideoViewTo:", class = "?" },
+    { name = "videoView", class = "?" },
+    { name = "webPlayerLayer", class = "?" },
+]
+
+# Used to allow camera capture while multitasking and to undo audio ducking during
+# capture. Other browsers can use public -[AVCaptureSession
+# setMultitaskingCameraAccessEnabled:] and the public voice processing ducking
+# configuration (kAUVoiceIOProperty_OtherAudioDuckingConfiguration).
+[[equivalent-api]]
+request = "rdar://194867090"
+symbols = [
+    "AudioDeviceDuck",
+    "AVCaptureSessionSetAuthorizedToUseCameraInMultipleForegroundAppLayout",
+]
+
+# Used for caption appearance and audio description preferences. Other browsers
+# can use public MediaAccessibility API.
+[[equivalent-api]]
+request = "rdar://194867046"
+symbols = [
+    "MAAudibleMediaPrefCopyPreferDescriptiveVideo",
+    "MACaptionAppearanceCopyFontDescriptorWithStrokeForStyle",
+]
+
+# Soft-linked on all platforms but only called on macOS and Mac Catalyst, to pass
+# audio component registrations to sandboxed processes.
+[[not-web-essential]]
+request = "rdar://194851858"
+symbols = [
+    "AudioComponentApplyServerRegistrations",
+    "AudioComponentFetchServerRegistrations",
+]
+
+# Used to convert video frames to the needed pixel format. Other browsers can use
+# public VTPixelTransferSession.
+[[equivalent-api]]
+request = "rdar://194867412"
+symbols = [
+    "VTPixelBufferConformerCopyConformedPixelBuffer",
+    "VTPixelBufferConformerCreateWithAttributes",
+    "VTPixelBufferConformerIsConformantPixelBuffer",
+]
+
+# Used for Media Capabilities queries for HEVC and AV1. Other browsers can use
+# public VTIsHardwareDecodeSupported and VTDecompressionSession.
+[[equivalent-api]]
+request = "rdar://194867184"
+symbols = [
+    "VTCopyAV1DecoderCapabilitiesDictionary",
+    "VTCopyHEVCDecoderCapabilitiesDictionary",
+    "VTSelectAndCreateVideoDecoderInstance",
+]
+
+# Used with the ImageIO hardening to restrict the VideoToolbox decoders available
+# to the WebContent process when it decodes HEIC and AVIF images. Third-party
+# engines decode images with their own decoders rather than ImageIO, so this
+# hardening doesn't apply to them.
+[[not-web-essential]]
+request = "rdar://194851759"
+symbols = ["VTRestrictVideoDecoders"]
+
+# Used to have media playback and capture inherit the presenting app's state,
+# show the capture status bar for the presenting app and attribute capture to the
+# website. Other browsers get the same through public BrowserEngineKit API
+# (BEMediaEnvironment).
+[[equivalent-api]]
+request = "rdar://194565370"
+classes = [
+    "AVSystemController",
+    "SBSStatusBarStyleOverridesAssertion",
+    "SBSStatusBarStyleOverridesCoordinator",
+    "STDynamicActivityAttributionPublisher",
+]
+selectors = [
+    { name = "acquireWithHandler:invalidationHandler:", class = "?" },
+    { name = "assertionWithStatusBarStyleOverrides:forPID:exclusive:showsWhenForeground:", class = "?" },
+    { name = "setAttribute:forKey:error:", class = "?" },
+    { name = "setRegisteredStyleOverrides:reply:", class = "?" },
+    { name = "sharedAVSystemController", class = "?" },
+]
+
+# Used to attribute the Now Playing session to the host app. Other browsers can
+# publish Now Playing information from their app with public MediaPlayer API
+# (MPNowPlayingInfoCenter, MPRemoteCommandCenter).
+[[equivalent-api]]
+request = "rdar://194553281"
+symbols = [
+    "MRMediaRemoteGetLocalOrigin",
+    "MRMediaRemoteSetParentApplication",
+]
+
+# Used for the AirPlay route picker and the name of the current route. Other
+# browsers can use public AVRoutePickerView and AVAudioSession.currentRoute.
+[[equivalent-api]]
+request = "rdar://194867115"
+symbols = ["MRMediaRemoteCopyPickableRoutes"]
+
+# Used to check whether HDR video can be played. Other browsers can use public
+# AVPlayer.eligibleForHDRPlayback and UIScreen.potentialEDRHeadroom.
+[[equivalent-api]]
+request = "rdar://194568073"
+symbols = ["MTShouldPlayHDRVideo"]
+
+# Used to only expose built-in speech synthesis voices to reduce fingerprinting
+# surface area. Other browsers can list voices with public
+# +[AVSpeechSynthesisVoice speechVoices] and filter them themselves (e.g. with
+# voiceTraits).
+[[equivalent-api]]
+request = "rdar://194867100"
+selectors = [
+    { name = "speechVoicesIncludingSuperCompact", class = "?" },
+    { name = "speechVoicesIncludingSuperCompactWithCompletionHandler:", class = "?" },
+]
+
+# Used with the voice list above to only expose built-in voices. This is SPI, but
+# it's marked as public on 26.x releases due to rdar://148943382.
+[[equivalent-api]]
+request = "rdar://194867100"
+selectors = [
+    { name = "isSystemVoice", class = "?" },
+]
+requires = ["!SDKDB_HAS_164901718"]
