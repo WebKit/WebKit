@@ -1,0 +1,39 @@
+
+
+
+
+
+
+
+
+
+
+FAIL Moving an input into a form associates it with the form assert_equals: expected Element node <form><input></form> but got null
+FAIL Moving an input out of a form disassociates it assert_equals: expected null but got Element node <form></form>
+FAIL Moving an input from one form to another associates it with the new form assert_equals: expected Element node <form><input></form> but got Element node <form></form>
+FAIL Moving an ancestor of an input into a form associates the input with the form assert_equals: expected Element node <form><div><input></div></form> but got null
+PASS Moving a table containing both a parser-associated input and its form keeps the association
+PASS Moving a table containing both a parser-associated input and its form into another form keeps the association
+PASS Moving a table containing both a parser-associated input and its form into a shadow root keeps the association
+FAIL Moving the cell containing a parser-associated input, but not its form, resets the form owner assert_equals: expected null but got Element node <form id="cell-moved-form"></form>
+FAIL Moving the cell containing a parser-associated input into another form associates the input with that form assert_equals: expected Element node <form><td id="cell-into-form-cell"><input id="cell-into-f... but got Element node <form id="cell-into-form-form"></form>
+FAIL Moving a parser-associated input without its form resets the form owner assert_equals: expected null but got Element node <form id="input-moved-form"></form>
+FAIL Moving a form away from an input it was associated with by the parser resets the input's form owner assert_equals: expected null but got Element node <form id="form-moved-form"></form>
+PASS Moving a form into a shadow root resets the form owner of an input it was associated with by the parser
+FAIL Moving an img into a form associates it with the form assert_equals: expected (object) Element node <img name="pic"></img> but got (undefined) undefined
+FAIL Moving an img out of a form disassociates it assert_equals: expected (undefined) undefined but got (object) Element node <img name="pic"></img>
+FAIL Moving an img from one form to another associates it with the new form assert_equals: expected (undefined) undefined but got (object) Element node <img name="pic"></img>
+FAIL Moving an ancestor of an img into a form associates the img with the form assert_equals: expected (object) Element node <img name="pic"></img> but got (undefined) undefined
+PASS Moving a table containing both a parser-associated img and its form keeps the association
+FAIL Moving the cell containing a parser-associated img into another form associates the img with that form assert_equals: expected (undefined) undefined but got (object) Element node <img id="img-cell-into-form-img" name="pic"></img>
+FAIL Moving a parser-associated img without its form resets the form owner assert_equals: expected (undefined) undefined but got (object) Element node <img id="img-moved-img" name="pic"></img>
+FAIL Moving a form away from an img it was associated with by the parser resets the img's form owner assert_equals: expected (undefined) undefined but got (object) Element node <img id="img-form-moved-img" name="pic"></img>
+PASS Moving a table containing both a parser-associated img and its form into another form keeps the association
+PASS Moving a table containing both a parser-associated img and its form into a shadow root keeps the association
+FAIL Moving the cell containing a parser-associated img, but not its form, resets the form owner assert_equals: expected (undefined) undefined but got (object) Element node <img id="img-cell-moved-img" name="pic"></img>
+FAIL Moving a form into a shadow root resets the form owner of an img it was associated with by the parser assert_equals: expected (undefined) undefined but got (object) Element node <img id="img-form-into-shadow-img" name="pic"></img>
+PASS Moving a table containing both a parser-associated input type=image and its form keeps the association
+FAIL Moving the cell containing a parser-associated input type=image into another form associates the input with that form assert_equals: expected Element node <form><td id="image-input-cell-into-form-cell"><input typ... but got Element node <form id="image-input-cell-into-form-form"></form>
+FAIL Moving a parser-associated input type=image without its form resets the form owner assert_equals: expected null but got Element node <form id="image-input-moved-form"></form>
+FAIL Moving a form away from an input type=image it was associated with by the parser resets the input's form owner assert_equals: expected null but got Element node <form id="image-input-form-moved-form"></form>
+

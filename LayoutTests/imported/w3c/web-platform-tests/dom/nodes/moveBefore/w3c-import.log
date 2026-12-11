@@ -14,6 +14,7 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/Node-moveBefore.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/active-style-update.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/child-style-preserve.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/chrome-338071841-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/chrome-433696404-crash.html
@@ -40,6 +41,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/focus-preserve.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/focus-within.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/form-associated-custom-element-reset.html
+/LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/form-owner-after-move.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/fullscreen-preserve.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/hover-style-update.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/moveBefore/iframe-document-preserve.window.js
