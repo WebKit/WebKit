@@ -632,7 +632,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
 // The max-content size (min-content size) of a grid container is the sum of
 // the grid container's track sizes (including gutters) in the appropriate axis,
 // when the grid is sized under a max-content constraint (min-content constraint).
-GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint)
+GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, IsSizingAsIfEmpty isSizingAsIfEmpty)
 {
     CheckedRef gridStyle = root().style();
     GridAutoFlowOptions autoFlowOptions {
@@ -657,7 +657,20 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto usedJustifyContent = contentAlignmentWithLogicalPosition(gridStyle->justifyContent().resolve(), writingMode());
     auto usedAlignContent = gridStyle->alignContent().resolve();
 
-    auto logicalGridItems = constructLogicalGridItems(root());
+    auto logicalGridItems = [&] -> LogicalGridItems {
+        switch (isSizingAsIfEmpty) {
+        case IsSizingAsIfEmpty::No:
+            return constructLogicalGridItems(root());
+        // https://drafts.csswg.org/css-contain-2/#sizing-as-if-empty
+        // "The used width and height of the containment box are determined as if performing a normal layout of the box,
+        // except that it is treated as having no content—not even through pseudo-elements such as ::before, ::after, or
+        // ::marker."
+        case IsSizingAsIfEmpty::Yes:
+            return { };
+        }
+        ASSERT_NOT_REACHED();
+        return { };
+    }();
     auto leadingImplicitTracks = computeLeadingImplicitTracks(logicalGridItems, gridDefinition.explicitGridTrackSizes);
 
     // https://drafts.csswg.org/css-grid-1/#layout-algorithm

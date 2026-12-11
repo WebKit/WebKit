@@ -107,6 +107,12 @@ enum class IntrinsicWidthSizingPath : uint8_t {
     NeedsFullSizing, // At least one item's inline contribution depends on the item's own block size.
 };
 
+// https://drafts.csswg.org/css-contain-2/#sizing-as-if-empty
+enum class IsSizingAsIfEmpty : bool {
+    No,
+    Yes
+};
+
 class GridFormattingContext {
     WTF_MAKE_TZONE_ALLOCATED(GridFormattingContext);
 public:
@@ -122,7 +128,7 @@ public:
         LayoutUnit maximum;
     };
 
-    IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
+    IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, IsSizingAsIfEmpty);
     IntrinsicWidthSizingPath intrinsicWidthSizingPath() const { return m_intrinsicWidthSizingPath; }
 
     PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
