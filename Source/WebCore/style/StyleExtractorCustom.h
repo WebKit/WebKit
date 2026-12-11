@@ -1392,17 +1392,14 @@ template<GridTrackSizingDirection direction> Ref<CSSValue> extractGridTemplateVa
     auto& tracks = state.style->gridTemplateList(direction);
     auto& trackSizes = tracks.sizes;
     auto& autoRepeatTrackSizes = tracks.autoRepeatSizes;
+    bool isSubgrid = tracks.subgrid;
 
     // Handle the 'none' case.
     bool trackListIsEmpty = trackSizes.isEmpty() && autoRepeatTrackSizes.isEmpty();
-    if (renderGrid && trackListIsEmpty) {
-        // For grids we should consider every listed track, whether implicitly or explicitly
-        // created. Empty grids have a sole grid line per axis.
-        auto& positions = renderGrid->positions(direction);
-        trackListIsEmpty = positions.size() == 1;
+    if (renderGrid && trackListIsEmpty && !isSubgrid) {
+        // For grids we should consider every listed track, whether implicitly or explicitly created.
+        trackListIsEmpty = renderGrid->trackSizesForComputedStyle(direction).isEmpty();
     }
-
-    bool isSubgrid = tracks.subgrid;
 
     if (trackListIsEmpty && !isSubgrid)
         return createCSSValue(state.pool, state.style, CSS::Keyword::None { });
