@@ -323,6 +323,9 @@ GetImplType<T> *GetImpl(const T *glObject)
 // WebGPU image level index.
 using LevelIndex = gl::LevelIndexWrapper<uint32_t>;
 
+// Captures the WebGPU errors of errorType between the construction and PopScope(). PopScope()
+// records a captured out-of-memory error as GL_OUT_OF_MEMORY, and other errors as
+// GL_INVALID_OPERATION.
 class ErrorScope : public angle::NonCopyable
 {
   public:

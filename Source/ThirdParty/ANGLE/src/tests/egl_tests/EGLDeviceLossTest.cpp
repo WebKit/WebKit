@@ -15,7 +15,9 @@
 #endif
 
 #include "test_utils/ANGLETest.h"
+#include "test_utils/gl_raii.h"
 
+#include <array>
 #include <sstream>
 #include <tuple>
 
@@ -248,6 +250,34 @@ TEST_P(EGLDeviceLossTest, LossIsSeenAtReadPixels)
     ASSERT_NO_FATAL_FAILURE(loseDevice());
     GLColor color;
     glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+    expectLost();
+}
+
+// A device that is lost before glBufferData() is seen by glBufferData(), or by glFinish() after
+// it. The backend cannot create the data store on the lost device.
+TEST_P(EGLDeviceLossTest, LossIsSeenAtBufferData)
+{
+    clearAndFinish();
+    GLuint buffer = 0;
+    glGenBuffers(1, &buffer);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    const std::array<GLfloat, 4> data = {1.0f, 2.0f, 3.0f, 4.0f};
+    glBufferData(GL_ARRAY_BUFFER, sizeof(data), data.data(), GL_STATIC_DRAW);
+    glFinish();
+    expectLost();
+}
+
+// A device that is lost before a draw of vertices in client memory is seen by the draw, or by
+// glFinish() after it. The backend cannot create the buffers that it streams the vertices and the
+// uniforms of the draw to on the lost device.
+TEST_P(EGLDeviceLossTest, LossIsSeenAtDrawOfClientVertices)
+{
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    clearAndFinish();
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    glFinish();
     expectLost();
 }
 

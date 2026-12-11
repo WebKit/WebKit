@@ -54,6 +54,17 @@ size_t GetSafeBufferMapSize(size_t offset, size_t size)
     return roundUpPow2(size + offsetChange, kBufferMapSizeAlignment);
 }
 
+// Records the failure to allocate a buffer, or to map one: GL_CONTEXT_LOST when the device is lost,
+// and GL_OUT_OF_MEMORY otherwise. The OpenGL ES 3.0 specification, section 2.10.2, generates
+// GL_OUT_OF_MEMORY when the GL is unable to create a data store, and section 2.5 when memory is
+// exhausted as a side effect of a command.
+angle::Result HandleBufferAllocationFailure(ContextWgpu *context, const char *message)
+{
+    ANGLE_TRY(context->checkDeviceLost());
+    context->handleError(GL_OUT_OF_MEMORY, message, __FILE__, ANGLE_FUNCTION, __LINE__);
+    return angle::Result::Stop;
+}
+
 uint8_t *AdjustMapPointerForOffset(uint8_t *mapPtr, size_t offset)
 {
     // Fix up a map pointer that has been adjusted for alignment
@@ -879,7 +890,7 @@ angle::Result ImageHelper::copyImageCpuReadback(const gl::Context *context,
                                                   &allocationSize));
 
     BufferHelper stagingBuffer;
-    ANGLE_TRY(stagingBuffer.initBuffer(mProcTable, contextWgpu->getDevice(), allocationSize,
+    ANGLE_TRY(stagingBuffer.initBuffer(contextWgpu, allocationSize,
                                        WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
                                        MapAtCreation::Yes));
 
@@ -982,7 +993,6 @@ angle::Result ImageHelper::readPixels(rx::ContextWgpu *contextWgpu,
         return angle::Result::Stop;
     }
 
-    DeviceHandle device = contextWgpu->getDisplay()->getDevice();
     webgpu::CommandEncoderHandle encoder;
     ANGLE_TRY(contextWgpu->getCurrentCommandEncoder(
         webgpu::RenderPassClosureReason::CopyBufferToTexture, &encoder));
@@ -997,7 +1007,7 @@ angle::Result ImageHelper::readPixels(rx::ContextWgpu *contextWgpu,
     size_t allocationSize = textureBytesPerRow * area.height;
 
     BufferHelper bufferHelper;
-    ANGLE_TRY(bufferHelper.initBuffer(mProcTable, device, allocationSize,
+    ANGLE_TRY(bufferHelper.initBuffer(contextWgpu, allocationSize,
                                       WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst,
                                       MapAtCreation::No));
     WGPUTexelCopyBufferInfo copyBuffer = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
@@ -1229,28 +1239,61 @@ void BufferHelper::reset()
     mUnsubmittedCommandsSerial = 0;
 }
 
-angle::Result BufferHelper::initBuffer(const DawnProcTable *wgpu,
-                                       webgpu::DeviceHandle device,
+angle::Result BufferHelper::initBuffer(ContextWgpu *context,
                                        size_t size,
                                        WGPUBufferUsage usage,
                                        MapAtCreation mappedAtCreation)
 {
-    mProcTable = wgpu;
+    const DawnProcTable *wgpu = context->getProcs();
 
     // The uniform buffers of WGSL have sizes that are multiples of 16 bytes, so a buffer of the
     // uniform usage has the bytes up to the next multiple of 16 for its bindings.
     size_t safeBufferSize = rx::roundUpPow2(size, (usage & WGPUBufferUsage_Uniform)
                                                       ? std::max<size_t>(kBufferSizeAlignment, 16)
                                                       : kBufferSizeAlignment);
+    // WebGPU fails the creation of a buffer larger than the maxBufferSize limit of the device.
+    if (safeBufferSize > context->getDisplay()->getLimitsWgpu().maxBufferSize)
+    {
+        return HandleBufferAllocationFailure(context,
+                                             "The buffer is larger than the maxBufferSize of the "
+                                             "WebGPU device.");
+    }
+
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
     descriptor.size             = safeBufferSize;
     descriptor.usage            = usage;
     descriptor.mappedAtCreation = mappedAtCreation == MapAtCreation::Yes;
 
-    GetPerfCounters().buffers++;
-    mBuffer = webgpu::BufferHandle::Acquire(
-        mProcTable, mProcTable->deviceCreateBuffer(device.get(), &descriptor));
+    // When WebGPU cannot allocate a buffer, or the device is lost, it makes an invalid buffer, or
+    // no buffer. An invalid buffer that is mapped at creation has no mapped range. One that is not
+    // is only told apart by the out-of-memory error, which an error scope captures. The buffers
+    // that are not mapped at creation are made less often than the ones that are, which are made
+    // for each draw that streams data, so only their creation waits for the error scope.
+    std::optional<ErrorScope> outOfMemoryScope;
+    if (mappedAtCreation == MapAtCreation::No && !context->getFeatures().avoidWaitAny.enabled)
+    {
+        outOfMemoryScope.emplace(wgpu, context->getInstance(), context->getDevice(),
+                                 WGPUErrorFilter_OutOfMemory);
+    }
 
+    GetPerfCounters().buffers++;
+    webgpu::BufferHandle buffer = webgpu::BufferHandle::Acquire(
+        wgpu, wgpu->deviceCreateBuffer(context->getDevice().get(), &descriptor));
+
+    if (outOfMemoryScope)
+    {
+        ANGLE_TRY(outOfMemoryScope->PopScope(context, __FILE__, ANGLE_FUNCTION, __LINE__));
+    }
+    // The mapped range of a buffer of zero bytes may be null.
+    if (!buffer || (mappedAtCreation == MapAtCreation::Yes && safeBufferSize > 0 &&
+                    !wgpu->bufferGetMappedRange(buffer.get(), 0, safeBufferSize)))
+    {
+        return HandleBufferAllocationFailure(context, "Failed to allocate a WebGPU buffer.");
+    }
+
+    // A buffer that fails to be created leaves the previous one in place.
+    mProcTable = wgpu;
+    mBuffer    = std::move(buffer);
     if (mappedAtCreation == MapAtCreation::Yes)
     {
         mMappedState = {WGPUMapMode_Read | WGPUMapMode_Write, 0, safeBufferSize};
@@ -1296,6 +1339,14 @@ angle::Result BufferHelper::mapImmediate(ContextWgpu *context,
     ANGLE_WGPU_TRY(context, mapResult);
 
     ASSERT(waitInfo.completed);
+
+    // The mapping of the buffer in the memory of the process may still fail.
+    if (safeBufferMapSize > 0 && !mProcTable->bufferGetConstMappedRange(
+                                     mBuffer.get(), safeBufferMapOffset, safeBufferMapSize))
+    {
+        mProcTable->bufferUnmap(mBuffer.get());
+        return HandleBufferAllocationFailure(context, "Failed to map a WebGPU buffer.");
+    }
 
     mMappedState = {mode, safeBufferMapOffset, safeBufferMapSize};
 
@@ -1428,9 +1479,9 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
         copySize,
         std::max(webgpu::kBufferCopyToBufferAlignment, webgpu::kBufferMapOffsetAlignment));
 
-    ANGLE_TRY(result->buffer.initBuffer(
-        mProcTable, context->getDisplay()->getDevice(), stagingBufferSize,
-        WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead, webgpu::MapAtCreation::No));
+    ANGLE_TRY(result->buffer.initBuffer(context, stagingBufferSize,
+                                        WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead,
+                                        webgpu::MapAtCreation::No));
 
     // Copy the source buffer to staging and flush the commands
     webgpu::CommandEncoderHandle commandEncoder;
@@ -1468,9 +1519,8 @@ angle::Result BufferHelper::recordWriteData(ContextWgpu *context,
     ASSERT(size > 0);
 
     BufferHelper stagingBuffer;
-    ANGLE_TRY(stagingBuffer.initBuffer(mProcTable, context->getDevice(), size,
-                                       WGPUBufferUsage_CopySrc | WGPUBufferUsage_MapWrite,
-                                       MapAtCreation::Yes));
+    ANGLE_TRY(stagingBuffer.initBuffer(
+        context, size, WGPUBufferUsage_CopySrc | WGPUBufferUsage_MapWrite, MapAtCreation::Yes));
     stagingBuffer.getMapWritePointer(0, size).copy_from(data);
     ANGLE_TRY(stagingBuffer.unmap());
 

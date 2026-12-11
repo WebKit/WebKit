@@ -837,8 +837,9 @@ angle::Result ErrorScope::PopScope(ContextWgpu *context,
             ASSERT(ctx->file);
             ASSERT(ctx->function);
             std::string msgStr(message.data, message.length);
-            ctx->context->handleError(GL_INVALID_OPERATION, msgStr.c_str(), ctx->file,
-                                      ctx->function, ctx->line);
+            ctx->context->handleError(
+                type == WGPUErrorType_OutOfMemory ? GL_OUT_OF_MEMORY : GL_INVALID_OPERATION,
+                msgStr.c_str(), ctx->file, ctx->function, ctx->line);
             ctx->hadError = true;
         }
         else

@@ -81,9 +81,7 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
                                   BufferFeedback *feedback,
                                   gl::ZeroFillRequired zeroFillRequired)
 {
-    ContextWgpu *contextWgpu    = webgpu::GetImpl(context);
-    const DawnProcTable *wgpu   = webgpu::GetProcs(contextWgpu);
-    webgpu::DeviceHandle device = webgpu::GetDevice(context);
+    ContextWgpu *contextWgpu = webgpu::GetImpl(context);
 
     const bool zeroFill = zeroFillRequired == gl::ZeroFillRequired::Yes;
     const bool hasData  = data || zeroFill;
@@ -96,19 +94,12 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
         (hasData && !mBuffer.canMapForWrite()))
     {
-        // WebGPU fails the creation of a buffer larger than the maxBufferSize limit of the device,
-        // so the GL can't create a data store of that size.
-        ANGLE_CHECK(contextWgpu,
-                    rx::roundUpPow2(size, webgpu::kBufferSizeAlignment) <=
-                        contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize,
-                    "The buffer is larger than the maxBufferSize of the WebGPU device.",
-                    GL_OUT_OF_MEMORY);
-
+        // initBuffer() keeps the current data store when it can't create the new one, as for a
+        // buffer larger than the maxBufferSize limit of the device.
         newBuffer           = true;
         bool replacesBuffer = mBuffer.valid();
 
-        ANGLE_TRY(mBuffer.initBuffer(wgpu, device, size,
-                                     GetDefaultWGPUBufferUsageForBinding(target),
+        ANGLE_TRY(mBuffer.initBuffer(contextWgpu, size, GetDefaultWGPUBufferUsageForBinding(target),
                                      webgpu::MapAtCreation::Yes));
 
         if (replacesBuffer)
@@ -268,8 +259,7 @@ angle::Result BufferWgpu::replaceWithShadowData(ContextWgpu *contextWgpu, Buffer
 {
     const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
     WGPUBufferUsage usage     = wgpu->bufferGetUsage(mBuffer.getBuffer().get());
-    ANGLE_TRY(mBuffer.initBuffer(wgpu, contextWgpu->getDevice(),
-                                 static_cast<size_t>(mBuffer.requestedSize()), usage,
+    ANGLE_TRY(mBuffer.initBuffer(contextWgpu, static_cast<size_t>(mBuffer.requestedSize()), usage,
                                  webgpu::MapAtCreation::Yes));
     mBuffer.getMapWritePointer(0, mShadowData.size()).copy_from(mShadowData.span());
 
