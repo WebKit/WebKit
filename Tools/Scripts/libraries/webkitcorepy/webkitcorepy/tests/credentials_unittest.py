@@ -20,6 +20,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import base64
 import importlib
 import sys
 import unittest
@@ -28,6 +29,7 @@ from unittest.mock import patch
 from webkitcorepy import OutputCapture, Terminal, credentials, credential_username, mocks
 from webkitcorepy.credential_stores import KeyringStore, ProtectedKeychainStore, Store
 from webkitcorepy.macos_keychain import KeychainError, USER_CANCELED
+from webkitcorepy.security_key import SecurityKeyError
 from webkitcorepy.tests.macos_keychain_unittest import FakeKeychain
 
 URL = 'https://example.com'
@@ -74,6 +76,36 @@ class FakeCredentialCache(object):
     @classmethod
     def erase(cls, url):
         cls.entries.pop(url, None)
+
+
+class FakeSecurityKey(object):
+    """Stands in for SecurityKey. `present` says whether the enrolled security key is connected."""
+
+    present = True
+    touched = True
+    unlocks = 0
+
+    @classmethod
+    def devices(cls):
+        return ['security key'] if cls.present else []
+
+    @classmethod
+    def enroll(cls, device, data_key, prompt, received):
+        for _ in range(2):
+            prompt()
+            received()
+        return dict(version=1, credential='Y3JlZGVudGlhbA==', wrapped=base64.b64encode(data_key[::-1]).decode())
+
+    @classmethod
+    def unlock(cls, records, prompt, received):
+        cls.unlocks += 1
+        if not cls.present:
+            return None
+        prompt()
+        if not cls.touched:
+            return None  # As when the request times out.
+        received()
+        return base64.b64decode(records[0]['wrapped'])[::-1]
 
 
 class CredentialsTest(unittest.TestCase):
@@ -197,6 +229,10 @@ class ProtectedKeychainStoreTest(unittest.TestCase):
 
     def setUp(self):
         FakeCredentialCache.entries = {}
+        FakeSecurityKey.present = True
+        FakeSecurityKey.touched = True
+        FakeSecurityKey.unlocks = 0
+        self.biometry = False  # As in clamshell mode, so that enrolled security keys get used.
         self.helper = FakeKeychain()
         self.legacy = FakeKeyring()
 
@@ -205,7 +241,10 @@ class ProtectedKeychainStoreTest(unittest.TestCase):
         self.assertEqual([], self.helper.unexpected_prompts)
 
     def store(self):
-        return ProtectedKeychainStore(helper=self.helper, legacy=lambda: KeyringStore(self.legacy), cache=FakeCredentialCache)
+        return ProtectedKeychainStore(
+            helper=self.helper, legacy=lambda: KeyringStore(self.legacy), cache=FakeCredentialCache, security_key=FakeSecurityKey,
+            biometry_available=lambda: self.biometry,
+        )
 
     def data_key(self):
         return self.helper.entries[(ProtectedKeychainStore.DATA_KEY_SERVICE, ProtectedKeychainStore.DATA_KEY_ACCOUNT)]
@@ -223,7 +262,7 @@ class ProtectedKeychainStoreTest(unittest.TestCase):
         store = self.store()
         self.assertEqual('user', store.username(URL, authenticate=False))
         self.assertEqual('k\xebey', store.get(URL, 'user'))
-        self.assertEqual([ProtectedKeychainStore.UNLOCK_PROMPT] * 2, [p for p in self.helper.prompts if p])
+        self.assertEqual([ProtectedKeychainStore.UNLOCK_PROMPT], self.helper.prompts)
 
     def test_data_key_kept(self):
         self.store().set(URL, 'user', 'key')
@@ -337,3 +376,108 @@ class ProtectedKeychainStoreTest(unittest.TestCase):
         with self.assertRaises(KeychainError):
             store.delete(URL)
         self.assertEqual({}, FakeCredentialCache.entries)
+
+    def unlock_prompts(self):
+        return [prompt for prompt in self.helper.prompts if prompt == ProtectedKeychainStore.UNLOCK_PROMPT]
+
+    def test_security_key(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture() as captured:
+            self.store().add_security_key()
+        self.assertEqual(
+            'Touch your security key (1 of 2) to let it unlock the credentials used by WebKit tools \u2714\n'
+            'Touch your security key (2 of 2) to let it unlock the credentials used by WebKit tools \u2714\n',
+            captured.stderr.getvalue(),
+        )
+        records = self.store().security_keys()
+        self.assertEqual(1, len(records))
+        self.assertEqual(ProtectedKeychainStore.SECURITY_KEY_LABEL, self.helper.entries[(ProtectedKeychainStore.SECURITY_KEY_SERVICE, records[0]['credential'])][2])
+
+        self.helper.prompts = []
+        with OutputCapture() as captured:
+            self.assertEqual('key', self.store().get(URL, 'user'))
+        self.assertEqual([], self.unlock_prompts(), 'A connected security key replaces Touch ID')
+        self.assertEqual(
+            'Touch your security key to unlock the credentials used by WebKit tools \u2714\n',
+            captured.stderr.getvalue(),
+        )
+
+    def test_security_key_disconnected(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture():
+            self.store().add_security_key()
+        FakeSecurityKey.present = False
+
+        self.helper.prompts = []
+        self.assertEqual('key', self.store().get(URL, 'user'))
+        self.assertEqual([ProtectedKeychainStore.UNLOCK_PROMPT], self.unlock_prompts())
+
+    def test_no_security_keys(self):
+        self.store().set(URL, 'user', 'key')
+        self.assertEqual('key', self.store().get(URL, 'user'))
+        self.assertEqual(0, FakeSecurityKey.unlocks)
+
+    def test_add_security_key_disconnected(self):
+        FakeSecurityKey.present = False
+        with self.assertRaises(SecurityKeyError):
+            self.store().add_security_key()
+
+    def test_add_security_key_first(self):
+        # Enrolling before saving any credentials creates the data key, without a prompt.
+        with OutputCapture():
+            self.store().add_security_key()
+        self.assertEqual([], self.unlock_prompts())
+        self.store().set(URL, 'user', 'key')
+        self.assertEqual([], self.unlock_prompts())
+        self.assertEqual('key', self.store().get(URL, 'user'))
+
+    def test_new_data_key_drops_security_keys(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture():
+            self.store().add_security_key()
+        del self.helper.entries[(ProtectedKeychainStore.DATA_KEY_SERVICE, ProtectedKeychainStore.DATA_KEY_ACCOUNT)]
+        FakeSecurityKey.present = False
+
+        self.store().set(URL, 'user', 'new key')
+        self.assertEqual([], self.store().security_keys())
+
+    def test_remove_security_keys(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture():
+            self.store().add_security_key()
+        self.store().remove_security_keys()
+        self.assertEqual([], self.store().security_keys())
+
+    def test_touch_id_preferred(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture():
+            self.store().add_security_key()
+        self.biometry = True
+
+        self.helper.prompts = []
+        with OutputCapture() as captured:
+            self.assertEqual('key', self.store().get(URL, 'user'))
+        self.assertEqual([ProtectedKeychainStore.UNLOCK_PROMPT], self.unlock_prompts())
+        self.assertEqual(0, FakeSecurityKey.unlocks, 'A connected security key waits while Touch ID is usable')
+        self.assertNotIn('Touch your security key', captured.stderr.getvalue())
+
+    def test_biometry_only_checked_with_security_keys(self):
+        def biometry():
+            raise AssertionError('Checked Touch ID without any enrolled security key')
+
+        self.store().set(URL, 'user', 'key')
+        store = self.store()
+        store.biometry_available = biometry
+        self.assertEqual('key', store.get(URL, 'user'))
+
+    def test_security_key_not_touched(self):
+        self.store().set(URL, 'user', 'key')
+        with OutputCapture():
+            self.store().add_security_key()
+        FakeSecurityKey.touched = False
+
+        self.helper.prompts = []
+        with OutputCapture() as captured:
+            self.assertEqual('key', self.store().get(URL, 'user'))
+        self.assertEqual('Touch your security key to unlock the credentials used by WebKit tools \u2718\n', captured.stderr.getvalue())
+        self.assertEqual([ProtectedKeychainStore.UNLOCK_PROMPT], self.unlock_prompts(), 'Falls back to Touch ID')

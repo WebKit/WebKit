@@ -28,7 +28,7 @@ from unittest.mock import patch
 
 from webkitcorepy import mocks
 from webkitcorepy.macos_keychain import (
-    DUPLICATE_ITEM, HelperKeychain, KeychainError, MISSING_ENTITLEMENT, USER_CANCELED, main,
+    DUPLICATE_ITEM, HelperKeychain, KeychainError, MISSING_ENTITLEMENT, USER_CANCELED, biometry_available, main,
 )
 
 
@@ -64,8 +64,10 @@ class FakeKeychain(object):
 
     def get(self, service, account, prompt=None):
         self._check()
-        self.prompts.append(prompt)
         entry = self.entries.get((service, account))
+        if entry and entry[1]:
+            # Like the real keychain, only an existing protected item shows a dialog.
+            self.prompts.append(prompt)
         return entry[0] if entry else None
 
     def set(self, service, account, data, protected=False, label=None, replace=True):
@@ -199,3 +201,12 @@ class HelperKeychainTest(unittest.TestCase):
         with mocks.Subprocess(self.route(dict(status=-25291), op='probe')):  # errSecNotAvailable
             with self.assertRaises(KeychainError):
                 HelperKeychain(python=self.PYTHON).available()
+
+
+class BiometryTest(unittest.TestCase):
+    def test_assumes_available_on_failure(self):
+        import sys
+
+        # Like a Mac without PyObjC.
+        with patch.dict(sys.modules, {'LocalAuthentication': None}):
+            self.assertTrue(biometry_available())

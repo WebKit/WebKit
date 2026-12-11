@@ -22,8 +22,9 @@
 
 """Generic-password items in the macOS keychain, through the Security framework.
 
-This module only imports the standard library, so that it can also run as a script under an
-interpreter other than the one running WebKit tooling. See HelperKeychain for why that matters.
+This module only imports the standard library (apart from biometry_available(), which the helper never calls), so
+that it can also run as a script under an interpreter other than the one running WebKit tooling. See HelperKeychain
+for why that matters.
 """
 
 from __future__ import annotations
@@ -52,6 +53,26 @@ _OR = 1 << 14
 USER_PRESENCE = _BIOMETRY_ANY | _COMPANION | _DEVICE_PASSCODE | _OR
 
 _UTF8 = 0x08000100  # kCFStringEncodingUTF8
+
+
+def biometry_available() -> bool:
+    """Whether Touch ID can authenticate the user right now. Never prompts.
+
+    False on Macs without a sensor, and on laptops in clamshell mode without a Touch ID keyboard. Uses PyObjC,
+    which internal builds of macOS include. Without it, or if LocalAuthentication can't answer, assumes Touch ID
+    is available, since its dialog falls back to the password.
+    """
+    try:
+        import LocalAuthentication
+        import objc
+
+        with objc.autorelease_pool():
+            available, _ = LocalAuthentication.LAContext.alloc().init().canEvaluatePolicy_error_(
+                LocalAuthentication.LAPolicyDeviceOwnerAuthenticationWithBiometrics, None,
+            )
+            return bool(available)
+    except Exception:
+        return True
 
 
 class KeychainError(Exception):

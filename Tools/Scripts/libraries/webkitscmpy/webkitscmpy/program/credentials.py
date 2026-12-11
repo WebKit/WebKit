@@ -24,7 +24,9 @@ import os
 import sys
 
 from .command import Command
+import webkitcorepy
 from webkitcorepy import arguments
+from webkitcorepy.macos_keychain import KeychainError
 from webkitscmpy import local
 
 
@@ -39,9 +41,30 @@ class Credentials(Command):
             help="The git credential helper action. Only 'get' does anything: setup saves credentials, "
                  "and erasing them wouldn't help, since the keychain would return the same ones",
         )
+        parser.add_argument(
+            '--add-security-key', dest='add_security_key', action='store_true', default=False,
+            help='Let the connected FIDO2 security key, such as a YubiKey, unlock your credentials instead of Touch ID (macOS)',
+        )
+        parser.add_argument(
+            '--remove-security-keys', dest='remove_security_keys', action='store_true', default=False,
+            help='Stop letting security keys unlock your credentials (macOS)',
+        )
 
     @classmethod
     def main(cls, args, repository, **kwargs):
+        if getattr(args, 'add_security_key', False) or getattr(args, 'remove_security_keys', False):
+            try:
+                if args.remove_security_keys:
+                    webkitcorepy.remove_security_keys()
+                    print('Security keys can no longer unlock your credentials')
+                if args.add_security_key:
+                    webkitcorepy.add_security_key()
+                    print('Your security key can now unlock your credentials')
+            except (webkitcorepy.SecurityKeyError, KeychainError, OSError) as error:
+                sys.stderr.write('{}\n'.format(error))
+                return 1
+            return 0
+
         if (getattr(args, 'action', None) or 'get') != 'get':
             return 0
 

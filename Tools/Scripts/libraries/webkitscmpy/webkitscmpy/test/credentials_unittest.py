@@ -23,7 +23,7 @@
 import os
 from unittest.mock import patch
 
-from webkitcorepy import OutputCapture, testing
+from webkitcorepy import OutputCapture, SecurityKeyError, testing
 from webkitscmpy import program, mocks
 
 
@@ -53,3 +53,20 @@ class TestCredentials(testing.PathTestCase):
 
             credentials.assert_not_called()
             self.assertEqual(captured.stdout.getvalue(), '')
+
+    def test_add_security_key(self):
+        with OutputCapture() as captured, patch('webkitcorepy.add_security_key') as add:
+            self.assertEqual(0, program.main(args=('credentials', '--add-security-key'), path=self.path))
+        add.assert_called_once_with()
+        self.assertEqual(captured.stdout.getvalue(), 'Your security key can now unlock your credentials\n')
+
+    def test_add_security_key_failed(self):
+        with OutputCapture() as captured, patch('webkitcorepy.add_security_key', side_effect=SecurityKeyError('No security key is connected')):
+            self.assertEqual(1, program.main(args=('credentials', '--add-security-key'), path=self.path))
+        self.assertEqual(captured.stderr.getvalue(), 'No security key is connected\n')
+
+    def test_remove_security_keys(self):
+        with OutputCapture() as captured, patch('webkitcorepy.remove_security_keys') as remove:
+            self.assertEqual(0, program.main(args=('credentials', '--remove-security-keys'), path=self.path))
+        remove.assert_called_once_with()
+        self.assertEqual(captured.stdout.getvalue(), 'Security keys can no longer unlock your credentials\n')

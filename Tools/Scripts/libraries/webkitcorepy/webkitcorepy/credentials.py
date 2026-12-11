@@ -31,6 +31,7 @@ from webkitcorepy import Environment, Terminal, string_utils
 from webkitcorepy.credential_cache import GitCredentialCache
 from webkitcorepy.credential_stores import KeyringStore, ProtectedKeychainStore, Store
 from webkitcorepy.macos_keychain import HelperKeychain, KeychainError
+from webkitcorepy.security_key import SecurityKeyError
 
 log = logging.getLogger(__name__)
 
@@ -273,3 +274,19 @@ def delete_credentials(url: str, name: str | None = None) -> None:
         store.delete(url)
     except (RuntimeError, AttributeError):  # keyring has no usable backend.
         pass
+
+
+def _protected_store() -> ProtectedKeychainStore:
+    store = _store()
+    if not isinstance(store, ProtectedKeychainStore):
+        raise SecurityKeyError("Security keys need the macOS data-protection keychain, which isn't available")
+    return store
+
+
+def add_security_key() -> None:
+    """Let the connected FIDO2 security key, such as a YubiKey, unlock credentials instead of Touch ID."""
+    _protected_store().add_security_key()
+
+
+def remove_security_keys() -> None:
+    _protected_store().remove_security_keys()

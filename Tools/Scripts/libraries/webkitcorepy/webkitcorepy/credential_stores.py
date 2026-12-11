@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -31,8 +32,10 @@ from subprocess import CalledProcessError
 from typing import Any, Callable, TypeVar
 
 from webkitcorepy.credential_cache import GitCredentialCache
-from webkitcorepy.macos_keychain import DUPLICATE_ITEM, HelperKeychain, KeychainError
+from webkitcorepy.macos_keychain import DUPLICATE_ITEM, HelperKeychain, KeychainError, biometry_available
 from webkitcorepy.output_capture import OutputCapture
+from webkitcorepy.security_key import SecurityKey, SecurityKeyError
+from webkitcorepy.terminal import Terminal
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +104,32 @@ class KeyringStore(Store):
                 self.keyring.delete_password(url, account)
 
 
+class _TouchIndicator(object):
+    """A spinner while a security key waits for each touch, which turns into a check once it has it."""
+
+    def __init__(self, message: Callable[[int], str]) -> None:
+        self.message = message
+        self.touches = 0
+        self.spinner: Terminal.Spinner | None = None
+
+    def prompt(self) -> None:
+        self.finish()
+        self.touches += 1
+        self.spinner = Terminal.Spinner(self.message(self.touches))
+        self.spinner.start()
+
+    def received(self) -> None:
+        if self.spinner:
+            self.spinner.stop(succeeded=True)
+            self.spinner = None
+
+    def finish(self) -> None:
+        """Mark a touch that never came, as when the request times out, with a cross."""
+        if self.spinner:
+            self.spinner.stop(succeeded=False)
+            self.spinner = None
+
+
 class ProtectedKeychainStore(Store):
     """The data-protection keychain, where reading credentials needs Touch ID, an Apple Watch or the login password.
 
@@ -111,7 +140,11 @@ class ProtectedKeychainStore(Store):
     move here when they're first read.
 
     Even attribute-only queries prompt when they match the data key's item, so every query except the one that
-    unlocks it is narrowed by service or by LABEL.
+    unlocks it is narrowed by service or by label.
+
+    Security keys, such as YubiKeys, can also unlock the data key: each enrolled one stores the data key wrapped
+    with its hmac-secret (see SecurityKey). Touch ID comes first, but when it can't be used, as in clamshell mode
+    or on a Mac without a sensor, unlocking asks for a touch of a connected security key instead.
     """
 
     description = 'the keychain, protected by Touch ID'
@@ -120,18 +153,23 @@ class ProtectedKeychainStore(Store):
     DATA_KEY_SERVICE = 'org.webkit.webkitcorepy.data-key'
     DATA_KEY_ACCOUNT = 'user-presence'
     LABEL = 'org.webkit.webkitcorepy credential'
+    SECURITY_KEY_SERVICE = 'org.webkit.webkitcorepy.security-key'
+    SECURITY_KEY_LABEL = 'org.webkit.webkitcorepy security key'
     UNLOCK_PROMPT = 'unlock the credentials used by WebKit tools'
     VERSION = b'\x01'
     NONCE_SIZE = 12
 
     def __init__(
         self, helper: HelperKeychain | None = None, legacy: Callable[[], KeyringStore | None] = KeyringStore.create,
-        cache: type[GitCredentialCache] = GitCredentialCache,
+        cache: type[GitCredentialCache] = GitCredentialCache, security_key: type[SecurityKey] = SecurityKey,
+        biometry_available: Callable[[], bool] = biometry_available,
     ) -> None:
         self.helper = helper or HelperKeychain()
         self._create_legacy = legacy
         self._legacy: list[KeyringStore | None] = []
         self.credential_cache = cache
+        self.security_key = security_key
+        self.biometry_available = biometry_available
         self._data_key: bytes | None = None
 
     @property
@@ -190,7 +228,50 @@ class ProtectedKeychainStore(Store):
     def uncache(self, url: str) -> None:
         self.credential_cache.erase(url)
 
+    def security_keys(self) -> list[dict[str, Any]]:
+        """Records of enrolled security keys. Reading them never prompts."""
+        records = []
+        for _, _, data in self.helper.items(self.SECURITY_KEY_LABEL):
+            try:
+                records.append(json.loads(data.decode('utf-8')))
+            except ValueError:
+                continue
+        return records
+
+    def add_security_key(self) -> None:
+        """Enroll the connected security key. Needs the data key unlocked, then two touches of the security key."""
+        devices = self.security_key.devices()
+        if not devices:
+            raise SecurityKeyError('No security key is connected')
+        data_key = self._unlock() or self._create_data_key()
+        indicator = _TouchIndicator(
+            lambda touch: 'Touch your security key ({} of 2) to let it unlock the credentials used by WebKit tools'.format(touch),
+        )
+        try:
+            record = self.security_key.enroll(devices[0], data_key, prompt=indicator.prompt, received=indicator.received)
+        except SecurityKeyError:
+            raise
+        except Exception as error:  # fido2's errors, including timeouts.
+            raise SecurityKeyError('Failed to enroll the security key: {}'.format(error))
+        finally:
+            indicator.finish()
+        self.helper.set(
+            self.SECURITY_KEY_SERVICE, record['credential'], json.dumps(record).encode('utf-8'), label=self.SECURITY_KEY_LABEL,
+        )
+
+    def remove_security_keys(self) -> None:
+        self.helper.delete(self.SECURITY_KEY_SERVICE)
+
     def _unlock(self) -> bytes | None:
+        if self._data_key is None:
+            records = self.security_keys()
+            # Prefer Touch ID, whose dialog also falls back to an Apple Watch or the password.
+            if records and not self.biometry_available():
+                indicator = _TouchIndicator(lambda touch: 'Touch your security key to {}'.format(self.UNLOCK_PROMPT))
+                try:
+                    self._data_key = self.security_key.unlock(records, prompt=indicator.prompt, received=indicator.received)
+                finally:
+                    indicator.finish()
         if self._data_key is None:
             self._data_key = self.helper.get(self.DATA_KEY_SERVICE, self.DATA_KEY_ACCOUNT, prompt=self.UNLOCK_PROMPT)
         return self._data_key
@@ -209,6 +290,8 @@ class ProtectedKeychainStore(Store):
             if not existing:
                 raise
             return existing
+        # Security keys enrolled before wrap a data key that's gone.
+        self.remove_security_keys()
         self._data_key = data_key
         return data_key
 
