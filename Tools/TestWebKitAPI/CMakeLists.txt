@@ -313,6 +313,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/FontShadowTests.cpp
         Tests/WebCore/GeolocationPositionData.cpp
         Tests/WebCore/GradientColorStopsTests.cpp
+        Tests/WebCore/GradientTests.cpp
         Tests/WebCore/GridPosition.cpp
         Tests/WebCore/H264UtilitiesTests.cpp
         Tests/WebCore/HEVCUtilitiesTests.cpp
