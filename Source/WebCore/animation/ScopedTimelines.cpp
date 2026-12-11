@@ -164,6 +164,20 @@ RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Re
     // timelines match globally, we must use global tree order..
     ASSERT(!timelineScopeElement);
     auto sortedTimelines = ancestorTimelines;
+
+    // A timeline scoped to an element establishing a `*-scope` but within
+    // which the target is not contain isn't visible to that target.
+    sortedTimelines.removeAllMatching([&](auto& timeline) {
+        RefPtr scopeElement = timeline->scopeElement();
+        return scopeElement && !styleable.element->isComposedTreeDescendantOf(*scopeElement);
+    });
+    if (sortedTimelines.isEmpty()) {
+        ASSERT(!ancestorTimelines.isEmpty());
+        if (createsInactiveTimeline == CreatesInactiveTimeline::No)
+            return nullptr;
+        return &inactiveTimeline(ancestorTimelines.first()->name().name);
+    }
+
     std::ranges::stable_sort(sortedTimelines, [](auto& lhs, auto& rhs) {
         auto lhsStyleable = originatingStyleable(lhs).styleable();
         auto rhsStyleable = originatingStyleable(rhs).styleable();
@@ -176,12 +190,14 @@ RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Re
         // precedence, and scroll progress timelines take precedence over view progress timelines.
         if (lhsStyleable == rhsStyleable) {
             ASSERT(is<ViewTimeline>(lhs) != is<ViewTimeline>(rhs));
-            return !is<ViewTimeline>(lhs);
+            return is<ViewTimeline>(lhs);
         }
 
         return compareStyleablePositionsInDocumentTreeOrder(*lhsStyleable, *rhsStyleable);
     });
-    return WTF::move(sortedTimelines.first());
+
+    // Clashing names resolve to the last in tree order per https://github.com/w3c/csswg-drafts/issues/12581.
+    return WTF::move(sortedTimelines.last());
 }
 
 RefPtr<ScrollTimeline> ScopedTimelines::timelineForElement(const Vector<Ref<ScrollTimeline>>& timelines, const Styleable& styleable, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element* timelineScopeElement, CreatesInactiveTimeline createsInactiveTimeline)
