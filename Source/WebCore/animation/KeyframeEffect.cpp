@@ -1957,11 +1957,9 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
         });
     }
 
-    // In case one of the animated properties has its value set to "inherit" in one of the keyframes,
-    // let's mark the resulting animated style as having an explicitly inherited property such that
-    // a future style update accounts for this in a future call to TreeResolver::determineResolutionType().
-    if (m_blendingKeyframes.hasExplicitlyInheritedKeyframeProperty())
-        targetStyle.setHasExplicitlyInheritedProperties();
+    // A keyframe value of "inherit" makes the element depend on its parent's non-inherited properties (TreeResolver::determineResolutionType()).
+    if (m_blendingKeyframes.hasExplicitlyInheritedKeyframeProperty() && m_target && !m_pseudoElementIdentifier)
+        m_target->setStyleHasExplicitlyInheritedProperties();
 }
 
 const TimingFunction* KeyframeEffect::timingFunctionForBlendingKeyframe(const BlendingKeyframe& keyframe) const

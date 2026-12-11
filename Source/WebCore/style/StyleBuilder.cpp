@@ -465,7 +465,7 @@ void Builder::applyProperty(CSSPropertyID id, CSSValue& value, SelectorChecker::
     }
 
     if (valueType == ApplyValueType::Inherit && !isInheritedProperty())
-        style.setHasExplicitlyInheritedProperties();
+        m_state->setHasExplicitlyInheritedProperties();
 
     if (RefPtr paintImageValue = dynamicDowncast<CSSPaintImageValue>(valueToApply.get())) {
         auto& name = paintImageValue->name().value;
@@ -508,8 +508,6 @@ void Builder::applyProperty(CSSPropertyID id, CSSValue& value, SelectorChecker::
 
 void Builder::applyCustomProperty(const AtomString& name, CustomPropertyOrKeyword&& parsedCustomProperty)
 {
-    auto& style = m_state->style();
-
     auto registeredCustomProperty = m_state->registeredProperty(name);
 
     auto applyValue = [&](Ref<const CustomProperty>&& valueToApply) {
@@ -610,7 +608,7 @@ void Builder::applyCustomProperty(const AtomString& name, CustomPropertyOrKeywor
             }
 
             if (valueType == ApplyValueType::Inherit && !isInheritedCustomProperty(registeredCustomProperty))
-                style.setHasExplicitlyInheritedProperties();
+                m_state->setHasExplicitlyInheritedProperties();
 
             switch (valueType) {
             case ApplyValueType::Initial:

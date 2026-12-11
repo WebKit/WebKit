@@ -58,11 +58,6 @@ inline void ComputedStyleBase::NonInheritedFlags::setHasPseudoStyles(EnumSet<Pse
 
 // MARK: - Non-property setters
 
-inline void ComputedStyleBase::setUsesViewportUnits()
-{
-    m_nonInheritedFlags.usesViewportUnits = true;
-}
-
 inline void ComputedStyleBase::setColorForHighlight(Color&& colorForHighlight)
 {
     if (m_inheritedRareData->colorForHighlight != colorForHighlight)
@@ -89,19 +84,9 @@ inline void ComputedStyleBase::setLastChildState()
     m_nonInheritedFlags.lastChildState = true;
 }
 
-inline void ComputedStyleBase::setHasExplicitlyInheritedProperties()
-{
-    m_nonInheritedFlags.hasExplicitlyInheritedProperties = true;
-}
-
 inline void ComputedStyleBase::setHasAuthorHighlightColors()
 {
     m_nonInheritedFlags.hasAuthorHighlightColors = true;
-}
-
-inline void ComputedStyleBase::setDisallowsFastPathInheritance()
-{
-    m_nonInheritedFlags.disallowsFastPathInheritance = true;
 }
 
 inline void ComputedStyleBase::setEffectiveInert(bool effectiveInert)
@@ -136,11 +121,6 @@ inline void ComputedStyleBase::setEffectiveWrapInsideAvoid(bool effectiveWrapIns
 inline void ComputedStyleBase::setEventListenerRegionTypes(OptionSet<EventListenerRegionType> eventListenerTypes)
 {
     SET(m_inheritedRareData, eventListenerRegionTypes, eventListenerTypes);
-}
-
-inline void ComputedStyleBase::setHasDisplayAffectedByAnimations()
-{
-    SET_NESTED(m_nonInheritedData, miscData, hasDisplayAffectedByAnimations, true);
 }
 
 inline void ComputedStyleBase::setTransformStyleForcedToFlat(bool b)

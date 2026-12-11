@@ -98,11 +98,6 @@ inline bool ComputedStyleBase::NonInheritedFlags::hasAnyPublicPseudoStyles() con
 
 // MARK: - Non-property getters
 
-inline bool ComputedStyleBase::usesViewportUnits() const
-{
-    return m_nonInheritedFlags.usesViewportUnits;
-}
-
 inline const Color& ComputedStyleBase::colorForHighlight() const
 {
     return m_inheritedRareData->colorForHighlight;
@@ -128,19 +123,9 @@ inline bool ComputedStyleBase::lastChildState() const
     return m_nonInheritedFlags.lastChildState;
 }
 
-inline bool ComputedStyleBase::hasExplicitlyInheritedProperties() const
-{
-    return m_nonInheritedFlags.hasExplicitlyInheritedProperties;
-}
-
 inline bool ComputedStyleBase::hasAuthorHighlightColors() const
 {
     return m_nonInheritedFlags.hasAuthorHighlightColors;
-}
-
-inline bool ComputedStyleBase::disallowsFastPathInheritance() const
-{
-    return m_nonInheritedFlags.disallowsFastPathInheritance;
 }
 
 inline bool ComputedStyleBase::effectiveInert() const
@@ -205,11 +190,6 @@ inline bool ComputedStyleBase::isForceHiddenByPositionVisibility() const
 inline bool ComputedStyleBase::isHiddenByVisibilityAdjustment() const
 {
     return m_inheritedRareData->isHiddenByVisibilityAdjustment;
-}
-
-inline bool ComputedStyleBase::hasDisplayAffectedByAnimations() const
-{
-    return m_nonInheritedData->miscData->hasDisplayAffectedByAnimations;
 }
 
 inline bool ComputedStyleBase::transformStyleForcedToFlat() const

@@ -174,6 +174,16 @@ struct Styleable {
         element->setHasPropertiesOverridenAfterAnimation(pseudoElementIdentifier, value);
     }
 
+    bool hasDisplayAffectedByAnimations() const
+    {
+        return element->hasDisplayAffectedByAnimations(pseudoElementIdentifier);
+    }
+
+    void setHasDisplayAffectedByAnimations(bool value) const
+    {
+        element->setHasDisplayAffectedByAnimations(pseudoElementIdentifier, value);
+    }
+
     void keyframesRuleDidChange() const
     {
         element->keyframesRuleDidChange(pseudoElementIdentifier);

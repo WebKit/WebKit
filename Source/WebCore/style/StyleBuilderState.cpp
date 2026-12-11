@@ -319,11 +319,6 @@ void BuilderState::setCurrentPropertyInvalidAtComputedValueTime()
     m_invalidAtComputedValueTimeProperties.set(std::to_underlying(cssPropertyID()));
 }
 
-void BuilderState::setUsesViewportUnits()
-{
-    m_style->setUsesViewportUnits();
-}
-
 double BuilderState::lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey& key, std::optional<CSS::Keyword::ElementScoped> elementScoped) const
 {
     if (elementScoped)

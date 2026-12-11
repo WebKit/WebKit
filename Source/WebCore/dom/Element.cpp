@@ -5723,6 +5723,23 @@ void Element::setHasPropertiesOverridenAfterAnimation(const std::optional<Style:
         ensureAnimationRareData(pseudoElementIdentifier).setHasPropertiesOverridenAfterAnimation(true);
 }
 
+bool Element::hasDisplayAffectedByAnimations(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier) const
+{
+    if (auto* animationData = animationRareData(pseudoElementIdentifier))
+        return animationData->hasDisplayAffectedByAnimations();
+    return false;
+}
+
+void Element::setHasDisplayAffectedByAnimations(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, bool value)
+{
+    if (auto* animationData = animationRareData(pseudoElementIdentifier)) {
+        animationData->setHasDisplayAffectedByAnimations(value);
+        return;
+    }
+    if (value)
+        ensureAnimationRareData(pseudoElementIdentifier).setHasDisplayAffectedByAnimations(true);
+}
+
 void Element::cssAnimationsDidUpdate(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
     ensureAnimationRareData(pseudoElementIdentifier).cssAnimationsDidUpdate();
@@ -6238,6 +6255,13 @@ void Element::resetStyleRelations()
     if (!hasRareData())
         return;
     elementRareData()->setChildIndex(0);
+}
+
+void Element::resetStyleResolutionFlags()
+{
+    clearStateFlag(StateFlag::StyleUsesViewportUnits);
+    clearStateFlag(StateFlag::StyleHasExplicitlyInheritedProperties);
+    clearStateFlag(StateFlag::StyleDisallowsFastPathInheritance);
 }
 
 void Element::resetChildStyleRelations()

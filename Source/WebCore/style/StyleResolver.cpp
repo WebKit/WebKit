@@ -457,7 +457,7 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
     // https://drafts.csswg.org/css-values-5/#interpolate-size
     style->setInterpolateSize(elementStyle.interpolateSize());
 
-    if (state.style()->usesViewportUnits())
+    if (builder.state().usesViewportUnits())
         element.document().setHasStyleWithViewportUnits();
 
     CheckedRef parentStyle = *state.parentStyle();
@@ -467,6 +467,8 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
     blendingKeyframe.setHasPropertiesWithRevertRuleOrLayer(builder.state().hasRevertRuleOrLayerInKeyframeStyle());
     blendingKeyframe.setUsesTreeCountingFunctions(builder.state().usesTreeCountingFunctions());
     blendingKeyframe.setDependsOnContainer(builder.state().dependsOnContainer());
+    blendingKeyframe.setUsesViewportUnits(builder.state().usesViewportUnits());
+    blendingKeyframe.setHasExplicitlyInheritedProperties(builder.state().hasExplicitlyInheritedProperties());
 
     return state.takeStyle();
 }
@@ -805,8 +807,9 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
         // element context. This is fast and saves memory by reusing the style data structures.
         CheckedRef cachedStyle = *cacheEntry.renderStyle;
         style->copyNonInheritedFrom(cachedStyle);
+        commitElementResolutionFlags(element, style, cacheEntry.elementResolutionFlags);
 
-        bool hasExplicitlyInherited = cachedStyle->hasExplicitlyInheritedProperties();
+        bool hasExplicitlyInherited = cacheEntry.elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties);
         bool explicitlyInheritedEqual = !hasExplicitlyInherited || parentStyle->nonInheritedEqual(protect(*cacheEntry.parentRenderStyle));
 
         if (inheritedEqual) {
@@ -856,8 +859,12 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
     setGlobalStateAfterApplyingProperties(builder.state());
 
     if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle)
-        && MatchedDeclarationsCache::isCacheable(builder.state()))
-        matchedDeclarationsCache->add(style, parentStyle, cacheHash, matchResult);
+        && MatchedDeclarationsCache::isCacheable(builder.state())) {
+        auto elementResolutionFlags = builder.state().elementResolutionFlags();
+        if (hasUsableEntry)
+            elementResolutionFlags.add(cacheResult->entry.elementResolutionFlags);
+        matchedDeclarationsCache->add(style, parentStyle, cacheHash, matchResult, elementResolutionFlags);
+    }
 }
 
 void Resolver::applyMatchedPropertiesPartially(State& state, const MatchResult& matchResult, Vector<CSSPropertyID, 4>&& properties)
@@ -899,8 +906,8 @@ void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builder
         auto affectsShadowTree = scope != currentScope ? AttributeAffectsShadowTree::Yes : AttributeAffectsShadowTree::No;
         scope->registerSubstitutionAttribute(entry.name, affectsShadowTree);
     }
-    if (builderState.style().usesViewportUnits())
-        document().setHasStyleWithViewportUnits();
+    if (CheckedPtr element = builderState.element())
+        commitElementResolutionFlags(*element, builderState.style(), builderState.elementResolutionFlags());
 }
 
 bool Resolver::hasSelectorForAttribute(const Element& element, const AtomString& attributeName) const

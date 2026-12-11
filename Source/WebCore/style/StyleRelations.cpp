@@ -26,7 +26,9 @@
 #include "config.h"
 #include "StyleRelations.h"
 
+#include "DocumentInlines.h"
 #include "Element.h"
+#include "NodeDocument.h"
 #include "NodeRenderStyle.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
@@ -141,6 +143,21 @@ void commitRelations(std::unique_ptr<Relations> relations, Update* update)
             break;
         }
     }
+}
+
+void commitElementResolutionFlags(const Element& element, const ComputedStyle& style, OptionSet<ElementResolutionFlag> flags)
+{
+    if (style.pseudoElementType())
+        flags = flags & ElementResolutionFlag::UsesViewportUnits;
+
+    if (flags.contains(ElementResolutionFlag::UsesViewportUnits)) {
+        element.setStyleUsesViewportUnits();
+        protect(element.document())->setHasStyleWithViewportUnits();
+    }
+    if (flags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties))
+        element.setStyleHasExplicitlyInheritedProperties();
+    if (flags.contains(ElementResolutionFlag::DisallowsFastPathInheritance))
+        element.setStyleDisallowsFastPathInheritance();
 }
 
 void copyRelations(Style::ComputedStyle& to, const Style::ComputedStyle& from)

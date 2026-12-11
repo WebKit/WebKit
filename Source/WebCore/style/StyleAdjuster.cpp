@@ -1282,13 +1282,13 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
         style.setHeight(PreferredSize::Fixed { protect(m_document->renderView())->sizeForCSSDynamicViewportUnits().height() });
 
     if (auto openRiceAdPopupHeight = documentQuirks.needsOpenRiceAdPopupHeightQuirk(protect(*m_element), style)) {
-        style.setUsesViewportUnits();
+        m_element->setStyleUsesViewportUnits();
         m_element->document().setHasStyleWithViewportUnits();
         if (openRiceAdPopupHeight->clampedHeight)
             style.setHeight(PreferredSize::Fixed { *openRiceAdPopupHeight->clampedHeight });
     }
 
-    if (documentQuirks.needsAmazonDesignMenuViewportUnitQuirk(style, parentStyle)) {
+    if (documentQuirks.needsAmazonDesignMenuViewportUnitQuirk(*m_element, style, parentStyle)) {
         if (auto fixedHeight = style.height().tryFixed()) {
             auto resolvedHeight = fixedHeight->resolveZoom(ZoomFactor::none());
             CheckedPtr renderView = m_document->renderView();

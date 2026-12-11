@@ -183,7 +183,7 @@ std::optional<MatchedDeclarationsCache::Result> MatchedDeclarationsCache::find(u
     return std::nullopt;
 }
 
-void MatchedDeclarationsCache::add(const Style::ComputedStyle& style, const Style::ComputedStyle& parentStyle, unsigned hash, const MatchResult& matchResult)
+void MatchedDeclarationsCache::add(const Style::ComputedStyle& style, const Style::ComputedStyle& parentStyle, unsigned hash, const MatchResult& matchResult, OptionSet<ElementResolutionFlag> elementResolutionFlags)
 {
     constexpr unsigned additionsBetweenSweeps = 100;
     if (++m_additionsSinceLastSweep >= additionsBetweenSweeps && !m_sweepTimer.isActive()) {
@@ -201,7 +201,7 @@ void MatchedDeclarationsCache::add(const Style::ComputedStyle& style, const Styl
         return newBucket;
     });
     if (addResult.iterator->value.size() < maxEntriesPerHash)
-        addResult.iterator->value.append(Entry { &matchResult, Style::ComputedStyle::clonePtr(style), Style::ComputedStyle::clonePtr(parentStyle) });
+        addResult.iterator->value.append(Entry { &matchResult, Style::ComputedStyle::clonePtr(style), Style::ComputedStyle::clonePtr(parentStyle), elementResolutionFlags });
 
     // Protect against unlimited growth.
 #if PLATFORM(WPE)
@@ -237,7 +237,7 @@ void MatchedDeclarationsCache::clearEntriesAffectedByViewportUnits()
     Ref protectedThis { *this };
 
     removeAllMatching([&] (const Entry& entry) -> bool {
-        return entry.renderStyle->usesViewportUnits();
+        return entry.elementResolutionFlags.contains(ElementResolutionFlag::UsesViewportUnits);
     });
 }
 

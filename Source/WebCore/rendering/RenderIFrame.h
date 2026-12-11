@@ -48,8 +48,6 @@ private:
     ASCIILiteral renderName() const override { return "RenderIFrame"_s; }
 
     bool requiresLayer() const override;
-
-    NODELETE bool isFullScreenIFrame() const;
 };
 
 } // namespace WebCore

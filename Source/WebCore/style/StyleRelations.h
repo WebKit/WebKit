@@ -26,6 +26,7 @@
 #pragma once
 
 #include <wtf/Forward.h>
+#include <wtf/OptionSet.h>
 
 namespace WebCore {
 
@@ -70,9 +71,16 @@ struct Relation {
 
 using Relations = Vector<Relation, 8>;
 
+enum class ElementResolutionFlag : uint8_t {
+    UsesViewportUnits = 1 << 0,
+    HasExplicitlyInheritedProperties = 1 << 1,
+    DisallowsFastPathInheritance = 1 << 2,
+};
+
 std::unique_ptr<Relations> commitRelationsToRenderStyle(Style::ComputedStyle&, const Element&, const Relations&);
 NODELETE void copyRelations(Style::ComputedStyle&, const Style::ComputedStyle&);
 void commitRelations(std::unique_ptr<Relations>, Update*);
+void commitElementResolutionFlags(const Element&, const ComputedStyle&, OptionSet<ElementResolutionFlag>);
 
 }
 }

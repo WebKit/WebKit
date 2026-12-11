@@ -1360,7 +1360,7 @@ std::optional<Quirks::OpenRiceAdPopupHeight> Quirks::needsOpenRiceAdPopupHeightQ
 }
 
 // amazon.design rdar://175953409
-bool Quirks::needsAmazonDesignMenuViewportUnitQuirk(const Style::ComputedStyle& style, const Style::ComputedStyle& parentStyle) const
+bool Quirks::needsAmazonDesignMenuViewportUnitQuirk(const Element& element, const Style::ComputedStyle& style, const Style::ComputedStyle& parentStyle) const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
@@ -1370,7 +1370,7 @@ bool Quirks::needsAmazonDesignMenuViewportUnitQuirk(const Style::ComputedStyle& 
     if (style.display() != Style::DisplayType::BlockFlex)
         return false;
 
-    if (!style.usesViewportUnits())
+    if (!element.styleUsesViewportUnits())
         return false;
 
     auto fixedPaddingTop = parentStyle.paddingTop().tryFixed();

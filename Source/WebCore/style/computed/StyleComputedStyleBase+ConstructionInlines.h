@@ -74,10 +74,7 @@ inline ComputedStyleBase::ComputedStyleBase(CreateDefaultStyleTag)
     m_nonInheritedFlags.boxSizing = static_cast<unsigned>(ComputedStyle::initialBoxSizing());
     m_nonInheritedFlags.unicodeBidi = static_cast<unsigned>(ComputedStyle::initialUnicodeBidi());
     m_nonInheritedFlags.textDecorationLine = ComputedStyle::initialTextDecorationLine().toRaw();
-    m_nonInheritedFlags.usesViewportUnits = false;
-    m_nonInheritedFlags.hasExplicitlyInheritedProperties = false;
     m_nonInheritedFlags.hasAuthorHighlightColors = false;
-    m_nonInheritedFlags.disallowsFastPathInheritance = false;
     m_nonInheritedFlags.hasZeroEffectiveBorderWidths = true;
     m_nonInheritedFlags.hasZeroPadding = true;
     m_nonInheritedFlags.borderRadiusPercentageBasis = static_cast<unsigned>(ComputedStyle::initialBorderRadiusPercentageBasis());
@@ -138,10 +135,7 @@ inline void ComputedStyleBase::NonInheritedFlags::copyNonInheritedFrom(const Non
     boxSizing = other.boxSizing;
     unicodeBidi = other.unicodeBidi;
     textDecorationLine = other.textDecorationLine;
-    usesViewportUnits = other.usesViewportUnits;
-    hasExplicitlyInheritedProperties = other.hasExplicitlyInheritedProperties;
     hasAuthorHighlightColors = other.hasAuthorHighlightColors;
-    disallowsFastPathInheritance = other.disallowsFastPathInheritance;
     hasZeroEffectiveBorderWidths = other.hasZeroEffectiveBorderWidths;
     hasZeroPadding = other.hasZeroPadding;
     borderRadiusPercentageBasis = other.borderRadiusPercentageBasis;

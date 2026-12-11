@@ -35,6 +35,7 @@
 #include "StyleComputedStyle.h"
 #include "StyleForVisitedLink.h"
 #include "StyleLocalPropertyRegistry.h"
+#include "StyleRelations.h"
 #include "StyleSubstitutionContext.h"
 #include "TextFlags.h"
 #include "TreeResolutionState.h"
@@ -195,7 +196,15 @@ public:
     NODELETE bool isCurrentPropertyInvalidAtComputedValueTime() const;
     NODELETE void setCurrentPropertyInvalidAtComputedValueTime();
 
-    NODELETE void setUsesViewportUnits();
+    void setUsesViewportUnits() { m_elementResolutionFlags.add(ElementResolutionFlag::UsesViewportUnits); }
+    bool usesViewportUnits() const { return m_elementResolutionFlags.contains(ElementResolutionFlag::UsesViewportUnits); }
+
+    void setHasExplicitlyInheritedProperties() { m_elementResolutionFlags.add(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
+    bool hasExplicitlyInheritedProperties() const { return m_elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
+
+    void setDisallowsFastPathInheritance() { m_elementResolutionFlags.add(ElementResolutionFlag::DisallowsFastPathInheritance); }
+    OptionSet<ElementResolutionFlag> elementResolutionFlags() const { return m_elementResolutionFlags; }
+
     void setDependsOnContainer() { m_dependsOnContainer = true; }
     bool dependsOnContainer() const { return m_dependsOnContainer; }
     void setUsesAttrFunction() { m_usesAttrFunction = true; }
@@ -306,6 +315,7 @@ private:
     bool m_fontDirty { false };
     bool m_isBuildingKeyframeStyle { false };
     bool m_hasRevertRuleOrLayerInKeyframeStyle { false };
+    OptionSet<ElementResolutionFlag> m_elementResolutionFlags;
     bool m_usesTreeCountingFunctions { false };
     bool m_dependsOnContainer { false };
     bool m_usesAttrFunction { false };
