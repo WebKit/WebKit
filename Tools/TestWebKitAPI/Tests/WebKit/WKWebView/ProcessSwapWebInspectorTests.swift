@@ -75,7 +75,7 @@ struct ProcessSwapWebInspectorTests {
 
             let (optionalCountBeforeSwap, namesBeforeSwap) = await Self.unhandledMessagesInWebProcess(processPool, pid1)
             let countBeforeSwap = try #require(optionalCountBeforeSwap)
-            #expect(countBeforeSwap.uint64Value == 0, "unhandled messages before the swap: \(namesBeforeSwap.joined(separator: ", "))")
+            #expect(countBeforeSwap == 0, "unhandled messages before the swap: \(namesBeforeSwap.joined(separator: ", "))")
 
             let inspector = try #require(webView._inspector)
             inspector.show()
@@ -100,7 +100,7 @@ struct ProcessSwapWebInspectorTests {
 
             let (optionalCount, names) = await Self.unhandledMessagesInWebProcess(processPool, pid1)
             let count = try #require(optionalCount, "previous web process exited although a related view uses it")
-            #expect(count.uint64Value == 0, "unhandled messages in the previous web process: \(names.joined(separator: ", "))")
+            #expect(count == 0, "unhandled messages in the previous web process: \(names.joined(separator: ", "))")
 
             withExtendedLifetime(relatedView) {}
         }
@@ -130,7 +130,7 @@ struct ProcessSwapWebInspectorTests {
 
             let (optionalCountBeforeSwap, namesBeforeSwap) = await Self.unhandledMessagesInWebProcess(processPool, pid1)
             let countBeforeSwap = try #require(optionalCountBeforeSwap)
-            #expect(countBeforeSwap.uint64Value == 0, "unhandled messages before the swap: \(namesBeforeSwap.joined(separator: ", "))")
+            #expect(countBeforeSwap == 0, "unhandled messages before the swap: \(namesBeforeSwap.joined(separator: ", "))")
 
             let inspector = try #require(webView._inspector)
             inspector.show()
@@ -155,7 +155,7 @@ struct ProcessSwapWebInspectorTests {
 
             let (optionalCount, names) = await Self.unhandledMessagesInWebProcess(processPool, pid1)
             let count = try #require(optionalCount, "previous web process was not kept by the web process cache")
-            #expect(count.uint64Value == 0, "unhandled messages in the previous web process: \(names.joined(separator: ", "))")
+            #expect(count == 0, "unhandled messages in the previous web process: \(names.joined(separator: ", "))")
         }
     }
 
@@ -173,10 +173,10 @@ struct ProcessSwapWebInspectorTests {
     private static func unhandledMessagesInWebProcess(
         _ processPool: WKProcessPool,
         _ pid: pid_t
-    ) async -> (count: NSNumber?, names: [String]) {
+    ) async -> (count: UInt64?, names: [String]) {
         await withCheckedContinuation { continuation in
             processPool._getUnhandledMessagesInWebProcess(forTesting: pid) { count, names in
-                continuation.resume(returning: (count, names ?? []))
+                continuation.resume(returning: (count?.uint64Value, names ?? []))
             }
         }
     }
