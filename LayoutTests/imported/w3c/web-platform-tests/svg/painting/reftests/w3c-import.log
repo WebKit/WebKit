@@ -13,6 +13,9 @@ None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/closed-subpath-join-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/closed-subpath-join-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/closed-subpath-join.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/display-none-mask-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/display-none-mask-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/display-none-mask.html
@@ -125,6 +128,15 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-with-none-preserve-aspect-ratio-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-with-none-preserve-aspect-ratio-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-with-none-preserve-aspect-ratio.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-butt-cap-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-butt-cap.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-butt-cap.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-round-cap-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-round-cap.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-round-cap.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-square-cap-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-square-cap.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/open-subpath-ends-meet-square-cap.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-context-001-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-context-001-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-context-001.svg
