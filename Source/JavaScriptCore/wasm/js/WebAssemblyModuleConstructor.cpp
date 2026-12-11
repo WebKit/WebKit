@@ -90,7 +90,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleCustomSections, (JSGlobalObject* globa
 
     const auto& customSections = module->moduleInformation().customSections;
     for (const Wasm::CustomSection& section : customSections) {
-        if (equal(sectionNameString, section.name.span())) {
+        if (sectionNameString == section.name) {
             auto buffer = ArrayBuffer::tryCreate(section.payload.span());
             if (!buffer)
                 return JSValue::encode(throwException(globalObject, throwScope, createOutOfMemoryError(globalObject)));
@@ -241,8 +241,8 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleImports, (JSGlobalObject* globalObject
                 const Wasm::Import& imp = imports[i];
                 JSObject* obj = constructEmptyObject(globalObject);
                 RETURN_IF_EXCEPTION(throwScope, { });
-                obj->putDirect(vm, moduleId, jsString(vm, WTF::makeString(imp.module)));
-                obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::makeString(imp.field)));
+                obj->putDirect(vm, moduleId, jsString(vm, imp.module));
+                obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, imp.field));
                 obj->putDirect(vm, kind, jsString(vm, String::fromLatin1(makeString(imp.kind))));
                 if (includeTypeReflection && (imp.kind == Wasm::ExternalKind::Function || imp.kind == Wasm::ExternalKind::Table || imp.kind == Wasm::ExternalKind::Memory || imp.kind == Wasm::ExternalKind::Global)) {
                     JSObject* typeReflectionObject = createTypeReflectionObject(globalObject, module, imp);
@@ -277,7 +277,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleExports, (JSGlobalObject* globalObject
         for (const Wasm::Export& exp : exports) {
             JSObject* obj = constructEmptyObject(globalObject);
             RETURN_IF_EXCEPTION(throwScope, { });
-            obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::makeString(exp.field)));
+            obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, exp.field));
             obj->putDirect(vm, kind, jsString(vm, String::fromLatin1(makeString(exp.kind))));
             if (includeTypeReflection && (exp.kind == Wasm::ExternalKind::Function || exp.kind == Wasm::ExternalKind::Table || exp.kind == Wasm::ExternalKind::Memory || exp.kind == Wasm::ExternalKind::Global)) {
                 JSObject* typeReflectionObject = createTypeReflectionObject(globalObject, module, exp);

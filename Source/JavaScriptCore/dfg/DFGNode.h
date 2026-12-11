@@ -1098,7 +1098,7 @@ public:
         return *m_opInfo.as<LazyJSValue*>();
     }
 
-    String tryGetString(Graph&);
+    String tryGetString();
 
     JSValue initializationValueForActivation() const
     {

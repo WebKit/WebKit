@@ -118,12 +118,7 @@ void WebAssemblyBuiltinSet::finalizeCreation()
         m_builtinsByName.add(builtinName, &builtin);
 
         // Create a simulated wasm name section entry for the builtin
-        String fullName = makeString(String(m_qualifiedName), "."_s, builtinName);
-        auto span = fullName.span8();
-        Wasm::Name name;
-        name.grow(span.size());
-        memcpySpan(name.mutableSpan(), span);
-        m_nameSection->functionNames[i] = WTF::move(name);
+        m_nameSection->functionNames[i] = makeString(m_qualifiedName, '.', builtinName);
         builtin.m_wasmName = &m_nameSection->functionNames[i];
         builtin.m_nameSection = m_nameSection.ptr();
         // Effectively leaked, which is okay because builtins live forever

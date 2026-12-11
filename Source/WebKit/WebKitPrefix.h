@@ -248,7 +248,6 @@
 #include <JavaScriptCore/VirtualRegister.h>
 #include <JavaScriptCore/VisitRaceKey.h>
 #include <JavaScriptCore/WasmIndexOrName.h>
-#include <JavaScriptCore/WasmName.h>
 #include <JavaScriptCore/WasmNameSection.h>
 #include <JavaScriptCore/WeakGCSet.h>
 #include <JavaScriptCore/WeakInlines.h>

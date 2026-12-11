@@ -107,24 +107,7 @@ const StringImpl* LazyJSValue::tryGetStringImpl() const
     return nullptr;
 }
 
-struct CrossThreadStringTranslator {
-    static unsigned hash(const StringImpl* impl)
-    {
-        return impl->concurrentHash();
-    }
-
-    NODELETE static bool equal(const String& string, const StringImpl* impl)
-    {
-        return WTF::equal(string.impl(), impl);
-    }
-
-    static void translate(String* location, const StringImpl* impl, unsigned)
-    {
-        new (NotNull, location) String(impl->isolatedCopy());
-    }
-};
-
-String LazyJSValue::tryGetString(Graph& graph) const
+String LazyJSValue::tryGetString() const
 {
     switch (m_kind) {
     case NewStringImpl:
@@ -139,10 +122,9 @@ String LazyJSValue::tryGetString(Graph& graph) const
             unsigned ginormousStringLength = 10000;
             if (string->length() > ginormousStringLength)
                 return String();
-            
-            return *graph.m_copiedStrings.add<CrossThreadStringTranslator>(string).iterator;
+            return const_cast<StringImpl*>(string);
         }
-        
+
         return String();
     }
     RELEASE_ASSERT_NOT_REACHED();

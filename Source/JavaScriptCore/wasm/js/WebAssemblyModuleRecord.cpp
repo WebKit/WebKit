@@ -82,7 +82,7 @@ void WebAssemblyModuleRecord::finishCreation(JSGlobalObject* globalObject, VM& v
     Base::finishCreation(globalObject, vm);
     ASSERT(inherits(info()));
     for (auto& exp : moduleInformation.exports) {
-        auto field = Identifier::fromString(vm, makeAtomString(exp.field));
+        auto field = Identifier::fromString(vm, exp.field);
         addExportEntry(ExportEntry::createLocal(field, field));
     }
 }
@@ -127,13 +127,12 @@ static const WebAssemblyBuiltinSet* findEnabledBuiltinSet(const Wasm::Import& im
 {
     if (!moduleInformation.builtinSetsInclude(import.module))
         return nullptr;
-    return WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(makeString(import.module));
+    return WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module);
 }
 
 static void defineImportedStringConstant(VM& vm, WriteBarrier<JSWebAssemblyInstance>& instance, const Wasm::Import& import)
 {
-    String text = makeString(import.field);
-    JSValue string = jsString(vm, WTF::move(text));
+    JSValue string = jsString(vm, import.field);
     instance->setGlobal(import.kindIndex, string);
 }
 
@@ -171,23 +170,20 @@ void WebAssemblyModuleRecord::initializeImports(JSGlobalObject* globalObject, JS
         return makeString(before, ' ', import.module, ':', import.field, ' ', after);
     };
 
-    const auto importNames = module->importNames(vm);
-    for (size_t importIndex = 0; importIndex < moduleInformation.imports.size(); ++importIndex) {
-        const auto& import = moduleInformation.imports[importIndex];
-        const Identifier& moduleName = importNames[importIndex].module;
-
+    for (const auto& import : moduleInformation.imports) {
         if (moduleInformation.importedStringConstantsEquals(import.module)) {
             defineImportedStringConstant(vm, m_instance, import);
             continue;
         }
         if (const auto* builtinSet = findEnabledBuiltinSet(import, moduleInformation)) {
-            if (const auto* builtin = builtinSet->findBuiltin(makeString(import.field))) {
+            if (const auto* builtin = builtinSet->findBuiltin(import.field)) {
                 initializeBuiltinImport(vm, m_instance, import, builtin);
                 continue;
             }
         }
 
-        const Identifier& fieldName = importNames[importIndex].field;
+        const Identifier moduleName = Identifier::fromString(vm, import.module);
+        const Identifier fieldName = Identifier::fromString(vm, import.field);
         JSValue value;
         if (creationMode == Wasm::CreationMode::FromJS) {
             // 1. Let o be the resultant value of performing Get(importObject, i.module_name).
@@ -779,7 +775,7 @@ void WebAssemblyModuleRecord::initializeExports(JSGlobalObject* globalObject)
         }
         }
 
-        auto propertyName = Identifier::fromString(vm, makeAtomString(exp.field));
+        auto propertyName = Identifier::fromString(vm, exp.field);
 
         JSValue namespaceValue = exportedValue;
         if (exp.kind == Wasm::ExternalKind::Global) {

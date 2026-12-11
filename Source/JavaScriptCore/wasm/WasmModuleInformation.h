@@ -201,8 +201,8 @@ struct ModuleInformation final : public ThreadSafeRefCounted<ModuleInformation> 
     size_t totalFunctionSize() const { return m_totalFunctionSize; }
 
     void applyCompileOptions(const WebAssemblyCompileOptions&);
-    bool importedStringConstantsEquals(const Name& moduleName) const { return m_importedStringConstants && m_importedStringConstants.value() == moduleName; }
-    bool builtinSetsInclude(const Name& moduleName) const { return m_qualifiedBuiltinSetNames.contains(moduleName); }
+    bool importedStringConstantsEquals(const String& moduleName) const { return m_importedStringConstants && m_importedStringConstants.value() == moduleName; }
+    bool builtinSetsInclude(const String& moduleName) const { return m_qualifiedBuiltinSetNames.contains(moduleName); }
 
     // nameSection is read from compiler threads (lock-free via atomic pointer)
     // and written from the main thread when the custom "name" section is parsed.
@@ -241,9 +241,9 @@ struct ModuleInformation final : public ThreadSafeRefCounted<ModuleInformation> 
         uint32_t maxStackHeight { 0 };
     };
     Vector<ConstantExpression> constantExpressions;
-    Name sourceURL;
+    String sourceURL;
     uint64_t requestIdentifier { 0 };
-    Name sourceMappingURL;
+    String sourceMappingURL;
 #if ENABLE(WEBASSEMBLY_DEBUGGER)
     std::unique_ptr<Wasm::ModuleDebugInfo> debugInfo;
 #endif
@@ -260,8 +260,8 @@ private:
 
     Vector<Ref<const RTT>> m_rtts;
 
-    std::optional<Name> m_importedStringConstants;
-    Vector<Name> m_qualifiedBuiltinSetNames;
+    std::optional<String> m_importedStringConstants;
+    Vector<String> m_qualifiedBuiltinSetNames;
     Ref<NameSection> m_nameSection;
     RefPtr<NameSection> m_retiredNameSection;
     std::atomic<NameSection*> m_nameSectionPtr { nullptr };

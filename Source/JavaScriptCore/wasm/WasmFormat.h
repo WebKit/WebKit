@@ -42,7 +42,6 @@
 #include <JavaScriptCore/RegisterAtOffsetList.h>
 #include <JavaScriptCore/WasmAddressType.h>
 #include <JavaScriptCore/WasmMemoryInformation.h>
-#include <JavaScriptCore/WasmName.h>
 #include <JavaScriptCore/WasmNameSection.h>
 #include <JavaScriptCore/WasmOps.h>
 #include <JavaScriptCore/WasmTypeDefinition.h>
@@ -630,20 +629,18 @@ inline ASCIILiteral makeString(ExternalKind kind)
 
 struct Import {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Import);
-    const Name module;
-    const Name field;
+    const AtomString module;
+    const AtomString field;
     ExternalKind kind;
     unsigned kindIndex; // Index in the vector of the corresponding kind.
 };
 
 struct Export {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Export);
-    const Name field;
+    const AtomString field;
     ExternalKind kind;
     unsigned kindIndex; // Index in the vector of the corresponding kind.
 };
-
-String makeString(const Name& characters);
 
 struct GlobalInformation {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(GlobalInformation);
@@ -866,7 +863,7 @@ private:
     
 struct CustomSection {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(CustomSection);
-    Name name;
+    String name;
     Vector<uint8_t> payload;
 };
 

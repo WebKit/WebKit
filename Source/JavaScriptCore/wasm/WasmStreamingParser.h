@@ -32,7 +32,6 @@
 
 #include <JavaScriptCore/WasmFormat.h>
 #include <JavaScriptCore/WasmSections.h>
-#include <wtf/CrossThreadCopier.h>
 #include <wtf/SHA1.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
@@ -86,7 +85,7 @@ public:
     State addBytes(std::span<const uint8_t> bytes) { return addBytes(bytes, IsEndOfStream::No); }
     State finalize();
 
-    String errorMessage() const { return crossThreadCopy(m_errorMessage); }
+    String errorMessage() const { return m_errorMessage; }
 
     void reportError() { moveToStateIfNotFailed(failOnState(State::FatalError)); }
 

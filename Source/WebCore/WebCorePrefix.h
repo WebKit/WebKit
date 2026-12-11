@@ -455,7 +455,6 @@
 #include <JavaScriptCore/VisitRaceKey.h>
 #include <JavaScriptCore/WasmContext.h>
 #include <JavaScriptCore/WasmIndexOrName.h>
-#include <JavaScriptCore/WasmName.h>
 #include <JavaScriptCore/WasmNameSection.h>
 #include <JavaScriptCore/WeakBlock.h>
 #include <JavaScriptCore/WeakGCHashTable.h>

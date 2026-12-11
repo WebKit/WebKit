@@ -441,7 +441,7 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
     Ref info = module->moduleInformation();
 
     auto baseURL = sourceURLBase(globalObject);
-    auto url = Wasm::makeString(info->sourceURL);
+    auto url = info->sourceURL;
     if (url.isEmpty()) {
         static std::atomic<uint64_t> nextWasmURLIdentifier { 0 };
         auto identifier = ++nextWasmURLIdentifier;
@@ -459,9 +459,9 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
 
     Debugger::Script script;
     script.url = sourceProvider->sourceURL();
-    script.displayName = Wasm::makeString(info->nameSection().moduleName);
+    script.displayName = info->nameSection().moduleName;
     script.requestIdentifier = info->requestIdentifier;
-    script.sourceMappingURL = Wasm::makeString(info->sourceMappingURL);
+    script.sourceMappingURL = info->sourceMappingURL;
     script.sourceProvider = WTF::move(sourceProvider);
     script.isContentScript = isContentScript(globalObject);
 
