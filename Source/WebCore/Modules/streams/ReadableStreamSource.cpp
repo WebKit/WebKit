@@ -122,6 +122,13 @@ void ReadableStreamSource::error(JSC::JSGlobalObject& globalObject, JSC::JSValue
     clean();
 }
 
+void ReadableStreamSource::close()
+{
+    if (m_controller)
+        m_controller->close();
+    clean();
+}
+
 void ReadableStreamSource::clean()
 {
     if (m_promise) {

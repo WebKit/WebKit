@@ -108,6 +108,16 @@ void DatagramByteSource::cancel(Ref<DeferredPromise>&& promise)
     promise->resolve();
 }
 
+void DatagramByteSource::close()
+{
+    if (m_isCancelled || m_isClosed)
+        return;
+    m_isClosed = true;
+    m_queue.clear();
+    m_currentOffset = 0;
+    closeStreamIfPossible();
+}
+
 void DatagramByteSource::closeStreamIfPossible()
 {
     RefPtr promise = std::exchange(m_promise, { });

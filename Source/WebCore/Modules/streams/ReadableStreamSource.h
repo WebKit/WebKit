@@ -48,6 +48,7 @@ public:
 
     void error(JSC::JSGlobalObject&, JSC::JSValue);
     void error(const Exception&);
+    void close();
 
     bool isPulling() const { return !!m_promise; }
 

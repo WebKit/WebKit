@@ -47,6 +47,7 @@ public:
     virtual ~DatagramSource() = default;
     virtual void receiveDatagram(std::span<const uint8_t>, bool, std::optional<Exception>&&) = 0;
     virtual void error(JSC::JSGlobalObject&, JSC::JSValue) = 0;
+    virtual void close() = 0;
     virtual void setTransport(WebTransport&) { }
 };
 
@@ -63,6 +64,7 @@ private:
 
     void receiveDatagram(std::span<const uint8_t>, bool, std::optional<Exception>&&) final;
     void error(JSC::JSGlobalObject&, JSC::JSValue) final;
+    void close() final;
     void setTransport(WebTransport&) final;
 
     void setActive() final { }

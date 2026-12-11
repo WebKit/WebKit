@@ -128,4 +128,14 @@ void DatagramDefaultSource::error(JSC::JSGlobalObject& globalObject, JSC::JSValu
     ReadableStreamSource::error(globalObject, value);
 }
 
+void DatagramDefaultSource::close()
+{
+    if (m_isCancelled || m_isClosed)
+        return;
+    m_isClosed = true;
+    m_incomingQueue.clear();
+    controller().close();
+    clean();
+}
+
 }

@@ -562,9 +562,12 @@ void WebTransport::cleanup(Ref<DOMException>&& exception, std::optional<WebTrans
         // FIXME: The six Safer CPP warnings here and elsewhere in this file are due to the lack of
         // support for const std::pair holding const smart pointers: rdar://155857105.
         protect(m_closed.second)->resolve<IDLDictionary<WebTransportCloseInfo>>(*closeInfo);
-        protect(m_incomingBidirectionalStreams)->close();
-        protect(m_incomingUnidirectionalStreams)->close();
-        m_datagrams->readable().close();
+        if (protect(m_incomingBidirectionalStreams)->state() == ReadableStream::State::Readable)
+            m_bidirectionalStreamSource->close();
+        if (protect(m_incomingUnidirectionalStreams)->state() == ReadableStream::State::Readable)
+            m_receiveStreamSource->close();
+        if (m_datagrams->readable().state() == ReadableStream::State::Readable)
+            m_datagramSource->close();
         for (Ref datagramsWritable : std::exchange(m_datagramsWritables, { }))
             datagramsWritable->closeIfPossible();
     } else {

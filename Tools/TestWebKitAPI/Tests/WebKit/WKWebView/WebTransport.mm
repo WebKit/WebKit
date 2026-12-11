@@ -60,6 +60,8 @@ static void enableWebTransport(WKWebViewConfiguration *configuration)
             break;
         }
     }
+    preferences.fraudulentWebsiteWarningEnabled = NO;
+    configuration.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
 }
 
 static void validateChallenge(NSURLAuthenticationChallenge *challenge, uint16_t port)
@@ -940,6 +942,46 @@ TEST(WebTransport, ServerConnectionTermination)
         "</script>", echoServer.port()];
     [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
     EXPECT_WK_STREQ([webView _test_waitForAlert], "successfully read closeInfo (0, )");
+}
+
+TEST(WebTransport, ServerConnectionTerminationClosesReadables)
+{
+    WebTransportServer echoServer([](ConnectionGroup group) -> ConnectionTask {
+        auto datagramConnection = group.createWebTransportConnection(ConnectionGroup::ConnectionType::Datagram);
+        co_await datagramConnection.awaitableSend(@"abc");
+        auto connection = co_await group.receiveIncomingConnection();
+        auto request = co_await connection.awaitableReceiveBytes();
+        EXPECT_EQ(request.size(), 3u);
+        group.cancel();
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    enableWebTransport(configuration.get());
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    NSString *html = [NSString stringWithFormat:@""
+        "<script>async function test() {"
+        "  try {"
+        "    let t = new WebTransport('https://127.0.0.1:%d/');"
+        "    await t.ready;"
+        "    let incomingUnidirectionalRead = t.incomingUnidirectionalStreams.getReader().read();"
+        "    let incomingBidirectionalRead = t.incomingBidirectionalStreams.getReader().read();"
+        "    let c = await t.createUnidirectionalStream();"
+        "    let w = c.getWriter();"
+        "    await w.write(new TextEncoder().encode('abc'));"
+        "    let closeInfo = await t.closed;"
+        "    let incomingUnidirectionalDone = (await incomingUnidirectionalRead).done;"
+        "    let incomingBidirectionalDone = (await incomingBidirectionalRead).done;"
+        "    let datagramsDone = (await t.datagrams.readable.getReader().read()).done;"
+        "    alert('successfully read closeInfo (' + closeInfo.closeCode + ', ' + closeInfo.reason + '), done ' + datagramsDone + ' ' + incomingUnidirectionalDone + ' ' + incomingBidirectionalDone);"
+        "  } catch (e) { alert('caught ' + e); }"
+        "}; test();"
+        "</script>", echoServer.port()];
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "successfully read closeInfo (0, ), done true true true");
 }
 
 TEST(WebTransport, BackForwardCache)
