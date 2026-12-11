@@ -47,6 +47,12 @@ static void ensureDebugCategoryInitialized()
 
 GstGLDisplay* PlatformDisplay::gstGLDisplay() const
 {
+    Locker locker { m_gstGLStateLock };
+    return gstGLDisplayLocked();
+}
+
+GstGLDisplay* PlatformDisplay::gstGLDisplayLocked() const
+{
     ensureDebugCategoryInitialized();
     if (!m_gstGLDisplay)
         m_gstGLDisplay = adoptGRef(GST_GL_DISPLAY(gst_gl_display_egl_new_with_egl_display(eglDisplay())));
@@ -58,10 +64,11 @@ GstGLContext* PlatformDisplay::gstGLContext() const
 {
     ensureDebugCategoryInitialized();
 
+    Locker locker { m_gstGLStateLock };
     if (m_gstGLContext)
         return m_gstGLContext.get();
 
-    auto* gstDisplay = gstGLDisplay();
+    auto* gstDisplay = gstGLDisplayLocked();
     if (!gstDisplay) {
         GST_ERROR("No GL display");
         return nullptr;
@@ -89,6 +96,7 @@ GstGLContext* PlatformDisplay::gstGLContext() const
 
 void PlatformDisplay::clearGStreamerGLState()
 {
+    Locker locker { m_gstGLStateLock };
     m_gstGLDisplay = nullptr;
     m_gstGLContext = nullptr;
 }
