@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+async function paintOverlay()
+{
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await testRunner.updatePresentation();
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("DOM.LayoutOverlay.HugeGaps");
+
+    // InspectorTest.evaluateInPage() does not wait for a promise, so evaluate with awaitPromise.
+    async function evaluateInPageAndWait(expression) {
+        let response = await WI.assumingMainTarget().RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", awaitPromise: true});
+        InspectorTest.assert(!response.wasThrown, `Should not throw evaluating ${expression}.`);
+    }
+
+    suite.addTestCase({
+        name: "DOM.showGridOverlay.HugeGaps",
+        description: "A grid overlay whose gaps a transform makes far larger than the view should paint without hanging.",
+        async test() {
+            let documentNode = await WI.domManager.requestDocument();
+            let node = WI.domManager.nodeForId(await documentNode.querySelector("#huge-grid"));
+
+            await node.showLayoutOverlay({color: WI.Color.fromString("blue")});
+            await evaluateInPageAndWait("paintOverlay()");
+            InspectorTest.pass("Should paint the grid overlay.");
+
+            await node.hideLayoutOverlay();
+        }
+    });
+
+    suite.addTestCase({
+        name: "DOM.showGridOverlay.HugeRowGaps",
+        description: "A grid overlay whose gaps are taller than wide and far larger than the view should paint without hanging.",
+        async test() {
+            let documentNode = await WI.domManager.requestDocument();
+            let node = WI.domManager.nodeForId(await documentNode.querySelector("#huge-grid-rows"));
+
+            await node.showLayoutOverlay({color: WI.Color.fromString("blue")});
+            await evaluateInPageAndWait("paintOverlay()");
+            InspectorTest.pass("Should paint the grid overlay.");
+
+            await node.hideLayoutOverlay();
+        }
+    });
+
+    suite.addTestCase({
+        name: "DOM.showFlexOverlay.HugeGaps",
+        description: "A flex overlay whose gaps a transform makes far larger than the view should paint without hanging.",
+        async test() {
+            let documentNode = await WI.domManager.requestDocument();
+            let node = WI.domManager.nodeForId(await documentNode.querySelector("#huge-flex"));
+
+            await node.showLayoutOverlay({color: WI.Color.fromString("blue")});
+            await evaluateInPageAndWait("paintOverlay()");
+            InspectorTest.pass("Should paint the flex overlay.");
+
+            await node.hideLayoutOverlay();
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that grid and flex overlays with gaps far larger than the view paint without hanging.</p>
+<div id="huge-grid" style="position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 0 0; grid-template-rows: 10px; column-gap: 30px; transform: scale(10000000); transform-origin: 0 0; pointer-events: none"><div></div><div></div></div>
+<div id="huge-grid-rows" style="position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 10px; grid-template-rows: 0 0; row-gap: 30px; transform: scale(10000000); transform-origin: 0 0; pointer-events: none"><div></div><div></div></div>
+<div id="huge-flex" style="position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; width: 50px; gap: 30px; transform: scale(10000000); transform-origin: 0 0; pointer-events: none"><div style="width: 10px; height: 10px"></div><div style="width: 10px; height: 10px"></div><div style="width: 10px; height: 10px"></div></div>
+</body>
+</html>

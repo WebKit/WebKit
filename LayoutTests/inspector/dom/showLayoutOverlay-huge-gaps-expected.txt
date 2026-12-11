@@ -1,0 +1,13 @@
+Tests that grid and flex overlays with gaps far larger than the view paint without hanging.
+
+
+== Running test suite: DOM.LayoutOverlay.HugeGaps
+-- Running test case: DOM.showGridOverlay.HugeGaps
+PASS: Should paint the grid overlay.
+
+-- Running test case: DOM.showGridOverlay.HugeRowGaps
+PASS: Should paint the grid overlay.
+
+-- Running test case: DOM.showFlexOverlay.HugeGaps
+PASS: Should paint the flex overlay.
+

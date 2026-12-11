@@ -40,6 +40,9 @@
 #include "ContainerNodeInlines.h"
 #include "DOMCSSNamespace.h"
 #include "DOMTokenList.h"
+#include "DashArray.h"
+#include "DoublePoint.h"
+#include "DoubleSize.h"
 #include "ElementInlines.h"
 #include "FloatLine.h"
 #include "FloatPoint.h"
@@ -1534,17 +1537,87 @@ Path InspectorOverlay::drawElementTitle(GraphicsContext& context, Node& node, co
     return drawElementTitleLabel(context, label);
 }
 
-static void drawLayoutPattern(GraphicsContext& context, const FloatQuad& quad, int hatchSpacing, Flip flip)
+static void drawLayoutPattern(GraphicsContext& context, const FloatQuad& quad, int hatchSpacing, const DashArray& dashes, float dashOffset, Flip flip)
 {
     GraphicsContextStateSaver saver(context);
+    context.setLineDash(dashes, dashOffset);
+    double dashPeriod { 0 };
+    for (auto dash : dashes)
+        dashPeriod += dash;
     context.clipPath(quadToPath(quad));
 
     Path hatchPath;
 
     auto boundingBox = quad.enclosingBoundingBox();
 
+    // Only the parts of lines that can reach the clip are added, so that the work depends on the clip rather than on
+    // the quad, which a transform can make arbitrarily large.
+    auto visibleRect { intersection(FloatRect { boundingBox }, context.clipBounds()) };
+    if (visibleRect.isEmpty())
+        return;
+    visibleRect.inflate(hatchSpacing);
+
+    // Each hatch line keeps x - y constant, or x + y when flipped.
+    auto lineKey = [&](const FloatPoint& point) {
+        return flip == Flip::Yes ? static_cast<double>(point.x()) + point.y() : static_cast<double>(point.x()) - point.y();
+    };
+    auto [minimumVisibleKey, maximumVisibleKey] { std::minmax({ lineKey(visibleRect.minXMinYCorner()), lineKey(visibleRect.maxXMinYCorner()), lineKey(visibleRect.minXMaxYCorner()), lineKey(visibleRect.maxXMaxYCorner()) }) };
+
+    // The visible part starts a whole number of dash periods from the line's start, so that its dashes stay in place.
+    // In double, since a transform can make the line far longer than float can place points along it precisely, and
+    // only the visible part, which is near the clip, goes back to float.
+    auto addVisiblePartOfLine = [&](const DoublePoint& start, const DoublePoint& end) {
+        auto delta { end - start };
+        double enter { 0 };
+        double exit { 1 };
+        auto clipToEdge = [&](double direction, double distanceToEdge) {
+            if (!direction)
+                return distanceToEdge >= 0;
+            if (direction < 0)
+                enter = std::max(enter, distanceToEdge / direction);
+            else
+                exit = std::min(exit, distanceToEdge / direction);
+            return enter < exit;
+        };
+        if (!clipToEdge(-delta.width(), start.x() - visibleRect.x()) || !clipToEdge(delta.width(), visibleRect.maxX() - start.x())
+            || !clipToEdge(-delta.height(), start.y() - visibleRect.y()) || !clipToEdge(delta.height(), visibleRect.maxY() - start.y()))
+            return;
+
+        double length { std::hypot(delta.width(), delta.height()) };
+        double startDistance { std::floor(enter * length / dashPeriod) * dashPeriod };
+        hatchPath.moveTo(FloatPoint { startDistance > 0 ? start + delta.scaledBy(startDistance / length) : start });
+        hatchPath.addLineTo(FloatPoint { exit < 1 ? start + delta.scaledBy(exit) : end });
+    };
+
+    // The sides are edges of the bounding box, so this is the side's start plus or minus the distance.
+    auto pointAlongSide = [](const FloatLine& side, double distance) {
+        DoublePoint start = side.start();
+        if (!side.length())
+            return start;
+        auto direction { side.end() - side.start() };
+        return start + DoubleSize { direction.width(), direction.height() }.scaledBy(distance / side.length());
+    };
+
     auto correctedLineForPoints = [&](const FloatPoint& start, const FloatPoint& end) {
         return (flip == Flip::Yes) ? FloatLine(end, start) : FloatLine(start, end);
+    };
+
+    // Lines start every hatchSpacing along startSide, from -otherSideLength up to startSide's length, and end
+    // otherSideLength further along endSide. Only the ones whose key is visible are added.
+    auto addHatchLines = [&](const FloatLine& startSide, const FloatLine& endSide, float otherSideLength) {
+        auto keyAtStart { lineKey(startSide.start()) };
+        bool keyIncreasesAlongSide { lineKey(startSide.end()) > keyAtStart };
+        double firstVisibleDistance { keyIncreasesAlongSide ? minimumVisibleKey - keyAtStart : keyAtStart - maximumVisibleKey };
+        double lastVisibleDistance { keyIncreasesAlongSide ? maximumVisibleKey - keyAtStart : keyAtStart - minimumVisibleKey };
+
+        float firstDistance { -otherSideLength };
+        double lineCount { std::ceil((static_cast<double>(startSide.length()) - firstDistance) / hatchSpacing) };
+        auto firstIndex { static_cast<uint64_t>(std::clamp(std::ceil((firstVisibleDistance - firstDistance) / hatchSpacing), 0.0, lineCount)) };
+        auto endIndex { static_cast<uint64_t>(std::clamp(std::floor((lastVisibleDistance - firstDistance) / hatchSpacing) + 1, 0.0, lineCount)) };
+        for (auto index = firstIndex; index < endIndex; ++index) {
+            double distance { firstDistance + static_cast<double>(index) * hatchSpacing };
+            addVisiblePartOfLine(pointAlongSide(startSide, distance), pointAlongSide(endSide, distance + otherSideLength));
+        }
     };
 
     auto topSide = correctedLineForPoints(boundingBox.minXMinYCorner(), boundingBox.maxXMinYCorner());
@@ -1554,17 +1627,11 @@ static void drawLayoutPattern(GraphicsContext& context, const FloatQuad& quad, i
     if (topSide.length() > leftSide.length()) {
         auto bottomSide = correctedLineForPoints(boundingBox.minXMaxYCorner(), boundingBox.maxXMaxYCorner());
         // Move across the relative top of the area, starting left of `0, 0` to ensure that the tail of the previous hatch line is drawn while scrolling.
-        for (float x = -leftSide.length(); x < topSide.length(); x += hatchSpacing) {
-            hatchPath.moveTo(topSide.pointAtAbsoluteDistance(x));
-            hatchPath.addLineTo(bottomSide.pointAtAbsoluteDistance(x + leftSide.length()));
-        }
+        addHatchLines(topSide, bottomSide, leftSide.length());
     } else {
         auto rightSide = correctedLineForPoints(boundingBox.maxXMinYCorner(), boundingBox.maxXMaxYCorner());
         // Move down the relative left side of the area, starting above `0, 0` to ensure that the tail of the previous hatch line is drawn while scrolling.
-        for (float y = -topSide.length(); y < leftSide.length(); y += hatchSpacing) {
-            hatchPath.moveTo(leftSide.pointAtAbsoluteDistance(y));
-            hatchPath.addLineTo(rightSide.pointAtAbsoluteDistance(y + topSide.length()));
-        }
+        addHatchLines(leftSide, rightSide, topSide.length());
     }
 
     context.strokePath(hatchPath);
@@ -1575,9 +1642,8 @@ static void drawLayoutStippling(GraphicsContext& context, const FloatQuad& quad,
     GraphicsContextStateSaver saver(context);
     context.setStrokeThickness(1);
     context.setStrokeStyle(StrokeStyle::DashedStroke);
-    context.setLineDash({ 1, density }, 1);
 
-    drawLayoutPattern(context, quad, density, Flip::No);
+    drawLayoutPattern(context, quad, density, { 1, density }, 1, Flip::No);
 }
 
 static void drawLayoutHatching(GraphicsContext& context, const FloatQuad& quad, Flip flip = Flip::No)
@@ -1585,10 +1651,9 @@ static void drawLayoutHatching(GraphicsContext& context, const FloatQuad& quad, 
     GraphicsContextStateSaver saver(context);
     context.setStrokeThickness(0.5);
     context.setStrokeStyle(StrokeStyle::DashedStroke);
-    context.setLineDash({ 2, 2 }, 2);
 
     constexpr auto defaultLayoutHatchSpacing = 12;
-    drawLayoutPattern(context, quad, defaultLayoutHatchSpacing, flip);
+    drawLayoutPattern(context, quad, defaultLayoutHatchSpacing, { 2, 2 }, 2, flip);
 }
 
 void InspectorOverlay::drawGridOverlay(GraphicsContext& context, const InspectorOverlay::Highlight::GridHighlightOverlay& gridOverlay)
