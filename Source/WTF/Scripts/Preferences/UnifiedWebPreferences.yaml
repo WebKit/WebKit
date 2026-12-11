@@ -1030,11 +1030,11 @@ CSSFieldSizingEnabled:
 
 CSSFitContentFunctionEnabled:
   type: bool
-  status: preview
+  status: stable
   category: css
   humanReadableName: "CSS fit-content() sizing function"
   humanReadableDescription: "Enable support for CSS fit-content() in the sizing properties"
-  defaultValue: false
+  defaultValue: true
 
 CSSFlexWrapBalanceEnabled:
   type: bool
