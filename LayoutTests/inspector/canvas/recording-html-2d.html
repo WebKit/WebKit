@@ -104,6 +104,9 @@ function performActions() {
             context.drawFocusIfNeeded(path2D, document.body);
         },
         () => {
+            context.fillText("<\/script><\!--<\script>", 0, 0);
+        },
+        () => {
             TestPage.dispatchEventToFrontend("LastFrame");
         },
     ];
