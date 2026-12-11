@@ -132,7 +132,7 @@ public:
     class RuleMutationScope {
         WTF_MAKE_NONCOPYABLE(RuleMutationScope);
     public:
-        RuleMutationScope(CSSStyleSheet*, RuleMutationType = OtherMutation, StyleRuleKeyframes* insertedKeyframesRule = nullptr);
+        RuleMutationScope(CSSStyleSheet*, RuleMutationType = OtherMutation, StyleRuleKeyframes* insertedKeyframesRule = nullptr, std::optional<unsigned> insertedRuleIndex = std::nullopt);
         RuleMutationScope(CSSRule*);
         ~RuleMutationScope();
 
@@ -142,6 +142,8 @@ public:
         ContentsClonedForMutation m_contentsClonedForMutation;
         const RefPtr<StyleRuleKeyframes> m_insertedKeyframesRule;
         String m_modifiedKeyframesRuleName;
+        std::optional<unsigned> m_insertedRuleIndex;
+        unsigned m_previousRuleCount { 0 };
     };
 
     ContentsClonedForMutation willMutateRules();

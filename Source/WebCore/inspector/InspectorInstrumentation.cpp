@@ -32,6 +32,7 @@
 #include "config.h"
 #include "InspectorInstrumentation.h"
 
+#include "CSSStyleSheet.h"
 #include "CachedResource.h"
 #include "ComputedEffectTiming.h"
 #include "ContextDestructionObserverInlines.h"
@@ -431,6 +432,25 @@ void InspectorInstrumentation::activeStyleSheetsUpdatedImpl(InstrumentingAgents&
     if (RefPtr frame = document.frame()) {
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
             frameCSSAgent->activeStyleSheetsUpdated(document);
+    }
+}
+
+void InspectorInstrumentation::didMutateStyleSheetImpl(CSSStyleSheet& styleSheet, StyleSheetMutation mutation)
+{
+    RefPtr document = styleSheet.ownerDocument();
+    if (!document)
+        document = styleSheet.constructorDocument();
+    if (!document)
+        return;
+
+    if (RefPtr agents = instrumentingAgents(*document)) {
+        if (CheckedPtr cssAgent = agents->enabledCSSAgent())
+            cssAgent->didMutateStyleSheet(styleSheet, mutation);
+    }
+
+    if (RefPtr frame = document->frame()) {
+        if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
+            frameCSSAgent->didMutateStyleSheet(styleSheet, mutation);
     }
 }
 

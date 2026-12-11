@@ -953,6 +953,15 @@ WI.CSSManager = class CSSManager extends WI.Object
     {
         console.assert(styleSheet);
 
+        // The url can be missing until _fetchInfoForAllStyleSheets runs, so styleSheetReady checks this again.
+        function hasContentToUpdate()
+        {
+            return styleSheet.isInspectorStyleSheet() || !!(styleSheet.url && styleSheet.parentFrame?.resourcesForURL(styleSheet.url).find((resource) => resource.type === WI.Resource.Type.StyleSheet));
+        }
+
+        if (styleSheet.url && !hasContentToUpdate())
+            return;
+
         function fetchedStyleSheetContent(parameters)
         {
             styleSheet.__pendingChangeTimeout.cancel();
@@ -991,6 +1000,9 @@ WI.CSSManager = class CSSManager extends WI.Object
 
         function styleSheetReady()
         {
+            if (!hasContentToUpdate())
+                return;
+
             styleSheet.requestContent().then(fetchedStyleSheetContent.bind(this));
         }
 

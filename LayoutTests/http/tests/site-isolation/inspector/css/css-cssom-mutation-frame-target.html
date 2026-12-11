@@ -1,0 +1,54 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.CSSOMMutation.FrameTarget");
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.CSSOMMutation.FrameTarget.InsertRuleAfterRead",
+            description: "insertRule() in a cross-origin frame after the frame target read the style sheet should send styleSheetChanged once and give the new text.",
+            async test() {
+                let frameTargets = WI.targets.filter((t) => t.type === WI.TargetType.Frame);
+                let urlTargetMap = await fetchDocumentURLsForTargets(frameTargets);
+                let mainFrameTarget = urlTargetMap.get(WI.networkManager.mainFrame.url);
+                let childFrameTarget = frameTargets.find((t) => t !== mainFrameTarget);
+                InspectorTest.expectNotNull(childFrameTarget, "Should find a child frame target.");
+
+                let {headers} = await childFrameTarget.CSSAgent.getAllStyleSheets();
+                let styleSheetId = headers.find((header) => header.origin === "author").styleSheetId;
+                let {text} = await childFrameTarget.CSSAgent.getStyleSheetText(styleSheetId);
+                InspectorTest.expectFalse(text.includes(".inserted"), "The text before insertRule() should not have the rule.");
+
+                let changedIds = [];
+                let original = WI.CSSObserver.prototype.styleSheetChanged;
+                WI.CSSObserver.prototype.styleSheetChanged = function(id) {
+                    if (this._target === childFrameTarget)
+                        changedIds.push(id);
+                    original.call(this, id);
+                };
+
+                try {
+                    await childFrameTarget.RuntimeAgent.evaluate.invoke({
+                        expression: `for (let i = 0; i < 3; ++i) document.styleSheets[0].insertRule(".inserted-" + i + " { color: purple; }", 0)`,
+                        objectGroup: "test",
+                    });
+                    await childFrameTarget.RuntimeAgent.evaluate.invoke({expression: "0", objectGroup: "test"});
+                    InspectorTest.expectEqual(changedIds.filter((id) => id === styleSheetId).length, 1, "The frame target should send styleSheetChanged once for 3 insertions.");
+
+                    ({text} = await childFrameTarget.CSSAgent.getStyleSheetText(styleSheetId));
+                    InspectorTest.expectThat(text.includes(".inserted-2 { color: purple; }"), "The text after insertRule() should have the new rule.");
+                } finally {
+                    WI.CSSObserver.prototype.styleSheetChanged = original;
+                }
+            }
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that the CSS domain on a frame target picks up CSSOM changes made after it read a style sheet.</p>
+    <iframe src="http://localhost:8000/site-isolation/inspector/css/resources/frame-with-stylesheet.html"></iframe>
+</body>

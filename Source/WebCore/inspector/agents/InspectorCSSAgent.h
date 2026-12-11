@@ -138,6 +138,7 @@ public:
     void fontDataChanged();
     void mediaQueryResultChanged();
     void activeStyleSheetsUpdated(Document&);
+    void didMutateStyleSheet(CSSStyleSheet&, StyleSheetMutation);
     bool forcePseudoState(const Element&, CSSSelector::PseudoClass);
     void didChangeRendererForDOMNode(Node&);
     void didAddEventListener(EventTarget&);

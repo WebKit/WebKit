@@ -1,0 +1,120 @@
+Tests that the CSS agent picks up CSSOM changes made after the inspector read a style sheet.
+
+
+== Running test suite: CSS.ModifyWithCSSOMAfterInspection
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.InsertRule
+Before insertRule():
+  #insert-target { color: blue; } editable: true
+PASS: Should notify that the style sheet changed.
+PASS: Styles for the node should need a refresh.
+After insertRule():
+  #insert-target { background-color: green; } editable: true
+  #insert-target { color: blue; } editable: true
+PASS: Reading the new text should not notify again.
+PASS: The edit should notify once.
+PASS: Editing the inserted rule should change it in the page.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.DeleteRule
+Before deleteRule():
+  #delete-target { color: blue; } editable: true
+PASS: Should notify that the style sheet changed.
+After deleteRule():
+  #delete-target { color: blue; } editable: true
+PASS: Editing the remaining rule should change it in the page.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.SetProperty
+Before setProperty():
+  #set-property-target { color: blue; } editable: true
+PASS: Should notify that the style sheet changed.
+PASS: Styles for the node should need a refresh.
+After setProperty():
+  #set-property-target { color: blue; font-weight: bold; } editable: true
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.ManyInsertions
+PASS: 1000 insertions should notify once.
+PASS: The style sheet text should have the last inserted rule.
+PASS: After the frontend read the text, 1000 more insertions should notify once more.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.InsertIntoEmptySheet
+After the first insertRule():
+  #empty-target { color: red; } editable: true
+PASS: Should notify that the style sheet changed.
+After the second insertRule():
+  #empty-target { color: red; } editable: true
+  .empty-class { font-weight: bold; } editable: true
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.StaleRuleId
+PASS: setStyleText with an old rule id should fail.
+PASS: setRuleSelector with an old rule id should fail.
+PASS: The style sheet should not change.
+PASS: After a refresh, setStyleText should edit the right rule.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.UndoAfterPageMutation
+PASS: Undo should fail.
+PASS: The style sheet should not change.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeKeepsRuleIds
+PASS: Editing with an id from before the rule.style change should work.
+PASS: The edit should change .ap-c.
+PASS: Undo after a rule.style change should work.
+PASS: Undo should restore .ap-c.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.UndoSetStyleSheetTextKeepsNotifying
+PASS: Undo of the whole-sheet text edit should work.
+PASS: insertRule() after the undo should notify.
+PASS: The style sheet text should have the new rule.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.AppendKeepsRuleIdsAndUndo
+PASS: setStyleText with an old rule id should work after an append.
+PASS: setRuleSelector with an old rule id should work after an append.
+PASS: Edits with old rule ids should preserve the appended rule.
+PASS: Undoing edits made after the append should work.
+PASS: Undoing the pre-append CSS edit should work.
+PASS: The earlier DOM edit should still be on the undo stack.
+PASS: Undoing should restore the DOM attribute.
+PASS: Undoing should restore the edited rules and keep the appended rule.
+PASS: Undoing addRule after a page append should work.
+PASS: Undoing addRule should delete the added rule and keep the appended rule.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.AppendRejectsUndoSetStyleSheetText
+PASS: A failed insertRule should not reject undo.
+PASS: Undo of a whole-sheet edit after an append should fail.
+PASS: The appended rule should still be in the style sheet.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.GroupingRules
+PASS: insertRule() in @media should notify.
+After insertRule() in @media:
+  .grouping-nesting { color: red; } editable: true
+  .grouping-media { background-color: green; } editable: true
+  .grouping-media { color: red; } editable: true
+PASS: Editing the inserted rule should change it in the page.
+PASS: deleteRule() in @media should notify.
+After deleteRule() in @media:
+  .grouping-nesting { color: red; } editable: true
+  .grouping-media { background-color: pink; } editable: true
+PASS: insertRule() in a style rule should notify.
+PASS: The style sheet text should have the nested rule.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.AdoptedSheet
+PASS: insertRule() should notify.
+After insertRule():
+  .adopted { margin-left: 3px; } editable: true
+  .adopted { color: red; } editable: true
+PASS: replaceSync() should notify.
+After replaceSync():
+  .adopted { padding-left: 1px; } editable: true
+  .adopted { color: green; } editable: true
+PASS: Editing a rule should change it in the page.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.InspectorEditsDoNotEcho
+PASS: setStyleText should notify once.
+PASS: setRuleSelector should notify once.
+PASS: addRule should notify once.
+PASS: Undoing the three edits should notify three times.
+PASS: Undo should restore the style sheet.
+PASS: setStyleSheetText should notify once.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.NoReadWithoutViewer
+PASS: Three page changes with no read in between should notify once.
+PASS: The frontend should not fetch the style sheet text.
+

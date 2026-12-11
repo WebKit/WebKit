@@ -78,6 +78,7 @@ class ScriptCallStack;
 
 namespace WebCore {
 
+class CSSStyleSheet;
 class CachedResource;
 class CharacterData;
 class LocalDOMWindow;
@@ -128,6 +129,12 @@ enum class StorageType : uint8_t;
 struct ComputedEffectTiming;
 struct WebSocketFrame;
 
+enum class StyleSheetMutation : uint8_t {
+    DeclarationOrMedia,
+    RuleAppend,
+    Other,
+};
+
 class InspectorInstrumentation {
 public:
     static void didClearWindowObjectInWorld(LocalFrame&, DOMWrapperWorld&);
@@ -155,6 +162,7 @@ public:
     static void fontDataChanged(Document&);
     static void mediaQueryResultChanged(Document&);
     static void activeStyleSheetsUpdated(Document&);
+    static void didMutateStyleSheet(CSSStyleSheet&, StyleSheetMutation);
     static void didPushShadowRoot(Element& host, ShadowRoot&);
     static void willPopShadowRoot(Element& host, ShadowRoot&);
     static void didChangeAssignedSlot(Node&);
@@ -412,6 +420,7 @@ private:
     static void fontDataChangedImpl(InstrumentingAgents&, Document&);
     static void mediaQueryResultChangedImpl(InstrumentingAgents&, Document&);
     static void activeStyleSheetsUpdatedImpl(InstrumentingAgents&, Document&);
+    static void didMutateStyleSheetImpl(CSSStyleSheet&, StyleSheetMutation);
     static void didPushShadowRootImpl(InstrumentingAgents&, Element& host, ShadowRoot&);
     static void willPopShadowRootImpl(InstrumentingAgents&, Element& host, ShadowRoot&);
     static void didChangeAssignedSlotImpl(InstrumentingAgents&, Node&);
@@ -771,6 +780,12 @@ inline void InspectorInstrumentation::activeStyleSheetsUpdated(Document& documen
     FAST_RETURN_IF_NO_FRONTENDS(void());
     if (RefPtr agents = instrumentingAgents(document))
         activeStyleSheetsUpdatedImpl(*agents, document);
+}
+
+inline void InspectorInstrumentation::didMutateStyleSheet(CSSStyleSheet& styleSheet, StyleSheetMutation mutation)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    didMutateStyleSheetImpl(styleSheet, mutation);
 }
 
 inline void InspectorInstrumentation::didPushShadowRoot(Element& host, ShadowRoot& root)

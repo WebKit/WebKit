@@ -7,11 +7,6 @@ function test() {
     let suite = ProtocolTest.createAsyncSuite("ModifyWithCSSOM");
 
     const dumpAuthorStylesForBodyElement = async () => {
-        // Due to https://webkit.org/b/270864, CSSOM modifications aren't reflected until the CSS agent is re-enabled.
-        // (After re-enabling, the styles must still be in the latest state, matching the CSSOM modifications.)
-        await InspectorProtocol.awaitCommand({ method: "CSS.disable" });
-        await InspectorProtocol.awaitCommand({ method: "CSS.enable" });
-
         let { root } = await InspectorProtocol.awaitCommand({ method: "DOM.getDocument" });
         let body = await InspectorProtocol.awaitCommand({
             method: "DOM.querySelector",
@@ -42,6 +37,7 @@ function test() {
         description: "Test that CSS.getMatchedStylesForNode works after CSSOM modifies an existing style sheet, by editing, adding, or removing a style rule",
         test: async () => {
             await InspectorProtocol.awaitCommand({ method: "Page.enable" });
+            await InspectorProtocol.awaitCommand({ method: "CSS.enable" });
 
             await ProtocolTest.evaluateInPage(`document.styleSheets[0].cssRules[0].style.color = "blue";`);
             ProtocolTest.log("After modifying a style rule in place:")

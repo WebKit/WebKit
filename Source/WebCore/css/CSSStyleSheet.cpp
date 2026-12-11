@@ -28,6 +28,7 @@
 #include "DocumentSecurityOrigin.h"
 #include "HTMLLinkElement.h"
 #include "HTMLStyleElement.h"
+#include "InspectorInstrumentation.h"
 #include "JSCSSStyleSheet.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
@@ -245,6 +246,7 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
 {
     ASSERT(m_contents->isMutable());
     ASSERT(m_contents->hasOneClient());
+    m_wasMutated = true;
 
     forEachStyleScope([&](Style::Scope& scope) {
         if ((mutationType == RuleInsertion || mutationType == RuleReplace) && contentsClonedForMutation == ContentsClonedForMutation::No && !scope.activeStyleSheetsContains(rootStyleSheet())) {
@@ -263,8 +265,6 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
         }
 
         scope.didChangeStyleSheetContents();
-
-        m_wasMutated = true;
     });
 }
 
@@ -275,6 +275,8 @@ void CSSStyleSheet::didMutate()
 
         m_wasMutated = true;
     });
+
+    InspectorInstrumentation::didMutateStyleSheet(*this, StyleSheetMutation::DeclarationOrMedia);
 }
 
 void CSSStyleSheet::forEachStyleScope(NOESCAPE const Function<void(Style::Scope&)>& apply)
@@ -402,7 +404,7 @@ ExceptionOr<unsigned> CSSStyleSheet::insertRule(const String& ruleString, unsign
     if (m_wasConstructedByJS && rule->isImportRule())
         return Exception { ExceptionCode::SyntaxError, "Cannot inserted an @import rule in a constructed CSSStyleSheet object"_s };
 
-    RuleMutationScope mutationScope(this, RuleInsertion, dynamicDowncast<StyleRuleKeyframes>(*rule));
+    RuleMutationScope mutationScope(this, RuleInsertion, dynamicDowncast<StyleRuleKeyframes>(*rule), index);
 
     bool isNamespace = rule->isNamespaceRule();
     bool success = m_contents.get().wrapperInsertRule(rule.releaseNonNull(), index);
@@ -661,10 +663,12 @@ void CSSStyleSheet::getChildStyleSheets(HashSet<Ref<CSSStyleSheet>>& childStyleS
     }
 }
 
-CSSStyleSheet::RuleMutationScope::RuleMutationScope(CSSStyleSheet* sheet, RuleMutationType mutationType, StyleRuleKeyframes* insertedKeyframesRule)
+CSSStyleSheet::RuleMutationScope::RuleMutationScope(CSSStyleSheet* sheet, RuleMutationType mutationType, StyleRuleKeyframes* insertedKeyframesRule, std::optional<unsigned> insertedRuleIndex)
     : m_styleSheet(sheet)
     , m_mutationType(mutationType)
     , m_insertedKeyframesRule(insertedKeyframesRule)
+    , m_insertedRuleIndex(insertedRuleIndex)
+    , m_previousRuleCount(sheet ? sheet->length() : 0)
 {
     ASSERT(m_styleSheet);
     m_contentsClonedForMutation = m_styleSheet->willMutateRules();
@@ -680,15 +684,21 @@ CSSStyleSheet::RuleMutationScope::RuleMutationScope(CSSRule* rule)
         return cssKeyframeRule ? cssKeyframeRule->name() : emptyAtom();
     }())
 {
-    if (RefPtr styleSheet = m_styleSheet.get())
+    if (RefPtr styleSheet = m_styleSheet) {
+        m_previousRuleCount = styleSheet->length();
         m_contentsClonedForMutation = styleSheet->willMutateRules();
+    }
 }
 
 CSSStyleSheet::RuleMutationScope::~RuleMutationScope()
 {
-    if (RefPtr styleSheet = m_styleSheet.get()) {
+    if (RefPtr styleSheet = m_styleSheet) {
         styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName);
         styleSheet->contents().clearHasNestingRulesCache();
+        if (m_mutationType == RuleInsertion && styleSheet->length() == m_previousRuleCount)
+            return;
+        auto mutation = (m_insertedRuleIndex && *m_insertedRuleIndex == m_previousRuleCount) ? StyleSheetMutation::RuleAppend : StyleSheetMutation::Other;
+        InspectorInstrumentation::didMutateStyleSheet(*styleSheet, mutation);
     }
 }
 

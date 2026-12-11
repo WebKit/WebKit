@@ -1,0 +1,11 @@
+Test that the CSS domain on a frame target picks up CSSOM changes made after it read a style sheet.
+
+
+
+== Running test suite: SiteIsolation.CSS.CSSOMMutation.FrameTarget
+-- Running test case: SiteIsolation.CSS.CSSOMMutation.FrameTarget.InsertRuleAfterRead
+PASS: Should find a child frame target.
+PASS: The text before insertRule() should not have the rule.
+PASS: The frame target should send styleSheetChanged once for 3 insertions.
+PASS: The text after insertRule() should have the new rule.
+
