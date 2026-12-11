@@ -1016,6 +1016,50 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+TEST_P(ProvokingVertexTest, PrimitiveRestartNoCompletePrimitives)
+{
+    ANGLE_SKIP_TEST_IF(IsD3D11());
+
+    constexpr std::array<GLint, 3> kValues      = {1, 2, 3};
+    constexpr std::array<GLfloat, 6> kPositions = {-1, -1, 1, -1, -1, 1};
+    constexpr GLushort kRestart                 = 0xFFFF;
+    constexpr std::array<GLushort, 7> kIndices  = {0, 1, kRestart, 0, 1, kRestart, 0};
+    constexpr std::array<GLint, 4> kZero        = {};
+
+    glVertexAttribIPointer(mIntAttribLocation, 1, GL_INT, 0, kValues.data());
+    GLint positionLocation = glGetAttribLocation(mProgram, "position");
+    glEnableVertexAttribArray(positionLocation);
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, kPositions.data());
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kIndices), kIndices.data(), GL_STATIC_DRAW);
+
+    glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+    glUseProgram(mProgram);
+    glClearBufferiv(GL_COLOR, 0, kZero.data());
+
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(kIndices.size()), GL_UNSIGNED_SHORT, nullptr);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(kIndices.size()), GL_UNSIGNED_SHORT, nullptr);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(kIndices.size()), GL_UNSIGNED_SHORT,
+                   kIndices.data());
+
+    std::array<GLint, 4> pixel = {};
+    glReadPixels(0, 0, 1, 1, GL_RGBA_INTEGER, GL_INT, pixel.data());
+    EXPECT_EQ(0, pixel[0]);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr GLushort kThirdVertex = 2;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 2 * sizeof(GLushort), sizeof(GLushort), &kThirdVertex);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(kIndices.size()), GL_UNSIGNED_SHORT, nullptr);
+    glReadPixels(0, 0, 1, 1, GL_RGBA_INTEGER, GL_INT, pixel.data());
+    EXPECT_EQ(3, pixel[0]);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Only run these tests on Metal. Other backends tend to time out the test suite but not crash.
 class ProvokingVertexTestMetal : public ProvokingVertexTest
 {};

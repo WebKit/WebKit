@@ -290,6 +290,17 @@ angle::Result ProvokingVertexHelper::preconditionIndexBuffer(
         checkedBufferSize = checkedBufferSize.Max(rangeEndOffset);
     }
 
+    if (rewriteRanges.empty())
+    {
+        if (conversion)
+        {
+            conversion->buffer = {};
+            conversion->dirty  = false;
+        }
+        *outNewIndexBuffer = {};
+        return angle::Result::Continue;
+    }
+
     ANGLE_CHECK_GL_MATH(context, checkedBufferSize.IsValid());
     mtl::BufferSlice newBuffer;
     mtl::BufferPool &bufferPool = conversion ? conversion->bufferPool : mIndexBuffers;
