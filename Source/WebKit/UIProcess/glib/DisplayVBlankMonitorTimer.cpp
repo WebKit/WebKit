@@ -26,19 +26,27 @@
 #include "config.h"
 #include "DisplayVBlankMonitorTimer.h"
 
+#include "ScreenManager.h"
 #include <WebCore/AnimationFrameRate.h>
 #include <chrono>
 #include <thread>
 
 namespace WebKit {
 
-std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorTimer::create()
+std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorTimer::create(PlatformDisplayID displayID)
 {
-    return makeUnique<DisplayVBlankMonitorTimer>();
+    auto refreshRate = WebCore::FullSpeedFramesPerSecond;
+#if PLATFORM(GTK) || ENABLE(WPE_PLATFORM)
+    if (RefPtr screen = ScreenManager::singleton().screen(displayID)) {
+        if (auto rate = screen->refreshRate())
+            refreshRate = rate;
+    }
+#endif
+    return makeUnique<DisplayVBlankMonitorTimer>(refreshRate);
 }
 
-DisplayVBlankMonitorTimer::DisplayVBlankMonitorTimer()
-    : DisplayVBlankMonitorThreaded(WebCore::FullSpeedFramesPerSecond)
+DisplayVBlankMonitorTimer::DisplayVBlankMonitorTimer(unsigned refreshRate)
+    : DisplayVBlankMonitorThreaded(refreshRate)
 {
 }
 

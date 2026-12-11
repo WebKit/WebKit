@@ -32,8 +32,8 @@ namespace WebKit {
 
 class DisplayVBlankMonitorTimer final : public DisplayVBlankMonitorThreaded {
 public:
-    static std::unique_ptr<DisplayVBlankMonitor> create();
-    explicit DisplayVBlankMonitorTimer();
+    static std::unique_ptr<DisplayVBlankMonitor> create(PlatformDisplayID);
+    explicit DisplayVBlankMonitorTimer(unsigned);
 
 private:
     Type type() const override { return Type::Timer; }
