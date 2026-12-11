@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            height: 5000px;
+            margin: 0;
+            background-image: repeating-linear-gradient(transparent, silver 500px);
+        }
+    </style>
+    <script src="../../resources/js-test.js"></script>
+    <script>
+        jsTestIsAsync = true;
+
+        description('Interrupting a smooth scroll of the main frame with a new smooth scrollTo() should retarget the running animation, so the scrollend event fires once, at the final destination. With threaded scrolling, the animation runs in the scrolling tree.');
+
+        const firstTarget = 2000;
+        const finalTarget = 4000;
+
+        var scrollendCount = 0;
+        var scrollYAtScrollend = -1;
+
+        window.addEventListener('load', () => {
+            window.addEventListener('scrollend', () => {
+                scrollendCount++;
+                scrollYAtScrollend = window.scrollY;
+                shouldBe('scrollendCount', '1');
+                shouldBe('scrollYAtScrollend', 'finalTarget');
+                finishJSTest();
+            });
+
+            // Once the animation towards the first target is in flight, retarget it.
+            window.addEventListener('scroll', function onScroll() {
+                if (window.scrollY <= 0 || window.scrollY >= firstTarget)
+                    return;
+                window.removeEventListener('scroll', onScroll);
+                window.scrollTo({ top: finalTarget, behavior: 'smooth' });
+            });
+
+            requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: firstTarget, behavior: 'smooth' })));
+        });
+    </script>
+</head>
+<body>
+    <div id="console"></div>
+</body>
+</html>

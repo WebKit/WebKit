@@ -233,6 +233,10 @@
     if (!scrollingTreeNodeDelegate) [[unlikely]]
         return;
 
+    // Replacing a running scroll animation ends it, but scrolling goes on with the new animation.
+    if (_isReplacingScrollAnimation)
+        return;
+
     if (std::exchange(_isAnimatingToSnapContentOffset, NO) && _inUserInteraction) {
         _inUserInteraction = NO;
         scrollingTreeNodeDelegate->scrollViewDidScroll(scrollView.contentOffset, _inUserInteraction);
@@ -509,7 +513,12 @@ bool ScrollingTreeScrollingNodeDelegateIOS::startAnimatedScrollToPosition(FloatP
     auto scrollOffset = ScrollableArea::scrollOffsetFromPosition(scrollPosition, toFloatSize(scrollOrigin()));
 
     BEGIN_BLOCK_OBJC_EXCEPTIONS
-    [protect(scrollView()) setContentOffset:scrollOffset animated:YES];
+    RetainPtr scrollView = this->scrollView();
+    RetainPtr scrollViewDelegate = m_scrollViewDelegate;
+    // A running animation is replaced, not stopped, so that scrollend fires only once the new one has finished.
+    [scrollViewDelegate setIsReplacingScrollAnimation:[scrollView _wk_isScrollAnimating]];
+    [scrollView setContentOffset:scrollOffset animated:YES];
+    [scrollViewDelegate setIsReplacingScrollAnimation:NO];
     END_BLOCK_OBJC_EXCEPTIONS
     return true;
 }
