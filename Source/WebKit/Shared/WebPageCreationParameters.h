@@ -220,6 +220,7 @@ struct WebPageCreationParameters {
 #if PLATFORM(MAC)
     std::optional<WebCore::ColorSpace> colorSpace { };
     bool useFormSemanticContext { false };
+    bool wantsSelectionGeometryUpdates { false };
     int headerBannerHeight { 0 };
     int footerBannerHeight { 0 };
     std::optional<ViewWindowCoordinates> viewWindowCoordinates { };

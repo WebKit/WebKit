@@ -846,25 +846,6 @@ IntRect WebPage::rectForElementAtInteractionLocation() const
     return protect(result.innerNodeFrame()->view())->contentsToMainFrameView(protect(hitNode->renderer())->absoluteBoundingBoxRect(true));
 }
 
-void WebPage::updateSelectionAppearance()
-{
-    RefPtr frame = m_page->focusController().focusedOrMainFrame();
-    if (!frame)
-        return;
-
-    Ref editor = frame->editor();
-    if (editor->ignoreSelectionChanges())
-        return;
-
-    if (editor->client() && !protect(editor->client())->shouldRevealCurrentSelectionAfterInsertion())
-        return;
-
-    if (!editor->hasComposition() && frame->selection().selection().isNone())
-        return;
-
-    didChangeOrMoveSelection(*frame);
-}
-
 void WebPage::generateSyntheticEditingCommand(SyntheticEditingCommandType command)
 {
     PlatformKeyboardEvent keyEvent;
@@ -4306,37 +4287,6 @@ void WebPage::animationDidFinishForElement(const Element& animatedElement)
 
     if (CheckedPtr renderer = animatedElement.renderer(); renderer && renderer->isFixedPositioned())
         scheduleLayoutViewportHeightExpansionUpdate();
-}
-
-void WebPage::scheduleEditorStateUpdateAfterAnimationIfNeeded(const Element& animatedElement)
-{
-    RefPtr frame = m_page->focusController().focusedOrMainFrame();
-    if (!frame)
-        return;
-
-    auto& selection = frame->selection().selection();
-    if (selection.isNoneOrOrphaned())
-        return;
-
-    if (selection.isCaret() && !selection.hasEditableStyle())
-        return;
-
-    auto scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded = [&](const Node* container) {
-        if (!animatedElement.isShadowIncludingInclusiveAncestorOf(container))
-            return false;
-
-        frame->selection().setCaretRectNeedsUpdate();
-        scheduleFullEditorStateUpdate();
-        return true;
-    };
-
-    RefPtr startContainer = selection.start().containerNode();
-    if (scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(startContainer.get()))
-        return;
-
-    RefPtr endContainer = selection.end().containerNode();
-    if (startContainer != endContainer)
-        scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(endContainer.get());
 }
 
 FloatSize WebPage::screenSizeForFingerprintingProtections(const LocalFrame&, FloatSize defaultSize) const

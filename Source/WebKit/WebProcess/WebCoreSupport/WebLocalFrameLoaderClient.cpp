@@ -984,7 +984,7 @@ void WebLocalFrameLoaderClient::dispatchDidLayout()
 
     webPage->recomputeShortCircuitHorizontalWheelEventsState();
 
-#if PLATFORM(IOS_FAMILY)
+#if PLATFORM(COCOA)
     webPage->updateSelectionAppearance();
 #endif
 

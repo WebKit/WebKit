@@ -125,6 +125,7 @@ enum class WebCore::UserInterfaceLayoutDirection : bool;
 #if PLATFORM(MAC)
     std::optional<WebCore::ColorSpace> colorSpace;
     bool useFormSemanticContext;
+    bool wantsSelectionGeometryUpdates;
     int headerBannerHeight;
     int footerBannerHeight;
     std::optional<WebKit::ViewWindowCoordinates> viewWindowCoordinates;

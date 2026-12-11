@@ -237,7 +237,10 @@ extension MacTouchSupportTests.SelectionHandles {
 
     private func longPressToSelectCrazy() async throws {
         try await loadHTML()
+        try await longPressToSelectLoadedCrazy()
+    }
 
+    private func longPressToSelectLoadedCrazy() async throws {
         let crazyBounds = try await screenBoundsOfText("crazy")
 
         await recap.play { composer in
@@ -443,6 +446,17 @@ extension MacTouchSupportTests.SelectionHandles {
     }
 
     @Test
+    func handlesFollowTheSelectionWhenOverflowScrollerScrollsProgrammatically() async throws {
+        try await selectCrazyInOverflowScroller()
+        let frameBeforeScrolling = try #require(endHandleFrameInWindow)
+
+        try await page.callJavaScript("document.getElementById('box').scrollTop = 40")
+        await page.waitForNextPresentationUpdate()
+
+        try await expectEndHandleFollowsScroll(from: frameBeforeScrolling)
+    }
+
+    @Test
     func handlesHideWhenSelectionScrollsOutOfOverflowScrollerWithTouch() async throws {
         try await selectCrazyInOverflowScroller()
 
@@ -510,6 +524,77 @@ extension MacTouchSupportTests.SelectionHandles {
 
         #expect(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
         #expect(try await wait { calloutBarIsVisible })
+    }
+
+    @Test
+    func handlesHideWhenSelectionScrollsOutOfOverflowScrollerProgrammatically() async throws {
+        try await selectCrazyInOverflowScroller()
+
+        try await page.callJavaScript("document.getElementById('box').scrollTop = 300")
+        await page.waitForNextPresentationUpdate()
+
+        let hidden = try await waitForHandles(visible: false)
+        #expect(hidden, "end handle \(String(describing: endHandleFrameInWindow))")
+    }
+
+    @Test
+    func handlesFollowTheSelectionWhenLayoutMovesIt() async throws {
+        try await loadHTML()
+        try await page.callJavaScript("document.body.style.paddingTop = '100px'")
+        await page.waitForNextPresentationUpdate()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        await recap.play { composer in
+            composer.humanTap(at: CGPoint(x: crazyBounds.midX, y: crazyBounds.midY), for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        try #require(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
+        try #require(await waitForHandles(visible: true))
+        let frameBeforeLayout = try #require(endHandleFrameInWindow)
+
+        try await page.callJavaScript(
+            "document.body.insertBefore(Object.assign(document.createElement('div'), { style: 'height: 60px' }), document.body.firstChild)"
+        )
+        await page.waitForNextPresentationUpdate()
+
+        try #require(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
+        let followed = try await wait {
+            guard let frame = endHandleFrameInWindow else {
+                return false
+            }
+            return abs(frame.minY - (frameBeforeLayout.minY - 60)) < 1 && abs(frame.minX - frameBeforeLayout.minX) < 1
+        }
+        #expect(followed, "end handle before \(frameBeforeLayout), after \(String(describing: endHandleFrameInWindow))")
+    }
+
+    @Test
+    func handlesFollowTheSelectionWhenATransitionMovesIt() async throws {
+        try await loadHTML()
+        // Composited from the start, so the transition runs and ends without a layout.
+        try await page.callJavaScript("document.getElementById('div').style.willChange = 'transform'")
+        await page.waitForNextPresentationUpdate()
+        try await longPressToSelectLoadedCrazy()
+        let frameBeforeTransition = try #require(endHandleFrameInWindow)
+
+        try await page.callJavaScript(
+            """
+            const div = document.getElementById('div');
+            div.style.transition = 'transform 0.2s';
+            div.style.transform = 'translate3d(100px, 0, 0)';
+            """
+        )
+
+        let followed = try await wait {
+            guard let frame = endHandleFrameInWindow else {
+                return false
+            }
+            return abs(frame.minX - (frameBeforeTransition.minX + 100)) < 2
+        }
+        #expect(followed, "end handle before \(frameBeforeTransition), after \(String(describing: endHandleFrameInWindow))")
     }
 
     @Test

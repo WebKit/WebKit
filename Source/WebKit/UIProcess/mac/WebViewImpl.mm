@@ -3372,6 +3372,13 @@ void WebViewImpl::selectionDidChange()
 {
     Ref page = m_page.get();
 
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+    if (page->editorState().triggeredBySelectionGeometryChange) {
+        [m_textSelectionController selectionDidChange];
+        return;
+    }
+#endif
+
     updateFontManagerIfNeeded();
     if (!m_isHandlingAcceptedCandidate)
         m_softSpaceRange = NSMakeRange(NSNotFound, 0);

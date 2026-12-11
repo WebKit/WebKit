@@ -82,6 +82,9 @@ extension WKTextSelectionController {
 
     @nonobjc
     private var selectionChangeIdentifierAtRangeSelectionStart: UInt64? = nil
+
+    @nonobjc
+    private var wantsSelectionGeometryUpdates = false
     #endif
 
     init(view: WKWebView) {
@@ -122,6 +125,8 @@ extension WKTextSelectionController {
 
         let previousHandleGeometry = handleGeometry
         handleGeometry = SelectionHandleGeometry(editorState: editorState)
+
+        updateWantsSelectionGeometryUpdates()
 
         let selectionChanged = lastSelectionChangeIdentifier != editorState.selectionChangeIdentifier
         lastSelectionChangeIdentifier = editorState.selectionChangeIdentifier
@@ -197,6 +202,7 @@ extension WKTextSelectionController {
         handleGeometry = nil
         lastSelectionChangeIdentifier = nil
         didReportHandleGeometryForCurrentSelection = false
+        setWantsSelectionGeometryUpdates(false)
         notifySelectionDidChange()
         requestFreshHandleGeometry()
     }
@@ -627,6 +633,7 @@ extension WKTextSelectionController {
         currentRangeSelectionGranularity = .character
         adjustmentBaseIsStart = baseIsStart
         selectionChangeIdentifierAtRangeSelectionStart = page.editorState.selectionChangeIdentifier
+        updateWantsSelectionGeometryUpdates()
         impl.beginSuppressingSingleClickGestureForTextSelection()
 
         guard !page.editorState.isInPlugin, let handleGeometry else {
@@ -795,6 +802,19 @@ extension WKTextSelectionController {
         }
 
         return handleGeometry
+    }
+
+    private func updateWantsSelectionGeometryUpdates() {
+        let isRangeSelection = view?._protectedPage().get()?.editorState.selectionType == .Range
+        setWantsSelectionGeometryUpdates(isAppKitTouchTextSelectionUIEnabled && isRangeSelection && NSEvent._lastInteractionWasDirectTouch)
+    }
+
+    private func setWantsSelectionGeometryUpdates(_ wantsUpdates: Bool) {
+        guard wantsSelectionGeometryUpdates != wantsUpdates, let page = view?._protectedPage().get() else {
+            return
+        }
+        wantsSelectionGeometryUpdates = wantsUpdates
+        page.setWantsSelectionGeometryUpdates(wantsUpdates)
     }
 
     // FIXME: Call this directly once every supported AppKit has it.

@@ -52,6 +52,7 @@ struct WebKit::EditorState {
     bool isInPasswordField;
     bool hasComposition;
     bool triggeredByAccessibilitySelectionChange;
+    bool triggeredBySelectionGeometryChange;
     bool isInPlugin;
     uint64_t selectionChangeIdentifier;
 #if PLATFORM(MAC)

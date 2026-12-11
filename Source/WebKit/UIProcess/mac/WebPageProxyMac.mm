@@ -353,6 +353,17 @@ void WebPageProxy::setPromisedDataForImage(IPC::Connection& connection, const St
 
 #endif
 
+void WebPageProxy::setWantsSelectionGeometryUpdates(bool wantsUpdates)
+{
+    if (m_wantsSelectionGeometryUpdates == wantsUpdates)
+        return;
+
+    m_wantsSelectionGeometryUpdates = wantsUpdates;
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::SetWantsSelectionGeometryUpdates(wantsUpdates), pageID);
+    });
+}
+
 void WebPageProxy::setSmartInsertDeleteEnabled(bool isSmartInsertDeleteEnabled)
 {
     if (m_isSmartInsertDeleteEnabled == isSmartInsertDeleteEnabled)
@@ -894,7 +905,8 @@ void WebPageProxy::didUpdateEditorState(const EditorState& oldEditorState, const
     if (newEditorState.shouldIgnoreSelectionChanges)
         return;
 
-    updateFontAttributesAfterEditorStateChange();
+    if (!newEditorState.triggeredBySelectionGeometryChange)
+        updateFontAttributesAfterEditorStateChange();
     if (RefPtr pageClient = this->pageClient())
         pageClient->selectionDidChange();
 }

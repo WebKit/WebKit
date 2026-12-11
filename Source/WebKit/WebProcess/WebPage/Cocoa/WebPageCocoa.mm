@@ -2760,6 +2760,7 @@ std::optional<EditorState> WebPage::editorStateIfUpdateNeeded()
         editorState = this->editorState();
 
         m_pendingEditorStateUpdateStatus = PendingEditorStateUpdateStatus::NotScheduled;
+        m_pendingEditorStateUpdateIsForSelectionGeometry = false;
         m_needsEditorStateVisualDataUpdate = false;
     }
 
@@ -3994,6 +3995,79 @@ void WebPage::startAutoscrollAtPosition(const WebCore::FloatPoint& positionInWin
         return completionHandler(false);
 
     completionHandler(frame->eventHandler().startSelectionAutoscroll(renderer.get(), mainFrameCoordinatesToRootView(roundedIntPoint(positionInWindow))));
+}
+
+void WebPage::updateSelectionAppearance()
+{
+    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    if (!frame)
+        return;
+
+    Ref editor = frame->editor();
+    if (editor->ignoreSelectionChanges())
+        return;
+
+    if (editor->client() && !protect(editor->client())->shouldRevealCurrentSelectionAfterInsertion())
+        return;
+
+    if (!editor->hasComposition() && frame->selection().selection().isNone())
+        return;
+
+#if PLATFORM(MAC)
+    scheduleEditorStateUpdateForSelectionGeometry();
+#else
+    didChangeOrMoveSelection(*frame);
+#endif
+}
+
+void WebPage::scheduleEditorStateUpdateForSelectionGeometry()
+{
+#if PLATFORM(MAC)
+    if (!m_wantsSelectionGeometryUpdates)
+        return;
+
+    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    if (!frame || frame->selection().selection().isNone())
+        return;
+
+    bool hadPendingUpdate = hasPendingEditorStateUpdate() || m_needsEditorStateVisualDataUpdate;
+    scheduleFullEditorStateUpdate();
+    if (!hadPendingUpdate)
+        m_pendingEditorStateUpdateIsForSelectionGeometry = true;
+#else
+    scheduleFullEditorStateUpdate();
+#endif
+}
+
+void WebPage::scheduleEditorStateUpdateAfterAnimationIfNeeded(const Element& animatedElement)
+{
+    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    if (!frame)
+        return;
+
+    auto& selection = frame->selection().selection();
+    if (selection.isNoneOrOrphaned())
+        return;
+
+    if (selection.isCaret() && !selection.hasEditableStyle())
+        return;
+
+    auto scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded = [&](const Node* container) {
+        if (!animatedElement.isShadowIncludingInclusiveAncestorOf(container))
+            return false;
+
+        frame->selection().setCaretRectNeedsUpdate();
+        scheduleEditorStateUpdateForSelectionGeometry();
+        return true;
+    };
+
+    RefPtr startContainer = selection.start().containerNode();
+    if (scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(startContainer.get()))
+        return;
+
+    RefPtr endContainer = selection.end().containerNode();
+    if (startContainer != endContainer)
+        scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(endContainer.get());
 }
 
 #if PLATFORM(MAC)

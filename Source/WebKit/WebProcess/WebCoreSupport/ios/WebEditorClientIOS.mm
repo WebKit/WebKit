@@ -94,18 +94,6 @@ void WebEditorClient::updateStringForFind(const String& findString)
         page->updateStringForFind(findString);
 }
 
-void WebEditorClient::overflowScrollPositionChanged()
-{
-    if (RefPtr page = m_page.get())
-        page->didScrollSelection();
-}
-
-void WebEditorClient::subFrameScrollPositionChanged()
-{
-    if (RefPtr page = m_page.get())
-        page->didScrollSelection();
-}
-
 bool WebEditorClient::shouldRevealCurrentSelectionAfterInsertion() const
 {
     RefPtr page = m_page.get();

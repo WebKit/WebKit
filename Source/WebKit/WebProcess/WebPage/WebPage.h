@@ -1238,6 +1238,7 @@ public:
 #endif
 
 #if PLATFORM(MAC)
+    void setWantsSelectionGeometryUpdates(bool wantsUpdates) { m_wantsSelectionGeometryUpdates = wantsUpdates; }
     void dispatchTrackedPointerEvent(std::optional<WebCore::FrameIdentifier>, WebEventPhase, WebCore::FloatPoint locationInRootView, OptionSet<WebKit::WebEventModifier>, CompletionHandler<void(bool wasCanceled, std::optional<WebCore::RemoteUserInputEventData>)>&&);
 #endif
 
@@ -1311,7 +1312,6 @@ public:
     void setSelectElementIsOpen(const WebCore::ElementContext&, bool isOpen);
     void setIsShowingInputViewForFocusedElement(bool);
     bool isShowingInputViewForFocusedElement() const { return m_isShowingInputViewForFocusedElement; }
-    void updateSelectionAppearance();
     void getSelectionContext(CompletionHandler<void(const String&, const String&, const String&)>&&);
     void handleTwoFingerTapAtPoint(std::optional<WebCore::FrameIdentifier>, const WebCore::IntPoint&, OptionSet<WebKit::WebEventModifier>, WebKit::TapIdentifier, CompletionHandler<void(std::optional<WebCore::RemoteUserInputEventData>)>&&);
     void getRectsForGranularityWithSelectionOffset(WebCore::TextGranularity, int32_t, CompletionHandler<void(const Vector<WebCore::SelectionGeometry>&)>&&);
@@ -1341,6 +1341,9 @@ public:
 #endif // PLATFORM(IOS_FAMILY)
 
 #if PLATFORM(COCOA)
+    void updateSelectionAppearance();
+    void scheduleEditorStateUpdateForSelectionGeometry();
+    void scheduleEditorStateUpdateAfterAnimationIfNeeded(const WebCore::Element&);
     WebCore::RenderObject* rendererForSelectionAutoscroll(WebCore::LocalFrame&) const;
     void startAutoscrollAtPosition(const WebCore::FloatPoint&, CompletionHandler<void(bool)>&&);
     void cancelAutoscroll();
@@ -2451,7 +2454,6 @@ private:
     bool applyAutocorrectionInternal(const String& correction, const String& originalText, bool isCandidate);
     void clearSelectionAfterTapIfNeeded();
     void scheduleLayoutViewportHeightExpansionUpdate();
-    void scheduleEditorStateUpdateAfterAnimationIfNeeded(const WebCore::Element&);
     void computeEnclosingLayerID(EditorState&, const WebCore::VisibleSelection&) const;
     bool mainFramePlugInDefersScalingToViewport() const;
     bool mainFramePlugInRejectsZeroViewLayoutSizeUpdates() const;
@@ -3324,6 +3326,9 @@ private:
     std::optional<WebCore::FloatSize> m_viewportSizeForCSSViewportUnits;
 
     bool m_userIsInteracting { false };
+#if PLATFORM(MAC)
+    bool m_wantsSelectionGeometryUpdates { false };
+#endif
     uint64_t m_selectionChangeIdentifier { 0 };
 #if PLATFORM(COCOA)
     enum class BidiSelectionFlippingState : uint8_t {
@@ -3379,6 +3384,7 @@ private:
         ScheduledDuringAccessibilitySelectionChange,
     };
     PendingEditorStateUpdateStatus m_pendingEditorStateUpdateStatus { PendingEditorStateUpdateStatus::NotScheduled };
+    bool m_pendingEditorStateUpdateIsForSelectionGeometry { false };
     bool m_needsEditorStateVisualDataUpdate { false };
 
     struct LastSentFrameGeometry {

@@ -1364,6 +1364,10 @@ public:
     void updateSelectionWithTouch(WebCore::IntPoint, SelectionTouch, bool baseIsStart, CompletionHandler<void(bool selectionFlipped)>&&);
 #endif
 
+#if PLATFORM(MAC)
+    void setWantsSelectionGeometryUpdates(bool);
+#endif
+
 #if ENABLE(UI_SIDE_COMPOSITING)
     double displayedContentScale() const;
     WebCore::FloatRect exposedContentRect() const;
@@ -4369,6 +4373,7 @@ private:
 
 #if PLATFORM(MAC)
     bool m_acceptsFirstMouse { false };
+    bool m_wantsSelectionGeometryUpdates { false };
     double m_overflowHeightForTopScrollEdgeEffect { 0 };
 #if ENABLE(SCROLL_POCKET_IN_FULLSCREEN)
     bool m_windowIsInNativeFullScreen { false };

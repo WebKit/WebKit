@@ -1429,12 +1429,10 @@ bool UnifiedPDFPlugin::geometryDidChange(const IntSize& pluginSize, const Affine
 {
     bool sizeChanged = pluginSize != m_size;
 
-#if PLATFORM(IOS_FAMILY)
     if (sizeChanged && hasSelection()) {
         if (RefPtr webPage = this->webPage())
-            webPage->scheduleFullEditorStateUpdate();
+            webPage->scheduleEditorStateUpdateForSelectionGeometry();
     }
-#endif
 
     if (!PDFPluginBase::geometryDidChange(pluginSize, pluginToRootViewTransform))
         return false;

@@ -85,6 +85,7 @@ struct EditorState {
     bool isInPasswordField { false };
     bool hasComposition { false };
     bool triggeredByAccessibilitySelectionChange { false };
+    bool triggeredBySelectionGeometryChange { false };
     bool isInPlugin { false };
     uint64_t selectionChangeIdentifier { 0 };
 #if PLATFORM(MAC)

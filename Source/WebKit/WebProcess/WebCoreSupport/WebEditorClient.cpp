@@ -510,7 +510,21 @@ void WebEditorClient::textDidChangeInTextArea(Element& element)
         textAreaElement->dispatchUserTextInputEvent();
 }
 
-#if !PLATFORM(IOS_FAMILY)
+#if PLATFORM(COCOA)
+
+void WebEditorClient::overflowScrollPositionChanged()
+{
+    if (RefPtr page = m_page)
+        page->didScrollSelection();
+}
+
+void WebEditorClient::subFrameScrollPositionChanged()
+{
+    if (RefPtr page = m_page)
+        page->didScrollSelection();
+}
+
+#else
 
 void WebEditorClient::overflowScrollPositionChanged()
 {

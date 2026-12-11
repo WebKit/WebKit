@@ -1173,6 +1173,7 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
 
 #if PLATFORM(MAC)
     setUseFormSemanticContext(parameters.useFormSemanticContext);
+    m_wantsSelectionGeometryUpdates = parameters.wantsSelectionGeometryUpdates;
     setHeaderBannerHeight(parameters.headerBannerHeight);
     setFooterBannerHeight(parameters.footerBannerHeight);
     if (parameters.viewWindowCoordinates)
@@ -2139,6 +2140,7 @@ EditorState WebPage::editorState(ShouldPerformLayout shouldPerformLayout) const
     result.hasComposition = editor->hasComposition();
     result.shouldIgnoreSelectionChanges = editor->ignoreSelectionChanges() || (editor->client() && !protect(editor->client())->shouldRevealCurrentSelectionAfterInsertion());
     result.triggeredByAccessibilitySelectionChange = m_pendingEditorStateUpdateStatus == PendingEditorStateUpdateStatus::ScheduledDuringAccessibilitySelectionChange || m_isChangingSelectionForAccessibility;
+    result.triggeredBySelectionGeometryChange = m_pendingEditorStateUpdateIsForSelectionGeometry;
 
     Ref<Document> document = *frame->document();
 
@@ -8346,7 +8348,11 @@ void WebPage::didChangeContents()
 
 void WebPage::didScrollSelection()
 {
+#if PLATFORM(MAC)
+    scheduleEditorStateUpdateForSelectionGeometry();
+#else
     didChangeSelectionOrOverflowScrollPosition();
+#endif
 }
 
 void WebPage::didChangeSelection(LocalFrame& frame)
@@ -9229,6 +9235,7 @@ void WebPage::reportUsedFeatures()
 void WebPage::sendEditorStateUpdate()
 {
     m_needsEditorStateVisualDataUpdate = true;
+    m_pendingEditorStateUpdateIsForSelectionGeometry = false;
 
     RefPtr frame = corePage()->focusController().focusedOrMainFrame();
     if (!frame)
@@ -9251,6 +9258,7 @@ void WebPage::sendEditorStateUpdate()
 void WebPage::scheduleFullEditorStateUpdate()
 {
     m_needsEditorStateVisualDataUpdate = true;
+    m_pendingEditorStateUpdateIsForSelectionGeometry = false;
 
     if (hasPendingEditorStateUpdate()) {
         if (m_isChangingSelectionForAccessibility)
@@ -10947,8 +10955,11 @@ void WebPage::showMediaControlsContextMenu(FloatRect&& targetFrame, Vector<Media
 
 #if !PLATFORM(IOS_FAMILY)
 
-void WebPage::animationDidFinishForElement(const WebCore::Element&)
+void WebPage::animationDidFinishForElement(const WebCore::Element& animatedElement)
 {
+#if PLATFORM(MAC)
+    scheduleEditorStateUpdateAfterAnimationIfNeeded(animatedElement);
+#endif
 }
 
 #endif

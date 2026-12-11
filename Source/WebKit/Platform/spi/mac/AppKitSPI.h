@@ -363,6 +363,12 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 @end
 #endif
 
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+@interface NSEvent (WebKit_TouchTextSelection_SPI)
+@property (class, readonly) BOOL _lastInteractionWasDirectTouch;
+@end
+#endif
+
 // FIXME: Move this above once <rdar://problem/188247170> is in an SDK.
 @interface NSPanGestureRecognizer (Staging_188247170)
 - (NSPoint)_startLocationInView:(NSView *)view;
