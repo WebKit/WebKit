@@ -66,6 +66,11 @@ static bool canBeLineClampContainer(const RenderBlock& blockContainer)
     // <input> leaves its rows as they are.
     if (is<RenderTextControl>(blockContainer))
         return false;
+    // A fieldset's content goes in its anonymous fieldset content box, which is flow-root (or flex or grid), so the fieldset has no
+    // lines of its own to clamp. WebKit lays out that content in the fieldset itself.
+    // https://html.spec.whatwg.org/multipage/rendering.html#the-fieldset-and-legend-elements
+    if (blockContainer.isFieldset())
+        return false;
     if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(blockContainer)) {
         // "If the box is a multicol container, the behavior is the same as continue: auto."
         // https://drafts.csswg.org/css-overflow-4/#continue
