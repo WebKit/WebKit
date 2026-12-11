@@ -144,11 +144,9 @@ void RenderScrollbarPart::computeScrollbarHeight()
     m_marginBox.setBottom(usedStyle().marginBottom(0_lu).valueOrZero());
 }
 
-void RenderScrollbarPart::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
+RenderScrollbar* RenderScrollbarPart::scrollbar() const
 {
-    RenderBlock::styleDidChange(diff, oldStyle);
-    if (oldStyle && m_scrollbar && m_part != NoPart && diff >= Style::DifferenceResult::Repaint)
-        m_scrollbar->theme().invalidatePart(protect(*m_scrollbar), m_part);
+    return m_scrollbar.get();
 }
 
 void RenderScrollbarPart::updateFromStyle()

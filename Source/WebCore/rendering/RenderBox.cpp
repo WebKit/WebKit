@@ -387,11 +387,10 @@ static void spatialPortalStyleDidChange(Element& element)
 }
 #endif
 
+#if ENABLE(SMART_IMAGE_RESIZER) || ENABLE(SPATIAL_PORTAL)
 void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBoxModelObject::styleDidChange(diff, oldStyle);
-
-    updateControlPartAfterStyleChange();
 
     CheckedRef newStyle = style();
 
@@ -400,8 +399,6 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
         view().setSmartImageResizerNeedsUpdate();
 #endif
 
-    if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !style().shapeOutside().isNone())
-        updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, diff);
 #if ENABLE(SPATIAL_PORTAL)
     if (RefPtr element = this->element()) {
         auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
@@ -418,6 +415,7 @@ void RenderBox::styleDidChange(Style::Difference diff, const Style::ComputedStyl
     }
 #endif
 }
+#endif
 
 NODELETE static bool hasEquivalentGridPositioningStyle(const Style::ComputedStyle& style, const Style::ComputedStyle& oldStyle)
 {

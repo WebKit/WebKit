@@ -152,15 +152,6 @@ bool RenderGrid::selfAlignmentChangedFromStretch(LogicalBoxAxis containingAxis, 
         && selfAlignmentForGridItem(gridItem, containingAxis, newStyle, StretchingMode::Normal).position() != ItemPosition::Stretch;
 }
 
-void RenderGrid::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlock::styleDidChange(diff, oldStyle);
-    if (!oldStyle || diff != Style::DifferenceResult::Layout)
-        return;
-
-    m_intrinsicLogicalHeightsForRowSizingFirstPass.reset();
-}
-
 SubgridDidChange RenderGrid::subgridDidChange(const Style::ComputedStyle& oldStyle) const
 {
     if (oldStyle.gridTemplateRows().subgrid != style().gridTemplateRows().subgrid

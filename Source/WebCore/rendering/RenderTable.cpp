@@ -121,40 +121,9 @@ bool RenderTable::collapseBorders() const
     return style().borderCollapse() == BorderCollapse::Collapse;
 }
 
-void RenderTable::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
+void RenderTable::setTableLayout(std::unique_ptr<TableLayout>&& tableLayout)
 {
-    RenderBlock::styleDidChange(diff, oldStyle);
-
-    bool oldFixedTableLayout = oldStyle && oldStyle->isFixedTableLayout();
-
-    auto zoom = style().usedZoomForLength();
-
-    // In the collapsed border model, there is no cell spacing.
-    m_hSpacing = collapseBorders() ? 0 : Style::evaluate<float>(style().borderHorizontalSpacing(), zoom);
-    m_vSpacing = collapseBorders() ? 0 : Style::evaluate<float>(style().borderVerticalSpacing(), zoom);
-    ASSERT(m_hSpacing >= 0);
-    ASSERT(m_vSpacing >= 0);
-
-    if (!m_tableLayout || style().isFixedTableLayout() != oldFixedTableLayout) {
-        // According to the CSS2 spec, you only use fixed table layout if an explicit width is specified on the table. Auto width implies auto table layout.
-        if (style().isFixedTableLayout())
-            m_tableLayout = makeUnique<FixedTableLayout>(this);
-        else {
-            auto invalidateAllTableCellsContentLogicalWidths = [&] {
-                if (!m_tableLayout)
-                    return;
-                // Fixed table layout sets min/max preferred widths to clean without actually computing them (see FixedTableLayout::calcWidthArray).
-                for (CheckedRef section : childrenOfType<RenderTableSection>(*this)) {
-                    for (CheckedPtr row = section->firstRow(); row; row = row->nextRow()) {
-                        for (CheckedPtr cell = row->firstCell(); cell; cell = cell->nextCell())
-                            cell->invalidateContentLogicalWidths();
-                    }
-                }
-            };
-            invalidateAllTableCellsContentLogicalWidths();
-            m_tableLayout = makeUnique<AutoTableLayout>(this);
-        }
-    }
+    m_tableLayout = WTF::move(tableLayout);
 }
 
 static inline void resetSectionPointerIfNotBefore(SingleThreadWeakPtr<RenderTableSection>& section, RenderObject* before)

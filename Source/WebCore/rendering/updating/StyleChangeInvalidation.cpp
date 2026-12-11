@@ -28,11 +28,13 @@
 
 #include "AXObjectCache.h"
 #include "AnchorPositionEvaluator.h"
+#include "AutoTableLayout.h"
 #include "ContainerNodeInlines.h"
 #include "ContentVisibilityDocumentState.h"
 #include "Document.h"
 #include "ElementInlines.h"
 #include "EventHandler.h"
+#include "FixedTableLayout.h"
 #include "HTMLInputElement.h"
 #include "HTMLMediaElement.h"
 #include "HTMLModelElement.h"
@@ -66,6 +68,7 @@
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
+#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
 #include "RenderMedia.h"
@@ -78,6 +81,9 @@
 #include "RenderReplaced.h"
 #include "RenderSVGPath.h"
 #include "RenderSVGResourceFilterPrimitive.h"
+#include "RenderScrollbar.h"
+#include "RenderScrollbarPart.h"
+#include "RenderScrollbarTheme.h"
 #include "RenderTable.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
@@ -295,6 +301,10 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    updateControlPart();
+    updateShapeOutside(oldStyle);
+    updateTableLayout(oldStyle);
+    updateMenuListOptionsWidth(oldStyle);
     invalidateTextControlInnerRenderers();
     restyleAnonymousChildren(oldStyle);
     invalidateLayout(oldStyle);
@@ -314,6 +324,69 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::updateControlPart()
+{
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer))
+        box->updateControlPartAfterStyleChange();
+}
+
+void StyleChangeInvalidation::updateShapeOutside(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer);
+    if (!box)
+        return;
+    CheckedRef newStyle = box->style();
+    if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !newStyle->shapeOutside().isNone())
+        box->updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, m_diff);
+}
+
+void StyleChangeInvalidation::updateTableLayout(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr table = dynamicDowncast<RenderTable>(m_renderer);
+    if (!table)
+        return;
+    CheckedRef newStyle = table->style();
+
+    auto zoom = newStyle->usedZoomForLength();
+    // In the collapsed border model, there is no cell spacing.
+    bool collapseBorders = table->collapseBorders();
+    table->setBorderSpacing(LayoutUnit { collapseBorders ? 0 : Style::evaluate<float>(newStyle->borderHorizontalSpacing(), zoom) }, LayoutUnit { collapseBorders ? 0 : Style::evaluate<float>(newStyle->borderVerticalSpacing(), zoom) });
+
+    bool oldFixedTableLayout = oldStyle && oldStyle->isFixedTableLayout();
+    if (table->hasTableLayout() && newStyle->isFixedTableLayout() == oldFixedTableLayout)
+        return;
+
+    // According to the CSS2 spec, you only use fixed table layout if an explicit width is specified on the table. Auto width implies auto table layout.
+    if (newStyle->isFixedTableLayout()) {
+        table->setTableLayout(makeUnique<FixedTableLayout>(table.get()));
+        return;
+    }
+    auto invalidateAllTableCellsContentLogicalWidths = [&] {
+        if (!table->hasTableLayout())
+            return;
+        // Fixed table layout sets min/max preferred widths to clean without actually computing them (see FixedTableLayout::calcWidthArray).
+        for (CheckedRef section : childrenOfType<RenderTableSection>(*table)) {
+            for (CheckedPtr row = section->firstRow(); row; row = row->nextRow()) {
+                for (CheckedPtr cell = row->firstCell(); cell; cell = cell->nextCell())
+                    cell->invalidateContentLogicalWidths();
+            }
+        }
+    };
+    invalidateAllTableCellsContentLogicalWidths();
+    table->setTableLayout(makeUnique<AutoTableLayout>(table.get()));
+}
+
+void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr menuList = dynamicDowncast<RenderMenuList>(m_renderer);
+    if (!menuList)
+        return;
+    if (oldStyle && oldStyle->fontCascadeEqual(protect(menuList->style())))
+        return;
+    menuList->updateOptionsWidth();
+    menuList->setOptionsChanged(false);
 }
 
 void StyleChangeInvalidation::invalidateTextControlInnerRenderers()
@@ -616,6 +689,8 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
         CheckedPtr grid = dynamicDowncast<RenderGrid>(*box);
         if (!grid || m_diff != Style::DifferenceResult::Layout)
             return;
+
+        grid->clearIntrinsicLogicalHeightsForRowSizingFirstPass();
 
         auto hasDifferentTrackSizes = [&newStyle, &oldStyle](Style::GridTrackSizingDirection direction) {
             return newStyle->gridTemplateList(direction).sizes != oldStyle->gridTemplateList(direction).sizes;
@@ -1001,6 +1076,23 @@ void StyleChangeInvalidation::updateScrollbars(const Style::ComputedStyle* oldSt
             layer->updateScrollbarSteps();
     };
     updateScrollbarSteps();
+
+    auto updateListBoxScrollbarOrientation = [&] {
+        CheckedPtr listBox = dynamicDowncast<RenderListBox>(*layerModelObject);
+        if (!listBox || !listBox->hasScrollbar() || oldStyle->writingMode() == newStyle->writingMode())
+            return;
+        listBox->setHasScrollbar(listBox->scrollbarOrientationForWritingMode());
+    };
+    updateListBoxScrollbarOrientation();
+
+    auto invalidateScrollbarPart = [&] {
+        CheckedPtr scrollbarPart = dynamicDowncast<RenderScrollbarPart>(*layerModelObject);
+        if (!scrollbarPart || scrollbarPart->part() == NoPart || m_diff < Style::DifferenceResult::Repaint)
+            return;
+        if (RefPtr scrollbar = scrollbarPart->scrollbar())
+            scrollbar->theme().invalidatePart(*scrollbar, scrollbarPart->part());
+    };
+    invalidateScrollbarPart();
 
     CheckedPtr box = dynamicDowncast<RenderBox>(*layerModelObject);
     CheckedPtr layer = layerModelObject->layer();

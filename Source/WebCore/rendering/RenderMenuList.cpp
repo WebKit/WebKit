@@ -69,17 +69,6 @@ NODELETE HTMLSelectElement& RenderMenuList::selectElement() const
     return downcast<HTMLSelectElement>(nodeForNonAnonymous());
 }
 
-void RenderMenuList::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlock::styleDidChange(diff, oldStyle);
-
-    bool fontChanged = !oldStyle || !oldStyle->fontCascadeEqual(protect(style()));
-    if (fontChanged) {
-        updateOptionsWidth();
-        m_needsOptionsWidthUpdate = false;
-    }
-}
-
 static bool hasSelectedContent(ContainerNode& button)
 {
     for (Node* node = button.firstChild(); node; node = NodeTraversal::next(*node, &button)) {

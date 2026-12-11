@@ -53,6 +53,7 @@ enum class IsComputingIntrinsicSize : bool { No, Yes };
 class RenderBox : public RenderBoxModelObject {
     WTF_MAKE_TZONE_ALLOCATED(RenderBox);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderBox);
+    friend class StyleChangeInvalidation;
 public:
     virtual ~RenderBox();
 
@@ -619,7 +620,9 @@ protected:
     RenderBox(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
     RenderBox(Type, Document&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
 
+#if ENABLE(SMART_IMAGE_RESIZER) || ENABLE(SPATIAL_PORTAL)
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
+#endif
     void updateFromStyle() override;
 
     void willBeDestroyed() override;
