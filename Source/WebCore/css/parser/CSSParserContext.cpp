@@ -56,6 +56,7 @@ NODELETE static void applyUASheetBehaviorsToContext(CSSParserContext& context)
     context.propertySettings.cssInputSecurityEnabled = true;
     context.propertySettings.supportHDRDisplayEnabled = true;
     context.propertySettings.cssFieldSizingEnabled = true;
+    context.propertySettings.cssDisplayVisibilityEnabled = true;
     context.cssMathDepthEnabled = true;
     context.propertySettings.cssMathDepthEnabled = true;
 #if HAVE(CORE_MATERIAL)

@@ -24,9 +24,9 @@
  */
 
 /*
- * The box types html.css does not cover. Loaded only when
- * HTMLEnhancedSelectMultipleAndListBoxEnabled is set. Every declaration for a box type reverts
- * outside base appearance, where the preferred size does not decide the box type.
+ * Loaded only when HTMLEnhancedSelectMultipleAndListBoxEnabled is set.
+ * Every declaration for a box type reverts outside base appearance,
+ * where the preferred size does not decide the box type.
  * https://html.spec.whatwg.org/#the-select-element-2
  */
 

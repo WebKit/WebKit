@@ -98,10 +98,20 @@ select:not([multiple]) > button:first-child {
 
 select selectedcontent,
 .customizable-select-selectedcontent {
-  overflow: clip;
+  overflow-inline: clip;
   text-overflow: inherit;
   min-inline-size: 0;
   flex: 1;
+}
+
+selectedcontent > option {
+  overflow-inline: clip;
+  text-overflow: inherit;
+  max-inline-size: stretch;
+}
+
+selectedcontent > option:not(:checked) {
+  display-visibility: none;
 }
 
 /* ---- Picker icon ---- */

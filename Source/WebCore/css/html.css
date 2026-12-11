@@ -1128,14 +1128,19 @@ select:-internal-uses-menulist > button:first-child {
 
 select selectedcontent,
 select::field-content {
-    overflow: clip;
+    overflow-inline: clip;
     text-overflow: inherit;
     min-inline-size: 0;
     flex: 1;
 }
 
-select selectedcontent > option:not(:checked) {
-    display: none;
+selectedcontent > option {
+    overflow-inline: clip;
+    text-overflow: inherit;
+    max-inline-size: stretch;
+}
+selectedcontent > option:not(:checked) {
+    display-visibility: none;
 }
 
 select::picker-icon {

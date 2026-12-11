@@ -9,8 +9,12 @@
 .base-select, .base-select::picker(select) {
   appearance: base-select;
 }
+.display-only selectedcontent > option {
+  display: inline;
+}
 .override selectedcontent > option {
   display: inline;
+  display-visibility: normal;
 }
 </style>
 
@@ -48,9 +52,15 @@
   <option>Two</option>
   <option>Three</option>
 </select>
+<select size="1" class="display-only">
+  <button><selectedcontent></selectedcontent></button>
+  <option selected>One</option>
+  <option>Two</option>
+  <option>Three</option>
+</select>
 
 <script>
-const [autoSizeOne, baseSizeOne, auto, base, override] = document.querySelectorAll("select");
+const [autoSizeOne, baseSizeOne, auto, base, override, displayOnly] = document.querySelectorAll("select");
 
 function assertDisplay(select) {
   const clones = [...select.querySelector("selectedcontent").children];
@@ -78,9 +88,18 @@ for (const [select, description] of [[autoSizeOne, "appearance: auto and size=1"
 }
 
 test(() => {
+  const clones = [...displayOnly.querySelector("selectedcontent").children];
+  assert_equals(clones.length, displayOnly.options.length);
+  for (const [i, option] of [...displayOnly.options].entries()) {
+    if (!option.selected)
+      assert_equals(getComputedStyle(clones[i]).display, "none", `clone ${i}`);
+  }
+}, "Author display does not display clones that do not match :checked");
+
+test(() => {
   const clones = [...override.querySelector("selectedcontent").children];
-  assert_equals(clones.length, 3);
+  assert_equals(clones.length, override.options.length);
   for (const clone of clones)
     assert_equals(getComputedStyle(clone).display, "inline");
-}, "Author style can display clones that do not match :checked");
+}, "Author display-visibility: normal can display clones that do not match :checked");
 </script>

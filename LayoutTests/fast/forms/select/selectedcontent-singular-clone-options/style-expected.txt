@@ -12,5 +12,6 @@ PASS Clones that do not match :checked are not displayed with appearance: auto
 PASS Selecting and deselecting options changes which clones are displayed with appearance: auto
 PASS Clones that do not match :checked are not displayed with appearance: base-select
 PASS Selecting and deselecting options changes which clones are displayed with appearance: base-select
-PASS Author style can display clones that do not match :checked
+PASS Author display does not display clones that do not match :checked
+PASS Author display-visibility: normal can display clones that do not match :checked
 
