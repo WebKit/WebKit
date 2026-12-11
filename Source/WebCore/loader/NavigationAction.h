@@ -94,7 +94,7 @@ public:
         MouseEventData(const MouseEvent&);
 
         LayoutPoint absoluteLocation;
-        FloatPoint locationInRootViewCoordinates;
+        FloatPoint locationInMainFrameViewCoordinates;
         std::expected<MouseButton, MouseButtonState> button;
         SyntheticClickType syntheticClickType;
         bool buttonDown;
