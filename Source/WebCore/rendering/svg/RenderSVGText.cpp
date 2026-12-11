@@ -709,32 +709,6 @@ void RenderSVGText::updateVisualOverflow()
     addVisualOverflow(overflowRect);
 }
 
-void RenderSVGText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    auto needsTransformUpdate = [&]() {
-        if (pageSettings().layerBasedSVGEngineEnabled)
-            return false;
-        if (diff != Style::DifferenceResult::Layout)
-            return false;
-
-        CheckedRef newStyle = style();
-        if (!oldStyle)
-            return newStyle->affectsTransform();
-
-        return (oldStyle->affectsTransform() != newStyle->affectsTransform()
-            || oldStyle->transform() != newStyle->transform()
-            || oldStyle->translate() != newStyle->translate()
-            || oldStyle->scale() != newStyle->scale()
-            || oldStyle->rotate() != newStyle->rotate()
-            || oldStyle->offsetPath() != newStyle->offsetPath());
-    };
-
-    if (needsTransformUpdate())
-        setNeedsTransformUpdate();
-
-    RenderSVGBlock::styleDidChange(diff, oldStyle);
-}
-
 bool RenderSVGText::isObjectBoundingBoxValid() const
 {
     // If we don't have any line boxes, then consider the bbox invalid.

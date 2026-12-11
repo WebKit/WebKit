@@ -178,20 +178,6 @@ void RenderSVGInline::willBeDestroyed()
     RenderBoxModelObject::willBeDestroyed();
 }
 
-void RenderSVGInline::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    if (pageSettings().layerBasedSVGEngineEnabled) {
-        RenderBoxModelObject::styleDidChange(diff, oldStyle);
-        return;
-    }
-
-    if (diff == Style::DifferenceResult::Layout)
-        invalidateCachedBoundaries();
-    RenderBoxModelObject::styleDidChange(diff, oldStyle);
-    if (!isAnonymous())
-        SVGResourcesCache::clientStyleChanged(*this, diff, oldStyle, protect(style()));
-}
-
 bool RenderSVGInline::needsHasSVGTransformFlags() const
 {
     if (isAnonymous())

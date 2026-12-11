@@ -310,12 +310,4 @@ bool LegacyRenderSVGPath::isRenderingDisabled() const
     return !hasPath() || path().isEmpty();
 }
 
-void LegacyRenderSVGPath::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    LegacyRenderSVGShape::styleDidChange(diff, oldStyle);
-
-    if (!shouldGenerateMarkerPositions())
-        m_markerPositions.clear();
-}
-
 }

@@ -51,6 +51,10 @@ private:
     void updateShapeOutside(const Style::ComputedStyle* oldStyle);
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
+    void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
+#if ENABLE(MATHML)
+    void invalidateMathMLGlyphs(const Style::ComputedStyle* oldStyle);
+#endif
     void invalidateTextControlInnerRenderers();
     void restyleAnonymousChildren(const Style::ComputedStyle* oldStyle);
     void invalidateLayout(const Style::ComputedStyle* oldStyle);

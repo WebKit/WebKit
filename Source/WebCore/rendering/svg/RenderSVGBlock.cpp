@@ -90,19 +90,6 @@ void RenderSVGBlock::willBeDestroyed()
     RenderBlockFlow::willBeDestroyed();
 }
 
-void RenderSVGBlock::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    if (pageSettings().layerBasedSVGEngineEnabled) {
-        RenderBlockFlow::styleDidChange(diff, oldStyle);
-        return;
-    }
-
-    if (diff == Style::DifferenceResult::Layout)
-        invalidateCachedBoundaries();
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-    SVGResourcesCache::clientStyleChanged(*this, diff, oldStyle, protect(style()));
-}
-
 FloatRect RenderSVGBlock::referenceBoxRect(CSSBoxType boxType) const
 {
     if (pageSettings().layerBasedSVGEngineEnabled) {

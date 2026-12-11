@@ -149,17 +149,6 @@ void LegacyRenderSVGModelObject::insertedIntoTree()
     SVGRenderSupport::elementInsertedIntoTree(*this);
 }
 
-void LegacyRenderSVGModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    if (diff == Style::DifferenceResult::Layout) {
-        invalidateCachedBoundaries();
-        if (style().affectsTransform() || (oldStyle && oldStyle->affectsTransform()))
-            setNeedsTransformUpdate();
-    }
-    RenderElement::styleDidChange(diff, oldStyle);
-    SVGResourcesCache::clientStyleChanged(*this, diff, oldStyle, protect(style()));
-}
-
 static void getElementCTM(SVGElement* element, AffineTransform& transform)
 {
     ASSERT(element);

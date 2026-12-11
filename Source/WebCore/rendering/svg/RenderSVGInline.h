@@ -80,7 +80,6 @@ private:
 #endif
 
     void willBeDestroyed() final;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) final;
 
     SVGPaintServerCache* svgPaintServerCache() const LIFETIME_BOUND final { return m_svgPaintServerCache.ptr(); }
 
