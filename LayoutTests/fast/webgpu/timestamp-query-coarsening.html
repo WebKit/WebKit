@@ -1,0 +1,277 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("WebGPU timestamp-query values must be coarsened per WebGPU current-queue-timestamp / HR-TIME coarsen time and use a per-device epoch offset (https://bugs.webkit.org/show_bug.cgi?id=335621).");
+
+const QUANTIZATION_NS = 1000000n;
+const SENTINEL = 0x123456789abcdef0n;
+
+function createDummyComputePipeline(device) {
+    const module = device.createShaderModule({
+        code: `
+            @group(0) @binding(0) var<storage, read_write> out: array<u32>;
+            @compute @workgroup_size(1)
+            fn main() {
+                out[0] = out[0] + 1u;
+            }
+        `,
+    });
+    const pipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module, entryPoint: "main" },
+    });
+    const storageBuffer = device.createBuffer({
+        size: 4,
+        usage: GPUBufferUsage.STORAGE,
+    });
+    const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: storageBuffer } }],
+    });
+    return { pipeline, bindGroup, storageBuffer };
+}
+
+async function readTimestamps(device, resolveBuffer, offset, count) {
+    const byteLength = count * 8;
+    const readback = device.createBuffer({
+        size: byteLength,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(resolveBuffer, offset, readback, 0, byteLength);
+    device.queue.submit([encoder.finish()]);
+
+    await readback.mapAsync(GPUMapMode.READ);
+    const values = new BigUint64Array(readback.getMappedRange().slice(0));
+    readback.unmap();
+    readback.destroy();
+    return values;
+}
+
+async function sampleDeviceTimestamp() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice({ requiredFeatures: ["timestamp-query"] });
+    const { pipeline, bindGroup, storageBuffer } = createDummyComputePipeline(device);
+    const querySet = device.createQuerySet({ type: "timestamp", count: 2 });
+    const resolveBuffer = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    });
+
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass({
+        timestampWrites: {
+            querySet,
+            beginningOfPassWriteIndex: 0,
+            endOfPassWriteIndex: 1,
+        },
+    });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    encoder.resolveQuerySet(querySet, 0, 2, resolveBuffer, 0);
+    device.queue.submit([encoder.finish()]);
+
+    const values = await readTimestamps(device, resolveBuffer, 0, 2);
+    storageBuffer.destroy();
+    resolveBuffer.destroy();
+    querySet.destroy();
+    device.destroy();
+    return values;
+}
+
+function checkQuantized(label, value) {
+    if (value > 0n && value % QUANTIZATION_NS === 0n)
+        testPassed(`${label} is positive and quantized to 1 ms`);
+    else
+        testFailed(`${label} was ${value}n (remainder ${value % QUANTIZATION_NS}n)`);
+}
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+        testFailed("Failed to request WebGPU adapter");
+        return;
+    }
+    if (!adapter.features.has("timestamp-query")) {
+        testFailed("Adapter does not advertise timestamp-query");
+        return;
+    }
+
+    const device = await adapter.requestDevice({ requiredFeatures: ["timestamp-query"] });
+    device.pushErrorScope("validation");
+
+    // 1. Compute pass timestamps, unused slots, multi-resolve determinism, and non-zero destinationOffset.
+    const { pipeline, bindGroup, storageBuffer } = createDummyComputePipeline(device);
+    const computeQuerySet = device.createQuerySet({ type: "timestamp", count: 8 });
+    const resolveBuffer1 = device.createBuffer({
+        size: 64,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    });
+    const resolveBuffer2 = device.createBuffer({
+        size: 512,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    });
+
+    const sentinelInit = new BigUint64Array(64);
+    sentinelInit.fill(SENTINEL);
+    device.queue.writeBuffer(resolveBuffer2, 0, sentinelInit);
+
+    const encoder = device.createCommandEncoder();
+    const computePass1 = encoder.beginComputePass({
+        timestampWrites: {
+            querySet: computeQuerySet,
+            beginningOfPassWriteIndex: 0,
+            endOfPassWriteIndex: 1,
+        },
+    });
+    computePass1.setPipeline(pipeline);
+    computePass1.setBindGroup(0, bindGroup);
+    computePass1.dispatchWorkgroups(1);
+    computePass1.end();
+
+    const computePass2 = encoder.beginComputePass({
+        timestampWrites: {
+            querySet: computeQuerySet,
+            beginningOfPassWriteIndex: 4,
+            endOfPassWriteIndex: 5,
+        },
+    });
+    computePass2.setPipeline(pipeline);
+    computePass2.setBindGroup(0, bindGroup);
+    computePass2.dispatchWorkgroups(1);
+    computePass2.end();
+
+    encoder.resolveQuerySet(computeQuerySet, 0, 8, resolveBuffer1, 0);
+    encoder.resolveQuerySet(computeQuerySet, 0, 8, resolveBuffer2, 256);
+    device.queue.submit([encoder.finish()]);
+
+    const compute1 = await readTimestamps(device, resolveBuffer1, 0, 8);
+    const compute2Full = await readTimestamps(device, resolveBuffer2, 0, 64);
+
+    for (const index of [0, 1, 4, 5])
+        checkQuantized(`compute slot ${index}`, compute1[index]);
+
+    if (compute1[0] <= compute1[1] && compute1[1] <= compute1[4] && compute1[4] <= compute1[5])
+        testPassed("compute timestamps are monotonically non-decreasing");
+    else
+        testFailed(`compute timestamps were not monotonic: ${Array.from(compute1).join(", ")}`);
+
+    if (compute1[2] === 0n && compute1[3] === 0n && compute1[6] === 0n && compute1[7] === 0n)
+        testPassed("unused compute timestamp slots resolved to 0");
+    else
+        testFailed(`unused compute slots were non-zero: ${compute1[2]}, ${compute1[3]}, ${compute1[6]}, ${compute1[7]}`);
+
+    let multiResolveMatches = true;
+    for (let i = 0; i < 8; ++i) {
+        if (compute2Full[32 + i] !== compute1[i])
+            multiResolveMatches = false;
+    }
+    if (multiResolveMatches)
+        testPassed("resolving the same query set twice at a non-zero offset produces identical coarsened results");
+    else
+        testFailed("multi-resolve results differed");
+
+    let sentinelsPreserved = true;
+    for (let i = 0; i < 64; ++i) {
+        if (i >= 32 && i < 40)
+            continue;
+        if (compute2Full[i] !== SENTINEL)
+            sentinelsPreserved = false;
+    }
+    if (sentinelsPreserved)
+        testPassed("bytes outside [destinationOffset, destinationOffset + queryCount * 8) are unmodified");
+    else
+        testFailed("coarsening modified bytes outside the resolved range");
+
+    // 2. Render pass timestamps.
+    const renderQuerySet = device.createQuerySet({ type: "timestamp", count: 4 });
+    const renderTarget = device.createTexture({
+        size: [4, 4, 1],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    const renderResolveBuffer = device.createBuffer({
+        size: 32,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    });
+
+    const renderEncoder = device.createCommandEncoder();
+    const renderPass = renderEncoder.beginRenderPass({
+        colorAttachments: [{
+            view: renderTarget.createView(),
+            loadOp: "clear",
+            storeOp: "store",
+            clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        }],
+        timestampWrites: {
+            querySet: renderQuerySet,
+            beginningOfPassWriteIndex: 0,
+            endOfPassWriteIndex: 1,
+        },
+    });
+    renderPass.end();
+    renderEncoder.resolveQuerySet(renderQuerySet, 0, 4, renderResolveBuffer, 0);
+    device.queue.submit([renderEncoder.finish()]);
+
+    const renderTimes = await readTimestamps(device, renderResolveBuffer, 0, 4);
+    checkQuantized("render slot 0", renderTimes[0]);
+    checkQuantized("render slot 1", renderTimes[1]);
+    if (renderTimes[0] <= renderTimes[1])
+        testPassed("render timestamps are monotonically non-decreasing");
+    else
+        testFailed(`render timestamps were not monotonic: ${renderTimes[0]}, ${renderTimes[1]}`);
+
+    if (renderTimes[2] === 0n && renderTimes[3] === 0n)
+        testPassed("unused render timestamp slots resolved to 0");
+    else
+        testFailed(`unused render slots were non-zero: ${renderTimes[2]}, ${renderTimes[3]}`);
+
+    const validationError = await device.popErrorScope();
+    if (!validationError)
+        testPassed("no validation errors during timestamp query resolution");
+    else
+        testFailed(`unexpected validation error: ${validationError.message}`);
+
+    renderResolveBuffer.destroy();
+    renderTarget.destroy();
+    renderQuerySet.destroy();
+    storageBuffer.destroy();
+    resolveBuffer1.destroy();
+    resolveBuffer2.destroy();
+    computeQuerySet.destroy();
+    device.destroy();
+
+    // 3. Independent GPUDevices must use randomized per-device epoch offsets (not a shared monotonic clock).
+    const deviceSamples = [];
+    for (let i = 0; i < 6; ++i) {
+        const sample = await sampleDeviceTimestamp();
+        checkQuantized(`device ${i} slot 0`, sample[0]);
+        deviceSamples.push(sample[0]);
+    }
+
+    let minSample = deviceSamples[0];
+    let maxSample = deviceSamples[0];
+    for (const value of deviceSamples) {
+        if (value < minSample)
+            minSample = value;
+        if (value > maxSample)
+            maxSample = value;
+    }
+    // Six quick back-to-back devices take milliseconds on a shared clock, whereas independent
+    // randomized epochs span hundreds of seconds.
+    if (maxSample - minSample > 10000000000n)
+        testPassed("separate GPUDevices use independent randomized timestamp epochs");
+    else
+        testFailed(`separate GPUDevices appear to share a clock epoch (spread ${maxSample - minSample}n)`);
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

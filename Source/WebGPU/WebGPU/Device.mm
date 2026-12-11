@@ -48,6 +48,8 @@
 #import <algorithm>
 #import <notify.h>
 #import <ranges>
+#import <time.h>
+#import <wtf/CryptographicallyRandomNumber.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/WeakPtr.h>
@@ -1423,6 +1425,83 @@ uint32_t Device::vertexBufferIndexForBindGroup(uint32_t groupIndex) const
 id<MTLSharedEvent> Device::resolveTimestampsSharedEvent()
 {
     return [m_device newSharedEvent];
+}
+
+Device::TimestampCoarseningParameters Device::timestampCoarseningParameters() const
+{
+    if (!m_timestampCoarseningParameters) {
+        uint64_t origin = 0;
+#if !PLATFORM(WATCHOS)
+        if (m_capabilities.baseCapabilities.timestampCounterSet && [m_device respondsToSelector:@selector(sampleTimestamps:gpuTimestamp:)]) {
+            MTLTimestamp cpuTimestamp = 0;
+            MTLTimestamp gpuTimestamp = 0;
+            [m_device sampleTimestamps:&cpuTimestamp gpuTimestamp:&gpuTimestamp];
+            origin = gpuTimestamp;
+        }
+#endif
+        if (!origin)
+            origin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+
+        constexpr uint64_t maxRandomBaseQuanta = 1'000'000;
+        uint64_t randomPhase = cryptographicallyRandomNumber<uint64_t>() % timestampQuantizationNanoseconds;
+        uint64_t randomBase = (1 + (cryptographicallyRandomNumber<uint64_t>() % maxRandomBaseQuanta)) * timestampQuantizationNanoseconds;
+        m_timestampCoarseningParameters = TimestampCoarseningParameters {
+            .origin = origin,
+            .randomPhase = randomPhase,
+            .randomBase = randomBase,
+        };
+    }
+    return *m_timestampCoarseningParameters;
+}
+
+id<MTLComputePipelineState> Device::coarsenTimestampsPipelineState() const
+{
+    if (m_coarsenTimestampsPipelineState || m_coarsenTimestampsPipelineCreationFailed)
+        return m_coarsenTimestampsPipelineState;
+
+    if (!m_device)
+        return nil;
+
+    NSError *error = nil;
+    /* NOLINT */ id<MTLLibrary> library = [m_device newLibraryWithSource:@R"(#include <metal_stdlib>
+using namespace metal;
+struct WebKitCoarsenTimestampsArgs {
+    ulong origin;
+    ulong randomPhase;
+    ulong randomBase;
+    ulong quantization;
+    uint count;
+    uint padding;
+};
+[[kernel]] void csCoarsenTimestamps(device ulong* timestamps [[buffer(0)]], constant WebKitCoarsenTimestampsArgs& args [[buffer(1)]], uint threadIndex [[thread_position_in_grid]])
+{
+    if (threadIndex >= args.count)
+        return;
+    ulong raw = timestamps[threadIndex];
+    if (raw == 0ul || raw == ~0ul) {
+        timestamps[threadIndex] = 0ul;
+        return;
+    }
+    ulong elapsed = raw >= args.origin ? raw - args.origin : 0ul;
+    ulong shifted = elapsed <= (~0ul - args.randomPhase) ? elapsed + args.randomPhase : ~0ul;
+    ulong quantized = (shifted / args.quantization) * args.quantization;
+    timestamps[threadIndex] = quantized <= (~0ul - args.randomBase) ? args.randomBase + quantized : quantized;
+})" /* NOLINT */ options:nil error:&error];
+    if (error) {
+        m_coarsenTimestampsPipelineCreationFailed = true;
+        WTFLogAlways("WebGPU: coarsen-timestamps library creation failed (%@)", error); // NOLINT
+        return nil;
+    }
+
+    id<MTLFunction> function = [library newFunctionWithName:@"csCoarsenTimestamps"];
+    if (function)
+        m_coarsenTimestampsPipelineState = [m_device newComputePipelineStateWithFunction:function error:&error];
+    if (!m_coarsenTimestampsPipelineState) {
+        m_coarsenTimestampsPipelineCreationFailed = true;
+        WTFLogAlways("WebGPU: coarsen-timestamps compute pipeline creation failed (%@)", error); // NOLINT
+    }
+
+    return m_coarsenTimestampsPipelineState;
 }
 
 void Device::trackTimestampsBuffer(id<MTLCommandBuffer> commandBuffer, id<MTLCounterSampleBuffer> counterSampleBuffer)

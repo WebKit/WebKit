@@ -1,0 +1,29 @@
+WebGPU timestamp-query values must be coarsened per WebGPU current-queue-timestamp / HR-TIME coarsen time and use a per-device epoch offset (https://bugs.webkit.org/show_bug.cgi?id=335621).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS compute slot 0 is positive and quantized to 1 ms
+PASS compute slot 1 is positive and quantized to 1 ms
+PASS compute slot 4 is positive and quantized to 1 ms
+PASS compute slot 5 is positive and quantized to 1 ms
+PASS compute timestamps are monotonically non-decreasing
+PASS unused compute timestamp slots resolved to 0
+PASS resolving the same query set twice at a non-zero offset produces identical coarsened results
+PASS bytes outside [destinationOffset, destinationOffset + queryCount * 8) are unmodified
+PASS render slot 0 is positive and quantized to 1 ms
+PASS render slot 1 is positive and quantized to 1 ms
+PASS render timestamps are monotonically non-decreasing
+PASS unused render timestamp slots resolved to 0
+PASS no validation errors during timestamp query resolution
+PASS device 0 slot 0 is positive and quantized to 1 ms
+PASS device 1 slot 0 is positive and quantized to 1 ms
+PASS device 2 slot 0 is positive and quantized to 1 ms
+PASS device 3 slot 0 is positive and quantized to 1 ms
+PASS device 4 slot 0 is positive and quantized to 1 ms
+PASS device 5 slot 0 is positive and quantized to 1 ms
+PASS separate GPUDevices use independent randomized timestamp epochs
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

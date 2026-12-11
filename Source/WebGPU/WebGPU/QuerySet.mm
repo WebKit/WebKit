@@ -52,6 +52,7 @@ RefPtr<WebGPU::QuerySet> Device::createQuerySet(const WebGPU::QuerySetDescriptor
 
     switch (descriptor.type) {
     case WebGPU::QueryType::Timestamp: {
+        timestampCoarseningParameters();
         auto querySetWithOffset = QuerySet::counterSampleBufferWithOffsetForDevice(count, *this);
         if (!querySetWithOffset.buffer)
             return QuerySet::createInvalid(*this);

@@ -2620,8 +2620,10 @@ void CommandEncoder::resolveQuerySet(const QuerySet& querySet, uint32_t firstQue
 #if ENABLE(WEBGPU_SWIFT)
     // FIXME: rdar://138047285 const_cast is needed as a workaround.
     if (isWebGPUSwiftEnabled()) {
-        if (commandEncoderResolveQuerySet(this, const_cast<QuerySet*>(&querySet), firstQuery, queryCount, &destination, destinationOffset) && querySet.type() == WebGPU::QueryType::Timestamp)
+        if (commandEncoderResolveQuerySet(this, const_cast<QuerySet*>(&querySet), firstQuery, queryCount, &destination, destinationOffset) && querySet.type() == WebGPU::QueryType::Timestamp) {
             clearUnusedTimestampSlots(querySet, firstQuery, queryCount, destination, destinationOffset);
+            coarsenResolvedTimestamps(destination, destinationOffset, queryCount);
+        }
         return;
     }
 #endif
@@ -2661,6 +2663,7 @@ void CommandEncoder::resolveQuerySet(const QuerySet& querySet, uint32_t firstQue
         auto counterSampleBuffer = querySet.counterSampleBufferWithOffset();
         [m_blitCommandEncoder resolveCounters:counterSampleBuffer.buffer inRange:NSMakeRange(firstQuery + counterSampleBuffer.offset, queryCount) destinationBuffer:destination.buffer() destinationOffset:destinationOffset];
         clearUnusedTimestampSlots(querySet, firstQuery, queryCount, destination, destinationOffset);
+        coarsenResolvedTimestamps(destination, destinationOffset, queryCount);
         break;
     }
     default:
@@ -2855,6 +2858,68 @@ void CommandEncoder::clearUnusedTimestampSlots(const QuerySet& querySet, uint32_
         NSUInteger byteLength = static_cast<NSUInteger>(query - runStart) * sizeof(uint64_t);
         [m_blitCommandEncoder fillBuffer:destinationBuffer range:NSMakeRange(byteOffset, byteLength) value:0];
     }
+}
+
+struct CoarsenTimestampsArguments {
+    uint64_t origin;
+    uint64_t randomPhase;
+    uint64_t randomBase;
+    uint64_t quantization;
+    uint32_t count;
+    uint32_t padding { 0 };
+};
+static_assert(sizeof(CoarsenTimestampsArguments) == 40);
+static_assert(!offsetof(CoarsenTimestampsArguments, origin));
+static_assert(offsetof(CoarsenTimestampsArguments, randomPhase) == 8);
+static_assert(offsetof(CoarsenTimestampsArguments, randomBase) == 16);
+static_assert(offsetof(CoarsenTimestampsArguments, quantization) == 24);
+static_assert(offsetof(CoarsenTimestampsArguments, count) == 32);
+
+void CommandEncoder::coarsenResolvedTimestamps(Buffer& destination, uint64_t destinationOffset, uint32_t queryCount)
+{
+    if (!isValid() || !m_commandBuffer || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued || destination.isDestroyed() || !queryCount)
+        return;
+    id<MTLBuffer> destinationBuffer = destination.buffer();
+    auto byteLengthChecked = checkedProduct<uint64_t>(queryCount, sizeof(uint64_t));
+    auto endByteChecked = checkedSum<uint64_t>(destinationOffset, byteLengthChecked);
+    if (!destinationBuffer || byteLengthChecked.hasOverflowed() || endByteChecked.hasOverflowed() || endByteChecked.value() > destinationBuffer.length)
+        return;
+
+    Ref device = m_device;
+    id<MTLComputePipelineState> pipelineState = device->coarsenTimestampsPipelineState();
+    if (!pipelineState) {
+        if (id<MTLBlitCommandEncoder> blitEncoder = ensureBlitCommandEncoder())
+            [blitEncoder fillBuffer:destinationBuffer range:NSMakeRange(static_cast<NSUInteger>(destinationOffset), static_cast<NSUInteger>(byteLengthChecked.value())) value:0];
+        return;
+    }
+
+    finalizeBlitCommandEncoder();
+    if (m_existingCommandEncoder)
+        return;
+
+    MTLComputePassDescriptor* computePassDescriptor = [MTLComputePassDescriptor new];
+    computePassDescriptor.dispatchType = MTLDispatchTypeSerial;
+    id<MTLComputeCommandEncoder> computeCommandEncoder = [m_commandBuffer computeCommandEncoderWithDescriptor:computePassDescriptor];
+    if (!computeCommandEncoder)
+        return;
+    setExistingEncoder(computeCommandEncoder);
+
+    auto parameters = device->timestampCoarseningParameters();
+    CoarsenTimestampsArguments args {
+        .origin = parameters.origin,
+        .randomPhase = parameters.randomPhase,
+        .randomBase = parameters.randomBase,
+        .quantization = Device::timestampQuantizationNanoseconds,
+        .count = queryCount,
+    };
+
+    [computeCommandEncoder setComputePipelineState:pipelineState];
+    [computeCommandEncoder setBuffer:destinationBuffer offset:static_cast<NSUInteger>(destinationOffset) atIndex:0];
+    [computeCommandEncoder setBytes:&args length:sizeof(args) atIndex:1];
+    NSUInteger threadsPerThreadgroup = std::max<NSUInteger>(1, std::min<NSUInteger>(pipelineState.maxTotalThreadsPerThreadgroup, std::min<NSUInteger>(64, queryCount)));
+    NSUInteger threadgroupCount = (queryCount + threadsPerThreadgroup - 1) / threadsPerThreadgroup;
+    [computeCommandEncoder dispatchThreadgroups:MTLSizeMake(threadgroupCount, 1, 1) threadsPerThreadgroup:MTLSizeMake(threadsPerThreadgroup, 1, 1)];
+    endEncoding(computeCommandEncoder);
 }
 
 } // namespace WebGPU::Metal
