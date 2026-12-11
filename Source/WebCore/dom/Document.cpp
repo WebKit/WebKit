@@ -8984,9 +8984,9 @@ void Document::initContentSecurityPolicy()
     if (parentFrame)
         protect(contentSecurityPolicy())->copyUpgradeInsecureRequestStateFrom(*protect(parentFrame->document()->contentSecurityPolicy()));
     else if (parentOrProvisionalParent) {
-        auto& syncData = parentOrProvisionalParent->frameTreeSyncData();
-        bool parentUpgradesInsecureRequests = syncData.frameDocumentSecurityPolicy && syncData.frameDocumentSecurityPolicy->hasUpgradeInsecureRequests;
-        protect(contentSecurityPolicy())->inheritUpgradeInsecureRequestStateFromParent(parentUpgradesInsecureRequests, syncData.frameInsecureNavigationRequestsToUpgrade);
+        Ref syncData = parentOrProvisionalParent->frameTreeSyncData();
+        bool parentUpgradesInsecureRequests = syncData->frameDocumentSecurityPolicy && syncData->frameDocumentSecurityPolicy->hasUpgradeInsecureRequests;
+        protect(contentSecurityPolicy())->inheritUpgradeInsecureRequestStateFromParent(parentUpgradesInsecureRequests, syncData->frameInsecureNavigationRequestsToUpgrade);
     }
 
     // FIXME: Remove this special plugin document logic. We are stricter than the CSP 3 spec. with regards to plugins: we prefer to
