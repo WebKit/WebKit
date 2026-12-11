@@ -4022,6 +4022,34 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
         })
         return rc
 
+    def test_passing_clean_tree_skips_extracting_results(self):
+        class Cmd:
+            def results(self):
+                return SUCCESS
+
+        self.configureStep()
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(Cmd()), SUCCESS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults(identifier='clean-tree') in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResults) for s in next_steps))
+
+    def test_failing_clean_tree_still_archives_results(self):
+        class Cmd:
+            def results(self):
+                return FAILURE
+
+        self.configureStep()
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(Cmd()), FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResults) for s in next_steps))
+
 
 class TestRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
@@ -4930,10 +4958,100 @@ class TestFilterLayoutTestFailuresUsingResultsDB(BuildStepMixinAdditions, unitte
         step.failing_tests_filtered = []
         step.pre_existing_failures_in_results_db = ['pre-existing.html']
         step.pre_existing_flakes_in_results_db = ['flaky.html']
-        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: None)
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: next_steps.extend(steps))
 
         self.assertEqual(step.evaluateCommand(Cmd()), WARNINGS)
         self.assertTrue(self.getProperty('force_build_success'))
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertFalse(any(isinstance(s, ReRunWebKitTests) for s in next_steps))
+        if SHOULD_FILTER_LOGS is True:
+            self.assertTrue(any(isinstance(s, UploadFileToS3) for s in next_steps))
+
+    def test_unexcused_failure_still_archives_uploads_and_extracts_results(self):
+        class Cmd:
+            rc = 1
+
+        self.setup_step(RunWebKitTests())
+        step = self.get_nth_step(0)
+        step._addToLog = lambda logName, message: defer.succeed(None)
+        step.incorrectLayoutLines = []
+        step.failing_tests_filtered = ['real-failure.html']
+        step.pre_existing_failures_in_results_db = ['pre-existing.html']
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: next_steps.extend(steps))
+
+        self.assertEqual(step.evaluateCommand(Cmd()), FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ReRunWebKitTests) for s in next_steps))
+
+    def test_rerun_excused_by_results_db_skips_extracting_results(self):
+        class Cmd:
+            rc = 1
+
+        self.setup_step(ReRunWebKitTests())
+        step = self.get_nth_step(0)
+        step._addToLog = lambda logName, message: defer.succeed(None)
+        step.incorrectLayoutLines = []
+        step.failing_tests_filtered = []
+        step.pre_existing_failures_in_results_db = ['pre-existing.html']
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: next_steps.extend(steps))
+
+        self.assertEqual(step.evaluateCommand(Cmd()), WARNINGS)
+        self.assertTrue(self.getProperty('force_build_success'))
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults(identifier='rerun') in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertFalse(any(isinstance(s, RunWebKitTestsWithoutChange) for s in next_steps))
+        if SHOULD_FILTER_LOGS is True:
+            self.assertTrue(any(isinstance(s, UploadFileToS3) for s in next_steps))
+
+    def test_rerun_unexcused_failure_still_archives_results(self):
+        class Cmd:
+            rc = 1
+
+        self.setup_step(ReRunWebKitTests())
+        self.setProperty('platform', 'mac')
+        self.setProperty('first_run_failures', ['real-failure.html'])
+        self.setProperty('second_run_failures', ['real-failure.html'])
+        step = self.get_nth_step(0)
+        step._addToLog = lambda logName, message: defer.succeed(None)
+        step.incorrectLayoutLines = []
+        step.failing_tests_filtered = ['real-failure.html']
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: next_steps.extend(steps))
+
+        self.assertEqual(step.evaluateCommand(Cmd()), FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, RunWebKitTestsWithoutChange) for s in next_steps))
+
+    def test_rerun_unexcused_flaky_failure_still_archives_results(self):
+        class Cmd:
+            rc = 1
+
+        self.setup_step(ReRunWebKitTests())
+        self.setProperty('platform', 'mac')
+        self.setProperty('first_run_failures', ['flaky1.html'])
+        self.setProperty('second_run_failures', ['flaky2.html'])
+        step = self.get_nth_step(0)
+        step._addToLog = lambda logName, message: defer.succeed(None)
+        step.incorrectLayoutLines = []
+        step.failing_tests_filtered = ['flaky2.html']
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: next_steps.extend(steps))
+
+        self.assertEqual(step.evaluateCommand(Cmd()), WARNINGS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertFalse(any(isinstance(s, RunWebKitTestsWithoutChange) for s in next_steps))
 
     @defer.inlineCallbacks
     def test_wpe_platform_is_translated_to_uppercase_for_results_db(self):
@@ -5352,6 +5470,9 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.assertEqual(self.getProperty('build_summary'), f'Ignored pre-existing failures: {self.WK1_TEST} (WK1)')
         self.assertTrue(self.getProperty('force_build_success'))
         self.assertFalse(self.scheduled(ReRunWebKitTests))
+        self.assertTrue(self.scheduled(ArchiveTestResults))
+        self.assertTrue(self.scheduled(UploadTestResults))
+        self.assertFalse(self.scheduled(ExtractTestResults))
 
     @defer.inlineCallbacks
     def test_a_new_wk1_failure_is_rerun(self):
@@ -5364,6 +5485,9 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.assertEqual(self.getProperty('first_run_wk1_failures'), [self.WK1_TEST])
         self.assertEqual(self.getProperty('first_run_wk1_failures_filtered'), [self.WK1_TEST])
         self.assertTrue(self.scheduled(ReRunWebKitTests))
+        self.assertTrue(self.scheduled(ArchiveTestResults))
+        self.assertTrue(self.scheduled(UploadTestResults))
+        self.assertTrue(self.scheduled(ExtractTestResults))
         # The build stays labelled wk2, the wk1 queries do not leak into later ones.
         self.assertEqual(self.getProperty('flavor'), 'wk2')
         self.assertEqual(self.get_nth_step(0).results_db_query_configuration()['flavor'], 'wk2')
@@ -5887,6 +6011,9 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
         self.patch(RunWebKitTestsRedTree, 'evaluateResult', lambda s, r: r)
         self.get_nth_step(0).evaluateCommand(FAILURE)
+        self.assertTrue(ArchiveTestResults() in next_steps)
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertTrue(ExtractTestResults() in next_steps)
         self.assertTrue(RevertAppliedChanges() in next_steps)
         self.assertTrue(InstallWpeDependencies() in next_steps)
         self.assertTrue(CompileWebKitWithoutChange(retry_build_on_failure=True))
@@ -5900,6 +6027,9 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
         self.patch(RunWebKitTestsRedTree, 'evaluateResult', lambda s, r: r)
         self.get_nth_step(0).evaluateCommand(SUCCESS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
         self.assertFalse(RevertAppliedChanges() in next_steps)
         self.assertFalse(InstallWpeDependencies() in next_steps)
         self.assertFalse(RunWebKitTestsWithoutChangeRedTree() in next_steps)
@@ -5920,7 +6050,9 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         self.assertFalse(RunWebKitTestsRepeatFailuresRedTree() in next_steps)
         self.assertFalse(AnalyzeLayoutTestsResultsRedTree() in next_steps)
         self.assertFalse(RunWebKitTestsWithoutChangeRedTree() in next_steps)
-        self.assertTrue(ArchiveTestResults() in next_steps)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
         self.assertEqual(self.getProperty('build_summary'), 'Ignored pre-existing failures: fast/css/pre-existing1.html, fast/css/pre-existing2.html')
         self.assertTrue(self.getProperty('force_build_success'))
 
@@ -5957,6 +6089,9 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         self.patch(RunWebKitTestsRedTree, 'evaluateResult', lambda s, r: r)
         self.get_nth_step(0).evaluateCommand(FAILURE)
         self.assertFalse(RunWebKitTestsRepeatFailuresRedTree() in next_steps)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
         self.assertTrue(AnalyzeLayoutTestsResultsRedTree() in next_steps)
 
     def test_failures_partly_pre_existing_in_results_db_then_repeat_failures(self):
@@ -5968,6 +6103,9 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
         self.patch(RunWebKitTestsRedTree, 'evaluateResult', lambda s, r: r)
         self.assertEqual(self.get_nth_step(0).evaluateCommand(FAILURE), FAILURE)
+        self.assertTrue(ArchiveTestResults() in next_steps)
+        self.assertTrue(UploadTestResults() in next_steps)
+        self.assertTrue(ExtractTestResults() in next_steps)
         self.assertTrue(RunWebKitTestsRepeatFailuresRedTree() in next_steps)
 
 
@@ -7345,6 +7483,9 @@ class TestRunWebKitTestsRepeatFailuresRedTree(BuildStepMixinAdditions, unittest.
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
         self.patch(RunWebKitTestsRepeatFailuresRedTree, 'evaluateResult', lambda s, r: r)
         self.get_nth_step(0).evaluateCommand(FAILURE)
+        self.assertTrue(ArchiveTestResults() in next_steps)
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
         self.assertTrue(RevertAppliedChanges() in next_steps)
         self.assertTrue(InstallWpeDependencies() in next_steps)
         self.assertTrue(CompileWebKitWithoutChange(retry_build_on_failure=True) in next_steps)
@@ -7359,10 +7500,24 @@ class TestRunWebKitTestsRepeatFailuresRedTree(BuildStepMixinAdditions, unittest.
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
         self.patch(RunWebKitTestsRepeatFailuresRedTree, 'evaluateResult', lambda s, r: r)
         self.get_nth_step(0).evaluateCommand(FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
         self.assertFalse(RevertAppliedChanges() in next_steps)
         self.assertFalse(InstallWpeDependencies() in next_steps)
         self.assertFalse(CompileWebKitWithoutChange(retry_build_on_failure=True) in next_steps)
         self.assertFalse(RunWebKitTestsRepeatFailuresWithoutChangeRedTree() in next_steps)
+        self.assertTrue(AnalyzeLayoutTestsResultsRedTree() in next_steps)
+
+    def test_passing_repeat_skips_extracting_results(self):
+        self.configureStep()
+        self.setProperty('with_change_repeat_failures_results_nonflaky_failures', [])
+        self.setProperty('with_change_repeat_failures_results_flakies', ['fake/should/not/happen/flaky1.html'])
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.patch(RunWebKitTestsRepeatFailuresRedTree, 'evaluateResult', lambda s, r: r)
+        self.get_nth_step(0).evaluateCommand(WARNINGS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults(identifier='repeat-failures') in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
         self.assertTrue(AnalyzeLayoutTestsResultsRedTree() in next_steps)
 
 
@@ -7493,6 +7648,56 @@ class TestRunWebKitTestsRepeatFailuresWithoutChangeRedTree(BuildStepMixinAdditio
         self.expect_property('without_change_repeat_failures_results_flakies', fake_flaky_tests)
         self.assertTrue(self.getProperty('without_change_repeat_failures_results_exceed_failure_limit'))
         return rc
+
+    def test_passing_clean_tree_repeat_skips_extracting_results(self):
+        self.configureStep()
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.patch(RunWebKitTestsRepeatFailuresWithoutChangeRedTree, 'evaluateResult', lambda s, r: r)
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(SUCCESS), SUCCESS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults(identifier='repeat-failures-without-change') in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResultsRedTree) for s in next_steps))
+
+    def test_failing_clean_tree_repeat_still_archives_results(self):
+        self.configureStep()
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.patch(RunWebKitTestsRepeatFailuresWithoutChangeRedTree, 'evaluateResult', lambda s, r: r)
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(FAILURE), FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResultsRedTree) for s in next_steps))
+
+    def test_passing_clean_tree_red_tree_skips_extracting_results(self):
+        class Cmd:
+            def results(self):
+                return SUCCESS
+
+        self.setup_step(RunWebKitTestsWithoutChangeRedTree())
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(Cmd()), SUCCESS)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(UploadTestResults(identifier='clean-tree') in next_steps)
+        self.assertFalse(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResultsRedTree) for s in next_steps))
+
+    def test_failing_clean_tree_red_tree_still_archives_results(self):
+        class Cmd:
+            def results(self):
+                return FAILURE
+
+        self.setup_step(RunWebKitTestsWithoutChangeRedTree())
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.assertEqual(self.get_nth_step(0).evaluateCommand(Cmd()), FAILURE)
+        self.assertTrue(any(isinstance(s, ArchiveTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, UploadTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, ExtractTestResults) for s in next_steps))
+        self.assertTrue(any(isinstance(s, AnalyzeLayoutTestsResultsRedTree) for s in next_steps))
 
 
 class TestAnalyzeLayoutTestsResultsRedTree(BuildStepMixinAdditions, unittest.TestCase):
@@ -11559,6 +11764,40 @@ class TestUploadTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Uploaded test results')
         return self.run_step()
 
+    def configure_for_urls(self, identifier=''):
+        self.setup_step(UploadTestResults(identifier=identifier))
+        self.setProperty('change_id', '1234')
+        self.setProperty('buildername', 'macOS-Sequoia-Release-WK2-Tests-EWS')
+        self.setProperty('buildnumber', '12')
+        step = self.get_nth_step(0)
+        step.masterdest = 'public_html/results/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12{}.zip'.format('-' + identifier if identifier else '')
+        return step
+
+    @defer.inlineCallbacks
+    def test_adds_download_url_to_the_last_layout_test_step(self):
+        step = self.configure_for_urls(identifier='clean-tree')
+        layout_tests_step = Mock()
+        layout_tests_step.name = RunWebKitTests.name
+        step.build.executedSteps = [layout_tests_step]
+        step.addCustomURLs()
+        layout_tests_step.addURL.assert_called_once_with(
+            'download layout test results',
+            'https://ews-build.s3-us-west-2.amazonaws.com/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12-clean-tree.zip',
+        )
+        yield
+
+    @defer.inlineCallbacks
+    def test_adds_download_url_to_itself_without_a_layout_test_step(self):
+        step = self.configure_for_urls()
+        step.build.executedSteps = []
+        step.addURL = Mock()
+        step.addCustomURLs()
+        step.addURL.assert_called_once_with(
+            'download layout test results',
+            'https://ews-build.s3-us-west-2.amazonaws.com/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12.zip',
+        )
+        yield
+
 
 class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
@@ -11630,6 +11869,25 @@ class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=FAILURE, state_string='failed (2) (failure)')
         self.expectAddedURLs([call('view layout test results', 'https://ews-build.s3-us-west-2.amazonaws.com/macOS-Sierra-Release-WK2-Tests-EWS/1234-12/results.html')])
         return self.run_step()
+
+    @defer.inlineCallbacks
+    def test_adds_only_the_view_url(self):
+        self.setup_step(ExtractTestResults())
+        self.setProperty('change_id', '1234')
+        self.setProperty('buildername', 'macOS-Sequoia-Release-WK2-Tests-EWS')
+        self.setProperty('buildnumber', '12')
+        step = self.get_nth_step(0)
+        step.zipFile = 'public_html/results/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12.zip'
+        step.resultDirectory = 'public_html/results/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12'
+        layout_tests_step = Mock()
+        layout_tests_step.name = RunWebKitTests.name
+        step.build.executedSteps = [layout_tests_step]
+        step.addCustomURLs()
+        layout_tests_step.addURL.assert_called_once_with(
+            'view layout test results',
+            'https://ews-build.s3-us-west-2.amazonaws.com/macOS-Sequoia-Release-WK2-Tests-EWS/1234-12/results.html',
+        )
+        yield
 
 
 class TestPrintConfiguration(BuildStepMixinAdditions, unittest.TestCase):
