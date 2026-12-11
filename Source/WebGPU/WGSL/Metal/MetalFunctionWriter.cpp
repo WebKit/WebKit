@@ -52,7 +52,7 @@ namespace Metal {
 ASCIILiteral hdrToSDRMetalSource()
 {
     return
-        "// targetHeadroom is the linear headroom the result is tone mapped to, at least 1, which is SDR,\n"
+        "// targetHeadroom is the linear HDR headroom the result is tone mapped to, at least 1, which is SDR,\n"
         "// or 0 for none at all, which keeps all of the frame's headroom.\n"
         "//\n"
         "// Decodes PQ (SMPTE ST 2084) or HLG (ITU-R BT.2100) rgb to linear light in the frame's own primaries,\n"
@@ -667,7 +667,7 @@ void FunctionDefinitionWriter::emitNecessaryHelpers()
                 m_indent, "{\n"_s,
                 // The w of the matrix's first column says how the frame's rgb is encoded: 0 is SDR, which
                 // is taken to be sRGB-encoded, 1 is PQ and 2 is HLG. The w of its second column is 1 when
-                // the import named a linear color space, and the w of its third is the linear headroom HDR
+                // the import named a linear color space, and the w of its third is the linear HDR headroom that HDR
                 // is tone mapped to, 0 for none.
                 m_indent, "    float const transfer = PrimariesConversionMatrix[0][3];\n"_s,
                 m_indent, "    bool const isHDR = transfer != 0.0f;\n"_s,

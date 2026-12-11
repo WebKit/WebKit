@@ -1468,8 +1468,8 @@ static MallocSpan<uint8_t> copyToDestinationFormat(std::span<const uint8_t> rgba
 
 ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& context, const GPUImageCopyExternalImage& source, const GPUImageCopyTextureTagged& destination, const GPUExtent3D& copySize)
 {
-    if (context.settingsValues().webGPUImportLinearHeadroomEnabled && !(destination.linearHeadroom >= 1))
-        return Exception { ExceptionCode::TypeError, "GPUQueue.copyExternalImageToTexture: linearHeadroom must be at least 1."_s };
+    if (context.settingsValues().webGPUImportLinearHDRHeadroomEnabled && !(destination.linearHDRHeadroom >= 1))
+        return Exception { ExceptionCode::TypeError, "GPUQueue.copyExternalImageToTexture: linearHDRHeadroom must be at least 1."_s };
 
     if (isRec2100ColorSpace(destination.colorSpace))
         return Exception { ExceptionCode::TypeError, "GPUQueue.copyExternalImageToTexture: Rec. 2100 color spaces are not supported"_s };

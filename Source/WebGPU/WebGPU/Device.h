@@ -263,7 +263,7 @@ public:
         // the frame's transfer function: 0 for SDR, which the shader treats as sRGB-encoded, 1 for
         // PQ and 2 for HLG, both of which are decoded. The second column's w is 1 when that color
         // space is linear, which leaves the result linear, and 0 when it is sRGB-encoded. The third
-        // column's w is the linear headroom HDR is tone mapped to, as shaderTargetHeadroom() gives
+        // column's w is the linear HDR headroom that HDR is tone mapped to, as shaderTargetHeadroom() gives
         // it: 1 for SDR, 0 for none, which keeps all of it above 1.0. A frame whose xyz are all
         // zero, which is SDR, and which is imported into an sRGB-encoded color space skips the
         // transfer function round trip entirely. Three float4 columns rather than a float3x3 and a
@@ -275,7 +275,7 @@ public:
     // premultiply what the sampler filtered. copyExternalImageToTexture() carries the frame's color
     // through unchanged instead, and asks for the planes as they arrived.
     enum class PremultiplyAlpha : bool { No, Yes };
-    ExternalTextureData createExternalTextureFromPixelBuffer(CVPixelBufferRef, std::optional<WebGPU::PredefinedColorSpace> destinationColorSpace, float linearHeadroom, PremultiplyAlpha) const;
+    ExternalTextureData createExternalTextureFromPixelBuffer(CVPixelBufferRef, std::optional<WebGPU::PredefinedColorSpace> destinationColorSpace, float linearHDRHeadroom, PremultiplyAlpha) const;
     id<MTLTexture> _Nullable premultipliedAlphaTexture(id<MTLTexture>, MTLPixelFormat, std::optional<MTLTextureSwizzleChannels> sourceSwizzle) const;
     id<MTLComputePipelineState> _Nullable premultiplyAlphaPipeline() const;
     RefPtr<XRSubImage> getXRViewSubImage(XRProjectionLayer&);

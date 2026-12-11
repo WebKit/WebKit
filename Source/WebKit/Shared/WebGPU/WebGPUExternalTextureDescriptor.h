@@ -40,7 +40,7 @@ struct ExternalTextureDescriptor : public ObjectDescriptorBase {
     std::optional<WebCore::MediaPlayerIdentifier> mediaIdentifier;
     WebCore::PredefinedColorSpace colorSpace { WebCore::PredefinedColorSpace::SRGB };
     WebCore::IntSize visibleSize;
-    float linearHeadroom { ::WebGPU::unspecifiedLinearHeadroom };
+    float linearHDRHeadroom { ::WebGPU::unspecifiedLinearHDRHeadroom };
 #if PLATFORM(COCOA) && ENABLE(VIDEO)
     std::optional<WebKit::SharedVideoFrame> sharedFrame;
 #endif

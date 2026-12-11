@@ -1859,11 +1859,11 @@ HDRTransferFunction hdrTransferFunctionForPixelBuffer(CVPixelBufferRef pixelBuff
     return HDRTransferFunction::None;
 }
 
-float shaderTargetHeadroom(float linearHeadroom)
+float shaderTargetHeadroom(float linearHDRHeadroom)
 {
-    if (!(linearHeadroom >= 1))
+    if (!(linearHDRHeadroom >= 1))
         return 1;
-    return std::isinf(linearHeadroom) ? 0 : linearHeadroom;
+    return std::isinf(linearHDRHeadroom) ? 0 : linearHDRHeadroom;
 }
 
 std::optional<std::array<float, 9>> primariesConversionMatrixForPixelBuffer(CVPixelBufferRef pixelBuffer, WebGPU::PredefinedColorSpace destination)
@@ -2193,7 +2193,7 @@ void Queue::copyExternalImageToTexture(const WebGPU::ImageCopyExternalImage& sou
     if (RetainPtr pixelBuffer = source.pixelBuffer) {
         // The frame's planes are wrapped in MTLTextures exactly the way importExternalTexture() wraps
         // them, so a video reaches the destination without its pixels ever leaving the GPU.
-        auto frame = device->createExternalTextureFromPixelBuffer(pixelBuffer.get(), std::nullopt, unspecifiedLinearHeadroom, Device::PremultiplyAlpha::No);
+        auto frame = device->createExternalTextureFromPixelBuffer(pixelBuffer.get(), std::nullopt, unspecifiedLinearHDRHeadroom, Device::PremultiplyAlpha::No);
         sourceTexture = frame.texture0;
         sourceSecondPlaneTexture = frame.texture1;
         if (!sourceTexture || !sourceSecondPlaneTexture)
@@ -2362,7 +2362,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         .colorMatrix = colorMatrix,
         .uvRemapMatrix = uvRemapMatrix,
         .ycbcrMatrix = ycbcrMatrix,
-        .targetHeadroom = shaderTargetHeadroom(destination.linearHeadroom),
+        .targetHeadroom = shaderTargetHeadroom(destination.linearHDRHeadroom),
     };
 
     // The viewport is what confines the full-NDC quad to the destination rectangle, and it is also

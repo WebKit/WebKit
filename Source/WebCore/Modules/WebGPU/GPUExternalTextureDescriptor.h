@@ -128,7 +128,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
 #else
             { },
 #endif
-            linearHeadroom,
+            linearHDRHeadroom,
         };
     }
 
@@ -138,7 +138,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
     GPUVideoSource source;
 #endif
     PredefinedColorSpace colorSpace { PredefinedColorSpace::SRGB };
-    float linearHeadroom { ::WebGPU::unspecifiedLinearHeadroom };
+    float linearHDRHeadroom { ::WebGPU::unspecifiedLinearHDRHeadroom };
 };
 
 }

@@ -1,4 +1,4 @@
-<!DOCTYPE html><!-- webkit-test-runner [ WebGPUImportLinearHeadroomEnabled=true ] -->
+<!DOCTYPE html><!-- webkit-test-runner [ WebGPUImportLinearHDRHeadroomEnabled=true ] -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -6,7 +6,7 @@
 <script src="../../resources/video-formats/video-formats-test-utils.js"></script>
 </head>
 <body>
-<p>Tests the linearHeadroom prototype of https://github.com/gpuweb/gpuweb/issues/5236 on GPUExternalTextureDescriptor and GPUImageCopyTextureTagged: that GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture tone map an HDR (PQ or HLG) frame to SDR by default, even into a linear color space, to the headroom asked for when one is, and not at all for Infinity, and that a headroom below 1 is rejected.</p>
+<p>Tests the linearHDRHeadroom prototype of https://github.com/gpuweb/gpuweb/issues/5236 on GPUExternalTextureDescriptor and GPUImageCopyTextureTagged: that GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture tone map an HDR (PQ or HLG) frame to SDR by default, even into a linear color space, to the headroom asked for when one is, and not at all for Infinity, and that a headroom below 1 is rejected.</p>
 <pre id="log"></pre>
 <script>
 "use strict";
@@ -167,7 +167,7 @@ function createTarget(device, width, height)
     });
 }
 
-// options is the colorSpace and, unless it is left to its default, the linearHeadroom.
+// options is the colorSpace and, unless it is left to its default, the linearHDRHeadroom.
 function encodeSample(device, pipeline, encoder, source, options, texture)
 {
     // A GPUExternalTexture expires at the end of the task it was imported in, so the caller imports,
@@ -265,7 +265,7 @@ async function checkSource(device, pipeline, label, source, info, mode)
 
     const results = { };
     for (const headroom of [undefined, ...headrooms]) {
-        const options = headroom === undefined ? { colorSpace: "srgb-linear" } : { colorSpace: "srgb-linear", linearHeadroom: headroom };
+        const options = headroom === undefined ? { colorSpace: "srgb-linear" } : { colorSpace: "srgb-linear", linearHDRHeadroom: headroom };
         results[headroom] = {
             sampled: await sampleThroughExternalTexture(device, pipeline, source, options, width, height),
             copied: await copyFromSource(device, source, options, width, height),
@@ -276,16 +276,16 @@ async function checkSource(device, pipeline, label, source, info, mode)
         copied: await copyFromSource(device, source, { colorSpace: "srgb" }, width, height),
     };
     const srgbWithHeadroom = {
-        sampled: await sampleThroughExternalTexture(device, pipeline, source, { colorSpace: "srgb", linearHeadroom: 4 }, width, height),
-        copied: await copyFromSource(device, source, { colorSpace: "srgb", linearHeadroom: 4 }, width, height),
+        sampled: await sampleThroughExternalTexture(device, pipeline, source, { colorSpace: "srgb", linearHDRHeadroom: 4 }, width, height),
+        copied: await copyFromSource(device, source, { colorSpace: "srgb", linearHDRHeadroom: 4 }, width, height),
     };
 
     // Pairs of headrooms either side of where the encoding changes, which must not make a visible step.
     const steps = { };
     for (const headroom of [1.001, 1.999, 2]) {
         steps[headroom] = {
-            sampled: await sampleThroughExternalTexture(device, pipeline, source, { colorSpace: "srgb", linearHeadroom: headroom }, width, height),
-            copied: await copyFromSource(device, source, { colorSpace: "srgb", linearHeadroom: headroom }, width, height),
+            sampled: await sampleThroughExternalTexture(device, pipeline, source, { colorSpace: "srgb", linearHDRHeadroom: headroom }, width, height),
+            copied: await copyFromSource(device, source, { colorSpace: "srgb", linearHDRHeadroom: headroom }, width, height),
         };
     }
 
@@ -334,8 +334,8 @@ async function checkReimportInOneTask(device, pipeline, label, video, info, whit
     const sdr = createTarget(device, width, height);
     const unlimited = createTarget(device, width, height);
     const encoder = device.createCommandEncoder();
-    const sdrTexture = encodeSample(device, pipeline, encoder, video, { colorSpace: "srgb-linear", linearHeadroom: 1 }, sdr);
-    const unlimitedTexture = encodeSample(device, pipeline, encoder, video, { colorSpace: "srgb-linear", linearHeadroom: Infinity }, unlimited);
+    const sdrTexture = encodeSample(device, pipeline, encoder, video, { colorSpace: "srgb-linear", linearHDRHeadroom: 1 }, sdr);
+    const unlimitedTexture = encodeSample(device, pipeline, encoder, video, { colorSpace: "srgb-linear", linearHDRHeadroom: Infinity }, unlimited);
     device.queue.submit([encoder.finish()]);
     const sdrWhite = dot(patchLinear(await readTexture(device, sdr, width, height), white), srgbLuminance);
     const unlimitedWhite = dot(patchLinear(await readTexture(device, unlimited, width, height), white), srgbLuminance);
@@ -351,8 +351,8 @@ function checkValidation(device, frame)
 {
     const texture = createTarget(device, 4, 4);
     for (const [call, attempt] of [
-        ["importExternalTexture", linearHeadroom => device.importExternalTexture({ source: frame, linearHeadroom })],
-        ["copyExternalImageToTexture", linearHeadroom => device.queue.copyExternalImageToTexture({ source: frame }, { texture, linearHeadroom }, [4, 4])],
+        ["importExternalTexture", linearHDRHeadroom => device.importExternalTexture({ source: frame, linearHDRHeadroom })],
+        ["copyExternalImageToTexture", linearHDRHeadroom => device.queue.copyExternalImageToTexture({ source: frame }, { texture, linearHDRHeadroom }, [4, 4])],
     ]) {
         const failures = [];
         for (const value of [0.5, 0, -1, -Infinity, NaN]) {
@@ -371,15 +371,15 @@ function checkValidation(device, frame)
                 failures.push(`${value} threw ${error.name}`);
             }
         }
-        check(`${call} accepts a linearHeadroom of at least 1 and throws a TypeError for anything else`, failures);
+        check(`${call} accepts a linearHDRHeadroom of at least 1 and throws a TypeError for anything else`, failures);
     }
 
     let reads = 0;
-    const descriptor = { source: frame, get linearHeadroom() { ++reads; return 2; } };
+    const descriptor = { source: frame, get linearHDRHeadroom() { ++reads; return 2; } };
     device.importExternalTexture(descriptor);
-    const destination = { texture, get linearHeadroom() { ++reads; return 2; } };
+    const destination = { texture, get linearHDRHeadroom() { ++reads; return 2; } };
     device.queue.copyExternalImageToTexture({ source: frame }, destination, [4, 4]);
-    check("Both dictionaries read linearHeadroom", reads === 2 ? [] : [`read ${reads} times`]);
+    check("Both dictionaries read linearHDRHeadroom", reads === 2 ? [] : [`read ${reads} times`]);
 }
 
 async function run()

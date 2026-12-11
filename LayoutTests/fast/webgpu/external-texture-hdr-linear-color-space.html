@@ -1,4 +1,4 @@
-<!DOCTYPE html><!-- webkit-test-runner [ WebGPUImportLinearHeadroomEnabled=false ] -->
+<!DOCTYPE html><!-- webkit-test-runner [ WebGPUImportLinearHDRHeadroomEnabled=false ] -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -6,12 +6,12 @@
 <script src="../../resources/video-formats/video-formats-test-utils.js"></script>
 </head>
 <body>
-<p>Tests that, with WebGPUImportLinearHeadroomEnabled off, GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture into a linear color space ("srgb-linear" or "display-p3-linear") come back linear: an HDR (PQ or HLG) frame tone mapped to SDR as it is into the sRGB-encoded color space with the same primaries, and an SDR frame decoded, from both a video element and a WebCodecs VideoDecoder.</p>
+<p>Tests that, with WebGPUImportLinearHDRHeadroomEnabled off, GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture into a linear color space ("srgb-linear" or "display-p3-linear") come back linear: an HDR (PQ or HLG) frame tone mapped to SDR as it is into the sRGB-encoded color space with the same primaries, and an SDR frame decoded, from both a video element and a WebCodecs VideoDecoder.</p>
 <pre id="log"></pre>
 <script>
 "use strict";
 
-// Without linearHeadroom, which external-texture-hdr-headroom.html covers with the preference on, an
+// Without linearHDRHeadroom, which external-texture-hdr-headroom.html covers with the preference on, an
 // HDR frame is tone mapped to SDR into any color space. Into an sRGB-encoded one the result is encoded
 // with the pure 2.4 gamma of ITU-R BT.1886, which external-texture-10bit-video.html covers. Into a
 // linear one it has to be the same light, left linear, so it is compared with the import into the

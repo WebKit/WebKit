@@ -1,8 +1,8 @@
-Tests the linearHeadroom prototype of https://github.com/gpuweb/gpuweb/issues/5236 on GPUExternalTextureDescriptor and GPUImageCopyTextureTagged: that GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture tone map an HDR (PQ or HLG) frame to SDR by default, even into a linear color space, to the headroom asked for when one is, and not at all for Infinity, and that a headroom below 1 is rejected.
+Tests the linearHDRHeadroom prototype of https://github.com/gpuweb/gpuweb/issues/5236 on GPUExternalTextureDescriptor and GPUImageCopyTextureTagged: that GPUDevice.importExternalTexture and GPUQueue.copyExternalImageToTexture tone map an HDR (PQ or HLG) frame to SDR by default, even into a linear color space, to the headroom asked for when one is, and not at all for Infinity, and that a headroom below 1 is rejected.
 
-PASS importExternalTexture accepts a linearHeadroom of at least 1 and throws a TypeError for anything else
-PASS copyExternalImageToTexture accepts a linearHeadroom of at least 1 and throws a TypeError for anything else
-PASS Both dictionaries read linearHeadroom
+PASS importExternalTexture accepts a linearHDRHeadroom of at least 1 and throws a TypeError for anything else
+PASS copyExternalImageToTexture accepts a linearHDRHeadroom of at least 1 and throws a TypeError for anything else
+PASS Both dictionaries read linearHDRHeadroom
 PASS hevc-420-10bit-pq-videorange.mp4 from a VideoDecoder: importExternalTexture defaults to a headroom of 1
 PASS hevc-420-10bit-pq-videorange.mp4 from a VideoDecoder: importExternalTexture with a headroom of 1 into srgb-linear is the SDR mapping into srgb, linearized
 PASS hevc-420-10bit-pq-videorange.mp4 from a VideoDecoder: importExternalTexture with a headroom of 1 stays within it

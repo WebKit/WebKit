@@ -580,7 +580,7 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importOrUpdateExternalTexture(co
 {
 #if ENABLE(VIDEO)
     RefPtr externalTexture = externalTextureForDescriptor(externalTextureDescriptor);
-    if (externalTexture && (externalTexture->colorSpace() != externalTextureDescriptor.colorSpace || externalTexture->linearHeadroom() != externalTextureDescriptor.linearHeadroom))
+    if (externalTexture && (externalTexture->colorSpace() != externalTextureDescriptor.colorSpace || externalTexture->linearHDRHeadroom() != externalTextureDescriptor.linearHDRHeadroom))
         externalTexture = nullptr;
     if (externalTexture) {
         if (externalTexture->isActive() && !externalTexture->isDestroyed())
@@ -601,13 +601,13 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importOrUpdateExternalTexture(co
     if (!texture)
         return Exception { ExceptionCode::InvalidStateError, "GPUDevice.importExternalTexture: Unable to import texture."_s };
 
-    return GPUExternalTexture::create(texture.releaseNonNull(), WTF::move(backingDescriptor.label), externalTextureDescriptor.colorSpace, externalTextureDescriptor.linearHeadroom, *this);
+    return GPUExternalTexture::create(texture.releaseNonNull(), WTF::move(backingDescriptor.label), externalTextureDescriptor.colorSpace, externalTextureDescriptor.linearHDRHeadroom, *this);
 }
 
 ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(ScriptExecutionContext& context, GPUExternalTextureDescriptor&& externalTextureDescriptor)
 {
-    if (context.settingsValues().webGPUImportLinearHeadroomEnabled && !(externalTextureDescriptor.linearHeadroom >= 1))
-        return Exception { ExceptionCode::TypeError, "GPUDevice.importExternalTexture: linearHeadroom must be at least 1."_s };
+    if (context.settingsValues().webGPUImportLinearHDRHeadroomEnabled && !(externalTextureDescriptor.linearHDRHeadroom >= 1))
+        return Exception { ExceptionCode::TypeError, "GPUDevice.importExternalTexture: linearHDRHeadroom must be at least 1."_s };
 
     if (isRec2100ColorSpace(externalTextureDescriptor.colorSpace))
         return Exception { ExceptionCode::TypeError, "GPUDevice.importExternalTexture: Rec. 2100 color spaces are not supported"_s };

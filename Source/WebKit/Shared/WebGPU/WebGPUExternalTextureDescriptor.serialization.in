@@ -26,7 +26,7 @@ header: "WebGPUExternalTextureDescriptor.h"
     std::optional<WebCore::MediaPlayerIdentifier> mediaIdentifier;
     WebCore::PredefinedColorSpace colorSpace;
     WebCore::IntSize visibleSize;
-    float linearHeadroom;
+    float linearHDRHeadroom;
 #if PLATFORM(COCOA) && ENABLE(VIDEO)
     std::optional<WebKit::SharedVideoFrame> sharedFrame;
 #endif

@@ -78,13 +78,13 @@ enum class HDRTransferFunction : uint8_t {
 };
 HDRTransferFunction hdrTransferFunctionForPixelBuffer(CVPixelBufferRef);
 
-// The linear headroom the importExternalTexture() and copyExternalImageToTexture() shaders tone map
-// an HDR frame to, from the linearHeadroom asked for. The shaders take 0 to mean no limit, which is
-// what Infinity asks for. A linearHeadroom below 1, or NaN, tone maps to SDR, as before there was a
-// headroom to ask for. That includes unspecifiedLinearHeadroom, which WebCore sends while
-// WebGPUImportLinearHeadroomEnabled is off, and any other value arriving over IPC which no page could
+// The linear HDR headroom the importExternalTexture() and copyExternalImageToTexture() shaders tone map
+// an HDR frame to, from the linearHDRHeadroom asked for. The shaders take 0 to mean no limit, which is
+// what Infinity asks for. A linearHDRHeadroom below 1, or NaN, tone maps to SDR, as before there was a
+// headroom to ask for. That includes unspecifiedLinearHDRHeadroom, which WebCore sends while
+// WebGPUImportLinearHDRHeadroomEnabled is off, and any other value arriving over IPC which no page could
 // have passed.
-float shaderTargetHeadroom(float linearHeadroom);
+float shaderTargetHeadroom(float linearHDRHeadroom);
 
 // https://gpuweb.github.io/gpuweb/#gpuqueue
 // A device owns its default queue, not the other way around.

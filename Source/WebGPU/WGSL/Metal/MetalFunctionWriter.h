@@ -47,7 +47,7 @@ void emitMetalFunctions(StringBuilder&, ShaderModule&, PrepareResult&, const Has
 // encoded with the pure 2.4 gamma of ITU-R BT.1886 rather than the sRGB curve. Together these match
 // how CoreGraphics draws the same frame to a 2D canvas. Keeping all of the frame's headroom instead, it
 // is decoded where 1.0 is the 203 nit reference white of ITU-R BT.2408 and not tone mapped, so what is
-// brighter than SDR white comes out above 1.0. A headroom in between, as linearHeadroom asks for,
+// brighter than SDR white comes out above 1.0. A headroom in between, as linearHDRHeadroom asks for,
 // moves from the one to the other.
 //
 // Self-contained and needing only <metal_stdlib> with `using namespace metal`. Where it is emitted
