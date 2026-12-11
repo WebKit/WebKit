@@ -12,6 +12,7 @@
 #include "libANGLE/ProgramExecutable.h"
 #include "libANGLE/renderer/ProgramExecutableImpl.h"
 #include "libANGLE/renderer/renderer_utils.h"
+#include "libANGLE/renderer/wgpu/wgpu_helpers.h"
 #include "libANGLE/renderer/wgpu/wgpu_pipeline_state.h"
 
 #include <webgpu/webgpu.h>
@@ -35,6 +36,11 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
                                                 webgpu::BindGroupHandle *outBindGroup);
     angle::Result getSamplerAndTextureBindGroup(ContextWgpu *contextWgpu,
                                                 webgpu::BindGroupHandle *outBindGroup);
+
+    // The bind group of the buffers of the user uniform blocks, from the indexed uniform buffer
+    // bindings of the state. Reuses the last one while the buffers, offsets and sizes are the same.
+    angle::Result getUniformBlockBindGroup(ContextWgpu *contextWgpu,
+                                           webgpu::BindGroupHandle *outBindGroup);
 
     angle::Result resizeUniformBlockMemory(const gl::ShaderMap<size_t> &requiredBufferSize);
 
@@ -141,6 +147,21 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     // Holds the most recent samplers and textures BindGroup. Note there may be others in the
     // command buffer.
     webgpu::BindGroupHandle mSamplersAndTexturesBindGroup;
+
+    // The layout of the bind group of the user uniform blocks, whose binding N is the block N.
+    webgpu::BindGroupLayoutHandle mUniformBlocksBindGroupLayout;
+    // The most recent bind group of the user uniform blocks, and the bindings it was made of.
+    webgpu::BindGroupHandle mUniformBlocksBindGroup;
+    struct UniformBlockBufferBinding
+    {
+        WGPUBuffer buffer                                             = nullptr;
+        uint64_t offset                                               = 0;
+        uint64_t size                                                 = 0;
+        bool operator==(const UniformBlockBufferBinding &other) const = default;
+    };
+    std::vector<UniformBlockBufferBinding> mUniformBlocksBindGroupEntries;
+    // The zeros that a block reads when its uniform buffer binding has no buffer large enough.
+    webgpu::BufferHelper mZeroUniformBuffer;
 };
 
 }  // namespace rx

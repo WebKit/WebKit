@@ -476,7 +476,8 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     constexpr uint32_t kShaderStageCount = 2;
 
     glCaps->maxUniformBufferBindings = maxPerStageUniformBuffers * kShaderStageCount;
-    glCaps->maxUniformBlockSize      = rx::LimitToInt(limitsWgpu.maxBufferSize);
+    // A uniform block is a binding of at most maxUniformBufferBindingSize bytes.
+    glCaps->maxUniformBlockSize = maxUniformBlockSize;
     glCaps->uniformBufferOffsetAlignment =
         rx::LimitToInt(limitsWgpu.minUniformBufferOffsetAlignment);
     glCaps->maxCombinedUniformBlocks = glCaps->maxUniformBufferBindings;

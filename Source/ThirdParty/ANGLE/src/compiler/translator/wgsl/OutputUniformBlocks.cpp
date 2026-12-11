@@ -97,6 +97,24 @@ class FindUniformAddressSpaceStructs : public TIntermTraverser
     UniformBlockMetadata *const mUniformBlockMetadata;
 };
 
+// Whether a field of |structure|, or of the structs of its fields, is a row-major matrix.
+bool StructHasRowMajorMatrix(const TStructure &structure)
+{
+    for (const TField *field : structure.fields())
+    {
+        const TType &fieldType = *field->type();
+        if (fieldType.isMatrix() && fieldType.getLayoutQualifier().matrixPacking == EmpRowMajor)
+        {
+            return true;
+        }
+        if (fieldType.getStruct() && StructHasRowMajorMatrix(*fieldType.getStruct()))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 bool RecordUniformBlockMetadata(TIntermBlock *root, UniformBlockMetadata &outMetadata)
@@ -335,8 +353,58 @@ bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
     output << "@group(" << kDriverUniformBindGroup << ") @binding(" << kDriverUniformBlockBinding
            << ") var<uniform> " << kDriverUniformsVarName << " : " << kDriverUniformsBlockName
            << ";\n";
-    // TODO(anglebug.com/376553328): now output the UBOs in `compiler->getUniformBlocks()` in its
-    // own bind group.
+
+    // The OpenGL ES 3.0 specification, section 2.12.6: the user uniform blocks read the buffers
+    // bound to their uniform buffer binding. ReduceInterfaceBlocks() made each of them a variable
+    // of a struct, which has the name of the block and the std140 layout of the uniform address
+    // space (see RecordUniformBlockMetadata()). Each is a binding of its own in its bind group,
+    // which the backend numbers with the index of the block in the program.
+    for (const auto &globalVarIter : globalVars)
+    {
+        TIntermDeclaration *declNode    = globalVarIter.second;
+        const TIntermSymbol *declSymbol = &ViewDeclaration(*declNode).symbol;
+        const TType &declType           = declSymbol->getType();
+        const TStructure *structure     = declType.getStruct();
+        if (declType.getQualifier() != EvqBuffer || !structure ||
+            !structure->isImplementingInterfaceBlock() ||
+            declSymbol->getName() == kDefaultUniformBlockVarName ||
+            declSymbol->getName() == kDriverUniformsVarName)
+        {
+            continue;
+        }
+        // WGSL has no row-major matrices.
+        if (StructHasRowMajorMatrix(*structure))
+        {
+            return false;
+        }
+        // Each element of an array of blocks reads a buffer binding of its own, and WGSL has no
+        // arrays of bindings, so each element is a variable of its own, <name>__<index>, and the
+        // block <name>[<index>] of the program.
+        ASSERT(!declType.isArrayOfArrays());
+        TType elementType = declType;
+        if (declType.isArray())
+        {
+            elementType.toArrayElementType();
+        }
+        const unsigned int elementCount = declType.isArray() ? declType.getOutermostArraySize() : 1;
+        for (unsigned int i = 0; i < elementCount; ++i)
+        {
+            output << kUniformBlockBindingMarker << structure->name();
+            if (declType.isArray())
+            {
+                output << "[" << i << "]";
+            }
+            output << ") var<uniform> ";
+            WriteNameOf(output, declSymbol->variable(), kUserVariableNamePrefix);
+            if (declType.isArray())
+            {
+                output << kSamplerArrayElementSeparator << i;
+            }
+            output << " : ";
+            WriteWgslType(output, elementType, {WgslAddressSpace::Uniform});
+            output << ";\n";
+        }
+    }
 
     // Output split texture/sampler variables.
     for (const auto &globalVarIter : globalVars)

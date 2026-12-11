@@ -20,6 +20,7 @@
 #include "libANGLE/Context.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/ProgramExecutable.h"
+#include "libANGLE/ProgramLinkedResources.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
 #include "libANGLE/renderer/wgpu/ProgramExecutableWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
@@ -91,6 +92,14 @@ angle::Result InitDefaultUniformBlock(const std::vector<sh::ShaderVariable> &uni
     *blockSizeOut = blockSize.ValueOrDie();
     return angle::Result::Continue;
 }
+
+// The user uniform blocks have the std140 layout, which the WGSL translator emits them with. The
+// shared and packed layouts of ESSL 3.00 section 4.3.8.3 are std140 too.
+class Std140BlockLayoutEncoderFactory : public gl::CustomBlockLayoutEncoderFactory
+{
+  public:
+    sh::BlockLayoutEncoder *makeEncoder() override { return new sh::Std140BlockEncoder(); }
+};
 
 std::string FormatWGPUCompilationMessage(const WGPUCompilationMessage &message)
 {
@@ -322,6 +331,11 @@ class LinkTaskWgpu : public LinkTask
                 linkSubTasksOut->push_back(task);
             }
         }
+
+        // The offsets of the members and the sizes of the uniform blocks.
+        Std140BlockLayoutEncoderFactory std140EncoderFactory;
+        gl::ProgramLinkedResourcesLinker linker(&std140EncoderFactory);
+        linker.linkResources(mProgram->getState(), resources);
 
         // The default uniform block's CPU buffer needs to be allocated and the layout calculated,
         // now that the list of uniforms is known.

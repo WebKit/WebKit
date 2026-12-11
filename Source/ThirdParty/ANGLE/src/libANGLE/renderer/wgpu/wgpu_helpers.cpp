@@ -1161,7 +1161,11 @@ angle::Result BufferHelper::initBuffer(const DawnProcTable *wgpu,
 {
     mProcTable = wgpu;
 
-    size_t safeBufferSize = rx::roundUpPow2(size, kBufferSizeAlignment);
+    // The uniform buffers of WGSL have sizes that are multiples of 16 bytes, so a buffer of the
+    // uniform usage has the bytes up to the next multiple of 16 for its bindings.
+    size_t safeBufferSize = rx::roundUpPow2(size, (usage & WGPUBufferUsage_Uniform)
+                                                      ? std::max<size_t>(kBufferSizeAlignment, 16)
+                                                      : kBufferSizeAlignment);
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
     descriptor.size             = safeBufferSize;
     descriptor.usage            = usage;

@@ -23,6 +23,7 @@
 #include "libANGLE/Program.h"
 #include "libANGLE/ProgramExecutable.h"
 #include "libANGLE/renderer/renderer_utils.h"
+#include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "libANGLE/renderer/wgpu/ContextWgpu.h"
 #include "libANGLE/renderer/wgpu/TextureWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_helpers.h"
@@ -225,6 +226,88 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
     ASSERT(mSamplersAndTexturesBindGroup);
     *outBindGroup = mSamplersAndTexturesBindGroup;
 
+    return angle::Result::Continue;
+}
+
+angle::Result ProgramExecutableWgpu::getUniformBlockBindGroup(ContextWgpu *contextWgpu,
+                                                              webgpu::BindGroupHandle *outBindGroup)
+{
+    // The OpenGL ES 3.0 specification, section 2.12.6: the uniform block N reads the buffer bound
+    // to the uniform buffer binding of the block, at the offset of the binding. The results are
+    // undefined when the buffer has less than the size of the block from that offset. WebGPU
+    // rejects such a binding, which would lose the commands of the command encoder, so the block
+    // reads zeros then. The front end validates the alignment of the offset,
+    // UNIFORM_BUFFER_OFFSET_ALIGNMENT, which is minUniformBufferOffsetAlignment.
+    const DawnProcTable *wgpu                            = webgpu::GetProcs(contextWgpu);
+    const gl::State &state                               = contextWgpu->getState();
+    const std::vector<gl::InterfaceBlock> &uniformBlocks = mExecutable->getUniformBlocks();
+    const uint64_t alignment =
+        contextWgpu->getDisplay()->getLimitsWgpu().minUniformBufferOffsetAlignment;
+
+    std::vector<UniformBlockBufferBinding> entries(uniformBlocks.size());
+    for (size_t blockIndex = 0; blockIndex < uniformBlocks.size(); ++blockIndex)
+    {
+        // The WGSL struct of the block has a size that is a multiple of 16, as the uniform
+        // buffers of WebGPU do. The buffers of the uniform usage are large enough for that.
+        const uint64_t dataSize = uniformBlocks[blockIndex].pod.dataSize;
+        const uint64_t bindSize = rx::roundUpPow2<uint64_t>(dataSize, 16);
+        const gl::OffsetBindingPointer<gl::Buffer> &binding =
+            state.getIndexedUniformBuffer(mExecutable->getUniformBlockBinding(blockIndex));
+        gl::Buffer *buffer = binding.get();
+        webgpu::BufferHelper *bufferHelper =
+            buffer ? &webgpu::GetImpl(buffer)->getBuffer() : nullptr;
+        const uint64_t offset = static_cast<uint64_t>(binding.getOffset());
+        if (bufferHelper && bufferHelper->valid() &&
+            static_cast<uint64_t>(gl::GetBoundBufferAvailableSize(binding)) >= dataSize &&
+            offset % alignment == 0 && bufferHelper->actualSize() >= offset + bindSize)
+        {
+            // The data that glBufferData wrote to the mapping is in the buffer once it is
+            // unmapped. A command can't use a mapped buffer.
+            ANGLE_TRY(bufferHelper->unmap());
+            bufferHelper->markUsedByUnsubmittedCommands(contextWgpu);
+            entries[blockIndex] = {bufferHelper->getBuffer().get(), offset, bindSize};
+            continue;
+        }
+
+        if (!mZeroUniformBuffer.valid() || mZeroUniformBuffer.requestedSize() < bindSize)
+        {
+            // WebGPU initializes the contents of new buffers to zeros.
+            uint64_t zeroBufferSize = 0;
+            for (const gl::InterfaceBlock &block : uniformBlocks)
+            {
+                zeroBufferSize = std::max<uint64_t>(
+                    zeroBufferSize, rx::roundUpPow2<uint64_t>(block.pod.dataSize, 16));
+            }
+            ANGLE_TRY(mZeroUniformBuffer.initBuffer(
+                wgpu, contextWgpu->getDevice(), static_cast<size_t>(zeroBufferSize),
+                WGPUBufferUsage_Uniform, webgpu::MapAtCreation::No));
+            mUniformBlocksBindGroup = nullptr;
+        }
+        entries[blockIndex] = {mZeroUniformBuffer.getBuffer().get(), 0, bindSize};
+    }
+
+    if (!mUniformBlocksBindGroup || entries != mUniformBlocksBindGroupEntries)
+    {
+        std::vector<WGPUBindGroupEntry> bindings(entries.size());
+        for (size_t blockIndex = 0; blockIndex < entries.size(); ++blockIndex)
+        {
+            WGPUBindGroupEntry &entry = bindings[blockIndex];
+            entry                     = WGPU_BIND_GROUP_ENTRY_INIT;
+            entry.binding             = static_cast<uint32_t>(blockIndex);
+            entry.buffer              = entries[blockIndex].buffer;
+            entry.offset              = entries[blockIndex].offset;
+            entry.size                = entries[blockIndex].size;
+        }
+        WGPUBindGroupDescriptor bindGroupDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+        bindGroupDesc.layout                  = mUniformBlocksBindGroupLayout.get();
+        bindGroupDesc.entryCount              = bindings.size();
+        bindGroupDesc.entries                 = bindings.data();
+        mUniformBlocksBindGroup               = webgpu::BindGroupHandle::Acquire(
+            wgpu, wgpu->deviceCreateBindGroup(contextWgpu->getDevice().get(), &bindGroupDesc));
+        mUniformBlocksBindGroupEntries = std::move(entries);
+    }
+
+    *outBindGroup = mUniformBlocksBindGroup;
     return angle::Result::Continue;
 }
 
@@ -600,7 +683,38 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
 
     // Driver uniforms bind groups are handled by ContextWgpu.
 
-    // TODO(anglebug.com/376553328): now add UBO bindings.
+    // The user uniform blocks, in their own bind group. The binding N is the block N of the
+    // program, as in the WGSL source (see WgslAssignLocationsAndSamplerBindings()).
+    std::vector<WGPUBindGroupLayoutEntry> uniformBlocksBindGroupLayoutEntries;
+    const std::vector<gl::InterfaceBlock> &uniformBlocks = mExecutable->getUniformBlocks();
+    for (size_t blockIndex = 0; blockIndex < uniformBlocks.size(); ++blockIndex)
+    {
+        const gl::InterfaceBlock &block = uniformBlocks[blockIndex];
+        WGPUBindGroupLayoutEntry entry  = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+        entry.binding                   = static_cast<uint32_t>(blockIndex);
+        entry.visibility                = WGPUShaderStage_None;
+        if (block.isActive(gl::ShaderType::Vertex))
+        {
+            entry.visibility |= WGPUShaderStage_Vertex;
+        }
+        if (block.isActive(gl::ShaderType::Fragment))
+        {
+            entry.visibility |= WGPUShaderStage_Fragment;
+        }
+        entry.buffer.type           = WGPUBufferBindingType_Uniform;
+        entry.buffer.minBindingSize = rx::roundUpPow2<uint64_t>(block.pod.dataSize, 16);
+        entry.texture.sampleType    = WGPUTextureSampleType_BindingNotUsed;
+        entry.sampler.type          = WGPUSamplerBindingType_BindingNotUsed;
+        entry.storageTexture.access = WGPUStorageTextureAccess_BindingNotUsed;
+        uniformBlocksBindGroupLayoutEntries.push_back(entry);
+    }
+    WGPUBindGroupLayoutDescriptor uniformBlocksBindGroupLayoutDesc =
+        WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    uniformBlocksBindGroupLayoutDesc.entryCount = uniformBlocksBindGroupLayoutEntries.size();
+    uniformBlocksBindGroupLayoutDesc.entries    = uniformBlocksBindGroupLayoutEntries.data();
+    mUniformBlocksBindGroupLayout               = webgpu::BindGroupLayoutHandle::Acquire(
+        wgpu, wgpu->deviceCreateBindGroupLayout(context->getDevice().get(),
+                                                &uniformBlocksBindGroupLayoutDesc));
 
     // Create the pipeline layout. This is a list where each element N corresponds to the
     // @group(N) in the compiled shaders.
@@ -609,7 +723,8 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
     groupLayouts[sh::kDefaultUniformBlockBindGroup] = mDefaultBindGroupLayout.get();
     groupLayouts[sh::kTextureAndSamplerBindGroup]   = mSamplersAndTexturesBindGroupLayout.get();
     groupLayouts[sh::kDriverUniformBindGroup] = context->getDriverUniformBindGroupLayout().get();
-    static_assert(sh::kDriverUniformBindGroup == sh::kMaxBindGroup,
+    groupLayouts[sh::kUniformBlockBindGroup]  = mUniformBlocksBindGroupLayout.get();
+    static_assert(sh::kUniformBlockBindGroup == sh::kMaxBindGroup,
                   "More bind groups added without changing the layout");
 
     WGPUPipelineLayoutDescriptor layoutDesc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;

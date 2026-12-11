@@ -1062,6 +1062,9 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_TRANSFORM_FEEDBACK_BINDING:
                 break;
             case gl::state::DIRTY_BIT_UNIFORM_BUFFER_BINDINGS:
+                // A uniform buffer binding, a uniform block binding, or the storage of a bound
+                // buffer changed.
+                mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
                 break;
             case gl::state::DIRTY_BIT_SHADER_STORAGE_BUFFER_BINDING:
                 break;
@@ -2066,6 +2069,10 @@ angle::Result ContextWgpu::handleDirtyBindGroups(DirtyBits::Iterator *dirtyBitsI
 
     // Creating the driver uniform bind group is handled by handleDirtyDriverUniforms().
     mCommandBuffer.setBindGroup(sh::kDriverUniformBindGroup, mDriverUniformsBindGroup);
+
+    webgpu::BindGroupHandle uniformBlockBindGroup;
+    ANGLE_TRY(executableWgpu->getUniformBlockBindGroup(this, &uniformBlockBindGroup));
+    mCommandBuffer.setBindGroup(sh::kUniformBlockBindGroup, uniformBlockBindGroup);
 
     return angle::Result::Continue;
 }

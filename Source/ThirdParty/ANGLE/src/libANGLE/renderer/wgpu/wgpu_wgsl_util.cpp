@@ -97,11 +97,39 @@ void ReplaceFoundMarker(const std::string &shaderSource,
     currPos = endOfNamePos;
 }
 
+// Replaces `@group(3) @binding(@@@@@@-NAME) var<uniform>` of the uniform block NAME with the
+// binding of the index of the block in the program.
+void ReplaceFoundUniformBlockMarker(const std::string &shaderSource,
+                                    std::string &newSource,
+                                    const std::map<std::string, int> &blockNameToIndex,
+                                    size_t nextMarker,
+                                    size_t &currPos)
+{
+    newSource.append(shaderSource, currPos, nextMarker - currPos);
+    size_t startOfNamePos = nextMarker + strlen(sh::kUniformBlockBindingMarker);
+    size_t endOfNamePos   = shaderSource.find(')', startOfNamePos);
+    std::string name      = shaderSource.substr(startOfNamePos, endOfNamePos - startOfNamePos);
+    // The program has the uniform blocks that its shaders use. The others are not used, and their
+    // declarations are removed.
+    auto indexIter = blockNameToIndex.find(name);
+    if (indexIter == blockNameToIndex.end())
+    {
+        currPos = shaderSource.find(";\n", nextMarker) + 2;
+        return;
+    }
+    const int index = indexIter->second;
+    newSource.append("@group(" + std::to_string(sh::kUniformBlockBindGroup) + ") @binding(" +
+                     std::to_string(index));
+    currPos = endOfNamePos;
+}
+
 std::string WgslReplaceMarkers(const std::string &shaderSource,
-                               const std::map<std::string, int> &varNameToLocation)
+                               const std::map<std::string, int> &varNameToLocation,
+                               const std::map<std::string, int> &blockNameToIndex)
 {
     const char *locationMarker = "@location(@@@@@@) ";
     const char *bindingMarker  = "@group(1) @binding(@@@@@@) var ";
+    const char *blockMarker    = sh::kUniformBlockBindingMarker;
 
     std::string newSource;
     newSource.reserve(shaderSource.size());
@@ -121,6 +149,12 @@ std::string WgslReplaceMarkers(const std::string &shaderSource,
 
             ReplaceFoundMarker(shaderSource, newSource, varNameToLocation, bindingMarker,
                                "@group(1) @binding(", ") var", nextMarker, currPos);
+        }
+        else if ((nextMarker = shaderSource.find(blockMarker, currPos, strlen(blockMarker))) !=
+                 std::string::npos)
+        {
+            ReplaceFoundUniformBlockMarker(shaderSource, newSource, blockNameToIndex, nextMarker,
+                                           currPos);
         }
         else
         {
@@ -261,7 +295,18 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
         }
     }
 
-    return WgslReplaceMarkers(shaderSource, varNameToLocation);
+    // The binding of each user uniform block is its index in the program (see
+    // ProgramExecutableWgpu::genBindingLayoutIfNecessary()).
+    std::map<std::string, int> blockNameToIndex;
+    const std::vector<gl::InterfaceBlock> &uniformBlocks = executable.getUniformBlocks();
+    for (size_t blockIndex = 0; blockIndex < uniformBlocks.size(); ++blockIndex)
+    {
+        // The elements of an array of blocks are the blocks <name>[<index>].
+        blockNameToIndex[uniformBlocks[blockIndex].nameWithArrayIndex()] =
+            static_cast<int>(blockIndex);
+    }
+
+    return WgslReplaceMarkers(shaderSource, varNameToLocation, blockNameToIndex);
 }
 
 template std::string WgslAssignLocationsAndSamplerBindings<gl::ProgramInput>(

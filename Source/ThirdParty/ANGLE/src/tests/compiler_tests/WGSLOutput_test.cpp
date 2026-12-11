@@ -4477,3 +4477,59 @@ fn ANGLE_construct_1(p0 : mat3x3<f32>) -> mat2x2<f32>
     EXPECT_TRUE(foundInCode(helpersString.c_str())) << outputCode(SH_WGSL_OUTPUT);
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
+
+// Test that the user uniform blocks, of named and unnamed instances and arrays of instances, are
+// variables of the uniform address space in the bind group of the uniform blocks, with the binding
+// marker of the name of the block, and the elements of the arrays variables of their own.
+TEST_F(WGSLOutputTest, UniformBlocks)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        layout(std140) uniform Named { vec4 a; float b[2]; mat2 m; } named;
+        uniform Unnamed { vec3 c; float d; };
+        uniform Element { vec4 e; } elements[2];
+
+        out vec4 color;
+
+        void main()
+        {
+            color = named.a + vec4(named.b[1], d, named.m[1]) + vec4(c, 1.0) + elements[1].e;
+        })";
+    const std::string &declarationsString =
+        R"(@group(3) @binding(@@@@@@-Element[0]) var<uniform> _uelements__0 : _bElement;
+@group(3) @binding(@@@@@@-Element[1]) var<uniform> _uelements__1 : _bElement;
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(declarationsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("@group(3) @binding(@@@@@@-Named) var<uniform> _unamed : _bNamed;"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(
+        foundInCode("@group(3) @binding(@@@@@@-Unnamed) var<uniform> "
+                    "ANGLE_unnamed_interface_block_0 : _bUnnamed;"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("(_uelements__1)._ue")) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that a uniform block with a row-major matrix, which WGSL doesn't have, fails to compile.
+TEST_F(WGSLOutputTest, UniformBlockWithRowMajorMatrixFails)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        layout(std140, row_major) uniform Block { mat4 m; } block;
+
+        out vec4 color;
+
+        void main()
+        {
+            color = block.m[0];
+        })";
+    std::string translatedCode;
+    std::string infoLog;
+    EXPECT_FALSE(compileTestShader(GL_FRAGMENT_SHADER, SH_GLES3_SPEC, SH_WGSL_OUTPUT,
+                                   shaderString.c_str(), getResources(), {}, &translatedCode,
+                                   &infoLog));
+}

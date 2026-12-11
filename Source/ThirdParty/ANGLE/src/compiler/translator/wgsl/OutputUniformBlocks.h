@@ -22,7 +22,8 @@ enum WgslBindGroupNumbers : uint32_t
     kDefaultUniformBlockBindGroup = 0,
     kTextureAndSamplerBindGroup   = 1,
     kDriverUniformBindGroup       = 2,
-    kMaxBindGroup                 = 2
+    kUniformBlockBindGroup        = 3,
+    kMaxBindGroup                 = 3
 };
 
 const uint32_t kDefaultVertexUniformBlockBinding   = 0;
@@ -37,6 +38,10 @@ const char kTextureSamplerBindingMarker[] = "@group(1) @binding(@@@@@@) var ";
 // textures/samplers are not supported by WGSL). The new variables are prefixed with these
 // constants, respectively.
 const char kAngleSamplerPrefix[] = "ANGLE_sampler_";
+// The translator emits the user uniform blocks with this marker, followed by the name of the block
+// and ") var<uniform> ". The backend replaces "@@@@@@-<block name>" with the index of the block in
+// the program.
+const char kUniformBlockBindingMarker[] = "@group(3) @binding(@@@@@@-";
 const char kAngleTexturePrefix[] = "ANGLE_texture_";
 // The WGSL samplers and textures of the elements of an array of GLSL samplers are named
 // ANGLE_sampler_<name>__<index> and ANGLE_texture_<name>__<index>, as WGSL has no arrays of
@@ -102,9 +107,9 @@ ImmutableString MakeMatCx2ConversionFunctionName(const TType *type);
 // "uniforms.bool_represented_by_u32)";
 bool OutputUniformBoolOrBvecConversion(TInfoSinkBase &output, const TType &type);
 
-// TODO(anglebug.com/42267100): for now does not output all uniform blocks,
-// just the default block.
-// `uniformBlock` is the variable declaring an interface block of default uniforms.
+// Outputs the default uniform block, the driver uniforms, the user uniform blocks, and the split
+// samplers and textures. `defaultUniformBlock` is the variable declaring an interface block of
+// default uniforms.
 bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
                                     TIntermBlock *root,
                                     const TVariable *defaultUniformBlock);

@@ -2707,11 +2707,20 @@
 389145696 WGPU : MipmapTestES3.*Texture3D* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
-// The WebGPU backend does not implement uniform blocks.
-42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
-42267100 WGPU : GLSLTest_ES3.NonStructMemberAsFunctionArgument/* = SKIP
+// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithDynamicallyIndexedRowMajorArray/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithPerMemberRowMajorQualifier/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifier/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifierOnStruct/* = SKIP
+42267100 WGPU : UniformBufferTest.SameBufferDifferentMetalSize/* = SKIP
+42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.MemberTypeIsMatrixAndRowMajorQualifier/* = SKIP
+42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.ThrowPerfWarningInD3D/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.
 42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
+42266907 WGPU : UniformBufferTest.CopySubDataPartialOverwritePreservesRemainingUniformData/* = SKIP
+// The WebGPU backend does not implement buffer mapping.
+42266907 WGPU : UniformBufferTest.DrawThenUpdateThenDraw/* = SKIP
+42266907 WGPU : UniformBufferTest.VeryLargeReadback/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
 42266907 WGPU : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 
@@ -2783,23 +2792,17 @@
 42267100 WGPU : GLSLTest_ES3.FlatVaryingUsedInFoldedTernary/* = SKIP
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8Line/* = SKIP
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8LineIds/* = SKIP
-// The WGSL translator doesn't declare uniform blocks, so the shaders that use them don't compile.
-42267100 WGPU : GLSLTest_ES3.LongIdentifiers/* = SKIP
-42267100 WGPU : GLSLTest_ES3.LongIdentifiersWithUnderscore/* = SKIP
+// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ArrayBufferDeclaration/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffect/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrder/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderInALoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderSurroundedByLoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectShortCircuit/* = SKIP
-42267100 WGPU : GLSLTest_ES3.NamelessUniformBlockTernary/* = SKIP
 42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_NestedExpression/* = SKIP
 42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat2x3Test/* = SKIP
 42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat3x2Test/* = SKIP
 42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat4Test/* = SKIP
-42267100 WGPU : GLSLTest_ES3.UniformBlockCommaExpressionResult/* = SKIP
-42267100 WGPU : GLSLTest_ES3.UniformBlockWithSupportedFieldsStructuredBuffer/* = SKIP
-42267100 WGPU : GLSLTest_ES3.UniformBlockWithUnsupportedFieldStructuredBufferFallback/* = SKIP
 // The WGSL compiler of WebKit rejects structures with more than 1023 members, the limit of the WGSL
 // specification, and the WGSL translator doesn't split them.
 42267100 WGPU : GLSLTest_ES3.LotsOfFieldsInStruct/* = SKIP
@@ -2875,8 +2878,6 @@
 42266907 WGPU : SixteenBppTextureTest.RGBA4444Validation/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGBA5551Validation/* = SKIP
 42266907 WGPU : StateChangeRenderTest.DepthRangeUpdates/* = SKIP
-// The WGSL translator doesn't translate unnamed uniform blocks.
-42267100 WGPU : StateChangeTestES3.UniformBlockBinding/* = SKIP
 // The WGSL translator doesn't translate gl_PointSize.
 42267100 WGPU : StateChangeTestES3.PrimitiveMode/* = SKIP
 // The WebGPU backend doesn't draw into framebuffers whose draw buffers have gaps.

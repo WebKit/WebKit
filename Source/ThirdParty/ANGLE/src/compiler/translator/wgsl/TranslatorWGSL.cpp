@@ -1220,6 +1220,30 @@ void OutputWGSLTraverser::emitArrayIndex(TIntermTyped &leftNode, TIntermTyped &r
 {
     TType leftType = leftNode.getType();
 
+    // Each element of an array of uniform blocks is a WGSL variable of its own, named
+    // <name>__<index> (see OutputUniformBlocksAndSamplers()). ESSL 3.00 section 4.3.7 allows only
+    // constant integral expressions as their indices.
+    if (TIntermSymbol *blockArray = leftNode.getAsSymbolNode())
+    {
+        const TStructure *structure = leftType.getStruct();
+        if (leftType.getQualifier() == EvqBuffer && leftType.isArray() && structure &&
+            structure->isImplementingInterfaceBlock())
+        {
+            const TIntermConstantUnion *indexNode = rightNode.getAsConstantUnion();
+            if (!indexNode)
+            {
+                markUnhandled("dynamically indexed array of uniform blocks");
+                return;
+            }
+            const TConstantUnion &index = *indexNode->getConstantValue();
+            WriteNameOf(mSink, blockArray->variable(), kUserVariableNamePrefix);
+            mSink << kSamplerArrayElementSeparator
+                  << (index.getType() == EbtUInt ? index.getUConst()
+                                                 : static_cast<unsigned int>(index.getIConst()));
+            return;
+        }
+    }
+
     // Some arrays within the uniform address space have their element types wrapped in a struct
     // when generating WGSL, so this unwraps the element (as an optimization of converting the
     // entire array back to the unwrapped type).

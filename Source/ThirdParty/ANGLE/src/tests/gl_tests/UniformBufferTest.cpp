@@ -5144,15 +5144,201 @@ void main()
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(51, 25, 178, 102), 1);
 }
 
+// Test that the members of a std140 block of the types whose std140 layout differs from the
+// default layout of other languages read the values at the offsets and strides that
+// glGetActiveUniformsiv reports (ESSL 3.00 section 4.3.8.3 and the OpenGL ES 3.0 specification,
+// section 2.12.6.4), in a vertex shader and in a fragment shader.
+TEST_P(UniformBufferTest, Std140LayoutOfMembers)
+{
+    constexpr char kBlock[] = R"(
+struct S { vec3 v; float f; };
+layout(std140) uniform Block
+{
+    float a[3];
+    vec3 b;
+    float c;
+    mat2 m2;
+    mat3 m3;
+    vec2 d[2];
+    S s[2];
+    bool e;
+    ivec2 i;
+    uvec3 u;
+} block;
+bool check()
+{
+    return block.a[0] == 1.0 && block.a[2] == 3.0 && block.b == vec3(4.0, 5.0, 6.0) &&
+           block.c == 7.0 && block.m2[1] == vec2(10.0, 11.0) &&
+           block.m3[2] == vec3(18.0, 19.0, 20.0) && block.d[1] == vec2(23.0, 24.0) &&
+           block.s[1].v == vec3(29.0, 30.0, 31.0) && block.s[1].f == 32.0 && block.e &&
+           block.i == ivec2(-3, 4) && block.u == uvec3(5u, 6u, 7u);
+})";
+    const std::string vs    = std::string("#version 300 es\nprecision highp float;\n") + kBlock +
+                              R"(
+in vec4 position;
+out float vOk;
+void main()
+{
+    gl_Position = position;
+    vOk = check() ? 1.0 : 0.0;
+})";
+    const std::string fs    = std::string("#version 300 es\nprecision highp float;\n") + kBlock +
+                              R"(
+in float vOk;
+out vec4 color;
+void main()
+{
+    color = vOk == 1.0 && check() ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);
+})";
+    ANGLE_GL_PROGRAM(program, vs.c_str(), fs.c_str());
+
+    const GLuint blockIndex = glGetUniformBlockIndex(program, "Block");
+    ASSERT_NE(GL_INVALID_INDEX, blockIndex);
+    GLint blockSize = 0;
+    glGetActiveUniformBlockiv(program, blockIndex, GL_UNIFORM_BLOCK_DATA_SIZE, &blockSize);
+    ASSERT_GT(blockSize, 0);
+    std::vector<uint8_t> data(blockSize, 0);
+
+    // Writes |values| to the member |name| at the offsets and strides that GL reports.
+    auto write = [&](const char *name, const std::vector<GLfloat> &values, int columns, int rows,
+                     int elements, GLenum type) {
+        GLuint index = GL_INVALID_INDEX;
+        glGetUniformIndices(program, 1, &name, &index);
+        ASSERT_NE(GL_INVALID_INDEX, index) << name;
+        GLint offset = 0, arrayStride = 0, matrixStride = 0;
+        glGetActiveUniformsiv(program, 1, &index, GL_UNIFORM_OFFSET, &offset);
+        glGetActiveUniformsiv(program, 1, &index, GL_UNIFORM_ARRAY_STRIDE, &arrayStride);
+        glGetActiveUniformsiv(program, 1, &index, GL_UNIFORM_MATRIX_STRIDE, &matrixStride);
+        size_t value = 0;
+        for (int element = 0; element < elements; ++element)
+        {
+            for (int column = 0; column < columns; ++column)
+            {
+                for (int row = 0; row < rows; ++row, ++value)
+                {
+                    const size_t at =
+                        offset + element * arrayStride + column * matrixStride + row * 4;
+                    ASSERT_LE(at + 4, data.size()) << name;
+                    if (type == GL_FLOAT)
+                    {
+                        memcpy(&data[at], &values[value], 4);
+                    }
+                    else
+                    {
+                        const GLint integer = static_cast<GLint>(values[value]);
+                        memcpy(&data[at], &integer, 4);
+                    }
+                }
+            }
+        }
+    };
+    write("Block.a[0]", {1, 2, 3}, 1, 1, 3, GL_FLOAT);
+    write("Block.b", {4, 5, 6}, 1, 3, 1, GL_FLOAT);
+    write("Block.c", {7}, 1, 1, 1, GL_FLOAT);
+    write("Block.m2", {8, 9, 10, 11}, 2, 2, 1, GL_FLOAT);
+    write("Block.m3", {12, 13, 14, 15, 16, 17, 18, 19, 20}, 3, 3, 1, GL_FLOAT);
+    write("Block.d[0]", {21, 22, 23, 24}, 1, 2, 2, GL_FLOAT);
+    write("Block.s[0].v", {25, 26, 27}, 1, 3, 1, GL_FLOAT);
+    write("Block.s[0].f", {28}, 1, 1, 1, GL_FLOAT);
+    write("Block.s[1].v", {29, 30, 31}, 1, 3, 1, GL_FLOAT);
+    write("Block.s[1].f", {32}, 1, 1, 1, GL_FLOAT);
+    write("Block.e", {1}, 1, 1, 1, GL_INT);
+    write("Block.i", {-3, 4}, 1, 2, 1, GL_INT);
+    write("Block.u", {5, 6, 7}, 1, 3, 1, GL_INT);
+    ASSERT_GL_NO_ERROR();
+
+    GLBuffer buffer;
+    glBindBuffer(GL_UNIFORM_BUFFER, buffer);
+    glBufferData(GL_UNIFORM_BUFFER, data.size(), data.data(), GL_STATIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 3, buffer);
+    glUniformBlockBinding(program, blockIndex, 3);
+    drawQuad(program, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 2, getWindowHeight() / 2, GLColor::green);
+}
+
+// Test that a block reads the buffer at the offset of glBindBufferRange, at multiples of
+// GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, and the buffers of the binding points of the program, which
+// change between the draws of a render pass.
+TEST_P(UniformBufferTest, BindingOffsetsAndPoints)
+{
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform Block { vec4 color; } block;
+out vec4 fragColor;
+void main()
+{
+    fragColor = block.color;
+})";
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    const GLuint blockIndex = glGetUniformBlockIndex(program, "Block");
+    ASSERT_NE(GL_INVALID_INDEX, blockIndex);
+
+    GLint alignment = 0;
+    glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+    ASSERT_GT(alignment, 0);
+
+    // Red at 0, green at the alignment, blue at twice the alignment.
+    std::vector<GLfloat> data(alignment * 3 / sizeof(GLfloat), 0);
+    const std::array<std::array<GLfloat, 4>, 3> colors = {
+        {{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}};
+    for (size_t i = 0; i < colors.size(); ++i)
+    {
+        memcpy(&data[i * alignment / sizeof(GLfloat)], colors[i].data(), sizeof(colors[i]));
+    }
+    GLBuffer buffer;
+    glBindBuffer(GL_UNIFORM_BUFFER, buffer);
+    glBufferData(GL_UNIFORM_BUFFER, data.size() * sizeof(GLfloat), data.data(), GL_STATIC_DRAW);
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+    glEnable(GL_SCISSOR_TEST);
+    for (int i = 0; i < 3; ++i)
+    {
+        glBindBufferRange(GL_UNIFORM_BUFFER, 1, buffer, alignment * i, 16);
+        glUniformBlockBinding(program, blockIndex, 1);
+        glScissor(i * w / 3, 0, (i + 1) * w / 3 - i * w / 3, h);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    }
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(w / 2, 0, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(w - 1, 0, GLColor::blue);
+
+    // Another binding point, whose buffer changes after the draw, in the same render pass.
+    glBindBufferRange(GL_UNIFORM_BUFFER, 5, buffer, alignment, 16);
+    glUniformBlockBinding(program, blockIndex, 5);
+    glScissor(0, 0, w / 2, h);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    const std::array<GLfloat, 4> yellow = {1, 1, 0, 1};
+    GLBuffer other;
+    glBindBuffer(GL_UNIFORM_BUFFER, other);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(yellow), yellow.data(), GL_STATIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 5, other);
+    glScissor(w / 2, 0, w - w / 2, h);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(w - 1, 0, GLColor::yellow);
+
+    // An offset that is not a multiple of the alignment is an error.
+    if (alignment > 4)
+    {
+        glBindBufferRange(GL_UNIFORM_BUFFER, 1, buffer, 4, 16);
+        EXPECT_GL_ERROR(GL_INVALID_VALUE);
+    }
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferTest);
-ANGLE_INSTANTIATE_TEST_ES3(UniformBufferTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBufferTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferShadowBufferTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBufferShadowBufferTest,
                                ES3_METAL().enable(Feature::UseShadowBuffersWhenAppropriate));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBlockWithOneLargeArrayMemberTest);
-ANGLE_INSTANTIATE_TEST_ES3(UniformBlockWithOneLargeArrayMemberTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBlockWithOneLargeArrayMemberTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferTest31);
 ANGLE_INSTANTIATE_TEST_ES31(UniformBufferTest31);
