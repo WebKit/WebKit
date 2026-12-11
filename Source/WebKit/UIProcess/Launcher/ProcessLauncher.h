@@ -174,6 +174,15 @@ private:
 
 #if PLATFORM(COCOA)
     void terminateXPCConnection();
+
+    bool isLaunchedAsXPCService() const
+    {
+#if USE(EXTENSIONKIT)
+        return !m_process;
+#else
+        return true;
+#endif
+    }
 #endif
 
     CheckedPtr<Client> m_client;

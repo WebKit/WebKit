@@ -295,6 +295,14 @@ void ProcessLauncher::launchProcess()
         });
     };
 
+#if PLATFORM(MAC)
+    if (!AuxiliaryProcess::isSystemWebKit()) {
+        auto name = serviceName(m_launchOptions, protect(m_client));
+        SUPPRESS_RETAINPTR_CTOR_ADOPT m_xpcConnection = adoptOSObject(xpc_connection_create(name, nullptr));
+        finishLaunchingProcess(name);
+        return;
+    }
+#endif
     launchWithExtensionKit(*this, m_launchOptions.processType, m_client.get(), WTF::move(handler));
 #else
     auto name = serviceName(m_launchOptions, protect(m_client));
@@ -306,13 +314,13 @@ void ProcessLauncher::launchProcess()
 void ProcessLauncher::finishLaunchingProcess(ASCIILiteral name, int retriesRemaining)
 {
     tryFinishLaunchingProcess(name, [weakThis = ThreadSafeWeakPtr { *this }, name, retriesRemaining]() mutable {
+        RefPtr processLauncher = weakThis;
+        if (!processLauncher)
+            return;
         // FIXME(rdar://173715411): optional workaround for intermittent launch failures
         // if binaries are huge (for example if code coverage has been enabled)
-#if !USE(EXTENSIONKIT) && ENABLE(RETRY_LAUNCHES)
-        if (retriesRemaining > 0) {
-            RefPtr processLauncher = weakThis.get();
-            if (!processLauncher)
-                return;
+#if ENABLE(RETRY_LAUNCHES) && (!USE(EXTENSIONKIT) || !PLATFORM(IOS))
+        if (retriesRemaining > 0 && processLauncher->isLaunchedAsXPCService()) {
             LOG_ERROR("Retrying launch of %s (%d retries remaining)", name, retriesRemaining - 1);
             // Each new launch requires a new XPC connection. tryFinishLaunchingProcess destroyed
             // the previous one.
@@ -324,30 +332,27 @@ void ProcessLauncher::finishLaunchingProcess(ASCIILiteral name, int retriesRemai
         UNUSED_PARAM(retriesRemaining);
         UNUSED_PARAM(name);
 #endif
-        RefPtr processLauncher = weakThis.get();
-        if (!processLauncher)
-            return;
         processLauncher->didFinishLaunchingProcess(0, IPC::Connection::Identifier());
     });
 }
 
 void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void()>&& onFailure)
 {
-#if !USE(EXTENSIONKIT)
-    uuid_t uuid;
-    uuid_generate(uuid);
+#if !USE(EXTENSIONKIT) || !PLATFORM(IOS)
+    if (isLaunchedAsXPCService()) {
+        uuid_t uuid;
+        uuid_generate(uuid);
 
-    xpc_connection_set_oneshot_instance(m_xpcConnection.get(), uuid);
-#endif
+        xpc_connection_set_oneshot_instance(m_xpcConnection.get(), uuid);
 
-    // Inherit UI process localization. It can be different from child process default localization:
-    // 1. When the application and system frameworks simply have different localized resources available, we should match the application.
-    // 1.1. An important case is WebKitTestRunner, where we should use English localizations for all system frameworks.
-    // 2. When AppleLanguages is passed as command line argument for UI process, or set in its preferences, we should respect it in child processes.
-#if !USE(EXTENSIONKIT)
-    SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr initializationMessage = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
-    _CFBundleSetupXPCBootstrap(initializationMessage.get());
-    xpc_connection_set_bootstrap(m_xpcConnection.get(), initializationMessage.get());
+        // Inherit UI process localization. It can be different from child process default localization:
+        // 1. When the application and system frameworks simply have different localized resources available, we should match the application.
+        // 1.1. An important case is WebKitTestRunner, where we should use English localizations for all system frameworks.
+        // 2. When AppleLanguages is passed as command line argument for UI process, or set in its preferences, we should respect it in child processes.
+        SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr initializationMessage = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
+        _CFBundleSetupXPCBootstrap(initializationMessage.get());
+        xpc_connection_set_bootstrap(m_xpcConnection.get(), initializationMessage.get());
+    }
 #endif
 
     // Create the listening port.
@@ -610,8 +615,9 @@ void ProcessLauncher::terminateXPCConnection()
         return;
 
     xpc_connection_cancel(m_xpcConnection.get());
-#if !USE(EXTENSIONKIT)
-    terminateWithReason(m_xpcConnection.get(), WebKitReasonCode::Invalidation, "ProcessLauncher::platformInvalidate");
+#if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
+    if (isLaunchedAsXPCService())
+        terminateWithReason(m_xpcConnection.get(), WebKitReasonCode::Invalidation, "ProcessLauncher::platformInvalidate");
 #endif
     m_xpcConnection = nullptr;
 }
