@@ -65,6 +65,8 @@ public:
     // The visibility seen by script. The user's visibility adjustment is not observable to the page.
     inline UsedVisibility scriptObservableVisibility() const;
 
+    Style::AlignContent alignContent() const { return computedStyle().alignContent(); }
+
     // The box's own border widths, zoomed and snapped to device pixels. Formatting-context
     // adjustments, like collapsed table borders, are applied by RenderBoxModelObject::borderTop()
     // and friends.

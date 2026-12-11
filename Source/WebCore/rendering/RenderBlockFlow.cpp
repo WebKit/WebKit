@@ -888,7 +888,7 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
 
 LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
 {
-    auto alignment = style().alignContent().resolve();
+    auto alignment = usedStyle().alignContent().resolve();
 
     // Exit if no alignment necessary.
     if (alignment.isNormal() || alignment.isStartward())
@@ -4887,7 +4887,7 @@ LayoutOptionalOutsets RenderBlockFlow::allowedLayoutOverflow() const
 {
     LayoutOptionalOutsets allowance = RenderBox::allowedLayoutOverflow();
 
-    if (!style().alignContent().isNormal()) {
+    if (!usedStyle().alignContent().isNormal()) {
         if (hasRareBlockFlowData()) {
             if (isHorizontalWritingMode())
                 allowance.setTop(-rareBlockFlowData()->m_alignContentShift);

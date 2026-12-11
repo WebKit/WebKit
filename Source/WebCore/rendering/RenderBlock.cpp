@@ -1050,7 +1050,7 @@ bool RenderBlock::createsNewFormattingContext(const RenderBlock& block, const St
     auto isWritingModeRoot = !parent || parent->style().writingMode().computedWritingMode() != style.writingMode().computedWritingMode();
     if (isWritingModeRoot && isBlockContainer)
         return true;
-    if (isBlockContainer && !style.alignContent().isNormal())
+    if (isBlockContainer && !UsedStyle { block, style }.alignContent().isNormal())
         return true;
     auto isNonReplacedAtomicInlineLevelBox = display.isInlineType();
     auto isFlexItemIncludingDeprecated = !display.isInlineType() && style.floating() == Float::None && !style.hasOutOfFlowPosition() && parent && parent->isFlexibleBoxIncludingDeprecated();
