@@ -1122,6 +1122,9 @@ public:
 
     bool hasArgumentsFeature() const { return m_scope.m_features & ArgumentsFeature; }
 
+    bool hasNewTargetFeature() const { return m_scope.m_features & NewTargetFeature; }
+    void clearNewTargetFeature() { m_scope.m_features &= ~NewTargetFeature; }
+
 private:
     struct Scope {
         Scope() = default;

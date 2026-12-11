@@ -3310,9 +3310,12 @@ parseMethod:
                 SetForScope overrideParsingClassFieldInitializer(m_parserState.isParsingClassFieldInitializer, true);
                 SetForScope maskAsync(m_parserState.classFieldInitMasksAsync, true);
                 classScope->setExpectedSuperBinding(SuperBinding::Needed);
+                bool hadNewTargetFeature = context.hasNewTargetFeature();
                 initializer = parseAssignmentExpression(context);
                 classScope->setExpectedSuperBinding(SuperBinding::NotNeeded);
                 failIfFalse(initializer, "Cannot parse initializer for class field");
+                if (!hadNewTargetFeature)
+                    context.clearNewTargetFeature();
                 classScope->markLastUsedVariablesSetAsCaptured(usedVariablesSize);
             }
             failIfFalse(autoSemiColon(), "Expected a ';' following a class field");
@@ -3327,7 +3330,10 @@ parseMethod:
             currentScope()->pushUsedVariableSet();
             DepthManager statementDepth(&m_statementDepth);
             m_statementDepth = 0;
+            bool hadNewTargetFeature = context.hasNewTargetFeature();
             failIfFalse(parseBlockStatement(context, BlockType::StaticBlock), "Cannot parse class static block");
+            if (!hadNewTargetFeature)
+                context.clearNewTargetFeature();
             auto* symbolImpl = std::bit_cast<SymbolImpl*>(Identifiers::staticInitializerBlockPrivateName().impl());
             ident = m_parserArena.identifierArena().makeIdentifier(const_cast<VM&>(m_vm), symbolImpl);
             property = context.createProperty(ident, type, SuperBinding::Needed, tag);
