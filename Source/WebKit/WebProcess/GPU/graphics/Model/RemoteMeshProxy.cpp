@@ -62,6 +62,8 @@ static bool areSameSignAndAlmostEqual(float a, float b)
 
     float absA = std::abs(a);
     float absB = std::abs(b);
+    if (absA <= tolerance && absB <= tolerance)
+        return true;
     return std::abs(absA - absB) < tolerance * std::min(absA, absB);
 }
 
@@ -538,6 +540,9 @@ bool RemoteMeshProxy::supportsTransform(const WebCore::TransformationMatrix& tra
 
     if (!areSameSignAndAlmostEqual(simd_reduce_max(scale), simd_reduce_min(scale)))
         return false;
+
+    if (simd_reduce_max(scale) <= tolerance)
+        return true;
 
     WebModel::Float3x3 rotation;
     rotation.column0 = upperLeft.column0 / scale[0];

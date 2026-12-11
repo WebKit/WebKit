@@ -82,8 +82,10 @@ private:
     static LayoutPoint flippedLocation(Element&, MouseRelatedEvent&);
 
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_capturingElement;
+    LayoutPoint m_startLocation;
     LayoutPoint m_lastLocation;
     bool m_isActive { false };
+    bool m_didDrag { false };
 };
 
 } // namespace WebCore

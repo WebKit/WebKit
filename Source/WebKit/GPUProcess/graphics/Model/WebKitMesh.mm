@@ -37,7 +37,9 @@
 #import <wtf/CompletionHandler.h>
 #import <wtf/MathExtras.h>
 #import <wtf/RunLoop.h>
+#import <wtf/SHA1.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/spi/cocoa/IOSurfaceSPI.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -1207,7 +1209,29 @@ void WebMesh::setFOV(float fovY)
 void WebMesh::setEnvironmentMap(WebModel::UpdateTextureDescriptor&& imageAsset)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
-    [m_receiver setEnvironmentMap:convert(imageAsset).get()];
+    RetainPtr bridgeAsset = WebModel::convert(imageAsset.imageAsset);
+    RetainPtr<NSString> hashString;
+    if (RetainPtr data = [bridgeAsset data]) {
+        SHA1 sha1;
+        auto width = bridgeAsset.get().width;
+        auto height = bridgeAsset.get().height;
+        auto depth = bridgeAsset.get().depth;
+        auto textureType = static_cast<uint64_t>(bridgeAsset.get().textureType);
+        auto pixelFormat = static_cast<uint64_t>(bridgeAsset.get().pixelFormat);
+        sha1.addBytes(asByteSpan(width));
+        sha1.addBytes(asByteSpan(height));
+        sha1.addBytes(asByteSpan(depth));
+        sha1.addBytes(asByteSpan(textureType));
+        sha1.addBytes(asByteSpan(pixelFormat));
+        sha1.addBytes(span(data.get()));
+        hashString = sha1.computeHexDigest().createNSString();
+    } else
+        hashString = @"";
+
+    RetainPtr updateTexture = adoptNS([WebKit::allocWKBridgeUpdateTextureInstance() initWithImageAsset:bridgeAsset.get() identifier:convert(imageAsset.identifier).get() hashString:hashString.get() layout:createNSArray(imageAsset.layout, [](const WebModel::TextureLevelInfo& desc) {
+        return WebModel::convert(desc);
+    }).get()]);
+    [m_receiver setEnvironmentMap:updateTexture.get()];
 #else
     UNUSED_PARAM(imageAsset);
 #endif

@@ -1077,7 +1077,7 @@ void ModelProcessModelPlayerProxy::didFinishLoading(WebCore::REModelLoader& load
         setEntityTransform(nodeID, *entityTransformToRestore);
         notifyModelPlayerOfTransformChange();
     } else {
-        computeTransform(true);
+        computeTransform(effectiveStageModeOperation() == WebCore::StageModeOperation::None);
         updateTransform();
     }
 
@@ -1278,7 +1278,7 @@ void ModelProcessModelPlayerProxy::unloadModel(WebCore::NodeIdentifier nodeID)
 #endif
 
     // The portal-wide fit covered the removed model, so it has to be recomputed without it.
-    computeTransform(true);
+    computeTransform(effectiveStageModeOperation() == WebCore::StageModeOperation::None);
     updateTransform();
 }
 
@@ -1420,6 +1420,7 @@ void ModelProcessModelPlayerProxy::setEntityTransform(WebCore::NodeIdentifier no
         if (RetainPtr entity = tracked.entity) {
             RESRT childSRT = childEntityTransformSRT(tracked);
             [entity setTransform:WKEntityTransform({ childSRT.scale, childSRT.rotation, childSRT.translation })];
+            updateAnchoredPortalChildTransforms();
         }
         return;
     }

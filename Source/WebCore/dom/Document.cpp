@@ -313,6 +313,9 @@
 #include "Site.h"
 #include "SleepDisabler.h"
 #include "SocketProvider.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "SpatialPortalController.h"
+#endif
 #include "SpeculationRules.h"
 #include "SpeculationRulesMatcher.h"
 #include "SpeechRecognition.h"
@@ -8086,6 +8089,13 @@ void Document::suspend(ReasonForSuspension reason)
     for (Ref element : m_documentSuspensionCallbackElements)
         element->prepareForDocumentSuspension();
 
+#if ENABLE(SPATIAL_PORTAL)
+    for (auto controller : copyToVectorOf<WeakPtr<SpatialPortalController>>(m_spatialPortalControllers)) {
+        if (CheckedPtr checkedController = controller.get())
+            checkedController->prepareForDocumentSuspension();
+    }
+#endif
+
     if (auto viewTransition = m_activeViewTransition)
         viewTransition->skipTransition();
 
@@ -8125,6 +8135,13 @@ void Document::resume(ReasonForSuspension reason)
 
     for (auto element : copyToVectorOf<Ref<Element>>(m_documentSuspensionCallbackElements))
         element->resumeFromDocumentSuspension();
+
+#if ENABLE(SPATIAL_PORTAL)
+    for (auto controller : copyToVectorOf<WeakPtr<SpatialPortalController>>(m_spatialPortalControllers)) {
+        if (CheckedPtr checkedController = controller.get())
+            checkedController->resumeFromDocumentSuspension();
+    }
+#endif
 
     if (CheckedPtr view = renderView())
         view->setIsInWindow(true);
@@ -8166,6 +8183,18 @@ void Document::unregisterForDocumentSuspensionCallbacks(Element& element)
 {
     m_documentSuspensionCallbackElements.remove(element);
 }
+
+#if ENABLE(SPATIAL_PORTAL)
+void Document::registerSpatialPortalController(SpatialPortalController& controller)
+{
+    m_spatialPortalControllers.add(controller);
+}
+
+void Document::unregisterSpatialPortalController(SpatialPortalController& controller)
+{
+    m_spatialPortalControllers.remove(controller);
+}
+#endif
 
 bool Document::requiresUserGestureForAudioPlayback() const
 {
