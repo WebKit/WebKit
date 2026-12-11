@@ -101,14 +101,39 @@ RemoteRenderingBackendProxy::~RemoteRenderingBackendProxy()
     disconnectGPUProcess();
 }
 
+bool RemoteRenderingBackendProxy::isGPUProcessConnectionOpen() const
+{
+    return m_gpuProcessIPCConnection && m_gpuProcessIPCConnection->isValid();
+}
+
+void RemoteRenderingBackendProxy::ensureCurrentGPUProcessConnection()
+{
+    if (m_connection && !isGPUProcessConnectionOpen())
+        gpuProcessConnectionDidClose();
+    ensureGPUProcessConnection();
+}
+
+void RemoteRenderingBackendProxy::scheduleGPUProcessConnectionDidClose(IPC::Connection& connection)
+{
+    assertIsCurrent(*this);
+    if (m_gpuProcessIPCConnection != &connection || m_hasScheduledGPUProcessConnectionDidClose)
+        return;
+    m_hasScheduledGPUProcessConnectionDidClose = true;
+    dispatch([protectedThis = Ref { *this }, connection = Ref { connection }] {
+        protectedThis->gpuProcessConnectionDidClose(connection);
+    });
+}
+
 void RemoteRenderingBackendProxy::ensureGPUProcessConnection()
 {
-    if (m_connection && m_gpuProcessIPCConnection && m_gpuProcessIPCConnection->isValid())
-        return;
     if (m_connection) {
-        gpuProcessConnectionDidClose();
-        if (m_connection)
-            return;
+        // Disconnecting destroys the contexts of the image buffer sets, and this can be called in the
+        // middle of painting into one of them. Disconnect in a task of its own instead.
+        if (!isGPUProcessConnectionOpen()) [[unlikely]] {
+            if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection)
+                scheduleGPUProcessConnectionDidClose(*gpuProcessIPCConnection);
+        }
+        return;
     }
     constexpr unsigned connectionBufferSizeLog2 = 21u;
     auto connectionPair = IPC::StreamClientConnection::create(connectionBufferSizeLog2, WebProcess::singleton().gpuProcessTimeoutDuration());
@@ -203,11 +228,9 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
     if (!m_connection)
         return;
     Ref protectedThis { *this };
-    if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection) {
-        ensureOnMainRunLoop([gpuProcessIPCConnection = WTF::move(gpuProcessIPCConnection)] {
-            WebProcess::singleton().gpuProcessConnectionDidClose(*gpuProcessIPCConnection);
-        });
-    }
+    // Let the users of the GPU process connection on all threads see at once that it closed.
+    if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection)
+        gpuProcessIPCConnection->close();
     disconnectGPUProcess();
     m_remoteResourceCacheProxy->disconnect();
 
@@ -267,6 +290,7 @@ unsigned RemoteRenderingBackendProxy::nativeImageCountForTesting() const
 
 void RemoteRenderingBackendProxy::disconnectGPUProcess()
 {
+    m_hasScheduledGPUProcessConnectionDidClose = false;
     if (m_destroyGetPixelBufferSharedMemoryTimer.isActive())
         m_destroyGetPixelBufferSharedMemoryTimer.stop();
     m_getPixelBufferSharedMemory = nullptr;
@@ -783,14 +807,14 @@ RemoteRenderingBackendIdentifier RemoteRenderingBackendProxy::renderingBackendId
 
 RemoteRenderingBackendIdentifier RemoteRenderingBackendProxy::ensureBackendCreated()
 {
-    ensureGPUProcessConnection();
+    ensureCurrentGPUProcessConnection();
     return m_identifier;
 }
 
 RefPtr<IPC::StreamClientConnection> RemoteRenderingBackendProxy::connection()
 {
     ensureGPUProcessConnection();
-    if (!m_isResponsive)
+    if (!m_isResponsive || !isGPUProcessConnectionOpen())
         return nullptr;
 
     return m_connection;
@@ -799,6 +823,8 @@ RefPtr<IPC::StreamClientConnection> RemoteRenderingBackendProxy::connection()
 RefPtr<IPC::Connection> RemoteRenderingBackendProxy::gpuProcessIPCConnection()
 {
     ensureGPUProcessConnection();
+    if (!isGPUProcessConnectionOpen())
+        return nullptr;
     return m_gpuProcessIPCConnection;
 }
 

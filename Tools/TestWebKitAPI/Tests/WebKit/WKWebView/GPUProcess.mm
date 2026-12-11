@@ -37,6 +37,7 @@
 #import <WebKit/WKWebViewConfiguration.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/_WKFeature.h>
 #import <objc/runtime.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
@@ -368,6 +369,83 @@ static NSString *testCanvasPage = @"<body> \n"
     "var context = document.getElementById('myCanvas').getContext('2d'); \n"
     "</script> \n"
     "</body>";
+
+// The paint callback keeps the web process inside its first layer paint of #target for a while, so
+// that the GPU process can exit under that paint.
+static NSString *slowPaintWorkletPage = @""
+    "<script id='code' type='text/worklet'>"
+    "let didPaintSlowly = false;"
+    "registerPaint('slow', class {"
+    "    paint(context, size) {"
+    "        if (!didPaintSlowly) {"
+    "            didPaintSlowly = true;"
+    "            const end = Date.now() + 2000;"
+    "            while (Date.now() < end) { }"
+    "        }"
+    "        context.fillStyle = 'green';"
+    "        context.fillRect(0, 0, size.width, size.height);"
+    "    }"
+    "});"
+    "</script>"
+    "<div id='target' style='width: 100px; height: 100px'><p>Some text.</p></div>"
+    "<script>CSS.paintWorklet.addModule(document.getElementById('code').textContent);</script>";
+
+TEST(GPUProcess, ExitWhilePaintingLayer)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"CSSPaintingAPIEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:slowPaintWorkletPage];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_WK_STREQ("function", [webView stringByEvaluatingJavaScript:@"typeof CSS.paintWorklet.addModule"]);
+
+    auto webViewPID = [webView _webProcessIdentifier];
+
+    auto* processPool = configuration.get().processPool;
+    unsigned timeout = 0;
+    while (![processPool _gpuProcessIdentifier] && timeout++ < 100)
+        TestWebKitAPI::Util::runFor(0.1_s);
+    auto gpuProcessPID = [processPool _gpuProcessIdentifier];
+    EXPECT_NE(gpuProcessPID, 0);
+    if (!gpuProcessPID)
+        return;
+
+    __block bool done = false;
+    [webView evaluateJavaScript:@"target.style.backgroundImage = 'paint(slow)'" completionHandler:^(id, NSError *error) {
+        EXPECT_NULL(error);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    // Let the web process get into the slow paint, then make the GPU process exit while it paints.
+    TestWebKitAPI::Util::runFor(0.5_s);
+    kill(gpuProcessPID, 9);
+
+    // The paint reconnects to a new GPU process when it is done.
+    timeout = 0;
+    while ((![processPool _gpuProcessIdentifier] || [processPool _gpuProcessIdentifier] == gpuProcessPID) && timeout++ < 100)
+        TestWebKitAPI::Util::runFor(0.1_s);
+    EXPECT_NE([processPool _gpuProcessIdentifier], 0);
+    EXPECT_NE([processPool _gpuProcessIdentifier], gpuProcessPID);
+
+    // The web process should not have crashed, and should go on rendering.
+    done = false;
+    [webView callAsyncJavaScript:@"return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        EXPECT_TRUE([result boolValue]);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_EQ(webViewPID, [webView _webProcessIdentifier]);
+}
 
 TEST(GPUProcess, CanvasBasicCrashHandling)
 {

@@ -1712,13 +1712,6 @@ void WebProcess::gpuProcessConnectionClosed()
 #endif
 }
 
-void WebProcess::gpuProcessConnectionDidClose(IPC::Connection& connection)
-{
-    assertIsMainRunLoop();
-    if (RefPtr gpuProcessConnection = m_gpuProcessConnection; gpuProcessConnection && &gpuProcessConnection->connection() == &connection)
-        gpuProcessConnection->close();
-}
-
 void WebProcess::gpuProcessConnectionDidBecomeUnresponsive()
 {
     assertIsMainRunLoop();

@@ -66,6 +66,10 @@ RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& mode
     auto connectionPair = IPC::StreamClientConnection::create(connectionBufferSizeLog2, WebProcess::singleton().gpuProcessTimeoutDuration());
     if (!connectionPair)
         return nullptr;
+    // Make sure the rendering backend is on the current GPU process connection, as the previous
+    // RemoteGPUProxy may have seen its GPU process exit before the rendering backend did. That
+    // RemoteGPUProxy closed the GPU process connection, so the rendering backend reconnects.
+    renderingBackend.ensureBackendCreated();
     RefPtr renderingBackendIPCConnection = renderingBackend.gpuProcessIPCConnection();
     if (!renderingBackendIPCConnection)
         return nullptr;
@@ -142,14 +146,11 @@ void RemoteGPUProxy::gpuProcessConnectionDidClose()
     abandonGPUProcess();
     // Each stream has its own Mach port and receive queue, so this connection can observe the GPU
     // process exiting before GPUProcessConnection or RemoteRenderingBackendProxy has dispatched
-    // its own didClose(). Tear those down now so a replacement RemoteGPUProxy connects to a new
-    // GPU process and a rendering backend created on it.
-    if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection) {
-        ensureOnMainRunLoop([gpuProcessIPCConnection] {
-            WebProcess::singleton().gpuProcessConnectionDidClose(*gpuProcessIPCConnection);
-        });
-        m_renderingBackend->gpuProcessConnectionDidClose(*gpuProcessIPCConnection);
-    }
+    // its own didClose(). Close the GPU process connection, so that the users of it on all threads
+    // see at once that it closed: a replacement RemoteGPUProxy then connects to a new GPU process
+    // and a rendering backend created on it.
+    if (RefPtr gpuProcessIPCConnection = m_gpuProcessIPCConnection)
+        gpuProcessIPCConnection->close();
 }
 
 void RemoteGPUProxy::dispatch(Function<void()>&& function)
