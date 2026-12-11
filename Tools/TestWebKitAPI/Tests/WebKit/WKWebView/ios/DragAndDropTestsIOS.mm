@@ -666,7 +666,7 @@ static void runExternalSourcePlainTextToOffsetIFrameTest(ASCIILiteral iframeSour
     }, HTTPServer::Protocol::HttpsProxy);
 
     RetainPtr configuration = server.httpsProxyConfiguration();
-    [[configuration preferences] _setSiteIsolationEnabled:YES];
+    [configuration enableSiteIsolation];
 
     RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
     [navigationDelegate allowAnyTLSCertificate];

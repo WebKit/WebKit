@@ -28,6 +28,7 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestProtocol.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -273,7 +274,7 @@ static void runFocusNavigationIntoFrameWithNestedRemoteFrameTest(bool siteIsolat
 
     RetainPtr configuration = server.httpsProxyConfiguration();
     if (siteIsolationEnabled)
-        [[configuration preferences] _setSiteIsolationEnabled:YES];
+        [configuration enableSiteIsolation];
 
     auto [webView, navigationDelegate, uiDelegate] = makeWebViewAndDelegates(WTF::move(configuration));
 
@@ -640,7 +641,7 @@ void CrossOriginIframeRelinquishToChromeTests::runTest()
     }, HTTPServer::Protocol::HttpsProxy };
 
     RetainPtr configuration = server.httpsProxyConfiguration();
-    [[configuration preferences] _setSiteIsolationEnabled:siteIsolationEnabled()];
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", siteIsolationEnabled());
 
     RetainPtr focusHandler = adoptNS([[FocusEventMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:focusHandler name:@"focusEvent"];

@@ -520,8 +520,16 @@ static NSNumber *_currentBadge;
         configuration.preferences._notificationEventEnabled = YES;
         configuration.preferences._appBadgeEnabled = YES;
 
-        if (sForceSiteIsolationSetting)
-            configuration.preferences._siteIsolationEnabled = sShouldEnableSiteIsolation;
+        if (sForceSiteIsolationSetting) {
+            if (sShouldEnableSiteIsolation)
+                [configuration enableSiteIsolation];
+            else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                configuration.preferences._siteIsolationEnabled = NO;
+#pragma clang diagnostic pop
+            }
+        }
     }
 
     configuration.suppressesIncrementalRendering = _settingsController.incrementalRenderingSuppressed;
@@ -539,12 +547,12 @@ static NSNumber *_currentBadge;
         return self.defaultConfiguration;
 
     WKWebViewConfiguration *configuration = self.defaultConfiguration;
-    if (configuration.preferences._siteIsolationEnabled)
+    if (configuration.siteIsolationEnabled)
         return configuration;
 
     configuration = configuration.copy;
     configuration.preferences = configuration.preferences.copy;
-    configuration.preferences._siteIsolationEnabled = YES;
+    [configuration enableSiteIsolation];
     return configuration;
 }
 

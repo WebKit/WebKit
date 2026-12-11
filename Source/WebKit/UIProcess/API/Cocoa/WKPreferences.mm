@@ -1840,16 +1840,6 @@ NODELETE static WebCore::EditableLinkBehavior toEditableLinkBehavior(_WKEditable
 #endif
 }
 
-- (BOOL)_siteIsolationEnabled
-{
-    return protect(*_preferences)->siteIsolationEnabled();
-}
-
-- (void)_setSiteIsolationEnabled:(BOOL)enabled
-{
-    protect(*_preferences)->setSiteIsolationEnabled(enabled);
-}
-
 @end
 
 @implementation WKPreferences (WKDeprecated)
@@ -2031,6 +2021,16 @@ NODELETE static WebCore::EditableLinkBehavior toEditableLinkBehavior(_WKEditable
 - (BOOL)_clientBadgeEnabled
 {
     return NO;
+}
+
+- (BOOL)_siteIsolationEnabled
+{
+    return protect(*_preferences)->siteIsolationEnabled();
+}
+
+- (void)_setSiteIsolationEnabled:(BOOL)enabled
+{
+    protect(*_preferences)->setSiteIsolationEnabled(enabled);
 }
 
 + (void)_forceSiteIsolationAlwaysOnForTesting

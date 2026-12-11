@@ -249,7 +249,7 @@ TEST(DragAndDropTests, DropFileOnSiteIsolatedIframeRegistersBlobURL)
     RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
     [navigationDelegate allowAnyTLSCertificate];
     RetainPtr configuration = server.httpsProxyConfiguration();
-    [[configuration preferences] _setSiteIsolationEnabled:YES];
+    [configuration enableSiteIsolation];
 
     RetainPtr messageHandler = adoptNS([TestMessageHandler new]);
     __block bool gotMessage = false;

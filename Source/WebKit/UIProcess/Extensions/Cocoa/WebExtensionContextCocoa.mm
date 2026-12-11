@@ -2745,7 +2745,7 @@ WKWebViewConfiguration *WebExtensionContext::webViewConfiguration(WebViewPurpose
     configuration._requiredWebExtensionBaseURL = baseURL().createNSURL().get();
     configuration._shouldRelaxThirdPartyCookieBlocking = YES;
 
-    if (!configuration.preferences._siteIsolationEnabled) {
+    if (!configuration.siteIsolationEnabled) {
         ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         configuration._relatedWebView = relatedWebView();
         ALLOW_DEPRECATED_DECLARATIONS_END
@@ -3529,7 +3529,7 @@ void WebExtensionContext::loadInspectorBackgroundPage(WebInspectorUIProxy& inspe
         auto *inspectorWebView = protect(inspector->inspectorPage())->cocoaView().get();
         auto *configuration = webViewConfiguration(WebViewPurpose::Inspector);
 
-        bool siteIsolationEnabled = configuration.preferences._siteIsolationEnabled;
+        bool siteIsolationEnabled = configuration.siteIsolationEnabled;
         if (!siteIsolationEnabled) {
             // The devtools_page needs to load in the Inspector's process instead of the extension's web process.
             // Force this by relating the web view to the Inspector's web view and sharing the same process pool and data store.

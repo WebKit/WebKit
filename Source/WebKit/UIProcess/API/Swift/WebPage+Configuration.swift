@@ -167,6 +167,30 @@ extension WebPage {
         public var userInterfaceDirectionPolicy: WKUserInterfaceDirectionPolicy = .content
         #endif
 
+        private(set) var didEnableSiteIsolation = false
+
+        /// Enables site isolation for webpages created with this configuration.
+        ///
+        /// When site isolation is enabled, frames from different sites are loaded in web content processes
+        /// separate from the main frame.
+        /// Once enabled, site isolation cannot be disabled for this configuration.
+        @available(TBA, *)
+        @_spi_available(watchOSAndOpenSourceTBA, *)
+        @_spi_available(tvOSAndOpenSourceTBA, *)
+        public mutating func enableSiteIsolation() {
+            didEnableSiteIsolation = true
+        }
+
+        /// A Boolean value indicating whether site isolation is enabled for webpages created with this configuration.
+        ///
+        /// If the value is `false`, use ``enableSiteIsolation()`` to enable site isolation.
+        @available(TBA, *)
+        @_spi_available(watchOSAndOpenSourceTBA, *)
+        @_spi_available(tvOSAndOpenSourceTBA, *)
+        public var isSiteIsolationEnabled: Bool {
+            didEnableSiteIsolation || WKWebViewConfiguration().isSiteIsolationEnabled
+        }
+
         private var backingAttachmentElementEnabled = false
 
         /// Determines if the non-standard `<attachment>` element may be used in web content.
@@ -211,10 +235,6 @@ extension WebPage {
         /// Indicates whether background text extraction is enabled, used for testing.
         @_spi(Testing)
         public var backgroundTextExtractionEnabled: Bool = false
-
-        /// Indicates whether site isolation is enabled, used for testing.
-        @_spi(Testing)
-        public var siteIsolationEnabled: Bool = false
     }
 }
 

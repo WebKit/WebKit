@@ -258,6 +258,20 @@ on the system setting.
 @property (nonatomic) BOOL allowsImmersiveEnvironments WK_API_AVAILABLE(visionos(27.0));
 #endif
 
+/*! @abstract Ensures site isolation will be enabled for web views created with this configuration.
+ @discussion When site isolation is enabled, frames from different sites are loaded in separate web content processes.
+ Once enabled, site isolation cannot be disabled for this configuration.
+ This method has no effect if the configuration is already in use by another web view, or if it's the configuration
+ for a web view related to a web view without site isolation, like the configuration passed to
+ @link WKUIDelegate @/link's <code>webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:</code>.
+ */
+- (void)enableSiteIsolation WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
+/*! @abstract A Boolean value indicating whether site isolation is enabled for web views created with this configuration.
+ @discussion If the value is `NO` and you desire site isolation to be enabled in your app, use `-enableSiteIsolation` to enable site isolation.
+ */
+@property (nonatomic, readonly, getter=isSiteIsolationEnabled) BOOL siteIsolationEnabled WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 @end
 
 #if TARGET_OS_IPHONE

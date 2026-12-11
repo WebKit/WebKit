@@ -897,7 +897,7 @@ static BOOL areEssentiallyEqual(double a, double b)
     if (_webView._editable)
         [subtitle appendString:@" ✏️"];
 
-    if (_webView.configuration.preferences._siteIsolationEnabled)
+    if (_webView.configuration.siteIsolationEnabled)
         [subtitle appendString:@" (Site Isolated)"];
 
     self.window.subtitle = subtitle;
@@ -1418,13 +1418,16 @@ static BOOL responseIsAttachment(NSURLResponse *response)
 
 - (void)inspectorDidRequestDisablingSiteIsolation:(_WKInspector *)inspector
 {
-    if (!_webView.configuration.preferences._siteIsolationEnabled)
+    if (!_webView.configuration.siteIsolationEnabled)
         return;
 
     // Site Isolation can't be toggled on a live page, so reopen the page in a new window without it.
     WKWebViewConfiguration *configuration = [_webView.configuration copy];
     configuration.preferences = [configuration.preferences copy];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
     configuration.preferences._siteIsolationEnabled = NO;
+#pragma clang diagnostic pop
 
     // A page that another page opened has that page as its related web view, which would put the new window in the
     // opener's browsing context group and process, where Site Isolation is on.
@@ -1863,7 +1866,10 @@ static const NSUInteger findMaxMatchCount = 1000;
     _WKSessionState *sessionState = [_webView _sessionState];
 
     WKWebViewConfiguration *configuration = _webView.configuration;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
     _configuration.preferences._siteIsolationEnabled = siteIsolated;
+#pragma clang diagnostic pop
 
     WK2BrowserWindowController *controller = [[WK2BrowserWindowController alloc] initWithConfiguration:configuration];
     [controller.window makeKeyAndOrderFront:self];

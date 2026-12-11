@@ -31,6 +31,7 @@ import Testing
 import WebKit_Private.WKWebViewPrivate
 @_spi(Private) import _WebKit_SwiftUI
 private import TestWebKitAPILibrary
+private import WebKit_Private.WKPreferencesPrivate
 private import WebKit_Private._WKWebsiteDataStoreConfiguration
 private import WebKit_Private.WKWebsiteDataStorePrivate
 
@@ -260,6 +261,43 @@ struct WebPageTests {
 
         let afterClear = try await page.callJavaScript("return document.body.foo", contentWorld: world)
         #expect(afterClear == nil)
+    }
+
+    @Test
+    func siteIsolationDefault() {
+        let configuration = WebPage.Configuration()
+        #expect(configuration.isSiteIsolationEnabled == WKWebViewConfiguration().isSiteIsolationEnabled)
+
+        let page = WebPage(configuration: configuration)
+        #expect(page.backingWebView.configuration.isSiteIsolationEnabled == configuration.isSiteIsolationEnabled)
+    }
+
+    @Test
+    func enableSiteIsolation() throws {
+        let siteIsolationFeature = try #require(WKPreferences._features().first { $0.key == "SiteIsolationEnabled" })
+
+        // Site isolation might be enabled by default, so check whether a page's configuration remembers that it was
+        // enabled: if so, it carries over to new preferences that have it disabled.
+        func carriesOverToNewPreferences(_ configuration: WebPage.Configuration) -> Bool {
+            let webViewConfiguration = WebPage(configuration: configuration).backingWebView.configuration
+            let preferences = WKPreferences()
+            preferences._setEnabled(false, for: siteIsolationFeature)
+            webViewConfiguration.preferences = preferences
+            return webViewConfiguration.isSiteIsolationEnabled
+        }
+
+        var configuration = WebPage.Configuration()
+        #expect(!carriesOverToNewPreferences(configuration))
+
+        configuration.enableSiteIsolation()
+        #expect(configuration.isSiteIsolationEnabled)
+
+        let page = WebPage(configuration: configuration)
+        let preferences = page.backingWebView.configuration.preferences
+        #expect(page.backingWebView.configuration.isSiteIsolationEnabled)
+        #expect(preferences._isEnabled(for: siteIsolationFeature))
+
+        #expect(carriesOverToNewPreferences(configuration))
     }
 }
 

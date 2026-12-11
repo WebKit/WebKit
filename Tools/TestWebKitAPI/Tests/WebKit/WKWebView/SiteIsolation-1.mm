@@ -79,12 +79,14 @@
 #if PLATFORM(MAC)
 #import <pal/spi/mac/NSTextInputContextSPI.h>
 #endif
-#import <pal/cocoa/AVFoundationSoftLink.h>
 #import <pal/spi/cocoa/WritingToolsSPI.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/MakeString.h>
+
+#import <pal/cocoa/AVFoundationSoftLink.h>
 
 #if PLATFORM(IOS_FAMILY)
 #import "Helpers/cocoa/PasteboardUtilities.h"
@@ -6575,6 +6577,55 @@ TEST(SiteIsolation, MainFrameCommitsInProcessOfIframeWithProvisionalChildFrame)
     EXPECT_TRUE(Util::waitFor([&] {
         [[webView configuration].processPool _garbageCollectJavaScriptObjectsForTesting];
         return liveDocumentsCount() == 1;
+    }));
+}
+
+static bool loadsCrossOriginIframeInSeparateProcess(RetainPtr<WKWebViewConfiguration>&& configuration, const Function<void(TestWKWebView *)>& beforeLoading = { })
+{
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    if (beforeLoading)
+        beforeLoading(webView.get());
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t childFrameProcess = [[webView firstChildFrame] _processIdentifier];
+    EXPECT_NE(childFrameProcess, 0);
+    EXPECT_NE([webView _webProcessIdentifier], 0);
+    return childFrameProcess != [webView _webProcessIdentifier];
+}
+
+TEST(SiteIsolation, EnableSiteIsolationLoadsCrossOriginIframeInSeparateProcess)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { mainFrameTextWithCrossOriginIframe } },
+        { "/iframe"_s, { "subframe text"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+    [configuration enableSiteIsolation];
+    EXPECT_TRUE([configuration isSiteIsolationEnabled]);
+
+    EXPECT_TRUE(loadsCrossOriginIframeInSeparateProcess(WTF::move(configuration)));
+}
+
+TEST(SiteIsolation, EnableSiteIsolationOnExistingWebViewHasNoEffect)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { mainFrameTextWithCrossOriginIframe } },
+        { "/iframe"_s, { "subframe text"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+
+    EXPECT_FALSE(loadsCrossOriginIframeInSeparateProcess(WTF::move(configuration), [](TestWKWebView *webView) {
+        [[webView configuration] enableSiteIsolation];
+        EXPECT_FALSE([[webView configuration] isSiteIsolationEnabled]);
     }));
 }
 

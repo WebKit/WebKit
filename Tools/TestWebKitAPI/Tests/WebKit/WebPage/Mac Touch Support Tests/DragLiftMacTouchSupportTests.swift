@@ -71,7 +71,7 @@ extension MacTouchSupportTests {
 
         let page: WebPage = {
             var configuration = WebPage.Configuration()
-            configuration.siteIsolationEnabled = true
+            configuration.enableSiteIsolation()
             return WebPage(configuration: configuration)
         }()
 

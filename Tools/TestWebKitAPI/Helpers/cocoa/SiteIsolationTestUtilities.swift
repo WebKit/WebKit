@@ -116,7 +116,7 @@ public func webViewAndDelegate(
     frame: CGRect = .zero,
     siteIsolationEnabled: Bool
 ) -> (webView: TestWKWebView, navigationDelegate: TestNavigationDelegate) {
-    configuration.preferences._siteIsolationEnabled = siteIsolationEnabled
+    configuration.setFeature("SiteIsolationEnabled", enabled: siteIsolationEnabled)
 
     let navigationDelegate = TestNavigationDelegate()
     navigationDelegate.allowAnyTLSCertificate()

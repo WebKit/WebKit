@@ -32,12 +32,14 @@
 #import "Helpers/cocoa/TestProtocol.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
 #import <WebKit/WKUserScriptPrivate.h>
 #import <WebKit/WKWebView.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebpagePreferencesPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
@@ -503,4 +505,242 @@ TEST(WebKit, OverrideReferrer)
     done = false;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
     Util::run(&done);
+}
+
+static _WKFeature *siteIsolationFeature()
+{
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"SiteIsolationEnabled"])
+            return feature;
+    }
+    return nil;
+}
+
+static void disableSiteIsolation(WKPreferences *preferences)
+{
+    [preferences _setEnabled:NO forFeature:siteIsolationFeature()];
+}
+
+static void expectSiteIsolationEnabled(WKWebViewConfiguration *configuration, BOOL enabled)
+{
+    EXPECT_EQ([configuration isSiteIsolationEnabled], enabled);
+    EXPECT_EQ([[configuration preferences] _isEnabledForFeature:siteIsolationFeature()], enabled);
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    EXPECT_EQ([[configuration preferences] _siteIsolationEnabled], enabled);
+ALLOW_DEPRECATED_DECLARATIONS_END
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationMatchesFeature)
+{
+    ASSERT_NOT_NULL(siteIsolationFeature());
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    EXPECT_EQ([configuration isSiteIsolationEnabled], [[configuration preferences] _isEnabledForFeature:siteIsolationFeature()]);
+
+    disableSiteIsolation([configuration preferences]);
+    expectSiteIsolationEnabled(configuration.get(), NO);
+
+    [configuration enableSiteIsolation];
+    expectSiteIsolationEnabled(configuration.get(), YES);
+
+    // The API reflects the feature, so changes made through SPI show up in it.
+    disableSiteIsolation([configuration preferences]);
+    expectSiteIsolationEnabled(configuration.get(), NO);
+    [[configuration preferences] _setEnabled:YES forFeature:siteIsolationFeature()];
+    expectSiteIsolationEnabled(configuration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationAppliesToNewPreferences)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration enableSiteIsolation];
+
+    RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+    disableSiteIsolation(preferences.get());
+    [configuration setPreferences:preferences.get()];
+    EXPECT_EQ([configuration preferences], preferences.get());
+    expectSiteIsolationEnabled(configuration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationIsCopied)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration enableSiteIsolation];
+
+    RetainPtr<WKWebViewConfiguration> copiedConfiguration = adoptNS([configuration copy]);
+    expectSiteIsolationEnabled(copiedConfiguration.get(), YES);
+
+    RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+    disableSiteIsolation(preferences.get());
+    [copiedConfiguration setPreferences:preferences.get()];
+    expectSiteIsolationEnabled(copiedConfiguration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationSurvivesSecureCoding)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration enableSiteIsolation];
+
+    NSError *error = nil;
+    RetainPtr data = [NSKeyedArchiver archivedDataWithRootObject:configuration.get() requiringSecureCoding:YES error:&error];
+    EXPECT_NULL(error);
+
+    RetainPtr<WKWebViewConfiguration> decodedConfiguration = [NSKeyedUnarchiver unarchivedObjectOfClass:[WKWebViewConfiguration class] fromData:data.get() error:&error];
+    EXPECT_NULL(error);
+    expectSiteIsolationEnabled(decodedConfiguration.get(), YES);
+
+    // Site isolation might be enabled by default, so check that the decoded configuration remembers that it was
+    // enabled: it carries over to preferences that have it disabled.
+    RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+    disableSiteIsolation(preferences.get());
+    [decodedConfiguration setPreferences:preferences.get()];
+    expectSiteIsolationEnabled(decodedConfiguration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, NotEnablingSiteIsolationSurvivesSecureCoding)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+
+    NSError *error = nil;
+    RetainPtr data = [NSKeyedArchiver archivedDataWithRootObject:configuration.get() requiringSecureCoding:YES error:&error];
+    EXPECT_NULL(error);
+
+    RetainPtr<WKWebViewConfiguration> decodedConfiguration = [NSKeyedUnarchiver unarchivedObjectOfClass:[WKWebViewConfiguration class] fromData:data.get() error:&error];
+    EXPECT_NULL(error);
+
+    RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+    disableSiteIsolation(preferences.get());
+    [decodedConfiguration setPreferences:preferences.get()];
+    expectSiteIsolationEnabled(decodedConfiguration.get(), NO);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationWhenAlreadyEnabled)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [[configuration preferences] _setEnabled:YES forFeature:siteIsolationFeature()];
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+
+    // The preferences are in use, but already have site isolation enabled, so enabling it succeeds.
+    RetainPtr<WKWebViewConfiguration> webViewConfiguration = [webView configuration];
+    [webViewConfiguration enableSiteIsolation];
+    expectSiteIsolationEnabled(webViewConfiguration.get(), YES);
+
+    RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+    disableSiteIsolation(preferences.get());
+    [webViewConfiguration setPreferences:preferences.get()];
+    expectSiteIsolationEnabled(webViewConfiguration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationRejectsPreferencesInUseWithoutSiteIsolation)
+{
+    RetainPtr otherConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([otherConfiguration preferences]);
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:otherConfiguration.get()]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration enableSiteIsolation];
+    RetainPtr<WKPreferences> originalPreferences = [configuration preferences];
+
+    [configuration setPreferences:[otherConfiguration preferences]];
+    EXPECT_EQ([configuration preferences], originalPreferences.get());
+    expectSiteIsolationEnabled(configuration.get(), YES);
+    expectSiteIsolationEnabled([webView configuration], NO);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationHasNoEffectOnRelatedWebView)
+{
+    RetainPtr relatedConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([relatedConfiguration preferences]);
+    RetainPtr relatedWebView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:relatedConfiguration.get()]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([configuration preferences]);
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [configuration _setRelatedWebView:relatedWebView.get()];
+ALLOW_DEPRECATED_DECLARATIONS_END
+    [configuration enableSiteIsolation];
+    expectSiteIsolationEnabled(configuration.get(), NO);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationOnRelatedWebViewOfSiteIsolatedWebView)
+{
+    RetainPtr relatedConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [relatedConfiguration enableSiteIsolation];
+    RetainPtr relatedWebView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:relatedConfiguration.get()]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([configuration preferences]);
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [configuration _setRelatedWebView:relatedWebView.get()];
+ALLOW_DEPRECATED_DECLARATIONS_END
+    [configuration enableSiteIsolation];
+    expectSiteIsolationEnabled(configuration.get(), YES);
+}
+
+TEST(WKWebViewConfiguration, ReplacingPreferencesOnPopupOfSiteIsolatedWebViewKeepsSiteIsolation)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([configuration preferences]);
+    [configuration enableSiteIsolation];
+    [configuration preferences].javaScriptCanOpenWindowsAutomatically = YES;
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100) configuration:configuration.get()]);
+
+    __block bool createdWebView = false;
+    RetainPtr uiDelegate = adoptNS([[TestUIDelegate alloc] init]);
+    uiDelegate.get().createWebViewWithConfiguration = ^WKWebView *(WKWebViewConfiguration *popupConfiguration, WKNavigationAction *, WKWindowFeatures *) {
+        // The opener uses site isolation, so the pop-up keeps it, even with preferences that have it disabled.
+        RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+        disableSiteIsolation(preferences.get());
+        [popupConfiguration setPreferences:preferences.get()];
+        expectSiteIsolationEnabled(popupConfiguration, YES);
+
+        [popupConfiguration enableSiteIsolation];
+        expectSiteIsolationEnabled(popupConfiguration, YES);
+        createdWebView = true;
+        return nil;
+    };
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView synchronouslyLoadHTMLString:@"<script>window.open('about:blank')</script>"];
+    TestWebKitAPI::Util::run(&createdWebView);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationHasNoEffectOnPopupOfWebViewWithoutSiteIsolation)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([configuration preferences]);
+    [configuration preferences].javaScriptCanOpenWindowsAutomatically = YES;
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100) configuration:configuration.get()]);
+
+    __block bool createdWebView = false;
+    RetainPtr uiDelegate = adoptNS([[TestUIDelegate alloc] init]);
+    uiDelegate.get().createWebViewWithConfiguration = ^WKWebView *(WKWebViewConfiguration *popupConfiguration, WKNavigationAction *, WKWindowFeatures *) {
+        // Fresh preferences aren't in use yet, but the popup still shares its opener's browsing context group.
+        RetainPtr preferences = adoptNS([[WKPreferences alloc] init]);
+        disableSiteIsolation(preferences.get());
+        [popupConfiguration setPreferences:preferences.get()];
+        [popupConfiguration enableSiteIsolation];
+        expectSiteIsolationEnabled(popupConfiguration, NO);
+        createdWebView = true;
+        return nil;
+    };
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView synchronouslyLoadHTMLString:@"<script>window.open('about:blank')</script>"];
+    TestWebKitAPI::Util::run(&createdWebView);
+}
+
+TEST(WKWebViewConfiguration, EnableSiteIsolationHasNoEffectOnExistingWebView)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    disableSiteIsolation([configuration preferences]);
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+
+    // The web view's configuration and the original configuration share the preferences now in use by the web view.
+    [[webView configuration] enableSiteIsolation];
+    expectSiteIsolationEnabled([webView configuration], NO);
+
+    [configuration enableSiteIsolation];
+    expectSiteIsolationEnabled(configuration.get(), NO);
+    expectSiteIsolationEnabled([webView configuration], NO);
 }

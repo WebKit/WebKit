@@ -172,7 +172,7 @@ static void* const safeAreaInsetsKVOContext = (void*)&safeAreaInsetsKVOContext;
     preferences.get()._diagnosticLoggingEnabled = YES;
 
     // Disable Site Isolation for Web Inspector View.
-    preferences.get()._siteIsolationEnabled = NO;
+    protect(*preferences.get()->_preferences)->setSiteIsolationEnabled(false);
 
     // The Find banner and Search sidebar use the legacy results=N attribute for recent searches.
     protect(*preferences.get()->_preferences)->setSearchInputResultsAttributeEnabled(true);

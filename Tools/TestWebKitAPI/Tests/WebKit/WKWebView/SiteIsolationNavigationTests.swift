@@ -553,7 +553,7 @@ struct SiteIsolationNavigationTests {
 
         try await server.run { serverConfiguration in
             var configuration = WebPage.Configuration(httpsProxyFor: serverConfiguration)
-            configuration.siteIsolationEnabled = true
+            configuration.enableSiteIsolation()
 
             let alerts = AlertRecorder()
             let page = WebPage(

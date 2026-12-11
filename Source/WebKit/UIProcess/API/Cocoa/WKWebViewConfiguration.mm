@@ -41,6 +41,7 @@
 #import "WebKit2Initialize.h"
 #import "WebPageProxy.h"
 #import "WebPreferencesDefinitions.h"
+#import "WebProcessProxy.h"
 #import "WebURLSchemeHandlerCocoa.h"
 #import "_WKApplicationManifestInternal.h"
 #import "_WKVisitedLinkStoreInternal.h"
@@ -227,6 +228,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebViewConfiguration);
     [coder encodeObject:self.websiteDataStore forKey:@"websiteDataStore"];
 
     [coder encodeBool:self.suppressesIncrementalRendering forKey:@"suppressesIncrementalRendering"];
+    [coder encodeBool:protect(*_pageConfiguration)->didEnableSiteIsolation() forKey:@"didEnableSiteIsolation"];
 
     if (auto& applicationNameForUserAgent = _pageConfiguration->applicationNameForUserAgent())
         [coder encodeObject:applicationNameForUserAgent->createNSString().get() forKey:@"applicationNameForUserAgent"];
@@ -277,6 +279,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     self.websiteDataStore = [coder decodeObjectOfClass:[WKWebsiteDataStore class] forKey:@"websiteDataStore"];
 
     self.suppressesIncrementalRendering = [coder decodeBoolForKey:@"suppressesIncrementalRendering"];
+    if ([coder decodeBoolForKey:@"didEnableSiteIsolation"])
+        [self enableSiteIsolation];
 
     if ([coder containsValueForKey:@"applicationNameForUserAgent"])
         self.applicationNameForUserAgent = [coder decodeObjectOfClass:[NSString class] forKey:@"applicationNameForUserAgent"];
@@ -371,7 +375,52 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)setPreferences:(WKPreferences *)preferences
 {
-    protect(*_pageConfiguration)->setPreferences(preferences ? preferences->_preferences.get() : nullptr);
+    Ref pageConfiguration = *_pageConfiguration;
+    RefPtr newPreferences = preferences ? preferences->_preferences.get() : nullptr;
+
+    if (pageConfiguration->didEnableSiteIsolation() && newPreferences && newPreferences->hasPages() && !newPreferences->siteIsolationEnabled()) {
+        RELEASE_LOG_FAULT(API, "-[WKWebViewConfiguration setPreferences:] has no effect because site isolation is enabled for this configuration, and the preferences are in use by a web view without site isolation");
+        return;
+    }
+
+    pageConfiguration->setPreferences(newPreferences.get());
+
+    if (pageConfiguration->didEnableSiteIsolation())
+        [self enableSiteIsolation];
+}
+
+- (void)enableSiteIsolation
+{
+    Ref pageConfiguration = *_pageConfiguration;
+    Ref preferences = pageConfiguration->preferences();
+    if (preferences->siteIsolationEnabled()) {
+        pageConfiguration->setDidEnableSiteIsolation();
+        return;
+    }
+
+    if (preferences->hasPages()) {
+        RELEASE_LOG_FAULT(API, "-[WKWebViewConfiguration enableSiteIsolation] has no effect because the configuration's preferences are already in use by a web view");
+        return;
+    }
+
+    // A web view "related" to another one shares its process and browsing context group, so it can
+    // only opt-in to site isolation if that web view also already does.
+    RefPtr relatedPage = pageConfiguration->relatedPage();
+    auto& openerInfo = pageConfiguration->openerInfo();
+    bool relatedPageUsesSiteIsolation = !relatedPage || protect(relatedPage->preferences())->siteIsolationEnabled();
+    bool openerUsesSiteIsolation = !openerInfo || openerInfo->process->sharedPreferencesForWebProcessValue().siteIsolationEnabled;
+    if (!relatedPageUsesSiteIsolation || !openerUsesSiteIsolation) {
+        RELEASE_LOG_FAULT(API, "-[WKWebViewConfiguration enableSiteIsolation] has no effect because the configuration is for a web view related to a web view without site isolation");
+        return;
+    }
+
+    pageConfiguration->setDidEnableSiteIsolation();
+    preferences->setSiteIsolationEnabled(true);
+}
+
+- (BOOL)isSiteIsolationEnabled
+{
+    return self._webPreferences->siteIsolationEnabled();
 }
 
 - (WKUserContentController *)userContentController
