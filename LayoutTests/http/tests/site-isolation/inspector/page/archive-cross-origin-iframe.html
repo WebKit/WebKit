@@ -7,10 +7,8 @@ function addCrossOriginIFrame() {
     let iframe = document.createElement("iframe");
     iframe.name = "child-frame";
     iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/archive-subframe.html`;
-    return new Promise(resolve => {
-        iframe.addEventListener("load", () => resolve(), { once: true });
-        document.body.appendChild(iframe);
-    });
+    iframe.addEventListener("load", () => TestPage.dispatchEventToFrontend("ChildFrameLoaded"), { once: true });
+    document.body.appendChild(iframe);
 }
 
 function test() {
@@ -22,32 +20,16 @@ function test() {
     suite.addTestCase({
         name: "SiteIsolation.Page.ArchiveCrossOriginIFrame.ChildDocumentIncluded",
         description: "Page.archive on the backend target should include a cross-origin child frame's document.",
+        timeout: -1,
         async test() {
-            let targetAddedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded);
+            let childFrameLoadedPromise = InspectorTest.awaitEvent("ChildFrameLoaded");
             InspectorTest.evaluateInPage("addCrossOriginIFrame()");
-            let frameTarget = (await targetAddedPromise).data.target;
+            await childFrameLoadedPromise;
 
             // Under Site Isolation, the backend target's PageAgent is the UIProcess proxy, which
             // archives frames in every process. The page target's PageAgent only sees local frames.
-            // The child commits in its own process, so poll until its document reaches the archive.
-            let archive = "";
-            for (let attempt = 0; attempt < 50; ++attempt) {
-                if (!frameTarget.executionContext) {
-                    await Promise.race([
-                        frameTarget.awaitEvent(WI.FrameTarget.Event.ExecutionContextAdded),
-                        new Promise((resolve) => setTimeout(resolve, 100)),
-                    ]);
-                }
-                try {
-                    archive = atob((await WI.backendTarget.PageAgent.archive()).data);
-                } catch (error) {
-                    archive = "";
-                    break;
-                }
-                if (archive.includes(subframeMarker))
-                    break;
-                await new Promise((resolve) => setTimeout(resolve, 50));
-            }
+            // The child has committed in its own process by the time its load event reaches the parent.
+            let archive = atob((await WI.backendTarget.PageAgent.archive()).data);
 
             InspectorTest.expectThat(archive.length > 0, "Page.archive should return data.");
             InspectorTest.expectThat(archive.includes("SiteIsolation.Page.ArchiveCrossOriginIFrame"), "Archive should contain the main frame's document.");

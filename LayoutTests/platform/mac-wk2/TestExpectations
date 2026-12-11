@@ -2768,6 +2768,7 @@ webkit.org/b/329900 [ Sequoia+ Debug arm64 ] http/tests/site-isolation/inspector
 
 webkit.org/b/334724 [ Asan ] http/tests/site-isolation/inspector/debugger/pause-holds-cross-process-frames-while-another-frame-is-paused.html [ Slow ]
 webkit.org/b/334724 [ Asan ] http/tests/site-isolation/inspector/debugger/pause-holds-late-joiner-new-process-frame.html [ Slow ]
+webkit.org/b/335285 [ Asan ] http/tests/site-isolation/inspector/page/archive-cross-origin-iframe.html [ Slow ]
 
 webkit.org/b/329901 [ Sequoia+ Debug arm64 ] http/tests/security/xss-DENIED-xsl-document-securityOrigin.xml [ Pass Failure Timeout ]
 
