@@ -1241,3 +1241,18 @@ symbols = [
     "vk_cgImageRemoveBackground",
     "vk_cgImageRemoveBackgroundWithDownsizing",
 ]
+
+# Picture in Picture interstitial API (AVKit-187213107), used to present the MediaSession
+# call-to-action as a Picture in Picture interstitial. It is API starting with the iOS 27.5
+# SDK but is not in the public SDK yet.
+# FIXME: Replace the radar below with the SPI request and cleanup radars for this entry.
+[[staging]]
+cleanup = "rdar://187213107"
+classes = [
+    "AVPictureInPictureInterstitial",
+]
+selectors = [
+    { name = "initWithIdentifier:category:time:duration:skipControlTimeRange:", class = "AVPictureInPictureInterstitial" },
+    { name = "setCallToAction:", class = "AVPictureInPictureInterstitialPresentationConfiguration" },
+]
+requires = ["HAVE_AVKIT_PIP_INTERSTITIAL_CALL_TO_ACTION"]

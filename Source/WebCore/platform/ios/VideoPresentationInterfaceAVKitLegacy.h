@@ -72,10 +72,18 @@ public:
     WEBCORE_EXPORT void callToActionChanged(std::optional<CallToActionLabel>) final;
 
     void didTapCallToAction();
+    std::optional<CallToActionLabel> callToActionLabel() const { return m_callToActionLabel; }
+    const String& callToActionInterstitialIdentifier() const { return m_callToActionInterstitialIdentifier; }
+    double callToActionInterstitialStartTime() const { return m_callToActionInterstitialStartTime; }
 #endif
 
 private:
     WEBCORE_EXPORT VideoPresentationInterfaceAVKitLegacy(PlaybackSessionInterfaceCocoa&);
+
+#if ENABLE(MEDIA_SESSION_CALL_TO_ACTION)
+    void startCallToActionInterstitial();
+    void endCallToActionInterstitial();
+#endif
 
     WebAVPlayerLayer *fullscreenPlayerLayer() const final;
     bool supportsProjectionSubstitution() const final { return true; }
@@ -98,6 +106,8 @@ private:
     RetainPtr<WebAVPlayerViewController> m_playerViewController;
 #if ENABLE(MEDIA_SESSION_CALL_TO_ACTION)
     std::optional<CallToActionLabel> m_callToActionLabel;
+    String m_callToActionInterstitialIdentifier;
+    double m_callToActionInterstitialStartTime { 0 };
 #endif
 };
 
