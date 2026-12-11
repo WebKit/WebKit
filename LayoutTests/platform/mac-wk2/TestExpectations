@@ -2778,3 +2778,7 @@ webkit.org/b/331277 [ Sequoia+ arm64 ] fast/forms/datetimelocal/datetimelocal-ed
 webkit.org/b/298476 [ GoldenGate Debug arm64 ] http/tests/canvas/color-fonts/ctm-sbix-2.html [ Pass Crash ]
 
 webkit.org/b/335185 http/tests/site-isolation/inspector/network/cross-origin-iframe-load-resource.html [ Pass Failure ]
+
+# webkit.org/b/335693 [macOS Debug] ASSERTION FAILED: m_verticalScrollerImpDelegate in ScrollbarsControllerMac::willRemoveVerticalScrollbar when destroying a CachedPage
+[ Debug ] fast/history/page-cache-suspended-audiocontext.html [ Pass Crash ]
+[ Debug ] fast/history/multiple-classes-visited.html [ Pass Crash ]
