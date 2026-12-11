@@ -9736,9 +9736,7 @@ static WebCore::DataOwnerType coreDataOwnerType(_UIDataOwner platformType)
             completionHandler(nil);
             return;
         }
-        WebCore::ElementContext placeholderToUse { *placeholder };
-        placeholderToUse.boundingRect = [strongSelf convertRect:placeholderToUse.boundingRect fromView:[strongSelf webView]];
-        completionHandler(adoptNS([[WKTextPlaceholder alloc] initWithElementContext:placeholderToUse]).get());
+        completionHandler(adoptNS([[WKTextPlaceholder alloc] initWithElementContext:*placeholder]).get());
     });
 }
 

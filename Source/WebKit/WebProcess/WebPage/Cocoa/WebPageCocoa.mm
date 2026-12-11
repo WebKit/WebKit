@@ -3220,12 +3220,6 @@ static void convertPositionInformationToMainFrameCoordinates(const LocalFrameVie
 #if ENABLE(DATA_DETECTION) && PLATFORM(IOS_FAMILY)
     information.dataDetectorBounds = convertRect(information.dataDetectorBounds);
 #endif
-
-    if (information.elementContext)
-        information.elementContext->boundingRect = convertRect(information.elementContext->boundingRect);
-
-    if (information.hostImageOrVideoElementContext)
-        information.hostImageOrVideoElementContext->boundingRect = convertRect(information.hostImageOrVideoElementContext->boundingRect);
 }
 
 std::optional<InteractionInformationAtPosition> WebPage::positionInformation(WebCore::LocalFrame& localRoot, const InteractionInformationRequest& request)
