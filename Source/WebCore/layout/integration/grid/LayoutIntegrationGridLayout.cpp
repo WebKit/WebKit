@@ -34,6 +34,7 @@
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LocalFrameViewInlines.h"
 #include "PositionedLayoutConstraints.h"
+#include "RenderElementStyleInlines.h"
 #include "RenderGrid.h"
 #include "RenderView.h"
 #include "StyleKeyword+Logging.h"
@@ -556,6 +557,11 @@ void GridLayout::invalidateFormattingContextRootRenderer(RenderGrid& renderGrid)
 std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
 {
     CheckedRef gridContainerRenderer = gridBoxRenderer();
+
+    // https://drafts.csswg.org/css-sizing-4/#intrinsic-size-override
+    if (auto explicitIntrinsicInnerLogicalWidth = gridContainerRenderer->explicitIntrinsicInnerLogicalSize(Style::GridTrackSizingDirection::Columns))
+        return { *explicitIntrinsicInnerLogicalWidth, *explicitIntrinsicInnerLogicalWidth };
+
     auto [ minWidth, maxWidth ] = inlineAxisMinMaxSizeConstraints(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
     auto inlineAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { { }, minWidth, maxWidth };
 
@@ -563,7 +569,12 @@ std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
     auto blockAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint };
 
     auto gridFormattingContext = Layout::GridFormattingContext { gridBox(), protect(layoutState()) };
-    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint);
+    // https://drafts.csswg.org/css-contain-2/#containment-size
+    // https://drafts.csswg.org/css-contain-2/#inline-size-containment
+    auto isSizingIntrinsicWidthsAsIfEmpty = gridContainerRenderer->shouldApplySizeContainment() || gridContainerRenderer->shouldApplyInlineSizeContainment()
+        ? Layout::IsSizingAsIfEmpty::Yes
+        : Layout::IsSizingAsIfEmpty::No;
+    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint, isSizingIntrinsicWidthsAsIfEmpty);
     return { intrinsicWidths.minimum, intrinsicWidths.maximum };
 }
 
