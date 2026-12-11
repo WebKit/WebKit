@@ -133,6 +133,8 @@ private:
         bool canRunModal() const final;
         void runModal(WebPageProxy&) final;
         void pageDidScroll(WebPageProxy*) final;
+        void willBeginMagnification(WebPageProxy&) final;
+        void didEndMagnification(WebPageProxy&, double scale, WebCore::FloatPoint scrollPosition, WebCore::FloatSize contentSize) final;
         void setIsResizable(WebPageProxy&, bool) final;
         void setWindowFrame(WebPageProxy&, const WebCore::FloatRect&) final;
         void windowFrame(WebPageProxy&, Function<void(std::optional<WebCore::FloatRect>)>&&) final;
@@ -259,6 +261,8 @@ private:
         bool showWebView : 1;
         bool webViewRunModal : 1;
         bool webViewDidScroll : 1;
+        bool webViewWillBeginMagnification : 1;
+        bool webViewDidEndMagnificationWithScaleScrollPositionContentSize : 1;
         bool webViewHeaderHeight : 1;
         bool webViewFooterHeight : 1;
         bool webViewSetResizable : 1;

@@ -33,6 +33,31 @@
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <wtf/RetainPtr.h>
 
+@interface MagnificationUIDelegate : NSObject <WKUIDelegate>
+@property (nonatomic) unsigned beginCount;
+@property (nonatomic) unsigned endCount;
+@property (nonatomic) CGFloat magnificationAtBegin;
+@property (nonatomic) CGFloat endScale;
+@property (nonatomic) CGPoint endScrollPosition;
+@property (nonatomic) CGSize endContentSize;
+@end
+
+@implementation MagnificationUIDelegate
+- (void)_webViewWillBeginMagnification:(WKWebView *)webView
+{
+    _beginCount++;
+    _magnificationAtBegin = webView.magnification;
+}
+
+- (void)_webView:(WKWebView *)webView didEndMagnificationWithScale:(CGFloat)scale scrollPosition:(CGPoint)scrollPosition contentSize:(CGSize)contentSize
+{
+    _endCount++;
+    _endScale = scale;
+    _endScrollPosition = scrollPosition;
+    _endContentSize = contentSize;
+}
+@end
+
 namespace TestWebKitAPI {
 
 static void magnify(TestWKWebView *webView, NSEventPhase phase, CGFloat delta)
@@ -360,6 +385,65 @@ TEST(WKWebViewMagnification, ResizingMagnifiedViewClampsScrollPositionRightAway)
     EXPECT_LT(settled.y, before.y - 50);
     EXPECT_NEAR(rightAfterResize.x, settled.x, 1);
     EXPECT_NEAR(rightAfterResize.y, settled.y, 1);
+}
+
+static void pinchAndWaitForEnd(TestWKWebView *webView, MagnificationUIDelegate *delegate, CGFloat delta, unsigned steps, std::optional<NSPoint> pointInWindow = std::nullopt)
+{
+    auto point = pointInWindow.value_or(NSMakePoint(NSMidX(webView.frame), NSMidY(webView.frame)));
+    unsigned endCountBefore = delegate.endCount;
+    [webView magnifyAtPoint:point phase:NSEventPhaseBegan magnification:0];
+    for (unsigned i = 0; i < steps; ++i)
+        [webView magnifyAtPoint:point phase:NSEventPhaseChanged magnification:delta];
+    [webView magnifyAtPoint:point phase:NSEventPhaseEnded magnification:0];
+    for (unsigned i = 0; i < 60 && delegate.endCount == endCountBefore; ++i)
+        [webView waitForNextPresentationUpdate];
+}
+
+TEST(WKWebViewMagnification, UIDelegateIsToldWhenMagnificationBeginsAndEnds)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    RetainPtr delegate = adoptNS([[MagnificationUIDelegate alloc] init]);
+    [webView setUIDelegate:delegate];
+    [webView synchronouslyLoadHTMLString:@"<body style='margin:0;width:2000px;height:2000px'></body>"];
+    [webView waitForNextPresentationUpdate];
+
+    pinchAndWaitForEnd(webView, delegate, 0.1, 10);
+
+    EXPECT_EQ([delegate beginCount], 1u);
+    EXPECT_EQ([delegate endCount], 1u);
+    EXPECT_EQ([delegate magnificationAtBegin], 1);
+    EXPECT_GT([delegate endScale], 1.5);
+    EXPECT_NEAR([delegate endScale], [webView magnification], 0.001);
+}
+
+TEST(WKWebViewMagnification, UIDelegateIsToldContentSizeAtCommittedScale)
+{
+    RetainPtr webView = contentSizedWebViewWithMagnificationAllowed();
+    RetainPtr delegate = adoptNS([[MagnificationUIDelegate alloc] init]);
+    [webView setUIDelegate:delegate];
+
+    pinchAndWaitForEnd(webView, delegate, 0.1, 10);
+
+    ASSERT_EQ([delegate endCount], 1u);
+    EXPECT_NEAR([delegate endContentSize].width, 600 * [delegate endScale], 1);
+    EXPECT_NEAR([delegate endContentSize].height, 1000 * [delegate endScale], 1);
+}
+
+TEST(WKWebViewMagnification, UIDelegateIsToldScrollPositionPastDocumentAfterZoomingOut)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    RetainPtr delegate = adoptNS([[MagnificationUIDelegate alloc] init]);
+    [webView setUIDelegate:delegate];
+    [webView synchronouslyLoadHTMLString:@"<body style='margin:0;width:2000px;height:2000px'></body>"];
+    [webView waitForNextPresentationUpdate];
+
+    pinchAndWaitForEnd(webView, delegate, 0.1, 10);
+    waitForMagnificationToSettle(webView);
+    pinchAndWaitForEnd(webView, delegate, -0.05, 14, NSMakePoint(560, 20));
+
+    ASSERT_EQ([delegate endCount], 2u);
+    EXPECT_LT([delegate endScrollPosition].x, -10);
+    EXPECT_LT([delegate endScrollPosition].y, -10);
 }
 
 } // namespace TestWebKitAPI

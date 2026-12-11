@@ -161,6 +161,8 @@ void UIDelegate::setDelegate(id<WKUIDelegate> delegate)
     m_delegateMethods.showWebView = [delegate respondsToSelector:@selector(_showWebView:)];
     m_delegateMethods.webViewRunModal = [delegate respondsToSelector:@selector(_webViewRunModal:)];
     m_delegateMethods.webViewDidScroll = [delegate respondsToSelector:@selector(_webViewDidScroll:)];
+    m_delegateMethods.webViewWillBeginMagnification = [delegate respondsToSelector:@selector(_webViewWillBeginMagnification:)];
+    m_delegateMethods.webViewDidEndMagnificationWithScaleScrollPositionContentSize = [delegate respondsToSelector:@selector(_webView:didEndMagnificationWithScale:scrollPosition:contentSize:)];
     m_delegateMethods.webViewDidNotHandleWheelEvent = [delegate respondsToSelector:@selector(_webView:didNotHandleWheelEvent:)];
     m_delegateMethods.webViewSetResizable = [delegate respondsToSelector:@selector(_webView:setResizable:)];
     m_delegateMethods.webViewGetWindowFrameWithCompletionHandler = [delegate respondsToSelector:@selector(_webView:getWindowFrameWithCompletionHandler:)];
@@ -1094,6 +1096,32 @@ void UIDelegate::UIClient::pageDidScroll(WebPageProxy*)
         return;
     
     [delegate _webViewDidScroll:uiDelegate->m_webView.get().get()];
+}
+
+void UIDelegate::UIClient::willBeginMagnification(WebPageProxy&)
+{
+    RefPtr uiDelegate = m_uiDelegate;
+    if (!uiDelegate || !uiDelegate->m_delegateMethods.webViewWillBeginMagnification)
+        return;
+
+    RetainPtr delegate = uiDelegatePrivate();
+    if (!delegate)
+        return;
+
+    [delegate _webViewWillBeginMagnification:uiDelegate->m_webView.get()];
+}
+
+void UIDelegate::UIClient::didEndMagnification(WebPageProxy&, double scale, WebCore::FloatPoint scrollPosition, WebCore::FloatSize contentSize)
+{
+    RefPtr uiDelegate = m_uiDelegate;
+    if (!uiDelegate || !uiDelegate->m_delegateMethods.webViewDidEndMagnificationWithScaleScrollPositionContentSize)
+        return;
+
+    RetainPtr delegate = uiDelegatePrivate();
+    if (!delegate)
+        return;
+
+    [delegate _webView:uiDelegate->m_webView.get() didEndMagnificationWithScale:scale scrollPosition:scrollPosition contentSize:contentSize];
 }
 
 void UIDelegate::UIClient::didNotHandleWheelEvent(WebPageProxy*, const NativeWebWheelEvent& event)

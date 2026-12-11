@@ -322,6 +322,9 @@ struct UIEdgeInsets;
 - (void)_completeImmediateActionAnimationForWebView:(WKWebView *)webView WK_API_AVAILABLE(macos(10.13.4));
 - (void)_showWebView:(WKWebView *)webView WK_API_AVAILABLE(macos(10.13.4));
 - (void)_webViewDidScroll:(WKWebView *)webView WK_API_AVAILABLE(macos(10.13.4));
+
+- (void)_webViewWillBeginMagnification:(WKWebView *)webView WK_API_AVAILABLE(macos(WK_MAC_TBA));
+- (void)_webView:(WKWebView *)webView didEndMagnificationWithScale:(CGFloat)scale scrollPosition:(CGPoint)scrollPosition contentSize:(CGSize)contentSize WK_API_AVAILABLE(macos(WK_MAC_TBA));
 - (void)_webViewRunModal:(WKWebView *)webView WK_API_AVAILABLE(macos(10.13.4));
 - (void)_webView:(WKWebView *)webView didNotHandleWheelEvent:(NSEvent *)event WK_API_AVAILABLE(macos(10.13.4));
 - (void)_webView:(WKWebView *)webView didClickAutoFillButtonWithUserInfo:(id <NSSecureCoding>)userInfo WK_API_AVAILABLE(macos(10.13.4));

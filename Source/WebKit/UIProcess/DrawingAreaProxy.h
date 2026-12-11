@@ -97,6 +97,7 @@ public:
     virtual void minimumSizeForAutoLayoutDidChange() { }
     virtual void sizeToContentAutoSizeMaximumSizeDidChange() { }
 
+    virtual void willAdjustTransientZoomForGesture() { }
     virtual void adjustTransientZoom(double, WebCore::FloatPoint /* originInLayerForPageScale */, WebCore::FloatPoint /* originInVisibleRect */) { }
     // A zoom that picks its own destination up front, rather than tracking a gesture, passes it as
     // `targetScrollPosition` in unscaled content coordinates. Ports that apply the page scale in the UI process

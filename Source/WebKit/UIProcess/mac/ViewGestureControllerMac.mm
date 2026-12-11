@@ -154,6 +154,11 @@ void ViewGestureController::handleMagnificationGesture(double scale, WebEventPha
 
     willBeginGesture(ViewGestureType::Magnification);
 
+    if (!m_frameHandlesMagnificationGesture) {
+        if (RefPtr drawingArea = page->drawingArea())
+            drawingArea->willAdjustTransientZoomForGesture();
+    }
+
     auto minMagnification = page->minPageZoomFactor();
     auto maxMagnification = page->maxPageZoomFactor();
 

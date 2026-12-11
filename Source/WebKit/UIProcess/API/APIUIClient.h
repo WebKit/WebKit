@@ -145,6 +145,11 @@ public:
 
     virtual void pageDidScroll(WebKit::WebPageProxy*) { }
 
+#if PLATFORM(MAC)
+    virtual void willBeginMagnification(WebKit::WebPageProxy&) { }
+    virtual void didEndMagnification(WebKit::WebPageProxy&, double /* scale */, WebCore::FloatPoint /* scrollPosition */, WebCore::FloatSize /* contentSize */) { }
+#endif
+
     virtual void exceededDatabaseQuota(WebKit::WebPageProxy*, WebKit::WebFrameProxy*, SecurityOrigin*, const WTF::String&, const WTF::String&, unsigned long long currentQuota, unsigned long long, unsigned long long, unsigned long long, Function<void (unsigned long long)>&& completionHandler)
     {
         completionHandler(currentQuota);
