@@ -247,7 +247,7 @@ private:
                 break;
             }
 
-            if (Node::shouldSpeculateUntypedForArithmetic(node->child1().node(), node->child2().node())) {
+            if (m_graph.binaryArithShouldSpeculateUntyped(node)) {
                 fixEdge<UntypedUse>(child1);
                 fixEdge<UntypedUse>(child2);
                 break;
@@ -658,7 +658,7 @@ private:
             // 
             // In such scenario, we need to emit ValueMul(Untyped, Untyped), so the runtime can throw 
             // an exception whenever it gets excuted.
-            if (Node::shouldSpeculateUntypedForArithmetic(leftChild.node(), rightChild.node())) {
+            if (m_graph.binaryArithShouldSpeculateUntyped(node)) {
                 fixEdge<UntypedUse>(leftChild);
                 fixEdge<UntypedUse>(rightChild);
                 break;
@@ -690,7 +690,7 @@ private:
                 break;
             }
 
-            if (Node::shouldSpeculateUntypedForArithmetic(leftChild.node(), rightChild.node())) {
+            if (m_graph.binaryArithShouldSpeculateUntyped(node)) {
                 fixEdge<UntypedUse>(leftChild);
                 fixEdge<UntypedUse>(rightChild);
                 break;
@@ -774,7 +774,7 @@ private:
                 break;
             }
 
-            if (Node::shouldSpeculateUntypedForArithmetic(node->child1().node(), node->child2().node())) {
+            if (m_graph.binaryArithShouldSpeculateUntyped(node)) {
                 fixEdge<UntypedUse>(node->child1());
                 fixEdge<UntypedUse>(node->child2());
                 break;
