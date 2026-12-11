@@ -3123,7 +3123,7 @@ HideLinkComponentByDefaultEnabled:
   category: networking
   humanReadableName: "Hide Link Component"
   humanReadableDescription: "Hide matching path, subdomain, fragment, and query components of the document URL from specific scripts"
-  excludeFrom: [ WebKitLegacy, WebCore ]
+  excludeFrom: [ WebKitLegacy ]
   defaultValue: false
 
 HighlightsFromPointEnabled:

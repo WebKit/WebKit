@@ -4861,98 +4861,152 @@ ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteri
     return level;
 }
 
+// Whether a script at sourceURL counts as cross-site to `site` for link component hiding.
+// A call stack with no source URL counts as cross-site.
+static bool isCrossSiteSourceURLForLinkComponentHiding(const URL& sourceURL, const SecurityOriginData& site)
+{
+    if (sourceURL.isEmpty())
+        return true;
+
+    if (RegistrableDomain { sourceURL }.matches(site))
+        return false;
+
+    return !areSameSiteIgnoringPublicSuffix(sourceURL.host(), site.host());
+}
+
+bool Document::isCrossSiteScript()
+{
+    if (!m_hasLoadedThirdPartyScript)
+        return false;
+
+    if (!isCrossSiteSourceURLForLinkComponentHiding(currentSourceURL(), securityOrigin().data()))
+        return false;
+
+    addConsoleMessage(MessageSource::Security, MessageLevel::Info, makeLogMessage(m_url, ScriptTrackingPrivacyCategory::QueryParameters));
+    return true;
+}
+
+bool Document::isKnownTrackingScript()
+{
+    if (requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::QueryParameters))
+        return true;
+
+    // Scripts are only tainted at load time when script tracking privacy protections are enabled,
+    // so also check the calling script against the known tracking scripts directly.
+    RefPtr page = this->page();
+    auto sourceURL = currentSourceURL();
+    return page && !sourceURL.isEmpty() && page->chrome().client().requiresScriptTrackingPrivacyProtections(sourceURL, protect(topOrigin()));
+}
+
+// The page-level conditions under which this document hides its URL from some scripts.
+struct LinkComponentHidingPolicy {
+    ConsistentQueryParameterFilteringLevel level { ConsistentQueryParameterFilteringLevel::Disabled };
+    bool appliesBaselineProtections { false };
+    bool appliesScriptTrackingPrivacy { false };
+};
+
+LinkComponentHidingPolicy Document::linkComponentHidingPolicy()
+{
+    if (m_url.url().isEmpty() || !loader() || !isTopDocument() || !frame())
+        return { };
+
+    RefPtr documentLoader = loader();
+    if (!documentLoader)
+        return { };
+
+    LinkComponentHidingPolicy policy;
+    policy.level = consistentQueryParameterFilteringLevelForBindings();
+
+    auto navigationalProtections = documentLoader->navigationalAdvancedPrivacyProtections();
+    if (navigationalProtections.isEmpty())
+        return policy;
+
+    // Only apply navigational protections following a cross-origin navigation.
+    auto preNavigationURL = URL { documentLoader->originalRequest().httpReferrer() };
+    if (preNavigationURL.isEmpty() || RegistrableDomain { preNavigationURL }.matches(securityOrigin().data()))
+        return policy;
+
+    policy.appliesBaselineProtections = navigationalProtections.contains(AdvancedPrivacyProtections::BaselineProtections)
+        && !areSameSiteIgnoringPublicSuffix(preNavigationURL.host(), securityOrigin().data().host());
+    policy.appliesScriptTrackingPrivacy = navigationalProtections.contains(AdvancedPrivacyProtections::ScriptTrackingPrivacy);
+    return policy;
+}
+
+OptionSet<LinkComponentHidingAudience> Document::linkComponentHidingAudience()
+{
+    auto policy = linkComponentHidingPolicy();
+
+    OptionSet<LinkComponentHidingAudience> audience;
+    switch (policy.level) {
+    case ConsistentQueryParameterFilteringLevel::Disabled:
+        break;
+    case ConsistentQueryParameterFilteringLevel::Low:
+        audience.add(LinkComponentHidingAudience::KnownTrackingScripts);
+        break;
+    case ConsistentQueryParameterFilteringLevel::Medium:
+        audience.add({ LinkComponentHidingAudience::CrossSiteScripts, LinkComponentHidingAudience::KnownTrackingScripts });
+        break;
+    case ConsistentQueryParameterFilteringLevel::High:
+        audience.add(LinkComponentHidingAudience::AllScripts);
+        break;
+    }
+
+    if (policy.appliesBaselineProtections)
+        audience.add(LinkComponentHidingAudience::CrossSiteScripts);
+    if (policy.appliesScriptTrackingPrivacy)
+        audience.add(LinkComponentHidingAudience::TaintedScripts);
+    return audience;
+}
+
+bool Document::shouldAdjustURLForBindings()
+{
+    Ref protectedThis { *this };
+    auto policy = linkComponentHidingPolicy();
+
+    switch (policy.level) {
+    case ConsistentQueryParameterFilteringLevel::Disabled:
+        break;
+    case ConsistentQueryParameterFilteringLevel::Low:
+        if (isKnownTrackingScript())
+            return true;
+        break;
+    case ConsistentQueryParameterFilteringLevel::Medium:
+        if (isCrossSiteScript() || isKnownTrackingScript())
+            return true;
+        break;
+    case ConsistentQueryParameterFilteringLevel::High:
+        return true;
+    }
+
+    if (policy.appliesBaselineProtections && isCrossSiteScript())
+        return true;
+
+    return policy.appliesScriptTrackingPrivacy && requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::QueryParameters);
+}
+
+bool Document::shouldAdjustOriginForBindings()
+{
+    // Compare hosts first: only a subdomain rule changes the host.
+    if (m_adjustedURL.host() == m_url.url().host() || securityOrigin().isOpaque())
+        return false;
+
+    return shouldAdjustURLForBindings();
+}
+
 const URL& Document::urlForBindings()
 {
-    auto shouldAdjustURL = [this] {
-        if (m_url.url().isEmpty() || !loader() || !isTopDocument() || !frame())
-            return false;
-
-        Ref protectedThis { *this };
-        RefPtr documentLoader = loader();
-        if (!documentLoader)
-            return false;
-
-        auto currentHost = securityOrigin().data().host();
-
-        auto isCrossSiteScript = [&] {
-            if (!m_hasLoadedThirdPartyScript)
-                return false;
-
-            if (auto sourceURL = currentSourceURL(); !sourceURL.isEmpty()) {
-                if (RegistrableDomain { sourceURL }.matches(securityOrigin().data()))
-                    return false;
-
-                if (areSameSiteIgnoringPublicSuffix(sourceURL.host(), currentHost))
-                    return false;
-            }
-            addConsoleMessage(MessageSource::Security, MessageLevel::Info, makeLogMessage(m_url, ScriptTrackingPrivacyCategory::QueryParameters));
-
-            return true;
-        };
-
-        auto isKnownTrackingScript = [&] {
-            if (requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::QueryParameters))
-                return true;
-
-            // Scripts are only tainted at load time when script tracking privacy protections are enabled,
-            // so also check the calling script against the known tracking scripts directly.
-            RefPtr page = this->page();
-            auto sourceURL = currentSourceURL();
-            return page && !sourceURL.isEmpty() && page->chrome().client().requiresScriptTrackingPrivacyProtections(sourceURL, protect(topOrigin()));
-        };
-
-        switch (consistentQueryParameterFilteringLevelForBindings()) {
-        case ConsistentQueryParameterFilteringLevel::Disabled:
-            break;
-        case ConsistentQueryParameterFilteringLevel::Low:
-            if (isKnownTrackingScript())
-                return true;
-            break;
-        case ConsistentQueryParameterFilteringLevel::Medium:
-            if (isCrossSiteScript() || isKnownTrackingScript())
-                return true;
-            break;
-        case ConsistentQueryParameterFilteringLevel::High:
-            return true;
-        }
-
-        auto navigationalProtections = documentLoader->navigationalAdvancedPrivacyProtections();
-        if (navigationalProtections.isEmpty())
-            return false;
-
-        auto preNavigationURL = URL { documentLoader->originalRequest().httpReferrer() };
-        if (preNavigationURL.isEmpty() || RegistrableDomain { preNavigationURL }.matches(securityOrigin().data())) {
-            // Only apply the protections below following a cross-origin navigation.
-            return false;
-        }
-
-        auto shouldApplyBaselineProtections = [&] {
-            if (!navigationalProtections.contains(AdvancedPrivacyProtections::BaselineProtections))
-                return false;
-
-            if (areSameSiteIgnoringPublicSuffix(preNavigationURL.host(), currentHost))
-                return false;
-
-            return isCrossSiteScript();
-        };
-
-        auto shouldApplyEnhancedProtections = [&] {
-            if (!navigationalProtections.contains(AdvancedPrivacyProtections::ScriptTrackingPrivacy))
-                return false;
-
-            if (!requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::QueryParameters))
-                return false;
-
-            return true;
-        };
-
-        return shouldApplyBaselineProtections() || shouldApplyEnhancedProtections();
-    }();
-
-    if (shouldAdjustURL)
+    if (shouldAdjustURLForBindings())
         return m_adjustedURL;
 
     return m_url.url().isEmpty() ? aboutBlankURL() : m_url.url();
+}
+
+String Document::originForBindings()
+{
+    if (shouldAdjustOriginForBindings())
+        return SecurityOrigin::create(m_adjustedURL)->toString();
+
+    return protect(securityOrigin())->toString();
 }
 
 URL Document::adjustedURL() const
@@ -7843,13 +7897,81 @@ String Document::referrerForBindings()
         return false;
     }();
 
-    return shouldHideFromBindings ? emptyString() : referrer();
+    if (shouldHideFromBindings)
+        return emptyString();
+
+    auto result = referrer();
+    if (result.isEmpty())
+        return result;
+
+    RefPtr loader = this->loader();
+    if (!loader)
+        return result;
+
+    // Prefer the requester over the referrer, which may be stripped by referrer policy.
+    auto& requester = loader->crossSiteRequester() ? loader->crossSiteRequester() : loader->triggeringAction().requester();
+    if (!requester || requester->adjustedURL.isEmpty())
+        return result;
+
+    // Only adjust a referrer that came from the requesting document.
+    Ref requesterOrigin = SecurityOrigin::create(requester->url);
+    if (!SecurityOrigin::create(URL { result })->isSameOriginAs(requesterOrigin))
+        return result;
+
+    if (!shouldAdjustReferrerForBindings(*requester))
+        return result;
+
+    // Trim the adjusted URL the way the real referrer was trimmed.
+    auto requesterOriginString = requesterOrigin->toString();
+    if (result == makeString(requesterOriginString, '/'))
+        return makeString(SecurityOrigin::create(requester->adjustedURL)->toString(), '/');
+
+    return requester->adjustedURL.strippedForUseAsReferrer().string;
+}
+
+// Whether the calling script would have seen the requesting document's adjusted URL as its document.URL.
+bool Document::shouldAdjustReferrerForBindings(const NavigationRequester& requester)
+{
+    auto audience = requester.linkComponentHidingAudience;
+    if (audience.contains(LinkComponentHidingAudience::AllScripts))
+        return true;
+
+    if (audience.contains(LinkComponentHidingAudience::CrossSiteScripts)) {
+        // From the requesting document's point of view, every script in a cross-site frame is a cross-site script.
+        // Compare origins rather than URLs, so that about:blank and srcdoc documents count as same-site with their creator.
+        auto& origin = securityOrigin().data();
+        if (!RegistrableDomain { requester.url }.matches(origin) && !areSameSiteIgnoringPublicSuffix(requester.url.host(), origin.host()))
+            return true;
+
+        if (requester.hasLoadedThirdPartyScript && isCrossSiteSourceURLForLinkComponentHiding(currentSourceURL(), requester.securityOrigin->data()))
+            return true;
+    }
+
+    if (audience.contains(LinkComponentHidingAudience::KnownTrackingScripts) && isKnownTrackingScript())
+        return true;
+
+    return audience.contains(LinkComponentHidingAudience::TaintedScripts) && requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::QueryParameters);
 }
 
 // https://html.spec.whatwg.org/multipage/origin.html#dom-document-domain
 String Document::domain() const
 {
     return securityOrigin().domain();
+}
+
+String Document::domainForBindings()
+{
+    // Subdomain hiding replaces the whole host with the registrable domain, and document.domain can't be relaxed
+    // below the registrable domain. So the adjusted host is never more specific than domain(), even after relaxation.
+    if (shouldAdjustOriginForBindings())
+        return m_adjustedURL.host().toString();
+
+    return domain();
+}
+
+ExceptionOr<void> Document::setDomainForBindings(const String& newDomain)
+{
+    return setDomain(newDomain);
 }
 
 ExceptionOr<void> Document::setDomain(const String& newDomain)
