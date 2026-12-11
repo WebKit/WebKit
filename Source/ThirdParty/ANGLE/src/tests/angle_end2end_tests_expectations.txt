@@ -2942,9 +2942,6 @@
 // The WebGPU backend binds float textures as filterable, which rgba32float isn't without the
 // float32-filterable feature. The tests skip themselves where the device has it.
 389145696 WGPU : IncompleteTextureSamplingTestES3.NonFilterableFloat*/* = SKIP
-// The WebGPU backend has no texture format for GL_RGB32F, and crashes.
-42266907 WGPU : Texture2DFloatTestES3.TextureFloatLinearTest/* = SKIP
-42266907 WGPU : Texture2DFloatTestES3.TextureFloatSampleBasicTest/* = SKIP
 // The WebGPU backend doesn't implement shadow samplers.
 389145696 WGPU : IncompleteTextureSamplingTestES3.Shadow*/* = SKIP
 
@@ -3015,10 +3012,9 @@
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_Depth*/* = SKIP
 // DEPTH32F_STENCIL8 needs the depth32float-stencil8 feature, which the WebGPU device doesn't enable.
 42266907 WGPU : RobustResourceInitTestES3.TexStorage*InitializesAllLevels_Depth32FStencil8/* = SKIP
-// Textures are created with RenderAttachment usage, which WebGPU rejects for the storage formats of
-// RGB8_SNORM and RGB32F.
+// Textures are created with RenderAttachment usage, which WebGPU rejects for the storage format of
+// RGB8_SNORM.
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB8Snorm/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB32F/* = SKIP
 // RGB16UI and RGB32UI have no WebGPU texture format.
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB16UI/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB32UI/* = SKIP

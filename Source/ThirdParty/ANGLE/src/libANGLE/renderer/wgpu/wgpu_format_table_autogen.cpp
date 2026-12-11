@@ -1517,10 +1517,13 @@ void Format::initialize(const angle::Format &angleFormat)
             break;
 
         case angle::FormatID::R32G32B32_FLOAT:
-            mIntendedGLFormat = GL_RGB32F;
-
-            mActualBufferFormatID         = angle::FormatID::R32G32B32_FLOAT;
-            mVertexLoadFunction           = CopyNativeVertexData<GLfloat, 3, 3, 0>;
+            mIntendedGLFormat         = GL_RGB32F;
+            mActualImageFormatID      = angle::FormatID::R32G32B32A32_FLOAT;
+            mImageInitializerFunction = Initialize4ComponentData<GLfloat, 0x00000000, 0x00000000,
+                                                                 0x00000000, gl::Float32One>;
+            mIsRenderable             = true;
+            mActualBufferFormatID     = angle::FormatID::R32G32B32_FLOAT;
+            mVertexLoadFunction       = CopyNativeVertexData<GLfloat, 3, 3, 0>;
             mVertexLoadRequiresConversion = false;
             break;
 
