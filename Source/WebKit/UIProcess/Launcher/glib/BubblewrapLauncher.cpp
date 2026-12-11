@@ -846,6 +846,7 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
     } else {
         // In some configurations cross pid namespace debugging has issues.
         sandboxArgs.append("--unshare-pid"_s);
+        sandboxArgs.append("--new-session"_s);
     }
 
     addExtraPaths(launchOptions.extraSandboxPaths, sandboxArgs);
