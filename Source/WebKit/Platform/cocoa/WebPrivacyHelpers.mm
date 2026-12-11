@@ -506,9 +506,18 @@ static bool isEmbeddedHighValueFraudTargetDomain(const WebCore::RegistrableDomai
 }
 #endif
 
+static bool canUseHighValueFraudTargetDomainsListFromWebPrivacy()
+{
+    static bool canUse = PAL::isWebPrivacyFrameworkAvailable()
+        && NSClassFromString(@"WPHighValueFraudTargetDomainsList")
+        && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestHighValueFraudTargetDomainsList:completionHandler:)];
+    return canUse;
+}
+
 static bool canRequestHighValueFraudTargetDomainsFromWebPrivacy()
 {
-    static bool canRequest = PAL::isWebPrivacyFrameworkAvailable() && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestHighValueFraudTargetDomains:completionHandler:)];
+    static bool canRequest = canUseHighValueFraudTargetDomainsListFromWebPrivacy()
+        || (PAL::isWebPrivacyFrameworkAvailable() && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestHighValueFraudTargetDomains:completionHandler:)]);
     return canRequest;
 }
 
@@ -554,6 +563,15 @@ void HighValueFraudTargetDomainsController::scheduleNextUpdate(ContinuousApproxi
     m_nextScheduledUpdateTime = now + 24_h + random.get() * 2_h;
 }
 
+void HighValueFraudTargetDomainsController::didReceiveEmptyList()
+{
+    ASSERT(RunLoop::isMain());
+    m_webPrivacyDomainsList = nullptr;
+    m_domains.clear();
+    m_didReceiveInitialData = false;
+    RELEASE_LOG_ERROR(SiteIsolation, "HighValueFraudTargetDomainsController::update: WebPrivacy list unexpectedly contains 0 entries; falling back to built-in list.");
+}
+
 void HighValueFraudTargetDomainsController::update()
 {
     ASSERT(RunLoop::isMain());
@@ -572,6 +590,35 @@ void HighValueFraudTargetDomainsController::update()
             m_initialRequestStartTime = requestStartTime;
         ++m_initialRequestCount;
     }
+    if (canUseHighValueFraudTargetDomainsListFromWebPrivacy()) {
+        [[PAL::getWPResourcesClassSingleton() sharedInstance] requestHighValueFraudTargetDomainsList:options completionHandler:^(WPHighValueFraudTargetDomainsList *domainsList, NSError *error) {
+            if (m_hasInjectedDomainsForTesting)
+                return;
+
+            auto elapsed = MonotonicTime::now() - requestStartTime;
+            if (error || !domainsList) {
+                RELEASE_LOG_ERROR(SiteIsolation, "Failed to request high-value fraud target domains list from WebPrivacy after %.1f ms: %@", elapsed.milliseconds(), error);
+                scheduleRetryAfterFailure(error);
+                return;
+            }
+
+            m_retryTimer.stop();
+            m_nextRetryDelay = highValueFraudTargetDomainsInitialRetryDelay;
+            if (!domainsList.count) {
+                didReceiveEmptyList();
+                return;
+            }
+
+            m_webPrivacyDomainsList = domainsList;
+
+            if (std::exchange(m_didReceiveInitialData, true))
+                RELEASE_LOG(SiteIsolation, "HighValueFraudTargetDomainsController::update: Reloaded %lu high-value fraud target domain(s) from WebPrivacy in %.1f ms.", static_cast<unsigned long>(domainsList.count), elapsed.milliseconds());
+            else
+                RELEASE_LOG(SiteIsolation, "HighValueFraudTargetDomainsController::update: Loaded initial %lu high-value fraud target domain(s) from WebPrivacy in %.1f ms (%.1f ms and %u request(s) since the first request).", static_cast<unsigned long>(domainsList.count), elapsed.milliseconds(), (MonotonicTime::now() - m_initialRequestStartTime.value_or(requestStartTime)).milliseconds(), m_initialRequestCount);
+        }];
+        return;
+    }
+
     [[PAL::getWPResourcesClassSingleton() sharedInstance] requestHighValueFraudTargetDomains:options.get() completionHandler:^(NSArray<WPHighValueFraudTargetDomain *> *domains, NSError *error) {
         if (m_hasInjectedDomainsForTesting)
             return;
@@ -596,6 +643,11 @@ void HighValueFraudTargetDomainsController::update()
             highValueDomains.add(WTF::move(registrableDomain));
         }
 
+        if (highValueDomains.isEmpty()) {
+            didReceiveEmptyList();
+            return;
+        }
+
         m_domains = WTF::move(highValueDomains);
 
         if (std::exchange(m_didReceiveInitialData, true))
@@ -616,6 +668,12 @@ bool HighValueFraudTargetDomainsController::contains(const WebCore::RegistrableD
         }
     }
 
+    if (m_hasInjectedDomainsForTesting)
+        return m_domains.contains(domain);
+
+    if (RetainPtr webPrivacyDomainsList = m_webPrivacyDomainsList)
+        return [webPrivacyDomainsList isHighValueFraudTargetDomain:domain.string().createNSString()];
+
     if (m_didReceiveInitialData)
         return m_domains.contains(domain);
 
@@ -625,6 +683,7 @@ bool HighValueFraudTargetDomainsController::contains(const WebCore::RegistrableD
 void HighValueFraudTargetDomainsController::setDomainsForTesting(HashSet<WebCore::RegistrableDomain>&& domains)
 {
     RELEASE_ASSERT(RunLoop::isMain());
+    m_webPrivacyDomainsList = nullptr;
     m_domains = WTF::move(domains);
     m_didReceiveInitialData = true;
     // Keep update() from replacing the injected list with real data from WebPrivacy.

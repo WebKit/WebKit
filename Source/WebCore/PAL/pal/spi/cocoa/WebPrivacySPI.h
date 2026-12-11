@@ -158,6 +158,19 @@ typedef void (^WPHighValueFraudTargetDomainsCompletionHandler)(NSArray<WPHighVal
 @end
 #endif
 
+#if !defined(HAS_WEB_PRIVACY_HIGH_VALUE_FRAUD_TARGET_DOMAINS_LIST_CLASS)
+@interface WPHighValueFraudTargetDomainsList : NSObject
+- (BOOL)isHighValueFraudTargetDomain:(NSString *)domain;
+@property (nonatomic, readonly) NSUInteger count;
+@end
+
+typedef void (^WPHighValueFraudTargetDomainsListCompletionHandler)(WPHighValueFraudTargetDomainsList *, NSError *);
+
+@interface WPResources (Staging_194806664)
+- (void)requestHighValueFraudTargetDomainsList:(WPResourceRequestOptions *)options completionHandler:(WPHighValueFraudTargetDomainsListCompletionHandler)completion;
+@end
+#endif
+
 #if !defined(HAS_WEB_PRIVACY_STORAGE_ACCESS_PROMPT_TRIGGER) && HAVE(WEB_PRIVACY_FRAMEWORK)
 @interface WPStorageAccessPromptQuirk (Staging_124689085)
 @property (nonatomic, readonly) NSDictionary<NSString *, NSArray<NSString *> *> *quirkDomains;

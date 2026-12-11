@@ -47,6 +47,7 @@
 #endif
 
 OBJC_CLASS NSError;
+OBJC_CLASS WPHighValueFraudTargetDomainsList;
 OBJC_CLASS WKWebPrivacyNotificationListener;
 OBJC_CLASS NSURLSession;
 OBJC_CLASS WKContentRuleList;
@@ -194,9 +195,11 @@ private:
     HighValueFraudTargetDomainsController();
     void scheduleNextUpdate(ContinuousApproximateTime);
     void update();
+    void didReceiveEmptyList();
     void scheduleRetryAfterFailure(NSError *);
 
     const RetainPtr<WKWebPrivacyNotificationListener> m_notificationListener;
+    RetainPtr<WPHighValueFraudTargetDomainsList> m_webPrivacyDomainsList;
     HashSet<WebCore::RegistrableDomain> m_domains;
     ContinuousApproximateTime m_nextScheduledUpdateTime;
     RunLoop::Timer m_retryTimer;

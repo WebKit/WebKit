@@ -550,6 +550,7 @@ request = "rdar://157886589"
 selectors = [
     { name = "canBlock", class = "?" },
     { name = "domainPairings", class = "?" },
+    { name = "isHighValueFraudTargetDomain:", class = "?" },
     { name = "netMaskLength", class = "?" },
     { name = "prepareResourceMonitorRulesForStore:completionHandler:", class = "?" },
     { name = "queryParameter", class = "?" },
@@ -557,6 +558,7 @@ selectors = [
     { name = "quirks", class = "?" },
     { name = "requestAllowedLinkFilteringData:completionHandler:", class = "?" },
     { name = "requestHighValueFraudTargetDomains:completionHandler:", class = "?" },
+    { name = "requestHighValueFraudTargetDomainsList:completionHandler:", class = "?" },
     { name = "requestLinkFilteringData:completionHandler:", class = "?" },
     { name = "requestStorageAccessPromptQuirksData:completionHandler:", class = "?" },
     { name = "requestStorageAccessUserAgentStringQuirksData:completionHandler:", class = "?" },
