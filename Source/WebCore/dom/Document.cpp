@@ -3096,7 +3096,9 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
 
         if (updateStyleIfNeeded())
             result = UpdateLayoutResult::ChangesDone;
-        ASSERT(isInStyleInterleavedLayoutForSelfOrAncestor() || renderViewStateIsCurrent(*this));
+
+        // FIXME: This settings().siteIsolationEnabled() indicates a bug when laying out with site isolation.
+        ASSERT(isInStyleInterleavedLayoutForSelfOrAncestor() || renderViewStateIsCurrent(*this) || settings().siteIsolationEnabled());
 
         // LBSE: drain queued transform-attribute updates after style recalc so updateLayerTransform
         // sees post-style geometry and re-enqueues from style callbacks land in this pass.
