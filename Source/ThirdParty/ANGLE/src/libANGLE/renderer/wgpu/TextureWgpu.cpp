@@ -526,10 +526,12 @@ angle::Result TextureWgpu::copySubTextureImpl(const gl::Context *context,
         ANGLE_TRY(sourceTextureWgpu->getImage()->createTextureViewSingleLevel(
             gl::LevelIndex(sourceLevel), 0, srcView, WGPUTextureAspect_All,
             WGPUTextureFormat_Undefined));
+        // The destination is the face of a cube map, or the layer of an array texture, of the
+        // index.
         webgpu::TextureViewHandle dstView;
-        ANGLE_TRY(mImage->createTextureViewSingleLevel(gl::LevelIndex(index.getLevelIndex()), 0,
-                                                       dstView, WGPUTextureAspect_All,
-                                                       WGPUTextureFormat_Undefined));
+        ANGLE_TRY(mImage->createTextureViewSingleLevel(
+            gl::LevelIndex(index.getLevelIndex()), index.hasLayer() ? index.getLayerIndex() : 0,
+            dstView, WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
 
         WGPUExtent3D srcSize = sourceTextureWgpu->getImage()->getTextureDescriptor().size;
         WGPUExtent3D dstSize = mImage->getTextureDescriptor().size;

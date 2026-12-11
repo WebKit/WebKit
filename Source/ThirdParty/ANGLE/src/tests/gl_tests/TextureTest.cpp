@@ -31169,4 +31169,201 @@ ANGLE_INSTANTIATE_TEST(Texture3DSizeLimitPOTRoundUpTest,
                            .enable(Feature::RoundUp3dTextureSizeToPOTForLimit)
                            .enable(Feature::VirtualizeBaseLevelAndMipchain));
 
+// Tests of the BGRA_EXT and BGRA8_EXT textures of EXT_texture_format_BGRA8888, whose bytes are in
+// the order B, G, R, A.
+class BGRATextureTest : public ANGLETest<>
+{
+  protected:
+    BGRATextureTest()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    void testSetUp() override
+    {
+        constexpr char kVS[]      = R"(precision highp float;
+attribute vec4 position;
+varying vec2 texcoord;
+void main()
+{
+    gl_Position = position;
+    texcoord = position.xy * 0.5 + 0.5;
+})";
+        constexpr char kFS[]      = R"(precision highp float;
+uniform sampler2D tex;
+uniform float lod;
+varying vec2 texcoord;
+void main()
+{
+    gl_FragColor = texture2DLodEXT(tex, texcoord, lod);
+})";
+        constexpr char kFSNoLod[] = R"(precision highp float;
+uniform sampler2D tex;
+varying vec2 texcoord;
+void main()
+{
+    gl_FragColor = texture2D(tex, texcoord);
+})";
+        mProgram                  = CompileProgram(kVS, kFSNoLod);
+        ASSERT_NE(0u, mProgram);
+        if (IsGLExtensionEnabled("GL_EXT_shader_texture_lod"))
+        {
+            std::string fs = std::string("#extension GL_EXT_shader_texture_lod : require\n") + kFS;
+            mLodProgram    = CompileProgram(kVS, fs.c_str());
+        }
+    }
+
+    void testTearDown() override
+    {
+        glDeleteProgram(mProgram);
+        glDeleteProgram(mLodProgram);
+    }
+
+    void drawTexture()
+    {
+        glUseProgram(mProgram);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    GLuint mProgram    = 0;
+    GLuint mLodProgram = 0;
+};
+
+// Test uploading BGRA texels with glTexImage2D and glTexSubImage2D, and sampling them.
+TEST_P(BGRATextureTest, UploadAndSample)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_format_BGRA8888"));
+
+    // 2x2 texels: blue, green, red and transparent yellow, in the BGRA order.
+    const std::array<GLubyte, 16> texels = {255, 0, 0,   255, 0, 255, 0,   255,
+                                            0,   0, 255, 255, 0, 255, 255, 0};
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, 2, 2, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE,
+                 texels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    drawTexture();
+    EXPECT_PIXEL_COLOR_EQ(4, 4, GLColor::blue);
+    EXPECT_PIXEL_COLOR_EQ(12, 4, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(4, 12, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(12, 12, GLColor(255, 255, 0, 0));
+
+    // Replace the texel (1, 0) with magenta.
+    const std::array<GLubyte, 4> magenta = {255, 0, 255, 255};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 1, 0, 1, 1, GL_BGRA_EXT, GL_UNSIGNED_BYTE, magenta.data());
+    drawTexture();
+    EXPECT_PIXEL_COLOR_EQ(12, 4, GLColor::magenta);
+    EXPECT_PIXEL_COLOR_EQ(4, 4, GLColor::blue);
+}
+
+// Test the BGRA8_EXT textures of glTexStorage2D, and their mipmaps.
+TEST_P(BGRATextureTest, TexStorageAndMipmaps)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_format_BGRA8888"));
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_EXT_texture_storage"));
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (getClientMajorVersion() >= 3)
+    {
+        glTexStorage2D(GL_TEXTURE_2D, 3, GL_BGRA8_EXT, 4, 4);
+    }
+    else
+    {
+        glTexStorage2DEXT(GL_TEXTURE_2D, 3, GL_BGRA8_EXT, 4, 4);
+    }
+    // Cyan, in the BGRA order.
+    const std::vector<GLubyte> cyan = [] {
+        std::vector<GLubyte> data;
+        for (int i = 0; i < 16; ++i)
+        {
+            data.insert(data.end(), {255, 255, 0, 255});
+        }
+        return data;
+    }();
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, cyan.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    drawTexture();
+    EXPECT_PIXEL_COLOR_EQ(8, 8, GLColor::cyan);
+
+    if (mLodProgram != 0)
+    {
+        glUseProgram(mLodProgram);
+        glUniform1f(glGetUniformLocation(mLodProgram, "lod"), 2.0f);
+        drawQuad(mLodProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(8, 8, GLColor::cyan);
+    }
+}
+
+// Test rendering to a BGRA texture, and reading it with glReadPixels as RGBA.
+TEST_P(BGRATextureTest, RenderAndReadPixels)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_format_BGRA8888"));
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, 4, 4, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glViewport(0, 0, 4, 4);
+    glClearColor(1, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(2, 0, 2, 4);
+    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(3, 3, GLColor::green);
+
+    // Sample the rendered texture in the default framebuffer.
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    drawTexture();
+    EXPECT_PIXEL_COLOR_EQ(2, 8, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(14, 8, GLColor::green);
+}
+
+// Test the errors of the BGRA formats: the format must be BGRA_EXT for an internal format of
+// BGRA_EXT, and the type must be UNSIGNED_BYTE.
+TEST_P(BGRATextureTest, Errors)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_format_BGRA8888"));
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, 1, 1, 0, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4,
+                 nullptr);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, 1, 1, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_NO_ERROR();
+}
+
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(BGRATextureTest, ES3_WEBGPU());
+
 }  // anonymous namespace
