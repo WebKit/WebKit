@@ -122,6 +122,9 @@ class Runner(object):
     # Background load only stops between chunks, so this bounds how long it outlives the tests being checked.
     PARALLEL_SAFETY_BACKGROUND_CHUNK_SIZE = 20
 
+    # Cap ungrouped shard size so large suites spread across workers without a long tail.
+    MAX_SHARD_SIZE = 20
+
     NAME_FOR_STATUS = [
         'Passed',
         'Failed',
@@ -183,6 +186,22 @@ class Runner(object):
     @staticmethod
     def _chunk_shards(shards, chunk_size):
         return [(name, shard_tests[index:index + chunk_size]) for name, shard_tests in iteritems(shards) for index in range(0, len(shard_tests), chunk_size)]
+
+    @staticmethod
+    def _schedule_shards(shards, group_for_shard, pool_groups, max_shard_size=MAX_SHARD_SIZE):
+        grouped_shards = []
+        ungrouped_shards = {}
+        for name, shard_tests in iteritems(shards):
+            group = group_for_shard(name)
+            if group in pool_groups:
+                grouped_shards.append((name, shard_tests, group))
+            else:
+                ungrouped_shards[name] = shard_tests
+
+        grouped_shards.sort(key=lambda shard: len(shard[1]), reverse=True)
+        ungrouped_chunks = Runner._chunk_shards(ungrouped_shards, max_shard_size)
+        ungrouped_chunks.sort(key=lambda shard: len(shard[1]), reverse=True)
+        return grouped_shards, ungrouped_chunks
 
     @staticmethod
     def _parallel_safety_background_chunks(background_tests, checked_tests):
@@ -254,24 +273,25 @@ class Runner(object):
 
             self.printer.write_update('Sharding tests ...')
             shards = Runner._shard_tests(parallel_tests, self.port.get_option('fully_parallel'))
-            self._num_workers = min(workers, max(len(shards), 1))
-
             pool_groups = [group for group in mutually_exclusive_groups if group != 'system']
+            grouped_shards, ungrouped_shards = Runner._schedule_shards(
+                shards,
+                lambda name: self.port.group_for_shard(name, suite='api-tests'),
+                pool_groups,
+            )
+            self._num_workers = min(workers, max(len(grouped_shards) + len(ungrouped_shards), 1))
+
             with TaskPool(
                 workers=self._num_workers,
                 mutually_exclusive_groups=pool_groups,
                 setup=setup_shard, setupkwargs=setupkwargs, teardown=teardown_shard,
             ) as pool:
-                shard_groups = {name: self.port.group_for_shard(name, suite='api-tests') for name in shards}
-
                 # Dispatch shards from groups first, so we start dedicated groups running before all our other shards
-                for name, shard_tests in iteritems(shards):
-                    if shard_groups[name] in pool_groups:
-                        pool.do(run_shard, name, *shard_tests, group=shard_groups[name])
+                for name, shard_tests, group in grouped_shards:
+                    pool.do(run_shard, name, *shard_tests, group=group)
 
-                for name, shard_tests in iteritems(shards):
-                    if shard_groups[name] not in pool_groups:
-                        pool.do(run_shard, name, *shard_tests)
+                for name, shard_tests in ungrouped_shards:
+                    pool.do(run_shard, name, *shard_tests)
 
                 pool.wait()
 
