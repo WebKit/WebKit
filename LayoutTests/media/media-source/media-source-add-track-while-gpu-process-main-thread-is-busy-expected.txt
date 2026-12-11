@@ -1,0 +1,4 @@
+Tests that the GPU process dispatches a MediaSource renderer's CreateManager message before its AddTrack message when an AllowedWhenWaitingForSyncReply message is still queued behind a busy GPU process main thread.
+
+
+PASS
