@@ -856,6 +856,7 @@ angle::Result UtilsWgpu::copyImage(ContextWgpu *context,
     bgDesc.layout                  = cachedPipeline->bindGroupLayout.get();
 
     webgpu::BindGroupHandle bindGroup;
+    webgpu::GetPerfCounters().bindGroups++;
     bindGroup = webgpu::BindGroupHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroup(context->getDevice().get(), &bgDesc));
 
@@ -909,6 +910,7 @@ angle::Result UtilsWgpu::blitColor(ContextWgpu *context,
         samplerDesc.minFilter = WGPUFilterMode_Nearest;
     }
 
+    webgpu::GetPerfCounters().samplers++;
     webgpu::SamplerHandle sampler = webgpu::SamplerHandle::Acquire(
         wgpu, wgpu->deviceCreateSampler(context->getDevice().get(), &samplerDesc));
 
@@ -924,6 +926,7 @@ angle::Result UtilsWgpu::blitColor(ContextWgpu *context,
     bgDesc.layout     = cachedPipeline->bindGroupLayout.get();
 
     webgpu::BindGroupHandle bindGroup;
+    webgpu::GetPerfCounters().bindGroups++;
     bindGroup = webgpu::BindGroupHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroup(context->getDevice().get(), &bgDesc));
 
@@ -980,6 +983,7 @@ angle::Result UtilsWgpu::blitDepthStencil(ContextWgpu *context,
         bgDesc.entries                 = &bgEntry;
         bgDesc.layout                  = pipeline->bindGroupLayout.get();
 
+        webgpu::GetPerfCounters().bindGroups++;
         draws.push_back(
             {pipeline,
              webgpu::BindGroupHandle::Acquire(
@@ -1126,6 +1130,7 @@ angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
     bgDesc.entries                 = &bgEntry;
 
     webgpu::BindGroupHandle bindGroup;
+    webgpu::GetPerfCounters().bindGroups++;
     bindGroup = webgpu::BindGroupHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroup(context->getDevice().get(), &bgDesc));
 
@@ -1322,9 +1327,11 @@ angle::Result UtilsWgpu::drawQuad(ContextWgpu *context,
     WGPUBufferDescriptor bufferDesc   = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.size                   = sizeof(vertices);
     bufferDesc.usage                  = WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst;
+    webgpu::GetPerfCounters().buffers++;
     webgpu::BufferHandle vertexBuffer = webgpu::BufferHandle::Acquire(
         wgpu, wgpu->deviceCreateBuffer(context->getDevice().get(), &bufferDesc));
 
+    webgpu::GetPerfCounters().bufferWrites++;
     wgpu->queueWriteBuffer(context->getQueue().get(), vertexBuffer.get(), 0, vertices,
                            sizeof(vertices));
     commandBuffer.setVertexBuffer(0, webgpu::BufferSlice(wgpu, vertexBuffer));
@@ -1388,8 +1395,10 @@ angle::Result UtilsWgpu::startBlitRenderPass(
     WGPUBufferDescriptor bufferDesc   = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.size                   = sizeof(vertices);
     bufferDesc.usage                  = WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst;
+    webgpu::GetPerfCounters().buffers++;
     webgpu::BufferHandle vertexBuffer = webgpu::BufferHandle::Acquire(
         wgpu, wgpu->deviceCreateBuffer(context->getDevice().get(), &bufferDesc));
+    webgpu::GetPerfCounters().bufferWrites++;
     wgpu->queueWriteBuffer(context->getQueue().get(), vertexBuffer.get(), 0, vertices,
                            sizeof(vertices));
 

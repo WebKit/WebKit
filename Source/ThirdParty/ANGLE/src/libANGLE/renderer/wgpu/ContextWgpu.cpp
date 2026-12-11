@@ -150,6 +150,17 @@ ContextWgpu::ContextWgpu(const gl::State &state, gl::ErrorSet *errorSet, Display
         DIRTY_BIT_DRIVER_UNIFORMS,
         DIRTY_BIT_BIND_GROUPS,
     };
+
+    angle::PerfMonitorCounterGroupInfo webgpuGroupInfo;
+    angle::PerfMonitorCounterGroup webgpuGroup;
+    webgpuGroupInfo.name = "webgpu";
+#define ANGLE_ADD_WGPU_PERF_MONITOR_COUNTER(COUNTER) \
+    webgpuGroupInfo.counters.emplace_back(#COUNTER); \
+    webgpuGroup.counters.emplace_back(0);
+    ANGLE_WGPU_PERF_COUNTERS_X(ANGLE_ADD_WGPU_PERF_MONITOR_COUNTER)
+#undef ANGLE_ADD_WGPU_PERF_MONITOR_COUNTER
+    mPerfMonitorCountersInfo.emplace_back(std::move(webgpuGroupInfo));
+    mPerfMonitorCounters.emplace_back(std::move(webgpuGroup));
 }
 
 ContextWgpu::~ContextWgpu() {}
@@ -241,6 +252,7 @@ angle::Result ContextWgpu::flush(webgpu::RenderPassClosureReason closureReason)
             wgpu, wgpu->commandEncoderFinish(mCurrentCommandEncoder.get(), nullptr));
         mCurrentCommandEncoder            = nullptr;
 
+        webgpu::GetPerfCounters().submits++;
         wgpu->queueSubmit(getQueue().get(), 1, &commandBuffer.get());
         mSubmitSerial++;
         mUnsubmittedCommandsSerial = AllocateUnsubmittedCommandsSerial();
@@ -1238,6 +1250,24 @@ const ShPixelLocalStorageOptions &ContextWgpu::getNativePixelLocalStorageOptions
     return mDisplay->getPLSOptions();
 }
 
+const angle::PerfMonitorCounterGroupsInfo &ContextWgpu::getPerfMonitorCountersInfo() const
+{
+    return mPerfMonitorCountersInfo;
+}
+
+const angle::PerfMonitorCounterGroups &ContextWgpu::getPerfMonitorCounters()
+{
+    const webgpu::PerfCounters &perfCounters = webgpu::GetPerfCounters();
+    angle::PerfMonitorCounters &counters     = mPerfMonitorCounters[0].counters;
+    size_t counterIndex                      = 0;
+#define ANGLE_UPDATE_WGPU_PERF_MONITOR_COUNTER(COUNTER)                          \
+    ASSERT(mPerfMonitorCountersInfo[0].counters[counterIndex].name == #COUNTER); \
+    counters[counterIndex++].value = perfCounters.COUNTER.load();
+    ANGLE_WGPU_PERF_COUNTERS_X(ANGLE_UPDATE_WGPU_PERF_MONITOR_COUNTER)
+#undef ANGLE_UPDATE_WGPU_PERF_MONITOR_COUNTER
+    return mPerfMonitorCounters;
+}
+
 CompilerImpl *ContextWgpu::createCompiler()
 {
     return new CompilerWgpu();
@@ -1624,6 +1654,7 @@ angle::Result ContextWgpu::onOcclusionQueryBegin()
         WGPUBufferDescriptor resolveBufferDesc = WGPU_BUFFER_DESCRIPTOR_INIT;
         resolveBufferDesc.size                 = kOcclusionQueryCount * sizeof(uint64_t);
         resolveBufferDesc.usage      = WGPUBufferUsage_QueryResolve | WGPUBufferUsage_CopySrc;
+        webgpu::GetPerfCounters().buffers++;
         mOcclusionQueryResolveBuffer = webgpu::BufferHandle::Acquire(
             wgpu, wgpu->deviceCreateBuffer(getDevice().get(), &resolveBufferDesc));
     }
@@ -2126,6 +2157,7 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
     bindGroupDesc.layout                  = mDriverUniformsBindGroupLayout.get();
     bindGroupDesc.entryCount = 1;
     bindGroupDesc.entries    = &bindGroupEntry;
+    webgpu::GetPerfCounters().bindGroups++;
     mDriverUniformsBindGroup              = webgpu::BindGroupHandle::Acquire(
         wgpu, wgpu->deviceCreateBindGroup(getDevice().get(), &bindGroupDesc));
 

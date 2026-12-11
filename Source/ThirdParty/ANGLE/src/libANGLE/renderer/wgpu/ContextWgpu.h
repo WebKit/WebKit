@@ -238,6 +238,10 @@ class ContextWgpu : public ContextImpl
     const gl::Limitations &getNativeLimitations() const override;
     const ShPixelLocalStorageOptions &getNativePixelLocalStorageOptions() const override;
 
+    // GL_AMD_performance_monitor: the counter group "webgpu" of webgpu::PerfCounters.
+    const angle::PerfMonitorCounterGroupsInfo &getPerfMonitorCountersInfo() const override;
+    const angle::PerfMonitorCounterGroups &getPerfMonitorCounters() override;
+
     // Shader creation
     CompilerImpl *createCompiler() override;
     ShaderImpl *createShader(const gl::ShaderState &data) override;
@@ -556,6 +560,9 @@ class ContextWgpu : public ContextImpl
     // The occlusion queries of the current render pass.
     uint32_t mRenderPassOcclusionQueryCount = 0;
     std::shared_ptr<webgpu::OcclusionQueryResults> mRenderPassOcclusionQueryResults;
+
+    angle::PerfMonitorCounterGroupsInfo mPerfMonitorCountersInfo;
+    angle::PerfMonitorCounterGroups mPerfMonitorCounters;
 };
 
 }  // namespace rx

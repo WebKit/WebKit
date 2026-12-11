@@ -113,6 +113,7 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
         // There must be as many bindings as declared in the layout!
         bindGroupDesc.entryCount = bindings.size();
         bindGroupDesc.entries    = bindings.data();
+        webgpu::GetPerfCounters().bindGroups++;
         mDefaultBindGroup        = webgpu::BindGroupHandle::Acquire(
             wgpu, wgpu->deviceCreateBindGroup(contextWgpu->getDevice().get(), &bindGroupDesc));
     }
@@ -181,6 +182,7 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
 
                 // TODO(anglebug.com/389145696): potentially cache sampler.
                 WGPUSamplerDescriptor sampleDesc  = gl_wgpu::GetWgpuSamplerDesc(samplerState);
+                webgpu::GetPerfCounters().samplers++;
                 webgpu::SamplerHandle wgpuSampler = webgpu::SamplerHandle::Acquire(
                     wgpu, wgpu->deviceCreateSampler(contextWgpu->getDevice().get(), &sampleDesc));
                 samplers.push_back(wgpuSampler);
@@ -213,6 +215,7 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
         // There must be as many bindings as declared in the layout!
         bindGroupDesc.entryCount      = bindings.size();
         bindGroupDesc.entries         = bindings.data();
+        webgpu::GetPerfCounters().bindGroups++;
         mSamplersAndTexturesBindGroup = webgpu::BindGroupHandle::Acquire(
             wgpu, wgpu->deviceCreateBindGroup(contextWgpu->getDevice().get(), &bindGroupDesc));
 

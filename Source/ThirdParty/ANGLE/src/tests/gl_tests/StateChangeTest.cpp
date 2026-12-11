@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
+#include <iostream>
 #include <thread>
 
 using namespace angle;
@@ -15733,6 +15735,286 @@ TEST_P(StateChangeTestES3, Uint8IndexIdenticalDrawsNonZeroOffset)
 
 }  // anonymous namespace
 
+// Counts the WebGPU objects that the WebGPU backend creates to draw a frame, with the counters of
+// the group "webgpu" of GL_AMD_performance_monitor. A frame draws a grid of cells, one cell per
+// draw, and ends with glFlush().
+class WebGPUObjectCountTest : public ANGLETest<>
+{
+  protected:
+    static constexpr GLsizei kGridSize  = 8;
+    static constexpr GLsizei kCellSize  = 2;
+    static constexpr GLsizei kDrawCount = kGridSize * kGridSize;
+
+    struct ObjectCounts
+    {
+        uint64_t bindGroups   = 0;
+        uint64_t bufferWrites = 0;
+        uint64_t buffers      = 0;
+        uint64_t renderPasses = 0;
+        uint64_t samplers     = 0;
+        uint64_t submits      = 0;
+        uint64_t textureViews = 0;
+    };
+
+    WebGPUObjectCountTest()
+    {
+        setWindowWidth(kGridSize * kCellSize);
+        setWindowHeight(kGridSize * kCellSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    void testSetUp() override
+    {
+        // The unit square, which u_rect places on a cell.
+        constexpr std::array<GLfloat, 12> kUnitQuad = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
+        glBindBuffer(GL_ARRAY_BUFFER, mQuadBuffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(kUnitQuad), kUnitQuad.data(), GL_STATIC_DRAW);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glClearColor(0, 0, 0, 1);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    static constexpr char kVS[] = R"(attribute vec2 a_position;
+uniform vec4 u_rect;
+void main()
+{
+    gl_Position = vec4(u_rect.xy + a_position * u_rect.zw, 0.0, 1.0);
+})";
+
+    static constexpr char kTextureFS[] = R"(precision mediump float;
+uniform sampler2D u_texture;
+void main()
+{
+    gl_FragColor = texture2D(u_texture, vec2(0.5));
+})";
+
+    static constexpr char kColorFS[] = R"(precision mediump float;
+uniform vec4 u_color;
+void main()
+{
+    gl_FragColor = u_color;
+})";
+
+    // Uses |program|, and binds the quad to its a_position.
+    void useProgram(GLuint program)
+    {
+        glUseProgram(program);
+        const GLint positionLocation = glGetAttribLocation(program, "a_position");
+        ASSERT_NE(-1, positionLocation);
+        glBindBuffer(GL_ARRAY_BUFFER, mQuadBuffer);
+        glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glEnableVertexAttribArray(positionLocation);
+        mRectLocation = glGetUniformLocation(program, "u_rect");
+        ASSERT_NE(-1, mRectLocation);
+    }
+
+    // Draws the cell |cell| of the grid.
+    void drawCell(int cell)
+    {
+        const GLfloat cellSize = 2.0f / kGridSize;
+        glUniform4f(mRectLocation, -1.0f + cellSize * (cell % kGridSize),
+                    -1.0f + cellSize * (cell / kGridSize), cellSize, cellSize);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+
+    void expectCellColor(int cell, const GLColor &color)
+    {
+        EXPECT_PIXEL_RECT_EQ((cell % kGridSize) * kCellSize, (cell / kGridSize) * kCellSize,
+                             kCellSize, kCellSize, color);
+    }
+
+    // A color for each draw of each frame.
+    static GLColor GetDrawColor(int frame, int draw)
+    {
+        return GLColor(static_cast<GLubyte>(draw * 4), static_cast<GLubyte>(255 - draw * 3),
+                       static_cast<GLubyte>(frame * 128 + draw), 255);
+    }
+
+    ObjectCounts getObjectCounts()
+    {
+        if (mCounterIndices.empty())
+        {
+            mCounterIndices = BuildCounterNameToIndexMap();
+        }
+        const std::vector<angle::PerfMonitorTriplet> triplets = GetPerfMonitorTriplets();
+
+        auto getCounter = [&](const char *name) -> uint64_t {
+            const auto counterIndex = mCounterIndices.find(name);
+            if (counterIndex == mCounterIndices.end())
+            {
+                ADD_FAILURE() << "No counter " << name;
+                return 0;
+            }
+            for (const angle::PerfMonitorTriplet &triplet : triplets)
+            {
+                if (triplet.group == 0 && triplet.counter == counterIndex->second)
+                {
+                    return triplet.value;
+                }
+            }
+            ADD_FAILURE() << "No value of the counter " << name;
+            return 0;
+        };
+        ObjectCounts counts;
+        counts.bindGroups   = getCounter("bindGroups");
+        counts.bufferWrites = getCounter("bufferWrites");
+        counts.buffers      = getCounter("buffers");
+        counts.renderPasses = getCounter("renderPasses");
+        counts.samplers     = getCounter("samplers");
+        counts.submits      = getCounter("submits");
+        counts.textureViews = getCounter("textureViews");
+        return counts;
+    }
+
+    // Draws the frames 0 and 1 with |drawFrame|, which makes |drawCount| draws, and returns the
+    // objects that the frame 1 created. The frame 0 creates the objects that the later frames
+    // reuse.
+    ObjectCounts countObjectsOfSecondFrame(int drawCount,
+                                           const std::function<void(int frame)> &drawFrame)
+    {
+        drawFrame(0);
+        glFlush();
+        const ObjectCounts before = getObjectCounts();
+        drawFrame(1);
+        glFlush();
+        const ObjectCounts after = getObjectCounts();
+        EXPECT_GL_NO_ERROR();
+
+        ObjectCounts counts;
+        counts.bindGroups   = after.bindGroups - before.bindGroups;
+        counts.bufferWrites = after.bufferWrites - before.bufferWrites;
+        counts.buffers      = after.buffers - before.buffers;
+        counts.renderPasses = after.renderPasses - before.renderPasses;
+        counts.samplers     = after.samplers - before.samplers;
+        counts.submits      = after.submits - before.submits;
+        counts.textureViews = after.textureViews - before.textureViews;
+        std::cout << "Objects of a frame of " << drawCount << " draws: bind groups "
+                  << counts.bindGroups << ", texture views " << counts.textureViews << ", samplers "
+                  << counts.samplers << ", buffers " << counts.buffers << ", buffer writes "
+                  << counts.bufferWrites << ", render passes " << counts.renderPasses
+                  << ", submits " << counts.submits << std::endl;
+        return counts;
+    }
+
+    GLBuffer mQuadBuffer;
+    GLint mRectLocation = -1;
+    CounterNameToIndexMap mCounterIndices;
+};
+
+// Tests that the counters count the objects of a draw.
+TEST_P(WebGPUObjectCountTest, CountsObjectsOfDraw)
+{
+    ANGLE_GL_PROGRAM(program, kVS, kColorFS);
+    useProgram(program);
+    glUniform4fv(glGetUniformLocation(program, "u_color"), 1,
+                 GLColor::green.toNormalizedVector().data());
+
+    const ObjectCounts before = getObjectCounts();
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawCell(0);
+    glFlush();
+    const ObjectCounts after = getObjectCounts();
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_GE(after.renderPasses, before.renderPasses + 1);
+    EXPECT_GE(after.bindGroups, before.bindGroups + 1);
+    EXPECT_GE(after.submits, before.submits + 1);
+    expectCellColor(0, GLColor::green);
+}
+
+// Draws each cell with one of four textures, binding the texture of each draw before it, as an
+// application that draws objects of a few materials does.
+TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
+{
+    ANGLE_GL_PROGRAM(program, kVS, kTextureFS);
+    useProgram(program);
+
+    constexpr int kTextureCount = 4;
+    std::array<GLTexture, kTextureCount> textures;
+    for (int i = 0; i < kTextureCount; ++i)
+    {
+        const GLColor color = GetDrawColor(0, i);
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+
+    countObjectsOfSecondFrame(kDrawCount, [&](int) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        for (int draw = 0; draw < kDrawCount; ++draw)
+        {
+            glBindTexture(GL_TEXTURE_2D, textures[draw % kTextureCount]);
+            drawCell(draw);
+        }
+    });
+
+    for (int draw = 0; draw < kDrawCount; ++draw)
+    {
+        expectCellColor(draw, GetDrawColor(0, draw % kTextureCount));
+    }
+}
+
+// Draws each cell with a color of its own, changing the uniforms before each draw.
+TEST_P(WebGPUObjectCountTest, DrawsWithUniformChanges)
+{
+    ANGLE_GL_PROGRAM(program, kVS, kColorFS);
+    useProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, "u_color");
+    ASSERT_NE(-1, colorLocation);
+
+    countObjectsOfSecondFrame(kDrawCount, [&](int frame) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        for (int draw = 0; draw < kDrawCount; ++draw)
+        {
+            glUniform4fv(colorLocation, 1, GetDrawColor(frame, draw).toNormalizedVector().data());
+            drawCell(draw);
+        }
+    });
+
+    for (int draw = 0; draw < kDrawCount; ++draw)
+    {
+        expectCellColor(draw, GetDrawColor(1, draw));
+    }
+}
+
+// Draws each cell with a texture of its own, which glTexSubImage2D updates before the draw, as an
+// application that streams the contents of its textures does.
+TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(program, kVS, kTextureFS);
+    useProgram(program);
+
+    constexpr int kTextureCount = 8;
+    std::array<GLTexture, kTextureCount> textures;
+    for (int i = 0; i < kTextureCount; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+
+    countObjectsOfSecondFrame(kTextureCount, [&](int frame) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        for (int draw = 0; draw < kTextureCount; ++draw)
+        {
+            const GLColor color = GetDrawColor(frame, draw);
+            glBindTexture(GL_TEXTURE_2D, textures[draw]);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+            drawCell(draw);
+        }
+    });
+
+    for (int draw = 0; draw < kTextureCount; ++draw)
+    {
+        expectCellColor(draw, GetDrawColor(1, draw));
+    }
+}
+
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(LineLoopStateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeRenderTest);
@@ -15812,3 +16094,6 @@ ANGLE_INSTANTIATE_TEST_ES31(ValidationStateChangeTestES31);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VertexAttribArrayStateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES3(VertexAttribArrayStateChangeTest);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WebGPUObjectCountTest);
+ANGLE_INSTANTIATE_TEST(WebGPUObjectCountTest, ES2_WEBGPU(), ES3_WEBGPU());

@@ -264,8 +264,15 @@ RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
         renderPassDesc.depthStencilAttachment = &depthStencilAttachment;
     }
 
+    GetPerfCounters().renderPasses++;
     return RenderPassEncoderHandle::Acquire(
         wgpu, wgpu->commandEncoderBeginRenderPass(commandEncoder.get(), &renderPassDesc));
+}
+
+PerfCounters &GetPerfCounters()
+{
+    static PerfCounters sPerfCounters;
+    return sPerfCounters;
 }
 
 void GenerateCaps(const WGPULimits &limitsWgpu,

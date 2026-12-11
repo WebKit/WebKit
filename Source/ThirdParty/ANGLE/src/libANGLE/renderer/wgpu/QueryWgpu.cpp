@@ -189,6 +189,7 @@ void OcclusionQueryResults::recordCopy(ContextWgpu *contextWgpu,
     WGPUBufferDescriptor bufferDesc = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.size                 = size;
     bufferDesc.usage                = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
+    webgpu::GetPerfCounters().buffers++;
     mBuffer                         = BufferHandle::Acquire(
         wgpu, wgpu->deviceCreateBuffer(contextWgpu->getDevice().get(), &bufferDesc));
 

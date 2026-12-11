@@ -10,6 +10,7 @@
 #include <dawn/dawn_proc_table.h>
 #include <stdint.h>
 #include <webgpu/webgpu.h>
+#include <atomic>
 #include <climits>
 
 #include "libANGLE/Caps.h"
@@ -449,6 +450,27 @@ RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
                                          webgpu::CommandEncoderHandle commandEncoder,
                                          const webgpu::PackedRenderPassDescriptor &desc,
                                          const webgpu::QuerySetHandle &occlusionQuerySet);
+
+// The numbers of the WebGPU objects that the backend creates and of the operations that it records,
+// which GL_AMD_performance_monitor reports in the counter group "webgpu". They count those of all
+// the contexts of the process, since its start.
+#define ANGLE_WGPU_PERF_COUNTERS_X(FN) \
+    FN(bindGroups)                     \
+    FN(bufferWrites)                   \
+    FN(buffers)                        \
+    FN(renderPasses)                   \
+    FN(samplers)                       \
+    FN(submits)                        \
+    FN(textureViews)
+
+struct PerfCounters
+{
+#define ANGLE_DECLARE_WGPU_PERF_COUNTER(COUNTER) std::atomic<uint64_t> COUNTER{0};
+    ANGLE_WGPU_PERF_COUNTERS_X(ANGLE_DECLARE_WGPU_PERF_COUNTER)
+#undef ANGLE_DECLARE_WGPU_PERF_COUNTER
+};
+
+PerfCounters &GetPerfCounters();
 
 void GenerateCaps(const WGPULimits &limitWgpu,
                   gl::Caps *glCaps,

@@ -219,6 +219,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
         // contents.
         const DawnProcTable *wgpu = webgpu::GetProcs(context);
         webgpu::QueueHandle queue = contextWgpu->getQueue();
+        webgpu::GetPerfCounters().bufferWrites++;
         wgpu->queueWriteBuffer(queue.get(), mBuffer.getBuffer().get(), writeOffset,
                                writeData.data(), writeData.size());
     }
