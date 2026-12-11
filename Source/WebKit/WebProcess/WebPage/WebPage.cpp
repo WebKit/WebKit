@@ -11477,6 +11477,24 @@ void WebPage::focusedFrameProcessDidTerminate(WebCore::FrameIdentifier frameID)
 
 void WebPage::remotePostMessage(WebCore::FrameIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, WebCore::FrameIdentifier target, std::optional<WebCore::SecurityOriginData>&& targetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken)
 {
+    remotePostMessageInternal(source, sourceOrigin, target, WTF::move(targetOrigin), message, WTF::move(userGestureToken), { });
+}
+
+void WebPage::remotePostMessageAndNotifyWhenDispatched(WebCore::FrameIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, WebCore::FrameIdentifier target, std::optional<WebCore::SecurityOriginData>&& targetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, CompletionHandler<void()>&& completionHandler)
+{
+    CompletionHandlerCallingScope didDispatch { [completionHandler = WTF::move(completionHandler)] mutable {
+        if (RefPtr networkProcessConnection = WebProcess::singleton().existingNetworkProcessConnection()) {
+            networkProcessConnection->connection().sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::FlushNetworkProcessIPC(), WTF::move(completionHandler));
+            return;
+        }
+        completionHandler();
+    } };
+
+    remotePostMessageInternal(source, sourceOrigin, target, WTF::move(targetOrigin), message, WTF::move(userGestureToken), WTF::move(didDispatch));
+}
+
+void WebPage::remotePostMessageInternal(WebCore::FrameIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, WebCore::FrameIdentifier target, std::optional<WebCore::SecurityOriginData>&& targetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, CompletionHandlerCallingScope&& didDispatch)
+{
     RefPtr targetFrame = WebProcess::singleton().webFrame(target);
     if (!targetFrame || targetFrame->page() != this)
         return;
@@ -11500,7 +11518,7 @@ void WebPage::remotePostMessage(WebCore::FrameIdentifier source, const WebCore::
     if (!globalObject)
         return;
 
-    targetWindow->postMessageFromRemoteFrame(*globalObject, WTF::move(sourceWindow), sourceOrigin, WTF::move(targetOrigin), message, WTF::move(userGestureToken));
+    targetWindow->postMessageFromRemoteFrame(*globalObject, WTF::move(sourceWindow), sourceOrigin, WTF::move(targetOrigin), message, WTF::move(userGestureToken), WTF::move(didDispatch));
 }
 
 void WebPage::renderTreeAsTextForTesting(WebCore::FrameIdentifier frameID, uint64_t baseIndent, OptionSet<WebCore::RenderAsTextFlag> behavior, CompletionHandler<void(String&&)>&& completionHandler)

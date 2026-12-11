@@ -29,6 +29,7 @@
 #include <WebCore/MessageWithMessagePorts.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/UserGestureIndicator.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/Deque.h>
 #include <wtf/RefCounted.h>
 
@@ -45,6 +46,7 @@ public:
         std::optional<WebCore::SecurityOriginData> targetOrigin;
         WebCore::MessageWithMessagePorts message;
         std::optional<WebCore::UserGestureTokenData> userGestureToken;
+        CompletionHandlerCallingScope didDispatch;
     };
 
     bool isEmpty() const { return m_pendingPostMessages.isEmpty(); }

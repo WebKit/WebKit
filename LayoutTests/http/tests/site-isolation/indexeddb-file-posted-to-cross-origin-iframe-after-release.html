@@ -1,0 +1,62 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true BlobFileAccessEnforcementEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<body>
+<script>
+description("A File read back from IndexedDB and posted to an out-of-process cross-origin iframe should still be readable by that iframe after the sender releases it.");
+jsTestIsAsync = true;
+
+const fileContents = "contents stored in IndexedDB";
+let result;
+
+function requestPromise(request)
+{
+    return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function fileFromIndexedDB()
+{
+    const openRequest = indexedDB.open("posted-file-after-release-db", 1);
+    openRequest.onupgradeneeded = () => openRequest.result.createObjectStore("files");
+    const database = await requestPromise(openRequest);
+
+    const writeTransaction = database.transaction("files", "readwrite");
+    writeTransaction.objectStore("files").put(new File([fileContents], "stored.txt", { type: "text/plain" }), "key");
+    await new Promise((resolve) => writeTransaction.oncomplete = resolve);
+
+    const file = await requestPromise(database.transaction("files").objectStore("files").get("key"));
+    database.close();
+    return file;
+}
+
+async function releaseFile()
+{
+    for (let i = 0; i < 10; ++i) {
+        gc();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+}
+
+let file;
+const fileReady = fileFromIndexedDB().then((storedFile) => { file = storedFile; });
+
+addEventListener("message", async (event) => {
+    if (event.data === "ready") {
+        await fileReady;
+        event.source.postMessage(file, "*");
+        file = null;
+        // The iframe is blocked and has not dispatched the message yet.
+        await releaseFile();
+        return;
+    }
+
+    result = event.data;
+    shouldBeEqualToString("result", "read '" + fileContents + "' from the posted File");
+    finishJSTest();
+});
+</script>
+<iframe src="http://localhost:8000/site-isolation/resources/read-posted-file-after-blocking.html"></iframe>
+</body>
