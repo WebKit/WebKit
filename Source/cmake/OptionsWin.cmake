@@ -177,7 +177,7 @@ else ()
 endif ()
 
 if (USE_WOFF2)
-    find_package(WOFF2 1.0.2 COMPONENTS dec)
+    find_package(WOFF2 COMPONENTS dec)
     if (NOT WOFF2_FOUND)
         message(FATAL_ERROR "libwoff2dec is required for USE_WOFF2")
     endif ()
