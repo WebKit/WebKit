@@ -409,6 +409,7 @@ void MediaPlayerPrivateGStreamer::load(const String& urlString)
     m_isCachedPositionValid = false;
     m_cachedDuration = MediaTime::invalidTime();
     m_isSeeking = false;
+    m_isSuspendAfterPausedAndNoSeekPending = false;
     m_isSeekPending = false;
     m_seekTarget = { };
 
@@ -590,6 +591,24 @@ bool MediaPlayerPrivateGStreamer::paused() const
     return !m_isPipelinePlaying;
 }
 
+void MediaPlayerPrivateGStreamer::setBufferingPolicy(MediaPlayer::BufferingPolicy bufferingPolicy)
+{
+    if (m_bufferingPolicy == bufferingPolicy)
+        return;
+
+    if (m_bufferingPolicy == MediaPlayer::BufferingPolicy::Default) {
+        if (bufferingPolicy == MediaPlayerBufferingPolicy::MakeResourcesPurgeable
+            || bufferingPolicy == MediaPlayerBufferingPolicy::PurgeResources) {
+            suspendAfterPausedAndNoSeekIfNeeded(false);
+        }
+    } else if (m_bufferingPolicy == MediaPlayerBufferingPolicy::MakeResourcesPurgeable
+        || m_bufferingPolicy == MediaPlayerBufferingPolicy::PurgeResources) {
+        m_isSuspendAfterPausedAndNoSeekPending = false;
+        if (bufferingPolicy == MediaPlayer::BufferingPolicy::Default)
+            resumeDataFlow(true);
+    }
+}
+
 struct AsyncSeekData {
     GRefPtr<GstEvent> event;
     bool isSegmentSeek;
@@ -597,8 +616,10 @@ struct AsyncSeekData {
 };
 WEBKIT_DEFINE_ASYNC_DATA_STRUCT(AsyncSeekData);
 
-bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment)
+bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment, bool isResumingDataFlow)
 {
+    UNUSED_PARAM(isResumingDataFlow);
+
     RefPtr player = m_player.get();
     if (!player)
         return false;
@@ -704,8 +725,14 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
 
     GST_INFO_OBJECT(pipeline(), "[Seek] seek attempt to %s", makeUTF8CString(toString(inTarget.time)));
 
+    bool wasDataFlowSuspended = m_dataFlowSuspended;
+    if (wasDataFlowSuspended) {
+        // This resets m_dataFlowSuspended. That's why we stored it in wasDataFlowSuspended.
+        resumeDataFlow(false);
+    }
+
     // Avoid useless seeking.
-    if (inTarget.time == currentTime()) {
+    if (inTarget.time == currentTime() && !wasDataFlowSuspended) {
         GST_DEBUG_OBJECT(pipeline(), "[Seek] Already at requested position. Aborting.");
         return MediaTimePromise::createAndResolve(inTarget.time);
     }
@@ -753,6 +780,7 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
         // than Cancelled so it isn't mistaken for a superseded/aborted seek.
         if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt)) {
             m_isSeeking = false;
+            m_isSuspendAfterPausedAndNoSeekPending = false;
             seekPromise->reject(PlatformMediaError::InvalidState);
         }
     }
@@ -3030,6 +3058,7 @@ void MediaPlayerPrivateGStreamer::finishSeek()
                 seekPromise->reject(PlatformMediaError::Cancelled);
         }
         m_timeOfOverlappingSeek = MediaTime::invalidTime();
+        m_isSuspendAfterPausedAndNoSeekPending = false;
         return;
     }
     m_timeOfOverlappingSeek = MediaTime::invalidTime();
@@ -3039,6 +3068,8 @@ void MediaPlayerPrivateGStreamer::finishSeek()
     m_canFallBackToLastFinishedSeekPosition = true;
     if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))
         seekPromise->resolve(m_seekTarget.time);
+
+    suspendAfterPausedAndNoSeekIfNeeded(true);
 }
 
 void MediaPlayerPrivateGStreamer::didPreroll()
@@ -3284,6 +3315,9 @@ void MediaPlayerPrivateGStreamer::updateStates()
             doSeek(SeekTarget { resumedPosition }, m_playbackRate);
         }
     }
+
+    if (m_isPaused)
+        suspendAfterPausedAndNoSeekIfNeeded(true);
 }
 
 void MediaPlayerPrivateGStreamer::mediaLocationChanged(GstMessage* message)
@@ -3481,6 +3515,9 @@ void MediaPlayerPrivateGStreamer::didEnd()
 #if ENABLE(MEDIA_TELEMETRY)
     MediaTelemetryReport::singleton().reportPlaybackState(MediaTelemetryReport::AVPipelineState::EndOfStream);
 #endif
+
+    if (m_isPaused)
+        suspendAfterPausedAndNoSeekIfNeeded(true);
 }
 
 void MediaPlayerPrivateGStreamer::maybeNotifyClientOfReadyAndNetworkChanges(MediaPlayerEnums::NetworkState oldNetworkState, MediaPlayerEnums::ReadyState oldReadyState)
@@ -5140,6 +5177,49 @@ String MediaPlayerPrivateGStreamer::codecForStreamId(TrackID streamId)
         return emptyString();
 
     return m_codecs.get(streamId);
+}
+
+void MediaPlayerPrivateGStreamer::suspendAfterPausedAndNoSeekIfNeeded(bool recheckAfterDeferring)
+{
+    if (!recheckAfterDeferring)
+        m_isSuspendAfterPausedAndNoSeekPending = true;
+
+    if (!m_isPaused || m_isSeeking || !m_isSuspendAfterPausedAndNoSeekPending) {
+        // This method must be called again when m_isPaused is set to true or when m_isSeeking is set to false,
+        // to complete the deferred suspend, or m_isSuspendAfterPausedAndNoSeekPending must be set again to false
+        // if the seek fails and data flow suspension must be canceled.
+        return;
+    }
+
+    suspendDataFlow();
+    m_isSuspendAfterPausedAndNoSeekPending = false;
+}
+
+void MediaPlayerPrivateGStreamer::suspendDataFlow()
+{
+    ASSERT(m_source && !WEBKIT_IS_MEDIA_SRC(m_source.get()));
+    if (m_dataFlowSuspended)
+        return;
+
+    m_dataFlowSuspendedCurrentTime = currentTime();
+    gst_element_send_event(GST_ELEMENT(m_source.get()), gst_event_new_flush_start());
+    m_dataFlowSuspended = true;
+}
+
+void MediaPlayerPrivateGStreamer::resumeDataFlow(bool restorePosition)
+{
+    ASSERT(m_source && !WEBKIT_IS_MEDIA_SRC(m_source.get()));
+    if (!m_dataFlowSuspended)
+        return;
+
+    gst_element_send_event(GST_ELEMENT(m_source.get()), gst_event_new_flush_stop(false));
+    m_dataFlowSuspended = false;
+
+    MediaTime dataFlowSuspendedCurrentTime = MediaTime::invalidTime();
+    std::swap(dataFlowSuspendedCurrentTime, m_dataFlowSuspendedCurrentTime);
+
+    if (dataFlowSuspendedCurrentTime.isValid() && restorePosition)
+        doSeek(SeekTarget { dataFlowSuspendedCurrentTime }, rate());
 }
 
 #if ENABLE(MEDIA_TELEMETRY)

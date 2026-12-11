@@ -146,6 +146,7 @@ public:
     void pause() override;
     bool paused() const final;
     bool ended() const final;
+    void setBufferingPolicy(MediaPlayer::BufferingPolicy) override;
     Ref<MediaTimePromise> seekToTarget(const SeekTarget&) override;
     void setRate(float) override;
     double rate() const final;
@@ -370,7 +371,7 @@ protected:
     void ensureAudioSourceProvider();
     virtual void checkPlayingConsistency();
 
-    virtual bool doSeek(const SeekTarget&, float rate, bool isAsync = false, bool isSegment = false);
+    virtual bool doSeek(const SeekTarget&, float rate, bool isAsync = false, bool isSegment = false, bool isResumingDataFlow = false);
     void invalidateCachedPosition() const;
     bool prepareSeek(const SeekTarget&);
 
@@ -388,6 +389,13 @@ protected:
     virtual void didEnd();
     void tearDown(bool clearMediaPlayer);
     virtual void willSetPipelineToNull() { }
+
+    void suspendAfterPausedAndNoSeekIfNeeded(bool recheckAfterDeferring);
+    virtual void suspendDataFlow();
+    // restorePosition is only set to false when there's an ongoing user initiated seek that will restore
+    // the position on its own. Otherwise (true), an automatic restoration to the currentTime saved on
+    // dataflow suspension will happen.
+    virtual void resumeDataFlow(bool restorePosition);
 
     URL m_url;
     const Ref<MainThreadNotifier<MainThreadNotification>> m_notifier;
@@ -476,6 +484,9 @@ protected:
 #endif
 
     std::optional<GstVideoDecoderPlatform> m_videoDecoderPlatform;
+
+    bool m_dataFlowSuspended { false };
+    MediaTime m_dataFlowSuspendedCurrentTime { MediaTime::invalidTime() };
 
     TrackIDHashMap<Ref<AudioTrackPrivateGStreamer>> m_audioTracks;
     TrackIDHashMap<Ref<VideoTrackPrivateGStreamer>> m_videoTracks;
@@ -741,6 +752,9 @@ private:
     ContainerType m_containerType { ContainerType::Other };
 
     GRefPtr<GstElement> m_urisourceBin;
+
+    MediaPlayer::BufferingPolicy m_bufferingPolicy = MediaPlayer::BufferingPolicy::Default;
+    bool m_isSuspendAfterPausedAndNoSeekPending { false };
 };
 
 } // namespace WebCore
