@@ -394,11 +394,8 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
             let result;
             try {
-                // Evaluate the expression in the target global scope. Passing an arrow function rather than eval itself means
-                // that a page that replaced eval with a non-function gets an exception, as before, not an assertion failure.
-                // FIXME: <https://webkit.org/b/331287> Run the expression as a classic script. A page can block eval with its
-                // Content Security Policy, or replace it, and the replacement then runs with the user activation.
-                result = callFunctionWithUserActivation(userActivation, () => globalThis.eval(expression), null);
+                // Run the expression as a classic script, not with the page's eval, which the page can block or replace.
+                result = callFunctionWithUserActivation(userActivation, evaluate, null, expression);
             } catch (error) {
                 resolveWithExceptionResult(error);
                 return;
