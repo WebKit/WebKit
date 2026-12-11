@@ -1,0 +1,3 @@
+
+PASS Monotonic animations are updated as the page is scrolled by the user while page rendering updates happen at the display refresh rate.
+

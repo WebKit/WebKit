@@ -623,7 +623,13 @@ void RemoteLayerTreeEventDispatcher::waitForRenderingUpdateCompletionOrTimeout()
     ASSERT(ScrollingThread::isCurrentThread());
     RELEASE_ASSERT(m_scrollingTreeLock.isLocked());
 
-    m_needsMainThreadFlush = m_delayedRenderingUpdateDetectionTimer && m_delayedRenderingUpdateDetectionTimer->isActive();
+    // If the scrolling thread was about to update layer positions and animations following a display refresh,
+    // that update is deferred to the rendering update we are synchronizing with.
+    bool deferredUpdateToRenderingUpdate = m_delayedRenderingUpdateDetectionTimer && m_delayedRenderingUpdateDetectionTimer->isActive();
+    m_needsMainThreadFlush = deferredUpdateToRenderingUpdate;
+#if ENABLE(THREADED_ANIMATIONS)
+    m_timeBasedAnimationsUpdateDeferredToRenderingUpdate = deferredUpdateToRenderingUpdate;
+#endif
     if (m_delayedRenderingUpdateDetectionTimer)
         m_delayedRenderingUpdateDetectionTimer->stop();
 
@@ -650,6 +656,9 @@ void RemoteLayerTreeEventDispatcher::waitForRenderingUpdateCompletionOrTimeout()
     if (!becameIdle) {
         m_state = SynchronizationState::Desynchronized;
         m_needsMainThreadFlush = false;
+#if ENABLE(THREADED_ANIMATIONS)
+        m_timeBasedAnimationsUpdateDeferredToRenderingUpdate = false;
+#endif
         // At this point we know the main thread is taking too long in the rendering update,
         // so we give up trying to sync with the main thread and update layers here on the scrolling thread.
         // Dispatch to allow for the scrolling thread to handle any outstanding wheel events before we commit layers.
@@ -729,10 +738,14 @@ void RemoteLayerTreeEventDispatcher::renderingUpdateComplete()
 
     bool appliedAnimatedValues = false;
 #if ENABLE(THREADED_ANIMATIONS)
-    // We only want to update scroll-driven animations in this situation
-    // as time-based animations will always be udpated from the scrolling
-    // following a call to didRefreshDisplay().
-    appliedAnimatedValues = updateAnimations(AnimationStacksToUpdate::ProgressBasedOnly);
+    // Time-based animations are updated on the scrolling thread following a call to didRefreshDisplay(),
+    // unless that update was deferred to this rendering update to synchronize with it. Scroll-driven
+    // animations are always updated since this rendering update may have changed scroll positions.
+    auto animationStacksToUpdate = [&] {
+        Locker locker { m_scrollingTreeLock };
+        return std::exchange(m_timeBasedAnimationsUpdateDeferredToRenderingUpdate, false) ? AnimationStacksToUpdate::All : AnimationStacksToUpdate::ProgressBasedOnly;
+    }();
+    appliedAnimatedValues = updateAnimations(animationStacksToUpdate);
 #endif
 
     Locker locker { m_scrollingTreeLock };
@@ -925,12 +938,13 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
         m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
 
     bool monotonicAnimationsWantedHighFrameRate = monotonicAnimationsWantHighFrameRate();
+    bool needsToStartOrStopDisplayLink = false;
     if (animationStacksToUpdate == AnimationStacksToUpdate::All) {
         if (auto scrollingTree = this->scrollingTree(); scrollingTree && scrollingTree->hasRecentActivity())
             m_animationVisibility.setNeedsUpdate();
         bool hadTimeBasedAnimationsThatMayBeVisible = m_animationVisibility.hasVisibleMonotonicAnimations();
         if (updateAnimatedContentVisibilityIfNeeded(ApplyEffectsToAnimationsThatBecameVisible::No) && hadTimeBasedAnimationsThatMayBeVisible != m_animationVisibility.hasVisibleMonotonicAnimations())
-            startOrStopDisplayLink();
+            needsToStartOrStopDisplayLink = true;
     }
 
     bool appliedEffects = false;
@@ -959,6 +973,11 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
     }
 
     if (monotonicAnimationsWantedHighFrameRate != monotonicAnimationsWantHighFrameRate())
+        needsToStartOrStopDisplayLink = true;
+
+    // On the main thread, this acquires m_animationLock synchronously.
+    lock.unlockEarly();
+    if (needsToStartOrStopDisplayLink)
         startOrStopDisplayLink();
 
     return appliedEffects;

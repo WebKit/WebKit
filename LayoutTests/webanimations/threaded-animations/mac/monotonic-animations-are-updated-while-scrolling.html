@@ -1,0 +1,68 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ PreferPageRenderingUpdatesNear60FPSEnabled=false ] -->
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../threaded-animations-utils.js"></script>
+<style>
+
+body {
+    height: 10000px;
+}
+
+.box {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+}
+
+</style>
+<script>
+
+const appliedOpacity = layerID => new Promise(resolve => testRunner.runUIScriptImmediately(
+    `uiController.uiScriptComplete(uiController.animationStackForLayerWithID(${layerID}))`,
+    result => resolve(JSON.parse(result).appliedOpacity)));
+
+promise_test(async () => {
+    const target = document.createElement("div");
+    target.className = "box";
+    document.body.appendChild(target);
+
+    const animation = target.animate({ opacity: [0.1, 0.9] }, 20 * 1000);
+    await animationAcceleration(animation);
+    assert_true(internals.acceleratedAnimationsForElement(target)[0].isThreaded, "The animation runs in the remote layer tree");
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+    const layerID = internals.layerIDForElement(target);
+
+    // Scroll with a wheel event for each frame. Since page rendering updates happen as often as the display
+    // refreshes, the scrolling thread synchronizes with a page rendering update for each display refresh.
+    await UIHelper.startMonitoringWheelEvents();
+    eventSender.mouseMoveTo(50, 50);
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -1, "began", "none");
+    const samples = [];
+    for (let frame = 0; frame < 40; ++frame) {
+        eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -5, "changed", "none");
+        // Only sample once we're scrolling.
+        if (frame >= 10)
+            samples.push(appliedOpacity(layerID));
+        await new Promise(requestAnimationFrame);
+    }
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, "ended", "none");
+    const opacities = await Promise.all(samples);
+    await UIHelper.waitForScrollCompletion();
+    assert_greater_than(scrollY, 0, "The page scrolled");
+
+    let framesWithChangedOpacity = 0;
+    for (let i = 1; i < opacities.length; ++i) {
+        if (opacities[i] != opacities[i - 1])
+            ++framesWithChangedOpacity;
+    }
+    assert_greater_than(framesWithChangedOpacity, (opacities.length - 1) / 2, "The animated opacity changed for most frames as the page scrolled");
+}, "Monotonic animations are updated as the page is scrolled by the user while page rendering updates happen at the display refresh rate.");
+
+</script>
+</body>

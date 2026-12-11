@@ -221,6 +221,9 @@ private:
 
     MonotonicTime m_lastDisplayDidRefreshTime WTF_GUARDED_BY_LOCK(m_scrollingTreeLock);
     bool m_needsMainThreadFlush WTF_GUARDED_BY_LOCK(m_scrollingTreeLock) { false };
+#if ENABLE(THREADED_ANIMATIONS)
+    bool m_timeBasedAnimationsUpdateDeferredToRenderingUpdate WTF_GUARDED_BY_LOCK(m_scrollingTreeLock) { false };
+#endif
 
     std::unique_ptr<RunLoop::Timer> m_delayedRenderingUpdateDetectionTimer;
 
