@@ -98,6 +98,9 @@
             },
             "FontCascadeTest.ComplexTextRetainsSystemFallbackFonts": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/323619"}}
+            },
+            "WebCoreHTMLParser.HTMLInputElementCheckedState": {
+                "expected": {"all": {"status": ["CRASH"], "bug": "webkit.org/b/335590"}}
             }
         }
     },
