@@ -375,7 +375,7 @@ bool StyleSheetContents::wrapperDeleteRule(unsigned index)
 
     if (childVectorIndex < m_namespaceRules.size()) {
         // Deleting @namespace rule when list contains anything other than @import or @namespace rules is not allowed.
-        if (!m_childRules.isEmpty())
+        if (!m_childRules.isEmpty() || !m_layerRulesBeforeImportRules.isEmpty())
             return false;
         m_namespaceRules.removeAt(childVectorIndex);
         return true;

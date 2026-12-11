@@ -1,0 +1,4 @@
+
+PASS Deleting a @namespace rule preceded by a @layer statement rule should throw InvalidStateError.
+PASS Deleting a @namespace rule when a @layer statement rule precedes @import should throw InvalidStateError.
+
