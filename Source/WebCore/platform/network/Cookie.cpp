@@ -29,9 +29,9 @@
 #include <algorithm>
 #include <wtf/ASCIICType.h>
 #include <wtf/DateMath.h>
+#include <wtf/Hasher.h>
 #include <wtf/NotFound.h>
 #include <wtf/text/MakeString.h>
-#include <wtf/text/StringHash.h>
 #include <wtf/text/StringView.h>
 
 namespace WebCore {
@@ -47,7 +47,8 @@ bool Cookie::operator==(const Cookie& other) const
     
 unsigned Cookie::hash() const
 {
-    return StringHash::hash(name) + StringHash::hash(domain) + StringHash::hash(path) + secure;
+    ASSERT(!name.isHashTableDeletedValue());
+    return computeHash(name, domain, path, secure);
 }
 #endif
 
