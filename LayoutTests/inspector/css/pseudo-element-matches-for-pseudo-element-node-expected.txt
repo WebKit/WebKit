@@ -6,7 +6,7 @@ Refreshing styles for ::before pseudo element
 
 PASS: No Inline Styles
 PASS: No Attribute Styles
-PASS: No Inherited Styles
+PASS: Has Inherited Styles
 PASS: No Pseudo Element Styles
 PASS: Has Computed Styles
 PROPERTY: content: "before";
@@ -15,4 +15,9 @@ MATCHED RULE:
   SELECTOR: input:before
   SELECTOR: #x:before [matched]
   SELECTOR: div
+INHERITED FROM: DIV#x
+MATCHED RULE:
+  SELECTOR: input:before
+  SELECTOR: #x:before
+  SELECTOR: div [matched]
 

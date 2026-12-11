@@ -11,7 +11,7 @@ function test() {
 
         InspectorTest.expectThat(!nodeStyles.inlineStyle, "No Inline Styles");
         InspectorTest.expectThat(!nodeStyles.attributesStyle, "No Attribute Styles");
-        InspectorTest.expectThat(!nodeStyles.inheritedRules.length, "No Inherited Styles");
+        InspectorTest.expectThat(nodeStyles.inheritedRules.length, "Has Inherited Styles");
         InspectorTest.expectThat(!nodeStyles.pseudoElements.size, "No Pseudo Element Styles");
 
         InspectorTest.expectThat(nodeStyles.computedStyle, "Has Computed Styles");
@@ -24,13 +24,28 @@ function test() {
         logProperty("content");
         logProperty("color");
 
-        for (var rule of nodeStyles.matchedRules) {
-            InspectorTest.log("MATCHED RULE:");
-            for (var i = 0; i < rule.selectors.length; ++i) {
-                var selector = rule.selectors[i];
-                var matched = rule.matchedSelectorIndices.includes(i);
-                InspectorTest.log("  SELECTOR: " + selector.text + (matched ? " [matched]" : ""));
+        function logMatchedRules(rules) {
+            for (let rule of rules) {
+                if (rule.type === WI.CSSStyleSheet.Type.UserAgent)
+                    continue;
+                InspectorTest.log("MATCHED RULE:");
+                for (let i = 0; i < rule.selectors.length; ++i) {
+                    let selector = rule.selectors[i];
+                    let matched = rule.matchedSelectorIndices.includes(i);
+                    InspectorTest.log("  SELECTOR: " + selector.text + (matched ? " [matched]" : ""));
+                }
             }
+        }
+
+        logMatchedRules(nodeStyles.matchedRules);
+
+        for (let inheritedRuleInfo of nodeStyles.inheritedRules) {
+            let node = inheritedRuleInfo.node;
+            let hasAuthorRules = inheritedRuleInfo.matchedRules.some((rule) => rule.type !== WI.CSSStyleSheet.Type.UserAgent);
+            if (!hasAuthorRules && !inheritedRuleInfo.inlineStyle)
+                continue;
+            InspectorTest.log("INHERITED FROM: " + node.nodeName() + (node.getAttribute("id") ? "#" + node.getAttribute("id") : ""));
+            logMatchedRules(inheritedRuleInfo.matchedRules);
         }
 
         InspectorTest.completeTest();

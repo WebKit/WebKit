@@ -1,0 +1,15 @@
+Test that nodes in a cross-origin iframe get inherited styles under site isolation.
+
+
+
+== Running test suite: SiteIsolation.CSS.InheritedStyles.FrameTarget
+-- Running test case: SiteIsolation.CSS.InheritedStyles.FrameTarget.Setup
+PASS: Should find a child frame target.
+PASS: Should find the child frame document.
+
+-- Running test case: SiteIsolation.CSS.InheritedStyles.FrameTarget.PseudoElementInheritsFromHost
+PASS: Should find the #pseudo-host element.
+PASS: Should find the ::before pseudo element node.
+PASS: ::before node should have inherited styles.
+PASS: The first inherited entry should be the originating element.
+
