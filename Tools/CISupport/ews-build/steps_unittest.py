@@ -17415,17 +17415,27 @@ class TestFindUnexpectedStaticAnalyzerResults(BuildStepMixinAdditions, unittest.
         self.assertEqual([], next_steps)
         return rc
 
-    def configureResultsDatabase(self, rows_by_test):
+    BASE_IDENTIFIER = '329831@main'
+    BASE_UUID = 177000000000
+    EARLIER_IDENTIFIER = '329822@main'
+    EARLIER_UUID = 176999990000
+
+    def configureResultsDatabase(self, rows_by_test, latest_run=None):
         self.patch(FindUnexpectedStaticAnalyzerResults, 'filter_results_using_results_db', REAL_FILTER_RESULTS_USING_RESULTS_DB)
         self.patch(FindUnexpectedStaticAnalyzerResults, 'write_unexpected_results_file_to_master', REAL_WRITE_UNEXPECTED_RESULTS_FILE_TO_MASTER)
         self.patch(ResultsDatabase, 'has_commit', classmethod(lambda cls, commit=None: defer.succeed(True)))
+        self.results_db_queries = []
 
-        def fake_get_results(cls, suite, test=None, commit=None, configuration=None, logger=None):
+        def fake_get_results(cls, suite, test=None, commit=None, configuration=None, logger=None, uuid=None):
+            self.results_db_queries.append(dict(test=test, commit=commit, uuid=uuid))
             if test is None:
                 return defer.succeed([{'results': [{'actual': 'FAIL'}]}])
             return defer.succeed(rows_by_test.get(test, []))
 
+        uuid, identifier = latest_run or (None, None)
         self.patch(ResultsDatabase, 'get_results', classmethod(fake_get_results))
+        self.patch(ResultsDatabase, 'latest_commit_with_results_at_or_before', classmethod(lambda cls, *args, **kwargs: defer.succeed(uuid)))
+        self.patch(ResultsDatabase, 'identifier_for_uuid', classmethod(lambda cls, *args, **kwargs: defer.succeed(identifier)))
 
     def expectCheckExpectationsCommand(self, stdout):
         self.expectRemoteCommands(
@@ -17476,6 +17486,88 @@ class TestFindUnexpectedStaticAnalyzerResults(BuildStepMixinAdditions, unittest.
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
             yield self.run_step()
         self.assertEqual([], next_steps)
+
+    REBUILD_STEPS = [ValidateChange(verifyPRClosed=False, addURLs=False), RevertAppliedChanges(exclude=['new*', 'scan-build-output*']), ScanBuildWithoutChange()]
+    DATAGRAM_SINK = 'WebCore/Modules/webtransport/DatagramSink.cpp/UncountedCallArgsChecker'
+    PAGE = 'WebCore/page/Page.cpp/UncountedCallArgsChecker'
+
+    def resultsDbLog(self):
+        return self.get_nth_step(0).logs['results-db'].stdout
+
+    def configureMainBase(self, rows_by_test, latest_run, identifier=BASE_IDENTIFIER):
+        self.configureStep(True)
+        self.setProperty('identifier', identifier)
+        self.patch(FindUnexpectedStaticAnalyzerResults, 'decode_results_data', lambda self: {'passes': {}, 'failures': {'WebCore': {'UncountedCallArgsChecker': ['Modules/webtransport/DatagramSink.cpp', 'page/Page.cpp']}}})
+        self.configureResultsDatabase(rows_by_test, latest_run=latest_run)
+        next_steps = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda s: next_steps.extend(s))
+        self.expectCheckExpectationsCommand('Total unexpected issues: 2\nTotal unexpected failing files: 2\n')
+        return next_steps
+
+    @defer.inlineCallbacks
+    def test_earlier_run_filters_pre_existing_failures_without_rebuilding(self):
+        next_steps = self.configureMainBase({
+            self.DATAGRAM_SINK: [{'results': [{'actual': 'FAIL'}]}],
+            self.PAGE: [{'results': [{'actual': 'FAIL'}]}],
+        }, latest_run=(self.EARLIER_UUID, self.EARLIER_IDENTIFIER))
+        self.expect_outcome(result=SUCCESS, state_string='Found no unexpected results')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertEqual([], next_steps)
+        self.assertEqual({(self.EARLIER_UUID, None)}, {(query['uuid'], query['commit']) for query in self.results_db_queries})
+        self.assertIn('Using safer-cpp-checks results from 329822@main, which is 9 commits before 329831@main', self.resultsDbLog())
+
+    @defer.inlineCallbacks
+    def test_earlier_run_rebuilds_when_a_failure_is_not_pre_existing(self):
+        next_steps = self.configureMainBase({
+            self.DATAGRAM_SINK: [{'results': [{'actual': 'FAIL'}]}],
+            self.PAGE: [{'results': [{'actual': 'PASS'}]}],
+        }, latest_run=(self.EARLIER_UUID, self.EARLIER_IDENTIFIER))
+        self.expect_outcome(result=SUCCESS, state_string='2 failing files ')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertEqual(self.REBUILD_STEPS, next_steps)
+        self.assertIn(f'{self.PAGE} is not pre-existing at 329822@main, which is 9 commits before 329831@main; rebuilding without the change to confirm', self.resultsDbLog())
+
+    @defer.inlineCallbacks
+    def test_base_run_reports_failures_that_are_not_pre_existing(self):
+        next_steps = self.configureMainBase({
+            self.DATAGRAM_SINK: [{'results': [{'actual': 'FAIL'}]}],
+            self.PAGE: [{'results': [{'actual': 'PASS'}]}],
+        }, latest_run=(self.BASE_UUID, self.BASE_IDENTIFIER))
+        self._expected_uploaded_files = ['public_html/results/Safer-CPP-Checks/1234-1234/unexpected_results.json']
+        self.expect_outcome(result=SUCCESS, state_string='1 failing file ')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertNotIn(ScanBuildWithoutChange(), next_steps)
+        self.assertEqual({(None, self.BASE_IDENTIFIER)}, {(query['uuid'], query['commit']) for query in self.results_db_queries})
+        self.assertIn('Using safer-cpp-checks results from the base commit 329831@main', self.resultsDbLog())
+
+    @defer.inlineCallbacks
+    def test_no_run_in_window_rebuilds_without_change(self):
+        next_steps = self.configureMainBase({
+            self.DATAGRAM_SINK: [{'results': [{'actual': 'FAIL'}]}],
+            self.PAGE: [{'results': [{'actual': 'FAIL'}]}],
+        }, latest_run=None)
+        self.expect_outcome(result=SUCCESS, state_string='2 new issues 2 failing files ')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertEqual(self.REBUILD_STEPS, next_steps)
+        self.assertEqual([], self.results_db_queries)
+        self.assertIn("safer-cpp-checks results within 25 commits at or before '329831@main' could not be found", self.resultsDbLog())
+
+    @defer.inlineCallbacks
+    def test_non_main_identifier_queries_the_exact_commit(self):
+        next_steps = self.configureMainBase({
+            self.DATAGRAM_SINK: [{'results': [{'actual': 'FAIL'}]}],
+            self.PAGE: [{'results': [{'actual': 'PASS'}]}],
+        }, latest_run=(self.EARLIER_UUID, self.EARLIER_IDENTIFIER), identifier='12345@safari-7625-branch')
+        self._expected_uploaded_files = ['public_html/results/Safer-CPP-Checks/1234-1234/unexpected_results.json']
+        self.expect_outcome(result=SUCCESS, state_string='1 failing file ')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        self.assertNotIn(ScanBuildWithoutChange(), next_steps)
+        self.assertEqual({(None, '12345@safari-7625-branch')}, {(query['uuid'], query['commit']) for query in self.results_db_queries})
 
 
 class TestDownloadUnexpectedResultsfromMaster(BuildStepMixinAdditions, unittest.TestCase):
@@ -18224,6 +18316,67 @@ class TestResultsDatabaseFailureHandling(unittest.TestCase):
             )
         self.assertTrue(failing['does_result_match'])
         self.assertFalse(passing['does_result_match'])
+
+    def _mock_twisted_request_capturing_params(self, response):
+        calls = []
+
+        def fake_request(url, *args, **kwargs):
+            calls.append((url, kwargs.get('params')))
+            return defer.succeed(response)
+        return patch('ews-build.results_db.TwistedAdditions.request', fake_request), calls
+
+    @defer.inlineCallbacks
+    def test_does_result_match_queries_by_uuid(self):
+        mock, calls = self._mock_twisted_request_capturing_params(self._ok_response([{'results': [{'actual': 'FAIL'}]}]))
+        with mock:
+            result = yield ResultsDatabase.does_result_match(
+                'foo.cpp/Checker', result_type='FAIL', suite='safer-cpp-checks',
+                configuration={'platform': 'mac'}, uuid=176999990000,
+            )
+        self.assertTrue(result['does_result_match'])
+        self.assertEqual(calls, [(f'{ResultsDatabase.HOSTNAME}/api/results/safer-cpp-checks/foo.cpp/Checker', {'platform': 'mac', 'uuid': 176999990000})])
+
+    @defer.inlineCallbacks
+    def test_latest_commit_with_results_at_or_before_queries_the_window(self):
+        mock, calls = self._mock_twisted_request_capturing_params(self._ok_response([
+            {'configuration': {'platform': 'mac', 'style': 'release', 'architecture': 'arm64'}, 'results': [{'uuid': 176999980000}]},
+            {'configuration': {'platform': 'mac', 'style': 'release', 'architecture': 'x86_64'}, 'results': [{'uuid': 176999990000}]},
+            {'configuration': {'platform': 'mac', 'style': 'release', 'version': '15.0'}, 'results': []},
+        ]))
+        with mock:
+            uuid = yield ResultsDatabase.latest_commit_with_results_at_or_before('safer-cpp-checks', '329831@main', 25, {'platform': 'mac', 'style': 'release'})
+        self.assertEqual(uuid, 176999990000)
+        self.assertEqual(calls, [(f'{ResultsDatabase.HOSTNAME}/api/results/safer-cpp-checks', {
+            'platform': 'mac', 'style': 'release', 'before_ref': '329831@main', 'after_ref': '329806@main', 'limit': 1,
+        })])
+
+    @defer.inlineCallbacks
+    def test_latest_commit_with_results_at_or_before_returns_none_without_a_run(self):
+        for response in (TwistedAdditions.Response(status_code=404), self._ok_response([]), self._ok_response([{'configuration': {}, 'results': []}])):
+            with self._mock_twisted_request(response):
+                uuid = yield ResultsDatabase.latest_commit_with_results_at_or_before('safer-cpp-checks', '329831@main', 25, {'platform': 'mac'})
+            self.assertIsNone(uuid)
+
+    @defer.inlineCallbacks
+    def test_latest_commit_with_results_at_or_before_ignores_identifiers_not_on_main(self):
+        mock, calls = self._mock_twisted_request_capturing_params(self._ok_response([{'results': [{'uuid': 176999990000}]}]))
+        with mock:
+            for commit in ('12345@safari-7625-branch', 'abcdef123456', None):
+                uuid = yield ResultsDatabase.latest_commit_with_results_at_or_before('safer-cpp-checks', commit, 25, {'platform': 'mac'})
+                self.assertIsNone(uuid)
+        self.assertEqual(calls, [])
+
+    @defer.inlineCallbacks
+    def test_identifier_for_uuid(self):
+        mock, calls = self._mock_twisted_request_capturing_params(self._ok_response([{'identifier': '329822@main', 'hash': 'abc123'}]))
+        with mock:
+            identifier = yield ResultsDatabase.identifier_for_uuid(176999990000)
+        self.assertEqual(identifier, '329822@main')
+        self.assertEqual(calls, [(f'{ResultsDatabase.HOSTNAME}/api/commits', {'uuid': 176999990000})])
+
+        with self._mock_twisted_request(TwistedAdditions.Response(status_code=404)):
+            identifier = yield ResultsDatabase.identifier_for_uuid(176999990000)
+        self.assertIsNone(identifier)
 
     @defer.inlineCallbacks
     def test_is_test_pre_existing_failure_flags_request_failure(self):

@@ -24,6 +24,7 @@
 
 import argparse
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -179,6 +180,7 @@ class ResultsDatabase(object):
     QUERY_TIMEOUT_SECONDS = 20
     FLAKY_QUERY_TIMEOUT_SECONDS = 30
     FLAKY_WINDOW_SECONDS = 3 * 24 * 60 * 60
+    MAIN_IDENTIFIER_RE = re.compile(r'^(\d+)@main$')
 
     WITHIN_STEP_CLEAN_TREE = 'WithinStepCleanTree'
     WITHIN_STEP_DIRTY_TREE = 'WithinStepDirtyTree'
@@ -209,7 +211,7 @@ class ResultsDatabase(object):
 
     @classmethod
     @defer.inlineCallbacks
-    def make_request(cls, endpoint, suite=None, test=None, commit=None, configuration=None, logger=None):
+    def make_request(cls, endpoint, suite=None, test=None, commit=None, configuration=None, logger=None, uuid=None, extra_params=None):
         logger = logger or (lambda log: None)
         params = dict()
         suite = suite or cls.DEFAULT_SUITE
@@ -223,8 +225,11 @@ class ResultsDatabase(object):
             if key not in cls.CONFIGURATION_KEYS:
                 logger(f"'{key}' is not a valid configuration key\n")
             params[key] = value
-        if commit:
+        if uuid:
+            params['uuid'] = uuid
+        elif commit:
             params['ref'] = commit
+        params.update(extra_params or {})
 
         url = f"{cls.HOSTNAME}/api/{endpoint}/{urllib.parse.quote(suite)}{f'/{urllib.parse.quote(test)}' if test else ''}"
         response = yield cls._get(url, params=params, logger=logger)
@@ -251,9 +256,24 @@ class ResultsDatabase(object):
 
     @classmethod
     @defer.inlineCallbacks
-    def get_results(cls, suite, test=None, commit=None, configuration=None, logger=None):
-        response = yield cls.make_request('results', suite=suite, test=test, commit=commit, configuration=configuration, logger=logger)
+    def get_results(cls, suite, test=None, commit=None, configuration=None, logger=None, uuid=None):
+        response = yield cls.make_request('results', suite=suite, test=test, commit=commit, configuration=configuration, logger=logger, uuid=uuid)
         return defer.returnValue(response)
+
+    @classmethod
+    @defer.inlineCallbacks
+    def latest_commit_with_results_at_or_before(cls, suite, commit, max_commits, configuration=None, logger=None):
+        match = cls.MAIN_IDENTIFIER_RE.match(commit or '')
+        if not match:
+            return defer.returnValue(None)
+        earliest = max(int(match.group(1)) - max_commits, 1)
+        # The limit applies per configuration, so each entry holds that configuration's newest result.
+        data = yield cls.make_request(
+            'results', suite=suite, configuration=configuration, logger=logger,
+            extra_params=dict(before_ref=commit, after_ref=f'{earliest}@main', limit=1),
+        )
+        uuids = [result['uuid'] for entry in data or [] for result in entry.get('results') or [] if result.get('uuid')]
+        return defer.returnValue(max(uuids, default=None))
 
     @classmethod
     @defer.inlineCallbacks
@@ -275,9 +295,9 @@ class ResultsDatabase(object):
 
     @classmethod
     @defer.inlineCallbacks
-    def does_result_match(cls, test, result_type=None, commit=None, configuration=None, suite=None):
+    def does_result_match(cls, test, result_type=None, commit=None, configuration=None, suite=None, uuid=None):
         logs = []
-        data = yield cls.get_results(suite, test, commit, configuration, logger=lambda log: logs.append(log))
+        data = yield cls.get_results(suite, test, commit, configuration, logger=lambda log: logs.append(log), uuid=uuid)
         if not data:
             defer.returnValue(None)
             return
@@ -325,6 +345,21 @@ class ResultsDatabase(object):
     def has_commit(cls, commit, logger=None):
         response = yield cls._get(f'{cls.HOSTNAME}/api/commits', params=dict(ref=commit), logger=logger)
         defer.returnValue(response and response.status_code == 200)
+
+    @classmethod
+    @defer.inlineCallbacks
+    def identifier_for_uuid(cls, uuid, logger=None):
+        response = yield cls._get(f'{cls.HOSTNAME}/api/commits', params=dict(uuid=uuid), logger=logger)
+        if not response or response.status_code != 200:
+            return defer.returnValue(None)
+        try:
+            commits = response.json() or []
+        except ValueError:
+            return defer.returnValue(None)
+        for commit in commits:
+            if cls.MAIN_IDENTIFIER_RE.match(commit.get('identifier') or ''):
+                return defer.returnValue(commit['identifier'])
+        return defer.returnValue(None)
 
     @classmethod
     @defer.inlineCallbacks

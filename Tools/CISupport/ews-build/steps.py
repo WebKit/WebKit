@@ -9486,6 +9486,7 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
     jsonFileName = f'{SCAN_BUILD_OUTPUT_DIR}/unexpected_results.json'
     logfiles = {'json': jsonFileName}
     suite = 'safer-cpp-checks'
+    max_commit_gap = 25
 
     def __init__(self, was_filtered=False, **kwargs):
         super().__init__(logEnviron=False, **kwargs)
@@ -9625,13 +9626,36 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
             yield self._addToLog(self.results_db_log_name, f"Could not find the commit identifier, falling back to tip-of-tree\n")
             return defer.returnValue(False)
 
-        has_results = yield ResultsDatabase.get_results(self.suite, commit=identifier, configuration=configuration)
-        if not has_results:
-            yield self._addToLog(self.results_db_log_name, f"{self.suite} results for '{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
-            return defer.returnValue(False)
+        run_uuid = None
+        run_description = None
+        base_match = ResultsDatabase.MAIN_IDENTIFIER_RE.match(identifier)
+        if not base_match:
+            has_results = yield ResultsDatabase.get_results(self.suite, commit=identifier, configuration=configuration)
+            if not has_results:
+                yield self._addToLog(self.results_db_log_name, f"{self.suite} results for '{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
+                return defer.returnValue(False)
+        else:
+            logs = []
+            latest_uuid = yield ResultsDatabase.latest_commit_with_results_at_or_before(self.suite, identifier, self.max_commit_gap, configuration, logger=logs.append)
+            if not latest_uuid:
+                yield self._addToLog(self.results_db_log_name, f"{''.join(logs)}{self.suite} results within {self.max_commit_gap} commits at or before '{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
+                return defer.returnValue(False)
 
-        filtered_failures = yield self.check_results_db(results_json.get('failures'), 'failures', configuration, identifier)
-        filtered_passes = yield self.check_results_db(results_json.get('passes'), 'passes', configuration, identifier)
+            run_identifier = yield ResultsDatabase.identifier_for_uuid(latest_uuid)
+            run_match = ResultsDatabase.MAIN_IDENTIFIER_RE.match(run_identifier or '')
+            gap = int(base_match.group(1)) - int(run_match.group(1)) if run_match else None
+            if gap == 0:
+                yield self._addToLog(self.results_db_log_name, f'Using {self.suite} results from the base commit {identifier}\n')
+            else:
+                run_uuid = latest_uuid
+                if gap is None:
+                    run_description = f'commit uuid {latest_uuid}, at or before {identifier}'
+                else:
+                    run_description = f"{run_identifier}, which is {gap} commit{'s' if gap != 1 else ''} before {identifier}"
+                yield self._addToLog(self.results_db_log_name, f'Using {self.suite} results from {run_description}\n')
+
+        filtered_failures = yield self.check_results_db(results_json.get('failures'), 'failures', configuration, identifier, run_uuid, run_description)
+        filtered_passes = yield self.check_results_db(results_json.get('passes'), 'passes', configuration, identifier, run_uuid, run_description)
         if filtered_failures is not None:
             if self.was_filtered:
                 self.setProperty('num_unexpected_issues', 0)
@@ -9642,7 +9666,7 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
         return defer.returnValue(successful_filter)
 
     @defer.inlineCallbacks
-    def check_results_db(self, results_json, result_type, configuration, identifier):
+    def check_results_db(self, results_json, result_type, configuration, identifier, run_uuid=None, run_description=None):
         yield self._addToLog(self.results_db_log_name, f'\nChecking for unexpected {result_type}...\n')
         filtered_results = set()
         user_removed_tests = self.getProperty('user_removed_tests', [])
@@ -9656,14 +9680,20 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
                     data = yield ResultsDatabase.does_result_match(
                         test_name, result_type='FAIL' if result_type == 'failures' else 'PASS',
                         configuration=configuration,
-                        commit=identifier,
+                        commit=None if run_uuid else identifier,
+                        uuid=run_uuid,
                         suite=self.suite,
                     )
                     if not data:
-                        yield self._addToLog(self.results_db_log_name, f"Could not determine from results-db whether {test_name} is pre-existing at '{identifier}' with configuration {configuration}, falling back to tip-of-tree\n")
+                        yield self._addToLog(self.results_db_log_name, f"Could not determine from results-db whether {test_name} is pre-existing at {run_description or repr(identifier)} with configuration {configuration}, falling back to tip-of-tree\n")
                         yield self._addToLog('stdio', f'Results database cannot say whether {test_name} is pre-existing, rebuilding without the change to find out.\n')
                         return defer.returnValue(None)
                     yield self._addToLog(self.results_db_log_name, f"\n{test_name}: pre-existing={data['does_result_match']}\nResponse from results-db: {data}\n{data['logs']}")
+                    # Main may have changed this file's result between that run and the base, so only the rebuild can blame the change.
+                    if run_uuid and not data['does_result_match']:
+                        yield self._addToLog(self.results_db_log_name, f'{test_name} is not pre-existing at {run_description}; rebuilding without the change to confirm\n')
+                        yield self._addToLog('stdio', f'{test_name} is not pre-existing at {run_description}, rebuilding without the change to confirm.\n')
+                        return defer.returnValue(None)
 
                     skip_filter = False
                     if (test_name in user_removed_tests and result_type == 'failures') or (test_name in user_added_tests and result_type == 'passes'):
