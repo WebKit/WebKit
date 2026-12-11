@@ -147,4 +147,11 @@ WK_CLASS_AVAILABLE(macos(10.15), ios(13.0))
  */
 @property (nonatomic) BOOL globalPrivacyControlEnabled WK_API_AVAILABLE(macos(27.0), ios(27.0), visionos(27.0));
 
+/*! @abstract A Boolean value indicating whether the site this navigation loads should get a web content process of its own rather than share one with frames from other sites.
+ @discussion The default value is NO. This is a preference, not a guarantee. It only has an effect when site isolation is enabled,
+ and for navigations of frames whose site is different from the main frame's. A site that already shares a web content process with
+ other sites stays in that process for as long as the process has frames in the web view and the web views related to it.
+ */
+@property (nonatomic) BOOL prefersIsolatedProcess WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 @end

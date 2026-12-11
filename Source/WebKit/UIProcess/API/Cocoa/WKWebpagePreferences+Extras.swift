@@ -82,6 +82,7 @@ extension WKWebpagePreferences {
         self.overrideReferrer = wrapped.overrideReferrer
         self.globalPrivacyControlEnabled = wrapped.isGlobalPrivacyControlEnabled
         self.allowsJSHandleCreationInPageWorld = wrapped.allowsJSHandleCreationInPageWorld
+        self.prefersIsolatedProcess = wrapped.prefersIsolatedProcess
     }
 }
 

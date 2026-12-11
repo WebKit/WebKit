@@ -35,6 +35,8 @@ private import WebKit_Private.WKPreferencesPrivate
 private import WebKit_Private._WKWebsiteDataStoreConfiguration
 private import WebKit_Private.WKWebsiteDataStorePrivate
 
+import struct Swift.String
+
 // MARK: Supporting test types
 
 @MainActor
@@ -76,6 +78,27 @@ extension WebPage.Configuration {
         storeConfiguration.httpsProxy = serverConfiguration.httpsProxy
         storeConfiguration.qualifiedServerTrustDebugEnabledForTesting = qualifiedServerTrustDebugEnabled
         self.websiteDataStore = WKWebsiteDataStore._store(with: storeConfiguration)
+    }
+}
+
+@MainActor
+private struct NavigationDeciderPreferringIsolatedProcess: WebPage.NavigationDeciding {
+    let isolatedHost: String
+
+    func decidePolicy(
+        for action: WebPage.NavigationAction,
+        preferences: inout WebPage.NavigationPreferences
+    ) async -> WKNavigationActionPolicy {
+        if action.request.url?.host() == isolatedHost {
+            preferences.prefersIsolatedProcess = true
+        }
+        return .allow
+    }
+
+    func decideAuthenticationChallengeDisposition(
+        for challenge: URLAuthenticationChallenge
+    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        (.useCredential, challenge.protectionSpace.serverTrust.map(URLCredential.init(trust:)))
     }
 }
 
@@ -210,6 +233,46 @@ struct WebPageTests {
             """
         }
         #expect(result == enabled)
+    }
+
+    @Test(arguments: [true, false])
+    func prefersIsolatedProcess(isolated: Bool) async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/example") {
+                "<iframe src='https://webkit.org/webkit'></iframe><iframe src='https://apple.com/apple'></iframe>"
+            }
+
+            Route("/webkit") {
+                "webkit content"
+            }
+
+            Route("/apple") {
+                "apple content"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            var configuration = WebPage.Configuration(serverConfiguration)
+            configuration.enableSiteIsolation()
+
+            // With site isolation, cross-site iframes share a process unless one prefers an isolated process.
+            let decider = NavigationDeciderPreferringIsolatedProcess(isolatedHost: isolated ? "apple.com" : "")
+            let page = WebPage(configuration: configuration, navigationDecider: decider)
+            try await page.load(try #require(URL(string: "https://example.com/example"))).wait()
+
+            let expectedFrameTrees: FrameTreesInProcesses =
+                isolated
+                ? [
+                    .local("https://example.com", children: [.remote, .remote]),
+                    .remote(children: [.local("https://webkit.org"), .remote]),
+                    .remote(children: [.remote, .local("https://apple.com")]),
+                ]
+                : [
+                    .local("https://example.com", children: [.remote, .remote]),
+                    .remote(children: [.local("https://webkit.org"), .local("https://apple.com")]),
+                ]
+            #expect(await page.frameTreesInProcesses() == expectedFrameTrees)
+        }
     }
 
     @Test

@@ -159,6 +159,16 @@ extension WebPage {
         @_spi_available(watchOSAndOpenSourceTBA, *)
         @_spi_available(tvOSAndOpenSourceTBA, *)
         public var allowsJSHandleCreationInPageWorld: Bool = false
+
+        /// Indicates whether the site this navigation loads should get a web content process of its own, rather than share one with frames from other sites.
+        ///
+        /// The default value of this property is `false`. This is a preference, not a guarantee. It only has an effect when site isolation
+        /// is enabled, and for navigations of frames whose site is different from the main frame's. A site that already shares a web content
+        /// process with other sites stays in that process for as long as the process has frames in the webpage and the webpages related to it.
+        @available(TBA, *)
+        @_spi_available(watchOSAndOpenSourceTBA, *)
+        @_spi_available(tvOSAndOpenSourceTBA, *)
+        public var prefersIsolatedProcess: Bool = false
     }
 }
 
@@ -223,6 +233,7 @@ extension WebPage.NavigationPreferences {
         self.overrideReferrer = wrapped.overrideReferrer
         self.isGlobalPrivacyControlEnabled = wrapped.globalPrivacyControlEnabled
         self.allowsJSHandleCreationInPageWorld = wrapped.allowsJSHandleCreationInPageWorld
+        self.prefersIsolatedProcess = wrapped.prefersIsolatedProcess
     }
 }
 

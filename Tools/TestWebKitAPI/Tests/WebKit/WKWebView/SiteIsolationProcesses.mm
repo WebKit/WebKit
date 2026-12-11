@@ -1115,7 +1115,7 @@ TEST(SiteIsolation, UnresponsiveProcessMousedown)
     // from one that recovered, so keep w3.org out of the shared process.
     navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *navigationAction, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
         if ([navigationAction.request.URL.host isEqualToString:@"w3.org"])
-            preferences._prefersIsolatedProcess = YES;
+            preferences.prefersIsolatedProcess = YES;
         decisionHandler(WKNavigationActionPolicyAllow, preferences);
     };
 
@@ -3025,7 +3025,7 @@ TEST(SiteIsolation, SharedProcessWithWebsitePolicies)
     auto [webView, navigationDelegate] = siteIsolatedViewWithSharedProcess(server);
     navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *navigationAction, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
         if ([navigationAction.request.URL.host isEqual:@"apple.com"] || [navigationAction.request.URL.path isEqual:@"alert_when_loaded"])
-            preferences._prefersIsolatedProcess = YES;
+            preferences.prefersIsolatedProcess = YES;
         decisionHandler(WKNavigationActionPolicyAllow, preferences);
     };
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
@@ -3059,6 +3059,23 @@ TEST(SiteIsolation, SharedProcessWithWebsitePolicies)
             { { RemoteFrame }, { "https://apple.com"_s }, { RemoteFrame }, { RemoteFrame } }
         },
     });
+}
+
+TEST(SiteIsolation, PrefersIsolatedProcessProperty)
+{
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    EXPECT_FALSE(preferences.get().prefersIsolatedProcess);
+    preferences.get().prefersIsolatedProcess = YES;
+    EXPECT_TRUE(preferences.get().prefersIsolatedProcess);
+    preferences.get().prefersIsolatedProcess = NO;
+    EXPECT_FALSE(preferences.get().prefersIsolatedProcess);
+
+    EXPECT_FALSE(preferences.get()._prefersIsolatedProcess);
+    preferences.get()._prefersIsolatedProcess = YES;
+    EXPECT_TRUE(preferences.get()._prefersIsolatedProcess);
+    EXPECT_TRUE(preferences.get().prefersIsolatedProcess);
+    preferences.get().prefersIsolatedProcess = NO;
+    EXPECT_FALSE(preferences.get()._prefersIsolatedProcess);
 }
 
 TEST(SiteIsolation, SharedProcessBasicWebProcessCache)

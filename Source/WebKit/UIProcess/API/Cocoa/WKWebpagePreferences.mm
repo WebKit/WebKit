@@ -813,14 +813,24 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     return selectors.autorelease();
 }
 
-- (BOOL)_prefersIsolatedProcess
+- (BOOL)prefersIsolatedProcess
 {
     return _websitePolicies->prefersIsolatedProcess();
 }
 
-- (void)_setPrefersIsolatedProcess:(BOOL)prefersIsolatedProcess
+- (void)setPrefersIsolatedProcess:(BOOL)prefersIsolatedProcess
 {
     _websitePolicies->setPrefersIsolatedProcess(prefersIsolatedProcess);
+}
+
+- (BOOL)_prefersIsolatedProcess
+{
+    return self.prefersIsolatedProcess;
+}
+
+- (void)_setPrefersIsolatedProcess:(BOOL)prefersIsolatedProcess
+{
+    self.prefersIsolatedProcess = prefersIsolatedProcess;
 }
 
 - (BOOL)_pushAndNotificationAPIEnabled
