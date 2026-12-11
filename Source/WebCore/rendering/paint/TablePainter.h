@@ -54,9 +54,9 @@ public:
     static void paint(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin);
 
     // Only called for rows with a self-painting layer. The section paints the other rows cell by cell.
-    static void paint(const RenderTableRow&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderTableRow&, PaintInfo&, const LayoutPoint& origin);
 
-    static void paintBackgroundsBehindCell(const RenderTableCell&, PaintInfo&, LayoutPoint paintOffset, const RenderBox& backgroundObject, LayoutPoint backgroundPaintOffset);
+    static void paintBackgroundsBehindCell(const RenderTableCell&, PaintInfo&, const LayoutPoint& cellOrigin, const RenderBox& backgroundObject, const LayoutPoint& backgroundObjectOrigin);
 
 private:
     // Paints the table's part of the current phase: its decorations, then the sections and captions.
@@ -72,10 +72,10 @@ private:
     static void paintContents(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin, const CollapsedBorderValue* currentBorder);
     static void paintCell(const RenderTableSection&, const RenderTableCell&, PaintInfo&, const LayoutPoint& origin);
     static void paintRowGroupBorder(const RenderTableSection&, const PaintInfo&, bool antialias, LayoutRect, BoxSide, CSSPropertyID borderColor, BorderStyle, BorderStyle tableBorderStyle);
-    static void paintRowGroupBorderIfRequired(const RenderTableSection&, const PaintInfo&, const LayoutPoint& paintOffset, unsigned row, unsigned column, BoxSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* = nullptr);
+    static void paintRowGroupBorderIfRequired(const RenderTableSection&, const PaintInfo&, const LayoutPoint& origin, unsigned row, unsigned column, BoxSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* = nullptr);
 
-    static void paintRowOutline(const RenderTableRow&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintRowShadow(const RenderTableRow&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintRowOutline(const RenderTableRow&, PaintInfo&, const LayoutPoint& origin);
+    static void paintRowShadow(const RenderTableRow&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

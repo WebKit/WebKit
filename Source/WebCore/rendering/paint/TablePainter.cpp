@@ -215,9 +215,6 @@ void TablePainter::paintCell(const RenderTableSection& section, const RenderTabl
     auto rowOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent();
     auto cellBox = DisplayIterator::boxFor(cell);
     auto cellOrigin = rowOrigin + cellBox->offsetInParent();
-    // The background painting adds the cell's and the row's locations.
-    auto cellPoint = cellOrigin - toLayoutSize(cell.location());
-    auto rowBackgroundPaintOffset = rowOrigin - toLayoutSize(row->location());
     PaintPhase paintPhase = paintInfo.phase;
 
     if (paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) {
@@ -231,17 +228,17 @@ void TablePainter::paintCell(const RenderTableSection& section, const RenderTabl
         // cell.
         if (CheckedPtr column = protect(section.table())->colElement(cell.col())) {
             if (CheckedPtr columnGroup = column->enclosingColumnGroup())
-                paintBackgroundsBehindCell(cell, paintInfo, cellPoint, *columnGroup, cellPoint);
-            paintBackgroundsBehindCell(cell, paintInfo, cellPoint, *column, cellPoint);
+                paintBackgroundsBehindCell(cell, paintInfo, cellOrigin, *columnGroup, cellOrigin);
+            paintBackgroundsBehindCell(cell, paintInfo, cellOrigin, *column, cellOrigin);
         }
 
         // Paint the row group next.
-        paintBackgroundsBehindCell(cell, paintInfo, cellPoint, section, origin);
+        paintBackgroundsBehindCell(cell, paintInfo, cellOrigin, section, origin);
 
         // Paint the row next, but only if it doesn't have a layer. If a row has a layer, it will be responsible for
         // painting the row background for the cell.
         if (!row->hasSelfPaintingLayer())
-            paintBackgroundsBehindCell(cell, paintInfo, cellPoint, row, rowBackgroundPaintOffset);
+            paintBackgroundsBehindCell(cell, paintInfo, cellOrigin, row, rowOrigin);
     }
     if ((!cell.hasSelfPaintingLayer() && !row->hasSelfPaintingLayer()))
         Paint::paint(*cellBox, paintInfo, cellOrigin);
@@ -282,7 +279,7 @@ void TablePainter::paintRowGroupBorder(const RenderTableSection& section, const 
     BorderPainter::drawLineForBoxSide(paintInfo.context(), section.documentState().deviceScaleFactor, rect, side, section.rowGroupBorderColor(borderColor), borderStyle, 0, 0, antialias);
 }
 
-void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& section, const PaintInfo& paintInfo, const LayoutPoint& paintOffset, unsigned row, unsigned column, BoxSide borderSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* cell)
+void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& section, const PaintInfo& paintInfo, const LayoutPoint& origin, unsigned row, unsigned column, BoxSide borderSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* cell)
 {
     if (currentBorder.precedence() > BorderPrecedence::RowGroup)
         return;
@@ -291,7 +288,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
 
     CheckedRef style = section.style();
     bool antialias = BorderPainter::shouldAntialiasLines(paintInfo.context());
-    LayoutRect rowGroupRect = LayoutRect(paintOffset, section.borderBoxSize());
+    LayoutRect rowGroupRect = LayoutRect(origin, section.borderBoxSize());
     rowGroupRect.moveBy(-LayoutPoint(section.outerBorderLeft(section.table()->writingMode()), (borderSide == BoxSide::Right) ? 0_lu : section.outerBorderTop(section.table()->writingMode())));
 
     switch (borderSide) {
@@ -301,7 +298,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
             paintInfo,
             antialias,
             LayoutRect {
-                paintOffset.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
+                origin.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
                 rowGroupRect.y(),
                 section.horizontalRowGroupBorderWidth(cell, rowGroupRect, row, column),
                 Style::evaluate<LayoutUnit>(style->borderTop().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
@@ -318,7 +315,7 @@ void TablePainter::paintRowGroupBorderIfRequired(const RenderTableSection& secti
             paintInfo,
             antialias,
             LayoutRect {
-                paintOffset.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
+                origin.x() + section.offsetLeftForRowGroupBorder(cell, rowGroupRect, row),
                 rowGroupRect.y() + rowGroupRect.height(),
                 section.horizontalRowGroupBorderWidth(cell, rowGroupRect, row, column),
                 Style::evaluate<LayoutUnit>(style->borderBottom().width, style->usedZoomForLength(), section.documentState().deviceScaleFactor),
@@ -406,7 +403,7 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
 
         CheckedPtr row = section.m_grid[rowIndex].rowRenderer;
         if (row && !row->hasSelfPaintingLayer() && row->hasOutline())
-            paintRowOutline(*row, paintInfo, origin);
+            paintRowOutline(*row, paintInfo, origin + DisplayIterator::boxFor(*row)->offsetInParent());
     };
 
     auto paintShadowForRow = [&](unsigned rowIndex, PaintPhase phase) {
@@ -415,7 +412,7 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
 
         CheckedPtr row = section.m_grid[rowIndex].rowRenderer;
         if (row && !row->hasSelfPaintingLayer() && !row->style().boxShadow().isNone())
-            paintRowShadow(*row, paintInfo, origin);
+            paintRowShadow(*row, paintInfo, origin + DisplayIterator::boxFor(*row)->offsetInParent());
     };
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -611,7 +608,7 @@ public:
 
 NODELETE static LayoutRect backgroundRectForRow(const RenderBox& tableRow, const RenderTable& table)
 {
-    LayoutRect rect = { tableRow.location(), tableRow.borderBoxSize() };
+    LayoutRect rect = { { }, tableRow.borderBoxSize() };
     if (!table.collapseBorders()) {
         // Row border boxes include unwanted hSpacing on both inline ends.
         auto hSpacing = table.hBorderSpacing();
@@ -645,46 +642,43 @@ NODELETE static LayoutRect backgroundRectForSection(const RenderTableSection& ta
     return rect;
 }
 
-void TablePainter::paintRowOutline(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void TablePainter::paintRowOutline(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     PaintPhase paintPhase = paintInfo.phase;
-    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && row.usedStyle().visibility() == UsedVisibility::Visible) {
-        auto adjustedPaintOffset = paintOffset + row.location();
-        OutlinePainter { paintInfo }.paintOutline(row, LayoutRect(adjustedPaintOffset, row.borderBoxSize()));
-    }
+    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && row.usedStyle().visibility() == UsedVisibility::Visible)
+        OutlinePainter { paintInfo }.paintOutline(row, LayoutRect(origin, row.borderBoxSize()));
 }
 
-void TablePainter::paintRowShadow(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void TablePainter::paintRowShadow(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     if (paintInfo.phase != PaintPhase::BlockBackground && paintInfo.phase != PaintPhase::ChildBlockBackground)
         return;
 
-    auto adjustedPaintOffset = paintOffset + row.location();
-    LayoutRect rect(adjustedPaintOffset, row.borderBoxSize());
+    LayoutRect rect(origin, row.borderBoxSize());
     row.adjustBorderBoxRectForPainting(rect);
 
     BackgroundPainter backgroundPainter { row, paintInfo };
     backgroundPainter.paintBoxShadow(rect, row.usedStyle(), Style::ShadowStyle::Normal);
 }
 
-void TablePainter::paint(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void TablePainter::paint(const RenderTableRow& row, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     ASSERT(row.hasSelfPaintingLayer());
 
-    auto adjustedPaintOffset = paintOffset + row.location();
-
     if (paintInfo.phase == PaintPhase::Accessibility) {
         if (CheckedPtr context = paintInfo.accessibilityRegionContext())
-            context->takeBounds(row, adjustedPaintOffset);
+            context->takeBounds(row, origin);
     }
 
-    paintRowOutline(row, paintInfo, paintOffset);
+    paintRowOutline(row, paintInfo, origin);
     for (CheckedPtr cell = row.firstCell(); cell; cell = cell->nextCell()) {
+        auto cellBox = DisplayIterator::boxFor(*cell);
+        auto cellOrigin = origin + cellBox->offsetInParent();
         // Paint the row background behind the cell.
         if (paintInfo.phase == PaintPhase::BlockBackground || paintInfo.phase == PaintPhase::ChildBlockBackground)
-            paintBackgroundsBehindCell(*cell, paintInfo, adjustedPaintOffset, row, paintOffset);
+            paintBackgroundsBehindCell(*cell, paintInfo, cellOrigin, row, origin);
         if (!cell->hasSelfPaintingLayer())
-            Paint::paint(*cell, paintInfo, adjustedPaintOffset);
+            Paint::paint(*cellBox, paintInfo, cellOrigin);
     }
 
     // When the row has a self-painting layer (position: relative), collapsed
@@ -692,7 +686,7 @@ void TablePainter::paint(const RenderTableRow& row, PaintInfo& paintInfo, const 
     // background (in this layer) covers the inner half of the border (painted
     // by the table's layer).
     if (CheckedPtr table = row.table(); table && table->collapseBorders() && paintInfo.phase == PaintPhase::ChildBlockBackgrounds)
-        paintCollapsedBordersForRow(*table, paintInfo, row, adjustedPaintOffset);
+        paintCollapsedBordersForRow(*table, paintInfo, row, origin);
 }
 
 void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& origin, const CollapsedBorderValue& currentBorder)
@@ -764,7 +758,7 @@ void TablePainter::paintCollapsedBorders(const RenderTableCell& cell, PaintInfo&
     }
 }
 
-void TablePainter::paintBackgroundsBehindCell(const RenderTableCell& cell, PaintInfo& paintInfo, LayoutPoint paintOffset, const RenderBox& backgroundObjectReference, LayoutPoint backgroundPaintOffset)
+void TablePainter::paintBackgroundsBehindCell(const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& cellOrigin, const RenderBox& backgroundObjectReference, const LayoutPoint& backgroundObjectOrigin)
 {
     CheckedPtr backgroundObject = &backgroundObjectReference;
 
@@ -788,10 +782,6 @@ void TablePainter::paintBackgroundsBehindCell(const RenderTableCell& cell, Paint
     Style::ColorResolver colorResolver { style.get() };
     color = colorResolver.colorApplyingColorFilter(color);
 
-    LayoutPoint adjustedPaintOffset = paintOffset;
-    if (backgroundObject != &cell)
-        adjustedPaintOffset.moveBy(cell.location());
-
     // Background images attached to the row or row group must span the row
     // or row group. Draw them at the backgroundObject's dimensions, but
     // clipped to this cell.
@@ -802,9 +792,9 @@ void TablePainter::paintBackgroundsBehindCell(const RenderTableCell& cell, Paint
     bool shouldClip = paintBackgroundObject || (backgroundObject->hasLayer() && (backgroundObject == &cell || backgroundObject == cell.parent()) && tableElt->collapseBorders());
     GraphicsContextStateSaver stateSaver(paintInfo.context(), shouldClip);
     if (paintBackgroundObject)
-        paintInfo.context().clip({ adjustedPaintOffset, cell.borderBoxSize() });
+        paintInfo.context().clip({ cellOrigin, cell.borderBoxSize() });
     else if (shouldClip) {
-        LayoutRect clipRect(adjustedPaintOffset.x() + cell.borderLeft(), adjustedPaintOffset.y() + cell.borderTop(),
+        LayoutRect clipRect(cellOrigin.x() + cell.borderLeft(), cellOrigin.y() + cell.borderTop(),
             cell.borderBoxWidth() - cell.borderLeft() - cell.borderRight(), cell.borderBoxHeight() - cell.borderTop() - cell.borderBottom());
         paintInfo.context().clip(clipRect);
     }
@@ -814,9 +804,9 @@ void TablePainter::paintBackgroundsBehindCell(const RenderTableCell& cell, Paint
             fillRect = backgroundRectForSection(*tableSectionRenderer, *tableElt);
         else
             fillRect = backgroundRectForRow(*backgroundObject, *tableElt);
-        fillRect.moveBy(backgroundPaintOffset);
+        fillRect.moveBy(backgroundObjectOrigin);
     } else
-        fillRect = LayoutRect { adjustedPaintOffset, cell.borderBoxSize() };
+        fillRect = LayoutRect { cellOrigin, cell.borderBoxSize() };
 
     // When painting a cell's own background with collapsed borders, inset the
     // fill rect at the table's outer edges to match this cell's collapsed

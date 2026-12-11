@@ -45,7 +45,7 @@ public:
     // The table and section hit testers take the box's border box origin.
     static bool hitTest(const RenderTable&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTest(const RenderTableSection&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-    static bool hitTest(const RenderTableRow&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTest(const RenderTableRow&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 };
 
 } // namespace Paint

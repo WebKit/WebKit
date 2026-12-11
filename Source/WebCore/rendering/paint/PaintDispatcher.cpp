@@ -118,7 +118,7 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
         TablePainter::paint(downcast<RenderTableSection>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::TableRow:
-        TablePainter::paint(downcast<RenderTableRow>(renderer), paintInfo, paintOffset);
+        TablePainter::paint(downcast<RenderTableRow>(renderer), paintInfo, origin);
         return;
 #if ENABLE(ATTACHMENT_ELEMENT)
     case RenderObject::Type::Attachment:
@@ -349,7 +349,7 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::TableSection:
         return TableHitTester::hitTest(downcast<RenderTableSection>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::TableRow:
-        return TableHitTester::hitTest(downcast<RenderTableRow>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return TableHitTester::hitTest(downcast<RenderTableRow>(renderer), request, result, locationInContainer, origin, action);
 #if ENABLE(ATTACHMENT_ELEMENT)
     case RenderObject::Type::Attachment:
 #endif
