@@ -1336,6 +1336,9 @@ public:
     void startAutoscrollAtPosition(const WebCore::FloatPoint&, CompletionHandler<void(bool)>&&);
     void cancelAutoscroll();
 #endif
+#if PLATFORM(MAC)
+    void updateSelectionAutoscroll(WebCore::LocalFrame&, const WebCore::IntPoint& pointInRootView);
+#endif
 
     void willChangeSelectionForAccessibility() { m_isChangingSelectionForAccessibility = true; }
     void didChangeSelectionForAccessibility() { m_isChangingSelectionForAccessibility = false; }

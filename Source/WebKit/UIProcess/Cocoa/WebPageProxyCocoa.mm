@@ -2616,6 +2616,13 @@ void WebPageProxy::updateSelectionWithTouches(WebCore::IntPoint point, Selection
     sendWithAsyncReplyToProcessContainingFrame(focusedFrame ? std::optional(focusedFrame->frameID()) : std::nullopt, Messages::WebPage::UpdateSelectionWithTouches(point, touches, baseIsStart), Messages::WebPage::UpdateSelectionWithTouches::Reply { WTF::move(callback) });
 }
 
+void WebPageProxy::updateSelectionWithTouch(WebCore::IntPoint point, SelectionTouch touch, bool baseIsStart, CompletionHandler<void(bool)>&& completionHandler)
+{
+    updateSelectionWithTouches(point, touch, baseIsStart, [completionHandler = WTF::move(completionHandler)](const WebCore::IntPoint&, SelectionTouch, OptionSet<SelectionFlags> flags) mutable {
+        completionHandler(flags.contains(SelectionFlags::SelectionFlipped));
+    });
+}
+
 void WebPageProxy::selectTextWithGranularityAtPoint(std::optional<WebCore::FrameIdentifier> frameID, WebCore::IntPoint point, WebCore::TextGranularity granularity, bool isInteractingWithFocusedElement, CompletionHandler<void(bool preventedByPage)>&& callbackFunction)
 {
     if (!hasRunningProcess()) {

@@ -80,6 +80,9 @@ NS_SWIFT_UI_ACTOR
 - (void)beginRangeSelectionAtPoint:(NSPoint)point withGranularity:(NSTextSelectionGranularity)granularity modifiers:(NSEventModifierFlags)flags;
 - (void)continueRangeSelectionAtPoint:(NSPoint)point;
 - (void)endRangeSelectionAtPoint:(NSPoint)point;
+#if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
+- (void)beginRangeSelectionAdjustmentWithBaseIsStart:(BOOL)baseIsStart;
+#endif
 
 - (void)moveInsertionCursorToPoint:(NSPoint)point placeAtWordBoundary:(BOOL)wordBoundary completionHandler:(void(^)(BOOL))completionHandler;
 

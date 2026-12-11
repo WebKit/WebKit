@@ -37,6 +37,10 @@ private func selectionManagerSupportsHandles() -> Bool {
     class_respondsToSelector(NSTextSelectionManager.self, NSSelectorFromString("_selectionGeometryDidChange"))
 }
 
+private func selectionManagerHitTestsHandles() -> Bool {
+    class_respondsToSelector(NSTextSelectionManager.self, NSSelectorFromString("_selectionHandlesContainPoint:"))
+}
+
 extension MacTouchSupportTests {
     @MainActor
     @Suite(
@@ -68,6 +72,11 @@ extension MacTouchSupportTests {
 }
 
 extension MacTouchSupportTests.SelectionHandles {
+    // On the bottom edge of "one" in find.pdf; a long press there selects it.
+    private static let bottomOfOneInPDF = NSPoint(x: 124, y: 481)
+
+    private static let pdfDocumentText = "one\nTwo tWo\ntHree THREE threE"
+
     private var webView: WKWebView? {
         func webView(in view: NSView) -> WKWebView? {
             if let webView = view as? WKWebView {
@@ -82,15 +91,26 @@ extension MacTouchSupportTests.SelectionHandles {
         webView?.textSelectionManager?.value(forKey: "lollipopContainerView") as? NSView
     }
 
+    private func handle(atEnd: Bool) -> NSView? {
+        handleContainer?.value(forKey: atEnd ? "endLollipopView" : "startLollipopView") as? NSView
+    }
+
     private var handlesAreVisible: Bool {
         guard let handleContainer, !handleContainer.isHidden else {
             return false
         }
-        return (handleContainer.value(forKey: "endLollipopView") as? NSView)?.isHidden == false
+        return handle(atEnd: true)?.isHidden == false
+    }
+
+    private func screenPointOfHandleDot(atEnd: Bool) throws -> CGPoint {
+        let handle = try #require(handle(atEnd: atEnd))
+        let dotFrame = try #require(handle.value(forKey: "dotFrame") as? NSValue).rectValue
+        let dotCenterInWindow = handle.convert(NSPoint(x: dotFrame.midX, y: dotFrame.midY), to: nil)
+        return screenBounds(ofPointInWindowCoordinates: dotCenterInWindow)
     }
 
     private var endHandleFrameInWindow: NSRect? {
-        guard let handle = handleContainer?.value(forKey: "endLollipopView") as? NSView, !handle.isHidden else {
+        guard let handle = handle(atEnd: true), !handle.isHidden else {
             return nil
         }
         return handle.convert(handle.bounds, to: nil)
@@ -108,6 +128,180 @@ extension MacTouchSupportTests.SelectionHandles {
 
     private func waitForHandles(visible: Bool) async throws -> Bool {
         try await wait { handlesAreVisible == visible }
+    }
+
+    // Drags a handle from its dot to the point `destination` returns for the dot. A hold keeps the finger down
+    // at the destination for that long before lifting.
+    private func dragHandle(atEnd: Bool, holdingFor hold: Double = 0, to destination: (CGPoint) -> CGPoint) async throws {
+        let start = try screenPointOfHandleDot(atEnd: atEnd)
+        let end = destination(start)
+
+        await recap.play { composer in
+            composer.drag(withStart: start, end: end, duration: 0.6, tapAndWait: 0.1, lift: hold == 0)
+            if hold > 0 {
+                composer.advanceTime(hold)
+                composer.liftUpAtAllActivePoints()
+            }
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+    }
+
+    @Test
+    func draggingEndHandleExtendsPDFSelection() async throws {
+        let pdfURL = try #require(Bundle.testResources.url(forResource: "find", withExtension: "pdf"))
+        try await page.load(pdfURL).wait()
+        await page.waitForNextPresentationUpdate()
+
+        let touchPoint = screenBounds(ofPointInWindowCoordinates: Self.bottomOfOneInPDF)
+
+        await recap.play { composer in
+            composer.humanTap(at: touchPoint, for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        #expect(await page.copySelection() == "one")
+        try #require(await waitForHandles(visible: true))
+
+        // Down a line and to its end.
+        try await dragHandle(atEnd: true) { CGPoint(x: $0.x + 60, y: $0.y + 40) }
+
+        let extended = try #require(await page.copySelection())
+        #expect(extended.hasPrefix("one\nTwo"))
+        #expect(Self.pdfDocumentText.hasPrefix(extended))
+    }
+
+    @Test
+    func draggingStartHandlePastTheEndFlipsPDFSelection() async throws {
+        let pdfURL = try #require(Bundle.testResources.url(forResource: "find", withExtension: "pdf"))
+        try await page.load(pdfURL).wait()
+        await page.waitForNextPresentationUpdate()
+
+        let touchPoint = screenBounds(ofPointInWindowCoordinates: Self.bottomOfOneInPDF)
+
+        await recap.play { composer in
+            composer.humanTap(at: touchPoint, for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        #expect(await page.copySelection() == "one")
+        try #require(await waitForHandles(visible: true))
+
+        try await dragHandle(atEnd: false) { CGPoint(x: $0.x + 80, y: $0.y + 40) }
+
+        let flipped = try #require(await page.copySelection())
+        #expect(!flipped.contains("one"), "\(flipped)")
+        #expect(flipped.contains("Two"), "\(flipped)")
+        #expect(Self.pdfDocumentText.contains(flipped), "\(flipped)")
+    }
+
+    @Test(.enabled(if: selectionManagerHitTestsHandles(), "The text selection manager can't hit-test selection handles"))
+    func draggingEndHandleExtendsTextSelection() async throws {
+        try await loadHTML()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        await recap.play { composer in
+            composer.humanTap(at: CGPoint(x: crazyBounds.midX, y: crazyBounds.midY), for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        #expect(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
+        try #require(await waitForHandles(visible: true))
+
+        let misfitsBounds = try await screenBoundsOfText("misfits")
+        try await dragHandle(atEnd: true) { CGPoint(x: misfitsBounds.maxX, y: $0.y) }
+
+        let extended = try #require(try await page.callJavaScript("return getSelection().toString()") as? String)
+        #expect(extended.hasPrefix("crazy ones."))
+        #expect(extended.contains("misfits"))
+    }
+
+    private func longPressToSelectCrazy() async throws {
+        try await loadHTML()
+
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        await recap.play { composer in
+            composer.humanTap(at: CGPoint(x: crazyBounds.midX, y: crazyBounds.midY), for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        try #require(try await page.callJavaScript("return getSelection().toString()") as? String == "crazy")
+        try #require(await waitForHandles(visible: true))
+    }
+
+    private var selectedText: String? {
+        get async throws {
+            try await page.callJavaScript("return getSelection().toString()") as? String
+        }
+    }
+
+    @Test(.enabled(if: selectionManagerHitTestsHandles(), "The text selection manager can't hit-test selection handles"))
+    func draggingStartHandleExtendsTextSelection() async throws {
+        try await longPressToSelectCrazy()
+
+        let toBounds = try await screenBoundsOfText("to")
+        try await dragHandle(atEnd: false) { CGPoint(x: toBounds.minX, y: $0.y) }
+
+        #expect(try await selectedText == "to the crazy")
+    }
+
+    @Test(.enabled(if: selectionManagerHitTestsHandles(), "The text selection manager can't hit-test selection handles"))
+    func draggingEndHandlePastTheStartFlipsTheSelection() async throws {
+        try await longPressToSelectCrazy()
+
+        let heresBounds = try await screenBoundsOfText("Here's")
+        try await dragHandle(atEnd: true) { CGPoint(x: heresBounds.minX, y: $0.y) }
+
+        let flipped = try #require(try await selectedText)
+        #expect(flipped.hasPrefix("Here's to the"), "\(flipped)")
+        #expect(!flipped.contains("crazy"), "\(flipped)")
+
+        try #require(await waitForHandles(visible: true))
+        let misfitsBounds = try await screenBoundsOfText("misfits")
+        try await dragHandle(atEnd: true) { CGPoint(x: misfitsBounds.maxX, y: $0.y) }
+
+        let extended = try #require(try await selectedText)
+        #expect(extended.hasPrefix("Here's to the crazy ones."), "\(extended)")
+        #expect(extended.contains("misfits"), "\(extended)")
+    }
+
+    @Test(.enabled(if: selectionManagerHitTestsHandles(), "The text selection manager can't hit-test selection handles"))
+    func draggingEndHandleToTheWindowEdgeAutoscrolls() async throws {
+        let lines = (0..<60).map { "<p id='line\($0)' style='margin: 0;'>Line \($0) of the text</p>" }.joined()
+        try await page.load(html: "<div style='font-size: 40px;'>\(lines)</div>").wait()
+        await page.waitForNextPresentationUpdate()
+
+        let lineBounds = try await screenBounds(ofElementWithID: "line2")
+        await recap.play { composer in
+            composer.humanTap(at: CGPoint(x: lineBounds.minX + 20, y: lineBounds.midY), for: .seconds(1))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        try #require(try await selectedText == "Line")
+        try #require(await waitForHandles(visible: true))
+
+        let windowBottom = screenBounds(ofPointInWindowCoordinates: CGPoint(x: window.frame.width / 2, y: 20))
+        try await dragHandle(atEnd: true, holdingFor: 1) { CGPoint(x: $0.x, y: windowBottom.y) }
+
+        let scrollY = try #require(try await page.callJavaScript("return window.scrollY") as? Double)
+        #expect(scrollY > 0)
+
+        let firstHiddenLine = try #require(try await page.callJavaScript("return Math.ceil(window.innerHeight / 40)") as? Int)
+        let selected = try #require(try await selectedText)
+        #expect(selected.contains("Line \(firstHiddenLine) "), "scrollY \(scrollY); \(selected)")
     }
 
     @Test

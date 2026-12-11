@@ -109,6 +109,13 @@ extension WKAppKitGestureController {
     @nonobjc
     final var mouseTrackingIsSuppressedForTransformGesture = false
 
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    @nonobjc
+    final weak var lastHandleHitTestTouch: NSTouch?
+    @nonobjc
+    final var lastHandleHitTestTouchIsOnHandle = false
+    #endif
+
     @nonobjc
     private(set) final var dragPressGestureRecognizer: WKPressGestureRecognizer?
 

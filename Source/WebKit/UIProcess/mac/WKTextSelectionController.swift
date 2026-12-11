@@ -67,6 +67,15 @@ extension WKTextSelectionController {
 
     @nonobjc
     private var isAwaitingFreshEditorState = false
+
+    @nonobjc
+    private var adjustmentBaseIsStart: Bool? = nil
+
+    @nonobjc
+    private var isSendingSelectionAdjustment = false
+
+    @nonobjc
+    private var pendingSelectionAdjustmentPoint: NSPoint? = nil
     #endif
 
     init(view: WKWebView) {
@@ -196,6 +205,13 @@ extension WKTextSelectionController {
         guard let currentRangeSelectionGranularity, let point = lastRangeSelectionExtentPoint else {
             return
         }
+
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        if adjustmentBaseIsStart != nil {
+            adjustSelection(to: point)
+            return
+        }
+        #endif
 
         Task.immediate {
             await self.updateSelection(extendingTo: point, with: currentRangeSelectionGranularity)
@@ -529,15 +545,11 @@ extension WKTextSelectionController {
         let shouldExtendExistingSelection = modifiers.contains(.shift) && page.editorState.selectionType != .None
 
         currentRangeSelectionGranularity = granularity
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        adjustmentBaseIsStart = nil
+        #endif
 
-        // Start each gesture from a clean slate: if a previous gesture ended abnormally (no
-        // endRangeSelection), a stale extent point or live autoscroll could otherwise leak into this one.
-        lastRangeSelectionExtentPoint = nil
-        page.cancelAutoscroll()
-
-        rangeSelectionCount += 1
-        let rangeSelection = rangeSelectionCount
-        rangeSelectionWasPreventedByPage = false
+        let rangeSelection = resetRangeSelectionState()
 
         // A page can prevent a word or paragraph selection the way it prevents a mouse double click from selecting, which
         // the web process decides. Suppress the single click only once the selection is made, so the page gets it otherwise.
@@ -581,6 +593,32 @@ extension WKTextSelectionController {
         }
     }
 
+    #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+    @objc(beginRangeSelectionAdjustmentWithBaseIsStart:)
+    func beginRangeSelectionAdjustment(withBaseIsStart baseIsStart: Bool) {
+        guard let view, let page = view._protectedPage().get(), let impl = view._impl() else {
+            return
+        }
+
+        Logger.viewGestures.log("[pageProxyID=\(page.logIdentifier())] \(#function) baseIsStart: \(baseIsStart)")
+
+        resetRangeSelectionState()
+
+        currentRangeSelectionGranularity = .character
+        adjustmentBaseIsStart = baseIsStart
+        impl.beginSuppressingSingleClickGestureForTextSelection()
+
+        guard !page.editorState.isInPlugin, let handleGeometry else {
+            return
+        }
+        let draggedCaretRect = baseIsStart ? handleGeometry.endCaretRect : handleGeometry.startCaretRect
+        let draggedCaretCenter = NSPoint(x: draggedCaretRect.midX, y: draggedCaretRect.midY)
+        Task.immediate {
+            _ = await self.updateSelectionBoundary(to: draggedCaretCenter, touch: .Started, baseIsStart: baseIsStart)
+        }
+    }
+    #endif
+
     @objc(beginRangeSelectionAtPoint:withGranularity:)
     func beginRangeSelection(at point: NSPoint, with granularity: NSTextSelection.Granularity) {
         beginRangeSelection(at: point, with: granularity, modifiers: [])
@@ -598,6 +636,13 @@ extension WKTextSelectionController {
             assertionFailure("continueRangeSelection was called with a nil currentRangeSelectionGranularity")
             return
         }
+
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        if adjustmentBaseIsStart != nil {
+            adjustSelection(to: point)
+            return
+        }
+        #endif
 
         guard !rangeSelectionWasPreventedByPage else {
             return
@@ -620,6 +665,15 @@ extension WKTextSelectionController {
 
         impl.endSuppressingSingleClickGestureForTextSelection()
 
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        if adjustmentBaseIsStart != nil {
+            if point != lastRangeSelectionExtentPoint {
+                adjustSelection(to: point)
+            }
+            adjustmentBaseIsStart = nil
+        }
+        #endif
+
         page.cancelAutoscroll()
         lastRangeSelectionExtentPoint = nil
         rangeSelectionWasPreventedByPage = false
@@ -634,6 +688,19 @@ extension WKTextSelectionController {
 }
 
 extension WKTextSelectionController {
+    @discardableResult
+    private func resetRangeSelectionState() -> Int {
+        lastRangeSelectionExtentPoint = nil
+        view?._protectedPage().get()?.cancelAutoscroll()
+        rangeSelectionWasPreventedByPage = false
+        #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
+        isSendingSelectionAdjustment = false
+        pendingSelectionAdjustmentPoint = nil
+        #endif
+        rangeSelectionCount += 1
+        return rangeSelectionCount
+    }
+
     #if HAVE_APPKIT_TOUCH_TEXT_SELECTION_UI
     private var isAppKitTouchTextSelectionUIEnabled: Bool {
         view?._protectedPage().get()?.preferences().appKitTouchTextSelectionUIEnabled() ?? false
@@ -700,6 +767,53 @@ extension WKTextSelectionController {
 
         isAwaitingFreshEditorState = true
         page.scheduleFullEditorStateUpdate()
+    }
+
+    private func adjustSelection(to point: NSPoint) {
+        guard let baseIsStart = adjustmentBaseIsStart else {
+            return
+        }
+
+        lastRangeSelectionExtentPoint = point
+        sendSelectionAdjustment(to: point, baseIsStart: baseIsStart)
+    }
+
+    private func sendSelectionAdjustment(to point: NSPoint, baseIsStart: Bool) {
+        guard !isSendingSelectionAdjustment else {
+            pendingSelectionAdjustmentPoint = point
+            return
+        }
+
+        isSendingSelectionAdjustment = true
+        let adjustment = rangeSelectionCount
+        Task.immediate {
+            let selectionFlipped = await self.updateSelectionBoundary(to: point, touch: .Moved, baseIsStart: baseIsStart)
+            guard adjustment == self.rangeSelectionCount else {
+                return
+            }
+
+            self.isSendingSelectionAdjustment = false
+            let nextBaseIsStart = selectionFlipped ? !baseIsStart : baseIsStart
+            if self.adjustmentBaseIsStart != nil {
+                self.adjustmentBaseIsStart = nextBaseIsStart
+            }
+
+            if let pendingPoint = self.pendingSelectionAdjustmentPoint {
+                self.pendingSelectionAdjustmentPoint = nil
+                self.sendSelectionAdjustment(to: pendingPoint, baseIsStart: nextBaseIsStart)
+            }
+        }
+    }
+
+    // Returns whether the selection flipped.
+    private func updateSelectionBoundary(to point: NSPoint, touch: WebKit.SelectionTouch, baseIsStart: Bool) async -> Bool {
+        guard let page = view?._protectedPage().get() else {
+            return false
+        }
+
+        return await withCheckedContinuation { continuation in
+            page.updateSelectionWithTouch(WebCore.IntPoint(point), touch, baseIsStart, consuming: .init(continuation))
+        }
     }
     #endif
 

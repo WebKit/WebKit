@@ -352,6 +352,7 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 #if HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
 - (void)_selectionDidChange;
 - (void)_selectionGeometryDidChange;
+- (BOOL)_selectionHandlesContainPoint:(NSPoint)point;
 #endif
 @end
 

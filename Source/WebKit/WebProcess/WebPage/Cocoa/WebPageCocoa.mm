@@ -3485,25 +3485,7 @@ void WebPage::updateSelectionWithExtentPointAndBoundary(WebCore::IntPoint point,
     }
 
 #if PLATFORM(MAC)
-    // AppKit's selection gesture has no edge-autoscroll equivalent to UIKit's `UITextAutoscrolling`,
-    // so the web process owns the decision: start autoscrolling toward `point` while it sits in the
-    // visible-edge band, and stop once the drag returns to the middle. Re-evaluated on every extent
-    // update (including the re-extensions the UI process issues as the page scrolls), so holding near
-    // the edge keeps scrolling and dragging back stops it.
-    //
-    // Capture the drag's first extent as its origin (cleared in `cancelAutoscroll` at gesture begin/end)
-    // and pass it to the edge check, which only autoscrolls once the drag has moved toward an edge by a
-    // threshold - so a selection that merely originates near an edge doesn't scroll. The origin survives
-    // hot-zone enter/exit within a drag because the else branch cancels via the EventHandler, not
-    // `WebPage::cancelAutoscroll`.
-    if (!m_selectionAutoscrollDragOrigin)
-        m_selectionAutoscrollDragOrigin = localPoint;
-
-    if (frame->eventHandler().isPointNearSelectionAutoscrollEdge(localPoint, *m_selectionAutoscrollDragOrigin)) {
-        if (CheckedPtr renderer = rendererForSelectionAutoscroll(*frame))
-            frame->eventHandler().startSelectionAutoscroll(renderer.get(), localPoint);
-    } else
-        frame->eventHandler().cancelSelectionAutoscroll();
+    updateSelectionAutoscroll(*frame, localPoint);
 #endif
 
 #if PLATFORM(IOS_FAMILY)
@@ -3906,6 +3888,11 @@ void WebPage::updateSelectionWithTouches(const IntPoint& point, SelectionTouch s
     }
 #endif
 
+#if PLATFORM(MAC)
+    if (selectionTouch == SelectionTouch::Moved)
+        updateSelectionAutoscroll(*frame, localPoint);
+#endif
+
     if (selectionFlipped == SelectionWasFlipped::Yes) {
         flags.add(SelectionFlags::SelectionFlipped);
         m_bidiSelectionFlippingState = baseIsStart ? BidiSelectionFlippingState::FlippingToStart : BidiSelectionFlippingState::FlippingToEnd;
@@ -3999,6 +3986,31 @@ void WebPage::startAutoscrollAtPosition(const WebCore::FloatPoint& positionInWin
 
     completionHandler(frame->eventHandler().startSelectionAutoscroll(renderer.get(), mainFrameCoordinatesToRootView(roundedIntPoint(positionInWindow))));
 }
+
+#if PLATFORM(MAC)
+// AppKit's selection gestures have no edge-autoscroll equivalent to UIKit's `UITextAutoscrolling`,
+// so the web process owns the decision: start autoscrolling toward `pointInRootView` while it sits in the
+// visible-edge band, and stop once the drag returns to the middle. Re-evaluated on every extent or
+// selection handle update (including the re-extensions the UI process issues as the page scrolls), so
+// holding near the edge keeps scrolling and dragging back stops it.
+//
+// Capture the drag's first point as its origin (cleared in `cancelAutoscroll` at gesture begin/end)
+// and pass it to the edge check, which only autoscrolls once the drag has moved toward an edge by a
+// threshold - so a selection that merely originates near an edge doesn't scroll. The origin survives
+// hot-zone enter/exit within a drag because the else branch cancels via the EventHandler, not
+// `WebPage::cancelAutoscroll`.
+void WebPage::updateSelectionAutoscroll(LocalFrame& frame, const IntPoint& pointInRootView)
+{
+    if (!m_selectionAutoscrollDragOrigin)
+        m_selectionAutoscrollDragOrigin = pointInRootView;
+
+    if (frame.eventHandler().isPointNearSelectionAutoscrollEdge(pointInRootView, *m_selectionAutoscrollDragOrigin)) {
+        if (CheckedPtr renderer = rendererForSelectionAutoscroll(frame))
+            frame.eventHandler().startSelectionAutoscroll(renderer.get(), pointInRootView);
+    } else
+        frame.eventHandler().cancelSelectionAutoscroll();
+}
+#endif
 
 void WebPage::cancelAutoscroll()
 {
