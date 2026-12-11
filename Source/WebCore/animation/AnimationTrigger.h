@@ -38,6 +38,7 @@ namespace WebCore {
 
 class WebAnimation;
 
+enum class AnimationTriggerAction : uint8_t { None, Play, PlayOnce, PlayForwards, PlayBackwards, Pause, Reset, Replay };
 enum class AnimationTriggerTransition : bool { Activation, Deactivation };
 
 class AnimationTrigger : public RefCounted<AnimationTrigger> {

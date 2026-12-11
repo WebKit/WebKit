@@ -67,6 +67,7 @@ public:
     void scopedTriggerWasResolved(RefPtr<AnimationTrigger>&&);
 
     void syncTrigger();
+    bool isAwaitingTrigger() const final;
 
 private:
     CSSAnimation(const Styleable&, Style::ScopedName&&, Style::Animation&&, Style::ZoomFactor);
@@ -75,6 +76,7 @@ private:
 
     void syncPropertiesWithBackingAnimation() final;
     AnimationPlayState backingAnimationPlayState() const final;
+    std::pair<AnimationTriggerAction, AnimationTriggerAction> triggerActions() const final;
     TimingFunction* backingAnimationTimingFunction() const final;
     Ref<StyleOriginatedAnimationEvent> createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>&) final;
 

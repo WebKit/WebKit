@@ -325,6 +325,9 @@ void StyleOriginatedAnimation::invalidateDOMEvents(WebAnimationTime cancelationT
         intervalEnd = 0_s;
     }
 
+    if (isHeldAtStartByTrigger())
+        currentPhase = AnimationEffectPhase::Before;
+
     bool wasActive = m_previousPhase == AnimationEffectPhase::Active;
     bool wasAfter = m_previousPhase == AnimationEffectPhase::After;
     bool wasBefore = m_previousPhase == AnimationEffectPhase::Before;

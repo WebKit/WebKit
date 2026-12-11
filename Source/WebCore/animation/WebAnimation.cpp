@@ -1197,6 +1197,8 @@ ExceptionOr<void> WebAnimation::play(AutoRewind autoRewind)
 {
     LOG_WITH_STREAM(Animations, stream << "WebAnimation " << this << " play(autoRewind " << (autoRewind == AutoRewind::Yes) << ") (current time is " << currentTime() << ")");
 
+    m_wasResetByTrigger = false;
+
     // Playing an animation
     // https://drafts.csswg.org/web-animations-2/#playing-an-animation-section
 
@@ -1604,9 +1606,79 @@ void WebAnimation::tick(ShouldDispatchProgressEvent shouldDispatchProgressEvent)
     }
 }
 
-void WebAnimation::triggerDidTransition(AnimationTriggerTransition)
+void WebAnimation::triggerDidTransition(AnimationTriggerTransition transition)
 {
-    // FIXME: Run the trigger action matching this transition.
+    auto [activationAction, deactivationAction] = triggerActions();
+    if (transition == AnimationTriggerTransition::Activation) {
+        m_hasBeenTriggered = true;
+        runTriggerAction(activationAction);
+    } else
+        runTriggerAction(deactivationAction);
+}
+
+bool WebAnimation::isHeldAtStartByTrigger() const
+{
+    return isAwaitingTrigger() || (m_wasResetByTrigger && playState() == PlayState::Paused);
+}
+
+std::pair<AnimationTriggerAction, AnimationTriggerAction> WebAnimation::triggerActions() const
+{
+    if (!m_trigger)
+        return { AnimationTriggerAction::None, AnimationTriggerAction::None };
+
+    switch (m_trigger->behavior()) {
+    case AnimationTriggerBehavior::Once:
+        return { AnimationTriggerAction::PlayOnce, AnimationTriggerAction::None };
+    case AnimationTriggerBehavior::Repeat:
+        return { AnimationTriggerAction::Play, AnimationTriggerAction::Reset };
+    case AnimationTriggerBehavior::Alternate:
+        return { AnimationTriggerAction::PlayForwards, AnimationTriggerAction::PlayBackwards };
+    case AnimationTriggerBehavior::State:
+        return { AnimationTriggerAction::Play, AnimationTriggerAction::Pause };
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+void WebAnimation::runTriggerAction(AnimationTriggerAction action)
+{
+    // https://drafts.csswg.org/animation-triggers-1/#animation-actions
+    // Playing never rewinds the animation so that a finished animation only plays again if its direction changes.
+    auto playState = this->playState();
+    switch (action) {
+    case AnimationTriggerAction::None:
+        return;
+    case AnimationTriggerAction::Play:
+        if (playState != PlayState::Running)
+            play(AutoRewind::No);
+        return;
+    case AnimationTriggerAction::PlayOnce:
+        if (playState == PlayState::Idle || playState == PlayState::Paused)
+            play(AutoRewind::No);
+        return;
+    case AnimationTriggerAction::PlayForwards:
+    case AnimationTriggerAction::PlayBackwards: {
+        auto playsForwards = action == AnimationTriggerAction::PlayForwards;
+        if ((playbackRate() < 0) == playsForwards)
+            setPlaybackRate(-playbackRate());
+        if (playState != PlayState::Running)
+            play(AutoRewind::No);
+        return;
+    }
+    case AnimationTriggerAction::Pause:
+        if (playState == PlayState::Running)
+            pause();
+        return;
+    case AnimationTriggerAction::Reset:
+        setCurrentTime(zeroTime());
+        pause();
+        m_wasResetByTrigger = true;
+        return;
+    case AnimationTriggerAction::Replay:
+        setCurrentTime(zeroTime());
+        if (playState != PlayState::Running)
+            play(AutoRewind::No);
+        return;
+    }
 }
 
 void WebAnimation::maybeMarkAsReady()

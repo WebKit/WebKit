@@ -1,5 +1,5 @@
 
-FAIL repeat animation triggered via scroll() timeline. assert_unreached: received unexpected event: animationstart. Reached unreachable code
-FAIL repeat animation triggered via view() timeline. assert_unreached: received unexpected event: animationstart. Reached unreachable code
-FAIL repeat animation triggered via deferred (view) timeline. assert_unreached: received unexpected event: animationstart. Reached unreachable code
+PASS repeat animation triggered via scroll() timeline.
+PASS repeat animation triggered via view() timeline.
+PASS repeat animation triggered via deferred (view) timeline.
 
