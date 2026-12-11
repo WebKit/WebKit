@@ -2770,8 +2770,10 @@
 42267100 WGPU : GLSLTest_ES3.InterfaceVsPrivateVariableNameCollision/* = SKIP
 42267100 WGPU : GLSLTest_ES3.UnderscoresWorkWithOutArrays/* = SKIP
 42267100 WGPU : GLSLTest_ES3.VaryingMatrixArrayNaming2/* = SKIP
-// The WGSL translator asserts on shader inputs and outputs of struct type, which it doesn't translate.
+// The WGSL translator doesn't translate shader inputs and outputs of struct type.
 42267100 WGPU : GLSLTest_ES3.ComplexVaryingStructsUsedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ErrorMessageOfVaryingStructFieldMismatch/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ErrorMessageOfVaryingStructFieldNameMismatch/* = SKIP
 42267100 WGPU : GLSLTest_ES3.InactiveVaryingStructUnusedInFragmentShader/* = SKIP
 42267100 WGPU : GLSLTest_ES3.NamelessStructsIdenticalVariableNames/* = SKIP
 42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructAssignment/* = SKIP
