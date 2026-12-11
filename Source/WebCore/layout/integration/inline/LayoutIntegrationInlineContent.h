@@ -27,6 +27,7 @@
 
 
 #include <WebCore/InlineDisplayContent.h>
+#include <WebCore/LayoutUnit.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/IteratorRange.h>
@@ -110,6 +111,8 @@ private:
     void setClearGapBeforeFirstLine(float clearGapBeforeFirstLine) { m_clearGapBeforeFirstLine = clearGapBeforeFirstLine; }
     void setClearGapAfterLastLine(float clearGapAfterLastLine) { m_clearGapAfterLastLine = clearGapAfterLastLine; }
     void setFirstLinePaginationOffset(float firstLinePaginationOffset) { m_firstLinePaginationOffset = firstLinePaginationOffset; }
+    LayoutUnit blockShift() const { return m_blockShift; }
+    void addBlockShift(LayoutUnit blockShift) { m_blockShift += blockShift; }
     void setHasBlockLevelBoxes() { m_hasBlockLevelBoxes = true; }
     void setHasFloats(bool hasFloats) { m_hasFloats = hasFloats; }
     void setContentMayHaveInkOverflow(bool mayHaveInkOverflow) { m_contentMayHaveInkOverflow = mayHaveInkOverflow; }
@@ -132,6 +135,8 @@ private:
     float m_clearGapBeforeFirstLine { 0 };
     float m_clearGapAfterLastLine { 0 };
     std::optional<float> m_firstLinePaginationOffset { };
+    // How far LineLayout::shiftLinesByInBlockDirection() moved the lines.
+    LayoutUnit m_blockShift;
     bool m_contentFitsWithinMaximumLines { false };
 
     bool m_hasMultilinePaintOverlap { false };

@@ -613,9 +613,13 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
     auto& placedFloats = parentBlockFormattingState.placedFloats();
     auto isPartialLayout = Layout::InlineInvalidation::mayOnlyNeedPartialLayout(m_lineDamage.get());
     auto layoutStartLineIndex = isPartialLayout ? m_lineDamage->layoutStartPosition()->lineIndex : 0;
+    auto previousBlockShift = m_inlineContent ? m_inlineContent->blockShift() : 0_lu;
     if (!isPartialLayout) {
         // FIXME: Partial layout should not rely on previous inline display content.
         clearInlineContent();
+    } else if (previousBlockShift) {
+        // The reused lines, and the partial content top taken from them, include the align-content shift of the previous layout.
+        shiftLinesByInBlockDirection(-previousBlockShift);
     }
 
     ASSERT(m_inlineContentConstraints);
@@ -635,7 +639,7 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
             ASSERT_NOT_REACHED();
             return *m_inlineContentConstraints;
         }
-        auto constraintsForInFlowContent = Layout::ConstraintsForInFlowContent { m_inlineContentConstraints->horizontal(), m_lineDamage->layoutStartPosition()->partialContentTop };
+        auto constraintsForInFlowContent = Layout::ConstraintsForInFlowContent { m_inlineContentConstraints->horizontal(), m_lineDamage->layoutStartPosition()->partialContentTop - previousBlockShift };
         return { constraintsForInFlowContent, m_inlineContentConstraints->contentBoxLineLeftEdge(), m_inlineContentConstraints->formattingRootBorderBoxSize() };
     };
 
@@ -692,7 +696,8 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
         return LayoutRect { };
     }
 
-    return isPartialLayout ? std::optional { LayoutRect { repaintRect } } : std::nullopt;
+    // The reused lines move if the shift changes.
+    return isPartialLayout && !previousBlockShift ? std::optional { LayoutRect { repaintRect } } : std::nullopt;
 }
 
 FloatRect LineLayout::constructContent(Layout::BlockFormattingState& parentBlockFormattingState, const Layout::InlineLayoutState& inlineLayoutState, std::unique_ptr<Layout::InlineLayoutResult>&& layoutResult)
@@ -1625,6 +1630,7 @@ void LineLayout::shiftLinesByInBlockDirection(LayoutUnit blockShift)
 {
     if (!m_inlineContent)
         return;
+    m_inlineContent->addBlockShift(blockShift);
     bool isHorizontalWritingMode = flow().writingMode().isHorizontal();
 
     auto& displayContent = m_inlineContent->displayContent();
