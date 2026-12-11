@@ -126,12 +126,12 @@ BorderShapePainter BorderShapePainter::shapeForBorderRect(const UsedStyle& usedS
             radii.makeRenderableInRect(borderRect);
 
         auto shape = BorderShapePainter { borderRect, usedBorderWidths, radii, cornerCurvatures };
-        shape.applyBorderShapeStyle(usedStyle.computedStyle());
+        shape.applyBorderShapeStyle(usedStyle);
         return shape;
     }
 
     auto shape = BorderShapePainter { borderRect, usedBorderWidths };
-    shape.applyBorderShapeStyle(usedStyle.computedStyle());
+    shape.applyBorderShapeStyle(usedStyle);
     return shape;
 }
 
@@ -143,10 +143,10 @@ BorderShapePainter BorderShapePainter::shapeForOffsetRect(const UsedStyle& usedS
         // The edges are derived by offsetting the outer edge of the border-shape, rather than resolving the shape against the offset rect,
         // so that the offset is the same all around the shape.
         auto shape = BorderShapePainter { offsetRect, usedEdgeWidths };
-        shape.applyBorderShapeStyle(usedStyle.computedStyle());
+        shape.applyBorderShapeStyle(usedStyle);
 
         auto referenceBorderWidths = applyClosedEdges(usedStyle.borderWidths(), closedEdges);
-        BorderShapeReference reference { borderRect, computeInnerEdgeRoundedRect(LayoutRoundedRect { borderRect }, referenceBorderWidths).rect(), referenceBorderWidths };
+        BorderShapeReference reference { borderRect, computeInnerEdgeRoundedRect(LayoutRoundedRect { borderRect }, referenceBorderWidths).rect(), referenceBorderWidths, shape.m_margins, shape.m_padding };
 
         auto offsetDistance = [&] {
             auto leftDelta = borderRect.x() - offsetRect.x();
@@ -246,14 +246,29 @@ static BoxSide relevantSideForBorderShape(const Style::ComputedStyle& style)
     return mapSideLogicalToPhysical(style.writingMode(), LogicalBoxSide::BlockStart);
 }
 
-void BorderShapePainter::applyBorderShapeStyle(const Style::ComputedStyle& style)
+void BorderShapePainter::applyBorderShapeStyle(const UsedStyle& usedStyle)
 {
+    auto& style = usedStyle.computedStyle();
     auto& borderShape = style.borderShape();
     if (borderShape.isNone())
         return;
 
     setBorderShapePathOperations(borderShape.outerOperation(), borderShape.innerOperation(), style.usedZoomForLength());
     m_relevantSideForBorderShape = relevantSideForBorderShape(style);
+
+    auto reference = ReferenceSize::ContainingBlockLogicalWidth;
+    m_margins = {
+        usedStyle.marginTop(reference).valueOrZero(),
+        usedStyle.marginRight(reference).valueOrZero(),
+        usedStyle.marginBottom(reference).valueOrZero(),
+        usedStyle.marginLeft(reference).valueOrZero()
+    };
+    m_padding = {
+        usedStyle.paddingTop(reference),
+        usedStyle.paddingRight(reference),
+        usedStyle.paddingBottom(reference),
+        usedStyle.paddingLeft(reference)
+    };
 }
 
 BorderShapePainter BorderShapePainter::shapeWithBorderWidths(const RectEdges<LayoutUnit>& borderWidths) const
@@ -654,7 +669,7 @@ BorderShapePainter::BorderShapeReference BorderShapePainter::borderShapeReferenc
     if (m_offsetFromBorderShape)
         return m_offsetFromBorderShape->reference;
 
-    return { borderRect(), innerEdgeRect(), m_borderWidths };
+    return { borderRect(), innerEdgeRect(), m_borderWidths, m_margins, m_padding };
 }
 
 FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
@@ -662,6 +677,18 @@ FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& oper
     auto reference = borderShapeReference();
     auto snappedBorderBox = snapRectToDevicePixels(reference.borderRect, deviceScaleFactor);
     auto snappedPaddingBox = snapRectToDevicePixels(reference.paddingRect, deviceScaleFactor);
+
+    auto snappedMarginBox = [&] {
+        auto marginBox = reference.borderRect;
+        marginBox.expand(reference.margins);
+        return snapRectToDevicePixels(marginBox, deviceScaleFactor);
+    };
+
+    auto snappedContentBox = [&] {
+        auto contentBox = reference.paddingRect;
+        contentBox.contract(reference.padding);
+        return snapRectToDevicePixels(contentBox, deviceScaleFactor);
+    };
 
     auto snappedHalfBorderBox = [&] {
         auto halfBorderBox = reference.borderRect;
@@ -686,11 +713,12 @@ FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& oper
     case CSSBoxType::BorderBox:
         return snappedBorderBox;
     case CSSBoxType::MarginBox:
+        return snappedMarginBox();
     case CSSBoxType::ContentBox:
+        return snappedContentBox();
     case CSSBoxType::FillBox:
     case CSSBoxType::StrokeBox:
     case CSSBoxType::ViewBox:
-        // FIXME: BorderShapePainter doesn't know about the margin or content boxes yet.
         return snappedBorderBox;
     }
 
