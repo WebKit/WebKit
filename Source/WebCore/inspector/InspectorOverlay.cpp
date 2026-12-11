@@ -561,7 +561,11 @@ void InspectorOverlay::paint(GraphicsContext& context)
     if (isFrameScoped() && !pageView->delegatesScrollingToNativeView())
         context.translate(pageView->documentScrollPositionRelativeToViewOrigin() - pageView->scrollOrigin());
 
-    context.clearRect({ FloatPoint::zero(), viewportSize });
+    // Without the translate this draws in contents coordinates, so offset viewport bounds by the
+    // scroll position, as getHighlight() does.
+    bool offsetBoundsByScroll { isFrameScoped() && pageView->delegatesScrollingToNativeView() };
+
+    context.clearRect({ offsetBoundsByScroll ? FloatPoint { pageView->scrollPosition() } : FloatPoint::zero(), viewportSize });
 
     GraphicsContextStateSaver stateSaver(context);
 
@@ -587,7 +591,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
                 rulerExclusion.bounds.unite(nodeRulerExclusion.bounds);
 
                 if (m_nodeGridOverlayConfig) {
-                    if (auto gridHighlightOverlay = buildGridOverlay({ *node, *m_nodeGridOverlayConfig }))
+                    if (auto gridHighlightOverlay = buildGridOverlay({ *node, *m_nodeGridOverlayConfig }, offsetBoundsByScroll))
                         drawGridOverlay(context, *gridHighlightOverlay);
                 }
 
@@ -605,7 +609,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
         rulerExclusion.titlePath = nodeRulerExclusion.titlePath;
 
         if (m_nodeGridOverlayConfig) {
-            if (auto gridHighlightOverlay = buildGridOverlay({ *m_highlightNode, *m_nodeGridOverlayConfig }))
+            if (auto gridHighlightOverlay = buildGridOverlay({ *m_highlightNode, *m_nodeGridOverlayConfig }, offsetBoundsByScroll))
                 drawGridOverlay(context, *gridHighlightOverlay);
         }
 
@@ -623,7 +627,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
                 continue;
         }
 
-        if (auto gridHighlightOverlay = buildGridOverlay(gridOverlay))
+        if (auto gridHighlightOverlay = buildGridOverlay(gridOverlay, offsetBoundsByScroll))
             drawGridOverlay(context, *gridHighlightOverlay);
     }
 
@@ -1064,14 +1068,22 @@ InspectorOverlay::RulerExclusion InspectorOverlay::drawNodeHighlight(GraphicsCon
 
     drawFragmentHighlight(context, node, m_nodeHighlightConfig, rulerExclusion.bounds);
 
-    if (m_nodeHighlightConfig.showInfo)
+#if PLATFORM(IOS_FAMILY)
+    // Only frame highlights are painted here on iOS. Match page highlights, which the UI process draws
+    // without node info; a title in a frame overlay would also be clipped at the iframe's edge.
+    bool showInfo { false };
+#else
+    bool showInfo { m_nodeHighlightConfig.showInfo };
+#endif
+
+    if (showInfo)
         drawShapeHighlight(context, node, rulerExclusion.bounds);
 
     if (shouldDrawRulers())
         drawBounds(context, rulerExclusion.bounds);
 
     // Ensure that the title information is drawn after the bounds.
-    if (m_nodeHighlightConfig.showInfo)
+    if (showInfo)
         rulerExclusion.titlePath = drawElementTitle(context, node, rulerExclusion.bounds);
 
     // Note: since grid overlays may cover the entire viewport with little lines, grid overlay bounds

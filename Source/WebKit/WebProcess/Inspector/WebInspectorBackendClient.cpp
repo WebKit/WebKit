@@ -278,15 +278,10 @@ void WebInspectorBackendClient::highlightFrame(LocalFrame& frame)
         return;
     }
 
-#if !PLATFORM(IOS_FAMILY)
     if (RefPtr overlay = ensureHighlightOverlayForFrame(frame)) {
         overlay->stopFadeOutAnimation();
         overlay->setNeedsDisplay();
     }
-#else
-    // iOS highlights go through a page-level singleton with no frame parameter.
-    highlight();
-#endif
 #endif // PLATFORM(MAC)
 }
 
@@ -299,7 +294,7 @@ void WebInspectorBackendClient::hideHighlightForFrame(LocalFrame& frame)
 
 #if PLATFORM(MAC)
     page->hideFrameInspectorHighlight(frame.frameID());
-#elif !PLATFORM(IOS_FAMILY)
+#else
     // Matches highlightFrame(), which draws on the page overlay only without accelerated compositing.
     if (!corePage->settings().acceleratedCompositingEnabled()) {
         hideHighlight();
@@ -317,9 +312,6 @@ void WebInspectorBackendClient::hideHighlightForFrame(LocalFrame& frame)
     corePage->pageOverlayController().uninstallPageOverlay(*overlay, PageOverlay::FadeMode::DoNotFade);
     if (hostFrame)
         releaseFrameOverlayContainerIfUnused(*hostFrame);
-#else
-    UNUSED_PARAM(frame);
-    hideHighlight();
 #endif
 }
 
