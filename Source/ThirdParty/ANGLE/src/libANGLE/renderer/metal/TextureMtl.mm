@@ -162,6 +162,9 @@ void WriteDepthStencilToDepth24(const uint8_t *srcPtr, uint8_t *dstPtr)
     *dst     = gl::floatToNormalized<24, uint32_t>(static_cast<float>(src->depth));
 }
 
+// Copies the rows of the data to destination rows of destRowPitch bytes, the size of a row of the
+// region. The rows of the data can be further apart, or closer and overlap, as with an
+// UNPACK_ROW_LENGTH less than the width (OpenGL ES 3.0 section 3.7.2.1). So can the images.
 void CopyTextureData(const MTLSize &regionSize,
                      size_t srcRowPitch,
                      size_t src2DImageSize,
@@ -171,7 +174,7 @@ void CopyTextureData(const MTLSize &regionSize,
                      uint8_t *pdst)
 {
     {
-        size_t rowCopySize = std::min(srcRowPitch, destRowPitch);
+        const size_t rowCopySize = destRowPitch;
         for (NSUInteger d = 0; d < regionSize.depth; ++d)
         {
             for (NSUInteger r = 0; r < regionSize.height; ++r)
@@ -199,7 +202,8 @@ void ConvertDepthStencilData(const MTLSize &regionSize,
 {
     if (srcAngleFormat.id == dstAngleFormat.id)
     {
-        size_t rowCopySize = std::min(srcRowPitch, destRowPitch);
+        // The rows of the data can be closer than the rows of the region, see CopyTextureData().
+        const size_t rowCopySize = regionSize.width * dstAngleFormat.pixelBytes;
         for (NSUInteger d = 0; d < regionSize.depth; ++d)
         {
             for (NSUInteger r = 0; r < regionSize.height; ++r)
@@ -598,6 +602,28 @@ angle::Result UploadTextureContents(const gl::Context *context,
         {
             // Replace Region Validation: rowBytes must be 0
             bytesPerRow = 0;
+        }
+        else if (!textureAngleFormat.isBlock)
+        {
+            // The rows of the data are closer than the size of a row of the region with an
+            // UNPACK_ROW_LENGTH less than the width (OpenGL ES 3.0 section 3.7.2.1), and the
+            // images are closer than the size of an image with an UNPACK_IMAGE_HEIGHT less than
+            // the height. replaceRegion() takes rows and images that don't overlap, so such data
+            // is packed first.
+            const size_t packedRowPitch = textureAngleFormat.pixelBytes * region.size.width;
+            if (bytesPerRow < packedRowPitch ||
+                (region.size.depth > 1 && bytesPer2DImage < bytesPerRow * region.size.height))
+            {
+                const size_t packed2DImageSize = packedRowPitch * region.size.height;
+                angle::MemoryBuffer packedData;
+                ANGLE_CHECK_GL_ALLOC(contextMtl,
+                                     packedData.resize(packed2DImageSize * region.size.depth));
+                CopyTextureData(region.size, bytesPerRow, bytesPer2DImage, data, packedRowPitch,
+                                packed2DImageSize, packedData.data());
+                texture->replaceRegion(contextMtl, region, mipmapLevel, slice, packedData.data(),
+                                       packedRowPitch, packed2DImageSize);
+                return angle::Result::Continue;
+            }
         }
 
         // If texture is CPU accessible, just call replaceRegion() directly.
@@ -2700,6 +2726,13 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
                         ConvertDepthStencilData(mtlRow.size, pixelsAngleFormat, pixelsRowPitch, 0,
                                                 psrc, dstFormat, nullptr, dstRowPitch, 0,
                                                 conversionRow.data());
+                    }
+                    else if (pixelsAngleFormat.id == dstFormat.id && !dropsDataAlpha)
+                    {
+                        // Data in the stored format comes here from a pixel unpack buffer whose
+                        // rows the GPU doesn't copy, such as rows closer than the size of a row.
+                        // CopyImageCHROMIUM() converts colors as floats, not integers.
+                        ANGLE_UNSAFE_TODO(memcpy(conversionRow.data(), psrc, dstRowPitch));
                     }
                     else
                     {
