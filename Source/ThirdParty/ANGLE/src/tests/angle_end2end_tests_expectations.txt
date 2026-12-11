@@ -2707,6 +2707,7 @@
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
 // The WebGPU backend does not implement uniform blocks.
 42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
+42267100 WGPU : GLSLTest_ES3.NonStructMemberAsFunctionArgument/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.
 42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
@@ -2742,16 +2743,6 @@
 42267100 WGPU : GLSLTest.ConstInSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameterAsArgument/* = SKIP
 42267100 AST WGPU : GLSLTestNoValidation.DepthRangeUniforms/* = SKIP
-// The WGSL translator asserts on gl_FragCoord in ESSL 3.00 shaders, which it doesn't translate.
-42267100 WGPU : GLSLTest_ES3.AmbiguousHLSLIntegerFunctionParameters/* = SKIP
-42267100 WGPU : GLSLTest_ES3.DerivativeInLoopWithUniformBranch/* = SKIP
-42267100 WGPU : GLSLTest_ES3.FragCoordZW/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MultipleDeclarationWithCommaOperator/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MultipleDeclarationWithCommaOperatorInForLoop/* = SKIP
-42267100 WGPU : GLSLTest_ES3.NestedFloorWithLargeMultiplierInside/* = SKIP
-42267100 WGPU : GLSLTest_ES3.NonStructMemberAsFunctionArgument/* = SKIP
-42267100 WGPU : GLSLTest_ES3.SampleIDBeforeFragCoord/* = SKIP
-42267100 WGPU : GLSLTest_ES3.StructConstructorComplexExpressionWithArrayConstant/* = SKIP
 // The WGSL translator asserts on gl_PointSize in ESSL 3.00 shaders, which it doesn't translate.
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawArrays/* = SKIP
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElements/* = SKIP

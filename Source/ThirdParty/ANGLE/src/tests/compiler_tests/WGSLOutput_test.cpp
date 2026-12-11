@@ -4284,6 +4284,85 @@ fn wgslMain() -> ANGLE_Output_Annotated
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// Test that gl_FragCoord of ESSL 1.00 is the position input, flipped with the fragment flip of
+// the driver uniforms around the center of the render area.
+TEST_F(WGSLOutputTest, FragCoordESSL100)
+{
+    const std::string &shaderString =
+        R"(precision highp float;
+
+        void main()
+        {
+            gl_FragColor = gl_FragCoord + vec4(float(gl_FrontFacing));
+        })";
+    const std::string &inputString =
+        R"(struct ANGLE_Input_Annotated {
+  @builtin(position) gl_FragCoord_ : vec4<f32>,
+  @builtin(front_facing) gl_FrontFacing_ : bool,
+};
+)";
+    const std::string &mainString =
+        R"(  (ANGLE_flippedFragCoord) = (vec4<f32>(((((ANGLE_input_global.gl_FragCoord_).xy) - ((vec2<f32>(f32(((ANGLEUniforms).renderArea) & (65535u)), f32(((ANGLEUniforms).renderArea) >> (16u)))) * (0.5f))) * ((unpack4x8snorm((ANGLEUniforms).flipXY)).xy)) + ((vec2<f32>(f32(((ANGLEUniforms).renderArea) & (65535u)), f32(((ANGLEUniforms).renderArea) >> (16u)))) * (0.5f)), (ANGLE_input_global.gl_FragCoord_).zw));
+  (ANGLE_output_global.gl_FragColor_) = ((ANGLE_flippedFragCoord) + (vec4<f32>(f32(ANGLE_input_global.gl_FrontFacing_))));
+)";
+    const std::string &wgslMainString =
+        R"(  ANGLE_input_global.gl_FragCoord_ = ANGLE_input_annotated.gl_FragCoord_;
+  ANGLE_input_global.gl_FrontFacing_ = ANGLE_input_annotated.gl_FrontFacing_;
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(inputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(wgslMainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that gl_FragCoord of ESSL 3.00, which is highp, unlike the gl_FragCoord of ESSL 1.00, is
+// the position input, flipped as in ESSL 1.00, and that gl_FrontFacing and gl_FragDepth are the
+// front_facing input and the frag_depth output.
+TEST_F(WGSLOutputTest, FragCoordESSL300)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        out vec4 color;
+
+        void main()
+        {
+            color = gl_FragCoord + vec4(float(gl_FrontFacing));
+            gl_FragDepth = gl_FragCoord.z;
+        })";
+    const std::string &inputString =
+        R"(struct ANGLE_Input_Annotated {
+  @builtin(position) gl_FragCoord_ : vec4<f32>,
+  @builtin(front_facing) gl_FrontFacing_ : bool,
+};
+)";
+    const std::string &outputString =
+        R"(struct ANGLE_Output_Annotated {
+  @location(@@@@@@) _ucolor : vec4<f32>,
+  @builtin(frag_depth) gl_FragDepth_ : f32,
+};
+)";
+    const std::string &mainString =
+        R"(  (ANGLE_flippedFragCoord) = (vec4<f32>(((((ANGLE_input_global.gl_FragCoord_).xy) - ((vec2<f32>(f32(((ANGLEUniforms).renderArea) & (65535u)), f32(((ANGLEUniforms).renderArea) >> (16u)))) * (0.5f))) * ((unpack4x8snorm((ANGLEUniforms).flipXY)).xy)) + ((vec2<f32>(f32(((ANGLEUniforms).renderArea) & (65535u)), f32(((ANGLEUniforms).renderArea) >> (16u)))) * (0.5f)), (ANGLE_input_global.gl_FragCoord_).zw));
+  (ANGLE_output_global._ucolor) = ((ANGLE_flippedFragCoord) + (vec4<f32>(f32(ANGLE_input_global.gl_FrontFacing_))));
+  (ANGLE_output_global.gl_FragDepth_) = ((ANGLE_flippedFragCoord).z);
+)";
+    const std::string &wgslMainString =
+        R"(  ANGLE_input_global.gl_FragCoord_ = ANGLE_input_annotated.gl_FragCoord_;
+  ANGLE_input_global.gl_FrontFacing_ = ANGLE_input_annotated.gl_FrontFacing_;
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated._ucolor = ANGLE_output_global._ucolor;
+  ANGLE_output_annotated.gl_FragDepth_ = ANGLE_output_global.gl_FragDepth_;
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(inputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(outputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(wgslMainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 // Test that the arguments of the constructors of vectors, matrices and scalars are converted to the
 // component type of the constructed type, that the runs of their components that the constructed
 // type takes are swizzled out of them, and that the arguments that are not cheap to evaluate and

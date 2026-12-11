@@ -30752,10 +30752,12 @@ void main()
 }
 
 // Test that dFdx(), dFdy() and fwidth() are the derivatives in the window coordinates of GL, whose
-// origin is at the lower left corner, in the default framebuffer and in a framebuffer object.
+// origin is at the lower left corner, in the default framebuffer and in a framebuffer object, in
+// ESSL 1.00 shaders with OES_standard_derivatives, and in ESSL 3.00 shaders.
 TEST_P(GLSLBuiltInTest, Derivatives)
 {
-    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_standard_derivatives"));
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_OES_standard_derivatives"));
 
     // v increases by 1 per pixel to the right and by 2 per pixel to the top.
     constexpr char kVS[] = R"(attribute vec4 a_position;
@@ -30778,11 +30780,28 @@ void main()
     ok = ok && abs(fwidth(-v.y) - 2.0) < 0.01;
     gl_FragColor = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
 })";
-    ANGLE_GL_PROGRAM(program, kVS, kFS);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    drawQuad(program, "a_position", 0.5f);
-    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+    constexpr char kESSL3VS[] = R"(#version 300 es
+in vec4 a_position;
+out vec2 v;
+void main()
+{
+    gl_Position = a_position;
+    v = (a_position.xy * 0.5 + 0.5) * vec2(16.0, 32.0);
+})";
+    constexpr char kESSL3FS[] = R"(#version 300 es
+precision highp float;
+in vec2 v;
+out vec4 color;
+void main()
+{
+    bool ok = dFdx(gl_FragCoord.x) == 1.0 && dFdy(gl_FragCoord.y) == 1.0 &&
+              dFdx(gl_FragCoord.y) == 0.0 && dFdy(gl_FragCoord.x) == 0.0;
+    ok = ok && all(lessThan(abs(dFdx(v) - vec2(1.0, 0.0)), vec2(0.01)));
+    ok = ok && all(lessThan(abs(dFdy(v) - vec2(0.0, 2.0)), vec2(0.01)));
+    ok = ok && all(lessThan(abs(fwidth(v) - vec2(1.0, 2.0)), vec2(0.01)));
+    ok = ok && abs(fwidth(-v.y) - 2.0) < 0.01;
+    color = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
 
     GLTexture texture;
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -30792,9 +30811,158 @@ void main()
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
-    drawQuad(program, "a_position", 0.5f);
-    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
-    ASSERT_GL_NO_ERROR();
+
+    auto test = [&](const char *vs, const char *fs) {
+        SCOPED_TRACE(fs);
+        ANGLE_GL_PROGRAM(program, vs, fs);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        drawQuad(program, "a_position", 0.5f);
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        drawQuad(program, "a_position", 0.5f);
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+        ASSERT_GL_NO_ERROR();
+    };
+    if (IsGLExtensionEnabled("GL_OES_standard_derivatives"))
+    {
+        test(kVS, kFS);
+    }
+    if (getClientMajorVersion() >= 3)
+    {
+        test(kESSL3VS, kESSL3FS);
+    }
+}
+
+// Test that gl_FragCoord holds the window coordinates of the center of the pixel, whose origin is
+// at the lower left corner, the depth of the fragment and 1/w of its clip coordinates (GLSL ES 1.00
+// and 3.00 section 7.2, OpenGL ES 3.0 section 3.9.2), in ESSL 1.00 and ESSL 3.00 shaders, in the
+// default framebuffer and in a framebuffer object of another size, with viewports that start at
+// the origin and elsewhere, and at several depths and w.
+TEST_P(GLSLBuiltInTest, FragCoord)
+{
+    // gl_Position is (x * w, y * w, z * w, w), so the depth of the fragment is z * 0.5 + 0.5 in
+    // the default depth range, and gl_FragCoord.w is 1 / w. Each pixel is
+    // (floor(gl_FragCoord.x), floor(gl_FragCoord.y), ok, 1), ok being 255 if gl_FragCoord.xy is
+    // the center of the pixel and the depth, 1/w and gl_FrontFacing are as expected.
+    constexpr char kESSL1VS[] = R"(attribute vec4 a_position;
+uniform float u_z;
+uniform float u_w;
+void main()
+{
+    gl_Position = vec4(a_position.xy, u_z, 1.0) * u_w;
+})";
+    constexpr char kESSL1FS[] = R"(precision highp float;
+uniform float u_z;
+uniform float u_w;
+void main()
+{
+    vec2 pixel = floor(gl_FragCoord.xy);
+    bool ok = gl_FragCoord.xy - pixel == vec2(0.5);
+    ok = ok && abs(gl_FragCoord.z - (u_z * 0.5 + 0.5)) < 0.001;
+    ok = ok && abs(gl_FragCoord.w - 1.0 / u_w) < 0.001;
+    ok = ok && gl_FrontFacing;
+    gl_FragColor = vec4(pixel / 255.0, ok ? 1.0 : 0.0, 1.0);
+})";
+    constexpr char kESSL3VS[] = R"(#version 300 es
+in vec4 a_position;
+uniform float u_z;
+uniform float u_w;
+void main()
+{
+    gl_Position = vec4(a_position.xy, u_z, 1.0) * u_w;
+})";
+    constexpr char kESSL3FS[] = R"(#version 300 es
+precision highp float;
+uniform float u_z;
+uniform float u_w;
+out vec4 color;
+void main()
+{
+    vec2 pixel = floor(gl_FragCoord.xy);
+    bool ok = gl_FragCoord.xy - pixel == vec2(0.5);
+    ok = ok && abs(gl_FragCoord.z - (u_z * 0.5 + 0.5)) < 0.001;
+    ok = ok && abs(gl_FragCoord.w - 1.0 / u_w) < 0.001;
+    ok = ok && gl_FrontFacing;
+    color = vec4(pixel / 255.0, ok ? 1.0 : 0.0, 1.0);
+})";
+
+    constexpr GLsizei kFramebufferWidth  = 20;
+    constexpr GLsizei kFramebufferHeight = 12;
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kFramebufferWidth, kFramebufferHeight, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    auto test = [&](const char *vs, const char *fs) {
+        ANGLE_GL_PROGRAM(program, vs, fs);
+        glUseProgram(program);
+        for (bool useFramebufferObject : {false, true})
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, useFramebufferObject ? framebuffer : 0);
+            const GLsizei width  = useFramebufferObject ? kFramebufferWidth : getWindowWidth();
+            const GLsizei height = useFramebufferObject ? kFramebufferHeight : getWindowHeight();
+            const std::array<GLint, 4> viewports[] = {{0, 0, width, height},
+                                                      {3, 2, width - 7, height - 5}};
+            for (const std::array<GLint, 4> &viewport : viewports)
+            {
+                for (const std::array<GLfloat, 2> &zw :
+                     {std::array<GLfloat, 2>{-0.5f, 1.0f}, std::array<GLfloat, 2>{0.0f, 2.0f},
+                      std::array<GLfloat, 2>{0.5f, 4.0f}})
+                {
+                    SCOPED_TRACE(::testing::Message()
+                                 << fs << "\nframebuffer object: " << useFramebufferObject
+                                 << ", viewport: " << viewport[0] << ", " << viewport[1] << ", "
+                                 << viewport[2] << ", " << viewport[3] << ", z: " << zw[0]
+                                 << ", w: " << zw[1]);
+                    glViewport(0, 0, width, height);
+                    glClearColor(1.0f, 0.0f, 1.0f, 0.0f);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+                    glUniform1f(glGetUniformLocation(program, "u_z"), zw[0]);
+                    glUniform1f(glGetUniformLocation(program, "u_w"), zw[1]);
+                    drawQuad(program, "a_position", 0.0f);
+                    ASSERT_GL_NO_ERROR();
+
+                    std::vector<GLColor> expected(width * height, GLColor(255, 0, 255, 0));
+                    for (GLint y = viewport[1]; y < viewport[1] + viewport[3]; ++y)
+                    {
+                        for (GLint x = viewport[0]; x < viewport[0] + viewport[2]; ++x)
+                        {
+                            expected[y * width + x] =
+                                GLColor(static_cast<GLubyte>(x), static_cast<GLubyte>(y), 255, 255);
+                        }
+                    }
+                    std::vector<GLColor> actual(width * height);
+                    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, actual.data());
+                    ASSERT_GL_NO_ERROR();
+                    // Report the first pixel that differs.
+                    for (size_t i = 0; i < actual.size(); ++i)
+                    {
+                        if (actual[i] != expected[i])
+                        {
+                            ADD_FAILURE()
+                                << "Pixel (" << i % width << ", " << i / width << "): expected "
+                                << expected[i] << ", actual " << actual[i];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    };
+    test(kESSL1VS, kESSL1FS);
+    if (getClientMajorVersion() >= 3)
+    {
+        test(kESSL3VS, kESSL3FS);
+    }
 }
 
 class GLSLBuiltInTest_ES31 : public GLSLBuiltInTest

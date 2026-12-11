@@ -234,6 +234,13 @@ class RewritePipelineVarOutputBuilder
 
         const TVariable *varToReplace = wgslName.builtinVar;
 
+        // GLSL ES 3.00 section 7.2 declares gl_FragCoord as highp, and GLSL ES 1.00 section 7.2 as
+        // mediump, so each version has a variable of its own.
+        if (varToReplace == BuiltInVariable::gl_FragCoord() && compiler.getShaderVersion() >= 300)
+        {
+            varToReplace = BuiltInVariable::gl_FragCoord300();
+        }
+
         if (varToReplace == nullptr)
         {
             // Should be declared somewhere as a symbol.
