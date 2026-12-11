@@ -1439,7 +1439,9 @@
 		523ADC8B2AFC2C3600B352C3 /* AuthenticationServicesSoftLink.h in Headers */ = {isa = PBXBuildFile; fileRef = 523ADC8A2AFC2C2000B352C3 /* AuthenticationServicesSoftLink.h */; };
 		523ADC8D2AFC2D2A00B352C3 /* AuthenticationServicesSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 523ADC8C2AFC2D0400B352C3 /* AuthenticationServicesSoftLink.mm */; };
 		5252A51927E048740094BEB9 /* VirtualHidConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 5252A51727E048740094BEB9 /* VirtualHidConnection.h */; };
+		D0E761075F934B08234028F9 /* VirtualCtapAuthenticator.h in Headers */ = {isa = PBXBuildFile; fileRef = 6DC2BF50BAA7A62FB51FFC50 /* VirtualCtapAuthenticator.h */; };
 		5252A51A27E048740094BEB9 /* VirtualHidConnection.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5252A51827E048740094BEB9 /* VirtualHidConnection.cpp */; };
+		961D2D0D57FA2926C4C42850 /* VirtualCtapAuthenticator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 007C8A7804C8A71AFF20F864 /* VirtualCtapAuthenticator.cpp */; };
 		52597BBC2DC41A3200CAAF01 /* ModelProcessModelPlayerTransformState.h in Headers */ = {isa = PBXBuildFile; fileRef = 52597BBA2DC4138600CAAF01 /* ModelProcessModelPlayerTransformState.h */; };
 		52688AB427D7CE40003577A2 /* _WKResidentKeyRequirement.h in Headers */ = {isa = PBXBuildFile; fileRef = 52688AB327D7CE40003577A2 /* _WKResidentKeyRequirement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		526C5722284ADCBC00E08955 /* CtapCcidDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 526C5720284ADCBC00E08955 /* CtapCcidDriver.h */; };
@@ -6487,7 +6489,9 @@
 		52407FDF0FC94F6863F2D0D1 /* BidiInputAgent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiInputAgent.h; sourceTree = "<group>"; };
 		ED9058824424D24DC123130C /* BidiNetworkAgent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiNetworkAgent.h; sourceTree = "<group>"; };
 		5252A51727E048740094BEB9 /* VirtualHidConnection.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VirtualHidConnection.h; sourceTree = "<group>"; };
+		6DC2BF50BAA7A62FB51FFC50 /* VirtualCtapAuthenticator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VirtualCtapAuthenticator.h; sourceTree = "<group>"; };
 		5252A51827E048740094BEB9 /* VirtualHidConnection.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = VirtualHidConnection.cpp; sourceTree = "<group>"; };
+		007C8A7804C8A71AFF20F864 /* VirtualCtapAuthenticator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = VirtualCtapAuthenticator.cpp; sourceTree = "<group>"; };
 		52597BBA2DC4138600CAAF01 /* ModelProcessModelPlayerTransformState.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ModelProcessModelPlayerTransformState.h; sourceTree = "<group>"; };
 		52597BBB2DC4138600CAAF01 /* ModelProcessModelPlayerTransformState.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ModelProcessModelPlayerTransformState.cpp; sourceTree = "<group>"; };
 		52688AB327D7CE40003577A2 /* _WKResidentKeyRequirement.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKResidentKeyRequirement.h; sourceTree = "<group>"; };
@@ -14894,6 +14898,8 @@
 				52F4B46727E1197700FFD129 /* VirtualAuthenticatorUtils.h */,
 				52F4B46827E1197700FFD129 /* VirtualAuthenticatorUtils.mm */,
 				52F4B46B27E125A800FFD129 /* VirtualCredential.h */,
+				007C8A7804C8A71AFF20F864 /* VirtualCtapAuthenticator.cpp */,
+				6DC2BF50BAA7A62FB51FFC50 /* VirtualCtapAuthenticator.h */,
 				5252A51827E048740094BEB9 /* VirtualHidConnection.cpp */,
 				5252A51727E048740094BEB9 /* VirtualHidConnection.h */,
 				52CDC5C02731DA0C00A3E3EB /* VirtualLocalConnection.h */,
@@ -19399,6 +19405,7 @@
 				52CDC5CA2731DA0D00A3E3EB /* VirtualAuthenticatorManager.h in Headers */,
 				52F4B46927E1197700FFD129 /* VirtualAuthenticatorUtils.h in Headers */,
 				52F4B46D27E125A800FFD129 /* VirtualCredential.h in Headers */,
+				D0E761075F934B08234028F9 /* VirtualCtapAuthenticator.h in Headers */,
 				5252A51927E048740094BEB9 /* VirtualHidConnection.h in Headers */,
 				52CDC5C72731DA0D00A3E3EB /* VirtualLocalConnection.h in Headers */,
 				52CDC5C82731DA0D00A3E3EB /* VirtualService.h in Headers */,
@@ -22953,6 +22960,7 @@
 				A1B849392F3D9F02004256A1 /* VideoPresentationInterfaceAVKit.mm in Sources */,
 				52CDC5C62731DA0D00A3E3EB /* VirtualAuthenticatorManager.cpp in Sources */,
 				52F4B46A27E1197700FFD129 /* VirtualAuthenticatorUtils.mm in Sources */,
+				961D2D0D57FA2926C4C42850 /* VirtualCtapAuthenticator.cpp in Sources */,
 				5252A51A27E048740094BEB9 /* VirtualHidConnection.cpp in Sources */,
 				52CDC5C92731DA0D00A3E3EB /* VirtualLocalConnection.mm in Sources */,
 				52CDC5C52731DA0D00A3E3EB /* VirtualService.mm in Sources */,

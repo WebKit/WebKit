@@ -28,7 +28,7 @@
 
 #if ENABLE(WEB_AUTHN)
 
-#include <VirtualService.h>
+#include "VirtualService.h"
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
@@ -36,8 +36,6 @@
 namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(VirtualAuthenticatorManager);
-
-struct VirtualCredential;
 
 Ref<VirtualAuthenticatorManager> VirtualAuthenticatorManager::create()
 {
@@ -50,31 +48,21 @@ String VirtualAuthenticatorManager::createAuthenticator(const VirtualAuthenticat
 {
     String id = createVersion4UUIDString();
     m_virtualAuthenticators.set(id, makeUniqueRef<VirtualAuthenticatorConfiguration>(config));
-    Vector<VirtualCredential> credentials;
-    m_credentialsByAuthenticator.set(id, WTF::move(credentials));
+    if (config.transport != WebCore::AuthenticatorTransport::Internal)
+        m_ctapAuthenticators.set(id, VirtualCtapAuthenticator::create(config));
 
     return id;
 }
 
 bool VirtualAuthenticatorManager::removeAuthenticator(const String& id)
 {
+    m_ctapAuthenticators.remove(id);
     return m_virtualAuthenticators.remove(id);
 }
 
-void VirtualAuthenticatorManager::addCredential(const String& authenticatorId, VirtualCredential& credential)
+RefPtr<VirtualCtapAuthenticator> VirtualAuthenticatorManager::ctapAuthenticator(const String& authenticatorId) const
 {
-    m_credentialsByAuthenticator.find(authenticatorId)->value.append(WTF::move(credential));
-}
-
-Vector<VirtualCredential> VirtualAuthenticatorManager::credentialsMatchingList(const String& authenticatorId, const String& rpId, const Vector<Vector<uint8_t>>& credentialIds)
-{
-    Vector<VirtualCredential> matching;
-    auto it = m_credentialsByAuthenticator.find(authenticatorId);
-    for (auto& credential : borrow(it->value)) {
-        if (credential.rpId == rpId && ((credentialIds.isEmpty() && credential.isResidentCredential) || credentialIds.contains(credential.credentialId)))
-            matching.append(credential);
-    }
-    return matching;
+    return m_ctapAuthenticators.get(authenticatorId);
 }
 
 Ref<AuthenticatorTransportService> VirtualAuthenticatorManager::createService(WebCore::AuthenticatorTransport transport, AuthenticatorTransportServiceObserver& observer) const

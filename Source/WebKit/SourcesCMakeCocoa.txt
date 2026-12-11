@@ -106,6 +106,7 @@ UIProcess/WebAuthentication/Cocoa/WebAuthenticatorCoordinatorProxy.mm @nonARC
 
 UIProcess/WebAuthentication/Virtual/VirtualAuthenticatorManager.cpp
 UIProcess/WebAuthentication/Virtual/VirtualAuthenticatorUtils.mm @nonARC
+UIProcess/WebAuthentication/Virtual/VirtualCtapAuthenticator.cpp
 UIProcess/WebAuthentication/Virtual/VirtualHidConnection.cpp
 UIProcess/WebAuthentication/Virtual/VirtualLocalConnection.mm @nonARC
 UIProcess/WebAuthentication/Virtual/VirtualService.mm @nonARC

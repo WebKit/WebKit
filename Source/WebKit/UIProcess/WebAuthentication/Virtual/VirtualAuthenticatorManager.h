@@ -29,10 +29,9 @@
 
 #include "AuthenticatorManager.h"
 #include "VirtualAuthenticatorConfiguration.h"
-#include "VirtualCredential.h"
+#include "VirtualCtapAuthenticator.h"
 
 namespace WebKit {
-struct VirtualCredential;
 
 class VirtualAuthenticatorManager final : public AuthenticatorManager {
     WTF_MAKE_TZONE_ALLOCATED(VirtualAuthenticatorManager);
@@ -44,8 +43,7 @@ public:
 
     bool isVirtual() const final { return true; }
 
-    void addCredential(const String&, VirtualCredential&);
-    Vector<VirtualCredential> credentialsMatchingList(const String& authenticatorId, const String& rpId, const Vector<Vector<uint8_t>>& credentialIds);
+    RefPtr<VirtualCtapAuthenticator> ctapAuthenticator(const String& authenticatorId) const;
 
 protected:
     void decidePolicyForLocalAuthenticator(CompletionHandler<void(LocalAuthenticatorPolicy)>&&) override;
@@ -60,7 +58,7 @@ private:
     void filterTransports(TransportSet&) const override { };
 
     HashMap<String, UniqueRef<VirtualAuthenticatorConfiguration>> m_virtualAuthenticators;
-    HashMap<String, Vector<VirtualCredential>> m_credentialsByAuthenticator;
+    HashMap<String, Ref<VirtualCtapAuthenticator>> m_ctapAuthenticators;
 };
 
 } // namespace WebKit

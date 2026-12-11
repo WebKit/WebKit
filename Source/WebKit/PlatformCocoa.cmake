@@ -556,6 +556,7 @@ list(APPEND WebKit_SOURCES
 
     UIProcess/WebAuthentication/Virtual/VirtualAuthenticatorManager.cpp
     UIProcess/WebAuthentication/Virtual/VirtualAuthenticatorUtils.mm
+    UIProcess/WebAuthentication/Virtual/VirtualCtapAuthenticator.cpp
     UIProcess/WebAuthentication/Virtual/VirtualHidConnection.cpp
     UIProcess/WebAuthentication/Virtual/VirtualLocalConnection.mm
     UIProcess/WebAuthentication/Virtual/VirtualService.mm
