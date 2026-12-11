@@ -35,6 +35,7 @@
 #include <WebCore/GraphicsTypes.h>
 #include <WebCore/RenderingResource.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/Lock.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/Vector.h>
@@ -44,11 +45,11 @@
 #endif
 
 #if USE(CG)
-#include <WebCore/GradientRendererCG.h>
-#endif
+#include <array>
+#include <wtf/RetainPtr.h>
 
-#if USE(CG)
 typedef struct CGContext* CGContextRef;
+typedef struct CGGradient* CGGradientRef;
 #endif
 
 #if USE(CAIRO)
@@ -65,7 +66,6 @@ class AffineTransform;
 class FloatRect;
 class GraphicsContext;
 
-// Note: currently this class is not usable from multiple threads due to mutating interface.
 class Gradient final : public ThreadSafeRefCounted<Gradient>, public CanMakeThreadSafeCheckedPtr<Gradient> {
     WTF_MAKE_TZONE_ALLOCATED(Gradient);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Gradient);
@@ -112,8 +112,10 @@ public:
 #endif
 
 #if USE(CG)
-    void paint(GraphicsContext&) const;
-    void paint(CGContextRef, std::optional<ColorSpace> = { }) const;
+    // Returns the CGGradient to draw the gradient into the context with in the renderer color space, and keeps
+    // it for the following calls.
+    RetainPtr<CGGradientRef> cgGradient(CGContextRef, const std::optional<ColorSpace>&) const;
+    void paint(CGContextRef, CGGradientRef) const;
 #endif
 
 #if USE(SKIA)
@@ -122,23 +124,34 @@ public:
 
     void addObserver(WeakRef<RenderingResourceObserver>&& observer) const
     {
+        Locker locker { m_lock };
         m_observers.add(WTF::move(observer));
     }
 
 private:
     Gradient(Data&&, ColorInterpolationMethod, GradientSpreadMethod, GradientColorStops&&, bool isTransient);
 
-    Data m_data;
-    ColorInterpolationMethod m_colorInterpolationMethod;
-    GradientSpreadMethod m_spreadMethod;
-    GradientColorStops m_stops;
-
+    const Data m_data;
+    const ColorInterpolationMethod m_colorInterpolationMethod;
+    const GradientSpreadMethod m_spreadMethod;
+    const bool m_isTransient { true };
+    mutable Lock m_lock;
+    const GradientColorStops m_stops;
+    mutable WeakHashSet<RenderingResourceObserver> m_observers WTF_GUARDED_BY_LOCK(m_lock);
 #if USE(CG)
-    mutable std::optional<GradientRendererCG> m_platformRenderer;
+    struct ColorSpaceCGGradient {
+        RetainPtr<CGGradientRef> cgGradient;
+        std::optional<ColorSpace> colorSpace;
+    };
+    struct InterpolatedCGradient {
+        RetainPtr<CGGradientRef> cgGradient;
+        bool refused { false };
+    };
+    // Inline cache for colorspace specific gradients.
+    mutable std::array<ColorSpaceCGGradient, 2> m_cgGradients WTF_GUARDED_BY_LOCK(m_lock);
+    // Inline cache for contexts that can interpolate while drawing.
+    mutable InterpolatedCGradient m_interpolatedGradient WTF_GUARDED_BY_LOCK(m_lock);
 #endif
-
-    mutable WeakHashSet<RenderingResourceObserver> m_observers;
-    bool m_isTransient { true };
 };
 
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const Gradient&);
