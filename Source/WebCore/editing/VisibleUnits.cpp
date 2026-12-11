@@ -761,12 +761,13 @@ static VisiblePosition startPositionForLine(const VisiblePosition& c, LineEndpoi
     RefPtr<Node> startNode;
     auto startBox = mode == UseLogicalOrdering ? InlineIterator::firstLeafOnLineInLogicalOrderWithNode(lineBox, orderCache) : lineBox->lineLeftmostLeafBox();
     // Generated content (e.g. list markers and CSS :before and :after pseudoelements) have no corresponding DOM element,
-    // and so cannot be represented by a VisiblePosition. Use whatever follows instead.
+    // and so cannot be represented by a VisiblePosition. A ruby annotation box comes before its base text on the line
+    // but after it in the DOM, so starting there would put the line start after the base. Use whatever follows instead.
     while (true) {
         if (!startBox)
             return VisiblePosition();
 
-        startNode = startBox->renderer().nonPseudoNode();
+        startNode = startBox->isRubyAnnotationBox() ? nullptr : startBox->renderer().nonPseudoNode();
         if (startNode)
             break;
 

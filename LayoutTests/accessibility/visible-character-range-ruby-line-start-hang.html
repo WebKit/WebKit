@@ -1,0 +1,42 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+<style>
+body { margin: 0; font-size: 20px; line-height: 1.8; }
+</style>
+</head>
+<body id="body" contenteditable="true" role="application">
+<div id="content">
+第1行<br>第2行<br>第3行<br>第4行<br>第5行<br>第6行<br>第7行<br>第8行<br>第9行<br>第10行<br>
+第11行<br>第12行<br>第13行<br>第14行<br>第15行<br>第16行<br>第17行<br>第18行<br>第19行<br>第20行<br>
+<!-- A line that starts with ruby, below the viewport, is what makes the end-boundary search walk backward
+     through a line whose startOfLine is after its first character. -->
+<ruby>貰<rt>もら</rt></ruby>って終わり
+</div>
+
+<script>
+var output = "This test ensures we do not hang when computing the visible character range of text with an offscreen line that starts with ruby.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    testRunner.setViewSize(400, 100);
+
+    setTimeout(async function() {
+        const body = accessibilityController.accessibleElementById("body");
+        for (const writingMode of ["horizontal-tb", "vertical-rl"]) {
+            document.body.style.writingMode = writingMode;
+            body.stringDescriptionOfAttributeValue("AXVisibleCharacterRange");
+            output += `PASS: Didn't hang in ${writingMode}.\n`;
+        }
+
+        debug(output);
+        document.getElementById("content").style.display = "none";
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

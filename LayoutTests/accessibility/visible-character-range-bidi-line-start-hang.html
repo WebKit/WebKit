@@ -1,0 +1,41 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+<style>
+body { margin: 0; font-size: 20px; line-height: 1.8; }
+</style>
+</head>
+<body id="body" contenteditable="true" role="application" dir="rtl">
+<!-- In a right-to-left paragraph, a line that starts with left-to-right text puts that text on the right, so the line's leftmost
+     box (which startOfLine uses) starts partway through the line. -->
+<div id="content">
+abc שלום 1<br>abc שלום 2<br>abc שלום 3<br>abc שלום 4<br>abc שלום 5<br>abc שלום 6<br>abc שלום 7<br>abc שלום 8<br>abc שלום 9<br>abc שלום 10<br>
+abc שלום 11<br>abc שלום 12<br>abc שלום 13<br>abc שלום 14<br>abc שלום 15<br>abc שלום 16<br>abc שלום 17<br>abc שלום 18<br>abc שלום 19<br>abc שלום 20
+</div>
+
+<script>
+var output = "This test ensures we do not hang when computing the visible character range of right-to-left text whose offscreen lines start with left-to-right text.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    testRunner.setViewSize(400, 100);
+
+    setTimeout(async function() {
+        const body = accessibilityController.accessibleElementById("body");
+        for (const writingMode of ["horizontal-tb", "vertical-rl"]) {
+            document.body.style.writingMode = writingMode;
+            body.stringDescriptionOfAttributeValue("AXVisibleCharacterRange");
+            output += `PASS: Didn't hang in ${writingMode}.\n`;
+        }
+
+        debug(output);
+        document.getElementById("content").style.display = "none";
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

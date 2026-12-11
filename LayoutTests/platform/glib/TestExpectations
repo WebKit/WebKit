@@ -1121,6 +1121,8 @@ accessibility/native-label-geometry-with-aria-labelledby.html [ Skip ]
 accessibility/attributed-string-for-line-in-table.html [ Skip ]
 accessibility/mixed-contenteditable-visible-character-range-hang.html [ Skip ]
 accessibility/mixed-contenteditable-double-br-visible-character-range-hang.html [ Skip ]
+accessibility/visible-character-range-bidi-line-start-hang.html [ Skip ]
+accessibility/visible-character-range-ruby-line-start-hang.html [ Skip ]
 
 # Missing AccessibilityUIElement::brailleLabel and AccessibilityUIElement::brailleRoleDescription implementations.
 accessibility/aria-braillelabel.html [ Failure ]

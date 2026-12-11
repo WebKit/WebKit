@@ -1040,8 +1040,11 @@ Vector<BoundaryPoint> AccessibilityObject::previousLineStartBoundaryPoints(const
 
     std::optional<VisiblePosition> lastPosition = startingPosition;
     for (unsigned i = 0; i < positionsToRetrieve; i++) {
-        lastPosition = previousLineStartPositionInternal(*lastPosition);
-        if (!lastPosition)
+        auto currentPosition = *lastPosition;
+        lastPosition = previousLineStartPositionInternal(currentPosition);
+        // visibleCharacterRangeInternal asks for batches until one comes back empty, so a batch that
+        // doesn't move backward would make it loop forever.
+        if (!lastPosition || !is_lt(*lastPosition <=> currentPosition))
             break;
 
         auto boundaryPoint = makeBoundaryPoint(*lastPosition);
@@ -2444,9 +2447,14 @@ std::optional<VisiblePosition> AccessibilityObject::previousLineStartPositionInt
 
     auto startPosition = startOfLine(previousVisiblePosition);
     // As long as the position hasn't reached the beginning of the document, keep searching for a valid line start position.
-    // This avoids returning a null position when we shouldn't, like when a position is next to a floating object.
-    if (startPosition.isNull()) {
-        while (startPosition.isNull() && previousVisiblePosition.isNotNull()) {
+    // Skip null positions (e.g. next to a floating object) and positions that aren't before the one we started from, which
+    // startOfLine returns when a line's leftmost leaf box isn't its first content in DOM order (bidi text, or a line that
+    // starts with ruby).
+    auto isPreviousLineStart = [&](const VisiblePosition& position) {
+        return position.isNotNull() && is_lt(position <=> visiblePosition);
+    };
+    if (!isPreviousLineStart(startPosition)) {
+        while (!isPreviousLineStart(startPosition) && previousVisiblePosition.isNotNull()) {
             auto previousPosition = previousVisiblePosition;
             previousVisiblePosition = previousVisiblePosition.previous();
             if (previousVisiblePosition == previousPosition) {
@@ -2455,6 +2463,8 @@ std::optional<VisiblePosition> AccessibilityObject::previousLineStartPositionInt
             }
             startPosition = startOfLine(previousVisiblePosition);
         }
+        if (!isPreviousLineStart(startPosition))
+            return std::nullopt;
     } else
         startPosition = updateAXLineStartForVisiblePosition(startPosition);
 

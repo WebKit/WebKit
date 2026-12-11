@@ -69,6 +69,7 @@ public:
     NODELETE bool isSVGText() const;
     bool isInlineBox() const;
     bool isRubyBase() const;
+    bool isRubyAnnotationBox() const;
     bool isRootInlineBox() const;
     bool isLineBreak() const;
     bool isBlockLevelBox() const;
@@ -424,6 +425,11 @@ inline bool Box::isRootInlineBox() const
 inline bool Box::isRubyBase() const
 {
     return displayBox().isRubyBase();
+}
+
+inline bool Box::isRubyAnnotationBox() const
+{
+    return displayBox().layoutBox().isRubyAnnotationBox();
 }
 
 inline FloatRect Box::blockStartRelativePhysicalRect() const

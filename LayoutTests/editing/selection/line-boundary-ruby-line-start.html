@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<div contenteditable id="horizontal" style="font-size: 20px; width: 400px">あいう<br><ruby>貰<rt>もら</rt></ruby>って</div>
+<div contenteditable id="vertical" style="font-size: 20px; height: 400px; writing-mode: vertical-rl">あいう<br><ruby>友達<rt>ともだち</rt></ruby>って</div>
+<script>
+description("Moving to the start of a line that begins with ruby should put the caret before the ruby base, not after it.");
+
+for (const id of ["horizontal", "vertical"]) {
+    const lastText = document.getElementById(id).lastChild;
+    getSelection().collapse(lastText, lastText.data.length);
+    getSelection().modify("move", "backward", "lineboundary");
+    window.anchorText = getSelection().anchorNode.data;
+    window.anchorOffset = getSelection().anchorOffset;
+    debug(id);
+    shouldBeTrue("anchorText === '貰' || anchorText === '友達'");
+    shouldBe("anchorOffset", "0");
+}
+</script>
+</body>
+</html>

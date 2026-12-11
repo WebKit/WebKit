@@ -1,0 +1,9 @@
+This test ensures we do not hang when computing the visible character range of right-to-left text whose offscreen lines start with left-to-right text.
+
+PASS: Didn't hang in horizontal-tb.
+PASS: Didn't hang in vertical-rl.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
