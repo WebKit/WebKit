@@ -5,6 +5,8 @@
 //
 
 #include "libANGLE/renderer/wgpu/wgpu_command_buffer.h"
+
+#include <algorithm>
 #include "common/unsafe_buffers.h"
 
 namespace rx
@@ -65,7 +67,8 @@ std::ostream &operator<<(std::ostream &os, const SetBindGroupCommand &cmd)
     // Note: WGPUBindGroup is a pointer/handle, so printing it as a pointer address (void*) is
     // common.
     return os << "{SetBindGroup: groupIndex=" << cmd.groupIndex
-              << ", bindGroup=" << static_cast<const void *>(cmd.bindGroup) << "}";
+              << ", bindGroup=" << static_cast<const void *>(cmd.bindGroup)
+              << ", dynamicOffsetCount=" << cmd.dynamicOffsetCount << "}";
 }
 
 std::ostream &operator<<(std::ostream &os, const SetBlendConstantCommand &cmd)
@@ -155,11 +158,16 @@ void CommandBuffer::endOcclusionQuery()
     initCommand<CommandID::EndOcclusionQuery>();
 }
 
-void CommandBuffer::setBindGroup(uint32_t groupIndex, BindGroupHandle bindGroup)
+void CommandBuffer::setBindGroup(uint32_t groupIndex,
+                                 BindGroupHandle bindGroup,
+                                 const BindGroupDynamicOffsets &dynamicOffsets)
 {
     SetBindGroupCommand *setBindGroupCommand = initCommand<CommandID::SetBindGroup>();
     setBindGroupCommand->groupIndex          = groupIndex;
     setBindGroupCommand->bindGroup = GetReferencedObject(mState.referencedBindGroups, bindGroup);
+    setBindGroupCommand->dynamicOffsetCount = static_cast<uint32_t>(dynamicOffsets.size());
+    setBindGroupCommand->dynamicOffsets     = {};
+    std::ranges::copy(dynamicOffsets, setBindGroupCommand->dynamicOffsets.begin());
 }
 
 void CommandBuffer::setBlendConstant(float r, float g, float b, float a)
@@ -331,9 +339,10 @@ void CommandBuffer::recordCommands(const DawnProcTable *wgpu, RenderPassEncoderH
                     {
                         ANGLE_LOG(INFO) << "Recording SetBindGroup: " << setBindGroupCommand;
                     }
-                    wgpu->renderPassEncoderSetBindGroup(encoder.get(),
-                                                        setBindGroupCommand.groupIndex,
-                                                        setBindGroupCommand.bindGroup, 0, nullptr);
+                    wgpu->renderPassEncoderSetBindGroup(
+                        encoder.get(), setBindGroupCommand.groupIndex,
+                        setBindGroupCommand.bindGroup, setBindGroupCommand.dynamicOffsetCount,
+                        setBindGroupCommand.dynamicOffsets.data());
                     break;
                 }
 

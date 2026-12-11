@@ -14,6 +14,7 @@
 #include <climits>
 #include <unordered_map>
 
+#include "common/span.h"
 #include "libANGLE/Caps.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/angletypes.h"
@@ -472,6 +473,62 @@ struct PerfCounters
 };
 
 PerfCounters &GetPerfCounters();
+
+// Suballocates the data that the commands of a submission read from a few large buffers, so that
+// data that changes from draw to draw, such as the default uniforms, doesn't need a buffer of its
+// own. The data of the allocations stays in memory until flush() writes it to the buffers with a
+// queue write for each buffer, before the submission of the commands. The next submission reuses
+// the regions of the buffers: a queue write happens after the submissions before it, so it doesn't
+// change the data that they read.
+class BufferPool : angle::NonCopyable
+{
+  public:
+    // The buffers have the usages |usage| and CopyDst. |blockSize| is the size of the buffers that
+    // the allocations of up to that size share.
+    BufferPool(WGPUBufferUsage usage, size_t blockSize);
+    ~BufferPool();
+
+    struct Allocation
+    {
+        BufferHandle buffer;
+        // Identifies the buffer among the buffers of all the pools. Another buffer can have the
+        // address of the WGPUBuffer after it is released.
+        uint64_t bufferSerial = 0;
+        uint64_t offset       = 0;
+        // The data of the allocation, which flush() writes to the buffer.
+        angle::Span<uint8_t> data;
+    };
+    // Allocates |size| bytes at an offset that is a multiple of |alignment|, a power of two.
+    // Returns false if the buffer of the allocation can't be created.
+    bool allocate(const DawnProcTable *wgpu,
+                  const DeviceHandle &device,
+                  size_t size,
+                  size_t alignment,
+                  Allocation *allocationOut);
+    // Writes the data of the allocations to the buffers, for the submission that follows. The
+    // allocations after this are for the next submission.
+    void flush(const DawnProcTable *wgpu, const QueueHandle &queue);
+    // Identifies the submission that the allocations are for, among the submissions of all the
+    // pools.
+    uint64_t getSubmissionSerial() const { return mSubmissionSerial; }
+    void destroy();
+
+  private:
+    struct Block
+    {
+        BufferHandle buffer;
+        uint64_t serial = 0;
+        std::vector<uint8_t> data;
+        size_t usedSize = 0;
+    };
+
+    WGPUBufferUsage mUsage;
+    size_t mBlockSize;
+    std::vector<Block> mBlocks;
+    // The blocks before this one have no room for the allocations.
+    size_t mCurrentBlock = 0;
+    uint64_t mSubmissionSerial;
+};
 
 // The samplers of the sampler descriptors. A sampler is immutable, so the bind groups of the same
 // sampler state share one instead of creating one each.

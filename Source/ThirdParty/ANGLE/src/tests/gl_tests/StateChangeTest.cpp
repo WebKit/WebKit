@@ -16612,6 +16612,274 @@ TEST_P(SamplingUpdateOrderTestES3, SamplerObjectParameterChangeBetweenDraws)
                             GLColor(191, 64, 0, 255), 2);
 }
 
+// Tests that each draw reads the default uniforms that are set when it is issued, when they change
+// between draws to the same framebuffer. The backends that use render passes record these draws in
+// one render pass. Each draw draws a pixel of the framebuffer, whose vertices are at an offset of
+// their own in the vertex buffer, with a color from a uniform of the vertex shader and a uniform of
+// the fragment shader, so that the draws that don't change the uniforms draw other pixels.
+class DefaultUniformUpdateOrderTest : public ANGLETest<>
+{
+  protected:
+    static constexpr GLsizei kSize   = 32;
+    static constexpr int kPixelCount = kSize * kSize;
+
+    DefaultUniformUpdateOrderTest()
+    {
+        setWindowWidth(kSize);
+        setWindowHeight(kSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    static constexpr char kVS[] = R"(attribute vec2 a_position;
+uniform vec4 u_vertexColor;
+varying vec4 v_color;
+void main()
+{
+    gl_Position = vec4(a_position, 0.0, 1.0);
+    v_color = u_vertexColor;
+})";
+
+    static constexpr char kFS[] = R"(precision mediump float;
+uniform vec4 u_fragmentColor;
+varying vec4 v_color;
+void main()
+{
+    gl_FragColor = v_color + u_fragmentColor;
+})";
+
+    struct Program
+    {
+        GLuint program;
+        GLint vertexColorLocation;
+        GLint fragmentColorLocation;
+    };
+
+    void testSetUp() override
+    {
+        // Two triangles for each pixel.
+        const GLfloat pixelSize = 2.0f / kSize;
+        std::vector<GLfloat> positions;
+        for (int pixel = 0; pixel < kPixelCount; ++pixel)
+        {
+            const GLfloat x0 = -1.0f + pixelSize * (pixel % kSize);
+            const GLfloat y0 = -1.0f + pixelSize * (pixel / kSize);
+            const GLfloat x1 = x0 + pixelSize;
+            const GLfloat y1 = y0 + pixelSize;
+            positions.insert(positions.end(), {x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1});
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, mPixelsBuffer);
+        glBufferData(GL_ARRAY_BUFFER, positions.size() * sizeof(GLfloat), positions.data(),
+                     GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glEnableVertexAttribArray(0);
+        glViewport(0, 0, kSize, kSize);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Compiles a program of kVS and kFS, which reads a_position at the location 0.
+    Program compileProgram()
+    {
+        Program program;
+        program.program = CompileProgram(
+            kVS, kFS, [](GLuint program) { glBindAttribLocation(program, 0, "a_position"); });
+        EXPECT_NE(0u, program.program);
+        program.vertexColorLocation   = glGetUniformLocation(program.program, "u_vertexColor");
+        program.fragmentColorLocation = glGetUniformLocation(program.program, "u_fragmentColor");
+        EXPECT_NE(-1, program.vertexColorLocation);
+        EXPECT_NE(-1, program.fragmentColorLocation);
+        return program;
+    }
+
+    // Draws the pixel |pixel| with the current program.
+    void drawPixel(int pixel) { glDrawArrays(GL_TRIANGLES, 6 * pixel, 6); }
+
+    static void SetColor(GLint location, const GLColor &color)
+    {
+        glUniform4fv(location, 1, color.toNormalizedVector().data());
+    }
+
+    static GLColor GetVertexColor(int pixel)
+    {
+        return GLColor(static_cast<GLubyte>(pixel % 256), static_cast<GLubyte>(pixel / 4), 0, 255);
+    }
+
+    static GLColor GetFragmentColor(int pixel)
+    {
+        return GLColor(0, 0, static_cast<GLubyte>(255 - pixel % 256), 0);
+    }
+
+    static GLColor Sum(const GLColor &a, const GLColor &b)
+    {
+        return GLColor(static_cast<GLubyte>(std::min(255, a.R + b.R)),
+                       static_cast<GLubyte>(std::min(255, a.G + b.G)),
+                       static_cast<GLubyte>(std::min(255, a.B + b.B)),
+                       static_cast<GLubyte>(std::min(255, a.A + b.A)));
+    }
+
+    // Expects |expectedColors|, the colors of the first pixels.
+    void expectPixels(const std::vector<GLColor> &expectedColors)
+    {
+        ASSERT_GL_NO_ERROR();
+        std::vector<GLColor> pixels(kPixelCount);
+        glReadPixels(0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        ASSERT_GL_NO_ERROR();
+        int mismatchCount = 0;
+        for (size_t pixel = 0; pixel < expectedColors.size(); ++pixel)
+        {
+            if (pixels[pixel] != expectedColors[pixel] && ++mismatchCount <= 8)
+            {
+                ADD_FAILURE() << "Pixel " << pixel << ": " << pixels[pixel] << " instead of "
+                              << expectedColors[pixel];
+            }
+        }
+        EXPECT_EQ(0, mismatchCount);
+    }
+
+    enum class Submission
+    {
+        Flush,
+        ReadPixels,
+    };
+    void testUnchangedUniformsAfterSubmission(Submission submission);
+
+    GLBuffer mPixelsBuffer;
+};
+
+void DefaultUniformUpdateOrderTest::testUnchangedUniformsAfterSubmission(Submission submission)
+{
+    Program program      = compileProgram();
+    Program otherProgram = compileProgram();
+    glUseProgram(program.program);
+    SetColor(program.vertexColorLocation, GLColor::red);
+    SetColor(program.fragmentColorLocation, GLColor(0, 0, 255, 0));
+    drawPixel(0);
+    if (submission == Submission::Flush)
+    {
+        glFlush();
+    }
+    else
+    {
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::magenta);
+    }
+
+    std::vector<GLColor> expectedColors = {GLColor::magenta};
+    glUseProgram(otherProgram.program);
+    for (int pixel = 1; pixel < kPixelCount - 1; ++pixel)
+    {
+        SetColor(otherProgram.vertexColorLocation, GetVertexColor(pixel));
+        SetColor(otherProgram.fragmentColorLocation, GetFragmentColor(pixel));
+        drawPixel(pixel);
+        expectedColors.push_back(Sum(GetVertexColor(pixel), GetFragmentColor(pixel)));
+    }
+
+    glUseProgram(program.program);
+    drawPixel(kPixelCount - 1);
+    expectedColors.push_back(GLColor::magenta);
+    expectPixels(expectedColors);
+    glDeleteProgram(program.program);
+    glDeleteProgram(otherProgram.program);
+}
+
+// Tests changing the uniforms of both shaders between each of many draws, more than one buffer of
+// uniforms of the WebGPU backend has room for.
+TEST_P(DefaultUniformUpdateOrderTest, UniformChangesBetweenManyDraws)
+{
+    Program program = compileProgram();
+    glUseProgram(program.program);
+    std::vector<GLColor> expectedColors;
+    for (int pixel = 0; pixel < kPixelCount; ++pixel)
+    {
+        SetColor(program.vertexColorLocation, GetVertexColor(pixel));
+        SetColor(program.fragmentColorLocation, GetFragmentColor(pixel));
+        drawPixel(pixel);
+        expectedColors.push_back(Sum(GetVertexColor(pixel), GetFragmentColor(pixel)));
+    }
+    expectPixels(expectedColors);
+    glDeleteProgram(program.program);
+}
+
+// Tests changing the uniforms of the vertex shader only, and then of the fragment shader only,
+// between draws, also with draws that don't change the uniforms in between.
+TEST_P(DefaultUniformUpdateOrderTest, UniformChangesOfOneShaderBetweenDraws)
+{
+    Program program = compileProgram();
+    glUseProgram(program.program);
+    std::vector<GLColor> expectedColors;
+    SetColor(program.fragmentColorLocation, GetFragmentColor(0));
+    for (int pixel = 0; pixel < 8; ++pixel)
+    {
+        if (pixel % 2 == 0)
+        {
+            SetColor(program.vertexColorLocation, GetVertexColor(pixel));
+        }
+        drawPixel(pixel);
+        expectedColors.push_back(Sum(GetVertexColor(pixel - pixel % 2), GetFragmentColor(0)));
+    }
+    for (int pixel = 8; pixel < 16; ++pixel)
+    {
+        if (pixel % 2 == 0)
+        {
+            SetColor(program.fragmentColorLocation, GetFragmentColor(pixel));
+        }
+        drawPixel(pixel);
+        expectedColors.push_back(Sum(GetVertexColor(6), GetFragmentColor(pixel - pixel % 2)));
+    }
+    expectPixels(expectedColors);
+    glDeleteProgram(program.program);
+}
+
+// Tests alternating between the draws of two programs that don't change their uniforms between
+// most of the draws.
+TEST_P(DefaultUniformUpdateOrderTest, ProgramChangesBetweenDraws)
+{
+    Program redProgram   = compileProgram();
+    Program greenProgram = compileProgram();
+    glUseProgram(redProgram.program);
+    SetColor(redProgram.vertexColorLocation, GLColor::red);
+    SetColor(redProgram.fragmentColorLocation, GLColor::transparentBlack);
+    glUseProgram(greenProgram.program);
+    SetColor(greenProgram.vertexColorLocation, GLColor::green);
+    SetColor(greenProgram.fragmentColorLocation, GLColor::transparentBlack);
+
+    std::vector<GLColor> expectedColors;
+    for (int pixel = 0; pixel < 16; pixel += 2)
+    {
+        glUseProgram(redProgram.program);
+        drawPixel(pixel);
+        expectedColors.push_back(GLColor::red);
+        glUseProgram(greenProgram.program);
+        if (pixel == 8)
+        {
+            SetColor(greenProgram.fragmentColorLocation, GLColor(0, 0, 255, 0));
+        }
+        drawPixel(pixel + 1);
+        expectedColors.push_back(pixel < 8 ? GLColor::green : GLColor::cyan);
+    }
+    expectPixels(expectedColors);
+    glDeleteProgram(redProgram.program);
+    glDeleteProgram(greenProgram.program);
+}
+
+// Tests a draw that doesn't change the uniforms after a glFlush, after which another program draws
+// many draws with uniforms of their own.
+TEST_P(DefaultUniformUpdateOrderTest, UnchangedUniformsAfterFlush)
+{
+    testUnchangedUniformsAfterSubmission(Submission::Flush);
+}
+
+// Tests a draw that doesn't change the uniforms after a glReadPixels, which ends the render pass
+// and waits for the commands, after which another program draws many draws with uniforms of their
+// own.
+TEST_P(DefaultUniformUpdateOrderTest, UnchangedUniformsAfterReadPixels)
+{
+    testUnchangedUniformsAfterSubmission(Submission::ReadPixels);
+}
+
 // Counts the WebGPU objects that the WebGPU backend creates to draw a frame, with the counters of
 // the group "webgpu" of GL_AMD_performance_monitor. A frame draws a grid of cells, one cell per
 // draw, and ends with glFlush().
@@ -16832,9 +17100,10 @@ TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
     EXPECT_EQ(0u, counts.samplers);
     // The frame 0 created the views of the textures.
     EXPECT_EQ(0u, counts.textureViews);
-    // The frame 0 created the texture bind groups of the four textures. The other bind groups are
-    // those of the default uniforms.
-    EXPECT_LE(counts.bindGroups, static_cast<uint64_t>(kDrawCount));
+    // The frame 0 created the texture bind groups of the four textures, and the bind group of the
+    // buffer of the default uniforms.
+    EXPECT_EQ(0u, counts.bindGroups);
+    EXPECT_EQ(0u, counts.buffers);
 
     for (int draw = 0; draw < kDrawCount; ++draw)
     {
@@ -16850,7 +17119,7 @@ TEST_P(WebGPUObjectCountTest, DrawsWithUniformChanges)
     const GLint colorLocation = glGetUniformLocation(program, "u_color");
     ASSERT_NE(-1, colorLocation);
 
-    countObjectsOfSecondFrame(kDrawCount, [&](int frame) {
+    const ObjectCounts counts = countObjectsOfSecondFrame(kDrawCount, [&](int frame) {
         glClear(GL_COLOR_BUFFER_BIT);
         for (int draw = 0; draw < kDrawCount; ++draw)
         {
@@ -16858,6 +17127,11 @@ TEST_P(WebGPUObjectCountTest, DrawsWithUniformChanges)
             drawCell(draw);
         }
     });
+    // The uniforms of the draws are in a buffer that the frame 0 created, at dynamic offsets of
+    // its bind group, and the frame writes them to the buffer before its submission.
+    EXPECT_EQ(0u, counts.bindGroups);
+    EXPECT_EQ(0u, counts.buffers);
+    EXPECT_EQ(1u, counts.bufferWrites);
 
     for (int draw = 0; draw < kDrawCount; ++draw)
     {
@@ -16894,7 +17168,7 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
     });
     EXPECT_EQ(0u, counts.samplers);
     EXPECT_EQ(0u, counts.textureViews);
-    EXPECT_LE(counts.bindGroups, static_cast<uint64_t>(kTextureCount));
+    EXPECT_EQ(0u, counts.bindGroups);
 
     for (int draw = 0; draw < kTextureCount; ++draw)
     {
@@ -17115,6 +17389,8 @@ ANGLE_INSTANTIATE_TEST_ES2(SamplingUpdateOrderTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SamplingUpdateOrderTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(SamplingUpdateOrderTestES3, ES3_WEBGPU());
+
+ANGLE_INSTANTIATE_TEST_ES2(DefaultUniformUpdateOrderTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WebGPUObjectCountTest);
 ANGLE_INSTANTIATE_TEST(WebGPUObjectCountTest, ES2_WEBGPU(), ES3_WEBGPU());

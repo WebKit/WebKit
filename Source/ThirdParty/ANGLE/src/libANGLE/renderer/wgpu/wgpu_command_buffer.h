@@ -7,6 +7,7 @@
 #ifndef LIBANGLE_RENDERER_WGPU_WGPU_COMMAND_BUFFER_H_
 #define LIBANGLE_RENDERER_WGPU_WGPU_COMMAND_BUFFER_H_
 
+#include "common/FixedVector.h"
 #include "common/debug.h"
 #include "common/unsafe_buffers.h"
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
@@ -123,15 +124,21 @@ struct PushDebugGroupCommand
     uint64_t pad;
 };
 
+// The dynamic offsets of a bind group. The bind group of the default uniforms has two, for its
+// bindings of the vertex and the fragment stages.
+static constexpr uint32_t kMaxBindGroupDynamicOffsets = 2;
+using BindGroupDynamicOffsets = angle::FixedVector<uint32_t, kMaxBindGroupDynamicOffsets>;
+
 struct SetBindGroupCommand
 {
     uint32_t groupIndex;
-    uint32_t pad0;
+    uint32_t dynamicOffsetCount;
     union
     {
         WGPUBindGroup bindGroup;
         uint64_t pad1;  // Pad to 64 bits on 32-bit systems
     };
+    std::array<uint32_t, kMaxBindGroupDynamicOffsets> dynamicOffsets;
 };
 
 struct SetBlendConstantCommand
@@ -248,7 +255,9 @@ class CommandBuffer
                      int32_t baseVertex,
                      uint32_t firstInstance);
     void endOcclusionQuery();
-    void setBindGroup(uint32_t groupIndex, BindGroupHandle bindGroup);
+    void setBindGroup(uint32_t groupIndex,
+                      BindGroupHandle bindGroup,
+                      const BindGroupDynamicOffsets &dynamicOffsets = BindGroupDynamicOffsets());
     void setBlendConstant(float r, float g, float b, float a);
     void setPipeline(RenderPipelineHandle pipeline);
     void setScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height);

@@ -393,6 +393,9 @@ class ContextWgpu : public ContextImpl
     // The sampler of |desc|, whose chained structs and label are not used.
     webgpu::SamplerHandle getSampler(const WGPUSamplerDescriptor &desc);
 
+    // The buffers of the default uniforms of the draws (see webgpu::BufferPool).
+    webgpu::BufferPool &getDefaultUniformBufferPool() { return mDefaultUniformBufferPool; }
+
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
     {
@@ -563,6 +566,7 @@ class ContextWgpu : public ContextImpl
     IncompleteTextureSet mIncompleteTextures;
     gl::ActiveTextureArray<TextureWgpu *> mActiveTextures = {};
     webgpu::SamplerCache mSamplerCache;
+    webgpu::BufferPool mDefaultUniformBufferPool;
 
     uint64_t mSubmitSerial = 0;
 

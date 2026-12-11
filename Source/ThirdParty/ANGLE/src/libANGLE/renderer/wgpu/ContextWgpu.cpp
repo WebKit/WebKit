@@ -86,6 +86,10 @@ constexpr angle::PackedEnumMap<webgpu::RenderPassClosureReason, const char *>
          "Render pass closed to clear an image (e.g. for robust resource initialization)"},
     }};
 
+// The size of the buffers of the default uniforms. The default uniforms of each shader stage of
+// each draw take minUniformBufferOffsetAlignment bytes or more, 256 bytes on most devices.
+constexpr size_t kDefaultUniformBufferPoolBlockSize = 256 * 1024;
+
 // The number of occlusion queries that a render pass can have. A render pass has one for each GL
 // occlusion query that is active during its draw calls. The render pass ends when it needs more.
 constexpr uint32_t kOcclusionQueryCount = 256;
@@ -138,7 +142,8 @@ gl::Rectangle GetWgpuViewport(const gl::Rectangle &viewport,
 ContextWgpu::ContextWgpu(const gl::State &state, gl::ErrorSet *errorSet, DisplayWgpu *display)
     : ContextImpl(state, errorSet),
       mDisplay(display),
-      mUnsubmittedCommandsSerial(AllocateUnsubmittedCommandsSerial())
+      mUnsubmittedCommandsSerial(AllocateUnsubmittedCommandsSerial()),
+      mDefaultUniformBufferPool(WGPUBufferUsage_Uniform, kDefaultUniformBufferPoolBlockSize)
 {
     mNewRenderPassDirtyBits = DirtyBits{
         DIRTY_BIT_RENDER_PIPELINE_BINDING,  // The pipeline needs to be bound for each renderpass
@@ -171,6 +176,7 @@ void ContextWgpu::onDestroy(const gl::Context *context)
     mIncompleteTextures.onDestroy(context);
     mActiveTextures.fill(nullptr);
     mSamplerCache.clear();
+    mDefaultUniformBufferPool.destroy();
     mImageLoadContext = {};
 }
 
@@ -253,6 +259,9 @@ angle::Result ContextWgpu::flush(webgpu::RenderPassClosureReason closureReason)
         webgpu::CommandBufferHandle commandBuffer = webgpu::CommandBufferHandle::Acquire(
             wgpu, wgpu->commandEncoderFinish(mCurrentCommandEncoder.get(), nullptr));
         mCurrentCommandEncoder            = nullptr;
+
+        // The commands read the default uniforms that were allocated since the last submission.
+        mDefaultUniformBufferPool.flush(wgpu, getQueue());
 
         webgpu::GetPerfCounters().submits++;
         wgpu->queueSubmit(getQueue().get(), 1, &commandBuffer.get());
@@ -2148,8 +2157,11 @@ angle::Result ContextWgpu::handleDirtyBindGroups(DirtyBits::Iterator *dirtyBitsI
 {
     ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
     webgpu::BindGroupHandle defaultUniformBindGroup;
-    ANGLE_TRY(executableWgpu->updateUniformsAndGetBindGroup(this, &defaultUniformBindGroup));
-    mCommandBuffer.setBindGroup(sh::kDefaultUniformBlockBindGroup, defaultUniformBindGroup);
+    webgpu::BindGroupDynamicOffsets defaultUniformDynamicOffsets;
+    ANGLE_TRY(executableWgpu->updateUniformsAndGetBindGroup(this, &defaultUniformBindGroup,
+                                                            &defaultUniformDynamicOffsets));
+    mCommandBuffer.setBindGroup(sh::kDefaultUniformBlockBindGroup, defaultUniformBindGroup,
+                                defaultUniformDynamicOffsets);
 
     // The texture bind group is looked up by handleDirtyTextures().
     ASSERT(mSamplerAndTextureBindGroup);

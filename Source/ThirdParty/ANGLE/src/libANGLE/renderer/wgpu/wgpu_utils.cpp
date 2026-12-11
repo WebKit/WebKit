@@ -279,6 +279,109 @@ PerfCounters &GetPerfCounters()
     return sPerfCounters;
 }
 
+namespace
+{
+// Returns a serial of the buffers and the submissions of the buffer pools, which is unique among
+// those of all the pools.
+uint64_t AllocateBufferPoolSerial()
+{
+    static std::atomic<uint64_t> sNextSerial{1};
+    return sNextSerial++;
+}
+}  // namespace
+
+BufferPool::BufferPool(WGPUBufferUsage usage, size_t blockSize)
+    : mUsage(usage | WGPUBufferUsage_CopyDst),
+      mBlockSize(rx::roundUpPow2(blockSize, size_t{4})),
+      mSubmissionSerial(AllocateBufferPoolSerial())
+{}
+
+BufferPool::~BufferPool() = default;
+
+bool BufferPool::allocate(const DawnProcTable *wgpu,
+                          const DeviceHandle &device,
+                          size_t size,
+                          size_t alignment,
+                          Allocation *allocationOut)
+{
+    ASSERT(gl::isPow2(alignment));
+    for (; mCurrentBlock < mBlocks.size(); ++mCurrentBlock)
+    {
+        Block &block        = mBlocks[mCurrentBlock];
+        const size_t offset = rx::roundUpPow2(block.usedSize, alignment);
+        if (offset <= block.data.size() && size <= block.data.size() - offset)
+        {
+            block.usedSize              = offset + size;
+            allocationOut->buffer       = block.buffer;
+            allocationOut->bufferSerial = block.serial;
+            allocationOut->offset       = offset;
+            allocationOut->data         = angle::Span<uint8_t>(block.data).subspan(offset, size);
+            return true;
+        }
+    }
+
+    // A queue write writes a multiple of 4 bytes.
+    size_t blockSize = 0;
+    if (!rx::CheckedRoundUpPow2(std::max(size, mBlockSize), size_t{4}).AssignIfValid(&blockSize))
+    {
+        return false;
+    }
+    WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
+    descriptor.size                 = blockSize;
+    descriptor.usage                = mUsage;
+    GetPerfCounters().buffers++;
+    Block block;
+    block.buffer = BufferHandle::Acquire(wgpu, wgpu->deviceCreateBuffer(device.get(), &descriptor));
+    if (!block.buffer)
+    {
+        return false;
+    }
+    block.serial = AllocateBufferPoolSerial();
+    block.data.resize(blockSize);
+    block.usedSize = size;
+
+    allocationOut->buffer       = block.buffer;
+    allocationOut->bufferSerial = block.serial;
+    allocationOut->offset       = 0;
+    allocationOut->data         = angle::Span<uint8_t>(block.data).subspan(0, size);
+
+    mCurrentBlock = mBlocks.size();
+    mBlocks.push_back(std::move(block));
+    return true;
+}
+
+void BufferPool::flush(const DawnProcTable *wgpu, const QueueHandle &queue)
+{
+    size_t usedBlockCount = 0;
+    for (size_t blockIndex = 0; blockIndex < mBlocks.size(); ++blockIndex)
+    {
+        Block &block = mBlocks[blockIndex];
+        if (block.usedSize == 0)
+        {
+            continue;
+        }
+        usedBlockCount = blockIndex + 1;
+        GetPerfCounters().bufferWrites++;
+        wgpu->queueWriteBuffer(queue.get(), block.buffer.get(), 0, block.data.data(),
+                               rx::roundUpPow2(block.usedSize, size_t{4}));
+        block.usedSize = 0;
+    }
+
+    // Keep the blocks that the next submissions likely need, but not the blocks of large
+    // allocations, nor the blocks that a submission of more data than usual needed.
+    constexpr size_t kMaxKeptBlockCount = 4;
+    mBlocks.resize(std::min(mBlocks.size(), std::max(usedBlockCount, kMaxKeptBlockCount)));
+    std::erase_if(mBlocks, [this](const Block &block) { return block.data.size() > mBlockSize; });
+    mCurrentBlock     = 0;
+    mSubmissionSerial = AllocateBufferPoolSerial();
+}
+
+void BufferPool::destroy()
+{
+    mBlocks.clear();
+    mCurrentBlock = 0;
+}
+
 SamplerCache::SamplerCache() = default;
 
 SamplerCache::~SamplerCache() = default;

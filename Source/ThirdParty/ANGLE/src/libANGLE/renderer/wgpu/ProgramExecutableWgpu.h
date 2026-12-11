@@ -12,6 +12,7 @@
 #include "libANGLE/ProgramExecutable.h"
 #include "libANGLE/renderer/ProgramExecutableImpl.h"
 #include "libANGLE/renderer/renderer_utils.h"
+#include "libANGLE/renderer/wgpu/wgpu_command_buffer.h"
 #include "libANGLE/renderer/wgpu/wgpu_helpers.h"
 #include "libANGLE/renderer/wgpu/wgpu_pipeline_state.h"
 
@@ -32,8 +33,14 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
 
     void destroy(const gl::Context *context) override;
 
+    // The bind group of the default uniforms, and its dynamic offsets, one for each shader stage
+    // whose default uniform block has uniforms, in the order of their bindings. Writes the default
+    // uniforms to a new region of the buffers of the default uniforms of |context| when they
+    // change, and when the region of the previous ones is not for the next submission of
+    // |context|.
     angle::Result updateUniformsAndGetBindGroup(ContextWgpu *context,
-                                                webgpu::BindGroupHandle *outBindGroup);
+                                                webgpu::BindGroupHandle *outBindGroup,
+                                                webgpu::BindGroupDynamicOffsets *outDynamicOffsets);
     // The bind group of the samplers and the textures of the texture units of the state of
     // |contextWgpu|. Reuses a bind group of the same samplers and texture views.
     angle::Result getSamplerAndTextureBindGroup(ContextWgpu *contextWgpu,
@@ -119,6 +126,11 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     angle::CheckedNumeric<size_t> calcUniformUpdateRequiredSpace(
         ContextWgpu *context,
         gl::ShaderMap<uint64_t> *uniformOffsets) const;
+    // The bind group of the default uniforms in the buffer of |allocation|, which the dynamic
+    // offsets place.
+    angle::Result getDefaultUniformBindGroup(ContextWgpu *context,
+                                             const webgpu::BufferPool::Allocation &allocation,
+                                             webgpu::BindGroupHandle *outBindGroup);
     // The layout of the resource bind groups (numbering for buffers, textures, samplers) can be
     // determined once the program is linked, and should be passed in pipeline creation. Fills in
     // `mPipelineLayout` and `mDefaultBindGroupLayout` if they haven't been already.
@@ -131,8 +143,20 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     webgpu::PipelineLayoutHandle mPipelineLayout;
     // Holds the binding group layout for the default bind group.
     webgpu::BindGroupLayoutHandle mDefaultBindGroupLayout;
-    // Holds the most recent BindGroup. Note there may be others in the command buffer.
+    // The bind group of the default uniforms of the last update, and its dynamic offsets. The
+    // uniforms are in the buffer webgpu::BufferPool::Allocation::bufferSerial of the pool of a
+    // context, for its submission webgpu::BufferPool::getSubmissionSerial().
     webgpu::BindGroupHandle mDefaultBindGroup;
+    webgpu::BindGroupDynamicOffsets mDefaultUniformDynamicOffsets;
+    uint64_t mDefaultUniformsBufferSerial     = 0;
+    uint64_t mDefaultUniformsSubmissionSerial = 0;
+    // The bind groups of the default uniforms in the buffers of the pools.
+    struct DefaultUniformBindGroup
+    {
+        uint64_t bufferSerial;
+        webgpu::BindGroupHandle bindGroup;
+    };
+    std::vector<DefaultUniformBindGroup> mDefaultUniformBindGroups;
 
     // Holds layout info for basic GL uniforms, which needs to be laid out in a buffer for WGSL
     // similarly to a UBO.
