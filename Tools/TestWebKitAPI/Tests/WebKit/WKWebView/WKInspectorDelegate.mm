@@ -308,31 +308,28 @@ static RetainPtr<WKWebView> showInspectorForPage(BOOL siteIsolationEnabled, id<_
     return webView;
 }
 
-static NSString * const siteIsolationBannerSelector = @"#main > .banner-view";
-static NSString * const siteIsolationBannerActionButtonSelector = @"#main > .banner-view > button";
-static NSString * const siteIsolationBannerDismissButtonSelector = @"#main > .banner-view > .dismiss";
-
 static id evaluateInFrontend(WKWebView *webView, NSString *script)
 {
     return [[webView _inspector].inspectorWebView objectByEvaluatingJavaScript:script];
 }
 
-static bool frontendDetectedSiteIsolation(WKWebView *webView)
+static bool frontendKnowsSiteIsolationDisablingIsAvailable(WKWebView *webView)
 {
-    return [evaluateInFrontend(webView, @"WI.isSiteIsolationEnabled()") boolValue];
+    return [evaluateInFrontend(webView, @"!!WI._siteIsolationDisablingAvailable") boolValue];
 }
 
-static bool frontendHasElement(WKWebView *webView, NSString *selector)
+static bool frontendReceivedSiteIsolationDisablingAvailability(WKWebView *webView)
 {
-    return [evaluateInFrontend(webView, [NSString stringWithFormat:@"!!document.querySelector('%@')", selector]) boolValue];
+    return [evaluateInFrontend(webView, @"WI._siteIsolationDisablingAvailable !== undefined") boolValue];
 }
 
-static void clickFrontendElement(WKWebView *webView, NSString *selector)
+static void requestDisablingSiteIsolationFromFrontend(WKWebView *webView)
 {
-    evaluateInFrontend(webView, [NSString stringWithFormat:@"document.querySelector('%@').click(); true", selector]);
+    // The script's reply comes after the request it sends, so the request has been handled once this returns.
+    evaluateInFrontend(webView, @"InspectorFrontendHost.requestDisableSiteIsolation(); true");
 }
 
-TEST(WKInspectorDelegate, SiteIsolationBannerRequestsDisablingSiteIsolation)
+TEST(WKInspectorDelegate, RequestDisablingSiteIsolation)
 {
     resetInspectorGlobalState();
 
@@ -340,38 +337,33 @@ TEST(WKInspectorDelegate, SiteIsolationBannerRequestsDisablingSiteIsolation)
     RetainPtr webView = showInspectorForPage(YES, inspectorDelegate.get());
 
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector);
+        return frontendKnowsSiteIsolationDisablingIsAvailable(webView.get());
     }));
-    EXPECT_TRUE(frontendDetectedSiteIsolation(webView.get()));
 
-    // Click the same button twice, as a double click would.
-    evaluateInFrontend(webView.get(), [NSString stringWithFormat:@"let button = document.querySelector('%@'); button.click(); button.click(); true", siteIsolationBannerActionButtonSelector]);
-    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&disablingSiteIsolationRequested, 10_s));
-
-    // The script's reply comes after any request that the clicks sent, so a second request would have arrived by now.
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector));
-    EXPECT_TRUE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
+    requestDisablingSiteIsolationFromFrontend(webView.get());
+    EXPECT_TRUE(disablingSiteIsolationRequested);
     EXPECT_EQ(disablingSiteIsolationRequestCount, 1u);
 }
 
-TEST(WKInspectorDelegate, SiteIsolationBannerWithoutDelegateSupport)
+TEST(WKInspectorDelegate, RequestDisablingSiteIsolationWithoutDelegateSupport)
 {
     resetInspectorGlobalState();
 
     RetainPtr inspectorDelegate = adoptNS([InspectorDelegate new]);
     RetainPtr webView = showInspectorForPage(YES, inspectorDelegate.get());
 
+    // The availability arrives after -inspectorFrontendLoaded:, so wait for it before checking its value.
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerSelector);
+        return frontendReceivedSiteIsolationDisablingAvailability(webView.get());
     }));
-    EXPECT_TRUE(frontendDetectedSiteIsolation(webView.get()));
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector));
+    EXPECT_FALSE(frontendKnowsSiteIsolationDisablingIsAvailable(webView.get()));
 
-    clickFrontendElement(webView.get(), siteIsolationBannerDismissButtonSelector);
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
+    // The delegate doesn't implement the method, so the request is ignored.
+    requestDisablingSiteIsolationFromFrontend(webView.get());
+    EXPECT_FALSE(disablingSiteIsolationRequested);
 }
 
-TEST(WKInspectorDelegate, SiteIsolationBannerFollowsDelegateChanges)
+TEST(WKInspectorDelegate, SiteIsolationDisablingAvailabilityFollowsDelegateChanges)
 {
     resetInspectorGlobalState();
 
@@ -379,67 +371,42 @@ TEST(WKInspectorDelegate, SiteIsolationBannerFollowsDelegateChanges)
     RetainPtr siteIsolationDisablingInspectorDelegate = adoptNS([SiteIsolationDisablingInspectorDelegate new]);
     RetainPtr webView = showInspectorForPage(YES, inspectorDelegate.get());
 
-    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerSelector);
-    }));
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector));
-
     [webView _inspector].delegate = siteIsolationDisablingInspectorDelegate.get();
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector);
+        return frontendKnowsSiteIsolationDisablingIsAvailable(webView.get());
     }));
 
-    [webView _inspector].delegate = inspectorDelegate.get();
-    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return !frontendHasElement(webView.get(), siteIsolationBannerActionButtonSelector);
-    }));
-    EXPECT_TRUE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
-}
-
-TEST(WKInspectorDelegate, SiteIsolationBannerDismissalLastsForSession)
-{
-    resetInspectorGlobalState();
-
-    RetainPtr inspectorDelegate = adoptNS([InspectorDelegate new]);
-    RetainPtr siteIsolationDisablingInspectorDelegate = adoptNS([SiteIsolationDisablingInspectorDelegate new]);
-    RetainPtr webView = showInspectorForPage(YES, inspectorDelegate.get());
-
-    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerSelector);
-    }));
-    clickFrontendElement(webView.get(), siteIsolationBannerDismissButtonSelector);
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
-
-    // A change in what the banner would show doesn't bring it back.
-    [webView _inspector].delegate = siteIsolationDisablingInspectorDelegate.get();
-    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return [evaluateInFrontend(webView.get(), @"!!WI._siteIsolationDisablingAvailable") boolValue];
-    }));
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
-
-    // A new inspector session shows it again.
+    // A new inspector session gets the availability again.
     inspectorFrontendLoadedCalled = false;
     [[webView _inspector] close];
     [[webView _inspector] show];
     EXPECT_TRUE(TestWebKitAPI::Util::runFor(&inspectorFrontendLoadedCalled, 10_s));
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
-        return frontendHasElement(webView.get(), siteIsolationBannerSelector);
+        return frontendKnowsSiteIsolationDisablingIsAvailable(webView.get());
+    }));
+
+    [webView _inspector].delegate = inspectorDelegate.get();
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return !frontendKnowsSiteIsolationDisablingIsAvailable(webView.get());
     }));
 }
 
-TEST(WKInspectorDelegate, NoSiteIsolationBannerWithoutSiteIsolation)
+TEST(WKInspectorDelegate, RequestDisablingSiteIsolationWithoutSiteIsolation)
 {
     resetInspectorGlobalState();
 
     RetainPtr inspectorDelegate = adoptNS([SiteIsolationDisablingInspectorDelegate new]);
     RetainPtr webView = showInspectorForPage(NO, inspectorDelegate.get());
 
-    // Without Site Isolation there are no frame targets, so the banner can't appear once targets are available.
+    // Without Site Isolation there are no frame targets, so this can only be checked once targets are available.
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
         return [evaluateInFrontend(webView.get(), @"WI.targetsAvailable()") boolValue];
     }));
-    EXPECT_FALSE(frontendDetectedSiteIsolation(webView.get()));
-    EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
+    EXPECT_FALSE([evaluateInFrontend(webView.get(), @"WI.isSiteIsolationEnabled()") boolValue]);
+
+    // Site Isolation is already off for the inspected page, so the request is ignored.
+    requestDisablingSiteIsolationFromFrontend(webView.get());
+    EXPECT_FALSE(disablingSiteIsolationRequested);
 }
 
 #endif // PLATFORM(MAC)
