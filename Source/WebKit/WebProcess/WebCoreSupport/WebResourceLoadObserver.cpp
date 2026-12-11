@@ -395,33 +395,32 @@ void WebResourceLoadObserver::logUserInteractionWithReducedTimeResolution(const 
         statistics.mostRecentUserInteractionTime = newTime;
     }
 
-    if (RefPtr mainFrameDocument = document.mainFrameDocument()) {
-        RefPtr frame = mainFrameDocument->frame();
-        if (RefPtr opener = frame ? dynamicDowncast<LocalFrame>(frame->opener()) : nullptr) {
-            RefPtr openerDocument = opener->document();
-            if (RefPtr openerPage = openerDocument ? openerDocument->page() : nullptr)
-                requestStorageAccessUnderOpener(topFrameDomain, Ref { *WebPage::fromCorePage(*openerPage) }, *openerDocument);
-        } else if (frame && frame->opener()) {
-            if (RefPtr openerCorePage = frame->opener()->page()) {
-                RefPtr openerWebPage = WebPage::fromCorePage(*openerCorePage);
-                RefPtr webPage = WebPage::fromCorePage(*protect(protect(mainFrameDocument)->page()));
-                RELEASE_LOG_FORWARDABLE(SiteIsolation, WebResourceLoadObserverLogUserInteractionWithReducedTimeResolutionWithRemoteFrame, openerWebPage ? openerWebPage->identifier().toUInt64() : 0);
-                if (webPage && openerWebPage) {
-                    if (auto openerURL = webPage->mainFrameOpenerURL(); !openerURL.isEmpty() && !openerURL.isAboutBlank()) {
-                        RegistrableDomain openerDomain { openerURL };
-                        if (topFrameDomain != openerDomain && !mainFrameDocument->hasRequestedPageSpecificStorageAccessWithUserInteraction(topFrameDomain)) {
-                            openerWebPage->addDomainWithPageLevelStorageAccess(openerDomain, topFrameDomain);
-                            // FIXME: this message and the message in requestStorageAccessUnderOpener should instead be sent from the UI process. See rdar://183732418.
-                            Ref connection = WebProcess::singleton().ensureNetworkProcessConnection().connection();
-                            connection->send(Messages::NetworkConnectionToWebProcess::RequestStorageAccessUnderOpener(topFrameDomain, openerWebPage->webPageProxyIdentifier(), openerDomain), 0);
+    Ref mainFrame = page->mainFrame();
+    if (RefPtr opener = dynamicDowncast<LocalFrame>(mainFrame->opener())) {
+        RefPtr openerDocument = opener->document();
+        if (RefPtr openerPage = openerDocument ? openerDocument->page() : nullptr)
+            requestStorageAccessUnderOpener(topFrameDomain, Ref { *WebPage::fromCorePage(*openerPage) }, *openerDocument);
+    } else if (RefPtr remoteOpener = mainFrame->opener()) {
+        if (RefPtr openerCorePage = remoteOpener->page()) {
+            RefPtr openerWebPage = WebPage::fromCorePage(*openerCorePage);
+            RefPtr webPage = WebPage::fromCorePage(*page);
+            RELEASE_LOG_FORWARDABLE(SiteIsolation, WebResourceLoadObserverLogUserInteractionWithReducedTimeResolutionWithRemoteFrame, openerWebPage ? openerWebPage->identifier().toUInt64() : 0);
+            if (webPage && openerWebPage) {
+                if (auto openerURL = webPage->mainFrameOpenerURL(); !openerURL.isEmpty() && !openerURL.isAboutBlank()) {
+                    RegistrableDomain openerDomain { openerURL };
+                    RefPtr mainFrameDocument = document.mainFrameDocument();
+                    bool alreadyRequested = mainFrameDocument ? mainFrameDocument->hasRequestedPageSpecificStorageAccessWithUserInteraction(topFrameDomain) : openerWebPage->hasPageLevelStorageAccess(openerDomain, topFrameDomain);
+                    if (topFrameDomain != openerDomain && !alreadyRequested) {
+                        openerWebPage->addDomainWithPageLevelStorageAccess(openerDomain, topFrameDomain);
+                        // FIXME: this message and the message in requestStorageAccessUnderOpener should instead be sent from the UI process. See rdar://183732418.
+                        Ref connection = WebProcess::singleton().ensureNetworkProcessConnection().connection();
+                        connection->send(Messages::NetworkConnectionToWebProcess::RequestStorageAccessUnderOpener(topFrameDomain, openerWebPage->webPageProxyIdentifier(), openerDomain), 0);
+                        if (mainFrameDocument)
                             mainFrameDocument->setHasRequestedPageSpecificStorageAccessWithUserInteraction(topFrameDomain);
-                        }
                     }
                 }
             }
         }
-    } else {
-        LOG_ONCE(SiteIsolation, "Unable to request storage access under opener when logging user interation without access to the main frame document ");
     }
 
     // We notify right away in case of a user interaction instead of waiting the usual 5 seconds because we want

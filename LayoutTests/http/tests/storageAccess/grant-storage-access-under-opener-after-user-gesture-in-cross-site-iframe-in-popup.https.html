@@ -1,0 +1,80 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+    <script src="/js-test-resources/js-test.js"></script>
+    <script src="/resourceLoadStatistics/resources/util.js"></script>
+</head>
+<body>
+<script>
+    description("Tests that a cross-site popup from a prevalent domain gets storage access under its opener after a user gesture in a cross-site iframe in the popup.");
+    jsTestIsAsync = true;
+
+    const thirdPartyOrigin = "https://localhost:8443";
+    const resourcePath = "/storageAccess/resources";
+
+    let popup;
+    let cookieFrame;
+
+    function nextMessage() {
+        return new Promise(resolve => window.addEventListener("message", event => resolve(event.data), { once: true }));
+    }
+
+    function callWithCompletionHandler(func, ...args) {
+        return new Promise(resolve => func.call(testRunner, ...args, resolve));
+    }
+
+    async function cookiesInThirdPartyFrame() {
+        const message = nextMessage();
+        cookieFrame.contentWindow.postMessage("reportBackCookies", thirdPartyOrigin);
+        return (await message).replace(/^PASS /, "");
+    }
+
+    async function run() {
+        await new Promise(resolve => setEnableFeature(true, resolve));
+        await callWithCompletionHandler(testRunner.setStatisticsPrevalentResource, thirdPartyOrigin, true);
+        await callWithCompletionHandler(testRunner.setStatisticsHasHadUserInteraction, thirdPartyOrigin, true);
+        await callWithCompletionHandler(testRunner.statisticsUpdateCookieBlocking);
+
+        // The popup is first-party for the third-party origin, so it can set a cookie there.
+        let message = nextMessage();
+        popup = window.open(thirdPartyOrigin + resourcePath + "/set-cookie-and-wait-to-embed-cross-site-iframe.html");
+        testPassed(await message);
+
+        cookieFrame = document.createElement("iframe");
+        cookieFrame.src = thirdPartyOrigin + resourcePath + "/get-cookies.py?name1=firstPartyCookie";
+        await new Promise(resolve => {
+            cookieFrame.onload = resolve;
+            document.body.appendChild(cookieFrame);
+        });
+
+        debug("Before the user gesture in the popup's cross-site iframe:");
+        debug(await cookiesInThirdPartyFrame());
+
+        // The popup embeds an iframe from this page's site, which produces a user gesture. With site isolation,
+        // that gesture is handled in a process where the popup's main frame is remote.
+        message = nextMessage();
+        popup.postMessage("embedCrossSiteIframe", thirdPartyOrigin);
+        testPassed(await message);
+
+        let cookies;
+        for (let attempt = 0; attempt < 20; ++attempt) {
+            cookies = await cookiesInThirdPartyFrame();
+            if (cookies.includes("firstPartyCookie=value"))
+                break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+
+        debug("After the user gesture in the popup's cross-site iframe:");
+        if (cookies.includes("firstPartyCookie=value"))
+            testPassed(cookies);
+        else
+            testFailed(cookies);
+
+        popup.close();
+        setEnableFeature(false, finishJSTest);
+    }
+
+    onload = run;
+</script>
+</body>
+</html>
