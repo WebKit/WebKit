@@ -1265,13 +1265,25 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
 {
     ASSERT(result);
 
+    // The copy starts at the offset rounded down to the copy alignment.
+    size_t safeCopyOffset = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
+
+    // A buffer object whose data store glBufferData never defined has the size 0 (the OpenGL ES 3.0
+    // specification, section 2.10.1), and no WebGPU buffer. A range that is all past the end of the
+    // buffer, as all ranges of such a buffer are, reads as zeros, as the part of a range past the
+    // end of the buffer does below, without a copy or a wait for the GPU.
+    if (!valid() || safeCopyOffset >= slice().size())
+    {
+        result->zeros.assign(size, 0);
+        result->data = result->zeros.data();
+        return angle::Result::Continue;
+    }
+
     if (getMappedState())
     {
         ANGLE_TRY(unmap());
     }
 
-    // The copy starts at the offset rounded down to the copy alignment.
-    size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
     size_t offsetAdjustment = offset - safeCopyOffset;
     size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
 

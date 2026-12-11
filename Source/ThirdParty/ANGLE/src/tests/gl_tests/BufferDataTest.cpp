@@ -208,6 +208,72 @@ TEST_P(BufferDataTest, RepeatedDrawDynamicBug)
     EXPECT_GL_NO_ERROR();
 }
 
+// Test the draws with vertex buffers that have no data store, or a data store of size 0, both of
+// which have the size 0 (the OpenGL ES 3.0 specification, section 2.10.1). The attributes read past
+// the end of the buffers, whose values are undefined, and the draws don't crash. The draws of
+// indices from an index buffer that has no data store, or a data store of size 0, fail, except
+// those of no indices.
+TEST_P(BufferDataTest, DrawWithBuffersWithoutDataStore)
+{
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glUseProgram(drawRed);
+    const GLint position = glGetAttribLocation(drawRed, essl1_shaders::PositionAttrib());
+    ASSERT_NE(-1, position);
+
+    constexpr std::array<GLushort, 4> kIndices = {0, 1, 2, 3};
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kIndices), kIndices.data(), GL_STATIC_DRAW);
+
+    for (bool zeroSizeDataStore : {false, true})
+    {
+        SCOPED_TRACE(zeroSizeDataStore);
+        GLBuffer buffer;
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        if (zeroSizeDataStore)
+        {
+            glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glEnableVertexAttribArray(position);
+        // An attribute of floats, and one of bytes that are converted to floats.
+        for (GLenum type : {GL_FLOAT, GL_UNSIGNED_BYTE})
+        {
+            SCOPED_TRACE(type);
+            glVertexAttribPointer(position, 4, type, GL_FALSE, 0, nullptr);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glDrawArrays(GL_LINE_LOOP, 0, 4);
+            glDrawArrays(GL_TRIANGLES, 0, 0);
+            glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr);
+            glDrawElements(GL_LINE_LOOP, 4, GL_UNSIGNED_SHORT, nullptr);
+            ASSERT_GL_NO_ERROR();
+        }
+        glDisableVertexAttribArray(position);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+        GLBuffer emptyIndexBuffer;
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, emptyIndexBuffer);
+        if (zeroSizeDataStore)
+        {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glDrawElements(GL_LINE_LOOP, 4, GL_UNSIGNED_SHORT, nullptr);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glDrawElements(GL_TRIANGLES, 0, GL_UNSIGNED_SHORT, nullptr);
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    }
+
+    // A draw after them draws.
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+}
+
 using BufferSubDataTestParams = std::tuple<angle::PlatformParameters, bool>;
 
 std::string BufferSubDataTestPrint(
@@ -1143,6 +1209,246 @@ TEST_P(BufferDataTestES3, DrawWithNotCallingBufferData)
     glBindBuffer(GL_COPY_WRITE_BUFFER, buffer);
     glBufferData(GL_COPY_WRITE_BUFFER, 1, &mem, GL_STREAM_DRAW);
     ASSERT_GL_NO_ERROR();
+}
+
+// Test the instanced draws, the draws of index ranges and the integer attributes with vertex
+// buffers that have no data store, or a data store of size 0, both of which have the size 0 (the
+// OpenGL ES 3.0 specification, section 2.10.1). The attributes read past the end of the buffers,
+// whose values are undefined, and the draws don't crash.
+TEST_P(BufferDataTestES3, DrawWithVertexBuffersWithoutDataStore)
+{
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 position;
+in uvec4 integer;
+void main()
+{
+    gl_Position = position + vec4(integer);
+})";
+    ANGLE_GL_PROGRAM(program, kVS, essl3_shaders::fs::Red());
+    glUseProgram(program);
+    const GLint position = glGetAttribLocation(program, "position");
+    const GLint integer  = glGetAttribLocation(program, "integer");
+    ASSERT_NE(-1, position);
+    ASSERT_NE(-1, integer);
+
+    constexpr std::array<GLushort, 3> kIndices = {0, 1, 2};
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kIndices), kIndices.data(), GL_STATIC_DRAW);
+
+    for (bool zeroSizeDataStore : {false, true})
+    {
+        SCOPED_TRACE(zeroSizeDataStore);
+        GLBuffer buffer;
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        if (zeroSizeDataStore)
+        {
+            glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glVertexAttribPointer(position, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glVertexAttribIPointer(integer, 4, GL_UNSIGNED_INT, 0, nullptr);
+        glEnableVertexAttribArray(position);
+        glEnableVertexAttribArray(integer);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 3, 2);
+        glDrawElementsInstanced(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr, 2);
+        glDrawRangeElements(GL_TRIANGLES, 0, 2, 3, GL_UNSIGNED_SHORT, nullptr);
+        ASSERT_GL_NO_ERROR();
+        glDisableVertexAttribArray(position);
+        glDisableVertexAttribArray(integer);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
+    // A draw after them draws.
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    ANGLE_GL_PROGRAM(drawRed, essl3_shaders::vs::Simple(), essl3_shaders::fs::Red());
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(drawRed, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test the instanced draws with a per-instance attribute (section 2.9) of a vertex buffer that has
+// no data store, or a data store of size 0, both of which have the size 0 (the OpenGL ES 3.0
+// specification, section 2.10.1). The attribute reads past the end of the buffer, whose values are
+// undefined, and the draws don't crash.
+TEST_P(BufferDataTestES3, DrawWithPerInstanceVertexBufferWithoutDataStore)
+{
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 position;
+in vec4 perInstance;
+void main()
+{
+    gl_Position = position + perInstance;
+})";
+    ANGLE_GL_PROGRAM(program, kVS, essl3_shaders::fs::Red());
+    glUseProgram(program);
+    const GLint position    = glGetAttribLocation(program, "position");
+    const GLint perInstance = glGetAttribLocation(program, "perInstance");
+    ASSERT_NE(-1, position);
+    ASSERT_NE(-1, perInstance);
+
+    constexpr std::array<GLushort, 3> kIndices = {0, 1, 2};
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kIndices), kIndices.data(), GL_STATIC_DRAW);
+
+    for (bool zeroSizeDataStore : {false, true})
+    {
+        SCOPED_TRACE(zeroSizeDataStore);
+        GLBuffer buffer;
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        if (zeroSizeDataStore)
+        {
+            glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glVertexAttribPointer(position, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glVertexAttribPointer(perInstance, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glVertexAttribDivisor(perInstance, 1);
+        glEnableVertexAttribArray(position);
+        glEnableVertexAttribArray(perInstance);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 3, 2);
+        glDrawElementsInstanced(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr, 2);
+        ASSERT_GL_NO_ERROR();
+        glDisableVertexAttribArray(position);
+        glDisableVertexAttribArray(perInstance);
+        glVertexAttribDivisor(perInstance, 0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
+    // A draw after them draws.
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    ANGLE_GL_PROGRAM(drawRed, essl3_shaders::vs::Simple(), essl3_shaders::fs::Red());
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(drawRed, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test the draws with uniform buffers that have no data store, or a data store of size 0, both of
+// which have the size 0 (the OpenGL ES 3.0 specification, section 2.10.1), and are smaller than the
+// block. The results of the shaders are undefined (section 2.12.6.5), and the draws don't crash.
+TEST_P(BufferDataTestES3, DrawWithUniformBufferWithoutDataStore)
+{
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform Block { vec4 color; } block;
+out vec4 color;
+void main()
+{
+    color = block.color;
+})";
+    ANGLE_GL_PROGRAM(blockProgram, essl3_shaders::vs::Simple(), kFS);
+    const GLuint blockIndex = glGetUniformBlockIndex(blockProgram, "Block");
+    ASSERT_NE(GL_INVALID_INDEX, blockIndex);
+    glUniformBlockBinding(blockProgram, blockIndex, 0);
+
+    for (bool zeroSizeDataStore : {false, true})
+    {
+        SCOPED_TRACE(zeroSizeDataStore);
+        // The whole buffer, and a range of it that is past its end.
+        for (bool bindRange : {false, true})
+        {
+            SCOPED_TRACE(bindRange);
+            GLBuffer uniformBuffer;
+            glBindBuffer(GL_UNIFORM_BUFFER, uniformBuffer);
+            if (zeroSizeDataStore)
+            {
+                glBufferData(GL_UNIFORM_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+            }
+            if (bindRange)
+            {
+                glBindBufferRange(GL_UNIFORM_BUFFER, 0, uniformBuffer, 0, 16);
+            }
+            else
+            {
+                glBindBufferBase(GL_UNIFORM_BUFFER, 0, uniformBuffer);
+            }
+            drawQuad(blockProgram, essl3_shaders::PositionAttrib(), 0.5f);
+            ASSERT_GL_NO_ERROR();
+        }
+    }
+
+    // A draw after them draws.
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
+    ANGLE_GL_PROGRAM(drawRed, essl3_shaders::vs::Simple(), essl3_shaders::fs::Red());
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(drawRed, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test the copies, uploads and readbacks of no data with buffers that have no data store, or a
+// data store of size 0, both of which have the size 0 (the OpenGL ES 3.0 specification, section
+// 2.10.1), that those of data fail, and the data stores that the buffers get later.
+TEST_P(BufferDataTestES3, CopiesWithBuffersWithoutDataStore)
+{
+    for (bool zeroSizeDataStore : {false, true})
+    {
+        SCOPED_TRACE(zeroSizeDataStore);
+        GLBuffer source;
+        GLBuffer destination;
+        glBindBuffer(GL_COPY_READ_BUFFER, source);
+        glBindBuffer(GL_COPY_WRITE_BUFFER, destination);
+        if (zeroSizeDataStore)
+        {
+            glBufferData(GL_COPY_READ_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+            glBufferData(GL_COPY_WRITE_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, 0);
+        glBufferSubData(GL_COPY_WRITE_BUFFER, 0, 0, nullptr);
+        ASSERT_GL_NO_ERROR();
+        // Section 2.10.5: the copies of ranges past the end of a buffer fail.
+        glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, 4);
+        EXPECT_GL_ERROR(GL_INVALID_VALUE);
+
+        // The copies of no data to and from a buffer that has data.
+        constexpr std::array<GLubyte, 8> kBytes = {1, 2, 3, 4, 5, 6, 7, 8};
+        GLBuffer data;
+        glBindBuffer(GL_ARRAY_BUFFER, data);
+        glBufferData(GL_ARRAY_BUFFER, kBytes.size(), kBytes.data(), GL_STATIC_DRAW);
+        glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_ARRAY_BUFFER, 0, 0, 0);
+        glCopyBufferSubData(GL_ARRAY_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, 0);
+        ASSERT_GL_NO_ERROR();
+
+        // Sections 3.8.3 and 4.3.2: the uploads and readbacks of pixels with the buffers as the
+        // pixel unpack and pack buffers fail, except those of no pixels.
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, source);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 0, 0, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, source);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, destination);
+        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glReadPixels(0, 0, 0, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+
+        // The data stores that the buffers get later, the first without data.
+        glBufferData(GL_COPY_WRITE_BUFFER, kBytes.size(), nullptr, GL_STATIC_READ);
+        glBufferSubData(GL_COPY_WRITE_BUFFER, 4, 4, kBytes.data());
+        glCopyBufferSubData(GL_ARRAY_BUFFER, GL_COPY_WRITE_BUFFER, 4, 0, 4);
+        const GLubyte *mapped = static_cast<const GLubyte *>(
+            glMapBufferRange(GL_COPY_WRITE_BUFFER, 0, kBytes.size(), GL_MAP_READ_BIT));
+        ASSERT_NE(nullptr, mapped);
+        constexpr std::array<GLubyte, 8> kExpected = {5, 6, 7, 8, 1, 2, 3, 4};
+        EXPECT_EQ(0, memcmp(mapped, kExpected.data(), kExpected.size()));
+        glUnmapBuffer(GL_COPY_WRITE_BUFFER);
+        ASSERT_GL_NO_ERROR();
+    }
 }
 
 // Tests a bug where copying buffer data immediately after creation hit a nullptr in D3D11.

@@ -3079,6 +3079,8 @@
 // EGL_experimental_present_path_angle D3D11 failure
 347060511 D3D11 : EGLPresentPathD3D11.ClientBufferPresentPathFast/* = SKIP
 
+// The Metal backend crashes reading a uniform buffer that has no data store, to convert its block.
+0 METAL : BufferDataTestES3.DrawWithUniformBufferWithoutDataStore/* = SKIP
 // Metal backend doesn't support different sized attachments.
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP
