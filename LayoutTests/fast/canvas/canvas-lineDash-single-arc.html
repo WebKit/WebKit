@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that the line dash is applied when stroking a path that is a single arc().");
+
+const radius = 80;
+const dash = 20;
+const samples = 8;
+
+function createContext()
+{
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 200;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    ctx.strokeStyle = "rgb(0, 128, 0)";
+    ctx.lineWidth = 10;
+    ctx.setLineDash([dash, dash]);
+    return ctx;
+}
+
+// Samples the middle of each dash and gap along the arc: "1" where it is painted, "0" where it is clear.
+function dashPattern(ctx)
+{
+    const imageData = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    let pattern = "";
+    for (let i = 0; i < samples; ++i) {
+        const angle = (dash / 2 + i * dash) / radius;
+        const x = Math.floor(100 + radius * Math.cos(angle));
+        const y = Math.floor(100 + radius * Math.sin(angle));
+        const alpha = imageData.data[(y * imageData.width + x) * 4 + 3];
+        pattern += alpha == 255 ? "1" : alpha == 0 ? "0" : "?";
+    }
+    return pattern;
+}
+
+const expectedPattern = "10101010";
+
+let ctx = createContext();
+ctx.beginPath();
+ctx.arc(100, 100, radius, 0, Math.PI);
+ctx.stroke();
+shouldBeEqualToString("dashPattern(ctx)", expectedPattern);
+
+ctx = createContext();
+const path = new Path2D();
+path.arc(100, 100, radius, 0, Math.PI);
+ctx.stroke(path);
+shouldBeEqualToString("dashPattern(ctx)", expectedPattern);
+
+ctx = createContext();
+ctx.beginPath();
+ctx.arc(100, 100, radius, 0, 2 * Math.PI);
+ctx.stroke();
+shouldBeEqualToString("dashPattern(ctx)", expectedPattern);
+
+ctx = createContext();
+ctx.save();
+ctx.setLineDash([]);
+ctx.restore();
+ctx.beginPath();
+ctx.arc(100, 100, radius, 0, Math.PI);
+ctx.stroke();
+shouldBeEqualToString("dashPattern(ctx)", expectedPattern);
+
+ctx = createContext();
+ctx.save();
+ctx.restore();
+ctx.setLineDash([]);
+ctx.beginPath();
+ctx.arc(100, 100, radius, 0, Math.PI);
+ctx.stroke();
+shouldBeEqualToString("dashPattern(ctx)", "11111111");
+</script>
+</body>
+</html>

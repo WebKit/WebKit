@@ -1,0 +1,14 @@
+Tests that the line dash is applied when stroking a path that is a single arc().
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS dashPattern(ctx) is "10101010"
+PASS dashPattern(ctx) is "10101010"
+PASS dashPattern(ctx) is "10101010"
+PASS dashPattern(ctx) is "10101010"
+PASS dashPattern(ctx) is "11111111"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

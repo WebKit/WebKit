@@ -194,6 +194,9 @@ private:
 
     const RetainPtr<CGContextRef> m_cgContext;
     mutable std::optional<ColorSpace> m_colorSpace;
+#if HAVE(CGCONTEXT_STROKE_ARC)
+    Vector<bool, 8> m_hasLineDashStack;
+#endif
 #if HAVE(SUPPORT_HDR_DISPLAY)
     std::optional<float> m_maxEDRHeadroom;
 #endif
@@ -202,6 +205,8 @@ private:
 #if HAVE(CGCONTEXT_STROKE_ARC)
     // Whether the renderer draws a butt-capped stroked arc with exactly the coverage of filling its outline.
     const bool m_strokesArcsLikeFills : 1;
+    // Whether the gstate has a line dash set through setLineDash(). Some renderers ignore the dash in CGContextStrokeArc.
+    bool m_hasLineDash : 1 { false };
 #endif
     mutable bool m_userToDeviceTransformKnownToBeIdentity : 1 { false };
     // Flag for pending draws. Start with true because we do not know what commands have been scheduled to the context.
