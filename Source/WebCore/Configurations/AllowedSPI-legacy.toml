@@ -98,7 +98,6 @@ selectors = [
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
     { name = "acquireWithHandler:invalidationHandler:", class = "?" },
     { name = "assertionWithStatusBarStyleOverrides:forPID:exclusive:showsWhenForeground:", class = "?" },
-    { name = "attributeKeys", class = "?" },
     { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "canParseExtendedMIMEType:", class = "?" },
@@ -125,7 +124,6 @@ selectors = [
     { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "valueForTimeStamp:", class = "?" },
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
-    { name = "valueWithCAColorMatrix:", class = "?" },
     { name = "videoView", class = "?" },
     { name = "viewControllerForView:", class = "?" },
 ]
@@ -165,6 +163,5 @@ symbols = [
     "VTPixelBufferConformerIsConformantPixelBuffer",
     "VTRestrictVideoDecoders",
     "VTSelectAndCreateVideoDecoderInstance",
-    "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
     "CFStringGetRangeOfCharacterClusterAtIndex",
 ]

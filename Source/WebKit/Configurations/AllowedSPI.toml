@@ -259,9 +259,9 @@ symbols = [
     "IOHIDEventSystemClientCreate",
 ]
 
-# PassKit SPI used to implement Apple Pay. Other browsers do not seem to want
-# this level of payments integration (on macOS, Chrome and Firefox require
-# scanning a QR code with an iPhone to use Apple Pay).
+# PassKit SPI used to implement Apple Pay. Other browsers don't offer this level
+# of Apple Pay integration on macOS (Chrome and Firefox require scanning a QR
+# code with an iPhone), and haven't asked for it on any platform.
 [[not-web-essential]]
 request = "rdar://194547465"
 selectors = [
@@ -953,6 +953,9 @@ symbols = [
 # not need this SPI.
 [[not-web-essential]]
 request = "rdar://193957895"
+selectors = [
+    { name = "set_nw_activity:", class = "?" },
+]
 symbols = [
     "nw_activity_activate",
     "nw_activity_complete_with_reason",
@@ -1739,12 +1742,16 @@ selectors = [
 ]
 
 # Used for the context menu of machine-readable codes detected in images by Live
-# Text. Other browsers can provide similar functionality with public VisionKit
-# API (ImageAnalyzer / ImageAnalysisInteraction).
-[[not-web-essential]]
+# Text. Other browsers can use public VisionKit API (ImageAnalyzer with the
+# machineReadableCode analysis type and ImageAnalysisInteraction).
+[[equivalent-api]]
 request = "rdar://194851744"
 selectors = [
+    { name = "barcodeActions", class = "?" },
+    { name = "isLiveCameraOnlyAction", class = "?" },
     { name = "mrcMenu", class = "?" },
+    { name = "presentingViewControllerForMrcAction", class = "?" },
+    { name = "setPresentingViewControllerForMrcAction:", class = "?" },
     { name = "setRectForMrcActionInPresentingViewController:", class = "?" },
 ]
 
@@ -1953,3 +1960,144 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# AppleMediaServices SPI used to present Apple Pay engagement sheets. Other browsers don't offer this level of
+# Apple Pay integration on macOS (Chrome and Firefox require scanning a QR code
+# with an iPhone), and haven't asked for it on any platform.
+[[not-web-essential]]
+request = "rdar://194547465"
+classes = [
+    "AMSEngagementRequest",
+    "AMSUIEngagementTask",
+]
+selectors = [
+    { name = "addFinishBlock:", class = "?" },
+    { name = "createBagForSubProfile", class = "AMSUIEngagementTask" },
+    { name = "initWithRequest:bag:presentingViewController:", class = "?" },
+    { name = "initWithRequestDictionary:", class = "?" },
+    { name = "presentEngagement", class = "?" },
+    { name = "setRemotePresentation:", class = "?" },
+]
+
+# Used by WebKit's remote object IPC (_WKRemoteObjectRegistry) to encode and
+# invoke Objective-C messages across processes. Other browsers can use public
+# NSXPCConnection / NSXPCInterface remote object proxies.
+[[equivalent-api]]
+request = "rdar://194851655"
+classes = [
+    "NSBlockInvocation",
+    "NSURLError",
+]
+selectors = [
+    { name = "_classForObjectAtArgumentIndex:", class = "?" },
+    { name = "_signatureForBlockAtArgumentIndex:", class = "?" },
+    { name = "_typeString", class = "?" },
+]
+symbols = ["__NSMakeSpecialForwardingCaptureBlock"]
+
+# Used to clear the App Privacy Report network activity attributed to the app
+# when website data is cleared. App Privacy Report also records third-party
+# browsers' network activity, and they have no public way to clear it.
+[[temporary-usage]]
+request = "rdar://194851957"
+cleanup = "rdar://194946619"
+classes = [
+    "AnalyticsWorkspace",
+    "UsageFeed",
+]
+selectors = [
+    { name = "initWithWorkspace:", class = "?" },
+    { name = "initWorkspaceWithService:", class = "?" },
+    { name = "performNetworkDomainsActionWithOptions:reply:", class = "?" },
+]
+requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Used by Web Extensions for native messaging, storage notifications and SVG
+# icons. Other browsers provide the same functionality with their own
+# implementations: their own IPC for native messaging and notifications, and
+# their own SVG rendering for icons.
+[[not-web-essential]]
+request = "rdar://194851621"
+classes = ["NSDistributedNotificationCenter"]
+selectors = [
+    { name = "cancelExtensionRequestWithIdentifier:", class = "?" },
+]
+symbols = ["CGSVGDocumentCreateFromData"]
+
+# Used by Web Extensions for i18n.getSystemUILanguage(). Other browsers can use
+# public +[NSLocale preferredLanguages].
+[[equivalent-api]]
+request = "rdar://194946476"
+selectors = [
+    { name = "_deviceLanguage", class = "?" },
+]
+
+# Used to set up WebKit's sandboxed processes (preferences access, vouchers,
+# MobileGestalt cache, accessibility bundles). Other browsers' extension
+# processes are set up by BrowserEngineKit. MTLSetShaderCachePath only moves the
+# GPU process's Metal shader cache into the host app's container; third-party
+# rendering extensions use the same sandbox profile, which lets Metal write its
+# shader cache to the extension's own container by default.
+[[not-web-essential]]
+request = "rdar://194851858"
+selectors = [
+    { name = "proxyRebuildCache", class = "?" },
+]
+symbols = [
+    "GSSystemRootDirectory",
+    "MTLSetShaderCachePath",
+    "_CFPrefsSetDirectModeEnabled",
+    "_CFPrefsSetReadOnly",
+    "_MGCacheValid",
+    "voucher_replace_default_voucher",
+]
+
+# Used to send the LaunchServices database to the sandboxed WebContent process.
+# Other browsers can perform type lookups with public UniformTypeIdentifiers API
+# and send the results over their own IPC.
+[[equivalent-api]]
+request = "rdar://194851626"
+classes = ["LSDatabaseContext"]
+selectors = [
+    { name = "getSystemContentDatabaseObject4WebKit:", class = "?" },
+    { name = "observeDatabaseChange4WebKit:", class = "?" },
+    { name = "sharedDatabaseContext", class = "?" },
+]
+
+# Used to harden ImageIO image decoding in the WebContent process. Third-party
+# engines decode images with their own decoders rather than ImageIO, so this
+# hardening doesn't apply to them.
+[[not-web-essential]]
+request = "rdar://194851759"
+symbols = [
+    "CGImageSourceDisableHardwareDecoding",
+    "CGImageSourceEnableRestrictedDecoding",
+]
+
+# Used to show the system App Store preview in the context menu of App Store
+# links, an Apple-specific integration. Recognizing App Store links only takes a
+# URL host check, which other browsers can do themselves.
+[[not-web-essential]]
+request = "rdar://194851690"
+selectors = [
+    { name = "iTunesStoreURL", class = "?" },
+]
+
+# Used to read Intelligent Tracking Prevention exemptions configured by MDM.
+# Other browsers can let administrators configure this through public Managed App
+# Configuration (the com.apple.configuration.managed user defaults key).
+[[equivalent-api]]
+request = "rdar://194946832"
+selectors = [
+    { name = "crossSiteTrackingPreventionRelaxedDomains", class = "?" },
+]
+
+# Used to produce a single-page PDF snapshot of a web view. Other browsers can
+# override the public -paperRect and -printableRect in a UIPrintPageRenderer
+# subclass, or use UIGraphicsPDFRenderer.
+[[equivalent-api]]
+request = "rdar://194851646"
+selectors = [
+    { name = "setPaperRect:", class = "?" },
+    { name = "setPrintableRect:", class = "?" },
+]
