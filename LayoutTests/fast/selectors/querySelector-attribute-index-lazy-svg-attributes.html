@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The document [attr="value"] querySelector index after SVG DOM changes to lazily synchronized attributes</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+// Some SVG attributes are written back from their SVG DOM properties lazily, without the notifications of a normal
+// attribute change. document.querySelector('[name="value"]') must still see changed values once they are synchronized.
+// The expected result comes from a tree walk that calls getAttributeNS, which synchronizes the attributes first.
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+function firstWithAttribute(name, value) {
+    const walker = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.getAttributeNS(null, name) === value)
+            return node;
+    }
+    return null;
+}
+
+// Queries five times: the third query for an attribute since the last change builds the index.
+function checkValue(name, value, description) {
+    const expected = firstWithAttribute(name, value);
+    for (let i = 0; i < 5; ++i)
+        assert_equals(document.querySelector("[" + name + "=\"" + value + "\"]"), expected, description + ": [" + name + "=\"" + value + "\"] query " + i);
+}
+
+function warmIndex(name) {
+    for (let i = 0; i < 5; ++i)
+        document.querySelector("[" + name + "=\"warm" + i + "\"]");
+}
+
+function withSVG(tagNames, callback) {
+    const svg = document.createElementNS(svgNS, "svg");
+    const elements = tagNames.map((tagName) => svg.appendChild(document.createElementNS(svgNS, tagName)));
+    document.body.appendChild(svg);
+    try {
+        callback(elements);
+    } finally {
+        svg.remove();
+    }
+}
+
+test(() => {
+    withSVG(["radialGradient", "radialGradient"], ([g1, g2]) => {
+        g1.setAttribute("fr", "1");
+        g2.setAttribute("fr", "2");
+        warmIndex("fr");
+        checkValue("fr", "1", "initial");
+        checkValue("fr", "2", "initial");
+
+        g1.fr.baseVal.value = 2;
+        checkValue("fr", "2", "an earlier element takes a later value through the SVG DOM");
+        checkValue("fr", "1", "an earlier element takes a later value through the SVG DOM");
+        assert_equals(document.querySelector("[fr=\"2\"]"), g1);
+
+        warmIndex("fr");
+        g2.fr.baseVal.value = 3;
+        checkValue("fr", "3", "a later element changes its value through the SVG DOM");
+        checkValue("fr", "2", "a later element changes its value through the SVG DOM");
+    });
+}, "fr on <radialGradient>");
+
+test(() => {
+    withSVG(["polyline", "polyline", "polygon"], ([p0, p1, p2]) => {
+        p0.setAttribute("points", "0,0");
+        p1.setAttribute("points", "1,1");
+        p2.setAttribute("points", "2,2");
+        warmIndex("points");
+        checkValue("points", "0,0", "initial");
+        checkValue("points", "1,1", "initial");
+
+        p0.points.getItem(0).x = 1;
+        p0.points.getItem(0).y = 1;
+        const changed = p0.getAttribute("points");
+        checkValue("points", changed, "an earlier element changes its points through the SVG DOM");
+        checkValue("points", "0,0", "an earlier element changes its points through the SVG DOM");
+        assert_equals(document.querySelector("[points=\"0,0\"]"), null);
+
+        warmIndex("points");
+        const point = document.createElementNS(svgNS, "svg").createSVGPoint();
+        point.x = 3;
+        point.y = 3;
+        p2.points.appendItem(point);
+        const appended = p2.getAttribute("points");
+        checkValue("points", appended, "a point is appended through the SVG DOM");
+        checkValue("points", "2,2", "a point is appended through the SVG DOM");
+
+        warmIndex("points");
+        p1.points.clear();
+        checkValue("points", "1,1", "the points are cleared through the SVG DOM");
+        checkValue("points", p1.getAttribute("points"), "the points are cleared through the SVG DOM");
+    });
+}, "points on <polyline> and <polygon>");
+
+test(() => {
+    withSVG(["text"], ([text]) => {
+        const paths = [0, 1, 2].map(() => text.appendChild(document.createElementNS(svgNS, "textPath")));
+        paths[1].setAttribute("side", "left");
+        paths[2].setAttribute("side", "right");
+        warmIndex("side");
+        checkValue("side", "left", "initial");
+        checkValue("side", "right", "initial");
+
+        paths[1].side.baseVal = SVGTextPathElement.TEXTPATH_SIDETYPE_RIGHT;
+        checkValue("side", "right", "an earlier element takes a later value through the SVG DOM");
+        checkValue("side", "left", "an earlier element takes a later value through the SVG DOM");
+        assert_equals(document.querySelector("[side=\"right\"]"), paths[1]);
+    });
+}, "side on <textPath>");
+</script>
+</body>
