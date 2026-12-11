@@ -68,7 +68,10 @@ SOFT_LINK_PRIVATE_FRAMEWORK(AssetViewer);
 SOFT_LINK_CLASS(AssetViewer, ARQuickLookWebKitItem);
 
 #if PLATFORM(VISION)
+// FIXME: rdar://194887258 (Builds are failing with 'ASVLaunchPreview', use QuickLook PreviewApplication API instead)
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 SOFT_LINK_CLASS(AssetViewer, ASVLaunchPreview);
+ALLOW_DEPRECATED_DECLARATIONS_END
 
 @interface ASVLaunchPreview (Staging_101981518)
 + (void)beginPreviewApplicationWithURLs:(NSArray *)urls is3DContent:(BOOL)is3DContent websiteURL:(NSURL *)websiteURL completion:(void (^)(NSError *))handler;
