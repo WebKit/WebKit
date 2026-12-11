@@ -1309,6 +1309,7 @@ alphabetic
 // position
 sticky
 -webkit-sticky
+spatial-absolute enable-if=ENABLE_SPATIAL_PORTAL
 
 // (pointer:) media feature
 // none

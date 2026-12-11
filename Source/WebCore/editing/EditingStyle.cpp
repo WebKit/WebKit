@@ -1675,6 +1675,11 @@ bool EditingStyle::convertPositionStyle()
     RefPtr absolute = CSSKeywordValue::create(CSSValueID::Absolute);
     if (mutableStyle->propertyMatches(CSSPropertyID::Position, absolute.get()))
         return true;
+#if ENABLE(SPATIAL_PORTAL)
+    RefPtr spatialAbsolute = CSSKeywordValue::create(CSSValueID::SpatialAbsolute);
+    if (mutableStyle->propertyMatches(CSSPropertyID::Position, spatialAbsolute.get()))
+        return true;
+#endif
     return false;
 }
 

@@ -1,0 +1,55 @@
+
+PASS both block-axis insets (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS both inline-axis insets (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height child (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height replaced child (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a column flexbox child (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS aspect-ratio and both block-axis insets (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element and both inline-axis insets (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element without an intrinsic size and all insets (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS an inline static position after text (horizontal-tb): in a spatial portal, laid out like absolute with auto insets
+PASS both block-axis insets (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS both inline-axis insets (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height child (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height replaced child (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a column flexbox child (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS aspect-ratio and both block-axis insets (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element and both inline-axis insets (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element without an intrinsic size and all insets (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS an inline static position after text (horizontal-tb, rtl): in a spatial portal, laid out like absolute with auto insets
+PASS both block-axis insets (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS both inline-axis insets (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height child (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height replaced child (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a column flexbox child (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS aspect-ratio and both block-axis insets (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element and both inline-axis insets (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element without an intrinsic size and all insets (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS an inline static position after text (vertical-lr): in a spatial portal, laid out like absolute with auto insets
+PASS both block-axis insets (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS both inline-axis insets (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height child (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a percentage-height replaced child (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS all insets and a column flexbox child (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS aspect-ratio and both block-axis insets (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element and both inline-axis insets (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS a replaced element without an intrinsic size and all insets (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS an inline static position after text (vertical-rl): in a spatial portal, laid out like absolute with auto insets
+PASS both block-axis insets: outside a spatial portal, laid out like absolute
+PASS both inline-axis insets: outside a spatial portal, laid out like absolute
+PASS all insets and a percentage-height child: outside a spatial portal, laid out like absolute
+PASS all insets and a percentage-height replaced child: outside a spatial portal, laid out like absolute
+PASS all insets and a column flexbox child: outside a spatial portal, laid out like absolute
+PASS aspect-ratio and both block-axis insets: outside a spatial portal, laid out like absolute
+PASS a replaced element and both inline-axis insets: outside a spatial portal, laid out like absolute
+PASS a replaced element without an intrinsic size and all insets: outside a spatial portal, laid out like absolute
+PASS an inline static position after text: outside a spatial portal, laid out like absolute
+PASS In a spatial portal, position: spatial-absolute is out of flow and stays at its static position on the page
+PASS In a spatial portal, changing the insets doesn't move the box on the page
+PASS In a spatial portal, switching from absolute to spatial-absolute puts the box back at its static position
+PASS In a spatial portal, switching from spatial-absolute to absolute applies the insets again
+PASS Deeper in a spatial portal, the box still stays at its static position
+PASS Adding or removing spatial: portal on an ancestor updates the layout
+PASS A spatial portal outside any spatial portal is laid out like absolute even if it is spatial-absolute itself
+PASS A spatial-absolute element in the top layer is positioned as absolute
+

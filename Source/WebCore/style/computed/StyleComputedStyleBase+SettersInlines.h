@@ -118,6 +118,18 @@ inline void ComputedStyleBase::setEffectiveWrapInsideAvoid(bool effectiveWrapIns
     SET(m_inheritedRareData, effectiveWrapInsideAvoid, effectiveWrapInsideAvoid);
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+inline void ComputedStyleBase::setIsInSpatialPortalScope(bool isInSpatialPortalScope)
+{
+    SET(m_inheritedRareData, isInSpatialPortalScope, isInSpatialPortalScope);
+}
+
+inline void ComputedStyleBase::setHasSpatialPortalAncestor(bool hasSpatialPortalAncestor)
+{
+    SET(m_inheritedRareData, hasSpatialPortalAncestor, hasSpatialPortalAncestor);
+}
+#endif
+
 inline void ComputedStyleBase::setEventListenerRegionTypes(OptionSet<EventListenerRegionType> eventListenerTypes)
 {
     SET(m_inheritedRareData, eventListenerRegionTypes, eventListenerTypes);

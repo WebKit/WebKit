@@ -585,7 +585,7 @@ LayoutUnit RenderReplaced::computeConstrainedLogicalWidth() const
         auto& logicalRight = style().logicalRight();
         auto containerWidth = protect(containingBlock())->paddingBoxLogicalWidth();
 
-        if (!logicalLeft.isAuto() && !logicalRight.isAuto()) {
+        if (style().insetsConstrainLogicalWidth()) {
             auto left = Style::evaluate<LayoutUnit>(logicalLeft, containerWidth, style().usedZoomForLength());
             auto right = Style::evaluate<LayoutUnit>(logicalRight, containerWidth, style().usedZoomForLength());
             logicalWidth = containerWidth - left - right;
@@ -693,7 +693,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
 
                     // For absolutely positioned elements with both insets set, don't let max-width intrinsic
                     // keywords constrain the width.
-                    if (isOutOfFlowPositioned() && !style->logicalLeft().isAuto() && !style->logicalRight().isAuto()) {
+                    if (isOutOfFlowPositioned() && style->insetsConstrainLogicalWidth()) {
                         auto& logicalMinWidth = style->logicalMinWidth();
                         auto& logicalMaxWidth = style->logicalMaxWidth();
                         auto minLogicalWidth = logicalMinWidth.isIntrinsic() ? 0_lu : computeReplacedLogicalWidthUsing(logicalMinWidth);
@@ -1333,6 +1333,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
         // https://bugs.webkit.org/show_bug.cgi?id=46500
         if (container->isOutOfFlowPositioned()
             && container->style().height().isAuto()
+            && container->style().insetsAffectPageLayout()
             && !(container->style().top().isAuto() || container->style().bottom().isAuto())) {
             CheckedRef block = downcast<RenderBlock>(*container);
             auto computedValues = block->computeLogicalHeight(block->logicalHeight(), 0);

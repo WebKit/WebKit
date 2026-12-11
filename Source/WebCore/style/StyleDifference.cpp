@@ -453,7 +453,7 @@ public:
                         // FIXME: We would like to use SimplifiedLayout for relative positioning, but we can't quite do that yet.
                         // We need to make sure SimplifiedLayout can operate correctly on inline boxes (we will need
                         // to add a selfNeedsSimplifiedLayout bit in order to not get confused and taint every line).
-                        if (a.position() != PositionType::Absolute)
+                        if (!isAbsoluteOrSpatialAbsolute(a.position()))
                             return true;
 
                         // Optimize for the case where a positioned layer is moving but not changing size.
@@ -477,6 +477,11 @@ public:
         SUPPRESS_UNCOUNTED_ARG if (&a.inheritedRareData() != &b.inheritedRareData()
             && rareInheritedDataChangeRequiresLayout(a.inheritedRareData(), b.inheritedRareData()))
             return true;
+
+#if ENABLE(SPATIAL_PORTAL)
+        if (b.position() == PositionType::SpatialAbsolute && a.hasSpatialPortalAncestor() != b.hasSpatialPortalAncestor())
+            return true;
+#endif
 
         if (&a.inheritedData() != &b.inheritedData()) {
             if (a.inheritedData().textAutosizingAdjustedLineHeight != b.inheritedData().textAutosizingAdjustedLineHeight
@@ -566,7 +571,7 @@ public:
 
     static bool changeRequiresOutOfFlowMovementLayoutOnly(const Style::ComputedStyle& a, const Style::ComputedStyle& b, OptionSet<DifferenceContextSensitiveProperty>&)
     {
-        if (a.position() != PositionType::Absolute)
+        if (!isAbsoluteOrSpatialAbsolute(a.position()))
             return false;
 
         // Optimize for the case where a out-of-flow box is moving but not changing size.

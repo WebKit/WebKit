@@ -803,9 +803,9 @@ static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, co
         return;
 
     CheckedPtr parent = positionedChild.parent();
-    while (parent && !is<RenderView>(*parent) && parent->style().position() != Style::PositionType::Absolute)
+    while (parent && !is<RenderView>(*parent) && !isAbsoluteOrSpatialAbsolute(parent->style().position()))
         parent = parent->parent();
-    if (!parent || parent->style().position() != Style::PositionType::Absolute)
+    if (!parent || !isAbsoluteOrSpatialAbsolute(parent->style().position()))
         return;
 
     if (hasStaticInlinePosition) {
@@ -2539,7 +2539,7 @@ bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() con
     if (is<RenderView>(*this) || stretchesToViewport())
         return true;
 
-    if (isOutOfFlowPositioned() && !style().logicalTop().isAuto() && !style().logicalBottom().isAuto())
+    if (isOutOfFlowPositioned() && style().insetsConstrainLogicalHeight())
         return true;
 
     // An out-of-flow box always gets computed used dimensions, even when an ancestor's style height is

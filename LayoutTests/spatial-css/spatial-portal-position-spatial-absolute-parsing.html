@@ -1,0 +1,16 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/computed-testcommon.js"></script>
+<body>
+<div id="container">
+    <div id="target"></div>
+</div>
+<script>
+test_valid_value("position", "spatial-absolute");
+test_computed_value("position", "spatial-absolute");
+</script>
+</body>
+</html>

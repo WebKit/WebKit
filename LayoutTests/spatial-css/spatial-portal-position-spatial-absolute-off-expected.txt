@@ -1,0 +1,3 @@
+spatial-absolute is supported: false
+computed position falls back to: absolute
+spatial-absolute survives in cssText: false

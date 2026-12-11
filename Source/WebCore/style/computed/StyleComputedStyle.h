@@ -190,6 +190,9 @@ public:
     inline bool hasStaticInlinePosition(bool horizontal) const;
     inline bool hasStaticBlockPosition(bool horizontal) const;
     inline bool hasOutOfFlowPosition() const;
+    inline bool insetsAffectPageLayout() const;
+    inline bool insetsConstrainLogicalWidth() const;
+    inline bool insetsConstrainLogicalHeight() const;
     inline bool hasInFlowPosition() const;
     inline bool hasViewportConstrainedPosition() const;
 

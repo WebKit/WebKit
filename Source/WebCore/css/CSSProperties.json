@@ -10468,6 +10468,12 @@
                 {
                     "value": "-webkit-sticky",
                     "status": "deprecated"
+                },
+                {
+                    "value": "spatial-absolute",
+                    "status": "in development",
+                    "settings-flag": "propertySettings.spatialPortalEnabled",
+                    "enable-if": "ENABLE_SPATIAL_PORTAL"
                 }
             ],
             "codegen-properties": {

@@ -968,6 +968,10 @@ constexpr CSSValueID toCSSValueID(Style::PositionType e)
         return CSSValueID::Fixed;
     case Style::PositionType::Sticky:
         return CSSValueID::Sticky;
+#if ENABLE(SPATIAL_PORTAL)
+    case Style::PositionType::SpatialAbsolute:
+        return CSSValueID::SpatialAbsolute;
+#endif
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
     return CSSValueID::Invalid;
@@ -987,6 +991,10 @@ template<> constexpr Style::PositionType fromCSSValueID(CSSValueID valueID)
     case CSSValueID::Sticky:
     case CSSValueID::WebkitSticky:
         return Style::PositionType::Sticky;
+#if ENABLE(SPATIAL_PORTAL)
+    case CSSValueID::SpatialAbsolute:
+        return Style::PositionType::SpatialAbsolute;
+#endif
     default:
         break;
     }
