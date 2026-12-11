@@ -166,6 +166,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 
 - (void)_denyNextUserMediaRequest;
 @property (nonatomic, setter=_setMediaCaptureReportingDelayForTesting:) double _mediaCaptureReportingDelayForTesting WK_API_AVAILABLE(macos(12.0), ios(15.0));
+@property (nonatomic, setter=_setGeolocationUsageRecentIntervalForTesting:) double _geolocationUsageRecentIntervalForTesting WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 @property (nonatomic, readonly) BOOL _wirelessVideoPlaybackDisabled;
 
 // Highest end time of the seekable ranges the playback controls manager knows about, NaN when it

@@ -1505,6 +1505,20 @@ NODELETE static WKMediaPlaybackState toWKMediaPlaybackState(WebKit::MediaPlaybac
     return WKMediaCaptureStateNone;
 }
 
+- (WKGeolocationUsageState)geolocationUsageState
+{
+    switch (_page->geolocationUsageState()) {
+    case WebKit::GeolocationUsageState::None:
+        return WKGeolocationUsageStateNone;
+    case WebKit::GeolocationUsageState::Active:
+        return WKGeolocationUsageStateActive;
+    case WebKit::GeolocationUsageState::Recent:
+        return WKGeolocationUsageStateRecent;
+    }
+    ASSERT_NOT_REACHED();
+    return WKGeolocationUsageStateNone;
+}
+
 - (void)setMicrophoneCaptureState:(WKMediaCaptureState)state completionHandler:(void (^)(void))completionHandler
 {
     THROW_IF_SUSPENDED;

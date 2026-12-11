@@ -272,6 +272,7 @@
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/FrameLoaderClient.h>
+#include <WebCore/GeolocationClient.h>
 #include <WebCore/GlobalFrameIdentifier.h>
 #include <WebCore/GlobalWindowIdentifier.h>
 #include <WebCore/ImageBuffer.h>
@@ -890,6 +891,7 @@ WebPageProxy::Internals::Internals(WebPageProxy& page, bool processInheritedFrom
     , siteIsolationPageLoadTelemetryTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::SiteIsolationPageLoadTelemetryTimer"_s, &page, &WebPageProxy::logSiteIsolationPageLoadTelemetry)
     , tryCloseTimeoutTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::TryCloseTimeoutTimer"_s, &page, &WebPageProxy::tryCloseTimedOut)
     , updateReportedMediaCaptureStateTimer(RunLoop::mainSingleton(), "updateReportedMediaCaptureStateTimer"_s, &page, &WebPageProxy::updateReportedMediaCaptureState)
+    , geolocationUsageRecentTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::GeolocationUsageRecentTimer"_s, &page, &WebPageProxy::geolocationUsageRecentTimerFired)
 #if ENABLE(GAMEPAD)
     , recentGamepadAccessHysteresis([weakPage = WeakPtr { page }](PAL::HysteresisState state) {
         if (RefPtr page = weakPage.get())
@@ -2181,6 +2183,8 @@ void WebPageProxy::close()
     if (RefPtr inspectorDebuggable = std::exchange(m_inspectorDebuggable, nullptr))
         inspectorDebuggable->detachFromPage();
 #endif
+
+    resetGeolocationUsageState();
 
     if (RefPtr pageClient = this->pageClient())
         pageClient->pageClosed();
@@ -10915,6 +10919,7 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     if (frame->isMainFrame()) {
         m_sessionHistoryTraversalQueue->mainFrameLoadDidFinish(navigationID);
         m_inspectorController->mainFrameDidCommitLoad();
+        resetGeolocationUsageState();
         recordFirstPartyVisit(request.url());
         m_usingOverrideHardwareConcurrency = shouldUseOverrideHardwareConcurrency(request.url());
 
@@ -17391,6 +17396,7 @@ NODELETE static bool shouldReloadAfterProcessTermination(ProcessTerminationReaso
 void WebPageProxy::clearStateForTerminatedProcess(WebProcessProxy& process)
 {
     revokeOutstandingForcedUserActivationsForProcess(process);
+    removeActiveGeolocationRequestsForProcess(process);
 
 #if ENABLE(WRITING_TOOLS)
     RefPtr frame { m_writingToolsSessionFrame };
@@ -17903,6 +17909,7 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
 #endif
 
     resetActivityState();
+    resetGeolocationUsageState();
 
     internals().pageIsUserObservableCount = nullptr;
     internals().visiblePageToken = nullptr;
@@ -18682,6 +18689,63 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
 void WebPageProxy::revokeGeolocationAuthorizationToken(const String& authorizationToken)
 {
     protect(internals().geolocationPermissionRequestManager)->revokeAuthorizationToken(authorizationToken);
+}
+
+void WebPageProxy::setHasActiveGeolocationRequests(IPC::Connection& connection, WebCore::HasActiveGeolocationRequests hasActiveRequests)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    auto& processes = internals().processesWithActiveGeolocationRequests;
+    if (hasActiveRequests == WebCore::HasActiveGeolocationRequests::Yes)
+        processes.add(process->coreProcessIdentifier());
+    else
+        processes.remove(process->coreProcessIdentifier());
+    updateGeolocationUsageState();
+}
+
+void WebPageProxy::removeActiveGeolocationRequestsForProcess(WebProcessProxy& process)
+{
+    if (internals().processesWithActiveGeolocationRequests.remove(process.coreProcessIdentifier()))
+        updateGeolocationUsageState();
+}
+
+void WebPageProxy::updateGeolocationUsageState()
+{
+    if (!internals().processesWithActiveGeolocationRequests.isEmpty()) {
+        internals().geolocationUsageRecentTimer.stop();
+        setGeolocationUsageState(GeolocationUsageState::Active);
+        return;
+    }
+
+    if (m_geolocationUsageState != GeolocationUsageState::Active)
+        return;
+
+    setGeolocationUsageState(GeolocationUsageState::Recent);
+    internals().geolocationUsageRecentTimer.startOneShot(m_geolocationUsageRecentInterval);
+}
+
+void WebPageProxy::geolocationUsageRecentTimerFired()
+{
+    setGeolocationUsageState(GeolocationUsageState::None);
+}
+
+void WebPageProxy::resetGeolocationUsageState()
+{
+    internals().processesWithActiveGeolocationRequests.clear();
+    internals().geolocationUsageRecentTimer.stop();
+    setGeolocationUsageState(GeolocationUsageState::None);
+}
+
+void WebPageProxy::setGeolocationUsageState(GeolocationUsageState state)
+{
+    if (m_geolocationUsageState == state)
+        return;
+
+    RefPtr pageClient = this->pageClient();
+    if (pageClient)
+        pageClient->geolocationUsageStateWillChange();
+    m_geolocationUsageState = state;
+    if (pageClient)
+        pageClient->geolocationUsageStateDidChange();
 }
 
 #if ENABLE(WEB_ARCHIVE)

@@ -250,6 +250,7 @@ enum class DragSourceAction : uint8_t;
 enum class EventMakesGamepadsVisible : bool;
 enum class FocusDirection : uint8_t;
 enum class FrameLoadType : uint8_t;
+enum class HasActiveGeolocationRequests : bool;
 enum class HasInsecureContent : bool;
 enum class HighlightRequestOriginatedInApp : bool;
 enum class HighlightVisibility : bool;
@@ -759,6 +760,7 @@ enum class EnhancedSecurity : uint8_t;
 enum class FindDecorationStyle : uint8_t;
 enum class FindOptions : uint16_t;
 enum class ForceSoftwareCapturingViewportSnapshot : bool;
+enum class GeolocationUsageState : uint8_t { None, Active, Recent };
 enum class GestureRecognizerState : uint8_t;
 enum class GestureType : uint8_t;
 enum class HitTestAtPointError : uint8_t;
@@ -2878,6 +2880,10 @@ public:
     void setInitialPDFDisplayMode(PDFPluginDisplayMode);
 #endif
 
+    GeolocationUsageState geolocationUsageState() const { return m_geolocationUsageState; }
+    Seconds geolocationUsageRecentInterval() const { return m_geolocationUsageRecentInterval; }
+    void setGeolocationUsageRecentInterval(Seconds interval) { m_geolocationUsageRecentInterval = interval; }
+
     Seconds mediaCaptureReportingDelay() const { return m_mediaCaptureReportingDelay; }
     void setMediaCaptureReportingDelay(Seconds captureReportingDelay) { m_mediaCaptureReportingDelay = captureReportingDelay; }
     size_t suspendMediaPlaybackCounter() { return m_suspendMediaPlaybackCounter; }
@@ -3622,6 +3628,12 @@ private:
 
     void requestGeolocationPermissionForFrame(IPC::Connection&, GeolocationIdentifier, FrameInfoData&&, WebCore::AccuracyMode requestedAccuracyMode);
     void revokeGeolocationAuthorizationToken(const String& authorizationToken);
+    void setHasActiveGeolocationRequests(IPC::Connection&, WebCore::HasActiveGeolocationRequests);
+    void updateGeolocationUsageState();
+    void setGeolocationUsageState(GeolocationUsageState);
+    void geolocationUsageRecentTimerFired();
+    void removeActiveGeolocationRequestsForProcess(WebProcessProxy&);
+    void resetGeolocationUsageState();
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void sendMessageToWebView(UserMessage&&);
@@ -4649,6 +4661,11 @@ private:
     // To make sure capture indicators are visible long enough, m_reportedMediaCaptureState is the same as m_mediaState except that we might delay a bit transition from capturing to not-capturing.
     static constexpr Seconds DefaultMediaCaptureReportingDelay { 3_s };
     Seconds m_mediaCaptureReportingDelay { DefaultMediaCaptureReportingDelay };
+
+    // How long geolocationUsageState() stays Recent after the page stops using geolocation.
+    static constexpr Seconds DefaultGeolocationUsageRecentInterval { 1_min };
+    Seconds m_geolocationUsageRecentInterval { DefaultGeolocationUsageRecentInterval };
+    GeolocationUsageState m_geolocationUsageState { GeolocationUsageState::None };
 
     WebCore::IntDegrees m_orientationForMediaCapture { 0 };
 

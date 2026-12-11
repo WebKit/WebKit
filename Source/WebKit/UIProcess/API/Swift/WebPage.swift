@@ -333,6 +333,14 @@ final public class WebPage: Sendable {
         backingProperty(\.microphoneCaptureState, backedBy: \.microphoneCaptureState)
     }
 
+    /// Indicates whether the webpage is using geolocation, or used it recently.
+    @available(TBA, *)
+    @_spi_available(watchOSAndOpenSourceTBA, *)
+    @_spi_available(tvOSAndOpenSourceTBA, *)
+    public var geolocationUsageState: WKGeolocationUsageState {
+        backingProperty(\.geolocationUsageState, backedBy: \.geolocationUsageState)
+    }
+
     /// The media type for the contents of the webpage.
     ///
     /// When the value of this property is `nil`, the webpage derives the current media type from the CSS
