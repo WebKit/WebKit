@@ -1363,11 +1363,11 @@ CSSSizeShorthandEnabled:
 
 CSSStretchFunctionEnabled:
   type: bool
-  status: preview
+  status: stable
   category: css
   humanReadableName: "CSS stretch() sizing function"
   humanReadableDescription: "Enable support for CSS stretch() in the sizing properties"
-  defaultValue: false
+  defaultValue: true
 
 CSSSymbolsFunctionEnabled:
   type: bool
