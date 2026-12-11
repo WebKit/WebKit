@@ -90,6 +90,10 @@ struct WGSLGenerationMetadataForUniforms
     // If this set isn't empty, ANGLE_wrapped_vec2 will be generated even if it
     // hasn't been yet.
     TSet<TType> outputMatCx2Conversion;
+
+    // Whether a struct in the uniform address space has a matCx2 member, whose type is
+    // array<ANGLE_wrapped_vec2, C>, even if no expression reads it.
+    bool structsHaveMatCx2InUniforms = false;
 };
 bool OutputUniformWrapperStructsAndConversions(
     TInfoSinkBase &output,

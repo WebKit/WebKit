@@ -2482,6 +2482,8 @@
 		11B52F8D7B279F6616AD0466 /* RewriteMultielementSwizzleAssignment.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0268AD4E74F9280AB61C098D /* RewriteMultielementSwizzleAssignment.cpp */; };
 		8A572C0DEE3554D0BB3641B7 /* OutputUniformBlocks.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 301023DEE6EAFB52BEE47A72 /* OutputUniformBlocks.cpp */; };
 		8DEF53EA2E36788ED7CAEC27 /* OutputUniformBlocks.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 301023DEE6EAFB52BEE47A72 /* OutputUniformBlocks.cpp */; };
+		951FC474E59B433C7A91F371 /* RewriteRowMajorMatrices.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B359D762A7CED690016DC59 /* RewriteRowMajorMatrices.cpp */; };
+		01B03CF58D3A032C35A08C45 /* RewriteRowMajorMatrices.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B359D762A7CED690016DC59 /* RewriteRowMajorMatrices.cpp */; };
 		78403B19B8DFA29A4A4C8670 /* RewritePipelineVariables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6FB1DD9CF0732D7A6D73A4EE /* RewritePipelineVariables.cpp */; };
 		7618EE59770AF4AB90C898E2 /* RewritePipelineVariables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6FB1DD9CF0732D7A6D73A4EE /* RewritePipelineVariables.cpp */; };
 		11357E5C492B805AF52678FD /* TranslatorWGSL.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A5B7567F1CD3E53D0BF9D364 /* TranslatorWGSL.cpp */; };
@@ -9621,6 +9623,7 @@
 				DF83E2432639FCD5000825EF /* RewritePipelines.cpp in Sources */,
 				78403B19B8DFA29A4A4C8670 /* RewritePipelineVariables.cpp in Sources */,
 				7B7608342898326C000012A1 /* RewritePixelLocalStorage.cpp in Sources */,
+				951FC474E59B433C7A91F371 /* RewriteRowMajorMatrices.cpp in Sources */,
 				FF62F64527446DC800AD6EDC /* RewriteSampleMaskVariable.cpp in Sources */,
 				DF83E2642639FD33000825EF /* RewriteStructSamplers.cpp in Sources */,
 				DF83E2802639FD33000825EF /* RewriteTexelFetchOffset.cpp in Sources */,
@@ -11189,6 +11192,7 @@
 				7BF555272C81F198002B101E /* RewritePipelines.cpp in Sources */,
 				7618EE59770AF4AB90C898E2 /* RewritePipelineVariables.cpp in Sources */,
 				7BF5553B2C81F198002B101E /* RewritePixelLocalStorage.cpp in Sources */,
+				01B03CF58D3A032C35A08C45 /* RewriteRowMajorMatrices.cpp in Sources */,
 				7BF555802C81F198002B101E /* RewriteSampleMaskVariable.cpp in Sources */,
 				7BF5553D2C81F198002B101E /* RewriteStructSamplers.cpp in Sources */,
 				7BF554E12C81F198002B101E /* RewriteTexelFetchOffset.cpp in Sources */,

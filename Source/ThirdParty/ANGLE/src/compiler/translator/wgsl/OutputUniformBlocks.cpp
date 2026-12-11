@@ -172,7 +172,8 @@ bool OutputUniformWrapperStructsAndConversions(
 
     // matCx2 is represented as array<ANGLE_wrapped_vec2, C> so if there are matCx2s we need to
     // generate an ANGLE_wrapped_vec2 struct.
-    if (!wgslGenerationMetadataForUniforms.outputMatCx2Conversion.empty() &&
+    if ((!wgslGenerationMetadataForUniforms.outputMatCx2Conversion.empty() ||
+         wgslGenerationMetadataForUniforms.structsHaveMatCx2InUniforms) &&
         !generatedVec2WrapperStruct)
     {
         generate16AlignedWrapperStruct(*new TType(TBasicType::EbtFloat, 2));

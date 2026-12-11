@@ -2707,14 +2707,6 @@
 389145696 WGPU : MipmapTestES3.*Texture3D* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
-// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithDynamicallyIndexedRowMajorArray/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithPerMemberRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifierOnStruct/* = SKIP
-42267100 WGPU : UniformBufferTest.SameBufferDifferentMetalSize/* = SKIP
-42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.MemberTypeIsMatrixAndRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.ThrowPerfWarningInD3D/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.
 42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
 42266907 WGPU : UniformBufferTest.CopySubDataPartialOverwritePreservesRemainingUniformData/* = SKIP
@@ -2792,17 +2784,15 @@
 42267100 WGPU : GLSLTest_ES3.FlatVaryingUsedInFoldedTernary/* = SKIP
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8Line/* = SKIP
 42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8LineIds/* = SKIP
-// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ArrayBufferDeclaration/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffect/* = SKIP
+// The shaders that read row-major matrices in expressions with side effects in loops and
+// short-circuit operators draw incorrect results.
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrder/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderInALoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderSurroundedByLoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectShortCircuit/* = SKIP
+// The rewrite of row-major matrices of the WGSL translator references variables that it doesn't
+// declare, and fails the AST validation.
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderInALoop/* = SKIP
 42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_NestedExpression/* = SKIP
-42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat2x3Test/* = SKIP
-42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat3x2Test/* = SKIP
-42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat4Test/* = SKIP
 // The WGSL compiler of WebKit rejects structures with more than 1023 members, the limit of the WGSL
 // specification, and the WGSL translator doesn't split them.
 42267100 WGPU : GLSLTest_ES3.LotsOfFieldsInStruct/* = SKIP

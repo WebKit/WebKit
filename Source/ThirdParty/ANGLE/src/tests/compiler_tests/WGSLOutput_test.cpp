@@ -4584,24 +4584,59 @@ TEST_F(WGSLOutputTest, UniformBlocks)
     EXPECT_TRUE(foundInCode("(_uelements__1)._ue")) << outputCode(SH_WGSL_OUTPUT);
 }
 
-// Test that a uniform block with a row-major matrix, which WGSL doesn't have, fails to compile.
-TEST_F(WGSLOutputTest, UniformBlockWithRowMajorMatrixFails)
+// Test that the row-major matrices of a uniform block, which WGSL doesn't have, are the transposed
+// column-major matrices, which have the same layout, and that the expressions that read them
+// transpose them: as a whole, by column, by element, with dynamic indices, in a struct and in an
+// array.
+TEST_F(WGSLOutputTest, UniformBlockWithRowMajorMatrices)
 {
     const std::string &shaderString =
         R"(#version 300 es
         precision highp float;
 
-        layout(std140, row_major) uniform Block { mat4 m; } block;
+        struct S { mat3x2 m; };
+        layout(std140, row_major) uniform Block
+        {
+            mat2x3 a;
+            layout(column_major) mat2x3 b;
+            S s;
+            mat4 c[2];
+        } block;
+        uniform int i;
 
         out vec4 color;
 
+        vec3 f(mat2x3 m) { return m[1]; }
+
         void main()
         {
-            color = block.m[0];
+            color = vec4(f(block.a) + block.a[i] + block.b[0], block.a[1][2]);
+            color += vec4(block.s.m[i], block.s.m[2][i], 1.0) + block.c[i][1] + block.c[1][i];
         })";
-    std::string translatedCode;
-    std::string infoLog;
-    EXPECT_FALSE(compileTestShader(GL_FRAGMENT_SHADER, SH_GLES3_SPEC, SH_WGSL_OUTPUT,
-                                   shaderString.c_str(), getResources(), {}, &translatedCode,
-                                   &infoLog));
+    const std::string &structsString =
+        R"(struct sbc2
+{
+  @align(16) _um : mat2x3<f32>,
+};
+
+struct _bBlock
+{
+  @align(16) _ua : array<ANGLE_wrapped_vec2, 3>,
+  _ub : mat2x3<f32>,
+  @align(16) _us : sbc2,
+  @align(16) _uc : array<mat4x4<f32>, 2>,
+};
+)";
+    const std::string &mainString =
+        R"(  var sbc7 : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  (ANGLE_output_global._ucolor) = (vec4<f32>(((_uf(transpose(ANGLE_Convert_Mat3x2((_ublock)._ua)))) + (vec3<f32>((ANGLE_Convert_Mat3x2((_ublock)._ua)[0i])[clamp((sbc7), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[1i])[clamp((sbc7), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[clamp((sbc7), 0, 1)]))) + (((_ublock)._ub)[0i]), (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[1i]));
+  var sbc8 : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  var sbc9 : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  var sbca : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  var sbcb : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  (ANGLE_output_global._ucolor) += (((vec4<f32>(vec2<f32>(((((_ublock)._us)._um)[0i])[clamp((sbc8), 0, 2)], ((((_ublock)._us)._um)[1i])[clamp((sbc8), 0, 2)]), ((((_ublock)._us)._um)[clamp((sbc9), 0, 1)])[2i], 1.0f)) + (vec4<f32>(((((_ublock)._uc)[clamp((sbca), 0, 1)])[0i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[1i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[2i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[3i])[1i]))) + (vec4<f32>(((((_ublock)._uc)[1i])[0i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[1i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[2i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[3i])[clamp((sbcb), 0, 3)])));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(structsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }

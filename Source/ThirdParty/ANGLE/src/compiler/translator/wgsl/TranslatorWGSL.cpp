@@ -35,6 +35,7 @@
 #include "compiler/translator/tree_ops/RewriteArrayOfArrayOfOpaqueUniforms.h"
 #include "compiler/translator/tree_ops/RewriteStructSamplers.h"
 #include "compiler/translator/tree_ops/SeparateDeclarations.h"
+#include "compiler/translator/tree_ops/glsl/apple/RewriteRowMajorMatrices.h"
 #include "compiler/translator/tree_ops/wgsl/EmulateMutableFunctionParams.h"
 #include "compiler/translator/tree_ops/wgsl/PullExpressionsIntoFunctions.h"
 #include "compiler/translator/tree_ops/wgsl/RewriteMixedTypeMathExprs.h"
@@ -2946,6 +2947,10 @@ void OutputWGSLTraverser::emitStructDeclaration(const TType &type)
             {
                 alignTo16InUniformAddressSpace = true;
             }
+            if (IsMatCx2(fieldType))
+            {
+                mWGSLGenerationMetadataForUniforms->structsHaveMatCx2InUniforms = true;
+            }
             if (alignTo16InUniformAddressSpace)
             {
                 mSink << "@align(16) ";
@@ -3966,6 +3971,15 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
                                                    const ShCompileOptions &compileOptions,
                                                    const TVariable **defaultUniformBlockOut)
 {
+    // WGSL has no row-major matrices. A row-major matrix of C columns and R rows has the layout of
+    // a column-major matrix of R columns and C rows, so the uniform blocks have the transposed
+    // matrices, which the expressions that read them transpose. Only ESSL 3.00 and later have
+    // uniform blocks.
+    if (getShaderVersion() >= 300 && !RewriteRowMajorMatrices(this, root, &getSymbolTable()))
+    {
+        return false;
+    }
+
     if (!RewriteModf(this, root))
     {
         return false;

@@ -857,6 +857,11 @@ angle_static_library("translator") {
   if (angle_enable_wgpu) {
     sources += angle_translator_lib_wgsl_sources
     defines += [ "ANGLE_ENABLE_WGPU" ]
+
+    # The WGSL translator rewrites the row-major matrices of the uniform blocks.
+    if (!((angle_enable_glsl || use_fuzzing_engine) && is_apple)) {
+      sources += [ "src/compiler/translator/tree_ops/glsl/apple/RewriteRowMajorMatrices.cpp" ]
+    }
   }
 
   if (_needs_glsl_base) {
