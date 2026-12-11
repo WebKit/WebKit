@@ -1194,7 +1194,12 @@ TEST(SiteIsolation, ConvertRectToMainFrameCoordinatesInNewProcessAfterScrolling)
 
     rect = convertRectToMainFrameCoordinatesInFrame(webView.get(), info.get(), CGRectMake(5, 7, 10, 15));
     EXPECT_EQ(rect.origin.x, 65);
+#if PLATFORM(IOS_FAMILY)
+    // Main frame view coordinates are contents coordinates under native delegated scrolling.
+    EXPECT_EQ(rect.origin.y, 427);
+#else
     EXPECT_EQ(rect.origin.y, 227);
+#endif
 }
 
 TEST(SiteIsolation, SetFocusedFrame)
