@@ -27,5 +27,6 @@
 ]
 messages -> AcceleratedSurface {
     ReleaseBuffer(WebKit::RendererBufferIdentifier id, UnixFileDescriptor releaseFence)
+    DiscardBuffer(WebKit::RendererBufferIdentifier id)
     FrameDone()
 }

@@ -1131,6 +1131,12 @@ void AcceleratedSurface::releaseBuffer(RendererBufferIdentifier targetID, UnixFi
 #endif
     m_swapChain.releaseTarget(targetID, WTF::move(releaseFence));
 }
+
+void AcceleratedSurface::discardBuffer(RendererBufferIdentifier targetID)
+{
+    releaseBuffer(targetID, { });
+    frameDone();
+}
 #endif
 
 void AcceleratedSurface::frameDone()

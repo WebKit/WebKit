@@ -168,6 +168,7 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
     void releaseBuffer(RendererBufferIdentifier, WTF::UnixFileDescriptor&&);
+    void discardBuffer(RendererBufferIdentifier);
 #endif
     void frameDone();
     void releaseUnusedBuffersTimerFired();

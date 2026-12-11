@@ -133,13 +133,14 @@ private:
 
         RendererBufferIdentifier id() const { return m_id; }
         float deviceScaleFactor() const;
-        void setSurfaceID(uint64_t surfaceID) { m_surfaceID = surfaceID; }
+        void invalidate() { m_surfaceID = 0; }
 #if USE(GTK4)
         void snapshot(GtkSnapshot*) const;
 #else
         void paint(cairo_t*, const WebCore::IntRect&) const;
 #endif
         void didRelease() const;
+        void discard() const;
 
     protected:
         Buffer(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, const WebCore::IntSize&, RendererBufferFormat::Usage);

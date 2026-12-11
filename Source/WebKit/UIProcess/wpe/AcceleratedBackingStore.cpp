@@ -99,9 +99,8 @@ void AcceleratedBackingStore::updateSurfaceID(uint64_t surfaceID)
         return;
 
     if (m_surfaceID) {
-        if (m_pendingBuffer) {
-            frameDone();
-            m_pendingBuffer = nullptr;
+        if (auto buffer = std::exchange(m_pendingBuffer, nullptr)) {
+            bufferDiscarded(buffer.get());
             m_pendingDamageRects = { };
         }
         m_buffers.clear();
@@ -289,8 +288,7 @@ void AcceleratedBackingStore::renderPendingBuffer()
     GUniqueOutPtr<GError> error;
     if (!wpe_view_render_buffer(m_wpeView.get(), m_pendingBuffer.get(), rects, m_pendingDamageRects.size(), &error.outPtr())) {
         g_warning("Failed to render frame: %s", error->message);
-        frameDone();
-        m_pendingBuffer = nullptr;
+        bufferDiscarded(std::exchange(m_pendingBuffer, nullptr).get());
     } else
         m_committedBuffer = WTF::move(m_pendingBuffer);
     m_pendingDamageRects = { };
@@ -315,6 +313,15 @@ void AcceleratedBackingStore::bufferReleased(WPEBuffer* buffer)
         if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess.get())
             legacyMainFrameProcess->send(Messages::AcceleratedSurface::ReleaseBuffer(*id, WTF::move(releaseFence)), m_surfaceID);
     }
+}
+
+void AcceleratedBackingStore::bufferDiscarded(WPEBuffer* buffer)
+{
+    if (auto id = m_bufferIDs.getOptional(buffer)) {
+        if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess)
+            legacyMainFrameProcess->send(Messages::AcceleratedSurface::DiscardBuffer(*id), m_surfaceID);
+    } else
+        frameDone();
 }
 
 void AcceleratedBackingStore::toplevelChanged()

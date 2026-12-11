@@ -328,10 +328,20 @@ void AcceleratedBackingStore::Buffer::paint(cairo_t* cr, const IntRect& clipRect
 
 void AcceleratedBackingStore::Buffer::didRelease() const
 {
-    if (!m_surfaceID || !m_webPage)
+    if (!m_surfaceID)
         return;
 
-    m_webPage->legacyMainFrameProcess().send(Messages::AcceleratedSurface::ReleaseBuffer(m_id, { }), m_surfaceID);
+    if (RefPtr webPage = m_webPage)
+        webPage->legacyMainFrameProcess().send(Messages::AcceleratedSurface::ReleaseBuffer(m_id, { }), m_surfaceID);
+}
+
+void AcceleratedBackingStore::Buffer::discard() const
+{
+    if (!m_surfaceID)
+        return;
+
+    if (RefPtr webPage = m_webPage)
+        webPage->legacyMainFrameProcess().send(Messages::AcceleratedSurface::DiscardBuffer(m_id), m_surfaceID);
 }
 
 #if USE(GTK4)
@@ -867,15 +877,14 @@ void AcceleratedBackingStore::update(const LayerTreeContext& context)
         return;
 
     if (m_surfaceID) {
-        if (m_pendingBuffer) {
-            frameDone();
-            m_pendingBuffer = nullptr;
+        if (auto buffer = std::exchange(m_pendingBuffer, nullptr)) {
+            buffer->discard();
             m_pendingDamageRects = { };
         }
 
         while (!m_buffers.isEmpty()) {
             auto buffer = m_buffers.takeFirst();
-            buffer->setSurfaceID(0);
+            buffer->invalidate();
         }
 
         if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess.get())

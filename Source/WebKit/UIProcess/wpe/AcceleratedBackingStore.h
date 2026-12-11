@@ -96,6 +96,7 @@ private:
     void renderPendingBuffer();
     void bufferRendered();
     void bufferReleased(WPEBuffer*);
+    void bufferDiscarded(WPEBuffer*);
     void toplevelChanged();
 
     void notifyBufferConfigurationIfNeeded();
