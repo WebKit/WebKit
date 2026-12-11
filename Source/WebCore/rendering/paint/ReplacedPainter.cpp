@@ -40,6 +40,7 @@
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
+#include "PaintSelectionFillTracker.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderEmbeddedObject.h"
@@ -227,8 +228,10 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
     }
 
     if (!completelyClippedOut) {
-        if (!isSkippedContentRoot(replaced))
+        if (!isSkippedContentRoot(replaced)) {
             replaced.paintReplaced(paintInfo, adjustedPaintOffset);
+            didPaintOverSelection(paintInfo, paintRect);
+        }
 
         if (replaced.usedStyle().hasBorderRadiusOrBorderShape())
             paintInfo.context().restore();
@@ -239,7 +242,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
     if (drawSelectionTint) {
         LayoutRect selectionPaintingRect = replaced.localSelectionRect();
         selectionPaintingRect.moveBy(adjustedPaintOffset);
-        paintInfo.context().fillRect(snappedIntRect(selectionPaintingRect), replaced.selectionBackgroundColor());
+        fillSelectionRect(paintInfo, snappedIntRect(selectionPaintingRect), replaced.selectionBackgroundColor());
     }
 
     if (highlightColor.isVisible()) {
@@ -302,7 +305,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
     if (widget.isSelected() && !widget.documentState().printing) {
         LayoutRect rect = widget.localSelectionRect();
         rect.moveBy(adjustedPaintOffset);
-        paintInfo.context().fillRect(snappedIntRect(rect), widget.selectionBackgroundColor());
+        fillSelectionRect(paintInfo, snappedIntRect(rect), widget.selectionBackgroundColor());
     }
 
     if (widget.hasLayer() && widget.layer()->canResize()) {

@@ -1,0 +1,19 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SelectionPaintWithoutOverlapEnabled=true ] -->
+<html>
+<head>
+<link rel="match" href="selection-gap-over-float-paints-once-expected.html">
+<style>
+@font-face { font-family: Ahem; src: url(../../resources/Ahem.ttf); }
+body { margin: 0; }
+#root { width: 200px; overflow: hidden; font: 20px/20px Ahem; color: black; }
+#root::selection, #root *::selection { background-color: rgba(0, 0, 255, 0.4); color: black; }
+.float { float: left; width: 200px; }
+</style>
+</head>
+<body>
+<div id="root"><div class="float">xx</div><div>xxxx</div></div>
+<script>
+getSelection().selectAllChildren(document.getElementById("root"));
+</script>
+</body>
+</html>

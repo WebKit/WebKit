@@ -70,6 +70,7 @@
 #include "Page.h"
 #include "PaintClipPathScope.h"
 #include "PaintInfo.h"
+#include "PaintSelectionFillTracker.h"
 #include "PathOperation.h"
 #include "PerformanceLoggingClient.h"
 #include "PluginViewBase.h"
@@ -4919,6 +4920,7 @@ void RenderLayerBacking::paintIntoLayer(const GraphicsLayer* graphicsLayer, Grap
 
     RenderObject::SetLayoutNeededForbiddenScope forbidSetNeedsLayout(renderer());
 
+    Paint::SelectionFillTracker selectionFillTracker;
     auto paintOneLayer = [&](RenderLayer& layer, OptionSet<RenderLayer::PaintLayerFlag> paintFlags) {
         LocalFrameView::PaintingState paintingState;
         if (!regionContext) {
@@ -4930,6 +4932,8 @@ void RenderLayerBacking::paintIntoLayer(const GraphicsLayer* graphicsLayer, Grap
 
         RenderLayer::LayerPaintingInfo paintingInfo(&m_owningLayer, paintDirtyRect, paintBehavior, -m_subpixelOffsetFromRenderer);
         paintingInfo.regionContext = regionContext;
+        if (renderer().settings().selectionPaintWithoutOverlapEnabled())
+            paintingInfo.selectionFillTracker = &selectionFillTracker;
 
         if (&layer == &m_owningLayer) {
             // Limit the owning SVG layer's DOM-order child walk to the part of the flat list this GraphicsLayer

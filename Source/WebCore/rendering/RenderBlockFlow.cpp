@@ -51,6 +51,7 @@
 #include "Logging.h"
 #include "LogicalSelectionOffsetCachesInlines.h"
 #include "NodeName.h"
+#include "PaintSelectionFillTracker.h"
 #include "PlacedFloats.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderAncestorIterator.h"
@@ -3770,7 +3771,7 @@ GapRects RenderBlockFlow::inlineSelectionGaps(const RenderBlock& rootBlock, cons
                     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, logicalRect);
                     if (isPreviousBoxSelected && gapRect.width() > 0 && gapRect.height() > 0) {
                         if (paintInfo && box->renderer().parent()->usedStyle().visibility() == UsedVisibility::Visible)
-                            paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), protect(box->renderer().parent())->selectionBackgroundColor());
+                            Paint::fillSelectionRect(*paintInfo, snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), protect(box->renderer().parent())->selectionBackgroundColor());
                         // VisibleSelection may be non-contiguous, see comment above.
                         result.uniteCenter(gapRect);
                     }

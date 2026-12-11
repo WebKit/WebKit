@@ -21160,6 +21160,8 @@
 		C0F2A43F13869A280066C534 /* preprocessor.pm */ = {isa = PBXFileReference; lastKnownFileType = text.script.perl; name = preprocessor.pm; path = scripts/preprocessor.pm; sourceTree = "<group>"; };
 		C11FFA7E5C09E00000000001 /* PaintClipPathScope.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PaintClipPathScope.cpp; sourceTree = "<group>"; };
 		C11FFA7E5C09E00000000002 /* PaintClipPathScope.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PaintClipPathScope.h; sourceTree = "<group>"; };
+		5E1EC7F1A0C0FFEE00000001 /* PaintSelectionFillTracker.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PaintSelectionFillTracker.cpp; sourceTree = "<group>"; };
+		5E1EC7F1A0C0FFEE00000002 /* PaintSelectionFillTracker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PaintSelectionFillTracker.h; sourceTree = "<group>"; };
 		C137846B242BEEBA00E86FA8 /* PlatformScreen.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlatformScreen.cpp; sourceTree = "<group>"; };
 		C149380522342719000CD707 /* SpeechSynthesisClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpeechSynthesisClient.h; sourceTree = "<group>"; };
 		C149D559242EA4F8003EBB12 /* SleepDisabler.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SleepDisabler.cpp; sourceTree = "<group>"; };
@@ -28419,6 +28421,8 @@
 				BC1033E07661EE79FC603E12 /* PaintOrderIterator.cpp */,
 				2B0934FEEB82F0746DB18450 /* PaintOrderIterator.h */,
 				0885067E11DA045B00182B98 /* PaintPhase.h */,
+				5E1EC7F1A0C0FFEE00000001 /* PaintSelectionFillTracker.cpp */,
+				5E1EC7F1A0C0FFEE00000002 /* PaintSelectionFillTracker.h */,
 				E4C91A0F1802343900A17F6D /* PaintTextStyle.cpp */,
 				E4C91A0D1802343100A17F6D /* PaintTextStyle.h */,
 				43C6D41BC4AA85D259FF1215 /* PaintTransformScope.h */,

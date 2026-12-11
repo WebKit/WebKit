@@ -42,6 +42,7 @@
 #include "LocalFrameViewInlines.h"
 #include "Page.h"
 #include "PaintInfo.h"
+#include "PaintSelectionFillTracker.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderElementInlines.h"
@@ -142,6 +143,8 @@ void BoxDecorationPainter::paintBoxDecorations()
             borderPainter.paintBorder(paintRect, m_renderer->usedStyle(), bleedAvoidance);
 
         backgroundPainter.paintBackground(paintRect, bleedAvoidance);
+        if (m_renderer->hasBackground())
+            didPaintOverSelection(m_paintInfo, paintRect);
 
         if (style->hasUsedAppearance()) {
             if (RefPtr control = m_renderer->controlPartForDecorations())
