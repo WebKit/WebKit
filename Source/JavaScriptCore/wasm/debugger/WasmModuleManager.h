@@ -57,6 +57,7 @@ public:
     ~ModuleManager() = default;
 
     void registerInstance(JSWebAssemblyInstance*);
+    void unregisterInstancesOf(VM&);
     JSWebAssemblyInstance* jsInstance(uint32_t instanceId);
     uint32_t nextInstanceId() const;
 
@@ -76,6 +77,7 @@ private:
 
     // Drops entries whose instance has been collected, flagging the library removal for LLDB.
     void sweepDeadInstances() WTF_REQUIRES_LOCK(m_lock);
+    void forgetInstance(uint32_t instanceId) WTF_REQUIRES_LOCK(m_lock);
     // Amortized cleanup mechanism (matches ThreadSafeWeakHashSet behavior).
     void amortizedCleanupIfNeeded() WTF_REQUIRES_LOCK(m_lock);
 
