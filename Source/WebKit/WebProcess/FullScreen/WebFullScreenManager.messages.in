@@ -32,6 +32,7 @@ messages -> WebFullScreenManager {
     SetFullscreenInsets(WebCore::FloatBoxExtent insets)
     SetFullscreenAutoHideDuration(Seconds duration)
     EnterFullScreenForOwnerElements(WebCore::FrameIdentifier frameID) -> ()
+    SaveScrollPositionInMainFrame()
     ExitFullScreenInMainFrame() -> ()
 }
 #endif

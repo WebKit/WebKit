@@ -285,6 +285,8 @@ Awaitable<bool> WebFullScreenManagerProxy::enterFullScreen(IPC::Connection& conn
     if (!webFrame)
         co_return false;
 
+    saveScrollPositionInMainFrameProcess(WebProcessProxy::fromConnection(connection));
+
     {
         CheckedPtr client = m_client;
         if (!client)
@@ -353,6 +355,21 @@ void WebFullScreenManagerProxy::enterFullScreenForOwnerElementsInOtherProcesses(
     }
 }
 
+void WebFullScreenManagerProxy::saveScrollPositionInMainFrameProcess(WebProcessProxy& fullScreenProcess)
+{
+    // Save before the client starts the transition, which can scroll the main frame.
+    RefPtr page = m_page;
+    if (!page)
+        return;
+    RefPtr mainFrame = page->mainFrame();
+    if (!mainFrame)
+        return;
+    Ref mainFrameProcess = mainFrame->process();
+    if (mainFrameProcess.ptr() == &fullScreenProcess)
+        return;
+    mainFrameProcess->send(Messages::WebFullScreenManager::SaveScrollPositionInMainFrame(), page->webPageIDInProcess(mainFrameProcess));
+}
+
 #if ENABLE(QUICKLOOK_FULLSCREEN)
 void WebFullScreenManagerProxy::updateImageSource(FullScreenMediaDetails&& mediaDetails)
 {
@@ -386,6 +403,7 @@ Awaitable<void> WebFullScreenManagerProxy::exitFullScreen()
 Awaitable<void> WebFullScreenManagerProxy::enterInWindowFullScreen(IPC::Connection& connection, FrameIdentifier frameID)
 {
     MESSAGE_CHECK_BASE_COROUTINE_VOID(isFrameInSendingProcess(frameID, connection), connection);
+    saveScrollPositionInMainFrameProcess(WebProcessProxy::fromConnection(connection));
 
     co_await AwaitableFromCompletionHandler<NeedsPresentationUpdate> { [this, protectedThis = Ref { *this }, frameID] (auto completionHandler) {
         enterFullScreenForOwnerElementsInOtherProcesses(frameID, WTF::move(completionHandler));

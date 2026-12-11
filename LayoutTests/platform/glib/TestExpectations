@@ -3438,6 +3438,8 @@ fast/visual-viewport/watchos [ Skip ]
 
 # Needs site isolation drawing implementation
 http/tests/site-isolation [ Skip ]
+http/tests/fullscreen/fullscreen-exit-in-cross-site-iframe-restores-main-frame-scroll-position.html [ Skip ]
+http/tests/fullscreen/viewer-mode-exit-in-cross-site-iframe-restores-main-frame-scroll-position.html [ Skip ]
 http/wpt/site-isolation [ Skip ]
 
 # Tests behavior specific to MediaSessionManagerCocoa

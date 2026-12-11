@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<script>
+addEventListener("message", event => {
+    if (event.data === "enter") {
+        internals.withUserGesture(async () => {
+            await document.documentElement.requestFullscreen();
+            parent.postMessage("entered", "*");
+        });
+    } else if (event.data === "exit") {
+        document.exitFullscreen().then(() => parent.postMessage("exited", "*"));
+    }
+});
+</script>

@@ -1,0 +1,12 @@
+Tests that the main frame's scroll position is restored after an element in a cross-site iframe exits fullscreen.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS scrollDuringFullscreen is not originalScroll
+PASS scrollAfterExit is originalScroll
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

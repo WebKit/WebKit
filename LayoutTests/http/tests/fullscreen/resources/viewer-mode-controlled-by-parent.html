@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<video muted width="640" height="480" src="/media-resources/content/test.mp4"></video>
+<script>
+const video = document.querySelector("video");
+const canPlay = new Promise(resolve => video.addEventListener("canplay", resolve, { once: true }));
+video.addEventListener("error", () => parent.postMessage("FAIL: video failed to load", "*"), { once: true });
+
+addEventListener("message", async event => {
+    if (event.data === "enter") {
+        await canPlay;
+        document.addEventListener("fullscreenchange", () => parent.postMessage("entered", "*"), { once: true });
+        internals.withUserGesture(() => internals.enterViewerMode(video));
+    } else if (event.data === "exit") {
+        await document.exitFullscreen();
+        parent.postMessage("exited", "*");
+    }
+});
+</script>

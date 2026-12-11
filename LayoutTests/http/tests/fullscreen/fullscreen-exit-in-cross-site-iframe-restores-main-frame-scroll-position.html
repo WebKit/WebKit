@@ -1,0 +1,49 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<style>
+html, body, .spacer { height: 100%; }
+iframe { width: 300px; height: 200px; }
+</style>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+if (window.testRunner)
+    testRunner.scrollDuringEnterFullscreen();
+
+let originalScroll = 0;
+let scrollDuringFullscreen = 0;
+let scrollAfterExit = 0;
+
+function postToFrame(message)
+{
+    document.getElementById("frame").contentWindow.postMessage(message, "*");
+}
+
+addEventListener("message", event => {
+    if (event.data === "entered") {
+        scrollDuringFullscreen = document.scrollingElement.scrollTop;
+        postToFrame("exit");
+        return;
+    }
+    if (event.data === "exited") {
+        // Read the scroll position before printing anything, since output added above the iframe moves it.
+        scrollAfterExit = document.scrollingElement.scrollTop;
+        description("Tests that the main frame's scroll position is restored after an element in a cross-site iframe exits fullscreen.");
+        shouldNotBe("scrollDuringFullscreen", "originalScroll");
+        shouldBe("scrollAfterExit", "originalScroll");
+        finishJSTest();
+    }
+});
+
+onload = async () => {
+    document.scrollingElement.scrollTop = document.getElementById("frame").offsetTop - 200;
+    originalScroll = document.scrollingElement.scrollTop;
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+    postToFrame("enter");
+};
+</script>
+<div class="spacer"></div>
+<iframe id="frame" allowfullscreen src="http://localhost:8000/fullscreen/resources/fullscreen-controlled-by-parent.html"></iframe>
+<div class="spacer"></div>

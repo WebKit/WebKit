@@ -114,6 +114,7 @@ public:
 
     enum class NeedsPresentationUpdate : bool { No, Yes };
     void enterFullScreenForOwnerElementsInOtherProcesses(WebCore::FrameIdentifier, CompletionHandler<void(NeedsPresentationUpdate)>&&);
+    void saveScrollPositionInMainFrameProcess(WebProcessProxy& fullScreenProcess);
     void exitFullScreenInOtherProcesses(WebCore::FrameIdentifier, CompletionHandler<void()>&&);
 
     enum class FullscreenState : uint8_t {

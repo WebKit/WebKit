@@ -994,6 +994,16 @@ void WebFullScreenManager::enterFullScreenForOwnerElements(WebCore::FrameIdentif
     completionHandler();
 }
 
+void WebFullScreenManager::saveScrollPositionInMainFrame()
+{
+    m_mainFrameScrollPositionToRestore = std::nullopt;
+    RefPtr localMainFrame = m_page->localMainFrame();
+    if (!localMainFrame)
+        return;
+    if (RefPtr view = localMainFrame->view())
+        m_mainFrameScrollPositionToRestore = view->scrollPosition();
+}
+
 void WebFullScreenManager::exitFullScreenInMainFrame(CompletionHandler<void()>&& completionHandler)
 {
     RefPtr mainFrame = m_page->mainFrame();
@@ -1004,6 +1014,10 @@ void WebFullScreenManager::exitFullScreenInMainFrame(CompletionHandler<void()>&&
     if (RefPtr localMainFrame = m_page->localMainFrame()) {
         if (RefPtr document = localMainFrame->document())
             document->updateLayout();
+        if (auto scrollPosition = std::exchange(m_mainFrameScrollPositionToRestore, std::nullopt)) {
+            if (RefPtr view = localMainFrame->view())
+                view->setScrollPosition(*scrollPosition);
+        }
     }
     completionHandler();
 }

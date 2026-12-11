@@ -87,6 +87,7 @@ public:
     void didExitFullScreen(CompletionHandler<void()>&&);
 
     void enterFullScreenForOwnerElements(WebCore::FrameIdentifier, CompletionHandler<void()>&&);
+    void saveScrollPositionInMainFrame();
     void exitFullScreenInMainFrame(CompletionHandler<void()>&&);
 
     NODELETE WebCore::Element* element();
@@ -110,6 +111,7 @@ protected:
     WebCore::IntRect m_initialFrameInMainFrameCoordinates;
     WebCore::IntRect m_finalFrameInMainFrameCoordinates;
     WebCore::IntPoint m_scrollPosition;
+    std::optional<WebCore::IntPoint> m_mainFrameScrollPositionToRestore;
     const Ref<WebPage> m_page;
     RefPtr<WebCore::Element> m_element;
     WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementToRestore;
