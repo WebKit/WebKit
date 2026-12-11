@@ -58,3 +58,18 @@ symbols = [
     "_CFXPCCreateCFObjectFromXPCMessage",
     "_CFXPCCreateXPCMessageWithCFObject",
 ]
+
+# Used to check the entitlements of:
+# - The current process (e.g. whether it may use JIT) and the app embedding
+#   WebKit (from WebKit's child processes). WebKit is loaded into arbitrary apps;
+#   a third-party engine ships inside its own browser app and knows its
+#   capabilities at build time.
+# - webinspectord, the system service for remote Web Inspector connections. A
+#   third-party engine provides its own developer tools.
+[[not-web-essential]]
+request = "rdar://194648096"
+symbols = [
+    "SecTaskCopyValueForEntitlement",
+    "SecTaskCreateFromSelf",
+    "SecTaskCreateWithAuditToken",
+]

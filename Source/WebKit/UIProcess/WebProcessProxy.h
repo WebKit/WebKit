@@ -880,10 +880,6 @@ private:
     void requestAXAuthenticationDecision(CoreIPCAuditToken&&, CompletionHandler<void(uint32_t)>&&);
 #endif
 
-#if PLATFORM(COCOA)
-    NODELETE bool messageSourceIsValidWebContentProcess();
-#endif
-
     bool shouldTakeNearSuspendedAssertion() const;
     bool shouldDropNearSuspendedAssertionAfterDelay() const;
 
