@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "RenderElementInlines.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -67,7 +68,7 @@ inline std::pair<Style::PreferredSize, Style::ZoomFactor> RenderTableCell::style
 
 inline bool RenderTableCell::isBaselineAligned() const
 {
-    if (auto alignContent = style().alignContent(); !alignContent.isNormal())
+    if (auto alignContent = usedStyle().alignContent(); !alignContent.isNormal())
         return alignContent.isFirstBaseline();
 
     auto& verticalAlign = style().verticalAlign();
