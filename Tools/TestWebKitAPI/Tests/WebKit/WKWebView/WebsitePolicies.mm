@@ -318,8 +318,12 @@ TEST(WebpagePreferences, WebsitePoliciesAutoplayEnabled)
     RetainPtr websitePolicies = adoptNS([[WKWebpagePreferences alloc] init]);
     [websitePolicies _setAutoplayPolicy:_WKWebsiteAutoplayPolicyAllow];
     [webView _updateWebpagePreferences:websitePolicies.get()];
+    bool didAutoplay = false;
+    [webView performAfterReceivingMessage:@"autoplayed" action:[&] {
+        didAutoplay = true;
+    }];
     [webView stringByEvaluatingJavaScript:@"playVideo()"];
-    [webView waitForMessage:@"autoplayed"];
+    TestWebKitAPI::Util::run(&didAutoplay);
 
     [webView loadRequest:requestWithoutAudio];
     [webView waitForMessage:@"did-not-play"];
@@ -766,8 +770,12 @@ TEST(WebpagePreferences, WebsitePoliciesUpdates)
     [webView _updateWebpagePreferences:policies.get()];
 
     // Now that we updated our policies, a script should be able to autoplay media.
+    bool didAutoplay = false;
+    [webView performAfterReceivingMessage:@"autoplayed" action:[&] {
+        didAutoplay = true;
+    }];
     [webView stringByEvaluatingJavaScript:@"playVideo()"];
-    [webView waitForMessage:@"autoplayed"];
+    TestWebKitAPI::Util::run(&didAutoplay);
 
     [webView stringByEvaluatingJavaScript:@"pauseVideo()"];
 
@@ -833,8 +841,12 @@ TEST(WebpagePreferences, WebsitePoliciesAutoplayQuirks)
     [webView mouseDownAtPoint:clickPoint simulatePressure:NO];
     [webView mouseUpAtPoint:clickPoint];
 
+    bool didPlay = false;
+    [webView performAfterReceivingMessage:@"playing" action:[&] {
+        didPlay = true;
+    }];
     [webView stringByEvaluatingJavaScript:@"play()"];
-    [webView waitForMessage:@"playing"];
+    TestWebKitAPI::Util::run(&didPlay);
 }
 
 TEST(WebpagePreferences, WebsitePoliciesSynthesizedPauseEventFiresOnce)

@@ -247,8 +247,12 @@ TEST(NowPlayingControlsTests, NowPlayingControlsCheckRegistered)
     [webView expectHasActiveNowPlayingSession:YES];
     ASSERT_TRUE(webView.get().registeredAsNowPlayingApplication);
 
+    bool didPause = false;
+    [webView performAfterReceivingMessage:@"paused" action:[&] {
+        didPause = true;
+    }];
     [webView stringByEvaluatingJavaScript:@"pause()"];
-    [webView waitForMessage:@"paused"];
+    TestWebKitAPI::Util::run(&didPause);
     [webView expectHasActiveNowPlayingSession:YES];
     ASSERT_TRUE(webView.get().registeredAsNowPlayingApplication);
 

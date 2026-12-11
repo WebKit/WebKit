@@ -55,9 +55,14 @@ TEST(Fullscreen, AllowsInlinePlaybackInDesktopContentMode)
         [webView objectByEvaluatingJavaScriptWithUserGesture:@"pause()"];
     }];
 
+    bool paused = false;
+    [webView performAfterReceivingMessage:@"paused" action:[&] {
+        paused = true;
+    }];
+
     [webView objectByEvaluatingJavaScriptWithUserGesture:@"play()"];
 
-    [webView waitForMessage:@"paused"];
+    TestWebKitAPI::Util::run(&paused);
     EXPECT_FALSE(beganFullscreen);
 }
 
@@ -82,9 +87,14 @@ TEST(Fullscreen, DisallowsInlinePlaybackInMobileContentMode)
         [webView objectByEvaluatingJavaScriptWithUserGesture:@"pause()"];
     }];
 
+    bool paused = false;
+    [webView performAfterReceivingMessage:@"paused" action:[&] {
+        paused = true;
+    }];
+
     [webView objectByEvaluatingJavaScriptWithUserGesture:@"play()"];
 
-    [webView waitForMessage:@"paused"];
+    TestWebKitAPI::Util::run(&paused);
     EXPECT_TRUE(beganFullscreen);
 }
 
