@@ -294,6 +294,7 @@ requires-sdk = ["iOS <= 26.4"]
 request = "rdar://190237414"
 classes = ["PKPaymentReferenceSession"]
 requires = ["HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION"]
+requires-sdk = ["iOS > 27.3", "iOS <= 27.*"]
 
 [[staging]]
 request = "rdar://192397786"
@@ -303,6 +304,7 @@ classes = [
     "PKPaymentRequestDelegateSessionUpdate",
 ]
 requires = ["HAVE_PASSKIT_DELEGATED_WEB_CHECKOUT"]
+requires-sdk = ["iOS > 27.3", "iOS <= 27.*"]
 
 [[temporary-usage]]
 request = "rdar://168834967"

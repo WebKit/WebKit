@@ -702,6 +702,7 @@ selectors = [
     { name = "initWithStatus:delegateSession:", class = "PKPaymentRequestDelegateSessionUpdate" },
 ]
 requires = ["HAVE_PASSKIT_DELEGATED_WEB_CHECKOUT"]
+requires-sdk = ["iOS > 27.3", "iOS <= 27.*"]
 
 [[not-web-essential]]
 request = "rdar://165006869"
@@ -748,7 +749,7 @@ selectors = [
     { name = "setAllowsTypeSelect:", class = "UIContextMenuConfiguration" },
 ]
 requires = ["HAVE_UICONTEXTMENUCONFIGURATION_ALLOWTYPESELECT_SUPPORT"]
-requires-sdk = ["iOS <= 27.3"]
+requires-sdk = ["iOS < 27.0"]
 
 [[not-web-essential]]
 request = "rdar://171940190"
@@ -761,7 +762,7 @@ request = "rdar://166719636"
 symbols = [
     "SecTrustCreateAndVerifyQWACTLSBinding"
 ]
-requires-sdk = ["iOS <= 27.3"]
+requires-sdk = ["iOS < 27.3"]
 
 [[not-web-essential]]
 request = "rdar://185838347"
@@ -1011,6 +1012,7 @@ selectors = [
     { name = "setCapabilityDisclosureEnabled:", class = "PKPaymentReferenceSession" },
 ]
 requires = ["ENABLE_APPLE_PAY_REFERENCE_SESSION", "HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION"]
+requires-sdk = ["iOS > 27.3", "iOS <= 27.*"]
 
 # Used to attribute the network process's traffic to the host app for
 # NetworkExtension content filter providers. There is no public API for browser

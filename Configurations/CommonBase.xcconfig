@@ -114,9 +114,6 @@ WK_DEFAULT_WK_AUDIT_SPI[sdk=iphoneos27.0.internal] = ;
 WK_DEFAULT_WK_AUDIT_SPI[sdk=iphoneos27.1.internal] = ;
 WK_DEFAULT_WK_AUDIT_SPI[sdk=iphoneos27.2.internal] = ;
 
-// Disable SPI auditing until blockers are resolved.
-WK_DEFAULT_WK_AUDIT_SPI[sdk=iphoneos*.internal] = ;
-
 // Overridden in projects which do not have an InstallAPI requirement to
 // support audit-spi (e.g. WebCore).
 WK_AUDIT_SPI = $(WK_AND_$(WK_DEFAULT_WK_AUDIT_SPI)_$(SUPPORTS_TEXT_BASED_API));
