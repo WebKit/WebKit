@@ -22,10 +22,13 @@
 
 """Unit tests for runner.py."""
 
+import importlib.machinery
+import importlib.util
+import os
 import unittest
 from unittest.mock import MagicMock, patch
 
-from webkitpy.api_tests.runner import EarlyExitException, Runner, report_result, run_background_load, run_parallel_safety_iterations, run_shard, suite_name
+from webkitpy.api_tests.runner import EarlyExitException, Runner, _Worker, report_result, run_background_load, run_parallel_safety_iterations, run_shard, suite_name
 from webkitpy.common.program_status import ProgramStatus
 from webkitpy.common.program_status_mock import TTYStringIO, encoded
 
@@ -336,6 +339,478 @@ class CommandForPortTest(unittest.TestCase):
         self.assertEqual(
             Runner.command_for_port(port, ['TestWTF']),
             ['/usr/bin/xcrun', 'simctl', 'spawn', 'udid-0', 'TestWTF'])
+
+
+class BatchPolicyTest(unittest.TestCase):
+    def test_unit_binaries_batch_by_default(self):
+        for binary in ('TestWTF', 'TestWGSL', 'TestIPC'):
+            with self.subTest(binary=binary):
+                self.assertTrue(Runner._should_batch_shard(binary, ['Suite.A', 'Suite.B'], run_singly=None))
+
+    def test_test_webkit_api_runs_singly_by_default(self):
+        self.assertFalse(Runner._should_batch_shard('TestWebKitAPI', ['Suite.A', 'Suite.B'], run_singly=None))
+        self.assertFalse(Runner._should_batch_shard('TestWebCore', ['Suite.A', 'Suite.B'], run_singly=None))
+
+    def test_death_test_shards_run_singly_by_default(self):
+        self.assertFalse(Runner._should_batch_shard('TestWTF', ['WTF_VectorBorrowDeathTest.A', 'WTF_VectorBorrowDeathTest.B'], run_singly=None))
+        self.assertFalse(Runner._should_batch_shard('TestWTF', ['WTF_DataMutex.TakingTheMutex', 'WTF_DataMutex.DoubleLockDeathTest'], run_singly=None))
+
+    def test_is_death_test_matches_suite_or_method_names(self):
+        names = (
+            'TestWTF.WTF_DataMutex.RunUnlockedIllegalAccessDeathTest',
+            'TestWTF.WTF_DataMutex.DoubleLockDeathTest',
+            'TestWTF.WTF_RefCountedWithInlineWeakPtrDeathTest.RefEscapesDuringDestruction',
+            'TestWTF.WTF_BitSetDeathTest.SetEachNthBitZero',
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertTrue(Runner._is_death_test(name))
+
+    def test_non_death_tests_in_files_with_death_tests_still_batch(self):
+        # These tests live next to ASSERT_DEATH tests, but do not call it themselves.
+        names = (
+            'TestWTF.WTF_DataMutex.TakingTheMutex',
+            'TestWTF.WTF_RefCountedWithInlineWeakPtr.TransientRefDuringDestruction',
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertFalse(Runner._is_death_test(name))
+        self.assertTrue(Runner._should_batch_shard('TestWTF', ['WTF_DataMutex.TakingTheMutex', 'WTF_DataMutex.OtherTest'], run_singly=None))
+
+    def test_shard_with_one_death_test_runs_singly(self):
+        self.assertFalse(Runner._should_batch_shard(
+            'TestWTF', ['WTF_RefCountedWithInlineWeakPtr.TransientRefDuringDestruction', 'WTF_RefCountedWithInlineWeakPtrDeathTest.RefEscapesDuringDestruction'], run_singly=None))
+
+    def test_blocklisted_shards_run_singly_by_default(self):
+        self.assertFalse(Runner._should_batch_shard('TestWTF', ['WTF_RunLoopCocoa.NoLostWakeUps', 'WTF_RunLoopCocoa.NotRunInPrivateMode'], run_singly=None, is_blocklisted=True))
+        self.assertFalse(Runner._should_batch_shard('TestIPC', ['IPCEventTests.A', 'IPCEventTests.B'], run_singly=None, is_blocklisted=True))
+
+    def test_single_test_shard_does_not_batch(self):
+        self.assertFalse(Runner._should_batch_shard('TestWTF', ['Suite.Only'], run_singly=None))
+        self.assertFalse(Runner._should_batch_shard('TestWebKitAPI', ['Suite.Only'], run_singly=False))
+
+    def test_explicit_run_singly_forces_single_test_execution(self):
+        for binary in ('TestWTF', 'TestWGSL', 'TestIPC', 'TestWebKitAPI'):
+            with self.subTest(binary=binary):
+                self.assertFalse(Runner._should_batch_shard(binary, ['Suite.A', 'Suite.B'], run_singly=True))
+
+    def test_explicit_no_run_singly_batches_all_shards(self):
+        self.assertTrue(Runner._should_batch_shard('TestWebKitAPI', ['SwiftSuite/a()', 'SwiftSuite/b()'], run_singly=False))
+        self.assertTrue(Runner._should_batch_shard('TestWTF', ['WTF_VectorBorrowDeathTest.A', 'WTF_VectorBorrowDeathTest.B'], run_singly=False))
+        self.assertTrue(Runner._should_batch_shard('TestIPC', ['IPCEventTests.A', 'IPCEventTests.B'], run_singly=False, is_blocklisted=True))
+
+    def test_system_shard_pool_marks_workers_blocklisted_and_retry_forces_singly(self):
+        saved_instance = Runner.instance
+        Runner.instance = None
+        self.addCleanup(setattr, Runner, 'instance', saved_instance)
+
+        port = MagicMock()
+        port.get_option.return_value = None
+        port.filter_api_tests_by_blocklist.return_value = (
+            ['TestWTF.Suite.A', 'TestWTF.Suite.B'],
+            ['TestWTF.Blocklisted.A', 'TestWTF.Blocklisted.B'],
+        )
+        port.sharding_groups.return_value = {}
+        port.group_for_shard.return_value = None
+
+        with patch('webkitpy.api_tests.runner.TaskPool') as task_pool:
+            Runner(port, MagicMock()).run(['TestWTF.Suite.A', 'TestWTF.Suite.B', 'TestWTF.Blocklisted.A', 'TestWTF.Blocklisted.B'], 2)
+        self.assertFalse(task_pool.call_args_list[0].kwargs['setupkwargs'].get('is_blocklisted', False))
+        self.assertFalse(task_pool.call_args_list[0].kwargs['setupkwargs']['force_run_singly'])
+        self.assertTrue(task_pool.call_args_list[1].kwargs['setupkwargs']['is_blocklisted'])
+
+        with patch('webkitpy.api_tests.runner.TaskPool') as task_pool:
+            Runner(port, MagicMock(), run_singly=True).run(['TestWTF.Suite.A', 'TestWTF.Suite.B'], 1)
+        self.assertTrue(task_pool.call_args_list[0].kwargs['setupkwargs']['force_run_singly'])
+
+
+class _FakeServerProcess(object):
+    def __init__(self, stdout_lines=None, stderr_lines=None, buffered_stdout=b'', final_stdout=b'', timed_out=False, crashed=False):
+        self._stdout_lines = list(stdout_lines or [])
+        self._stderr_lines = list(stderr_lines or [])
+        self._buffered_stdout = buffered_stdout
+        self._final_stdout = final_stdout
+        self.timed_out = timed_out
+        self._crashed = crashed
+        self._stopped = False
+
+    def start(self):
+        pass
+
+    def read_stdout_line(self, deadline):
+        if self._stdout_lines:
+            return self._stdout_lines.pop(0)
+        return None
+
+    def read_either_stdout_or_stderr_line(self, deadline):
+        if self._stdout_lines:
+            return self._stdout_lines.pop(0), None
+        if self._stderr_lines:
+            return None, self._stderr_lines.pop(0)
+        return None, None
+
+    def has_crashed(self):
+        return self._crashed
+
+    def pop_all_buffered_stdout(self):
+        out = self._buffered_stdout
+        self._buffered_stdout = b''
+        return out
+
+    def pop_all_buffered_stderr(self):
+        return b''
+
+    def stop(self):
+        if self._stopped:
+            return (None, None)
+        self._stopped = True
+        return (self._final_stdout, b'')
+
+
+class WorkerBatchExecutionTest(unittest.TestCase):
+    def _make_port(self, run_singly=None, force=False, timeout=30):
+        options = dict(run_singly=run_singly, force=force, timeout=timeout)
+        port = MagicMock(port_name='mac')
+        port.DEVICE_MANAGER = None
+        port.host.platform.is_win.return_value = False
+        port.get_option.side_effect = lambda name: options.get(name)
+        port.path_to_api_test.side_effect = lambda binary: f'/build/{binary}'
+        port.environment_for_api_tests.return_value = {}
+        return port
+
+    def _run_worker(self, port, name, tests, process_factory, log_limit=250, force_run_singly=False, is_blocklisted=False):
+        commands = []
+        reported = []
+
+        def fake_server_process(p, binary_name, cmd, env=None, treat_no_data_as_crash=False):
+            commands.append((cmd, treat_no_data_as_crash))
+            return process_factory(cmd)
+
+        fake_queue = MagicMock()
+        fake_queue.send.side_effect = lambda task: reported.append((task.args[1], task.args[2], task.args[3]))
+
+        with patch('webkitpy.api_tests.runner.ServerProcess', side_effect=fake_server_process), \
+             patch('webkitpy.api_tests.runner.TaskPool') as task_pool:
+            task_pool.Process.name = 'worker/0'
+            task_pool.Process.queue = fake_queue
+            task_pool.Task.side_effect = lambda fn, target, *args, **kwargs: MagicMock(args=args, kwargs=kwargs)
+            worker = _Worker(port, log_limit=log_limit, force_run_singly=force_run_singly, is_blocklisted=is_blocklisted)
+            worker.run(name, *tests)
+
+        return commands, reported
+
+    @staticmethod
+    def _filters_from_cmd(cmd):
+        return [cmd[i + 1] for i in range(len(cmd) - 1) if cmd[i] == '--filter']
+
+    def test_unit_binaries_batch_by_default_with_repeated_filters(self):
+        for binary in ('TestWTF', 'TestWGSL', 'TestIPC'):
+            with self.subTest(binary=binary):
+                port = self._make_port(run_singly=None)
+                tests = [f'{binary}.Suite.A', f'{binary}.Suite.B', f'{binary}.Suite.C']
+                commands, reported = self._run_worker(
+                    port, f'{binary}.Suite', tests,
+                    lambda cmd: _FakeServerProcess(stdout_lines=[
+                        b'**PASS** Suite.A\n',
+                        b'**PASS** Suite.B\n',
+                        b'**PASS** Suite.C\n',
+                    ]),
+                )
+                self.assertEqual(len(commands), 1)
+                cmd, treat_no_data_as_crash = commands[0]
+                self.assertTrue(treat_no_data_as_crash)
+                self.assertEqual(cmd, [f'/build/{binary}', '--filter', 'Suite.A', '--filter', 'Suite.B', '--filter', 'Suite.C'])
+                self.assertEqual(reported, [
+                    (f'{binary}.Suite.A', Runner.STATUS_PASSED, ''),
+                    (f'{binary}.Suite.B', Runner.STATUS_PASSED, ''),
+                    (f'{binary}.Suite.C', Runner.STATUS_PASSED, ''),
+                ])
+
+    def test_large_batchable_shard_is_chunked(self):
+        port = self._make_port(run_singly=None)
+        tests = [f'TestWTF.Big.T{i}' for i in range(7)]
+
+        def factory(cmd):
+            filters = self._filters_from_cmd(cmd)
+            return _FakeServerProcess(stdout_lines=[f'**PASS** {test}\n'.encode() for test in filters])
+
+        with patch.object(Runner, 'MAX_BATCH_SIZE', 3):
+            commands, reported = self._run_worker(port, 'TestWTF.Big', tests, factory)
+
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Big.T0', 'Big.T1', 'Big.T2'],
+            ['Big.T3', 'Big.T4', 'Big.T5'],
+            ['Big.T6'],
+        ])
+        self.assertEqual([r[0] for r in reported], tests)
+        self.assertTrue(all(r[1] == Runner.STATUS_PASSED for r in reported))
+
+    def test_test_webkit_api_runs_singly_by_default(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWebKitAPI.WebKit.A', 'TestWebKitAPI.WebKit.B']
+        commands, reported = self._run_worker(
+            port, 'TestWebKitAPI.WebKit', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[f'**PASS** {self._filters_from_cmd(cmd)[0]}\n'.encode()]),
+        )
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [['WebKit.A'], ['WebKit.B']])
+        self.assertEqual(reported, [
+            ('TestWebKitAPI.WebKit.A', Runner.STATUS_PASSED, ''),
+            ('TestWebKitAPI.WebKit.B', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_explicit_run_singly_forces_single_process_per_test_for_unit_binaries(self):
+        port = self._make_port(run_singly=True)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[f'**PASS** {self._filters_from_cmd(cmd)[0]}\n'.encode()]),
+        )
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [['Suite.A'], ['Suite.B']])
+        self.assertEqual(len(reported), 2)
+
+    def test_force_run_singly_overrides_no_run_singly_for_retries(self):
+        port = self._make_port(run_singly=False)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[f'**PASS** {self._filters_from_cmd(cmd)[0]}\n'.encode()]),
+            force_run_singly=True,
+        )
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [['Suite.A'], ['Suite.B']])
+        self.assertEqual(len(reported), 2)
+
+    def test_no_run_singly_batches_swift_tests_with_repeated_filters_and_binary_prefix(self):
+        port = self._make_port(run_singly=False)
+        tests = [
+            'TestWebKitAPI.SwiftSuite/a()',
+            'TestWebKitAPI.SwiftSuite/b()',
+            'TestWebKitAPI.SwiftSuite/c(arg:)',
+        ]
+        commands, reported = self._run_worker(
+            port, 'TestWebKitAPI.SwiftSuite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[
+                b'**PASS** TestWebKitAPI.SwiftSuite/a()\n',
+                b'**DISABLED** TestWebKitAPI.SwiftSuite/b()\n',
+                b'**FAIL** TestWebKitAPI.SwiftSuite/c(arg:)\n',
+                b'Expectation failed: x == y\n',
+            ], crashed=True),
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][0], [
+            '/build/TestWebKitAPI',
+            '--filter', 'SwiftSuite/a()',
+            '--filter', 'SwiftSuite/b()',
+            '--filter', 'SwiftSuite/c(arg:)',
+        ])
+        self.assertEqual(reported, [
+            ('TestWebKitAPI.SwiftSuite/a()', Runner.STATUS_PASSED, ''),
+            ('TestWebKitAPI.SwiftSuite/b()', Runner.STATUS_DISABLED, ''),
+            ('TestWebKitAPI.SwiftSuite/c(arg:)', Runner.STATUS_FAILED, 'Expectation failed: x == y'),
+        ])
+
+    def test_batch_failure_in_middle_and_buffered_fast_exit_preserve_failure_status(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B', 'TestWTF.Suite.C']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(
+                stdout_lines=[],
+                buffered_stdout=(
+                    b'**PASS** Suite.A\n'
+                    b'**FAIL** Suite.B\n'
+                    b'Foo.cpp:12\n'
+                    b'Expected true\n'
+                ),
+                final_stdout=b'**PASS** Suite.C\n',
+                crashed=True,
+            ),
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.B', Runner.STATUS_FAILED, 'Foo.cpp:12\nExpected true'),
+            ('TestWTF.Suite.C', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_failure_end_marker_keeps_next_test_output_out_of_failure(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(
+                stdout_lines=[
+                    b'**FAIL** Suite.A\n',
+                    b'Foo.cpp:12\n',
+                    b'Expected true\n',
+                    b'**END**\n',
+                    b'output from B\n',
+                    b'**PASS** Suite.B\n',
+                ],
+            ),
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_FAILED, 'Foo.cpp:12\nExpected true'),
+            ('TestWTF.Suite.B', Runner.STATUS_PASSED, 'output from B'),
+        ])
+
+    def test_failure_without_end_marker_still_ends_at_next_marker(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(
+                stdout_lines=[b'**FAIL** Suite.A\n', b'Foo.cpp:12\n', b'**PASS** Suite.B\n'],
+            ),
+        )
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_FAILED, 'Foo.cpp:12'),
+            ('TestWTF.Suite.B', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_batch_crash_falls_back_to_single_tests_without_rerunning_passed_tests(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B', 'TestWTF.Suite.C', 'TestWTF.Suite.D', 'TestWTF.Suite.E']
+
+        def factory(cmd):
+            filters = self._filters_from_cmd(cmd)
+            if filters == ['Suite.A', 'Suite.B', 'Suite.C']:
+                # A passes, then B crashes before emitting a result marker.
+                return _FakeServerProcess(stdout_lines=[b'**PASS** Suite.A\n'], crashed=True)
+            if filters == ['Suite.B']:
+                return _FakeServerProcess(stderr_lines=[b'ASSERTION FAILED\n'], crashed=True)
+            return _FakeServerProcess(stdout_lines=[f'**PASS** {test}\n'.encode() for test in filters])
+
+        with patch.object(Runner, 'MAX_BATCH_SIZE', 3):
+            commands, reported = self._run_worker(port, 'TestWTF.Suite', tests, factory)
+
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Suite.A', 'Suite.B', 'Suite.C'],
+            ['Suite.B'],
+            ['Suite.C'],
+            ['Suite.D', 'Suite.E'],
+        ])
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.B', Runner.STATUS_CRASHED, 'ASSERTION FAILED'),
+            ('TestWTF.Suite.C', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.D', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.E', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_batch_timeout_falls_back_to_single_tests(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestIPC.Suite.A', 'TestIPC.Suite.B', 'TestIPC.Suite.C']
+
+        def factory(cmd):
+            filters = self._filters_from_cmd(cmd)
+            if len(filters) > 1:
+                return _FakeServerProcess(stdout_lines=[b'**PASS** Suite.A\n'], timed_out=True)
+            if filters == ['Suite.B']:
+                return _FakeServerProcess(timed_out=True)
+            return _FakeServerProcess(stdout_lines=[b'**PASS** Suite.C\n'])
+
+        commands, reported = self._run_worker(port, 'TestIPC.Suite', tests, factory)
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Suite.A', 'Suite.B', 'Suite.C'],
+            ['Suite.B'],
+            ['Suite.C'],
+        ])
+        self.assertEqual(reported, [
+            ('TestIPC.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestIPC.Suite.B', Runner.STATUS_TIMEOUT, ''),
+            ('TestIPC.Suite.C', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_batch_log_limit_falls_back_to_single_tests(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+
+        def factory(cmd):
+            filters = self._filters_from_cmd(cmd)
+            if len(filters) > 1:
+                return _FakeServerProcess(stdout_lines=[b'line1\n', b'line2\n', b'line3\n', b'**PASS** Suite.A\n'])
+            return _FakeServerProcess(stdout_lines=[f'**PASS** {filters[0]}\n'.encode()])
+
+        commands, reported = self._run_worker(port, 'TestWTF.Suite', tests, factory, log_limit=2)
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Suite.A', 'Suite.B'],
+            ['Suite.A'],
+            ['Suite.B'],
+        ])
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.B', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_disabled_tests_in_batchable_shard_are_handled_without_batch_spawns(self):
+        port = self._make_port(run_singly=None, force=False)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.DISABLED_Skip', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[f'**PASS** {test}\n'.encode() for test in self._filters_from_cmd(cmd)]),
+        )
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Suite.DISABLED_Skip'],
+            ['Suite.A', 'Suite.B'],
+        ])
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.DISABLED_Skip', Runner.STATUS_DISABLED, ''),
+            ('TestWTF.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.B', Runner.STATUS_PASSED, ''),
+        ])
+
+    def test_repeat_each_duplicates_run_in_separate_batch_rounds(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.A', 'TestWTF.Suite.B', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[f'**PASS** {test}\n'.encode() for test in self._filters_from_cmd(cmd)]),
+        )
+        self.assertEqual([self._filters_from_cmd(cmd) for cmd, _ in commands], [
+            ['Suite.A', 'Suite.B'],
+            ['Suite.A', 'Suite.B'],
+        ])
+        self.assertEqual(len(reported), 4)
+
+    def test_non_marker_asterisk_lines_and_unexpected_markers_are_ignored(self):
+        port = self._make_port(run_singly=None)
+        tests = ['TestWTF.Suite.A', 'TestWTF.Suite.B']
+        commands, reported = self._run_worker(
+            port, 'TestWTF.Suite', tests,
+            lambda cmd: _FakeServerProcess(stdout_lines=[
+                b'**NOTE** noisy-line\n',
+                b'**PASS** Suite.Unexpected\n',
+                b'**PASS** Suite.A\n',
+                b'**PASS** Suite.B\n',
+            ]),
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(reported, [
+            ('TestWTF.Suite.A', Runner.STATUS_PASSED, ''),
+            ('TestWTF.Suite.B', Runner.STATUS_PASSED, ''),
+        ])
+
+
+class RunAPITestsOptionParsingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'run-api-tests'))
+        loader = importlib.machinery.SourceFileLoader('run_api_tests_script', script_path)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        cls.parse_args = staticmethod(module.parse_args)
+
+    def test_run_singly_option_defaults_to_none_and_honors_explicit_flags(self):
+        options, _ = self.parse_args([])
+        self.assertIsNone(options.run_singly)
+
+        options, _ = self.parse_args(['--run-singly'])
+        self.assertTrue(options.run_singly)
+
+        options, _ = self.parse_args(['--no-run-singly'])
+        self.assertFalse(options.run_singly)
 
 
 if __name__ == '__main__':

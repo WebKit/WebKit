@@ -56,12 +56,12 @@ def suite_name(test_name):
     return test_name.rsplit('.', 1)[0]
 
 
-def setup_shard(port=None, devices=None, log_limit=None):
+def setup_shard(port=None, devices=None, log_limit=None, force_run_singly=False, is_blocklisted=False):
     if devices and getattr(port, 'DEVICE_MANAGER', None):
         port.DEVICE_MANAGER.AVAILABLE_DEVICES = devices.get('available_devices', [])
         port.DEVICE_MANAGER.INITIALIZED_DEVICES = devices.get('initialized_devices', None)
 
-    return _Worker.setup(port=port, log_limit=log_limit)
+    return _Worker.setup(port=port, log_limit=log_limit, force_run_singly=force_run_singly, is_blocklisted=is_blocklisted)
 
 
 def run_shard(name, *tests):
@@ -122,6 +122,10 @@ class Runner(object):
     # Background load only stops between chunks, so this bounds how long it outlives the tests being checked.
     PARALLEL_SAFETY_BACKGROUND_CHUNK_SIZE = 20
 
+    # Pure unit-test binaries that can safely run multiple tests per process by default.
+    BATCHABLE_BINARIES = frozenset({'TestWTF', 'TestWGSL', 'TestIPC'})
+    MAX_BATCH_SIZE = 50
+
     NAME_FOR_STATUS = [
         'Passed',
         'Failed',
@@ -132,7 +136,7 @@ class Runner(object):
 
     instance = None
 
-    def __init__(self, port, printer, log_limit=250, expectations=None, status=None):
+    def __init__(self, port, printer, log_limit=250, expectations=None, status=None, run_singly=None):
         self.port = port
         self.printer = printer
         self.tests_run = 0
@@ -146,6 +150,7 @@ class Runner(object):
         self.expectations = expectations
         self.exit_after_n_failures = None
         self._failure_count = 0
+        self._force_run_singly = bool(run_singly)
 
     # FIXME API tests should run as an app, we won't need this function <https://bugs.webkit.org/show_bug.cgi?id=175204>
     @staticmethod
@@ -199,6 +204,24 @@ class Runner(object):
         components = test_name.split('.')[1:]
         return len(components) > 1 and components[1].startswith('DISABLED_')
 
+    @staticmethod
+    def _is_death_test(test_name):
+        return 'DeathTest' in test_name
+
+    @classmethod
+    def _should_batch_shard(cls, binary_name, tests, run_singly=None, is_blocklisted=False):
+        if len(tests) <= 1:
+            return False
+        if run_singly is True:
+            return False
+        if run_singly is False:
+            return True
+        if is_blocklisted:
+            return False
+        if binary_name not in cls.BATCHABLE_BINARIES:
+            return False
+        return not any(cls._is_death_test(test) for test in tests)
+
     def begin_tests(self, total):
         self._tests_total = total
         self._tests_finished = 0
@@ -246,7 +269,7 @@ class Runner(object):
                     available_devices=self.port.DEVICE_MANAGER.AVAILABLE_DEVICES,
                     initialized_devices=self.port.DEVICE_MANAGER.INITIALIZED_DEVICES,
                 )
-            setupkwargs = dict(port=self.port, devices=devices, log_limit=self.log_limit)
+            setupkwargs = dict(port=self.port, devices=devices, log_limit=self.log_limit, force_run_singly=self._force_run_singly)
 
             if self.port.get_option('test_parallel_safety'):
                 self._run_parallel_safety(tests, parallel_tests, workers, setupkwargs)
@@ -278,10 +301,11 @@ class Runner(object):
             # Run system shard tests after all parallel tests complete
             if blocklisted_tests:
                 _log.info(f'Running {len(blocklisted_tests)} system shard tests sequentially')
+                system_setupkwargs = dict(setupkwargs, is_blocklisted=True)
                 with TaskPool(
                     workers=1,  # System shard tests run with single worker to avoid conflicts
                     mutually_exclusive_groups=[],
-                    setup=setup_shard, setupkwargs=setupkwargs, teardown=teardown_shard,
+                    setup=setup_shard, setupkwargs=system_setupkwargs, teardown=teardown_shard,
                 ) as pool:
                     # Group system shard tests by suite for efficiency
                     blocklisted_shards = Runner._shard_tests(blocklisted_tests, False)
@@ -344,16 +368,23 @@ class Runner(object):
 class _Worker(object):
     instance = None
     EXCEEDED_LOG_LINE_MESSAGE = 'EXCEEDED LOG LINE THRESHOLD OF {}\n'
+    _RESULT_MARKERS = {
+        '**PASS**': Runner.STATUS_PASSED,
+        '**FAIL**': Runner.STATUS_FAILED,
+        '**DISABLED**': Runner.STATUS_DISABLED,
+    }
+    # Printed after the failure details that follow a **FAIL** marker, so output of the next test is not attributed to it.
+    _FAILURE_END_MARKER = '**END**'
 
     @classmethod
-    def setup(cls, port=None, log_limit=None):
-        cls.instance = cls(port, log_limit)
+    def setup(cls, port=None, log_limit=None, force_run_singly=False, is_blocklisted=False):
+        cls.instance = cls(port, log_limit, force_run_singly=force_run_singly, is_blocklisted=is_blocklisted)
 
     @classmethod
     def teardown(cls):
         cls.instance = None
 
-    def __init__(self, port, log_limit):
+    def __init__(self, port, log_limit, force_run_singly=False, is_blocklisted=False):
         self._port = port
         self.host = port.host
         self.log_limit = log_limit
@@ -362,6 +393,8 @@ class _Worker(object):
         # ServerProcess doesn't allow for a timeout of 'None,' this uses a week instead of None.
         self._timeout = int(self._port.get_option('timeout')) if self._port.get_option('timeout') else 60 * 24 * 7
         self._background_chunk_index = 0
+        self._force_run_singly = force_run_singly
+        self._is_blocklisted = is_blocklisted
 
     @classmethod
     def _filter_noisy_output(cls, output):
@@ -374,18 +407,49 @@ class _Worker(object):
             result += line + '\n'
         return result.rstrip()
 
-    def _run_single_test(self, binary_name, test):
-        full_test_name = f'{binary_name}.{test}'
+    @staticmethod
+    def _filter_args_for_tests(tests):
+        args = []
+        for test in tests:
+            args.extend(['--filter', test])
+        return args
 
-        timeout = self._timeout
+    @classmethod
+    def _parse_result_marker(cls, line, binary_name, expected_tests):
+        parts = line.rstrip().split(' ', 1)
+        if len(parts) != 2:
+            return None, None
+        status = cls._RESULT_MARKERS.get(parts[0])
+        if status is None:
+            return None, None
+        test_name = parts[1]
+        binary_prefix = f'{binary_name}.'
+        if test_name not in expected_tests and test_name.startswith(binary_prefix):
+            test_name = test_name[len(binary_prefix):]
+        return status, test_name
+
+    def _timeout_for_test(self, binary_name, test):
+        full_test_name = f'{binary_name}.{test}'
         if Runner.instance and Runner.instance.expectations:
             exp = Runner.instance.expectations.get_expectation(full_test_name)
             if exp and exp.is_slow():
                 custom_timeout = exp.slow_timeout
                 if custom_timeout is not None and custom_timeout > 0:
-                    timeout = custom_timeout
-                else:
-                    timeout = self._timeout * 5
+                    return custom_timeout
+                return self._timeout * 5
+        return self._timeout
+
+    def _send_result(self, binary_name, test, status, output, elapsed):
+        TaskPool.Process.queue.send(TaskPool.Task(
+            report_result, None, TaskPool.Process.name,
+            f'{binary_name}.{test}',
+            status,
+            self._filter_noisy_output(output),
+            elapsed=elapsed,
+        ))
+
+    def _run_single_test(self, binary_name, test):
+        timeout = self._timeout_for_test(binary_name, test)
 
         server_process = ServerProcess(
             self._port, binary_name,
@@ -433,6 +497,8 @@ class _Worker(object):
                         status = Runner.STATUS_FAILED
                     elif '**DISABLED**' in stdout_line:
                         status = Runner.STATUS_DISABLED
+                    elif stdout_line.rstrip() == self._FAILURE_END_MARKER:
+                        pass
                     else:
                         stdout_buffer += stdout_line
                         _log.error(stdout_line[:-1])
@@ -451,6 +517,8 @@ class _Worker(object):
             remaining_stderr = string_utils.decode(server_process.pop_all_buffered_stderr(), target_type=str)
             remaining_stdout = string_utils.decode(server_process.pop_all_buffered_stdout(), target_type=str)
             for line in (remaining_stdout + remaining_stderr).splitlines(False):
+                if line == self._FAILURE_END_MARKER:
+                    continue
                 line_count += 1
                 if line_count > self.log_limit:
                     status = Runner.STATUS_FAILED
@@ -464,121 +532,151 @@ class _Worker(object):
 
             server_process.stop()
 
-        TaskPool.Process.queue.send(TaskPool.Task(
-            report_result, None, TaskPool.Process.name,
-            f'{binary_name}.{test}',
-            status,
-            self._filter_noisy_output(output_buffer),
-            elapsed=time.time() - started,
-        ))
+        self._send_result(binary_name, test, status, output_buffer, time.time() - started)
 
     def run_next_background_chunk(self, chunks):
         name, tests = chunks[self._background_chunk_index % len(chunks)]
         self._background_chunk_index += 1
         self.run(name, *tests)
 
+    def _run_batch(self, binary_name, batch_tests):
+        batch_remaining = list(batch_tests)
+        batch_timeout = max(self._timeout_for_test(binary_name, test) for test in batch_tests)
+        server_process = ServerProcess(
+            self._port, binary_name,
+            Runner.command_for_port(
+                self._port,
+                [self._port.path_to_api_test(binary_name)] + self._filter_args_for_tests(batch_tests),
+                worker_number=self.worker_number,
+            ),
+            env=self._port.environment_for_api_tests(),
+            treat_no_data_as_crash=True,
+        )
+
+        started = time.time()
+        pending_failed_test = None
+        pending_failed_elapsed = 0.0
+        buffer = ''
+        line_count = 0
+        exceeded_log_limit = False
+
+        def flush_pending_failure():
+            nonlocal pending_failed_test, pending_failed_elapsed, buffer, line_count, started
+            if pending_failed_test is None:
+                return
+            for line in buffer.splitlines(False):
+                _log.error(line)
+            batch_remaining.remove(pending_failed_test)
+            self._send_result(binary_name, pending_failed_test, Runner.STATUS_FAILED, buffer, pending_failed_elapsed)
+            pending_failed_test = None
+            pending_failed_elapsed = 0.0
+            buffer = ''
+            line_count = 0
+            started = time.time()
+
+        def handle_stdout_line(line):
+            nonlocal pending_failed_test, pending_failed_elapsed, buffer, line_count, started, exceeded_log_limit
+            if line.rstrip() == self._FAILURE_END_MARKER:
+                flush_pending_failure()
+                return True
+
+            status, test_name = self._parse_result_marker(line, binary_name, batch_remaining)
+            if status is None:
+                line_count += 1
+                if line_count > self.log_limit:
+                    exceeded_log_limit = True
+                    return False
+                buffer += line
+                return True
+
+            flush_pending_failure()
+            if test_name not in batch_remaining:
+                buffer = ''
+                line_count = 0
+                return True
+
+            elapsed = time.time() - started
+            if status == Runner.STATUS_FAILED:
+                pending_failed_test = test_name
+                pending_failed_elapsed = elapsed
+                return True
+
+            for output_line in buffer.splitlines(False):
+                _log.error(output_line)
+            batch_remaining.remove(test_name)
+            self._send_result(binary_name, test_name, status, buffer, elapsed)
+            buffer = ''
+            line_count = 0
+            started = time.time()
+            return True
+
+        try:
+            server_process.start()
+            while batch_remaining and not exceeded_log_limit:
+                stdout = server_process.read_stdout_line(started + batch_timeout)
+                if stdout is None:
+                    break
+                stdout = string_utils.decode(stdout, target_type=str)
+                if not handle_stdout_line(stdout):
+                    break
+
+            if (batch_remaining or pending_failed_test is not None) and not server_process.timed_out and not exceeded_log_limit:
+                buffered_stdout = string_utils.decode(server_process.pop_all_buffered_stdout(), target_type=str)
+                stop_result = server_process.stop()
+                if stop_result and stop_result[0]:
+                    buffered_stdout += string_utils.decode(stop_result[0], target_type=str)
+                for line in buffered_stdout.splitlines(True):
+                    if not batch_remaining or exceeded_log_limit:
+                        break
+                    if not handle_stdout_line(line):
+                        break
+
+                if pending_failed_test is not None and not exceeded_log_limit:
+                    flush_pending_failure()
+        finally:
+            server_process.stop()
+
+        return batch_remaining
+
     def run(self, name, *tests):
         binary_name = name.split('.')[0]
         remaining_tests = ['.'.join(test.split('.')[1:]) for test in tests]
+        run_singly = True if self._force_run_singly else self._port.get_option('run_singly')
 
-        # Try to run the shard in a single process.
-        while remaining_tests and not self._port.get_option('run_singly'):
-            starting_length = len(remaining_tests)
-            server_process = ServerProcess(
-                self._port, binary_name,
-                Runner.command_for_port(self._port, [
-                    self._port.path_to_api_test(binary_name), '--filter', ':'.join(remaining_tests)
-                ], worker_number=self.worker_number), env=self._port.environment_for_api_tests())
+        if not Runner._should_batch_shard(binary_name, remaining_tests, run_singly=run_singly, is_blocklisted=self._is_blocklisted):
+            for test in remaining_tests:
+                self._run_single_test(binary_name, test)
+            return
 
-            try:
-                started = time.time()
-                last_test = None
-                last_status = None
-                buffer = ''
-                line_count = 0
-
-                server_process.start()
-                while remaining_tests:
-                    stdout = string_utils.decode(server_process.read_stdout_line(started + self._timeout), target_type=str)
-
-                    # If we've triggered a timeout, we don't know which test caused it. Break out and run singly.
-                    if stdout is None and server_process.timed_out:
-                        break
-
-                    if stdout is None and server_process.has_crashed():
-                        # It's possible we crashed before printing anything.
-                        if last_status == Runner.STATUS_PASSED:
-                            last_test = None
-                        else:
-                            last_status = Runner.STATUS_CRASHED
-                        break
-
-                    assert stdout is not None
-                    stdout_split = stdout.rstrip().split(' ')
-
-                    line_count += len(stdout_split)
-                    if line_count > self.log_limit:
-                        break
-
-                    if len(stdout_split) != 2 or not (stdout_split[0].startswith('**') and stdout_split[0].endswith('**')):
-                        buffer += stdout
-                        continue
-                    if last_test is not None:
-                        remaining_tests.remove(last_test)
-
-                        for line in buffer.splitlines(False):
-                            _log.error(line)
-                        line_count = 0
-                        TaskPool.Process.queue.send(TaskPool.Task(
-                            report_result, None, TaskPool.Process.name,
-                            f'{binary_name}.{last_test}',
-                            last_status, buffer,
-                            elapsed=time.time() - started,
-                        ))
-                        started = time.time()
-                        buffer = ''
-
-                    if '**PASS**' == stdout_split[0]:
-                        last_status = Runner.STATUS_PASSED
-                    else:
-                        last_status = Runner.STATUS_FAILED
-                    last_test = stdout_split[1]
-
-                # We assume that stderr is only relevant if there is a crash (meaning we triggered an assert)
-                if last_test:
-                    remaining_tests.remove(last_test)
-                    stdout_buffer = string_utils.decode(server_process.pop_all_buffered_stdout(), target_type=str)
-                    stderr_buffer = string_utils.decode(server_process.pop_all_buffered_stderr(), target_type=str) if last_status == Runner.STATUS_CRASHED else ''
-                    for line in (stdout_buffer + stderr_buffer).splitlines():
-                        line_count += 1
-                        if line_count > self.log_limit:
-                            break
-                        buffer += line
-                        _log.error(line[:-1])
-
-                    if line_count > self.log_limit:
-                        last_status = Runner.STATUS_FAILED
-                        line = self.EXCEEDED_LOG_LINE_MESSAGE.format(self.log_limit)
-                        buffer += line
-                        _log.error(line[:-1])
-
-                    TaskPool.Process.queue.send(TaskPool.Task(
-                        report_result, None, TaskPool.Process.name,
-                        f'{binary_name}.{last_test}',
-                        last_status,
-                        self._filter_noisy_output(buffer),
-                        elapsed=time.time() - started,
-                    ))
-
-                if server_process.timed_out:
-                    break
-
-                # If we weren't able to determine the results for any tests, we need to run what remains singly.
-                if starting_length == len(remaining_tests):
-                    break
-            finally:
-                server_process.stop()
-
-        # Now, just try and run the rest of the tests singly.
+        # Handle GoogleTest DISABLED_* tests upfront so they are not passed to a batch
+        # process that will skip them without emitting a result marker.
+        enabled_tests = []
+        force = self._port.get_option('force')
         for test in remaining_tests:
-            self._run_single_test(binary_name, test)
+            if not force and Runner._is_disabled_test(f'{binary_name}.{test}'):
+                self._run_single_test(binary_name, test)
+            else:
+                enabled_tests.append(test)
+
+        # Preserve order and run each chunk of unique tests in a single process.
+        # Duplicates (from --repeat-each) run in separate rounds so each repetition
+        # actually executes in the test binary.
+        while enabled_tests:
+            batch_tests = []
+            seen = set()
+            next_round = []
+            for test in enabled_tests:
+                if test not in seen and len(batch_tests) < Runner.MAX_BATCH_SIZE:
+                    seen.add(test)
+                    batch_tests.append(test)
+                else:
+                    next_round.append(test)
+            enabled_tests = next_round
+
+            if len(batch_tests) == 1:
+                self._run_single_test(binary_name, batch_tests[0])
+                continue
+
+            uncompleted = self._run_batch(binary_name, batch_tests)
+            for test in uncompleted:
+                self._run_single_test(binary_name, test)
