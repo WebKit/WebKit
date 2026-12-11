@@ -613,9 +613,13 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
     auto& placedFloats = parentBlockFormattingState.placedFloats();
     auto isPartialLayout = Layout::InlineInvalidation::mayOnlyNeedPartialLayout(m_lineDamage.get());
     auto layoutStartLineIndex = isPartialLayout ? m_lineDamage->layoutStartPosition()->lineIndex : 0;
+    auto previousBlockShift = m_inlineContent ? m_inlineContent->blockShift() : 0_lu;
     if (!isPartialLayout) {
         // FIXME: Partial layout should not rely on previous inline display content.
         clearInlineContent();
+    } else if (previousBlockShift) {
+        // The reused lines, and the partial content top taken from them, include the align-content shift of the previous layout.
+        shiftLinesByInBlockDirection(-previousBlockShift);
     }
 
     ASSERT(m_inlineContentConstraints);
@@ -635,7 +639,7 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
             ASSERT_NOT_REACHED();
             return *m_inlineContentConstraints;
         }
-        auto constraintsForInFlowContent = Layout::ConstraintsForInFlowContent { m_inlineContentConstraints->horizontal(), m_lineDamage->layoutStartPosition()->partialContentTop };
+        auto constraintsForInFlowContent = Layout::ConstraintsForInFlowContent { m_inlineContentConstraints->horizontal(), m_lineDamage->layoutStartPosition()->partialContentTop - previousBlockShift };
         return { constraintsForInFlowContent, m_inlineContentConstraints->contentBoxLineLeftEdge(), m_inlineContentConstraints->formattingRootBorderBoxSize() };
     };
 
@@ -686,6 +690,8 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
     }
 
     marginInfo = Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState());
+    // Set after the pagination relayout above, which reuses lines this layout produced.
+    m_blockShiftOfReusedLines = isPartialLayout ? std::optional { previousBlockShift } : std::nullopt;
 
     if (!m_inlineContent->hasPaintedInlineLevelBoxes()) {
         // Nothing to repaint. If layout affects painted block level content those issue their own repaints.
@@ -1621,10 +1627,17 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
     return false;
 }
 
+bool LineLayout::takeReusedLinesDidMove()
+{
+    auto blockShiftOfReusedLines = std::exchange(m_blockShiftOfReusedLines, std::nullopt);
+    return blockShiftOfReusedLines && m_inlineContent && *blockShiftOfReusedLines != m_inlineContent->blockShift();
+}
+
 void LineLayout::shiftLinesByInBlockDirection(LayoutUnit blockShift)
 {
     if (!m_inlineContent)
         return;
+    m_inlineContent->addBlockShift(blockShift);
     bool isHorizontalWritingMode = flow().writingMode().isHorizontal();
 
     auto& displayContent = m_inlineContent->displayContent();

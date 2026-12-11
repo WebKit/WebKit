@@ -104,6 +104,8 @@ public:
     bool hitTest(const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction, const RenderBoxModelObject* layerRenderer = nullptr) const;
     void adjustForPagination();
     void shiftLinesByInBlockDirection(LayoutUnit blockShift);
+    // Whether the lines the last partial layout kept are no longer where they were painted.
+    bool takeReusedLinesDidMove();
 
     void collectOverflow();
     LayoutRect inkOverflowBoundingBoxRectFor(const RenderBoxModelObject&) const;
@@ -228,6 +230,8 @@ private:
     // FIXME: This should be part of LayoutState.
     std::unique_ptr<Layout::InlineDamage> m_lineDamage;
     std::unique_ptr<InlineContent> m_inlineContent;
+    // The block shift the lines kept by the last partial layout were painted with.
+    std::optional<LayoutUnit> m_blockShiftOfReusedLines;
     BoxGeometryUpdater m_boxGeometryUpdater;
     std::unique_ptr<LayoutInfoForTesting> m_layoutInfoForTesting;
 };

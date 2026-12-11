@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<style>
+.container {
+    font: 20px/1 monospace;
+    width: 10ch;
+    align-content: center;
+}
+</style>
+<!-- Partial layout keeps the lines before the damage. They only need repainting when the align-content shift moves them. -->
+<div class="container" id="sameShift" style="height: 100px">first<br>second<br>last</div>
+<div class="container" id="newLine" style="height: 100px">first<br>last</div>
+<div class="container" id="removedLine" style="height: 60px">first<br>aa bb cc dd</div>
+<pre id="log"></pre>
+<script>
+window.testRunner?.dumpAsText();
+
+function boundingRect(node)
+{
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect();
+}
+
+function parseRepaintRects(text)
+{
+    return [...text.matchAll(/\(rect ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)\)/g)].map(match => {
+        const [x, y, width, height] = match.slice(1).map(Number);
+        return { x, y, width, height };
+    });
+}
+
+function isRepainted(repaintRects, rect)
+{
+    const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    return repaintRects.some(rect => point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height);
+}
+
+function trackRepaints(container, mutation)
+{
+    document.body.offsetHeight;
+    const oldFirstLine = boundingRect(container.firstChild);
+    internals.startTrackingRepaints();
+    mutation();
+    document.body.offsetHeight;
+    const repaintRects = parseRepaintRects(internals.repaintRectsAsText());
+    internals.stopTrackingRepaints();
+    return { repaintRects, oldFirstLine, newFirstLine: boundingRect(container.firstChild) };
+}
+
+const results = [];
+function check(condition, message)
+{
+    results.push((condition ? "PASS: " : "FAIL: ") + message);
+}
+
+if (window.internals) {
+    let result = trackRepaints(sameShift, () => sameShift.lastChild.appendData("x"));
+    check(result.newFirstLine.y == result.oldFirstLine.y, "Appending to the last line does not move the first line.");
+    check(isRepainted(result.repaintRects, boundingRect(sameShift.lastChild)), "The last line was repainted.");
+    check(!isRepainted(result.repaintRects, result.oldFirstLine), "The first line was not repainted.");
+
+    result = trackRepaints(newLine, () => newLine.append(document.createElement("br"), "new"));
+    check(result.newFirstLine.y < result.oldFirstLine.y, "Appending a line moves the first line up.");
+    check(isRepainted(result.repaintRects, result.oldFirstLine), "The old first line was repainted.");
+    check(isRepainted(result.repaintRects, result.newFirstLine), "The new first line was repainted.");
+
+    result = trackRepaints(removedLine, () => removedLine.lastChild.deleteData(2, 9));
+    check(result.newFirstLine.y > result.oldFirstLine.y, "Removing a line from content that fills the container moves the first line down.");
+    check(isRepainted(result.repaintRects, result.oldFirstLine), "The old first line was repainted.");
+    check(isRepainted(result.repaintRects, result.newFirstLine), "The new first line was repainted.");
+}
+log.textContent = results.join("\n");
+</script>

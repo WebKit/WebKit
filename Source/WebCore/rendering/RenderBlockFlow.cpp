@@ -694,6 +694,11 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
             ensureRareBlockFlowData().m_alignContentShift = alignContentShift;
     } else if (hasRareBlockFlowData())
         rareBlockFlowData()->m_alignContentShift = { };
+    if (CheckedPtr inlineLayout = this->inlineLayout(); inlineLayout && inlineLayout->takeReusedLinesDidMove()) {
+        // The lines partial layout kept moved, and its repaint rect does not cover them (see updateRepaintTopAndBottomAfterLayout).
+        if (!selfNeedsLayout())
+            setNeedsLayout(MarkingBehavior::OnlyThis);
+    }
 
     {
         // FIXME: This could be removed once relayoutForPagination() either stop recursing or we manage to
