@@ -730,9 +730,9 @@ void WebProcessPool::establishRemoteWorkerContextConnectionToNetworkProcess(Remo
         static NeverDestroyed<Ref<WebProcessPool>> remoteWorkerProcessPool(WebProcessPool::create(API::ProcessPoolConfiguration::create().get()));
 
     RefPtr requestingProcess = requestingProcessIdentifier ? WebProcessProxy::processForIdentifier(*requestingProcessIdentifier) : nullptr;
-    auto lockdownMode = requestingProcess ? requestingProcess->lockdownMode() : (lockdownModeEnabledBySystem() ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled);
     auto crossOriginMode = isCompatibleWithCrossOriginIsolation(workerCrossOriginEmbedderPolicy) ? CrossOriginMode::Isolated : CrossOriginMode::Shared;
     Ref processPool = requestingProcess ? requestingProcess->processPool() : processPools()[0].get();
+    auto lockdownMode = requestingProcess ? requestingProcess->lockdownMode() : ((protect(processPool->defaultPageGroup().preferences())->forceLockdownMode() || lockdownModeEnabledBySystem()) ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled);
     auto enhancedSecurity = requestingProcess ? requestingProcess->enhancedSecurity() : defaultEnhancedSecurity(processPool, lockdownMode, protect(processPool->defaultPageGroup().preferences()));
 
     struct WebPreferencesStoreRef {
@@ -1184,7 +1184,7 @@ void WebProcessPool::initializeNewWebProcess(WebProcessProxy& process, WebsiteDa
     registerHighDynamicRangeChangeCallback();
 }
 
-void WebProcessPool::prewarmProcess(WebsiteDataStore* websiteDataStore)
+void WebProcessPool::prewarmProcess(WebsiteDataStore* websiteDataStore, std::optional<WebProcessProxy::LockdownMode> requestedLockdownMode)
 {
 #if PLATFORM(GTK) || PLATFORM(WPE)
     // Bubblewrap/flatpak can only expose the WebsiteDataStore directories at launch, so
@@ -1203,6 +1203,17 @@ void WebProcessPool::prewarmProcess(WebsiteDataStore* websiteDataStore)
     websiteDataStore = nullptr;
 #endif
 
+    auto lockdownMode = requestedLockdownMode.value_or(lockdownModeEnabledBySystem() ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled);
+
+    // When the Lockdown Mode setting changes, we may have prewarmed processes that the requester cannot use. This
+    // could happen when the setting changes or when a page's ForceLockdownMode preference is enabled. Clear unusable
+    // prewarmed processes if this occurs.
+    for (WeakPtr maybePrewarmedProcess : copyToVector(m_prewarmedProcesses)) {
+        RefPtr prewarmedProcess = maybePrewarmedProcess;
+        if (prewarmedProcess && prewarmedProcess->lockdownMode() != lockdownMode && !prewarmedProcess->isLaunching())
+            prewarmedProcess->shutDown();
+    }
+
     if (m_prewarmedProcesses.computeSize() >= prewarmedProcessCountLimit())
         return;
 
@@ -1211,7 +1222,6 @@ void WebProcessPool::prewarmProcess(WebsiteDataStore* websiteDataStore)
         return;
     }
 
-    auto lockdownMode = lockdownModeEnabledBySystem() ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled;
     auto enhancedSecurity = defaultEnhancedSecurity(*this, lockdownMode, protect(m_defaultPageGroup->preferences()));
     if (shouldPrewarmEnhancedSecurityProcessForSharedProcess(lockdownMode, enhancedSecurity))
         enhancedSecurity = EnhancedSecurity::EnabledPolicy;
@@ -1315,9 +1325,9 @@ void WebProcessPool::processDidFinishLaunching(WebProcessProxy& process)
         static Seconds prewarmedLaunchInterval = 0_s;
 #endif
         RefPtr websiteDataStore = process.hasWebsiteDataStore() ? process.websiteDataStore() : nullptr;
-        WorkQueue::mainSingleton().dispatchAfter(prewarmedLaunchInterval, [weakThis = WeakPtr { *this }, websiteDataStore = WTF::move(websiteDataStore)] mutable {
+        WorkQueue::mainSingleton().dispatchAfter(prewarmedLaunchInterval, [weakThis = WeakPtr { *this }, websiteDataStore = WTF::move(websiteDataStore), lockdownMode = process.lockdownMode()] mutable {
             if (RefPtr protectedThis = weakThis.get())
-                protectedThis->didReachGoodTimeToPrewarm(websiteDataStore.get());
+                protectedThis->didReachGoodTimeToPrewarm(websiteDataStore.get(), lockdownMode);
         });
     }
 }
@@ -1818,7 +1828,7 @@ void WebProcessPool::postMessageToInjectedBundle(const String& messageName, API:
     }
 }
 
-void WebProcessPool::didReachGoodTimeToPrewarm(WebsiteDataStore* websiteDataStore)
+void WebProcessPool::didReachGoodTimeToPrewarm(WebsiteDataStore* websiteDataStore, WebProcessProxy::LockdownMode lockdownMode)
 {
     if (!configuration().isAutomaticProcessWarmingEnabled() || !configuration().processSwapsOnNavigation() || usesSingleWebProcess())
         return;
@@ -1828,7 +1838,7 @@ void WebProcessPool::didReachGoodTimeToPrewarm(WebsiteDataStore* websiteDataStor
         return;
     }
 
-    prewarmProcess(websiteDataStore);
+    prewarmProcess(websiteDataStore, lockdownMode);
 }
 
 void WebProcessPool::populateVisitedLinks()
