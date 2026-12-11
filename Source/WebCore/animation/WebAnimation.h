@@ -167,6 +167,7 @@ public:
     virtual bool isAwaitingTrigger() const { return m_trigger && !m_hasBeenTriggered; }
     bool hasBeenTriggered() const { return m_hasBeenTriggered; }
     bool isHeldAtStartByTrigger() const;
+    bool isTriggerDisarmed() const { return m_isTriggerDisarmed; }
     void triggerDidTransition(AnimationTriggerTransition);
 
     bool needsTick() const;
@@ -281,6 +282,7 @@ private:
     bool m_hasScheduledEventsDuringTick { false };
     bool m_autoAlignStartTime { false };
     bool m_hasBeenTriggered { false };
+    bool m_isTriggerDisarmed { false };
     bool m_wasResetByTrigger { false };
     TimeToRunPendingTask m_timeToRunPendingPlayTask { TimeToRunPendingTask::NotScheduled };
     TimeToRunPendingTask m_timeToRunPendingPauseTask { TimeToRunPendingTask::NotScheduled };

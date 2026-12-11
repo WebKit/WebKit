@@ -200,6 +200,8 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
 
 bool CSSAnimation::isAwaitingTrigger() const
 {
+    if (isTriggerDisarmed())
+        return false;
     if (!m_backingStyleAnimation.trigger().isNone())
         return !hasBeenTriggered();
     return StyleOriginatedAnimation::isAwaitingTrigger();
@@ -298,7 +300,7 @@ void CSSAnimation::syncStyleOriginatedTimeline()
 void CSSAnimation::syncTrigger()
 {
     auto& trigger = m_backingStyleAnimation.trigger();
-    if (trigger.isNone()) {
+    if (trigger.isNone() || isTriggerDisarmed()) {
         setTrigger(nullptr);
         return;
     }
@@ -317,7 +319,8 @@ void CSSAnimation::scopedTimelineWasResolved(RefPtr<ScrollTimeline>&& timeline)
 
 void CSSAnimation::scopedTriggerWasResolved(RefPtr<AnimationTrigger>&& trigger)
 {
-    setTrigger(WTF::move(trigger));
+    if (!isTriggerDisarmed())
+        setTrigger(WTF::move(trigger));
 }
 
 AnimationTimeline* CSSAnimation::bindingsTimeline() const

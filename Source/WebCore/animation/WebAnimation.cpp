@@ -844,6 +844,9 @@ WebAnimationTime WebAnimation::effectEndTime() const
 
 void WebAnimation::cancel(Silently silently)
 {
+    m_isTriggerDisarmed = true;
+    setTrigger(nullptr);
+
     LOG_WITH_STREAM(Animations, stream << "WebAnimation " << this << " cancel() (current time is " << currentTime() << ")");
 
     // 3.4.16. Canceling an animation

@@ -178,7 +178,7 @@ Vector<Ref<WebAnimation>> AnimationTriggersController::animationsAssociatedWithT
 
 bool AnimationTriggersController::isAwaitingScopedTimelineResolution(const CSSAnimation& animation) const
 {
-    return !animation.trigger() && !animation.backingStyleAnimation().trigger().isNone();
+    return !animation.trigger() && !animation.isTriggerDisarmed() && !animation.backingStyleAnimation().trigger().isNone();
 }
 
 } // namespace WebCore
