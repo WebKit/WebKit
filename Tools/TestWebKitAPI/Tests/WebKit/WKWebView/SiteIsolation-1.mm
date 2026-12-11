@@ -45,6 +45,7 @@
 #import "WKWebViewFindStringFindDelegate.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebCore/Color.h>
+#import <WebCore/FontCocoa.h>
 #import <WebKit/WKContentWorldPrivate.h>
 #import <WebKit/WKData.h>
 #import <WebKit/WKFrame.h>
@@ -626,6 +627,32 @@ TEST(SiteIsolation, SelectionAsAttributedStringInCrossOriginIframe)
     }];
     Util::run(&done);
     EXPECT_WK_STREQ("subframe text", [result string]);
+}
+
+TEST(SiteIsolation, ContentsAsAttributedStringIncludesCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='font-size: 20px; -webkit-text-size-adjust: none'><p>a</p><iframe src='https://webkit.org/iframe'></iframe><p>z</p></body>"_s } },
+        { "/iframe"_s, { "<body style='font-size: 30px'>subframe text</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    __block RetainPtr<NSAttributedString> result;
+    __block bool done = false;
+    [webView _getContentsAsAttributedStringWithCompletionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *, NSError *) {
+        result = attributedString;
+        done = true;
+    }];
+    Util::run(&done);
+
+    RetainPtr string = [result string];
+    EXPECT_WK_STREQ("a\nsubframe text\nz\n", string.get());
+    EXPECT_EQ(dynamic_objc_cast<WebCore::CocoaFont>([result attribute:NSFontAttributeName atIndex:0 effectiveRange:nil]).pointSize, 20);
+    EXPECT_EQ(dynamic_objc_cast<WebCore::CocoaFont>([result attribute:NSFontAttributeName atIndex:[string rangeOfString:@"subframe text"].location effectiveRange:nil]).pointSize, 30);
+    EXPECT_EQ(dynamic_objc_cast<WebCore::CocoaFont>([result attribute:NSFontAttributeName atIndex:[string length] - 1 effectiveRange:nil]).pointSize, 20);
 }
 
 // Page-wide state set on the web view after load must reach every web content process, not just the

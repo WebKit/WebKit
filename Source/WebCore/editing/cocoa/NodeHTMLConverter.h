@@ -24,6 +24,7 @@
  */
 
 #import <WebCore/AttributedString.h>
+#import <WebCore/FrameIdentifier.h>
 #import <WebCore/SimpleRange.h>
 
 namespace WebCore {
@@ -37,6 +38,8 @@ enum class IgnoreUserSelectNone : bool;
 WEBCORE_EXPORT NSString *remoteFrameIdentifierAttributeName();
 
 enum class MarkRemoteFrameContentPositions : bool { No, Yes };
+
+WEBCORE_EXPORT RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFrameMarkers(RetainPtr<NSAttributedString>&&, const HashMap<FrameIdentifier, AttributedString>& remoteFrameContent);
 
 #if ASSERT_ENABLED
 WEBCORE_EXPORT bool containsRemoteFrameContentMarkers(NSAttributedString *);
