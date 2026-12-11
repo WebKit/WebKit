@@ -31,6 +31,13 @@ final class GoogleTestsController: TestRunner {
 
     @MainActor
     func run(with configuration: Configuration) async throws -> (status: Bool, didRunAnyTest: Bool) {
+        // Matching the filter against every GoogleTest test would only find that none of them is selected, so just
+        // set up the process the way running them would.
+        if configuration.selectsOnlySwiftTests {
+            TestWebKitAPIInitializeTestsController()
+            return (true, false)
+        }
+
         let arguments = Self.parseArguments(configuration: configuration)
         return unsafe withUnsafeMutableCStyleArguments(arguments) { argc, argv in
             var didRunAnyTest = false
@@ -76,10 +83,7 @@ extension GoogleTestsController {
 
         // Forward gtest-native flags used by the "threadsafe" death-test protocol
         // which re-executes this binary with extra flags.
-        let gtestPassthroughPrefixes = ["--gtest_internal_run_death_test=", "--gtest_filter="]
-        for argument in CommandLine.arguments where gtestPassthroughPrefixes.contains(where: argument.hasPrefix) {
-            result.append(argument)
-        }
+        result += configuration.googleTestPassthroughArguments
 
         return result
     }
