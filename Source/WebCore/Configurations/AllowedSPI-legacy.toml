@@ -64,9 +64,6 @@ selectors = [
     { name = "webPlayerLayer", class = "?" },
     { name = "transferVideoViewTo:", class = "?" },
 ]
-symbols = [
-    "CGPathAddContinuousRoundedRect",
-]
 
 [[legacy]]
 # These are needed to only show built-in voices to reduce fingerprinting surface area.
@@ -83,8 +80,6 @@ classes = [
     "AVSystemController",
     "AVTouchBarMediaSelectionOption",
     "LSBundleProxy",
-    "RVItem",
-    "RVSelection",
     "SBSStatusBarStyleOverridesAssertion",
     "SBSStatusBarStyleOverridesCoordinator",
     "STDynamicActivityAttributionPublisher",
@@ -92,31 +87,22 @@ classes = [
     "__AVPlayerLayerView",
 ]
 selectors = [
-    { name = "_disambiguated_due_to_CIImage_colorWithCGColor:", class = "?" },
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
-    { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
     { name = "acquireWithHandler:invalidationHandler:", class = "?" },
     { name = "assertionWithStatusBarStyleOverrides:forPID:exclusive:showsWhenForeground:", class = "?" },
     { name = "attributeKeys", class = "?" },
-    { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "canParseExtendedMIMEType:", class = "?" },
     { name = "currentTimeStamp", class = "?" },
     { name = "currentValue", class = "AVValueTiming" },
-    { name = "document:attachment:forURL:", class = "?" },
-    { name = "fontWithFamilyName:traits:size:", class = "?" },
-    { name = "highlightRange", class = "?" },
     { name = "initWithPlayerLayerView:", class = "?" },
     { name = "initWithStorageDirectoryAtURL:", class = "?" },
-    { name = "initWithText:selectedRange:", class = "?" },
     { name = "optionID", class = "?" },
     { name = "pictureInPicturePlayerLayerView", class = "?" },
     { name = "processContentKeyRequestInitializationData:options:", class = "?" },
-    { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
     { name = "setAllowsHitTesting:", class = "?" },
     { name = "setAttribute:forKey:error:", class = "?" },
-    { name = "setHeaderLevel:", class = "?" },
     { name = "setRegisteredStyleOverrides:reply:", class = "?" },
     { name = "setVideoView:", class = "?" },
     { name = "sharedAVSystemController", class = "?" },
@@ -127,7 +113,6 @@ selectors = [
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
     { name = "valueWithCAColorMatrix:", class = "?" },
     { name = "videoView", class = "?" },
-    { name = "viewControllerForView:", class = "?" },
 ]
 symbols = [
     "AVCaptureSessionSetAuthorizedToUseCameraInMultipleForegroundAppLayout",
@@ -135,8 +120,6 @@ symbols = [
     "AudioComponentFetchServerRegistrations",
     "AudioDeviceDuck",
     "CGContextDrawPDFPageWithAnnotations",
-    "CGIOSurfaceContextCreateImage",
-    "CGIOSurfaceContextCreateImageReference",
     "CTFontCreateForCharactersWithLanguageAndOption",
     "CTFontDescriptorCreateForCSSFamily",
     "CTFontDescriptorCreateWithAttributesAndOptions",
