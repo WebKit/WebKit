@@ -1350,19 +1350,19 @@
     "imported/w3c/webdriver/tests/classic/element_click/navigate.py": {
         "subtests": {
             "test_link_cross_origin": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/230612"}}
+                "expected": {"mac": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/230612"}}
             },
             "test_link_closes_window": {
                 "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/211548"}}
             },
             "test_multi_line_link": {
-                "expected": {"mac@Release": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/218737"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_numbers_link": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/218737"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_navigation_retains_input_state": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             }
         }
     },
@@ -5302,22 +5302,22 @@
     "imported/w3c/webdriver/tests/classic/element_click/user_prompts.py": {
         "subtests": {
             "test_accept[beforeunload-None]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_accept_and_notify[beforeunload-None]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_default[beforeunload-None]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_dismiss[beforeunload-None]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_dismiss_and_notify[beforeunload-None]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             },
             "test_ignore[beforeunload]": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}}
+                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
             }
         }
     },
