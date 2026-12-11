@@ -26,6 +26,96 @@
 #include "config.h"
 #include "TimelineTriggerRange.h"
 
+#include "CSSPropertyParserConsumer+Timeline.h"
+#include "Document.h"
+#include "DocumentTimeline.h"
+#include "StyleSingleAnimationRange.h"
+#include "StyleTimelineTrigger.h"
+#include "TimelineRangeValue.h"
+
 namespace WebCore {
+
+static TimelineRangeValue toTimelineRangeValue(const TimelineTriggerRangeValue& value)
+{
+    return WTF::switchOn(value, [](const auto& value) -> TimelineRangeValue {
+        return value;
+    });
+}
+
+static std::optional<Style::SingleAnimationRangeStart> validateActiveRangeStart(const TimelineTriggerRangeValue& value, const Style::SingleAnimationRangeStart& activationRangeStart, const Document& document)
+{
+    return WTF::switchOn(value,
+        [&](const String& string) -> std::optional<Style::SingleAnimationRangeStart> {
+            auto activeRangeStart = CSSPropertyParserHelpers::parseAbsoluteSingleTimelineTriggerActiveRangeStartRaw(string, document.cssParserContext(), document);
+            if (!activeRangeStart)
+                return std::nullopt;
+            return activeRangeStart->resolve(activationRangeStart);
+        },
+        [&](const TimelineRangeOffset& rangeOffset) {
+            return validateTimelineRangeStart(TimelineRangeValue { rangeOffset }, document);
+        }
+    );
+}
+
+static std::optional<Style::SingleAnimationRangeEnd> validateActiveRangeEnd(const TimelineTriggerRangeValue& value, const Style::SingleAnimationRangeEnd& activationRangeEnd, const Document& document)
+{
+    return WTF::switchOn(value,
+        [&](const String& string) -> std::optional<Style::SingleAnimationRangeEnd> {
+            auto activeRangeEnd = CSSPropertyParserHelpers::parseAbsoluteSingleTimelineTriggerActiveRangeEndRaw(string, document.cssParserContext(), document);
+            if (!activeRangeEnd)
+                return std::nullopt;
+            return activeRangeEnd->resolve(activationRangeEnd);
+        },
+        [&](const TimelineRangeOffset& rangeOffset) {
+            return validateTimelineRangeEnd(TimelineRangeValue { rangeOffset }, document);
+        }
+    );
+}
+
+ExceptionOr<Ref<TimelineTriggerRange>> TimelineTriggerRange::create(Document& document, TimelineTriggerRangeInit&& init)
+{
+    auto activationRangeStart = validateTimelineRangeStart(toTimelineRangeValue(init.activationRangeStart), document);
+    auto activationRangeEnd = validateTimelineRangeEnd(toTimelineRangeValue(init.activationRangeEnd), document);
+    if (!activationRangeStart || !activationRangeEnd)
+        return Exception { ExceptionCode::TypeError };
+
+    auto activeRangeStart = validateActiveRangeStart(init.activeRangeStart, *activationRangeStart, document);
+    auto activeRangeEnd = validateActiveRangeEnd(init.activeRangeEnd, *activationRangeEnd, document);
+    if (!activeRangeStart || !activeRangeEnd)
+        return Exception { ExceptionCode::TypeError };
+
+    auto timeline = [&] -> Ref<AnimationTimeline> {
+        if (init.timeline && *init.timeline)
+            return init.timeline->releaseNonNull();
+        return document.timeline();
+    }();
+
+    ResolvableTimelineRange activationRange {
+        .start = WTF::move(*activationRangeStart),
+        .end = WTF::move(*activationRangeEnd),
+        .startZoom = Style::ZoomFactor::none(),
+        .endZoom = Style::ZoomFactor::none(),
+    };
+
+    ResolvableTimelineRange activeRange {
+        .start = WTF::move(*activeRangeStart),
+        .end = WTF::move(*activeRangeEnd),
+        .startZoom = Style::ZoomFactor::none(),
+        .endZoom = Style::ZoomFactor::none(),
+    };
+
+    return adoptRef(*new TimelineTriggerRange(WTF::move(timeline), WTF::move(init), WTF::move(activationRange), WTF::move(activeRange)));
+}
+
+TimelineTriggerRange::TimelineTriggerRange(Ref<AnimationTimeline>&& timeline, TimelineTriggerRangeInit&& init, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange)
+    : m_timeline(WTF::move(timeline))
+    , m_activationRangeStart(WTF::move(init.activationRangeStart))
+    , m_activationRangeEnd(WTF::move(init.activationRangeEnd))
+    , m_activeRangeStart(WTF::move(init.activeRangeStart))
+    , m_activeRangeEnd(WTF::move(init.activeRangeEnd))
+    , m_activationRange(WTF::move(activationRange))
+    , m_activeRange(WTF::move(activeRange))
+{
+}
 
 } // namespace WebCore

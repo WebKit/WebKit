@@ -29,17 +29,23 @@
 #include <WebCore/ResolvableTimelineRange.h>
 #include <WebCore/StyleSingleAnimationTimeline.h>
 #include <WebCore/Styleable.h>
+#include <WebCore/TimelineTriggerRange.h>
 #include <wtf/Ref.h>
+#include <wtf/TypeCasts.h>
 
 namespace WebCore {
 
 class AnimationTimeline;
+class Document;
 
 // https://github.com/w3c/csswg-drafts/pull/14459
 class TimelineTrigger final : public AnimationTrigger {
 public:
     // A trigger declared with `timeline-trigger` on the provided element.
     static Ref<TimelineTrigger> create(const Styleable&);
+    static ExceptionOr<Ref<TimelineTrigger>> create(Document&, Vector<TimelineTriggerRangeInit>&&);
+
+    const Vector<Ref<TimelineTriggerRange>>& ranges() const LIFETIME_BOUND { return m_ranges; }
 
     AnimationTimeline* timeline() const { return m_timeline.get(); }
 
@@ -56,6 +62,9 @@ public:
 
 private:
     explicit TimelineTrigger(const Styleable&);
+    explicit TimelineTrigger(Vector<Ref<TimelineTriggerRange>>&&);
+
+    bool isTimelineTrigger() const final { return true; }
 
     void scheduleUpdate() const;
 
@@ -64,6 +73,11 @@ private:
     Style::SingleAnimationTimeline m_source { CSS::Keyword::None { } };
     ResolvableTimelineRange m_activationRange;
     ResolvableTimelineRange m_activeRange;
+    Vector<Ref<TimelineTriggerRange>> m_ranges;
 };
 
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::TimelineTrigger)
+    static bool isType(const WebCore::AnimationTrigger& trigger) { return trigger.isTimelineTrigger(); }
+SPECIALIZE_TYPE_TRAITS_END()

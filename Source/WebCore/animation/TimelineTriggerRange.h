@@ -25,6 +25,41 @@
 
 #pragma once
 
+#include <WebCore/AnimationTimeline.h>
+#include <WebCore/ExceptionOr.h>
+#include <WebCore/ResolvableTimelineRange.h>
+#include <WebCore/TimelineTriggerRangeInit.h>
+#include <wtf/Ref.h>
+#include <wtf/RefCounted.h>
+
 namespace WebCore {
+
+class Document;
+
+// https://github.com/w3c/csswg-drafts/pull/14459
+class TimelineTriggerRange : public RefCounted<TimelineTriggerRange> {
+public:
+    static ExceptionOr<Ref<TimelineTriggerRange>> create(Document&, TimelineTriggerRangeInit&&);
+
+    AnimationTimeline* timeline() const { return m_timeline.ptr(); }
+    const TimelineTriggerRangeValue& activationRangeStart() const LIFETIME_BOUND { return m_activationRangeStart; }
+    const TimelineTriggerRangeValue& activationRangeEnd() const LIFETIME_BOUND { return m_activationRangeEnd; }
+    const TimelineTriggerRangeValue& activeRangeStart() const LIFETIME_BOUND { return m_activeRangeStart; }
+    const TimelineTriggerRangeValue& activeRangeEnd() const LIFETIME_BOUND { return m_activeRangeEnd; }
+
+    const ResolvableTimelineRange& activationRange() const LIFETIME_BOUND { return m_activationRange; }
+    const ResolvableTimelineRange& activeRange() const LIFETIME_BOUND { return m_activeRange; }
+
+private:
+    TimelineTriggerRange(Ref<AnimationTimeline>&&, TimelineTriggerRangeInit&&, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
+
+    const Ref<AnimationTimeline> m_timeline;
+    const TimelineTriggerRangeValue m_activationRangeStart;
+    const TimelineTriggerRangeValue m_activationRangeEnd;
+    const TimelineTriggerRangeValue m_activeRangeStart;
+    const TimelineTriggerRangeValue m_activeRangeEnd;
+    const ResolvableTimelineRange m_activationRange;
+    const ResolvableTimelineRange m_activeRange;
+};
 
 } // namespace WebCore

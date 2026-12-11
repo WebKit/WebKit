@@ -1,19 +1,11 @@
 
-FAIL Empty ranges when no list is supplied. Can't find variable: TimelineTrigger
-FAIL Empty ranges when empty list is supplied. Can't find variable: TimelineTrigger
-FAIL Default values when an empty property bag is supplied. Can't find variable: TimelineTrigger
-FAIL All values supplied (scroll timeline). Can't find variable: TimelineTrigger
-FAIL All values supplied (view timeline). Can't find variable: TimelineTrigger
-FAIL Entry range supplied; active copied from entry Can't find variable: TimelineTrigger
-FAIL Active range supplied; entry copied from active Can't find variable: TimelineTrigger
-FAIL Multiple (empty) timelines not supported assert_throws_js: function "() => {
-      const trigger = new TimelineTrigger([{}, {}]);
-    }" threw object "ReferenceError: Can't find variable: TimelineTrigger" ("ReferenceError") expected instance of function "function TypeError() {
-    [native code]
-}" ("TypeError")
-FAIL Multiple timelines not supported assert_throws_js: function "() => {
-      const trigger = new TimelineTrigger([range, range]);
-    }" threw object "ReferenceError: Can't find variable: TimelineTrigger" ("ReferenceError") expected instance of function "function TypeError() {
-    [native code]
-}" ("TypeError")
+PASS Empty ranges when no list is supplied.
+PASS Empty ranges when empty list is supplied.
+PASS Default values when an empty property bag is supplied.
+PASS All values supplied (scroll timeline).
+PASS All values supplied (view timeline).
+FAIL Entry range supplied; active copied from entry assert_equals: activeRangeStart is copied from activationRangeStart expected "contain 10%" but got "auto"
+FAIL Active range supplied; entry copied from active assert_equals: rangeStart is supplied value expected "contain 10%" but got "normal"
+PASS Multiple (empty) timelines not supported
+PASS Multiple timelines not supported
 

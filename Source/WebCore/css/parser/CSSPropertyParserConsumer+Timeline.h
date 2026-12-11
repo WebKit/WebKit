@@ -44,6 +44,8 @@ enum class SingleAnimationRangeName : uint8_t;
 enum class SingleAnimationRangeType : bool;
 struct SingleAnimationRangeEnd;
 struct SingleAnimationRangeStart;
+struct TimelineTriggerActiveRangeEnd;
+struct TimelineTriggerActiveRangeStart;
 struct ViewTimelineInsetItem;
 }
 
@@ -87,6 +89,9 @@ std::optional<std::pair<Ref<CSSValue>, Ref<CSSValue>>> consumeSingleTimelineTrig
 
 std::optional<Style::SingleAnimationRangeStart> parseAbsoluteSingleAnimationRangeStartRaw(StringView, const CSSParserContext&, const Document&);
 std::optional<Style::SingleAnimationRangeEnd> parseAbsoluteSingleAnimationRangeEndRaw(StringView, const CSSParserContext&, const Document&);
+
+std::optional<Style::TimelineTriggerActiveRangeStart> parseAbsoluteSingleTimelineTriggerActiveRangeStartRaw(StringView, const CSSParserContext&, const Document&);
+std::optional<Style::TimelineTriggerActiveRangeEnd> parseAbsoluteSingleTimelineTriggerActiveRangeEndRaw(StringView, const CSSParserContext&, const Document&);
 
 } // namespace CSSPropertyParserHelpers
 } // namespace WebCore

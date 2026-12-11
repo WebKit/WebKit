@@ -45,6 +45,8 @@ public:
     void animationWasDetached(WebAnimation&);
     Vector<Ref<WebAnimation>> animations() const;
 
+    virtual bool isTimelineTrigger() const { return false; }
+
 protected:
     AnimationTrigger() = default;
 

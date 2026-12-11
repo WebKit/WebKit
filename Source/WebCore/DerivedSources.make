@@ -1012,6 +1012,8 @@ JS_BINDING_IDLS := \
     $(WebCore)/animation/ScrollTimeline.idl \
     $(WebCore)/animation/ScrollTimelineOptions.idl \
     $(WebCore)/animation/TimelineRangeOffset.idl \
+    $(WebCore)/animation/TimelineTrigger.idl \
+    $(WebCore)/animation/TimelineTriggerRange.idl \
     $(WebCore)/animation/TimelineTriggerRangeInit.idl \
     $(WebCore)/animation/ViewTimeline.idl \
     $(WebCore)/animation/ViewTimelineOptions.idl \

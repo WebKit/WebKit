@@ -40,6 +40,8 @@
 #include "CSSViewValue.h"
 #include "StyleBuilderState.h"
 #include "StyleSingleAnimationRange.h"
+#include "StyleTimelineTrigger.h"
+#include "StyleValueTypes+CSSValueConversion.h"
 #include "StyleViewTimelineInsetItem.h"
 
 namespace WebCore::CSSPropertyParserHelpers {
@@ -273,8 +275,8 @@ std::optional<std::pair<Ref<CSSValue>, Ref<CSSValue>>> consumeSingleTimelineTrig
     return consumeRangeStartAndEnd(range, state, CSSPropertyParsing::consumeSingleTimelineTriggerActiveRangeStart, CSSPropertyParsing::consumeSingleTimelineTriggerActiveRangeEnd, CSSValueID::Auto);
 }
 
-template<typename T>
-static std::optional<T> parseAbsoluteSingleAnimationRangeEdgeRaw(StringView string, const CSSParserContext& context, const Document& document)
+template<typename T, typename Consumer>
+static std::optional<T> parseAbsoluteRangeEdgeRaw(StringView string, const CSSParserContext& context, const Document& document, Consumer&& consumer)
 {
     auto tokenizer = CSSTokenizer(string);
     auto range = tokenizer.tokenRange();
@@ -283,7 +285,7 @@ static std::optional<T> parseAbsoluteSingleAnimationRangeEdgeRaw(StringView stri
     range.consumeWhitespace();
 
     auto state = CSS::PropertyParserState { .context = context, .absoluteLengthUnitsOnly = true };
-    auto parsedValue = consumeSingleAnimationRange(range, state, T::type);
+    auto parsedValue = consumer(range, state);
     if (!parsedValue)
         return { };
 
@@ -303,12 +305,22 @@ static std::optional<T> parseAbsoluteSingleAnimationRangeEdgeRaw(StringView stri
 
 std::optional<Style::SingleAnimationRangeStart> parseAbsoluteSingleAnimationRangeStartRaw(StringView string, const CSSParserContext& context, const Document& document)
 {
-    return parseAbsoluteSingleAnimationRangeEdgeRaw<Style::SingleAnimationRangeStart>(string, context, document);
+    return parseAbsoluteRangeEdgeRaw<Style::SingleAnimationRangeStart>(string, context, document, consumeSingleAnimationRangeStart);
 }
 
 std::optional<Style::SingleAnimationRangeEnd> parseAbsoluteSingleAnimationRangeEndRaw(StringView string, const CSSParserContext& context, const Document& document)
 {
-    return parseAbsoluteSingleAnimationRangeEdgeRaw<Style::SingleAnimationRangeEnd>(string, context, document);
+    return parseAbsoluteRangeEdgeRaw<Style::SingleAnimationRangeEnd>(string, context, document, consumeSingleAnimationRangeEnd);
+}
+
+std::optional<Style::TimelineTriggerActiveRangeStart> parseAbsoluteSingleTimelineTriggerActiveRangeStartRaw(StringView string, const CSSParserContext& context, const Document& document)
+{
+    return parseAbsoluteRangeEdgeRaw<Style::TimelineTriggerActiveRangeStart>(string, context, document, CSSPropertyParsing::consumeSingleTimelineTriggerActiveRangeStart);
+}
+
+std::optional<Style::TimelineTriggerActiveRangeEnd> parseAbsoluteSingleTimelineTriggerActiveRangeEndRaw(StringView string, const CSSParserContext& context, const Document& document)
+{
+    return parseAbsoluteRangeEdgeRaw<Style::TimelineTriggerActiveRangeEnd>(string, context, document, CSSPropertyParsing::consumeSingleTimelineTriggerActiveRangeEnd);
 }
 
 } // namespace WebCore::CSSPropertyParserHelpers

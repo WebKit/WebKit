@@ -1,0 +1,13 @@
+
+PASS The ranges attribute returns the same frozen array each time it is read.
+PASS "auto" is parsed as the auto keyword for the active range.
+PASS "AUTO" is parsed as the auto keyword for the active range.
+PASS " auto " is parsed as the auto keyword for the active range.
+PASS "auto/**/" is parsed as the auto keyword for the active range.
+PASS "/**/auto" is parsed as the auto keyword for the active range.
+PASS "\61uto" is parsed as the auto keyword for the active range.
+PASS "auto 10%" is not a valid active range.
+PASS "auto auto" is not a valid active range.
+PASS "autos" is not a valid active range.
+PASS The auto keyword is not a valid activation range.
+

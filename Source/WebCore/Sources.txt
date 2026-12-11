@@ -5309,6 +5309,8 @@ JSTextTrackCueList.cpp
 JSTextTrackList.cpp
 JSTimeRanges.cpp
 JSTimelineRangeOffset.cpp
+JSTimelineTrigger.cpp
+JSTimelineTriggerRange.cpp
 JSTimelineTriggerRangeInit.cpp
 JSToggleEvent.cpp
 JSTrackEvent.cpp

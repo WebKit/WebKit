@@ -3212,6 +3212,10 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimeRanges.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimeRanges.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineRangeOffset.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineRangeOffset.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTrigger.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTrigger.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTriggerRange.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTriggerRange.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTriggerRangeInit.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTimelineTriggerRangeInit.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSToggleEvent.cpp

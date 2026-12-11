@@ -1,3 +1,3 @@
 
-FAIL Single trigger controls multiple animations promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: TimelineTrigger"
+FAIL Single trigger controls multiple animations promise_test: Unhandled rejection with value: object "TypeError: trigger.getAnimations is not a function. (In 'trigger.getAnimations()', 'trigger.getAnimations' is undefined)"
 

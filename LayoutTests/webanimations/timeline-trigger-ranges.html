@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>TimelineTrigger ranges</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+
+test(() => {
+    const trigger = new TimelineTrigger([{}]);
+    assert_equals(trigger.ranges, trigger.ranges);
+    assert_true(Object.isFrozen(trigger.ranges));
+}, "The ranges attribute returns the same frozen array each time it is read.");
+
+for (const value of ["auto", "AUTO", " auto ", "auto/**/", "/**/auto", "\\61uto"]) {
+    test(() => {
+        new TimelineTrigger([{ activeRangeStart: value, activeRangeEnd: value }]);
+    }, `"${value}" is parsed as the auto keyword for the active range.`);
+}
+
+for (const value of ["auto 10%", "auto auto", "autos"]) {
+    test(() => {
+        assert_throws_js(TypeError, () => new TimelineTrigger([{ activeRangeStart: value }]));
+        assert_throws_js(TypeError, () => new TimelineTrigger([{ activeRangeEnd: value }]));
+    }, `"${value}" is not a valid active range.`);
+}
+
+test(() => {
+    assert_throws_js(TypeError, () => new TimelineTrigger([{ activationRangeStart: "auto" }]));
+    assert_throws_js(TypeError, () => new TimelineTrigger([{ activationRangeEnd: "auto" }]));
+}, "The auto keyword is not a valid activation range.");
+
+</script>

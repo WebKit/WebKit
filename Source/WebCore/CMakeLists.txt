@@ -226,6 +226,7 @@ set(WebCore_PRIVATE_INCLUDE_DIRECTORIES
     "${WEBCORE_DIR}/style/values"
     "${WEBCORE_DIR}/style/values/align"
     "${WEBCORE_DIR}/style/values/anchor-position"
+    "${WEBCORE_DIR}/style/values/animation-triggers"
     "${WEBCORE_DIR}/style/values/animations"
     "${WEBCORE_DIR}/style/values/backgrounds"
     "${WEBCORE_DIR}/style/values/borders"
@@ -1000,6 +1001,8 @@ set(WebCore_NON_SVG_IDL_FILES
     animation/ScrollTimeline.idl
     animation/ScrollTimelineOptions.idl
     animation/TimelineRangeOffset.idl
+    animation/TimelineTrigger.idl
+    animation/TimelineTriggerRange.idl
     animation/TimelineTriggerRangeInit.idl
     animation/ViewTimeline.idl
     animation/ViewTimelineOptions.idl
