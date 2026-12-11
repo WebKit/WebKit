@@ -969,6 +969,7 @@ inspector/timeline/timeline-recording-multiple-targets.html [ Pass ]
 inspector/timeline/timeline-recording-stop-waiting.html [ Pass ]
 inspector/timeline/timeline-recording-programmatic-capture-breakpoints.html [ Pass ]
 inspector/timeline/timeline-recording-stop-waiting-late-events.html [ Pass ]
+inspector/timeline/timeline-clear-while-capturing.html [ Pass ]
 webkit.org/b/191539 http/tests/inspector/network/resource-security-connection.html [ Skip ]
 
 # Touch events are not enabled on Mac

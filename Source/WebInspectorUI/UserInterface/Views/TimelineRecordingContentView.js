@@ -660,8 +660,10 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
         if (this._recording.readonly)
             return;
 
-        if (WI.timelineManager.activeRecording === this._recording && WI.timelineManager.isCapturing())
-            WI.timelineManager.stopCapturing();
+        if (WI.timelineManager.activeRecording === this._recording && WI.timelineManager.isCapturing()) {
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+            return;
+        }
 
         this._recording.reset();
     }

@@ -101,6 +101,10 @@ WI.HeapAllocationsInstrument = class HeapAllocationsInstrument extends WI.Instru
                 if (error)
                     return;
 
+                let abandoned = WI.timelineManager.heapSnapshotTaken(target, timestamp);
+                if (abandoned)
+                    return;
+
                 let workerProxy = WI.HeapSnapshotWorkerProxy.singleton();
                 workerProxy.createSnapshot(target.identifier, snapshotStringData, ({objectId, snapshot: serializedSnapshot}) => {
                     let snapshot = WI.HeapSnapshotProxy.deserialize(target, objectId, serializedSnapshot);

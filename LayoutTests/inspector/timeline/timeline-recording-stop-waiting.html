@@ -46,6 +46,15 @@ function test()
         return originalScriptProfilerTrackingCompleted.call(this, target, ...rest);
     };
 
+    // Count the snapshots of the Worker that are parsed.
+    let workerSnapshotCount = 0;
+    let originalCreateSnapshot = WI.HeapSnapshotWorkerProxy.prototype.createSnapshot;
+    WI.HeapSnapshotWorkerProxy.prototype.createSnapshot = function(targetId, ...rest) {
+        if (targetId === workerTarget?.identifier)
+            ++workerSnapshotCount;
+        return originalCreateSnapshot.call(this, targetId, ...rest);
+    };
+
     // Record, in order, every report from a target that one of its domains started or stopped tracking, and every
     // record that the Script timeline adds for the Worker.
     let events = [];
@@ -114,6 +123,31 @@ function test()
         });
     }
 
+    function workerHeapRecords(recording) {
+        let heapAllocationsTimeline = recording.timelines.get(WI.TimelineRecord.Type.HeapAllocations);
+        return heapAllocationsTimeline.records.filter((record) => record.heapSnapshot.target === workerTarget);
+    }
+
+    // Starts tracking the Worker's Heap like an instrument does, because a capture reuses an empty recording, with its
+    // instruments, even after the enabled instruments change. Snapshots of the page are slow, so its Heap is not
+    // tracked. Resolves once the first snapshot of the Worker is recorded.
+    async function startTrackingWorkerHeap() {
+        let heapAllocationsTimeline = WI.timelineManager.activeRecording.timelines.get(WI.TimelineRecord.Type.HeapAllocations);
+        let recordAddedPromise = new Promise((resolve) => {
+            let listener = heapAllocationsTimeline.addEventListener(WI.Timeline.Event.RecordAdded, (event) => {
+                if (event.data.record.heapSnapshot.target !== workerTarget)
+                    return;
+
+                heapAllocationsTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, listener);
+                resolve();
+            });
+        });
+
+        WI.timelineManager.willStartTrackingForTarget(workerTarget, "Heap");
+        workerTarget.HeapAgent.startTracking();
+        await recordAddedPromise;
+    }
+
     // Starts capturing with a new recording. Resolves once capturing is active and, unless the Worker is blocked, the
     // Worker started.
     async function startCapturing(workerIsBlocked) {
@@ -180,6 +214,22 @@ function test()
         WI.timelineManager.stopWaitingForTargets();
         InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Inactive, "Capturing should be inactive after the user stops waiting.");
         expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+    }
+
+    // Captures with the Worker's Heap tracked, blocks the Worker, and clears the recording. Resolves with the cleared
+    // recording once every target except the Worker has reported that it stopped.
+    async function captureAndClearWhileWorkerBlocked() {
+        await startCapturing();
+        await startTrackingWorkerHeap();
+        let recording = WI.timelineManager.activeRecording;
+
+        await blockWorker();
+        let stoppedPromise = awaitOtherTargetsStopped();
+        WI.timelineManager.stopCapturingAndResetActiveRecording();
+        await stoppedPromise;
+        InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Stopping, "Capturing should still be stopping while the blocked Worker has not reported that it stopped.");
+        InspectorTest.expectEqual(workerHeapRecords(recording).length, 1, "The cleared recording should keep the Heap snapshot of the Worker while the stop waits.");
+        return recording;
     }
 
     let suite = InspectorTest.createAsyncSuite("Timeline.StopWaiting");
@@ -299,6 +349,126 @@ function test()
             await stopCapturing();
             InspectorTest.pass("The next capture stopped after the Worker stopped.");
             expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ClearWhileWorkerBlocked",
+        description: "Check that a Clear that waits for a blocked Worker resets the recording when the user stops waiting, and that the Worker's late reports do not repopulate it.",
+        async test() {
+            await startCapturing();
+            let workerRecordPromise = awaitTimerFiredRecord(workerTarget);
+            await InspectorTest.evaluateInPage(`fireTimerInWorker()`);
+            await workerRecordPromise;
+            let recording = WI.timelineManager.activeRecording;
+            InspectorTest.expectFalse(recording.isEmpty(), "The recording should have records before it is cleared.");
+
+            await blockWorker();
+            let stoppedPromise = awaitOtherTargetsStopped();
+            let resetCount = recording.resetCount;
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+            await stoppedPromise;
+
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Stopping, "Capturing should still be stopping while the blocked Worker has not reported that it stopped.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount, "The cleared recording should wait for the stop to finish.");
+            InspectorTest.expectFalse(recording.isEmpty(), "The cleared recording should keep its records while the stop waits.");
+
+            let inactivePromise = awaitCapturingState(CapturingState.Inactive);
+            WI.timelineManager.stopWaitingForTargets();
+            await inactivePromise;
+            InspectorTest.expectTrue(recording.isEmpty(), "The cleared recording should be empty once the user stops waiting.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount + 1, "Stopping waiting should reset the cleared recording.");
+            expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+
+            // Records are dropped while not capturing, so capture again before the Worker sends its late reports.
+            await startCapturing(true);
+            InspectorTest.expectThat(WI.timelineManager.activeRecording === recording, "The new capture should reuse the cleared recording.");
+
+            let stoppedPromises = domains.map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+            await releaseWorker();
+            await Promise.all(stoppedPromises);
+
+            // A garbage collection that the Worker reports after these stops belongs to the new capture.
+            let lastStopIndex = events.findLastIndex((event) => event.functionName === "capturingStopped" && event.target === workerTarget);
+            let lateRecords = events.slice(0, lastStopIndex).filter((event) => event.functionName === "recordAdded" && event.target === workerTarget);
+            InspectorTest.expectEqual(lateRecords.length, 0, "The late reports of the Worker should not repopulate the cleared recording.");
+
+            await stopCapturing();
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ClearThenStopWaitingDropsLateHeapSnapshot",
+        description: "Check that the last Heap snapshot of a cleared capture that the user stopped waiting for does not reach the cleared recording.",
+        async test() {
+            let recording = await captureAndClearWhileWorkerBlocked();
+
+            WI.timelineManager.stopWaitingForTargets();
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Inactive, "Capturing should be inactive after the user stops waiting.");
+            InspectorTest.expectTrue(recording.isEmpty(), "The cleared recording should be empty once the user stops waiting.");
+
+            let snapshotCount = workerSnapshotCount;
+            let stoppedPromises = [...domains, "Heap"].map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+            await releaseWorker();
+            await Promise.all(stoppedPromises);
+            InspectorTest.expectEqual(workerSnapshotCount, snapshotCount, "The late Heap snapshot of the cleared capture should not be parsed.");
+            InspectorTest.expectTrue(recording.isEmpty(), "The late reports of the cleared capture should not reach the cleared recording.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ClearThenRestartDropsLateHeapSnapshot",
+        description: "Check that the last Heap snapshot of a cleared capture does not reach the reused recording when capturing restarts before the Worker reports that it stopped, and that the new capture still records Heap snapshots.",
+        async test() {
+            let recording = await captureAndClearWhileWorkerBlocked();
+
+            // A reload or `console.profile()` can restart capturing before the cleared capture finishes stopping.
+            await startCapturing(true);
+            InspectorTest.expectThat(WI.timelineManager.activeRecording === recording, "The new capture should reuse the cleared recording.");
+            InspectorTest.expectEqual(workerHeapRecords(recording).length, 0, "The reused recording should have no Heap snapshot of the Worker.");
+
+            let snapshotCount = workerSnapshotCount;
+            let stoppedPromises = [...domains, "Heap"].map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+            let startedPromises = domains.map((domain) => awaitTrackingEvent("capturingStarted", workerTarget, domain));
+            await releaseWorker();
+            await Promise.all(stoppedPromises);
+            await Promise.all(startedPromises);
+            InspectorTest.expectEqual(workerSnapshotCount, snapshotCount, "The late Heap snapshot of the cleared capture should not be parsed.");
+            InspectorTest.expectEqual(workerHeapRecords(recording).length, 0, "The late Heap snapshot of the cleared capture should not reach the reused recording.");
+
+            await startTrackingWorkerHeap();
+            InspectorTest.pass("Recorded a Heap snapshot from the Worker in the new capture.");
+
+            await stopCapturing();
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ClearThenImportDropsLateHeapSnapshot",
+        description: "Check that importing a recording stops waiting for a cleared capture, so that its last Heap snapshot does not reach the imported recording.",
+        async test() {
+            let recording = await captureAndClearWhileWorkerBlocked();
+
+            await WI.timelineManager.processJSON({
+                filename: "TEST",
+                json: {
+                    version: WI.TimelineRecording.SerializationVersion,
+                    recording: {startTime: 0, endTime: 1, discontinuities: [], instrumentTypes: [], records: [], markers: [], memoryPressureEvents: []},
+                    overview: {},
+                },
+            });
+            let importedRecording = WI.timelineManager.activeRecording;
+            InspectorTest.expectTrue(importedRecording.imported, "The imported recording should be active.");
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Inactive, "The import should stop waiting for the cleared capture.");
+            InspectorTest.expectTrue(recording.isEmpty(), "The cleared recording should be empty after the import.");
+            expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+
+            let snapshotCount = workerSnapshotCount;
+            let stoppedPromises = [...domains, "Heap"].map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+            await releaseWorker();
+            await Promise.all(stoppedPromises);
+            InspectorTest.expectEqual(workerSnapshotCount, snapshotCount, "The late Heap snapshot of the cleared capture should not be parsed.");
+            InspectorTest.expectTrue(importedRecording.isEmpty(), "The late reports of the cleared capture should not reach the imported recording.");
         },
     });
 

@@ -56,6 +56,8 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
             timeline.addEventListener(WI.Timeline.Event.TimesUpdated, this._timelineTimesUpdated, this);
         }
 
+        this._resetCount = 0;
+
         this.reset(true);
     }
 
@@ -175,6 +177,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
     get imported() { return this._imported; }
     get startTime() { return this._startTime; }
     get endTime() { return this._endTime; }
+    get resetCount() { return this._resetCount; }
 
     start(initiatingTarget, {autoCapture} = {})
     {
@@ -288,6 +291,8 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
 
         if (this._exportDataRecords)
             this.close();
+
+        this._resetCount++;
 
         this._sourceCodeTimelinesMap = new Map;
 
