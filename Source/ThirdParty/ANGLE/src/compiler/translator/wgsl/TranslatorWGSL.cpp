@@ -3768,6 +3768,117 @@ const TVariable *FindColorZeroOutput(TIntermBlock *root)
     return true;
 }
 
+// GLSL modf(x, out i) returns the fractional part of x and sets i to its whole part, both of the
+// sign of x (GLSL ES 3.00 section 8.3). The modf() of WGSL returns a struct of both parts instead.
+// This operation replaces the calls of modf() with calls of functions that are added to the shader,
+// one for each type:
+//
+//     genType f(genType x, out genType i)
+//     {
+//         i = trunc(x);
+//         return x - i;
+//     }
+//
+// which are the parts that WGSL defines modf() to return. Then the out arguments are passed like
+// those of the other functions, which PullExpressionsIntoFunctions() makes translatable.
+class RewriteModfTraverser : public TIntermTraverser
+{
+  public:
+    RewriteModfTraverser(TSymbolTable *symbolTable, int shaderVersion)
+        : TIntermTraverser(true, false, false, symbolTable), mShaderVersion(shaderVersion)
+    {}
+
+    bool visitAggregate(Visit visit, TIntermAggregate *node) override
+    {
+        if (node->getOp() != EOpModf)
+        {
+            return true;
+        }
+        ASSERT(node->getChildCount() == 2);
+        TIntermSequence args = {node->getChildNode(0), node->getChildNode(1)};
+        queueReplacement(TIntermAggregate::CreateFunctionCall(*getFunction(node->getType()), &args),
+                         OriginalNode::IS_DROPPED);
+        mFound = true;
+        // The arguments are traversed in the next iteration, after the replacement.
+        return false;
+    }
+
+    void nextIteration() { mFound = false; }
+    bool found() const { return mFound; }
+
+    // Returns the definitions of the functions that the last iteration added.
+    TIntermSequence takeNewFunctionDefinitions()
+    {
+        TIntermSequence definitions;
+        definitions.swap(mFunctionDefinitions);
+        return definitions;
+    }
+
+  private:
+    const TFunction *getFunction(const TType &type)
+    {
+        for (const auto &[functionType, function] : mFunctions)
+        {
+            if (functionType == type)
+            {
+                return function;
+            }
+        }
+
+        TType *returnType = new TType(type);
+        returnType->setQualifier(EvqTemporary);
+        TFunction *function = new TFunction(mSymbolTable, kEmptyImmutableString,
+                                            SymbolType::AngleInternal, returnType, false);
+
+        TType *xType = new TType(type);
+        xType->setQualifier(EvqParamIn);
+        TVariable *x =
+            new TVariable(mSymbolTable, kEmptyImmutableString, xType, SymbolType::AngleInternal);
+        function->addParameter(x);
+
+        TType *iType = new TType(type);
+        iType->setQualifier(EvqParamOut);
+        TVariable *i =
+            new TVariable(mSymbolTable, kEmptyImmutableString, iType, SymbolType::AngleInternal);
+        function->addParameter(i);
+
+        TIntermBlock *body = new TIntermBlock;
+        body->appendStatement(
+            new TIntermBinary(EOpAssign, new TIntermSymbol(i),
+                              CreateBuiltInFunctionCallNode("trunc", {new TIntermSymbol(x)},
+                                                            *mSymbolTable, mShaderVersion)));
+        body->appendStatement(new TIntermBranch(
+            EOpReturn, new TIntermBinary(EOpSub, new TIntermSymbol(x), new TIntermSymbol(i))));
+
+        mFunctionDefinitions.push_back(
+            new TIntermFunctionDefinition(new TIntermFunctionPrototype(function), body));
+        mFunctions.emplace_back(type, function);
+        return function;
+    }
+
+    const int mShaderVersion;
+    bool mFound = false;
+    TVector<std::pair<TType, const TFunction *>> mFunctions;
+    TIntermSequence mFunctionDefinitions;
+};
+
+[[nodiscard]] bool RewriteModf(TCompiler *compiler, TIntermBlock *root)
+{
+    RewriteModfTraverser traverser(&compiler->getSymbolTable(), compiler->getShaderVersion());
+    do
+    {
+        traverser.nextIteration();
+        root->traverse(&traverser);
+        // The functions are defined before the calls that replace the calls of modf().
+        root->insertChildNodes(0, traverser.takeNewFunctionDefinitions());
+        if (!traverser.updateTree(compiler, root))
+        {
+            return false;
+        }
+    } while (traverser.found());
+    return true;
+}
+
 }  // namespace
 
 TranslatorWGSL::TranslatorWGSL(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
@@ -3778,6 +3889,11 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
                                                    const ShCompileOptions &compileOptions,
                                                    const TVariable **defaultUniformBlockOut)
 {
+    if (!RewriteModf(this, root))
+    {
+        return false;
+    }
+
     if (!PullExpressionsIntoFunctions(this, root))
     {
         return false;

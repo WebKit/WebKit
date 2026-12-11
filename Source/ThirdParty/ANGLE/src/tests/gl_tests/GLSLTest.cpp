@@ -30498,6 +30498,50 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
 
+// Test that modf() returns the fractional part and sets the out argument to the whole part, both
+// of the sign of x, for floats and vectors.
+TEST_P(GLSLBuiltInTest_ES3, Modf)
+{
+    testESSL3Statements(R"(
+    float i;
+    ok = ok && near(modf(2.75 * one, i), 0.75) && i == 2.0;
+    ok = ok && near(modf(-2.75 * one, i), -0.75) && i == -2.0;
+    vec2 i2;
+    ok = ok && near(modf(vec2(1.5, -0.25) * one, i2), vec2(0.5, -0.25)) && i2 == vec2(1, 0);
+    vec3 i3;
+    ok = ok && near(modf(vec3(3.0, -3.5, 0.125) * one, i3), vec3(0, -0.5, 0.125)) &&
+         i3 == vec3(3, -3, 0);
+    vec4 i4;
+    ok = ok && near(modf(vec4(4.25, -4.25, 7.0, -0.5) * one, i4), vec4(0.25, -0.25, 0, -0.5)) &&
+         i4 == vec4(4, -4, 7, 0);)");
+}
+
+// Test modf() with out arguments that are globals, vector components, array elements and struct
+// fields, and in expressions.
+TEST_P(GLSLBuiltInTest_ES3, ModfOutArguments)
+{
+    testESSL3Statements(R"(
+    ok = ok && near(modf(2.75 * one, g), 0.75) && g == 2.0;
+    vec4 v = vec4(0);
+    ok = ok && near(modf(5.5 * one, v.y), 0.5) && v == vec4(0, 5, 0, 0);
+    ok = ok && near(modf(vec2(1.25, 2.5) * one, v.wx), vec2(0.25, 0.5)) && v == vec4(2, 5, 0, 1);
+    float a[3] = float[3](0.0, 0.0, 0.0);
+    int index = 2 * ione;
+    ok = ok && near(modf(-1.5 * one, a[index]), -0.5) && a[2] == -1.0 && a[0] == 0.0;
+    S s;
+    ok = ok && near(modf(vec3(1.5, 2.5, 3.5) * one, s.v), vec3(0.5)) && s.v == vec3(1, 2, 3);
+    float w;
+    float sum = modf(1.25 * one, w) + modf(2.5 * one, w) * 2.0;
+    ok = ok && near(sum, 1.25) && w == 2.0;
+    ok = ok && near(modf(modf(3.75 * one, w) * 4.0, g), 0.0) && w == 3.0 && g == 3.0;)",
+                        R"(
+float g;
+struct S
+{
+    vec3 v;
+};)");
+}
+
 // Test the out and inout arguments that are components of vectors, of locals and of globals.
 TEST_P(GLSLBuiltInTest, OutArgumentsThatAreVectorComponents)
 {
