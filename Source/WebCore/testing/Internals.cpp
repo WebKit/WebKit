@@ -6407,6 +6407,15 @@ ExceptionOr<double> Internals::nowPlayingUpdateInterval() const
     return manager->nowPlayingUpdateInterval();
 }
 
+ExceptionOr<unsigned> Internals::nowPlayingInfoUpdateCount() const
+{
+    RefPtr manager = sessionManager();
+    if (!manager)
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    return manager->nowPlayingInfoUpdateCountForTesting();
+}
+
 ExceptionOr<unsigned> Internals::mediaSessionStatusUpdateCount() const
 {
     RefPtr manager = sessionManager();

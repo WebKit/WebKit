@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="media-file.js"></script>
+</head>
+<body>
+<div id="container"></div>
+<script>
+description("Tests that pausing many playing media elements in one turn queues the Now Playing info update instead of running one per pause.");
+jsTestIsAsync = true;
+
+const elementCount = 8;
+const minimumPlayedCount = 6;
+let played = 0;
+let paused = 0;
+let synchronousUpdates;
+let updates;
+let registeredBefore;
+let registeredAfter;
+
+function withTimeout(promise, ms)
+{
+    return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve("timeout"), ms))]);
+}
+
+function settle()
+{
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 100))));
+}
+
+window.addEventListener("load", async () => {
+    if (!window.internals) {
+        testFailed("This test requires window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    const container = document.getElementById("container");
+    const source = findMediaFile("audio", "content/silence");
+    const elements = [];
+    for (let i = 0; i < elementCount; ++i) {
+        const audio = document.createElement("audio");
+        audio.src = source + "?" + i;
+        container.appendChild(audio);
+        elements.push(audio);
+    }
+
+    const results = await Promise.all(elements.map(audio => withTimeout(audio.play().then(() => "played", () => "failed"), 5000)));
+    played = results.filter(result => result == "played").length;
+    shouldBeGreaterThanOrEqual("played", "minimumPlayedCount");
+    await settle();
+
+    registeredBefore = internals.nowPlayingState.registeredAsNowPlayingApplication;
+
+    // Pause everything in one turn.
+    const baseline = internals.nowPlayingInfoUpdateCount;
+    for (const audio of elements) {
+        if (!audio.paused) {
+            audio.pause();
+            ++paused;
+        }
+    }
+    synchronousUpdates = internals.nowPlayingInfoUpdateCount - baseline;
+    await settle();
+    updates = internals.nowPlayingInfoUpdateCount - baseline;
+    shouldBeGreaterThanOrEqual("paused", "minimumPlayedCount");
+    // Each pause used to update Now Playing info synchronously. Now only the last one may, on platforms that
+    // release the audio session once nothing plays, so Now Playing shows the paused state first.
+    shouldBeTrue("synchronousUpdates <= 1");
+    shouldBeGreaterThanOrEqual("updates", "1");
+    // A paused element that has played stays eligible, so the batch must leave Now Playing as it was.
+    registeredAfter = internals.nowPlayingState.registeredAsNowPlayingApplication;
+    shouldBe("registeredAfter", "registeredBefore");
+
+    for (const audio of elements) {
+        audio.removeAttribute("src");
+        audio.load();
+        audio.remove();
+    }
+    finishJSTest();
+});
+</script>
+</body>
+</html>

@@ -167,8 +167,12 @@ void MediaSessionManageriOS::sessionWillEndPlayback(PlatformMediaSessionInterfac
     if (!anyOfSessions([] (auto& session) {
             return session.state() == PlatformMediaSession::State::Playing
                 || session.isPlayingToWirelessPlaybackTarget();
-        }))
+        })) {
+        // Now Playing must show the paused state before the audio session is released.
+        if (delayCallingUpdateNowPlaying == DelayCallingUpdateNowPlaying::No)
+            performPendingSessionStatusUpdate();
         maybeDeactivateAudioSession();
+    }
 #endif
 }
 

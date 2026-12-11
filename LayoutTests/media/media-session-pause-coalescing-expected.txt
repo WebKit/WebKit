@@ -1,0 +1,14 @@
+Tests that pausing many playing media elements in one turn queues the Now Playing info update instead of running one per pause.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS played is >= minimumPlayedCount
+PASS paused is >= minimumPlayedCount
+PASS synchronousUpdates <= 1 is true
+PASS updates is >= 1
+PASS registeredAfter is registeredBefore
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

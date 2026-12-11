@@ -329,18 +329,8 @@ void MediaSessionManagerCocoa::sessionWillEndPlayback(PlatformMediaSessionInterf
 {
     PlatformMediaSessionManager::sessionWillEndPlayback(session, delayCallingUpdateNowPlaying);
 
-    enqueueTaskOnMainThread([weakSession = WeakPtr { session }] {
-        if (RefPtr session = weakSession)
-            session->updateMediaUsageIfChanged();
-    });
-
-    if (delayCallingUpdateNowPlaying == DelayCallingUpdateNowPlaying::No)
-        updateNowPlayingInfo();
-    else {
-        enqueueTaskOnMainThread([this, protectedThis = Ref { *this }] {
-            updateNowPlayingInfo();
-        });
-    }
+    // Pausing many sessions in one turn queues one update, not one per session.
+    scheduleSessionStatusUpdate();
 
 #if USE(AUDIO_SESSION)
     // De-activate the audio session if the last playing session is:
@@ -353,8 +343,12 @@ void MediaSessionManagerCocoa::sessionWillEndPlayback(PlatformMediaSessionInterf
     if (!anyOfSessions([] (auto& session) { return session.state() == PlatformMediaSession::State::Playing; })
         && session.presentationType() == PlatformMediaSession::MediaType::Audio
         && session.isEnded()
-        && session.isLongEnoughForMainContent())
+        && session.isLongEnoughForMainContent()) {
+        // Now Playing must show the paused state before the audio session is released.
+        if (delayCallingUpdateNowPlaying == DelayCallingUpdateNowPlaying::No)
+            performPendingSessionStatusUpdate();
         maybeDeactivateAudioSession();
+    }
 #endif
 }
 
@@ -671,6 +665,8 @@ double MediaSessionManagerCocoa::nowPlayingUpdateInterval()
 void MediaSessionManagerCocoa::updateNowPlayingInfo()
 {
     ASSERT(m_nowPlayingManager);
+
+    countNowPlayingInfoUpdateForTesting();
 
     if (!isMediaRemoteFrameworkAvailable())
         return;
