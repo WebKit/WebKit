@@ -600,7 +600,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
                 parameters.storageAccessPromptQuirksDomains.add(RegistrableDomain { page });
             continue;
         }
-        for (auto&& domain : entry.quirkDomains.keys())
+        for (auto&& domain : borrow(entry.quirkDomains).keys())
             parameters.storageAccessPromptQuirksDomains.add(domain);
     }
 

@@ -36,6 +36,7 @@
 #include "WebGeolocationPosition.h"
 #include "WebPageProxy.h"
 #include "WebProcessPool.h"
+#include <wtf/Borrow.h>
 
 #define MESSAGE_CHECK(connection, assertion) MESSAGE_CHECK_BASE(assertion, (connection))
 
@@ -87,7 +88,7 @@ void WebGeolocationManagerProxy::webProcessIsGoingAway(WebProcessProxy& proxy)
 {
     const Vector affectedDomains = [&] {
         Vector<WebCore::RegistrableDomain> affectedDomains;
-        for (auto& [registrableDomain, perDomainData] : m_perDomainData) {
+        for (auto& [registrableDomain, perDomainData] : borrow(m_perDomainData)) {
             if (perDomainData->watchers.contains(proxy))
                 affectedDomains.append(registrableDomain);
         }
@@ -104,14 +105,15 @@ std::optional<SharedPreferencesForWebProcess> WebGeolocationManagerProxy::shared
 
 bool WebGeolocationManagerProxy::webProcessHasStartedUpdatingLocation(const WebCore::RegistrableDomain& registrableDomain, const WebProcessProxy& proxy) const
 {
-    if (auto it = m_perDomainData.find(registrableDomain); it != m_perDomainData.end())
+    Borrow perDomainData { m_perDomainData };
+    if (auto it = perDomainData->find(registrableDomain); it != perDomainData->end())
         return it->value->watchers.contains(proxy);
     return false;
 }
 
 void WebGeolocationManagerProxy::providerDidChangePosition(WebGeolocationPosition* position)
 {
-    for (auto& [registrableDomain, perDomainData] : m_perDomainData) {
+    for (auto& [registrableDomain, perDomainData] : borrow(m_perDomainData)) {
         perDomainData->lastPosition = position->corePosition();
         for (Ref process : perDomainData->watchers)
             process->send(Messages::WebGeolocationManager::DidChangePosition(registrableDomain, perDomainData->lastPosition.value()), 0);
@@ -120,7 +122,7 @@ void WebGeolocationManagerProxy::providerDidChangePosition(WebGeolocationPositio
 
 void WebGeolocationManagerProxy::providerDidFailToDeterminePosition(const String& errorMessage)
 {
-    for (auto& [registrableDomain, perDomainData] : m_perDomainData) {
+    for (auto& [registrableDomain, perDomainData] : borrow(m_perDomainData)) {
         for (Ref proxy : perDomainData->watchers)
             proxy->send(Messages::WebGeolocationManager::DidFailToDeterminePosition(registrableDomain, errorMessage), 0);
     }
@@ -217,9 +219,10 @@ void WebGeolocationManagerProxy::setEnableHighAccuracy(IPC::Connection& connecti
 
 void WebGeolocationManagerProxy::setEnableHighAccuracyWithProxy(WebProcessProxy& proxy, const WebCore::RegistrableDomain& registrableDomain, bool enabled)
 {
-    auto it = m_perDomainData.find(registrableDomain);
-    ASSERT(it != m_perDomainData.end());
-    if (it == m_perDomainData.end())
+    Borrow perDomainDataMap { m_perDomainData };
+    auto it = perDomainDataMap->find(registrableDomain);
+    ASSERT(it != perDomainDataMap->end());
+    if (it == perDomainDataMap->end())
         return;
 
     auto& perDomainData = *it->value;

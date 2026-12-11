@@ -27,6 +27,7 @@
 #include "MessageReceiveQueueMap.h"
 
 #include "Decoder.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
 namespace IPC {
@@ -40,12 +41,12 @@ void MessageReceiveQueueMap::addImpl(StoreType&& queue, const ReceiverMatcher& m
     }
     uint8_t receiverName = static_cast<uint8_t>(*matcher.receiverName);
     if (!matcher.destinationID.has_value()) {
-        auto result = m_anyIDQueues.add(receiverName, WTF::move(queue));
-        ASSERT_UNUSED(result, result.isNewEntry);
+        bool isNewEntry = m_anyIDQueues.add(receiverName, WTF::move(queue)).isNewEntry;
+        ASSERT_UNUSED(isNewEntry, isNewEntry);
         return;
     }
-    auto result = m_queues.add(std::make_pair(receiverName, *matcher.destinationID), WTF::move(queue));
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_queues.add(std::make_pair(receiverName, *matcher.destinationID), WTF::move(queue)).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void MessageReceiveQueueMap::remove(const ReceiverMatcher& matcher)
@@ -75,13 +76,15 @@ MessageReceiveQueue* MessageReceiveQueueMap::get(const Decoder& message) const
     if (message.isValid()) {
         uint8_t receiverName = static_cast<uint8_t>(message.messageReceiverName());
         {
-            auto it = m_anyIDQueues.find(receiverName);
-            if (it != m_anyIDQueues.end())
+            Borrow anyIDQueues { m_anyIDQueues };
+            auto it = anyIDQueues->find(receiverName);
+            if (it != anyIDQueues->end())
                 return WTF::visit(queueExtractor, it->value);
         }
         {
-            auto it = m_queues.find(std::make_pair(receiverName, message.destinationID()));
-            if (it != m_queues.end())
+            Borrow queues { m_queues };
+            auto it = queues->find(std::make_pair(receiverName, message.destinationID()));
+            if (it != queues->end())
                 return WTF::visit(queueExtractor, it->value);
         }
     }

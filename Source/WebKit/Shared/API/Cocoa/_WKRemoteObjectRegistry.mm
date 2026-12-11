@@ -333,18 +333,15 @@ static NSString *replyBlockSignature(Protocol *protocol, SEL selector, NSUIntege
     if (!encodedInvocation || encodedInvocation->type() != API::Object::Type::Dictionary)
         return;
 
-    auto it = _pendingReplies.find(replyID);
-    if (it == _pendingReplies.end())
+    auto pendingReply = _pendingReplies.takeOptional(replyID);
+    if (!pendingReply)
         return;
 
-    auto pendingReply = it->value;
-    _pendingReplies.remove(it);
-
-    auto decoder = adoptNS([[WKRemoteObjectDecoder alloc] initWithInterface:pendingReply.interface.get() rootObjectDictionary:Ref { *downcast<API::Dictionary>(encodedInvocation.get()) } replyToSelector:pendingReply.selector]);
+    RetainPtr decoder = adoptNS([[WKRemoteObjectDecoder alloc] initWithInterface:pendingReply->interface.get() rootObjectDictionary:Ref { *downcast<API::Dictionary>(encodedInvocation) } replyToSelector:pendingReply->selector]);
 
     RetainPtr replyInvocation = [decoder decodeObjectOfClass:[NSInvocation class] forKey:invocationKey];
 
-    [replyInvocation setTarget:pendingReply.block.get()];
+    [replyInvocation setTarget:pendingReply->block.get()];
     [replyInvocation invoke];
 }
 

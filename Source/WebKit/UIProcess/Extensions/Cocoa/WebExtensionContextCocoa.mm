@@ -976,7 +976,7 @@ RefPtr<WebExtensionWindow> WebExtensionContext::getWindow(WebExtensionWindowIden
         if (!result)
             result = frontmostWindow(ignoreExtensionAccess);
     } else
-        result = m_windowMap.get(identifier);
+        result = borrow(m_windowMap)->get(identifier);
 
     if (!result) [[unlikely]] {
         if (isCurrent(identifier)) {
@@ -1150,7 +1150,7 @@ RefPtr<WebExtensionTab> WebExtensionContext::getCurrentTab(WebPageProxyIdentifie
         if (entry.key.identifier() != webPageProxyIdentifier)
             continue;
 
-        result = m_tabMap.get(entry.value);
+        result = borrow(m_tabMap)->get(entry.value);
         goto finish;
     }
 
@@ -1205,7 +1205,7 @@ RefPtr<WebExtensionTab> WebExtensionContext::getCurrentTab(WebPageProxyIdentifie
             if (includeExtensionViews == IncludeExtensionViews::No)
                 return nullptr;
 
-            result = m_tabMap.get(entry.value.tabIdentifier.value());
+            result = borrow(m_tabMap)->get(entry.value.tabIdentifier.value());
             goto finish;
         }
     }
@@ -1581,7 +1581,7 @@ void WebExtensionContext::didSelectOrDeselectTabs(const TabSet& tabs)
     if (!isLoaded() || windowToTabs.isEmpty())
         return;
 
-    for (auto& entry : windowToTabs)
+    for (auto& entry : borrow(windowToTabs))
         fireTabsHighlightedEventIfNeeded(entry.value, entry.key);
 }
 

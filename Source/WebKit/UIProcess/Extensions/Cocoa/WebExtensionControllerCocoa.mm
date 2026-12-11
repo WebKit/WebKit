@@ -123,7 +123,7 @@ void WebExtensionController::getDataRecords(OptionSet<WebExtensionDataType> data
     Ref recordHolder = WebExtensionDataRecordHolder::create();
     Ref aggregator = MainRunLoopCallbackAggregator::create([recordHolder, completionHandler = WTF::move(completionHandler)]() mutable {
         Vector<Ref<WebExtensionDataRecord>> records;
-        for (auto& entry : recordHolder->recordsMap)
+        for (auto& entry : borrow(recordHolder->recordsMap))
             records.append(entry.value);
 
         completionHandler(records);

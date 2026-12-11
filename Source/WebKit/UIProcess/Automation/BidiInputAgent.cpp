@@ -48,10 +48,9 @@ namespace WebKit::Automation {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BidiInputActionsQueue);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BidiInputState);
 
-const Source* BidiInputState::find(const String& id) const
+std::optional<Source> BidiInputState::find(const String& id) const
 {
-    auto it = m_inputStateMap.find(id);
-    return it == m_inputStateMap.end() ? nullptr : &it->value;
+    return m_inputStateMap.getOptional(id);
 }
 
 void BidiInputState::add(const String& id, Source source)
@@ -102,7 +101,7 @@ static SimulatedInputSourceType simulatedSourceType(const Source& source)
 
 SimulatedInputSource& BidiInputState::simulatedSource(const Action& action) LIFETIME_BOUND
 {
-    auto* source = find(action.id);
+    auto source = find(action.id);
     if (!source) {
         add(action.id, { action.sourceType, action.pointerType });
         source = find(action.id);
@@ -524,7 +523,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
     }
 
     // https://w3c.github.io/webdriver/#dfn-get-or-create-an-input-source
-    if (auto* existing = state.find(id)) {
+    if (auto existing = state.find(id)) {
         if (existing->type != type)
             return makeUnexpected("An input source with this id already exists with a different type"_s);
 

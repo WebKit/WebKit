@@ -201,7 +201,7 @@ void InspectorStorageAgent::fetchCookiesAccessibleToInspectedPage(CompletionHand
         cookieStore->filterAppBoundCookies(copyToVector(*cookies), WTF::move(completionHandler));
     });
 
-    for (auto& entry : framesByProcess.values()) {
+    for (auto& entry : borrow(framesByProcess).values()) {
         Ref process = *entry.process;
         process->sendWithAsyncReply(Messages::WebInspectorBackend::GetFrameCookies { WTF::move(entry.frameIDs) }, [cookies, aggregator, sites = WTF::move(entry.sites)](Vector<WebCore::Cookie>&& frameCookies) {
             for (auto& cookie : borrow(frameCookies)) {

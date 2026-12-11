@@ -119,9 +119,8 @@ FindStringCallbackAggregator::~FindStringCallbackAggregator()
 
     RefPtr frameContainingMatch = focusedFrame.get();
     do {
-        auto it = m_matches.find(frameContainingMatch->frameID());
-        if (it != m_matches.end()) {
-            if (shouldTargetFrame(*frameContainingMatch, *focusedFrame, it->value.didWrap))
+        if (auto match = m_matches.getOptional(frameContainingMatch->frameID())) {
+            if (shouldTargetFrame(*frameContainingMatch, *focusedFrame, match->didWrap))
                 break;
         }
         frameContainingMatch = incrementFrame(*frameContainingMatch);

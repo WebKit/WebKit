@@ -364,7 +364,7 @@ WebProcessPool::WebProcessPool(API::ProcessPoolConfiguration& configuration)
                         domainSet.add(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(page.string()));
                     continue;
                 }
-                for (auto&& domain : entry.quirkDomains.keys())
+                for (auto&& domain : borrow(entry.quirkDomains).keys())
                     domainSet.add(domain);
             }
             protectedThis->sendToAllProcesses(Messages::WebProcess::UpdateDomainsWithStorageAccessQuirks(domainSet));
@@ -393,7 +393,7 @@ WebProcessPool::~WebProcessPool()
 
     m_messageReceiverMap.invalidate();
 
-    for (auto& supplement : m_supplements.values()) {
+    for (auto& supplement : borrow(m_supplements).values()) {
         supplement->processPoolDestroyed();
         supplement->clearProcessPool();
     }
@@ -2484,12 +2484,10 @@ bool WebProcessPool::isServiceWorkerPageID(WebPageProxyIdentifier pageID) const
 void WebProcessPool::addProcessToOriginCacheSet(WebProcessProxy& process, const URL& url)
 {
     auto registrableDomain = WebCore::RegistrableDomain { url };
-    auto result = m_swappedProcessesPerRegistrableDomain.add(registrableDomain, process);
-    if (!result.isNewEntry)
-        result.iterator->value = process;
+    bool isNewEntry = m_swappedProcessesPerRegistrableDomain.set(registrableDomain, process).isNewEntry;
 
     LOG_WITH_STREAM(ProcessSwapping, stream << "(ProcessSwapping) Registrable domain "_s << registrableDomain.string() << " just saved a cached process with pid "_s << process.processID());
-    if (!result.isNewEntry)
+    if (!isNewEntry)
         LOG(ProcessSwapping, "(ProcessSwapping) Note: It already had one saved");
 }
 
@@ -3033,7 +3031,8 @@ void WebProcessPool::didCollectPrewarmInformation(const WebCore::RegistrableDoma
 
 void WebProcessPool::tryPrewarmWithDomainInformation(WebProcessProxy& process, const RegistrableDomain& registrableDomain)
 {
-    auto* prewarmInformation = m_prewarmInformationPerRegistrableDomain.get(registrableDomain);
+    Borrow prewarmInformationPerRegistrableDomain { m_prewarmInformationPerRegistrableDomain };
+    auto* prewarmInformation = prewarmInformationPerRegistrableDomain->get(registrableDomain);
     if (!prewarmInformation)
         return;
     process.send(Messages::WebProcess::PrewarmWithDomainInformation(*prewarmInformation), 0);
@@ -3057,7 +3056,7 @@ void WebProcessPool::setDomainsWithCrossPageStorageAccess(HashMap<TopFrameDomain
     for (Ref process : borrow(this->processes()).get())
         process->sendWithAsyncReply(Messages::WebProcess::SetDomainsWithCrossPageStorageAccess(domains), [callbackAggregator] { });
 
-    for (auto& topDomain : domains.keys())
+    for (auto& topDomain : borrow(domains).keys())
         m_domainsWithCrossPageStorageAccessQuirk.set(topDomain, domains.get(topDomain));
 }
 

@@ -714,9 +714,8 @@ void UserMediaPermissionRequestManagerProxy::startProcessingUserMediaPermissionR
 
 String UserMediaPermissionRequestManagerProxy::ephemeralDeviceHashSaltForFrame(WebCore::FrameIdentifier frameIdentifier)
 {
-    auto iter = m_frameEphemeralHashSalts.find(frameIdentifier);
-    if (iter != m_frameEphemeralHashSalts.end())
-        return iter->value;
+    if (auto hashSalt = m_frameEphemeralHashSalts.getOptional(frameIdentifier))
+        return WTF::move(*hashSalt);
 
     static constexpr unsigned hashSaltSize { 48 };
     static constexpr unsigned randomDataSize { hashSaltSize / 16 };
@@ -730,8 +729,8 @@ String UserMediaPermissionRequestManagerProxy::ephemeralDeviceHashSaltForFrame(W
         builder.append(hex(randomData[i]));
 
     auto hashSaltForFrame = builder.toString();
-    auto firstAddResult = m_frameEphemeralHashSalts.add(frameIdentifier, hashSaltForFrame);
-    RELEASE_ASSERT(firstAddResult.isNewEntry);
+    bool isNewEntry = m_frameEphemeralHashSalts.add(frameIdentifier, hashSaltForFrame).isNewEntry;
+    RELEASE_ASSERT(isNewEntry);
 
     return hashSaltForFrame;
 }

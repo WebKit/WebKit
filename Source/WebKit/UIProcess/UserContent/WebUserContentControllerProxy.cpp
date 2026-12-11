@@ -41,6 +41,7 @@
 #include "WebUserContentControllerMessages.h"
 #include <WebCore/SerializedScriptValue.h>
 #include <WebCore/SharedMemory.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedPtr.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -171,7 +172,7 @@ UserContentControllerParameters WebUserContentControllerProxy::parametersForProc
     }
 
     Vector<WebJSBufferData> buffers;
-    for (auto& [pair, buffer] : m_buffers) {
+    for (auto& [pair, buffer] : borrow(m_buffers)) {
         if (RefPtr world = API::ContentWorld::worldForIdentifier(pair.first))
             buffers.append(WebJSBufferData { buffer, world->worldDataForProcess(process), pair.second });
     }
@@ -380,16 +381,17 @@ bool WebUserContentControllerProxy::addUserScriptMessageHandler(WebScriptMessage
 
 void WebUserContentControllerProxy::removeUserMessageHandlerForName(const String& name, API::ContentWorld& world)
 {
-    for (auto it = m_scriptMessageHandlers.begin(), end = m_scriptMessageHandlers.end(); it != end; ++it) {
-        if (it->value->name() == name && it->value->world().identifier() == world.identifier()) {
-            for (Ref process : m_processes)
-                process->send(Messages::WebUserContentController::RemoveUserScriptMessageHandler(world.identifier(), it->value->identifier()), identifier());
+    bool removed = false;
+    m_scriptMessageHandlers.removeIf([&](auto& entry) {
+        if (removed || entry.value->name() != name || entry.value->world().identifier() != world.identifier())
+            return false;
 
-            m_scriptMessageHandlers.remove(it);
+        for (Ref process : m_processes)
+            process->send(Messages::WebUserContentController::RemoveUserScriptMessageHandler(world.identifier(), entry.value->identifier()), identifier());
 
-            return;
-        }
-    }
+        removed = true;
+        return true;
+    });
 }
 
 void WebUserContentControllerProxy::removeAllUserMessageHandlers(API::ContentWorld& world)
@@ -469,7 +471,7 @@ void WebUserContentControllerProxy::removeAllContentRuleLists()
 
     const Vector ruleListsToRemove = [&] {
         Vector<String> ruleListsToRemove;
-        for (auto& entry : m_contentRuleLists) {
+        for (auto& entry : borrow(m_contentRuleLists)) {
             const auto& contentRuleListName = entry.key;
             const auto& extensionBaseURL = std::get<URL>(entry.value);
 

@@ -768,34 +768,41 @@ String BidiScriptAgent::originStringFromSecurityOriginData(const WebCore::Securi
 
 std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, const BrowsingContext& ownerBrowsingContext, const WebCore::SecurityOriginData& origin, bool emitCreatedEvent)
 {
-    auto currentOwnerRealmIterator = m_browsingContextToRealmId.find(ownerBrowsingContext);
-    if (currentOwnerRealmIterator == m_browsingContextToRealmId.end() || currentOwnerRealmIterator->value != ownerRealmIdentifier)
+    if (m_browsingContextToRealmId.getOptional(ownerBrowsingContext) != ownerRealmIdentifier)
         return std::nullopt;
 
-    auto ownerRealmIterator = m_activeRealms.find(ownerRealmIdentifier);
-    if (ownerRealmIterator == m_activeRealms.end()
-        || ownerRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
-        || ownerRealmIterator->value.context != ownerBrowsingContext
-        || ownerRealmIterator->value.frameIdentifier != ownerFrameIdentifier)
-        return std::nullopt;
+    auto workerRealmMatches = [&](const DedicatedWorkerRealmInfo& workerRealm) {
+        return workerRealm.workerIdentifier == workerIdentifier
+            && workerRealm.ownerFrameIdentifier == ownerFrameIdentifier
+            && workerRealm.ownerRealmIdentifier == ownerRealmIdentifier
+            && workerRealm.ownerBrowsingContext == ownerBrowsingContext;
+    };
 
-    auto workerRealmIterator = m_dedicatedWorkerRealms.find(realmIdentifier);
-    if (workerRealmIterator != m_dedicatedWorkerRealms.end()) {
-        if (workerRealmIterator->value.workerIdentifier != workerIdentifier
-            || workerRealmIterator->value.ownerFrameIdentifier != ownerFrameIdentifier
-            || workerRealmIterator->value.ownerRealmIdentifier != ownerRealmIdentifier
-            || workerRealmIterator->value.ownerBrowsingContext != ownerBrowsingContext)
+    HashSet<BrowsingContext> associatedTopLevelContexts;
+    {
+        Borrow activeRealms { m_activeRealms };
+        auto ownerRealmIterator = activeRealms->find(ownerRealmIdentifier);
+        if (ownerRealmIterator == activeRealms->end()
+            || ownerRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
+            || ownerRealmIterator->value.context != ownerBrowsingContext
+            || ownerRealmIterator->value.frameIdentifier != ownerFrameIdentifier)
             return std::nullopt;
-    } else
-        m_dedicatedWorkerRealms.set(realmIdentifier, DedicatedWorkerRealmInfo { workerIdentifier.isolatedCopy(), ownerFrameIdentifier, ownerRealmIdentifier, ownerBrowsingContext.isolatedCopy() });
 
-    auto activeRealmIterator = m_activeRealms.find(realmIdentifier);
-    if (activeRealmIterator != m_activeRealms.end()) {
-        if (emitCreatedEvent && !activeRealmIterator->value.creationNotified) {
-            activeRealmIterator->value.creationNotified = true;
-            sendRealmCreatedEvent(realmIdentifier, activeRealmIterator->value);
+        if (!workerRealmMatches(m_dedicatedWorkerRealms.ensure(realmIdentifier, [&] {
+            return DedicatedWorkerRealmInfo { workerIdentifier.isolatedCopy(), ownerFrameIdentifier, ownerRealmIdentifier, ownerBrowsingContext.isolatedCopy() };
+        }).iterator->value))
+            return std::nullopt;
+
+        auto activeRealmIterator = activeRealms->find(realmIdentifier);
+        if (activeRealmIterator != activeRealms->end()) {
+            if (emitCreatedEvent && !activeRealmIterator->value.creationNotified) {
+                activeRealmIterator->value.creationNotified = true;
+                sendRealmCreatedEvent(realmIdentifier, activeRealmIterator->value);
+            }
+            return realmIdentifier;
         }
-        return realmIdentifier;
+
+        associatedTopLevelContexts = ownerRealmIterator->value.associatedTopLevelContexts;
     }
 
     RealmInfo realmInfo {
@@ -803,17 +810,17 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
         Inspector::Protocol::BidiScript::RealmType::DedicatedWorker,
         std::nullopt,
         { },
-        { },
+        WTF::move(associatedTopLevelContexts),
         emitCreatedEvent,
         std::nullopt
     };
     realmInfo.owners.append(ownerRealmIdentifier);
-    realmInfo.associatedTopLevelContexts = ownerRealmIterator->value.associatedTopLevelContexts;
     m_activeRealms.set(realmIdentifier, WTF::move(realmInfo));
 
     if (emitCreatedEvent) {
-        activeRealmIterator = m_activeRealms.find(realmIdentifier);
-        ASSERT(activeRealmIterator != m_activeRealms.end());
+        Borrow activeRealms { m_activeRealms };
+        auto activeRealmIterator = activeRealms->find(realmIdentifier);
+        ASSERT(activeRealmIterator != activeRealms->end());
         sendRealmCreatedEvent(realmIdentifier, activeRealmIterator->value);
     }
 
@@ -891,8 +898,9 @@ void BidiScriptAgent::processRealmsForPagesAsync(Deque<Ref<WebPageProxy>>&& page
                 if (!protectedThis || !realmIdentifier)
                     return;
 
-                auto activeRealm = protectedThis->m_activeRealms.find(*realmIdentifier);
-                if (activeRealm == protectedThis->m_activeRealms.end()
+                Borrow activeRealms { protectedThis->m_activeRealms };
+                auto activeRealm = activeRealms->find(*realmIdentifier);
+                if (activeRealm == activeRealms->end()
                     || activeRealm->value.type != Inspector::Protocol::BidiScript::RealmType::Window
                     || !activeRealm->value.context
                     || activeRealm->value.frameIdentifier != frameIdentifier)
@@ -993,11 +1001,8 @@ void BidiScriptAgent::sendRealmDestroyedEvent(RealmIdentifier realmIdentifier, c
 
 void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier realmIdentifier, WebCore::FrameIdentifier frameIdentifier, BrowsingContext browsingContext, BrowsingContext topLevelContext, const WebCore::SecurityOriginData& origin)
 {
-    auto previousRealmIterator = m_browsingContextToRealmId.find(browsingContext);
-    if (previousRealmIterator != m_browsingContextToRealmId.end() && previousRealmIterator->value != realmIdentifier) {
-        auto previousRealmIdentifier = previousRealmIterator->value;
-        notifyRealmDestroyedFromBrowsingContext(previousRealmIdentifier, browsingContext);
-    }
+    if (auto previousRealmIdentifier = m_browsingContextToRealmId.getOptional(browsingContext); previousRealmIdentifier && *previousRealmIdentifier != realmIdentifier)
+        notifyRealmDestroyedFromBrowsingContext(*previousRealmIdentifier, browsingContext);
 
     m_browsingContextToRealmId.set(browsingContext, realmIdentifier);
 
@@ -1017,14 +1022,18 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
 
 void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier realmIdentifier, Inspector::Protocol::BidiBrowsingContext::BrowsingContext browsingContext)
 {
-    auto activeRealmIterator = m_activeRealms.find(realmIdentifier);
-    if (activeRealmIterator == m_activeRealms.end())
-        return;
-    if (activeRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
-        || activeRealmIterator->value.context != browsingContext)
-        return;
+    std::optional<RealmInfo> realmInfo;
+    {
+        Borrow activeRealms { m_activeRealms };
+        auto activeRealmIterator = activeRealms->find(realmIdentifier);
+        if (activeRealmIterator == activeRealms->end())
+            return;
+        if (activeRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
+            || activeRealmIterator->value.context != browsingContext)
+            return;
 
-    RealmInfo realmInfo = WTF::move(activeRealmIterator->value);
+        realmInfo = WTF::move(activeRealmIterator->value);
+    }
     removeDedicatedWorkerRealmsForOwnerRealm(realmIdentifier);
     m_activeRealms.remove(realmIdentifier);
 
@@ -1032,7 +1041,7 @@ void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier re
     if (browsingContextIterator != m_browsingContextToRealmId.end() && browsingContextIterator->value == realmIdentifier)
         m_browsingContextToRealmId.remove(browsingContextIterator);
 
-    sendRealmDestroyedEvent(realmIdentifier, realmInfo);
+    sendRealmDestroyedEvent(realmIdentifier, *realmInfo);
 }
 
 void BidiScriptAgent::notifyRealmCreatedFromWorker(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, BrowsingContext ownerBrowsingContext, const WebCore::SecurityOriginData& origin)
@@ -1062,25 +1071,20 @@ std::optional<bool> BidiScriptAgent::dedicatedWorkerRealmMatches(RealmIdentifier
 
 void BidiScriptAgent::removeDedicatedWorkerRealm(RealmIdentifier realmIdentifier)
 {
-    auto workerRealmIterator = m_dedicatedWorkerRealms.find(realmIdentifier);
-    if (workerRealmIterator == m_dedicatedWorkerRealms.end())
+    if (!m_dedicatedWorkerRealms.remove(realmIdentifier))
         return;
 
-    m_dedicatedWorkerRealms.remove(workerRealmIterator);
-
-    auto activeRealmIterator = m_activeRealms.find(realmIdentifier);
-    if (activeRealmIterator == m_activeRealms.end())
+    auto realmInfo = m_activeRealms.takeOptional(realmIdentifier);
+    if (!realmInfo)
         return;
 
-    RealmInfo realmInfo = WTF::move(activeRealmIterator->value);
-    m_activeRealms.remove(activeRealmIterator);
-    sendRealmDestroyedEvent(realmIdentifier, realmInfo);
+    sendRealmDestroyedEvent(realmIdentifier, *realmInfo);
 }
 
 void BidiScriptAgent::removeDedicatedWorkerRealmsForOwnerRealm(RealmIdentifier ownerRealmIdentifier)
 {
     Vector<RealmIdentifier> realmIdentifiers;
-    for (const auto& entry : m_dedicatedWorkerRealms) {
+    for (const auto& entry : borrow(m_dedicatedWorkerRealms)) {
         if (entry.value.ownerRealmIdentifier == ownerRealmIdentifier)
             realmIdentifiers.append(entry.key);
     }
@@ -1092,7 +1096,7 @@ void BidiScriptAgent::removeDedicatedWorkerRealmsForOwnerRealm(RealmIdentifier o
 void BidiScriptAgent::removeDedicatedWorkerRealmsForBrowsingContext(const BrowsingContext& browsingContext)
 {
     Vector<RealmIdentifier> realmIdentifiers;
-    for (const auto& entry : m_dedicatedWorkerRealms) {
+    for (const auto& entry : borrow(m_dedicatedWorkerRealms)) {
         if (entry.value.ownerBrowsingContext == browsingContext)
             realmIdentifiers.append(entry.key);
     }
@@ -1104,7 +1108,7 @@ void BidiScriptAgent::removeDedicatedWorkerRealmsForBrowsingContext(const Browsi
 void BidiScriptAgent::notifyRealmsDestroyedForProcess(WebCore::ProcessIdentifier processIdentifier)
 {
     Vector<RealmIdentifier> realmIdentifiers;
-    for (const auto& realmIdentifier : m_activeRealms.keys()) {
+    for (const auto& realmIdentifier : borrow(m_activeRealms).keys()) {
         if (realmIdentifier.processIdentifier() == processIdentifier)
             realmIdentifiers.append(realmIdentifier);
     }
@@ -1132,10 +1136,7 @@ void BidiScriptAgent::notifyRealmsDestroyedForProcess(WebCore::ProcessIdentifier
 
 std::optional<RealmIdentifier> BidiScriptAgent::realmIdentifierForBrowsingContext(const String& browsingContext) const
 {
-    auto it = m_browsingContextToRealmId.find(browsingContext);
-    if (it == m_browsingContextToRealmId.end())
-        return std::nullopt;
-    return it->value;
+    return m_browsingContextToRealmId.getOptional(browsingContext);
 }
 
 RefPtr<Inspector::Protocol::BidiScript::Source> BidiScriptAgent::sourceForFrame(const WebFrameProxy& frame, RealmIdentifier realmIdentifier) const
@@ -1148,9 +1149,12 @@ RefPtr<Inspector::Protocol::BidiScript::Source> BidiScriptAgent::sourceForFrame(
     // A message can arrive after the frame got a new realm, for example from the process of the previous document.
     // Registering the new realm destroyed the old one, so such a message isn't attributed to the new document.
     auto browsingContext = session->effectiveHandleForWebFrameProxy(frame);
-    auto realmIterator = m_activeRealms.find(realmIdentifier);
-    if (realmIterator == m_activeRealms.end() || realmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window || realmIterator->value.context != browsingContext)
-        return nullptr;
+    {
+        Borrow activeRealms { m_activeRealms };
+        auto realmIterator = activeRealms->find(realmIdentifier);
+        if (realmIterator == activeRealms->end() || realmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window || realmIterator->value.context != browsingContext)
+            return nullptr;
+    }
 
     auto source = Inspector::Protocol::BidiScript::Source::create()
         .setRealm(protocolRealmIdentifierString(realmIdentifier))
@@ -1177,7 +1181,7 @@ void BidiScriptAgent::emitEventsForActiveRealms(const HashSet<String>& contextFi
 {
     // Per W3C BiDi spec: when subscribing to script.realmCreated with subscribe priority 2,
     // emit events for all currently active realms.
-    for (auto& entry : m_activeRealms) {
+    for (auto& entry : borrow(m_activeRealms)) {
         RealmIdentifier realmIdentifier = entry.key;
         RealmInfo& realmInfo = entry.value;
 

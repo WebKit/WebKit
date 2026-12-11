@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "MediaUsageManagerCocoa.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(MEDIA_USAGE)
 
@@ -101,7 +102,7 @@ MediaUsageManagerCocoa::~MediaUsageManagerCocoa()
 
 void MediaUsageManagerCocoa::reset()
 {
-    for (auto& session : m_mediaSessions.values()) {
+    for (auto& session : borrow(m_mediaSessions).values()) {
         if (session->usageTracker && session->mediaUsageInfo && session->mediaUsageInfo->isPlaying) {
             [session->usageTracker stop];
             session->usageTracker = nullptr;
@@ -112,10 +113,10 @@ void MediaUsageManagerCocoa::reset()
 
 void MediaUsageManagerCocoa::addMediaSession(WebCore::MediaSessionIdentifier identifier, const String& bundleIdentifier, const URL& pageURL)
 {
-    auto addResult = m_mediaSessions.ensure(identifier, [&] {
+    bool isNewEntry = m_mediaSessions.ensure(identifier, [&] {
         return makeUnique<MediaUsageManagerCocoa::SessionMediaUsage>(identifier, bundleIdentifier, pageURL);
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void MediaUsageManagerCocoa::removeMediaSession(WebCore::MediaSessionIdentifier identifier)
@@ -131,7 +132,8 @@ void MediaUsageManagerCocoa::removeMediaSession(WebCore::MediaSessionIdentifier 
 void MediaUsageManagerCocoa::updateMediaUsage(WebCore::MediaSessionIdentifier identifier, const WebCore::MediaUsageInfo& mediaUsageInfo)
 {
     ASSERT(m_mediaSessions.contains(identifier));
-    auto session = m_mediaSessions.get(identifier);
+    Borrow mediaSessions { m_mediaSessions };
+    auto session = mediaSessions->get(identifier);
     if (!session)
         return;
 

@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "WebExtensionController.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
@@ -237,7 +238,7 @@ void WebExtensionController::addPage(WebPageProxy& page)
     ASSERT(!m_pages.contains(page));
     m_pages.add(page);
 
-    for (auto& entry : m_registeredSchemeHandlers)
+    for (auto& entry : borrow(m_registeredSchemeHandlers))
         page.setURLSchemeHandlerForScheme(entry.value.copyRef(), entry.key);
 
     Ref pool = page.configuration().processPool();

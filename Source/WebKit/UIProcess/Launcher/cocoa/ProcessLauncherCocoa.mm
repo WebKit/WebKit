@@ -43,6 +43,7 @@
 #import <sys/param.h>
 #import <sys/stat.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/FileSystem.h>
 #import <wtf/MachSendRight.h>
 #import <wtf/RunLoop.h>
@@ -383,13 +384,16 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
     xpc_dictionary_set_string(bootstrapMessage.get(), "WebKitBundleVersion", WEBKIT_BUNDLE_VERSION);
 #endif
 
-    auto languagesIterator = m_launchOptions.extraInitializationData.find<HashTranslatorASCIILiteral>("OverrideLanguages"_s);
-    if (languagesIterator != m_launchOptions.extraInitializationData.end()) {
-        LOG_WITH_STREAM(Language, stream << "Process Launcher is copying OverrideLanguages into initialization message: " << languagesIterator->value);
-        SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr languages = adoptOSObject(xpc_array_create(nullptr, 0));
-        for (auto language : StringView(languagesIterator->value).split(','))
-            xpcArraySetString(languages.get(), XPC_ARRAY_APPEND, makeUTF8CString(language));
-        xpc_dictionary_set_value(bootstrapMessage.get(), "OverrideLanguages", languages.get());
+    {
+        Borrow initializationData { m_launchOptions.extraInitializationData };
+        auto languagesIterator = initializationData->find<HashTranslatorASCIILiteral>("OverrideLanguages"_s);
+        if (languagesIterator != initializationData->end()) {
+            LOG_WITH_STREAM(Language, stream << "Process Launcher is copying OverrideLanguages into initialization message: " << languagesIterator->value);
+            SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr languages = adoptOSObject(xpc_array_create(nullptr, 0));
+            for (auto language : StringView(languagesIterator->value).split(','))
+                xpcArraySetString(languages.get(), XPC_ARRAY_APPEND, makeUTF8CString(language));
+            xpc_dictionary_set_value(bootstrapMessage.get(), "OverrideLanguages", languages.get());
+        }
     }
 
 #if PLATFORM(IOS_FAMILY)
@@ -467,7 +471,7 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
 
     SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr extraInitializationData = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
 
-    for (const auto& keyValuePair : m_launchOptions.extraInitializationData)
+    for (const auto& keyValuePair : borrow(m_launchOptions.extraInitializationData))
         xpcDictionarySetString(extraInitializationData.get(), makeUTF8CString(keyValuePair.key), makeUTF8CString(keyValuePair.value));
 
     xpc_dictionary_set_value(bootstrapMessage.get(), "extra-initialization-data", extraInitializationData.get());

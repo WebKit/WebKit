@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "CcidService.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(WEB_AUTHN)
 
@@ -151,8 +152,7 @@ void CcidService::updateSlots(NSArray *slots)
     for (NSString *nsName : slots) {
         auto name = String(nsName);
         slotsSet.add(name);
-        auto it = m_slotObservers.find(name);
-        if (it == m_slotObservers.end()) {
+        if (!m_slotObservers.contains(name)) {
             [[TKSmartCardSlotManager defaultManager] getSlotWithName:nsName reply:makeBlockPtr([this, protectedThis = Ref { *this }, name](TKSmartCardSlot * _Nullable slot) mutable {
                 auto slotObserver = adoptNS([[_WKSmartCardSlotStateObserver alloc] initWithService:this slot:WTF::move(slot)]);
                 [slot addObserver:slotObserver.get() forKeyPath:@"state" options:NSKeyValueObservingOptionNew | NSKeyValueObservingOptionInitial context:nil];
@@ -163,7 +163,7 @@ void CcidService::updateSlots(NSArray *slots)
         }
     }
     HashSet<String> staleSlots;
-    for (auto& slotPair : m_slotObservers) {
+    for (auto& slotPair : borrow(m_slotObservers)) {
         if (!slotsSet.contains(slotPair.key)) {
             staleSlots.add(slotPair.key);
             [protect(slotPair.value) removeObserver];

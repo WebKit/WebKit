@@ -175,9 +175,8 @@ JSObjectID JavaScriptEvaluationResult::ObjCExtractor::addObjectToMap(id object)
 {
     ASSERT(object);
 
-    auto it = m_objectsInMap.find(object);
-    if (it != m_objectsInMap.end())
-        return it->value;
+    if (auto existingIdentifier = m_objectsInMap.getOptional(object))
+        return *existingIdentifier;
 
     auto identifier = JSObjectID::generate();
     m_objectsInMap.set(object, identifier);

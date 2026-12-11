@@ -28,6 +28,7 @@
 
 #include "Logging.h"
 #include "WebPreferencesKeys.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/text/StringBuilder.h>
 
@@ -210,13 +211,13 @@ void WebPreferencesStore::logNonDefaultValues() const
     if (m_values.isEmpty() && m_overriddenDefaults.isEmpty() && m_overriddenValues.isEmpty())
         return;
 
-    auto& defaultsMap = defaults();
+    Borrow defaultsMap { defaults() };
 
     StringBuilder nonDefaultPrefs;
 
     auto checkEntry = [&](const String& key, const Value& value) {
-        auto it = defaultsMap.find(key);
-        if (it != defaultsMap.end() && it->value == value)
+        auto it = defaultsMap->find(key);
+        if (it != defaultsMap->end() && it->value == value)
             return;
         if (!nonDefaultPrefs.isEmpty())
             nonDefaultPrefs.append(", "_s);
@@ -224,19 +225,19 @@ void WebPreferencesStore::logNonDefaultValues() const
         appendValueToStringBuilder(nonDefaultPrefs, value);
     };
 
-    for (auto& [key, value] : m_overriddenDefaults) {
+    for (auto& [key, value] : borrow(m_overriddenDefaults)) {
         if (!m_values.contains(key))
             checkEntry(key, value);
     }
 
-    for (auto& [key, value] : m_values)
+    for (auto& [key, value] : borrow(m_values))
         checkEntry(key, value);
 
     if (!nonDefaultPrefs.isEmpty())
         RELEASE_LOG(Loading, "WebPreferencesStore: non-default preferences: %" PUBLIC_LOG_STRING, makeUTF8CString(nonDefaultPrefs.toString()));
 
     StringBuilder overrides;
-    for (auto& [key, value] : m_overriddenValues) {
+    for (auto& [key, value] : borrow(m_overriddenValues)) {
         if (!overrides.isEmpty())
             overrides.append(", "_s);
         overrides.append(key, '=');

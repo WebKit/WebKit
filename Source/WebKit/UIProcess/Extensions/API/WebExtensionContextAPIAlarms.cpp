@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "WebExtensionContext.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
@@ -84,7 +85,7 @@ void WebExtensionContext::alarmsClear(const String& name, CompletionHandler<void
 
 void WebExtensionContext::alarmsGetAll(CompletionHandler<void(Vector<WebExtensionAlarmParameters>&&)>&& completionHandler)
 {
-    auto alarms = WTF::map(m_alarmMap.values(), [](auto&& alarm) {
+    auto alarms = WTF::map(borrow(m_alarmMap).values(), [](auto&& alarm) {
         return alarm->parameters();
     });
 

@@ -9318,7 +9318,7 @@ void WebPageProxy::replaceMatches(Vector<uint32_t>&& matchIndicesMoveIn, const S
     Ref callbackAggregator = CallbackAggregator::create([replacementCount, callback = WTF::move(callback)] mutable {
         callback(*replacementCount);
     });
-    for (auto& [process, matchIndicesInProcess] : matchIndicesByProcess) {
+    for (auto& [process, matchIndicesInProcess] : borrow(matchIndicesByProcess)) {
         protect(process)->sendWithAsyncReply(Messages::WebPage::ReplaceMatches(WTF::move(matchIndicesInProcess), replacementText, selectionOnly), [replacementCount, callbackAggregator](uint64_t count) {
             *replacementCount += count;
         }, webPageIDInProcess(process));
@@ -9418,7 +9418,7 @@ void WebPageProxy::getContentsAsString(ContentAsStringIncludesChildFrames includ
 
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.sendWithAsyncReply(Messages::WebPage::GetContentsOfAllFramesAsString(), [processIdentifier = process.coreProcessIdentifier(), frameContents, aggregator](HashMap<FrameIdentifier, String>&& result) {
-            for (auto&& [frameID, contents] : WTF::move(result)) {
+            for (auto& [frameID, contents] : borrow(result)) {
                 if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && frame->process().coreProcessIdentifier() == processIdentifier)
                     frameContents->set(frameID, WTF::move(contents));
             }
@@ -11377,7 +11377,7 @@ void WebPageProxy::addDomainWithPageLevelStorageAccess(const RegistrableDomain& 
 
 void WebPageProxy::sendPageLevelStorageAccessToProcess(WebProcessProxy& process, PageIdentifier pageID)
 {
-    for (auto& [topLevelDomain, resourceDomains] : m_domainsWithPageLevelStorageAccess) {
+    for (auto& [topLevelDomain, resourceDomains] : borrow(m_domainsWithPageLevelStorageAccess)) {
         for (auto& resourceDomain : resourceDomains)
             process.send(Messages::WebPage::AddDomainWithPageLevelStorageAccess(topLevelDomain, resourceDomain), pageID);
     }
@@ -11752,7 +11752,7 @@ void WebPageProxy::didNotifyUserActivation(IPC::Connection& connection, FrameIde
             addFrame(*descendant);
     }
 
-    for (auto& [process, frameIDs] : framesByProcess) {
+    for (auto& [process, frameIDs] : borrow(framesByProcess)) {
         Ref protectedProcess = process;
         protectedProcess->send(Messages::WebPage::UpdateUserActivationState(frameIDs, activationTime, forcedActivationToken), webPageIDInProcess(protectedProcess));
     }
@@ -11777,7 +11777,7 @@ void WebPageProxy::didHandleFirstUserGesture(IPC::Connection& connection, FrameI
         framesByProcess.add(process, Vector<FrameIdentifier> { }).iterator->value.append(ancestor->frameID());
     }
 
-    for (auto& [process, frameIDs] : framesByProcess) {
+    for (auto& [process, frameIDs] : borrow(framesByProcess)) {
         Ref protectedProcess = process;
         protectedProcess->send(Messages::WebPage::UpdateLastHandledUserGestureTimestamp(frameIDs, gestureTime), webPageIDInProcess(protectedProcess));
     }
@@ -11806,7 +11806,7 @@ void WebPageProxy::didConsumeUserActivation(IPC::Connection& connection, FrameId
         framesByProcess.add(process, Vector<FrameIdentifier> { }).iterator->value.append(frame->frameID());
     }
 
-    for (auto& [process, frameIDs] : framesByProcess) {
+    for (auto& [process, frameIDs] : borrow(framesByProcess)) {
         Ref protectedProcess = process;
         protectedProcess->send(Messages::WebPage::ConsumeUserActivations(frameIDs), webPageIDInProcess(protectedProcess));
     }
@@ -11843,7 +11843,7 @@ void WebPageProxy::revokeOutstandingForcedUserActivationsForFrame(FrameIdentifie
     RefPtr frame = WebFrameProxy::webFrame(frameID);
     if (frame && frame->isMainFrame()) {
         auto outstandingForcedUserActivations = std::exchange(m_outstandingForcedUserActivations, { });
-        for (auto& forcedActivationTokens : outstandingForcedUserActivations.values()) {
+        for (auto& forcedActivationTokens : borrow(outstandingForcedUserActivations).values()) {
             for (auto forcedActivationToken : forcedActivationTokens)
                 revokeForcedUserActivationInOtherProcesses(forcedActivationToken);
         }
@@ -11870,7 +11870,7 @@ void WebPageProxy::revokeOutstandingForcedUserActivationsForProcess(const WebPro
     auto processIdentifier = process.coreProcessIdentifier();
     HashMap<FrameIdentifier, HashSet<UserGestureTokenIdentifier>> outstandingForcedUserActivations;
     Vector<UserGestureTokenIdentifier> forcedActivationTokensToRevoke;
-    for (auto& [frameID, forcedActivationTokens] : m_outstandingForcedUserActivations) {
+    for (auto& [frameID, forcedActivationTokens] : borrow(m_outstandingForcedUserActivations)) {
         for (auto forcedActivationToken : forcedActivationTokens) {
             if (forcedActivationToken.processIdentifier() == processIdentifier)
                 forcedActivationTokensToRevoke.append(forcedActivationToken);
@@ -17066,7 +17066,7 @@ void WebPageProxy::logDiagnosticMessageWithValueDictionary(const String& message
 
     Ref apiDictionary = API::Dictionary::create();
 
-    for (auto& keyValuePair : valueDictionary.dictionary) {
+    for (auto& keyValuePair : borrow(valueDictionary.dictionary)) {
         apiDictionary->add(keyValuePair.key, WTF::switchOn(keyValuePair.value,
             [](const String& value) -> Ref<Object> { return API::String::create(value); },
             [](uint64_t value) -> Ref<Object> { return API::UInt64::create(value); },
@@ -17343,7 +17343,7 @@ void WebPageProxy::resetStateAfterProcessTermination(ProcessTerminationReason re
 
         internals().pendingBackForwardCachedChildren.clear();
         auto pendingIframeRestores = std::exchange(internals().pendingBackForwardIframeRestores, { });
-        for (auto& pendingRestore : pendingIframeRestores.values())
+        for (auto& pendingRestore : borrow(pendingIframeRestores).values())
             restoreOrCancelPendingBackForwardIframes(*pendingRestore, RestoredFromBackForwardCache::No);
 
         if (m_controlledByAutomation) {
@@ -17674,7 +17674,8 @@ void WebPageProxy::resetRecentCrashCount()
 
 void WebPageProxy::stopAllURLSchemeTasks(WebProcessProxy* process)
 {
-    for (auto& handler : copyToVectorOf<Ref<WebURLSchemeHandler>>(m_urlSchemeHandlersByScheme.values()))
+    auto handlers = copyToVectorOf<Ref<WebURLSchemeHandler>>(borrow(m_urlSchemeHandlersByScheme).values());
+    for (auto& handler : borrow(handlers))
         handler->stopAllTasksForPage(*this, process);
 }
 
@@ -17866,7 +17867,7 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
 
 #if ENABLE(WRITING_TOOLS)
     auto& completionHandlers = internals().completionHandlerForAnimationID;
-    for (auto& completionHandler : completionHandlers.values())
+    for (auto& completionHandler : borrow(completionHandlers).values())
         completionHandler(WebCore::TextAnimationRunMode::DoNotRun);
     completionHandlers.clear();
     internals().processForTextAnimationID.clear();
@@ -18283,7 +18284,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
     parameters.usesOffscreenRendering = pageClient && pageClient->usesOffscreenRendering();
 #endif
 
-    for (auto& iterator : m_urlSchemeHandlersByScheme)
+    for (auto& iterator : borrow(m_urlSchemeHandlersByScheme))
         parameters.urlSchemeHandlers.set(iterator.key, iterator.value->identifier());
     parameters.urlSchemesWithLegacyCustomProtocolHandlers = WebProcessPool::urlSchemesWithCustomProtocolHandlers();
 
@@ -21510,12 +21511,12 @@ void WebPageProxy::setURLSchemeHandlerForScheme(Ref<WebURLSchemeHandler>&& handl
     ASSERT(canonicalizedScheme);
     ASSERT(!WTF::URLParser::isSpecialScheme(canonicalizedScheme.value()));
 
-    auto schemeResult = m_urlSchemeHandlersByScheme.add(canonicalizedScheme.value(), handler.get());
-    ASSERT_UNUSED(schemeResult, schemeResult.isNewEntry);
+    bool schemeIsNewEntry = m_urlSchemeHandlersByScheme.add(canonicalizedScheme.value(), handler.get()).isNewEntry;
+    ASSERT_UNUSED(schemeIsNewEntry, schemeIsNewEntry);
 
     auto handlerIdentifier = handler->identifier();
-    auto handlerIdentifierResult = internals().urlSchemeHandlersByIdentifier.add(handlerIdentifier, WTF::move(handler));
-    ASSERT_UNUSED(handlerIdentifierResult, handlerIdentifierResult.isNewEntry);
+    bool handlerIdentifierIsNewEntry = internals().urlSchemeHandlersByIdentifier.add(handlerIdentifier, WTF::move(handler)).isNewEntry;
+    ASSERT_UNUSED(handlerIdentifierIsNewEntry, handlerIdentifierIsNewEntry);
 
     WebCore::LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler(scheme);
 
@@ -21543,28 +21544,28 @@ void WebPageProxy::startURLSchemeTask(IPC::Connection& connection, URLSchemeTask
 
 void WebPageProxy::startURLSchemeTaskShared(IPC::Connection& connection, Ref<WebProcessProxy>&& process, PageIdentifier webPageID, URLSchemeTaskParameters&& parameters)
 {
-    auto iterator = internals().urlSchemeHandlersByIdentifier.find(parameters.handlerIdentifier);
-    MESSAGE_CHECK(process, iterator != internals().urlSchemeHandlersByIdentifier.end());
+    RefPtr handler = internals().urlSchemeHandlersByIdentifier.get(parameters.handlerIdentifier);
+    MESSAGE_CHECK(process, handler);
 
-    protect(iterator->value)->startTask(*this, process, webPageID, WTF::move(parameters), nullptr);
+    handler->startTask(*this, process, webPageID, WTF::move(parameters), nullptr);
 }
 
 void WebPageProxy::stopURLSchemeTask(IPC::Connection& connection, WebURLSchemeHandlerIdentifier handlerIdentifier, WebCore::ResourceLoaderIdentifier taskIdentifier)
 {
-    auto iterator = internals().urlSchemeHandlersByIdentifier.find(handlerIdentifier);
-    MESSAGE_CHECK_BASE(iterator != internals().urlSchemeHandlersByIdentifier.end(), connection);
+    RefPtr handler = internals().urlSchemeHandlersByIdentifier.get(handlerIdentifier);
+    MESSAGE_CHECK_BASE(handler, connection);
 
-    protect(iterator->value)->stopTask(*this, { taskIdentifier, WebProcessProxy::fromConnection(connection)->coreProcessIdentifier() });
+    handler->stopTask(*this, { taskIdentifier, WebProcessProxy::fromConnection(connection)->coreProcessIdentifier() });
 }
 
 void WebPageProxy::loadSynchronousURLSchemeTask(IPC::Connection& connection, URLSchemeTaskParameters&& parameters, CompletionHandler<void(const WebCore::ResourceResponse&, const WebCore::ResourceError&, Vector<uint8_t>&&)>&& reply)
 {
-    auto iterator = internals().urlSchemeHandlersByIdentifier.find(parameters.handlerIdentifier);
-    MESSAGE_CHECK_COMPLETION_BASE(iterator != internals().urlSchemeHandlersByIdentifier.end(), connection, reply({ }, { }, { }));
+    RefPtr handler = internals().urlSchemeHandlersByIdentifier.get(parameters.handlerIdentifier);
+    MESSAGE_CHECK_COMPLETION_BASE(handler, connection, reply({ }, { }, { }));
 
     Ref process = WebProcessProxy::fromConnection(connection);
     auto webPageID = webPageIDInProcess(process);
-    protect(iterator->value)->startTask(*this, process, webPageID, WTF::move(parameters), WTF::move(reply));
+    handler->startTask(*this, process, webPageID, WTF::move(parameters), WTF::move(reply));
 }
 
 void WebPageProxy::requestStorageAccessConfirm(const RegistrableDomain& subFrameDomain, const RegistrableDomain& topFrameDomain, FrameIdentifier frameID, std::optional<OrganizationStorageAccessPromptQuirk>&& organizationStorageAccessPromptQuirk, CompletionHandler<void(bool)>&& completionHandler)
@@ -21772,7 +21773,7 @@ void WebPageProxy::cloneAttachmentData(IPC::Connection& connection, const String
 
 void WebPageProxy::invalidateAllAttachments()
 {
-    for (auto& attachment : m_attachmentIdentifierToAttachmentMap.values()) {
+    for (auto& attachment : borrow(m_attachmentIdentifierToAttachmentMap).values()) {
         if (attachment->insertionState() == API::Attachment::InsertionState::Inserted)
             didRemoveAttachment(attachment.get());
         protect(attachment)->invalidate();
@@ -23903,7 +23904,7 @@ void WebPageProxy::mergeContentFromRemoteFrames(Vector<WebCore::TargetedElementI
             if (!protectedThis)
                 return;
 
-            for (auto& [frameID, content] : result) {
+            for (auto& [frameID, content] : borrow(result)) {
                 if (isFrameHostedByProcess(WebFrameProxy::webFrame(frameID), *protectedThis, process.get()))
                     contentByFrame->set(frameID, WTF::move(content));
             }
@@ -23949,7 +23950,7 @@ void WebPageProxy::requestTargetedElementForText(WebCore::TargetedElementRequest
                 return;
 
             // Only accept results for this page's frames that the replying process hosts.
-            for (auto& [frameID, items] : result.itemsByFrame) {
+            for (auto& [frameID, items] : borrow(result.itemsByFrame)) {
                 if (isFrameHostedByProcess(WebFrameProxy::webFrame(frameID), *protectedThis, process.get()))
                     results->itemsByFrame.add(frameID, WTF::move(items));
             }
@@ -23958,7 +23959,7 @@ void WebPageProxy::requestTargetedElementForText(WebCore::TargetedElementRequest
             if (!isFrameHostedByProcess(mainFrame.get(), *protectedThis, process.get()))
                 return;
 
-            for (auto& [frameID, targets] : result.targetsBySubframe) {
+            for (auto& [frameID, targets] : borrow(result.targetsBySubframe)) {
                 if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && frame->parentFrame() == mainFrame)
                     results->targetsBySubframe.add(frameID, WTF::move(targets));
             }
@@ -24100,8 +24101,7 @@ void WebPageProxy::updateRemoteFrameOffsetInMainFrame(WebCore::FrameIdentifier f
 void WebPageProxy::pushCumulativeOffsetInMainFrame(WebFrameProxy& frame)
 {
     auto frameID = frame.frameID();
-    auto it = internals().remoteFrameOffsetsInParent.find(frameID);
-    if (it == internals().remoteFrameOffsetsInParent.end())
+    if (!internals().remoteFrameOffsetsInParent.contains(frameID))
         return;
 
     WebCore::IntPoint cumulativeOffset;

@@ -1091,8 +1091,8 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
                 return;
 
             RELEASE_LOG(TextExtraction, "<%@: %p> • Subframe items received for frame %" PRIu64 " (%.0f ms) - total visible text: %u", [strongSelf class], strongSelf.get(), frameID.toUInt64(), (MonotonicTime::now() - startTime).milliseconds(), result.visibleTextLength);
-            auto addResult = results->subFrameResults.add(frameID, makeUniqueRef<WebCore::TextExtraction::Result>(WTF::move(result)));
-            ASSERT_UNUSED(addResult, addResult.isNewEntry);
+            bool isNewEntry = results->subFrameResults.add(frameID, makeUniqueRef<WebCore::TextExtraction::Result>(WTF::move(result))).isNewEntry;
+            ASSERT_UNUSED(isNewEntry, isNewEntry);
         });
     }
 

@@ -89,7 +89,7 @@ RemoteLayerTreeHost::RemoteLayerTreeHost(RemoteLayerTreeDrawingAreaProxy& drawin
 
 RemoteLayerTreeHost::~RemoteLayerTreeHost()
 {
-    for (auto& delegate : m_animationDelegates.values())
+    for (auto& delegate : borrow(m_animationDelegates).values())
         [delegate.get() invalidate];
 
     clearLayers();
@@ -371,8 +371,9 @@ bool RemoteLayerTreeHost::startDisplayOnlyImage(RemoteSnapshotIdentifier image)
 
 bool RemoteLayerTreeHost::completeDisplayOnlyImage(RemoteSnapshotIdentifier image, ImageBufferBackendHandle&& handle)
 {
-    auto iterator = m_displayOnlyImages.find(image);
-    if (iterator == m_displayOnlyImages.end())
+    Borrow displayOnlyImages { m_displayOnlyImages };
+    auto iterator = displayOnlyImages->find(image);
+    if (iterator == displayOnlyImages->end())
         return false;
     auto contents = RemoteLayerBackingStoreProperties::layerContentsBufferFromBackendHandle(WTF::move(handle), true);
     if (!contents.buffer)
@@ -419,11 +420,8 @@ RemoteLayerTreeNode* RemoteLayerTreeHost::nodeForID(std::optional<PlatformLayerI
 
 void RemoteLayerTreeHost::layerWillBeRemoved(WebCore::ProcessIdentifier processIdentifier, WebCore::PlatformLayerIdentifier layerID)
 {
-    auto animationDelegateIter = m_animationDelegates.find(layerID);
-    if (animationDelegateIter != m_animationDelegates.end()) {
-        [animationDelegateIter->value invalidate];
-        m_animationDelegates.remove(animationDelegateIter);
-    }
+    if (RetainPtr animationDelegate = m_animationDelegates.take(layerID))
+        [animationDelegate invalidate];
 
     if (auto node = m_nodes.take(layerID)) {
 #if ENABLE(THREADED_ANIMATIONS)
@@ -454,12 +452,10 @@ void RemoteLayerTreeHost::layerWillBeRemoved(WebCore::ProcessIdentifier processI
     }
 
 #if HAVE(AVKIT)
-    auto videoLayerIter = m_videoLayers.find(layerID);
-    if (videoLayerIter != m_videoLayers.end()) {
+    if (auto videoLayerContextID = m_videoLayers.takeOptional(layerID)) {
         RefPtr page = drawingArea().page();
         if (RefPtr videoManager = page ? page->videoPresentationManager() : nullptr)
-            videoManager->willRemoveLayerForID(videoLayerIter->value);
-        m_videoLayers.remove(videoLayerIter);
+            videoManager->willRemoveLayerForID(*videoLayerContextID);
     }
 #endif
 
@@ -526,7 +522,7 @@ void RemoteLayerTreeHost::detachFromDrawingArea()
 
 void RemoteLayerTreeHost::clearLayers()
 {
-    for (auto& keyAndNode : m_nodes) {
+    for (auto& keyAndNode : borrow(m_nodes)) {
         m_animationDelegates.remove(keyAndNode.key);
         protect(keyAndNode.value)->detachFromParent();
     }
@@ -709,7 +705,7 @@ void RemoteLayerTreeHost::remotePageProcessDidTerminate(WebCore::ProcessIdentifi
         layerWillBeRemoved(processIdentifier, layerID);
 
 #if ENABLE(THREADED_ANIMATIONS)
-    for (auto& [layerID, node] : m_nodes) {
+    for (auto& [layerID, node] : borrow(m_nodes)) {
         if (layerID.processIdentifier() == processIdentifier)
             protect(node)->setAcceleratedEffectsAndBaseValues({ }, { }, *this);
     }

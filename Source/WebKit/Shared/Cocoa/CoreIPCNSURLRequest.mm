@@ -361,7 +361,7 @@ RetainPtr<id> CoreIPCNSURLRequest::toID() const
         if (m_data.protocolProperties->requestType)
             [protocolPropertiesDict setObject:[NSNumber numberWithInteger:static_cast<NSInteger>(*m_data.protocolProperties->requestType)] forKey:@"requestType"];
 
-        for (auto& entry : m_data.protocolProperties->appProperties) {
+        for (auto& entry : borrow(m_data.protocolProperties->appProperties)) {
             RetainPtr key = entry.key.createNSString();
             if (!key)
                 continue;

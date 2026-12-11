@@ -226,7 +226,7 @@ static void initializeMethods(_WKRemoteObjectInterface *interface, Protocol *pro
         return result;
     };
 
-    for (auto& selectorAndMethod : _methods) {
+    for (auto& selectorAndMethod : borrow(_methods)) {
         [result appendFormat:@" selector = %s\n  argument classes = %@\n", sel_getName(selectorAndMethod.key), descriptionForClasses(selectorAndMethod.value.allowedArgumentClasses).get()];
 
         if (auto& replyInvocation = selectorAndMethod.value.replyInvocation)
@@ -237,10 +237,12 @@ static void initializeMethods(_WKRemoteObjectInterface *interface, Protocol *pro
     return result.autorelease();
 }
 
-static HashSet<CFTypeRef>& classesForSelectorArgument(_WKRemoteObjectInterface *interface, SEL selector, NSUInteger argumentIndex, bool replyBlock)
+template<typename Function>
+static void withClassesForSelectorArgument(HashMap<SEL, MethodInfo>& methodMap, SEL selector, NSUInteger argumentIndex, bool replyBlock, NOESCAPE const Function& function)
 {
-    auto it = interface->_methods.find(selector);
-    if (it == interface->_methods.end())
+    Borrow methods { methodMap };
+    auto it = methods->find(selector);
+    if (it == methods->end())
         [NSException raise:NSInvalidArgumentException format:@"Interface does not contain selector \"%s\"", sel_getName(selector)];
 
     MethodInfo& methodInfo = it->value;
@@ -251,21 +253,24 @@ static HashSet<CFTypeRef>& classesForSelectorArgument(_WKRemoteObjectInterface *
         if (argumentIndex >= methodInfo.allowedReplyClasses.size())
             [NSException raise:NSInvalidArgumentException format:@"Argument index %ld is out of range for reply block of selector \"%s\"", (unsigned long)argumentIndex, sel_getName(selector)];
 
-        return methodInfo.allowedReplyClasses[argumentIndex];
+        function(borrow(methodInfo.allowedReplyClasses)[argumentIndex]);
+        return;
     }
 
     if (argumentIndex >= methodInfo.allowedArgumentClasses.size())
         [NSException raise:NSInvalidArgumentException format:@"Argument index %ld is out of range for selector \"%s\"", (unsigned long)argumentIndex, sel_getName(selector)];
 
-    return methodInfo.allowedArgumentClasses[argumentIndex];
+    function(borrow(methodInfo.allowedArgumentClasses)[argumentIndex]);
 }
 
 - (NSSet *)classesForSelector:(SEL)selector argumentIndex:(NSUInteger)argumentIndex ofReply:(BOOL)ofReply
 {
     auto result = adoptNS([[NSMutableSet alloc] init]);
 
-    for (auto allowedClass : classesForSelectorArgument(self, selector, argumentIndex, ofReply))
-        [result addObject:(__bridge Class)allowedClass];
+    withClassesForSelectorArgument(_methods, selector, argumentIndex, ofReply, [&](auto& classes) {
+        for (auto allowedClass : classes)
+            [result addObject:(__bridge Class)allowedClass];
+    });
 
     return result.autorelease();
 }
@@ -276,7 +281,9 @@ static HashSet<CFTypeRef>& classesForSelectorArgument(_WKRemoteObjectInterface *
     for (Class allowedClass in classes)
         allowedClasses.add((__bridge CFTypeRef)allowedClass);
 
-    classesForSelectorArgument(self, selector, argumentIndex, ofReply) = WTF::move(allowedClasses);
+    withClassesForSelectorArgument(_methods, selector, argumentIndex, ofReply, [&](auto& classes) {
+        classes = WTF::move(allowedClasses);
+    });
 }
 
 - (NSSet *)classesForSelector:(SEL)selector argumentIndex:(NSUInteger)argumentIndex
@@ -291,8 +298,9 @@ static HashSet<CFTypeRef>& classesForSelectorArgument(_WKRemoteObjectInterface *
 
 - (NSInvocation *)_invocationForSelector:(SEL)selector
 {
-    auto it = _methods.find(selector);
-    if (it  == _methods.end())
+    Borrow methods { _methods };
+    auto it = methods->find(selector);
+    if (it  == methods->end())
         return nil;
 
     return adoptNS([it->value.invocation copy]).autorelease();
@@ -300,8 +308,9 @@ static HashSet<CFTypeRef>& classesForSelectorArgument(_WKRemoteObjectInterface *
 
 - (NSInvocation *)_invocationForReplyBlockOfSelector:(SEL)selector
 {
-    auto it = _methods.find(selector);
-    if (it  == _methods.end())
+    Borrow methods { _methods };
+    auto it = methods->find(selector);
+    if (it  == methods->end())
         return nil;
 
     return adoptNS([it->value.replyInvocation copy]).autorelease();

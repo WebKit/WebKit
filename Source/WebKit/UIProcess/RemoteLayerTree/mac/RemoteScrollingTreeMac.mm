@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "RemoteScrollingTreeMac.h"
+#import <wtf/Borrow.h>
 
 #if PLATFORM(MAC) && ENABLE(UI_SIDE_COMPOSITING)
 
@@ -169,7 +170,7 @@ void RemoteScrollingTreeMac::startPendingScrollAnimations()
     RELEASE_ASSERT(m_treeLock.isLocked());
 
     auto nodesWithPendingScrollAnimations = std::exchange(m_nodesWithPendingScrollAnimations, { });
-    for (auto& [nodeID, data] : nodesWithPendingScrollAnimations) {
+    for (auto& [nodeID, data] : borrow(nodesWithPendingScrollAnimations)) {
         RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(nodeID));
         if (!targetNode)
             continue;
@@ -181,7 +182,7 @@ void RemoteScrollingTreeMac::startPendingScrollAnimations()
     }
 
     auto nodesWithPendingKeyboardScrollAnimations = std::exchange(m_nodesWithPendingKeyboardScrollAnimations, { });
-    for (const auto& [key, value] : nodesWithPendingKeyboardScrollAnimations) {
+    for (const auto& [key, value] : borrow(nodesWithPendingKeyboardScrollAnimations)) {
         RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(key));
         if (!targetNode)
             continue;

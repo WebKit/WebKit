@@ -182,10 +182,13 @@ void WebPasteboardProxy::grantAccess(WebProcessProxy& process, const String& pas
     }
 
     auto changeCount = PlatformPasteboard(pasteboardName).changeCount();
-    auto changeCountsAndProcesses = m_pasteboardNameToAccessInformationMap.find(pasteboardName);
-    if (changeCountsAndProcesses != m_pasteboardNameToAccessInformationMap.end() && changeCountsAndProcesses->value.changeCount == changeCount) {
-        changeCountsAndProcesses->value.grantAccess(process, type);
-        return;
+    {
+        Borrow accessInformationMap { m_pasteboardNameToAccessInformationMap };
+        auto changeCountsAndProcesses = accessInformationMap->find(pasteboardName);
+        if (changeCountsAndProcesses != accessInformationMap->end() && changeCountsAndProcesses->value.changeCount == changeCount) {
+            changeCountsAndProcesses->value.grantAccess(process, type);
+            return;
+        }
     }
 
     m_pasteboardNameToAccessInformationMap.set(pasteboardName, PasteboardAccessInformation { changeCount, {{ process, type }} });
@@ -193,7 +196,7 @@ void WebPasteboardProxy::grantAccess(WebProcessProxy& process, const String& pas
 
 void WebPasteboardProxy::revokeAccess(WebProcessProxy& process)
 {
-    for (auto& changeCountAndProcesses : m_pasteboardNameToAccessInformationMap.values())
+    for (auto& changeCountAndProcesses : borrow(m_pasteboardNameToAccessInformationMap).values())
         changeCountAndProcesses.revokeAccess(process);
 }
 
@@ -232,8 +235,9 @@ std::optional<WebPasteboardProxy::PasteboardAccessType> WebPasteboardProxy::acce
         return PasteboardAccessType::TypesAndData;
     }
 
-    auto changeCountAndProcesses = m_pasteboardNameToAccessInformationMap.find(pasteboardName);
-    if (changeCountAndProcesses == m_pasteboardNameToAccessInformationMap.end())
+    Borrow accessInformationMap { m_pasteboardNameToAccessInformationMap };
+    auto changeCountAndProcesses = accessInformationMap->find(pasteboardName);
+    if (changeCountAndProcesses == accessInformationMap->end())
         return std::nullopt;
 
     auto& information = changeCountAndProcesses->value;
@@ -248,8 +252,9 @@ void WebPasteboardProxy::didModifyContentsOfPasteboard(IPC::Connection& connecti
     RefPtr process = webProcessProxyForConnection(connection);
     MESSAGE_CHECK(process, connection);
 
-    auto changeCountAndProcesses = m_pasteboardNameToAccessInformationMap.find(pasteboardName);
-    if (changeCountAndProcesses != m_pasteboardNameToAccessInformationMap.end() && previousChangeCount == changeCountAndProcesses->value.changeCount) {
+    Borrow accessInformationMap { m_pasteboardNameToAccessInformationMap };
+    auto changeCountAndProcesses = accessInformationMap->find(pasteboardName);
+    if (changeCountAndProcesses != accessInformationMap->end() && previousChangeCount == changeCountAndProcesses->value.changeCount) {
         if (auto accessType = changeCountAndProcesses->value.accessType(*process))
             changeCountAndProcesses->value = PasteboardAccessInformation { newChangeCount, {{ *process, *accessType }} };
     }
@@ -987,7 +992,7 @@ static bool validateFrameIdentifiers(FrameIdentifier rootFrameIdentifier, const 
         return !frame || isInSubtree(*frame);
     };
 
-    for (auto& [frameIdentifier, archive] : localFrameArchives) {
+    for (auto& [frameIdentifier, archive] : borrow(localFrameArchives)) {
         if (!isAllowed(frameIdentifier))
             return false;
         Ref protectedArchive = archive;
@@ -1235,7 +1240,7 @@ void WebPasteboardProxy::createOneWebArchiveFromFrames(WebProcessProxy& requeste
         }).iterator->value.append(frameIdentifier);
     }
 
-    for (auto& [process, frameIDs] : frameByProcess) {
+    for (auto& [process, frameIDs] : borrow(frameByProcess)) {
         Ref protectedProcess = process;
         protectedProcess->sendWithAsyncReply(Messages::WebPage::GetWebArchivesForFrames(frameIDs, { }, { }), [frameIDs, callbackAggregator](auto&& result) {
             if (result.size() > frameIDs.size())

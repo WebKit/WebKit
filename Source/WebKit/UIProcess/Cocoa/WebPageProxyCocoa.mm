@@ -275,9 +275,9 @@ void WebPageProxy::updateFixedContainerEdgeSampling(const FixedContainerEdges& e
 
     auto sidesByFrame = fixedContainerEdgeSamplingSides(*this, edges, topIsLocked);
     auto previousFrames = std::exchange(internals().fixedContainerEdgeSamplingFrames, { });
-    for (auto& [frameID, sides] : sidesByFrame) {
-        auto previous = previousSides.find(frameID);
-        if (previous != previousSides.end() && previous->value == sides && previousFrames.contains(frameID)) {
+    for (auto& [frameID, sides] : borrow(sidesByFrame)) {
+        auto previous = previousSides.getOptional(frameID);
+        if (previous && *previous == sides && previousFrames.contains(frameID)) {
             internals().fixedContainerEdgeSamplingFrames.add(frameID, previousFrames.get(frameID));
             continue;
         }
@@ -286,7 +286,7 @@ void WebPageProxy::updateFixedContainerEdgeSampling(const FixedContainerEdges& e
         sendToProcessContainingFrame(frameID, Messages::WebPage::SetFixedContainerEdgeSamplingSides(frameID, sides));
     }
 
-    for (auto& [frameID, results] : previousFrames) {
+    for (auto& [frameID, results] : borrow(previousFrames)) {
         if (!sidesByFrame.contains(frameID) && WebFrameProxy::webFrame(frameID))
             sendToProcessContainingFrame(frameID, Messages::WebPage::SetFixedContainerEdgeSamplingSides(frameID, RectEdges<bool> { }));
     }
@@ -297,24 +297,36 @@ void WebPageProxy::updateFixedContainerEdgeSampling(const FixedContainerEdges& e
 void WebPageProxy::didReceiveFixedContainerEdges(IPC::Connection& connection, FrameIdentifier frameID, const FixedContainerEdges& edges)
 {
     RefPtr frame = WebFrameProxy::webFrame(frameID);
-    auto sampling = internals().fixedContainerEdgeSamplingFrames.find(frameID);
-    if (!frame || frame->page() != this || !frame->process().hasConnection(connection) || sampling == internals().fixedContainerEdgeSamplingFrames.end())
+    if (!frame || frame->page() != this || !frame->process().hasConnection(connection))
         return;
 
-    sampling->value = edges;
+    {
+        Borrow samplingFrames { internals().fixedContainerEdgeSamplingFrames };
+        auto sampling = samplingFrames->find(frameID);
+        if (sampling == samplingFrames->end())
+            return;
+
+        sampling->value = edges;
+    }
     resolveFixedContainerEdges();
 }
 
 void WebPageProxy::resendFixedContainerEdgeSamplingSides(FrameIdentifier frameID)
 {
-    auto sampling = internals().fixedContainerEdgeSamplingFrames.find(frameID);
     auto sidesByFrame = fixedContainerEdgeSamplingSides(*this, internals().mainFrameFixedContainerEdges, internals().topFixedContainerEdgeIsLocked);
-    auto sides = sidesByFrame.find(frameID);
-    if (sampling == internals().fixedContainerEdgeSamplingFrames.end() || sides == sidesByFrame.end())
+    auto sides = sidesByFrame.getOptional(frameID);
+    if (!sides)
         return;
 
-    sampling->value = std::nullopt;
-    sendToProcessContainingFrame(frameID, Messages::WebPage::SetFixedContainerEdgeSamplingSides(frameID, sides->value));
+    {
+        Borrow samplingFrames { internals().fixedContainerEdgeSamplingFrames };
+        auto sampling = samplingFrames->find(frameID);
+        if (sampling == samplingFrames->end())
+            return;
+
+        sampling->value = std::nullopt;
+    }
+    sendToProcessContainingFrame(frameID, Messages::WebPage::SetFixedContainerEdgeSamplingSides(frameID, *sides));
 }
 
 void WebPageProxy::resolveFixedContainerEdges()
@@ -330,13 +342,13 @@ void WebPageProxy::resolveFixedContainerEdges()
             continue;
         }
 
-        auto sampling = internals().fixedContainerEdgeSamplingFrames.find(*frameID);
-        if (sampling == internals().fixedContainerEdgeSamplingFrames.end() || !sampling->value) {
+        auto sampling = internals().fixedContainerEdgeSamplingFrames.get(*frameID);
+        if (!sampling) {
             resolved.colors.setAt(side, internals().resolvedFixedContainerEdges.colors.at(side));
             continue;
         }
 
-        auto edge = sampling->value->colors.at(side);
+        auto edge = sampling->colors.at(side);
         if (auto* color = std::get_if<Color>(&edge))
             edge = PageColorSampler::finishedFixedContainerColor(*color, false, pageExtendedBackgroundColor());
         else if (std::holds_alternative<FrameIdentifier>(edge))
@@ -2307,12 +2319,15 @@ void WebPageProxy::getWebArchiveForFrameTree(WebFrameProxy& rootFrame, const std
         currentFrame = currentFrame->traverseNext().frame;
     }
 
-    for (auto& [process, frameIDs] : processFrames) {
+    for (auto& [process, frameIDs] : borrow(processFrames)) {
         Ref protectedProcess = process;
         protectedProcess->sendWithAsyncReply(Messages::WebPage::GetWebArchivesForFrames(frameIDs, markupExclusionRules, mainResourceFileName), [frameIDs, callbackAggregator](auto&& result) {
-            for (auto& frameID : result.keys()) {
-                if (!frameIDs.contains(frameID))
-                    return;
+            {
+                Borrow borrowedResult { result };
+                for (auto& frameID : borrowedResult.keys()) {
+                    if (!frameIDs.contains(frameID))
+                        return;
+                }
             }
 
             callbackAggregator->addResult(WTF::move(result));
@@ -2405,7 +2420,7 @@ void WebPageProxy::getAttributedStringsForRemoteFrames(IPC::Connection& connecti
 
         void addResult(HashMap<FrameIdentifier, AttributedString>&& result)
         {
-            for (auto&& [frameIdentifier, attributedString] : WTF::move(result))
+            for (auto&& [frameIdentifier, attributedString] : borrow(result))
                 m_result.set(frameIdentifier, WTF::move(attributedString));
         }
 
@@ -2420,7 +2435,7 @@ void WebPageProxy::getAttributedStringsForRemoteFrames(IPC::Connection& connecti
     };
 
     Ref aggregator = AttributedStringMapCallbackAggregator::create(WTF::move(completionHandler));
-    for (auto& [process, frameIDs] : processFrames) {
+    for (auto& [process, frameIDs] : borrow(processFrames)) {
         Ref protectedProcess = process;
         protectedProcess->sendWithAsyncReply(Messages::WebPage::GetContentsAsAttributedStringForFrames(frameIDs), [frameIDs, aggregator](auto&& result) {
             if (result.size() <= frameIDs.size())

@@ -106,8 +106,8 @@ void WebExtensionContext::notificationsUpdate(const String& identifier, const We
 {
     static NSString * const apiName = @"notifications.update()";
 
-    auto entry = m_notifications.find(identifier);
-    if (entry == m_notifications.end()) {
+    auto existingParameters = m_notifications.getOptional(identifier);
+    if (!existingParameters) {
         completionHandler(false);
         return;
     }
@@ -124,7 +124,7 @@ void WebExtensionContext::notificationsUpdate(const String& identifier, const We
         return;
     }
 
-    WebExtensionNotificationParameters merged = entry->value;
+    WebExtensionNotificationParameters merged = WTF::move(*existingParameters);
     mergeNotificationParameters(merged, parameters);
 
     auto *notification = createNotificationObject(wrapper(), merged);
@@ -144,10 +144,15 @@ void WebExtensionContext::notificationsClear(const String& identifier, Completio
 {
     static NSString * const apiName = @"notifications.clear()";
 
-    auto entry = m_notifications.find(identifier);
-    if (entry == m_notifications.end()) {
-        completionHandler(false);
-        return;
+    _WKWebExtensionNotification *notification;
+    {
+        Borrow notifications { m_notifications };
+        auto entry = notifications->find(identifier);
+        if (entry == notifications->end()) {
+            completionHandler(false);
+            return;
+        }
+        notification = createNotificationObject(wrapper(), entry->value);
     }
 
     RefPtr controller = extensionController();
@@ -162,8 +167,6 @@ void WebExtensionContext::notificationsClear(const String& identifier, Completio
         return;
     }
 
-    auto *notification = createNotificationObject(wrapper(), entry->value);
-
     [controllerDelegate _webExtensionController:controller->wrapper() clearNotification:notification forExtensionContext:wrapper() completionHandler:makeBlockPtr([this, protectedThis = Ref { *this }, identifier, completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
         if (error) {
             completionHandler(toWebExtensionError(apiName, nullString(), error.localizedDescription));
@@ -177,7 +180,8 @@ void WebExtensionContext::notificationsClear(const String& identifier, Completio
 
 void WebExtensionContext::notificationsGetAll(CompletionHandler<void(Vector<String>&&)>&& completionHandler)
 {
-    completionHandler(copyToVector(m_notifications.keys()));
+    auto identifiers = copyToVector(m_notifications.keys());
+    completionHandler(WTF::move(identifiers));
 }
 
 void WebExtensionContext::notificationsGetPermissionLevel(CompletionHandler<void(std::expected<String, WebExtensionError>&&)>&& completionHandler)
@@ -219,13 +223,16 @@ void WebExtensionContext::fireNotificationsClickedEventIfNeeded(const String& id
 
 void WebExtensionContext::fireNotificationsButtonClickedEventIfNeeded(const String& identifier, size_t buttonIndex)
 {
-    auto entry = m_notifications.find(identifier);
-    if (entry == m_notifications.end())
-        return;
+    {
+        Borrow notifications { m_notifications };
+        auto entry = notifications->find(identifier);
+        if (entry == notifications->end())
+            return;
 
-    auto& buttons = entry->value.buttons;
-    if (!buttons || buttonIndex >= buttons->size())
-        return;
+        auto& buttons = entry->value.buttons;
+        if (!buttons || buttonIndex >= buttons->size())
+            return;
+    }
 
     constexpr auto type = WebExtensionEventListenerType::NotificationsOnButtonClicked;
     wakeUpBackgroundContentIfNecessaryToFireEvents({ type }, [=, this, protectedThis = Ref { *this }] {

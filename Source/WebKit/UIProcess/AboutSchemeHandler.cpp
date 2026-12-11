@@ -79,8 +79,8 @@ void AboutSchemeHandler::platformInitialize()
 
 void AboutSchemeHandler::registerHandler(const String& opaquePath, std::unique_ptr<OpaquePathHandler>&& handler)
 {
-    auto addResult = m_handlers.set(opaquePath, WTF::move(handler));
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_handlers.set(opaquePath, WTF::move(handler)).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 } // namespace WebKit

@@ -63,7 +63,7 @@ void WebExtensionContext::storageGet(WebPageProxyIdentifier webPageProxyIdentifi
             completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
         else {
             Ref jsonObject = JSON::Object::create();
-            for (auto& entry : values)
+            for (auto& entry : borrow(values))
                 jsonObject->setString(entry.key, entry.value);
 
             size_t size = 0;
@@ -235,7 +235,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
         Ref changedData = JSON::Object::create();
 
         // Process new or changed keys
-        for (auto& entry : newKeysAndValues) {
+        for (auto& entry : borrow(newKeysAndValues)) {
             const auto& key = entry.key;
             const auto& value = entry.value;
 
@@ -254,7 +254,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
         }
 
         // Process removed keys.
-        for (auto& entry : oldKeysAndValues) {
+        for (auto& entry : borrow(oldKeysAndValues)) {
             const auto& key = entry.key;
             const auto& value = entry.value;
 

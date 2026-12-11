@@ -133,7 +133,7 @@ void IsolatedSiteStore::didLoadSites(HashMap<WebCore::RegistrableDomain, Entry>&
     RELEASE_ASSERT(isMainRunLoop());
     ASSERT(!m_isReady);
 
-    for (auto& [domain, loadedEntry] : sites) {
+    for (auto& [domain, loadedEntry] : borrow(sites)) {
         auto addResult = m_sites.add(domain, loadedEntry);
         if (addResult.isNewEntry)
             continue;
@@ -210,7 +210,7 @@ void IsolatedSiteStore::importUserInteractions()
         auto now = today();
         {
             SetForScope isImporting(protectedThis->m_isImportingUserInteractions, true);
-            for (auto& [domain, interactionTime] : *domains) {
+            for (auto& [domain, interactionTime] : borrow(*domains)) {
                 if (domain.isEmpty())
                     continue;
                 auto lastUpdated = roundDownToDay(interactionTime);
@@ -381,7 +381,8 @@ void IsolatedSiteStore::allDomains(CompletionHandler<void(Vector<WebCore::Regist
     ASSERT(isMainRunLoop());
 
     whenLoaded([protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)] mutable {
-        completionHandler(copyToVector(protectedThis->m_sites.keys()));
+        auto domains = copyToVector(protectedThis->m_sites.keys());
+        completionHandler(WTF::move(domains));
     });
 }
 
@@ -464,8 +465,8 @@ OptionSet<IsolatedSiteStore::Signal> IsolatedSiteStore::reasonsFor(const WebCore
     RELEASE_ASSERT(isMainRunLoop());
 
     OptionSet<Signal> signals;
-    if (auto it = m_sites.find(site.domain()); it != m_sites.end())
-        signals = it->value.signals;
+    if (auto entry = m_sites.getOptional(site.domain()))
+        signals = entry->signals;
 
     if (isHighValueFraudTargetDomain(site.domain()))
         signals.add(Signal::HighValueFraudTarget);

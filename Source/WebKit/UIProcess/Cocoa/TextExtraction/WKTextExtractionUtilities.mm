@@ -107,7 +107,7 @@ inline static RetainPtr<WKTextExtractionItem> createItemWithChildren(const TextE
 
     RetainPtr accessibilityRole = item.accessibilityRole.createNSString();
     RetainPtr ariaAttributes = adoptNS([[NSMutableDictionary alloc] initWithCapacity:item.ariaAttributes.size()]);
-    for (auto& [attribute, value] : item.ariaAttributes)
+    for (auto& [attribute, value] : borrow(item.ariaAttributes))
         [ariaAttributes setObject:value.createNSString().get() forKey:attribute.createNSString().get()];
 
     return WTF::switchOn(item.data,
@@ -334,7 +334,7 @@ void requestTextExtractionFilterRuleData(CompletionHandler<void(Vector<TextExtra
             }
         }
 
-        for (auto& [ruleName, ruleData] : allData)
+        for (auto& [ruleName, ruleData] : borrow(allData))
             ruleData.name = ruleName;
 
         completion(copyToVector(allData.values()));

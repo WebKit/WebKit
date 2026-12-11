@@ -32,6 +32,7 @@
 #include "WebPageProxy.h"
 #include "WebsiteDataStore.h"
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/RefPtr.h>
@@ -93,7 +94,7 @@ void InspectorBrowserAgent::extensionsEnabled(HashMap<String, String>&& extensio
     ASSERT(enabled());
 
     auto extensionsPayload = JSON::ArrayOf<Inspector::Protocol::Browser::Extension>::create();
-    for (auto& [id, name] : extensionIDToName) {
+    for (auto& [id, name] : borrow(extensionIDToName)) {
         auto extensionPayload = Inspector::Protocol::Browser::Extension::create()
             .setExtensionId(id)
             .setName(name)

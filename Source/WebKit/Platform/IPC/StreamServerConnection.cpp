@@ -102,8 +102,8 @@ void StreamServerConnection::startReceivingMessages(StreamMessageReceiver& recei
 {
     auto key = std::make_pair(static_cast<uint8_t>(receiverName), destinationID);
     Locker locker { m_receiversLock };
-    auto result = m_receivers.add(key, receiver);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_receivers.add(key, receiver).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void StreamServerConnection::stopReceivingMessages(ReceiverName receiverName, uint64_t destinationID)
@@ -190,7 +190,7 @@ StreamServerConnection::DispatchResult StreamServerConnection::dispatchStreamMes
         if (!currentReceiver) {
             auto key = std::make_pair(static_cast<uint8_t>(currentReceiverName), m_currentDestinationID);
             Locker locker { m_receiversLock };
-            currentReceiver = m_receivers.get(key);
+            currentReceiver = borrow(m_receivers)->get(key);
         }
         if (!currentReceiver) {
             // Valid scenario is when receiver has been removed, but there are messages for it in the buffer.
@@ -309,7 +309,7 @@ auto StreamServerConnection::processOutOfStreamMessage(Decoder& decoder) -> Proc
     RefPtr<StreamMessageReceiver> receiver;
     {
         Locker locker { m_receiversLock };
-        receiver = m_receivers.get(key);
+        receiver = borrow(m_receivers)->get(key);
     }
     if (receiver) {
         auto processResult = dispatchDeferrableStreamMessage(*message, *receiver);

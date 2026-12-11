@@ -193,8 +193,9 @@
     if (!searchText.length)
         return { std::nullopt };
 
-    auto iterator = _textToContainerMap.find(searchText);
-    if (iterator == _textToContainerMap.end())
+    Borrow textToContainerMap { _textToContainerMap };
+    auto iterator = textToContainerMap->find(searchText);
+    if (iterator == textToContainerMap->end())
         return { std::nullopt };
 
     auto& containers = iterator->value;

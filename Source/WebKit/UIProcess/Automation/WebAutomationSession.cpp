@@ -316,11 +316,14 @@ CommandResult<void> WebAutomationSession::sendInspectorMessage(const Inspector::
     auto& inspectorController = page->inspectorController();
     auto pageID = page->identifier();
 
-    auto addResult = m_inspectorPassthroughChannels.ensure(pageID, [&] {
-        return makeUnique<InspectorPassthroughChannel>(*this, browsingContextHandle);
+    InspectorPassthroughChannel* newChannel = nullptr;
+    m_inspectorPassthroughChannels.ensure(pageID, [&] {
+        auto channel = makeUnique<InspectorPassthroughChannel>(*this, browsingContextHandle);
+        newChannel = channel.get();
+        return channel;
     });
-    if (addResult.isNewEntry)
-        inspectorController.connectFrontend(*addResult.iterator->value);
+    if (newChannel)
+        inspectorController.connectFrontend(*newChannel);
 
     inspectorController.dispatchMessageFromFrontend(message);
     return { };
@@ -390,7 +393,7 @@ void WebAutomationSession::disconnectInspectorPassthroughChannel(WebPageProxyIde
 void WebAutomationSession::disconnectAllInspectorPassthroughChannels()
 {
     auto channels = std::exchange(m_inspectorPassthroughChannels, { });
-    for (auto& [pageID, channel] : channels) {
+    for (auto& [pageID, channel] : borrow(channels)) {
         if (RefPtr page = WebProcessProxy::webPage(pageID))
             page->inspectorController().disconnectFrontend(*channel);
     }
@@ -415,25 +418,21 @@ Vector<Ref<WebPageProxy>> WebAutomationSession::pagesControlledByAutomation() co
 
 RefPtr<WebPageProxy> WebAutomationSession::webPageProxyForHandle(const String& handle)
 {
-    auto iter = m_handleWebPageMap.find(handle);
-    if (iter == m_handleWebPageMap.end())
+    auto pageID = m_handleWebPageMap.getOptional(handle);
+    if (!pageID)
         return nullptr;
-    return WebProcessProxy::webPage(iter->value);
+    return WebProcessProxy::webPage(*pageID);
 }
 
 String WebAutomationSession::handleForWebPageProxy(const WebPageProxy& webPageProxy)
 {
-    auto iter = m_webPageHandleMap.find(webPageProxy.identifier());
-    if (iter != m_webPageHandleMap.end())
-        return iter->value;
+    if (auto existingHandle = m_webPageHandleMap.getOptional(webPageProxy.identifier()))
+        return *existingHandle;
 
     String handle = makeString("page-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
 
-    auto firstAddResult = m_webPageHandleMap.add(webPageProxy.identifier(), handle);
-    RELEASE_ASSERT(firstAddResult.isNewEntry);
-
-    auto secondAddResult = m_handleWebPageMap.add(handle, webPageProxy.identifier());
-    RELEASE_ASSERT(secondAddResult.isNewEntry);
+    RELEASE_ASSERT(m_webPageHandleMap.add(webPageProxy.identifier(), handle).isNewEntry);
+    RELEASE_ASSERT(m_handleWebPageMap.add(handle, webPageProxy.identifier()).isNewEntry);
 
     return handle;
 }
@@ -476,8 +475,8 @@ std::optional<FrameIdentifier> WebAutomationSession::webFrameIDForHandle(const S
     if (handle.isEmpty())
         return std::nullopt;
 
-    auto iter = m_handleWebFrameMap.find(handle);
-    if (iter == m_handleWebFrameMap.end()) {
+    auto frameID = m_handleWebFrameMap.getOptional(handle);
+    if (!frameID) {
         frameNotFound = true;
         return std::nullopt;
     }
@@ -485,13 +484,13 @@ std::optional<FrameIdentifier> WebAutomationSession::webFrameIDForHandle(const S
     // The child frames of a document in the back/forward cache keep their handles, so that they still have them when
     // the document is restored, but commands cannot reach them once they are out of the frame tree. A handle can also
     // outlive its frame until the next sweep, for example when a back/forward cache entry is discarded.
-    RefPtr frame = WebFrameProxy::webFrame(iter->value);
+    RefPtr frame = WebFrameProxy::webFrame(*frameID);
     if (!frame || !isInFrameTreeOfItsPage(*frame)) {
         frameNotFound = true;
         return std::nullopt;
     }
 
-    return iter->value;
+    return frameID;
 }
 
 bool WebAutomationSession::isInFrameTreeOfItsPage(const WebFrameProxy& frame)
@@ -514,17 +513,13 @@ String WebAutomationSession::handleForWebFrameID(std::optional<FrameIdentifier> 
     if (auto* frame = WebFrameProxy::webFrame(*frameID); frame && frame->isMainFrame())
         return emptyString();
 
-    auto iter = m_webFrameHandleMap.find(*frameID);
-    if (iter != m_webFrameHandleMap.end())
-        return iter->value;
+    if (auto existingHandle = m_webFrameHandleMap.getOptional(*frameID))
+        return *existingHandle;
 
     String handle = makeString("frame-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
 
-    auto firstAddResult = m_webFrameHandleMap.add(*frameID, handle);
-    RELEASE_ASSERT(firstAddResult.isNewEntry);
-
-    auto secondAddResult = m_handleWebFrameMap.add(handle, *frameID);
-    RELEASE_ASSERT(secondAddResult.isNewEntry);
+    RELEASE_ASSERT(m_webFrameHandleMap.add(*frameID, handle).isNewEntry);
+    RELEASE_ASSERT(m_handleWebFrameMap.add(handle, *frameID).isNewEntry);
 
     return handle;
 }
@@ -561,20 +556,19 @@ static const URL& currentOrInitialURL(const WebFrameProxy& frame)
 
 String WebAutomationSession::clientWindowHandleForPage(const WebPageProxy& page)
 {
-    auto addResult = m_webPageClientWindowHandleMap.ensure(page.identifier(), [] {
-        return makeString("window-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
-    });
-    if (addResult.isNewEntry)
-        m_clientWindowHandleWebPageMap.add(addResult.iterator->value, page.identifier());
-    return addResult.iterator->value;
+    return m_webPageClientWindowHandleMap.ensure(page.identifier(), [&] {
+        auto handle = makeString("window-"_s, asASCIIUppercase(createVersion4UUIDString().get()));
+        m_clientWindowHandleWebPageMap.add(handle, page.identifier());
+        return handle;
+    }).iterator->value;
 }
 
 RefPtr<WebPageProxy> WebAutomationSession::webPageProxyForClientWindowHandle(const String& handle)
 {
-    auto iterator = m_clientWindowHandleWebPageMap.find(handle);
-    if (iterator == m_clientWindowHandleWebPageMap.end())
+    auto pageID = m_clientWindowHandleWebPageMap.getOptional(handle);
+    if (!pageID)
         return nullptr;
-    return WebProcessProxy::webPage(iterator->value);
+    return WebProcessProxy::webPage(*pageID);
 }
 
 WebAutomationSession::ClientWindowState WebAutomationSession::clientWindowStateForPage(WebPageProxy& page)
@@ -1868,8 +1862,7 @@ bool WebAutomationSession::isInitialAboutBlankNavigation(const WebFrameProxy& fr
     RefPtr page = frame.page();
     if (!page)
         return false;
-    auto it = m_initialAboutBlankNavigationPerPage.find(page->identifier());
-    return it != m_initialAboutBlankNavigationPerPage.end() && it->value == *navigationID;
+    return m_initialAboutBlankNavigationPerPage.getOptional(page->identifier()) == *navigationID;
 }
 
 bool WebAutomationSession::takeInitialAboutBlankNavigation(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
@@ -4685,8 +4678,11 @@ void WebAutomationSession::addKnownNodeReference(WebCore::FrameIdentifier frameI
 
 void WebAutomationSession::isKnownNodeReference(WebCore::FrameIdentifier frameID, const String& nodeHandle, CompletionHandler<void(bool)>&& completionHandler)
 {
-    auto findResult = m_knownNodeReferences.find(frameID);
-    completionHandler(findResult != m_knownNodeReferences.end() && findResult->value.contains(nodeHandle));
+    completionHandler([&] {
+        Borrow knownNodeReferences { m_knownNodeReferences };
+        auto findResult = knownNodeReferences->find(frameID);
+        return findResult != knownNodeReferences->end() && findResult->value.contains(nodeHandle);
+    }());
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
@@ -4854,8 +4850,8 @@ void WebAutomationSession::scriptDedicatedWorkerRealmCreated(IPC::Connection& co
     if (!page)
         return;
 
-    auto ownerBrowsingContextIterator = m_webPageHandleMap.find(page->identifier());
-    if (ownerBrowsingContextIterator == m_webPageHandleMap.end())
+    auto ownerBrowsingContext = m_webPageHandleMap.getOptional(page->identifier());
+    if (!ownerBrowsingContext)
         return;
 
     auto& scriptAgent = m_bidiProcessor->scriptAgent();
@@ -4866,7 +4862,7 @@ void WebAutomationSession::scriptDedicatedWorkerRealmCreated(IPC::Connection& co
     MESSAGE_CHECK_BASE(ownerRealmIterator->value.type == Inspector::Protocol::BidiScript::RealmType::Window, connection);
     MESSAGE_CHECK_BASE(ownerRealmIterator->value.frameIdentifier == ownerFrameIdentifier, connection);
     MESSAGE_CHECK_BASE(ownerRealmIterator->value.context.has_value(), connection);
-    MESSAGE_CHECK_BASE(*ownerRealmIterator->value.context == ownerBrowsingContextIterator->value, connection);
+    MESSAGE_CHECK_BASE(*ownerRealmIterator->value.context == *ownerBrowsingContext, connection);
 
     if (auto existingWorkerMatches = scriptAgent.dedicatedWorkerRealmMatches(realmIdentifier, workerIdentifier, ownerFrameIdentifier, ownerRealmIdentifier))
         MESSAGE_CHECK_BASE(*existingWorkerMatches, connection);
@@ -4875,7 +4871,7 @@ void WebAutomationSession::scriptDedicatedWorkerRealmCreated(IPC::Connection& co
 
     // Not security sensitive because it labels a realm for the automation client which already has full control of the browser.
     auto origin = WTF::move(untrustedOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NotSecuritySensitive);
-    scriptAgent.notifyRealmCreatedFromWorker(workerIdentifier, ownerFrameIdentifier, realmIdentifier, ownerRealmIdentifier, ownerBrowsingContextIterator->value, origin);
+    scriptAgent.notifyRealmCreatedFromWorker(workerIdentifier, ownerFrameIdentifier, realmIdentifier, ownerRealmIdentifier, *ownerBrowsingContext, origin);
 }
 
 void WebAutomationSession::scriptDedicatedWorkerRealmDestroyed(IPC::Connection& connection, const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier)

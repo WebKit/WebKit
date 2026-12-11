@@ -225,9 +225,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (std::optional<IPC::Connection::AsyncReplyID>)_expectedPreviewCallbackForRect:(const WebCore::IntRect&)rect
 {
-    for (auto iter = _expectedPreviewCallbacks.begin(); iter != _expectedPreviewCallbacks.end(); ++iter) {
-        if (iter->value  == rect)
-            return iter->key;
+    for (auto& [callbackID, callbackRect] : borrow(_expectedPreviewCallbacks)) {
+        if (callbackRect == rect)
+            return callbackID;
     }
     return std::nullopt;
 }
@@ -245,13 +245,12 @@ static void pageDidDrawToImage(std::optional<WebCore::ShareableBitmap::Handle>&&
 
     // If the user has already changed print setup, then this response is obsolete. And if this callback is not in response to the latest request,
     // then the user has already moved to another page - we'll cache the response, but won't draw it.
-    auto iter = view->_expectedPreviewCallbacks.find(*context->callbackID);
-    if (iter != view->_expectedPreviewCallbacks.end()) {
+    if (auto previewRect = view->_expectedPreviewCallbacks.getOptional(*context->callbackID)) {
         ASSERT([view _isPrintingPreview]);
 
         if (imageHandle) {
             if (RefPtr image = WebCore::ShareableBitmap::create(WTF::move(*imageHandle), WebCore::SharedMemory::Protection::ReadOnly))
-                view->_pagePreviews.add(iter->value, image.releaseNonNull());
+                view->_pagePreviews.add(*previewRect, image.releaseNonNull());
         }
 
         view->_expectedPreviewCallbacks.remove(*context->callbackID);

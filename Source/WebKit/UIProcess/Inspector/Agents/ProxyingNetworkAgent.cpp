@@ -50,6 +50,7 @@
 #include <optional>
 #include <tuple>
 #include <utility>
+#include <wtf/Borrow.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
@@ -179,11 +180,10 @@ void ProxyingNetworkAgent::removeAllRegisteredReceivers()
     // still alive here so removeMessageReceiver() can decrement m_messageReceiverMapCount.
     for (auto& [key, _] : std::exchange(m_instrumentedProcessPageCounts, { })) {
         auto [processID, pageID] = key;
-        auto it = m_pinnedInstrumentedProcesses.find(processID);
-        ASSERT(it != m_pinnedInstrumentedProcesses.end());
-        if (it == m_pinnedInstrumentedProcesses.end())
+        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
+        ASSERT(webProcess);
+        if (!webProcess)
             continue;
-        Ref webProcess = it->value;
         webProcess->removeMessageReceiver(Messages::ProxyingNetworkAgent::messageReceiverName(), pageID);
     }
     m_pinnedInstrumentedProcesses.clear();
@@ -202,8 +202,7 @@ void ProxyingNetworkAgent::willDestroyFrontendAndBackend(DisconnectReason)
 void ProxyingNetworkAgent::enableInstrumentationForProcess(WebKit::WebProcessProxy& webProcess, WebCore::PageIdentifier pageID)
 {
     auto key = std::make_pair(webProcess.coreProcessIdentifier(), pageID);
-    auto result = m_instrumentedProcessPageCounts.add(key, 0);
-    if (++result.iterator->value > 1)
+    if (++m_instrumentedProcessPageCounts.add(key, 0).iterator->value > 1)
         return;
 
     m_pinnedInstrumentedProcesses.ensure(webProcess.coreProcessIdentifier(), [&] {
@@ -341,13 +340,12 @@ CommandResult<void> ProxyingNetworkAgent::disable()
     // message receiver, in which case forEachWebContentProcess() would no
     // longer enumerate it. The pinned process refs (see m_pinnedInstrumentedProcesses)
     // keep the WebProcessProxy alive long enough for the send + remove below.
-    for (auto& [key, _] : m_instrumentedProcessPageCounts) {
+    for (auto& [key, _] : borrow(m_instrumentedProcessPageCounts)) {
         auto [processID, pageID] = key;
-        auto it = m_pinnedInstrumentedProcesses.find(processID);
-        ASSERT(it != m_pinnedInstrumentedProcesses.end());
-        if (it == m_pinnedInstrumentedProcesses.end())
+        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
+        ASSERT(webProcess);
+        if (!webProcess)
             continue;
-        Ref webProcess = it->value;
         webProcess->send(Messages::WebInspectorBackend::DisableNetworkInstrumentation { }, pageID);
     }
     removeAllRegisteredReceivers();
@@ -622,9 +620,9 @@ void ProxyingNetworkAgent::continuePendingInterceptions()
     auto pendingRequests = std::exchange(m_pendingInterceptRequests, { });
     auto pendingResponses = std::exchange(m_pendingInterceptResponses, { });
 
-    for (auto& resourceID : pendingRequests.values())
+    for (auto& resourceID : borrow(pendingRequests).values())
         inspectedPage->resolveNetworkInterception(resourceID, NetworkInterceptOwner::Inspector, NetworkInterceptionPhase::BeforeRequestSent, { });
-    for (auto& resourceID : pendingResponses.values())
+    for (auto& resourceID : borrow(pendingResponses).values())
         inspectedPage->resolveNetworkInterception(resourceID, NetworkInterceptOwner::Inspector, NetworkInterceptionPhase::ResponseStarted, { });
 }
 
@@ -688,15 +686,13 @@ CommandResult<void> ProxyingNetworkAgent::resolveInterception(const Protocol::Ne
         return makeUnexpected("Unable to fail an intercepted response"_s);
 
     auto& pendingInterceptions = phase == NetworkInterceptionPhase::BeforeRequestSent ? m_pendingInterceptRequests : m_pendingInterceptResponses;
-    auto iterator = pendingInterceptions.find(requestId);
-    if (iterator == pendingInterceptions.end())
+    auto resourceID = pendingInterceptions.takeOptional(requestId);
+    if (!resourceID)
         return makeUnexpected(missingPendingInterceptError(phase));
-    auto resourceID = iterator->value;
-    pendingInterceptions.remove(iterator);
 
     // The process that paused the load applies the resolution. A load that went away in the
     // meantime ignores it, like the single-process agent ignores a load in a terminal state.
-    protect(m_inspectedPage)->resolveNetworkInterception(resourceID, NetworkInterceptOwner::Inspector, phase, WTF::move(resolution));
+    protect(m_inspectedPage)->resolveNetworkInterception(*resourceID, NetworkInterceptOwner::Inspector, phase, WTF::move(resolution));
     return { };
 }
 

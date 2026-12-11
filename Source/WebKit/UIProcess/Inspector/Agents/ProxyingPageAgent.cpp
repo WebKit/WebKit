@@ -84,11 +84,10 @@ void ProxyingPageAgent::removeAllRegisteredReceivers()
     // still alive here so removeMessageReceiver() can decrement m_messageReceiverMapCount.
     for (auto& [key, _] : std::exchange(m_instrumentedProcessPageCounts, { })) {
         auto [processID, pageID] = key;
-        auto it = m_pinnedInstrumentedProcesses.find(processID);
-        ASSERT(it != m_pinnedInstrumentedProcesses.end());
-        if (it == m_pinnedInstrumentedProcesses.end())
+        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
+        ASSERT(webProcess);
+        if (!webProcess)
             continue;
-        Ref webProcess = it->value;
         webProcess->removeMessageReceiver(Messages::ProxyingPageAgent::messageReceiverName(), pageID);
     }
     m_pinnedInstrumentedProcesses.clear();
@@ -205,8 +204,11 @@ void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, Fra
     auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
     auto baseURL = WTF::move(untrustedBaseURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
-    if (auto it = m_cachedFrameDocumentInfo.find(frameID); it != m_cachedFrameDocumentInfo.end())
-        it->value.url = url;
+    {
+        Borrow cachedFrameDocumentInfo { m_cachedFrameDocumentInfo };
+        if (auto it = cachedFrameDocumentInfo->find(frameID); it != cachedFrameDocumentInfo->end())
+            it->value.url = url;
+    }
 
     m_frontendDispatcher->navigatedWithinDocument(protocolFrameIdForFrameID(frameID), url.string(), baseURL.string());
 }
@@ -257,8 +259,7 @@ void ProxyingPageAgent::willDestroyFrontendAndBackend(DisconnectReason)
 void ProxyingPageAgent::enableInstrumentationForProcess(WebProcessProxy& webProcess, PageIdentifier pageID)
 {
     auto key = std::make_pair(webProcess.coreProcessIdentifier(), pageID);
-    auto result = m_instrumentedProcessPageCounts.add(key, 0);
-    if (++result.iterator->value > 1)
+    if (++m_instrumentedProcessPageCounts.add(key, 0).iterator->value > 1)
         return;
 
     m_pinnedInstrumentedProcesses.ensure(webProcess.coreProcessIdentifier(), [&] {
@@ -273,7 +274,7 @@ void ProxyingPageAgent::enableInstrumentationForProcess(WebProcessProxy& webProc
     if (m_showPaintRects)
         webProcess.send(Messages::WebInspectorBackend::SetShowPaintRects { true }, pageID);
 
-    for (auto& [setting, value] : m_settingOverrides)
+    for (auto& [setting, value] : borrow(m_settingOverrides))
         webProcess.send(Messages::WebInspectorBackend::SetSettingOverride { setting, value }, pageID);
 
     // Sent before the provisional frame's load is allowed to start (see WebFrameProxy::prepareForProvisionalLoadInProcess),
@@ -330,14 +331,13 @@ void ProxyingPageAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
 
 void ProxyingPageAgent::forEachInstrumentedProcess(NOESCAPE const Function<void(WebProcessProxy&, PageIdentifier)>& function)
 {
-    for (auto& [key, _] : m_instrumentedProcessPageCounts) {
+    for (auto& [key, _] : borrow(m_instrumentedProcessPageCounts)) {
         auto [processID, pageID] = key;
-        auto it = m_pinnedInstrumentedProcesses.find(processID);
-        ASSERT(it != m_pinnedInstrumentedProcesses.end());
-        if (it == m_pinnedInstrumentedProcesses.end())
+        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
+        ASSERT(webProcess);
+        if (!webProcess)
             continue;
-        Ref webProcess = it->value;
-        function(webProcess.get(), pageID);
+        function(*webProcess, pageID);
     }
 }
 
@@ -465,12 +465,12 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
     SecurityOriginData securityOrigin = frame.documentSecurityOriginData();
     String mimeType = frame.mimeType();
     String loaderId;
-    if (auto it = m_cachedFrameDocumentInfo.find(frame.frameID()); it != m_cachedFrameDocumentInfo.end()) {
-        url = it->value.url;
-        securityOrigin = it->value.securityOrigin;
-        if (!it->value.mimeType.isEmpty())
-            mimeType = it->value.mimeType;
-        loaderId = it->value.loaderId;
+    if (auto info = m_cachedFrameDocumentInfo.getOptional(frame.frameID())) {
+        url = WTF::move(info->url);
+        securityOrigin = WTF::move(info->securityOrigin);
+        if (!info->mimeType.isEmpty())
+            mimeType = WTF::move(info->mimeType);
+        loaderId = WTF::move(info->loaderId);
     }
     String name = frame.frameName();
 
@@ -479,11 +479,14 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
     // shipped across the wire). The gathered loaderId is a fallback for frames that committed
     // before the inspector connected (e.g. the main frame), whose live frameNavigated wasn't cached.
     auto resources = JSON::ArrayOf<Protocol::Page::FrameResource>::create();
-    if (auto it = resourcesByFrame.find(frame.frameID()); it != resourcesByFrame.end()) {
-        if (loaderId.isEmpty())
-            loaderId = it->value.loaderId;
-        for (auto& resource : borrow(it->value.resources))
-            resources->addItem(ResourceUtilities::buildResourceObject(resource));
+    {
+        Borrow borrowedResourcesByFrame { resourcesByFrame };
+        if (auto it = borrowedResourcesByFrame->find(frame.frameID()); it != borrowedResourcesByFrame->end()) {
+            if (loaderId.isEmpty())
+                loaderId = it->value.loaderId;
+            for (auto& resource : borrow(it->value.resources))
+                resources->addItem(ResourceUtilities::buildResourceObject(resource));
+        }
     }
 
     auto frameObject = Protocol::Page::Frame::create()
@@ -572,7 +575,7 @@ void ProxyingPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callback)
         callback->sendSuccess(protectedThis->buildFrameTree(*mainFrame, nullptr, *resourcesByFrame));
     });
 
-    for (auto& entry : framesByProcess.values()) {
+    for (auto& entry : borrow(framesByProcess).values()) {
         Ref process = *entry.process;
         process->sendWithAsyncReply(Messages::WebInspectorBackend::GetFrameResourceData { WTF::move(entry.frameIDs) }, [resourcesByFrame, aggregator](Vector<std::pair<FrameIdentifier, FrameResourceData>>&& items) {
             for (auto& item : borrow(items))
@@ -856,7 +859,7 @@ void ProxyingPageAgent::searchInResources(const String& text, std::optional<bool
         callback->sendSuccess(WTF::move(array));
     });
 
-    for (auto& entry : framesByProcess.values()) {
+    for (auto& entry : borrow(framesByProcess).values()) {
         Ref process = *entry.process;
         auto processID = process->coreProcessIdentifier();
         process->sendWithAsyncReply(

@@ -55,8 +55,8 @@ WebBackForwardListItem::WebBackForwardListItem(Ref<FrameState>&& mainFrameState,
     , m_lastProcessIdentifier(navigatedFrameItem().identifier().processIdentifier())
     , m_browsingContextGroup(browsingContextGroup)
 {
-    auto result = allItems().add(m_identifier, *this);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = allItems().add(m_identifier, *this).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 WebBackForwardListItem::~WebBackForwardListItem()

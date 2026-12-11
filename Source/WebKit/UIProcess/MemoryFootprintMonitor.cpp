@@ -262,7 +262,7 @@ void MemoryFootprintMonitor::didCompleteMeasurement(HashMap<ProcessID, size_t>&&
     };
     HashMap<Ref<WebPageProxy>, PageMemoryInfo> pageInfos;
 
-    for (auto& [process, processInfo] : processInfos) {
+    for (auto& [process, processInfo] : borrow(processInfos)) {
         // FIXME (323677): Remove this deduping after we figure out why WebProcessProxy::pages
         // sometimes returns duplicate values.
         HashSet<Ref<WebPageProxy>> pages { protect(process)->pages() };
@@ -286,7 +286,7 @@ void MemoryFootprintMonitor::didCompleteMeasurement(HashMap<ProcessID, size_t>&&
 
     bool anyProcessExceededLimit = false;
 
-    for (auto& [page, pageInfo] : pageInfos) {
+    for (auto& [page, pageInfo] : borrow(pageInfos)) {
         auto limit = pageInfo.isForeground ? m_configuration.foregroundPageMemoryLimit : m_configuration.backgroundPageMemoryLimit;
         Ref mainFrameProcess = page->legacyMainFrameProcess();
 
@@ -306,7 +306,7 @@ void MemoryFootprintMonitor::didCompleteMeasurement(HashMap<ProcessID, size_t>&&
         RELEASE_LOG_ERROR(MemoryMeasurement, "WebPageProxy %p - [pageProxyID=%" PRIu64 ", webPageID=%" PRIu64 ", PID=%i, state=%" PUBLIC_LOG_STRING ", processCount=%u]: footprint %zu MB, exceeded limit %zu MB", page.ptr(), page->identifier().toUInt64(), page->webPageIDInMainFrameProcess().toUInt64(), mainFrameProcess->processID(), pageInfo.isForeground ? "FG" : "BG", pageInfo.processCount, pageInfo.footprint / MB, limit / MB);
     }
 
-    for (auto& [process, info] : processInfos) {
+    for (auto& [process, info] : borrow(processInfos)) {
         if (info.isPageAssociatedProcess)
             continue;
 
@@ -322,7 +322,7 @@ void MemoryFootprintMonitor::didCompleteMeasurement(HashMap<ProcessID, size_t>&&
     }
 
     if (anyProcessExceededLimit) {
-        for (auto& [process, info] : processInfos) {
+        for (auto& [process, info] : borrow(processInfos)) {
             if (!info.exceededLimit)
                 continue;
 

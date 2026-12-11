@@ -118,7 +118,7 @@ class BidiInputState : public RefCounted<BidiInputState> {
 public:
     static Ref<BidiInputState> create() { return adoptRef(*new BidiInputState); }
 
-    const Source* find(const String& id) const;
+    std::optional<Source> find(const String& id) const;
     void add(const String& id, Source);
 
 #if ENABLE(WEBDRIVER_ACTIONS_API)

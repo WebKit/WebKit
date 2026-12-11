@@ -365,7 +365,7 @@ bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey,
     for (auto& key : borrow(requiredKeys))
         requiredKeysSet.addVoid(key);
     HashSet<String> optionalKeysSet;
-    for (auto& key : keyTypes.keys())
+    for (auto& key : borrow(keyTypes).keys())
         optionalKeysSet.addVoid(key);
     optionalKeysSet.formDifference(requiredKeysSet);
 

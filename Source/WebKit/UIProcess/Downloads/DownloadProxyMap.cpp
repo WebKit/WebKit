@@ -36,6 +36,7 @@
 #include "NetworkProcessProxy.h"
 #include "ProcessAssertion.h"
 #include "WebProcessPool.h"
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -122,7 +123,8 @@ void DownloadProxyMap::downloadFinished(DownloadProxy& downloadProxy)
 void DownloadProxyMap::invalidate()
 {
     // Invalidate all outstanding downloads.
-    for (const auto& download : m_downloads.values()) {
+    auto downloads = copyToVector(m_downloads.values());
+    for (const auto& download : borrow(downloads)) {
         download->processDidClose();
         download->invalidate();
         protect(process())->removeMessageReceiver(Messages::DownloadProxy::messageReceiverName(), download->downloadID().toUInt64());

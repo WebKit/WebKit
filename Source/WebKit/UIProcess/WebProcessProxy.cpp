@@ -557,8 +557,8 @@ WebProcessProxy::WebProcessProxy(WebProcessPool& processPool, WebsiteDataStore* 
     RELEASE_ASSERT(isMainThreadOrCheckDisabled());
     WEBPROCESSPROXY_RELEASE_LOG(Process, "constructor:");
 
-    auto result = allProcessMap().add(coreProcessIdentifier(), *this);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = allProcessMap().add(coreProcessIdentifier(), *this).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 
     WebPasteboardProxy::singleton().addWebProcessProxy(*this);
 
@@ -1573,7 +1573,7 @@ bool WebProcessProxy::checkURLReceivedFromWebProcess(const URL& url, CheckBackFo
     // Only consider items belonging to a page hosted by this WebProcessProxy.
     if (checkBackForwardList == CheckBackForwardList::Yes) {
         String path = url.fileSystemPath();
-        for (auto& item : WebBackForwardListItem::allItems().values()) {
+        for (auto& item : borrow(WebBackForwardListItem::allItems()).values()) {
             if (!m_pageMap.contains(item->pageID()))
                 continue;
             URL itemURL { item->url() };
@@ -2260,10 +2260,9 @@ RefPtr<API::UserInitiatedAction> WebProcessProxy::userInitiatedActivity(std::opt
     if (!identifier)
         return nullptr;
 
-    auto result = m_userInitiatedActionMap.ensure(*identifier, [] {
+    return m_userInitiatedActionMap.ensure(*identifier, [] {
         return API::UserInitiatedAction::create();
-    });
-    return result.iterator->value.ptr();
+    }).iterator->value.ptr();
 }
 
 RefPtr<API::UserInitiatedAction> WebProcessProxy::userInitiatedActivity(PageIdentifier pageID, std::optional<WTF::UUID> authorizationToken, std::optional<UserGestureTokenIdentifier> identifier)
@@ -2272,14 +2271,13 @@ RefPtr<API::UserInitiatedAction> WebProcessProxy::userInitiatedActivity(PageIden
         return nullptr;
 
     if (authorizationToken) {
-        auto authorizationTokenMapByPageIterator = m_userInitiatedActionByAuthorizationTokenMap.find(pageID);
-        if (authorizationTokenMapByPageIterator != m_userInitiatedActionByAuthorizationTokenMap.end()) {
-            auto it = authorizationTokenMapByPageIterator->value.find(*authorizationToken);
-            if (it != authorizationTokenMapByPageIterator->value.end()) {
-                auto result = m_userInitiatedActionMap.ensure(*identifier, [it] {
-                    return it->value;
-                });
-                return result.iterator->value.ptr();
+        Borrow userInitiatedActionByAuthorizationTokenMap { m_userInitiatedActionByAuthorizationTokenMap };
+        auto authorizationTokenMapByPageIterator = userInitiatedActionByAuthorizationTokenMap->find(pageID);
+        if (authorizationTokenMapByPageIterator != userInitiatedActionByAuthorizationTokenMap->end()) {
+            if (RefPtr action = authorizationTokenMapByPageIterator->value.get(*authorizationToken)) {
+                return m_userInitiatedActionMap.ensure(*identifier, [&] {
+                    return Ref { *action };
+                }).iterator->value.ptr();
             }
         }
     }
@@ -3835,7 +3833,7 @@ void WebProcessProxy::processPermissionChanged(WebCore::PermissionName permissio
 {
 #if ENABLE(MEDIA_STREAM)
     if (permissionName == WebCore::PermissionName::Camera || permissionName == WebCore::PermissionName::Microphone) {
-        for (auto& page : m_pageMap.values()) {
+        for (auto& page : borrow(m_pageMap).values()) {
             if (SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { page->currentURL() }) == topOrigin)
                 page->clearUserMediaPermissionRequestHistory(permissionName);
         }
@@ -4258,32 +4256,34 @@ static RefPtr<WebProcessProxy> liveProcessForIdentifier(WebCore::ProcessIdentifi
 
 void WebProcessProxy::offscreenCanvasPlaceholderCreated(WebCore::PlaceholderRenderingContextIdentifier identifier)
 {
-    auto result = offscreenCanvasPlaceholders().add(identifier, makeUniqueRef<OffscreenCanvasPlaceholder>(OffscreenCanvasPlaceholder { coreProcessIdentifier(), { } }));
+    bool isNewEntry = offscreenCanvasPlaceholders().add(identifier, makeUniqueRef<OffscreenCanvasPlaceholder>(OffscreenCanvasPlaceholder { coreProcessIdentifier(), { } })).isNewEntry;
     // A fresh UUID never collides, so this process is trying to take over another's placeholder.
-    MESSAGE_CHECK(result.isNewEntry);
+    MESSAGE_CHECK(isNewEntry);
 }
 
 void WebProcessProxy::offscreenCanvasPlaceholderDestroyed(WebCore::PlaceholderRenderingContextIdentifier identifier)
 {
-    auto& placeholders = offscreenCanvasPlaceholders();
-    auto placeholder = placeholders.find(identifier);
-    if (placeholder == placeholders.end())
-        return;
-    MESSAGE_CHECK(placeholder->value->owner == coreProcessIdentifier());
-    if (auto& pendingFrame = placeholder->value->pendingFrame)
-        releaseTransferredImageBuffers({ pendingFrame->transferHandle.identifier });
-    placeholders.remove(placeholder);
+    {
+        Borrow placeholders { offscreenCanvasPlaceholders() };
+        auto* placeholder = placeholders->get(identifier);
+        if (!placeholder)
+            return;
+        MESSAGE_CHECK(placeholder->owner == coreProcessIdentifier());
+        if (auto& pendingFrame = placeholder->pendingFrame)
+            releaseTransferredImageBuffers({ pendingFrame->transferHandle.identifier });
+    }
+    offscreenCanvasPlaceholders().remove(identifier);
 }
 
 void WebProcessProxy::setOffscreenCanvasPlaceholderLayer(WebCore::PlaceholderRenderingContextIdentifier identifier, WebPageProxyIdentifier pageID, std::optional<WebCore::PlatformLayerIdentifier> layerID)
 {
-    auto& placeholders = offscreenCanvasPlaceholders();
-    auto placeholder = placeholders.find(identifier);
-    if (placeholder == placeholders.end())
+    Borrow placeholders { offscreenCanvasPlaceholders() };
+    auto* placeholder = placeholders->get(identifier);
+    if (!placeholder)
         return;
-    MESSAGE_CHECK(placeholder->value->owner == coreProcessIdentifier());
-    placeholder->value->layerID = layerID;
-    placeholder->value->pageID = layerID ? std::optional { pageID } : std::nullopt;
+    MESSAGE_CHECK(placeholder->owner == coreProcessIdentifier());
+    placeholder->layerID = layerID;
+    placeholder->pageID = layerID ? std::optional { pageID } : std::nullopt;
 }
 
 #if PLATFORM(COCOA)
@@ -4323,14 +4323,15 @@ static void offscreenCanvasPlaceholderFrameHandledByOwner(WebCore::PlaceholderRe
     if (!handled)
         releaseTransferredImageBuffers({ transferIdentifier });
 
-    auto placeholder = offscreenCanvasPlaceholders().find(identifier);
-    if (placeholder == offscreenCanvasPlaceholders().end())
+    Borrow placeholders { offscreenCanvasPlaceholders() };
+    auto* placeholder = placeholders->get(identifier);
+    if (!placeholder)
         return;
 
-    auto next = std::exchange(placeholder->value->pendingFrame, std::nullopt);
-    RefPtr owner = handled ? liveProcessForIdentifier(*placeholder->value->owner) : nullptr;
+    auto next = std::exchange(placeholder->pendingFrame, std::nullopt);
+    RefPtr owner = handled ? liveProcessForIdentifier(*placeholder->owner) : nullptr;
     if (!next || !owner) {
-        placeholder->value->frameInFlightToOwner = false;
+        placeholder->frameInFlightToOwner = false;
         if (next)
             releaseTransferredImageBuffers({ next->transferHandle.identifier });
         return;
@@ -4368,21 +4369,21 @@ static HashMap<WebCore::PlaceholderRenderingContextIdentifier, UniqueRef<Committ
 
 static void commitFrameToOffscreenCanvasPlaceholder(WebCore::PlaceholderRenderingContextIdentifier identifier, CommittedOffscreenCanvasPlaceholderFrame&& committedFrame)
 {
-    auto& placeholders = offscreenCanvasPlaceholders();
-    auto placeholder = placeholders.find(identifier);
-    RefPtr destination = placeholder != placeholders.end() ? liveProcessForIdentifier(*placeholder->value->owner) : nullptr;
+    Borrow placeholders { offscreenCanvasPlaceholders() };
+    auto* placeholder = placeholders->get(identifier);
+    RefPtr destination = placeholder ? liveProcessForIdentifier(*placeholder->owner) : nullptr;
     if (!destination) {
         releaseTransferredImageBuffers({ committedFrame.transferHandle.identifier });
         return committedFrame.completionHandler(false);
     }
     committedFrame.completionHandler(true);
 
-    auto frame = placeholder->value->lastFrame.increment();
+    auto frame = placeholder->lastFrame.increment();
 
     // Set the buffer to the layer immediately rather than waiting for a rendering update round trip.
 #if PLATFORM(COCOA)
     if (committedFrame.layerContentsHandle)
-        applyFrameToOffscreenCanvasPlaceholderLayer(placeholder->value.get(), WTF::move(*committedFrame.layerContentsHandle), frame, committedFrame.opaque);
+        applyFrameToOffscreenCanvasPlaceholderLayer(*placeholder, WTF::move(*committedFrame.layerContentsHandle), frame, committedFrame.opaque);
 #endif
 
     // Without a GPU process the buffer went with it; frames resume once one relaunches.
@@ -4394,13 +4395,13 @@ static void commitFrameToOffscreenCanvasPlaceholder(WebCore::PlaceholderRenderin
     gpuProcess->send(Messages::GPUProcess::HandOverTransferredImageBuffers({ committedFrame.transferHandle.identifier }, destination->coreProcessIdentifier()), 0);
 
     OffscreenCanvasPlaceholderFrame placeholderFrame { WTF::move(committedFrame.transferHandle), frame, committedFrame.originClean, committedFrame.opaque };
-    if (placeholder->value->frameInFlightToOwner) {
+    if (placeholder->frameInFlightToOwner) {
         // Queue the newest frame while the in flight one is processed, releasing the pending one if it exists, since it's been superceeded.
-        if (auto superseded = std::exchange(placeholder->value->pendingFrame, WTF::move(placeholderFrame)))
+        if (auto superseded = std::exchange(placeholder->pendingFrame, WTF::move(placeholderFrame)))
             releaseTransferredImageBuffers({ superseded->transferHandle.identifier });
         return;
     }
-    placeholder->value->frameInFlightToOwner = true;
+    placeholder->frameInFlightToOwner = true;
     sendOffscreenCanvasPlaceholderFrameToOwner(identifier, *destination, WTF::move(placeholderFrame));
 }
 

@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "RemoteMonotonicTimelineRegistry.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(THREADED_ANIMATIONS)
 
@@ -69,17 +70,22 @@ void RemoteMonotonicTimelineRegistry::update(WebCore::ProcessIdentifier processI
     auto removeDestroyedTimelines = [&] {
         if (timelinesUpdate.destroyed.isEmpty())
             return;
-        auto iterator = m_timelines.find(processIdentifier);
-        if (iterator == m_timelines.end())
-            return;
-        auto& existingTimelines = iterator->value;
-        for (auto& destroyedTimelineIdentifier : timelinesUpdate.destroyed) {
-            TimelineID destroyedTimelineID { destroyedTimelineIdentifier, processIdentifier };
-            existingTimelines.removeIf([destroyedTimelineID](auto& existingTimeline) {
-                return existingTimeline->identifier() == destroyedTimelineID;
-            });
+        bool existingTimelinesBecameEmpty = false;
+        {
+            Borrow timelines { m_timelines };
+            auto iterator = timelines->find(processIdentifier);
+            if (iterator == timelines->end())
+                return;
+            auto& existingTimelines = iterator->value;
+            for (auto& destroyedTimelineIdentifier : timelinesUpdate.destroyed) {
+                TimelineID destroyedTimelineID { destroyedTimelineIdentifier, processIdentifier };
+                existingTimelines.removeIf([destroyedTimelineID](auto& existingTimeline) {
+                    return existingTimeline->identifier() == destroyedTimelineID;
+                });
+            }
+            existingTimelinesBecameEmpty = existingTimelines.isEmpty();
         }
-        if (existingTimelines.isEmpty())
+        if (existingTimelinesBecameEmpty)
             m_timelines.remove(processIdentifier);
     };
 
@@ -108,7 +114,7 @@ RemoteMonotonicTimeline* RemoteMonotonicTimelineRegistry::get(const TimelineID& 
 
 void RemoteMonotonicTimelineRegistry::advanceCurrentTime(MonotonicTime now)
 {
-    for (auto& timelines : m_timelines.values()) {
+    for (auto& timelines : borrow(m_timelines).values()) {
         for (auto& timeline : timelines)
             timeline->updateCurrentTime(now);
     }
@@ -116,10 +122,7 @@ void RemoteMonotonicTimelineRegistry::advanceCurrentTime(MonotonicTime now)
 
 HashSet<Ref<RemoteMonotonicTimeline>> RemoteMonotonicTimelineRegistry::timelinesForProcessForTesting(WebCore::ProcessIdentifier processIdentifier) const
 {
-    auto iterator = m_timelines.find(processIdentifier);
-    if (iterator == m_timelines.end())
-        return { };
-    return iterator->value;
+    return m_timelines.get(processIdentifier);
 }
 
 } // namespace WebKit

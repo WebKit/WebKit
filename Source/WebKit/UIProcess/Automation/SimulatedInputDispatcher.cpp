@@ -142,7 +142,8 @@ SimulatedInputKeyFrame SimulatedInputKeyFrame::keyFrameFromStateOfInputSources(c
     // The client of this class is required to intern SimulatedInputSource instances if the last state
     // from the previous command should be used as the inital state for the next command. This is the
     // case for Perform Actions and Release Actions, but not Element Click or Element Send Keys.
-    auto& values = inputSources.values();
+    Borrow borrowedInputSources { inputSources };
+    auto values = borrowedInputSources.values();
     auto entries = WTF::map(values, [](auto& inputSource) {
         return std::pair<SimulatedInputSource&, SimulatedInputSourceState> { inputSource.get(), inputSource->state };
     });
@@ -152,7 +153,8 @@ SimulatedInputKeyFrame SimulatedInputKeyFrame::keyFrameFromStateOfInputSources(c
 
 SimulatedInputKeyFrame SimulatedInputKeyFrame::keyFrameToResetInputSources(const HashMap<String, Ref<SimulatedInputSource>>& inputSources)
 {
-    auto& values = inputSources.values();
+    Borrow borrowedInputSources { inputSources };
+    auto values = borrowedInputSources.values();
     auto entries = WTF::map(values, [](auto& inputSource) {
         return std::pair<SimulatedInputSource&, SimulatedInputSourceState> { inputSource.get(), SimulatedInputSourceState::emptyStateForSourceType(inputSource->type) };
     });
@@ -543,7 +545,7 @@ void SimulatedInputDispatcher::transitionInputSourceToState(SimulatedInputSource
         // That is observable: a character key pressed before Shift is reported shifted on release.
         Vector<KeyboardInteractionSpec> interactions;
 
-        for (const auto& iter : b.pressedVirtualKeys) {
+        for (const auto& iter : borrow(b.pressedVirtualKeys)) {
             if (a.pressedVirtualKeys.contains(iter.key))
                 continue;
 #if !LOG_DISABLED
@@ -578,7 +580,7 @@ void SimulatedInputDispatcher::transitionInputSourceToState(SimulatedInputSource
             interactions.append({ KeyboardInteraction::KeyRelease, charKey });
         }
 
-        for (const auto& iter : a.pressedVirtualKeys) {
+        for (const auto& iter : borrow(a.pressedVirtualKeys)) {
             if (b.pressedVirtualKeys.contains(iter.key))
                 continue;
 #if !LOG_DISABLED

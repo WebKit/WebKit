@@ -157,10 +157,10 @@ static Vector<String> toVector(HashMap<String, String> map, bool mapKeys)
 {
     Vector<String> result;
     if (mapKeys) {
-        for (const auto& key : map.keys())
+        for (const auto& key : borrow(map).keys())
             result.append(key);
     } else {
-        for (const auto& value : map.values())
+        for (const auto& value : borrow(map).values())
             result.append(value);
     }
 
@@ -223,7 +223,7 @@ void WebExtensionStorageSQLiteStore::setKeyedData(HashMap<String, String> keyedD
         ASSERT(errorMessage.isEmpty());
 
         Vector<String> keysSuccessfullySet;
-        for (auto& key : keyedData.keys()) {
+        for (auto& key : borrow(keyedData).keys()) {
             errorMessage = protectedThis->insertOrUpdateValue(keyedData.get(key), key, *(protectedThis->database()));
             if (!errorMessage.isEmpty())
                 break;

@@ -1348,12 +1348,12 @@ static void setCommonJSONProperties(JSON::Object& jsonObject, const TextExtracti
         jsonObject.setArray("events"_s, eventListenerTypesToJSONArray(item.eventListeners));
 
     if (!item.ariaAttributes.isEmpty()) {
-        for (auto& [key, value] : item.ariaAttributes)
+        for (auto& [key, value] : borrow(item.ariaAttributes))
             jsonObject.setString(key, aggregator.redactedText(value));
     }
 
     if (!item.clientAttributes.isEmpty()) {
-        for (auto& [key, value] : item.clientAttributes)
+        for (auto& [key, value] : borrow(item.clientAttributes))
             jsonObject.setString(key, value);
     }
 

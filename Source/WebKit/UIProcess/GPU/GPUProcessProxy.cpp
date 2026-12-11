@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "GPUProcessProxy.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GPU_PROCESS)
 
@@ -1022,8 +1023,9 @@ void GPUProcessProxy::startCapturePreview(std::optional<WebCore::CaptureDevice>&
 
 void GPUProcessProxy::capturePreviewAudioLevelChanged(WebCore::PageIdentifier pageIdentifier, float level)
 {
-    auto iterator = m_capturePreviewAudioLevelHandlers.find(pageIdentifier);
-    if (iterator != m_capturePreviewAudioLevelHandlers.end())
+    Borrow capturePreviewAudioLevelHandlers { m_capturePreviewAudioLevelHandlers };
+    auto iterator = capturePreviewAudioLevelHandlers->find(pageIdentifier);
+    if (iterator != capturePreviewAudioLevelHandlers->end())
         iterator->value(level);
 }
 

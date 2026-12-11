@@ -167,7 +167,7 @@ static const size_t maximumNumberOfShortcutCommands = 4;
 WebExtension::DataResources WebExtension::toDataResources(const WebExtension::Resources& resources)
 {
     DataResources result;
-    for (auto& [key, value] : resources) {
+    for (auto& [key, value] : borrow(resources)) {
         if (auto* data = std::get_if<Ref<API::Data>>(&value))
             result.set(key, *data);
     }
@@ -177,7 +177,7 @@ WebExtension::DataResources WebExtension::toDataResources(const WebExtension::Re
 WebExtension::StringResources WebExtension::toStringResources(const WebExtension::Resources& resources)
 {
     StringResources result;
-    for (auto& [key, value] : resources) {
+    for (auto& [key, value] : borrow(resources)) {
         if (auto* string = std::get_if<String>(&value))
             result.set(key, *string);
     }
@@ -882,10 +882,10 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
             m_supportedLocales.append(locale);
     };
 
-    for (auto& path : m_dataResources.keys())
+    for (auto& path : borrow(m_dataResources).keys())
         pathFunctor(path);
 
-    for (auto& path : m_stringResources.keys())
+    for (auto& path : borrow(m_stringResources).keys())
         pathFunctor(path);
 
     return m_supportedLocales;

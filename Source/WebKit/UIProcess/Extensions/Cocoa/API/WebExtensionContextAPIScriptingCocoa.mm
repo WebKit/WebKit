@@ -321,7 +321,7 @@ void WebExtensionContext::scriptingGetRegisteredScripts(const Vector<String>& sc
 
     if (scriptIDs.isEmpty()) {
         // Return all registered scripts if no filter is specififed.
-        for (auto& entry : m_registeredScriptsMap)
+        for (auto& entry : borrow(m_registeredScriptsMap))
             scripts.append(protect(entry.value.get())->parameters());
     } else {
         for (auto& scriptID : borrow(scriptIDs)) {

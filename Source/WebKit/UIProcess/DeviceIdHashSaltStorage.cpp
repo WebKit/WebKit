@@ -57,7 +57,7 @@ void DeviceIdHashSaltStorage::completePendingHandler(CompletionHandler<void(Hash
 
     HashSet<SecurityOriginData> origins;
 
-    for (auto& hashSaltForOrigin : m_deviceIdHashSaltForOrigins) {
+    for (auto& hashSaltForOrigin : borrow(m_deviceIdHashSaltForOrigins)) {
         origins.add(hashSaltForOrigin.value->documentOrigin);
         origins.add(hashSaltForOrigin.value->parentOrigin);
     }
@@ -144,9 +144,7 @@ void DeviceIdHashSaltStorage::loadStorageFromDisk(CompletionHandler<void(HashMap
                 continue;
 
             auto origins = makeString(hashSaltForOrigin->documentOrigin.toString(), hashSaltForOrigin->parentOrigin.toString());
-            auto deviceIdHashSaltForOrigin = deviceIdHashSaltForOrigins.add(origins, WTF::move(hashSaltForOrigin));
-
-            if (!deviceIdHashSaltForOrigin.isNewEntry)
+            if (!deviceIdHashSaltForOrigins.add(origins, WTF::move(hashSaltForOrigin)).isNewEntry)
                 RELEASE_LOG_ERROR(DiskPersistency, "DeviceIdHashSaltStorage: There are two files with different hash salts for the same origin: '%s'", makeUTF8CString(originPath));
         }
 

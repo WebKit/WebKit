@@ -846,7 +846,7 @@ bool RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityIfNeeded(App
 
     Vector<RemoteAnimationVisibility::AnimatedLayer> animatedLayers;
     animatedLayers.reserveInitialCapacity(m_animationStacks.size());
-    for (auto& [layerID, animationStack] : m_animationStacks) {
+    for (auto& [layerID, animationStack] : borrow(m_animationStacks)) {
         RetainPtr layer = m_animatedLayers.get(layerID);
         animatedLayers.append({ layerID, RemoteLayerTreeNode::forCALayer(layer.get()), animationStack });
     }

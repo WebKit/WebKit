@@ -206,7 +206,7 @@ static inline NSDictionary<WKWebExtensionPermission, NSDate *> *toAPI(const WebK
 {
     NSMutableDictionary<WKWebExtensionPermission, NSDate *> *result = [NSMutableDictionary dictionaryWithCapacity:permissions.size()];
 
-    for (auto& entry : permissions)
+    for (auto& entry : borrow(permissions))
         [result setObject:WebKit::toAPI(entry.value) forKey:entry.key.createNSString().get()];
 
     return [result copy];
@@ -216,7 +216,7 @@ static inline NSDictionary<WKWebExtensionMatchPattern *, NSDate *> *toAPI(const 
 {
     NSMutableDictionary<WKWebExtensionMatchPattern *, NSDate *> *result = [NSMutableDictionary dictionaryWithCapacity:permissionMatchPatterns.size()];
 
-    for (auto& entry : permissionMatchPatterns)
+    for (auto& entry : borrow(permissionMatchPatterns))
         [result setObject:WebKit::toAPI(entry.value) forKey:wrapper(entry.key)];
 
     return [result copy];

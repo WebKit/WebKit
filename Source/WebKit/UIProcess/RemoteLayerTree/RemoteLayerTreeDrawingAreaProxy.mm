@@ -285,7 +285,7 @@ void RemoteLayerTreeDrawingAreaProxy::sendUpdateGeometry()
 
 ProcessState* RemoteLayerTreeDrawingAreaProxy::processStateForConnectionIfExists(IPC::Connection& connection) LIFETIME_BOUND
 {
-    for (auto& [key, value] : m_remotePageProcessState) {
+    for (auto& [key, value] : borrow(m_remotePageProcessState)) {
         RefPtr webProcess = WebProcessProxy::processForIdentifier(key);
         if (webProcess && webProcess->hasConnection(connection))
             return &value;
@@ -306,7 +306,7 @@ ProcessState& RemoteLayerTreeDrawingAreaProxy::processStateForConnection(IPC::Co
 void RemoteLayerTreeDrawingAreaProxy::forEachProcessState(NOESCAPE const Function<void(ProcessState&, WebProcessProxy&)>& callback)
 {
     callback(m_webPageProxyProcessState, webProcessProxy());
-    for (auto& [key, value] : m_remotePageProcessState) {
+    for (auto& [key, value] : borrow(m_remotePageProcessState)) {
         RefPtr webProcess = WebProcessProxy::processForIdentifier(key);
         if (webProcess)
             callback(value, *webProcess);
@@ -433,8 +433,9 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
             if (!backingStoreProperties)
                 continue;
             if (backingStoreProperties->bufferSetIdentifier()) {
-                auto iter = handlesMap.find(*backingStoreProperties->bufferSetIdentifier());
-                if (iter != handlesMap.end())
+                Borrow borrowedHandlesMap { handlesMap };
+                auto iter = borrowedHandlesMap->find(*backingStoreProperties->bufferSetIdentifier());
+                if (iter != borrowedHandlesMap->end())
                     backingStoreProperties->setBackendHandle(*iter->value);
             }
             if (const auto& backendHandle = backingStoreProperties->bufferHandle()) {

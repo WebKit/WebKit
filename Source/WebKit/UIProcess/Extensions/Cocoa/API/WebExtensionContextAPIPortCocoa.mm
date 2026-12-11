@@ -29,6 +29,7 @@
 
 #import "config.h"
 #import "WebExtensionContext.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
@@ -123,13 +124,18 @@ void WebExtensionContext::removePort(WebExtensionContentWorldType sourceContentW
     if (m_ports.remove({ sourceContentWorldType, channelIdentifier }))
         clearQueuedPortMessages(targetContentWorldType, channelIdentifier);
 
-    auto entry = m_pagePortMap.find(webPageProxyIdentifier);
-    if (entry == m_pagePortMap.end())
-        return;
+    {
+        Borrow pagePortMap { m_pagePortMap };
+        auto entry = pagePortMap->find(webPageProxyIdentifier);
+        if (entry == pagePortMap->end())
+            return;
 
-    auto& pagePorts = entry->value;
-    if (pagePorts.remove({ sourceContentWorldType, targetContentWorldType, channelIdentifier }))
-        m_pagePortMap.remove(webPageProxyIdentifier);
+        auto& pagePorts = entry->value;
+        if (!pagePorts.remove({ sourceContentWorldType, targetContentWorldType, channelIdentifier }))
+            return;
+    }
+
+    m_pagePortMap.remove(webPageProxyIdentifier);
 }
 
 void WebExtensionContext::addNativePort(WebExtensionMessagePort& nativePort)

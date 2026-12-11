@@ -68,14 +68,12 @@ Ref<Array> Dictionary::keys() const
 
 bool Dictionary::add(const WTF::String& key, RefPtr<API::Object>&& item)
 {
-    MapType::AddResult result = m_map.add(key, WTF::move(item));
-    return result.isNewEntry;
+    return m_map.add(key, WTF::move(item)).isNewEntry;
 }
 
 bool Dictionary::set(const WTF::String& key, RefPtr<API::Object>&& item)
 {
-    MapType::AddResult result = m_map.set(key, WTF::move(item));
-    return result.isNewEntry;
+    return m_map.set(key, WTF::move(item)).isNewEntry;
 }
 
 void Dictionary::remove(const WTF::String& key)

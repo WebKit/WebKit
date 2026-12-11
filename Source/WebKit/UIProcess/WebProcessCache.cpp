@@ -32,6 +32,7 @@
 #include "Logging.h"
 #include "ProcessThrottler.h"
 #include "WebProcessPool.h"
+#include <wtf/Borrow.h>
 #include <wtf/RAMSize.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -303,10 +304,9 @@ RefPtr<WebProcessProxy> WebProcessCache::takeSharedProcess(const WebCore::Site& 
 {
     RefPtr<CachedProcess> cachedProcess;
     std::optional<uint64_t> pendingAddRequestIdentifier;
-    if (auto it = m_sharedProcessesPerSite.find(mainFrameSite); it != m_sharedProcessesPerSite.end())
-        cachedProcess = it->value.ptr();
-    else {
-        for (auto& pair : m_pendingAddRequests) {
+    cachedProcess = borrow(m_sharedProcessesPerSite)->get(mainFrameSite);
+    if (!cachedProcess) {
+        for (auto& pair : borrow(m_pendingAddRequests)) {
             Ref process = pair.value->process();
             auto& site = process->sharedProcessMainFrameSite();
             if (process->isSharedProcess() && site && *site == mainFrameSite) {
@@ -535,13 +535,15 @@ void WebProcessCache::removeProcess(WebProcessProxy& process, ShouldShutDownProc
     }
 
     if (!cachedProcess) {
-        for (auto& pair : m_pendingAddRequests) {
+        std::optional<uint64_t> pendingAddRequestIdentifier;
+        for (auto& pair : borrow(m_pendingAddRequests)) {
             if (&pair.value->process() == &process) {
-                cachedProcess = WTF::move(pair.value);
-                m_pendingAddRequests.remove(pair.key);
+                pendingAddRequestIdentifier = pair.key;
                 break;
             }
         }
+        if (pendingAddRequestIdentifier)
+            cachedProcess = m_pendingAddRequests.take(*pendingAddRequestIdentifier);
     }
 
     ASSERT(cachedProcess);

@@ -149,10 +149,10 @@ void IPCTester::stopMessageTesting(CompletionHandler<void()>&& completionHandler
 
 void IPCTester::createStreamTester(IPC::Connection& connection, IPCStreamTesterIdentifier identifier, IPC::StreamServerConnection::Handle&& serverConnection)
 {
-    auto addResult = m_streamTesters.ensure(identifier, [&] {
+    bool isNewEntry = m_streamTesters.ensure(identifier, [&] {
         return IPC::ScopedActiveMessageReceiveQueue<IPCStreamTester> { IPCStreamTester::create(identifier, WTF::move(serverConnection), connection.ignoreInvalidMessageForTesting()) };
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry || IPC::isTestingIPC());
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry || IPC::isTestingIPC());
 }
 
 void IPCTester::releaseStreamTester(IPCStreamTesterIdentifier identifier, CompletionHandler<void()>&& completionHandler)
@@ -226,22 +226,25 @@ void IPCTester::completeDeferredReplyOnReceiver(IPC::Connection& connection, uin
 
 void IPCTester::createConnectionTester(IPC::Connection& connection, IPCConnectionTesterIdentifier identifier, IPC::Connection::Handle&& testedConnectionIdentifier)
 {
-    auto addResult = m_connectionTesters.ensure(identifier, [&] {
+    bool isNewEntry = m_connectionTesters.ensure(identifier, [&] {
         return IPC::ScopedActiveMessageReceiveQueue<IPCConnectionTester> { IPCConnectionTester::create(connection, identifier, WTF::move(testedConnectionIdentifier)) };
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry || IPC::isTestingIPC());
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry || IPC::isTestingIPC());
 }
 
 void IPCTester::createConnectionTesterAndSendAsyncMessages(IPC::Connection& connection, IPCConnectionTesterIdentifier identifier, IPC::Connection::Handle&& testedConnectionIdentifier, uint32_t messageCount)
 {
-    auto addResult = m_connectionTesters.ensure(identifier, [&] {
-        return IPC::ScopedActiveMessageReceiveQueue<IPCConnectionTester> { IPCConnectionTester::create(connection, identifier, WTF::move(testedConnectionIdentifier)) };
+    RefPtr<IPCConnectionTester> newTester;
+    m_connectionTesters.ensure(identifier, [&] {
+        Ref tester = IPCConnectionTester::create(connection, identifier, WTF::move(testedConnectionIdentifier));
+        newTester = tester.ptr();
+        return IPC::ScopedActiveMessageReceiveQueue<IPCConnectionTester> { WTF::move(tester) };
     });
-    if (!addResult.isNewEntry) {
+    if (!newTester) {
         ASSERT_IS_TESTING_IPC();
         return;
     }
-    addResult.iterator->value->sendAsyncMessages(messageCount);
+    newTester->sendAsyncMessages(messageCount);
 }
 
 void IPCTester::releaseConnectionTester(IPCConnectionTesterIdentifier identifier, CompletionHandler<void()>&& completionHandler)

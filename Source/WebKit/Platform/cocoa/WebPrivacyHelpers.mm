@@ -961,7 +961,7 @@ public:
     static bool find(const String& host, NOESCAPE const Function& function)
     {
         Locker locker { TrackerAddressLookupInfo::trackerLookupLock() };
-        auto* info = matchingInfo(host);
+        auto info = matchingInfo(host);
         if (!info || !info->owner().length())
             return false;
         function(*info);
@@ -971,17 +971,16 @@ public:
     static bool contains(const String& host)
     {
         Locker locker { TrackerAddressLookupInfo::trackerLookupLock() };
-        auto* info = matchingInfo(host);
+        auto info = matchingInfo(host);
         return info && info->owner().length();
     }
 
 private:
-    static const TrackerDomainLookupInfo* matchingInfo(const String& host) WTF_REQUIRES_LOCK(TrackerAddressLookupInfo::trackerLookupLock())
+    static std::optional<TrackerDomainLookupInfo> matchingInfo(const String& host) WTF_REQUIRES_LOCK(TrackerAddressLookupInfo::trackerLookupLock())
     {
         if (!list().isValidKey(host))
-            return nullptr;
-        auto it = list().find(host);
-        return it != list().end() ? &it->value : nullptr;
+            return std::nullopt;
+        return list().getOptional(host);
     }
 
     NODELETE static MemoryCompactRobinHoodHashMap<String, TrackerDomainLookupInfo>& list() WTF_REQUIRES_LOCK(TrackerAddressLookupInfo::trackerLookupLock())

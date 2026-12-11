@@ -70,7 +70,7 @@ String TextExtractionURLCache::add(const String& shortenedString, const URL& ori
 
     m_shortenedStringCounts.add(shortenedString);
 
-    if (auto addResult = m_shortenedStringToURLMap.add(shortenedString, originalURL); addResult.isNewEntry) {
+    if (m_shortenedStringToURLMap.add(shortenedString, originalURL).isNewEntry) {
         m_urlToShortenedStringMap.set(originalURL, shortenedString);
         return shortenedString;
     }

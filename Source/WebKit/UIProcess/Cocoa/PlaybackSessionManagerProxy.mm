@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "PlaybackSessionManagerProxy.h"
+#import <wtf/Borrow.h>
 
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
 
@@ -608,7 +609,7 @@ void PlaybackSessionManagerProxy::invalidate()
     auto contextMap = WTF::move(m_contextMap);
     m_clientCounts.clear();
 
-    for (auto& [model, interface] : contextMap.values()) {
+    for (auto& [model, interface] : borrow(contextMap).values()) {
         model->invalidate();
         interface->invalidate();
     }
@@ -660,10 +661,9 @@ PlaybackSessionManagerProxy::ModelInterfaceTuple PlaybackSessionManagerProxy::cr
 
 const PlaybackSessionManagerProxy::ModelInterfaceTuple& PlaybackSessionManagerProxy::ensureModelAndInterface(PlaybackSessionContextIdentifier contextId) LIFETIME_BOUND
 {
-    auto addResult = m_contextMap.ensure(contextId, [&] {
+    return m_contextMap.ensure(contextId, [&] {
         return createModelAndInterface(contextId);
-    });
-    return addResult.iterator->value;
+    }).iterator->value;
 }
 
 Ref<PlaybackSessionModelContext> PlaybackSessionManagerProxy::ensureModel(PlaybackSessionContextIdentifier contextId)
@@ -1176,8 +1176,9 @@ bool PlaybackSessionManagerProxy::wirelessVideoPlaybackDisabled()
     if (!m_controlsManagerContextId)
         return true;
 
-    auto it = m_contextMap.find(*m_controlsManagerContextId);
-    if (it == m_contextMap.end())
+    Borrow contextMap { m_contextMap };
+    auto it = contextMap->find(*m_controlsManagerContextId);
+    if (it == contextMap->end())
         return true;
 
     return protect(std::get<0>(it->value))->wirelessVideoPlaybackDisabled();
@@ -1188,8 +1189,9 @@ WebCore::PlatformTimeRanges PlaybackSessionManagerProxy::seekableRanges()
     if (!m_controlsManagerContextId)
         return { };
 
-    auto it = m_contextMap.find(*m_controlsManagerContextId);
-    if (it == m_contextMap.end())
+    Borrow contextMap { m_contextMap };
+    auto it = contextMap->find(*m_controlsManagerContextId);
+    if (it == contextMap->end())
         return { };
 
     return protect(std::get<0>(it->value))->seekableRanges();
@@ -1211,8 +1213,9 @@ PlatformPlaybackSessionInterface* PlaybackSessionManagerProxy::controlsManagerIn
 
 bool PlaybackSessionManagerProxy::isPaused(PlaybackSessionContextIdentifier identifier) const
 {
-    auto iterator = m_contextMap.find(identifier);
-    if (iterator == m_contextMap.end())
+    Borrow contextMap { m_contextMap };
+    auto iterator = contextMap->find(identifier);
+    if (iterator == contextMap->end())
         return false;
 
     Ref model = std::get<0>(iterator->value);

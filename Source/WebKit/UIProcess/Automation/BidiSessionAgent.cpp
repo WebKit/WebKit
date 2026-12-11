@@ -214,7 +214,7 @@ IGNORE_GCC_WARNINGS_END
     // https://w3c.github.io/webdriver-bidi/#command-session-unsubscribe
     // Unsubscribing by event name only removes events from global subscriptions. Subscriptions
     // to specific browsing contexts or user contexts can only be removed by their ID.
-    for (const auto& subscription : m_eventSubscriptions) {
+    for (const auto& subscription : borrow(m_eventSubscriptions)) {
         auto commonEventNames = eventNames.intersectionWith(subscription.value.events);
         if (commonEventNames.isEmpty() || !subscription.value.isGlobal()) {
             subscriptionsToKeep.add(subscription.value.id, subscription.value);
@@ -276,7 +276,7 @@ IGNORE_GCC_WARNINGS_END
 void BidiSessionAgent::subscriptionsDidChange()
 {
     m_subscribedEventNames.clear();
-    for (const auto& subscription : m_eventSubscriptions.values())
+    for (const auto& subscription : borrow(m_eventSubscriptions).values())
         m_subscribedEventNames.addAll(subscription.events);
 
     if (RefPtr session = m_session)
@@ -291,7 +291,7 @@ bool BidiSessionAgent::eventIsEnabled(const String& eventName, const HashSet<Str
     if (!m_subscribedEventNames.contains(atomEventName))
         return false;
 
-    for (const auto& subscription : m_eventSubscriptions) {
+    for (const auto& subscription : borrow(m_eventSubscriptions)) {
         if (subscription.value.events.contains(atomEventName) && subscriptionMatchesScope(subscription.value, browsingContexts))
             return true;
     }

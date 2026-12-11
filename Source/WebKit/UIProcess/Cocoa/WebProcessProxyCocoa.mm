@@ -47,6 +47,7 @@
 #import <pal/Logging.h>
 #import <pal/spi/ios/MobileGestaltSPI.h>
 #import <sys/sysctl.h>
+#import <wtf/Borrow.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/Scope.h>
@@ -271,7 +272,7 @@ void WebProcessProxy::requestAXAuthenticationDecision(CoreIPCAuditToken&& reques
 void WebProcessProxy::hardwareConsoleStateChanged()
 {
     m_isConnectedToHardwareConsole = WindowServerConnection::singleton().hardwareConsoleState() == WindowServerConnection::HardwareConsoleState::Connected;
-    for (const auto& page : m_pageMap.values())
+    for (const auto& page : borrow(m_pageMap).values())
         page->activityStateDidChange(WebCore::ActivityState::IsConnectedToHardwareConsole);
 }
 #endif
@@ -357,7 +358,7 @@ void WebProcessProxy::createServiceWorkerDebuggable(WebCore::ServiceWorkerIdenti
 
 #if ENABLE(WK_WEB_EXTENSIONS)
     // Set the nameOverride from the extension context's inspection name so the correct name appears for the debuggable before it gets sent to clients.
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         if (RefPtr webExtensionController = page->webExtensionController()) {
             if (RefPtr extensionContext = webExtensionController->extensionContext(url)) {
                 serviceWorkerDebuggableProxy->setNameOverride(extensionContext->backgroundWebViewInspectionName());

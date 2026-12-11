@@ -558,7 +558,8 @@ void NetworkProcessProxy::networkProcessDidTerminate(ProcessTerminationReason re
         processPool->networkProcessDidTerminate(*this, reason);
     for (auto& websiteDataStore : copyToVectorOf<Ref<WebsiteDataStore>>(m_websiteDataStores))
         websiteDataStore->networkProcessDidTerminate(*this);
-    for (auto& task : m_dataTasks.values())
+    auto dataTasks = copyToVector(m_dataTasks.values());
+    for (auto& task : borrow(dataTasks))
         task->networkProcessCrashed();
     m_dataTasks.clear();
 }
@@ -2042,8 +2043,8 @@ void NetworkProcessProxy::processPushMessage(PAL::SessionID sessionID, const Web
             permissions = WebNotificationManagerProxy::serviceWorkerManagerSingleton().notificationPermissions();
 
         auto origin = SecurityOriginData::fromURL(pushMessage.registrationURL).toString();
-        if (auto it = permissions.find(origin); it != permissions.end())
-            permission = it->value ? PushPermissionState::Granted : PushPermissionState::Denied;
+        if (auto isGranted = permissions.getOptional(origin))
+            permission = *isGranted ? PushPermissionState::Granted : PushPermissionState::Denied;
     }
 #endif
 

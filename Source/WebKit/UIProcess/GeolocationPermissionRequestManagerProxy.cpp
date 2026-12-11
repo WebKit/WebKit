@@ -60,21 +60,19 @@ void GeolocationPermissionRequestManagerProxy::didReceiveGeolocationPermissionDe
     if (!page->hasRunningProcess())
         return;
 
-    auto it = m_pendingRequests.find(geolocationID);
-    if (it == m_pendingRequests.end())
+    RefPtr request = m_pendingRequests.take(geolocationID);
+    if (!request)
         return;
 
 #if ENABLE(GEOLOCATION)
     String authorizationToken = allowed ? createVersion4UUIDString() : String();
     if (!authorizationToken.isNull())
-        m_validAuthorizationTokens.add(authorizationToken, it->value->registrableDomain());
-    if (RefPtr process = it->value->process())
+        m_validAuthorizationTokens.add(authorizationToken, request->registrableDomain());
+    if (RefPtr process = request->process())
         process->send(Messages::WebPage::DidReceiveGeolocationPermissionDecision(geolocationID, authorizationToken), page->webPageIDInProcess(*process));
 #else
     UNUSED_PARAM(allowed);
 #endif
-
-    m_pendingRequests.remove(it);
 }
 
 bool GeolocationPermissionRequestManagerProxy::isValidAuthorizationToken(const String& authorizationToken) const
@@ -86,10 +84,7 @@ std::optional<WebCore::RegistrableDomain> GeolocationPermissionRequestManagerPro
 {
     if (authorizationToken.isNull())
         return std::nullopt;
-    auto it = m_validAuthorizationTokens.find(authorizationToken);
-    if (it == m_validAuthorizationTokens.end())
-        return std::nullopt;
-    return it->value;
+    return m_validAuthorizationTokens.getOptional(authorizationToken);
 }
 
 void GeolocationPermissionRequestManagerProxy::revokeAuthorizationToken(const String& authorizationToken)

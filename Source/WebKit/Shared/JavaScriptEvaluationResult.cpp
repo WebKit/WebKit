@@ -198,9 +198,8 @@ std::optional<JavaScriptEvaluationResult> JavaScriptEvaluationResult::extract(AP
 
 JSObjectID JavaScriptEvaluationResult::APIExtractor::addObjectToMap(API::Object& object)
 {
-    auto it = m_objectsInMap.find(object);
-    if (it != m_objectsInMap.end())
-        return it->value;
+    if (auto existingIdentifier = m_objectsInMap.getOptional(object))
+        return *existingIdentifier;
 
     auto identifier = JSObjectID::generate();
     m_objectsInMap.set(object, identifier);
@@ -243,9 +242,8 @@ std::optional<JSObjectID> JavaScriptEvaluationResult::JSExtractor::addObjectToMa
     ASSERT(context);
     ASSERT(rootValue);
 
-    auto it = m_valuesInMap.find({ context, rootValue });
-    if (it != m_valuesInMap.end())
-        return it->value;
+    if (auto existingIdentifier = m_valuesInMap.getOptional({ context, rootValue }))
+        return *existingIdentifier;
 
     auto identifier = JSObjectID::generate();
 
@@ -259,8 +257,8 @@ std::optional<JSObjectID> JavaScriptEvaluationResult::JSExtractor::addObjectToMa
         m_unprocessedContainers.append(PendingContainer { identifier, { context, rootValue }, nestingLevel, PendingContainer::ContainerType::Dictionary });
 
     m_valuesInMap.set({ context, rootValue }, identifier);
-    auto result = m_map.set(identifier, WTF::move(*extractedValue));
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_map.set(identifier, WTF::move(*extractedValue)).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 
     return identifier;
 }

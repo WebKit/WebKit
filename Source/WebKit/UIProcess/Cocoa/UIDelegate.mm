@@ -531,7 +531,7 @@ void UIDelegate::UIClient::requestStorageAccessConfirm(WebPageProxy& webPageProx
 
             RetainPtr<NSMutableDictionary<NSString *, NSArray<NSString *> *>> quirkDomains = adoptNS([[NSMutableDictionary alloc] initWithCapacity:1]);
             if (organizationStorageAccessPromptQuirk) {
-                for (auto& [topFrameDomain, subFrameDomains] : organizationStorageAccessPromptQuirk->quirkDomains) {
+                for (auto& [topFrameDomain, subFrameDomains] : borrow(organizationStorageAccessPromptQuirk->quirkDomains)) {
                     RetainPtr<NSMutableArray<NSString *>> mutableSubFrameDomains = adoptNS([[NSMutableArray alloc] initWithCapacity:subFrameDomains.size()]);
                     for (auto& subFrameDomain : borrow(subFrameDomains))
                         [mutableSubFrameDomains addObject:subFrameDomain.string().createNSString().get()];

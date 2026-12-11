@@ -41,7 +41,7 @@ Ref<FindTextMatchCallbackAggregator> FindTextMatchCallbackAggregator::create(Web
 
 void FindTextMatchCallbackAggregator::foundMatches(HashMap<WebCore::FrameIdentifier, Vector<WebFoundTextRange>>&& matches)
 {
-    for (auto& [frameId, match] : matches)
+    for (auto& [frameId, match] : borrow(matches))
         m_frameMatches.set(frameId, match);
 }
 
@@ -56,15 +56,18 @@ FindTextMatchCallbackAggregator::~FindTextMatchCallbackAggregator()
         return;
     }
 
-    for (RefPtr frame = protectedPage->mainFrame(); frame; frame = frame->traverseNext().frame) {
-        const auto frameID = frame->frameID();
-        if (auto it = m_frameMatches.find(frameID); it != m_frameMatches.end()) {
-            for (auto& match : borrow(it->value)) {
-                match.order = frameOrder;
-                ranges.append(match);
+    {
+        Borrow frameMatches { m_frameMatches };
+        for (RefPtr frame = protectedPage->mainFrame(); frame; frame = frame->traverseNext().frame) {
+            const auto frameID = frame->frameID();
+            if (auto it = frameMatches->find(frameID); it != frameMatches->end()) {
+                for (auto& match : borrow(it->value)) {
+                    match.order = frameOrder;
+                    ranges.append(match);
+                }
             }
+            frameOrder++;
         }
-        frameOrder++;
     }
 
     m_completionHandler(WTF::move(ranges));

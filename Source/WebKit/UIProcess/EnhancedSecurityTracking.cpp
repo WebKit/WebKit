@@ -31,6 +31,7 @@
 #include "WebPreferences.h"
 #include <WebCore/IPAddressSpace.h>
 #include <WebCore/SecurityOrigin.h>
+#include <wtf/Borrow.h>
 #include <wtf/Condition.h>
 #include <wtf/Lock.h>
 
@@ -151,7 +152,8 @@ void EnhancedSecurityTracking::trackChangingSiteNavigation()
     if (enhancedSecurityReason() == EnhancedSecurityReason::InsecureProvisional) {
         m_activeReason = EnhancedSecurityReason::InsecureLoad;
 
-        if (auto it = enabledSitesMap().find(m_initialProtectedDomain); it != enabledSitesMap().end()) {
+        Borrow sitesMap { enabledSitesMap() };
+        if (auto it = sitesMap->find(m_initialProtectedDomain); it != sitesMap->end()) {
             if (it->value == EnhancedSecurityReason::InsecureProvisional)
                 it->value = EnhancedSecurityReason::InsecureLoad;
         }

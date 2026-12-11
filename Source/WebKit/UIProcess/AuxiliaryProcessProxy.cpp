@@ -450,8 +450,8 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
 
     RefPtr connection = IPC::Connection::createServerConnection(WTF::move(connectionIdentifier), Thread::QOS::UserInteractive);
     m_connection = connection.copyRef();
-    auto addResult = connectionToProcessMap().add(m_connection->uniqueID(), *this);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = connectionToProcessMap().add(m_connection->uniqueID(), *this).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 
     connectionWillOpen(*connection);
     connection->open(*this);
@@ -743,7 +743,7 @@ void AuxiliaryProcessProxy::didChangeThrottleState(ProcessThrottleState state)
         using PairType = std::pair<unsigned, std::unique_ptr<IPC::Encoder>>;
         Vector<PairType> indexMessagePairs(ReserveCapacityTag { }, m_messagesToSendOnResume.size());
 
-        for (auto& indexMessagePair : m_messagesToSendOnResume.values())
+        for (auto& indexMessagePair : borrow(m_messagesToSendOnResume).values())
             indexMessagePairs.append(WTF::move(indexMessagePair));
 
         // Send messages in the order that they were enqueued after coalescing.

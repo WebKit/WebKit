@@ -500,13 +500,12 @@ void WebPushDaemon::connectionRemoved(xpc_connection_t connection)
         return;
     }
 
-    auto it = m_connectionMap.find(connection);
-    if (it == m_connectionMap.end()) {
+    RefPtr clientConnection = m_connectionMap.take(connection);
+    if (!clientConnection) {
         RELEASE_LOG_ERROR(Push, "WebPushDaemon::connectionRemoved: couldn't find XPC connection %p in pending connection set or connection map", connection);
         return;
     }
 
-    auto clientConnection = m_connectionMap.take(it);
     clientConnection->connectionClosed();
 }
 

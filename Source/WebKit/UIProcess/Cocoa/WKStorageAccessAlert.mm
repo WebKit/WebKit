@@ -147,7 +147,7 @@ void presentStorageAccessAlertSSOQuirk(WKWebView *webView, const String& organiz
     RetainPtr<NSMutableArray<NSString *>> accessoryTextList;
 
     HashSet<String> allDomains;
-    for (auto&& domains : domainPairings) {
+    for (auto&& domains : borrow(domainPairings)) {
         allDomains.add(domains.key.string());
         for (auto&& subFrameDomain : borrow(domains.value))
             allDomains.add(subFrameDomain.string());

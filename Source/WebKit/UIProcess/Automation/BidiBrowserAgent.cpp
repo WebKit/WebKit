@@ -145,11 +145,14 @@ void BidiBrowserAgent::didCreatePage(WebPageProxy& page)
         m_defaultUserContextDataStore = &page.websiteDataStore();
 
     String userContextID = toUserContextIDProtocolString(page.sessionID());
-    auto it = m_userContextsPendingDeletion.find(userContextID);
-    if (it == m_userContextsPendingDeletion.end())
-        return;
+    {
+        Borrow userContextsPendingDeletion { m_userContextsPendingDeletion };
+        auto it = userContextsPendingDeletion->find(userContextID);
+        if (it == userContextsPendingDeletion->end())
+            return;
 
-    ++it->value->pageCount;
+        ++it->value->pageCount;
+    }
     page.askClientToClose();
 }
 
@@ -191,8 +194,9 @@ String BidiBrowserAgent::userContextForPage(const WebPageProxy& page) const
 RefPtr<WebsiteDataStore> BidiBrowserAgent::dataStoreForUserContext(const String& userContextID)
 {
     if (userContextID != defaultUserContextID()) {
-        auto it = m_userContexts.find(userContextID);
-        if (it == m_userContexts.end())
+        Borrow userContexts { m_userContexts };
+        auto it = userContexts->find(userContextID);
+        if (it == userContexts->end())
             return nullptr;
         return &it->value->dataStore();
     }
@@ -284,7 +288,7 @@ CommandResult<Ref<JSON::ArrayOf<UserContextInfo>>> BidiBrowserAgent::getUserCont
     userContexts->addItem(UserContextInfo::create()
         .setUserContext(defaultUserContextID())
         .release());
-    for (const auto& pair : m_userContexts) {
+    for (const auto& pair : borrow(m_userContexts)) {
         userContexts->addItem(UserContextInfo::create()
             .setUserContext(pair.key)
             .release());
@@ -297,11 +301,10 @@ void BidiBrowserAgent::removeUserContext(const String& userContextID, CommandCal
     // https://www.w3.org/TR/webdriver-bidi/#command-browser-removeUserContext step 2.
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContextID == defaultUserContextID(), InvalidParameter, "Cannot delete default user context."_s);
 
-    auto it = m_userContexts.find(userContextID);
+    auto userContext = m_userContexts.take(userContextID);
     // https://www.w3.org/TR/webdriver-bidi/#command-browser-removeUserContext step 4.
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(it == m_userContexts.end(), InvalidParameter, "no such user context"_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContext, InvalidParameter, "no such user context"_s);
 
-    auto userContext = m_userContexts.take(it);
     size_t pageCount = userContext->allPages().size();
     if (!pageCount) {
         callback({ });

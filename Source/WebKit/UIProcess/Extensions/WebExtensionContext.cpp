@@ -332,14 +332,14 @@ const WebExtensionContext::PermissionsMap& WebExtensionContext::grantedPermissio
 void WebExtensionContext::setGrantedPermissions(PermissionsMap&& grantedPermissions)
 {
     PermissionsSet removedPermissions;
-    for (auto& entry : m_grantedPermissions)
+    for (auto& entry : borrow(m_grantedPermissions))
         removedPermissions.add(entry.key);
 
     m_nextGrantedPermissionsExpirationDate = WallTime::nan();
     m_grantedPermissions = removeExpired(grantedPermissions, m_nextGrantedPermissionsExpirationDate);
 
     PermissionsSet addedPermissions;
-    for (auto& entry : m_grantedPermissions) {
+    for (auto& entry : borrow(m_grantedPermissions)) {
         if (removedPermissions.contains(entry.key)) {
             removedPermissions.remove(entry.key);
             continue;
@@ -365,14 +365,14 @@ const WebExtensionContext::PermissionsMap& WebExtensionContext::deniedPermission
 void WebExtensionContext::setDeniedPermissions(PermissionsMap&& deniedPermissions)
 {
     PermissionsSet removedPermissions;
-    for (auto& entry : m_deniedPermissions)
+    for (auto& entry : borrow(m_deniedPermissions))
         removedPermissions.add(entry.key);
 
     m_nextDeniedPermissionsExpirationDate = WallTime::nan();
     m_deniedPermissions = removeExpired(deniedPermissions, m_nextDeniedPermissionsExpirationDate);
 
     PermissionsSet addedPermissions;
-    for (auto& entry : m_deniedPermissions) {
+    for (auto& entry : borrow(m_deniedPermissions)) {
         if (removedPermissions.contains(entry.key)) {
             removedPermissions.remove(entry.key);
             continue;
@@ -398,14 +398,14 @@ const WebExtensionContext::PermissionMatchPatternsMap& WebExtensionContext::gran
 void WebExtensionContext::setGrantedPermissionMatchPatterns(PermissionMatchPatternsMap&& grantedPermissionMatchPatterns, EqualityOnly equalityOnly)
 {
     MatchPatternSet removedMatchPatterns;
-    for (auto& entry : m_grantedPermissionMatchPatterns)
+    for (auto& entry : borrow(m_grantedPermissionMatchPatterns))
         removedMatchPatterns.add(entry.key);
 
     m_nextGrantedPermissionMatchPatternsExpirationDate = WallTime::nan();
     m_grantedPermissionMatchPatterns = removeExpired(grantedPermissionMatchPatterns, m_nextGrantedPermissionMatchPatternsExpirationDate);
 
     MatchPatternSet addedMatchPatterns;
-    for (auto& entry : m_grantedPermissionMatchPatterns) {
+    for (auto& entry : borrow(m_grantedPermissionMatchPatterns)) {
         if (removedMatchPatterns.contains(entry.key)) {
             removedMatchPatterns.remove(entry.key);
             continue;
@@ -426,14 +426,14 @@ void WebExtensionContext::setGrantedPermissionMatchPatterns(PermissionMatchPatte
 void WebExtensionContext::setDeniedPermissionMatchPatterns(PermissionMatchPatternsMap&& deniedPermissionMatchPatterns, EqualityOnly equalityOnly)
 {
     MatchPatternSet removedMatchPatterns;
-    for (auto& entry : m_deniedPermissionMatchPatterns)
+    for (auto& entry : borrow(m_deniedPermissionMatchPatterns))
         removedMatchPatterns.add(entry.key);
 
     m_nextDeniedPermissionMatchPatternsExpirationDate = WallTime::nan();
     m_deniedPermissionMatchPatterns = removeExpired(deniedPermissionMatchPatterns, m_nextDeniedPermissionMatchPatternsExpirationDate);
 
     MatchPatternSet addedMatchPatterns;
-    for (auto& entry : m_deniedPermissionMatchPatterns) {
+    for (auto& entry : borrow(m_deniedPermissionMatchPatterns)) {
         if (removedMatchPatterns.contains(entry.key)) {
             removedMatchPatterns.remove(entry.key);
             continue;
@@ -991,12 +991,12 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         return pattern.matchesURL(url, fileOptions);
     };
 
-    for (auto& deniedPermissionEntry : deniedPermissionMatchPatterns) {
+    for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
         if (urlMatchesPatternIgnoringWildcardHostPatterns(protect(deniedPermissionEntry.key)))
             return cacheResultAndReturn(PermissionState::DeniedExplicitly);
     }
 
-    for (auto& grantedPermissionEntry : grantedPermissionMatchPatterns) {
+    for (auto& grantedPermissionEntry : borrow(grantedPermissionMatchPatterns)) {
         if (urlMatchesPatternIgnoringWildcardHostPatterns(protect(grantedPermissionEntry.key)))
             return cacheResultAndReturn(PermissionState::GrantedExplicitly);
     }
@@ -1010,12 +1010,12 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         return pattern.matchesURL(url, fileOptions);
     };
 
-    for (auto& deniedPermissionEntry : deniedPermissionMatchPatterns) {
+    for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
         if (urlMatchesWildcardHostPatterns(protect(deniedPermissionEntry.key)))
             return cacheResultAndReturn(PermissionState::DeniedImplicitly);
     }
 
-    for (auto& grantedPermissionEntry : grantedPermissionMatchPatterns) {
+    for (auto& grantedPermissionEntry : borrow(grantedPermissionMatchPatterns)) {
         if (urlMatchesWildcardHostPatterns(protect(grantedPermissionEntry.key)))
             return cacheResultAndReturn(PermissionState::GrantedImplicitly);
     }
@@ -1089,12 +1089,12 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         return pattern.matchesPattern(otherPattern, fileOptions);
     };
 
-    for (auto& deniedPermissionEntry : deniedPermissionMatchPatterns) {
+    for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
         if (urlMatchesPatternIgnoringWildcardHostPatterns(protect(deniedPermissionEntry.key)))
             return PermissionState::DeniedExplicitly;
     }
 
-    for (auto& grantedPermissionEntry : grantedPermissionMatchPatterns) {
+    for (auto& grantedPermissionEntry : borrow(grantedPermissionMatchPatterns)) {
         if (urlMatchesPatternIgnoringWildcardHostPatterns(protect(grantedPermissionEntry.key)))
             return PermissionState::GrantedExplicitly;
     }
@@ -1109,12 +1109,12 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         return pattern.matchesPattern(otherPattern, fileOptions);
     };
 
-    for (auto& deniedPermissionEntry : deniedPermissionMatchPatterns) {
+    for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
         if (urlMatchesWildcardHostPatterns(protect(deniedPermissionEntry.key)))
             return PermissionState::DeniedImplicitly;
     }
 
-    for (auto& grantedPermissionEntry : grantedPermissionMatchPatterns) {
+    for (auto& grantedPermissionEntry : borrow(grantedPermissionMatchPatterns)) {
         if (urlMatchesWildcardHostPatterns(protect(grantedPermissionEntry.key)))
             return PermissionState::GrantedImplicitly;
     }
@@ -1235,7 +1235,7 @@ WebExtensionContext::InjectedContentVector WebExtensionContext::injectedContents
 {
     InjectedContentVector result = protect(extension())->staticInjectedContents();
 
-    for (auto& entry : m_registeredScriptsMap)
+    for (auto& entry : borrow(m_registeredScriptsMap))
         result.append(entry.value->injectedContent());
 
     return result;
@@ -1296,10 +1296,10 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
         // Since we are granting "all hosts" we want to remove any previously added content since
         // "all hosts" will cover any hosts previously added, and we don't want duplicate scripts.
         MatchPatternSet patternsToRemove;
-        for (auto& entry : m_injectedScriptsPerPatternMap)
+        for (auto& entry : borrow(m_injectedScriptsPerPatternMap))
             patternsToRemove.add(entry.key);
 
-        for (auto& entry : m_injectedStyleSheetsPerPatternMap)
+        for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap))
             patternsToRemove.add(entry.key);
 
         for (auto& pattern : patternsToRemove)
@@ -1372,7 +1372,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
     HashSet<String> baseExcludeMatchPatternsSet;
 
     auto& deniedMatchPatterns = deniedPermissionMatchPatterns();
-    for (auto& deniedEntry : deniedMatchPatterns) {
+    for (auto& deniedEntry : borrow(deniedMatchPatterns)) {
         // Granted host patterns always win over revoked host patterns. Skip any revoked "all hosts" patterns.
         // This supports the case where "all hosts" is revoked and a handful of specific hosts are granted.
         Ref deniedMatchPattern = deniedEntry.key;
@@ -1528,12 +1528,12 @@ void WebExtensionContext::addInjectedContent(WebUserContentControllerProxy& user
     if (!safeToInjectContent())
         return;
 
-    for (auto& entry : m_injectedScriptsPerPatternMap) {
+    for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
         for (auto& userScript : borrow(entry.value))
             userContentController.addUserScript(userScript, InjectUserScriptImmediately::Yes);
     }
 
-    for (auto& entry : m_injectedStyleSheetsPerPatternMap) {
+    for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
         for (auto& userStyleSheet : borrow(entry.value))
             userContentController.addUserStyleSheet(userStyleSheet);
     }
@@ -1567,12 +1567,12 @@ void WebExtensionContext::removeInjectedContent()
     // Use all user content controllers in case the extension was briefly allowed in private browsing
     // and content was injected into any of those content controllers.
     for (Ref userContentController : extensionController()->allUserContentControllers()) {
-        for (auto& entry : m_injectedScriptsPerPatternMap) {
+        for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
             for (auto& userScript : borrow(entry.value))
                 userContentController->removeUserScript(userScript);
         }
 
-        for (auto& entry : m_injectedStyleSheetsPerPatternMap) {
+        for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
             for (auto& userStyleSheet : borrow(entry.value))
                 userContentController->removeUserStyleSheet(userStyleSheet);
         }
@@ -1584,7 +1584,7 @@ void WebExtensionContext::removeInjectedContent()
 
 void WebExtensionContext::removeTemporaryInjectedContent(const String& scriptID)
 {
-    for (auto& entry : m_temporaryInjectedContentPerTabMap) {
+    for (auto& entry : borrow(m_temporaryInjectedContentPerTabMap)) {
         auto& tabContent = entry.value;
 
         auto userScripts = tabContent.registeredUserScripts.take(scriptID);
@@ -1611,7 +1611,7 @@ void WebExtensionContext::removeAllInjectedContent()
         return;
 
     // Content for tabs with a temporary grant is only removed here, when unloading, so changing the content for patterns leaves it alone.
-    for (auto& entry : m_temporaryInjectedContentPerTabMap)
+    for (auto& entry : borrow(m_temporaryInjectedContentPerTabMap))
         removeInjectedContent(entry.value.userScripts, entry.value.userStyleSheets);
 
     m_temporaryInjectedContentPerTabMap.clear();
@@ -1671,12 +1671,12 @@ void WebExtensionContext::removeInjectedContent(const UserScriptVector& userScri
 
 void WebExtensionContext::removeInjectedContent(WebUserContentControllerProxy& userContentController)
 {
-    for (auto& entry : m_injectedScriptsPerPatternMap) {
+    for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
         for (auto& userScript : borrow(entry.value))
             userContentController.removeUserScript(userScript);
     }
 
-    for (auto& entry : m_injectedStyleSheetsPerPatternMap) {
+    for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
         for (auto& userStyleSheet : borrow(entry.value))
             userContentController.removeUserStyleSheet(userStyleSheet);
     }
@@ -1849,8 +1849,9 @@ WebExtensionContext::WebProcessProxySet WebExtensionContext::processes(EventList
 
     for (auto type : typeSet) {
         for (auto contentWorldType : contentWorldTypeSet) {
-            auto pagesEntry = m_eventListenerFrames.find({ type, contentWorldType });
-            if (pagesEntry == m_eventListenerFrames.end())
+            Borrow eventListenerFrames { m_eventListenerFrames };
+            auto pagesEntry = eventListenerFrames->find({ type, contentWorldType });
+            if (pagesEntry == eventListenerFrames->end())
                 continue;
 
             for (auto entry : pagesEntry->value) {
@@ -1887,7 +1888,7 @@ Vector<String> WebExtensionContext::corsDisablingPatterns()
     Vector<String> patterns;
 
     auto grantedMatchPatterns = grantedPermissionMatchPatterns();
-    for (auto& entry : grantedMatchPatterns) {
+    for (auto& entry : borrow(grantedMatchPatterns)) {
         Ref pattern = entry.key;
         patterns.appendVector(pattern->expandedStrings());
     }

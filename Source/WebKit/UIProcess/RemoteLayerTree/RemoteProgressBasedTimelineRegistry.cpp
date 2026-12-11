@@ -76,20 +76,24 @@ void RemoteProgressBasedTimelineRegistry::update(const RemoteScrollingTree& scro
         // guaranteed to have a matching source node and turn this into a Ref.
         RefPtr sourceNode = dynamicDowncast<WebCore::ScrollingTreeScrollingNode>(Ref { scrollingTree }->nodeForID(resolutionData.source));
 
-        auto sourceIterator = processTimelines.find(resolutionData.source);
-        if (sourceIterator != processTimelines.end()) {
-            auto& existingTimelines = sourceIterator->value;
-            for (auto& existingTimeline : existingTimelines) {
-                if (existingTimeline->identifier() == timelineID) {
-                    existingTimeline->setResolutionData(sourceNode.get(), resolutionData);
-                    return;
+        {
+            Borrow borrowedProcessTimelines { processTimelines };
+            auto sourceIterator = borrowedProcessTimelines->find(resolutionData.source);
+            if (sourceIterator != borrowedProcessTimelines->end()) {
+                auto& existingTimelines = sourceIterator->value;
+                for (auto& existingTimeline : existingTimelines) {
+                    if (existingTimeline->identifier() == timelineID) {
+                        existingTimeline->setResolutionData(sourceNode.get(), resolutionData);
+                        return;
+                    }
                 }
             }
         }
 
         // If we didn't find the timeline within the existing timelines for this source,
         // it may previously have been associated with another source.
-        for (auto& [source, existingTimelines] : processTimelines) {
+        RefPtr<RemoteProgressBasedTimeline> movedTimeline;
+        for (auto& [source, existingTimelines] : borrow(processTimelines)) {
             // We've already looked at the exisiting source.
             if (source == resolutionData.source)
                 continue;
@@ -102,10 +106,15 @@ void RemoteProgressBasedTimelineRegistry::update(const RemoteScrollingTree& scro
             Borrow borrowedMatchingTimelines = matchingTimelines;
             auto& existingTimeline = borrowedMatchingTimelines[0];
             existingTimeline->setResolutionData(sourceNode.get(), resolutionData);
+            movedTimeline = WTF::move(existingTimeline);
+            break;
+        }
+
+        if (movedTimeline) {
             // Move it to the right source.
-            processTimelines.ensure(existingTimeline->source(), [] {
+            processTimelines.ensure(movedTimeline->source(), [] {
                 return HashSet<Ref<RemoteProgressBasedTimeline>>();
-            }).iterator->value.add(existingTimeline.releaseNonNull());
+            }).iterator->value.add(movedTimeline.releaseNonNull());
             return;
         }
 
@@ -115,7 +124,7 @@ void RemoteProgressBasedTimelineRegistry::update(const RemoteScrollingTree& scro
 
     for (auto& destroyedTimelineIdentifier : timelinesUpdate.destroyed) {
         TimelineID destroyedTimelineID { destroyedTimelineIdentifier, processIdentifier };
-        for (auto& existingTimelines : processTimelines.values()) {
+        for (auto& existingTimelines : borrow(processTimelines).values()) {
             existingTimelines.removeIf([destroyedTimelineID](auto& existingTimeline) {
                 return existingTimeline->identifier() == destroyedTimelineID;
             });
@@ -155,13 +164,14 @@ RemoteProgressBasedTimeline* RemoteProgressBasedTimelineRegistry::get(const Time
 
 void RemoteProgressBasedTimelineRegistry::updateTimelinesForNode(const WebCore::ScrollingTreeScrollingNode& node)
 {
-    auto processIterator = m_timelines.find(node.scrollingNodeID().processIdentifier());
-    if (processIterator == m_timelines.end())
+    Borrow timelines { m_timelines };
+    auto processIterator = timelines->find(node.scrollingNodeID().processIdentifier());
+    if (processIterator == timelines->end())
         return;
 
-    auto& processTimelines = processIterator->value;
-    auto sourceIterator = processTimelines.find(node.scrollingNodeID());
-    if (sourceIterator != processTimelines.end()) {
+    Borrow processTimelines { processIterator->value };
+    auto sourceIterator = processTimelines->find(node.scrollingNodeID());
+    if (sourceIterator != processTimelines->end()) {
         for (auto& timeline : sourceIterator->value)
             timeline->updateCurrentTime(node);
     }
@@ -169,14 +179,11 @@ void RemoteProgressBasedTimelineRegistry::updateTimelinesForNode(const WebCore::
 
 HashSet<Ref<RemoteProgressBasedTimeline>> RemoteProgressBasedTimelineRegistry::timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID scrollingNodeID) const
 {
-    auto processIterator = m_timelines.find(scrollingNodeID.processIdentifier());
-    if (processIterator == m_timelines.end())
+    Borrow timelines { m_timelines };
+    auto processIterator = timelines->find(scrollingNodeID.processIdentifier());
+    if (processIterator == timelines->end())
         return { };
-    auto& processTimelines = processIterator->value;
-    auto sourceIterator = processTimelines.find(scrollingNodeID);
-    if (sourceIterator == processTimelines.end())
-        return { };
-    return sourceIterator->value;
+    return processIterator->value.get(scrollingNodeID);
 }
 
 } // namespace WebKit

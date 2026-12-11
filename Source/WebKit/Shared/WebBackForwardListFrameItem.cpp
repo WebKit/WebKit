@@ -55,8 +55,8 @@ WebBackForwardListFrameItem::WebBackForwardListFrameItem(WebBackForwardListItem&
     , m_parent(parentItem)
 {
     m_frameState->itemID = item.identifier();
-    auto result = allItems().add({ *m_frameState->frameItemID, *m_frameState->itemID }, *this);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = allItems().add({ *m_frameState->frameItemID, *m_frameState->itemID }, *this).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     for (auto& child : std::exchange(m_frameState->children, { }))
         m_children.append(WebBackForwardListFrameItem::create(item, this, WTF::move(child)));
 }

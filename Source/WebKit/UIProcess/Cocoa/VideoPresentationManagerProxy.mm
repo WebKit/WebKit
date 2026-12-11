@@ -689,7 +689,7 @@ void VideoPresentationManagerProxy::invalidate()
     m_clientCounts.clear();
     m_contextsHoldingFullscreenClient.clear();
 
-    for (auto& [model, interface] : contextMap.values())
+    for (auto& [model, interface] : borrow(contextMap).values())
         invalidateInterface(interface);
 }
 
@@ -721,13 +721,13 @@ void VideoPresentationManagerProxy::invalidateInterface(WebCore::PlatformVideoPr
 void VideoPresentationManagerProxy::requestHideAndExitFullscreen()
 {
     ALWAYS_LOG(LOGIDENTIFIER);
-    for (auto& [model, interface] : m_contextMap.values())
+    for (auto& [model, interface] : borrow(m_contextMap).values())
         interface->requestHideAndExitFullscreen();
 }
 
 bool VideoPresentationManagerProxy::hasMode(HTMLMediaElementEnums::VideoFullscreenMode mode) const
 {
-    for (auto& [model, interface] : m_contextMap.values()) {
+    for (auto& [model, interface] : borrow(m_contextMap).values()) {
         if (interface->hasMode(mode))
             return true;
     }
@@ -736,7 +736,7 @@ bool VideoPresentationManagerProxy::hasMode(HTMLMediaElementEnums::VideoFullscre
 
 bool VideoPresentationManagerProxy::mayAutomaticallyShowVideoPictureInPicture() const
 {
-    for (auto& [model, interface] : m_contextMap.values()) {
+    for (auto& [model, interface] : borrow(m_contextMap).values()) {
         if (interface->mayAutomaticallyShowVideoPictureInPicture())
             return true;
     }
@@ -746,7 +746,7 @@ bool VideoPresentationManagerProxy::mayAutomaticallyShowVideoPictureInPicture() 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
 bool VideoPresentationManagerProxy::isPlayingVideoInPictureInPicture() const
 {
-    for (auto& [model, interface] : m_contextMap.values()) {
+    for (auto& [model, interface] : borrow(m_contextMap).values()) {
         if (interface->isPlayingVideoInPictureInPicture())
             return true;
     }
@@ -765,7 +765,7 @@ RefPtr<PlatformVideoPresentationInterface> VideoPresentationManagerProxy::contro
 void VideoPresentationManagerProxy::applicationDidBecomeActive()
 {
     ALWAYS_LOG(LOGIDENTIFIER);
-    for (auto& [model, interface] : m_contextMap.values())
+    for (auto& [model, interface] : borrow(m_contextMap).values())
         interface->applicationDidBecomeActive();
 }
 
@@ -829,10 +829,9 @@ VideoPresentationManagerProxy::ModelInterfacePair VideoPresentationManagerProxy:
 
 const VideoPresentationManagerProxy::ModelInterfacePair& VideoPresentationManagerProxy::ensureModelAndInterface(PlaybackSessionContextIdentifier contextId) LIFETIME_BOUND
 {
-    auto addResult = m_contextMap.ensure(contextId, [&] {
+    return m_contextMap.ensure(contextId, [&] {
         return createModelAndInterface(contextId);
-    });
-    return addResult.iterator->value;
+    }).iterator->value;
 }
 
 Ref<VideoPresentationModelContext> VideoPresentationManagerProxy::ensureModel(PlaybackSessionContextIdentifier contextId)
@@ -867,9 +866,7 @@ void VideoPresentationManagerProxy::ensureClientForContext(PlaybackSessionContex
 
 void VideoPresentationManagerProxy::addClientForContext(PlaybackSessionContextIdentifier contextId)
 {
-    auto addResult = m_clientCounts.add(contextId, 1);
-    if (!addResult.isNewEntry)
-        addResult.iterator->value++;
+    m_clientCounts.add(contextId, 0).iterator->value++;
 }
 
 void VideoPresentationManagerProxy::removeClientForContext(PlaybackSessionContextIdentifier contextId)
@@ -1190,14 +1187,14 @@ void VideoPresentationManagerProxy::syncProjectionContents(const RemoteLayerTree
     if (m_ownedProjectionLayers.isEmpty())
         return;
 
-    for (auto& [contextId, ownedLayer] : m_ownedProjectionLayers) {
+    for (auto& [contextId, ownedLayer] : borrow(m_ownedProjectionLayers)) {
         pushProjectionViewportSize(contextId);
 
-        auto layerIDIterator = m_projectionLayerIDs.find(contextId);
-        if (layerIDIterator == m_projectionLayerIDs.end())
+        auto layerID = m_projectionLayerIDs.getOptional(contextId);
+        if (!layerID)
             continue;
 
-        RetainPtr pageLayer = layerTreeHost.layerForID(layerIDIterator->value);
+        RetainPtr pageLayer = layerTreeHost.layerForID(*layerID);
         if (!pageLayer)
             continue;
 
@@ -1205,10 +1202,9 @@ void VideoPresentationManagerProxy::syncProjectionContents(const RemoteLayerTree
         if (!contentsLayer)
             continue;
 
-        auto adoptedIterator = m_projectionAdoptedLayerIDs.find(contextId);
-        bool sameLayerAsLastCommit = adoptedIterator != m_projectionAdoptedLayerIDs.end() && adoptedIterator->value == layerIDIterator->value;
+        bool sameLayerAsLastCommit = m_projectionAdoptedLayerIDs.getOptional(contextId) == *layerID;
         if (!sameLayerAsLastCommit) {
-            m_projectionAdoptedLayerIDs.set(contextId, layerIDIterator->value);
+            m_projectionAdoptedLayerIDs.set(contextId, *layerID);
             if ([contentsLayer contents])
                 continue;
         }
@@ -1263,15 +1259,12 @@ void VideoPresentationManagerProxy::attachProjectionLayer(PlaybackSessionContext
     if (m_projectionAwaitingPictureInPictureExit.contains(contextId) && !m_projectionSettledContexts.contains(contextId))
         return;
 
-    auto layerIDIterator = m_projectionLayerIDs.find(contextId);
-    if (layerIDIterator == m_projectionLayerIDs.end())
+    if (!m_projectionLayerIDs.contains(contextId))
         return;
 
-    auto interfaceIterator = m_contextMap.find(contextId);
-    if (interfaceIterator == m_contextMap.end())
+    RefPtr interface = findInterface(contextId);
+    if (!interface)
         return;
-
-    Ref interface = std::get<1>(interfaceIterator->value);
 
     RetainPtr playerLayer = interface->fullscreenPlayerLayer();
     if (!playerLayer)
@@ -1313,7 +1306,7 @@ void VideoPresentationManagerProxy::attachProjectionLayer(PlaybackSessionContext
         [playerLayer setResolvesVideoSublayerBoundsSynchronously:YES];
     }
 
-    setProjectionVideoViewHidden(interface, true);
+    setProjectionVideoViewHidden(*interface, true);
 
     reassertProjectionGravity(contextId);
 
@@ -1328,8 +1321,9 @@ void VideoPresentationManagerProxy::attachProjectionLayer(PlaybackSessionContext
 
 void VideoPresentationManagerProxy::reassertProjectionGravity(PlaybackSessionContextIdentifier contextId)
 {
-    auto takeover = m_projectionLayerTakeovers.find(contextId);
-    if (takeover == m_projectionLayerTakeovers.end())
+    Borrow projectionLayerTakeovers { m_projectionLayerTakeovers };
+    auto takeover = projectionLayerTakeovers->find(contextId);
+    if (takeover == projectionLayerTakeovers->end())
         return;
 
     RetainPtr playerLayer = takeover->value.playerLayer;
@@ -1370,18 +1364,18 @@ void VideoPresentationManagerProxy::reassertProjectionGravity(PlaybackSessionCon
 
 void VideoPresentationManagerProxy::pushProjectionViewportSize(PlaybackSessionContextIdentifier contextId)
 {
-    auto takeover = m_projectionLayerTakeovers.find(contextId);
-    if (takeover == m_projectionLayerTakeovers.end())
+    Borrow projectionLayerTakeovers { m_projectionLayerTakeovers };
+    auto takeover = projectionLayerTakeovers->find(contextId);
+    if (takeover == projectionLayerTakeovers->end())
         return;
 
     if (!m_projectionSettledContexts.contains(contextId))
         return;
 
-    auto interfaceIterator = m_contextMap.find(contextId);
-    if (interfaceIterator == m_contextMap.end())
+    RefPtr interface = findInterface(contextId);
+    if (!interface)
         return;
 
-    Ref interface = std::get<1>(interfaceIterator->value);
     auto presentedSize = interface->stablePresentationSize();
     if (presentedSize.isEmpty() || takeover->value.lastSentViewportSize == presentedSize)
         return;
@@ -1507,8 +1501,9 @@ RetainPtr<NSDictionary> VideoPresentationManagerProxy::projectionStateForTesting
     RetainPtr<NSString> capturedViewControllerVideoGravity;
     FloatSize lastSentViewportSize;
 
-    auto takeoverIterator = m_projectionLayerTakeovers.find(*contextId);
-    bool substituting = takeoverIterator != m_projectionLayerTakeovers.end();
+    Borrow projectionLayerTakeovers { m_projectionLayerTakeovers };
+    auto takeoverIterator = projectionLayerTakeovers->find(*contextId);
+    bool substituting = takeoverIterator != projectionLayerTakeovers->end();
     if (substituting) {
         auto& takeover = takeoverIterator->value;
         playerLayer = takeover.playerLayer;
@@ -1532,9 +1527,7 @@ RetainPtr<NSDictionary> VideoPresentationManagerProxy::projectionStateForTesting
 #endif
     }
 
-    RetainPtr<CALayer> projectionLayer;
-    if (auto ownedLayerIterator = m_ownedProjectionLayers.find(*contextId); ownedLayerIterator != m_ownedProjectionLayers.end())
-        projectionLayer = ownedLayerIterator->value;
+    RetainPtr projectionLayer = m_ownedProjectionLayers.get(*contextId);
 
     RetainPtr videoSublayer = [playerLayer videoSublayer];
     RetainPtr playerLayerVideoGravity = [playerLayer videoGravity];
@@ -1726,7 +1719,7 @@ void VideoPresentationManagerProxy::enterFullscreenForContext(PlaybackSessionCon
     interface->enterFullscreen();
 
     // Only one context can be in a given full screen mode at a time:
-    for (auto& contextPair : m_contextMap) {
+    for (auto& contextPair : borrow(m_contextMap)) {
         auto& otherContextId = contextPair.key;
         if (contextId == otherContextId)
             continue;

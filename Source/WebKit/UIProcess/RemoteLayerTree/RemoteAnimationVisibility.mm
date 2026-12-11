@@ -193,9 +193,8 @@ bool RemoteAnimationVisibility::updateHighImpactMonotonicAnimations(MonotonicTim
 
 bool RemoteAnimationVisibility::animatedContentMayBeVisible(const RemoteLayerTreeNode& node, CALayer *rootLayer, VisibilityCache& visibilityCache, NOESCAPE const AnimationStackForNode& animationStackForNode)
 {
-    auto iterator = visibilityCache.find(node.layerID());
-    if (iterator != visibilityCache.end())
-        return iterator->value;
+    if (auto cachedMayBeVisible = visibilityCache.getOptional(node.layerID()))
+        return *cachedMayBeVisible;
 
     auto mayBeVisible = computeAnimatedContentMayBeVisible(node, rootLayer, visibilityCache, animationStackForNode);
     visibilityCache.set(node.layerID(), mayBeVisible);

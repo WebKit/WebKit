@@ -88,16 +88,19 @@ void DisplayLink::removeObserver(Client& client, DisplayLinkObserverID observerI
 
     Locker locker { m_clientsLock };
 
-    auto it = m_clients.find(client);
-    if (it == m_clients.end())
-        return;
+    {
+        Borrow clients { m_clients };
+        auto it = clients->find(client);
+        if (it == clients->end())
+            return;
 
-    auto& clientInfo = it->value;
+        auto& clientInfo = it->value;
 
-    bool removed = clientInfo.observers.removeFirstMatching([observerID](const auto& value) {
-        return value.observerID == observerID;
-    });
-    ASSERT_UNUSED(removed, removed);
+        bool removed = clientInfo.observers.removeFirstMatching([observerID](const auto& value) {
+            return value.observerID == observerID;
+        });
+        ASSERT_UNUSED(removed, removed);
+    }
 
     LOG_WITH_STREAM(DisplayLink, stream << "[UI ] DisplayLink " << this << " for display " << m_displayID << " remove observer " << observerID);
 
@@ -149,13 +152,16 @@ void DisplayLink::decrementFullSpeedRequestClientCount(Client& client)
 {
     Locker locker { m_clientsLock };
 
-    auto it = m_clients.find(client);
-    if (it == m_clients.end())
-        return;
+    {
+        Borrow clients { m_clients };
+        auto it = clients->find(client);
+        if (it == clients->end())
+            return;
 
-    auto& clientInfo = it->value;
-    ASSERT(clientInfo.fullSpeedUpdatesClientCount);
-    --clientInfo.fullSpeedUpdatesClientCount;
+        auto& clientInfo = it->value;
+        ASSERT(clientInfo.fullSpeedUpdatesClientCount);
+        --clientInfo.fullSpeedUpdatesClientCount;
+    }
     removeInfoForClientIfUnused(client);
 }
 
@@ -170,8 +176,9 @@ void DisplayLink::setObserverPreferredFramesPerSecond(Client& client, DisplayLin
 
     Locker locker { m_clientsLock };
 
-    auto it = m_clients.find(client);
-    if (it == m_clients.end())
+    Borrow clients { m_clients };
+    auto it = clients->find(client);
+    if (it == clients->end())
         return;
 
     auto& clientInfo = it->value;
@@ -199,7 +206,7 @@ void DisplayLink::notifyObserversDisplayDidRefresh()
     };
 
     bool anyConnectionHadObservers = false;
-    for (auto& [client, clientInfo] : m_clients) {
+    for (auto& [client, clientInfo] : borrow(m_clients)) {
         if (clientInfo.observers.isEmpty())
             continue;
 

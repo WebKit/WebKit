@@ -607,8 +607,9 @@ static bool applySandbox(const AuxiliaryProcessInitializationParameters& paramet
 
 static String getUserDirectorySuffix(const AuxiliaryProcessInitializationParameters& parameters)
 {
-    auto userDirectorySuffix = parameters.extraInitializationData.find<HashTranslatorASCIILiteral>("user-directory-suffix"_s);
-    if (userDirectorySuffix != parameters.extraInitializationData.end()) {
+    Borrow extraInitializationData { parameters.extraInitializationData };
+    auto userDirectorySuffix = extraInitializationData->find<HashTranslatorASCIILiteral>("user-directory-suffix"_s);
+    if (userDirectorySuffix != extraInitializationData->end()) {
         String suffix = userDirectorySuffix->value;
         return suffix.left(suffix.find('/'));
     }

@@ -77,8 +77,8 @@ ContentWorld::ContentWorld(const WTF::String& name, OptionSet<WebKit::ContentWor
     , m_name(name)
     , m_options(options)
 {
-    auto addResult = sharedWorldIdentifierMap().add(m_identifier, *this);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = sharedWorldIdentifierMap().add(m_identifier, *this).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 ContentWorld::ContentWorld(WebKit::ContentWorldIdentifier identifier)
@@ -91,11 +91,10 @@ ContentWorld::ContentWorld(WebKit::ContentWorldIdentifier identifier)
 Ref<ContentWorld> ContentWorld::sharedWorldWithName(const WTF::String& name, OptionSet<WebKit::ContentWorldOption> options)
 {
     RefPtr<ContentWorld> newContentWorld;
-    auto result = sharedWorldNameMap().ensure(name, [&] {
+    return sharedWorldNameMap().ensure(name, [&] {
         newContentWorld = adoptRef(*new ContentWorld(name, options));
         return WeakRef { *newContentWorld };
-    });
-    return newContentWorld ? newContentWorld.releaseNonNull() : Ref { result.iterator->value.get() };
+    }).iterator->value.get();
 }
 
 Ref<ContentWorld> ContentWorld::createNamelessWorld(OptionSet<WebKit::ContentWorldOption> options)

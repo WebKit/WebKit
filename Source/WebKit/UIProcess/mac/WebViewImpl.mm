@@ -1934,7 +1934,7 @@ void WebViewImpl::removePDFHUD(PDFPluginIdentifier identifier)
 
 void WebViewImpl::removeAllPDFHUDs()
 {
-    for (auto& hud : _pdfHUDViews.values())
+    for (auto& hud : borrow(_pdfHUDViews).values())
         [hud removeFromSuperview];
     _pdfHUDViews.clear();
 }
@@ -1942,7 +1942,7 @@ void WebViewImpl::removeAllPDFHUDs()
 RetainPtr<NSSet> WebViewImpl::pdfHUDs()
 {
     RetainPtr<NSMutableSet<NSView *>> set = adoptNS([[NSMutableSet alloc] initWithCapacity:_pdfHUDViews.size()]);
-    for (auto& hud : _pdfHUDViews.values())
+    for (auto& hud : borrow(_pdfHUDViews).values())
         [set addObject:hud.get()];
     return set;
 }
@@ -3154,9 +3154,8 @@ static String commandNameForSelector(SEL selector)
 {
     // Check the exception map first.
     static const SelectorNameMap& exceptionMap = selectorExceptionMap();
-    SelectorNameMap::const_iterator it = exceptionMap.find(selector);
-    if (it != exceptionMap.end())
-        return it->value;
+    if (auto commandName = exceptionMap.getOptional(selector))
+        return *commandName;
 
     // Remove the trailing colon.
     // No need to capitalize the command name since Editor command names are
@@ -7169,7 +7168,7 @@ void WebViewImpl::mouseMoved(NSEvent *event, WebEventInputSource inputSource)
     if (m_ignoresNonWheelEvents || m_ignoresMouseMoveEvents)
         return;
 
-    for (auto& hud : _pdfHUDViews.values())
+    for (auto& hud : borrow(_pdfHUDViews).values())
         [hud mouseMoved:event];
 
     RetainPtr view = m_view.get();

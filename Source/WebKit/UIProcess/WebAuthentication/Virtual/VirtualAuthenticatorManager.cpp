@@ -69,7 +69,8 @@ void VirtualAuthenticatorManager::addCredential(const String& authenticatorId, V
 Vector<VirtualCredential> VirtualAuthenticatorManager::credentialsMatchingList(const String& authenticatorId, const String& rpId, const Vector<Vector<uint8_t>>& credentialIds)
 {
     Vector<VirtualCredential> matching;
-    auto it = m_credentialsByAuthenticator.find(authenticatorId);
+    Borrow credentialsByAuthenticator { m_credentialsByAuthenticator };
+    auto it = credentialsByAuthenticator->find(authenticatorId);
     for (auto& credential : borrow(it->value)) {
         if (credential.rpId == rpId && ((credentialIds.isEmpty() && credential.isResidentCredential) || credentialIds.contains(credential.credentialId)))
             matching.append(credential);
@@ -80,8 +81,9 @@ Vector<VirtualCredential> VirtualAuthenticatorManager::credentialsMatchingList(c
 Ref<AuthenticatorTransportService> VirtualAuthenticatorManager::createService(WebCore::AuthenticatorTransport transport, AuthenticatorTransportServiceObserver& observer) const
 {
     Vector<std::pair<String, VirtualAuthenticatorConfiguration>> configs;
-    for (auto& id : m_virtualAuthenticators.keys()) {
-        auto config = m_virtualAuthenticators.get(id);
+    Borrow virtualAuthenticators { m_virtualAuthenticators };
+    for (auto& id : virtualAuthenticators.keys()) {
+        auto config = virtualAuthenticators->get(id);
         if (config->transport == transport)
             configs.append(std::pair { id, *config });
     }

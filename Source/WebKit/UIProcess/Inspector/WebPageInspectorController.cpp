@@ -351,7 +351,7 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
     // Update target list to only include targets belonging to the committed page.
     const Vector targetIDsToRemove = [&] {
         Vector<String> targetIDsToRemove;
-        for (auto& [targetID, target] : m_targets) {
+        for (auto& [targetID, target] : borrow(m_targets)) {
             if (targetID == newPageTargetID)
                 continue;
             if (shouldManageFrameTargets && targetID == mainFrameTargetID)
@@ -481,7 +481,7 @@ void WebPageInspectorController::processDidTerminate(WebProcessProxy& process)
     // FIXME <https://webkit.org/b/331366>: When the main frame's process exits, frames are detached from the page
     // before their provisional frames are destroyed, so willDestroyProvisionalFrame never resumes their paused targets.
     Vector<String> targetIDs;
-    for (auto& [targetID, target] : m_targets) {
+    for (auto& [targetID, target] : borrow(m_targets)) {
         if (CheckedPtr frameTarget = dynamicDowncast<FrameInspectorTargetProxy>(*target); frameTarget && frameTarget->processID() == process.coreProcessIdentifier())
             targetIDs.append(targetID);
     }
@@ -675,11 +675,10 @@ void WebPageInspectorController::addTarget(std::unique_ptr<InspectorTargetProxy>
 
 void WebPageInspectorController::removeTarget(const String& targetId)
 {
-    auto it = m_targets.find(targetId);
-    if (it == m_targets.end())
+    auto target = m_targets.take(targetId);
+    if (!target)
         return;
-    protect(m_targetAgent)->targetDestroyed(CheckedRef { *it->value });
-    m_targets.remove(it);
+    protect(m_targetAgent)->targetDestroyed(CheckedRef { *target });
 }
 
 bool WebPageInspectorController::shouldManageFrameTargets() const
