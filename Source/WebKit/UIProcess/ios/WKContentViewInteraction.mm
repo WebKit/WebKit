@@ -182,6 +182,7 @@
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
+#import <wtf/text/CharacterProperties.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/TextStream.h>
 
@@ -1008,6 +1009,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _isHandlingActiveKeyEvent = NO;
     _isHandlingActivePressesEvent = NO;
     _isDeferringKeyEventsToInputMethod = NO;
+    _keyDownDefaultActionState = { };
     _usingMouseDragForSelection = NO;
 
     if (_interactionViewsContainerView) {
@@ -6444,6 +6446,11 @@ static WebKit::WritingDirection coreWritingDirection(NSWritingDirection directio
     if (_isHidingKeyboard && _isChangingFocus)
         return;
 
+    if (_keyDownDefaultActionState.textToIgnoreDuringKeyEventCompletion && [aStringValue isEqualToString:_keyDownDefaultActionState.textToIgnoreDuringKeyEventCompletion]) {
+        RELEASE_LOG(KeyHandling, "Ignoring text insertion from key event completion handler, since the key event's default action was already handled");
+        return;
+    }
+
     Ref page = *_page;
     WebKit::InsertTextOptions options;
     options.processingUserGesture = _isHandlingActiveKeyEvent || _isHandlingActivePressesEvent;
@@ -7170,6 +7177,45 @@ static UITextAutocapitalizationType toUITextAutocapitalize(WebCore::Autocapitali
     return [[UIKeyboardImpl sharedInstance] handleKeyInputMethodCommandForCurrentEvent];
 }
 
+static RetainPtr<NSString> insertedTextForKeyEvent(::WebEvent *event)
+{
+    if (event.keyboardFlags & WebEventKeyboardInputModifierFlagsChanged)
+        return nil;
+
+    if (event.modifierFlags & WebEventFlagMaskCommandKey)
+        return nil;
+
+    RetainPtr<NSString> characters = event.characters;
+    if ([characters length] != 1)
+        return nil;
+
+    switch (unichar character = [characters characterAtIndex:0]) {
+    case NSNewlineCharacter:
+    case NSCarriageReturnCharacter:
+    case NSEnterCharacter:
+        return @"\n";
+    default:
+        if (isPrivateUseAreaCharacter(character))
+            return nil;
+        return characters;
+    }
+}
+
+- (void)_invokeKeyEventCompletionHandler:(void (^)(::WebEvent *, BOOL))completionHandler forEvent:(::WebEvent *)event wasHandled:(BOOL)wasHandled
+{
+    RetainPtr<NSString> textToIgnore;
+    if (_keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction && [insertedTextForKeyEvent(event) isEqualToString:_keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction])
+        textToIgnore = _keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction;
+
+    {
+        SetForScope ignoreTextInsertionScope { _keyDownDefaultActionState.textToIgnoreDuringKeyEventCompletion, textToIgnore };
+        completionHandler(event, wasHandled);
+    }
+
+    if (textToIgnore && event.type == WebEventKeyUp)
+        _keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction = nil;
+}
+
 - (void)_internalHandleKeyWebEvent:(::WebEvent *)event withCompletionHandler:(void (^)(::WebEvent *event, BOOL wasHandled))completionHandler
 {
     if (!isUIThread()) {
@@ -7204,17 +7250,26 @@ static UITextAutocapitalizationType toUITextAutocapitalize(WebCore::Autocapitali
     [self _handleDOMPasteRequestWithResult:WebCore::DOMPasteAccessResponse::DeniedForGesture];
 
     using HandledByInputMethod = WebKit::NativeWebKeyboardEvent::HandledByInputMethod;
+    bool isKeyDown = event.type == WebEventKeyDown;
     if ([self _deferKeyEventToInputMethodEditing:event]) {
-        completionHandler(event, YES);
+        if (isKeyDown) {
+            _keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction = nil;
+            _keyDownDefaultActionState.keyDownDeferredToInputMethod = event;
+        }
+        [self _invokeKeyEventCompletionHandler:completionHandler forEvent:event wasHandled:YES];
         _isDeferringKeyEventsToInputMethod = YES;
         protect(_page)->handleKeyboardEvent(WebKit::NativeWebKeyboardEvent::create(event, HandledByInputMethod::Yes));
         return;
     }
 
-    if (protect(_page)->handleKeyboardEvent(WebKit::NativeWebKeyboardEvent::create(event, HandledByInputMethod::No)))
+    if (protect(_page)->handleKeyboardEvent(WebKit::NativeWebKeyboardEvent::create(event, HandledByInputMethod::No))) {
         _keyWebEventHandlers.append({ event, makeBlockPtr(completionHandler) });
-    else
-        completionHandler(event, NO);
+        return;
+    }
+
+    if (isKeyDown)
+        _keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction = nil;
+    [self _invokeKeyEventCompletionHandler:completionHandler forEvent:event wasHandled:NO];
 }
 
 - (void)_didHandleKeyEvent:(::WebEvent *)event eventWasHandled:(BOOL)eventWasHandled
@@ -7227,6 +7282,13 @@ static UITextAutocapitalizationType toUITextAutocapitalize(WebCore::Autocapitali
 
     if (event.type == WebEventKeyUp)
         _isHandlingActiveKeyEvent = NO;
+
+    if (event.type == WebEventKeyDown) {
+        bool defaultActionWasHandled = eventWasHandled && _keyDownDefaultActionState.keyDownWithInterpretedCharacter != event && _keyDownDefaultActionState.keyDownDeferredToInputMethod != event;
+        _keyDownDefaultActionState.textOfLastKeyDownWithHandledDefaultAction = defaultActionWasHandled ? insertedTextForKeyEvent(event) : nil;
+        _keyDownDefaultActionState.keyDownWithInterpretedCharacter = nil;
+        _keyDownDefaultActionState.keyDownDeferredToInputMethod = nil;
+    }
 
     auto indexOfHandlerToCall = _keyWebEventHandlers.findIf([event](auto& entry) {
         return entry.event == event;
@@ -7242,7 +7304,7 @@ static UITextAutocapitalizationType toUITextAutocapitalize(WebCore::Autocapitali
     }
 
     _keyWebEventHandlers.removeAt(indexOfHandlerToCall);
-    handler(event, eventWasHandled);
+    [self _invokeKeyEventCompletionHandler:handler.get() forEvent:event wasHandled:eventWasHandled];
 }
 
 - (BOOL)_interpretKeyEvent:(::WebEvent *)event withContext:(WebKit::KeyEventInterpretationContext&&)context
@@ -7250,6 +7312,8 @@ static UITextAutocapitalizationType toUITextAutocapitalize(WebCore::Autocapitali
     SetForScope interpretKeyEventScope { _isInterpretingKeyEvent, YES };
 
     BOOL isCharEvent = context.isCharEvent;
+    if (isCharEvent && event.type == WebEventKeyDown)
+        _keyDownDefaultActionState.keyDownWithInterpretedCharacter = event;
 
     RetainPtr scrollView = [self _scrollViewForScrollingNodeID:context.scrollingNode];
     RetainPtr keyboardScrollingAnimator = _keyboardScrollingAnimator;
