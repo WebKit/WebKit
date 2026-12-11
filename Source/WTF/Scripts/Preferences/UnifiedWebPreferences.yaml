@@ -1891,11 +1891,15 @@ CoreMathMLEnabled:
 
 CrossOriginEmbedderPolicyCredentiallessEnabled:
   type: bool
-  status: testable
+  status: stable
   category: security
   humanReadableName: "Cross-Origin-Embedder-Policy: credentialless"
   humanReadableDescription: "Support for credentialless Cross-Origin-Embedder-Policy and Document-Isolation-Policy values"
-  defaultValue: false
+  defaultValue:
+    default: false
+    WebKit:
+      "PLATFORM(COCOA)": true
+      default: false
   sharedPreferenceForWebProcess: true
 
 CrossOriginEmbedderPolicyEnabled:
