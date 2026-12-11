@@ -41,12 +41,12 @@ namespace LayoutIntegration {
 class InlineContent;
 }
 
-namespace Display {
+namespace DisplayIterator {
 
 class BoxIterator;
 
-// Physical layout output of a box. Backed by the renderer, or for an atomic inline-level box by its inline display box.
-// The parent of a box in inline content is the formatting context root.
+// A box reached through its parent, with its physical geometry. Backed by the renderer, or for an atomic inline-level box
+// by its inline display box. The parent of a box in inline content is the formatting context root.
 class Box {
 public:
     Box(const Box&);
@@ -122,5 +122,5 @@ BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay:
 // A box in the root's inline content that has no inline display box, like a float.
 BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
 
-} // namespace Display
+} // namespace DisplayIterator
 } // namespace WebCore

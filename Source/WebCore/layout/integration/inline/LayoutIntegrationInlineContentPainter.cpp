@@ -27,7 +27,7 @@
 #include "LayoutIntegrationInlineContentPainter.h"
 
 #include "BlockPainter.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "EllipsisBoxPainter.h"
 #include "InlineBoxPainter.h"
 #include "InlineDisplayBoxInlines.h"
@@ -149,7 +149,7 @@ void InlineContentPainter::paintDisplayBox(const InlineDisplay::Box& box)
 
     if (CheckedPtr renderer = dynamicDowncast<RenderBox>(box.layoutBox().rendererForIntegration()); renderer) {
         if (m_paintInfo.shouldPaintWithinRoot(*renderer)) {
-            auto displayBox = Display::boxFor(m_inlineContent, box);
+            auto displayBox = DisplayIterator::boxFor(m_inlineContent, box);
             auto origin = m_paintOffset + displayBox->offsetInParent();
             if (box.isBlockLevelBox()) {
                 // Blocks-in-inline.

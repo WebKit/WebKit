@@ -39,7 +39,7 @@ class RenderLayerModelObject;
 class RenderObject;
 struct PaintInfo;
 
-namespace Display {
+namespace DisplayIterator {
 class Box;
 }
 
@@ -67,10 +67,10 @@ bool hitTestAllActions(const RenderBox&, const HitTestRequest&, HitTestResult&, 
 
 // The display box versions take the box's border box origin. The renderer versions take the parent's offset, and the
 // painters and hit testers add the box's location.
-void paint(const Display::Box&, PaintInfo&, const LayoutPoint& origin);
-void paintAsStackingContainer(const Display::Box&, PaintInfo&, const LayoutPoint& origin);
-bool hitTest(const Display::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-bool hitTestAllActions(const Display::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
+void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+void paintAsStackingContainer(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+bool hitTest(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+bool hitTestAllActions(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
 
 template<typename HitTestForAction>
 bool hitTestInActionOrder(HitTestFilter hitTestFilter, NOESCAPE const HitTestForAction& hitTestForAction)

@@ -33,7 +33,7 @@
 #include "BorderPainter.h"
 #include "BoxDecorationPainter.h"
 #include "CollapsedBorderValue.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "Document.h"
 #include "GraphicsContext.h"
 #include "MaskPainter.h"
@@ -136,7 +136,7 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
     info.phase = paintPhase;
     info.updateSubtreePaintRootForChildren(&table);
 
-    for (auto child = Display::firstChildFor(table); child; child.traverseNextSibling()) {
+    for (auto child = DisplayIterator::firstChildFor(table); child; child.traverseNextSibling()) {
         CheckedRef box = child->renderer();
         if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
             Paint::paint(*child, info, origin + child->offsetInParent());
@@ -146,7 +146,7 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
     if (table.collapseBorders() && paintPhase == PaintPhase::ChildBlockBackground && table.usedStyle().visibility() == UsedVisibility::Visible) {
         paintCollapsedBorderPasses(table, info, [&](PaintInfo& borderPaintInfo, const CollapsedBorderValue& currentBorder) {
             for (CheckedPtr section = table.bottomSection(); section; section = table.sectionAbove(section))
-                paintSection(*section, borderPaintInfo, origin + Display::boxFor(*section)->offsetInParent(), &currentBorder);
+                paintSection(*section, borderPaintInfo, origin + DisplayIterator::boxFor(*section)->offsetInParent(), &currentBorder);
         });
     }
 
@@ -158,7 +158,7 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
 void TablePainter::paintCollapsedBordersForRow(const RenderTable& table, PaintInfo& paintInfo, const RenderTableRow& row, const LayoutPoint& origin)
 {
     paintCollapsedBorderPasses(table, paintInfo, [&](PaintInfo& borderPaintInfo, const CollapsedBorderValue& currentBorder) {
-        for (auto child = Display::firstChildFor(row); child; child.traverseNextSibling()) {
+        for (auto child = DisplayIterator::firstChildFor(row); child; child.traverseNextSibling()) {
             CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
             if (!cell || cell->hasSelfPaintingLayer())
                 continue;
@@ -212,8 +212,8 @@ void TablePainter::paintSection(const RenderTableSection& section, PaintInfo& pa
 void TablePainter::paintCell(const RenderTableSection& section, const RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     CheckedRef row = downcast<RenderTableRow>(*cell.parent());
-    auto rowOrigin = origin + Display::boxFor(row)->offsetInParent();
-    auto cellBox = Display::boxFor(cell);
+    auto rowOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent();
+    auto cellBox = DisplayIterator::boxFor(cell);
     auto cellOrigin = rowOrigin + cellBox->offsetInParent();
     // The background painting adds the cell's and the row's locations.
     auto cellPoint = cellOrigin - toLayoutSize(cell.location());
@@ -427,7 +427,7 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
         if (!row || row->hasSelfPaintingLayer())
             return;
 
-        auto rowOrigin = origin + Display::boxFor(*row)->offsetInParent();
+        auto rowOrigin = origin + DisplayIterator::boxFor(*row)->offsetInParent();
         auto rowBorderRect = FloatRect { LayoutRect(rowOrigin, row->borderBoxSize()) };
         protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(*row, rowBorderRect, paintInfo.paintBehavior);
     };
@@ -489,8 +489,8 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
                 }
 
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto rowOrigin = origin + Display::boxFor(row)->offsetInParent();
-                paintCollapsedBorders(*cell, paintInfo, rowOrigin + Display::boxFor(*cell)->offsetInParent(), *currentBorder);
+                auto rowOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent();
+                paintCollapsedBorders(*cell, paintInfo, rowOrigin + DisplayIterator::boxFor(*cell)->offsetInParent(), *currentBorder);
             }
         }
     };
@@ -544,8 +544,8 @@ void TablePainter::paintContents(const RenderTableSection& section, PaintInfo& p
             for (unsigned i = cells.size(); i > 0; --i) {
                 CheckedRef cell = *cells[i - 1];
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto rowOrigin = origin + Display::boxFor(row)->offsetInParent();
-                paintCollapsedBorders(cell, paintInfo, rowOrigin + Display::boxFor(cell)->offsetInParent(), *currentBorder);
+                auto rowOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent();
+                paintCollapsedBorders(cell, paintInfo, rowOrigin + DisplayIterator::boxFor(cell)->offsetInParent(), *currentBorder);
             }
         } else {
             for (unsigned i = 0; i < cells.size(); ++i) {

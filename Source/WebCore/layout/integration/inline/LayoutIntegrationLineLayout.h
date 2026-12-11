@@ -52,7 +52,7 @@ class RenderListItem;
 struct PaintInfo;
 struct SVGTextFragment;
 
-namespace Display {
+namespace DisplayIterator {
 class BoxIterator;
 }
 
@@ -133,7 +133,7 @@ public:
 
     InlineIterator::TextBoxIterator textBoxesFor(const RenderText&) const;
     InlineIterator::LeafBoxIterator boxFor(const RenderElement&) const;
-    Display::BoxIterator displayBoxFor(const RenderBox&) const;
+    DisplayIterator::BoxIterator displayBoxFor(const RenderBox&) const;
     InlineIterator::InlineBoxIterator firstInlineBoxFor(const RenderBoxModelObject&) const;
     InlineIterator::InlineBoxIterator firstRootInlineBox() const;
     InlineIterator::BoxIterator lastBox() const;

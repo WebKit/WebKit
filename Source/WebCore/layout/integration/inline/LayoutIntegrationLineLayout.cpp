@@ -29,7 +29,7 @@
 #include "BlockFormattingState.h"
 #include "BlockLayoutState.h"
 #include "BlockPainter.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "EventRegion.h"
 #include "FontCascadeInlines.h"
 #include "FormattingContextBoxIterator.h"
@@ -1309,16 +1309,16 @@ InlineIterator::LeafBoxIterator LineLayout::boxFor(const RenderElement& renderEl
     return InlineIterator::boxFor(*m_inlineContent, *firstIndex);
 }
 
-Display::BoxIterator LineLayout::displayBoxFor(const RenderBox& box) const
+DisplayIterator::BoxIterator LineLayout::displayBoxFor(const RenderBox& box) const
 {
     if (CheckedPtr inlineContent = m_inlineContent) {
         if (auto index = inlineContent->firstBoxIndexForLayoutBox(protect(box.layoutBox()))) {
             auto& inlineBox = inlineContent->displayContent().boxes[*index];
             if (inlineBox.isAtomicInlineBox() || inlineBox.isBlockLevelBox())
-                return Display::boxFor(*inlineContent, inlineBox);
+                return DisplayIterator::boxFor(*inlineContent, inlineBox);
         }
     }
-    return Display::boxInFormattingContextFor(protect(flow()), box);
+    return DisplayIterator::boxInFormattingContextFor(protect(flow()), box);
 }
 
 InlineIterator::InlineBoxIterator LineLayout::firstInlineBoxFor(const RenderBoxModelObject& inlineBox) const
@@ -1587,7 +1587,7 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         if (box.isBlockLevelBox()) {
             if (downcast<RenderBox>(renderer).hasSelfPaintingLayer())
                 continue;
-            auto displayBox = Display::boxFor(protect(*m_inlineContent), box);
+            auto displayBox = DisplayIterator::boxFor(protect(*m_inlineContent), box);
             auto childHitTest = hitTestAction == HitTestAction::ChildBlockBackgrounds ? HitTestAction::ChildBlockBackground : hitTestAction;
             if (Paint::hitTest(*displayBox, request, result, locationInContainer, accumulatedOffset + displayBox->offsetInParent(), childHitTest))
                 return true;
@@ -1595,7 +1595,7 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         }
 
         if (box.isAtomicInlineBox()) {
-            auto displayBox = Display::boxFor(protect(*m_inlineContent), box);
+            auto displayBox = DisplayIterator::boxFor(protect(*m_inlineContent), box);
             if (Paint::hitTestAllActions(*displayBox, request, result, locationInContainer, accumulatedOffset + displayBox->offsetInParent()))
                 return true;
             continue;

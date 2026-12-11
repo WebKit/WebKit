@@ -27,7 +27,7 @@
 #include "config.h"
 #include "TableHitTester.h"
 
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "HitTestLocation.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
@@ -48,7 +48,7 @@ bool TableHitTester::hitTest(const RenderTable& table, const HitTestRequest& req
 {
     // Check kids first.
     if (!table.hasNonVisibleOverflow() || locationInContainer.intersects(table.overflowClipRect(origin))) {
-        for (auto child = Display::lastChildFor(table); child; child.traversePreviousSibling()) {
+        for (auto child = DisplayIterator::lastChildFor(table); child; child.traversePreviousSibling()) {
             CheckedRef box = child->renderer();
             if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
                 auto childOrigin = origin + child->offsetInParent();
@@ -83,7 +83,7 @@ bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestReq
         return false;
 
     if (section.hasOverflowingCell()) {
-        for (auto child = Display::lastChildFor(section); child; child.traversePreviousSibling()) {
+        for (auto child = DisplayIterator::lastChildFor(section); child; child.traversePreviousSibling()) {
             CheckedPtr row = dynamicDowncast<RenderTableRow>(child->renderer());
             // FIXME: We have to skip over inline flows, since they can show up inside table rows
             // at the moment (a demoted inline <form> for example). If we ever implement a
@@ -120,8 +120,8 @@ bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestReq
                 --i;
                 CheckedPtr cell = current.cells[i];
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
-                auto cellBox = Display::boxFor(*cell);
-                auto cellOrigin = origin + Display::boxFor(row)->offsetInParent() + cellBox->offsetInParent();
+                auto cellBox = DisplayIterator::boxFor(*cell);
+                auto cellOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent() + cellBox->offsetInParent();
                 if (Paint::hitTest(*cellBox, request, result, locationInContainer, cellOrigin, action)) {
                     section.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + toLayoutSize(cell->location()));
                     return true;
@@ -145,7 +145,7 @@ bool TableHitTester::hitTest(const RenderTableRow& row, const HitTestRequest& re
         return false;
 
     auto adjustedOffset = accumulatedOffset + row.location();
-    for (auto child = Display::lastChildFor(row); child; child.traversePreviousSibling()) {
+    for (auto child = DisplayIterator::lastChildFor(row); child; child.traversePreviousSibling()) {
         CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
         // FIXME: We have to skip over inline flows, since they can show up inside table rows
         // at the moment (a demoted inline <form> for example). If we ever implement a

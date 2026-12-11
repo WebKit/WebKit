@@ -27,7 +27,7 @@
 #include "BlockHitTester.h"
 
 #include "BoxHitTester.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "FormControlHitTester.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
@@ -179,7 +179,7 @@ bool BlockHitTester::hitTestContents(const RenderBlock& block, const HitTestRequ
         return hitTestInlineChildren(block, request, result, location, scrolledOffset, action);
     }
 
-    for (auto child = Display::lastChildFor(block); child; child.traversePreviousSibling()) {
+    for (auto child = DisplayIterator::lastChildFor(block); child; child.traversePreviousSibling()) {
         if (hitTestChild(block, *child, request, result, location, scrolledOffset + child->offsetInParent(), action, HitTestBlockType::Block))
             return true;
     }
@@ -203,7 +203,7 @@ bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTe
         for (auto& child : inlineLayout->floatsAndBlockLevelBoxesInTreeOrder() | std::views::reverse) {
             if (child->hasSelfPaintingLayer())
                 continue;
-            auto childBox = Display::boxInFormattingContextFor(*blockFlow, child);
+            auto childBox = DisplayIterator::boxInFormattingContextFor(*blockFlow, child);
             auto origin = scrolledOffset + childBox->offsetInParent();
             if (child->isFloating() ? hitTestFloat(block, *childBox, request, result, location, origin) : Paint::hitTest(*childBox, request, result, location, origin, action))
                 return true;
@@ -214,7 +214,7 @@ bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTe
     return inlineLayout->hitTest(request, result, location, scrolledOffset, action);
 }
 
-bool BlockHitTester::hitTestChild(const RenderBlock& block, const Display::Box& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action, HitTestBlockType hitTestType)
+bool BlockHitTester::hitTestChild(const RenderBlock& block, const DisplayIterator::Box& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action, HitTestBlockType hitTestType)
 {
     CheckedRef renderer = child.renderer();
     if (renderer->hasSelfPaintingLayer())
@@ -229,7 +229,7 @@ bool BlockHitTester::hitTestChild(const RenderBlock& block, const Display::Box& 
     return Paint::hitTest(child, request, result, location, origin, actionForChildren(action));
 }
 
-bool BlockHitTester::hitTestFloat(const RenderBlock& block, const Display::Box& floatDisplayBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin)
+bool BlockHitTester::hitTestFloat(const RenderBlock& block, const DisplayIterator::Box& floatDisplayBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin)
 {
     CheckedRef floatBox = floatDisplayBox.renderer();
     ASSERT(floatBox->isFloating() && !floatBox->hasSelfPaintingLayer());
@@ -258,7 +258,7 @@ bool BlockHitTester::hitTestExcludedChildrenInBorder(const RenderBlock& block, c
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
 
-    auto legendBox = Display::boxFor(*legend);
+    auto legendBox = DisplayIterator::boxFor(*legend);
     return Paint::hitTest(*legendBox, request, result, location, adjustedLocation + legendBox->offsetInParent(), actionForChildren(action));
 }
 
@@ -277,7 +277,7 @@ bool BlockHitTester::hitTestLegendAfterItems(const RenderBlock& container, HitTe
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
     auto scrolledOffset = container.hasNonVisibleOverflow() ? adjustedLocation - toLayoutSize(container.scrollPosition()) : adjustedLocation;
-    auto legendBox = Display::boxFor(*legend);
+    auto legendBox = DisplayIterator::boxFor(*legend);
     if (!hitTestAllActions(*legendBox, m_request, m_result, m_location, scrolledOffset + legendBox->offsetInParent()))
         return false;
     container.updateHitTestResult(m_result, container.physicalToBlockStartRelative(toLayoutPoint(m_location.point() - adjustedLocation)));

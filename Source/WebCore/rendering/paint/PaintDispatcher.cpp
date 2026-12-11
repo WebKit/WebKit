@@ -29,7 +29,7 @@
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
 #include "BoxHitTester.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 #include "FormControlHitTester.h"
 #include "FrameSetPainter.h"
 #include "LegacyRenderSVGForeignObject.h"
@@ -481,22 +481,22 @@ bool hitTest(const RenderBox& renderer, const HitTestRequest& request, HitTestRe
     return hitTestAtOrigin(renderer, request, result, locationInContainer, accumulatedOffset + toLayoutSize(renderer.location()), action);
 }
 
-void paint(const Display::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     paintAtOrigin(protect(box.renderer()), paintInfo, origin);
 }
 
-void paintAsStackingContainer(const Display::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void paintAsStackingContainer(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     paintAsStackingContainerAtOrigin(protect(box.renderer()), paintInfo, origin);
 }
 
-bool hitTest(const Display::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+bool hitTest(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     return hitTestAtOrigin(protect(box.renderer()), request, result, locationInContainer, origin, action);
 }
 
-bool hitTestAllActions(const Display::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
+bool hitTestAllActions(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
 {
     return hitTestAllActionsAtOrigin(protect(box.renderer()), request, result, locationInContainer, origin, hitTestFilter);
 }

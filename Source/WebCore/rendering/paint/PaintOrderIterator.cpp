@@ -77,7 +77,7 @@ const RenderBlock* PaintOrderIterator::enclosingBlock() const
     return m_parentStack[m_parentStack.size() - 2].block.ptr();
 }
 
-const Display::Box& PaintOrderIterator::childBox() const
+const DisplayIterator::Box& PaintOrderIterator::childBox() const
 {
     ASSERT(event() == Event::Child);
     return *parent().child;
@@ -126,12 +126,12 @@ void PaintOrderIterator::beginContents()
     advanceToChild();
 }
 
-Display::BoxIterator PaintOrderIterator::firstChild(const RenderBlock& block) const
+DisplayIterator::BoxIterator PaintOrderIterator::firstChild(const RenderBlock& block) const
 {
-    return m_direction == Direction::Forward ? Display::firstChildFor(block) : Display::lastChildFor(block);
+    return m_direction == Direction::Forward ? DisplayIterator::firstChildFor(block) : DisplayIterator::lastChildFor(block);
 }
 
-void PaintOrderIterator::traverseToNextChild(Display::BoxIterator& child) const
+void PaintOrderIterator::traverseToNextChild(DisplayIterator::BoxIterator& child) const
 {
     if (m_direction == Direction::Forward)
         child.traverseNextSibling();

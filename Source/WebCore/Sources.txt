@@ -3172,7 +3172,7 @@ rendering/TableLayout.cpp @header:RenderStyleGetters
 rendering/TextAutoSizing.cpp @header:RenderStyleGetters
 rendering/TextBoxTrimmer.cpp @header:RenderStyleGetters
 rendering/TransformOperationData.cpp
-rendering/display/DisplayBox.cpp @header:RenderStyleGetters
+rendering/display/DisplayIteratorBox.cpp @header:RenderStyleGetters
 rendering/mathml/MathMLStyle.cpp @header:RenderStyleGetters
 rendering/mathml/MathOperator.cpp @header:RenderStyleGetters
 rendering/mathml/RenderMathMLBlock.cpp @header:RenderStyleGetters

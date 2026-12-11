@@ -24,7 +24,7 @@
  */
 
 #include "config.h"
-#include "DisplayBox.h"
+#include "DisplayIteratorBox.h"
 
 #include "InlineDisplayBox.h"
 #include "LayoutIntegrationInlineContent.h"
@@ -36,7 +36,7 @@
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
-namespace Display {
+namespace DisplayIterator {
 
 static std::optional<size_t> gridOrFlexItemCount(const RenderBox& parent)
 {
@@ -235,5 +235,5 @@ void BoxIterator::findGridOrFlexItem(size_t index, Direction direction)
     m_box.m_renderer = nullptr;
 }
 
-} // namespace Display
+} // namespace DisplayIterator
 } // namespace WebCore
