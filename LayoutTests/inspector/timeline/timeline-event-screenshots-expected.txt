@@ -19,3 +19,12 @@ PASS: Console screenshot should still be logged.
 PASS: Live Console screenshots should not change the imported timeline.
 PASS: Live Console screenshots should not change the exported recording.
 
+-- Running test case: TimelineEvent.FireScreenshots.PayloadNoEndTime
+Starting Capture...
+Evaluating...
+Stopping Capture...
+PASS: Should have at least 1 Screenshot record.
+PASS: Every Screenshot record should have a start time.
+PASS: No Screenshot record should have an end time.
+PASS: Every Screenshot record should contain image data.
+
