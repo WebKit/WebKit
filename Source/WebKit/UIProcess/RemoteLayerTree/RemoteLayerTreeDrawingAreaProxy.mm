@@ -183,6 +183,8 @@ void RemoteLayerTreeDrawingAreaProxy::sizeDidChange()
     if (RefPtr scrollingCoordinator = page->scrollingCoordinatorProxy())
         scrollingCoordinator->viewSizeDidChange();
 
+    viewSizeDidChange();
+
     if (m_isWaitingForDidUpdateGeometry)
         return;
     sendUpdateGeometry();

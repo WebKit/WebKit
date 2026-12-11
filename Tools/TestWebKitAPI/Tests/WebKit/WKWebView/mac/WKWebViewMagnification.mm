@@ -26,6 +26,7 @@
 #import "config.h"
 
 #import "Helpers/Test.h"
+#import "Helpers/Utilities.h"
 #import "Helpers/cocoa/TestNSBundleExtras.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKWebViewPrivate.h>
@@ -316,6 +317,49 @@ TEST(WKWebViewMagnification, ContentSizedViewKeepsItsSizeWhenLaidOutDuringMagnif
     magnify(webView, NSEventPhaseEnded, 0);
     waitForMagnificationToSettle(webView.get());
     EXPECT_NEAR([webView intrinsicContentSize].height, 1100 * [webView magnification], 2);
+}
+
+static NSPoint mainFrameScrollPositionInScrollingTree(TestWKWebView *webView)
+{
+    RetainPtr tree = [webView _scrollingTreeAsText];
+    NSRange range = [tree rangeOfString:@"(scroll position ("];
+    if (range.location == NSNotFound)
+        return NSZeroPoint; // A zero position isn't dumped.
+
+    RetainPtr scanner = [NSScanner scannerWithString:[tree substringFromIndex:NSMaxRange(range)]];
+    double x = 0;
+    double y = 0;
+    [scanner scanDouble:&x];
+    [scanner scanString:@"," intoString:nil];
+    [scanner scanDouble:&y];
+    return NSMakePoint(x, y);
+}
+
+TEST(WKWebViewMagnification, ResizingMagnifiedViewClampsScrollPositionRightAway)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView synchronouslyLoadHTMLString:@"<body style='margin:0;width:2000px;height:2000px'></body>"];
+    [webView waitForNextPresentationUpdate];
+
+    double scale = pinchToZoomAndSettle(webView.get());
+    EXPECT_GT(scale, 1.5);
+
+    auto beforeScrolling = mainFrameScrollPositionInScrollingTree(webView);
+    [webView objectByEvaluatingJavaScript:@"window.scrollTo(100000, 100000)"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !NSEqualPoints(mainFrameScrollPositionInScrollingTree(webView), beforeScrolling);
+    }));
+    auto before = mainFrameScrollPositionInScrollingTree(webView);
+
+    [webView setFrame:NSMakeRect(0, 0, 1000, 800)];
+    auto rightAfterResize = mainFrameScrollPositionInScrollingTree(webView);
+    [webView waitForNextPresentationUpdate];
+    auto settled = mainFrameScrollPositionInScrollingTree(webView);
+
+    EXPECT_LT(settled.x, before.x - 50);
+    EXPECT_LT(settled.y, before.y - 50);
+    EXPECT_NEAR(rightAfterResize.x, settled.x, 1);
+    EXPECT_NEAR(rightAfterResize.y, settled.y, 1);
 }
 
 } // namespace TestWebKitAPI

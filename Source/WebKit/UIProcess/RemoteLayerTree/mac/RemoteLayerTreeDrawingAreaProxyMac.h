@@ -99,6 +99,8 @@ private:
     void animateDelegatedZoomSnapBack(double fromScale, WebCore::FloatPoint fromLayerPosition, double toScale, WebCore::FloatPoint originInVisibleRect);
     void didFinishDelegatedZoomSnapBack();
     bool hasDelegatedZoomSnapAnimation() const;
+    void endDelegatedZoomSnapBack(double scaleToApply);
+    void constrainDelegatedScrollPositionToViewSize();
     void sendVisibleContentRectUpdateAfterSnapBack();
     void dropVisibleContentRectUpdateAfterSnapBack();
     void cancelDelegatedZoomCommit();
@@ -141,6 +143,7 @@ private:
     bool displayLinkWantsHighFrameRateForTesting() const override;
 
     void dispatchSetObscuredContentInsets() override;
+    void viewSizeDidChange() override;
 
     void colorSpaceDidChange() override;
 
@@ -171,6 +174,8 @@ private:
     bool m_shouldLogNextDisplayRefresh { false };
 
     std::optional<WebCore::ScrollbarStyle> m_scrollbarStyle;
+    // The space non-overlay scrollbars take from the view, from the last commit made for the current view size.
+    WebCore::FloatSize m_scrollbarIntrusion;
 
     std::optional<TransactionID> m_transactionIDAfterEndingTransientZoom;
     std::optional<double> m_transientZoomScale;
