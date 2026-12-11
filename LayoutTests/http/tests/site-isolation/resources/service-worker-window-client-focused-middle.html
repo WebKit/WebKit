@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<iframe id="inner" style="position: absolute; left: 0; top: 0; width: 200px; height: 100px; border: 0" src="http://127.0.0.1:8000/site-isolation/resources/service-worker-window-client-focused-inner.html"></iframe>
+<script>
+const innerLoaded = new Promise(resolve => document.getElementById("inner").onload = resolve);
+
+async function queryServiceWorkerClients()
+{
+    const registration = await navigator.serviceWorker.ready;
+    return new Promise(resolve => {
+        navigator.serviceWorker.onmessage = event => resolve(event.data);
+        registration.active.postMessage("query");
+    });
+}
+
+addEventListener("message", async event => {
+    if (event.data === "query")
+        parent.postMessage({ hasFocus: document.hasFocus(), clientFocused: await queryServiceWorkerClients() }, "*");
+});
+
+Promise.all([navigator.serviceWorker.register("service-worker-window-client-focused-worker.js").then(() => navigator.serviceWorker.ready), innerLoaded]).then(() => parent.postMessage("ready", "*"));
+</script>
+</body>

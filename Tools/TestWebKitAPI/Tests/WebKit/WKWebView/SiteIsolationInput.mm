@@ -1335,6 +1335,77 @@ TEST(SiteIsolation, CrossOriginSubframeFocusingTopMovesFocusWithoutRaisingWindow
     EXPECT_FALSE(focusCalled);
 }
 
+static RetainPtr<id> resultOfAsyncScriptForWindowClientFocusTest(TestWKWebView *webView, NSString *script, WKFrameInfo *frame)
+{
+    __block RetainPtr<id> result;
+    __block RetainPtr<NSError> error;
+    __block bool done = false;
+    [webView callAsyncJavaScript:script arguments:nil inFrame:frame inContentWorld:WKContentWorld.pageWorld completionHandler:^(id value, NSError *callError) {
+        result = value;
+        error = callError;
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_FALSE(!!error) << [error description].UTF8String;
+    return result;
+}
+
+TEST(SiteIsolation, ServiceWorkerWindowClientFocusedWhenCrossSiteFrameDescendantIsFocused)
+{
+    HTTPServer server({
+        { "/example"_s, { "<!DOCTYPE html><iframe src='https://webkit.org/webkit'></iframe><input id='mainInput'>"_s } },
+        { "/webkit"_s, { "<!DOCTYPE html><iframe src='https://example.com/grandchild'></iframe>"_s } },
+        { "/grandchild"_s, { "<!DOCTYPE html><input>"_s } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } },
+            "self.addEventListener('message', async event => {"
+            "    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });"
+            "    event.source.postMessage(windows.map(client => client.focused).join(','));"
+            "});"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    [webView focus];
+
+    RetainPtr<WKFrameInfo> middleFrame = [webView mainFrame].childFrames.firstObject.info;
+    RetainPtr<WKFrameInfo> grandchildFrame = [webView mainFrame].childFrames.firstObject.childFrames.firstObject.info;
+    ASSERT_NOT_NULL(middleFrame.get());
+    ASSERT_NOT_NULL(grandchildFrame.get());
+
+    resultOfAsyncScriptForWindowClientFocusTest(webView.get(), @"await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; return true;", middleFrame.get());
+
+    NSString *queryWindowClients = @"const registration = await navigator.serviceWorker.ready;"
+        "return await new Promise(resolve => {"
+        "    navigator.serviceWorker.onmessage = event => resolve(event.data);"
+        "    registration.active.postMessage('query');"
+        "});";
+    auto waitForFocusedStates = [&](NSString *expected) {
+        RetainPtr<id> focusedStates;
+        Util::waitFor([&] {
+            focusedStates = resultOfAsyncScriptForWindowClientFocusTest(webView.get(), queryWindowClients, middleFrame.get());
+            return [focusedStates isEqual:expected];
+        }, 20);
+        EXPECT_WK_STREQ(expected, focusedStates.get());
+    };
+    waitForFocusedStates(@"false");
+
+    // Focus moves into a frame in another process; the frame containing it is focused from the service worker's point of view too.
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('input').focus()" inFrame:grandchildFrame.get()];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"document.hasFocus()" inFrame:middleFrame.get()] boolValue];
+    }, 50));
+    waitForFocusedStates(@"true");
+
+    // Focus moves out of that frame to the main frame, in the other process again; the frame containing it is no longer focused.
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.getElementById('mainInput').focus()"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView objectByEvaluatingJavaScript:@"document.hasFocus()" inFrame:middleFrame.get()] boolValue];
+    }, 50));
+    waitForFocusedStates(@"false");
+}
+
 TEST(SiteIsolation, CrossOriginSubframeCannotBlurTopWindow)
 {
     HTTPServer server({

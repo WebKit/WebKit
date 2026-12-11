@@ -1,0 +1,19 @@
+
+Tests that a service worker sees a cross-site iframe as focused while a frame inside it, hosted in yet another process, has focus.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Focus is in the main frame:
+PASS middleFrameHasFocus is false
+PASS serviceWorkerClientFocused is "false"
+Focus moves to the input in the grandchild frame:
+PASS middleFrameHasFocus is true
+PASS serviceWorkerClientFocused is "true"
+Focus moves back to the main frame:
+PASS middleFrameHasFocus is false
+PASS serviceWorkerClientFocused is "false"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

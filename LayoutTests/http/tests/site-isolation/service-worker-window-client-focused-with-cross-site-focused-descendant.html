@@ -1,0 +1,71 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<style>
+body { margin: 0; }
+#frame { position: absolute; left: 0; top: 0; width: 300px; height: 150px; border: 0; }
+#outerInput { position: absolute; left: 0; top: 200px; }
+</style>
+</head>
+<body>
+<input id="outerInput">
+<iframe id="frame" src="http://localhost:8000/site-isolation/resources/service-worker-window-client-focused-middle.html"></iframe>
+<pre id="console"></pre>
+<script>
+description("Tests that a service worker sees a cross-site iframe as focused while a frame inside it, hosted in yet another process, has focus.");
+jsTestIsAsync = true;
+
+const frame = document.getElementById("frame");
+let resolveReady;
+const ready = new Promise(resolve => resolveReady = resolve);
+let resolveReply;
+window.addEventListener("message", event => {
+    if (event.data === "ready")
+        resolveReady();
+    else if (resolveReply)
+        resolveReply(event.data);
+});
+
+function queryMiddleFrame()
+{
+    return new Promise(resolve => {
+        resolveReply = resolve;
+        frame.contentWindow.postMessage("query", "http://localhost:8000");
+    });
+}
+
+async function waitForMiddleFrameFocus(expected)
+{
+    for (let i = 0; i < 100; ++i) {
+        const state = await queryMiddleFrame();
+        window.middleFrameHasFocus = state.hasFocus;
+        window.serviceWorkerClientFocused = state.clientFocused;
+        if (state.hasFocus === expected && state.clientFocused === String(expected))
+            break;
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    shouldBe("middleFrameHasFocus", String(expected));
+    shouldBeEqualToString("serviceWorkerClientFocused", String(expected));
+}
+
+onload = async () => {
+    await ready;
+
+    debug("Focus is in the main frame:");
+    await waitForMiddleFrameFocus(false);
+
+    debug("Focus moves to the input in the grandchild frame:");
+    await UIHelper.activateAt(20, 15);
+    await waitForMiddleFrameFocus(true);
+
+    debug("Focus moves back to the main frame:");
+    await UIHelper.activateElement(document.getElementById("outerInput"));
+    await waitForMiddleFrameFocus(false);
+
+    finishJSTest();
+};
+</script>
+</body>
+</html>

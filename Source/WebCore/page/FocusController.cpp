@@ -535,6 +535,7 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
     bool wasRemoteFrameFocused { is<RemoteFrame>(m_focusedFrame) };
 #endif
     RefPtr oldFrame { localFocusedFrame() };
+    RefPtr oldRemoteFrame { dynamicDowncast<RemoteFrame>(m_focusedFrame) };
     RefPtr newFrame { dynamicDowncast<LocalFrame>(frame) };
 
     m_focusedFrame = frame;
@@ -545,6 +546,9 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
         protect(oldFrame->selection())->setFocused(false);
         protect(oldFrame->document())->dispatchWindowEvent(Event::create(eventNames().blurEvent, Event::CanBubble::No, Event::IsCancelable::No));
         for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*oldFrame))
+            protect(localFrame->document())->updateServiceWorkerClientData();
+    } else if (oldRemoteFrame) {
+        for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*oldRemoteFrame))
             protect(localFrame->document())->updateServiceWorkerClientData();
     }
 
@@ -558,8 +562,11 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
         protect(newFrame->document())->dispatchWindowEvent(Event::create(eventNames().focusEvent, Event::CanBubble::No, Event::IsCancelable::No));
         for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*newFrame))
             protect(localFrame->document())->updateServiceWorkerClientData();
-    } else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(frame))
+    } else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(frame)) {
         remoteFrameWillGainFocus(*remoteFrame);
+        for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*remoteFrame))
+            protect(localFrame->document())->updateServiceWorkerClientData();
+    }
 
 #if PLATFORM(MAC) && (ENABLE(SERVICE_CONTROLS) || ENABLE(TELEPHONE_NUMBER_DETECTION))
     if (wasRemoteFrameFocused || is<RemoteFrame>(frame))
