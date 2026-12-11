@@ -31,6 +31,7 @@
 #import "XPCUtilities.h"
 #import <BrowserEngineKit/BECapability.h>
 #import <WebCore/SecurityOrigin.h>
+#import <wtf/OSObjectPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/XPCExtras.h>
 #import <wtf/text/WTFString.h>
@@ -73,6 +74,11 @@ MediaCapability::MediaCapability(URL&& webPageURL, Kind kind)
     , m_mediaEnvironment { createMediaEnvironment(m_webPageURL) }
 {
     setPlatformCapability(processCapabilityForKind(m_kind, m_mediaEnvironment.get()));
+
+    if (OSObjectPtr xpcObject = [m_mediaEnvironment createXPCRepresentation]) {
+        m_environmentIdentifier = xpcDictionaryGetString(xpcObject.get(), mediaEnvironmentIdentifierKey);
+        m_environmentURL = xpcDictionaryGetString(xpcObject.get(), mediaEnvironmentURLKey);
+    }
 }
 
 bool MediaCapability::isActivatingOrActive() const
@@ -88,18 +94,6 @@ bool MediaCapability::isActivatingOrActive() const
 
     RELEASE_ASSERT_NOT_REACHED();
     return false;
-}
-
-String MediaCapability::environmentIdentifier() const
-{
-#if USE(EXTENSIONKIT)
-    xpc_object_t xpcObject = [m_mediaEnvironment createXPCRepresentation];
-    if (!xpcObject)
-        return emptyString();
-    return xpcDictionaryGetString(xpcObject, "identifier"_s);
-#endif
-
-    return { };
 }
 
 } // namespace WebKit

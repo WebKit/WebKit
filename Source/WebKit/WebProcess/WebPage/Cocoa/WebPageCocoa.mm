@@ -1589,12 +1589,13 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
 }
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-void WebPage::setMediaPlaybackEnvironment(const String& environment)
+void WebPage::setMediaPlaybackEnvironment(const String& environment, const String& environmentURL)
 {
     m_mediaPlaybackEnvironment = environment;
+    m_mediaPlaybackEnvironmentURL = environmentURL;
     assertIsMainRunLoop();
     if (RefPtr gpuProcessConnection = WebProcess::singleton().existingGPUProcessConnection())
-        gpuProcessConnection->setMediaPlaybackEnvironment(identifier(), environment);
+        gpuProcessConnection->setMediaPlaybackEnvironment(identifier(), environment, environmentURL);
 }
 
 void WebPage::setDisplayCaptureEnvironment(const String& environment)

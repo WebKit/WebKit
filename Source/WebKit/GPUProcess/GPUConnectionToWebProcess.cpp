@@ -245,8 +245,8 @@ private:
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     bool setCurrentMediaEnvironment(WebCore::PageIdentifier pageIdentifier) final
     {
-        auto mediaPlaybackEnvironment = m_process.get()->mediaPlaybackEnvironment(pageIdentifier);
-        bool result = !mediaPlaybackEnvironment.isEmpty();
+        RetainPtr mediaPlaybackEnvironment = m_process.get()->mediaPlaybackEnvironment(pageIdentifier);
+        bool result = !!mediaPlaybackEnvironment;
         WebCore::RealtimeMediaSourceCenter::singleton().setCurrentMediaEnvironment(WTF::move(mediaPlaybackEnvironment));
         return result;
     }

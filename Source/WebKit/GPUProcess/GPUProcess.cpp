@@ -957,7 +957,7 @@ bool GPUProcess::setUpCapturePreviewEnvironment(WebCore::PageIdentifier pageIden
             return true;
 #endif
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-        if (!connection.mediaPlaybackEnvironment(pageIdentifier).isEmpty())
+        if (connection.mediaPlaybackEnvironment(pageIdentifier))
             return true;
 #endif
         UNUSED_PARAM(connection);
@@ -973,8 +973,8 @@ bool GPUProcess::setUpCapturePreviewEnvironment(WebCore::PageIdentifier pageIden
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES) && !PLATFORM(IOS_FAMILY_SIMULATOR)
-    String mediaEnvironment = pageConnection ? pageConnection->mediaPlaybackEnvironment(pageIdentifier) : String { };
-    bool hasMediaEnvironment = !mediaEnvironment.isEmpty();
+    RetainPtr mediaEnvironment = pageConnection ? pageConnection->mediaPlaybackEnvironment(pageIdentifier) : nullptr;
+    bool hasMediaEnvironment = !!mediaEnvironment;
     WebCore::RealtimeMediaSourceCenter::singleton().setCurrentMediaEnvironment(WTF::move(mediaEnvironment));
     if (!hasMediaEnvironment && !WebCore::RealtimeMediaSourceCenter::singleton().hasIdentity() && hasCamera
         && WTF::processHasEntitlement("com.apple.developer.web-browser-engine.rendering"_s)) {

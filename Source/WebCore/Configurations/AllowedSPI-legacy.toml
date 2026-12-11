@@ -138,7 +138,6 @@ selectors = [
     { name = "filterWithType:", class = "?" },
     { name = "fontWithFamilyName:traits:size:", class = "?" },
     { name = "highlightRange", class = "?" },
-    { name = "initWithMediaEnvironment:", class = "?" },
     { name = "initWithPlayerLayerView:", class = "?" },
     { name = "initWithStorageDirectoryAtURL:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },

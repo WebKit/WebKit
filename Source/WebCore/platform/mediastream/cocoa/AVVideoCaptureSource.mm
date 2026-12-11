@@ -56,6 +56,10 @@
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
+#import <BrowserEngineKit/BECapability.h>
+#endif
+
 #import "CoreVideoSoftLink.h"
 #import <pal/cocoa/AVFoundationSoftLink.h>
 #import <pal/cf/CoreMediaSoftLink.h>
@@ -76,11 +80,6 @@ using namespace WebCore;
 
 @interface NSValue (NSValueCMVideoDimensionsExtensions_New_API)
 @property (readonly) CMVideoDimensions CMVideoDimensionsValue;
-@end
-
-// FIXME (119325252): Remove staging code for -[AVCaptureSession initWithMediaEnvironment:]
-@interface AVCaptureSession(Staging_113653478)
-- (instancetype)initWithMediaEnvironment:(NSString *)mediaEnvironment;
 @end
 
 @interface WebCoreAVVideoCaptureSourceObserver : NSObject<AVCaptureVideoDataOutputSampleBufferDelegate,
@@ -1227,11 +1226,13 @@ bool AVVideoCaptureSource::setupSession()
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    String mediaEnvironment = RealtimeMediaSourceCenter::singleton().currentMediaEnvironment();
-    WARNING_LOG_IF(loggerPtr() && mediaEnvironment.isEmpty(), "Media environment is empty");
-    // FIXME (119325252): Remove staging code for -[AVCaptureSession initWithMediaEnvironment:]
-    if (!mediaEnvironment.isEmpty() && [PAL::getAVCaptureSessionClassSingleton() instancesRespondToSelector:@selector(initWithMediaEnvironment:)])
-        m_session = adoptNS([PAL::allocAVCaptureSessionInstance() initWithMediaEnvironment:mediaEnvironment.createNSString().get()]);
+    RetainPtr mediaEnvironment = RealtimeMediaSourceCenter::singleton().currentMediaEnvironment();
+    WARNING_LOG_IF(loggerPtr() && !mediaEnvironment, "Media environment is empty");
+    if (mediaEnvironment) {
+        NSError *error = nil;
+        m_session = [mediaEnvironment makeCaptureSessionWithError:&error];
+        ERROR_LOG_IF(loggerPtr() && !m_session, LOGIDENTIFIER, "makeCaptureSessionWithError: failed, error = ", error);
+    }
 #endif
 
 #if ENABLE(APP_PRIVACY_REPORT)

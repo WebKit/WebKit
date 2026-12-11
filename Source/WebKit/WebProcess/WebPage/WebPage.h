@@ -2247,7 +2247,8 @@ public:
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     const String& mediaPlaybackEnvironment() const LIFETIME_BOUND { return m_mediaPlaybackEnvironment; }
-    void setMediaPlaybackEnvironment(const String&);
+    const String& mediaPlaybackEnvironmentURL() const LIFETIME_BOUND { return m_mediaPlaybackEnvironmentURL; }
+    void setMediaPlaybackEnvironment(const String& environment, const String& environmentURL);
     const String& displayCaptureEnvironment() const LIFETIME_BOUND { return m_displayCaptureEnvironment; }
     void setDisplayCaptureEnvironment(const String&);
 #endif
@@ -3642,6 +3643,7 @@ private:
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     String m_mediaPlaybackEnvironment;
+    String m_mediaPlaybackEnvironmentURL;
     String m_displayCaptureEnvironment;
 #endif
 

@@ -77,7 +77,7 @@ messages -> GPUConnectionToWebProcess WantsDispatchMessage {
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    SetMediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier, String environment);
+    SetMediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier, String environment, String environmentURL);
     SetDisplayCaptureEnvironment(WebCore::PageIdentifier pageIdentifier, String environment);
 #endif
 

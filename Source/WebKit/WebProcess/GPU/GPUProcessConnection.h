@@ -114,7 +114,7 @@ public:
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String&);
+    void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String& environment, const String& environmentURL);
     void setDisplayCaptureEnvironment(WebCore::PageIdentifier, const String&);
 #endif
 

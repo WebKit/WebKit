@@ -83,6 +83,12 @@
 #include <wtf/LazyUniqueRef.h>
 #endif
 
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
+#include <wtf/RetainPtr.h>
+
+OBJC_CLASS BEMediaEnvironment;
+#endif
+
 namespace WTF {
 enum class Critical : bool;
 enum class Synchronous : bool;
@@ -279,8 +285,8 @@ public:
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    String mediaPlaybackEnvironment(WebCore::PageIdentifier);
-    void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String&);
+    RetainPtr<BEMediaEnvironment> mediaPlaybackEnvironment(WebCore::PageIdentifier);
+    void setMediaPlaybackEnvironment(WebCore::PageIdentifier, const String& environment, const String& environmentURL);
     String displayCaptureEnvironment(WebCore::PageIdentifier);
     void setDisplayCaptureEnvironment(WebCore::PageIdentifier, const String&);
 #endif
@@ -473,7 +479,7 @@ private:
     const bool m_isLockdownModeEnabled { false };
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    HashMap<WebCore::PageIdentifier, String> m_mediaPlaybackEnvironments;
+    HashMap<WebCore::PageIdentifier, RetainPtr<BEMediaEnvironment>> m_mediaPlaybackEnvironments;
     HashMap<WebCore::PageIdentifier, String> m_displayCaptureEnvironments;
 #endif
 

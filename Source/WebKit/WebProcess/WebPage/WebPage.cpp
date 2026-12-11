@@ -1773,7 +1773,7 @@ void WebPage::gpuProcessConnectionDidBecomeAvailable(GPUProcessConnection& gpuPr
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
     if (!mediaPlaybackEnvironment().isEmpty())
-        gpuProcessConnection.setMediaPlaybackEnvironment(identifier(), mediaPlaybackEnvironment());
+        gpuProcessConnection.setMediaPlaybackEnvironment(identifier(), mediaPlaybackEnvironment(), mediaPlaybackEnvironmentURL());
 
     if (!displayCaptureEnvironment().isEmpty())
         gpuProcessConnection.setDisplayCaptureEnvironment(identifier(), displayCaptureEnvironment());
@@ -2011,7 +2011,7 @@ WebPage::~WebPage()
         completionHandler(false);
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    setMediaPlaybackEnvironment({ });
+    setMediaPlaybackEnvironment({ }, { });
     setDisplayCaptureEnvironment({ });
 #endif
 }

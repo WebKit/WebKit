@@ -30,6 +30,14 @@
 
 #import <WebCore/SecurityOrigin.h>
 
+#if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
+#import "Logging.h"
+#import "MediaCapability.h"
+#import <BrowserEngineKit/BECapability.h>
+#import <wtf/OSObjectPtr.h>
+#import <wtf/darwin/XPCExtras.h>
+#endif
+
 namespace WebKit {
 
 #if ENABLE(MEDIA_STREAM)
@@ -40,17 +48,28 @@ bool GPUConnectionToWebProcess::setCaptureAttributionString()
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-String GPUConnectionToWebProcess::mediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier)
+RetainPtr<BEMediaEnvironment> GPUConnectionToWebProcess::mediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier)
 {
     return m_mediaPlaybackEnvironments.get(pageIdentifier);
 }
 
-void GPUConnectionToWebProcess::setMediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier, const String& mediaPlaybackEnvironment)
+void GPUConnectionToWebProcess::setMediaPlaybackEnvironment(WebCore::PageIdentifier pageIdentifier, const String& environment, const String& environmentURL)
 {
-    if (mediaPlaybackEnvironment.isEmpty())
-        m_mediaPlaybackEnvironments.remove(pageIdentifier);
-    else
-        m_mediaPlaybackEnvironments.set(pageIdentifier, mediaPlaybackEnvironment);
+    m_mediaPlaybackEnvironments.remove(pageIdentifier);
+    if (environment.isEmpty())
+        return;
+
+    OSObjectPtr xpcRepresentation = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
+    xpcDictionarySetString(xpcRepresentation.get(), mediaEnvironmentIdentifierKey, makeUTF8CString(environment));
+    xpcDictionarySetString(xpcRepresentation.get(), mediaEnvironmentURLKey, makeUTF8CString(environmentURL));
+
+    NSError *error = nil;
+    if (RetainPtr mediaEnvironment = adoptNS([[BEMediaEnvironment alloc] initWithXPCRepresentation:xpcRepresentation.get() error:&error])) {
+        m_mediaPlaybackEnvironments.set(pageIdentifier, WTF::move(mediaEnvironment));
+        return;
+    }
+
+    RELEASE_LOG_ERROR(ProcessCapabilities, "Could not create media environment, error = %@", error);
 }
 
 String GPUConnectionToWebProcess::displayCaptureEnvironment(WebCore::PageIdentifier pageIdentifier)
