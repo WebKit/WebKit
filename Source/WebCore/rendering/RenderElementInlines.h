@@ -64,13 +64,13 @@ inline bool RenderElement::isAbsolutelyPositioned() const
 inline bool RenderElement::isBlockLevelBox() const
 {
     // block-level boxes are boxes that participate in a block formatting context.
-    auto* renderBox = dynamicDowncast<RenderBox>(*this);
-    if (!renderBox)
+    if (!is<RenderBox>(*this) || !style().display().isBlockType())
         return false;
-
-    if (renderBox->isFlexItem() || renderBox->isGridItem() || renderBox->isRenderTableCell())
-        return false;
-    return style().display().isBlockType();
+    // The render tree parent of a block-level box inside an inline box is the inline box, but the block-level box participates in the block formatting context of the inline box's block container:
+    // "When an inline box contains an in-flow block-level box, the inline box (and its inline ancestors within the same line box) are broken around the block-level box"
+    // https://www.w3.org/TR/CSS2/visuren.html#anonymous-block-level
+    CheckedPtr parent = this->parent();
+    return parent && (parent->isRenderBlockFlow() || parent->isInlineBox());
 }
 
 inline bool RenderElement::isAnonymousBlock() const
