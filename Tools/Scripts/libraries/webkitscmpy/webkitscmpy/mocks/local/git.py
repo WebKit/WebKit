@@ -580,15 +580,22 @@ nothing to commit, working tree clean
                         stdout='\n'.join(['{}={}'.format(key, value) for key, value in Git.config().items()])
                     ),
             ), mocks.Subprocess.Route(
-                self.executable, 'config', '--add', re.compile(r'.+'), re.compile(r'.+'),
+                self.executable, 'config', '--add', re.compile(r'.+'), re.compile(r'.*'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs:
                     self.edit_config(args[3], args[4], add=True),
             ), mocks.Subprocess.Route(
-                self.executable, 'config', '--replace-all', re.compile(r'.+'), re.compile(r'.+'),
+                self.executable, 'config', '--replace-all', re.compile(r'.+'), re.compile(r'.*'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs:
                     self.edit_config(args[3], args[4]),
+            ), mocks.Subprocess.Route(
+                # Credential helpers never find anything, so tests can't read or change real credentials.
+                self.executable, 'credential-osxkeychain', re.compile(r'.+'),
+                completion=mocks.ProcessCompletion(returncode=0),
+            ), mocks.Subprocess.Route(
+                self.executable, 'credential-cache', re.compile(r'.+'),
+                completion=mocks.ProcessCompletion(returncode=0),
             ), mocks.Subprocess.Route(
                 self.executable, 'config', '--unset', re.compile(r'.+'),
                 cwd=self.path,
