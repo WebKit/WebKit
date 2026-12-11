@@ -4475,6 +4475,13 @@ def layout_test_failures_with_change(step, use_filtered=False):
     return layout_test_failures_for_run(step, 'first_run', use_filtered) | layout_test_failures_for_run(step, 'second_run', use_filtered)
 
 
+def layout_test_directories(tests):
+    paths = {strip_wk1_tag(test).split('?')[0].split('#')[0] for test in tests}
+    directories = {os.path.dirname(path) or path for path in paths}
+    outermost_directories = {directory for directory in directories if not any(directory.startswith(f'{other}/') for other in directories)}
+    return sorted(outermost_directories)
+
+
 class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin):
     name = 'layout-tests'
     description = ['layout-tests running']
@@ -4564,6 +4571,29 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
 
         if self.ENABLE_GUARD_MALLOC:
             self.command += ['--guard-malloc']
+
+    def positional_test_paths_from_additional_arguments(self) -> list[str]:
+        if not self.ENABLE_ADDITIONAL_ARGUMENTS:
+            return []
+        additional_arguments = self.getProperty('additionalArguments') or []
+        positional_test_paths = []
+        skip_next_argument = False
+        for argument in additional_arguments:
+            if skip_next_argument:
+                skip_next_argument = False
+                continue
+            if argument.startswith('-'):
+                if argument == '--exclude-tests':
+                    skip_next_argument = True
+                continue
+            positional_test_paths.append(argument)
+        return positional_test_paths
+
+    def replace_queue_test_paths(self, paths):
+        positional_test_paths = self.positional_test_paths_from_additional_arguments()
+        if positional_test_paths:
+            self.command = [argument for argument in self.command if argument not in positional_test_paths]
+        self.command += ['--skipped=always'] + paths
 
     def buildCommandKwargs(self, warnings):
         result = super().buildCommandKwargs(warnings)
@@ -4960,13 +4990,25 @@ class ReRunWebKitTests(RunWebKitTests):
     results_db_flavor = None
     prefix = 'second_run_'
 
+    def directories_to_run_again(self):
+        if layout_tests_exceeded_failure_limit(self, 'first_results'):
+            return []
+        unexplained_first_run_failures = layout_test_failures_for_run(self, 'first_run', use_filtered=True)
+        directories_of_failed_tests = layout_test_directories(unexplained_first_run_failures)
+        return directories_of_failed_tests
+
+    def setLayoutTestCommand(self):
+        super().setLayoutTestCommand()
+        if directories := self.directories_to_run_again():
+            self.replace_queue_test_paths(directories)
+
     def evaluateCommand(self, cmd):
         rc = self.evaluateResult(cmd)
         # Both drivers' failures, WK1 ones tagged, so a test only flakes if it changed under the same driver.
         first_results_did_exceed_test_failure_limit = layout_tests_exceeded_failure_limit(self, 'first_results')
-        first_results_failing_tests = layout_test_failures_for_run(self, 'first_run')
+        first_results_failing_tests = layout_test_failures_for_run(self, 'first_run', use_filtered=True)
         second_results_did_exceed_test_failure_limit = layout_tests_exceeded_failure_limit(self, 'second_results')
-        second_results_failing_tests = layout_test_failures_for_run(self, 'second_run')
+        second_results_failing_tests = layout_test_failures_for_run(self, 'second_run', use_filtered=True)
         # FIXME: here it can be a good idea to also use the info from second_run_flakies and first_run_flakies
         tests_that_consistently_failed = first_results_failing_tests.intersection(second_results_failing_tests)
         flaky_failures = first_results_failing_tests.union(second_results_failing_tests) - first_results_failing_tests.intersection(second_results_failing_tests)
@@ -5055,6 +5097,14 @@ class ReRunWebKitTests(RunWebKitTests):
                 self.build.addStepsAfterCurrentStep(steps_to_add)
         return rc
 
+    def tests_run_again(self, tests):
+        directories = self.directories_to_run_again()
+        if not directories:
+            return set(tests)
+        tests_inside_directories = {test for test in tests if any(test.startswith(f'{directory}/') for directory in directories)}
+        tests_run_by_name = {test for test in tests if test in directories}
+        return tests_inside_directories | tests_run_by_name
+
     @defer.inlineCallbacks
     def runCommand(self, command):
         self.run_started_at = int(time.time())
@@ -5089,7 +5139,7 @@ class ReRunWebKitTests(RunWebKitTests):
                 if self.getProperty('first_results_exceed_failure_limit', False) or second_results.did_exceed_test_failure_limit:
                     yield self._addToLog(self.results_db_log_name, 'A run exceeded the failure limit, so the two runs are not comparable\n')
                 else:
-                    unique_fails = set(first_run_failures) ^ set(second_results.failing_tests)
+                    unique_fails = self.tests_run_again(first_run_failures) ^ set(second_results.failing_tests)
                     results = self.merged_results(unique_fails, {'first-run': 'first_run_results', 'second-run': 'second_run_results'})
                     yield self.report_to_results_db(results, flaky_type='BetweenStepsDirtyTree')
 
@@ -5098,7 +5148,7 @@ class ReRunWebKitTests(RunWebKitTests):
             if self.getProperty('first_results_wk1_exceed_failure_limit', False) or second_wk1_results.did_exceed_test_failure_limit:
                 yield self._addToLog(self.results_db_log_name, 'A WK1 run exceeded the failure limit, so the two WK1 runs are not comparable\n')
             else:
-                unique_fails = set(first_run_wk1_failures) ^ set(second_wk1_results.failing_tests)
+                unique_fails = self.tests_run_again(first_run_wk1_failures) ^ set(second_wk1_results.failing_tests)
                 results = self.merged_results(unique_fails, {'first-run': 'first_run_wk1_results', 'second-run': 'second_run_wk1_results'})
                 with self.overriding_results_db_flavor('wk1'):
                     yield self.report_to_results_db(results, flaky_type='BetweenStepsDirtyTree')
@@ -5194,7 +5244,8 @@ class RunWebKitTestsWithoutChange(RunWebKitTests):
 
 
         # In order to speed up testing, on the step that retries running the layout tests without change
-        # only run the subset of tests that failed on the previous steps.
+        # only run the directories of the tests that failed on the previous steps. This preserves flaky
+        # tests that require ordering to fail and also is more efficient than rerunning the entire queue.
         # But only do that if the previous steps didn't exceed the test failure limit
         # Also pass '--skipped=always' to avoid running a test that is skipped on the clean tree and that
         # the change removed from the TestExpectations file meanwhile it still fails with the change (so
@@ -5205,30 +5256,9 @@ class RunWebKitTestsWithoutChange(RunWebKitTests):
         if not layout_tests_exceeded_failure_limit(self, 'first_results') and not layout_tests_exceeded_failure_limit(self, 'second_results'):
             # Skip tests that results-db already flagged as pre-existing (use the filtered lists); the
             # analysis step ignores them anyways, so re-running them on the clean tree is wasted work.
-            failed_tests_with_change = layout_test_failures_with_change(self, use_filtered=True)
-            list_failed_tests_with_change = sorted({strip_wk1_tag(test) for test in failed_tests_with_change})
-            if list_failed_tests_with_change:
-                positional_test_paths = self.positional_test_paths_from_additional_arguments()
-                if positional_test_paths:
-                    self.command = [argument for argument in self.command if argument not in positional_test_paths]
-                self.command += ['--skipped=always'] + list_failed_tests_with_change
-
-    def positional_test_paths_from_additional_arguments(self) -> list[str]:
-        if not self.ENABLE_ADDITIONAL_ARGUMENTS:
-            return []
-        additional_arguments = self.getProperty('additionalArguments') or []
-        positional_test_paths = []
-        skip_next_argument = False
-        for argument in additional_arguments:
-            if skip_next_argument:
-                skip_next_argument = False
-                continue
-            if argument.startswith('-'):
-                if argument == '--exclude-tests':
-                    skip_next_argument = True
-                continue
-            positional_test_paths.append(argument)
-        return positional_test_paths
+            failed_test_directories_with_change = layout_test_directories(layout_test_failures_with_change(self, use_filtered=True))
+            if failed_test_directories_with_change:
+                self.replace_queue_test_paths(failed_test_directories_with_change)
 
 
 class SiteIsolationResultsDBMixin(object):

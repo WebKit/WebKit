@@ -3431,7 +3431,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --skipped=always test1 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(0),
         )
@@ -3445,18 +3445,19 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
         self.setProperty('fullPlatform', 'ios-simulator')
         self.setProperty('configuration', 'release')
         self.setProperty('first_run_failures', ['test1', 'test2'])
+        self.setProperty('first_run_failures_filtered', ['test2'])
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --skipped=always test2 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
         rc = self.run_step()
-        self.expect_property('build_summary', 'Found flaky tests: test1, test2')
+        self.expect_property('build_summary', 'Found flaky test: test2')
         return rc
 
     def test_first_run_failed_unexpectedly(self):
@@ -3489,12 +3490,32 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --skipped=always test1 test2 test3 test4 test5 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
         return self.run_step()
+
+    def test_rerun_runs_every_test_when_the_first_run_exceeded_the_failure_limit(self):
+        self.configureStep()
+        self.setProperty('fullPlatform', 'ios-simulator')
+        self.setProperty('configuration', 'release')
+        self.setProperty('first_results_exceed_failure_limit', True)
+        self.setProperty('first_run_failures', ['test1', 'test2'])
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        logfiles={'json': self.jsonFileName},
+                        log_environ=False,
+                        timeout=19800,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
+        rc = self.run_step()
+        self.expect_property('build_summary', 'Passed layout tests')
+        return rc
 
 
 class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase):
@@ -3935,14 +3956,14 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
         self.setProperty('fullPlatform', 'ios-simulator')
         self.setProperty('configuration', 'release')
         self.setProperty('additionalArguments', ['--child-processes=4', 'imported/w3c/web-platform-tests'])
-        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/test1.html', 'imported/w3c/web-platform-tests/test2.html'])
-        self.setProperty('second_run_failures', ['imported/w3c/web-platform-tests/test2.html', 'imported/w3c/web-platform-tests/test3.html'])
+        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/dom/test1.html', 'imported/w3c/web-platform-tests/dom/test2.html'])
+        self.setProperty('second_run_failures', ['imported/w3c/web-platform-tests/dom/test2.html', 'imported/w3c/web-platform-tests/html/test3.html'])
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --child-processes=4 --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/test1.html imported/w3c/web-platform-tests/test2.html imported/w3c/web-platform-tests/test3.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --child-processes=4 --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/dom imported/w3c/web-platform-tests/html 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
                         )
             .exit(0),
@@ -3956,14 +3977,14 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
         self.setProperty('fullPlatform', 'ios-simulator')
         self.setProperty('configuration', 'release')
         self.setProperty('additionalArguments', ['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'])
-        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
-        self.setProperty('second_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
+        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/dom/test1.html'])
+        self.setProperty('second_run_failures', ['imported/w3c/web-platform-tests/dom/test1.html'])
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/test1.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/dom 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
                         )
             .exit(0),
@@ -4195,13 +4216,13 @@ class TestReRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.Tes
         self.setProperty('platform', 'mac')
         self.setProperty('fullPlatform', 'mac-sequoia')
         self.setProperty('configuration', 'release')
-        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/test1.html'])
+        self.setProperty('first_run_failures', ['imported/w3c/web-platform-tests/dom/test1.html'])
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --skipped=always imported/w3c/web-platform-tests/dom 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(0),
         )
@@ -5633,7 +5654,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.configureStep(ReRunWebKitTests())
         self.setProperty('first_run_failures', [])
         self.setProperty('first_run_wk1_failures', [self.WK1_TEST])
-        self.expect_layout_tests(wk1_failures=[self.WK1_TEST])
+        self.expect_layout_tests(wk1_failures=[self.WK1_TEST], arguments='-2 -1 --skipped=always platform/mac/fast/AppleScript')
         self.expect_outcome(result=FAILURE, state_string='1 failures')
         yield self.run_step()
 
@@ -5680,7 +5701,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.configureStep(ReRunWebKitTests())
         self.setProperty('first_run_failures', [])
         self.setProperty('first_run_wk1_failures', [self.WK1_TEST])
-        self.expect_layout_tests(wk1_failures=[other_wk1_test])
+        self.expect_layout_tests(wk1_failures=[other_wk1_test], arguments='-2 -1 --skipped=always platform/mac/fast/AppleScript')
         self.expect_outcome(result=WARNINGS, state_string='1 failures')
         yield self.run_step()
 
@@ -5691,11 +5712,24 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
     def test_the_same_test_failing_under_different_drivers_is_not_consistent(self):
         self.configureStep(ReRunWebKitTests())
         self.setProperty('first_run_failures', [self.WK2_TEST])
-        self.expect_layout_tests(wk1_failures=[self.WK2_TEST])
+        self.expect_layout_tests(wk1_failures=[self.WK2_TEST], arguments='-2 -1 --skipped=always fast/forms')
         self.expect_outcome(result=WARNINGS, state_string='1 failures')
         yield self.run_step()
 
         self.assertEqual(self.getProperty('build_summary'), f'Found flaky tests in re-run: {self.WK2_TEST}, {self.WK2_TEST} (WK1)')
+
+    @defer.inlineCallbacks
+    def test_a_pre_existing_failure_the_rerun_repeats_is_not_flaky(self):
+        pre_existing = 'fast/forms/pre-existing.html'
+        other = 'fast/forms/other.html'
+        self.configureStep(ReRunWebKitTests(), pre_existing=[pre_existing])
+        self.setProperty('first_run_failures', [self.WK2_TEST, pre_existing])
+        self.setProperty('first_run_failures_filtered', [self.WK2_TEST])
+        self.expect_layout_tests(wk2_failures=[pre_existing, other], arguments='-2 -1 --skipped=always fast/forms')
+        self.expect_outcome(result=WARNINGS, state_string='2 failures')
+        yield self.run_step()
+
+        self.assertEqual(self.getProperty('build_summary'), f'Found flaky tests in re-run: {self.WK2_TEST}, {other}')
 
     def clean_tree_command(self, arguments, tests):
         return (
@@ -5721,7 +5755,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.setProperty('second_run_wk1_failures', [self.WK1_TEST])
         self.expect_layout_tests(
             wk1_failures=[self.WK1_TEST],
-            command=self.clean_tree_command('-2 -1', self.WK1_TEST),
+            command=self.clean_tree_command('-2 -1', 'platform/mac/fast/AppleScript'),
             env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
         )
         self.expect_outcome(result=FAILURE, state_string='1 failures')
@@ -5742,7 +5776,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.setProperty('second_run_failures', [self.WK2_TEST])
         self.setProperty('second_run_wk1_failures', [self.WK1_TEST])
         self.expect_layout_tests(
-            command=self.clean_tree_command('-2 -1', f'{self.WK2_TEST} {self.WK1_TEST}'),
+            command=self.clean_tree_command('-2 -1', 'fast/forms platform/mac/fast/AppleScript'),
             env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
         )
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
@@ -5882,6 +5916,10 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.assertEqual(split_wk1_tagged_tests(tagged), ({self.WK2_TEST}, {self.WK1_TEST, self.WK2_TEST}))
         self.assertEqual(strip_wk1_tag(f'{self.WK1_TEST} (WK1)'), self.WK1_TEST)
         self.assertEqual(strip_wk1_tag(self.WK2_TEST), self.WK2_TEST)
+
+    def test_layout_test_directories(self):
+        tests = ['ipc/mac/drag.html', 'ipc/webgpu.html', f'{self.WK1_TEST} (WK1)', 'media/recorder.html?mimeType=video/mp4', 'svg/text.html#a/b', 'root-test.html']
+        self.assertEqual(layout_test_directories(tests), ['ipc', 'media', 'platform/mac/fast/AppleScript', 'root-test.html', 'svg'])
 
 
 class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
@@ -7195,6 +7233,24 @@ class TestLayoutTestStepsReportAsTheyRun(BuildStepMixinAdditions, unittest.TestC
         self.assertEqual(self.reported(), [
             ('WithinStepDirtyTree', 'second-run', ['fast/flaky.html']),
             ('BetweenStepsDirtyTree', None, ['fast/a.html', 'fast/b.html']),
+        ])
+
+    @defer.inlineCallbacks
+    def test_the_rerun_compares_only_the_first_run_failures_it_repeated(self):
+        step = self.configureStep(ReRunWebKitTests, self.FLAKY_AND_REGRESSED)
+        self.setProperty('first_run_failures', ['fast/a.html', 'fast/both.html', 'fast/pre-existing.html', 'other/pre-existing.html'])
+        self.setProperty('first_run_failures_filtered', ['fast/a.html', 'fast/both.html'])
+        self.setProperty('first_run_results', {
+            'fast/a.html': dict(expected='PASS', actual='TEXT'),
+            'fast/both.html': dict(expected='PASS', actual='TEXT'),
+            'fast/pre-existing.html': dict(expected='PASS', actual='TEXT'),
+            'other/pre-existing.html': dict(expected='PASS', actual='TEXT'),
+        })
+        yield step.runCommand(['run-webkit-tests'])
+
+        self.assertEqual(self.reported(), [
+            ('WithinStepDirtyTree', 'second-run', ['fast/flaky.html']),
+            ('BetweenStepsDirtyTree', None, ['fast/a.html', 'fast/b.html', 'fast/pre-existing.html']),
         ])
 
     @defer.inlineCallbacks
