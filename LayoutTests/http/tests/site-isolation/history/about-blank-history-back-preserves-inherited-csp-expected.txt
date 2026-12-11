@@ -1,0 +1,15 @@
+CONSOLE MESSAGE: Refused to load http://127.0.0.1:8000/resources/square100.png because it does not appear in the img-src directive of the Content Security Policy.
+CONSOLE MESSAGE: Refused to load http://127.0.0.1:8000/resources/square100.png because it does not appear in the img-src directive of the Content Security Policy.
+A popup that its opener navigates to about:blank inherits the opener's Content-Security-Policy. This checks that the about:blank still enforces that policy after the popup goes back to it from a cross-site document that goes back as soon as it loads, while the opener's process is busy and has not yet saved the about:blank's history item to the UI process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS popupShowsLoadedAboutBlank() became true
+PASS imageInInheritedAboutBlank is "blocked"
+PASS popupShowsAboutBlankRestoredFromHistory() became true
+PASS imageInAboutBlankRestoredFromHistory is "blocked"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

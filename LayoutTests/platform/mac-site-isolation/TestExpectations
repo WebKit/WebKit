@@ -75,7 +75,6 @@ webkit.org/b/330882 http/tests/inspector/network/har/har-page-aggressive-gc.html
 webkit.org/b/330883 http/tests/inspector/worker/blob-script-with-cross-domain-imported-scripts.html [ Failure ]
 webkit.org/b/333135 http/tests/inspector/target/redirect-chain-for-cross-site-redirect.html [ Failure ]
 webkit.org/b/333135 http/tests/inspector/target/redirect-chain-for-cross-site-redirect-with-two-process-swaps.html [ Failure ]
-webkit.org/b/330956 [ Debug ] imported/w3c/web-platform-tests/content-security-policy/inheritance/history.sub.html [ Pass Failure ]
 webkit.org/b/312828 http/tests/inspector/network/resource-mime-type.html [ Failure Timeout ]
 # Under site isolation, both cases print "!! TIMEOUT: took longer than 10000ms" right after "Triggering load...":
 # the test never gets past awaiting Network.requestIntercepted / responseIntercepted for its fetch.

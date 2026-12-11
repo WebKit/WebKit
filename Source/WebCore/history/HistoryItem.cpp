@@ -298,6 +298,12 @@ void HistoryItem::setStateObject(RefPtr<SerializedScriptValue>&& object)
     notifyChanged();
 }
 
+void HistoryItem::setPolicyContainer(const PolicyContainer& policyContainer)
+{
+    m_policyContainer = policyContainer;
+    notifyChanged();
+}
+
 // https://html.spec.whatwg.org/multipage/browsing-the-web.html#she-navigation-api-state
 void HistoryItem::setNavigationAPIStateObject(RefPtr<SerializedScriptValue>&& object)
 {

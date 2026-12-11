@@ -237,7 +237,7 @@ public:
 #endif
 
     const std::optional<PolicyContainer>& policyContainer() const LIFETIME_BOUND { return m_policyContainer; }
-    void setPolicyContainer(const PolicyContainer& policyContainer) { m_policyContainer = policyContainer; }
+    WEBCORE_EXPORT void setPolicyContainer(const PolicyContainer&);
 
 private:
     WEBCORE_EXPORT HistoryItem(Client&, const String& urlString, const String& title, const String& alternateTitle, std::optional<BackForwardItemIdentifier>, std::optional<BackForwardFrameItemIdentifier>);

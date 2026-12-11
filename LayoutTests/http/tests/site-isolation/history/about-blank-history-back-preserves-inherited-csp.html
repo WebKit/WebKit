@@ -1,0 +1,84 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=false ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'">
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("A popup that its opener navigates to about:blank inherits the opener's Content-Security-Policy. This checks that the about:blank still enforces that policy after the popup goes back to it from a cross-site document that goes back as soon as it loads, while the opener's process is busy and has not yet saved the about:blank's history item to the UI process.");
+jsTestIsAsync = true;
+
+const crossSiteInitialURL = "http://localhost:8000/site-isolation/resources/post-message-to-opener.html";
+const crossSiteURL = "http://localhost:8000/site-isolation/resources/history-back-immediately.html";
+const imageURL = "http://127.0.0.1:8000/resources/square100.png";
+
+let popup;
+let firstAboutBlankDocument;
+let imageInInheritedAboutBlank;
+let imageInAboutBlankRestoredFromHistory;
+
+function popupShowsLoadedAboutBlank()
+{
+    try {
+        return popup.location.href === "about:blank" && popup.document.readyState === "complete";
+    } catch (e) {
+        return false;
+    }
+}
+
+function popupShowsAboutBlankRestoredFromHistory()
+{
+    try {
+        return popupShowsLoadedAboutBlank() && popup.document !== firstAboutBlankDocument;
+    } catch (e) {
+        return false;
+    }
+}
+
+function loadImageInPopup()
+{
+    return new Promise((resolve) => {
+        const image = popup.document.createElement("img");
+        image.onload = () => resolve("loaded");
+        image.onerror = () => resolve("blocked");
+        image.src = imageURL;
+        popup.document.body.appendChild(image);
+    });
+}
+
+(async () => {
+    let firstPageReady = new Promise((resolve) => {
+        window.addEventListener("message", (event) => {
+            if (event.data === "initial ping")
+                resolve();
+        });
+    });
+    popup = window.open(crossSiteInitialURL);
+    await firstPageReady;
+
+    // Navigating a document that hasn't completely loaded replaces its history entry, so wait for the about:blank to load.
+    popup.location = "about:blank";
+    await shouldBecomeEqual("popupShowsLoadedAboutBlank()", "true");
+    firstAboutBlankDocument = popup.document;
+    imageInInheritedAboutBlank = await loadImageInPopup();
+    shouldBeEqualToString("imageInInheritedAboutBlank", "blocked");
+
+    // The cross-site document goes back as soon as it loads. Keep this process busy meanwhile, so it cannot
+    // send the UI process anything about the about:blank's history item until the traversal has started.
+    popup.location = crossSiteURL;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const busyUntil = performance.now() + 2000;
+    while (performance.now() < busyUntil) { }
+
+    await shouldBecomeEqual("popupShowsAboutBlankRestoredFromHistory()", "true");
+    imageInAboutBlankRestoredFromHistory = await loadImageInPopup();
+    shouldBeEqualToString("imageInAboutBlankRestoredFromHistory", "blocked");
+
+    popup.close();
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
