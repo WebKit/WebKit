@@ -1,3 +1,5 @@
+CONSOLE MESSAGE:
+CONSOLE MESSAGE: function fake() {}
 Tests that function descriptions do not call page code.
 
 
@@ -34,4 +36,12 @@ PASS: Describing the functions should not call page code.
 -- Running test case: Runtime.FunctionDescription.CommandLineAPI
 PASS: Description of 'keys' should name the Command Line API.
 PASS: Description of 'copy' should name the Command Line API.
+
+-- Running test case: Runtime.FunctionDescription.ConsoleLog
+PASS: Type of logged null-prototype function should be 'function'.
+PASS: Description of logged null-prototype function should be its source.
+PASS: Logging a null-prototype function should not call page code.
+PASS: Type of logged function with own 'toString' should be 'function'.
+PASS: Description of logged function with own 'toString' should be its source.
+PASS: Describing the logged function should not call 'toString' a second time.
 

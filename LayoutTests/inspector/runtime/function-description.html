@@ -113,6 +113,32 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.ConsoleLog",
+        description: "Logging a function as the first console argument should still describe it by its source.",
+        async test() {
+            await InspectorProtocol.awaitCommand({method: "Console.enable", params: {}});
+
+            async function logFunction(expression) {
+                let messageAdded = InspectorProtocol.awaitEvent({event: "Console.messageAdded"});
+                await evaluate(`console.log(${expression})`);
+                let {params: {message}} = await messageAdded;
+                return message.parameters[0];
+            }
+
+            await takeCalls();
+            let nullPrototypeObject = await logFunction("nullPrototype");
+            ProtocolTest.expectEqual(nullPrototypeObject.type, "function", "Type of logged null-prototype function should be 'function'.");
+            ProtocolTest.expectEqual(nullPrototypeObject.description, "(a) => a", "Description of logged null-prototype function should be its source.");
+            ProtocolTest.expectEqual(await takeCalls(), "", "Logging a null-prototype function should not call page code.");
+
+            let ownToStringObject = await logFunction("ownToString");
+            ProtocolTest.expectEqual(ownToStringObject.type, "function", "Type of logged function with own 'toString' should be 'function'.");
+            ProtocolTest.expectEqual(ownToStringObject.description, "function ownToString(a) { return a; }", "Description of logged function with own 'toString' should be its source.");
+            ProtocolTest.expectEqual(await takeCalls(), "ownToString.toString", "Describing the logged function should not call 'toString' a second time.");
+        }
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
