@@ -4477,6 +4477,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
     ENABLE_GUARD_MALLOC = False
     ENABLE_ADDITIONAL_ARGUMENTS = True
     EXIT_AFTER_FAILURES = '60'
+    EXPECTED_FAILURE_TIMEOUT_MS = 6000
     MAX_FAILURES_TO_CHECK_RESULTS_DB = 60
     STRESS_MODE = False
     command = ['python3', 'Tools/Scripts/run-webkit-tests',
@@ -4540,6 +4541,10 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
                 self.command += ['--skip-failing-tests']
             else:
                 self.command += ['--skipped', 'always']
+
+        base_ref = self.getProperty('github.base.ref', DEFAULT_BRANCH) or DEFAULT_BRANCH
+        if self.EXPECTED_FAILURE_TIMEOUT_MS is not None and (base_ref == DEFAULT_BRANCH or is_feature_branch(base_ref)):
+            self.command += ['--expected-failure-time-out-ms', f'{self.EXPECTED_FAILURE_TIMEOUT_MS}']
 
         if platform in ['gtk', 'wpe']:
             self.command += ['--enable-core-dumps-nolimit']
@@ -4825,6 +4830,8 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
     name = 'run-layout-tests-in-stress-mode'
     suffix = 'stress-mode'
     EXIT_AFTER_FAILURES = '10'
+    # Stress mode runs only modified tests (and guard-malloc uses much longer timeouts), so keep the full timeout.
+    EXPECTED_FAILURE_TIMEOUT_MS = None
     # The queue's test paths and exclusions are not repeated: the tests to stress are listed explicitly,
     # and a path such as imported/w3c/web-platform-tests would add its whole directory to the run.
     # The child process count still applies, see setLayoutTestCommand.
