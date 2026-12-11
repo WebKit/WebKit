@@ -209,8 +209,12 @@ void RenderTextControlSingleLine::layout()
     auto centerRendererIfNeeded = [&](RenderBox& renderer) {
         auto height = [&] {
             if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(renderer)) {
-                if (auto lineBox = InlineIterator::firstLineBoxFor(*blockFlow))
+                if (auto lineBox = InlineIterator::firstLineBoxFor(*blockFlow)) {
+                    // With text-box-trim, it's the trimmed line box that gets centered, not the content sticking out of it.
+                    if (style().textBoxTrim() != TextBoxTrim::None)
+                        return LayoutUnit { lineBox->logicalHeight() };
                     return LayoutUnit { std::max(lineBox->logicalHeight(), lineBox->contentLogicalHeight()) };
+                }
             }
             return renderer.logicalHeight();
         }();
