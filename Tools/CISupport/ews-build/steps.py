@@ -9602,23 +9602,37 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
         configuration = self.results_db_query_configuration()
 
         yield self._addToLog(self.results_db_log_name, f'Checking Results database for unexpected results. Identifier: {identifier}, configuration: {configuration}\n')
-        has_commit = False
-        if identifier:
-            has_commit = yield ResultsDatabase.has_commit(commit=identifier)
-            if not has_commit:
-                yield self._addToLog(self.results_db_log_name, f"'{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
-                return defer.returnValue(False)
-        else:
+        if not identifier:
             yield self._addToLog(self.results_db_log_name, f"Could not find the commit identifier, falling back to tip-of-tree\n")
             return defer.returnValue(False)
 
-        has_results = yield ResultsDatabase.get_results(self.suite, commit=identifier, configuration=configuration)
+        # Post-commit results for a commit land well after it does, so the exact commit is often missing. For a change
+        # to main, use the newest run at or shortly before it instead, and have check_results_db() rebuild without the
+        # change for anything that earlier run cannot vouch for.
+        run = dict(commit=identifier)
+        from_earlier_commit = False
+        has_commit = yield ResultsDatabase.has_commit(commit=identifier)
+        has_results = has_commit and (yield ResultsDatabase.get_results(self.suite, commit=identifier, configuration=configuration))
         if not has_results:
-            yield self._addToLog(self.results_db_log_name, f"{self.suite} results for '{identifier}' could not be found on the results database, falling back to tip-of-tree\n")
-            return defer.returnValue(False)
+            reason = 'could not be found' if not has_commit else f'{self.suite} results could not be found'
+            if self.getProperty('github.base.ref', DEFAULT_BRANCH) != DEFAULT_BRANCH or ResultsDatabase.number_on_default_branch(identifier) is None:
+                yield self._addToLog(self.results_db_log_name, f"'{identifier}' {reason} on the results database, and only a change to {DEFAULT_BRANCH} based on a {DEFAULT_BRANCH} identifier can use an earlier run, falling back to tip-of-tree\n")
+                return defer.returnValue(False)
 
-        filtered_failures = yield self.check_results_db(results_json.get('failures'), 'failures', configuration, identifier)
-        filtered_passes = yield self.check_results_db(results_json.get('passes'), 'passes', configuration, identifier)
+            yield self._addToLog(self.results_db_log_name, f"'{identifier}' {reason} on the results database, looking for the newest {self.suite} run within {ResultsDatabase.RECENT_RUN_COMMIT_WINDOW} commits before it\n")
+            logs = []
+            newest = yield ResultsDatabase.newest_run_at_or_before(self.suite, identifier, configuration=configuration, has_commit=has_commit, logger=logs.append)
+            yield self._addToLog(self.results_db_log_name, ''.join(logs))
+            if not newest:
+                yield self._addToLog(self.results_db_log_name, f"No {self.suite} run at or shortly before '{identifier}' could be found on the results database, falling back to tip-of-tree\n")
+                return defer.returnValue(False)
+
+            run = dict(uuid=newest['uuid'])
+            from_earlier_commit = newest['distance'] != 0
+            yield self._addToLog(self.results_db_log_name, f"Using the {self.suite} run at '{newest['identifier'] or 'an unknown commit'}' (uuid {newest['uuid']}, {newest['distance'] if newest['distance'] is not None else 'unknown'} commit(s) before '{identifier}')\n")
+
+        filtered_failures = yield self.check_results_db(results_json.get('failures'), 'failures', configuration, from_earlier_commit=from_earlier_commit, **run)
+        filtered_passes = yield self.check_results_db(results_json.get('passes'), 'passes', configuration, from_earlier_commit=from_earlier_commit, **run)
         if filtered_failures is not None:
             if self.was_filtered:
                 self.setProperty('num_unexpected_issues', 0)
@@ -9629,7 +9643,9 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
         return defer.returnValue(successful_filter)
 
     @defer.inlineCallbacks
-    def check_results_db(self, results_json, result_type, configuration, identifier):
+    def check_results_db(self, results_json, result_type, configuration, commit=None, uuid=None, from_earlier_commit=False):
+        # Every query is pinned to one run, by the change's own commit or by the uuid of the run standing in for it.
+        where = f'in the run at uuid {uuid}' if uuid else f"at '{commit}'"
         yield self._addToLog(self.results_db_log_name, f'\nChecking for unexpected {result_type}...\n')
         filtered_results = set()
         user_removed_tests = self.getProperty('user_removed_tests', [])
@@ -9643,11 +9659,12 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
                     data = yield ResultsDatabase.does_result_match(
                         test_name, result_type='FAIL' if result_type == 'failures' else 'PASS',
                         configuration=configuration,
-                        commit=identifier,
+                        commit=commit,
+                        uuid=uuid,
                         suite=self.suite,
                     )
                     if not data:
-                        yield self._addToLog(self.results_db_log_name, f"Could not determine from results-db whether {test_name} is pre-existing at '{identifier}' with configuration {configuration}, falling back to tip-of-tree\n")
+                        yield self._addToLog(self.results_db_log_name, f"Could not determine from results-db whether {test_name} is pre-existing {where} with configuration {configuration}, falling back to tip-of-tree\n")
                         yield self._addToLog('stdio', f'Results database cannot say whether {test_name} is pre-existing, rebuilding without the change to find out.\n')
                         return defer.returnValue(None)
                     yield self._addToLog(self.results_db_log_name, f"\n{test_name}: pre-existing={data['does_result_match']}\nResponse from results-db: {data}\n{data['logs']}")
@@ -9659,6 +9676,11 @@ class FindUnexpectedStaticAnalyzerResults(shell.ShellCommand, ResultsDBReportMix
                     if data['does_result_match'] and skip_filter:
                         yield self._addToLog('stdio', f'Skipping {result_type} filter for {test_name}.\n')
                         filtered_results.add(file)
+                    elif from_earlier_commit and not data['does_result_match']:
+                        # The run predates the change's base commit, so it cannot prove this is new.
+                        yield self._addToLog(self.results_db_log_name, f'{test_name} is not pre-existing {where}, which predates the base commit, falling back to tip-of-tree\n')
+                        yield self._addToLog('stdio', f'{test_name} is not pre-existing in earlier results, rebuilding without the change to find out.\n')
+                        return defer.returnValue(None)
                     elif data['does_result_match'] and not skip_filter:
                         yield self._addToLog('stdio', f'Removing {test_name} from unexpected {result_type}.\n')
                         self.was_filtered = True
