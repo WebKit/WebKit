@@ -351,6 +351,7 @@ selectors = [
     { name = "_setIgnoredTopics:", class = "APSConnection" },
     { name = "_setNonWakingTopics:", class = "APSConnection" },
     { name = "_setOpportunisticTopics:", class = "APSConnection" },
+    { name = "auditToken", class = "RBSProcessHandle" },
     { name = "canSendResponse", class = "BSAction" },
     { name = "emptySettings", class = "UNMutableNotificationSettings" },
     { name = "enabledTopics", class = "APSConnection" },
@@ -1953,3 +1954,54 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# Used to observe the app's own background run time limitation and visibility, to
+# suspend WebKit's child processes when the app's run time is limited, and to take
+# a background task assertion for the app. Other browsers can use public UIKit API
+# (UIApplication.backgroundTimeRemaining,
+# -beginBackgroundTaskWithName:expirationHandler:, UIApplication / UIScene
+# activation state and lifecycle notifications) and release the BrowserEngineKit
+# process capabilities (BEProcessCapability) of their extension processes.
+[[equivalent-api]]
+request = "rdar://194852695"
+classes = [
+    "RBSProcessHandle",
+    "RBSProcessMonitor",
+    "RBSProcessPredicate",
+    "RBSProcessStateDescriptor",
+]
+selectors = [
+    { name = "activeLimitations", class = "?" },
+    { name = "currentProcess", class = "?" },
+    { name = "currentState", class = "RBSProcessHandle" },
+    { name = "endowmentNamespaces", class = "?" },
+    { name = "monitorWithConfiguration:", class = "?" },
+    { name = "predicateMatchingHandle:", class = "?" },
+    { name = "runTime", class = "?" },
+    { name = "setPredicates:", class = "?" },
+    { name = "setStateDescriptor:", class = "?" },
+    { name = "setUpdateHandler:", class = "?" },
+    { name = "taskState", class = "?" },
+]
+
+# Used to look up other processes by pid: logging a child process's remaining
+# run time, the host app's visibility for view services and extensions, webpushd
+# and the visionOS model process. Other browsers are the host app and know their
+# extension processes through BrowserEngineKit and their own IPC, and webpushd is
+# a system daemon that other browsers interact with.
+[[not-web-essential]]
+request = "rdar://194852992"
+classes = ["RBSProcessIdentifier"]
+selectors = [
+    { name = "handleForIdentifier:error:", class = "?" },
+    { name = "identifierWithPid:", class = "?" },
+]
+
+# Used to defer activity state updates until the current CoreAnimation
+# transaction commits. Other browser engines can provide their own compositor
+# implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "currentState", class = "CATransaction" },
+]
