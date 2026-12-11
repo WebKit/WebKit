@@ -1270,3 +1270,25 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Use of CoreAnimation to disable hit-testing on video player layers. Other
+# browser engines can provide their own compositor implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "setAllowsHitTesting:", class = "?" },
+]
+
+# Used to place the fullscreen video window just below the text effects window.
+# No web-visible effect.
+[[not-web-essential]]
+request = "rdar://194865745"
+classes = ["UITextEffectsWindow"]
+selectors = [
+    { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
+]
+
+# Used to draw PDF images with their annotations. Other browsers can use public
+# -[PDFPage drawWithBox:toContext:].
+[[equivalent-api]]
+request = "rdar://194866052"
+symbols = ["CGContextDrawPDFPageWithAnnotations"]
