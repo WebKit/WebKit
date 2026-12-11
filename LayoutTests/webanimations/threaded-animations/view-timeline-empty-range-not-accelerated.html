@@ -1,0 +1,115 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<body>
+<style>
+
+#scroller {
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    overflow-y: scroll;
+}
+
+#subject {
+    position: absolute;
+    top: 50px;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+}
+
+#spacer {
+    height: 1000px;
+}
+
+#target {
+    width: 25px;
+    height: 25px;
+    opacity: 0;
+    background-color: green;
+}
+
+</style>
+
+<div id="scroller">
+    <div id="subject"><div id="target"></div></div>
+    <div id="spacer"></div>
+</div>
+
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../imported/w3c/web-platform-tests/web-animations/testcommon.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="threaded-animations-utils.js"></script>
+
+<script>
+
+const remoteTimelineIdentifiersForScrollingNode = scrollingNodeID => new Promise(resolve => {
+    testRunner.runUIScript(`uiController.uiScriptComplete(uiController.progressBasedTimelinesForScrollingNodeID(${scrollingNodeID.nodeIdentifier}, ${scrollingNodeID.processIdentifier}))`, result => {
+        resolve(JSON.parse(result).timelines.map(timeline => timeline.identifier));
+    });
+});
+
+// A view timeline's range is its subject's size plus its scroll container's size.
+const collapseRange = () => {
+    scroller.style.height = "0px";
+    subject.style.height = "0px";
+};
+
+const restoreRange = () => {
+    scroller.style.removeProperty("height");
+    subject.style.removeProperty("height");
+};
+
+// The view timeline's metrics are cached before layout, so wait for a second rendering update.
+const geometryChangeCommit = async () => {
+    await new Promise(requestAnimationFrame);
+    await threadedAnimationsCommit();
+};
+
+promise_test(async t => {
+    t.add_cleanup(restoreRange);
+
+    const timeline = new ViewTimeline({ subject });
+    const animation = target.animate({ opacity: [0.5, 1] }, { timeline });
+    t.add_cleanup(() => animation.cancel());
+
+    await animationAcceleration(animation);
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 1, "The animation is accelerated while the range is not empty");
+
+    const scrollingNodeID = internals.scrollingNodeIDForTimeline(timeline);
+    const identifier = internals.identifierForTimeline(timeline);
+    assert_true((await remoteTimelineIdentifiersForScrollingNode(scrollingNodeID)).includes(identifier), "The timeline exists in the UI process");
+
+    collapseRange();
+    await geometryChangeCommit();
+
+    assert_equals(timeline.currentTime, null, "An empty range leaves the timeline's current time unresolved");
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 0, "The animation is no longer accelerated once the range is empty");
+    assert_false((await remoteTimelineIdentifiersForScrollingNode(scrollingNodeID)).includes(identifier), "The timeline was removed from the UI process");
+
+    restoreRange();
+    await geometryChangeCommit();
+
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 1, "The animation is accelerated again once the range is no longer empty");
+    const remoteTimeline = await UIHelper.remoteTimeline(timeline);
+    assert_not_equals(remoteTimeline?.currentTime ?? null, null, "The remote timeline has a resolved current time");
+}, "A view timeline whose range becomes empty stops being accelerated and is accelerated again once its range is restored");
+
+promise_test(async t => {
+    collapseRange();
+    t.add_cleanup(restoreRange);
+
+    const timeline = new ViewTimeline({ subject });
+    const animation = target.animate({ opacity: [0.5, 1] }, { timeline });
+    t.add_cleanup(() => animation.cancel());
+
+    await threadedAnimationsCommit();
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 0, "The animation is not accelerated while the range is empty");
+
+    restoreRange();
+    await animationAcceleration(animation);
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 1, "The animation is accelerated once the range is no longer empty");
+}, "A view timeline created with an empty range is only accelerated once its range is not empty");
+
+</script>
+</body>
