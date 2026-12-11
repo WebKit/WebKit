@@ -170,7 +170,10 @@ private:
 
 
     NODELETE bool isIdle() const;
-    bool isSchedulingIdle() const { return m_submittedCommandBufferCount == m_scheduledCommandBufferCount; }
+    bool isSchedulingIdle() const { return !m_commandBuffer && m_submittedCommandBufferCount == m_scheduledCommandBufferCount; }
+    void endOpenStagingEncoder();
+    id<MTLCommandBuffer> _Nullable ensureSharedCommandBuffer(size_t incomingRenderPassCount);
+    void schedulePendingCommandBufferFlush();
     id<MTLComputeCommandEncoder> _Nullable ensureStagedCopyEncoder();
     id<MTLComputePipelineState> _Nullable stagedCopyPipelineState();
     std::pair<id<MTLBuffer>, uint64_t> reserveTemporaryBuffer(size_t);
@@ -196,6 +199,8 @@ private:
     id<MTLCommandBuffer> _Nullable m_commandBuffer { nil };
     id<MTLBlitCommandEncoder> _Nullable m_blitCommandEncoder { nil };
     id<MTLComputeCommandEncoder> _Nullable m_stagedCopyEncoder { nil };
+    uint32_t m_sharedCommandBufferRenderPassCount { 0 };
+    bool m_pendingCommandBufferFlushScheduled { false };
     id<MTLComputePipelineState> _Nullable m_stagedCopyPipelineState { nil };
     bool m_stagedCopyPipelineCreationFailed { false };
     NSMutableDictionary<NSNumber *, id<MTLRenderPipelineState>> * _Nullable m_copyExternalImagePipelineStates { nil };

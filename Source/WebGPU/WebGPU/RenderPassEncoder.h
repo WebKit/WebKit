@@ -30,6 +30,7 @@
 #endif
 
 #import "BindableResource.h"
+#import "CommandBuffer.h"
 #import "CommandsMixin.h"
 #import "TextureOrTextureView.h"
 #import <WebGPU/WebGPUCpp.h>
@@ -118,7 +119,7 @@ public:
 
     Device& device() const { return m_device; }
 
-    bool isValid() const final { return m_renderCommandEncoder || m_deferredDescriptor; }
+    bool isValid() const final { return m_renderCommandEncoder || m_deferredDescriptor || m_recordedPass; }
     // A pass begun while its command encoder was not open never took the encoder over, so it can
     // never be ended. https://gpuweb.github.io/gpuweb/#dom-gpurenderpassencoder-end
     void markEncoderStateWasNotOpen() { m_encoderStateWasNotOpen = true; }
@@ -131,6 +132,8 @@ public:
     // this pass actually needs one; if nothing ever does, the pass costs nothing. See
     // CommandEncoder::canDeferRenderCommandEncoder.
     void deferRenderCommandEncoder(MTLRenderPassDescriptor* descriptor) { m_deferredDescriptor = descriptor; }
+    void beginDeferredRecording(MTLRenderPassDescriptor* descriptor, bool skipIfEmpty) { m_recordedPass = createRecordedRenderPass(descriptor, skipIfEmpty); }
+    bool isRecordingDeferredCommands() const { return !m_renderCommandEncoder && m_recordedPass != nullptr; }
     id<MTLRenderCommandEncoder> materializeRenderCommandEncoder() const;
     void makeInvalid(NSString* = nil);
     void makeInvalid(String&& error) final;
@@ -200,6 +203,7 @@ private:
     // Non-nil only while this pass is deferred: cleared when the encoder is materialized, when the
     // pass ends, and when the pass is invalidated.
     mutable MTLRenderPassDescriptor* m_deferredDescriptor { nil };
+    mutable RecordedRenderPassPtr m_recordedPass;
 
     uint64_t m_debugGroupStackSize { 0 };
 

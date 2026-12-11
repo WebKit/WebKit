@@ -1,0 +1,470 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Tests coalesced separately-submitted deferred render passes: multi-pass ping-pong chains, " +
+           "interleaved queue.writeBuffer and queue.writeTexture ordering, rollover past 64 coalesced passes, " +
+           "indexed draws with dynamic offsets / viewport / scissor / blend constant / debug markers, " +
+           "ordering before materialized encoders, canvas presentation flush, and deferred command buffer validation.");
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter({});
+    const device = await adapter.requestDevice({});
+    device.pushErrorScope('validation');
+
+    async function readPixel(texture) {
+        const readback = device.createBuffer({
+            size: 256,
+            usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        });
+        const enc = device.createCommandEncoder();
+        enc.copyTextureToBuffer({ texture }, { buffer: readback, bytesPerRow: 256, rowsPerImage: 1 }, [1, 1, 1]);
+        device.queue.submit([enc.finish()]);
+        await readback.mapAsync(GPUMapMode.READ);
+        const bytes = Array.from(new Uint8Array(readback.getMappedRange()).slice(0, 4));
+        readback.unmap();
+        readback.destroy();
+        return bytes;
+    }
+
+    // 1. 20-pass separately-submitted ping-pong render-pass chain (matches multi-pass post-processing).
+    {
+        const shader = device.createShaderModule({
+            code: `
+                @group(0) @binding(0) var prevTex: texture_2d<f32>;
+                @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                    var pos = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+                    return vec4<f32>(pos[i], 0.0, 1.0);
+                }
+                @fragment fn fs() -> @location(0) vec4<f32> {
+                    let prev = textureLoad(prevTex, vec2<i32>(0, 0), 0);
+                    return vec4<f32>(prev.r + (10.0 / 255.0), prev.g + (5.0 / 255.0), prev.b + (2.0 / 255.0), 1.0);
+                }
+            `,
+        });
+        const pipeline = device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module: shader, entryPoint: 'vs' },
+            fragment: { module: shader, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+        });
+        const texA = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+        });
+        const texB = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+        });
+        const bgReadA = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: texA.createView() }],
+        });
+        const bgReadB = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: texB.createView() }],
+        });
+
+        // Clear texA to (0, 0, 0, 1) in its own submit.
+        {
+            const enc = device.createCommandEncoder({ label: 'clear-ping' });
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{
+                    view: texA.createView(),
+                    loadOp: 'clear',
+                    storeOp: 'store',
+                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                }],
+            });
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        // 20 separately-submitted single-pass encoders alternating texA -> texB -> texA ...
+        for (let i = 0; i < 20; ++i) {
+            const readFromA = (i % 2) === 0;
+            const enc = device.createCommandEncoder({ label: `pingpong-${i}` });
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{
+                    view: (readFromA ? texB : texA).createView(),
+                    loadOp: 'clear',
+                    storeOp: 'store',
+                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                }],
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, readFromA ? bgReadA : bgReadB);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        // After 20 passes (even), final result is in texA: R=200, G=100, B=40, A=255.
+        window.pingPong20Pixel = (await readPixel(texA)).join(',');
+        shouldBeEqualToString("pingPong20Pixel", "200,100,40,255");
+        texA.destroy();
+        texB.destroy();
+    }
+
+    // 2. Interleaved queue.writeBuffer ordering between separately-submitted deferred render passes.
+    {
+        const shader = device.createShaderModule({
+            code: `
+                @group(0) @binding(0) var<uniform> color: vec4<f32>;
+                @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                    var pos = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+                    return vec4<f32>(pos[i], 0.0, 1.0);
+                }
+                @fragment fn fs() -> @location(0) vec4<f32> {
+                    return color;
+                }
+            `,
+        });
+        const pipeline = device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module: shader, entryPoint: 'vs' },
+            fragment: { module: shader, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+        });
+        const uniformBuf = device.createBuffer({
+            size: 16,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        const bg = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
+        });
+        const out1 = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+        const out2 = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+
+        device.queue.writeBuffer(uniformBuf, 0, new Float32Array([20 / 255, 40 / 255, 60 / 255, 1]));
+        {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{ view: out1.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, bg);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        // Overwrite the SAME uniform buffer immediately before submitting pass 2 (without awaiting GPU).
+        device.queue.writeBuffer(uniformBuf, 0, new Float32Array([200 / 255, 150 / 255, 100 / 255, 1]));
+        {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{ view: out2.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, bg);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        window.interleavedWriteBufferOut1 = (await readPixel(out1)).join(',');
+        window.interleavedWriteBufferOut2 = (await readPixel(out2)).join(',');
+        shouldBeEqualToString("interleavedWriteBufferOut1", "20,40,60,255");
+        shouldBeEqualToString("interleavedWriteBufferOut2", "200,150,100,255");
+        uniformBuf.destroy();
+        out1.destroy();
+        out2.destroy();
+    }
+
+    // 3. Interleaved queue.writeTexture ordering between separately-submitted deferred render passes.
+    {
+        const shader = device.createShaderModule({
+            code: `
+                @group(0) @binding(0) var srcTex: texture_2d<f32>;
+                @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                    var pos = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+                    return vec4<f32>(pos[i], 0.0, 1.0);
+                }
+                @fragment fn fs() -> @location(0) vec4<f32> {
+                    return textureLoad(srcTex, vec2<i32>(0, 0), 0);
+                }
+            `,
+        });
+        const pipeline = device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module: shader, entryPoint: 'vs' },
+            fragment: { module: shader, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+        });
+        const srcTex = device.createTexture({
+            size: [1, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        const bg = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: srcTex.createView() }],
+        });
+        const out1 = device.createTexture({
+            size: [1, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+        const out2 = device.createTexture({
+            size: [1, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+
+        device.queue.writeTexture({ texture: srcTex }, new Uint8Array([11, 22, 33, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1, 1]);
+        {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{ view: out1.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, bg);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        device.queue.writeTexture({ texture: srcTex }, new Uint8Array([99, 88, 77, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1, 1]);
+        {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{ view: out2.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, bg);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        window.interleavedWriteTextureOut1 = (await readPixel(out1)).join(',');
+        window.interleavedWriteTextureOut2 = (await readPixel(out2)).join(',');
+        shouldBeEqualToString("interleavedWriteTextureOut1", "11,22,33,255");
+        shouldBeEqualToString("interleavedWriteTextureOut2", "99,88,77,255");
+        srcTex.destroy();
+        out1.destroy();
+        out2.destroy();
+    }
+
+    // 4. Rollover past maxRenderPassesPerSharedCommandBuffer (80 separate additive-blended submits).
+    {
+        const shader = device.createShaderModule({
+            code: `
+                @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                    var pos = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+                    return vec4<f32>(pos[i], 0.0, 1.0);
+                }
+                @fragment fn fs() -> @location(0) vec4<f32> {
+                    return vec4<f32>(1.0 / 255.0, 2.0 / 255.0, 0.0, 1.0);
+                }
+            `,
+        });
+        const pipeline = device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module: shader, entryPoint: 'vs' },
+            fragment: {
+                module: shader,
+                entryPoint: 'fs',
+                targets: [{
+                    format: 'rgba8unorm',
+                    blend: {
+                        color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
+                        alpha: { srcFactor: 'one', dstFactor: 'zero', operation: 'add' },
+                    },
+                }],
+            },
+        });
+        const target = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+
+        for (let i = 0; i < 80; ++i) {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{
+                    view: target.createView(),
+                    loadOp: i === 0 ? 'clear' : 'load',
+                    storeOp: 'store',
+                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                }],
+            });
+            pass.setPipeline(pipeline);
+            pass.draw(3);
+            pass.end();
+            device.queue.submit([enc.finish()]);
+        }
+
+        window.rollover80Pixel = (await readPixel(target)).join(',');
+        shouldBeEqualToString("rollover80Pixel", "80,160,0,255");
+        target.destroy();
+    }
+
+    // 5. Indexed draw + dynamic uniform offsets + viewport + scissor + blendConstant + debug markers.
+    {
+        const bgl = device.createBindGroupLayout({
+            entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', hasDynamicOffset: true } }],
+        });
+        const shader = device.createShaderModule({
+            code: `
+                @group(0) @binding(0) var<uniform> uColor: vec4<f32>;
+                @vertex fn vs(@location(0) p: vec2<f32>) -> @builtin(position) vec4<f32> {
+                    return vec4<f32>(p, 0.0, 1.0);
+                }
+                @fragment fn fs() -> @location(0) vec4<f32> {
+                    return uColor;
+                }
+            `,
+        });
+        const pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [bgl] }),
+            vertex: {
+                module: shader,
+                entryPoint: 'vs',
+                buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }],
+            },
+            fragment: {
+                module: shader,
+                entryPoint: 'fs',
+                targets: [{
+                    format: 'rgba8unorm',
+                    blend: {
+                        color: { srcFactor: 'constant', dstFactor: 'zero', operation: 'add' },
+                        alpha: { srcFactor: 'one', dstFactor: 'zero', operation: 'add' },
+                    },
+                }],
+            },
+        });
+        const vb = device.createBuffer({ size: 32, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(vb, 0, new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]));
+        const ib = device.createBuffer({ size: 12, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(ib, 0, new Uint16Array([0, 1, 2, 0, 2, 3]));
+        const dynUniform = device.createBuffer({ size: 512, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(dynUniform, 0, new Float32Array([1, 0, 0, 1]));
+        device.queue.writeBuffer(dynUniform, 256, new Float32Array([0, 1, 0.5, 1]));
+        const bg = device.createBindGroup({
+            layout: bgl,
+            entries: [{ binding: 0, resource: { buffer: dynUniform, size: 16 } }],
+        });
+        const target = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+
+        const enc = device.createCommandEncoder({ label: 'deferred-features' });
+        const pass = enc.beginRenderPass({
+            label: 'deferred-pass',
+            colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+        });
+        pass.pushDebugGroup('group');
+        pass.insertDebugMarker('marker');
+        pass.setPipeline(pipeline);
+        pass.setViewport(0, 0, 4, 4, 0, 1);
+        pass.setScissorRect(0, 0, 4, 4);
+        pass.setBlendConstant({ r: 0.5, g: 0.5, b: 0.5, a: 1 });
+        pass.setVertexBuffer(0, vb);
+        pass.setIndexBuffer(ib, 'uint16');
+        pass.setBindGroup(0, bg, [256]);
+        pass.drawIndexed(6);
+        pass.popDebugGroup();
+        pass.end();
+        device.queue.submit([enc.finish()]);
+
+        // dynUniform@256 = (0, 1, 0.5, 1) * blendConstant(0.5) => (0, 128, 64, 255) (allow +-1 rounding).
+        const px = await readPixel(target);
+        window.deferredFeatureDrawOk = (px[0] === 0 && Math.abs(px[1] - 128) <= 1 && Math.abs(px[2] - 64) <= 1 && px[3] === 255);
+        shouldBeTrue("deferredFeatureDrawOk");
+        vb.destroy();
+        ib.destroy();
+        dynUniform.destroy();
+        target.destroy();
+    }
+
+    // 6. Canvas presentation flush with separately-submitted deferred render passes.
+    {
+        const canvas = document.createElement('canvas');
+        canvas.width = 4;
+        canvas.height = 4;
+        const ctx = canvas.getContext('webgpu');
+        const format = navigator.gpu.getPreferredCanvasFormat();
+        ctx.configure({ device, format, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+
+        const tex = ctx.getCurrentTexture();
+        const enc1 = device.createCommandEncoder();
+        const p1 = enc1.beginRenderPass({
+            colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 1, b: 0, a: 1 } }],
+        });
+        p1.end();
+        device.queue.submit([enc1.finish()]);
+
+        const enc2 = device.createCommandEncoder();
+        const p2 = enc2.beginRenderPass({
+            colorAttachments: [{ view: tex.createView(), loadOp: 'load', storeOp: 'store' }],
+        });
+        p2.end();
+        device.queue.submit([enc2.finish()]);
+
+        const canvasPixel = await readPixel(tex);
+        const isBGRA = format.startsWith('bgra');
+        const g = canvasPixel[1];
+        const r = isBGRA ? canvasPixel[2] : canvasPixel[0];
+        const b = isBGRA ? canvasPixel[0] : canvasPixel[2];
+        window.canvasDeferredPresentOk = (r === 0 && g === 255 && b === 0 && canvasPixel[3] === 255);
+        shouldBeTrue("canvasDeferredPresentOk");
+    }
+
+    window.mainValidationError = await device.popErrorScope();
+    shouldBeNull("mainValidationError");
+
+    // 7. Validation errors on duplicate and re-submitted deferred command buffers.
+    {
+        const tex = device.createTexture({
+            size: [4, 4],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+
+        device.pushErrorScope('validation');
+        const encDup = device.createCommandEncoder();
+        const pDup = encDup.beginRenderPass({
+            colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+        });
+        pDup.end();
+        const cbDup = encDup.finish();
+        device.queue.submit([cbDup, cbDup]);
+        window.duplicateDeferredSubmitError = (await device.popErrorScope()) !== null;
+        shouldBeTrue("duplicateDeferredSubmitError");
+
+        device.pushErrorScope('validation');
+        const encReuse = device.createCommandEncoder();
+        const pReuse = encReuse.beginRenderPass({
+            colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+        });
+        pReuse.end();
+        const cbReuse = encReuse.finish();
+        device.queue.submit([cbReuse]);
+        device.queue.submit([cbReuse]);
+        window.resubmittedDeferredError = (await device.popErrorScope()) !== null;
+        shouldBeTrue("resubmittedDeferredError");
+
+        tex.destroy();
+    }
+
+    await device.queue.onSubmittedWorkDone();
+    finishJSTest();
+}
+
+main();
+</script>
