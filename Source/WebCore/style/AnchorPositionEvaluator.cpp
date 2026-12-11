@@ -45,6 +45,7 @@
 #include "RenderLayerCompositor.h"
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
+#include "Settings.h"
 #include "StyleBuilderState.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
@@ -826,7 +827,7 @@ CheckedPtr<RenderBoxModelObject> AnchorPositionEvaluator::findAnchorForAnchorFun
     auto resolvedAnchorName = ResolvedScopedName::createFromScopedName(styleable.element, *scopedAnchorName);
 
     // Collect anchor names that this element refers to in anchor() or anchor-size()
-    bool isNewAnchorName = anchorPositionedState.anchorNames.add(resolvedAnchorName).isNewEntry;
+    bool isNewAnchorName = anchorPositionedState.anchorNames.add(resolvedAnchorName, scopedAnchorName->scopeOrdinal).isNewEntry;
 
     // If anchor resolution has progressed past FindAnchors, and we pick up a new anchor name, set the
     // stage back to FindAnchors. This restarts the resolution process to resolve newly added names.
@@ -1215,19 +1216,30 @@ static RefPtr<Element> findImplicitAnchor(const Styleable& anchorPositioned)
     return nullptr;
 }
 
-static RefPtr<Element> findLastAcceptableAnchorWithName(ResolvedScopedName anchorName, const Styleable& anchorPositioned, const AnchorsForAnchorName& anchorsForAnchorName)
+static RefPtr<Element> findLastAcceptableAnchorWithName(ResolvedScopedName anchorName, ScopeOrdinal scopeOrdinal, const Styleable& anchorPositioned, const AnchorsForAnchorName& anchorsForAnchorName)
 {
     if (anchorName.name() == implicitAnchorElementName().name)
         return findImplicitAnchor(anchorPositioned);
 
-    const auto& anchors = anchorsForAnchorName.get(anchorName);
+    auto findInScope = [&](ResolvedScopedName scopedName) -> RefPtr<Element> {
+        const auto& anchors = anchorsForAnchorName.get(scopedName);
 
-    for (auto& anchor : anchors | std::views::reverse) {
-        if (isAcceptableAnchorElement(protect(anchor.get()), anchorPositioned, anchorName))
-            return anchor->element();
-    }
+        for (auto& anchor : anchors | std::views::reverse) {
+            if (isAcceptableAnchorElement(protect(anchor.get()), anchorPositioned, scopedName))
+                return anchor->element();
+        }
 
-    return { };
+        return { };
+    };
+
+    if (!anchorPositioned.element->document().settings().cssAnchorNameHigherTreeEnabled())
+        return findInScope(anchorName);
+
+    // An anchor name is a loosely matched tree-scoped name, so a reference may match a name
+    // declared in the same tree or an ancestor tree. https://drafts.csswg.org/css-shadow-1/#tree-scoped-name
+    return resolveTreeScopedReference(anchorPositioned.element, { anchorName.name(), scopeOrdinal }, [&](const Scope& scope, const ScopedName&) {
+        return findInScope({ anchorName.name(), scope.identifier() });
+    });
 }
 
 static AnchorsForAnchorName collectAnchorsForAnchorName(const Document& document)
@@ -1267,12 +1279,12 @@ static AnchorsForAnchorName collectAnchorsForAnchorName(const Document& document
     return anchorsForAnchorName;
 }
 
-static AnchorElements findAnchorsForAnchorPositionedElement(const Styleable& anchorPositioned, const HashSet<ResolvedScopedName>& anchorNames, const AnchorsForAnchorName& anchorsForAnchorName)
+static AnchorElements findAnchorsForAnchorPositionedElement(const Styleable& anchorPositioned, const HashMap<ResolvedScopedName, ScopeOrdinal>& anchorNames, const AnchorsForAnchorName& anchorsForAnchorName)
 {
     AnchorElements anchorElements;
 
-    for (auto& anchorName : anchorNames) {
-        auto anchor = findLastAcceptableAnchorWithName(anchorName, anchorPositioned, anchorsForAnchorName);
+    for (auto& [anchorName, scopeOrdinal] : anchorNames) {
+        auto anchor = findLastAcceptableAnchorWithName(anchorName, scopeOrdinal, anchorPositioned, anchorsForAnchorName);
         anchorElements.add(anchorName, anchor);
     }
 
@@ -1415,7 +1427,7 @@ void AnchorPositionEvaluator::updateAnchorPositionedStateForDefaultAnchorAndPosi
         if (auto anchorName = defaultAnchorName(style)) {
             // Always resolve the default anchor. Even if nothing is anchored to it we need it to compute the scroll compensation.
             auto resolvedDefaultAnchor = ResolvedScopedName::createFromScopedName(element, *anchorName);
-            if (state.anchorNames.add(resolvedDefaultAnchor).isNewEntry) {
+            if (state.anchorNames.add(resolvedDefaultAnchor, anchorName->scopeOrdinal).isNewEntry) {
                 // If anchor resolution has progressed past FindAnchors, and we pick up a new anchor name, set the
                 // stage back to FindAnchors. This restarts the resolution process to resolve newly added names.
                 state.stage = AnchorPositionResolutionStage::FindAnchors;

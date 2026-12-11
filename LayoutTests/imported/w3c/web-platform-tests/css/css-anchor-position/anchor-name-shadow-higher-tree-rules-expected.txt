@@ -1,0 +1,7 @@
+
+PASS :host rule referencing anchor-name in document tree resolves it
+PASS :host rule using position-anchor resolves anchor-name in document tree
+PASS ::slotted() rule referencing anchor-name in document tree resolves it
+PASS document ::part() rule through exportparts cannot see anchor-name in intermediate shadow tree
+PASS shadow-tree ::part() rule can reference anchor-name in document tree
+

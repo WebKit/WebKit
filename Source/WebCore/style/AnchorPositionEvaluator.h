@@ -155,7 +155,7 @@ using AnchorElements = HashMap<ResolvedScopedName, WeakPtr<Element, WeakPtrImplW
 
 struct AnchorPositionedState {
     AnchorElements anchorElements;
-    HashSet<ResolvedScopedName> anchorNames;
+    HashMap<ResolvedScopedName, ScopeOrdinal> anchorNames;
     AnchorPositionResolutionStage stage;
 
     WTF_MAKE_STRUCT_TZONE_ALLOCATED(AnchorPositionedState);
