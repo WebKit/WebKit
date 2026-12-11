@@ -2321,6 +2321,38 @@ TEST(SiteIsolation, ContextMenuQuickNoteInCrossOriginIframe)
 
 #if ENABLE(SPEECH_SYNTHESIS)
 
+TEST(SiteIsolation, SpeechSynthesisEventsAfterSameOriginFrameAccess)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='/child'></iframe><iframe src='/child'></iframe>"_s } },
+        { "/child"_s, { "<body></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+#if PLATFORM(IOS_FAMILY)
+    configuration.get().mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+#endif
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView objectByEvaluatingJavaScript:@"const synth = window.speechSynthesis;"
+        "frames[0].speechSynthesis.getVoices();"
+        "window.speechEvents = [];"
+        "const first = new SpeechSynthesisUtterance('first');"
+        "const second = new SpeechSynthesisUtterance('second');"
+        "first.onstart = () => { speechEvents.push('start1'); void frames[1].speechSynthesis; };"
+        "first.onend = () => { speechEvents.push('end1'); synth.speak(second); };"
+        "second.onstart = () => speechEvents.push('start2');"
+        "second.onend = () => speechEvents.push('end2');"
+        "synth.speak(first); true"];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"speechEvents.join(',')"] isEqualToString:@"start1,end1,start2,end2"];
+    }));
+}
+
 TEST(SiteIsolation, SpeechSynthesisBoundaryEventInCrossOriginIframe)
 {
     HTTPServer server({

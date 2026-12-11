@@ -69,11 +69,11 @@ SpeechSynthesis::SpeechSynthesis(ScriptExecutionContext& context)
             m_restrictions = BehaviorRestrictionFlags::RequireUserGestureForSpeechStart;
 #endif
         m_speechSynthesisClient = document->frame()->page()->speechSynthesisClient();
-    }
-
-    if (RefPtr speechSynthesisClient = m_speechSynthesisClient.get()) {
-        speechSynthesisClient->setObserver(*this);
-        speechSynthesisClient->resetState();
+        if (RefPtr client = m_speechSynthesisClient) {
+            client->setVoiceObserver(*this);
+            if (document->frame()->isMainFrame() && !client->speakingObserver())
+                client->resetState();
+        }
     }
 }
 
@@ -154,7 +154,7 @@ void SpeechSynthesis::startSpeakingImmediately(SpeechSynthesisUtterance& utteran
     m_isPaused = false;
 
     if (RefPtr speechSynthesisClient = m_speechSynthesisClient.get())
-        speechSynthesisClient->speak(&utterance.platformUtterance());
+        speechSynthesisClient->speak(&utterance.platformUtterance(), *this);
     else
         protect(ensurePlatformSpeechSynthesizer())->speak(&utterance.platformUtterance());
 }
@@ -383,12 +383,14 @@ void SpeechSynthesis::stopPlatformSpeech()
     // ScriptDisallowedScope, so we cannot fire error events here as cancel() would. Any
     // late completion callback from the platform will see m_currentSpeechUtterance == nullptr
     // and be ignored by handleSpeakingCompleted().
+    bool wasSpeaking = speaking();
     m_utteranceQueue.clear();
     m_currentSpeechUtterance = nullptr;
     m_isPaused = false;
-    if (RefPtr speechSynthesisClient = m_speechSynthesisClient.get())
-        speechSynthesisClient->cancel();
-    else if (RefPtr platformSpeechSynthesizer = m_platformSpeechSynthesizer)
+    if (RefPtr speechSynthesisClient = m_speechSynthesisClient) {
+        if (wasSpeaking && speechSynthesisClient->speakingObserver().get() == this)
+            speechSynthesisClient->cancel();
+    } else if (RefPtr platformSpeechSynthesizer = m_platformSpeechSynthesizer)
         platformSpeechSynthesizer->cancel();
 }
 
