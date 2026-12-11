@@ -2,6 +2,8 @@ import pytest
 
 from webdriver.bidi.modules.script import ContextTarget
 
+from tests.support.sync import AsyncPoll
+
 
 pytestmark = pytest.mark.asyncio
 
@@ -125,7 +127,12 @@ async def test_navigating_away_removes_child_frames(
 
 
 async def test_back_forward_cache_restore_keeps_ids(
-    bidi_session, top_context, test_page, test_page_multiple_frames
+    bidi_session,
+    configuration,
+    current_url,
+    top_context,
+    test_page,
+    test_page_multiple_frames,
 ):
     await bidi_session.browsing_context.navigate(
         context=top_context["context"], url=test_page_multiple_frames, wait="complete"
@@ -150,6 +157,17 @@ async def test_back_forward_cache_restore_keeps_ids(
     await bidi_session.browsing_context.traverse_history(
         context=top_context["context"], delta=-1
     )
+
+    # browsingContext.traverseHistory doesn't wait for the traversal to finish
+    # (https://github.com/w3c/webdriver-bidi/issues/94), so wait until the
+    # page with the frames is the current one before talking to it.
+    async def check_url(_):
+        assert (
+            await current_url(top_context["context"]) == test_page_multiple_frames
+        ), "Traversal back to the page with frames did not finish"
+
+    wait = AsyncPoll(bidi_session, timeout=2 * configuration["timeout_multiplier"])
+    await wait.until(check_url)
 
     result = await bidi_session.script.evaluate(
         expression="window.restoredFromBackForwardCache === true",
