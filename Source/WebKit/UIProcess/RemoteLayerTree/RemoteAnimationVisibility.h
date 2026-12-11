@@ -27,10 +27,12 @@
 
 #if ENABLE(THREADED_ANIMATIONS)
 
+#include <WebCore/FloatPoint.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 
@@ -45,6 +47,7 @@ class RemoteLayerTreeNode;
 class RemoteAnimationVisibility {
 public:
     using AnimationStackForNode = Function<RefPtr<const RemoteAnimationStack>(const RemoteLayerTreeNode&)>;
+    using AnimationStackForLayerID = Function<RefPtr<const RemoteAnimationStack>(WebCore::PlatformLayerIdentifier)>;
 
     struct AnimatedLayer {
         WebCore::PlatformLayerIdentifier layerID;
@@ -61,17 +64,37 @@ public:
 
     bool mayBeVisible(WebCore::PlatformLayerIdentifier layerID) const { return m_layerIDsThatMayBeVisible.contains(layerID); }
     bool hasVisibleMonotonicAnimations() const { return m_hasVisibleMonotonicAnimations; }
+    void remove(WebCore::PlatformLayerIdentifier layerID)
+    {
+        m_layerIDsThatMayBeVisible.remove(layerID);
+        if (m_screenGeometries.remove(layerID))
+            m_lastSpeedUpdateTime = { };
+    }
+
+    enum class ForceUpdate : bool { No, Yes };
+    bool updateHighImpactMonotonicAnimations(MonotonicTime, NOESCAPE const AnimationStackForLayerID&, ForceUpdate = ForceUpdate::No);
     bool hasHighImpactMonotonicAnimationsThatMayBeVisible() const { return m_hasHighImpactMonotonicAnimationsThatMayBeVisible; }
-    void remove(WebCore::PlatformLayerIdentifier layerID) { m_layerIDsThatMayBeVisible.remove(layerID); }
 
 private:
     using VisibilityCache = HashMap<WebCore::PlatformLayerIdentifier, bool>;
     static bool animatedContentMayBeVisible(const RemoteLayerTreeNode&, CALayer *rootLayer, VisibilityCache&, NOESCAPE const AnimationStackForNode&);
     static bool computeAnimatedContentMayBeVisible(const RemoteLayerTreeNode&, CALayer *rootLayer, VisibilityCache&, NOESCAPE const AnimationStackForNode&);
 
+    // How speeds of an animated layer's superlayer translate on screen, in the animated layer's coordinate space
+    struct ScreenGeometry {
+        double scale { 1 };
+        WebCore::FloatPoint anchorPoint;
+        Vector<WebCore::PlatformLayerIdentifier> animatedAncestors;
+    };
+    static ScreenGeometry computeScreenGeometry(const RemoteLayerTreeNode&, CALayer *rootLayer, NOESCAPE const AnimationStackForNode&);
+    bool shouldUpdateSpeeds(MonotonicTime, ForceUpdate) const;
+
     HashSet<WebCore::PlatformLayerIdentifier> m_layerIDsThatMayBeVisible;
+    HashMap<WebCore::PlatformLayerIdentifier, ScreenGeometry> m_screenGeometries;
+    MonotonicTime m_lastSpeedUpdateTime;
+    MonotonicTime m_lastFastAnimationTime;
     bool m_hasVisibleMonotonicAnimations { true };
-    bool m_hasHighImpactMonotonicAnimationsThatMayBeVisible { true };
+    bool m_hasHighImpactMonotonicAnimationsThatMayBeVisible { false };
     bool m_needsUpdate { false };
 };
 

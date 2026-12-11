@@ -509,6 +509,31 @@ std::optional<Seconds> AcceleratedEffect::timeUntilNextTransformRelatedStep(WebA
     return *iterationDuration * *progressUntilNextStep / std::abs(m_playbackRate);
 }
 
+std::optional<Seconds> AcceleratedEffect::transformRelatedValuesSamplingIntervalOffset(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const
+{
+    // Values don't change with time for progress-based timelines or paused effects.
+    if (timelineDuration || m_paused || !m_playbackRate || !animatesTransformRelatedProperty())
+        return std::nullopt;
+
+    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);
+    if (resolvedTiming.phase != AnimationEffectPhase::Active || !resolvedTiming.currentIteration)
+        return std::nullopt;
+
+    auto offsetIsWithinCurrentIteration = [&](Seconds offset) {
+        auto resolvedTimingAtOffset = this->resolvedTiming(timelineTime + offset, timelineDuration);
+        return resolvedTimingAtOffset.phase == AnimationEffectPhase::Active
+            && resolvedTimingAtOffset.currentIteration
+            && *resolvedTimingAtOffset.currentIteration == *resolvedTiming.currentIteration;
+    };
+
+    // Prefer sampling values up to the provided time, and otherwise from it.
+    if (offsetIsWithinCurrentIteration(-samplingIntervalDuration))
+        return -samplingIntervalDuration;
+    if (offsetIsWithinCurrentIteration(samplingIntervalDuration))
+        return 0_s;
+    return std::nullopt;
+}
+
 void AcceleratedEffect::apply(AcceleratedEffectValues& values, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const
 {
     auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);

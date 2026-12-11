@@ -109,6 +109,7 @@ public:
     NODELETE bool animatesTransformRelatedProperty() const;
 
     std::optional<Seconds> timeUntilNextTransformRelatedStep(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
+    WEBCORE_EXPORT std::optional<Seconds> transformRelatedValuesSamplingIntervalOffset(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const;
 
 private:
     AcceleratedEffect(const KeyframeEffect&, const IntRect&, const OptionSet<AcceleratedEffectProperty>&);

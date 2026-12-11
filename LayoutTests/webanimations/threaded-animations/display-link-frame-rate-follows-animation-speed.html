@@ -1,0 +1,125 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ThreadedTimeBasedAnimationsEnabled=true ] -->
+<body>
+<style>
+
+.box {
+    position: absolute;
+    left: 100px;
+    top: 100px;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+}
+
+.box > .box {
+    left: 0;
+    top: 0;
+    background-color: gray;
+}
+
+</style>
+
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../imported/w3c/web-platform-tests/web-animations/testcommon.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="threaded-animations-utils.js"></script>
+
+<script>
+
+const longDuration = 1000 * 1000;
+
+const createBox = (test, parent = document.body) => {
+    const box = document.createElement("div");
+    box.className = "box";
+    parent.appendChild(box);
+    test.add_cleanup(() => box.remove());
+    return box;
+};
+
+const startAnimation = async (target, keyframes, options) => {
+    const animation = target.animate(keyframes, options);
+    await animationAcceleration(animation);
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+    return animation;
+};
+
+// Animation speeds are determined every 50ms, and animations slowing down keep warranting
+// a high frame rate for 250ms, so wait a little longer than that.
+const waitForAnimationSpeedUpdates = () => new Promise(resolve => setTimeout(resolve, 500));
+
+const assertHighFrameRate = async (expected, description) => {
+    assert_equals(await UIHelper.displayLinkWantsHighFrameRate(), expected, description);
+};
+
+promise_test(async test => {
+    const target = createBox(test);
+    await startAnimation(target, { translate: ["0px", "100px"] }, { duration: longDuration, easing: "linear" });
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "An animation translating content 0.1 points per second does not yield high frame rate display refreshes");
+}, "Slow translations do not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    await startAnimation(target, { translate: ["0px", "100000px"] }, { duration: 100 * 1000, easing: "linear" });
+    await assertHighFrameRate(true, "An animation translating content 1,000 points per second yields high frame rate display refreshes");
+}, "Fast translations warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // The corners of a 100x100 box rotating once every 100 seconds about its center move about 4.4 points per second.
+    await startAnimation(target, { rotate: ["0deg", "360deg"] }, { duration: 100 * 1000, easing: "linear", iterations: Infinity });
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "A slow rotation does not yield high frame rate display refreshes");
+}, "Slow rotations do not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // The corners of a 100x100 box rotating once every half second about its center move about 890 points per second.
+    await startAnimation(target, { rotate: ["0deg", "360deg"] }, { duration: 500, easing: "linear", iterations: Infinity });
+    await assertHighFrameRate(true, "A fast rotation yields high frame rate display refreshes");
+}, "Fast rotations warrant a high frame rate.");
+
+promise_test(async test => {
+    // The corners of a 100x100 box rotating once every 1.25 seconds about its center move about 355 points
+    // per second, which alone does not warrant a high frame rate.
+    const rotation = { rotate: ["0deg", "360deg"] };
+    const timing = { duration: 1250, easing: "linear", iterations: Infinity };
+
+    const container = createBox(test);
+    await startAnimation(container, rotation, timing);
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "A rotation moving content about 355 points per second does not yield high frame rate display refreshes");
+
+    // A descendant rotating as well is moved on screen by both rotations.
+    const descendant = createBox(test, container);
+    await startAnimation(descendant, rotation, timing);
+    await assertHighFrameRate(true, "A rotating descendant of a rotating element yields high frame rate display refreshes");
+}, "Animations of ancestors contribute to how fast content moves on screen.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // Without accounting for iterations, the content would appear to jump back by a few points within a few
+    // milliseconds at the end of each iteration, which would be much faster than it moves within iterations.
+    await startAnimation(target, { translate: ["0px", "4px"] }, { duration: 10, easing: "linear", iterations: Infinity });
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "A short animation translating content 400 points per second does not yield high frame rate display refreshes");
+}, "Content moving back to its initial position at the start of each iteration does not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // Keep a running time-based animation around which does not move content.
+    await startAnimation(target, { opacity: [1, 0.5] }, longDuration);
+    const fastAnimation = await startAnimation(target, { translate: ["0px", "100000px"] }, { duration: 100 * 1000, easing: "linear" });
+    await assertHighFrameRate(true, "An animation translating content 1,000 points per second yields high frame rate display refreshes");
+
+    fastAnimation.cancel();
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "Once the fast animation is canceled, display refreshes no longer happen at a high frame rate");
+}, "Display refreshes stop happening at a high frame rate once fast animations no longer run.");
+
+</script>
+</body>

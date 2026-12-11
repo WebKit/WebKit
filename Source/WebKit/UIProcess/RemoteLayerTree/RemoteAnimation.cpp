@@ -47,9 +47,21 @@ RemoteAnimation::RemoteAnimation(const WebCore::AcceleratedEffect& effect, const
 {
 }
 
-void RemoteAnimation::apply(WebCore::AcceleratedEffectValues& values)
+void RemoteAnimation::apply(WebCore::AcceleratedEffectValues& values, Seconds timeOffset)
 {
-    m_effect->apply(values, m_timeline->currentTime(), m_timeline->duration());
+    auto timelineTime = m_timeline->currentTime();
+    if (timeOffset && m_timeline->isMonotonic()) {
+        if (auto time = timelineTime.time())
+            timelineTime = WebCore::WebAnimationTime { *time + timeOffset };
+    }
+    m_effect->apply(values, timelineTime, m_timeline->duration());
+}
+
+std::optional<Seconds> RemoteAnimation::transformRelatedValuesSamplingIntervalOffset(Seconds samplingIntervalDuration) const
+{
+    if (m_timeline->isMonotonic())
+        return m_effect->transformRelatedValuesSamplingIntervalOffset(m_timeline->currentTime(), m_timeline->duration(), samplingIntervalDuration);
+    return std::nullopt;
 }
 
 Ref<JSON::Object> RemoteAnimation::toJSONForTesting() const

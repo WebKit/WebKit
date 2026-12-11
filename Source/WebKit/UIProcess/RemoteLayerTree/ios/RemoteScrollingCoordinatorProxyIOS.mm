@@ -886,6 +886,18 @@ void RemoteScrollingCoordinatorProxyIOS::updateTimeDependentAnimationStacks()
     updateAnimationStacks([&](auto layerID, auto& animationStack) {
         return animationStack.hasTimeBasedAnimations() && m_animationVisibility.mayBeVisible(layerID);
     });
+
+    if (updateHighImpactMonotonicAnimations())
+        protect(drawingAreaIOS())->updateDisplayRefreshCallbacksForMonotonicAnimations();
+}
+
+bool RemoteScrollingCoordinatorProxyIOS::updateHighImpactMonotonicAnimations()
+{
+    auto& layerTreeHost = drawingAreaIOS().remoteLayerTreeHost();
+    return m_animationVisibility.updateHighImpactMonotonicAnimations(MonotonicTime::now(), [&](auto layerID) -> RefPtr<const RemoteAnimationStack> {
+        RefPtr animatedNode = layerTreeHost.nodeForID(layerID);
+        return animatedNode ? animatedNode->animationStack() : nullptr;
+    });
 }
 
 void RemoteScrollingCoordinatorProxyIOS::updateAnimationStacksDependentOnScrollingNode(const WebCore::ScrollingTreeScrollingNode& node)
@@ -956,6 +968,11 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimatedContentVisibilityIfNeeded
         animatedLayers.append({ animatedNodeLayerID, WTF::move(animatedNode), animationStack.releaseNonNull() });
     }
 
+    // Timelines are not advanced while no monotonic animation may be visible, but determining visibility
+    // may require evaluating animations to determine how fast they move content, so bring them up to date.
+    if (m_monotonicTimelineRegistry)
+        m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
+
     // Contrary to macOS where we pass the layer three host's root layer as the root layer to recurse up to
     // so that animation target visibility can be determined, on iOS we provide the WKWebView's layer because
     // viewport clipping for the root scroller is performed by the WKScrollView sitting between the WKWebView
@@ -968,10 +985,9 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimatedContentVisibilityIfNeeded
     if (animatedLayersThatBecameVisible.isEmpty() || !m_monotonicTimelineRegistry)
         return;
 
-    // Monotonic animations are not updated when they layer they animate may not be visible,
+    // Monotonic animations are not updated when the layer they animate may not be visible,
     // so bring those that may be visible again up to date rather than wait for the next
     // display refresh.
-    m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
     for (auto& animatedLayer : borrow(animatedLayersThatBecameVisible)) {
         if (RefPtr animatedNode = animatedLayer.node)
             protect(animatedLayer.animationStack)->applyEffectsFromMainThread(protect(animatedNode->layer()), animatedNode->backdropRootIsOpaque());

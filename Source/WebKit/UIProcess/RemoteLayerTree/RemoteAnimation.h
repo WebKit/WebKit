@@ -46,7 +46,8 @@ public:
     const OptionSet<WebCore::AcceleratedEffectProperty>& animatedProperties() const LIFETIME_BOUND { return m_effect->animatedProperties(); }
     const Vector<WebCore::AcceleratedEffect::Keyframe>& keyframes() const LIFETIME_BOUND { return m_effect->keyframes(); }
 
-    void apply(WebCore::AcceleratedEffectValues&);
+    void apply(WebCore::AcceleratedEffectValues&, Seconds timeOffset = 0_s);
+    std::optional<Seconds> transformRelatedValuesSamplingIntervalOffset(Seconds samplingIntervalDuration) const;
 
     Ref<JSON::Object> toJSONForTesting() const;
 

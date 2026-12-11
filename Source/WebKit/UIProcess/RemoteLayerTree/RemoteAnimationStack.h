@@ -72,6 +72,8 @@ public:
     bool hasProgressBasedAnimations() const { return m_hasProgressBasedAnimations; }
     bool affectsTransform() const { return m_affectedLayerProperties.contains(LayerProperty::Transform); }
 
+    std::optional<double> timeBasedTransformSpeed(const WebCore::FloatPoint& anchorPoint) const;
+
     void clear(PlatformLayer*);
 
     Ref<JSON::Object> toJSONForTesting() const;

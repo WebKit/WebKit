@@ -125,6 +125,7 @@ private:
 
 #if ENABLE(THREADED_ANIMATIONS)
     void updateTimeDependentAnimationStacks();
+    bool updateHighImpactMonotonicAnimations();
     void updateAnimationStacksDependentOnScrollingNode(const WebCore::ScrollingTreeScrollingNode&);
     void updateAnimationStacks(NOESCAPE const Function<bool(WebCore::PlatformLayerIdentifier, const RemoteAnimationStack&)>&);
     void animatedContentGeometryMayHaveChanged();

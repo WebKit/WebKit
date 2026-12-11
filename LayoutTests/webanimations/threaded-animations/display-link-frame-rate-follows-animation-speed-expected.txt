@@ -1,0 +1,9 @@
+
+PASS Slow translations do not warrant a high frame rate.
+PASS Fast translations warrant a high frame rate.
+PASS Slow rotations do not warrant a high frame rate.
+PASS Fast rotations warrant a high frame rate.
+PASS Animations of ancestors contribute to how fast content moves on screen.
+PASS Content moving back to its initial position at the start of each iteration does not warrant a high frame rate.
+PASS Display refreshes stop happening at a high frame rate once fast animations no longer run.
+

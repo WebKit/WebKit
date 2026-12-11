@@ -36,9 +36,9 @@ promise_test(async t => {
     await animationAcceleration(opacityAnimation);
     await assertLowImpactOpacityAnimation();
 
-    // Now, add a translate animation, which is considered high-impact and should
-    // result in high frame rate display link updates.
-    const translateAnimation = target.animate({ translate: "1000px" }, duration);
+    // Now, add a translate animation moving content 1,000 points per second, which is
+    // considered high-impact and should result in high frame rate display link updates.
+    const translateAnimation = target.animate({ translate: ["0px", "100px"] }, { duration: 100, iterations: duration / 100 });
     await animationAcceleration(translateAnimation);
     const acceleratedAnimations = internals.acceleratedAnimationsForElement(target);
     assert_equals(acceleratedAnimations.length, 2);

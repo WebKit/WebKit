@@ -36,8 +36,10 @@ const presentationUpdate = async () => {
     await UIHelper.ensurePresentationUpdate();
 };
 
+// Animations only warrant high frame rate display link updates while they move content fast
+// enough on screen, so use an animation translating content 1,000 points per second.
 const startHighImpactAnimation = async target => {
-    const animation = target.animate({ translate: "100px" }, duration);
+    const animation = target.animate({ translate: ["0px", "100px"] }, { duration: 100, iterations: duration / 100 });
     await animationAcceleration(animation);
     const acceleratedAnimations = internals.acceleratedAnimationsForElement(target);
     assert_equals(acceleratedAnimations.length, 1);
