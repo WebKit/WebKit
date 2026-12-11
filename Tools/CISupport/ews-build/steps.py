@@ -75,6 +75,12 @@ GITHUB_URL = 'https://github.com/'
 # First project is treated as the default
 GITHUB_PROJECTS = load_password('GITHUB_PROJECTS', default=['WebKit/WebKit', 'WebKit/WebKit-security', 'WebKit/WebKit-experiments'])
 CANONICAL_GITHUB_PROJECT = 'WebKit/WebKit'
+# Must match security-level in metadata/git_config_extension.
+GITHUB_PROJECT_SECURITY_LEVELS = {
+    'WebKit/WebKit': 0,
+    'WebKit/WebKit-security': 1,
+    'WebKit/WebKit-experiments': 1,
+}
 HASH_LENGTH_TO_DISPLAY = 8
 DEFAULT_BRANCH = 'main'
 DEFAULT_REMOTE = 'origin'
@@ -1480,7 +1486,8 @@ class InstallHooks(steps.ShellSequence):
 
         if USE_GITHUB_PROJECTS_FOR_HOOKS:
             if project in GITHUB_PROJECTS and source:
-                install_hooks_command += ['--level', 'github.com:{}={}'.format(source, GITHUB_PROJECTS.index(project))]
+                level = GITHUB_PROJECT_SECURITY_LEVELS.get(project, GITHUB_PROJECTS.index(project))
+                install_hooks_command += ['--level', f'github.com:{source}={level}']
         else:
             install_hooks_command += ['--level', 'github.com:{}={}'.format(source, 2)]
 

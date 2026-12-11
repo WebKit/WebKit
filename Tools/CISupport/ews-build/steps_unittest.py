@@ -14108,6 +14108,29 @@ class TestInstallHooks(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Installed hooks to checkout')
         return self.run_step()
 
+    def test_experiments_remote(self):
+        self.setup_step(InstallHooks())
+        self.setProperty('github.head.repo.full_name', 'JonWBedard/WebKit-experiments')
+        self.setProperty('project', 'WebKit/WebKit-experiments')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=30,
+                        log_environ=False,
+                        command=['git', 'config', 'include.path', '../metadata/git_config_extension'])
+            .log('stdio', stdout='Unexpected failure').exit(0),
+            ExpectShell(workdir='wkdir',
+                        timeout=30,
+                        log_environ=False,
+                        command=[
+                            'python3', 'Tools/Scripts/git-webkit',
+                            'install-hooks', 'pre-push', '--mode', 'no-radar',
+                            '--level', 'github.com:JonWBedard/WebKit-experiments=1',
+                        ])
+            .log('stdio', stdout='Unexpected failure').exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Installed hooks to checkout')
+        return self.run_step()
+
     def test_failure(self):
         self.setup_step(InstallHooks())
         self.setProperty('github.head.repo.full_name', 'JonWBedard/WebKit')
