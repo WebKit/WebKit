@@ -523,7 +523,7 @@ LayoutRect RenderReplaced::replacedContentRect(NaturalDimensions zoomedNaturalDi
 
     auto concreteObjectSize = ReplacedElementSizing { contentRect.size(), style().objectFit() }.resolve(zoomedNaturalDimensions);
 
-    return placeConcreteObject(style(), contentRect, LayoutSize { concreteObjectSize.size() });
+    return placeConcreteObject(protect(style()), contentRect, LayoutSize { concreteObjectSize.size() });
 }
 
 LayoutRect RenderReplaced::replacedContentPaintRect() const

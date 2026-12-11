@@ -9,7 +9,6 @@ rendering/RenderLayerCompositor.cpp
 rendering/RenderLayerScrollableArea.h
 rendering/RenderLayoutState.h
 rendering/RenderTableSection.h
-rendering/paint/BackgroundPainter.h
 rendering/paint/InlineBoxPainter.h
 rendering/paint/PaintInfo.h
 style/StyleBuilderState.h

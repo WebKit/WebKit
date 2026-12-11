@@ -194,15 +194,15 @@ RenderFlexibleBox::FlexItemBorderBoxRects RenderFlexibleBox::flexItemBorderBoxRe
 void RenderFlexibleBox::repaintFlexItemsDuringLayoutIfMoved(const FlexItemBorderBoxRects& oldFlexItemRects)
 {
     size_t index = 0;
-    for (auto& flexItem : childrenOfType<RenderBox>(*this)) {
-        if (flexItem.isOutOfFlowPositioned() || flexItem.isExcludedFromNormalLayout())
+    for (CheckedRef flexItem : childrenOfType<RenderBox>(*this)) {
+        if (flexItem->isOutOfFlowPositioned() || flexItem->isExcludedFromNormalLayout())
             continue;
 
         // If the child moved, we have to repaint it as well as any floating/positioned
         // descendants. An exception is if we need a layout. In this case, we know we're going to
         // repaint ourselves (and the child) anyway.
-        if (!selfNeedsLayout() && flexItem.checkForRepaintDuringLayout())
-            flexItem.repaintDuringLayoutIfMoved(oldFlexItemRects[index]);
+        if (!selfNeedsLayout() && flexItem->checkForRepaintDuringLayout())
+            flexItem->repaintDuringLayoutIfMoved(oldFlexItemRects[index]);
         ++index;
     }
     ASSERT(index == oldFlexItemRects.size());

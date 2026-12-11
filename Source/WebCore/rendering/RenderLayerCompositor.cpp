@@ -429,19 +429,19 @@ auto RenderLayerCompositor::BackingSharingState::backingProviderCandidateForLaye
 
     // First, find the frontmost provider that is an ancestor in the containing block chain.
     auto candidateIndex = m_backingProviderCandidates.reverseFindIf([&](auto& provider) {
-        auto& providerLayer = *provider.providerLayer;
+        CheckedRef providerLayer = *provider.providerLayer;
 
-        if (&layer == &providerLayer) {
-            LOG_WITH_STREAM(Compositing, stream << "Rejected subject layer " << &providerLayer);
+        if (&layer == providerLayer.ptr()) {
+            LOG_WITH_STREAM(Compositing, stream << "Rejected subject layer " << providerLayer.ptr());
             return false;
         }
 
         if (!layer.ancestorLayerIsInContainingBlockChain(providerLayer)) {
-            LOG_WITH_STREAM(Compositing, stream << "Rejected non-containing block ancestor " << &providerLayer);
+            LOG_WITH_STREAM(Compositing, stream << "Rejected non-containing block ancestor " << providerLayer.ptr());
             return false;
         }
 
-        LOG_WITH_STREAM(Compositing, stream << "Found candidate " << &providerLayer);
+        LOG_WITH_STREAM(Compositing, stream << "Found candidate " << providerLayer.ptr());
         return true;
     });
 
@@ -532,7 +532,7 @@ void RenderLayerCompositor::BackingSharingState::issuePendingRepaints()
     for (CheckedRef layer : m_layersPendingRepaint | dereferenceView) {
         LOG_WITH_STREAM(Compositing, stream << "Issuing postponed repaint of layer " << &layer);
         layer->compositingStatusChanged(LayoutUpToDate::Yes);
-        layer->compositor().repaintOnCompositingChange(layer, layer->repaintContainer());
+        protect(layer->compositor())->repaintOnCompositingChange(layer, protect(layer->repaintContainer()).get());
     }
 
     m_layersPendingRepaint.clear();
@@ -1464,7 +1464,7 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
         LOG_WITH_STREAM(CompositingOverlap, stream << TextStream::Repeat(treeDepth * 2, ' ') << "layer " << &layer << " will share, pushed container " << overlapMap);
     }
 
-    auto backingSharingSnapshot = updateBackingSharingBeforeDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, willBeComposited, compositingState.stackingContextAncestor);
+    auto backingSharingSnapshot = updateBackingSharingBeforeDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, willBeComposited, protect(compositingState.stackingContextAncestor).get());
 
 #if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     LayerListMutationDetector mutationChecker(layer);
@@ -1578,7 +1578,7 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
     }
 
     // Update layer state bits.
-    if (layer.reflectionLayer() && updateReflectionCompositingState(*layer.reflectionLayer(), &layer, queryData))
+    if (CheckedPtr reflectionLayer = layer.reflectionLayer(); reflectionLayer && updateReflectionCompositingState(*reflectionLayer, &layer, queryData))
         layer.setNeedsCompositingLayerConnection();
 
     // FIXME: clarify needsCompositingPaintOrderChildrenUpdate. If a composited layer gets a new ancestor, it needs geometry computations.
@@ -1591,7 +1591,7 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
 
     // Compute state passed to the caller.
     compositingState.updateWithDescendantStateAndLayer(currentState, layer, ancestorLayer, layerExtent);
-    updateBackingSharingAfterDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, compositingState.stackingContextAncestor, backingSharingSnapshot);
+    updateBackingSharingAfterDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, protect(compositingState.stackingContextAncestor).get(), backingSharingSnapshot);
 
     needsCompositingStatusUpdate |= layer.backingProviderLayerAtEndOfCompositingUpdate() != providedBackingLayer;
 
@@ -1600,7 +1600,7 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
     if (needsCompositingStatusUpdate)
         updateRepaintRectsAfterCompositingChange(layer, wasComposited, backingSharingState);
 
-    layer.setBackingProviderLayerAtEndOfCompositingUpdate(providedBackingLayer.get());
+    layer.setBackingProviderLayerAtEndOfCompositingUpdate(protect(providedBackingLayer.get()).get());
 
     bool layerContributesToOverlap = (currentState.compositingAncestor && !currentState.compositingAncestor->isRenderViewLayer()) || currentState.backingSharingAncestor;
     updateOverlapMap(overlapMap, layer, layerExtent, didPushOverlapContainer, layerContributesToOverlap, becameCompositedAfterDescendantTraversal && !descendantsAddedToOverlap);
@@ -1679,7 +1679,7 @@ void RenderLayerCompositor::traverseUnchangedSubtree(RenderLayer* ancestorLayer,
         LOG_WITH_STREAM(CompositingOverlap, stream << "unchangedSubtree: layer " << &layer << " will share, pushed container " << overlapMap);
     }
 
-    auto backingSharingSnapshot = updateBackingSharingBeforeDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, layerIsComposited, compositingState.stackingContextAncestor);
+    auto backingSharingSnapshot = updateBackingSharingBeforeDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, layerIsComposited, protect(compositingState.stackingContextAncestor).get());
 
 #if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     LayerListMutationDetector mutationChecker(layer);
@@ -1705,7 +1705,7 @@ void RenderLayerCompositor::traverseUnchangedSubtree(RenderLayer* ancestorLayer,
 
     ASSERT(!currentState.fullPaintOrderTraversalRequired);
     compositingState.updateWithDescendantStateAndLayer(currentState, layer, ancestorLayer, layerExtent, true);
-    updateBackingSharingAfterDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, compositingState.stackingContextAncestor, backingSharingSnapshot);
+    updateBackingSharingAfterDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, protect(compositingState.stackingContextAncestor).get(), backingSharingSnapshot);
 
     bool layerContributesToOverlap = (currentState.compositingAncestor && !currentState.compositingAncestor->isRenderViewLayer()) || currentState.backingSharingAncestor;
     updateOverlapMap(overlapMap, layer, layerExtent, didPushOverlapContainer, layerContributesToOverlap);
@@ -1781,7 +1781,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
         
         if (layerNeedsUpdate || layer.needsCompositingConfigurationUpdate()) {
             bool hadClippingLayer = layerBacking->hasClippingLayer();
-            if (layerBacking->updateConfiguration(traversalState.compositingAncestor)) {
+            if (layerBacking->updateConfiguration(protect(traversalState.compositingAncestor).get())) {
                 layerNeedsUpdate = true; // We also need to update geometry.
                 layer.setNeedsCompositingLayerConnection();
                 // Composited children are positioned relative to parentForSublayers(), which changes with the clipping layer.
@@ -1794,7 +1794,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
         
         OptionSet<ScrollingNodeChangeFlags> scrollingNodeChanges = { ScrollingNodeChangeFlags::Layer };
         if (layerNeedsUpdate || layer.needsCompositingGeometryUpdate()) {
-            layerBacking->updateGeometry(traversalState.compositingAncestor);
+            layerBacking->updateGeometry(protect(traversalState.compositingAncestor).get());
             scrollingNodeChanges.add(ScrollingNodeChangeFlags::LayerGeometry);
         } else if (layer.needsScrollingTreeUpdate())
             scrollingNodeChanges.add(ScrollingNodeChangeFlags::LayerGeometry);
@@ -1812,7 +1812,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
 
         // FIXME: do based on dirty flags. Need to do this for changes of geometry, configuration and hierarchy.
         // Need to be careful to do the right thing when a scroll-coordinated layer loses a scroll-coordinated ancestor.
-        scrollingStateForDescendants.parentNodeID = updateScrollCoordinationForLayer(layer, traversalState.compositingAncestor, scrollingTreeState, scrollingNodeChanges);
+        scrollingStateForDescendants.parentNodeID = updateScrollCoordinationForLayer(layer, protect(traversalState.compositingAncestor).get(), scrollingTreeState, scrollingNodeChanges);
         scrollingStateForDescendants.hasParent = true;
         scrollingStateForDescendants.nextChildIndex = 0;
         
@@ -1863,8 +1863,8 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
     auto appendSVGSegmentLayerIfNecessary = [&](const RenderLayer& childLayer) {
         if (!layerBacking || !layerBacking->hasSVGPaintOrderSegments())
             return;
-        if (GraphicsLayer* segmentLayer = layerBacking->svgSegmentLayerAfterCompositedChild(childLayer))
-            childList.append(Ref { *segmentLayer });
+        if (RefPtr segmentLayer = layerBacking->svgSegmentLayerAfterCompositedChild(childLayer))
+            childList.append(segmentLayer.releaseNonNull());
     };
 
     if (requireDescendantTraversal) {
@@ -2510,7 +2510,7 @@ bool RenderLayerCompositor::updateBacking(RenderLayer& layer, RequiresCompositin
         backingRequired = needsToBeComposited(layer, queryData) ? BackingRequired::Yes : BackingRequired::No;
     else {
         // Need to fetch viewportConstrainedNotCompositedReason, but without doing all the work that needsToBeComposited does.
-        requiresCompositingForPosition(rendererForCompositingTests(layer), layer, queryData);
+        requiresCompositingForPosition(protect(rendererForCompositingTests(layer)), layer, queryData);
     }
 
     OptionSet<UpdateBackingSharingFlags> updateBackingSharingFlags;
@@ -2793,7 +2793,7 @@ LayoutRect RenderLayerCompositor::computeClippedOverlapBounds(LayerOverlapMap& o
         auto& scopeLayer = scrollingScope.layer;
         clipRect = layer.backgroundClipRect(RenderLayer::ClipRectsContext(scopeLayer.ptr(), PaintingClipRects, { RenderLayer::ClipRectsOption::Temporary })).rect();
         if (!clipRect.isInfinite())
-            clipRect.setLocation(scopeLayer->convertToLayerCoords(&rootRenderLayer(), clipRect.location()));
+            clipRect.setLocation(scopeLayer->convertToLayerCoords(protect(rootRenderLayer()).ptr(), clipRect.location()));
     } else
         clipRect = layer.backgroundClipRect(RenderLayer::ClipRectsContext(&rootRenderLayer(), AbsoluteClipRects)).rect();
 
@@ -3364,9 +3364,10 @@ bool RenderLayerCompositor::needsToBeComposited(const RenderLayer& layer, Requir
 // FIXME: is clipsCompositingDescendants() an intrinsic reason?
 bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, RequiresCompositingData& queryData) const
 {
-    auto& renderer = rendererForCompositingTests(layer);
+    CheckedRef renderer = rendererForCompositingTests(layer);
 
-    if (!renderer.layer()) {
+    CheckedPtr rendererLayer = renderer->layer();
+    if (!rendererLayer) {
         ASSERT_NOT_REACHED();
         return false;
     }
@@ -3374,7 +3375,7 @@ bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, R
     // The root layer always has a compositing layer, but it may not have backing.
     if (requiresCompositingForTransform(renderer)
         || requiresCompositingForAnimation(renderer)
-        || requiresCompositingForPosition(renderer, *renderer.layer(), queryData)
+        || requiresCompositingForPosition(renderer, *rendererLayer, queryData)
         || requiresCompositingForCanvas(renderer)
         || requiresCompositingForFilters(renderer)
         || requiresCompositingForWillChange(renderer)
@@ -3383,12 +3384,12 @@ bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, R
         || requiresCompositingForVideo(renderer)
         || requiresCompositingForModel(renderer)
         || requiresCompositingForSpatialPortal(renderer)
-        || requiresCompositingForSpatialPortalHosting(*renderer.layer())
+        || requiresCompositingForSpatialPortalHosting(*rendererLayer)
         || requiresCompositingForScreenCaptureProtection(renderer)
         || requiresCompositingForFrame(renderer, queryData)
         || requiresCompositingForPlugin(renderer, queryData)
-        || requiresCompositingForOverflowScrolling(*renderer.layer(), queryData)
-        || requiresCompositingForAnchorPositioning(*renderer.layer())) {
+        || requiresCompositingForOverflowScrolling(*rendererLayer, queryData)
+        || requiresCompositingForAnchorPositioning(*rendererLayer)) {
         queryData.intrinsic = true;
         return true;
     }
@@ -3684,7 +3685,7 @@ static bool canUseDescendantClippingLayer(const RenderLayer& layer)
 
     // We can only use the "descendant clipping layer" strategy when the clip rect is entirely within
     // the border box, because of interactions with border-radius clipping and compositing.
-    if (auto* renderer = layer.renderBox(); renderer && renderer->hasClip()) {
+    if (CheckedPtr renderer = layer.renderBox(); renderer && renderer->hasClip()) {
         auto borderBoxRect = renderer->borderBoxRect();
         auto clipRect = renderer->clipRect({ });
         
@@ -4027,14 +4028,15 @@ bool RenderLayerCompositor::requiresCompositingForTransform(RenderLayerModelObje
     }
 #endif
     
+    CheckedRef style = renderer.style();
     switch (compositingPolicy) {
     case CompositingPolicy::Normal:
-        return renderer.style().has3DTransformOperation();
+        return style->has3DTransformOperation();
     case CompositingPolicy::Conservative:
         // Continue to allow pages to avoid the very slow software filter path.
-        if (renderer.style().has3DTransformOperation() && renderer.hasFilter())
+        if (style->has3DTransformOperation() && renderer.hasFilter())
             return true;
-        return !styleTransformOperationsAreRepresentableIn2D(renderer.style());
+        return !styleTransformOperationsAreRepresentableIn2D(style);
     }
     return false;
 }

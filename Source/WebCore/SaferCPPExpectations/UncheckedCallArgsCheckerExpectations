@@ -3,7 +3,6 @@ rendering/RenderBlock.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
 rendering/RenderDescendantIterator.h
-rendering/RenderElement.cpp
 rendering/RenderElement.h
 rendering/RenderElementStyleInlines.h
 rendering/RenderGeometryMap.cpp
@@ -11,13 +10,9 @@ rendering/RenderIterator.h
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
 rendering/RenderLayerBacking.h
-rendering/RenderLayerCompositor.cpp
 rendering/RenderLayerModelObject.cpp
 rendering/RenderLayoutState.cpp
 rendering/RenderObject.cpp
-rendering/RenderReplaced.cpp
-rendering/paint/BackgroundPainter.cpp
 rendering/paint/InlineBoxPainter.cpp
-rendering/paint/TextBoxPainter.cpp
 style/MatchResultCache.cpp
 style/StyleTreeResolver.cpp

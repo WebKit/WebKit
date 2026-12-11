@@ -113,7 +113,7 @@ private:
     NODELETE const RenderView& view() const;
     NODELETE const RenderTreeDocumentState& documentState() const;
 
-    const RenderBoxModelObject& m_renderer;
+    const CheckedRef<const RenderBoxModelObject> m_renderer;
     const PaintInfo& m_paintInfo;
     std::optional<FillBox> m_overrideClip;
     std::optional<FillBox> m_overrideOrigin;

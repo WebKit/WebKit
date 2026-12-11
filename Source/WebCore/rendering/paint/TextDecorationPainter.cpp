@@ -367,16 +367,16 @@ static void collectStylesForRenderer(TextDecorationPainter::Styles& result, cons
     };
 
     auto styleForRenderer = [&](const RenderObject& renderer) -> CheckedRef<const Style::ComputedStyle> {
-        auto& elementRenderer = styleRenderer(renderer);
-        if (pseudoElementType && elementRenderer.style().hasPseudoStyle(*pseudoElementType)) {
+        CheckedRef elementRenderer = styleRenderer(renderer);
+        if (pseudoElementType && elementRenderer->style().hasPseudoStyle(*pseudoElementType)) {
             if (auto textRenderer = dynamicDowncast<RenderText>(renderer))
                 return *textRenderer->lazyPseudoElementStyle({ *pseudoElementType });
-            return *elementRenderer.lazyPseudoElementStyle({ *pseudoElementType });
+            return *elementRenderer->lazyPseudoElementStyle({ *pseudoElementType });
         }
-        return firstLineStyle ? elementRenderer.firstLineStyle() : elementRenderer.style();
+        return firstLineStyle ? elementRenderer->firstLineStyle() : elementRenderer->style();
     };
 
-    auto* current = &renderer;
+    CheckedPtr current = &renderer;
     do {
         CheckedRef style = styleForRenderer(*current);
         extractDecorations(style, style->textDecorationLine());

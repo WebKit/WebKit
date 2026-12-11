@@ -84,7 +84,7 @@ void RenderLayoutState::computeOffsets(const RenderLayoutState& ancestor, Render
 {
     bool fixed = renderer.isFixedPositioned();
     if (fixed) {
-        FloatPoint fixedOffset = renderer.view().localToAbsolute(FloatPoint(), MapCoordinatesMode::IsFixed);
+        FloatPoint fixedOffset = protect(renderer.view())->localToAbsolute(FloatPoint(), MapCoordinatesMode::IsFixed);
         m_paintOffset = LayoutSize(fixedOffset.x(), fixedOffset.y()) + offset;
     } else
         m_paintOffset = ancestor.paintOffset() + offset;
@@ -306,7 +306,7 @@ LayoutStateDisabler::~LayoutStateDisabler()
 
 static bool shouldDisablePaintOffsetCacheForSubtree(RenderElement& subtreeLayoutRoot)
 {
-    for (auto* renderer = &subtreeLayoutRoot; renderer; renderer = renderer->container()) {
+    for (CheckedPtr renderer = &subtreeLayoutRoot; renderer; renderer = renderer->container()) {
         if (renderer->isTransformed() || renderer->hasReflection())
             return true;
     }

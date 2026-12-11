@@ -1402,21 +1402,20 @@ void RenderText::secureText(char16_t maskingCharacter)
 
 static void invalidateLineLayoutPathOnContentChangeIfNeeded(RenderText& renderer, std::optional<size_t> offset, size_t oldLength)
 {
-    auto* container = LayoutIntegration::LineLayout::blockContainer(renderer);
+    CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(renderer);
     if (!container)
         return;
 
-    auto* inlineLayout = container->inlineLayout();
-    if (!inlineLayout)
-        return;
+    {
+        CheckedPtr inlineLayout = container->inlineLayout();
+        if (!inlineLayout)
+            return;
 
-    if (LayoutIntegration::LineLayout::shouldInvalidateLineLayoutAfterContentChange(*container, renderer, *inlineLayout)) {
-        container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
-        return;
+        if (!LayoutIntegration::LineLayout::shouldInvalidateLineLayoutAfterContentChange(*container, renderer, *inlineLayout) && inlineLayout->updateTextContent(renderer, offset, oldLength))
+            return;
     }
 
-    if (!inlineLayout->updateTextContent(renderer, offset, oldLength))
-        container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
+    container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
 }
 
 void RenderText::setTextInternal(const String& text, bool force)

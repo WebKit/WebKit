@@ -74,7 +74,8 @@ void InlineBoxPainter::paint()
             return;
 
         ASSERT(renderer().isInlineBox());
-        m_paintInfo.outlineObjects->add(renderer());
+        CheckedRef renderer = this->renderer();
+        m_paintInfo.outlineObjects->add(renderer.get());
 
         return;
     }
@@ -100,9 +101,10 @@ void InlineBoxPainter::paint()
 
     if (m_paintInfo.phase == PaintPhase::Accessibility) {
         if (m_renderer.isInlineBox()) {
-            auto linesBoundingBox = enclosingIntRect(m_renderer.visualOverflowRect());
+            CheckedRef renderer = m_renderer;
+            auto linesBoundingBox = enclosingIntRect(renderer->visualOverflowRect());
             linesBoundingBox.moveBy(roundedIntPoint(m_paintOffset));
-            m_paintInfo.accessibilityRegionContext()->takeBoundsForInlineBox(m_renderer, WTF::move(linesBoundingBox));
+            protect(m_paintInfo.accessibilityRegionContext())->takeBoundsForInlineBox(renderer, WTF::move(linesBoundingBox));
         }
         return;
     }
@@ -229,11 +231,13 @@ void InlineBoxPainter::paintDecorations()
     if (!m_isRootInlineBox && !renderer().hasVisibleBoxDecorations())
         return;
 
-    auto& style = this->style();
     // You can use p::first-line to specify a background. If so, the root inline boxes for
     // a line may actually have to paint a background.
-    if (m_isRootInlineBox && (!m_isFirstLineBox || &style == &renderer().style()))
+    if (m_isRootInlineBox && (!m_isFirstLineBox || &this->style() == &renderer().style()))
         return;
+
+    CheckedRef renderer = this->renderer();
+    CheckedRef style = this->style();
 
     // Move x/y to our coordinates.
     auto localRect = LayoutRect { m_inlineBox.physicalRect() };
@@ -241,32 +245,32 @@ void InlineBoxPainter::paintDecorations()
     GraphicsContext& context = m_paintInfo.context();
     LayoutRect paintRect = LayoutRect(adjustedPaintoffset, localRect.size());
     // Shadow comes first and is behind the background and border.
-    if (!BackgroundPainter::boxShadowShouldBeAppliedToBackground(renderer(), adjustedPaintoffset, BleedAvoidance::None, m_inlineBox))
+    if (!BackgroundPainter::boxShadowShouldBeAppliedToBackground(renderer, adjustedPaintoffset, BleedAvoidance::None, m_inlineBox))
         paintBoxShadow(Style::ShadowStyle::Normal, paintRect);
 
-    auto color = style.visitedDependentUsedBackgroundColor(m_paintInfo.paintBehavior);
-    auto compositeOp = protect(renderer().document())->compositeOperatorForBackgroundColor(color, renderer());
+    auto color = style->visitedDependentUsedBackgroundColor(m_paintInfo.paintBehavior);
+    auto compositeOp = protect(renderer->document())->compositeOperatorForBackgroundColor(color, renderer);
 
-    Style::ColorResolver colorResolver { style };
+    Style::ColorResolver colorResolver { style.get() };
     color = colorResolver.colorApplyingColorFilter(color);
 
-    paintFillLayers(color, style.backgroundLayers(), style.usedZoomForLength(), paintRect, compositeOp);
+    paintFillLayers(color, style->backgroundLayers(), style->usedZoomForLength(), paintRect, compositeOp);
     paintBoxShadow(Style::ShadowStyle::Inset, paintRect);
 
     // :first-line cannot be used to put borders on a line. Always paint borders with our
     // non-first-line style.
-    if (m_isRootInlineBox || !renderer().style().border().hasVisibleBorderDecoration())
+    if (m_isRootInlineBox || !renderer->style().border().hasVisibleBorderDecoration())
         return;
 
-    auto& borderImage = renderer().style().borderImage();
+    auto& borderImage = renderer->style().borderImage();
     auto borderImageSource = borderImage.source().tryStyleImage();
-    bool hasBorderImage = borderImageSource && borderImageSource->canRender(&renderer());
-    if (hasBorderImage && !borderImageSource->isLoaded(&renderer()))
+    bool hasBorderImage = borderImageSource && borderImageSource->canRender(renderer.ptr());
+    if (hasBorderImage && !borderImageSource->isLoaded(renderer.ptr()))
         return; // Don't paint anything while we wait for the image to load.
 
-    BorderPainter borderPainter { renderer(), m_paintInfo };
+    BorderPainter borderPainter { renderer, m_paintInfo };
 
-    if (!hasBorderImage || !m_inlineBox.isSplit() || renderer().style().boxDecorationBreak() == BoxDecorationBreak::Clone) {
+    if (!hasBorderImage || !m_inlineBox.isSplit() || renderer->style().boxDecorationBreak() == BoxDecorationBreak::Clone) {
         auto closedEdges = m_inlineBox.closedEdges();
         borderPainter.paintBorder(paintRect, usedStyle(), BleedAvoidance::None, closedEdges);
         return;
@@ -288,18 +292,19 @@ template<typename Layers> void InlineBoxPainter::paintFillLayers(const Color& co
 
 template<typename Layer> void InlineBoxPainter::paintFillLayer(const Color& color, const FillLayerToPaint<Layer>& fillLayer, const LayoutRect& rect, CompositeOperator op)
 {
+    CheckedRef renderer = this->renderer();
     RefPtr image = fillLayer.layer.image().tryStyleImage();
-    bool hasFillImage = image && image->canRender(&renderer());
-    bool hasFillImageOrBorderRadius = hasFillImage || renderer().usedStyle().hasBorderRadius();
+    bool hasFillImage = image && image->canRender(renderer.ptr());
+    bool hasFillImageOrBorderRadius = hasFillImage || renderer->usedStyle().hasBorderRadius();
 
-    BackgroundPainter backgroundPainter { renderer(), m_paintInfo };
+    BackgroundPainter backgroundPainter { renderer, m_paintInfo };
 
     if (!hasFillImageOrBorderRadius || !m_inlineBox.isSplit() || m_isRootInlineBox) {
         backgroundPainter.paintFillLayer(color, fillLayer, rect, BleedAvoidance::None, m_inlineBox, { }, op);
         return;
     }
 
-    if (renderer().style().boxDecorationBreak() == BoxDecorationBreak::Clone) {
+    if (renderer->style().boxDecorationBreak() == BoxDecorationBreak::Clone) {
         GraphicsContextStateSaver stateSaver(m_paintInfo.context());
         m_paintInfo.context().clip({ rect.location(), m_inlineBox.blockStartRelativePhysicalRect().size() });
         backgroundPainter.paintFillLayer(color, fillLayer, rect, BleedAvoidance::None, m_inlineBox, { }, op);
@@ -314,7 +319,7 @@ template<typename Layer> void InlineBoxPainter::paintFillLayer(const Color& colo
     // the previous line left off.
     LayoutUnit logicalOffsetOnLine;
     LayoutUnit totalLogicalWidth;
-    if (renderer().writingMode().isBidiLTR()) {
+    if (renderer->writingMode().isBidiLTR()) {
         for (auto box = m_inlineBox.nextInlineBoxLineLeftward(); box; box.traverseInlineBoxLineLeftward())
             logicalOffsetOnLine += box->logicalWidth();
         totalLogicalWidth = logicalOffsetOnLine;

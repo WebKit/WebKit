@@ -417,7 +417,7 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
         // This is a workaround for anonymous blocks interfering with percentage
         // offset resolution. The proper fix is to not construct anonymous blocks in the
         // first place (see webkit.org/b/307004).
-        auto* containingBlock = this->containingBlock();
+        CheckedPtr containingBlock = this->containingBlock();
         while (containingBlock && containingBlock->isAnonymousBlock())
             containingBlock = containingBlock->containingBlock();
         return containingBlock;
@@ -1078,8 +1078,8 @@ void RenderBoxModelObject::markOutOfFlowBoxesForLayout(MarkingBehavior markingBe
     if (!outOfFlowDescendants)
         return;
 
-    for (auto& descendant : *outOfFlowDescendants)
-        descendant.setChildNeedsLayout(markingBehavior);
+    for (CheckedRef descendant : *outOfFlowDescendants)
+        descendant->setChildNeedsLayout(markingBehavior);
 }
 
 bool RenderBoxModelObject::requiresLayer() const
@@ -1359,7 +1359,7 @@ void RenderBoxModelObject::mapLocalToContainer(const RenderLayerModelObject* anc
     }
 
     bool containerSkipped;
-    RenderElement* container = this->container(ancestorContainer, containerSkipped);
+    CheckedPtr container = this->container(ancestorContainer, containerSkipped);
     if (!container)
         return;
 
@@ -1396,7 +1396,7 @@ void RenderBoxModelObject::mapLocalToContainer(const RenderLayerModelObject* anc
             containerOffset += boxContainer->scrollPosition() - boxContainer->constrainedScrollPosition();
     }
 
-    pushOntoTransformState(transformState, mode, ancestorContainer, container, containerOffset, containerSkipped);
+    pushOntoTransformState(transformState, mode, ancestorContainer, container.get(), containerOffset, containerSkipped);
     if (containerSkipped)
         return;
 
@@ -1409,7 +1409,7 @@ void RenderBoxModelObject::mapLocalToContainer(const RenderLayerModelObject* anc
 LayoutRect RenderBoxModelObject::borderBoxRectInContainer() const
 {
     auto boundingBoxOfFragments = [&]() -> IntRect {
-        if (auto* layout = LayoutIntegration::LineLayout::containing(*this)) {
+        if (CheckedPtr layout = LayoutIntegration::LineLayout::containing(*this)) {
             if (!layout->contains(*this)) {
                 // Repaint may be issued on subtrees during content mutation with newly inserted renderers
                 // (or we just forgot to initiate layout before querying geometry on stale content after moving inline boxes between blocks).
@@ -1465,15 +1465,15 @@ LayoutRect RenderBoxModelObject::rectWithOutlineForRepaint(const RenderLayerMode
     if (!isInlineBox())
         return rect;
 
-    for (auto& child : childrenOfType<RenderElement>(*this))
-        rect.unite(child.rectWithOutlineForRepaint(repaintContainer, outlineWidth));
+    for (CheckedRef child : childrenOfType<RenderElement>(*this))
+        rect.unite(child->rectWithOutlineForRepaint(repaintContainer, outlineWidth));
     return rect;
 }
 
 LayoutRect RenderBoxModelObject::visualOverflowRect() const
 {
     // Newly inserted renderers have no display boxes yet, and get an empty rect.
-    if (auto* layout = LayoutIntegration::LineLayout::containing(*this))
+    if (CheckedPtr layout = LayoutIntegration::LineLayout::containing(*this))
         return layout->inkOverflowBoundingBoxRectFor(*this);
     return { };
 }
@@ -1543,10 +1543,10 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
     // physical when we hit a repaint container boundary. Therefore the final rect returned is always in the
     // physical coordinate space of the container.
     CheckedPtr box = dynamicDowncast<RenderBox>(*this);
-    auto& styleToUse = style();
+    CheckedRef styleToUse = style();
 
     // Paint offset cache is only valid for root-relative, non-fixed position repainting
-    if (view().frameView().layoutContext().isPaintOffsetCacheEnabled() && !container && styleToUse.position() != PositionType::Fixed && !context.options.contains(VisibleRectContext::Option::UseEdgeInclusiveIntersection))
+    if (view().frameView().layoutContext().isPaintOffsetCacheEnabled() && !container && styleToUse->position() != PositionType::Fixed && !context.options.contains(VisibleRectContext::Option::UseEdgeInclusiveIntersection))
         return computeVisibleRectsUsingPaintOffset(rects);
 
     auto adjustedRects = rects;
@@ -1564,7 +1564,7 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
     }
 
     bool containerIsSkipped;
-    auto* localContainer = this->container(container, containerIsSkipped);
+    CheckedPtr localContainer = this->container(container, containerIsSkipped);
     if (!localContainer)
         return adjustedRects;
 
@@ -1593,16 +1593,16 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
             // or not images should animate.
             // FIXME: Just as with offsetFromContainer, we aren't really handling objects that span multiple columns properly.
             LayoutPoint physicalPoint(box->blockStartRelativeToPhysical(adjustedRects.clippedOverflowRect.location()));
-            if (auto* fragment = columnFlow->physicalTranslationFromFlowToFragment((physicalPoint))) {
+            if (CheckedPtr fragment = columnFlow->physicalTranslationFromFlowToFragment((physicalPoint))) {
                 adjustedRects.clippedOverflowRect.setLocation(fragment->physicalToBlockStartRelative(physicalPoint));
                 return fragment->computeVisibleRectsInContainer(adjustedRects, container, context, state);
             }
         }
     }
 
-    if (styleToUse.hasOutOfFlowPosition() && localContainer->isInlineBox())
+    if (styleToUse->hasOutOfFlowPosition() && localContainer->isInlineBox())
         locationOffset += toLayoutSize(downcast<RenderBoxModelObject>(*localContainer).blockStartRelativeFirstFragmentBorderBoxRect().location());
-    else if (styleToUse.hasInFlowPosition() && layer()) {
+    else if (styleToUse->hasInFlowPosition() && layer()) {
         // Apply the in-flow position offset when invalidating a rectangle. The layer
         // is translated, but the renderer isn't, so we need to do this to get the
         // right dirty rect. Since this is called from RenderObject::setStyle, the in-flow position
@@ -1620,9 +1620,9 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
             // We are now in our parent container's coordinate space. Apply our transform to obtain a bounding box
             // in the parent's coordinate space that encloses us.
             if (hasLayer() && layer()->isTransformed()) {
-                state.hasPositionFixedDescendant = styleToUse.position() == PositionType::Fixed;
+                state.hasPositionFixedDescendant = styleToUse->position() == PositionType::Fixed;
                 adjustedRects.transform(protect(layer())->currentTransform(), documentState().deviceScaleFactor);
-            } else if (styleToUse.position() == PositionType::Fixed)
+            } else if (styleToUse->position() == PositionType::Fixed)
                 state.hasPositionFixedDescendant = true;
         }
 

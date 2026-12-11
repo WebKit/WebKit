@@ -413,8 +413,8 @@ inline bool RenderElement::shouldRepaintForStyleDifference(Style::Difference dif
     if (diff == Style::DifferenceResult::RepaintIfText) {
         if (hasNonWhitespaceTextContent(*this))
             return true;
-        for (auto& blockChild : childrenOfType<RenderBlock>(*this)) {
-            if (blockChild.isAnonymousBlock() && hasNonWhitespaceTextContent(blockChild))
+        for (CheckedRef blockChild : childrenOfType<RenderBlock>(*this)) {
+            if (blockChild->isAnonymousBlock() && hasNonWhitespaceTextContent(blockChild))
                 return true;
         }
     }
@@ -1159,9 +1159,10 @@ void RenderElement::setNeedsOutOfFlowMovementLayout(const Style::ComputedStyle* 
         return;
     InspectorInstrumentation::willInvalidateLayout(*this);
     setNeedsOutOfFlowMovementLayoutBit(true);
-    scheduleLayout(markContainingBlocksForLayout());
+    CheckedPtr layoutRoot = markContainingBlocksForLayout();
+    scheduleLayout(layoutRoot.get());
     if (hasLayer()) {
-        if (oldStyle && Style::differenceRequiresLayerRepaint(style(), *oldStyle, downcast<RenderLayerModelObject>(*this).layer()->isComposited()))
+        if (oldStyle && Style::differenceRequiresLayerRepaint(protect(style()), *oldStyle, downcast<RenderLayerModelObject>(*this).layer()->isComposited()))
             setLayerNeedsFullRepaint();
         else
             setLayerNeedsFullRepaintForOutOfFlowMovementLayout();
@@ -2369,7 +2370,7 @@ bool RenderElement::addReferencedSVGResourceIfNeeded(SVGElement& targetElement, 
 
 void RenderElement::repaintRendererOrClientsOfReferencedSVGResources() const
 {
-    auto* enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first();
+    CheckedPtr enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first();
     if (!enclosingResourceContainer) {
         repaintOldAndNewPositionsForSVGRenderer();
         return;
@@ -2384,7 +2385,7 @@ void RenderElement::repaintClientsOfReferencedSVGResources() const
     if (!pageSettings().layerBasedSVGEngineEnabled)
         return;
 
-    if (auto* enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first())
+    if (CheckedPtr enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first())
         enclosingResourceContainer->repaintAllClients();
 }
 
@@ -2413,7 +2414,7 @@ void RenderElement::repaintOldAndNewPositionsForSVGRenderer() const
     // the old and the new repaint boundaries, if they differ -- instead of just the new boundaries.
     if (auto layer = useUpdateLayerPositionsLogic()) {
         (*layer.value()).setSelfAndDescendantsNeedPositionUpdate();
-        view().layoutContext().markForUpdateLayerPositionsAfterSVGTransformChange();
+        protect(view().layoutContext())->markForUpdateLayerPositionsAfterSVGTransformChange();
         return;
     }
 
@@ -2680,7 +2681,7 @@ void RenderElement::layoutIfNeeded()
     if (!needsLayout())
         return;
     // FIXME: Replace this with ASSERT after fixing FC layout code not calling into child layout.
-    if (layoutContext().isSkippedContentForLayout(*this)) {
+    if (protect(layoutContext())->isSkippedContentForLayout(*this)) {
         clearNeedsLayoutForSkippedContent();
         return;
     }

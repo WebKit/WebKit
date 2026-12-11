@@ -446,7 +446,7 @@ void RenderView::repaintViewRectangle(const LayoutRect& repaintRect)
 
     Ref document = this->document();
     if (RefPtr ownerElement = document->ownerElement()) {
-        auto* ownerBox = ownerElement->renderBox();
+        CheckedPtr ownerBox = ownerElement->renderBox();
         if (!ownerBox)
             return;
 

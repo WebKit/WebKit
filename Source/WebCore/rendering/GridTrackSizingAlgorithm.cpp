@@ -527,8 +527,8 @@ void GridTrackSizingAlgorithm::increaseSizesToAccommodateSpanningItems(GridItems
         growBeyondGrowthLimitsTracks.shrink(0);
         LayoutUnit spanningTracksSize;
         for (auto trackPosition : itemSpan) {
-            GridTrack& track = allTracks[trackPosition];
-            const auto& trackSize = track.cachedTrackSize();
+            auto& track = allTracks[trackPosition];
+            const auto& trackSize = track->cachedTrackSize();
             spanningTracksSize += trackSizeForTrackSizeComputationPhase(phase, track, TrackSizeRestriction::ForbidInfinity);
             if (variant == TrackSizeComputationVariant::CrossingFlexibleTracks && !trackSize.value.maxTrackBreadth().isFlex())
                 continue;
@@ -1754,15 +1754,15 @@ void GridTrackSizingAlgorithm::initializeTrackSizes()
     LayoutUnit maxSize = std::max(0_lu, availableSpace().value_or(0_lu));
     // 1. Initialize per Grid track variables.
     for (unsigned i = 0; i < allTracks.size(); ++i) {
-        GridTrack& track = allTracks[i];
+        auto& track = allTracks[i];
         const auto& trackSize = calculateGridTrackSize(m_direction, i);
-        track.setCachedTrackSize(trackSize);
-        track.setBaseSize(initialBaseSize(trackSize));
-        track.setGrowthLimit(initialGrowthLimit(trackSize, track.baseSize()));
-        track.setInfinitelyGrowable(false);
+        track->setCachedTrackSize(trackSize);
+        track->setBaseSize(initialBaseSize(trackSize));
+        track->setGrowthLimit(initialGrowthLimit(trackSize, track->baseSize()));
+        track->setInfinitelyGrowable(false);
 
         if (trackSize.value.isFitContent())
-            track.setGrowthLimitCap(Style::evaluate<LayoutUnit>(trackSize.value.fitContentTrackLength(), maxSize, trackSize.zoom));
+            track->setGrowthLimitCap(Style::evaluate<LayoutUnit>(trackSize.value.fitContentTrackLength(), maxSize, trackSize.zoom));
         if (trackSize.value.isContentSized())
             m_contentSizedTracksIndex.append(i);
         if (trackSize.value.maxTrackBreadth().isFlex())

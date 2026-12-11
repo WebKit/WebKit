@@ -316,7 +316,7 @@ void RenderBlockFlow::rebuildPlacedFloatsFromIntrudingFloats()
             markAllDescendantsWithFloatsForLayout();
         else {
             for (auto& floatItem : m_placedFloats->list()) {
-                oldIntrudingFloatSet.remove(&downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()));
+                oldIntrudingFloatSet.remove(protect(&downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration())));
                 if (oldIntrudingFloatSet.isEmpty())
                     break;
             }
@@ -521,12 +521,12 @@ void RenderBlockFlow::layoutBlockWithNoChildren()
     computeInlineAxisSize();
 
     auto computeBlockAxisSize =[&] {
-        auto& style = this->style();
+        CheckedRef style = this->style();
 
         if (!is<RenderTableCell>(*this)) {
             initMaxMarginValues();
-            setHasMarginBeforeQuirk(style.marginBefore().hasQuirk());
-            setHasMarginAfterQuirk(style.marginAfter().hasQuirk());
+            setHasMarginBeforeQuirk(style->marginBefore().hasQuirk());
+            setHasMarginAfterQuirk(style->marginAfter().hasQuirk());
         }
         setLogicalHeight(borderAndPaddingLogicalHeight() + scrollbarLogicalHeight() + (hasLineIfEmpty() ? lineHeight() : 0_lu));
         updateLogicalHeight();
@@ -596,9 +596,9 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     LayoutUnit repaintLogicalBottom;
     LayoutUnit maxFloatLogicalBottom;
     LayoutUnit pageRemaining;
-    const Style::ComputedStyle& styleToUse = style();
+    CheckedRef styleToUse = style();
     do {
-        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse.writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
+        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse->writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
 
         preparePaginationBeforeBlockLayout(relayoutChildren);
         if (isPaginated)
@@ -618,8 +618,8 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
         if (!isCell) {
             initMaxMarginValues();
 
-            setHasMarginBeforeQuirk(styleToUse.marginBefore().hasQuirk());
-            setHasMarginAfterQuirk(styleToUse.marginAfter().hasQuirk());
+            setHasMarginBeforeQuirk(styleToUse->marginBefore().hasQuirk());
+            setHasMarginAfterQuirk(styleToUse->marginAfter().hasQuirk());
             setPaginationStrut(0);
         }
         if (!firstChild() && !isAnonymousBlock())
@@ -696,15 +696,15 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     {
         // FIXME: This could be removed once relayoutForPagination() either stop recursing or we manage to
         // re-order them.
-        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse.writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
+        LayoutStateMaintainer statePusher(*this, locationOffset(), isTransformed() || hasReflection() || styleToUse->writingMode().isBlockFlipped(), pageLogicalHeight, pageLogicalHeightChanged);
 
         if (oldHeight != newHeight) {
             if (oldHeight > newHeight && maxFloatLogicalBottom > newHeight && !childrenInline()) {
                 // One of our children's floats may have become an overhanging float for us. We need to look for it.
-                for (auto& blockFlow : childrenOfType<RenderBlockFlow>(*this)) {
-                    if (blockFlow.isFloatingOrOutOfFlowPositioned())
+                for (CheckedRef blockFlow : childrenOfType<RenderBlockFlow>(*this)) {
+                    if (blockFlow->isFloatingOrOutOfFlowPositioned())
                         continue;
-                    if (blockFlow.lowestFloatLogicalBottom() + blockFlow.logicalTop() > newHeight)
+                    if (blockFlow->lowestFloatLogicalBottom() + blockFlow->logicalTop() > newHeight)
                         addOverhangingFloats(blockFlow);
                 }
             }
@@ -997,7 +997,8 @@ void RenderBlockFlow::layoutInFlowChildren(RelayoutChildren relayoutChildren, La
     }
 
     // FIXME: We should bail out sooner when subtree layout entry point is _inside_ a skipped subtree.
-    if ((layoutContext().isSkippedContentRootForLayout(*this) || layoutContext().isSkippedContentForLayout(*this)) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
+    CheckedRef layoutContext = this->layoutContext();
+    if ((layoutContext->isSkippedContentRootForLayout(*this) || layoutContext->isSkippedContentForLayout(*this)) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
         clearNeedsLayoutForSkippedContent();
         return;
     }
@@ -1109,6 +1110,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
     LayoutUnit previousFloatLogicalBottom;
     maxFloatLogicalBottom = 0;
 
+    CheckedRef layoutContext = this->layoutContext();
     RenderBox* next = firstChildBox();
 
     while (next) {
@@ -1118,7 +1120,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
         if (child.isExcludedFromNormalLayout())
             continue; // Skip this child, since it will be positioned by the specialized subclass (fieldsets and ruby runs).
 
-        if (layoutContext().isSkippedContentForLayout(child) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
+        if (layoutContext->isSkippedContentForLayout(child) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
             ASSERT(child.isColumnSpanner());
 
             child.clearNeedsLayout();
@@ -1131,7 +1133,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
         if (child.isOutOfFlowPositioned()) {
             if (relayoutChildren == RelayoutChildren::Yes && PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(child))
                 child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            child.containingBlock()->addOutOfFlowBox(child);
+            protect(child.containingBlock())->addOutOfFlowBox(child);
             adjustOutOfFlowBlock(child, marginInfo);
             continue;
         }
@@ -1143,7 +1145,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
                     // this is a new or an existing float in this block container.
                     return;
                 }
-                for (auto* nextSibling = child.nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
+                for (CheckedPtr nextSibling = child.nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
                     CheckedPtr block = dynamicDowncast<RenderBlockFlow>(*nextSibling);
                     if (!block)
                         continue;
@@ -1259,7 +1261,7 @@ void RenderBlockFlow::simplifiedNormalFlowLayout()
             renderer->clearNeedsLayout();
     }
 
-    if (auto* lineLayout = inlineLayout()) {
+    if (CheckedPtr lineLayout = inlineLayout()) {
         if (auto damageRect = lineLayout->updateOverflow())
             repaintRectangle(*damageRect);
     }
@@ -1371,9 +1373,11 @@ void RenderBlockFlow::layoutBlockChild(RenderBox& child, MarginInfo& marginInfo,
     if (childNeededLayout)
         child.layout();
 
-    auto& childStyle = child.style();
-    if (auto blockStepSizeForChild = childStyle.blockStepSize().tryLength(); blockStepSizeForChild && BlockStepSizing::childHasSupportedStyle(childStyle))
-        performBlockStepSizing(child, Style::evaluate<LayoutUnit>(*blockStepSizeForChild, childStyle.usedZoomForLength()));
+    if (auto blockStepSizeForChild = child.style().blockStepSize().tryLength()) {
+        CheckedRef childStyle = child.style();
+        if (BlockStepSizing::childHasSupportedStyle(childStyle))
+            performBlockStepSizing(child, Style::evaluate<LayoutUnit>(*blockStepSizeForChild, childStyle->usedZoomForLength()));
+    }
 
     // Cache if we are at the top of the block right now.
     bool atBeforeSideOfBlock = marginInfo.atBeforeSideOfBlock();
@@ -1535,7 +1539,7 @@ void RenderBlockFlow::determineLogicalLeftPositionForChild(RenderBox& child, App
             return { };
         if (child.style().marginStart(writingMode()).isAuto() || child.style().marginEnd(writingMode()).isAuto())
             return { };
-        auto justifySelf = child.style().justifySelf().resolve(&style());
+        auto justifySelf = child.style().justifySelf().resolve(protect(&style()));
         if (justifySelf.isNormalStretchOrLegacy())
             return { };
         auto extraSpace = contentBoxLogicalWidth() - logicalWidthForChild(child) - marginStartForChild(child) - marginEndForChild(child);
@@ -1703,8 +1707,8 @@ bool RenderBlockFlow::childrenPreventSelfCollapsing() const
     if (!childrenInline())
         return RenderBlock::childrenPreventSelfCollapsing();
 
-    if (inlineLayout())
-        return !inlineLayout()->isSelfCollapsingContent();
+    if (CheckedPtr lineLayout = inlineLayout())
+        return !lineLayout->isSelfCollapsingContent();
 
     // Containers with no children.
     return false;
@@ -1722,7 +1726,7 @@ LayoutUnit RenderBlockFlow::collapseMargins(RenderBox& child, MarginInfo& margin
 
     // Search for and handle potential intruding floats from previous siblings if margin collapsing moves the parent upward.
     auto handleIntrudingFloatsFromPreviousSiblings = [&] {
-        for (auto* previousSibling = child.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
+        for (CheckedPtr previousSibling = child.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
             CheckedPtr previousBlockSibling = dynamicDowncast<RenderBlockFlow>(previousSibling);
             if (!previousBlockSibling || previousBlockSibling->createsNewFormattingContext())
                 continue;
@@ -1822,7 +1826,7 @@ LayoutUnit RenderBlockFlow::collapseMarginsWithChildInfo(RenderBox* child, Margi
     // of the float. Since we want to collapse the child's top margin with the self-collapsing block's top and bottom margins we need to adjust our parent's height to match the 
     // margin top of the self-collapsing block. If the resulting collapsed margin leaves the child still intruding into the float then we will want to clear it.
     if (!marginInfo.canCollapseWithMarginBefore()) {
-        if (auto value = selfCollapsingMarginBeforeWithClear(child->previousSibling()))
+        if (auto value = selfCollapsingMarginBeforeWithClear(protect(child->previousSibling())))
             setLogicalHeight(logicalHeight() - *value);
     }
 
@@ -1915,7 +1919,7 @@ LayoutUnit RenderBlockFlow::clearFloatsIfNeeded(RenderBox& child, MarginInfo& ma
         // So the parent's bottom margin cannot collapse through this block or any subsequent self-collapsing blocks. Check subsequent siblings
         // for a block with height - if none is found then don't allow the margins to collapse with the parent.
         bool wouldCollapseMarginsWithParent = marginInfo.canCollapseMarginAfterWithChildren();
-        for (RenderBox* curr = child.nextSiblingBox(); curr && wouldCollapseMarginsWithParent; curr = curr->nextSiblingBox()) {
+        for (CheckedPtr curr = child.nextSiblingBox(); curr && wouldCollapseMarginsWithParent; curr = curr->nextSiblingBox()) {
             if (!curr->isFloatingOrOutOfFlowPositioned() && !curr->isSelfCollapsingBlock())
                 wouldCollapseMarginsWithParent = false;
         }
@@ -1974,7 +1978,7 @@ void RenderBlockFlow::marginBeforeEstimateForChild(RenderBox& child, LayoutUnit&
     if (!MarginInfo { *childBlock }.canCollapseMarginBeforeWithChildren())
         return;
 
-    RenderBox* grandchildBox = childBlock->firstChildBox();
+    CheckedPtr grandchildBox = childBlock->firstChildBox();
     for (; grandchildBox; grandchildBox = grandchildBox->nextSiblingBox()) {
         if (!grandchildBox->isFloatingOrOutOfFlowPositioned())
             break;
@@ -2083,7 +2087,7 @@ LayoutUnit RenderBlockFlow::handleAfterSideOfBlock(MarginInfo& marginInfo, Layou
     // bottom edge of the float that the child clears. The correct vertical position for the margin-collapsing we want
     // to perform now is at the child's margin-top - so adjust our height to that position.
     auto borderBoxLogicalHeight = borderAndPaddingBefore() + contentBoxLogicalHeight;
-    if (auto selfCollapsingMarginBeforeWithClear = this->selfCollapsingMarginBeforeWithClear(lastChild()))
+    if (auto selfCollapsingMarginBeforeWithClear = this->selfCollapsingMarginBeforeWithClear(protect(lastChild())))
         borderBoxLogicalHeight -= *selfCollapsingMarginBeforeWithClear;
 
     // If we can't collapse with children then add in the bottom margin.
@@ -2131,7 +2135,7 @@ void RenderBlockFlow::setMaxMarginAfterValues(LayoutUnit pos, LayoutUnit neg)
 
 static bool inNormalFlow(RenderBox& child)
 {
-    RenderBoxModelObject* curr = child.containingBlock();
+    CheckedPtr<RenderBoxModelObject> curr = child.containingBlock();
     while (curr && curr != &child.view()) {
         if (curr->isRenderFragmentedFlow())
             return true;
@@ -2788,7 +2792,7 @@ static Layout::PlacedFloats::Item copiedFloatItem(const RenderBlockFlow& block, 
 
     auto position = (floatBox->usedStyle().floating() == UsedFloat::Left) == isLeftToRight ? Layout::PlacedFloats::Item::Position::Start : Layout::PlacedFloats::Item::Position::End;
     auto marginBoxRect = Layout::Rect { marginBoxLogicalTopLeft.y(), marginBoxInlineStart, marginBoxSize.width(), marginBoxSize.height() };
-    return { floatBox->layoutBox(), position, marginBoxRect, boxGeometry, borderBoxTopLeft };
+    return { protect(floatBox->layoutBox()), position, marginBoxRect, boxGeometry, borderBoxTopLeft };
 }
 
 void RenderBlockFlow::addFloatsToNewParent(RenderBlockFlow& toBlockFlow) const
@@ -2907,7 +2911,7 @@ void RenderBlockFlow::insertFloatingBoxAndMarkForLayout(RenderBox& floatBox, con
 Layout::PlacedFloats& RenderBlockFlow::placedFloats()
 {
     if (!m_placedFloats)
-        m_placedFloats = makeUnique<Layout::PlacedFloats>(layoutBox());
+        m_placedFloats = makeUnique<Layout::PlacedFloats>(protect(layoutBox()));
     return *m_placedFloats;
 }
 
@@ -2920,7 +2924,7 @@ void RenderBlockFlow::clearPlacedFloats()
 void RenderBlockFlow::removeFloatingBox(RenderBox& floatBox)
 {
     if (m_placedFloats)
-        m_placedFloats->remove(floatBox.layoutBox());
+        m_placedFloats->remove(protect(floatBox.layoutBox()));
 }
 
 bool RenderBlockFlow::hasLeftFloats() const
@@ -3027,7 +3031,7 @@ auto RenderBlockFlow::computeLogicalLocationForFloat(RenderBox& childBox, Layout
         boxGeometry.setHorizontalMargin({ marginStart, marginEnd });
         boxGeometry.setVerticalMargin({ marginBefore, marginAfterForChild(childBox) });
 
-        auto floatingContext = Layout::FloatingContext { layoutBox(), placedFloats(), { }, borderBoxInlineSize };
+        auto floatingContext = Layout::FloatingContext { protect(layoutBox()), placedFloats(), { }, borderBoxInlineSize };
         auto borderBoxTopLeft = floatingContext.positionForFloat(protect(childBox.layoutBox()), boxGeometry, containingBlock);
 
         logicalTopOffset = borderBoxTopLeft.y() - marginBefore;
@@ -3204,8 +3208,8 @@ void RenderBlockFlow::positionNewFloat(RenderBox& childBox, LayoutUnit marginBox
     boxGeometry.setVerticalMargin({ floatLocation.marginBefore, marginBoxLogicalHeight - floatLocation.marginBefore - borderBoxLogicalHeight });
     auto& placedFloats = this->placedFloats();
     // The block is the float's containing block and the FloatingContext's root.
-    auto floatingContext = Layout::FloatingContext { layoutBox(), placedFloats, { }, logicalWidth() };
-    placedFloats.add(floatingContext.makeFloatItem(childBox.layoutBox(), boxGeometry, { }));
+    auto floatingContext = Layout::FloatingContext { protect(layoutBox()), placedFloats, { }, logicalWidth() };
+    placedFloats.add(floatingContext.makeFloatItem(protect(childBox.layoutBox()), boxGeometry, { }));
 
     // If the child moved, we have to repaint it.
     if (childBox.checkForRepaintDuringLayout())
@@ -3446,7 +3450,7 @@ void RenderBlockFlow::markSiblingsWithFloatsForLayout(RenderBox* floatToRemove)
         return;
 
     for (auto& floatItem : m_placedFloats->list())
-        markSiblingsWithIntrusiveFloatForLayoutIfApplicable(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()));
+        markSiblingsWithIntrusiveFloatForLayoutIfApplicable(protect(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration())));
 }
 
 LayoutUnit RenderBlockFlow::computedClearDeltaForChild(RenderBox& child, LayoutUnit logicalTop)
@@ -3546,8 +3550,8 @@ LayoutUnit RenderBlockFlow::computedClearDeltaForChild(RenderBox& child, LayoutU
 
 void RenderBlockFlow::addOverflowFromInlineChildren()
 {
-    if (inlineLayout())
-        inlineLayout()->collectOverflow();
+    if (CheckedPtr lineLayout = inlineLayout())
+        lineLayout->collectOverflow();
 }
 
 void RenderBlockFlow::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions> options)
@@ -3583,11 +3587,13 @@ std::optional<LayoutUnit> RenderBlockFlow::firstLineBaseline() const
     if (!childrenInline())
         return RenderBlock::firstLineBaseline();
 
-    if (auto* lineLayout = this->inlineLayout())
+    if (CheckedPtr lineLayout = this->inlineLayout())
         return lineLayout->firstLineBaseline();
 
-    if (hasLineIfEmpty())
-        return LayoutUnit { borderAndPaddingBefore() + lineHeightForEmptyContent(firstLineStyle()) };
+    if (hasLineIfEmpty()) {
+        CheckedRef firstLineStyle = this->firstLineStyle();
+        return LayoutUnit { borderAndPaddingBefore() + lineHeightForEmptyContent(firstLineStyle.get()) };
+    }
 
     return { };
 }
@@ -3603,11 +3609,13 @@ std::optional<LayoutUnit> RenderBlockFlow::lastLineBaseline() const
     if (!childrenInline())
         return RenderBlock::lastLineBaseline();
 
-    if (auto* lineLayout = this->inlineLayout())
+    if (CheckedPtr lineLayout = this->inlineLayout())
         return lineLayout->lastLineBaseline();
 
-    if (hasLineIfEmpty())
-        return LayoutUnit { borderAndPaddingBefore() + lineHeightForEmptyContent(style()) };
+    if (hasLineIfEmpty()) {
+        CheckedRef style = this->style();
+        return LayoutUnit { borderAndPaddingBefore() + lineHeightForEmptyContent(style.get()) };
+    }
 
     return { };
 }
@@ -4183,7 +4191,7 @@ void RenderBlockFlow::invalidateLineLayout(InvalidationReason invalidationReason
 
     switch (invalidationReason) {
     case InvalidationReason::InternalMove:
-        if (AXObjectCache* cache = document().existingAXObjectCache())
+        if (CheckedPtr cache = document().existingAXObjectCache())
             cache->deferRecomputeIsIgnored(protect(element()).get());
         break;
     case InvalidationReason::ContentChange: {
@@ -4193,7 +4201,7 @@ void RenderBlockFlow::invalidateLineLayout(InvalidationReason invalidationReason
             auto& renderer = *walker.current();
             if (!renderer.everHadLayout())
                 continue;
-            if (!renderer.isInFlow() && inlineLayout()->contains(downcast<RenderElement>(renderer)))
+            if (!renderer.isInFlow() && protect(inlineLayout())->contains(downcast<RenderElement>(renderer)))
                 renderer.repaint();
             renderer.invalidateContentLogicalWidths();
         }
@@ -4383,20 +4391,20 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
             LineClampUpdater::setIsForcedHidden(*element, false);
 
         if (renderer.isOutOfFlowPositioned()) {
-            renderer.containingBlock()->addOutOfFlowBox(*box);
+            protect(renderer.containingBlock())->addOutOfFlowBox(*box);
             // FIXME: This is only needed because of the synchronous layout call in setStaticPositionsForSimpleOutOfFlowContent
             // which itself appears to be a workaround for a bad subtree layout shown by
             // fast/block/positioning/static_out_of_flow_inside_layout_boundary.html
-            auto& style = downcast<RenderElement>(renderer).style();
+            CheckedRef style = downcast<RenderElement>(renderer).style();
             auto hasParentRelativeHeightOrTop = [&] {
-                if (style.logicalHeight().isPercentOrCalculated() || style.logicalTop().isPercentOrCalculated())
+                if (style->logicalHeight().isPercentOrCalculated() || style->logicalTop().isPercentOrCalculated())
                     return true;
-                return !style.logicalBottom().isAuto();
+                return !style->logicalBottom().isAuto();
             }();
             if (hasParentRelativeHeightOrTop)
                 hasSimpleOutOfFlowContentOnly = false;
 
-            if (hasSimpleOutOfFlowContentOnly && style.originalDisplay().isInlineType())
+            if (hasSimpleOutOfFlowContentOnly && style->originalDisplay().isInlineType())
                 hasSimpleOutOfFlowContentOnly = hasSimpleStaticPositionForInlineLevelOutOfFlowContentByStyle;
         } else
             hasSimpleOutOfFlowContentOnly = false;
@@ -4407,11 +4415,11 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
         if (auto* renderText = dynamicDowncast<RenderText>(renderer))
             setFullRepaintOnParentInlineBoxLayerIfNeeded(*renderText);
 
-        if (auto* inlineLevelBox = dynamicDowncast<RenderBox>(renderer)) {
+        if (CheckedPtr inlineLevelBox = dynamicDowncast<RenderBox>(renderer)) {
             // FIXME: Move this to where the actual content change happens and call it on the parent IFC.
             auto shouldTriggerFullLayout = inlineLevelBox->isInline() && (inlineLevelBox->needsSimplifiedNormalFlowLayout() || inlineLevelBox->normalChildNeedsLayout() || inlineLevelBox->outOfFlowChildNeedsLayout()) && inlineLayout();
             if (shouldTriggerFullLayout) {
-                inlineLayout()->boxContentWillChange(*inlineLevelBox);
+                protect(inlineLayout())->boxContentWillChange(*inlineLevelBox);
                 contentNeedsNormalChildLayoutOnly = false;
             }
         }

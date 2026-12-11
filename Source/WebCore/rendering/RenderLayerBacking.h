@@ -394,8 +394,8 @@ private:
     template<typename Function> void forEachSVGSegmentLayer(NOESCAPE const Function& function) const
     {
         for (auto& segment : m_svgPaintOrderSegments) {
-            if (segment.graphicsLayer)
-                function(*segment.graphicsLayer);
+            if (RefPtr graphicsLayer = segment.graphicsLayer)
+                function(*graphicsLayer);
         }
     }
     FloatRect computeSVGSegmentBounds(const SVGPaintOrderSegment&);

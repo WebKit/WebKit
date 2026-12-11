@@ -228,8 +228,8 @@ void TextBoxPainter::paint()
 
     if (m_paintInfo.phase == PaintPhase::EventRegion) {
         constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::IgnoreCSSPointerEventsProperty };
-        if (m_renderer->parent()->visibleToHitTesting(hitType))
-            m_paintInfo.eventRegionContext()->unite(FloatRoundedRect(m_paintRect), m_renderer, m_style);
+        if (protect(m_renderer->parent())->visibleToHitTesting(hitType))
+            protect(m_paintInfo.eventRegionContext())->unite(FloatRoundedRect(m_paintRect), m_renderer, m_style);
         return;
     }
 
@@ -254,9 +254,9 @@ void TextBoxPainter::paint()
     if (m_paintInfo.phase == PaintPhase::Accessibility) {
         if (glyphRotation) {
             auto transform = rotation(m_paintRect, *glyphRotation);
-            m_paintInfo.accessibilityRegionContext()->takeBounds(m_renderer, transform.mapRect(m_paintRect), textBox().lineIndex());
+            protect(m_paintInfo.accessibilityRegionContext())->takeBounds(m_renderer, transform.mapRect(m_paintRect), textBox().lineIndex());
         } else
-            m_paintInfo.accessibilityRegionContext()->takeBounds(m_renderer, m_paintRect, textBox().lineIndex());
+            protect(m_paintInfo.accessibilityRegionContext())->takeBounds(m_renderer, m_paintRect, textBox().lineIndex());
 
         return;
     }
@@ -311,7 +311,7 @@ void TextBoxPainter::paint()
             return content.lines.size() == 1 && content.boxes.size() == 2;
         }();
 
-        m_document->didPaintText(textBox().formattingContextRoot(), textBox().blockStartRelativePhysicalRect(), isOnlyTextBoxForElement);
+        m_document->didPaintText(protect(textBox().formattingContextRoot()), textBox().blockStartRelativePhysicalRect(), isOnlyTextBoxForElement);
     }
 
     if (glyphRotation) {
@@ -402,7 +402,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
         });
 
         if (hasSpellingError) {
-            auto spellingErrorStyle = m_renderer->spellingErrorPseudoStyle();
+            CheckedPtr spellingErrorStyle = m_renderer->spellingErrorPseudoStyle();
             if (spellingErrorStyle)
                 return !spellingErrorStyle->textDecorationLineInEffect().isNone();
         }
@@ -412,7 +412,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
         });
 
         if (hasGrammarError) {
-            auto grammarErrorStyle = m_renderer->grammarErrorPseudoStyle();
+            CheckedPtr grammarErrorStyle = m_renderer->grammarErrorPseudoStyle();
             if (grammarErrorStyle)
                 return !grammarErrorStyle->textDecorationLineInEffect().isNone();
         }
@@ -978,7 +978,7 @@ void TextBoxPainter::collectDecoratingBoxesForBackgroundPainting(DecoratingBoxLi
         CheckedRef rootStyle = decoratingBoxStyleForInlineBox(*parentInlineBox, m_isFirstLine);
         decoratingBoxList.append({ parentInlineBox, rootStyle, overrideDecorationStyle, textBoxLocation, decorationWidth });
         // The highlight overlay's decoration layers over the originating box's own decoration rather than replacing it.
-        auto rootDecorationStyle = TextDecorationPainter::stylesForRenderer(parentInlineBox->renderer(), rootStyle->textDecorationLineInEffect(), m_isFirstLine);
+        auto rootDecorationStyle = TextDecorationPainter::stylesForRenderer(protect(parentInlineBox->renderer()), rootStyle->textDecorationLineInEffect(), m_isFirstLine);
         if (!rootStyle->textDecorationLineInEffect().isNone() && overrideDecorationStyle != rootDecorationStyle)
             decoratingBoxList.append({ parentInlineBox, rootStyle, rootDecorationStyle, textBoxLocation, decorationWidth });
         return;
@@ -992,7 +992,7 @@ void TextBoxPainter::collectDecoratingBoxesForBackgroundPainting(DecoratingBoxLi
 
     auto appendIfIsDecoratingBoxForBackground = [&](auto& inlineBox) {
         CheckedRef style = decoratingBoxStyleForInlineBox(*inlineBox, m_isFirstLine);
-        auto computedDecorationStyle = TextDecorationPainter::stylesForRenderer(inlineBox->renderer(), style->textDecorationLineInEffect(), m_isFirstLine);
+        auto computedDecorationStyle = TextDecorationPainter::stylesForRenderer(protect(inlineBox->renderer()), style->textDecorationLineInEffect(), m_isFirstLine);
         auto isParentInlineBox = &inlineBox == &parentInlineBox;
 
         if (inlineBox->isRubyBase()) {
@@ -1008,7 +1008,7 @@ void TextBoxPainter::collectDecoratingBoxesForBackgroundPainting(DecoratingBoxLi
         // Normally text box top is aligned with the parent inline box top (i.e. textBox->logicalTop() == parentInlineBox->logicalTop()) but when inline box sides are trimmed (see: text-box property)
         // inline box gets an offset while text box does not.
         if (&inlineBox->renderer() != &parentInlineBox->renderer()) {
-            auto decoratingBoxContentBoxTop = inlineBox->logicalTop() + (!inlineBox->isRootInlineBox() ? inlineBox->renderer().borderAndPaddingBefore() : LayoutUnit(0_lu));
+            auto decoratingBoxContentBoxTop = inlineBox->logicalTop() + (!inlineBox->isRootInlineBox() ? protect(inlineBox->renderer())->borderAndPaddingBefore() : LayoutUnit(0_lu));
             SUPPRESS_MEMORY_UNSAFE_CAST auto parentInlineBoxContentBoxTop = parentInlineBox->logicalTop() + (!parentInlineBox->isRootInlineBox() ? parentInlineBox->renderer().borderAndPaddingBefore() : LayoutUnit(0_lu));
             decoratingBoxLocation.moveBy(FloatPoint { 0.f, decoratingBoxContentBoxTop - parentInlineBoxContentBoxTop + textBoxEdgeAdjustmentForUnderline(parentInlineBox->style()) });
         } else
@@ -1220,7 +1220,7 @@ void TextBoxPainter::collectDecoratingBoxesForForegroundPainting(DecoratingBoxLi
         CheckedRef rootStyle = decoratingBoxStyleForInlineBox(*parentInlineBox, m_isFirstLine);
         decoratingBoxList.append({ parentInlineBox, rootStyle, overrideDecorationStyle, textBoxLocation, decorationWidth });
         // The highlight overlay's decoration layers over the originating box's own decoration rather than replacing it.
-        auto rootDecorationStyle = TextDecorationPainter::stylesForRenderer(parentInlineBox->renderer(), rootStyle->textDecorationLineInEffect(), m_isFirstLine);
+        auto rootDecorationStyle = TextDecorationPainter::stylesForRenderer(protect(parentInlineBox->renderer()), rootStyle->textDecorationLineInEffect(), m_isFirstLine);
         if (!rootStyle->textDecorationLineInEffect().isNone() && overrideDecorationStyle != rootDecorationStyle)
             decoratingBoxList.append({ parentInlineBox, rootStyle, rootDecorationStyle, textBoxLocation, decorationWidth });
         return;
@@ -1228,7 +1228,7 @@ void TextBoxPainter::collectDecoratingBoxesForForegroundPainting(DecoratingBoxLi
 
     auto appendIfIsDecoratingBoxForForeground = [&](auto& inlineBox) {
         CheckedRef style = decoratingBoxStyleForInlineBox(*inlineBox, m_isFirstLine);
-        auto computedDecorationStyle = TextDecorationPainter::stylesForRenderer(inlineBox->renderer(), style->textDecorationLineInEffect(), m_isFirstLine);
+        auto computedDecorationStyle = TextDecorationPainter::stylesForRenderer(protect(inlineBox->renderer()), style->textDecorationLineInEffect(), m_isFirstLine);
         auto isParentInlineBox = &inlineBox == &parentInlineBox;
 
         if (!isDecoratingBoxForForeground(*inlineBox, style) && (!isParentInlineBox || overrideDecorationStyle == computedDecorationStyle))
@@ -1238,8 +1238,8 @@ void TextBoxPainter::collectDecoratingBoxesForForegroundPainting(DecoratingBoxLi
         // font metrics), so we only carry the inter-box vertical offset, not textBoxEdgeAdjustmentForUnderline.
         auto decoratingBoxLocation = textBoxLocation;
         if (&inlineBox->renderer() != &parentInlineBox->renderer()) {
-            auto decoratingBoxContentBoxTop = inlineBox->logicalTop() + (!inlineBox->isRootInlineBox() ? inlineBox->renderer().borderAndPaddingBefore() : 0_lu);
-            auto parentInlineBoxContentBoxTop = parentInlineBox->logicalTop() + (!parentInlineBox->isRootInlineBox() ? parentInlineBox->renderer().borderAndPaddingBefore() : 0_lu);
+            auto decoratingBoxContentBoxTop = inlineBox->logicalTop() + (!inlineBox->isRootInlineBox() ? protect(inlineBox->renderer())->borderAndPaddingBefore() : 0_lu);
+            auto parentInlineBoxContentBoxTop = parentInlineBox->logicalTop() + (!parentInlineBox->isRootInlineBox() ? protect(parentInlineBox->renderer())->borderAndPaddingBefore() : 0_lu);
             decoratingBoxLocation.moveBy(FloatPoint { 0.f, decoratingBoxContentBoxTop - parentInlineBoxContentBoxTop });
         }
 
@@ -1534,7 +1534,7 @@ static void removeMarkersPaintedByTextDecorationPainter(const RenderText& render
 {
     // SpellingError marked text that is styled via ::spelling-error is removed from being painted here and it is painted as regular text-decoration at TextDecorationPainter,
     // unless its text-decoration-line is spelling-error itself. In the latter case we should paint decoration with our native spelling error markers.
-    auto spellingErrorPseudoStyle = renderer.spellingErrorPseudoStyle();
+    CheckedPtr spellingErrorPseudoStyle = renderer.spellingErrorPseudoStyle();
     if (spellingErrorPseudoStyle && !spellingErrorPseudoStyle->textDecorationLineInEffect().isSpellingError()) {
         markedTexts.removeAllMatching([](auto&& markedText) {
             return markedText.type == MarkedText::Type::SpellingError;
@@ -1542,7 +1542,7 @@ static void removeMarkersPaintedByTextDecorationPainter(const RenderText& render
     }
 
     // Same for GrammarError marked text styled via ::grammar-error, unless its text-decoration-line is grammar-error itself.
-    auto grammarErrorPseudoStyle = renderer.grammarErrorPseudoStyle();
+    CheckedPtr grammarErrorPseudoStyle = renderer.grammarErrorPseudoStyle();
     if (grammarErrorPseudoStyle && !grammarErrorPseudoStyle->textDecorationLineInEffect().isGrammarError()) {
         markedTexts.removeAllMatching([](auto&& markedText) {
             return markedText.type == MarkedText::Type::GrammarError;
