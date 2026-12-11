@@ -9,6 +9,8 @@
     addEventListener("message", (event) => {
         document.getElementById("mylog").innerHTML += event.data + "<br>";
         document.getElementById("mylog").innerHTML += 'iframe border style after transition: ' + getComputedStyle(document.getElementById("frame")).getPropertyValue('border') + "<br><br>";
+        if (event.data.startsWith('Size after entering'))
+            document.getElementById("frame").contentWindow.postMessage("continue", "*");
         if (event.data.startsWith('Size after exiting') && window.testRunner) { testRunner.notifyDone() }
     });
     addEventListener("load", async () => {

@@ -13,7 +13,16 @@
         if (event.data !== "start" || !window.internals)
             return;
         internals.withUserGesture(async () => {
+            const parentLoggedEnteredState = new Promise(resolve => {
+                addEventListener("message", event => {
+                    if (event.data === "continue")
+                        resolve();
+                });
+            });
             await enterFullScreen();
+            // The parent inspects the <iframe> element's fullscreen style when it handles our message.
+            // Wait for it to do so; otherwise exiting fullscreen can unfullscreen the <iframe> first.
+            await parentLoggedEnteredState;
             await exitFullScreen();
         });
     });
