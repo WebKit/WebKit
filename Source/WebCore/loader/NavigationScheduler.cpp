@@ -872,7 +872,15 @@ void NavigationScheduler::scheduleHistoryNavigation(Frame& originatingFrame, int
             ASSERT(localOriginating);
             if (!localOriginating)
                 return;
-            localOriginating->loader().client().dispatchEnqueueHistoryTraversalDelta(steps);
+
+            bool needsDispatch = !m_pendingHistoryTraversalStepsForRemoteTop;
+            m_pendingHistoryTraversalStepsForRemoteTop = m_pendingHistoryTraversalStepsForRemoteTop.value_or(0) + steps;
+            if (needsDispatch) {
+                callOnMainThread([weakThis = WeakPtr { *this }] {
+                    if (weakThis)
+                        weakThis->dispatchPendingHistoryTraversalForRemoteTop();
+                });
+            }
             return;
         }
     }
@@ -999,6 +1007,17 @@ void NavigationScheduler::startTimer()
     m_redirect->didStartTimer(frame, m_timer); // m_redirect may be null on return (e.g. the client canceled the load)
 }
 
+void NavigationScheduler::dispatchPendingHistoryTraversalForRemoteTop()
+{
+    auto steps = std::exchange(m_pendingHistoryTraversalStepsForRemoteTop, std::nullopt);
+    if (!steps || !*steps)
+        return;
+    RefPtr localFrame = dynamicDowncast<LocalFrame>(m_frame);
+    if (!localFrame || !localFrame->page())
+        return;
+    localFrame->loader().client().dispatchEnqueueHistoryTraversalDelta(*steps);
+}
+
 void NavigationScheduler::adjustPendingHistoryNavigationForNewBackForwardEntry()
 {
     if (Ref top = m_frame->tree().top(); top.ptr() != m_frame.ptr()) {
@@ -1006,6 +1025,15 @@ void NavigationScheduler::adjustPendingHistoryNavigationForNewBackForwardEntry()
             // After forwarding, this frame's m_redirect (if any) is some
             // other ScheduledNavigation, not the queued traversal.
             protect(localTop->navigationScheduler())->adjustPendingHistoryNavigationForNewBackForwardEntry();
+            return;
+        }
+
+        if (m_pendingHistoryTraversalStepsForRemoteTop) {
+            auto& steps = *m_pendingHistoryTraversalStepsForRemoteTop;
+            if (steps > 0)
+                steps = 0;
+            else if (steps < 0)
+                steps--;
             return;
         }
     }

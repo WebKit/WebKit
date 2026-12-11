@@ -88,6 +88,7 @@ private:
     void scheduleHistoryNavigation(Frame& originatingFrame, int steps);
 
     void timerFired();
+    void dispatchPendingHistoryTraversalForRemoteTop();
     void schedule(std::unique_ptr<ScheduledNavigation>);
 
     static LockBackForwardList mustLockBackForwardList(Frame& targetFrame);
@@ -95,6 +96,7 @@ private:
     WeakRef<Frame> m_frame;
     Timer m_timer;
     std::unique_ptr<ScheduledNavigation> m_redirect;
+    std::optional<int> m_pendingHistoryTraversalStepsForRemoteTop;
 };
 
 } // namespace WebCore
