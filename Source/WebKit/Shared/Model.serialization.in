@@ -62,7 +62,10 @@ header: <WebKit/ModelTypes.h>
 #if ENABLE(SPATIAL_PORTAL)
 header: <WebKit/ModelTypes.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::PortalContentSource {
-    WebKit::ImageBufferSetIdentifier bufferSet;
+    std::optional<WebKit::ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+    std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
     WebModel::TypedResourceId textureIdentifier;
     bool isOpaque;
 };

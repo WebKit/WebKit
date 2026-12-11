@@ -74,6 +74,11 @@
 #import "PlatformCALayerRemote.h"
 #import "RemoteLayerBackingStore.h"
 #import <WebCore/CSSUnits.h>
+#if ENABLE(VIDEO)
+#import <WebCore/HTMLVideoElement.h>
+#import <WebCore/MediaPlayer.h>
+#import <WebCore/Node.h>
+#endif
 #endif
 
 #import "WebKitSwiftSoftLink.h"
@@ -1374,6 +1379,10 @@ void WebModelPlayer::setPortalPromotedChildren(const Vector<WebCore::PortalPromo
 void WebModelPlayer::portalPromotedChildDidPaint()
 {
     m_portalContentBufferFrames = portalContentBufferFrameCount;
+#if ENABLE(VIDEO)
+    if (m_portalPromotedChildren.containsIf([](auto& child) { return child.kind == WebCore::PortalHostedLayerKind::Video; }))
+        m_portalPromotedChildrenNeedResolution = true;
+#endif
     m_portalRenderRetries = 0;
     startUpdateLoopIfNeeded();
 }
@@ -1437,18 +1446,49 @@ void WebModelPlayer::resolvePortalPromotedChildren()
     quads.reserveInitialCapacity(m_portalPromotedChildren.size());
     Vector<WebCore::NodeIdentifier> unresolvedRoots;
     for (auto& child : m_portalPromotedChildren) {
-        auto backing = portalLayerBacking(child.layer.get());
-        if (!backing) {
-            if (!unresolvedRoots.contains(child.rootNodeID))
-                unresolvedRoots.append(child.rootNodeID);
-            continue;
+        std::optional<ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+        std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
+        bool isOpaque = false;
+
+#if ENABLE(VIDEO)
+        if (child.kind == WebCore::PortalHostedLayerKind::Video) {
+            if (RefPtr video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
+                if (RefPtr player = video->player())
+                    mediaPlayerIdentifier = player->identifier();
+            } else
+                mediaPlayerIdentifier = child.videoMediaPlayerIdentifier;
+            if (!mediaPlayerIdentifier) {
+                if (!unresolvedRoots.contains(child.rootNodeID))
+                    unresolvedRoots.append(child.rootNodeID);
+                continue;
+            }
+            // FIXME: https://bugs.webkit.org/show_bug.cgi?id=335484 Support border-radius and object-fit clipping on GPUProcess portal video quads.
+            isOpaque = false;
+        } else
+#endif
+        {
+            RefPtr childLayer = child.layer;
+            auto backing = portalLayerBacking(childLayer.get());
+            if (!backing) {
+                if (!unresolvedRoots.contains(child.rootNodeID))
+                    unresolvedRoots.append(child.rootNodeID);
+                continue;
+            }
+            bufferSet = backing->bufferSet;
+            isOpaque = backing->isOpaque;
         }
 
         quads.append(PortalChildQuad {
             .nodeID = child.nodeID,
             .rootNodeID = child.rootNodeID,
-            .bufferSet = backing->bufferSet,
-            .isOpaque = backing->isOpaque,
+            .kind = child.kind,
+            .bufferSet = bufferSet,
+#if ENABLE(VIDEO)
+            .mediaPlayerIdentifier = mediaPlayerIdentifier,
+#endif
+            .isOpaque = isOpaque,
             .quadRectInChildSpace = child.quadRectInChildSpace,
             .childOriginInPortal = child.childOriginInPortal,
             .transform = child.transform,

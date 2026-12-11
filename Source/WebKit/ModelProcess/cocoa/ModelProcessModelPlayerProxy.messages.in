@@ -56,7 +56,7 @@ messages -> ModelProcessModelPlayerProxy {
     [EnabledBy=SpatialPortalEnabled] SetPortalAction(enum:bool WebCore::PortalActionKind kind)
     [EnabledBy=SpatialPortalEnabled] SetAnchor(WebCore::NodeIdentifier nodeID, std::optional<WebCore::NodeIdentifier> anchorNode, String placement)
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayers(Vector<WebCore::PortalHostedLayer> layers)
-    [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, MachSendRight surface)
+    [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, enum:uint8_t WebCore::PortalHostedLayerKind kind, MachSendRight surface)
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection> selections)
     [EnabledBy=SpatialPortalEnabled] SetPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, String placement)
 #endif

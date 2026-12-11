@@ -172,9 +172,11 @@ private:
         bool isRequestPending { false };
     };
 
+    using PortalHostedLayerKey = std::pair<WebCore::NodeIdentifier, uint8_t>;
+
     void resolvePortalHostedLayers();
     void updatePortalHostedLayerContents();
-    void didFetchPortalHostedLayerContents(WebCore::NodeIdentifier, std::optional<MachSendRight>&&);
+    void didFetchPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, std::optional<MachSendRight>&&);
     void setDisplayedPortalChildren(Vector<WebCore::NodeIdentifier>&&);
     bool hasPendingPortalWork() const;
     void startPortalFrameTimerIfNeeded();
@@ -217,7 +219,7 @@ private:
     WebCore::PortalActionKind m_portalAction { WebCore::PortalActionKind::None };
     Vector<WebCore::PortalPromotedChild> m_portalPromotedChildren;
     Vector<WebCore::PortalHostedLayer> m_portalHostedLayers;
-    HashMap<WebCore::NodeIdentifier, PortalHostedLayerContentsState> m_portalHostedLayerContents;
+    HashMap<PortalHostedLayerKey, PortalHostedLayerContentsState> m_portalHostedLayerContents;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
     HashMap<WebCore::NodeIdentifier, WebCore::TransformationMatrix> m_anchoredPortalChildTransforms;
     WeakPtr<WebCore::GraphicsLayer> m_portalSelectionLayer;

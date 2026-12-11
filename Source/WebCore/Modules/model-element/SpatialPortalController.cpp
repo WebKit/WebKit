@@ -48,6 +48,9 @@
 #include "FrameSelection.h"
 #include "GraphicsLayer.h"
 #include "HTMLModelElement.h"
+#if ENABLE(VIDEO)
+#include "HTMLVideoElement.h"
+#endif
 #include "IntersectionObserver.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
@@ -646,7 +649,19 @@ void SpatialPortalController::setPortalAction(PortalActionKind kind)
 void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>&& children)
 {
     bool isUnchanged = std::ranges::equal(m_promotedChildren, children, [](auto& a, auto& b) {
-        return a.nodeID == b.nodeID && a.rootNodeID == b.rootNodeID && a.layer.get() == b.layer.get() && a.quadRectInChildSpace == b.quadRectInChildSpace && a.childOriginInPortal == b.childOriginInPortal && a.childSize == b.childSize && a.transform == b.transform;
+        return a.nodeID == b.nodeID
+            && a.rootNodeID == b.rootNodeID
+            && a.kind == b.kind
+            && a.layer.get() == b.layer.get()
+            && a.quadRectInChildSpace == b.quadRectInChildSpace
+            && a.childOriginInPortal == b.childOriginInPortal
+            && a.childSize == b.childSize
+            && a.transform == b.transform
+#if ENABLE(VIDEO)
+            && a.videoMediaPlayerIdentifier == b.videoMediaPlayerIdentifier
+            && a.videoLayerHostingContextID == b.videoLayerHostingContextID
+#endif
+            && a.cornerRadius == b.cornerRadius;
     });
     if (isUnchanged)
         return;
@@ -956,7 +971,7 @@ std::optional<Vector<PortalHostedLayerSelection>> SpatialPortalController::compu
 
     auto findPromotedChild = [&](NodeIdentifier nodeID) -> const PortalPromotedChild* {
         auto index = m_promotedChildren.findIf([&](const auto& item) {
-            return item.rootNodeID == selectedRootNodeID && item.nodeID == nodeID;
+            return item.rootNodeID == selectedRootNodeID && item.nodeID == nodeID && item.kind == PortalHostedLayerKind::Content;
         });
         return index != notFound ? &m_promotedChildren[index] : nullptr;
     };
@@ -1288,6 +1303,13 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
         CheckedPtr promotedChild = layerForNode(child.rootNodeID);
         if (!layer || !promotedChild)
             continue;
+
+#if ENABLE(VIDEO)
+        if (child.kind == PortalHostedLayerKind::Video) {
+            if (RefPtr video = dynamicDowncast<HTMLVideoElement>(layer->renderer().element()); video && !video->paused() && !video->ended())
+                isAnimating = true;
+        }
+#endif
 
         auto transform = transformForHostedLayer(*layer, *promotedChild, &isAnimating);
         if (!transform || *transform == child.transform)
