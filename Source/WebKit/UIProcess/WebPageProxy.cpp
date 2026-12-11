@@ -14815,13 +14815,11 @@ void WebPageProxy::showDigitalCredentialsChooser(IPC::Connection& connection, st
         completionHandler(makeUnexpected(WebCore::ExceptionData { WebCore::ExceptionCode::SecurityError, "Digital credentials request is not allowed."_s }))
     );
 
-    auto lastActivationTimestamp = internals().lastActivationTimestamp;
-    bool hasTransientActivation = MonotonicTime::now() - lastActivationTimestamp < WebCore::LocalDOMWindow::transientActivationDuration();
-    if (!hasTransientActivation || lastActivationTimestamp <= internals().lastConsumedDigitalCredentialsActivationTimestamp) {
+    if (!requestingFrame->hasTransientActivation() || requestingFrame->lastActivationTimestamp() <= internals().lastConsumedDigitalCredentialsActivationTimestamp) {
         completionHandler(makeUnexpected(WebCore::ExceptionData { WebCore::ExceptionCode::NotAllowedError, "Digital credentials request requires transient user activation."_s }));
         return;
     }
-    internals().lastConsumedDigitalCredentialsActivationTimestamp = lastActivationTimestamp;
+    internals().lastConsumedDigitalCredentialsActivationTimestamp = requestingFrame->lastActivationTimestamp();
 
     auto topLevelOrigin = mainFrame->documentSecurityOriginData();
     auto requestingOrigin = requestingFrame->documentSecurityOriginData();
