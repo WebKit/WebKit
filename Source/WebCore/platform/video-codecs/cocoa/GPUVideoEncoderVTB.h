@@ -28,6 +28,7 @@
 #if USE(AVFOUNDATION)
 
 #include "GPUVideoEncoder.h"
+#include "PlanarImageConverter.h"
 #include <CoreMedia/CMFormatDescription.h>
 
 typedef struct opaqueCMSampleBuffer *CMSampleBufferRef;
@@ -41,6 +42,9 @@ class GPUVideoEncoderVTB : public GPUVideoEncoder {
 public:
     ~GPUVideoEncoderVTB();
 
+    // The Y'CbCr format closest to what the encoder encodes.
+    static std::optional<OSType> pixelFormat(PlanarImageConverter::ChromaSubsampling, PlanarImageConverter::SampleFormat, bool keepAlpha);
+
 protected:
     GPUVideoEncoderVTB(CreationInfo&&, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
 
@@ -49,11 +53,12 @@ protected:
     void setNeedsToSendDescription(bool value) { m_needsToSendDescription = value; }
 
     void notifyEncodedFrame(std::span<const uint8_t>, const GPUVideoEncoderFrameInfo&);
+    void notifyDescription(std::span<const uint8_t>, const PlatformVideoColorSpace&);
     void notifyDescriptionIfNeeded(CMSampleBufferRef, CFStringRef boxName, const PlatformVideoColorSpace&);
     void notifyError();
     void notifyFrameDropped();
 
-    virtual bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) = 0;
+    virtual bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&, bool encodesAlpha) = 0;
     virtual void configureAdditionalProperties() { }
     void setProperty(CFStringRef, CFTypeRef);
 
@@ -61,6 +66,7 @@ protected:
 
     static RetainPtr<CFDictionaryRef> encoderSpecification();
     static std::optional<Vector<uint8_t>> toVector(CMSampleBufferRef);
+    NODELETE static CMVideoCodecType codecType(VideoCodecType, bool encodesAlpha);
 
 private:
     void initialize(uint16_t width, uint16_t height, unsigned startBitrate, unsigned maxBitrate, unsigned minBitrate, uint32_t maxFramerate) final;
@@ -71,8 +77,6 @@ private:
     bool resetCompressionSession();
     void configureCompressionSession();
     void setEncoderBitrateBps(uint32_t);
-    NODELETE CMVideoCodecType codecType() const;
-    void notifyDescription(std::span<const uint8_t>, const PlatformVideoColorSpace&);
 
     const CreationInfo m_creationInfo;
     const GPUVideoEncoderCallback m_callback;
@@ -87,6 +91,7 @@ private:
     uint16_t m_height WTF_GUARDED_BY_CAPABILITY(queue()) { 0 };
     unsigned m_targetBitrateBps WTF_GUARDED_BY_CAPABILITY(queue()) { 0 };
     PlatformVideoColorSpace m_colorSpace WTF_GUARDED_BY_CAPABILITY(queue());
+    bool m_encodesAlpha WTF_GUARDED_BY_CAPABILITY(queue()) { false };
 };
 
 }

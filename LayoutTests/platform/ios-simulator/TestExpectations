@@ -43,3 +43,13 @@ webkit.org/b/333746 fast/webcodecs/videoframe-copyto-video-element-hevc-10bit.ht
 # convert the transfer function, as if it were the sRGB one.
 webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-decoder-p3d65.html [ Failure ]
 webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-element-p3d65.html [ Failure ]
+
+webkit.org/b/332732 http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_hevc [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_annexb [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main10_hevc [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.html?h265_main10_annexb [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_hevc [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_annexb [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main10_hevc [ Failure ]
+webkit.org/b/332732 imported/w3c/web-platform-tests/webcodecs/videoEncoder-with-alpha.tentative.https.any.worker.html?h265_main10_annexb [ Failure ]

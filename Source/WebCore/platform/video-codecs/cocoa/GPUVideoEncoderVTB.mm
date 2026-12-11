@@ -29,6 +29,8 @@
 #if USE(AVFOUNDATION)
 
 #import "CMUtilities.h"
+#import "PixelBufferConverterCV.h"
+#import "PlanarImageConverterCV.h"
 #include "VideoEncoderVTBSession.h"
 #import <algorithm>
 #import <cmath>
@@ -38,6 +40,7 @@
 #import <wtf/StdLibExtras.h>
 #import <wtf/cf/TypeCastsCF.h>
 
+#import "CoreVideoSoftLink.h"
 #import <pal/cf/CoreMediaSoftLink.h>
 #import <pal/cf/VideoToolboxSoftLink.h>
 
@@ -183,13 +186,13 @@ void GPUVideoEncoderVTB::initialize(uint16_t width, uint16_t height, unsigned st
     // FIXME: We might want to check that m_encoder creation went fine, or error the encoder otherwise.
 }
 
-CMVideoCodecType GPUVideoEncoderVTB::codecType() const
+CMVideoCodecType GPUVideoEncoderVTB::codecType(VideoCodecType videoCodecType, bool encodesAlpha)
 {
-    switch (m_creationInfo.codecType) {
+    switch (videoCodecType) {
     case VideoCodecType::H264:
         return kCMVideoCodecType_H264;
     case VideoCodecType::H265:
-        return kCMVideoCodecType_HEVC;
+        return encodesAlpha ? kCMVideoCodecType_HEVCWithAlpha : kCMVideoCodecType_HEVC;
     case VideoCodecType::VP9:
         return kCMVideoCodecType_VP9;
     case VideoCodecType::AV1:
@@ -197,6 +200,19 @@ CMVideoCodecType GPUVideoEncoderVTB::codecType() const
     }
     ASSERT_NOT_REACHED();
     return kCMVideoCodecType_HEVC;
+}
+
+std::optional<OSType> GPUVideoEncoderVTB::pixelFormat(PlanarImageConverter::ChromaSubsampling subsampling, PlanarImageConverter::SampleFormat sampleFormat, bool keepAlpha)
+{
+    // CoreVideo's only 8-bit 4:2:0 format with alpha is video range.
+    bool isFullRange = !keepAlpha;
+    auto format = PlanarImageConverter::pixelFormat(subsampling, sampleFormat, isFullRange);
+    if (!format || !keepAlpha)
+        return format;
+    auto formatWithAlpha = PixelBufferConverter::pixelFormatWithAlpha(*format);
+    if (!formatWithAlpha)
+        return { };
+    return PixelBufferConverter::nearestCVPixelFormat(*formatWithAlpha);
 }
 
 RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification()
@@ -214,7 +230,7 @@ bool GPUVideoEncoderVTB::resetCompressionSession()
 
     m_encoder = nullptr;
 
-    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(), nullptr);
+    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(m_creationInfo.codecType, m_encodesAlpha), encoderSpecification(), nullptr);
     if (!m_encoder)
         return false;
 
@@ -295,13 +311,21 @@ void GPUVideoEncoderVTB::setRates(uint32_t bitRateKbps, uint32_t frameRate)
     setEncoderBitrateBps(m_targetBitrateBps);
 }
 
+static bool hasAlphaPlane(CVPixelBufferRef pixelBuffer)
+{
+    auto description = PlanarImageConverter::pixelFormatDescription(CVPixelBufferGetPixelFormatType(pixelBuffer));
+    return description && description->alpha;
+}
+
 void GPUVideoEncoderVTB::encodeFrame(CVPixelBufferRef pixelBuffer, int64_t timeStampNs, int64_t timeStamp, std::optional<uint64_t> duration, VideoFrame::Rotation rotation, bool isMirrored, bool isKeyframeRequired)
 {
     assertIsCurrent(queue());
 
     PlatformVideoColorSpace colorSpace = computeVideoFrameColorSpace(pixelBuffer);
-    if (!m_encoder || colorSpace != m_colorSpace) {
+    bool encodesAlpha = m_creationInfo.keepAlpha && hasAlphaPlane(pixelBuffer);
+    if (!m_encoder || colorSpace != m_colorSpace || encodesAlpha != m_encodesAlpha) {
         m_colorSpace = colorSpace;
+        m_encodesAlpha = encodesAlpha;
         if (!resetCompressionSession()) {
             notifyError();
             return;
@@ -320,7 +344,7 @@ void GPUVideoEncoderVTB::encodeFrame(CVPixelBufferRef pixelBuffer, int64_t timeS
     uint16_t width = m_width;
     uint16_t height = m_height;
 
-    auto status = protect(m_encoder)->encodeFrame(pixelBuffer, presentationTimeStamp, PAL::kCMTimeInvalid, frameProperties, makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }, width, height, captureTimeMS, timeStamp, duration, rotation, isMirrored, colorSpace = m_colorSpace](OSStatus status, VTEncodeInfoFlags infoFlags, CMSampleBufferRef sampleBuffer) mutable {
+    auto status = protect(m_encoder)->encodeFrame(pixelBuffer, presentationTimeStamp, PAL::kCMTimeInvalid, frameProperties, makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }, width, height, captureTimeMS, timeStamp, duration, rotation, isMirrored, colorSpace = m_colorSpace, encodesAlpha](OSStatus status, VTEncodeInfoFlags infoFlags, CMSampleBufferRef sampleBuffer) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -356,7 +380,7 @@ void GPUVideoEncoderVTB::encodeFrame(CVPixelBufferRef pixelBuffer, int64_t timeS
             temporalIndex = isBaseLayer ? 0 : 1;
 
         GPUVideoEncoderFrameInfo info { width, height, timeStamp, duration, captureTimeMS, isKeyframe, rotation, isMirrored, false, -1, temporalIndex };
-        if (!protectedThis->convertAndNotify(sampleBuffer, WTF::move(info), colorSpace)) {
+        if (!protectedThis->convertAndNotify(sampleBuffer, WTF::move(info), colorSpace, encodesAlpha)) {
             protectedThis->notifyError();
             return;
         }

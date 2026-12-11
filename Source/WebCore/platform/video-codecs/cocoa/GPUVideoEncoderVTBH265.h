@@ -36,18 +36,23 @@ class GPUVideoEncoderVTBH265 final : public GPUVideoEncoderVTB {
     WTF_MAKE_TZONE_ALLOCATED(GPUVideoEncoderVTBH265);
 public:
     static RefPtr<GPUVideoEncoderVTBH265> create(CreationInfo&&, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
+    static std::optional<OSType> pixelFormat(const Vector<std::pair<String, String>>& parameters, bool keepAlpha);
 
     ~GPUVideoEncoderVTBH265() = default;
 
 private:
     GPUVideoEncoderVTBH265(CreationInfo&&, RetainPtr<CFStringRef>&& profileLevel, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
 
-    static bool isProfileLevelSupported(CFStringRef, IntSize);
+    static bool isProfileLevelSupported(CFStringRef, IntSize, CMVideoCodecType);
 
-    bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) final;
+    bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&, bool encodesAlpha) final;
     void configureAdditionalProperties() final;
+    bool updateAlphaLayerParameterSets(CMFormatDescriptionRef);
 
     const RetainPtr<CFStringRef> m_profileLevel;
+    RetainPtr<CMFormatDescriptionRef> m_alphaFormatDescription;
+    std::optional<Vector<uint8_t>> m_hvccWithAlphaLayer;
+    Vector<std::span<const uint8_t>> m_alphaKeyframeParameterSets;
 };
 
 }
