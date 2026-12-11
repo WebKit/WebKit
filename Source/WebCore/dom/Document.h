@@ -306,6 +306,10 @@ class ContentChangeObserver;
 class DOMTimerHoldingTank;
 #endif
 
+#if ENABLE(SPATIAL_PORTAL)
+class SpatialPortalController;
+#endif
+
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 class DocumentImmersive;
 #endif
@@ -1453,6 +1457,11 @@ public:
 
     void registerForDocumentSuspensionCallbacks(Element&);
     void unregisterForDocumentSuspensionCallbacks(Element&);
+
+#if ENABLE(SPATIAL_PORTAL)
+    void registerSpatialPortalController(SpatialPortalController&);
+    void unregisterSpatialPortalController(SpatialPortalController&);
+#endif
 
     void documentWillBecomeInactive();
     void suspend(ReasonForSuspension);
@@ -2605,6 +2614,10 @@ private:
     HashMap<String, Ref<HTMLCanvasElement>> m_cssCanvasElements;
 
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_documentSuspensionCallbackElements;
+
+#if ENABLE(SPATIAL_PORTAL)
+    WeakHashSet<SpatialPortalController> m_spatialPortalControllers;
+#endif
 
 #if ENABLE(VIDEO)
     WeakHashSet<HTMLMediaElement> m_mediaElements;

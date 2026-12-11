@@ -52,6 +52,7 @@
 namespace WebCore {
 
 class Color;
+class Document;
 class Element;
 class EnvironmentMapLoader;
 class Event;
@@ -96,6 +97,8 @@ public:
     ~SpatialPortalController();
 
     void prepareForRemoval();
+    void prepareForDocumentSuspension();
+    void resumeFromDocumentSuspension();
 
     void unregisterChildModel(HTMLModelElement&);
     void registerChildModel(HTMLModelElement&);
@@ -249,6 +252,7 @@ private:
 #endif
 
     const WeakPtr<Element, WeakPtrImplWithEventTargetData> m_portalElement;
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
 
     HashMap<NodeIdentifier, HostedModel> m_hostedModels;
     Vector<PortalPromotedChild> m_promotedChildren;
@@ -286,6 +290,8 @@ private:
     bool m_anchorUpdateScheduled { false };
     bool m_handlesGesture { false };
     bool m_isIntersectingViewport { false };
+    bool m_isSuspended { false };
+    bool m_isBeingDestroyed { false };
 };
 
 } // namespace WebCore

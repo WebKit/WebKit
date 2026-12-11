@@ -577,8 +577,8 @@ void WebModelPlayer::sizeDidChange(WebCore::LayoutSize size)
     m_lastLayoutSize = cssSize;
 #endif
 
-    currentModel->sizeDidChange(newPixelSize.width(), newPixelSize.height(), [protectedThis = protect(*this)](Vector<MachSendRight>&& newBuffers) {
-        if (newBuffers.isEmpty())
+    currentModel->sizeDidChange(newPixelSize.width(), newPixelSize.height(), [protectedThis = protect(*this), expectedModel = currentModel](Vector<MachSendRight>&& newBuffers) {
+        if (protectedThis->m_currentModel != expectedModel || newBuffers.isEmpty())
             return;
 
         protectedThis->m_displayBuffers = WTF::move(newBuffers);
@@ -973,16 +973,18 @@ bool WebModelPlayer::render()
         renderedSelectedChild = m_selectedPortalChildRootNodeID;
 #endif
 
-    currentModel->render(textureIndex, [protectedThis = protect(*this), textureIndex
+    currentModel->render(textureIndex, [protectedThis = protect(*this), expectedModel = currentModel, textureIndex
 #if ENABLE(SPATIAL_PORTAL)
         , renderedSelectedChild
 #endif
     ](bool result) mutable {
-        protectedThis->ensureOnMainThreadWithProtectedThis([result, textureIndex
+        protectedThis->ensureOnMainThreadWithProtectedThis([expectedModel = WTF::move(expectedModel), result, textureIndex
 #if ENABLE(SPATIAL_PORTAL)
             , renderedSelectedChild
 #endif
         ](Ref<WebModelPlayer> protectedThis) {
+            if (protectedThis->m_currentModel != expectedModel)
+                return;
             protectedThis->m_isUpdating = false;
             if (!result) {
 #if ENABLE(SPATIAL_PORTAL)

@@ -41,11 +41,13 @@
 #endif
 #include <WebCore/NativeImage.h>
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(VIDEO) && PLATFORM(COCOA)
+#include "RemoteMediaPlayerManagerProxy.h"
 #include <IOSurface/IOSurfaceRef.h>
 #include <WebCore/MediaPlayer.h>
 #include <WebCore/PixelBufferConverterCV.h>
 #include <WebCore/VideoFrame.h>
 #include <pal/spi/cf/CoreVideoSPI.h>
+#include <wtf/RunLoop.h>
 #include <wtf/spi/cocoa/IOSurfaceSPI.h>
 #endif
 #include <limits>
@@ -84,6 +86,12 @@ RefPtr<IPC::Connection> RemoteMesh::connection() const
 
 void RemoteMesh::stopListeningForIPC()
 {
+    m_isStopped = true;
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(VIDEO) && PLATFORM(COCOA)
+    auto pendingCompletions = std::exchange(m_pendingRenderCompletions, { });
+    for (auto& completionHandler : pendingCompletions.values())
+        completionHandler(false);
+#endif
     protect(m_streamConnection)->stopReceivingMessages(Messages::RemoteMesh::messageReceiverName(), m_identifier.toUInt64());
 }
 
@@ -325,6 +333,53 @@ void RemoteMesh::removeModel(WebCore::NodeIdentifier nodeIdentifier)
 
 void RemoteMesh::render(uint32_t textureIndex, CompletionHandler<void(bool)>&& completionHandler)
 {
+    if (m_isStopped) {
+        completionHandler(false);
+        return;
+    }
+
+#if ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE) && ENABLE(VIDEO) && PLATFORM(COCOA)
+    Vector<WebCore::MediaPlayerIdentifier> videoPlayerIdentifiers;
+    for (auto& source : m_portalContentSources) {
+        if (source.mediaPlayerIdentifier && !videoPlayerIdentifiers.contains(*source.mediaPlayerIdentifier))
+            videoPlayerIdentifiers.append(*source.mediaPlayerIdentifier);
+    }
+
+    if (!videoPlayerIdentifiers.isEmpty()) {
+        RefPtr gpuConnection = m_gpuConnectionToWebProcess;
+        if (gpuConnection) {
+            auto renderID = PendingRenderIdentifier::generate();
+            m_pendingRenderCompletions.add(renderID, WTF::move(completionHandler));
+            Ref workQueue = m_gpu->workQueue();
+            callOnMainRunLoop([protectedThis = Ref { *this }, workQueue = WTF::move(workQueue), gpuConnection = gpuConnection.releaseNonNull(), videoPlayerIdentifiers = WTF::move(videoPlayerIdentifiers), textureIndex, renderID] mutable {
+                Vector<FetchedVideoFrame> fetchedFrames;
+                fetchedFrames.reserveInitialCapacity(videoPlayerIdentifiers.size());
+                Ref mediaPlayerManager = gpuConnection->remoteMediaPlayerManagerProxy();
+                for (auto identifier : videoPlayerIdentifiers) {
+                    RetainPtr<CVPixelBufferRef> pixelBuffer;
+                    if (auto player = mediaPlayerManager->mediaPlayer(identifier)) {
+                        if (RefPtr videoFrame = player->videoFrameForCurrentTime())
+                            pixelBuffer = videoFrame->pixelBuffer();
+                    }
+                    fetchedFrames.append({ identifier, WTF::move(pixelBuffer) });
+                }
+                workQueue->dispatch([protectedThis = WTF::move(protectedThis), fetchedFrames = WTF::move(fetchedFrames), textureIndex, renderID] mutable {
+                    auto completionHandler = protectedThis->m_pendingRenderCompletions.take(renderID);
+                    if (!completionHandler)
+                        return;
+                    if (protectedThis->m_isStopped) {
+                        completionHandler(false);
+                        return;
+                    }
+                    protectedThis->finishRender(textureIndex, WTF::move(completionHandler), WTF::move(fetchedFrames));
+                });
+            });
+            return;
+        }
+    }
+
+    finishRender(textureIndex, WTF::move(completionHandler));
+#else
     bool portalContentIsReady = true;
 #if ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE)
     portalContentIsReady = updatePortalContentTextures();
@@ -336,7 +391,22 @@ void RemoteMesh::render(uint32_t textureIndex, CompletionHandler<void(bool)>&& c
             completionHandler(result);
         });
     });
+#endif
 }
+
+#if ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE) && ENABLE(VIDEO) && PLATFORM(COCOA)
+void RemoteMesh::finishRender(uint32_t textureIndex, CompletionHandler<void(bool)>&& completionHandler, Vector<FetchedVideoFrame>&& fetchedVideoFrames)
+{
+    bool portalContentIsReady = updatePortalContentTextures(fetchedVideoFrames);
+
+    Ref workQueue = m_gpu->workQueue();
+    m_backing->render(textureIndex, [workQueue = WTF::move(workQueue), portalContentIsReady, completionHandler = WTF::move(completionHandler)](bool result) mutable {
+        protect(workQueue)->dispatch([result = result && portalContentIsReady, completionHandler = WTF::move(completionHandler)] mutable {
+            completionHandler(result);
+        });
+    });
+}
+#endif
 
 void RemoteMesh::updateTexture(Vector<WebModel::UpdateTextureDescriptor>&& descriptor, CompletionHandler<void(bool)>&& completionHandler)
 {
@@ -418,7 +488,11 @@ void RemoteMesh::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned he
 }
 
 #if HAVE(IOSURFACE)
+#if ENABLE(VIDEO) && PLATFORM(COCOA)
+bool RemoteMesh::updatePortalContentTextures(const Vector<FetchedVideoFrame>& fetchedVideoFrames)
+#else
 bool RemoteMesh::updatePortalContentTextures()
+#endif
 {
     if (m_portalContentSources.isEmpty())
         return true;
@@ -480,17 +554,16 @@ bool RemoteMesh::updatePortalContentTextures()
 #if ENABLE(VIDEO) && PLATFORM(COCOA)
     constexpr uint64_t videoSurfaceBufferIdentifierBit = 1ULL << 63;
     constexpr size_t maximumMappedVideoBuffersPerSource = 4;
-    RefPtr gpuConnection = m_gpuConnectionToWebProcess;
     for (auto [source, state] : WTF::zippedRange(m_portalContentSources, m_portalContentTextureStates)) {
         if (!source.mediaPlayerIdentifier)
             continue;
 
         RetainPtr<CVPixelBufferRef> pixelBuffer;
-        if (gpuConnection) {
-            gpuConnection->performWithMediaPlayerOnMainThread(*source.mediaPlayerIdentifier, [&](auto& player) {
-                if (RefPtr videoFrame = player.videoFrameForCurrentTime())
-                    pixelBuffer = videoFrame->pixelBuffer();
-            });
+        for (auto& fetched : fetchedVideoFrames) {
+            if (fetched.mediaPlayerIdentifier == *source.mediaPlayerIdentifier) {
+                pixelBuffer = fetched.pixelBuffer;
+                break;
+            }
         }
         if (!pixelBuffer) {
             if (!state.boundBuffer)
