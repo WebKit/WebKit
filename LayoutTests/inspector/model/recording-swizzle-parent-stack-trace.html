@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Model.Recording.Swizzle.StackTrace");
+
+    let data = [
+        "callStackFunctionName",                    // 0
+        "http://example.com/recording-swizzle-parent-stack-trace.html", // 1
+        [0, 1, 10, 5],                              // 2
+        [0, 1, 20, 7],                              // 3
+        [[2], true, false],                         // 4
+        [[2], true, false, 4],                      // 5
+        [[2, 3], false, false, 5],                  // 6
+        [[3], true, true],                          // 7
+        [[2], true, false, 7],                      // 8
+        [[2], false, false, 8],                     // 9
+        [[3], false, false, 8],                     // 10
+        [[3], false, false, 11],                    // 11
+        [[3], false, false, 13],                    // 12
+        [[2], true, false, 12],                     // 13
+    ];
+    let recording = WI.Recording.fromPayload({
+        version: WI.Recording.Version,
+        type: "canvas-2d",
+        initialState: {},
+        frames: [],
+        data,
+    });
+
+    suite.addTestCase({
+        name: "Model.Recording.Swizzle.StackTrace.ParentChain",
+        description: "A call stack should be swizzled together with its parent stack traces.",
+        async test() {
+            let stackTrace = await recording.swizzle(6, WI.Recording.Swizzle.CallStack);
+
+            InspectorTest.expectThat(stackTrace instanceof WI.StackTrace, "Call stack should be a StackTrace.");
+            InspectorTest.expectEqual(stackTrace.callFrames.length, 2, "Call stack should have two call frames.");
+            InspectorTest.expectFalse(stackTrace.topCallFrameIsBoundary, "Call stack should not have a boundary call frame.");
+
+            let parentStackTrace = stackTrace.parentStackTrace;
+            InspectorTest.expectThat(parentStackTrace instanceof WI.StackTrace, "Parent stack trace should be a StackTrace.");
+            InspectorTest.expectEqual(parentStackTrace.callFrames.length, 1, "Parent stack trace should have one call frame.");
+            InspectorTest.expectEqual(parentStackTrace.callFrames[0].functionName, data[0], "Parent stack trace should have the right function name.");
+            InspectorTest.expectTrue(parentStackTrace.topCallFrameIsBoundary, "Parent stack trace should have a boundary call frame.");
+
+            let grandparentStackTrace = parentStackTrace.parentStackTrace;
+            InspectorTest.expectThat(grandparentStackTrace instanceof WI.StackTrace, "Grandparent stack trace should be a StackTrace.");
+            InspectorTest.expectEqual(grandparentStackTrace.callFrames.length, 1, "Grandparent stack trace should have one call frame.");
+            InspectorTest.expectNull(grandparentStackTrace.parentStackTrace, "Grandparent stack trace should not have its own parent stack trace.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Model.Recording.Swizzle.StackTrace.SharedParent",
+        description: "Call stacks with the same parent should share one parent stack trace.",
+        async test() {
+            let firstStackTrace = await recording.swizzle(9, WI.Recording.Swizzle.CallStack);
+            let secondStackTrace = await recording.swizzle(10, WI.Recording.Swizzle.CallStack);
+
+            InspectorTest.expectEqual(firstStackTrace.parentStackTrace, secondStackTrace.parentStackTrace, "Call stacks with the same parent should share the parent stack trace.");
+
+            let grandparentStackTrace = firstStackTrace.parentStackTrace.parentStackTrace;
+            InspectorTest.expectTrue(grandparentStackTrace.truncated, "Grandparent stack trace should be truncated.");
+            InspectorTest.expectNull(grandparentStackTrace.parentStackTrace, "Grandparent stack trace should not have its own parent stack trace.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Model.Recording.Swizzle.StackTrace.SelfReference",
+        description: "A call stack that references itself as a parent should not hang, and should end the chain there.",
+        async test() {
+            let stackTrace = await recording.swizzle(11, WI.Recording.Swizzle.CallStack);
+
+            InspectorTest.expectThat(stackTrace.parentStackTrace instanceof WI.StackTrace, "Parent stack trace should be a StackTrace.");
+            InspectorTest.expectNull(stackTrace.parentStackTrace.parentStackTrace, "A stack trace that references itself should be the end of the chain.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Model.Recording.Swizzle.StackTrace.ParentCycle",
+        description: "A call stack whose parents form a cycle should not hang, and should end the chain after one lap.",
+        async test() {
+            let stackTrace = await recording.swizzle(12, WI.Recording.Swizzle.CallStack);
+
+            let grandparentStackTrace = stackTrace.parentStackTrace.parentStackTrace;
+            InspectorTest.expectThat(grandparentStackTrace instanceof WI.StackTrace, "Grandparent stack trace should be a StackTrace.");
+            InspectorTest.expectNull(grandparentStackTrace.parentStackTrace, "The chain should end after one lap.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Recording parent stack traces are swizzled.</p>
+</body>
+</html>
