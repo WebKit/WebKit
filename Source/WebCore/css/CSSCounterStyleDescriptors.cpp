@@ -491,7 +491,10 @@ String CSSCounterStyleDescriptors::negativeCSSText() const
 {
     if (!m_explicitlySetDescriptors.contains(ExplicitlySetDescriptors::Negative))
         return emptyString();
-    return makeString(m_negativeSymbols.m_prefix.cssText(), " "_s, m_negativeSymbols.m_suffix.cssText());
+    auto prefix = m_negativeSymbols.m_prefix.cssText();
+    if (m_negativeSymbols.m_suffix.text.isEmpty())
+        return prefix;
+    return makeString(prefix, ' ', m_negativeSymbols.m_suffix.cssText());
 }
 
 String CSSCounterStyleDescriptors::prefixCSSText() const
