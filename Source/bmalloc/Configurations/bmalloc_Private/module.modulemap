@@ -1,0 +1,5 @@
+// Clang looks up a module by name in a directory with the same name, and only falls back from
+// Foo_Private to Foo for frameworks. Without this file, loading a PCM that imports bmalloc_Private
+// fails unless something has already loaded bmalloc/module.modulemap. The module itself is defined
+// there so that its headers are still found from their own directory.
+extern module bmalloc_Private "../bmalloc/module.modulemap"
