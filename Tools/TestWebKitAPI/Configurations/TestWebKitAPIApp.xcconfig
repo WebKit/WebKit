@@ -30,6 +30,7 @@ EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] = $(EXCLUDED_SOURCE_FILE_NAMES_$(WK_PLAT
 EXCLUDED_SOURCE_FILE_NAMES_maccatalyst = App/mac/*;
 EXCLUDED_SOURCE_FILE_NAMES_macosx = App/ios/*;
 EXCLUDED_SOURCE_FILE_NAMES[sdk=embedded*] = App/mac/*;
+EXCLUDED_SOURCE_FILE_NAMES[config=Production][sdk=embedded*] = App/mac/* *.appex;
 
 GENERATE_INFOPLIST_FILE = YES;
 

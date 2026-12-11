@@ -23,7 +23,7 @@
 
 PRODUCT_NAME = TestWTF;
 
-LIBRARY_SEARCH_PATHS = $(PROJECT_DIR)/Tests/WTF/darwin $(inhertied);
+LIBRARY_SEARCH_PATHS = $(PROJECT_DIR)/Tests/WTF/darwin $(inherited);
 
 GCC_ENABLE_OBJC_EXCEPTIONS = YES;
 

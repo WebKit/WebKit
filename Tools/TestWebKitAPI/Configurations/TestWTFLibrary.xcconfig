@@ -35,3 +35,6 @@ SWIFT_OBJC_INTEROP_MODE = objcxx;
 // FIXME: (rdar://149474443) Swift/Cxx interop does not respect CLANG_CXX_LANGUAGE_STANDARD = "c++2b";
 // FIXME: (rdar://103177280) "-no-verify-emitted-module-interface;" is needed to workaround a SwiftVerifyEmittedModuleInterface bug
 OTHER_SWIFT_FLAGS = $(inherited) -Xcc -std=c++2b -no-verify-emitted-module-interface;
+
+// SIMDe's `#pragma clang loop vectorize(enable)` isn't always honored in optimized x86_64 builds.
+WARNING_CFLAGS = $(inherited) -Wno-pass-failed;

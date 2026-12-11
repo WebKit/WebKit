@@ -59,7 +59,8 @@ WEBKIT_TESTSUPPORT_INSTALLED_DIR[config=Production] = $(SDK_DIR)$(WK_ALTERNATE_W
 LIBRARY_SEARCH_PATHS = $(SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_INSTALL_PATH) "$(SDK_DIR)$(WEBCORE_LIBRARY_DIR)" $(inherited);
 SYSTEM_HEADER_SEARCH_PATHS = $(inherited) $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_HEADERS_FOLDER_PATH);
 
-SYSTEM_FRAMEWORK_SEARCH_PATHS = $(inherited) $(SYSTEM_FRAMEWORK_SEARCH_PATHS_$(WK_USE_ALTERNATE_FRAMEWORKS_DIR)) $(SYSTEM_FRAMEWORK_SEARCH_PATHS_WEBCORE_$(WK_COCOA_TOUCH));
+SYSTEM_FRAMEWORK_SEARCH_PATHS = $(SYSTEM_FRAMEWORK_SEARCH_PATHS_OVERRIDE_$(WK_USE_OVERRIDE_FRAMEWORKS_DIR)) $(inherited) $(SYSTEM_FRAMEWORK_SEARCH_PATHS_$(WK_USE_ALTERNATE_FRAMEWORKS_DIR)) $(SYSTEM_FRAMEWORK_SEARCH_PATHS_WEBCORE_$(WK_COCOA_TOUCH));
+SYSTEM_FRAMEWORK_SEARCH_PATHS_OVERRIDE_YES = "$(SDK_DIR)$(WK_OVERRIDE_FRAMEWORKS_DIR)";
 SYSTEM_FRAMEWORK_SEARCH_PATHS_YES = $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_FRAMEWORKS_DIR)/PrivateFrameworks $(SDKROOT)$(WK_ALTERNATE_FRAMEWORKS_DIR)/Frameworks $(SDKROOT)$(WK_ALTERNATE_FRAMEWORKS_DIR)/Frameworks/Quartz.framework/Frameworks;
 SYSTEM_FRAMEWORK_SEARCH_PATHS_NO = $(WK_PRIVATE_SDK_DIR)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/Frameworks $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/Frameworks/Quartz.framework/Frameworks;
 SYSTEM_FRAMEWORK_SEARCH_PATHS_WEBCORE_ = $(SDK_DIR)$(NORMAL_UMBRELLA_FRAMEWORKS_DIR);
@@ -128,11 +129,11 @@ EXCLUDED_SOURCE_FILE_NAMES_cocoatouch = *Mac.h *Mac.cpp *Mac.mm */mac/*;
 OTHER_CFLAGS = $(inherited) --system-header-prefix=WebKit/ $(WK_TEST_LIBFUZZER_OTHER_CFLAGS_$(ENABLE_LIBFUZZER));
 OTHER_CFLAGS[sdk=macosx*] = $(inherited) -iframework $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks;
 
-// Test binaries aren't fuzzers, so don't instrument them for libFuzzer coverage in ASan builds. 
+OTHER_LDFLAGS[sdk=embedded*] = $(inherited) -lobjc -framework CoreFoundation -framework Foundation;
+
+// Test binaries aren't fuzzers, so don't instrument them for libFuzzer coverage in ASan builds.
 // FIXME: This is a workaround for the linker assertion in rdar://194655729.
 WK_TEST_LIBFUZZER_OTHER_CFLAGS_YES = -fno-sanitize=fuzzer,fuzzer-no-link -fno-sanitize-coverage=inline-8bit-counters,indirect-calls,trace-cmp,pc-table;
-
-OTHER_CFLAGS[sdk=macosx*] = $(inherited) -iframework $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks;
 
 SWIFT_OBJC_INTEROP_MODE = objcxx;
 
