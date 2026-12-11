@@ -96,6 +96,7 @@ public:
         if (slot < m_count)
             m_writtenSlots.set(slot);
     }
+    void writeCPUTimestamp(uint32_t queryIndex) const;
     static void destroyQuerySet(const QuerySet&);
     static CounterSampleBuffer counterSampleBufferWithOffsetForDevice(size_t, const Device&);
     static void createContainersIfNeeded();

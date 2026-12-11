@@ -68,7 +68,7 @@ static uint32_t subgroupSize(id<MTLDevice> device)
 {
     // Apple Silicon GPUs have a fixed SIMD-group width of 32,
     // so there's no need to compile a pipeline just to discover it.
-    if ([device supportsFamily:MTLGPUFamilyApple4])
+    if (supportsFamily(device, MTLGPUFamilyApple4))
         return 32;
 
     // On non-Apple (Intel/AMD) GPUs the SIMD-group width isn't a fixed device

@@ -192,7 +192,11 @@ public:
     // The Metal instance, for the callers that need what only it has.
     ThreadSafeWeakPtr<Instance> weakInstance() const { return m_instance; }
     Adapter& adapter() const final { return m_adapter; }
-#if CPU(X86_64)
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+    // MTLSimDevice reports hasUnifiedMemory = NO, even though MTLStorageModeShared is the only
+    // CPU-accessible buffer storage mode on iOS-family simulators.
+    bool hasUnifiedMemory() const { return true; }
+#elif CPU(X86_64)
     bool hasUnifiedMemory() const { return false; }
 #else
     bool hasUnifiedMemory() const { return m_device.hasUnifiedMemory; }

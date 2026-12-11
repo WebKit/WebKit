@@ -25,8 +25,8 @@
 
 #include "config.h"
 
-// WebGPU has no adapter on the simulator.
-#if !PLATFORM(IOS_FAMILY_SIMULATOR)
+// WebGPU has no adapter on non-ARM64 simulators.
+#if !PLATFORM(IOS_FAMILY_SIMULATOR) || CPU(ARM64)
 
 #include <WebGPU/WebGPU.h>
 #include <string>
@@ -240,4 +240,4 @@ TEST_F(WebGPUUncapturedErrorCallback, IsOptional)
 
 } // namespace TestWebKitAPI
 
-#endif // !PLATFORM(IOS_FAMILY_SIMULATOR)
+#endif // !PLATFORM(IOS_FAMILY_SIMULATOR) || CPU(ARM64)

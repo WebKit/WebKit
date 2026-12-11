@@ -30,6 +30,7 @@
 #import "Buffer.h"
 #import "CommandEncoder.h"
 #import "Device.h"
+#import <time.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -52,6 +53,13 @@ RefPtr<WebGPU::QuerySet> Device::createQuerySet(const WebGPU::QuerySetDescriptor
 
     switch (descriptor.type) {
     case WebGPU::QueryType::Timestamp: {
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+        if (!baseCapabilities().timestampCounterSet) {
+            auto buffer = safeCreateBuffer(sizeof(uint64_t) * count, MTLStorageModeShared);
+            buffer.label = descriptor.label.createNSString().get();
+            return QuerySet::create(buffer, count, WebGPU::QueryType::Timestamp, *this);
+        }
+#endif
         auto querySetWithOffset = QuerySet::counterSampleBufferWithOffsetForDevice(count, *this);
         if (!querySetWithOffset.buffer)
             return QuerySet::createInvalid(*this);
@@ -136,6 +144,15 @@ void QuerySet::setCommandEncoder(CommandEncoder& commandEncoder) const
 QuerySet::CounterSampleBuffer QuerySet::counterSampleBufferWithOffset() const
 {
     return m_timestampBufferWithOffset;
+}
+
+void QuerySet::writeCPUTimestamp(uint32_t queryIndex) const
+{
+    if (!m_visibilityBuffer || queryIndex >= m_count || m_type != WebGPU::QueryType::Timestamp)
+        return;
+    auto timestamps = unsafeMakeSpan(static_cast<uint64_t*>(m_visibilityBuffer.contents), m_visibilityBuffer.length / sizeof(uint64_t));
+    if (queryIndex < timestamps.size())
+        timestamps[queryIndex] = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
 }
 
 void QuerySet::destroyQuerySet(const QuerySet& querySet)
