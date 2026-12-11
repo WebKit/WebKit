@@ -269,6 +269,55 @@ TEST_F(TabCaptureTest, ScreenCapturePermissionPromptWithoutRequest)
     EXPECT_EQ(promptDecision, WKDisplayCapturePermissionDecisionDeny);
 }
 
+TEST_F(TabCaptureTest, CapturedContent)
+{
+    RetainPtr webView = createCapturingWebView();
+    startCapture(webView);
+
+    [webView objectByCallingAsyncFunction:@""
+        "window.video = document.createElement('video');"
+        "video.muted = true;"
+        "video.srcObject = window.stream;"
+        "document.body.appendChild(video);"
+        "await video.play();"
+        "return true;" withArguments:nil];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView stringByEvaluatingJavaScript:@"`${video.videoWidth}x${video.videoHeight}`"] isEqualToString:@"1280x600"];
+    }));
+    EXPECT_WK_STREQ(@"1280x600", [webView stringByEvaluatingJavaScript:@"`${video.videoWidth}x${video.videoHeight}`"]);
+
+    // The mock tab device renders a blue background with a row of colored boxes, see MockRealtimeVideoSource.
+    NSString *errors = [webView stringByEvaluatingJavaScript:@""
+        "(() => {"
+        "    const canvas = document.createElement('canvas');"
+        "    canvas.width = video.videoWidth;"
+        "    canvas.height = video.videoHeight;"
+        "    const context = canvas.getContext('2d');"
+        "    context.drawImage(video, 0, 0);"
+        "    const boxSize = canvas.width * 0.035;"
+        "    const boxCenterY = canvas.height * 0.6 + boxSize + 2 + (boxSize + 1) / 2;"
+        "    const boxCenterX = index => boxSize + (index + 0.5) * (boxSize + 1);"
+        "    const expectedColors = ["
+        "        ['background', canvas.width * 0.6, canvas.height * 0.45, [0, 0, 255]],"
+        "        ['white', boxCenterX(0), boxCenterY, [255, 255, 255]],"
+        "        ['yellow', boxCenterX(1), boxCenterY, [255, 255, 0]],"
+        "        ['cyan', boxCenterX(2), boxCenterY, [0, 255, 255]],"
+        "        ['red', boxCenterX(5), boxCenterY, [255, 0, 0]],"
+        "    ];"
+        "    const errors = [];"
+        "    for (const [name, x, y, expected] of expectedColors) {"
+        "        const actual = Array.from(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3));"
+        "        if (actual.some((value, index) => Math.abs(value - expected[index]) > 20))"
+        "            errors.push(`${name} is ${actual}`);"
+        "    }"
+        "    return errors.join(', ');"
+        "})()"];
+    EXPECT_WK_STREQ(@"", errors);
+
+    [webView stringByEvaluatingJavaScript:@"window.stream.getTracks().forEach(track => track.stop())"];
+}
+
 TEST_F(TabCaptureTest, CapturedTabStaysVisibleInHiddenWindow)
 {
     RetainPtr webView = createCapturingWebView();

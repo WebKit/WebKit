@@ -735,10 +735,11 @@ void MockRealtimeVideoSource::generateFrame()
     generateFrameInternal();
 }
 
-ImageBuffer* MockRealtimeVideoSource::imageBuffer()
+RefPtr<ImageBuffer> MockRealtimeVideoSource::imageBuffer()
 {
+    // FIXME: Pass a function to imageBuffer() so that callers use m_imageBuffer within the lock.
     Locker lock { m_frameGenerationLock };
-    return imageBufferInternal();
+    return m_imageBuffer;
 }
 
 ImageBuffer* MockRealtimeVideoSource::imageBufferInternal()

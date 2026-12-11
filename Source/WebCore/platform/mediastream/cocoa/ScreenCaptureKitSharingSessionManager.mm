@@ -31,6 +31,7 @@
 #import "CaptureDevice.h"
 #import "Logging.h"
 #import "MockRealtimeMediaSourceCenter.h"
+#import "MockScreenCaptureKit.h"
 #import "PlatformMediaSessionManager.h"
 #import "ScreenCaptureKitCaptureSource.h"
 #import <ScreenCaptureKit/SCContentSharingPicker.h>
@@ -168,7 +169,7 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
     if (MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled()) {
         auto device = MockRealtimeMediaSourceCenter::tabForCapture();
         if (device)
-            m_pendingContentSelection = ScreenCaptureKitSelection::create(nullptr, String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
+            m_pendingContentSelection = ScreenCaptureKitSelection::create(createMockSCContentFilter(windowID, *device), String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
 
         completionHandler(WTF::move(device));
         return;
@@ -465,7 +466,11 @@ RefPtr<ScreenCaptureSessionSource> ScreenCaptureKitSharingSessionManager::create
 {
     RELEASE_ASSERT(isMainThread());
 
-    RetainPtr<SCStream> stream = adoptNS([PAL::allocSCStreamInstance() initWithFilter:contentFilter configuration:configuration delegate:(id<SCStreamDelegate> _Nullable)delegate]);
+    RetainPtr<SCStream> stream =
+#if HAVE(WINDOW_CAPTURE)
+        MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled() ? createMockSCStream(contentFilter, configuration) :
+#endif
+        adoptNS([PAL::allocSCStreamInstance() initWithFilter:contentFilter configuration:configuration delegate:(id<SCStreamDelegate> _Nullable)delegate]);
 
     if (!stream) {
         RELEASE_LOG_ERROR(WebRTC, "ScreenCaptureKitSharingSessionManager::createSessionSourceForDevice - unable to create SCStream.");

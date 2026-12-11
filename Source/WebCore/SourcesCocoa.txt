@@ -694,6 +694,7 @@ platform/mediastream/cocoa/IncomingAudioMediaStreamTrackRendererUnit.cpp
 platform/mediastream/cocoa/MediaStreamTrackAudioSourceProviderCocoa.cpp
 platform/mediastream/cocoa/MockAudioCaptureUnit.mm @nonARC
 platform/mediastream/cocoa/MockRealtimeVideoSourceCocoa.mm @nonARC
+platform/mediastream/cocoa/MockScreenCaptureKit.mm @nonARC
 platform/mediastream/cocoa/RealtimeIncomingAudioSourceCocoa.cpp
 platform/mediastream/cocoa/RealtimeIncomingVideoSourceCocoa.mm @nonARC
 platform/mediastream/cocoa/RealtimeMediaSourceCenterCocoa.cpp

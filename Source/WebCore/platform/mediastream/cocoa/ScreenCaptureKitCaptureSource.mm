@@ -345,13 +345,13 @@ RetainPtr<SCStreamConfiguration> ScreenCaptureKitCaptureSource::streamConfigurat
     auto height = m_height;
 
     if (!width && !height) {
-        width = m_contentSize.width();
-        height = m_contentSize.height();
+        width = std::round(m_contentSize.width());
+        height = std::round(m_contentSize.height());
     } else if (!m_contentSize.isEmpty()) {
         if (!width)
-            width = height * m_contentSize.aspectRatio();
+            width = std::round(height * m_contentSize.aspectRatio());
         else
-            height = width / m_contentSize.aspectRatio();
+            height = std::round(width / m_contentSize.aspectRatio());
     }
 
     if (width && height) {

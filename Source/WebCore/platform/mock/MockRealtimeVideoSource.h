@@ -57,7 +57,7 @@ public:
     static void setIsInterrupted(bool);
     static void triggerCameraConfigurationChange();
 
-    ImageBuffer* imageBuffer();
+    RefPtr<ImageBuffer> imageBuffer();
 
 protected:
     MockRealtimeVideoSource(String&& deviceID, AtomString&& name, MediaDeviceHashSalts&&, std::optional<PageIdentifier>);
