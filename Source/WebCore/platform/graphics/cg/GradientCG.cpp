@@ -69,8 +69,9 @@ void Gradient::paint(GraphicsContext& context) const
 
 void Gradient::paint(CGContextRef platformContext, std::optional<ColorSpace> colorSpace) const
 {
-    if (!m_platformRenderer || m_platformRenderer->colorSpace() != colorSpace)
-        m_platformRenderer = GradientRendererCG { m_colorInterpolationMethod, m_stops, colorSpace };
+    bool interpolates = GradientRendererCG::contextInterpolatesGradients(platformContext);
+    if (!m_platformRenderer || m_platformRenderer->colorSpace() != colorSpace || m_platformRenderer->forContextInterpolatingGradients() != interpolates)
+        m_platformRenderer = GradientRendererCG { m_colorInterpolationMethod, m_stops, colorSpace, interpolates };
 
     WTF::switchOn(m_data,
         [&] (const LinearData& data) {

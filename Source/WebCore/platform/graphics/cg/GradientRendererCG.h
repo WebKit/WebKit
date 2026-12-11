@@ -38,13 +38,19 @@ using GradientColorStopVector = Vector<GradientColorStop, 2>;
 
 class GradientRendererCG {
 public:
-    GradientRendererCG(ColorInterpolationMethod, const GradientColorStops&, std::optional<ColorSpace> = { });
+    // `forContextInterpolatingGradients`: whether it draws into a context for which
+    // contextInterpolatesGradients() is true, which can then interpolate in the gradient's color
+    // space itself rather than draw stops sampled from it.
+    GradientRendererCG(ColorInterpolationMethod, const GradientColorStops&, std::optional<ColorSpace> = { }, bool forContextInterpolatingGradients = false);
+
+    static bool contextInterpolatesGradients(CGContextRef);
 
     void drawLinearGradient(CGContextRef, CGPoint startPoint, CGPoint endPoint, CGGradientDrawingOptions);
     void drawRadialGradient(CGContextRef, CGPoint startCenter, CGFloat startRadius, CGPoint endCenter, CGFloat endRadius, CGGradientDrawingOptions);
     void drawConicGradient(CGContextRef, CGPoint center, CGFloat angle);
 
     const std::optional<ColorSpace>& colorSpace() const LIFETIME_BOUND { return m_colorSpace; }
+    bool forContextInterpolatingGradients() const { return m_forContextInterpolatingGradients; }
 
     static RetainPtr<CGGradientRef> createGradientBySampling(ColorInterpolationMethod, const GradientColorStopVector&, const std::optional<ColorSpace>& = { });
 
@@ -53,9 +59,28 @@ private:
 
     Gradient makeGradient(ColorInterpolationMethod, const GradientColorStops&) const;
     Gradient makeGradientBySampling(ColorInterpolationMethod, const GradientColorStops&) const;
+    Gradient makeInterpolatedGradient(ColorInterpolationMethod, const GradientColorStops&) const;
+
+    // Detaches the interpolation attached to a gradient when destroyed.
+    class InterpolationAttachment {
+    public:
+        InterpolationAttachment() = default;
+        explicit InterpolationAttachment(RetainPtr<CGGradientRef> gradient)
+            : m_gradient { WTF::move(gradient) }
+        {
+        }
+        InterpolationAttachment(InterpolationAttachment&&) = default;
+        InterpolationAttachment& operator=(InterpolationAttachment&&);
+        ~InterpolationAttachment();
+
+    private:
+        RetainPtr<CGGradientRef> m_gradient;
+    };
 
     std::optional<ColorSpace> m_colorSpace;
+    bool m_forContextInterpolatingGradients { false };
     Gradient m_gradient;
+    InterpolationAttachment m_interpolationAttachment;
 };
 
 }
