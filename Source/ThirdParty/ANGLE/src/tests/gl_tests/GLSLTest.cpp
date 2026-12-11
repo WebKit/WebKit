@@ -15142,6 +15142,223 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
 }
 
+// Test that a dynamically indexed component of a swizzle can be passed as an out argument.
+TEST_P(GLSLTest_ES3, OutArgumentThatIsDynamicallyIndexedComponentOfSwizzle)
+{
+    // The WGSL translator does not support this yet, see bug 335124.
+    ANGLE_SKIP_TEST_IF(IsWebGPU());
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform int zero;
+uniform int one;
+uniform uint uzero;
+uniform uint uone;
+out vec4 color;
+
+struct S
+{
+    vec3 v;
+};
+
+void set(out float x, float value)
+{
+    x = value;
+}
+
+void setI(out int x, int value)
+{
+    x = value;
+}
+
+void set2(out float x, out float y, float value)
+{
+    x = value;
+    y = value + 1.0;
+}
+
+bool test()
+{
+    bool ok = true;
+
+    vec2 v2 = vec2(-1.0);
+    set(v2.xy[one], 1.0);
+    ok = ok && v2 == vec2(-1.0, 1.0);
+
+    vec3 v3 = vec3(-1.0);
+    set(v3.yx[one], 2.0);
+    ok = ok && v3 == vec3(2.0, -1.0, -1.0);
+
+    vec4 v4 = vec4(-1.0);
+    set(v4.wzyx.yx[zero], 3.0);
+    ok = ok && v4 == vec4(-1.0, -1.0, 3.0, -1.0);
+
+    vec3 a[2] = vec3[2](vec3(-1.0), vec3(-1.0));
+    set(a[one].zx[one], 4.0);
+    ok = ok && a[0] == vec3(-1.0) && a[1] == vec3(4.0, -1.0, -1.0);
+
+    mat3 m = mat3(-1.0);
+    set(m[one].zy[zero], 5.0);
+    ok = ok && m[0] == vec3(-1.0, 0.0, 0.0) && m[1] == vec3(0.0, -1.0, 5.0) &&
+         m[2] == vec3(0.0, 0.0, -1.0);
+
+    S s = S(vec3(-1.0));
+    set(s.v.zx[zero], 6.0);
+    ok = ok && s.v == vec3(-1.0, -1.0, 6.0);
+
+    vec4 u4 = vec4(-1.0);
+    set(u4.zw[uone], 7.0);
+    set(u4.yx[uzero], 8.0);
+    ok = ok && u4 == vec4(-1.0, 8.0, -1.0, 7.0);
+
+    ivec3 i3 = ivec3(-1);
+    setI(i3.zy[one], 9);
+    ok = ok && i3 == ivec3(-1, 9, -1);
+
+    vec3 both = vec3(-1.0);
+    set2(both.zx[zero], both.zx[one], 10.0);
+    ok = ok && both == vec3(11.0, -1.0, 10.0);
+
+    vec3 e3 = vec3(-1.0);
+    int k = zero;
+    set(e3.zyx[k++], 12.0);
+    set(e3.zyx[k++], 13.0);
+    ok = ok && k == 2 && e3 == vec3(-1.0, 13.0, 12.0);
+
+    vec3 ea[2] = vec3[2](vec3(-1.0), vec3(-1.0));
+    int j = zero;
+    uint u = uone;
+    set(ea[j++].zx[u++], 14.0);
+    ok = ok && j == 1 && u == 2u && ea[0] == vec3(14.0, -1.0, -1.0) && ea[1] == vec3(-1.0);
+
+    return ok;
+}
+
+void main()
+{
+    color = test() ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "zero"), 0);
+    glUniform1i(glGetUniformLocation(program, "one"), 1);
+    glUniform1ui(glGetUniformLocation(program, "uzero"), 0u);
+    glUniform1ui(glGetUniformLocation(program, "uone"), 1u);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+// Test that a dynamically indexed component of a swizzle can be passed as an inout argument.
+TEST_P(GLSLTest_ES3, InOutArgumentThatIsDynamicallyIndexedComponentOfSwizzle)
+{
+    // The WGSL translator does not support this yet, see bug 335124.
+    ANGLE_SKIP_TEST_IF(IsWebGPU());
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform int zero;
+uniform int one;
+uniform uint uzero;
+uniform uint uone;
+out vec4 color;
+
+struct S
+{
+    vec3 v;
+};
+
+void add(inout float x, float value)
+{
+    x += value;
+}
+
+void addI(inout int x, int value)
+{
+    x += value;
+}
+
+void add2(inout float x, inout float y, float value)
+{
+    x += value;
+    y += value * 2.0;
+}
+
+bool test()
+{
+    bool ok = true;
+
+    vec2 v2 = vec2(1.0, 2.0);
+    add(v2.xy[one], 10.0);
+    ok = ok && v2 == vec2(1.0, 12.0);
+
+    vec3 v3 = vec3(1.0, 2.0, 3.0);
+    add(v3.yx[one], 10.0);
+    ok = ok && v3 == vec3(11.0, 2.0, 3.0);
+
+    vec4 v4 = vec4(1.0, 2.0, 3.0, 4.0);
+    add(v4.wzyx.yx[zero], 10.0);
+    ok = ok && v4 == vec4(1.0, 2.0, 13.0, 4.0);
+
+    vec3 a[2] = vec3[2](vec3(1.0, 2.0, 3.0), vec3(4.0, 5.0, 6.0));
+    add(a[one].zx[one], 10.0);
+    ok = ok && a[0] == vec3(1.0, 2.0, 3.0) && a[1] == vec3(14.0, 5.0, 6.0);
+
+    mat3 m = mat3(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0);
+    add(m[one].zy[zero], 10.0);
+    ok = ok && m[0] == vec3(1.0, 2.0, 3.0) && m[1] == vec3(4.0, 5.0, 16.0) &&
+         m[2] == vec3(7.0, 8.0, 9.0);
+
+    S s = S(vec3(1.0, 2.0, 3.0));
+    add(s.v.zx[zero], 10.0);
+    ok = ok && s.v == vec3(1.0, 2.0, 13.0);
+
+    vec4 u4 = vec4(1.0, 2.0, 3.0, 4.0);
+    add(u4.zw[uone], 10.0);
+    add(u4.yx[uzero], 20.0);
+    ok = ok && u4 == vec4(1.0, 22.0, 3.0, 14.0);
+
+    ivec3 i3 = ivec3(1, 2, 3);
+    addI(i3.zy[one], 10);
+    ok = ok && i3 == ivec3(1, 12, 3);
+
+    vec3 both = vec3(1.0, 2.0, 3.0);
+    add2(both.zx[zero], both.zx[one], 10.0);
+    ok = ok && both == vec3(21.0, 2.0, 13.0);
+
+    vec3 e3 = vec3(1.0, 2.0, 3.0);
+    int k = zero;
+    add(e3.zyx[k++], 10.0);
+    add(e3.zyx[k++], 20.0);
+    ok = ok && k == 2 && e3 == vec3(1.0, 22.0, 13.0);
+
+    vec3 ea[2] = vec3[2](vec3(1.0, 2.0, 3.0), vec3(4.0, 5.0, 6.0));
+    int j = zero;
+    uint u = uone;
+    add(ea[j++].zx[u++], 10.0);
+    ok = ok && j == 1 && u == 2u && ea[0] == vec3(11.0, 2.0, 3.0) &&
+         ea[1] == vec3(4.0, 5.0, 6.0);
+
+    return ok;
+}
+
+void main()
+{
+    color = test() ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "zero"), 0);
+    glUniform1i(glGetUniformLocation(program, "one"), 1);
+    glUniform1ui(glGetUniformLocation(program, "uzero"), 0u);
+    glUniform1ui(glGetUniformLocation(program, "uone"), 1u);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
 // Test that dead code after discard, return, continue and branch are pruned.
 TEST_P(GLSLTest_ES3, DeadCodeIsPruned)
 {

@@ -352,6 +352,42 @@ class Rewriter2 : public TIntermRebuild
         TIntermTyped &leftNode  = *binaryNode.getLeft();
         TIntermTyped &rightNode = *binaryNode.getRight();
 
+        if (isAccess && !disableTop)
+        {
+            if (TIntermSwizzle *swizzleNode = leftNode.getAsSwizzleNode())
+            {
+                // A reference to a component of a swizzle, such as v.zx[i], is a reference to
+                // the component offsets[i] of the swizzled vector v. Pass the swizzle offsets to
+                // elem_ref instead of making a reference to the swizzle.
+                TVector<uint32_t> offsets = swizzleNode->getSwizzleOffsets();
+                TIntermTyped *vecNode     = swizzleNode->getOperand();
+                while (TIntermSwizzle *innerSwizzleNode = vecNode->getAsSwizzleNode())
+                {
+                    const TVector<uint32_t> &innerOffsets = innerSwizzleNode->getSwizzleOffsets();
+                    for (uint32_t &offset : offsets)
+                    {
+                        offset = innerOffsets[offset];
+                    }
+                    vecNode = innerSwizzleNode->getOperand();
+                }
+                ASSERT(offsets.size() >= 2 && offsets.size() <= 4);
+
+                auto &args = *new TIntermSequence();
+                args.reserve(offsets.size() + 2);
+                args.push_back(&traverse(*vecNode, disableLeft));
+                args.push_back(&traverse(rightNode, disableRight));
+                for (uint32_t offset : offsets)
+                {
+                    args.push_back(
+                        new TIntermConstantUnion(new TConstantUnion(static_cast<int>(offset)),
+                                                 *new TType(TBasicType::EbtInt)));
+                }
+                return {
+                    mSymbolEnv.callFunctionOverload(Name("elem_ref"), binaryNode.getType(), args),
+                    VisitBits::Neither};
+            }
+        }
+
         TIntermTyped &newLeft  = traverse(leftNode, disableLeft);
         TIntermTyped &newRight = traverse(rightNode, disableRight);
 

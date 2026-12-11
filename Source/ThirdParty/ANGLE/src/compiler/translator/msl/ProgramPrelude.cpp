@@ -1119,6 +1119,24 @@ ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T
 {
     return ANGLE_VectorElemRef<T, N>(vec, metal::clamp(index, 0, N - 1));
 }
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1)
+{
+    const int is[] = { i0, i1 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(index, 0, 1)]);
+}
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1, int i2)
+{
+    const int is[] = { i0, i1, i2 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(index, 0, 2)]);
+}
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1, int i2, int i3)
+{
+    const int is[] = { i0, i1, i2, i3 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(index, 0, 3)]);
+}
 )")
 
 PROGRAM_PRELUDE_DECLARE(swizzleRef,
