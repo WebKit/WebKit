@@ -97,9 +97,14 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
                                                    static_cast<const uint8_t *>(data), size))
                                              : angle::Span<const uint8_t>();
 
+    // A buffer that the commands that are not submitted yet use, such as the copy of an upload
+    // from a pixel unpack buffer, is mapped only after them. Replace it instead of waiting.
+    const bool usedByUnsubmittedCommands = mBuffer.valid() &&
+                                           !mBuffer.getMappedState().has_value() &&
+                                           mBuffer.isUsedByUnsubmittedCommands(contextWgpu);
     bool newBuffer = false;
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
-        (hasData && !mBuffer.canMapForWrite()))
+        (hasData && (!mBuffer.canMapForWrite() || usedByUnsubmittedCommands)))
     {
         // WebGPU fails the creation of a buffer larger than the maxBufferSize limit of the device,
         // so the GL can't create a data store of that size.
@@ -198,7 +203,16 @@ angle::Result BufferWgpu::writeData(ContextWgpu *contextWgpu,
     {
         if (!mBuffer.getMappedState().has_value())
         {
-            ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, offset, size));
+            // The buffer can't be mapped before the commands that are not submitted yet and use it,
+            // such as the copy of an upload from a pixel unpack buffer. Submit them, so that the
+            // mapping waits for them.
+            if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu))
+            {
+                ANGLE_TRY(contextWgpu->flush(webgpu::RenderPassClosureReason::BufferUpdate));
+            }
+            // Map the whole buffer, which the writes after this one write to too.
+            ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, 0,
+                                           static_cast<size_t>(mBuffer.requestedSize())));
         }
 
         mBuffer.getMapWritePointer(offset, size).copy_from(source);
@@ -341,6 +355,37 @@ angle::Result BufferWgpu::readData(ContextWgpu *contextWgpu,
         contextWgpu, offset, size, webgpu::RenderPassClosureReason::BufferReadback, &readback));
     // SAFETY: readDataImmediate() reads size bytes to readback.data.
     dest.copy_from(ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(readback.data, size)));
+    return angle::Result::Continue;
+}
+
+bool BufferWgpu::canReadDataWithoutWaiting(size_t offset, size_t size) const
+{
+    if (mContentsAreZero || !mShadowData.empty())
+    {
+        return true;
+    }
+    const std::optional<webgpu::BufferMapState> &mappedState = mBuffer.getMappedState();
+    return mappedState.has_value() && (mappedState->mode & WGPUMapMode_Write) &&
+           mappedState->offset <= offset &&
+           offset + size <= mappedState->offset + mappedState->size;
+}
+
+angle::Result BufferWgpu::recordCopyToBuffer(ContextWgpu *contextWgpu,
+                                             const webgpu::CommandEncoderHandle &commandEncoder,
+                                             size_t offset,
+                                             size_t size,
+                                             const webgpu::BufferSlice &dest)
+{
+    ASSERT(mBuffer.canCopyFrom());
+    ASSERT(offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
+           size % webgpu::kBufferCopyToBufferAlignment == 0);
+    // The data written to a mapping, as by glBufferData, is in the buffer once it is unmapped. A
+    // copy can't use a mapped buffer.
+    ANGLE_TRY(mBuffer.unmap());
+
+    webgpu::CopyBufferToBuffer(webgpu::GetProcs(contextWgpu), commandEncoder,
+                               mBuffer.slice().subslice(offset, size), dest);
+    mBuffer.markUsedByUnsubmittedCommands(contextWgpu);
     return angle::Result::Continue;
 }
 

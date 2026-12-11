@@ -68,15 +68,29 @@ class BufferWgpu : public BufferImpl
 
     webgpu::BufferHelper &getBuffer() { return mBuffer; }
 
+    // Reads the dest.size() bytes at |offset| to |dest|, after the commands recorded so far. Waits
+    // for the commands when the contents are only on the GPU.
+    angle::Result readData(ContextWgpu *contextWgpu, size_t offset, angle::Span<uint8_t> dest);
+    // Whether readData() reads the |size| bytes at |offset| without waiting for the GPU, from a
+    // copy of the contents in memory or from a mapping of the buffer.
+    bool canReadDataWithoutWaiting(size_t offset, size_t size) const;
+    // Records a copy of the |size| bytes at |offset| to |dest| in |commandEncoder|, which reads the
+    // contents that the commands issued so far leave in the buffer, as the render passes don't
+    // write to buffers, even when the copy comes before the current render pass. The buffer has the
+    // usage WGPUBufferUsage_CopySrc (webgpu::BufferHelper::canCopyFrom()). |offset| and |size| are
+    // multiples of webgpu::kBufferCopyToBufferAlignment.
+    angle::Result recordCopyToBuffer(ContextWgpu *contextWgpu,
+                                     const webgpu::CommandEncoderHandle &commandEncoder,
+                                     size_t offset,
+                                     size_t size,
+                                     const webgpu::BufferSlice &dest);
+
   private:
     // Writes |source| at |offset|, after the commands recorded so far, as glBufferSubData.
     angle::Result writeData(ContextWgpu *contextWgpu,
                             size_t offset,
                             angle::Span<const uint8_t> source,
                             BufferFeedback *feedback);
-    // Reads the dest.size() bytes at |offset| to |dest|, after the commands recorded so far. Waits
-    // for the commands when the contents are only on the GPU.
-    angle::Result readData(ContextWgpu *contextWgpu, size_t offset, angle::Span<uint8_t> dest);
 
     // Makes mShadowData the contents of the buffer: zeros when mContentsAreZero, otherwise read
     // back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
