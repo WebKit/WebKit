@@ -34,6 +34,8 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
 
     angle::Result updateUniformsAndGetBindGroup(ContextWgpu *context,
                                                 webgpu::BindGroupHandle *outBindGroup);
+    // The bind group of the samplers and the textures of the texture units of the state of
+    // |contextWgpu|. Reuses a bind group of the same samplers and texture views.
     angle::Result getSamplerAndTextureBindGroup(ContextWgpu *contextWgpu,
                                                 webgpu::BindGroupHandle *outBindGroup);
 
@@ -51,8 +53,6 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
 
     void markDefaultUniformsDirty();
     bool checkDirtyUniforms() { return mDefaultUniformBlocksDirty.any(); }
-    void markSamplerBindingsDirty() { mSamplerBindingsDirty = true; }
-    bool hasDirtySamplerBindings() { return mSamplerBindingsDirty; }
 
     void setUniform1fv(GLint location, GLsizei count, const GLfloat *v) override;
     void setUniform2fv(GLint location, GLsizei count, const GLfloat *v) override;
@@ -139,14 +139,24 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     DefaultUniformBlockMap mDefaultUniformBlocks;
     gl::ShaderBitSet mDefaultUniformBlocksDirty;
 
-    // Tracks when a sampler binding has been changed with glUniform1i(). Starts true to ensure the
-    // bind group is created the first time around.
-    bool mSamplerBindingsDirty = true;
     // Holds the binding group layout for the samplers and textures.
     webgpu::BindGroupLayoutHandle mSamplersAndTexturesBindGroupLayout;
-    // Holds the most recent samplers and textures BindGroup. Note there may be others in the
-    // command buffer.
-    webgpu::BindGroupHandle mSamplersAndTexturesBindGroup;
+    // A bind group of the samplers and the textures, with the samplers and the texture views of its
+    // bindings, in binding order. It keeps them, so that the samplers and views of the other
+    // bindings can't be at their addresses while it is in the cache.
+    struct SamplerAndTextureBindGroup
+    {
+        std::vector<webgpu::SamplerHandle> samplers;
+        std::vector<webgpu::TextureViewHandle> textureViews;
+        // The lifetimes of the textures of the views. The cache releases the bind group when one
+        // of them ends, so that it doesn't keep a texture that was replaced or released.
+        std::vector<std::weak_ptr<const void>> textureLifetimes;
+        webgpu::BindGroupHandle bindGroup;
+    };
+    // The bind groups of the samplers and the textures that the draws use, the most recently used
+    // last. A program is drawn with a few sets of textures, such as those of the materials of an
+    // application, and the contexts that share it draw with their own textures.
+    std::vector<SamplerAndTextureBindGroup> mSamplerAndTextureBindGroups;
 
     // The layout of the bind group of the user uniform blocks, whose binding N is the block N.
     webgpu::BindGroupLayoutHandle mUniformBlocksBindGroupLayout;

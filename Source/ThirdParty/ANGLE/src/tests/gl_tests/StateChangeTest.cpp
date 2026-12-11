@@ -16138,6 +16138,300 @@ TEST_P(SamplingUpdateOrderTest, TexturesOfDifferentWrapModesBetweenDraws)
     expectColumns({GLColor::red, GLColor::green, GLColor::red});
 }
 
+// Tests changing the texture unit of the sampler between draws, also to a unit whose texture is
+// not complete, which samples (0, 0, 0, 1).
+TEST_P(SamplingUpdateOrderTest, SamplerUniformChangeBetweenDraws)
+{
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE2);
+    GLTexture incompleteTexture;
+    glBindTexture(GL_TEXTURE_2D, incompleteTexture);
+    glActiveTexture(GL_TEXTURE0);
+
+    const GLint textureLocation = glGetUniformLocation(mProgram, "u_texture");
+    ASSERT_NE(-1, textureLocation);
+    glUniform1i(textureLocation, 0);
+    drawColumn(0);
+    glUniform1i(textureLocation, 1);
+    drawColumn(1);
+    glUniform1i(textureLocation, 2);
+    drawColumn(2);
+    glUniform1i(textureLocation, 0);
+    drawColumn(3);
+    expectColumns({GLColor::red, GLColor::green, GLColor::black, GLColor::red});
+}
+
+// Tests changing the texture unit of an element of an array of samplers between draws.
+TEST_P(SamplingUpdateOrderTest, SamplerArrayUniformChangeBetweenDraws)
+{
+    constexpr char kArrayFS[] = R"(precision mediump float;
+uniform sampler2D u_textures[2];
+uniform vec2 u_coord;
+void main()
+{
+    gl_FragColor = texture2D(u_textures[0], u_coord) + texture2D(u_textures[1], u_coord);
+})";
+    ANGLE_GL_PROGRAM(program, kVS, kArrayFS);
+    useProgram(program);
+    bindQuad(program);
+
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE2);
+    GLTexture blueTexture;
+    initTexture(blueTexture, {GLColor::blue}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE0);
+
+    const GLint firstLocation  = glGetUniformLocation(program, "u_textures[0]");
+    const GLint secondLocation = glGetUniformLocation(program, "u_textures[1]");
+    ASSERT_NE(-1, firstLocation);
+    ASSERT_NE(-1, secondLocation);
+    glUniform1i(firstLocation, 0);
+    glUniform1i(secondLocation, 1);
+    drawColumn(0);
+    glUniform1i(secondLocation, 2);
+    drawColumn(1);
+    const std::array<GLint, 2> units = {1, 2};
+    glUniform1iv(firstLocation, 2, units.data());
+    drawColumn(2);
+    expectColumns({GLColor::yellow, GLColor::magenta, GLColor::cyan});
+}
+
+// Tests binding other textures between draws, and binding them again.
+TEST_P(SamplingUpdateOrderTest, TextureBindingChangeBetweenDraws)
+{
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, greenTexture);
+    drawColumn(1);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(2);
+    glBindTexture(GL_TEXTURE_2D, greenTexture);
+    drawColumn(3);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red, GLColor::green});
+}
+
+// Tests the bound texture becoming incomplete, which samples (0, 0, 0, 1), and complete again
+// between draws. The texture has no level 1 for the mipmap filter.
+TEST_P(SamplingUpdateOrderTest, TextureCompletenessChangeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::black, GLColor::red});
+}
+
+// Tests deleting the bound texture between draws, which binds the texture 0, which is not complete
+// and samples (0, 0, 0, 1), and binding a new texture.
+TEST_P(SamplingUpdateOrderTest, DeleteBoundTextureBetweenDraws)
+{
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glDeleteTextures(1, &texture);
+    drawColumn(1);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::black, GLColor::green});
+}
+
+// Tests replacing the bound texture with a new texture between draws, several times. The new
+// textures and their objects in the backend can reuse the names and the memory of the deleted
+// ones.
+TEST_P(SamplingUpdateOrderTest, TextureReplacementBetweenDraws)
+{
+    const std::array<GLColor, kColumnCount> colors = {GLColor::red, GLColor::green, GLColor::blue,
+                                                      GLColor::yellow};
+    for (int column = 0; column < kColumnCount; ++column)
+    {
+        GLuint texture = 0;
+        glGenTextures(1, &texture);
+        initTexture(texture, {colors[column]}, GL_CLAMP_TO_EDGE);
+        drawColumn(column);
+        glDeleteTextures(1, &texture);
+    }
+    expectColumns({colors.begin(), colors.end()});
+}
+
+// Tests switching between two programs whose samplers sample other texture units between draws.
+TEST_P(SamplingUpdateOrderTest, ProgramChangeBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(otherProgram, kVS, kFS);
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE0);
+    useProgram(otherProgram);
+    glUniform1i(glGetUniformLocation(otherProgram, "u_texture"), 1);
+    bindQuad(otherProgram);
+
+    useProgram(mProgram);
+    drawColumn(0);
+    useProgram(otherProgram);
+    drawColumn(1);
+    useProgram(mProgram);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests a draw with the program in a shared context that binds another texture between draws.
+// Each context samples the texture that it binds.
+TEST_P(SamplingUpdateOrderTest, ProgramUsedInSharedContextBetweenDraws)
+{
+    EGLWindow *window        = getEGLWindow();
+    EGLDisplay display       = window->getDisplay();
+    EGLSurface surface       = window->getSurface();
+    EGLContext context       = window->getContext();
+    EGLContext sharedContext = window->createContext(context, nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(sharedContext, EGL_NO_CONTEXT);
+
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(0);
+
+    // Draws to a framebuffer of the shared context, so that the draw doesn't change the default
+    // framebuffer of the first context.
+    EXPECT_EGL_TRUE(eglMakeCurrent(display, surface, surface, sharedContext));
+    {
+        GLTexture colorTexture;
+        glBindTexture(GL_TEXTURE_2D, colorTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, nullptr);
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture,
+                               0);
+        EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glBindTexture(GL_TEXTURE_2D, greenTexture);
+        useProgram(mProgram);
+        bindQuad(mProgram);
+        drawColumn(0);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    }
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, surface, surface, context));
+
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::red});
+
+    EXPECT_EGL_TRUE(eglDestroyContext(display, sharedContext));
+}
+
+// Tests a draw with the program in a shared context, current on another thread, that binds another
+// texture between draws. Each context samples the texture that it binds.
+TEST_P(SamplingUpdateOrderTest, ProgramUsedInSharedContextOnOtherThreadBetweenDraws)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+    EGLContext sharedContext = window->createContext(window->getContext(), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(sharedContext, EGL_NO_CONTEXT);
+
+    GLTexture redTexture;
+    initTexture(redTexture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture greenTexture;
+    initTexture(greenTexture, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, redTexture);
+    drawColumn(0);
+    glFinish();
+
+    // Draws to a framebuffer of the shared context, which has no surface.
+    std::thread thread([&]() {
+        EXPECT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, sharedContext));
+        {
+            GLTexture colorTexture;
+            glBindTexture(GL_TEXTURE_2D, colorTexture);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, nullptr);
+            GLFramebuffer framebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                   colorTexture, 0);
+            EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            glViewport(0, 0, getWindowWidth(), getWindowHeight());
+            glBindTexture(GL_TEXTURE_2D, greenTexture);
+            glUseProgram(mProgram);
+            const GLint positionLocation = glGetAttribLocation(mProgram, "a_position");
+            glBindBuffer(GL_ARRAY_BUFFER, mQuadBuffer);
+            glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+            glEnableVertexAttribArray(positionLocation);
+            glUniform4f(mRectLocation, -1.0f, -1.0f, 2.0f, 2.0f);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+            EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+            glFinish();
+        }
+        EXPECT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+    });
+    thread.join();
+
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::red});
+
+    EXPECT_EGL_TRUE(eglDestroyContext(display, sharedContext));
+}
+
+// Tests binding the bound texture to other EGL images between draws.
+TEST_P(SamplingUpdateOrderTest, EGLImageTargetChangeBetweenDraws)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_EGL_image") ||
+                       !IsEGLDisplayExtensionEnabled(display, "EGL_KHR_image_base") ||
+                       !IsEGLDisplayExtensionEnabled(display, "EGL_KHR_gl_texture_2D_image"));
+
+    GLTexture redSource;
+    initTexture(redSource, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    GLTexture greenSource;
+    initTexture(greenSource, {GLColor::green}, GL_CLAMP_TO_EDGE);
+    EGLImageKHR redImage = eglCreateImageKHR(
+        display, window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(redSource.get())), nullptr);
+    ASSERT_EGL_SUCCESS();
+    EGLImageKHR greenImage = eglCreateImageKHR(
+        display, window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(greenSource.get())), nullptr);
+    ASSERT_EGL_SUCCESS();
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, redImage);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, greenImage);
+    drawColumn(1);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, redImage);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, redImage));
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, greenImage));
+}
+
 // Tests redefining the level 0 of the bound texture with another size between draws, which
 // replaces the image of the texture.
 TEST_P(SamplingUpdateOrderTest, TextureRedefinitionOfOtherSizeBetweenDraws)
@@ -16538,6 +16832,9 @@ TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
     EXPECT_EQ(0u, counts.samplers);
     // The frame 0 created the views of the textures.
     EXPECT_EQ(0u, counts.textureViews);
+    // The frame 0 created the texture bind groups of the four textures. The other bind groups are
+    // those of the default uniforms.
+    EXPECT_LE(counts.bindGroups, static_cast<uint64_t>(kDrawCount));
 
     for (int draw = 0; draw < kDrawCount; ++draw)
     {
@@ -16597,6 +16894,7 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
     });
     EXPECT_EQ(0u, counts.samplers);
     EXPECT_EQ(0u, counts.textureViews);
+    EXPECT_LE(counts.bindGroups, static_cast<uint64_t>(kTextureCount));
 
     for (int draw = 0; draw < kTextureCount; ++draw)
     {

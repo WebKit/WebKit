@@ -435,6 +435,9 @@ class ContextWgpu : public ContextImpl
         DIRTY_BIT_VERTEX_BUFFERS,
         DIRTY_BIT_INDEX_BUFFER,
 
+        // The texture or the sampler of a texture unit, or the texture units of the samplers of
+        // the program, changed.
+        DIRTY_BIT_TEXTURES,
         DIRTY_BIT_DRIVER_UNIFORMS,
         DIRTY_BIT_BIND_GROUPS,
 
@@ -451,6 +454,8 @@ class ContextWgpu : public ContextImpl
 
     static_assert(DIRTY_BIT_BIND_GROUPS > DIRTY_BIT_DRIVER_UNIFORMS,
                   "Bind group creation must be handled after editing driver uniforms");
+    static_assert(DIRTY_BIT_BIND_GROUPS > DIRTY_BIT_TEXTURES,
+                  "Bind groups must be set after the texture bind group is looked up");
 
     using DirtyBits = angle::BitSet<DIRTY_BIT_MAX>;
 
@@ -491,6 +496,7 @@ class ContextWgpu : public ContextImpl
     angle::Result handleDirtyIndexBuffer(gl::DrawElementsType indexType,
                                          DirtyBits::Iterator *dirtyBitsIterator);
     angle::Result handleDirtyBindGroups(DirtyBits::Iterator *dirtyBitsIterator);
+    angle::Result handleDirtyTextures(DirtyBits::Iterator *dirtyBitsIterator);
     angle::Result handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyBitsIterator);
 
     angle::Result handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsIterator);
@@ -548,6 +554,9 @@ class ContextWgpu : public ContextImpl
     // Holds the most recent driver uniforms BindGroup. Note there may be others in the
     // command buffer.
     webgpu::BindGroupHandle mDriverUniformsBindGroup;
+    // The bind group of the samplers and the textures of the texture units of the context, for the
+    // current program.
+    webgpu::BindGroupHandle mSamplerAndTextureBindGroup;
 
     webgpu::UtilsWgpu mUtils;
 

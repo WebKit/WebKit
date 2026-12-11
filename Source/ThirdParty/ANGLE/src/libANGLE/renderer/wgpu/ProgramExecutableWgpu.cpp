@@ -129,111 +129,124 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
     ContextWgpu *contextWgpu,
     webgpu::BindGroupHandle *outBindGroup)
 {
-    if (mSamplerBindingsDirty)
+    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+
+    const gl::ActiveTextureArray<TextureWgpu *> &activeTextures = contextWgpu->getActiveTextures();
+
+    std::vector<WGPUBindGroupEntry> bindings;
+    bindings.reserve(mExecutable->getSamplerBindings().size() * 2);
+
+    // The samplers and the texture views of the bindings, which identify the bind group.
+    SamplerAndTextureBindGroup bindGroup;
+
+    // Each element of an array of samplers has a sampler and a texture binding of its own
+    // (see WgslAssignLocationsAndSamplerBindings()).
+    uint32_t samplerSlot = 0;
+    for (uint32_t textureIndex = 0; textureIndex < mExecutable->getSamplerBindings().size();
+         ++textureIndex)
     {
-        const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
+        const gl::SamplerBinding &samplerBinding = mExecutable->getSamplerBindings()[textureIndex];
 
-        const gl::ActiveTextureArray<TextureWgpu *> &activeTextures =
-            contextWgpu->getActiveTextures();
-
-        std::vector<WGPUBindGroupEntry> bindings;
-        bindings.reserve(mExecutable->getSamplerBindings().size() * 2);
-
-        // Hold refs to samplers and texture views created in this function until the bind group is
-        // created
-        std::vector<webgpu::SamplerHandle> samplers;
-        samplers.reserve(mExecutable->getSamplerBindings().size());
-
-        std::vector<webgpu::TextureViewHandle> textureViews;
-        textureViews.reserve(mExecutable->getSamplerBindings().size());
-
-        // Each element of an array of samplers has a sampler and a texture binding of its own
-        // (see WgslAssignLocationsAndSamplerBindings()).
-        uint32_t samplerSlot = 0;
-        for (uint32_t textureIndex = 0; textureIndex < mExecutable->getSamplerBindings().size();
-             ++textureIndex)
+        for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
+             ++arrayElement, samplerSlot += 2)
         {
-            const gl::SamplerBinding &samplerBinding =
-                mExecutable->getSamplerBindings()[textureIndex];
-
-            for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
-                 ++arrayElement, samplerSlot += 2)
+            GLuint textureUnit = samplerBinding.getTextureUnit(
+                mExecutable->getSamplerBoundTextureUnits(), arrayElement);
+            TextureWgpu *textureWgpu = activeTextures[textureUnit];
+            gl::Sampler *sampler     = contextWgpu->getState().getSampler(textureUnit);
+            uint32_t textureSlot     = samplerSlot + 1;
+            if (samplerBinding.format == gl::SamplerFormat::Shadow)
             {
-                GLuint textureUnit = samplerBinding.getTextureUnit(
-                    mExecutable->getSamplerBoundTextureUnits(), arrayElement);
-                TextureWgpu *textureWgpu = activeTextures[textureUnit];
-                gl::Sampler *sampler     = contextWgpu->getState().getSampler(textureUnit);
-                uint32_t textureSlot = samplerSlot + 1;
-                if (samplerBinding.format == gl::SamplerFormat::Shadow)
-                {
-                    // TODO(anglebug.com/389145696): no support for shadow samplers yet.
-                    UNIMPLEMENTED();
-                    return angle::Result::Stop;
-                }
-                if (!textureWgpu)
-                {
-                    // TODO(anglebug.com/389145696): no support for incomplete multisampled
-                    // textures.
-                    UNIMPLEMENTED();
-                    return angle::Result::Stop;
-                }
-                const gl::SamplerState *samplerState =
-                    sampler ? &sampler->getSamplerState()
-                            : &textureWgpu->getState().getSamplerState();
+                // TODO(anglebug.com/389145696): no support for shadow samplers yet.
+                UNIMPLEMENTED();
+                return angle::Result::Stop;
+            }
+            if (!textureWgpu)
+            {
+                // TODO(anglebug.com/389145696): no support for incomplete multisampled
+                // textures.
+                UNIMPLEMENTED();
+                return angle::Result::Stop;
+            }
+            const gl::SamplerState *samplerState =
+                sampler ? &sampler->getSamplerState() : &textureWgpu->getState().getSamplerState();
 
-                webgpu::SamplerHandle wgpuSampler = contextWgpu->getSampler(*samplerState);
-                samplers.push_back(wgpuSampler);
+            webgpu::SamplerHandle wgpuSampler = contextWgpu->getSampler(*samplerState);
 
-                WGPUBindGroupEntry samplerBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
-                samplerBindGroupEntry.binding = samplerSlot;
-                samplerBindGroupEntry.sampler            = wgpuSampler.get();
+            WGPUBindGroupEntry samplerBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
+            samplerBindGroupEntry.binding            = samplerSlot;
+            samplerBindGroupEntry.sampler            = wgpuSampler.get();
+            bindings.push_back(samplerBindGroupEntry);
+            bindGroup.samplers.push_back(std::move(wgpuSampler));
 
-                bindings.push_back(samplerBindGroupEntry);
+            WGPUBindGroupEntry textureBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
+            textureBindGroupEntry.binding            = textureSlot;
 
-                WGPUBindGroupEntry textureBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
-                textureBindGroupEntry.binding = textureSlot;
+            // The view starts at the base level and ends at the maximum level, so that the level 0
+            // of the view, which textureDimensions() and the sampling of WGSL count the levels
+            // from, is the base level, as in the OpenGL ES 3.0 specification, sections 2.12.9.3
+            // and 3.8.10.4. The image can have the levels below the base level when the base level
+            // changes after its creation.
+            webgpu::ImageHelper *image           = textureWgpu->getImage();
+            const gl::TextureState &textureState = textureWgpu->getState();
+            const gl::LevelIndex baseLevel(textureState.getEffectiveBaseLevel());
+            const gl::LevelIndex maxLevel(
+                std::min<GLuint>(textureState.getEffectiveMaxLevel(),
+                                 static_cast<GLuint>(image->getLastAllocatedLevel().get())));
+            ASSERT(image->isTextureLevelInAllocatedImage(baseLevel) && maxLevel >= baseLevel);
+            webgpu::TextureViewHandle textureView;
+            ANGLE_TRY(image->getTextureView(
+                baseLevel, static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1), 0,
+                image->getTextureDescriptor().size.depthOrArrayLayers,
+                gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
+                WGPUTextureAspect_All, WGPUTextureFormat_Undefined, &textureView));
+            textureBindGroupEntry.textureView = textureView.get();
+            bindings.push_back(textureBindGroupEntry);
+            bindGroup.textureViews.push_back(std::move(textureView));
+            bindGroup.textureLifetimes.push_back(image->getTextureLifetime());
+        }  // for array elements
+    }  // for sampler bindings
 
-                // The view starts at the base level and ends at the maximum level, so that the
-                // level 0 of the view, which textureDimensions() and the sampling of WGSL count the
-                // levels from, is the base level, as in the OpenGL ES 3.0 specification, sections
-                // 2.12.9.3 and 3.8.10.4. The image can have the levels below the base level when
-                // the base level changes after its creation.
-                webgpu::ImageHelper *image           = textureWgpu->getImage();
-                const gl::TextureState &textureState = textureWgpu->getState();
-                const gl::LevelIndex baseLevel(textureState.getEffectiveBaseLevel());
-                const gl::LevelIndex maxLevel(
-                    std::min<GLuint>(textureState.getEffectiveMaxLevel(),
-                                     static_cast<GLuint>(image->getLastAllocatedLevel().get())));
-                ASSERT(image->isTextureLevelInAllocatedImage(baseLevel) && maxLevel >= baseLevel);
-                webgpu::TextureViewHandle textureView;
-                ANGLE_TRY(image->getTextureView(
-                    baseLevel, static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1), 0,
-                    image->getTextureDescriptor().size.depthOrArrayLayers,
-                    gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
-                    WGPUTextureAspect_All, WGPUTextureFormat_Undefined, &textureView));
-                textureViews.push_back(textureView);
-                textureBindGroupEntry.textureView = textureView.get();
-                bindings.push_back(textureBindGroupEntry);
+    // The bind groups of the textures that were replaced or released are not used again.
+    std::erase_if(mSamplerAndTextureBindGroups, [](const SamplerAndTextureBindGroup &cached) {
+        return std::ranges::any_of(cached.textureLifetimes,
+                                   [](const std::weak_ptr<const void> &textureLifetime) {
+                                       return textureLifetime.expired();
+                                   });
+    });
 
-            }  // for array elements
-        }  // for sampler bindings
-
-        // A bind group contains one or multiple bindings
-        WGPUBindGroupDescriptor bindGroupDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-        ASSERT(mSamplersAndTexturesBindGroupLayout);
-        bindGroupDesc.layout = mSamplersAndTexturesBindGroupLayout.get();
-        // There must be as many bindings as declared in the layout!
-        bindGroupDesc.entryCount      = bindings.size();
-        bindGroupDesc.entries         = bindings.data();
-        webgpu::GetPerfCounters().bindGroups++;
-        mSamplersAndTexturesBindGroup = webgpu::BindGroupHandle::Acquire(
-            wgpu, wgpu->deviceCreateBindGroup(contextWgpu->getDevice().get(), &bindGroupDesc));
-
-        mSamplerBindingsDirty = false;
+    auto cached = std::ranges::find_if(mSamplerAndTextureBindGroups,
+                                       [&bindGroup](const SamplerAndTextureBindGroup &cached) {
+                                           return cached.samplers == bindGroup.samplers &&
+                                                  cached.textureViews == bindGroup.textureViews;
+                                       });
+    if (cached != mSamplerAndTextureBindGroups.end())
+    {
+        // Keep the most recently used bind group last.
+        std::rotate(cached, cached + 1, mSamplerAndTextureBindGroups.end());
+        *outBindGroup = mSamplerAndTextureBindGroups.back().bindGroup;
+        return angle::Result::Continue;
     }
 
-    ASSERT(mSamplersAndTexturesBindGroup);
-    *outBindGroup = mSamplersAndTexturesBindGroup;
+    // A bind group contains one or multiple bindings
+    WGPUBindGroupDescriptor bindGroupDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    ASSERT(mSamplersAndTexturesBindGroupLayout);
+    bindGroupDesc.layout = mSamplersAndTexturesBindGroupLayout.get();
+    // There must be as many bindings as declared in the layout!
+    bindGroupDesc.entryCount = bindings.size();
+    bindGroupDesc.entries    = bindings.data();
+    webgpu::GetPerfCounters().bindGroups++;
+    bindGroup.bindGroup = webgpu::BindGroupHandle::Acquire(
+        wgpu, wgpu->deviceCreateBindGroup(contextWgpu->getDevice().get(), &bindGroupDesc));
+
+    // The least recently used bind group is released when the cache is full.
+    constexpr size_t kMaxSamplerAndTextureBindGroups = 32;
+    if (mSamplerAndTextureBindGroups.size() >= kMaxSamplerAndTextureBindGroups)
+    {
+        mSamplerAndTextureBindGroups.erase(mSamplerAndTextureBindGroups.begin());
+    }
+    *outBindGroup = bindGroup.bindGroup;
+    mSamplerAndTextureBindGroups.push_back(std::move(bindGroup));
 
     return angle::Result::Continue;
 }
@@ -404,7 +417,8 @@ void ProgramExecutableWgpu::setUniform1iv(GLint location, GLsizei count, const G
     const gl::LinkedUniform &linkedUniform   = mExecutable->getUniforms()[locationInfo.index];
     if (linkedUniform.isSampler())
     {
-        mSamplerBindingsDirty = true;
+        // The samplers are not in the default uniform block. The front end updates the texture
+        // units of the samplers, and the texture bindings of the context.
         return;
     }
 

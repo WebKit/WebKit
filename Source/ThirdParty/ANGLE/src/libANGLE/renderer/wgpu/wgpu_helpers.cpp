@@ -742,6 +742,7 @@ void ImageHelper::resetImage()
 void ImageHelper::onTextureChanged()
 {
     mTextureViews.clear();
+    mTextureLifetime = mTexture ? std::make_shared<char>() : nullptr;
 }
 
 void ImageHelper::stageCopyOfLevel(gl::LevelIndex levelGL, uint32_t layerIndex, uint32_t layerCount)

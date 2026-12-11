@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <webgpu/webgpu.h>
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -303,6 +304,9 @@ class ImageHelper : public angle::Subject
                                  WGPUTextureAspect aspect,
                                  WGPUTextureFormat format,
                                  TextureViewHandle *textureViewOut);
+    // Expires when the texture is replaced or released. The caches of the objects that keep views
+    // of the texture, such as bind groups, release them then, so that they don't keep the texture.
+    std::weak_ptr<const void> getTextureLifetime() const { return mTextureLifetime; }
     LevelIndex toWgpuLevel(gl::LevelIndex levelIndexGl) const;
     gl::LevelIndex toGlLevel(LevelIndex levelIndexWgpu) const;
     bool isTextureLevelInAllocatedImage(gl::LevelIndex textureLevel) const;
@@ -343,8 +347,8 @@ class ImageHelper : public angle::Subject
                                                            bool renderPassHasStencil);
     angle::Result encodeClear(ContextWgpu *contextWgpu, const SubresourceUpdate &update);
     std::vector<SubresourceUpdate> *getLevelUpdates(gl::LevelIndex level);
-    // Releases the views of getTextureView(), which are of the previous texture, when mTexture is
-    // replaced or released.
+    // Releases the views of getTextureView(), which are of the previous texture, and ends the
+    // lifetime of the previous texture, when mTexture is replaced or released.
     void onTextureChanged();
 
     const DawnProcTable *mProcTable = nullptr;
@@ -362,6 +366,8 @@ class ImageHelper : public angle::Subject
     };
     // The views of getTextureView(), of mTexture.
     std::vector<CachedTextureView> mTextureViews;
+    // See getTextureLifetime(). Null without a texture.
+    std::shared_ptr<const void> mTextureLifetime;
     WGPUTextureDescriptor mTextureDescriptor   = {};
     bool mInitialized                          = false;
 
