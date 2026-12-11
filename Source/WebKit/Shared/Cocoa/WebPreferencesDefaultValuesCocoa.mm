@@ -29,12 +29,16 @@
 #if PLATFORM(COCOA)
 
 #import "ImageAnalysisUtilities.h"
+#import "SandboxUtilities.h"
+#import "WebProcess.h"
 #import <Foundation/NSBundle.h>
 #import <pal/spi/cocoa/FeatureFlagsSPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/cocoa/Entitlements.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
+#import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/text/WTFString.h>
 
 #if PLATFORM(APPLETV)
@@ -97,6 +101,37 @@ bool defaultCompressionDictionaryEnabled()
     static SEL sel = NSSelectorFromString(@"_supportsCompressionDictionary");
     return [NSURLSession.class respondsToSelector:sel];
 }
+
+#if ENABLE(WEB_AUTHN)
+bool uiProcessMayPresentDigitalCredentials()
+{
+    static bool mayPresent = [] {
+        bool inWebProcess = isInWebProcess();
+        auto hasEntitlement = [inWebProcess](ASCIILiteral entitlement) {
+            if (inWebProcess)
+                return WebProcess::singleton().parentProcessHasEntitlement(entitlement);
+            return WTF::processHasEntitlement(entitlement);
+        };
+        if (hasEntitlement("com.apple.developer.web-browser"_s) || hasEntitlement("com.apple.developer.identity-document-services.web-presentment-controller"_s))
+            return true;
+#if PLATFORM(IOS)
+        // Other apps may present requests if the system sandbox lets them reach the presentment service.
+        auto lookUp = static_cast<enum sandbox_filter_type>(SANDBOX_FILTER_GLOBAL_NAME | SANDBOX_CHECK_NO_REPORT);
+        static constexpr auto presentmentService = "com.apple.coreidvd.web-presentment.xpc";
+        if (inWebProcess) {
+            auto uiProcessAuditToken = WebProcess::singleton().parentProcessConnection()->getAuditToken();
+            return uiProcessAuditToken
+                && sandbox_check_by_audit_token(*uiProcessAuditToken, nullptr, SANDBOX_FILTER_NONE)
+                && !sandbox_check_by_audit_token(*uiProcessAuditToken, "mach-lookup", lookUp, presentmentService);
+        }
+        return currentProcessIsSandboxed() && !sandbox_check(getpid(), "mach-lookup", lookUp, presentmentService);
+#else
+        return false;
+#endif
+    }();
+    return mayPresent;
+}
+#endif
 
 #if HAVE(LIQUID_GLASS)
 NODELETE static std::optional<bool>& cachedIsLiqudGlassEnabled()

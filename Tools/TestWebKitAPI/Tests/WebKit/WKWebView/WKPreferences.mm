@@ -361,6 +361,15 @@ TEST(WKPreferences, CopyKeepsSiteIsolationEnabled)
     EXPECT_EQ([copy _siteIsolationEnabled], defaultValue);
 }
 
+#if ENABLE(WEB_AUTHN) && HAVE(DIGITAL_CREDENTIALS_UI)
+TEST(WKPreferences, DigitalCredentialsDisabledForUnsandboxedAppWithoutEntitlements)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)]);
+    [webView synchronouslyLoadHTMLString:@"<body></body>" baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    EXPECT_WK_STREQ(@"undefined", [webView stringByEvaluatingJavaScript:@"typeof DigitalCredential"]);
+}
+#endif
+
 #if defined(ENGINEERING_BUILD) && ENGINEERING_BUILD
 
 static auto withdrawGlobalPreferenceOverridesOnExit()
