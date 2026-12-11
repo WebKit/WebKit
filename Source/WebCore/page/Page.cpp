@@ -1227,9 +1227,9 @@ void Page::setNeedsRecalcStyleInAllFrames()
     // FIXME: Figure out what this function is actually trying to add in different call sites.
     forEachDocument([] (Document& document) {
         document.styleScope().didChangeStyleSheetEnvironment();
-        // Settings use this to invalidate, so make sure the render tree gets their new values.
-        document.updateRenderViewState();
     });
+    // Settings use this to invalidate, so make sure the render tree gets their new values.
+    updateRenderViewStateInAllFrames();
 }
 
 void Page::updateRenderViewStateInAllFrames()
@@ -1237,6 +1237,14 @@ void Page::updateRenderViewStateInAllFrames()
     forEachDocument([](Document& document) {
         document.updateRenderViewState();
     });
+
+    // A provisional frame isn't in the frame tree until it commits, but as a root frame it is laid out before that.
+    for (auto& rootFrame : m_rootFrames) {
+        if (!rootFrame->frameBeingReplaced())
+            continue;
+        if (RefPtr document = rootFrame->document())
+            document->updateRenderViewState();
+    }
 }
 
 void Page::refreshPlugins(bool reload)

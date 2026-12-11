@@ -508,13 +508,12 @@ void SettingsBase::backgroundShouldExtendBeyondPageChanged()
     if (!page)
         return;
 
-    RefPtr localMainFrame = page->localMainFrame();
-    if (!localMainFrame)
-        return;
+    if (RefPtr localMainFrame = page->localMainFrame()) {
+        if (RefPtr view = localMainFrame->view())
+            view->updateExtendBackgroundIfNecessary();
+    }
 
-    if (RefPtr view = localMainFrame->view())
-        view->updateExtendBackgroundIfNecessary();
-
+    // The main frame may be remote while a provisional main frame in this process already has a render tree.
     renderTreeSettingChanged();
 }
 
