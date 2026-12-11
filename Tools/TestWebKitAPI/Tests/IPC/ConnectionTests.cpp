@@ -319,6 +319,41 @@ TEST_P(ConnectionTestABBA, AAndBInvalidateDoesNotDeliverDidClose)
     EXPECT_FALSE(bClient().waitForDidClose(kWaitForAbsenceTimeout));
 }
 
+// close() closes the connection as if the peer had closed it, from any thread. The connection is invalid
+// at once, and both ends get didClose().
+TEST_P(ConnectionTestABBA, ACloseFromOtherThreadDeliversADidCloseAndBDidClose)
+{
+    ASSERT_TRUE(openBoth());
+    Thread::create("ACloseFromOtherThread"_s, [connection = Ref { *a() }] {
+        connection->close();
+        EXPECT_FALSE(connection->isValid());
+    })->waitForCompletion();
+    EXPECT_FALSE(a()->isValid());
+    EXPECT_TRUE(aClient().gotDidClose() || aClient().waitForDidClose(kDefaultWaitForTimeout));
+    EXPECT_TRUE(bClient().gotDidClose() || bClient().waitForDidClose(kDefaultWaitForTimeout));
+}
+
+// The peer closing the connection and close() deliver didClose() once. The client asserts that it gets
+// didClose() only once.
+TEST_P(ConnectionTestABBA, BInvalidateAndACloseDeliverADidCloseOnce)
+{
+    ASSERT_TRUE(openBoth());
+    b()->invalidate();
+    a()->close();
+    EXPECT_TRUE(aClient().waitForDidClose(kDefaultWaitForTimeout));
+    Util::runFor(kWaitForAbsenceTimeout);
+}
+
+// Like after the peer closes the connection, invalidate() after close() means the client does not get didClose().
+TEST_P(ConnectionTestABBA, ACloseAndInvalidateDoesNotDeliverADidClose)
+{
+    ASSERT_TRUE(openBoth());
+    a()->close();
+    a()->invalidate();
+    EXPECT_TRUE(bClient().gotDidClose() || bClient().waitForDidClose(kDefaultWaitForTimeout));
+    EXPECT_FALSE(aClient().waitForDidClose(kWaitForAbsenceTimeout));
+}
+
 // A flush with nothing left to send returns NoError without waiting, so a zero timeout is enough.
 TEST_P(ConnectionTestABBA, FlushSentMessagesWithNothingToSendIsNoOp)
 {

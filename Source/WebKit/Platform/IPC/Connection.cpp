@@ -1382,8 +1382,17 @@ void Connection::dispatchIncomingMessageForTesting(UniqueRef<Decoder>&& decoder)
 
 void Connection::connectionDidClose()
 {
-    // The connection is now invalid.
-    m_isValid = false;
+    assertIsCurrent(m_connectionQueue.get());
+    ASSERT(!m_isValid);
+    {
+        Locker locker { m_waitForMessageLock };
+        // close() can be called more than once, for example by the receive path when the peer closes the
+        // connection and by a user of the connection on another thread.
+        if (!m_shouldWaitForMessages)
+            return;
+        m_shouldWaitForMessages = false;
+    }
+
     platformInvalidate();
 
     bool hasPendingWaiters = false;
@@ -1404,10 +1413,6 @@ void Connection::connectionDidClose()
 
     {
         Locker locker { m_waitForMessageLock };
-
-        ASSERT(m_shouldWaitForMessages);
-        m_shouldWaitForMessages = false;
-
         if (m_waitingForMessage)
             m_waitingForMessage->messageWaitingInterrupted = true;
     }
@@ -1549,6 +1554,20 @@ void Connection::dispatchDidReceiveInvalidMessage(MessageName messageName, const
         if (!protectedThis->isValid())
             return;
         protect(protectedThis->client())->didReceiveInvalidMessage(protectedThis, messageName, indicesOfObjectsFailingDecoding);
+    });
+}
+
+void Connection::close()
+{
+    // The connection is now invalid. Set here, and not on the connection queue, so that the users of the
+    // connection on all threads see it at once.
+    m_isValid = false;
+    if (m_connectionQueue->isCurrent()) {
+        connectionDidClose();
+        return;
+    }
+    m_connectionQueue->dispatch([protectedThis = Ref { *this }] {
+        protectedThis->connectionDidClose();
     });
 }
 

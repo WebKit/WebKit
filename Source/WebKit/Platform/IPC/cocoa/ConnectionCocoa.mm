@@ -341,7 +341,7 @@ void Connection::receiveSourceEventHandler()
     auto received = MachMessage::receiveDecoder(m_receivePort, m_receivedPendingAttachments);
     if (!received) {
         if (received.error() == MachMessage::ReceiveResult::NoSenders)
-            connectionDidClose();
+            close();
         // For PendingAttachments, wait for the message that the attachments belong to.
         return;
     }
@@ -352,14 +352,14 @@ void Connection::receiveSourceEventHandler()
         if (m_isConnected) {
             // The sender sent an invalid message deliberately, close immediately.
             ASSERT_IS_TESTING_IPC();
-            connectionDidClose();
+            close();
             return;
         }
         auto sendRight = decoder->decode<MachSendRight>();
         if (!sendRight) {
             // The sender sent an invalid message deliberately, close immediately.
             ASSERT_IS_TESTING_IPC();
-            connectionDidClose();
+            close();
             return;
         }
 

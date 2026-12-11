@@ -293,7 +293,7 @@ void Connection::readyReadHandler()
         if (auto decoder = createMessageDecoder())
             processIncomingMessage(makeUniqueRefFromNonNullUniquePtr(WTF::move(decoder)));
         else
-            connectionDidClose();
+            close();
     }
 #endif
 
@@ -308,19 +308,19 @@ void Connection::readyReadHandler()
                 return;
 
             if (g_error_matches(error.get(), G_IO_ERROR, G_IO_ERROR_CONNECTION_CLOSED) || g_error_matches(error.get(), G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
-                connectionDidClose();
+                close();
                 return;
             }
 
             if (m_isConnected) {
                 RELEASE_LOG_ERROR(IPC, "Error receiving IPC message on socket %d in process %d: %s", g_socket_get_fd(m_socket.get()), getpid(), error->message);
-                connectionDidClose();
+                close();
             }
             return;
         }
 
         if (!bytesRead) {
-            connectionDidClose();
+            close();
             return;
         }
 
@@ -339,7 +339,7 @@ void Connection::readyReadHandler()
         if (auto decoder = createMessageDecoder())
             processIncomingMessage(makeUniqueRefFromNonNullUniquePtr(WTF::move(decoder)));
         else
-            connectionDidClose();
+            close();
     }
 }
 
@@ -355,7 +355,7 @@ void Connection::platformOpen()
 
     m_readSocketMonitor.start(m_socket.get(), G_IO_IN, m_connectionQueue->runLoop(), m_cancellable.get(), [protectedThis] (GIOCondition condition) -> gboolean {
         if (condition & G_IO_HUP || condition & G_IO_ERR || condition & G_IO_NVAL) {
-            protectedThis->connectionDidClose();
+            protectedThis->close();
             return G_SOURCE_REMOVE;
         }
 
@@ -518,7 +518,7 @@ bool Connection::sendOutputMessage(UnixMessage&& outputMessage)
     }
 
     if (g_error_matches(error.get(), G_IO_ERROR, G_IO_ERROR_CONNECTION_CLOSED) || g_error_matches(error.get(), G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
-        connectionDidClose();
+        close();
         return false;
     }
 
@@ -596,13 +596,13 @@ bool Connection::sendOutgoingHardwareBuffers()
         }
 
         if (result == -EPIPE || result == -ECONNRESET || g_cancellable_is_cancelled(m_cancellable.get())) {
-            connectionDidClose();
+            close();
             return false;
         }
 
         if (m_isConnected) {
             LOG_ERROR("Error sending AHardwareBuffer on socket %d in process %d: %s", g_socket_get_fd(m_socket.get()), getpid(), safeStrerror(-result));
-            connectionDidClose();
+            close();
         }
         return false;
     }
@@ -627,13 +627,13 @@ bool Connection::receiveIncomingHardwareBuffers()
             return false;
 
         if (result == -ECONNRESET || g_cancellable_is_cancelled(m_cancellable.get())) {
-            connectionDidClose();
+            close();
             return false;
         }
 
         if (m_isConnected) {
             LOG_ERROR("Error receiving AHardwareBuffer on socket %d in process %d: %s", g_socket_get_fd(m_socket.get()), getpid(), safeStrerror(-result));
-            connectionDidClose();
+            close();
         }
         return false;
     }

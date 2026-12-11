@@ -478,7 +478,11 @@ public:
     bool open(Client&, SerialFunctionDispatcher& = RunLoop::currentSingleton());
     // Ensures that messages sent prior to the call are not affected by invalidate() or crash done after the call returns.
     Error flushSentMessages(Timeout);
+    // Marks connection invalid, no client references after returns.
     void invalidate();
+    // Closes the connection as if the peer had closed it. Marks it invalid,
+    // delivers Client::didClose(). No client references after Client::didClose() returns.
+    void close();
 
     template<typename PC, typename BasePromise>
     struct ConvertedPromise {
@@ -744,6 +748,7 @@ private:
     // Drops the outgoing messages, and the messages sent from now on, because the receiver is gone.
     void markReceiverGone() WTF_REQUIRES_LOCK(m_sendLock);
     void clearOutgoingMessages() WTF_EXCLUDES_LOCK(m_sendLock);
+    // The part of close() done on the connection queue.
     void connectionDidClose();
 
     // Called on the connection run loop.

@@ -298,19 +298,19 @@ void Connection::readyReadHandler()
                 return;
 
             if (errno == ECONNRESET) {
-                connectionDidClose();
+                close();
                 return;
             }
 
             if (m_isConnected) {
                 SAFE_WTFLOGALWAYS("Error receiving IPC message on socket %d in process %d: %s", socketDescriptor(), getpid(), safeStrerror(errno));
-                connectionDidClose();
+                close();
             }
             return;
         }
 
         if (!bytesRead) {
-            connectionDidClose();
+            close();
             return;
         }
 
@@ -488,7 +488,7 @@ bool Connection::sendOutputMessage(UnixMessage&& outputMessage)
         if (errno == ECONNRESET)
 #endif
         {
-            connectionDidClose();
+            close();
             return false;
         }
 
@@ -539,13 +539,13 @@ bool Connection::sendOutgoingHardwareBuffers()
         }
 
         if (result == -EPIPE || result == -ECONNRESET) {
-            connectionDidClose();
+            close();
             return false;
         }
 
         if (m_isConnected) {
             LOG_ERROR("Error sending AHardwareBuffer on socket %d in process %d: %s", socketDescriptor(), getpid(), safeStrerror(-result));
-            connectionDidClose();
+            close();
         }
         return false;
     }
@@ -570,11 +570,11 @@ bool Connection::receiveIncomingHardwareBuffers()
             return false;
 
         if (result == -ECONNRESET)
-            connectionDidClose();
+            close();
 
         if (m_isConnected) {
             LOG_ERROR("Error receiving AHardwareBuffer on socket %d in process %d: %s", socketDescriptor(), getpid(), safeStrerror(-result));
-            connectionDidClose();
+            close();
         }
         return false;
     }
