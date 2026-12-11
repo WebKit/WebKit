@@ -255,12 +255,14 @@ void WebExtensionAPIRuntime::getBackgroundPage(Ref<WebExtensionCallbackHandler>&
 #endif
 }
 
-double WebExtensionAPIRuntime::getFrameId(JSContextRef context, JSValueRef target)
+double WebExtensionAPIRuntime::getFrameId(JSContextRef context, JSValueRef target, String& outExceptionString)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/getFrameId
 
-    if (!target)
+    if (!target || !WebFrame::isWindowOrFrameElement(context, target)) {
+        outExceptionString = toErrorString(nullString(), "target"_s, "is not a valid window or frame element"_s);
         return WebExtensionFrameConstants::None;
+    }
 
     RefPtr frame = WebFrame::contentFrameForWindowOrFrameElement(context, target);
     if (!frame)

@@ -1375,6 +1375,11 @@ RefPtr<WebFrame> WebFrame::contentFrameForWindowOrFrameElement(JSContextRef cont
     return coreFrame ? WebFrame::fromCoreFrame(*coreFrame) : nullptr;
 }
 
+bool WebFrame::isWindowOrFrameElement(JSContextRef context, JSValueRef value)
+{
+    return LocalFrame::isWindowOrFrameElement(context, value);
+}
+
 JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleCSSStyleDeclarationHandle* cssStyleDeclarationHandle, InjectedBundleScriptWorld* world)
 {
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get());
