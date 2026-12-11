@@ -945,11 +945,23 @@ enum class UploadDataSource
     PixelUnpackBufferAtOffset,
 };
 
+// The GL_UNPACK_ROW_LENGTH of the upload.
+enum class UploadRowLength
+{
+    // 0: rows of the width of the upload, padded to the default GL_UNPACK_ALIGNMENT of 4.
+    Width,
+    // One pixel less than the width of the upload, with a GL_UNPACK_ALIGNMENT of 1, so that the
+    // last pixel of a row is the first pixel of the next row. OpenGL ES 3.0 section 3.7.2.1
+    // doesn't require the row length to be at least the width.
+    LessThanWidth,
+};
+
 struct UploadVariant
 {
     size_t combination;
     UploadFunction function;
     UploadDataSource dataSource;
+    UploadRowLength rowLength;
 };
 
 bool IsUnsizedInternalFormat(GLenum internalFormat)
@@ -987,7 +999,11 @@ std::vector<UploadVariant> AllUploadVariants()
                  {UploadDataSource::ClientMemory, UploadDataSource::PixelUnpackBuffer,
                   UploadDataSource::PixelUnpackBufferAtOffset})
             {
-                variants.push_back({combination, function, dataSource});
+                for (UploadRowLength rowLength :
+                     {UploadRowLength::Width, UploadRowLength::LessThanWidth})
+                {
+                    variants.push_back({combination, function, dataSource, rowLength});
+                }
             }
         }
     }
@@ -1011,6 +1027,10 @@ std::string UploadCombinationTestPrint(
             : variant.dataSource == UploadDataSource::PixelUnpackBuffer
                 ? "PixelUnpackBuffer"
                 : "PixelUnpackBufferAtOffset");
+    if (variant.rowLength == UploadRowLength::LessThanWidth)
+    {
+        out << "_RowLengthLessThanWidth";
+    }
     return out.str();
 }
 
@@ -1176,13 +1196,13 @@ class TextureUploadFormatCombinationTest : public ANGLETest<UploadCombinationTes
         return true;
     }
 
-    // The stencil of a pixel inside the uploaded region. The stencils of the pixels differ, none
+    // The stencil of the pixel of the data at the index. The stencils of the pixels differ, none
     // is 0, and none is a byte of the depth or of the unused bits that the data of a pixel has, so
     // that an upload that drops the stencil, takes it from another byte or from another pixel
     // stores another value.
     static GLuint StencilValue(int index) { return 0x50 + static_cast<GLuint>(index); }
 
-    // The value of a channel of a pixel inside the uploaded region. The values of the channels
+    // The value of a channel of the pixel of the data at the index. The values of the channels
     // of a pixel differ, and so do those of adjacent pixels. Channels of 2 or less bits get 0 or
     // 1 only, as the conversion between them and channels of more bits can round either way.
     float channelValue(int index, DataChannel channel) const
@@ -1540,8 +1560,8 @@ class TextureUploadFormatCombinationTest : public ANGLETest<UploadCombinationTes
     }
 
     // Expects the pixels of the region of the color or stencil texture to sample as the values of
-    // the data.
-    void expectColors(int x, int y, int width, int height)
+    // the data. Rows of the data start rowPixels pixels apart.
+    void expectColors(int x, int y, int width, int height, int rowPixels)
     {
         std::vector<GLColor> actual(kUploadTextureSize * kUploadTextureSize);
         ASSERT_NO_FATAL_FAILURE(
@@ -1550,7 +1570,7 @@ class TextureUploadFormatCombinationTest : public ANGLETest<UploadCombinationTes
         {
             for (int column = 0; column < width; ++column)
             {
-                const auto [expected, tolerance] = expectedColor(row * width + column);
+                const auto [expected, tolerance] = expectedColor(row * rowPixels + column);
                 const GLColor &pixel = actual[(y + row) * kUploadTextureSize + x + column];
                 for (size_t i = 0; i < 4; ++i)
                 {
@@ -1572,8 +1592,9 @@ class TextureUploadFormatCombinationTest : public ANGLETest<UploadCombinationTes
     // data. Normalized depths convert back to the stored value of the texture's bits, or of 24 bits
     // for textures of more. Floats hold distinct values for all 24 bit values, but adjacent ones
     // differ by about a step of 24 bits in [0.5, 1], so a conversion to float that isn't rounded to
-    // the nearest float can convert back to an adjacent value.
-    void expectDepths(int x, int y, int width, int height)
+    // the nearest float can convert back to an adjacent value. Rows of the data start rowPixels
+    // pixels apart.
+    void expectDepths(int x, int y, int width, int height, int rowPixels)
     {
         constexpr char kDepthFS[] = R"(#version 300 es
 precision highp float;
@@ -1598,7 +1619,7 @@ void main()
         {
             for (int column = 0; column < width; ++column)
             {
-                const float value   = channelValue(row * width + column, DataChannel::D);
+                const float value   = channelValue(row * rowPixels + column, DataChannel::D);
                 const GLuint *pixel = &actual[((y + row) * kUploadTextureSize + x + column) * 4];
                 const float depth   = gl::bitCast<float>(pixel[0]);
                 if (c.kind == Kind::Float)
@@ -1622,8 +1643,8 @@ void main()
         }
     }
 
-    // The color that the stencil check draws at the pixels whose stencil is that of the pixel at
-    // the index inside the uploaded region.
+    // The color that the stencil check draws at the pixels whose stencil is that of the pixel of
+    // the data at the index.
     static GLColor StencilColor(int index)
     {
         return GLColor(static_cast<GLubyte>(0x10 + 0x0F * index),
@@ -1631,10 +1652,11 @@ void main()
     }
 
     // Expects the pixels of the region of the depth stencil or stencil texture to have the stencils
-    // of the data. The texture is the stencil attachment of a framebuffer. A draw for each pixel of
-    // the region passes the stencil test at the pixels whose stencil is that of the pixel, and
-    // writes a color of its own, so that each pixel shows the stencil it has.
-    void expectStencils(GLuint texture, int x, int y, int width, int height)
+    // of the data. Rows of the data start rowPixels pixels apart. The texture is the stencil
+    // attachment of a framebuffer. A draw for each pixel of the data passes the stencil test at the
+    // pixels whose stencil is that of the pixel, and writes a color of its own, so that each pixel
+    // shows the stencil it has.
+    void expectStencils(GLuint texture, int x, int y, int width, int height, int rowPixels)
     {
         const UploadCombination &c = combination();
         ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
@@ -1659,7 +1681,7 @@ void main()
         glEnable(GL_STENCIL_TEST);
         glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
         glUseProgram(program);
-        for (int index = 0; index < width * height; ++index)
+        for (int index = 0; index < (height - 1) * rowPixels + width; ++index)
         {
             glStencilFunc(GL_EQUAL, StencilValue(index), 0xFF);
             glUniform4fv(colorLocation, 1, StencilColor(index).toNormalizedVector().data());
@@ -1672,7 +1694,7 @@ void main()
         {
             for (int column = 0; column < width; ++column)
             {
-                const int index = row * width + column;
+                const int index = row * rowPixels + column;
                 EXPECT_PIXEL_COLOR_EQ(x + column, y + row, StencilColor(index))
                     << "stencil " << StencilValue(index) << " expected at x: " << x + column
                     << " y: " << y + row;
@@ -1689,6 +1711,7 @@ TEST_P(TextureUploadFormatCombinationTest, Upload)
     const UploadCombination &c        = combination();
     const UploadFunction function     = std::get<1>(GetParam()).function;
     const UploadDataSource dataSource = std::get<1>(GetParam()).dataSource;
+    const UploadRowLength rowLength   = std::get<1>(GetParam()).rowLength;
 
     GLTexture texture;
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -1706,13 +1729,19 @@ TEST_P(TextureUploadFormatCombinationTest, Upload)
         height = 2;
     }
 
-    const size_t rowPitch = rx::roundUpPow2<size_t>(pixelBytes() * width, 4);
-    std::vector<uint8_t> data(rowPitch * height + 8, 0);
+    // The pixels from the start of a row of the data to the start of the next row. The pixels
+    // that rows share have the same index.
+    const int rowPixels   = rowLength == UploadRowLength::LessThanWidth ? width - 1 : width;
+    const size_t rowPitch = rowLength == UploadRowLength::LessThanWidth
+                                ? pixelBytes() * rowPixels
+                                : rx::roundUpPow2<size_t>(pixelBytes() * width, 4);
+    std::vector<uint8_t> data(rowPitch * (height - 1) + pixelBytes() * width + 8, 0);
     for (int row = 0; row < height; ++row)
     {
         for (int column = 0; column < width; ++column)
         {
-            encodePixel(row * width + column, data.data() + row * rowPitch + column * pixelBytes());
+            encodePixel(row * rowPixels + column,
+                        data.data() + row * rowPitch + column * pixelBytes());
         }
     }
 
@@ -1748,6 +1777,11 @@ TEST_P(TextureUploadFormatCombinationTest, Upload)
         glBufferData(GL_PIXEL_UNPACK_BUFFER, bufferData.size(), bufferData.data(), GL_STATIC_DRAW);
         pixels = reinterpret_cast<const void *>(offset);
     }
+    if (rowLength == UploadRowLength::LessThanWidth)
+    {
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, rowPixels);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    }
     if (function == UploadFunction::TexImage2D)
     {
         glTexImage2D(GL_TEXTURE_2D, 0, c.internalFormat, kUploadTextureSize, kUploadTextureSize, 0,
@@ -1768,15 +1802,15 @@ TEST_P(TextureUploadFormatCombinationTest, Upload)
 
     if (c.channels == Channels::Depth || c.channels == Channels::DepthStencil)
     {
-        expectDepths(x, y, width, height);
+        expectDepths(x, y, width, height, rowPixels);
     }
     else
     {
-        expectColors(x, y, width, height);
+        expectColors(x, y, width, height, rowPixels);
     }
     if (c.channels == Channels::DepthStencil || c.channels == Channels::Stencil)
     {
-        expectStencils(texture, x, y, width, height);
+        expectStencils(texture, x, y, width, height, rowPixels);
     }
 }
 
