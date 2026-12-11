@@ -26,39 +26,62 @@
 #include "config.h"
 #include "XPCUtilities.h"
 
+#include "Logging.h"
 #include "MessageNames.h"
+#include <cerrno>
+#include <cinttypes>
+#include <signal.h>
 #include <wtf/spi/darwin/ReasonSPI.h>
-#include <wtf/text/CString.h>
-#include <wtf/text/MakeString.h>
+#include <wtf/spi/darwin/SandboxSPI.h>
+#include <wtf/spi/darwin/XPCSPI.h>
 
 namespace WebKit {
 
 #if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-void terminateWithReason(xpc_connection_t connection, WebKitReasonCode reasonCode, const char* reason, std::optional<IPC::MessageName> invalidMessageName)
+// Name the failing IPC message in the reason string since its enum value differs between builds.
+ConnectionKillReason::ConnectionKillReason(IPC::MessageName invalidMessageName)
+    : reasonCode(WebKitReasonCode::MessageCheckKilled)
+    , invalidMessageName(invalidMessageName)
+    , reason(IPC::description(invalidMessageName))
+{
+}
+
+// terminate_with_reason() signals directly, so the sandbox can block it unlike xpc_connection_kill().
+static bool canSignal(xpc_connection_t connection)
+{
+#if PLATFORM(MAC)
+    // Zero-initialize since xpc_connection_get_audit_token() returns void and may leave it unwritten.
+    audit_token_t auditToken { };
+    xpc_connection_get_audit_token(connection, &auditToken);
+    return !sandbox_check_self_signal_target(SIGKILL, auditToken, SANDBOX_CHECK_NO_REPORT);
+#elif ASAN_ENABLED
+    UNUSED_PARAM(connection);
+    return true;
+#else
+    UNUSED_PARAM(connection);
+    return false;
+#endif
+}
+
+void terminateWithReason(xpc_connection_t connection, ConnectionKillReason killReason)
 {
     if (!connection)
         return;
 
-#if ASAN_ENABLED
-    // Unlike xpc_connection_kill(), this leaves a crash report that run-webkit-tests can match.
-    // Not done unconditionally because the SPI is blocked for embedders with a sandbox (Bug 224499).
-    if (reasonCode == WebKitReasonCode::MessageCheckKilled || reasonCode == WebKitReasonCode::WatchdogTimerFired) {
-        // Name the failing IPC message in the reason string since its enum value differs between builds.
-        uint64_t code = std::to_underlying(reasonCode);
-        UTF8CString reasonWithMessageName;
-        if (invalidMessageName) {
-            code |= static_cast<uint64_t>(std::to_underlying(*invalidMessageName)) << 8;
-            reasonWithMessageName = makeUTF8CString(makeString(unsafeSpan(reason), ": "_s, IPC::description(*invalidMessageName)));
-            reason = reasonWithMessageName.legacyCStringPointer();
-        }
-        if (!terminate_with_reason(xpc_connection_get_pid(connection), OS_REASON_WEBKIT, code, reason, 0))
-            return;
+    auto pid = xpc_connection_get_pid(connection);
+    if (pid > 0) {
+        if (canSignal(connection)) {
+            uint64_t code = std::to_underlying(killReason.reasonCode);
+            if (killReason.reasonCode == WebKitReasonCode::MessageCheckKilled)
+                code |= static_cast<uint64_t>(std::to_underlying(killReason.invalidMessageName)) << 8;
+            if (!terminate_with_reason(pid, OS_REASON_WEBKIT, code, killReason.reason.characters(), 0)) {
+                RELEASE_LOG(Process, "terminateWithReason: Terminated PID %d with reason code %" PRIu64, pid, code);
+                return;
+            }
+            RELEASE_LOG_ERROR(Process, "terminateWithReason: terminate_with_reason failed for PID %d (errno %d), falling back to xpc_connection_kill", pid, errno);
+        } else
+            RELEASE_LOG(Process, "terminateWithReason: Not allowed to signal PID %d, falling back to xpc_connection_kill", pid);
     }
-#else
-    UNUSED_PARAM(reasonCode);
-    UNUSED_PARAM(reason);
-    UNUSED_PARAM(invalidMessageName);
-#endif
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     xpc_connection_kill(connection, SIGKILL);

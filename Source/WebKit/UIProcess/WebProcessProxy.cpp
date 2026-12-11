@@ -2092,7 +2092,7 @@ void WebProcessProxy::didBecomeUnresponsive()
     if (isRunningWorkers() && m_pageMap.isEmpty()) {
         WEBPROCESSPROXY_RELEASE_LOG_ERROR(PerformanceLogging, "didBecomeUnresponsive: Terminating worker-only web process because it is unresponsive");
         disableRemoteWorkers({ RemoteWorkerType::ServiceWorker, RemoteWorkerType::SharedWorker });
-        terminate();
+        terminate(ProcessTerminationReason::Unresponsive);
     }
 }
 
@@ -2497,7 +2497,10 @@ void WebProcessProxy::requestTermination(ProcessTerminationReason reason, std::o
 
     // terminate() can clear the process identifier.
     auto pid = processID();
-    AuxiliaryProcessProxy::terminate(invalidMessageName);
+    if (invalidMessageName)
+        AuxiliaryProcessProxy::terminate(*invalidMessageName);
+    else
+        AuxiliaryProcessProxy::terminate(reason);
 
     processDidTerminateOrFailedToLaunch(reason, pid);
 }

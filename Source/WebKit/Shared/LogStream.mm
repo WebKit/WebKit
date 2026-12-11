@@ -165,9 +165,9 @@ RefPtr<LogStream> LogStream::create(AuxiliaryProcessProxy& process, ASCIILiteral
 void LogStream::didReceiveInvalidMessage(IPC::StreamServerConnection&, IPC::MessageName messageName, const Vector<uint32_t>&)
 {
     RELEASE_LOG_FAULT_WITH_PAYLOAD(IPC, "Received an invalid message %s from %s process %d, requesting for it to be terminated.", description(messageName), m_processName, m_pid);
-    callOnMainRunLoop([weakProcess = m_process] {
+    callOnMainRunLoop([weakProcess = m_process, messageName] {
         if (RefPtr process = weakProcess.get())
-            process->terminate();
+            process->terminate(messageName);
     });
 }
 

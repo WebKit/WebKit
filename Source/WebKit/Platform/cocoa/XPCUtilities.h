@@ -25,16 +25,32 @@
 
 #pragma once
 
-#include <optional>
+#include <wtf/Assertions.h>
 #include <wtf/darwin/WebKitReasonCode.h>
 #include <wtf/darwin/XPCExtras.h>
+#include <wtf/text/ASCIILiteral.h>
 
 namespace IPC { enum class MessageName : uint16_t; }
 
 namespace WebKit {
 
 #if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-void terminateWithReason(xpc_connection_t, WebKitReasonCode, const char* reason, std::optional<IPC::MessageName> invalidMessageName = std::nullopt);
+struct ConnectionKillReason {
+    ConnectionKillReason(WebKitReasonCode reasonCode, ASCIILiteral reason)
+        : reasonCode(reasonCode)
+        , reason(reason)
+    {
+        ASSERT(reasonCode != WebKitReasonCode::MessageCheckKilled);
+    }
+
+    ConnectionKillReason(IPC::MessageName);
+
+    WebKitReasonCode reasonCode;
+    IPC::MessageName invalidMessageName { };
+    ASCIILiteral reason;
+};
+
+void terminateWithReason(xpc_connection_t, ConnectionKillReason);
 #endif
 
 }

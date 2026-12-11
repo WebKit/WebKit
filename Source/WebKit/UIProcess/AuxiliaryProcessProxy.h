@@ -66,6 +66,7 @@ class SandboxExtensionHandle;
 
 struct AuxiliaryProcessCreationParameters;
 
+enum class ProcessTerminationReason : uint8_t;
 enum class ProcessThrottleState : uint8_t;
 
 enum class ShouldTakeUIBackgroundAssertion : bool { No, Yes };
@@ -109,7 +110,7 @@ public:
     virtual Type type() const = 0;
 
     void connect();
-    virtual void terminate(std::optional<IPC::MessageName> invalidMessageName = std::nullopt);
+    void terminate(Variant<ProcessTerminationReason, IPC::MessageName>);
 
     ProcessThrottler& throttler() LIFETIME_BOUND { return m_throttler; }
     const ProcessThrottler& throttler() const LIFETIME_BOUND { return m_throttler; }
@@ -340,6 +341,7 @@ protected:
 private:
     virtual void connectionWillOpen(IPC::Connection&);
     virtual void processWillShutDown(IPC::Connection&) = 0;
+    virtual void didTerminate() { }
     void outgoingMessageQueueIsGrowingLarge();
 
     void populateOverrideLanguagesLaunchOptions(ProcessLauncher::LaunchOptions&) const;

@@ -171,16 +171,15 @@ Ref<NetworkProcessProxy> NetworkProcessProxy::ensureDefaultNetworkProcess()
     return newNetworkProcess;
 }
 
-void NetworkProcessProxy::terminate(std::optional<IPC::MessageName> invalidMessageName)
+void NetworkProcessProxy::didTerminate()
 {
-    AuxiliaryProcessProxy::terminate(invalidMessageName);
     if (hasConnection())
         protect(connection())->invalidate();
 }
 
 void NetworkProcessProxy::requestTermination()
 {
-    terminate();
+    terminate(ProcessTerminationReason::RequestedByClient);
     networkProcessDidTerminate(ProcessTerminationReason::RequestedByClient);
 }
 
@@ -188,7 +187,7 @@ void NetworkProcessProxy::didBecomeUnresponsive()
 {
     RELEASE_LOG_ERROR(Process, "NetworkProcessProxy::didBecomeUnresponsive: NetworkProcess with PID %d became unresponsive, terminating it", processID());
 
-    terminate();
+    terminate(ProcessTerminationReason::Unresponsive);
     networkProcessDidTerminate(ProcessTerminationReason::Unresponsive);
 }
 
@@ -2002,8 +2001,7 @@ void NetworkProcessProxy::clearBundleIdentifier(CompletionHandler<void()>&& comp
 #if USE(SOUP)
 void NetworkProcessProxy::didExceedMemoryLimit()
 {
-    AuxiliaryProcessProxy::terminate();
-    connection().invalidate();
+    terminate(ProcessTerminationReason::ExceededMemoryLimit);
     networkProcessDidTerminate(ProcessTerminationReason::ExceededMemoryLimit);
 }
 #endif
