@@ -226,6 +226,12 @@ static unsigned initializeMSAASampleCount(GrDirectContext* grContext)
         // If the creation of the surface failed, disable MSAA.
         if (!surface)
             sampleCount = 0;
+
+        // The surface is only allocated, to be cleared, on the next flush, and it would then stay in the cache
+        // as a scratch resource (9 MiB with 8 samples). Flush now to be able to purge it.
+        surface = nullptr;
+        grContext->flushAndSubmit();
+        grContext->purgeUnlockedResources(GrPurgeResourceOptions::kScratchResourcesOnly);
     });
 
     return sampleCount;
