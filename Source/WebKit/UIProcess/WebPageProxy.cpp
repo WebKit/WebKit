@@ -1112,13 +1112,10 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
     if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
         gpuProcess->setPresentingApplicationAuditToken(process.coreProcessIdentifier(), m_webPageID, m_presentingApplicationAuditToken);
 #endif
-    if (protect(preferences())->siteIsolationEnabled()) {
-        if (m_configuration->relatedPage()) {
-            // relatedPage should only be used after setting browsing context group.
-            WEBPAGEPROXY_RELEASE_LOG(Loading, "constructor, resets related page");
-            m_configuration->setRelatedPage(nullptr);
-        }
-        IPC::Connection::setShouldCrashOnMessageCheckFailure(true);
+    if (protect(preferences())->siteIsolationEnabled() && m_configuration->relatedPage()) {
+        // relatedPage should only be used after setting browsing context group.
+        WEBPAGEPROXY_RELEASE_LOG(Loading, "constructor, resets related page");
+        m_configuration->setRelatedPage(nullptr);
     }
 
     if (shouldUseEnhancedSecurityHeuristics(protect(preferences())))
