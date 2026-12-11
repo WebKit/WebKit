@@ -44,7 +44,15 @@ DisplayVBlankMonitorTimer::DisplayVBlankMonitorTimer()
 
 bool DisplayVBlankMonitorTimer::waitForVBlank() const
 {
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000 / m_refreshRate));
+    auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / m_refreshRate));
+    auto now = std::chrono::steady_clock::now();
+
+    // Restart the schedule after a stop or a long stall instead of catching up.
+    if (!m_nextVBlank.time_since_epoch().count() || now - m_nextVBlank > period)
+        m_nextVBlank = now;
+    m_nextVBlank += period;
+
+    std::this_thread::sleep_until(m_nextVBlank);
     return true;
 }
 
