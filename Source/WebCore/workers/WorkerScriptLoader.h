@@ -31,6 +31,7 @@
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
 #include <WebCore/CrossOriginEmbedderPolicy.h>
 #include <WebCore/FetchOptions.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceResponse.h>
@@ -83,6 +84,7 @@ public:
     const ContentSecurityPolicyResponseHeaders& contentSecurityPolicy() const LIFETIME_BOUND { return m_contentSecurityPolicy; }
     const String& referrerPolicy() const LIFETIME_BOUND { return m_referrerPolicy; }
     const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const LIFETIME_BOUND { return m_crossOriginEmbedderPolicy; }
+    IPAddressSpace ipAddressSpace() const { return m_ipAddressSpace; }
     const URL& url() const LIFETIME_BOUND { return m_url; }
     NODELETE const URL& responseURL() const;
     ResourceResponse::Source responseSource() const { return m_responseSource; }
@@ -155,6 +157,7 @@ private:
     ContentSecurityPolicyResponseHeaders m_contentSecurityPolicy;
     String m_referrerPolicy;
     CrossOriginEmbedderPolicy m_crossOriginEmbedderPolicy;
+    IPAddressSpace m_ipAddressSpace { IPAddressSpace::Public };
     Markable<ResourceLoaderIdentifier> m_identifier;
     bool m_failed { false };
     bool m_finishing { false };

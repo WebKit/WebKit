@@ -81,6 +81,7 @@ static WorkerParameters generateWorkerParameters(const WorkerFetchResult& worker
         workerFetchResult.contentSecurityPolicy,
         false,
         workerFetchResult.crossOriginEmbedderPolicy,
+        workerFetchResult.ipAddressSpace,
         MonotonicTime::now(),
         parseReferrerPolicy(workerFetchResult.referrerPolicy, ReferrerPolicySource::HTTPHeader).value_or(ReferrerPolicy::EmptyString),
         workerOptions.type,

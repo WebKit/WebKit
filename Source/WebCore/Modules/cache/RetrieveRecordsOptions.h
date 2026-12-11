@@ -28,19 +28,21 @@
 
 #include <WebCore/CrossOriginEmbedderPolicy.h>
 #include <WebCore/DocumentIsolationPolicy.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SecurityOrigin.h>
 
 namespace WebCore {
 
 struct RetrieveRecordsOptions {
-    RetrieveRecordsOptions isolatedCopy() const & { return { request.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), documentIsolationPolicy.isolatedCopy(), sourceOrigin->isolatedCopy(), ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
-    RetrieveRecordsOptions isolatedCopy() && { return { WTF::move(request).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy).isolatedCopy(), WTF::move(documentIsolationPolicy).isolatedCopy(), sourceOrigin->isolatedCopy(), ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
+    RetrieveRecordsOptions isolatedCopy() const & { return { request.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), documentIsolationPolicy.isolatedCopy(), sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
+    RetrieveRecordsOptions isolatedCopy() && { return { WTF::move(request).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy).isolatedCopy(), WTF::move(documentIsolationPolicy).isolatedCopy(), sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
 
     ResourceRequest request;
     CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
     DocumentIsolationPolicy documentIsolationPolicy;
     const Ref<SecurityOrigin> sourceOrigin;
+    IPAddressSpace clientAddressSpace { IPAddressSpace::Public };
     bool ignoreSearch { false };
     bool ignoreMethod { false };
     bool ignoreVary { false };

@@ -31,6 +31,7 @@
 #include <WebCore/CrossOriginEmbedderPolicy.h>
 #include <WebCore/DocumentIsolationPolicy.h>
 #include <WebCore/FetchRequestCredentials.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/IsSecureContext.h>
 #include <WebCore/NetworkLoadPolicy.h>
 #include <WebCore/NotificationPermission.h>
@@ -85,6 +86,7 @@ public:
     ContentSecurityPolicyResponseHeaders contentSecurityPolicyResponseHeaders;
     bool shouldBypassMainWorldContentSecurityPolicy;
     CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
+    IPAddressSpace ipAddressSpace { IPAddressSpace::Public };
     MonotonicTime timeOrigin;
     ReferrerPolicy referrerPolicy;
     WorkerType workerType;

@@ -27,9 +27,13 @@
 
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
+@class _WKWebsiteDataStoreConfiguration;
+
 @interface WKWebViewConfiguration (TestWebKitAPIExtras)
 + (instancetype)_test_configurationWithTestPlugInClassName:(NSString *)className;
 + (instancetype)_test_configurationWithTestPlugInClassName:(NSString *)className configureJSCForTesting:(BOOL)value;
+// Uses a new data store created from storeConfiguration that maps <address>:<port> to an address space, e.g. "127.0.0.1:8802=public,127.0.0.1:8803=local".
++ (instancetype)_test_configurationWithWebsiteDataStoreConfiguration:(_WKWebsiteDataStoreConfiguration *)storeConfiguration ipAddressSpaceOverrides:(NSString *)overrides;
 @end
 
 NS_HEADER_AUDIT_END(nullability, sendability)

@@ -205,7 +205,7 @@ void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextDat
         WebPage::setHasLaunchedWebContentProcess();
 #endif
 
-        page->setupForRemoteWorker(contextData.scriptURL, contextData.registration.key.topOrigin(), contextData.referrerPolicy, advancedPrivacyProtections, contextData.globalPrivacyControlEnabled);
+        page->setupForRemoteWorker(contextData.scriptURL, contextData.registration.key.topOrigin(), contextData.referrerPolicy, contextData.ipAddressSpace, advancedPrivacyProtections, contextData.globalPrivacyControlEnabled);
 
         if (RefPtr serviceWorkerPageMainFrame = serviceWorkerPage ? serviceWorkerPage->localMainFrame() : nullptr) {
             RefPtr serviceWorkerPageDocumentLoader = serviceWorkerPageMainFrame->loader().documentLoader();

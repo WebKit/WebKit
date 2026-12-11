@@ -149,6 +149,7 @@ WorkerGlobalScope::WorkerGlobalScope(WorkerThreadType type, const WorkerParamete
     setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { m_url }, *this));
     setCrossOriginEmbedderPolicy(params.crossOriginEmbedderPolicy);
     setDocumentIsolationPolicy(params.documentIsolationPolicy);
+    setIPAddressSpace(params.ipAddressSpace);
 }
 
 WorkerGlobalScope::~WorkerGlobalScope()

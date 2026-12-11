@@ -37,6 +37,7 @@
 #include "HTTPHeaderNames.h"
 #include "HTTPParsers.h"
 #include "HTTPStatusCodes.h"
+#include "IPAddressSpace.h"
 #include "LegacySchemeRegistry.h"
 #include "OriginAccessPatterns.h"
 #include "Page.h"
@@ -330,8 +331,17 @@ std::expected<void, String> validatePreflightResponse(PAL::SessionID sessionID, 
     return { };
 }
 
+// FIXME: Leave responses from a less public address space than their client to Local Network Access once it is enabled.
+// Until then, credentialless contexts require CORP for them, as if their requests included credentials.
+static bool isFromLessPublicAddressSpace(IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace)
+{
+    if (clientAddressSpace == IPAddressSpace::Unknown)
+        clientAddressSpace = IPAddressSpace::Public;
+    return isLessPublicThan(responseAddressSpace, clientAddressSpace);
+}
+
 // https://fetch.spec.whatwg.org/#cross-origin-resource-policy-internal-check
-static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
+static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
 {
     if (forNavigation == ForNavigation::Yes && coep == CrossOriginEmbedderPolicyValue::UnsafeNone)
         return false;
@@ -345,9 +355,10 @@ static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedder
     if (policy == CrossOriginResourcePolicy::None || policy == CrossOriginResourcePolicy::Invalid) {
         if (coep == CrossOriginEmbedderPolicyValue::RequireCORP || documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndRequireCORP)
             return true;
-        if (coep == CrossOriginEmbedderPolicyValue::Credentialless && (requestIncludesCredentials == IncludesCredentials::Yes || forNavigation == ForNavigation::Yes))
+        bool requiresCORPWithoutCredentials = requestIncludesCredentials == IncludesCredentials::Yes || isFromLessPublicAddressSpace(responseAddressSpace, clientAddressSpace);
+        if (coep == CrossOriginEmbedderPolicyValue::Credentialless && (requiresCORPWithoutCredentials || forNavigation == ForNavigation::Yes))
             return true;
-        if (documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndCredentialless && requestIncludesCredentials == IncludesCredentials::Yes)
+        if (documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndCredentialless && requiresCORPWithoutCredentials)
             return true;
     }
 
@@ -366,33 +377,33 @@ static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedder
     return false;
 }
 
-std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
+std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
 {
-    if (shouldCrossOriginResourcePolicyCancelLoad(coep, documentIsolationPolicy, origin, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, requestIncludesCredentials, forNavigation, patterns))
+    if (shouldCrossOriginResourcePolicyCancelLoad(coep, documentIsolationPolicy, origin, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, requestIncludesCredentials, responseAddressSpace, clientAddressSpace, forNavigation, patterns))
         return ResourceError { errorDomainWebKitInternal, 0, requestURL, makeString("Cancelled load to "_s, responseURL.stringCenterEllipsizedToLength(), " because it violates the resource's Cross-Origin-Resource-Policy response header."_s), ResourceError::Type::AccessControl };
     return std::nullopt;
 }
 
-std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, const ResourceResponse& response, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
+std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, const ResourceResponse& response, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
 {
     bool isReponseNull = response.isNull();
     String crossOriginResourcePolicyHeaderValue = isReponseNull ? nullString() : response.httpHeaderField(HTTPHeaderName::CrossOriginResourcePolicy);
     URL responseURL = isReponseNull ? URL { } : response.url();
-    return validateCrossOriginResourcePolicy(coep, documentIsolationPolicy, origin, requestURL, isReponseNull, responseURL, crossOriginResourcePolicyHeaderValue, response.requestIncludesCredentials(), forNavigation, patterns);
+    return validateCrossOriginResourcePolicy(coep, documentIsolationPolicy, origin, requestURL, isReponseNull, responseURL, crossOriginResourcePolicyHeaderValue, response.requestIncludesCredentials(), response.ipAddressSpace(), clientAddressSpace, forNavigation, patterns);
 }
 
-std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy& embedderPolicy, const DocumentIsolationPolicy& documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, const ResourceResponse& response, ForNavigation forNavigation, const OriginAccessPatterns& patterns, const CORPViolationReportContext* reportContext)
+std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy& embedderPolicy, const DocumentIsolationPolicy& documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, const ResourceResponse& response, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns, const CORPViolationReportContext* reportContext)
 {
     bool isResponseNull = response.isNull();
     String crossOriginResourcePolicyHeaderValue = isResponseNull ? nullString() : response.httpHeaderField(HTTPHeaderName::CrossOriginResourcePolicy);
     URL responseURL = isResponseNull ? URL { } : response.url();
-    return performCrossOriginResourcePolicyCheck(embedderPolicy, documentIsolationPolicy, origin, requestURL, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, response.requestIncludesCredentials(), forNavigation, patterns, reportContext);
+    return performCrossOriginResourcePolicyCheck(embedderPolicy, documentIsolationPolicy, origin, requestURL, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, response.requestIncludesCredentials(), response.ipAddressSpace(), clientAddressSpace, forNavigation, patterns, reportContext);
 }
 
-std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy& embedderPolicy, const DocumentIsolationPolicy& documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, ForNavigation forNavigation, const OriginAccessPatterns& patterns, const CORPViolationReportContext* reportContext)
+std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy& embedderPolicy, const DocumentIsolationPolicy& documentIsolationPolicy, const SecurityOrigin& origin, const URL& requestURL, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns, const CORPViolationReportContext* reportContext)
 {
     auto check = [&](CrossOriginEmbedderPolicyValue embedderPolicyValue, DocumentIsolationPolicyValue documentIsolationPolicyValue) {
-        return validateCrossOriginResourcePolicy(embedderPolicyValue, documentIsolationPolicyValue, origin, requestURL, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, requestIncludesCredentials, forNavigation, patterns);
+        return validateCrossOriginResourcePolicy(embedderPolicyValue, documentIsolationPolicyValue, origin, requestURL, isResponseNull, responseURL, crossOriginResourcePolicyHeaderValue, requestIncludesCredentials, responseAddressSpace, clientAddressSpace, forNavigation, patterns);
     };
 
     // A response that is blocked without either policy is not reported.

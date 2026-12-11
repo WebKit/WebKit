@@ -1889,7 +1889,6 @@ CoreMathMLEnabled:
       "PLATFORM(GTK) || PLATFORM(WPE)": true
       default: false
 
-# FIXME: This has to require Local Network Access or Opaque Response Blocking before it can become stable.
 CrossOriginEmbedderPolicyCredentiallessEnabled:
   type: bool
   status: testable

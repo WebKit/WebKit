@@ -111,6 +111,7 @@ static WorkerParameters generateWorkerParameters(const ServiceWorkerContextData&
         contextData.contentSecurityPolicy,
         false,
         contextData.crossOriginEmbedderPolicy,
+        contextData.ipAddressSpace,
         MonotonicTime::now(),
         { },
         contextData.workerType,

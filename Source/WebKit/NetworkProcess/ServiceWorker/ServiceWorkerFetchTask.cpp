@@ -91,7 +91,8 @@ Ref<ServiceWorkerFetchTask> ServiceWorkerFetchTask::fromCache(NetworkResourceLoa
         .request { request },
         .crossOriginEmbedderPolicy { loader.parameters().crossOriginEmbedderPolicy },
         .documentIsolationPolicy { loader.parameters().documentIsolationPolicy },
-        .sourceOrigin { WTF::move(clientOrigin) }
+        .sourceOrigin { WTF::move(clientOrigin) },
+        .clientAddressSpace = loader.parameters().clientAddressSpace
     };
 
     Ref task = adoptRef(*new ServiceWorkerFetchTask(loader, WTF::move(request)));
@@ -313,7 +314,7 @@ void ServiceWorkerFetchTask::processResponse(ResourceResponse&& response, const 
 
     if (loader->parameters().options.mode == FetchOptions::Mode::Navigate) {
         if (auto parentOrigin = loader->parameters().parentOrigin()) {
-            if (auto error = validateCrossOriginResourcePolicy(loader->parameters().parentCrossOriginEmbedderPolicy.value, DocumentIsolationPolicyValue::None, *parentOrigin, m_currentRequest.url(), response, ForNavigation::Yes, loader->connectionToWebProcess().originAccessPatterns())) {
+            if (auto error = validateCrossOriginResourcePolicy(loader->parameters().parentCrossOriginEmbedderPolicy.value, DocumentIsolationPolicyValue::None, *parentOrigin, m_currentRequest.url(), response, loader->parameters().clientAddressSpace, ForNavigation::Yes, loader->connectionToWebProcess().originAccessPatterns())) {
                 didFail(*error);
                 return;
             }
@@ -322,7 +323,7 @@ void ServiceWorkerFetchTask::processResponse(ResourceResponse&& response, const 
     if (loader->parameters().options.mode == FetchOptions::Mode::NoCors) {
         Ref sourceOrigin = *loader->parameters().sourceOrigin;
         CORPViolationReportContext reportContext { loader.get(), loader->contextURLForReport(), loader->parameters().options.destination, firstResponseURL };
-        if (auto error = performCrossOriginResourcePolicyCheck(loader->parameters().crossOriginEmbedderPolicy, loader->parameters().documentIsolationPolicy, sourceOrigin, m_currentRequest.url(), response, ForNavigation::No, loader->connectionToWebProcess().originAccessPatterns(), &reportContext)) {
+        if (auto error = performCrossOriginResourcePolicyCheck(loader->parameters().crossOriginEmbedderPolicy, loader->parameters().documentIsolationPolicy, sourceOrigin, m_currentRequest.url(), response, loader->parameters().clientAddressSpace, ForNavigation::No, loader->connectionToWebProcess().originAccessPatterns(), &reportContext)) {
             didFail(*error);
             return;
         }

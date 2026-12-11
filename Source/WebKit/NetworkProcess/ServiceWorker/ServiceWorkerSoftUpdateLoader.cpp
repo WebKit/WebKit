@@ -180,6 +180,8 @@ ResourceError ServiceWorkerSoftUpdateLoader::processResponse(const ResourceRespo
     // Service workers are always secure contexts.
     // SWServer::tryInstallContextData() ignores credentialless if it's not supported.
     m_crossOriginEmbedderPolicy = obtainCrossOriginEmbedderPolicy(response, IsSecureContext::Yes, CredentiallessSupport::Yes, nullptr);
+    if (auto ipAddressSpace = response.ipAddressSpace(); ipAddressSpace != IPAddressSpace::Unknown)
+        m_ipAddressSpace = ipAddressSpace;
     m_referrerPolicy = response.httpHeaderField(HTTPHeaderName::ReferrerPolicy);
     m_responseEncoding = response.textEncodingName();
 
@@ -205,7 +207,7 @@ void ServiceWorkerSoftUpdateLoader::didFinishLoading(const WebCore::NetworkLoadM
 {
     if (m_decoder)
         m_script.append(m_decoder->flush());
-    m_completionHandler({ ScriptBuffer { m_script.toString() }, m_jobData.scriptURL, m_certificateInfo, m_contentSecurityPolicy, m_crossOriginEmbedderPolicy, m_referrerPolicy, { } });
+    m_completionHandler({ ScriptBuffer { m_script.toString() }, m_jobData.scriptURL, m_certificateInfo, m_contentSecurityPolicy, m_crossOriginEmbedderPolicy, m_ipAddressSpace, m_referrerPolicy, { } });
     didComplete();
 }
 

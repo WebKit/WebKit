@@ -1532,7 +1532,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
             RefPtr parentOrigin = parentFrame ? parentFrame->frameDocumentSecurityOrigin() : nullptr;
             if (parentSecurityPolicy && parentOrigin) {
                 auto coep = parentSecurityPolicy->crossOriginEmbedderPolicy.value;
-                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, *parentOrigin, request.resourceRequest().url(), resource->response(), ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
+                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, *parentOrigin, request.resourceRequest().url(), resource->response(), IPAddressSpace::Public, ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
                     return makeUnexpected(WTF::move(*error));
             }
         }
@@ -1550,9 +1550,9 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
                     && (resource->type() == CachedResource::Type::ImageResource || (resource->isPreloaded() && resource->preloadResult() == CachedResource::PreloadResult::PreloadNotReferenced));
                 // FIXME: Report the violations of a worker's loads to the worker.
                 bool shouldReport = initiatorContext == InitiatorContext::Document && !alreadyReported;
-                error = performCrossOriginResourcePolicyCheck(document->crossOriginEmbedderPolicy(), document->documentIsolationPolicy(), *protect(request.origin()), request.resourceRequest().url(), resource->response(), ForNavigation::No, OriginAccessPatternsForWebProcess::singleton(), shouldReport ? &reportContext : nullptr);
+                error = performCrossOriginResourcePolicyCheck(document->crossOriginEmbedderPolicy(), document->documentIsolationPolicy(), *protect(request.origin()), request.resourceRequest().url(), resource->response(), document->ipAddressSpace(), ForNavigation::No, OriginAccessPatternsForWebProcess::singleton(), shouldReport ? &reportContext : nullptr);
             } else
-                error = performCrossOriginResourcePolicyCheck({ }, { }, *protect(request.origin()), request.resourceRequest().url(), resource->response(), ForNavigation::No, OriginAccessPatternsForWebProcess::singleton(), nullptr);
+                error = performCrossOriginResourcePolicyCheck({ }, { }, *protect(request.origin()), request.resourceRequest().url(), resource->response(), IPAddressSpace::Public, ForNavigation::No, OriginAccessPatternsForWebProcess::singleton(), nullptr);
             if (error)
                 return makeUnexpected(WTF::move(*error));
         }

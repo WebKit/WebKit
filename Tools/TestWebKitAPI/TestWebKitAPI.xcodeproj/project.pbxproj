@@ -619,6 +619,7 @@
 				WebKit/WKWebView/CopyHTML.swift,
 				WebKit/WKWebView/CopyRTF.swift,
 				WebKit/WKWebView/CopyURL.swift,
+				WebKit/WKWebView/CredentiallessLocalNetworkTests.swift,
 				WebKit/WKWebView/CrossOriginOpenerPolicyAboutBlankTests.swift,
 				WebKit/WKWebView/DigitalCredentialsNetworkProcess.swift,
 				WebKit/WKWebView/HSTSTests.swift,

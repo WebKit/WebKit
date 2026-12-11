@@ -164,6 +164,7 @@ struct CORPViolation {
     URL responseURL;
     String crossOriginResourcePolicy;
     IncludesCredentials requestIncludesCredentials { IncludesCredentials::Yes };
+    IPAddressSpace responseAddressSpace { IPAddressSpace::Unknown };
 };
 
 struct RetrieveRecordsResult {

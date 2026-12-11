@@ -58,6 +58,7 @@ enum class DocumentIsolationPolicyValue : uint8_t;
 enum class FetchOptionsCredentials : uint8_t;
 enum class FetchOptionsDestination : uint8_t;
 enum class IncludesCredentials : bool;
+enum class IPAddressSpace : uint8_t;
 
 WEBCORE_EXPORT bool isSimpleCrossOriginAccessRequest(const String& method, const HTTPHeaderMap&);
 bool isOnAccessControlSimpleRequestMethodAllowlist(const String&);
@@ -98,8 +99,8 @@ WEBCORE_EXPORT std::expected<void, String> passesAccessControlCheck(const Resour
 WEBCORE_EXPORT std::expected<void, String> validatePreflightResponse(PAL::SessionID, const ResourceRequest&, const ResourceResponse&, StoredCredentialsPolicy, const SecurityOrigin& topOrigin, const SecurityOrigin& securityOrigin, const CrossOriginAccessControlCheckDisabler*);
 
 enum class ForNavigation : bool { No, Yes };
-WEBCORE_EXPORT std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue, DocumentIsolationPolicyValue, const SecurityOrigin&, const URL&, const ResourceResponse&, ForNavigation, const OriginAccessPatterns&);
-WEBCORE_EXPORT std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue, DocumentIsolationPolicyValue, const SecurityOrigin&, const URL&, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials, ForNavigation, const OriginAccessPatterns&);
+WEBCORE_EXPORT std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue, DocumentIsolationPolicyValue, const SecurityOrigin&, const URL&, const ResourceResponse&, IPAddressSpace clientAddressSpace, ForNavigation, const OriginAccessPatterns&);
+WEBCORE_EXPORT std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue, DocumentIsolationPolicyValue, const SecurityOrigin&, const URL&, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation, const OriginAccessPatterns&);
 
 struct CORPViolationReportContext {
     ReportingClient& client;
@@ -110,8 +111,8 @@ struct CORPViolationReportContext {
 
 // https://fetch.spec.whatwg.org/#cross-origin-resource-policy-check
 // https://wicg.github.io/document-isolation-policy/#dip-corp
-WEBCORE_EXPORT std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy&, const DocumentIsolationPolicy&, const SecurityOrigin&, const URL&, const ResourceResponse&, ForNavigation, const OriginAccessPatterns&, const CORPViolationReportContext*);
-WEBCORE_EXPORT std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy&, const DocumentIsolationPolicy&, const SecurityOrigin&, const URL&, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials, ForNavigation, const OriginAccessPatterns&, const CORPViolationReportContext*);
+WEBCORE_EXPORT std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy&, const DocumentIsolationPolicy&, const SecurityOrigin&, const URL&, const ResourceResponse&, IPAddressSpace clientAddressSpace, ForNavigation, const OriginAccessPatterns&, const CORPViolationReportContext*);
+WEBCORE_EXPORT std::optional<ResourceError> performCrossOriginResourcePolicyCheck(const CrossOriginEmbedderPolicy&, const DocumentIsolationPolicy&, const SecurityOrigin&, const URL&, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation, const OriginAccessPatterns&, const CORPViolationReportContext*);
 std::optional<ResourceError> validateRangeRequestedFlag(const ResourceRequest&, const ResourceResponse&);
 String validateCrossOriginRedirectionURL(const URL&);
 

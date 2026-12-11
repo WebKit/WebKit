@@ -141,6 +141,7 @@ void WorkerScriptLoader::loadAsynchronously(ScriptExecutionContext& scriptExecut
     m_isCOEPEnabled = scriptExecutionContext.settingsValues().crossOriginEmbedderPolicyEnabled;
     m_credentiallessSupport = credentiallessSupport(scriptExecutionContext.settingsValues());
     m_isSecureContext = scriptExecutionContext.isSecureContext() ? IsSecureContext::Yes : IsSecureContext::No;
+    m_ipAddressSpace = scriptExecutionContext.ipAddressSpace();
     m_clientIdentifier = clientIdentifier;
     m_advancedPrivacyProtections = scriptExecutionContext.advancedPrivacyProtections();
     m_globalPrivacyControlEnabled = scriptExecutionContext.settingsValues().globalPrivacyControlEnabled;
@@ -262,6 +263,8 @@ void WorkerScriptLoader::didReceiveResponse(ScriptExecutionContextIdentifier mai
     m_contentSecurityPolicy = ContentSecurityPolicyResponseHeaders { response };
     if (m_isCOEPEnabled)
         m_crossOriginEmbedderPolicy = obtainCrossOriginEmbedderPolicy(response, m_isSecureContext, m_credentiallessSupport, nullptr);
+    if (auto ipAddressSpace = response.ipAddressSpace(); ipAddressSpace != IPAddressSpace::Unknown)
+        m_ipAddressSpace = ipAddressSpace;
     m_referrerPolicy = response.httpHeaderField(HTTPHeaderName::ReferrerPolicy);
 
     if (m_topOriginForServiceWorkerRegistration && response.source() == ResourceResponse::Source::MemoryCache && m_context) {
@@ -364,7 +367,7 @@ WorkerFetchResult WorkerScriptLoader::fetchResult() const
 {
     if (m_failed)
         return workerFetchError(error());
-    return { script(), responseURL(), certificateInfo(), contentSecurityPolicy(), crossOriginEmbedderPolicy(), referrerPolicy(), { } };
+    return { script(), responseURL(), certificateInfo(), contentSecurityPolicy(), crossOriginEmbedderPolicy(), ipAddressSpace(), referrerPolicy(), { } };
 }
 
 std::optional<ServiceWorkerData> WorkerScriptLoader::takeServiceWorkerData()

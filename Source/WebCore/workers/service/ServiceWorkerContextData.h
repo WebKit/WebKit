@@ -28,6 +28,7 @@
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
 #include <WebCore/CrossOriginEmbedderPolicy.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/NavigationPreloadState.h>
 #include <WebCore/ScriptBuffer.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
@@ -52,6 +53,7 @@ struct ServiceWorkerContextData {
     CertificateInfo certificateInfo;
     ContentSecurityPolicyResponseHeaders contentSecurityPolicy;
     CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
+    IPAddressSpace ipAddressSpace { IPAddressSpace::Public };
     String referrerPolicy;
     URL scriptURL;
     WorkerType workerType;

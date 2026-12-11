@@ -74,6 +74,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         contentSecurityPolicyResponseHeaders.isolatedCopy(),
         shouldBypassMainWorldContentSecurityPolicy,
         crossOriginEmbedderPolicy.isolatedCopy(),
+        ipAddressSpace,
         timeOrigin,
         referrerPolicy,
         workerType,

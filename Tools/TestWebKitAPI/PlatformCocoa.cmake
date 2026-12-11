@@ -831,6 +831,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/CopyHTML.swift
     Tests/WebKit/WKWebView/CopyRTF.swift
     Tests/WebKit/WKWebView/CopyURL.swift
+    Tests/WebKit/WKWebView/CredentiallessLocalNetworkTests.swift
     Tests/WebKit/WKWebView/CrossOriginOpenerPolicyAboutBlankTests.swift
     Tests/WebKit/WKWebView/DigitalCredentialsNetworkProcess.swift
     Tests/WebKit/WKWebView/HSTSTests.swift

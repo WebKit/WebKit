@@ -28,6 +28,7 @@
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
 #include <WebCore/CrossOriginEmbedderPolicy.h>
+#include <WebCore/IPAddressSpace.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ScriptBuffer.h>
 
@@ -39,14 +40,15 @@ struct WorkerFetchResult {
     CertificateInfo certificateInfo;
     ContentSecurityPolicyResponseHeaders contentSecurityPolicy;
     CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
+    IPAddressSpace ipAddressSpace { IPAddressSpace::Public };
     String referrerPolicy;
     ResourceError error;
 
-    WorkerFetchResult isolatedCopy() const { return { script.isolatedCopy(), responseURL.isolatedCopy(), certificateInfo.isolatedCopy(), contentSecurityPolicy.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), referrerPolicy.isolatedCopy(), error.isolatedCopy() }; }
+    WorkerFetchResult isolatedCopy() const { return { script.isolatedCopy(), responseURL.isolatedCopy(), certificateInfo.isolatedCopy(), contentSecurityPolicy.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), ipAddressSpace, referrerPolicy.isolatedCopy(), error.isolatedCopy() }; }
 };
 
 inline WorkerFetchResult workerFetchError(const ResourceError& error)
 {
-    return { { }, { }, { }, { }, { }, { }, error };
+    return { { }, { }, { }, { }, { }, { }, { }, error };
 }
 } // namespace WebCore

@@ -763,6 +763,7 @@ struct WebCore::RetrieveRecordsOptions {
     WebCore::CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
     WebCore::DocumentIsolationPolicy documentIsolationPolicy;
     Ref<WebCore::SecurityOrigin> sourceOrigin;
+    WebCore::IPAddressSpace clientAddressSpace;
     bool ignoreSearch;
     bool ignoreMethod;
     bool ignoreVary;
@@ -4438,6 +4439,7 @@ struct WebCore::WorkerFetchResult {
     WebCore::CertificateInfo certificateInfo;
     WebCore::ContentSecurityPolicyResponseHeaders contentSecurityPolicy;
     WebCore::CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
+    WebCore::IPAddressSpace ipAddressSpace;
     String referrerPolicy;
     WebCore::ResourceError error;
 };
@@ -4494,6 +4496,7 @@ struct WebCore::ServiceWorkerContextData {
     WebCore::CertificateInfo certificateInfo;
     WebCore::ContentSecurityPolicyResponseHeaders contentSecurityPolicy;
     WebCore::CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
+    WebCore::IPAddressSpace ipAddressSpace;
     String referrerPolicy;
     URL scriptURL;
     WebCore::WorkerType workerType;

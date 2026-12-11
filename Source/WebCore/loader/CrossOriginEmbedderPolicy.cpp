@@ -51,8 +51,6 @@ static constexpr auto coepCredentiallessToken { "credentialless"_s };
 
 CredentiallessSupport credentiallessSupport(bool crossOriginEmbedderPolicyCredentiallessEnabled)
 {
-    // FIXME: Omitting credentials doesn't protect resources that rely on their network position, so this has to
-    // require Local Network Access or Opaque Response Blocking before CrossOriginEmbedderPolicyCredentiallessEnabled can become stable.
     return crossOriginEmbedderPolicyCredentiallessEnabled ? CredentiallessSupport::Yes : CredentiallessSupport::No;
 }
 

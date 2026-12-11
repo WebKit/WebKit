@@ -288,6 +288,7 @@ using WebCore::DOMCacheEngine::CrossThreadRecordsOrError = std::expected<Vector<
     URL responseURL;
     String crossOriginResourcePolicy;
     WebCore::IncludesCredentials requestIncludesCredentials;
+    WebCore::IPAddressSpace responseAddressSpace;
 };
 
 [CustomHeader] struct WebCore::DOMCacheEngine::RetrieveRecordsResult {
