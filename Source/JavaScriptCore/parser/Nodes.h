@@ -2262,6 +2262,8 @@ namespace JSC {
         UniquedStringImpl* ident() { return m_ident.get(); }
         void setEcmaName(UniquedStringImpl* uid) { m_ecmaName = uid; }
         UniquedStringImpl* ecmaName() { return m_ident ? m_ident.get() : m_ecmaName.get(); }
+        void setInferredName(UniquedStringImpl* uid) { m_inferredName = uid; }
+        UniquedStringImpl* inferredName() { return m_inferredName.get(); }
 
         void setPrivateBrandRequirement(PrivateBrandRequirement privateBrandRequirement) { m_privateBrandRequirement = static_cast<unsigned>(privateBrandRequirement); }
         PrivateBrandRequirement privateBrandRequirement() { return static_cast<PrivateBrandRequirement>(m_privateBrandRequirement); }
@@ -2310,6 +2312,7 @@ namespace JSC {
         FunctionMode m_functionMode;
         RefPtr<UniquedStringImpl> m_ident;
         RefPtr<UniquedStringImpl> m_ecmaName;
+        RefPtr<UniquedStringImpl> m_inferredName;
         unsigned m_functionStart;
         int m_functionNameStart;
         int m_parametersStart;

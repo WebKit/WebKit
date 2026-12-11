@@ -736,7 +736,7 @@ NODELETE static String functionName(JSC::NativeExecutable& nativeExecutable)
 
 NODELETE static String functionName(JSC::FunctionExecutable& functionExecutable)
 {
-    return functionExecutable.ecmaName().string();
+    return functionExecutable.ecmaOrInferredName().string();
 }
 
 NODELETE static String functionName(JSC::CodeBlock& codeBlock)
