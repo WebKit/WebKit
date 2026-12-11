@@ -570,7 +570,6 @@ public:
     inline LocalFrame* frame() const;
     RefPtr<LocalFrame> localMainFrame() const;
     Document* topDocument() const;
-    RenderView* topRenderer() const;
     virtual ScrollView* scrollView() const { return nullptr; }
     unsigned ariaLevel() const final;
     unsigned computedHeadingLevel() const final;
