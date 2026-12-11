@@ -1,4 +1,4 @@
-# Copyright (C) 2010 Apple Inc. All rights reserved.
+# Copyright (C) 2010, 2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -24,6 +24,41 @@
 
 import re
 
+# The macOS bot platforms, oldest first. A bot reads the versioned
+# LayoutTests/platform/mac-<version> directories for its own version and for
+# every newer version, except for the newest version, which has no versioned
+# directory in its default search path. This mirrors
+# MacPort.default_baseline_search_path() in webkitpy.
+_MAC_PLATFORMS = [
+    "mac-yosemite",
+    "mac-elcapitan",
+    "mac-sierra",
+    "mac-highsierra",
+    "mac-mojave",
+    "mac-catalina",
+    "mac-monterey",
+    "mac-ventura",
+    "mac-sonoma",
+    "mac-sequoia",
+    "mac-tahoe",
+    "mac-golden-gate",
+]
+
+
+def _mac_version_directories():
+    entries = []
+    for index, platform in enumerate(_MAC_PLATFORMS):
+        version = platform[len("mac-"):].replace("-", "-?")
+        if platform == _MAC_PLATFORMS[-1]:
+            platforms = [platform]
+        else:
+            platforms = _MAC_PLATFORMS[:index + 1]
+        entries.append((r"LayoutTests/platform/mac-%s(?:-wk[12])?" % version, platforms))
+        # Any other directory of a version, such as mac-goldengate-wk2-pixel,
+        # is only added explicitly for specific test runs on that version.
+        entries.append((r"LayoutTests/platform/mac-%s-[^/]+" % version, [platform]))
+    return entries
+
 
 def _should_file_trigger_build(target_platform, file):
     # The directories and patterns lists below map directory names or
@@ -37,7 +72,7 @@ def _should_file_trigger_build(target_platform, file):
     # and start using it for their bots. Someone familiar with each platform
     # will have to figure out what the right set of directories/patterns is for
     # that platform.
-    assert(target_platform in (
+    assert target_platform in (
         "mac-yosemite",
         "mac-elcapitan",
         "mac-sierra",
@@ -58,41 +93,43 @@ def _should_file_trigger_build(target_platform, file):
         "tvos-simulator-27",
         "watchos-27",
         "watchos-simulator-27",
-    ))
+    )
+
+    # Paths relative to the root of the repository that never affect a build
+    # on any bots. These are checked before everything else, so that a
+    # directory name inside them (for example "mac") can't trigger a build.
+    non_build_patterns = [
+        r"(?:^|/)\.(?:claude|codex|gemini|github)/",
+        r"^metadata/",
+        r"^Tools/CISupport/(?:ews-app|ews-build|ews-build-webserver|build-webkit-org-webserver)/",
+        r"^(?!Source/).*\.md$",
+    ]
 
     directories = [
+        # Directories that should trigger builds on only some bots. These
+        # must come before the directories below that shouldn't trigger
+        # builds, because the dashboard is inside of public_html. The perf
+        # bot is triggered by the Golden Gate release build, and the
+        # dashboard tests run on every bot that runs layout tests.
+        ("PerformanceTests", ["mac-golden-gate"]),
+        ("Tools/CISupport/build-webkit-org/public_html/dashboard", ["mac", "ios-simulator-27", "visionos-simulator-27"]),
+
         # Directories that shouldn't trigger builds on any bots.
         ("Examples", []),
-        ("PerformanceTests", []),
         ("ManualTests", []),
         ("Tools/CISupport/build-webkit-org/public_html", []),
         ("Websites", []),
-        ("opengl", []),
-        ("opentype", []),
         ("openvg", []),
         ("wx", []),
+        (r"LayoutTests/platform/(?:glib|gtk|win|wpe)[^/]*", []),
 
         # Directories that should trigger builds on only some bots.
-        ("LayoutTests/platform/ios-simulator", ["ios"]),
-        ("LayoutTests/platform/ios-simulator-wk1", ["ios"]),
-        ("LayoutTests/platform/ios-simulator-wk2", ["ios"]),
-        ("LayoutTests/platform/visionos-simulator", ["visionos"]),
-        ("LayoutTests/platform/visionos-simulator-wk1", ["visionos"]),
-        ("LayoutTests/platform/visionos-simulator-wk2", ["visionos"]),
-        ("LayoutTests/platform/mac-yosemite", ["mac-yosemite"]),
-        ("LayoutTests/platform/mac-elcapitan", ["mac-yosemite", "mac-elcapitan"]),
-        ("LayoutTests/platform/mac-sierra", ["mac-yosemite", "mac-elcapitan", "mac-sierra"]),
-        ("LayoutTests/platform/mac-highsierra", ["mac-yosemite", "mac-elcapitan", "mac-sierra", "mac-highsierra"]),
-        ("LayoutTests/platform/mac-mojave", ["mac-yosemite", "mac-elcapitan", "mac-sierra", "mac-highsierra", "mac-mojave"]),
-        ("LayoutTests/platform/mac-catalina", ["mac-yosemite", "mac-elcapitan", "mac-sierra", "mac-highsierra", "mac-mojave"]),
-        ("LayoutTests/platform/mac-monterey", ["mac-catalina", "mac-monterey"]),
-        ("LayoutTests/platform/mac-ventura", ["mac-monterey", "mac-ventura"]),
-        ("LayoutTests/platform/mac-sonoma", ["mac-ventura", "mac-sonoma"]),
-        ("LayoutTests/platform/mac-sequoia", ["mac-sonoma", "mac-sequoia"]),
-        ("LayoutTests/platform/mac-tahoe", ["mac-sonoma", "mac-sequoia", "mac-tahoe"]),
-        ("LayoutTests/platform/mac-golden-gate", ["mac-sequoia", "mac-tahoe", "mac-golden-gate"]),
-        ("LayoutTests/platform/mac-wk2", ["mac"]),
-        ("LayoutTests/platform/mac-wk1", ["mac"]),
+        (r"LayoutTests/platform/(?:ios-|ipad|iphone)[^/]*", ["ios"]),
+        (r"LayoutTests/platform/visionos[^/]*", ["visionos"]),
+        *_mac_version_directories(),
+        # The other mac directories, such as mac-wk1, mac-wk2 and
+        # mac-site-isolation, are read by every version of macOS.
+        (r"LayoutTests/platform/mac-[^/]*", ["mac"]),
         ("LayoutTests/platform/mac", ["mac"]),
         ("LayoutTests/platform/wk2", ["mac", "ios", "visionos"]),
         ("cairo", ["win"]),
@@ -110,15 +147,14 @@ def _should_file_trigger_build(target_platform, file):
     patterns = [
         # Patterns that shouldn't trigger builds on any bots.
         (r"(?:^|/)ChangeLog.*$", []),
-        (r"(?:^|/)Makefile$", []),
-        (r"/ARM", []),
-        (r"/CMake.*", []),
         (r"/LICENSE[^/]+$", []),
         (r"ARM(?:v7)?\.(?:cpp|h)$", []),
         (r"\.(?:bkl|mk)$", []),
+        # Build system files for the ports that none of these bots build.
+        (r"(?:^|/)(?:Platform|Options)(?:GTK|WPE|Win|PlayStation|JSCOnly)\.cmake$", []),
+        (r"(?:^|/)Sources(?:GTK|WPE|Win)\.txt$", []),
 
         # Patterns that should trigger builds on only some bots.
-        (r"(?:^|/)PlatformGTK\.cmake$", ["gtk"]),
         (r"Mac\.(?:cpp|h|mm)$", ["mac"]),
         (r"IOS\.(?:cpp|h|mm)$", ["ios", "visionos", "tvos", "watchos"]),
         (r"\.exp(?:\.in)?$", ["mac", "ios", "visionos", "tvos", "watchos"]),
@@ -128,6 +164,11 @@ def _should_file_trigger_build(target_platform, file):
     ]
 
     base_platform = target_platform.split("-")[0]
+
+    # See if the file can never affect a build.
+    for pattern in non_build_patterns:
+        if re.search(pattern, file):
+            return False
 
     # See if the file is in one of the known directories.
     for directory, platforms in directories:
