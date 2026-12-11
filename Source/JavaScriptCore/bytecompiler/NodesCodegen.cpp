@@ -4108,12 +4108,12 @@ RefPtr<RegisterID> ReadModifyDotNode::emitBytecode(BytecodeGenerator& generator,
     RefPtr<RegisterID> thisValue;
     RefPtr<RegisterID> value = emitGetPropertyValue(generator, generator.tempDestination(dst), base.get(), thisValue);
 
-    RefPtr<RegisterID> updatedValue = emitReadModifyAssignment(generator, generator.finalDestination(dst, value.get()), value.get(), m_right, m_operator, OperandTypes(ResultType::unknownType(), m_right->resultDescriptor()));
+    RefPtr<RegisterID> updatedValue = emitReadModifyAssignment(generator, value.get(), value.get(), m_right, m_operator, OperandTypes(ResultType::unknownType(), m_right->resultDescriptor()));
 
     generator.emitExpressionInfo(divot(), divotStart(), divotEnd());
-    RefPtr<RegisterID> ret = emitPutProperty(generator, base.get(), updatedValue.get(), thisValue);
+    emitPutProperty(generator, base.get(), updatedValue.get(), thisValue);
     generator.emitProfileType(updatedValue.get(), divotStart(), divotEnd());
-    return ret;
+    return generator.move(dst, updatedValue.get());
 }
 
 // ------------------------------ ShortCircuitReadModifyDotNode -----------------------------------
@@ -4212,7 +4212,7 @@ RefPtr<RegisterID> ReadModifyBracketNode::emitBytecode(BytecodeGenerator& genera
         value = generator.emitGetByVal(generator.tempDestination(dst), base.get(), thisValue.get(), property.get());
     } else
         value = generator.emitGetByVal(generator.tempDestination(dst), base.get(), property.get());
-    RefPtr<RegisterID> updatedValue = emitReadModifyAssignment(generator, generator.finalDestination(dst, value.get()), value.get(), m_right, m_operator, OperandTypes(ResultType::unknownType(), m_right->resultDescriptor()));
+    RefPtr<RegisterID> updatedValue = emitReadModifyAssignment(generator, value.get(), value.get(), m_right, m_operator, OperandTypes(ResultType::unknownType(), m_right->resultDescriptor()));
 
     generator.emitExpressionInfo(divot(), divotStart(), divotEnd());
     if (m_base->isSuperNode())
@@ -4221,7 +4221,7 @@ RefPtr<RegisterID> ReadModifyBracketNode::emitBytecode(BytecodeGenerator& genera
         generator.emitPutByVal(base.get(), property.get(), updatedValue.get());
     generator.emitProfileType(updatedValue.get(), divotStart(), divotEnd());
 
-    return updatedValue;
+    return generator.move(dst, updatedValue.get());
 }
 
 // ------------------------------ ShortCircuitReadModifyBracketNode -----------------------------------
