@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include <WebCore/NoVarySearch.h>
 #include <wtf/Box.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
@@ -97,7 +98,7 @@ public:
         std::optional<ReferrerPolicy> referrerPolicy;
         Vector<String> tags;
         Vector<String> requirements;
-        String noVarySearchHint;
+        std::optional<NoVarySearch> noVarySearchHint;
     };
 
     NODELETE static Ref<SpeculationRules> create();

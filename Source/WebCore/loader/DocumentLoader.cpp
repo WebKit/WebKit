@@ -950,11 +950,17 @@ void DocumentLoader::responseReceived(const CachedResource& resource, const Reso
     // If we joined an in-flight prefetch whose response can't serve this navigation,
     // set a flag to suppress committing it. The retry will be
     // scheduled in finishedLoading via the NavigationScheduler.
-    if (m_mainResource
-        && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch
+    if (m_mainResource) {
+        if (m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch
         && response.httpStatusCode() > 0
         && frame && !frame->loader().documentPrefetcher().canServeNavigations(response))
-        m_prefetchResponseFailed = true;
+            m_prefetchResponseFailed = true;
+        else if (!resource.response().httpHeaderField(HTTPHeaderName::NoVarySearch).isEmpty()) {
+            auto noVarySearch = parseNoVarySearch(resource.response().httpHeaderField(HTTPHeaderName::NoVarySearch)).value_or(NoVarySearch { });
+            if (!areEquivalent(noVarySearch, resource.url(), m_request.url()))
+                m_prefetchResponseFailed = true;
+        }
+    }
 
     if (shouldClearContentSecurityPolicyForResponse(response))
         m_contentSecurityPolicy = nullptr;

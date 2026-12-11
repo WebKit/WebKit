@@ -219,6 +219,7 @@
 #include "NavigatorMediaSession.h"
 #include "NestingLevelIncrementer.h"
 #include "NetworkLoadPolicy.h"
+#include "NoVarySearch.h"
 #include "NodeIterator.h"
 #include "NodeRareData.h"
 #include "NodeWithIndex.h"
@@ -5045,7 +5046,7 @@ void Document::processSpeculationRules()
         for (RefPtr element = iterator.next(); element; element = iterator.next()) {
             if (RefPtr anchorElement = dynamicDowncast<HTMLAnchorElement>(element.get())) {
                 if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(*this, *anchorElement))
-                    anchorElement->setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
+                    anchorElement->setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy),  WTF::move(prefetchRule->noVarySearchHint));
             }
         }
     }
@@ -5056,6 +5057,7 @@ void Document::processSpeculationRules()
     struct PrefetchCandidate {
         Vector<Vector<String>> tagSets;
         std::optional<ReferrerPolicy> referrerPolicy;
+        std::optional<NoVarySearch> noVarySearchHint;
     };
 
     HashMap<URL, PrefetchCandidate> urlGroups;
@@ -5072,6 +5074,7 @@ void Document::processSpeculationRules()
                 // Use the first referrer policy encountered for each URL
                 if (!group.referrerPolicy)
                     group.referrerPolicy = rule.referrerPolicy;
+                group.noVarySearchHint = rule.noVarySearchHint;
             }
         }
     }
@@ -5100,7 +5103,7 @@ void Document::processSpeculationRules()
         std::sort(tagsToSend.begin(), tagsToSend.end(), codePointCompareLessThan);
 
         // 7.4. Start a referrer-initiated navigational prefetch given document and prefetchRecord.
-        frame->loader().prefetch(url, tagsToSend, group.referrerPolicy, lowPriority);
+        frame->loader().prefetch(url, tagsToSend, group.referrerPolicy, lowPriority, group.noVarySearchHint);
     }
 }
 
@@ -13002,13 +13005,13 @@ double Document::lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey& key) 
     return m_randomCachingKeyMap->lookupCSSRandomBaseValue(key);
 }
 
-void Document::prefetch(const URL& url, const Vector<String>& tags, std::optional<ReferrerPolicy> referrerPolicy, bool lowPriority)
+void Document::prefetch(const URL& url, const Vector<String>& tags, std::optional<ReferrerPolicy> referrerPolicy, bool lowPriority, std::optional<NoVarySearch> noVarySearchHint)
 {
     RefPtr frame = this->frame();
     if (!frame)
         return;
 
-    frame->loader().prefetch(url, tags, referrerPolicy, lowPriority);
+    frame->loader().prefetch(url, tags, referrerPolicy, lowPriority, noVarySearchHint);
 }
 
 // https://html.spec.whatwg.org/C#process-the-speculation-rules-header

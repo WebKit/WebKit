@@ -77,7 +77,7 @@ public:
 
     AtomString target() const override;
 
-    void setShouldBePrefetched(SpeculationRules::Eagerness, Vector<String>&& tags, std::optional<ReferrerPolicy>&&);
+    void setShouldBePrefetched(SpeculationRules::Eagerness, Vector<String>&& tags, std::optional<ReferrerPolicy>&&, std::optional<NoVarySearch> noVarySearchHint);
 
     WEBCORE_EXPORT String prefetchEagernessForTesting() const;
 

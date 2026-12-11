@@ -125,7 +125,7 @@ static ResourceRequest makePrefetchRequest(URL&& url, const Vector<String>& tags
     return request;
 }
 
-void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, std::optional<ReferrerPolicy> referrerPolicy, bool lowPriority)
+void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, std::optional<ReferrerPolicy> referrerPolicy, bool lowPriority, std::optional<NoVarySearch> noVarySearch)
 {
     RefPtr document = m_frame ? m_frame->document() : nullptr;
     if (!document)
@@ -148,7 +148,7 @@ void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, st
 
     ResourceLoaderOptions prefetchOptions(
         SendCallbackPolicy::SendCallbacks,
-        ContentSniffingPolicy::DoNotSniffContent,
+        ContentSniffingPolicy::SniffContent,
         DataBufferingPolicy::BufferData,
         StoredCredentialsPolicy::Use,
         ClientCredentialPolicy::MayAskClientForCredentials,
@@ -170,7 +170,7 @@ void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, st
     if (!resourceErrorOr)
         return;
     auto& prefetchedResource = resourceErrorOr.value();
-    m_prefetchedData.set(url, PrefetchedResourceData { CachedResourceHandle { prefetchedResource.get() }, { } });
+    m_prefetchedData.set(url, PrefetchedResourceData { CachedResourceHandle { prefetchedResource.get() }, { }, noVarySearch });
     prefetchedResource->addClient(*this);
 }
 
@@ -315,6 +315,30 @@ void DocumentPrefetcher::clearPrefetchedResourcesForOrigin(const SecurityOrigin&
         }
         return false;
     });
+}
+
+RefPtr<CachedRawResource> DocumentPrefetcher::prefetchedDocumentMatchingURL(const URL& url)
+{
+    for (auto value : m_prefetchedData.values()) {
+        if (CachedResourceHandle<CachedRawResource>& resourceHandle = value.resource) {
+            RefPtr resource = resourceHandle;
+            std::optional<NoVarySearch> noVarySearch = value.noVarySearchHint;
+            if (!resource->inCache())
+                continue;
+            if (!resource->response().isNull() && !canServeNavigations(resource->response()))
+                continue;
+            if (resource->response().httpHeaderFields().contains(HTTPHeaderName::NoVarySearch))
+                noVarySearch = parseNoVarySearch(resource->response().httpHeaderField(HTTPHeaderName::NoVarySearch)).value_or(NoVarySearch { });
+            if (!noVarySearch) {
+                if (resource->url() == url)
+                    return resourceHandle;
+            } else {
+                if (areEquivalent(*noVarySearch, url, resource->url()))
+                    return resourceHandle;
+            }
+        }
+    }
+    return nullptr;
 }
 
 } // namespace WebCore

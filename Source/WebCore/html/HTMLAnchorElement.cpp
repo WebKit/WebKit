@@ -176,7 +176,7 @@ void HTMLAnchorElement::defaultEventHandler(Event& event)
         // instead of scanning all links on every style recalculation.
         if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this)) {
             if (prefetchRule->eagerness != SpeculationRules::Eagerness::Immediate)
-                protect(document())->prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy);
+                protect(document())->prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy, false, prefetchRule->noVarySearchHint);
         }
     }
 
@@ -693,7 +693,7 @@ void HTMLAnchorElement::setFullURL(const URL& fullURL)
     checkForSpeculationRules();
 }
 
-void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagerness, Vector<String>&& tags, std::optional<ReferrerPolicy>&& referrerPolicy)
+void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagerness, Vector<String>&& tags, std::optional<ReferrerPolicy>&& referrerPolicy, std::optional<NoVarySearch> noVarySearchHint)
 {
     // Map SpeculationRules::Eagerness to the anchor's PrefetchEagerness.
     // Only Immediate triggers immediate prefetch; all others fall back to conservative behavior.
@@ -701,7 +701,7 @@ void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagern
     m_speculationRulesTags = WTF::move(tags);
     m_prefetchReferrerPolicy = WTF::move(referrerPolicy);
     if (m_prefetchEagerness == PrefetchEagerness::Immediate)
-        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
+        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true, noVarySearchHint);
 }
 
 String HTMLAnchorElement::prefetchEagernessForTesting() const
@@ -729,7 +729,7 @@ void HTMLAnchorElement::checkForSpeculationRules()
         return;
     }
     if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this))
-        setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
+        setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy), WTF::move(prefetchRule->noVarySearchHint));
     else {
         m_prefetchEagerness = PrefetchEagerness::None;
         m_speculationRulesTags.clear();
