@@ -10,10 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/counter-upper-roman-range-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/counter-upper-roman-range-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/counter-upper-roman-range.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/css3-counter-styles-023-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/css3-counter-styles-023-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/upper-roman/css3-counter-styles-023.html

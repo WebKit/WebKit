@@ -10,10 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/counter-lower-roman-range-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/counter-lower-roman-range-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/counter-lower-roman-range.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/css3-counter-styles-019-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/css3-counter-styles-019-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/lower-roman/css3-counter-styles-019.html

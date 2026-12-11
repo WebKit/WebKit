@@ -4,7 +4,9 @@
 <link rel="author" title="Xidorn Quan" href="https://www.upsuper.org/">
 <link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#disclosure-open">
 <link rel="match" href="disclosure-styles-ref.html">
-<style type="text/css">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="flags" content="ahem image">
+<style>
   @counter-style disclosure-closed2 {
     system: extends disclosure-closed;
   }
@@ -20,10 +22,10 @@
   p::before {
     content: counter(a, disclosure-closed) " ";
   }
-  div { font: 16px system-ui; margin: 1em; border: 1px solid gray; }
-  ::marker { font-family: inherit; }
+  div { font: 20px Ahem; margin: 1em; border: 1px solid gray; display: inline-block; vertical-align: top; }
+  ::marker { font-family: system-ui; }
 </style>
-<div style="width: 10em">
+<div style="width: 15em">
 <ul dir="ltr">
   <li class="closed">closed ltr
   <li class="open">open ltr
@@ -35,7 +37,7 @@
 <p dir="ltr">closed ltr
 <p dir="rtl">closed rtl
 </div>
-<div style="writing-mode: vertical-lr; height: 10em;">
+<div style="writing-mode: vertical-lr; height: 15em;">
   <ul dir="ltr">
     <li class="closed">closed ltr
     <li class="open">open ltr
@@ -47,7 +49,7 @@
   <p dir="ltr">closed ltr
   <p dir="rtl">closed rtl
 </div>
-<div style="writing-mode: vertical-rl; height: 10em;">
+<div style="writing-mode: vertical-rl; height: 15em;">
   <ul dir="ltr">
     <li class="closed">closed ltr
     <li class="open">open ltr

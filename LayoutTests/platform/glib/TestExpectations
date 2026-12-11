@@ -156,6 +156,7 @@ imported/w3c/web-platform-tests/webvtt/rendering/cues-with-video/processing-mode
 
 imported/w3c/web-platform-tests/css/css-counter-styles/counter-suffix.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-counter-styles/korean-hangul-formal/counter-korean-hangul-formal-extended.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-counter-styles/ready-made/counter-urdu.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-images/object-fit-scale-down-svg-003i.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-images/object-fit-scale-down-svg-003p.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-images/object-fit-scale-down-svg-004i.html [ Pass ]

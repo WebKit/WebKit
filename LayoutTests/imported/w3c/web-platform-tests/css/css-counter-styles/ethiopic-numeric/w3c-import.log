@@ -10,11 +10,15 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-extends-non-positive-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-extends-non-positive-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-extends-non-positive.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-range-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-range-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-range.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/counter-ethiopic-numeric.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/ethiopic-numeric/css3-counter-styles-068.html

@@ -10,13 +10,14 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-nested-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-nested-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-nested.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-range-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-range-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/counter-hebrew-range.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/css3-counter-styles-015-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/css3-counter-styles-015-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/hebrew/css3-counter-styles-015.html

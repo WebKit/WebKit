@@ -1,0 +1,34 @@
+
+PASS @counter-style name NONE is invalid
+PASS @counter-style name None is invalid
+PASS @counter-style name DECIMAL is invalid
+PASS @counter-style name Decimal is invalid
+PASS @counter-style name DISC is invalid
+PASS @counter-style name Circle is invalid
+PASS @counter-style name SQUARE is invalid
+PASS @counter-style name Disclosure-Open is invalid
+PASS @counter-style name DISCLOSURE-CLOSED is invalid
+PASS @counter-style name INITIAL is invalid
+PASS @counter-style name Inherit is invalid
+PASS @counter-style name UNSET is invalid
+PASS @counter-style name default is invalid
+PASS @counter-style name revert is invalid
+PASS @counter-style name revert-layer is invalid
+PASS @counter-style UPPER-ROMAN has name upper-roman
+PASS @counter-style Lower-Alpha has name lower-alpha
+PASS @counter-style Hebrew has name hebrew
+PASS @counter-style ETHIOPIC-NUMERIC has name ethiopic-numeric
+FAIL @counter-style NKO-Ordinal has name nko-ordinal assert_equals: expected "nko-ordinal" but got "NKO-Ordinal"
+FAIL @counter-style Simp-Chinese has name simp-chinese assert_equals: expected "simp-chinese" but got "Simp-Chinese"
+PASS @counter-style Foo has name Foo
+PASS @counter-style UPPER-ROMANS has name UPPER-ROMANS
+PASS @counter-style 'system: extends UPPER-ROMAN' is valid
+PASS @counter-style 'system: extends Decimal' is valid
+PASS @counter-style 'system: extends Disc' is valid
+PASS @counter-style 'system: extends Foo' is valid
+PASS @counter-style 'system: extends NONE' is invalid
+PASS @counter-style 'fallback: Lower-Roman' is valid
+PASS @counter-style 'fallback: DECIMAL' is valid
+PASS @counter-style 'fallback: Foo' is valid
+PASS @counter-style 'fallback: None' is invalid
+

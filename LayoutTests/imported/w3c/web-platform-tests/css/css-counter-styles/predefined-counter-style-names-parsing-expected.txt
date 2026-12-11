@@ -1,0 +1,212 @@
+
+PASS e.style['list-style-type'] = "decimal" should set the property value
+PASS Property list-style-type value 'decimal'
+PASS e.style['content'] = "counter(a, decimal)" should set the property value
+PASS e.style['list-style-type'] = "decimal-leading-zero" should set the property value
+PASS Property list-style-type value 'decimal-leading-zero'
+PASS e.style['content'] = "counter(a, decimal-leading-zero)" should set the property value
+PASS e.style['list-style-type'] = "arabic-indic" should set the property value
+PASS Property list-style-type value 'arabic-indic'
+PASS e.style['content'] = "counter(a, arabic-indic)" should set the property value
+PASS e.style['list-style-type'] = "armenian" should set the property value
+PASS Property list-style-type value 'armenian'
+PASS e.style['content'] = "counter(a, armenian)" should set the property value
+PASS e.style['list-style-type'] = "upper-armenian" should set the property value
+PASS Property list-style-type value 'upper-armenian'
+PASS e.style['content'] = "counter(a, upper-armenian)" should set the property value
+PASS e.style['list-style-type'] = "lower-armenian" should set the property value
+PASS Property list-style-type value 'lower-armenian'
+PASS e.style['content'] = "counter(a, lower-armenian)" should set the property value
+PASS e.style['list-style-type'] = "bengali" should set the property value
+PASS Property list-style-type value 'bengali'
+PASS e.style['content'] = "counter(a, bengali)" should set the property value
+PASS e.style['list-style-type'] = "cambodian" should set the property value
+PASS Property list-style-type value 'cambodian'
+PASS e.style['content'] = "counter(a, cambodian)" should set the property value
+PASS e.style['list-style-type'] = "khmer" should set the property value
+PASS Property list-style-type value 'khmer'
+PASS e.style['content'] = "counter(a, khmer)" should set the property value
+PASS e.style['list-style-type'] = "cjk-decimal" should set the property value
+PASS Property list-style-type value 'cjk-decimal'
+PASS e.style['content'] = "counter(a, cjk-decimal)" should set the property value
+PASS e.style['list-style-type'] = "devanagari" should set the property value
+PASS Property list-style-type value 'devanagari'
+PASS e.style['content'] = "counter(a, devanagari)" should set the property value
+PASS e.style['list-style-type'] = "georgian" should set the property value
+PASS Property list-style-type value 'georgian'
+PASS e.style['content'] = "counter(a, georgian)" should set the property value
+PASS e.style['list-style-type'] = "gujarati" should set the property value
+PASS Property list-style-type value 'gujarati'
+PASS e.style['content'] = "counter(a, gujarati)" should set the property value
+PASS e.style['list-style-type'] = "gurmukhi" should set the property value
+PASS Property list-style-type value 'gurmukhi'
+PASS e.style['content'] = "counter(a, gurmukhi)" should set the property value
+PASS e.style['list-style-type'] = "hebrew" should set the property value
+PASS Property list-style-type value 'hebrew'
+PASS e.style['content'] = "counter(a, hebrew)" should set the property value
+PASS e.style['list-style-type'] = "kannada" should set the property value
+PASS Property list-style-type value 'kannada'
+PASS e.style['content'] = "counter(a, kannada)" should set the property value
+PASS e.style['list-style-type'] = "lao" should set the property value
+PASS Property list-style-type value 'lao'
+PASS e.style['content'] = "counter(a, lao)" should set the property value
+PASS e.style['list-style-type'] = "malayalam" should set the property value
+PASS Property list-style-type value 'malayalam'
+PASS e.style['content'] = "counter(a, malayalam)" should set the property value
+PASS e.style['list-style-type'] = "mongolian" should set the property value
+PASS Property list-style-type value 'mongolian'
+PASS e.style['content'] = "counter(a, mongolian)" should set the property value
+PASS e.style['list-style-type'] = "myanmar" should set the property value
+PASS Property list-style-type value 'myanmar'
+PASS e.style['content'] = "counter(a, myanmar)" should set the property value
+PASS e.style['list-style-type'] = "oriya" should set the property value
+PASS Property list-style-type value 'oriya'
+PASS e.style['content'] = "counter(a, oriya)" should set the property value
+PASS e.style['list-style-type'] = "persian" should set the property value
+PASS Property list-style-type value 'persian'
+PASS e.style['content'] = "counter(a, persian)" should set the property value
+PASS e.style['list-style-type'] = "lower-roman" should set the property value
+PASS Property list-style-type value 'lower-roman'
+PASS e.style['content'] = "counter(a, lower-roman)" should set the property value
+PASS e.style['list-style-type'] = "upper-roman" should set the property value
+PASS Property list-style-type value 'upper-roman'
+PASS e.style['content'] = "counter(a, upper-roman)" should set the property value
+PASS e.style['list-style-type'] = "tamil" should set the property value
+PASS Property list-style-type value 'tamil'
+PASS e.style['content'] = "counter(a, tamil)" should set the property value
+PASS e.style['list-style-type'] = "telugu" should set the property value
+PASS Property list-style-type value 'telugu'
+PASS e.style['content'] = "counter(a, telugu)" should set the property value
+PASS e.style['list-style-type'] = "thai" should set the property value
+PASS Property list-style-type value 'thai'
+PASS e.style['content'] = "counter(a, thai)" should set the property value
+PASS e.style['list-style-type'] = "tibetan" should set the property value
+PASS Property list-style-type value 'tibetan'
+PASS e.style['content'] = "counter(a, tibetan)" should set the property value
+PASS e.style['list-style-type'] = "lower-alpha" should set the property value
+PASS Property list-style-type value 'lower-alpha'
+PASS e.style['content'] = "counter(a, lower-alpha)" should set the property value
+PASS e.style['list-style-type'] = "lower-latin" should set the property value
+PASS Property list-style-type value 'lower-latin'
+PASS e.style['content'] = "counter(a, lower-latin)" should set the property value
+PASS e.style['list-style-type'] = "upper-alpha" should set the property value
+PASS Property list-style-type value 'upper-alpha'
+PASS e.style['content'] = "counter(a, upper-alpha)" should set the property value
+PASS e.style['list-style-type'] = "upper-latin" should set the property value
+PASS Property list-style-type value 'upper-latin'
+PASS e.style['content'] = "counter(a, upper-latin)" should set the property value
+PASS e.style['list-style-type'] = "lower-greek" should set the property value
+PASS Property list-style-type value 'lower-greek'
+PASS e.style['content'] = "counter(a, lower-greek)" should set the property value
+PASS e.style['list-style-type'] = "hiragana" should set the property value
+PASS Property list-style-type value 'hiragana'
+PASS e.style['content'] = "counter(a, hiragana)" should set the property value
+PASS e.style['list-style-type'] = "hiragana-iroha" should set the property value
+PASS Property list-style-type value 'hiragana-iroha'
+PASS e.style['content'] = "counter(a, hiragana-iroha)" should set the property value
+PASS e.style['list-style-type'] = "katakana" should set the property value
+PASS Property list-style-type value 'katakana'
+PASS e.style['content'] = "counter(a, katakana)" should set the property value
+PASS e.style['list-style-type'] = "katakana-iroha" should set the property value
+PASS Property list-style-type value 'katakana-iroha'
+PASS e.style['content'] = "counter(a, katakana-iroha)" should set the property value
+PASS e.style['list-style-type'] = "disc" should set the property value
+PASS Property list-style-type value 'disc'
+PASS e.style['content'] = "counter(a, disc)" should set the property value
+PASS e.style['list-style-type'] = "circle" should set the property value
+PASS Property list-style-type value 'circle'
+PASS e.style['content'] = "counter(a, circle)" should set the property value
+PASS e.style['list-style-type'] = "square" should set the property value
+PASS Property list-style-type value 'square'
+PASS e.style['content'] = "counter(a, square)" should set the property value
+PASS e.style['list-style-type'] = "disclosure-open" should set the property value
+PASS Property list-style-type value 'disclosure-open'
+PASS e.style['content'] = "counter(a, disclosure-open)" should set the property value
+PASS e.style['list-style-type'] = "disclosure-closed" should set the property value
+PASS Property list-style-type value 'disclosure-closed'
+PASS e.style['content'] = "counter(a, disclosure-closed)" should set the property value
+PASS e.style['list-style-type'] = "cjk-earthly-branch" should set the property value
+PASS Property list-style-type value 'cjk-earthly-branch'
+PASS e.style['content'] = "counter(a, cjk-earthly-branch)" should set the property value
+PASS e.style['list-style-type'] = "cjk-heavenly-stem" should set the property value
+PASS Property list-style-type value 'cjk-heavenly-stem'
+PASS e.style['content'] = "counter(a, cjk-heavenly-stem)" should set the property value
+PASS e.style['list-style-type'] = "japanese" should set the property value
+PASS Property list-style-type value 'japanese'
+PASS e.style['content'] = "counter(a, japanese)" should set the property value
+PASS e.style['list-style-type'] = "japanese-formal" should set the property value
+PASS Property list-style-type value 'japanese-formal'
+PASS e.style['content'] = "counter(a, japanese-formal)" should set the property value
+PASS e.style['list-style-type'] = "korean-hangul" should set the property value
+PASS Property list-style-type value 'korean-hangul'
+PASS e.style['content'] = "counter(a, korean-hangul)" should set the property value
+PASS e.style['list-style-type'] = "korean-hanja" should set the property value
+PASS Property list-style-type value 'korean-hanja'
+PASS e.style['content'] = "counter(a, korean-hanja)" should set the property value
+PASS e.style['list-style-type'] = "korean-hanja-formal" should set the property value
+PASS Property list-style-type value 'korean-hanja-formal'
+PASS e.style['content'] = "counter(a, korean-hanja-formal)" should set the property value
+PASS e.style['list-style-type'] = "simp-chinese" should set the property value
+PASS Property list-style-type value 'simp-chinese'
+PASS e.style['content'] = "counter(a, simp-chinese)" should set the property value
+PASS e.style['list-style-type'] = "simp-chinese-formal" should set the property value
+PASS Property list-style-type value 'simp-chinese-formal'
+PASS e.style['content'] = "counter(a, simp-chinese-formal)" should set the property value
+PASS e.style['list-style-type'] = "trad-chinese" should set the property value
+PASS Property list-style-type value 'trad-chinese'
+PASS e.style['content'] = "counter(a, trad-chinese)" should set the property value
+PASS e.style['list-style-type'] = "trad-chinese-formal" should set the property value
+PASS Property list-style-type value 'trad-chinese-formal'
+PASS e.style['content'] = "counter(a, trad-chinese-formal)" should set the property value
+PASS e.style['list-style-type'] = "ethiopic-numeric" should set the property value
+PASS Property list-style-type value 'ethiopic-numeric'
+PASS e.style['content'] = "counter(a, ethiopic-numeric)" should set the property value
+PASS e.style['list-style-type'] = "nko-ordinal" should set the property value
+PASS Property list-style-type value 'nko-ordinal'
+PASS e.style['content'] = "counter(a, nko-ordinal)" should set the property value
+FAIL e.style['list-style-type'] = "japanese-informal" should set the property value assert_equals: serialization should be canonical expected "japanese" but got "japanese-informal"
+FAIL Property list-style-type value 'japanese-informal' assert_equals: expected "japanese" but got "japanese-informal"
+FAIL e.style['list-style'] = "japanese-informal inside" should set the property value assert_equals: serialization should be canonical expected "inside japanese" but got "inside japanese-informal"
+FAIL e.style['content'] = "counter(a, japanese-informal)" should set the property value assert_equals: serialization should be canonical expected "counter(a, japanese)" but got "counter(a, japanese-informal)"
+FAIL e.style['content'] = "counters(a, \".\", japanese-informal)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", japanese)" but got "counters(a, \".\", japanese-informal)"
+FAIL e.style['list-style-type'] = "korean-hangul-formal" should set the property value assert_equals: serialization should be canonical expected "korean-hangul" but got "korean-hangul-formal"
+FAIL Property list-style-type value 'korean-hangul-formal' assert_equals: expected "korean-hangul" but got "korean-hangul-formal"
+FAIL e.style['list-style'] = "korean-hangul-formal inside" should set the property value assert_equals: serialization should be canonical expected "inside korean-hangul" but got "inside korean-hangul-formal"
+FAIL e.style['content'] = "counter(a, korean-hangul-formal)" should set the property value assert_equals: serialization should be canonical expected "counter(a, korean-hangul)" but got "counter(a, korean-hangul-formal)"
+FAIL e.style['content'] = "counters(a, \".\", korean-hangul-formal)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", korean-hangul)" but got "counters(a, \".\", korean-hangul-formal)"
+FAIL e.style['list-style-type'] = "korean-hanja-informal" should set the property value assert_equals: serialization should be canonical expected "korean-hanja" but got "korean-hanja-informal"
+FAIL Property list-style-type value 'korean-hanja-informal' assert_equals: expected "korean-hanja" but got "korean-hanja-informal"
+FAIL e.style['list-style'] = "korean-hanja-informal inside" should set the property value assert_equals: serialization should be canonical expected "inside korean-hanja" but got "inside korean-hanja-informal"
+FAIL e.style['content'] = "counter(a, korean-hanja-informal)" should set the property value assert_equals: serialization should be canonical expected "counter(a, korean-hanja)" but got "counter(a, korean-hanja-informal)"
+FAIL e.style['content'] = "counters(a, \".\", korean-hanja-informal)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", korean-hanja)" but got "counters(a, \".\", korean-hanja-informal)"
+FAIL e.style['list-style-type'] = "simp-chinese-informal" should set the property value assert_equals: serialization should be canonical expected "simp-chinese" but got "simp-chinese-informal"
+FAIL Property list-style-type value 'simp-chinese-informal' assert_equals: expected "simp-chinese" but got "simp-chinese-informal"
+FAIL e.style['list-style'] = "simp-chinese-informal inside" should set the property value assert_equals: serialization should be canonical expected "inside simp-chinese" but got "inside simp-chinese-informal"
+FAIL e.style['content'] = "counter(a, simp-chinese-informal)" should set the property value assert_equals: serialization should be canonical expected "counter(a, simp-chinese)" but got "counter(a, simp-chinese-informal)"
+FAIL e.style['content'] = "counters(a, \".\", simp-chinese-informal)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", simp-chinese)" but got "counters(a, \".\", simp-chinese-informal)"
+FAIL e.style['list-style-type'] = "trad-chinese-informal" should set the property value assert_equals: serialization should be canonical expected "trad-chinese" but got "trad-chinese-informal"
+FAIL Property list-style-type value 'trad-chinese-informal' assert_equals: expected "trad-chinese" but got "trad-chinese-informal"
+FAIL e.style['list-style'] = "trad-chinese-informal inside" should set the property value assert_equals: serialization should be canonical expected "inside trad-chinese" but got "inside trad-chinese-informal"
+FAIL e.style['content'] = "counter(a, trad-chinese-informal)" should set the property value assert_equals: serialization should be canonical expected "counter(a, trad-chinese)" but got "counter(a, trad-chinese-informal)"
+FAIL e.style['content'] = "counters(a, \".\", trad-chinese-informal)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", trad-chinese)" but got "counters(a, \".\", trad-chinese-informal)"
+FAIL e.style['list-style-type'] = "cjk-ideographic" should set the property value assert_equals: serialization should be canonical expected "trad-chinese" but got "cjk-ideographic"
+FAIL Property list-style-type value 'cjk-ideographic' assert_equals: expected "trad-chinese" but got "cjk-ideographic"
+FAIL e.style['list-style'] = "cjk-ideographic inside" should set the property value assert_equals: serialization should be canonical expected "inside trad-chinese" but got "inside cjk-ideographic"
+FAIL e.style['content'] = "counter(a, cjk-ideographic)" should set the property value assert_equals: serialization should be canonical expected "counter(a, trad-chinese)" but got "counter(a, cjk-ideographic)"
+FAIL e.style['content'] = "counters(a, \".\", cjk-ideographic)" should set the property value assert_equals: serialization should be canonical expected "counters(a, \".\", trad-chinese)" but got "counters(a, \".\", cjk-ideographic)"
+PASS e.style['list-style-type'] = "UPPER-ROMAN" should set the property value
+PASS e.style['list-style-type'] = "Lower-Greek" should set the property value
+FAIL e.style['list-style-type'] = "Japanese" should set the property value assert_equals: serialization should be canonical expected "japanese" but got "Japanese"
+FAIL e.style['list-style-type'] = "NKO-ORDINAL" should set the property value assert_equals: serialization should be canonical expected "nko-ordinal" but got "NKO-ORDINAL"
+FAIL e.style['list-style-type'] = "Japanese-Informal" should set the property value assert_equals: serialization should be canonical expected "japanese" but got "japanese-informal"
+FAIL e.style['list-style-type'] = "CJK-Ideographic" should set the property value assert_equals: serialization should be canonical expected "trad-chinese" but got "cjk-ideographic"
+PASS Property list-style-type value 'UPPER-ROMAN'
+PASS Property list-style-type value 'Disclosure-Open'
+PASS e.style['content'] = "counter(a, UPPER-ROMAN)" should set the property value
+PASS e.style['content'] = "counters(a, \".\", Hebrew)" should set the property value
+PASS e.style['list-style-type'] = "Foo" should set the property value
+PASS Property list-style-type value 'Foo'
+PASS e.style['content'] = "counter(a, Foo)" should set the property value
+PASS e.style['list-style-type'] = "NONE" should set the property value
+PASS e.style['content'] = "counter(a, NONE)" should not set the property value
+

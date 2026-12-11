@@ -1,0 +1,19 @@
+
+PASS Setting name to 'NONE' does nothing
+PASS Setting name to 'None' does nothing
+PASS Setting name to 'DECIMAL' does nothing
+PASS Setting name to 'Decimal' does nothing
+PASS Setting name to 'DISC' does nothing
+PASS Setting name to 'Circle' does nothing
+PASS Setting name to 'SQUARE' does nothing
+PASS Setting name to 'Disclosure-Open' does nothing
+PASS Setting name to 'DISCLOSURE-CLOSED' does nothing
+PASS Setting name to predefined name 'UPPER-ROMAN' lowercases it
+PASS Setting name to predefined name 'Lower-Greek' lowercases it
+PASS Setting name to predefined name 'Hebrew' lowercases it
+PASS Setting name to predefined name 'JAPANESE-FORMAL' lowercases it
+FAIL Setting name to predefined name 'Nko-Ordinal' lowercases it assert_equals: expected "nko-ordinal" but got "Nko-Ordinal"
+PASS Setting name to 'Bar' keeps its case
+PASS Setting name to 'UPPER-ROMANS' keeps its case
+PASS Setting name to 'Disc-Foo' keeps its case
+

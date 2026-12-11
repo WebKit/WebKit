@@ -10,10 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/counter-armenian-range-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/counter-armenian-range-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/counter-armenian-range.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/css3-counter-styles-006-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/css3-counter-styles-006-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-counter-styles/armenian/css3-counter-styles-006.html
