@@ -311,7 +311,7 @@ builders:
     platform: mac-golden-gate
     configuration: release
     architectures: [arm64]
-    triggers: [golden-gate-release-applesilicon-tests-wk2, golden-gate-release-perf-tests, golden-gate-applesilicon-release-tests-test262, golden-gate-release-tests-wk2-accessibility-isolated-tree, golden-gate-release-world-leaks-tests]
+    triggers: [golden-gate-release-applesilicon-tests-wk2, golden-gate-release-perf-tests, golden-gate-applesilicon-release-tests-test262, golden-gate-release-tests-wk2-accessibility-isolated-tree, golden-gate-release-world-leaks-tests, golden-gate-release-tests-wk2-site-isolation-disabled]
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
   - name: Apple-Golden-Gate-Release-World-Leaks-Tests
     factory: TestWorldLeaksFactory
@@ -351,7 +351,7 @@ builders:
     platform: mac-golden-gate
     configuration: debug
     architectures: [arm64]
-    triggers: [golden-gate-debug-applesilicon-tests-wk2, golden-gate-debug-tests-wk2-site-isolation-tree]
+    triggers: [golden-gate-debug-applesilicon-tests-wk2]
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
   - name: Apple-Golden-Gate-Debug-AppleSilicon-WK2-Tests
     factory: TestAllButJSCFactory
@@ -372,12 +372,12 @@ builders:
     configuration: debug
     architectures: [arm64]
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m1'\").name"}}
-  - name: Apple-Golden-Gate-Debug-WK2-Site-Isolation-Tree-Tests
+  - name: Apple-Golden-Gate-Release-WK2-Site-Isolation-Disabled-Tests
     factory: TestAllButJSCFactory
     platform: mac-golden-gate
-    configuration: debug
+    configuration: release
     architectures: [arm64]
-    additionalArguments: ['--no-retry-failures', '--site-isolation-enabled-by-default']
+    additionalArguments: ['--no-retry-failures', '--site-isolation-disabled-by-default']
     workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-golden-gate-aircloud'\").name"}}
   - name: Apple-Tahoe-Release-Build
     factory: BuildFactory
@@ -467,15 +467,8 @@ builders:
     configuration: release
     architectures: [x86_64, arm64]
     deployment_target: '15.4'
-    triggers: [sequoia-release-tests-wk2, sequoia-release-applesilicon-tests-wk2, sequoia-release-tests-test262, sequoia-applesilicon-release-tests-jsc, sequoia-intel-release-tests-jsc, sequoia-release-tests-wk2-site-isolation-tree]
+    triggers: [sequoia-release-tests-wk2, sequoia-release-applesilicon-tests-wk2, sequoia-release-tests-test262, sequoia-applesilicon-release-tests-jsc, sequoia-intel-release-tests-jsc]
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m1'\").name"}}
-  - name: Apple-Sequoia-Release-WK2-Site-Isolation-Tree-Tests
-    factory: TestLayoutAndAPIOnlyFactory
-    platform: mac-sequoia
-    configuration: release
-    architectures: [x86_64, arm64]
-    additionalArguments: ['--no-retry-failures', '--site-isolation-enabled-by-default']
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-sequoia-aircloud'\").name"}}
   - name: Apple-Sequoia-Release-AppleSilicon-WK2-Tests
     factory: TestAllButJSCFactory
     platform: mac-sequoia
@@ -514,7 +507,10 @@ builders:
     configuration: debug
     architectures: [x86_64, arm64]
     additionalArguments: ['--no-retry-failures', '-2', '-1']
-    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'sequoia-m1'\").name"}}
+    workernames:
+      $flatten:
+        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'sequoia-m1'\").name"}}
+        - {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-sequoia-aircloud'\").name"}}
   - name: Apple-Sequoia-Release-Test262-Tests
     factory: Test262Factory
     platform: mac-sequoia
@@ -553,7 +549,7 @@ builders:
     platform: ios-simulator-27
     configuration: release
     architectures: [x86_64, arm64]
-    triggers: [ios-simulator-27-release-tests-wk2, ipados-simulator-27-release-tests-wk2, ios-simulator-27-release-tests-wk2-site-isolation-tree]
+    triggers: [ios-simulator-27-release-tests-wk2, ipados-simulator-27-release-tests-wk2, ios-simulator-27-release-tests-wk2-site-isolation-disabled]
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m1'\").name"}}
   - name: Apple-iOS-27-Simulator-Debug-Build
     factory: BuildFactory
@@ -571,13 +567,13 @@ builders:
     device_model: iphone
     additionalArguments: ['--no-retry-failures', '--child-processes=6']
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
-  - name: Apple-iOS-27-Simulator-Release-WK2-Site-Isolation-Tree-Tests
+  - name: Apple-iOS-27-Simulator-Release-WK2-Site-Isolation-Disabled-Tests
     factory: TestLayoutAndAPIOnlyFactory
     platform: ios-simulator-27
     configuration: release
     architectures: [x86_64, arm64]
     device_model: iphone
-    additionalArguments: ['--no-retry-failures', '--site-isolation-enabled-by-default', '--child-processes=6']
+    additionalArguments: ['--no-retry-failures', '--site-isolation-disabled-by-default', '--child-processes=6']
     workernames:
       $flatten:
         - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m4pro'\").name"}}
@@ -1019,8 +1015,8 @@ schedulers:
     name: golden-gate-release-world-leaks-tests
     builderNames: [Apple-Golden-Gate-Release-World-Leaks-Tests]
   - type: Triggerable
-    name: golden-gate-debug-tests-wk2-site-isolation-tree
-    builderNames: [Apple-Golden-Gate-Debug-WK2-Site-Isolation-Tree-Tests]
+    name: golden-gate-release-tests-wk2-site-isolation-disabled
+    builderNames: [Apple-Golden-Gate-Release-WK2-Site-Isolation-Disabled-Tests]
   - type: PlatformSpecificScheduler
     platform: mac-tahoe
     branch: main
@@ -1049,9 +1045,6 @@ schedulers:
     branch: main
     treeStableTimer: 45.0
     builderNames: [Apple-Sequoia-Release-Build, Apple-Sequoia-Debug-Build]
-  - type: Triggerable
-    name: sequoia-release-tests-wk2-site-isolation-tree
-    builderNames: [Apple-Sequoia-Release-WK2-Site-Isolation-Tree-Tests]
   - type: Triggerable
     name: sequoia-release-tests-wk2
     builderNames: [Apple-Sequoia-Release-WK2-Tests]
@@ -1120,8 +1113,8 @@ schedulers:
     name: ios-simulator-27-release-tests-wk2
     builderNames: [Apple-iOS-27-Simulator-Release-WK2-Tests]
   - type: Triggerable
-    name: ios-simulator-27-release-tests-wk2-site-isolation-tree
-    builderNames: [Apple-iOS-27-Simulator-Release-WK2-Site-Isolation-Tree-Tests]
+    name: ios-simulator-27-release-tests-wk2-site-isolation-disabled
+    builderNames: [Apple-iOS-27-Simulator-Release-WK2-Site-Isolation-Disabled-Tests]
   - type: Triggerable
     name: ios-simulator-27-debug-tests-wk2
     builderNames: [Apple-iOS-27-Simulator-Debug-WK2-Tests]
