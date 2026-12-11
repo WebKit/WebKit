@@ -1205,13 +1205,14 @@ struct WebCore::SystemPreviewInfo {
     bool isPreview;
 };
 
+header: <WebCore/HTTPParsers.h>
 header: <WebCore/ResourceRequest.h>
 
 [CustomHeader, Nested] class WebCore::ResourceRequest::RequestData {
     URL m_url;
     URL m_firstPartyForCookies;
     double m_timeoutInterval;
-    String m_httpMethod;
+    [Validator='m_httpMethod->isEmpty() || WebCore::isValidHTTPToken(*m_httpMethod)'] String m_httpMethod;
     WebCore::HTTPHeaderMap m_httpHeaderFields;
     Vector<String> m_responseContentDispositionEncodingFallbackArray;
     WebCore::ResourceRequestCachePolicy m_cachePolicy;

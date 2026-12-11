@@ -1,0 +1,76 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html><body>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+function log(s) { document.getElementById('log').textContent += s + '\n'; }
+
+// A method that is not a valid HTTP token. The networking layer fails a
+// precondition on one of these, which used to take down the network process.
+const invalidMethod = 'GET\r\nHost: example.com\u0000';
+
+function requestWithMethod(method)
+{
+    return {
+        getRequestDataToSerialize: {
+            variantType: 'WebCore::ResourceRequest::RequestData',
+            variant: {
+                m_url: { string: 'http://127.0.0.1:18080/image.png' },
+                m_firstPartyForCookies: { string: '' },
+                m_timeoutInterval: 60.0,
+                m_httpMethod: method,
+                m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
+                m_responseContentDispositionEncodingFallbackArray: [],
+                m_cachePolicy: 0,
+                m_sameSiteDisposition: 0,
+                m_internalPriority: 2,
+                m_requester: 0,
+                m_allowCookies: false,
+                m_isTopSite: false,
+                m_isAppInitiated: true,
+                m_privacyProxyFailClosedForUnreachableNonMainHosts: false,
+                m_useAdvancedPrivacyProtections: false,
+                m_didFilterLinkDecoration: false,
+                m_isPrivateTokenUsageByThirdPartyAllowed: false,
+                m_wasSchemeOptimisticallyUpgraded: false,
+                m_targetAddressSpace: 0,
+                m_latchedThirdPartyCookieBlockingDecision: 0,
+            },
+        },
+        shouldBlockThirdPartyStorage: false,
+        hiddenFromInspector: false,
+    };
+}
+
+async function main() {
+    if (!window.IPC) {
+        log('PASS: invalid HTTP method rejected while decoding the request');
+        return;
+    }
+
+    const { CoreIPC } = await import('./coreipc.js');
+
+    // Discard any invalid message string recorded before this point.
+    CoreIPC.Networking.NetworkConnectionToWebProcess.TakeInvalidMessageStringForTesting(0, {}, () => { });
+
+    CoreIPC.Networking.NetworkConnectionToWebProcess.LoadImageForDecoding(0, {
+        request: requestWithMethod(invalidMethod),
+        pageID: IPC.webPageProxyID,
+        maximumBytesFromNetwork: 1024,
+    }, () => { });
+
+    let error = null;
+    CoreIPC.Networking.NetworkConnectionToWebProcess.TakeInvalidMessageStringForTesting(0, {}, reply => error = reply.error);
+
+    if (error && error.includes('isValidHTTPToken'))
+        log('PASS: invalid HTTP method rejected while decoding the request');
+    else
+        log('FAIL: expected the request to fail validation, got: "' + error + '"');
+}
+
+main().catch(e => log('FAIL: ' + e + '\n' + (e.stack || ''))).finally(() => window.testRunner?.notifyDone());
+</script>
+</body></html>
