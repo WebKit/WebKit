@@ -239,9 +239,6 @@ SWIFT_LIBRARY_LEVEL = spi;
 _SWIFT_EXPLICIT_MODULES_ALLOW_CXX_INTEROP = YES;
 SWIFT_OBJC_INTEROP_MODE = objcxx;
 
-// WTF's Swift module is in the build products' or SDK's library Swift folder (see WTF.xcconfig).
-SWIFT_INCLUDE_PATHS = $(BUILT_PRODUCTS_DIR)/swift $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_INSTALL_PATH)/swift $(inherited);
-
 SWIFT_OBJC_INTERFACE_HEADER_NAME = WebCoreSwift-Generated.h;
 
 MODULEMAP_FILE = $(SRCROOT)/WebCore.modulemap;
