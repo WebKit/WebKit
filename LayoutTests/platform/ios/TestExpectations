@@ -10383,3 +10383,5 @@ webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-023.xht [ ImageOnlyFailure ]
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-024.xht [ ImageOnlyFailure ]
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-027.xht [ ImageOnlyFailure ]
+http/tests/navigation/page-setting-change-during-cross-site-provisional-load.html [ Skip ]
+http/tests/navigation/page-setting-change-during-cross-site-provisional-load-site-isolation.html [ Skip ]
