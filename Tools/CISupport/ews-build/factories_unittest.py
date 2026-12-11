@@ -1028,7 +1028,8 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'Safe-Merge-Queue': [
             'retrieve-pr-data-from-label',
-            'retrieve-pr-data-from-label'
+            'retrieve-pr-data-from-label',
+            'retrieve-pr-data-from-label',
         ],
     }
     # Swift experiments queues are copies of the mac-cmake-debug and mac-cmake-debug-wk2 queues

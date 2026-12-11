@@ -73,7 +73,7 @@ WithProperties = properties.WithProperties
 Interpolate = properties.Interpolate
 GITHUB_URL = 'https://github.com/'
 # First project is treated as the default
-GITHUB_PROJECTS = load_password('GITHUB_PROJECTS', default=['WebKit/WebKit', 'WebKit/WebKit-security'])
+GITHUB_PROJECTS = load_password('GITHUB_PROJECTS', default=['WebKit/WebKit', 'WebKit/WebKit-security', 'WebKit/WebKit-experiments'])
 CANONICAL_GITHUB_PROJECT = 'WebKit/WebKit'
 HASH_LENGTH_TO_DISPLAY = 8
 DEFAULT_BRANCH = 'main'
@@ -2658,8 +2658,7 @@ class RetrievePRDataFromLabel(buildstep.BuildStep, GitHubMixin, AddToLogMixin):
 
     def __init__(self, project=CANONICAL_GITHUB_PROJECT, label='', **kwargs):
         self.project = project
-        owner, name = project.lower().split('/', 1)
-        self.name = f'{self.name}-{owner}-{name}'
+        self.name = f"{self.name}-{project.lower().split('/', 1)[-1]}"
         self.label = label
         super().__init__(**kwargs)
 

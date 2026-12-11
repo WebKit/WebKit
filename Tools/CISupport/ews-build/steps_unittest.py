@@ -13513,6 +13513,18 @@ class TestConfigureBuild(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_property('sensitive', True)
         return rc
 
+    def test_pull_request_against_experiments_remote(self):
+        self.configureStep()
+        self.setProperty('github.number', 1234)
+        self.setProperty('github.head.sha', self.HASH)
+        self.setProperty('project', 'WebKit/WebKit-experiments')
+        self.expect_outcome(result=SUCCESS, state_string='Configured build')
+        rc = self.run_step()
+        self.expect_property('change_id', '7496f8ec')
+        self.expect_property('remote', 'experiments')
+        self.expect_property('sensitive', True)
+        return rc
+
     def test_no_pull_request(self):
         self.configureStep()
         self.expect_outcome(result=SUCCESS, state_string='Configured build')
