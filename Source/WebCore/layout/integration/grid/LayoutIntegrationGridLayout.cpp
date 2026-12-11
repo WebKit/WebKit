@@ -304,6 +304,114 @@ static MinMaxSizeConstraints blockAxisMinMaxSizeConstraints(const RenderGrid& gr
     };
 }
 
+struct BlockAxisConstraintsForContent {
+    std::optional<LayoutUnit> availableBlockSpace;
+    std::optional<LayoutUnit> minimumContentBoxSizeConstraint;
+    std::optional<LayoutUnit> maximumContentBoxSizeConstraint;
+};
+
+static BlockAxisConstraintsForContent outOfFlowBlockAxisConstraintsForContent(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
+{
+    ASSERT(gridContainerRenderer.isOutOfFlowPositioned());
+    CheckedRef gridContainerStyle = gridContainerRenderer.style();
+
+    PositionedLayoutConstraints blockConstraints(gridContainerRenderer, LogicalBoxAxis::Block);
+    blockConstraints.computeInsets();
+
+    // https://drafts.csswg.org/css-position-3/#abspos-layout
+    // "Percentages, however, are resolved against the absolute-position containing block size."
+    auto containingSize = blockConstraints.containingSize();
+
+    auto boxSizing = gridContainerStyle->boxSizing();
+    auto borderAndPaddingHeight = gridContainerRenderer.borderAndPaddingLogicalHeight();
+    auto fillAvailableContentBoxSize = [&] -> LayoutUnit {
+        auto gridContainerAvailableLogicalHeight = protect(gridContainerRenderer.containingBlock())->availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding) - borderAndPaddingHeight;
+        if (boxSizing == BoxSizing::BorderBox)
+            gridContainerAvailableLogicalHeight -= borderAndPaddingHeight;
+        return std::max(0_lu, gridContainerAvailableLogicalHeight);
+    };
+
+    auto isStretchKeyword = [](auto& size) {
+        return size.isStretch() && !size.isFillAvailable();
+    };
+    auto gridContainerZoom = gridContainerStyle->usedZoomForLength();
+    auto resolvedConstraintForComputedSize = [&](auto& size) -> std::optional<LayoutUnit> {
+        if (isStretchKeyword(size))
+            return std::optional<LayoutUnit> { blockConstraints.availableContentSpace() };
+        if (size.isFillAvailable())
+            return std::optional<LayoutUnit> { fillAvailableContentBoxSize() };
+        if constexpr (std::same_as<std::remove_cvref_t<decltype(size)>, Style::MinimumSize>)
+            return minimumSizeConstraint(size, containingSize, boxSizing, borderAndPaddingHeight, gridContainerZoom);
+        else
+            return maximumSizeConstraint(size, containingSize, boxSizing, borderAndPaddingHeight, gridContainerZoom);
+    };
+    auto minimum = resolvedConstraintForComputedSize(gridContainerStyle->logicalMinHeight());
+    auto maximum = resolvedConstraintForComputedSize(gridContainerStyle->logicalMaxHeight());
+
+    // https://drafts.csswg.org/css-position-3/#abspos-layout
+    // "its width and height are resolved against this definite available space, as its preferred
+    // size capped by its maximum size (if any), floored by its minimum size."
+    auto clamped = [&](LayoutUnit preferredSize) {
+        auto usedSize = maximum ? std::min(preferredSize, *maximum) : preferredSize;
+        return minimum ? std::max(usedSize, *minimum) : usedSize;
+    };
+
+    auto& height = gridContainerStyle->logicalHeight();
+    auto availableBlockSpace = [&] -> std::optional<LayoutUnit> {
+        if (height.isFillAvailable())
+            return clamped(fillAvailableContentBoxSize());
+        if (isStretchKeyword(height))
+            return clamped(blockConstraints.availableContentSpace());
+        if (gridContainerRenderer.shouldComputeLogicalHeightFromAspectRatio()) {
+            // The block size from the ratio depends on the inline size, which intrinsic sizing is computing.
+            if (isComputingIntrinsicSize == IsComputingIntrinsicSize::Yes)
+                return { };
+            // https://drafts.csswg.org/css-position-3/#abspos-auto-size
+            // "if the box has an aspect-ratio, then an automatic size in the ratio-dependent axis
+            // is instead resolved as a max-content size".
+            auto inlineSize = gridContainerRenderer.logicalWidth();
+            auto aspectRatioValue = gridContainerStyle->logicalAspectRatio();
+            LayoutUnit borderBoxBlockSize;
+            if (gridContainerStyle->boxSizingForAspectRatio() == BoxSizing::BorderBox && gridContainerStyle->aspectRatio().isRatio() && !gridContainerRenderer.isRenderReplaced())
+                borderBoxBlockSize = std::max(gridContainerRenderer.verticalBorderAndPaddingExtent(), LayoutUnit { inlineSize / aspectRatioValue });
+            else
+                borderBoxBlockSize = LayoutUnit { (inlineSize - gridContainerRenderer.horizontalBorderAndPaddingExtent()) / aspectRatioValue } + gridContainerRenderer.verticalBorderAndPaddingExtent();
+            return clamped(std::max(0_lu, borderBoxBlockSize - borderAndPaddingHeight));
+        }
+        if (height.isAuto()) {
+            // https://drafts.csswg.org/css-position-3/#abspos-auto-size
+            // "If its self-alignment property in the relevant axis is stretch and neither of its
+            // inset properties in that axis are auto, or if it is normal and the box is
+            // non-replaced, […] and has no auto inset in the relevant axis, its automatic size is
+            // its stretch-fit size. Otherwise its automatic size is its fit-content size."
+            // The stretch-fit size is resolved solely against definite sizes and so is definite
+            // for the grid's content, while the fit-content size is indefinite. This is the same
+            // predicate RenderBox uses to choose between the two, so the size GFC sizes the content
+            // against cannot disagree with the container's used block size. GFC does not read
+            // logicalHeight(), which is reset to zero before grid layout.
+            if (blockConstraints.insetFitsContent() || !blockConstraints.alignmentAppliesStretch(ItemPosition::Stretch))
+                return { };
+            return clamped(blockConstraints.availableContentSpace());
+        }
+        // The intrinsic sizing keywords are not definite sizes.
+        if (height.isIntrinsic())
+            return { };
+        if (auto size = minimumSizeConstraint(height.asMinimumSize(), containingSize, boxSizing, borderAndPaddingHeight, gridContainerZoom))
+            return clamped(*size);
+        return { };
+    }();
+
+    return { availableBlockSpace, minimum, maximum };
+}
+
+static BlockAxisConstraintsForContent blockAxisConstraintsForContent(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
+{
+    if (gridContainerRenderer.isOutOfFlowPositioned())
+        return outOfFlowBlockAxisConstraintsForContent(gridContainerRenderer, isComputingIntrinsicSize);
+    auto [ minimum, maximum ] = blockAxisMinMaxSizeConstraints(gridContainerRenderer);
+    return { gridContainerRenderer.availableLogicalHeightForContentBox(), minimum, maximum };
+}
+
 static inline Layout::GridLayoutConstraints constraintsForGridContent(const Layout::ElementBox& gridContainer)
 {
     CheckedRef gridContainerRenderer = downcast<RenderGrid>(*gridContainer.rendererForIntegration());
@@ -313,15 +421,13 @@ static inline Layout::GridLayoutConstraints constraintsForGridContent(const Layo
             return gridContainerRenderer->contentBoxLogicalWidth(*overridingWidth);
         return gridContainerRenderer->contentBoxLogicalWidth();
     }();
-    auto availableBlockSpace = gridContainerRenderer->availableLogicalHeightForContentBox();
-
     auto [ minWidth, maxWidth ] = inlineAxisMinMaxSizeConstraints(gridContainerRenderer, IsComputingIntrinsicSize::No);
     auto inlineAxisConstraint = Layout::AxisConstraint::definite(availableInlineSpace, minWidth, maxWidth);
 
-    auto [ minHeight, maxHeight ] = blockAxisMinMaxSizeConstraints(gridContainerRenderer);
-    auto blockAxisConstraint = availableBlockSpace
-        ? Layout::AxisConstraint::definite(*availableBlockSpace, minHeight, maxHeight)
-        : Layout::AxisConstraint::maxContent(minHeight, maxHeight);
+    auto blockConstraintsForContent = blockAxisConstraintsForContent(gridContainerRenderer, IsComputingIntrinsicSize::No);
+    auto blockAxisConstraint = blockConstraintsForContent.availableBlockSpace
+        ? Layout::AxisConstraint::definite(*blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint)
+        : Layout::AxisConstraint::maxContent(blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint);
 
     return { inlineAxisConstraint, blockAxisConstraint };
 }
@@ -453,8 +559,8 @@ std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
     auto [ minWidth, maxWidth ] = inlineAxisMinMaxSizeConstraints(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
     auto inlineAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { { }, minWidth, maxWidth };
 
-    auto [ minHeight, maxHeight ] = blockAxisMinMaxSizeConstraints(gridContainerRenderer);
-    auto blockAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { gridContainerRenderer->availableLogicalHeightForContentBox(), minHeight, maxHeight };
+    auto blockConstraintsForContent = blockAxisConstraintsForContent(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
+    auto blockAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint };
 
     auto gridFormattingContext = Layout::GridFormattingContext { gridBox(), protect(layoutState()) };
     auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint);
@@ -509,6 +615,7 @@ void GridLayout::layout()
     // can differ from the one GFC sized the grid's content against (e.g. a horizontal display: -webkit-box
     // parent stretches the grid), and out-of-flow descendants must be laid out against the final size.
     renderGrid->updateLogicalHeight();
+    ASSERT(!renderGrid->isOutOfFlowPositioned() || usedBlockContentSize + renderGrid->borderAndPaddingLogicalHeight() == renderGrid->logicalHeight());
     layoutOutOfFlowBoxes(usedTrackPositions);
     updateOverflow(renderGrid);
 
