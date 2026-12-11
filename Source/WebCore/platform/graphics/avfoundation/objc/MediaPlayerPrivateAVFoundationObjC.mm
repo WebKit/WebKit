@@ -1111,12 +1111,12 @@ void MediaPlayerPrivateAVFoundationObjC::createAVPlayer()
     if (m_muted)
         [m_avPlayer setMuted:m_muted];
 
-    if (m_isVideoPlayer)
+    if (m_isVideoPlayer) {
         [m_avPlayer _setSuppressesAudioRendering:m_suppressesAudioRendering];
-
 #if HAVE(AVPLAYER_DISCONNECTEDFROMSYSTEMAUDIO)
-    [m_avPlayer setDisconnectedFromSystemAudio:!m_isAudible completionHandler:nil];
+        [m_avPlayer setDisconnectedFromSystemAudio:!m_isAudible completionHandler:nil];
 #endif
+    }
 
 #if HAVE(SPATIAL_TRACKING_LABEL)
     updateSpatialTrackingLabel();
@@ -2323,7 +2323,7 @@ void MediaPlayerPrivateAVFoundationObjC::updateIsAudible()
         [m_avPlayer _setSuppressesAudioRendering:m_suppressesAudioRendering];
 
 #if HAVE(AVPLAYER_DISCONNECTEDFROMSYSTEMAUDIO)
-    if (isAudibleChanged)
+    if (m_isVideoPlayer && isAudibleChanged)
         [m_avPlayer setDisconnectedFromSystemAudio:!m_isAudible completionHandler:nil];
 #endif
 }

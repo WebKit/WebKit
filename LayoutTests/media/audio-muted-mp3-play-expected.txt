@@ -1,0 +1,9 @@
+Test that an initially muted MP3 audio element plays through to its full duration rather than ending immediately at currentTime 0.
+
+RUN(video.src = "content/silence.mp3")
+RUN(video.play())
+EVENT(ended)
+EXPECTED (video.duration > 1 == 'true') OK
+EXPECTED (video.currentTime > 1 == 'true') OK
+END OF TEST
+
