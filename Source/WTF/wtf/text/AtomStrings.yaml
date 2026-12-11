@@ -52,6 +52,8 @@
 - __lookupSetter__
 - add
 - additionalJettisonReason
+- allKeyed
+- allSettledKeyed
 - alphabet
 - anonymous
 - arguments

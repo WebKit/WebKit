@@ -30,6 +30,7 @@
 namespace JSC {
 
 class JSPromise;
+class JSPromiseCombinatorsGlobalContext;
 class JSPromisePrototype;
 class GetterSetter;
 
@@ -62,5 +63,6 @@ Structure* createPromiseAllSettledFulfilledResultStructure(VM&, JSGlobalObject&)
 Structure* createPromiseAllSettledRejectedResultStructure(VM&, JSGlobalObject&);
 JSObject* createPromiseAllSettledFulfilledResult(JSGlobalObject*, JSValue);
 JSObject* createPromiseAllSettledRejectedResult(JSGlobalObject*, JSValue);
+void resolvePromiseCombinator(JSGlobalObject*, JSPromiseCombinatorsGlobalContext*);
 
 } // namespace JSC

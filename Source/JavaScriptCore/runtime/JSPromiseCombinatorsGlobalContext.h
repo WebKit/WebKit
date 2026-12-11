@@ -30,6 +30,11 @@
 
 namespace JSC {
 
+enum class PromiseCombinatorMode : uint8_t {
+    Iterable,
+    Keyed,
+};
+
 class JSPromiseCombinatorsGlobalContext final : public JSCell {
 public:
     using Base = JSCell;
@@ -45,28 +50,31 @@ public:
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
-    static JSPromiseCombinatorsGlobalContext* create(VM&, JSValue promise, JSValue values, uint64_t remainingElementsCount);
+    static JSPromiseCombinatorsGlobalContext* create(VM&, JSValue promise, JSValue values, uint32_t remainingElementsCount, PromiseCombinatorMode = PromiseCombinatorMode::Iterable);
 
     JSValue promise() const { return m_promise.get(); }
     JSValue values() const { return m_values.get(); }
-    uint64_t remainingElementsCount() const { return m_remainingElementsCount; }
+    uint32_t remainingElementsCount() const { return m_remainingElementsCount; }
+    PromiseCombinatorMode mode() const { return m_mode; }
 
     void setPromise(VM& vm, JSValue promise) { m_promise.set(vm, this, promise); }
     void setValues(VM& vm, JSValue values) { m_values.set(vm, this, values); }
-    void setRemainingElementsCount(uint64_t remainingElementsCount) { m_remainingElementsCount = remainingElementsCount; }
+    void setRemainingElementsCount(uint32_t remainingElementsCount) { m_remainingElementsCount = remainingElementsCount; }
 
 private:
-    JSPromiseCombinatorsGlobalContext(VM& vm, Structure* structure, JSValue promise, JSValue values, uint64_t remainingElementsCount)
+    JSPromiseCombinatorsGlobalContext(VM& vm, Structure* structure, JSValue promise, JSValue values, uint32_t remainingElementsCount, PromiseCombinatorMode mode)
         : Base(vm, structure)
         , m_promise(promise, WriteBarrierEarlyInit)
         , m_values(values, WriteBarrierEarlyInit)
         , m_remainingElementsCount(remainingElementsCount)
+        , m_mode(mode)
     {
     }
 
     WriteBarrier<Unknown> m_promise;
     WriteBarrier<Unknown> m_values;
-    uint64_t m_remainingElementsCount;
+    uint32_t m_remainingElementsCount;
+    PromiseCombinatorMode m_mode;
 };
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(JSPromiseCombinatorsGlobalContext);

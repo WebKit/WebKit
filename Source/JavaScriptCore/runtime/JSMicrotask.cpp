@@ -448,12 +448,11 @@ static void runPromiseAllResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, 
         values->putDirectIndex(globalObject, index, resolution);
         RETURN_IF_EXCEPTION(scope, void());
 
-        uint64_t count = globalContext->remainingElementsCount() - 1;
+        uint32_t count = globalContext->remainingElementsCount() - 1;
         globalContext->setRemainingElementsCount(count);
         if (!count) {
-            auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
             scope.release();
-            promise->resolve(globalObject, vm, values);
+            resolvePromiseCombinator(globalObject, globalContext);
         }
         break;
     }
@@ -497,12 +496,11 @@ static void runPromiseAllSettledResolveJob(JSGlobalObject*, VM& vm, InternalMicr
     values->putDirectIndex(globalObject, index, resultObject);
     RETURN_IF_EXCEPTION(scope, void());
 
-    uint64_t count = globalContext->remainingElementsCount() - 1;
+    uint32_t count = globalContext->remainingElementsCount() - 1;
     globalContext->setRemainingElementsCount(count);
     if (!count) {
-        auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
         scope.release();
-        promise->resolve(globalObject, vm, values);
+        resolvePromiseCombinator(globalObject, globalContext);
     }
 }
 
@@ -533,7 +531,7 @@ static void runPromiseAnyResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, 
         errors->putDirectIndex(globalObject, index, resolution);
         RETURN_IF_EXCEPTION(scope, void());
 
-        uint64_t count = globalContext->remainingElementsCount() - 1;
+        uint32_t count = globalContext->remainingElementsCount() - 1;
         globalContext->setRemainingElementsCount(count);
         if (!count) {
             auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
@@ -1585,9 +1583,9 @@ static void runDynamicImportDeferDependencySettled(JSGlobalObject* globalObject,
         capabilityPromise->reject(vm, argument1);
         return;
     }
-    uint64_t count = joinContext->remainingElementsCount();
+    uint32_t count = joinContext->remainingElementsCount();
     ASSERT(count > 0);
-    uint64_t remaining = count - 1;
+    uint32_t remaining = count - 1;
     joinContext->setRemainingElementsCount(remaining);
     if (remaining)
         return;
