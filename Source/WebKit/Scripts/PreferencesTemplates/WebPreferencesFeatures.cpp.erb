@@ -129,9 +129,8 @@ void WebPreferences::enableAllExperimentalFeatures()
 <%- end -%>
 }
 
-void WebPreferences::resetAllInternalDebugFeatures()
+void WebPreferences::resetAllInternalDebugFeaturesGenerated()
 {
-    UpdateBatch batch(*this);
 <%- for @pref in @exposedFeatures.select(&:internal?) do -%>
 <%- if @pref.condition -%>
 #if <%= @pref.condition %>

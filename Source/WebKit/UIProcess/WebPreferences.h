@@ -113,6 +113,7 @@ private:
     static WeakHashSet<WebPreferences>& allPreferences();
 
     void platformInitializeStore();
+    void resetAllInternalDebugFeaturesGenerated();
 
     void applyGlobalOverrides();
     void applyGlobalOverridesAndUpdate();

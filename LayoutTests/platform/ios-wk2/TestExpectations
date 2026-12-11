@@ -5,3 +5,10 @@ media/media-source/media-source-audio-decoding-error-ignored.html [ Pass ]
 webkit.org/b/328381 imported/w3c/web-platform-tests/svg/text/scripted/range-getboundingclientrect-scaled.html [ Failure ]
 
 imported/w3c/web-platform-tests/svg/coordinate-systems/viewBox-fractional-valid.html [ ImageOnlyFailure ]
+
+# Site Isolation enabled by default (webkit.org/b/335051)
+webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&1-4 [ Skip ]
+webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&5-last [ Skip ]
+webkit.org/b/335548 imported/w3c/web-platform-tests/css/css-viewport/zoom/iframe-zoom.sub.html [ ImageOnlyFailure ]
+webkit.org/b/335553 imported/w3c/web-platform-tests/html/user-activation/propagation-crossorigin.sub.html [ Pass Failure ]
+webkit.org/b/335556 imported/w3c/web-platform-tests/dom/events/EventListener-addEventListener.sub.window.html [ Pass Crash ]

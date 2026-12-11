@@ -176,6 +176,13 @@ const Vector<RefPtr<API::Object>>& WebPreferences::internalDebugFeatures()
     return internalDebugFeatures;
 }
 
+void WebPreferences::resetAllInternalDebugFeatures()
+{
+    UpdateBatch batch(*this);
+    resetAllInternalDebugFeaturesGenerated();
+    setSiteIsolationEnabled(defaultSiteIsolationEnabledOverride.value_or(defaultSiteIsolationEnabled()));
+}
+
 Ref<WebPreferences> WebPreferences::copy() const
 {
     return adoptRef(*new WebPreferences(*this));

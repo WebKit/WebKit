@@ -411,6 +411,10 @@ bool defaultSearchInputResultsAttributeEnabled()
 
 bool defaultSiteIsolationEnabled()
 {
+#if PLATFORM(MAC) || PLATFORM(IOS)
+    if (isRunningTest(applicationBundleIdentifier()))
+        return true;
+#endif
 #if ENABLE(SITE_ISOLATION_BY_DEFAULT)
 #if PLATFORM(MAC)
     if (WTF::MacApplication::isSafariWebApp())
