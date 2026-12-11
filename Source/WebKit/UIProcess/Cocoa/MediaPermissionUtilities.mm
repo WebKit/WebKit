@@ -906,6 +906,9 @@ MediaPermissionResult checkAVCaptureAccessForType(MediaPermissionType type)
 
 #if HAVE(SPEECHRECOGNIZER)
 
+// FIXME: rdar://194882546 ('SFSpeechRecognitionResult' is deprecated, use SpeechAnalyzer)
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+
 void requestSpeechRecognitionAccess(CompletionHandler<void(bool authorized)>&& completionHandler)
 {
     ASSERT(isMainRunLoop());
@@ -936,6 +939,8 @@ bool checkSpeechRecognitionServiceAvailability(const String& localeIdentifier)
     auto recognizer = localeIdentifier.isEmpty() ? adoptNS([PAL::allocSFSpeechRecognizerInstance() init]) : adoptNS([PAL::allocSFSpeechRecognizerInstance() initWithLocale:[NSLocale localeWithLocaleIdentifier:localeIdentifier.createNSString().get()]]);
     return recognizer && [recognizer isAvailable];
 }
+
+ALLOW_DEPRECATED_DECLARATIONS_END
 
 #endif // HAVE(SPEECHRECOGNIZER)
 

@@ -36,6 +36,8 @@
 #import <wtf/SoftLinking.h>
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, Speech);
+// FIXME: rdar://194882546 ('SFSpeechRecognitionResult' is deprecated, use SpeechAnalyzer)
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFSpeechRecognitionResult);
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFSpeechRecognitionRequest);
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFSpeechAudioBufferRecognitionRequest);
@@ -43,6 +45,7 @@ SOFT_LINK_CLASS_FOR_HEADER(PAL, SFSpeechRecognitionTask);
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFSpeechRecognizer);
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFTranscriptionSegment);
 SOFT_LINK_CLASS_FOR_HEADER(PAL, SFTranscription);
+ALLOW_DEPRECATED_DECLARATIONS_END
 
 #endif
 
