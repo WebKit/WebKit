@@ -831,7 +831,7 @@ private:
 
     void updateBackgroundResponsivenessTimer();
 
-    void processDidTerminateOrFailedToLaunch(ProcessTerminationReason, ProcessID);
+    void processDidTerminateOrFailedToLaunch(ProcessTerminationReason);
     Vector<PageProcessTermination> classifyAffectedPagesUponTermination() const;
 
     void didStartRunningProcess();
@@ -841,7 +841,6 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) override;
     void didClose(IPC::Connection&) final;
-    void didClose(IPC::Connection&, ProcessID);
     void didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>& indicesOfObjectsFailingDecoding) override;
     bool dispatchMessage(IPC::Connection&, IPC::Decoder&);
     bool dispatchSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&);

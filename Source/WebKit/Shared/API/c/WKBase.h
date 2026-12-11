@@ -42,6 +42,13 @@
 #include <WebKit/WKBasePlayStation.h>
 #endif
 
+#if defined(WIN32) || defined(_WIN32)
+typedef int WKProcessID;
+#else
+#include <sys/types.h>
+typedef pid_t WKProcessID;
+#endif
+
 /* WebKit2 shared types */
 
 typedef uint32_t WKTypeID;

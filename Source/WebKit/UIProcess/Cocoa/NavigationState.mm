@@ -1306,7 +1306,7 @@ static _WKProcessTerminationReason wkProcessTerminationReason(ProcessTermination
     return _WKProcessTerminationReasonCrash;
 }
 
-bool NavigationState::NavigationClient::processDidTerminate(WebPageProxy& page, ProcessTerminationReason reason)
+bool NavigationState::NavigationClient::processDidTerminate(WebPageProxy& page, ProcessID, ProcessTerminationReason reason)
 {
     RefPtr navigationState = m_navigationState.get();
     if (!navigationState)

@@ -3926,10 +3926,10 @@ private:
 #if ENABLE(WRITING_TOOLS)
     void removeTextAnimationsForProcess(const WebProcessProxy&);
 #endif
-    void coalesceSubframeProcessTerminationEvent(ProcessTerminationReason);
+    void coalesceSubframeProcessTerminationEvent(ProcessID, ProcessTerminationReason);
     void notifyClientOfCoalescedSubframeTerminationEvent(unsigned terminationEventIdentifier);
-    void notifyClientOfMainFrameProcessTerminationEvent(ProcessTerminationReason);
-    void notifyClientOfProcessTermination(ProcessTerminationReason, ProcessTerminationScope);
+    void notifyClientOfMainFrameProcessTerminationEvent(ProcessID, ProcessTerminationReason);
+    void notifyClientOfProcessTermination(ProcessID, ProcessTerminationReason, ProcessTerminationScope);
     void tryReloadAfterProcessTermination();
     void maybeReloadAfterCrashWhenVisible();
     bool hasMainFrameNavigationInFlight() const;

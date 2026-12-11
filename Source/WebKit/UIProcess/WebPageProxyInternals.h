@@ -209,6 +209,7 @@ struct TouchEventTracking {
 
 struct SubframeTerminationEvent {
     unsigned identifier { 1 };
+    ProcessID processID { 0 };
     ProcessTerminationReason reason { ProcessTerminationReason::Crash };
     bool clientNotified { false };
 };

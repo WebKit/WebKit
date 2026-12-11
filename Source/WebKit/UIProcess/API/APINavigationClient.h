@@ -37,6 +37,7 @@
 #include <WebCore/FrameLoaderTypes.h>
 #include <WebCore/LayoutMilestone.h>
 #include <wtf/Forward.h>
+#include <wtf/ProcessID.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if HAVE(APP_SSO)
@@ -114,7 +115,7 @@ public:
     virtual bool shouldBypassContentModeSafeguards() const { return false; }
 
     // FIXME: These function should not be part of this client.
-    virtual bool processDidTerminate(WebKit::WebPageProxy&, WebKit::ProcessTerminationReason) { return false; }
+    virtual bool processDidTerminate(WebKit::WebPageProxy&, ProcessID, WebKit::ProcessTerminationReason) { return false; }
     virtual void processDidBecomeResponsive(WebKit::WebPageProxy&) { }
     virtual void processDidBecomeUnresponsive(WebKit::WebPageProxy&) { }
 

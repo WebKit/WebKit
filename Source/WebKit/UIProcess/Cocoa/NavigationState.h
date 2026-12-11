@@ -134,7 +134,7 @@ private:
         void didReceiveAuthenticationChallenge(WebPageProxy&, AuthenticationChallengeProxy&) override;
         void shouldAllowLegacyTLS(WebPageProxy&, AuthenticationChallengeProxy&, CompletionHandler<void(bool)>&&) final;
         void didNegotiateModernTLS(const URL&) final;
-        bool processDidTerminate(WebPageProxy&, ProcessTerminationReason) override;
+        bool processDidTerminate(WebPageProxy&, ProcessID, ProcessTerminationReason) override;
         void processDidBecomeResponsive(WebPageProxy&) override;
         void processDidBecomeUnresponsive(WebPageProxy&) override;
 

@@ -34,6 +34,7 @@
 #import "TestNavigationDelegate.h"
 #import "TestUIDelegate.h"
 #import <WebKit/WKNavigationDelegatePrivate.h>
+#import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebView.h>
@@ -50,6 +51,10 @@ static bool didCrash = false;
 static RetainPtr<NSString> alertMessage;
 static RetainPtr<NSString> promptDefault;
 static RetainPtr<NSString> promptResult;
+
+@interface WKWebView (IPCTestingAPIDetails)
+- (WKPageRef)_pageForTesting;
+@end
 
 @interface IPCTestingAPIDelegate : NSObject <WKUIDelegate, WKNavigationDelegate>
 - (BOOL)sayHelloWasCalled;
@@ -296,6 +301,42 @@ TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentif
     EXPECT_EQ(webProcessIdentifier, terminatedProcessIdentifier);
 
     [processPool _setWebProcessTerminationHandlerForTesting:nil];
+}
+
+TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentifierToNavigationClient)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"])
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+        else if ([feature.key isEqualToString:@"IgnoreInvalidMessageWhenIPCTestingAPIEnabled"])
+            [[configuration preferences] _setEnabled:NO forFeature:feature];
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"];
+
+    pid_t webProcessIdentifier = [webView _webProcessIdentifier];
+    EXPECT_NE(0, webProcessIdentifier);
+
+    struct TerminationReport {
+        bool reported { false };
+        WKProcessID processIdentifier { 0 };
+    } terminationReport;
+
+    WKPageNavigationClientV4 navigationClient { };
+    navigationClient.base = { 4, &terminationReport };
+    navigationClient.webProcessDidTerminateWithProcessID = [](WKPageRef, WKProcessID processIdentifier, WKProcessTerminationReason, const void* clientInfo) {
+        auto& report = *static_cast<TerminationReport*>(const_cast<void*>(clientInfo));
+        report.processIdentifier = processIdentifier;
+        report.reported = true;
+    };
+    WKPageSetPageNavigationClient([webView _pageForTesting], &navigationClient.base);
+
+    [webView evaluateJavaScript:@"IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_DidChangeProgress.name, [])" completionHandler:nil];
+    TestWebKitAPI::Util::run(&terminationReport.reported);
+    EXPECT_EQ(webProcessIdentifier, terminationReport.processIdentifier);
+
+    WKPageSetPageNavigationClient([webView _pageForTesting], nullptr);
 }
 
 #if ENABLE(GPU_PROCESS)

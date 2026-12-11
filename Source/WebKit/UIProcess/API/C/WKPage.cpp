@@ -150,7 +150,7 @@ template<> struct ClientTraits<WKPageLoaderClientBase> {
 };
 
 template<> struct ClientTraits<WKPageNavigationClientBase> {
-    typedef std::tuple<WKPageNavigationClientV0, WKPageNavigationClientV1, WKPageNavigationClientV2, WKPageNavigationClientV3> Versions;
+    typedef std::tuple<WKPageNavigationClientV0, WKPageNavigationClientV1, WKPageNavigationClientV2, WKPageNavigationClientV3, WKPageNavigationClientV4> Versions;
 };
 
 template<> struct ClientTraits<WKPagePolicyClientBase> {
@@ -2442,8 +2442,13 @@ void WKPageSetPageNavigationClient(WKPageRef pageRef, const WKPageNavigationClie
             m_client.didReceiveAuthenticationChallenge(toAPI(&page), toAPI(&authenticationChallenge), m_client.base.clientInfo);
         }
 
-        bool processDidTerminate(WebPageProxy& page, WebKit::ProcessTerminationReason reason) override
+        bool processDidTerminate(WebPageProxy& page, ProcessID processID, WebKit::ProcessTerminationReason reason) override
         {
+            if (m_client.webProcessDidTerminateWithProcessID) {
+                m_client.webProcessDidTerminateWithProcessID(toAPI(&page), processID, toAPI(reason), m_client.base.clientInfo);
+                return true;
+            }
+
             if (m_client.webProcessDidTerminate) {
                 m_client.webProcessDidTerminate(toAPI(&page), toAPI(reason), m_client.base.clientInfo);
                 return true;

@@ -654,7 +654,7 @@ void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
         singleton() = nullptr;
 
     for (auto& processPool : WebProcessPool::allProcessPools())
-        processPool->gpuProcessExited(processID(), reason);
+        processPool->gpuProcessExited(lastProcessID(), reason);
 }
 
 void GPUProcessProxy::processIsReadyToExit()

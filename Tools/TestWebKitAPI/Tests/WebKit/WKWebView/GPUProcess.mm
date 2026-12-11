@@ -30,9 +30,11 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/UserMediaCaptureUIDelegate.h"
+#import <WebKit/WKContextPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRefPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKRetainPtr.h>
 #import <WebKit/WKString.h>
 #import <WebKit/WKWebViewConfiguration.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
@@ -41,6 +43,7 @@
 #import <objc/runtime.h>
 #import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/StdLibExtras.h>
 
 namespace TestWebKitAPI {
 
@@ -749,6 +752,65 @@ TEST(GPUProcess, TerminatedWhenHungBeforeInitialization)
     EXPECT_NE(newGPUProcessPID, gpuProcessPID);
 
     [webView removeObserver:observer.get() forKeyPath:@"_gpuProcessIdentifier"];
+}
+
+TEST(GPUProcess, ReportsProcessIdentifierWhenTerminatedAsUnresponsive)
+{
+    constexpr Seconds gpuProcessTimeout = 1_s;
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    WKPreferencesSetDoubleValueForKeyForTesting((__bridge WKPreferencesRef)[configuration preferences], gpuProcessTimeout.seconds(), adoptWK(WKStringCreateWithUTF8CString("WebProcessGPUProcessTimeoutForTesting")).get());
+    WKPreferencesSetBoolValueForKeyForTesting((__bridge WKPreferencesRef)[configuration preferences], true, adoptWK(WKStringCreateWithUTF8CString("UseGPUProcessForCanvasRenderingEnabled")).get());
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 400) configuration:configuration.get()]);
+    RetainPtr processPool = retainPtr([webView configuration].processPool);
+
+    [webView synchronouslyLoadHTMLString:@"<canvas id='canvas' width='100' height='100'></canvas><script>canvas.getContext('2d').fillRect(0, 0, 50, 50);</script>"];
+
+    // Wait until the GPU process has launched, initialized, and drawn the canvas.
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"return canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3]" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        EXPECT_EQ([result intValue], 255);
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !![processPool _gpuProcessIdentifier];
+    }));
+
+    pid_t gpuProcessPID = [processPool _gpuProcessIdentifier];
+    ASSERT_NE(gpuProcessPID, 0);
+
+    struct GPUProcessTermination {
+        bool wasReported { false };
+        WKProcessID processID { 0 };
+        WKProcessTerminationReason reason { kWKProcessTerminationReasonCrash };
+    } termination;
+    WKContextClientV4 client;
+    zeroBytes(client);
+    client.base.version = 4;
+    client.base.clientInfo = &termination;
+    client.gpuProcessDidCrashWithDetails = [](WKContextRef, WKProcessID processID, WKProcessTerminationReason reason, const void* clientInfo) {
+        auto& termination = *static_cast<GPUProcessTermination*>(const_cast<void*>(clientInfo));
+        termination.processID = processID;
+        termination.reason = reason;
+        termination.wasReported = true;
+    };
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), &client.base);
+
+    // Stop the GPU process so the web process times out waiting for it and the UI process terminates it as unresponsive.
+    kill(gpuProcessPID, SIGSTOP);
+    done = false;
+    [webView callAsyncJavaScript:@"return canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3]" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *) {
+        done = true;
+    }];
+    Util::run(&termination.wasReported);
+    kill(gpuProcessPID, SIGCONT);
+
+    EXPECT_EQ(termination.processID, gpuProcessPID);
+    EXPECT_EQ(termination.reason, kWKProcessTerminationReasonCrash);
+
+    Util::run(&done);
+    WKContextSetClient(static_cast<WKContextRef>(processPool.get()), nullptr);
 }
 
 } // namespace TestWebKitAPI

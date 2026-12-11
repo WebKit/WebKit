@@ -60,7 +60,7 @@ public:
     {
     }
 
-    bool processDidTerminate(WebPageProxy&, ProcessTerminationReason reason) override
+    bool processDidTerminate(WebPageProxy&, ProcessID, ProcessTerminationReason reason) override
     {
         if (reason == ProcessTerminationReason::Crash)
             m_proxy.closeForCrash();

@@ -106,7 +106,7 @@ private:
         webkitWebViewHandleAuthenticationChallenge(m_webView, &authenticationChallenge);
     }
 
-    bool processDidTerminate(WebPageProxy&, ProcessTerminationReason reason) override
+    bool processDidTerminate(WebPageProxy&, ProcessID, ProcessTerminationReason reason) override
     {
         switch (reason) {
         case ProcessTerminationReason::Crash:

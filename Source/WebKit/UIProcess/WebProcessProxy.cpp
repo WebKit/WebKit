@@ -1904,18 +1904,13 @@ ProcessTerminationReason WebProcessProxy::terminationReason() const
 
 void WebProcessProxy::didClose(IPC::Connection& connection)
 {
-    didClose(connection, processID());
-}
-
-void WebProcessProxy::didClose(IPC::Connection& connection, ProcessID pid)
-{
 #if OS(DARWIN)
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didClose: (web process %d crash)", connection.remoteProcessID());
 #else
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didClose (web process crash)");
 #endif
 
-    processDidTerminateOrFailedToLaunch(terminationReason(), pid);
+    processDidTerminateOrFailedToLaunch(terminationReason());
 }
 
 struct PageProcessTermination {
@@ -1965,8 +1960,10 @@ Vector<PageProcessTermination> WebProcessProxy::classifyAffectedPagesUponTermina
     return affectedPages;
 }
 
-void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReason reason, ProcessID pid)
+void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReason reason)
 {
+    auto pid = lastProcessID();
+
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "processDidTerminateOrFailedToLaunch: reason=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters());
 
     // Protect ourselves, as the call to shutDown() below may otherwise cause us
@@ -2053,7 +2050,7 @@ bool WebProcessProxy::detectAndHandleTermination()
         return false;
 
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "detectAndHandleTermination: process exited before its connection was closed");
-    processDidTerminateOrFailedToLaunch(terminationReason(), processID());
+    processDidTerminateOrFailedToLaunch(terminationReason());
     return true;
 }
 
@@ -2063,15 +2060,12 @@ void WebProcessProxy::didReceiveInvalidMessage(IPC::Connection& connection, IPC:
 
     WebProcessPool::didReceiveInvalidMessage(messageName);
 
-    // terminate() can clear the process identifier.
-    auto pid = processID();
-
     // Terminate the WebContent process.
     terminate(messageName);
 
     // Since we've invalidated the connection we'll never get a IPC::Connection::Client::didClose
     // callback so we'll explicitly call it here instead.
-    didClose(connection, pid);
+    didClose(connection);
 }
 
 void WebProcessProxy::didBecomeUnresponsive()
@@ -2154,7 +2148,7 @@ void WebProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::Connect
 
     if (didTerminate) {
         WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "didFinishLaunching: Invalid connection identifier (web process failed to launch)");
-        processDidTerminateOrFailedToLaunch(terminationReason(), processID());
+        processDidTerminateOrFailedToLaunch(terminationReason());
         return;
     }
 
@@ -2496,11 +2490,9 @@ void WebProcessProxy::requestTermination(ProcessTerminationReason reason, std::o
     Ref protectedThis { *this };
     WEBPROCESSPROXY_RELEASE_LOG_ERROR(Process, "requestTermination: reason=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters());
 
-    // terminate() can clear the process identifier.
-    auto pid = processID();
     AuxiliaryProcessProxy::terminate(invalidMessageName);
 
-    processDidTerminateOrFailedToLaunch(reason, pid);
+    processDidTerminateOrFailedToLaunch(reason);
 }
 
 void WebProcessProxy::enableSuddenTermination()

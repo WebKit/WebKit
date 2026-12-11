@@ -28,7 +28,9 @@
 #include "TestController.h"
 
 #include "EventSenderProxy.h"
+#include "PlatformWebView.h"
 #include <WebCore/NotImplemented.h>
+#include <WebKit/WKPagePrivate.h>
 #include <WinBase.h>
 #include <fcntl.h>
 #include <io.h>
@@ -146,7 +148,7 @@ void TestController::platformRunUntil(bool& condition, WTF::Seconds timeout)
     // First, let the test harness know this happened so it won't think we've hung. But
     // make sure we don't exit just yet!
     m_shouldExitWhenAuxiliaryProcessCrashes = false;
-    webProcessDidTerminate(kWKProcessTerminationReasonCrash);
+    webProcessDidTerminate(WKPageGetProcessIdentifier(m_mainWebView->page()), kWKProcessTerminationReasonCrash);
     m_shouldExitWhenAuxiliaryProcessCrashes = true;
 
     // Then spin a run loop until it finishes crashing to give time for a crash log to be saved. If

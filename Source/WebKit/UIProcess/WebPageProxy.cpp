@@ -17490,22 +17490,22 @@ void WebPageProxy::dispatchProcessDidTerminate(ProcessID processID, ProcessTermi
     case ProcessTerminationScope::NoFrames:
         break;
     case ProcessTerminationScope::Subframes:
-        coalesceSubframeProcessTerminationEvent(reason);
+        coalesceSubframeProcessTerminationEvent(processID, reason);
         break;
     case ProcessTerminationScope::MainFrame:
-        notifyClientOfMainFrameProcessTerminationEvent(reason);
+        notifyClientOfMainFrameProcessTerminationEvent(processID, reason);
         break;
     }
 }
 
-void WebPageProxy::coalesceSubframeProcessTerminationEvent(ProcessTerminationReason reason)
+void WebPageProxy::coalesceSubframeProcessTerminationEvent(ProcessID processID, ProcessTerminationReason reason)
 {
     auto& terminationEvent = internals().subframeTerminationEvent;
     if (terminationEvent && !terminationEvent->clientNotified)
         return;
 
     auto identifier = ++internals().lastSubframeTerminationEventIdentifier;
-    terminationEvent = SubframeTerminationEvent { identifier, reason, false };
+    terminationEvent = SubframeTerminationEvent { identifier, processID, reason, false };
     RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }, identifier] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->notifyClientOfCoalescedSubframeTerminationEvent(identifier);
@@ -17541,16 +17541,16 @@ void WebPageProxy::notifyClientOfCoalescedSubframeTerminationEvent(unsigned term
 
     auto& terminationEvent = *internals().subframeTerminationEvent;
     terminationEvent.clientNotified = true;
-    notifyClientOfProcessTermination(terminationEvent.reason, ProcessTerminationScope::Subframes);
+    notifyClientOfProcessTermination(terminationEvent.processID, terminationEvent.reason, ProcessTerminationScope::Subframes);
 }
 
-void WebPageProxy::notifyClientOfMainFrameProcessTerminationEvent(ProcessTerminationReason reason)
+void WebPageProxy::notifyClientOfMainFrameProcessTerminationEvent(ProcessID processID, ProcessTerminationReason reason)
 {
     internals().subframeTerminationEvent = std::nullopt;
-    notifyClientOfProcessTermination(reason, ProcessTerminationScope::MainFrame);
+    notifyClientOfProcessTermination(processID, reason, ProcessTerminationScope::MainFrame);
 }
 
-void WebPageProxy::notifyClientOfProcessTermination(ProcessTerminationReason reason, ProcessTerminationScope scope)
+void WebPageProxy::notifyClientOfProcessTermination(ProcessID processID, ProcessTerminationReason reason, ProcessTerminationScope scope)
 {
     WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "notifyClientOfProcessTermination: reason=%" PUBLIC_LOG_STRING ", scope=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason).characters(), processTerminationScopeToString(scope).characters());
 
@@ -17558,7 +17558,7 @@ void WebPageProxy::notifyClientOfProcessTermination(ProcessTerminationReason rea
     if (m_loaderClient)
         handledByClient = reason != ProcessTerminationReason::RequestedByClient && m_loaderClient->processDidCrash(*this);
     else
-        handledByClient = m_navigationClient->processDidTerminate(*this, reason);
+        handledByClient = m_navigationClient->processDidTerminate(*this, processID, reason);
 
     if (isClosed())
         return;

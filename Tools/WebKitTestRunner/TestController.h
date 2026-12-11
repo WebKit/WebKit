@@ -724,8 +724,8 @@ private:
     void downloadDidWriteData(long long totalBytesWritten, long long totalBytesExpectedToWrite);
     static void downloadDidWriteData(WKDownloadRef, long long bytesWritten, long long totalBytesWritten, long long totalBytesExpectedToWrite, const void* clientInfo);
 
-    static void webProcessDidTerminate(WKPageRef,  WKProcessTerminationReason, const void* clientInfo);
-    void webProcessDidTerminate(WKProcessTerminationReason);
+    static void webProcessDidTerminate(WKPageRef, WKProcessID, WKProcessTerminationReason, const void* clientInfo);
+    void webProcessDidTerminate(WKProcessID, WKProcessTerminationReason);
 
     static void didBeginNavigationGesture(WKPageRef, const void*);
     static void willEndNavigationGesture(WKPageRef, WKBackForwardListItemRef, const void*);

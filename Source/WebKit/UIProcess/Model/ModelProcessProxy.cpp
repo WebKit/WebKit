@@ -214,7 +214,7 @@ void ModelProcessProxy::modelProcessExited(ProcessTerminationReason reason)
         singleton() = nullptr;
 
     for (auto& processPool : WebProcessPool::allProcessPools())
-        processPool->modelProcessExited(processID(), reason);
+        processPool->modelProcessExited(lastProcessID(), reason);
 }
 
 void ModelProcessProxy::processIsReadyToExit()

@@ -220,6 +220,9 @@ void AuxiliaryProcessProxy::terminate(std::optional<IPC::MessageName> invalidMes
 {
     RELEASE_LOG(Process, "AuxiliaryProcessProxy::terminate: PID=%d", processID());
 
+    if (auto pid = processID())
+        m_terminatedProcessID = pid;
+
     if (state() != State::Terminated)
         platformStartConnectionTerminationWatchdog();
 

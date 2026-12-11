@@ -532,7 +532,7 @@ void WebProcessPool::networkProcessDidTerminate(NetworkProcessProxy& networkProc
         process->resetHasRegisteredServiceWorkerClients();
 
     if (shouldReportNetworkOrGPUProcessCrash(reason))
-        m_client.networkProcessDidCrash(this, networkProcessProxy.processID(), reason);
+        m_client.networkProcessDidCrash(this, networkProcessProxy.lastProcessID(), reason);
 
     if (RefPtr automationSession = m_automationSession)
         automationSession->terminate();

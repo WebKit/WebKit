@@ -35,12 +35,17 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKNavigationDelegatePrivate.h>
 #import <WebKit/WKNavigationPrivate.h>
+#import <WebKit/WKPage.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebView.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
+
+@interface WKWebView (WebContentProcessDidTerminateDetails)
+- (WKPageRef)_pageForTesting;
+@end
 
 static bool didCrash;
 static _WKProcessTerminationReason expectedCrashReason;
@@ -499,6 +504,35 @@ TEST(WKNavigation, ReloadRelatedViewsInProcessDidTerminate)
     EXPECT_TRUE(!!pidAfter);
     for (auto& webView : webViews)
         EXPECT_EQ(pidAfter, [webView _webProcessIdentifier]);
+}
+
+TEST(WKNavigation, KilledWebContentProcessReportsItsProcessIdentifierToNavigationClient)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"];
+
+    pid_t webProcessIdentifier = [webView _webProcessIdentifier];
+    EXPECT_NE(0, webProcessIdentifier);
+
+    struct TerminationReport {
+        bool reported { false };
+        WKProcessID processIdentifier { 0 };
+    } terminationReport;
+
+    WKPageNavigationClientV4 navigationClient { };
+    navigationClient.base = { 4, &terminationReport };
+    navigationClient.webProcessDidTerminateWithProcessID = [](WKPageRef, WKProcessID processIdentifier, WKProcessTerminationReason, const void* clientInfo) {
+        auto& report = *static_cast<TerminationReport*>(const_cast<void*>(clientInfo));
+        report.processIdentifier = processIdentifier;
+        report.reported = true;
+    };
+    WKPageSetPageNavigationClient([webView _pageForTesting], &navigationClient.base);
+
+    [webView _killWebContentProcess];
+    TestWebKitAPI::Util::run(&terminationReport.reported);
+    EXPECT_EQ(webProcessIdentifier, terminationReport.processIdentifier);
+
+    WKPageSetPageNavigationClient([webView _pageForTesting], nullptr);
 }
 
 TEST(WKNavigation, WebViewURLInProcessDidTerminate)

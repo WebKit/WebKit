@@ -890,8 +890,8 @@ PlatformWebView* TestController::createOtherPlatformWebView(PlatformWebView* par
     };
     WKPageSetFullScreenClientForTesting(newPage, &fullscreenClient.base);
 
-    WKPageNavigationClientV3 pageNavigationClient = {
-        { 3, &TestController::singleton() },
+    WKPageNavigationClientV4 pageNavigationClient = {
+        { 4, &TestController::singleton() },
         decidePolicyForNavigationAction,
         decidePolicyForNavigationResponse,
         decidePolicyForPluginLoad,
@@ -913,12 +913,13 @@ PlatformWebView* TestController::createOtherPlatformWebView(PlatformWebView* par
         willEndNavigationGesture,
         didEndNavigationGesture,
         didRemoveNavigationGestureSnapshot,
-        webProcessDidTerminate, // webProcessDidTerminate
+        nullptr, // webProcessDidTerminate
         nullptr, // contentRuleListNotification
         nullptr, // copySignedPublicKeyAndChallengeString
         navigationActionDidBecomeDownload,
         navigationResponseDidBecomeDownload,
-        nullptr // contextMenuDidCreateDownload
+        nullptr, // contextMenuDidCreateDownload
+        webProcessDidTerminate, // webProcessDidTerminateWithProcessID
     };
     WKPageSetPageNavigationClient(newPage, &pageNavigationClient.base);
 
@@ -1423,8 +1424,8 @@ void TestController::createWebViewWithOptions(const TestOptions& options)
     };
     WKPageSetFullScreenClientForTesting(m_mainWebView->page(), &fullscreenClient.base);
 
-    WKPageNavigationClientV3 pageNavigationClient = {
-        { 3, this },
+    WKPageNavigationClientV4 pageNavigationClient = {
+        { 4, this },
         decidePolicyForNavigationAction,
         decidePolicyForNavigationResponse,
         decidePolicyForPluginLoad,
@@ -1446,12 +1447,13 @@ void TestController::createWebViewWithOptions(const TestOptions& options)
         willEndNavigationGesture,
         didEndNavigationGesture,
         didRemoveNavigationGestureSnapshot,
-        webProcessDidTerminate, // webProcessDidTerminate
+        nullptr, // webProcessDidTerminate
         nullptr, // contentRuleListNotification
         nullptr, // copySignedPublicKeyAndChallengeString
         navigationActionDidBecomeDownload,
         navigationResponseDidBecomeDownload,
-        nullptr // contextMenuDidCreateDownload
+        nullptr, // contextMenuDidCreateDownload
+        webProcessDidTerminate, // webProcessDidTerminateWithProcessID
     };
     WKPageSetPageNavigationClient(m_mainWebView->page(), &pageNavigationClient.base);
     
@@ -4049,9 +4051,9 @@ void TestController::didReceiveAuthenticationChallenge(WKPageRef page, WKAuthent
     static_cast<TestController*>(const_cast<void*>(clientInfo))->didReceiveAuthenticationChallenge(page, /*frame,*/ authenticationChallenge);
 }
 
-void TestController::webProcessDidTerminate(WKPageRef page, WKProcessTerminationReason reason, const void* clientInfo)
+void TestController::webProcessDidTerminate(WKPageRef, WKProcessID processID, WKProcessTerminationReason reason, const void* clientInfo)
 {
-    static_cast<TestController*>(const_cast<void*>(clientInfo))->webProcessDidTerminate(reason);
+    static_cast<TestController*>(const_cast<void*>(clientInfo))->webProcessDidTerminate(processID, reason);
 }
 
 void TestController::didBeginNavigationGesture(WKPageRef page, const void *clientInfo)
@@ -4389,7 +4391,7 @@ void TestController::downloadDidWriteData(WKDownloadRef download, long long byte
     static_cast<TestController*>(const_cast<void*>(clientInfo))->downloadDidWriteData(totalBytesWritten, totalBytesExpectedToWrite);
 }
 
-void TestController::webProcessDidTerminate(WKProcessTerminationReason reason)
+void TestController::webProcessDidTerminate(WKProcessID pid, WKProcessTerminationReason reason)
 {
     if (protectedCurrentInvocation()->options().shouldIgnoreWebProcessTermination())
         return;
@@ -4397,7 +4399,6 @@ void TestController::webProcessDidTerminate(WKProcessTerminationReason reason)
     // This function can be called multiple times when crash logs are being saved on Windows, so
     // ensure we only print the crashed message once.
     if (!m_didPrintWebProcessCrashedMessage) {
-        pid_t pid = WKPageGetProcessIdentifier(m_mainWebView->page());
         SAFE_FPRINTF(stderr, "%s terminated (pid %ld) for reason: %s\n", webProcessName(), static_cast<long>(pid), terminationReasonToString(reason));
         if (reason == kWKProcessTerminationReasonRequestedByClient) {
             fflush(stderr);
