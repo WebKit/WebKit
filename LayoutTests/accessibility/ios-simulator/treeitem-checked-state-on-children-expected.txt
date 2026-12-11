@@ -1,0 +1,19 @@
+This test ensures that the checked state of a treeitem is exposed on its non-control children, while controls inside it keep their own value.
+
+PASS: checkedText.stringValue === 'AXValue: 1'
+PASS: accessibilityController.accessibleElementById('unchecked-item').childAtIndex(0).stringValue === 'AXValue: 0'
+PASS: accessibilityController.accessibleElementById('mixed-item').childAtIndex(0).stringValue === 'AXValue: 2'
+PASS: plainText.stringValue.includes('AXValue: 0') === false
+PASS: checkedText.traits != plainText.traits === true
+PASS: accessibilityController.accessibleElementById('text-field').stringValue === 'AXValue: abc'
+PASS: accessibilityController.accessibleElementById('link').stringValue.includes('AXValue: 1') === false
+PASS: checkedText.stringValue === 'AXValue: 0'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Checked item
+Unchecked item
+Mixed item
+Plain item
+ Link

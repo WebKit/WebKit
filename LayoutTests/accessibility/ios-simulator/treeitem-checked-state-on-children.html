@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<ul role="tree" aria-label="Files">
+<li id="checked-item" role="treeitem" aria-checked="true" tabindex="0">Checked item</li>
+<li id="unchecked-item" role="treeitem" aria-checked="false" tabindex="-1">Unchecked item</li>
+<li id="mixed-item" role="treeitem" aria-checked="mixed" tabindex="-1">Mixed item</li>
+<li id="plain-item" role="treeitem" tabindex="-1">Plain item</li>
+<li role="treeitem" aria-checked="true" tabindex="-1"><input id="text-field" type="text" value="abc" aria-label="Name"> <a id="link" href="#">Link</a></li>
+</ul>
+
+<script>
+var output = "This test ensures that the checked state of a treeitem is exposed on its non-control children, while controls inside it keep their own value.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var checkedText = accessibilityController.accessibleElementById("checked-item").childAtIndex(0);
+    output += expect("checkedText.stringValue", "'AXValue: 1'");
+    output += expect("accessibilityController.accessibleElementById('unchecked-item').childAtIndex(0).stringValue", "'AXValue: 0'");
+    output += expect("accessibilityController.accessibleElementById('mixed-item').childAtIndex(0).stringValue", "'AXValue: 2'");
+    var plainText = accessibilityController.accessibleElementById("plain-item").childAtIndex(0);
+    output += expect("plainText.stringValue.includes('AXValue: 0')", "false");
+    output += expect("checkedText.traits != plainText.traits", "true");
+    output += expect("accessibilityController.accessibleElementById('text-field').stringValue", "'AXValue: abc'");
+    output += expect("accessibilityController.accessibleElementById('link').stringValue.includes('AXValue: 1')", "false");
+
+    document.getElementById("checked-item").setAttribute("aria-checked", "false");
+    setTimeout(async function() {
+        output += await expectAsync("checkedText.stringValue", "'AXValue: 0'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
