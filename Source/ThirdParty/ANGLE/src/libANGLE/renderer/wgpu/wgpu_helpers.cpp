@@ -262,6 +262,28 @@ angle::Result ImageHelper::flushSingleLevelUpdates(ContextWgpu *contextWgpu, gl:
                 // as robust resource initialization before glTexSubImage) doesn't overwrite it.
                 ANGLE_TRY(encodeClear(contextWgpu, srcUpdate));
                 break;
+
+            case UpdateSource::Image:
+            {
+                const bool is3D = mTextureDescriptor.dimension == WGPUTextureDimension_3D;
+                dst.mipLevel    = toWgpuLevel(srcUpdate.targetLevel).get();
+                dst.origin      = WGPUOrigin3D{0, 0, is3D ? 0 : srcUpdate.layerIndex};
+                WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+                src.texture                  = srcUpdate.sourceTexture.get();
+                src.mipLevel                 = srcUpdate.sourceLevel;
+                src.origin                   = dst.origin;
+                WGPUExtent3D copyExtent      = WGPUExtent3D{
+                    static_cast<uint32_t>(srcUpdate.box.width),
+                    static_cast<uint32_t>(srcUpdate.box.height),
+                    is3D ? static_cast<uint32_t>(srcUpdate.box.depth) : srcUpdate.layerCount};
+                if (!encoder.has_value())
+                {
+                    ANGLE_TRY(ensureEncoder());
+                }
+                mProcTable->commandEncoderCopyTextureToTexture(encoder.value().get(), &src, &dst,
+                                                               &copyExtent);
+            }
+            break;
         }
     }
     currentLevelQueue->erase(currentLevelQueue->begin(), currentLevelQueue->begin() + flushedCount);
@@ -349,6 +371,16 @@ bool ImageHelper::isUpdateInImage(const SubresourceUpdate &update) const
         return false;
     }
     const gl::Box &box = update.box;
+    if (update.updateSource == UpdateSource::Image)
+    {
+        // The copy of a level is of the whole level, of the same format.
+        return update.sourceFormat == mTextureDescriptor.format &&
+               update.sourceIntendedFormatID == mIntendedFormatID &&
+               static_cast<uint32_t>(box.width) == levelSize.width &&
+               static_cast<uint32_t>(box.height) == levelSize.height &&
+               (mTextureDescriptor.dimension != WGPUTextureDimension_3D ||
+                static_cast<uint32_t>(box.depth) == levelSize.depthOrArrayLayers);
+    }
     return box.x >= 0 && box.y >= 0 && box.z >= 0 &&
            static_cast<uint64_t>(box.x) + box.width <= levelSize.width &&
            static_cast<uint64_t>(box.y) + box.height <= levelSize.height &&
@@ -646,7 +678,7 @@ void ImageHelper::removeStagedUpdatesSupersededBy(gl::LevelIndex level,
     // An upload writes all aspects. A clear of some aspects of a depth/stencil image only
     // overwrites clears of those aspects.
     auto overwritesAspectsOf = [&update](const SubresourceUpdate &earlier) {
-        if (update.updateSource == UpdateSource::Texture || update.clearData.clearsAllAspects)
+        if (update.updateSource != UpdateSource::Clear || update.clearData.clearsAllAspects)
         {
             return true;
         }
@@ -702,6 +734,27 @@ void ImageHelper::resetImage()
     mTextureDescriptor   = WGPU_TEXTURE_DESCRIPTOR_INIT;
     mInitialized         = false;
     mFirstAllocatedLevel = gl::LevelIndex(0);
+}
+
+void ImageHelper::stageCopyOfLevel(gl::LevelIndex levelGL, uint32_t layerIndex, uint32_t layerCount)
+{
+    ASSERT(mInitialized && isTextureLevelInAllocatedImage(levelGL));
+    const LevelIndex wgpuLevel   = toWgpuLevel(levelGL);
+    const WGPUExtent3D levelSize = getLevelSize(wgpuLevel);
+    const bool is3D              = mTextureDescriptor.dimension == WGPUTextureDimension_3D;
+    const gl::Box box(0, 0, 0, static_cast<int>(levelSize.width),
+                      static_cast<int>(levelSize.height),
+                      is3D ? static_cast<int>(levelSize.depthOrArrayLayers) : 1);
+    if (mSubresourceQueue.size() <= static_cast<size_t>(levelGL.get()))
+    {
+        mSubresourceQueue.resize(levelGL.get() + 1);
+    }
+    // The updates staged for the level are not in the image yet, so they come after the copy.
+    std::vector<SubresourceUpdate> &levelUpdates = mSubresourceQueue[levelGL.get()];
+    levelUpdates.insert(
+        levelUpdates.begin(),
+        SubresourceUpdate(levelGL, layerIndex, layerCount, box, mTexture, wgpuLevel.get(),
+                          mTextureDescriptor.format, mIntendedFormatID));
 }
 
 angle::Result ImageHelper::flushSingleLevelUpdatesBeforeCopy(ContextWgpu *contextWgpu,

@@ -1050,13 +1050,19 @@ angle::Result TextureWgpu::respecifyImageStorageIfNecessary(ContextWgpu *context
     // generation.  In that case, drop every staged change for the subsequent mips after base, and
     // make sure the image is created with the complete mip chain.
     const bool isGenerateMipmap = source == gl::Command::GenerateMipmap;
+    // The levels after the base level, which glGenerateMipmap replaces, so the image that replaces
+    // this one doesn't need their contents.
+    gl::TexLevelMask generatedLevels;
     if (isGenerateMipmap)
     {
         prepareForGenerateMipmap(contextWgpu);
+        generatedLevels =
+            gl::TexLevelMask(angle::BitMask<uint32_t>(mState.getMipmapMaxLevel() + 1) &
+                             ~angle::BitMask<uint32_t>(mState.getEffectiveBaseLevel() + 1));
     }
 
     // Set base and max level before initializing the image
-    ANGLE_TRY(maybeUpdateBaseMaxLevels(contextWgpu));
+    ANGLE_TRY(maybeUpdateBaseMaxLevels(contextWgpu, generatedLevels));
 
     // It is possible for the image to have a single level (because it doesn't use mipmapping),
     // then have more levels defined in it and mipmapping enabled.  In that case, the image needs
@@ -1075,19 +1081,21 @@ angle::Result TextureWgpu::respecifyImageStorageIfNecessary(ContextWgpu *context
          mImage->getLevelCount() !=
              getMipLevelCount(ImageMipLevels::FullMipChainForGenerateMipmap)))
     {
+        stageCopiesOfDefinedLevels(contextWgpu, generatedLevels);
         resetImageAndReleaseViews();
     }
 
     // Also recreate the image if it's changed in usage, or if any of its levels are redefined and
     // no update to base/max levels were done (otherwise the above call would have already taken
     // care of this).
-    // TODO(liza): Respecify the image once copying images is supported.
     //
     // The staged updates are not flushed into the image that is released: those of redefined
     // levels, such as robust resource initialization clears, are for the new definitions, and the
-    // others would be lost with the image. They are flushed into the new image.
+    // others would be lost with the image. They are flushed into the new image, after the copies
+    // of the levels that are not redefined, which the new image keeps.
     if (TextureHasAnyRedefinedLevels(mRedefinedLevels) || isMipmapEnabledByMinFilter)
     {
+        stageCopiesOfDefinedLevels(contextWgpu, generatedLevels);
         resetImageAndReleaseViews();
     }
 
@@ -1121,7 +1129,8 @@ void TextureWgpu::prepareForGenerateMipmap(ContextWgpu *contextWgpu)
     }
 }
 
-angle::Result TextureWgpu::maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu)
+angle::Result TextureWgpu::maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu,
+                                                    const gl::TexLevelMask &generatedLevels)
 {
     bool baseLevelChanged = mCurrentBaseLevel.get() != static_cast<GLint>(mState.getBaseLevel());
     bool maxLevelChanged  = mCurrentMaxLevel.get() != static_cast<GLint>(mState.getMaxLevel());
@@ -1159,7 +1168,7 @@ angle::Result TextureWgpu::maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu)
     }
     else
     {
-        // TODO(liza): Respecify the image once copying images is supported.
+        stageCopiesOfDefinedLevels(contextWgpu, generatedLevels);
         resetImageAndReleaseViews();
         return angle::Result::Continue;
     }
@@ -1231,6 +1240,65 @@ void TextureWgpu::setImageHelper(webgpu::ImageHelper *imageHelper, bool ownsImag
     mOwnsImage = ownsImageHelper;
 
     onStateChange(angle::SubjectMessage::SubjectChanged);
+}
+
+void TextureWgpu::stageCopiesOfDefinedLevels(ContextWgpu *contextWgpu,
+                                             const gl::TexLevelMask &skippedLevels)
+{
+    // GL keeps the contents of the levels that are not specified again (the OpenGL ES 3.0
+    // specification, section 3.8.3), but the image that replaces this one is created for the
+    // current definitions of the levels, with more levels, other levels or another size. It gets
+    // the copies of the levels that are defined as they are in this image.
+    if (!mOwnsImage || mImage == nullptr || !mImage->isInitialized())
+    {
+        return;
+    }
+    // WebGPU doesn't copy depth24plus. These levels are not kept.
+    const WGPUTextureFormat wgpuFormat = mImage->toWgpuTextureFormat();
+    if (wgpuFormat == WGPUTextureFormat_Depth24Plus ||
+        wgpuFormat == WGPUTextureFormat_Depth24PlusStencil8)
+    {
+        return;
+    }
+    const gl::TextureType type = mState.getType();
+    const bool isCubeMap       = type == gl::TextureType::CubeMap;
+    const uint32_t faceCount   = isCubeMap ? gl::kCubeFaceCount : 1;
+    for (gl::LevelIndex levelGL = mImage->getFirstAllocatedLevel();
+         levelGL <= mImage->getLastAllocatedLevel(); ++levelGL)
+    {
+        const gl::OwnerLevel ownerLevel = mState.toOwnerLevel(levelGL);
+        if (skippedLevels.test(levelGL.get()))
+        {
+            continue;
+        }
+        for (uint32_t face = 0; face < faceCount; ++face)
+        {
+            // A level that is redefined has new contents.
+            if (mRedefinedLevels[face].test(ownerLevel.get()))
+            {
+                continue;
+            }
+            const gl::TextureTarget target = isCubeMap ? gl::CubeFaceIndexToTextureTarget(face)
+                                                       : gl::NonCubeTextureTypeToTarget(type);
+            const gl::ImageDesc &desc      = mState.getImageDesc(target, levelGL.get());
+            if (desc.format.info == nullptr || !desc.format.valid() || desc.size.empty())
+            {
+                continue;
+            }
+            const webgpu::Format &format =
+                contextWgpu->getFormat(desc.format.info->sizedInternalFormat);
+            if (!IsTextureLevelDefinitionCompatibleWithImage(mImage, type, levelGL, desc.size,
+                                                             format))
+            {
+                continue;
+            }
+            const uint32_t layerCount =
+                isCubeMap || type == gl::TextureType::_3D
+                    ? 1
+                    : mImage->getLevelSize(mImage->toWgpuLevel(levelGL)).depthOrArrayLayers;
+            mImage->stageCopyOfLevel(levelGL, isCubeMap ? face : 0, layerCount);
+        }
+    }
 }
 
 void TextureWgpu::resetImageAndReleaseViews()

@@ -250,7 +250,9 @@ class TextureWgpu : public TextureImpl, public angle::ObserverInterface
     uint32_t getMaxLevelCount() const;
     angle::Result respecifyImageStorageIfNecessary(ContextWgpu *contextWgpu, gl::Command source);
     void prepareForGenerateMipmap(ContextWgpu *contextWgpu);
-    angle::Result maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu);
+    // `generatedLevels` are the levels that glGenerateMipmap replaces after this, if any.
+    angle::Result maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu,
+                                           const gl::TexLevelMask &generatedLevels);
     angle::Result initSingleLayerRenderTargets(ContextWgpu *contextWgpu,
                                                GLuint layerCount,
                                                gl::LevelIndex levelIndex,
@@ -259,6 +261,11 @@ class TextureWgpu : public TextureImpl, public angle::ObserverInterface
 
     void setImageHelper(webgpu::ImageHelper *imageHelper, bool ownsImageHelper);
 
+    // Stages the copies of the levels of the image that are defined as they are in the image, and
+    // not redefined, for the image that replaces it. `skippedLevels` are not copied, as they are
+    // replaced after this.
+    void stageCopiesOfDefinedLevels(ContextWgpu *contextWgpu,
+                                    const gl::TexLevelMask &skippedLevels);
     void resetImageAndReleaseViews();
     void releaseRenderTargets();
     bool mOwnsImage             = false;

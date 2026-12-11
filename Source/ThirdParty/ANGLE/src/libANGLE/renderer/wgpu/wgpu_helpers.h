@@ -36,6 +36,9 @@ enum class UpdateSource
 {
     Clear,
     Texture,
+    // A copy of a level of an image that the texture had before, which the image that replaces it
+    // keeps (ImageHelper::stageCopyOfLevel()).
+    Image,
 };
 
 struct ClearUpdate
@@ -85,8 +88,33 @@ struct SubresourceUpdate
         clearData    = newClearData;
     }
 
+    // A copy of the whole layers of the level `sourceLevel` of `sourceTexture`.
+    SubresourceUpdate(gl::LevelIndex newTargetLevel,
+                      uint32_t newLayerIndex,
+                      uint32_t newLayerCount,
+                      const gl::Box &newBox,
+                      TextureHandle newSourceTexture,
+                      uint32_t newSourceLevel,
+                      WGPUTextureFormat newSourceFormat,
+                      angle::FormatID newSourceIntendedFormatID)
+    {
+        updateSource           = UpdateSource::Image;
+        targetLevel            = newTargetLevel;
+        layerIndex             = newLayerIndex;
+        layerCount             = newLayerCount;
+        box                    = newBox;
+        sourceTexture          = std::move(newSourceTexture);
+        sourceLevel            = newSourceLevel;
+        sourceFormat           = newSourceFormat;
+        sourceIntendedFormatID = newSourceIntendedFormatID;
+    }
+
     UpdateSource updateSource;
     ClearUpdate clearData;
+    TextureHandle sourceTexture;
+    uint32_t sourceLevel                   = 0;
+    WGPUTextureFormat sourceFormat         = WGPUTextureFormat_Undefined;
+    angle::FormatID sourceIntendedFormatID = angle::FormatID::NONE;
     BufferHandle textureData;
     WGPUTexelCopyBufferLayout textureDataLayout;
 
@@ -198,6 +226,10 @@ class ImageHelper : public angle::Subject
                                               uint32_t layerCount);
 
     void resetImage();
+    // Stages a copy of the layers [layerIndex, layerIndex + layerCount) of the level `levelGL` of
+    // the image, before the updates staged for them, for the image that replaces this one, if it
+    // has the level at the same size and format.
+    void stageCopyOfLevel(gl::LevelIndex levelGL, uint32_t layerIndex, uint32_t layerCount);
 
     // Records the updates staged for the level of `dstIndex` before a copy that writes the region
     // of `extents` at `dstOffset` of it into the image directly. The updates that the copy
