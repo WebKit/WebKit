@@ -15722,7 +15722,7 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=FAILURE, state_string='Failed to canonicalize commit')
         return self.run_step()
 
-    def test_failure_rebase_conflict(self):
+    def run_rebase_conflict(self, stdio_log=True):
         self.setup_step(Canonicalize())
         self.setProperty('github.number', '1234')
         self.setProperty('github.base.ref', 'main')
@@ -15730,6 +15730,8 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('owners', ['webkit-commit-queue'])
         self.setProperty('remote', 'origin')
         self.setProperty('build_summary', 'Ignored pre-existing failure: test.html')
+        if not stdio_log:
+            self.setProperty('sensitive', True)
 
         self.expectRemoteCommands(
             ExpectShell(
@@ -15752,12 +15754,22 @@ class TestCanonicalize(BuildStepMixinAdditions, unittest.TestCase):
                 log_environ=False,
                 env=self.ENV,
                 command=['git', 'pull', 'origin', 'main', '--rebase'],
-            ).exit(1)
-            .log('stdio', stdout='CONFLICT (content): Merge conflict in Source/WebCore/platform/ScrollingEffectsController.h\n'),
+            ).update('stdout', 'CONFLICT (content): Merge conflict in Source/WebCore/platform/ScrollingEffectsController.h\n')
+            .exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to canonicalize commit')
         self.expect_property('build_summary', '')
         return self.run_step()
+
+    @defer.inlineCallbacks
+    def test_failure_rebase_conflict(self):
+        yield self.run_rebase_conflict()
+        self.assertIn('stdio', self.get_nth_step(0).logs)
+
+    @defer.inlineCallbacks
+    def test_no_stdio_log(self):
+        yield self.run_rebase_conflict(stdio_log=False)
+        self.assertNotIn('stdio', self.get_nth_step(0).logs)
 
     def test_failure_changes_already_landed(self):
         self.setup_step(Canonicalize())

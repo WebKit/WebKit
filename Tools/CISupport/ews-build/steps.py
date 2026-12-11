@@ -579,6 +579,16 @@ class AddToLogMixin(object):
         log.addStdout(message)
 
 
+class PerBuildStdioLogMixin(object):
+    def makeRemoteShellCommand(self, collectStdout=False, collectStderr=False, stdioLogName='stdio', **overrides):
+        if self.getProperty('sensitive', False):
+            stdioLogName = None
+        return super().makeRemoteShellCommand(
+            collectStdout=collectStdout, collectStderr=collectStderr,
+            stdioLogName=stdioLogName, **overrides
+        )
+
+
 class FlakinessVerdicts(NamedTuple):
     flaky: dict  # Every test with a flaky verdict, mapped to its flaky type, whether excused or not.
     unsupported: list  # Flaky between builds with no evidence from within a build, never excused.
@@ -1576,7 +1586,7 @@ class UpdateWorkingDirectory(steps.ShellSequence, ShellMixin):
         defer.returnValue(rc)
 
 
-class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
+class CheckOutPullRequest(PerBuildStdioLogMixin, steps.ShellSequence, ShellMixin):
     name = 'checkout-pull-request'
     description = ['checking-out-pull-request']
     descriptionDone = ['Checked out pull request']
@@ -1592,14 +1602,6 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
 
     def hideStepIf(self, results, step):
         return not self.doStepIf(step)
-
-    def makeRemoteShellCommand(self, collectStdout=False, collectStderr=False, stdioLogName='stdio', **overrides):
-        if self.getProperty('sensitive', False):
-            stdioLogName = None
-        return super().makeRemoteShellCommand(
-            collectStdout=collectStdout, collectStderr=collectStderr,
-            stdioLogName=stdioLogName, **overrides
-        )
 
     def getCommandList(self):
         remote, repo_name = self.getProperty('github.head.repo.full_name', DEFAULT_REMOTE).split('/', 1)
@@ -8831,7 +8833,7 @@ class ValidateCommitMessage(steps.ShellSequence, ShellMixin, AddToLogMixin):
         return super().getResultSummary()
 
 
-class Canonicalize(steps.ShellSequence, ShellMixin, AddToLogMixin):
+class Canonicalize(PerBuildStdioLogMixin, steps.ShellSequence, ShellMixin, AddToLogMixin):
     name = 'canonicalize-commit'
     description = ['canonicalize-commit']
     descriptionDone = ['Canonicalize Commit']
