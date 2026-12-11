@@ -28,6 +28,7 @@
 //     Source/WTF/benchmarks/HashSetVariantsBenchmark.cpp \
 //     -std=c++23 -O3 -DNDEBUG=1 -fno-exceptions -fno-rtti \
 //     -ISource/WTF \
+//     -ISource/bmalloc \
 //     -IWebKitBuild/cmake-mac/Release \
 //     -IWebKitBuild/cmake-mac/Release/WTF/DerivedSources \
 //     -FWebKitBuild/cmake-mac/Release \
@@ -41,11 +42,13 @@
 
 #include "config.h"
 
+#include <string_view>
 #include <wtf/Atomics.h>
 #include <wtf/DataLog.h>
 #include <wtf/HashSet.h>
 #include <wtf/ListHashSet.h>
 #include <wtf/MonotonicTime.h>
+#include <wtf/OrderedHashMap.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Threading.h>
@@ -135,6 +138,21 @@ unsigned repsForChurn(unsigned n)
     if (n <=  4096) return scaledReps(4000);
     if (n <= 32768) return scaledReps(400);
     return scaledReps(40);
+}
+
+unsigned repsForDrain(unsigned n)
+{
+    if (n <= 8)
+        return scaledReps(200000);
+    if (n <= 64)
+        return scaledReps(50000);
+    if (n <= 512)
+        return scaledReps(5000);
+    if (n <= 4096)
+        return scaledReps(200);
+    if (n <= 32768)
+        return scaledReps(5);
+    return scaledReps(1);
 }
 
 template<typename T> T makeKey(unsigned i);
@@ -286,6 +304,78 @@ NEVER_INLINE void benchChurn(unsigned n, const char* container, const char* keyT
     g_rows.append({ container, "Churn", keyType, n, totalNs / (static_cast<double>(reps) * opsPerRep) });
 }
 
+template<typename T>
+uintptr_t mixKeyValue(const T& v)
+{
+    if constexpr (std::is_same_v<T, WTF::String>)
+        return v.impl() ? v.impl()->hash() : 0u;
+    else if constexpr (std::is_same_v<T, void*>)
+        return std::bit_cast<uintptr_t>(v);
+    else
+        return static_cast<uintptr_t>(v);
+}
+
+// Drain: repeatedly pop the first/any element until empty (times only the drain loop).
+template<template<typename...> class SetTemplate, typename T>
+NEVER_INLINE void benchDrain(unsigned n, const char* container, const char* keyType)
+{
+    if (!matchesFilter(container, "Drain", keyType))
+        return;
+
+    auto keys = makeKeys<T>(n);
+    unsigned reps = repsForDrain(n);
+    uintptr_t sink = 0;
+    double totalNs = 0;
+
+    for (unsigned r = 0; r < reps; ++r) {
+        SetTemplate<T> set;
+        for (unsigned i = 0; i < n; ++i)
+            set.add(keys[i]);
+
+        auto before = WTF::MonotonicTime::now();
+        while (!set.isEmpty()) {
+            if constexpr (requires { set.takeFirst(); })
+                sink ^= mixKeyValue(set.takeFirst());
+            else
+                sink ^= mixKeyValue(set.takeAny());
+        }
+        WTF::compilerFence();
+        auto after = WTF::MonotonicTime::now();
+        totalNs += (after - before).nanoseconds();
+    }
+
+    asm volatile("" : : "r"(sink) : "memory");
+    g_rows.append({ container, "Drain", keyType, n, totalNs / (static_cast<double>(reps) * n) });
+}
+
+template<typename T>
+NEVER_INLINE void benchOrderedHashMapDrain(unsigned n, const char* keyType)
+{
+    if (!matchesFilter("OrderedHashMap", "Drain", keyType))
+        return;
+
+    auto keys = makeKeys<T>(n);
+    unsigned reps = repsForDrain(n);
+    uintptr_t sink = 0;
+    double totalNs = 0;
+
+    for (unsigned r = 0; r < reps; ++r) {
+        WTF::OrderedHashMap<T, uint32_t> map;
+        for (unsigned i = 0; i < n; ++i)
+            map.add(keys[i], i + 1);
+
+        auto before = WTF::MonotonicTime::now();
+        while (!map.isEmpty())
+            sink ^= static_cast<uintptr_t>(map.takeFirst());
+        WTF::compilerFence();
+        auto after = WTF::MonotonicTime::now();
+        totalNs += (after - before).nanoseconds();
+    }
+
+    asm volatile("" : : "r"(sink) : "memory");
+    g_rows.append({ "OrderedHashMap", "Drain", keyType, n, totalNs / (static_cast<double>(reps) * n) });
+}
+
 template<template<typename...> class SetTemplate, typename T>
 void runAllOps(const char* container, const char* keyType)
 {
@@ -294,6 +384,7 @@ void runAllOps(const char* container, const char* keyType)
         benchContainsHit<SetTemplate, T>(n, container, keyType);
         benchIterate<SetTemplate, T>(n, container, keyType);
         benchChurn<SetTemplate, T>(n, container, keyType);
+        benchDrain<SetTemplate, T>(n, container, keyType);
     }
 }
 
@@ -338,10 +429,19 @@ const Row* findRow(const char* container, const char* op, const char* keyType, u
     return nullptr;
 }
 
+bool hasAnyRow(const char* container, const char* op, const char* keyType)
+{
+    for (const auto& row : g_rows) {
+        if (std::string_view(row.container) == container && std::string_view(row.op) == op && std::string_view(row.keyType) == keyType)
+            return true;
+    }
+    return false;
+}
+
 void printMatrix()
 {
-    static const char* kOps[] = { "Insert", "ContainsHit", "Iterate", "Churn" };
-    static const char* kContainers[] = { "HashSet", "OrderedHashSet", "ListHashSet" };
+    static const char* kOps[] = { "Insert", "ContainsHit", "Iterate", "Churn", "Drain" };
+    static const char* kContainers[] = { "HashSet", "OrderedHashSet", "ListHashSet", "OrderedHashMap" };
     static const char* kKeyTypes[] = { "uint32_t", "void*", "String" };
 
     for (const char* op : kOps) {
@@ -367,7 +467,7 @@ void printMatrix()
         // group is contiguous within a key type.
         for (const char* keyType : kKeyTypes) {
             for (const char* container : kContainers) {
-                if (!matchesFilter(container, op, keyType))
+                if (!matchesFilter(container, op, keyType) || !hasAnyRow(container, op, keyType))
                     continue;
                 written = snprintf(line, sizeof(line), "%-16s  %-8s", container, keyType);
                 for (unsigned n : kCapacities) {
@@ -417,6 +517,12 @@ int main(int argc, char** argv)
     runAllOps<HashSetT, WTF::String>("HashSet", "String");
     runAllOps<OrderedHashSetT, WTF::String>("OrderedHashSet", "String");
     runAllOps<ListHashSetT, WTF::String>("ListHashSet", "String");
+
+    for (unsigned n : kCapacities) {
+        benchOrderedHashMapDrain<uint32_t>(n, "uint32_t");
+        benchOrderedHashMapDrain<void*>(n, "void*");
+        benchOrderedHashMapDrain<WTF::String>(n, "String");
+    }
 
     auto wallEnd = WTF::MonotonicTime::now();
 

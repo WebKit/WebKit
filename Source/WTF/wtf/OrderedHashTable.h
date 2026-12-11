@@ -26,14 +26,18 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <memory>
 #include <utility>
+#include <wtf/CheckedArithmetic.h>
 #include <wtf/Compiler.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/Forward.h>
 #include <wtf/HashTraits.h>
+#include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -55,6 +59,16 @@ class OrderedHashTableReverseIterator;
 template<typename TableType, typename ValueType>
 class OrderedHashTableConstReverseIterator;
 
+// An insertion-ordered hash table. Entries are appended to a dense array in insertion order and
+// an open-addressed bucket array maps hashes to entry indices. Removal marks the entry deleted
+// in place; deleted entries are squeezed out when the table is compacted or rehashed.
+//
+// The object itself is a single pointer. Everything else lives in one allocation:
+//
+//     [ TableHeader | uint32_t buckets[bucketCount] | pad | ValueType entries[entriesCapacity] ]
+//
+// where entriesCapacity is derived from bucketCount. The buckets sit at a fixed offset, and the
+// padding is empty unless alignof(ValueType) > sizeof(TableHeader).
 template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
 class OrderedHashTable final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(OrderedHashTable);
@@ -77,28 +91,32 @@ public:
 
     OrderedHashTable(const OrderedHashTable& other)
     {
-        if (other.m_liveCount) {
-            uint32_t newBucketCount = bucketCountForKeyCount(other.m_liveCount);
-            initializeBuckets(newBucketCount);
-            allocateEntries(entriesCapacityFromBucketCount(newBucketCount));
-            for (uint32_t i = 0; i < other.m_entriesLength; ++i) {
-                if (!isDeletedEntry(other.m_entries[i])) {
-                    new (NotNull, std::addressof(m_entries[m_entriesLength])) ValueType(other.m_entries[i]);
-                    insertIntoFreshBuckets(m_entriesLength);
-                    ++m_entriesLength;
-                    ++m_liveCount;
-                }
-            }
+        uint32_t otherLiveCount = other.liveCount();
+        if (!otherLiveCount)
+            return;
+        uint32_t newBucketCount = bucketCountForKeyCount(otherLiveCount);
+        TableHeader* table = allocateTable(newBucketCount);
+        m_table = table;
+        uint32_t* newBuckets = bucketsForTable(table);
+        ValueType* newEntries = entriesForTable(table, newBucketCount);
+        const ValueType* otherEntries = entriesForTable(other.m_table);
+        uint32_t otherEntriesLength = other.m_table->entriesLength;
+        uint32_t newLength = 0;
+        for (uint32_t i = other.m_table->firstAliveIndex; i < otherEntriesLength; ++i) {
+            if (isDeletedEntry(otherEntries[i]))
+                continue;
+            new (NotNull, std::addressof(newEntries[newLength])) ValueType(otherEntries[i]);
+            insertIntoFreshBuckets(newBuckets, newBucketCount, newEntries[newLength], newLength);
+            ++newLength;
         }
+        // Entries are packed at [0, entriesLength), so firstAliveIndex stays 0.
+        table->entriesLength = newLength;
+        table->liveCount = newLength;
+        ASSERT(!table->firstAliveIndex);
     }
 
     OrderedHashTable(OrderedHashTable&& other) noexcept
-        : m_buckets(std::exchange(other.m_buckets, nullptr))
-        , m_entries(std::exchange(other.m_entries, nullptr))
-        , m_bucketCount(std::exchange(other.m_bucketCount, 0))
-        , m_entriesCapacity(std::exchange(other.m_entriesCapacity, 0))
-        , m_entriesLength(std::exchange(other.m_entriesLength, 0))
-        , m_liveCount(std::exchange(other.m_liveCount, 0))
+        : m_table(std::exchange(other.m_table, nullptr))
     {
     }
 
@@ -120,46 +138,50 @@ public:
 
     ~OrderedHashTable()
     {
-        deallocateAll();
+        if (m_table)
+            deallocateTable(std::exchange(m_table, nullptr));
     }
 
     void swap(OrderedHashTable& other)
     {
-        std::swap(m_buckets, other.m_buckets);
-        std::swap(m_entries, other.m_entries);
-        std::swap(m_bucketCount, other.m_bucketCount);
-        std::swap(m_entriesCapacity, other.m_entriesCapacity);
-        std::swap(m_entriesLength, other.m_entriesLength);
-        std::swap(m_liveCount, other.m_liveCount);
+        std::swap(m_table, other.m_table);
     }
 
-    unsigned size() const { return m_liveCount; }
-    unsigned capacity() const { return m_entriesCapacity; }
-    bool isEmpty() const { return !m_liveCount; }
+    unsigned size() const { return liveCount(); }
+    unsigned capacity() const { return entriesCapacity(); }
+    bool isEmpty() const { return !liveCount(); }
 
     iterator begin() LIFETIME_BOUND
     {
-        return iterator(this, 0);
+        if (isEmpty())
+            return end();
+        assertFirstAliveIndexIsValid();
+        return iterator(this, entriesForTable(m_table), m_table->firstAliveIndex);
     }
 
     iterator end() LIFETIME_BOUND
     {
-        return iterator(this, m_entriesLength);
+        return iterator(this, entries(), entriesLength());
     }
 
     const_iterator begin() const LIFETIME_BOUND
     {
-        return const_iterator(this, 0);
+        if (isEmpty())
+            return end();
+        assertFirstAliveIndexIsValid();
+        return const_iterator(this, entriesForTable(m_table), m_table->firstAliveIndex);
     }
 
     const_iterator end() const LIFETIME_BOUND
     {
-        return const_iterator(this, m_entriesLength);
+        return const_iterator(this, entries(), entriesLength());
     }
 
     reverse_iterator rbegin() LIFETIME_BOUND
     {
-        return reverse_iterator(this, m_entriesLength);
+        if (isEmpty())
+            return rend();
+        return reverse_iterator(this, m_table->entriesLength);
     }
 
     reverse_iterator rend() LIFETIME_BOUND
@@ -169,7 +191,9 @@ public:
 
     const_reverse_iterator rbegin() const LIFETIME_BOUND
     {
-        return const_reverse_iterator(this, m_entriesLength);
+        if (isEmpty())
+            return rend();
+        return const_reverse_iterator(this, m_table->entriesLength);
     }
 
     const_reverse_iterator rend() const LIFETIME_BOUND
@@ -179,20 +203,7 @@ public:
 
     ValueType* lookup(const KeyType& key) LIFETIME_BOUND
     {
-        if (!m_buckets)
-            return nullptr;
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = HashFunctions::hash(key) & mask;
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket)
-                return nullptr;
-            if (!isDeletedEntry(m_entries[index]) && HashFunctions::equal(Extractor::extract(m_entries[index]), key))
-                return &m_entries[index];
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        return entryAtIndexOrNull(lookupIndex<HashFunctions>(key));
     }
 
     const ValueType* lookup(const KeyType& key) const LIFETIME_BOUND
@@ -203,20 +214,7 @@ public:
     template<typename HashTranslator, typename T>
     ValueType* lookup(const T& key) LIFETIME_BOUND
     {
-        if (!m_buckets)
-            return nullptr;
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = HashTranslator::hash(key) & mask;
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket)
-                return nullptr;
-            if (!isDeletedEntry(m_entries[index]) && HashTranslator::equal(Extractor::extract(m_entries[index]), key))
-                return &m_entries[index];
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        return entryAtIndexOrNull(lookupIndex<HashTranslator>(key));
     }
 
     template<typename HashTranslator, typename T>
@@ -227,57 +225,27 @@ public:
 
     iterator find(const KeyType& key) LIFETIME_BOUND
     {
-        if (!m_buckets)
+        uint32_t index = lookupIndex<HashFunctions>(key);
+        if (index == noEntry)
             return end();
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = HashFunctions::hash(key) & mask;
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket)
-                return end();
-            if (!isDeletedEntry(m_entries[index]) && HashFunctions::equal(Extractor::extract(m_entries[index]), key))
-                return iterator(this, index);
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        return iterator(this, entriesForTable(m_table), index);
     }
 
     const_iterator find(const KeyType& key) const LIFETIME_BOUND
     {
-        if (!m_buckets)
+        uint32_t index = lookupIndex<HashFunctions>(key);
+        if (index == noEntry)
             return end();
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = HashFunctions::hash(key) & mask;
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket)
-                return end();
-            if (!isDeletedEntry(m_entries[index]) && HashFunctions::equal(Extractor::extract(m_entries[index]), key))
-                return const_iterator(this, index);
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        return const_iterator(this, entriesForTable(m_table), index);
     }
 
     template<typename HashTranslator, typename T>
     iterator find(const T& key) LIFETIME_BOUND
     {
-        if (!m_buckets)
+        uint32_t index = lookupIndex<HashTranslator>(key);
+        if (index == noEntry)
             return end();
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = HashTranslator::hash(key) & mask;
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket)
-                return end();
-            if (!isDeletedEntry(m_entries[index]) && HashTranslator::equal(Extractor::extract(m_entries[index]), key))
-                return iterator(this, index);
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        return iterator(this, entriesForTable(m_table), index);
     }
 
     template<typename HashTranslator, typename T>
@@ -288,13 +256,13 @@ public:
 
     bool contains(const KeyType& key) const
     {
-        return lookup(key) != nullptr;
+        return lookupIndex<HashFunctions>(key) != noEntry;
     }
 
     template<typename HashTranslator, typename T>
     bool contains(const T& key) const
     {
-        return const_cast<OrderedHashTable*>(this)->template lookup<HashTranslator>(key) != nullptr;
+        return lookupIndex<HashTranslator>(key) != noEntry;
     }
 
     AddResult add(const KeyType& key, NOESCAPE const auto& valueFunctor) LIFETIME_BOUND
@@ -310,63 +278,47 @@ public:
     template<typename HashTranslator, typename K>
     AddResult add(K&& key, NOESCAPE const auto& valueFunctor) LIFETIME_BOUND
     {
-        if (!m_buckets) {
-            initializeBuckets(initialBucketCount);
-            allocateEntries(entriesCapacityFromBucketCount(initialBucketCount));
-        }
+        if (!m_table) [[unlikely]]
+            m_table = allocateTable(initialBucketCount);
 
+        TableHeader* table = m_table;
+        uint32_t bucketCount = table->bucketCount;
+        uint32_t entriesLength = table->entriesLength;
+        uint32_t liveCount = table->liveCount;
+        uint32_t* buckets = bucketsForTable(table);
+        ValueType* entries = entriesForTable(table, bucketCount);
         uint32_t hash = HashTranslator::hash(key);
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = hash & mask;
-        uint32_t insertSlot = UINT32_MAX;
+        auto [existingIndex, insertSlot] = probeForAdd<HashTranslator>(entries, buckets, bucketCount, key, hash);
+        if (existingIndex != noEntry)
+            return { iterator(this, entries, existingIndex), false };
 
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket) {
-                if (insertSlot == UINT32_MAX)
-                    insertSlot = i;
-                break;
-            }
-            if (isDeletedEntry(m_entries[index])) {
-                if (insertSlot == UINT32_MAX)
-                    insertSlot = i;
-            } else if (HashTranslator::equal(Extractor::extract(m_entries[index]), key))
-                return { iterator(this, index), false };
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        if (entriesLength == entriesCapacityFromBucketCount(bucketCount)) [[unlikely]]
+            return translatorAddAfterRehash<HashTranslator>(hash, std::forward<K>(key), valueFunctor);
 
-        if (m_entriesLength == m_entriesCapacity) {
-            rehashForAdd();
-            insertSlot = probeForEmpty(hash);
-        }
-
-        uint32_t newIndex = m_entriesLength;
+        // When the table has no live entries, firstAliveIndex == entriesLength already, so
+        // appending keeps the invariant without touching it.
+        ASSERT(liveCount || table->firstAliveIndex == entriesLength);
+        ValueType& slot = entries[entriesLength];
         // translate call may assume that entry is empty-initialized.
-        if constexpr (Traits::emptyValueIsZero)
-            zeroBytes(m_entries[newIndex]);
-        else
-            Traits::template constructEmptyValue<Traits>(m_entries[newIndex]);
-        HashTranslator::translate(m_entries[newIndex], std::forward<K>(key), valueFunctor);
-        m_buckets[insertSlot] = newIndex;
-        auto result = AddResult { iterator(this, newIndex), true };
-        ++m_entriesLength;
-        ++m_liveCount;
-        return result;
+        constructEmptyEntry(slot);
+        HashTranslator::translate(slot, std::forward<K>(key), valueFunctor);
+        buckets[insertSlot] = entriesLength;
+        table->entriesLength = entriesLength + 1;
+        table->liveCount = liveCount + 1;
+        return { iterator(this, entries, entriesLength), true };
     }
 
     void remove(iterator it)
     {
         ASSERT(it.m_table == this);
-        ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < m_entriesLength);
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < entriesLength());
         removeEntryAtIndex(it.m_index);
     }
 
     void remove(const_iterator it)
     {
         ASSERT(it.m_table == this);
-        ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < m_entriesLength);
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < entriesLength());
         removeEntryAtIndex(it.m_index);
     }
 
@@ -379,61 +331,77 @@ public:
 
     bool removeIf(NOESCAPE const auto& functor)
     {
-        // Defer shrinkIfNeeded until after the loop. Shrinking reallocates m_entries
-        // and resets m_entriesLength, which would invalidate iteration.
+        if (!m_table)
+            return false;
+
+        // Defer shrinkIfNeeded until after the loop. Shrinking reallocates the table
+        // and resets entriesLength, which would invalidate iteration.
+        ValueType* entries = entriesForTable(m_table);
         bool changed = false;
-        for (uint32_t i = 0; i < m_entriesLength; ++i) {
-            if (!isDeletedEntry(m_entries[i]) && functor(m_entries[i])) {
-                hashTraitsDeleteBucket<Traits>(m_entries[i]);
-                --m_liveCount;
+        for (uint32_t i = m_table->firstAliveIndex; i < m_table->entriesLength; ++i) {
+            if (!isDeletedEntry(entries[i]) && functor(entries[i])) {
+                hashTraitsDeleteBucket<Traits>(entries[i]);
+                --m_table->liveCount;
                 changed = true;
             }
         }
-        if (changed)
+        if (changed) {
+            advanceFirstAliveIndex();
             shrinkIfNeeded();
+        }
         return changed;
     }
 
     void clear()
     {
-        deallocateAll();
-        m_buckets = nullptr;
-        m_entries = nullptr;
-        m_bucketCount = 0;
-        m_entriesCapacity = 0;
-        m_entriesLength = 0;
-        m_liveCount = 0;
+        // Detach the storage before destroying entries, so a destructor that looks at
+        // this table sees it empty rather than half torn down.
+        OrderedHashTable().swap(*this);
     }
 
     void reserveInitialCapacity(unsigned keyCount)
     {
         ASSERT(isEmpty());
-        ASSERT(!m_entriesLength);
+        ASSERT(!entriesLength());
         if (!keyCount)
             return;
         uint32_t newBucketCount = bucketCountForKeyCount(keyCount);
-        if (newBucketCount > m_bucketCount) {
-            deallocateAll();
-            m_buckets = nullptr;
-            m_entries = nullptr;
-            initializeBuckets(newBucketCount);
-            allocateEntries(entriesCapacityFromBucketCount(newBucketCount));
-        }
+        if (newBucketCount > bucketCount())
+            deallocateTable(std::exchange(m_table, allocateTable(newBucketCount)));
     }
 
     // Internal accessors used by iterators
-    ValueType* entries() { return m_entries; }
-    const ValueType* entries() const { return m_entries; }
-    uint32_t entriesLength() const { return m_entriesLength; }
+    ValueType* entries() { return m_table ? entriesForTable(m_table) : nullptr; }
+    const ValueType* entries() const { return m_table ? entriesForTable(m_table) : nullptr; }
+    uint32_t entriesLength() const { return m_table ? m_table->entriesLength : 0; }
 
-    bool isDeletedEntry(const ValueType& value) const
+    static bool isDeletedEntry(const ValueType& value)
     {
         return KeyTraits::isDeletedValue(Extractor::extract(value));
     }
 
 private:
+    // Invariant, whenever m_table is non-null:
+    //   - liveCount == 0 implies firstAliveIndex == entriesLength.
+    //   - liveCount > 0 implies firstAliveIndex < entriesLength, entries[firstAliveIndex] is live,
+    //     and every entry before firstAliveIndex is deleted.
+    // Within one allocation firstAliveIndex only moves forward, so skipping deleted entries costs
+    // amortized O(1) per removal and begin() is O(1).
+    struct TableHeader {
+        uint32_t bucketCount;
+        uint32_t entriesLength;
+        uint32_t liveCount;
+        uint32_t firstAliveIndex;
+    };
+    static_assert(sizeof(TableHeader) == 4 * sizeof(uint32_t));
+    static_assert(alignof(TableHeader) == alignof(uint32_t));
+
     static constexpr uint32_t emptyBucket = UINT32_MAX;
-    static constexpr unsigned initialBucketCount = 8;
+    static constexpr uint32_t noEntry = UINT32_MAX;
+    static constexpr uint32_t initialBucketCount = 8;
+    // Keeps bucketCount << 1 from wrapping, and every entry index (< entriesCapacity) distinct
+    // from emptyBucket.
+    static constexpr uint32_t maxBucketCount = 1u << 30;
 
     static constexpr uint32_t entriesCapacityFromBucketCount(uint32_t bucketCount)
     {
@@ -448,190 +416,405 @@ private:
         return bucketCount / 2;
     }
 
-    static constexpr uint32_t bucketCountForKeyCount(uint32_t keyCount)
+    static uint32_t bucketCountForKeyCount(uint32_t keyCount)
     {
+        RELEASE_ASSERT(keyCount <= entriesCapacityFromBucketCount(maxBucketCount));
         uint32_t bucketCount = initialBucketCount;
         while (entriesCapacityFromBucketCount(bucketCount) < keyCount)
             bucketCount <<= 1;
         return bucketCount;
     }
 
-    // Assumes no key equals the one being inserted and no deleted slots appear
-    // in the probe path — valid immediately after initializeBuckets() or rehash().
-    void insertIntoFreshBuckets(uint32_t entryIndex)
+    // Every bucketCount is a power of two >= initialBucketCount, so the bucket array is a multiple of
+    // sizeof(TableHeader) bytes and the entries start sizeof(TableHeader)-aligned with no padding.
+    static_assert(!((initialBucketCount * sizeof(uint32_t)) % sizeof(TableHeader)));
+    static_assert(hasOneBitSet(sizeof(TableHeader)));
+
+    static constexpr size_t entriesOffset(uint32_t bucketCount)
     {
-        uint32_t insertSlot = probeForEmpty(HashFunctions::hash(Extractor::extract(m_entries[entryIndex])));
-        m_buckets[insertSlot] = entryIndex;
+        size_t offset = sizeof(TableHeader) + static_cast<size_t>(bucketCount) * sizeof(uint32_t);
+        if constexpr (alignof(ValueType) <= sizeof(TableHeader))
+            return offset;
+        else
+            return roundUpToMultipleOf<alignof(ValueType)>(offset);
     }
 
-    uint32_t probeForEmpty(uint32_t hash) const
+    static size_t allocationSize(uint32_t bucketCount)
     {
-        uint32_t mask = m_bucketCount - 1;
+        // Bound the unchecked arithmetic in entriesOffset() before relying on it.
+        CheckedSize size = sizeof(TableHeader);
+        size += CheckedSize(bucketCount) * sizeof(uint32_t);
+        size += alignof(ValueType) - 1;
+        size += CheckedSize(entriesCapacityFromBucketCount(bucketCount)) * sizeof(ValueType);
+        RELEASE_ASSERT(!size.hasOverflowed());
+        return entriesOffset(bucketCount) + static_cast<size_t>(entriesCapacityFromBucketCount(bucketCount)) * sizeof(ValueType);
+    }
+
+    static ValueType* entriesForTable(TableHeader* table, uint32_t bucketCount)
+    {
+        ASSERT(table->bucketCount == bucketCount);
+        return reinterpret_cast_ptr<ValueType*>(reinterpret_cast<uint8_t*>(table) + entriesOffset(bucketCount));
+    }
+
+    static const ValueType* entriesForTable(const TableHeader* table, uint32_t bucketCount)
+    {
+        ASSERT(table->bucketCount == bucketCount);
+        return reinterpret_cast_ptr<const ValueType*>(reinterpret_cast<const uint8_t*>(table) + entriesOffset(bucketCount));
+    }
+
+    static ValueType* entriesForTable(TableHeader* table) { return entriesForTable(table, table->bucketCount); }
+    static const ValueType* entriesForTable(const TableHeader* table) { return entriesForTable(table, table->bucketCount); }
+
+    static uint32_t* bucketsForTable(TableHeader* table)
+    {
+        return reinterpret_cast_ptr<uint32_t*>(table + 1);
+    }
+
+    static const uint32_t* bucketsForTable(const TableHeader* table)
+    {
+        return reinterpret_cast_ptr<const uint32_t*>(table + 1);
+    }
+
+    NEVER_INLINE static TableHeader* allocateTable(uint32_t bucketCount)
+    {
+        ASSERT(hasOneBitSet(bucketCount));
+        ASSERT(bucketCount >= initialBucketCount);
+        RELEASE_ASSERT(bucketCount <= maxBucketCount);
+
+        size_t size = allocationSize(bucketCount);
+        void* memory;
+        if constexpr (alignof(ValueType) > alignof(std::max_align_t))
+            memory = Malloc::alignedMalloc(alignof(ValueType), size);
+        else
+            memory = Malloc::malloc(size);
+
+        auto* table = new (NotNull, memory) TableHeader { bucketCount, 0, 0, 0 };
+        clearBuckets(bucketsForTable(table), bucketCount);
+        return table;
+    }
+
+    static void clearBuckets(uint32_t* buckets, uint32_t bucketCount)
+    {
+        static_assert(emptyBucket == UINT32_MAX);
+        memsetSpan(std::span { buckets, bucketCount }, 0xff);
+    }
+
+    NEVER_INLINE static void deallocateTable(TableHeader* table)
+    {
+        if (!table)
+            return;
+        if constexpr (!std::is_trivially_destructible_v<ValueType>) {
+            ValueType* entries = entriesForTable(table);
+            uint32_t entriesLength = table->entriesLength;
+            for (uint32_t i = table->firstAliveIndex; i < entriesLength; ++i) {
+                if (!isDeletedEntry(entries[i]))
+                    std::destroy_at(std::addressof(entries[i]));
+            }
+        }
+        Malloc::free(table);
+    }
+
+    uint32_t bucketCount() const { return m_table ? m_table->bucketCount : 0; }
+    uint32_t entriesCapacity() const { return m_table ? entriesCapacityFromBucketCount(m_table->bucketCount) : 0; }
+    uint32_t liveCount() const { return m_table ? m_table->liveCount : 0; }
+
+    ValueType* entryAtIndexOrNull(uint32_t index)
+    {
+        if (index == noEntry)
+            return nullptr;
+        return std::addressof(entriesForTable(m_table)[index]);
+    }
+
+    static void constructEmptyEntry(ValueType& slot)
+    {
+        if constexpr (Traits::emptyValueIsZero)
+            zeroBytes(slot);
+        else
+            Traits::template constructEmptyValue<Traits>(slot);
+    }
+
+    void assertFirstAliveIndexIsValid() const
+    {
+#if ASSERT_ENABLED
+        ASSERT(m_table);
+        if (!m_table->liveCount) {
+            ASSERT(m_table->firstAliveIndex == m_table->entriesLength);
+            return;
+        }
+        ASSERT(m_table->firstAliveIndex < m_table->entriesLength);
+        ASSERT(!isDeletedEntry(entriesForTable(m_table)[m_table->firstAliveIndex]));
+#endif
+    }
+
+    // Moves firstAliveIndex past entries deleted since it was last updated.
+    NEVER_INLINE void advanceFirstAliveIndex()
+    {
+        ASSERT(m_table);
+        if (!m_table->liveCount) {
+            m_table->firstAliveIndex = m_table->entriesLength;
+            return;
+        }
+        const ValueType* entries = entriesForTable(m_table);
+        uint32_t index = m_table->firstAliveIndex;
+        while (index < m_table->entriesLength && isDeletedEntry(entries[index]))
+            ++index;
+        ASSERT(index < m_table->entriesLength);
+        m_table->firstAliveIndex = index;
+    }
+
+    template<typename Translator, typename T>
+    uint32_t lookupIndex(const T& key) const
+    {
+        const TableHeader* table = m_table;
+        if (!table)
+            return noEntry;
+        uint32_t bucketCount = table->bucketCount;
+        const uint32_t* buckets = bucketsForTable(table);
+        const ValueType* entries = entriesForTable(table, bucketCount);
+        uint32_t mask = bucketCount - 1;
+        uint32_t probeCount = 0;
+        uint32_t i = Translator::hash(key) & mask;
+        while (true) {
+            uint32_t index = buckets[i];
+            if (index == emptyBucket)
+                return noEntry;
+            if (!isDeletedEntry(entries[index]) && Translator::equal(Extractor::extract(entries[index]), key))
+                return index;
+            ++probeCount;
+            i = (i + probeCount) & mask;
+        }
+    }
+
+    struct AddProbeResult {
+        uint32_t existingIndex;
+        uint32_t insertSlot;
+    };
+
+    // Returns the index of a live entry equal to key, or else the bucket to insert into: the
+    // first bucket on the probe path that is empty or points at a deleted entry.
+    template<typename Translator, typename T>
+    static AddProbeResult probeForAdd(const ValueType* entries, const uint32_t* buckets, uint32_t bucketCount, const T& key, uint32_t hash)
+    {
+        uint32_t mask = bucketCount - 1;
         uint32_t probeCount = 0;
         uint32_t i = hash & mask;
-        while (m_buckets[i] != emptyBucket) {
+        uint32_t insertSlot = emptyBucket;
+        while (true) {
+            uint32_t index = buckets[i];
+            if (index == emptyBucket) {
+                if (insertSlot == emptyBucket)
+                    insertSlot = i;
+                return { noEntry, insertSlot };
+            }
+            if (isDeletedEntry(entries[index])) {
+                if (insertSlot == emptyBucket)
+                    insertSlot = i;
+            } else if (Translator::equal(Extractor::extract(entries[index]), key))
+                return { index, emptyBucket };
+            ++probeCount;
+            i = (i + probeCount) & mask;
+        }
+    }
+
+    // Assumes no key equals the one being inserted and no deleted slots appear
+    // in the probe path — valid immediately after allocateTable() or rehash().
+    static void insertIntoFreshBuckets(uint32_t* buckets, uint32_t bucketCount, const ValueType& entry, uint32_t entryIndex)
+    {
+        buckets[probeForEmpty(buckets, bucketCount, HashFunctions::hash(Extractor::extract(entry)))] = entryIndex;
+    }
+
+    static uint32_t probeForEmpty(const uint32_t* buckets, uint32_t bucketCount, uint32_t hash)
+    {
+        uint32_t mask = bucketCount - 1;
+        uint32_t probeCount = 0;
+        uint32_t i = hash & mask;
+        while (buckets[i] != emptyBucket) {
             ++probeCount;
             i = (i + probeCount) & mask;
         }
         return i;
     }
 
-    void initializeBuckets(uint32_t count)
+    // Constructs a new entry at the end of the entries array and points insertSlot at it.
+    // Header fields are read before constructEntry() runs and written after, since a store to
+    // a uint32_t-sized entry could otherwise force them to be reloaded.
+    AddResult appendEntry(uint32_t insertSlot, NOESCAPE const auto& constructEntry)
     {
-        m_bucketCount = count;
-        m_buckets = static_cast<uint32_t*>(Malloc::malloc(count * sizeof(uint32_t)));
-        std::fill_n(m_buckets, count, emptyBucket);
-    }
-
-    void allocateEntries(uint32_t cap)
-    {
-        m_entriesCapacity = cap;
-        m_entries = static_cast<ValueType*>(Malloc::malloc(cap * sizeof(ValueType)));
-    }
-
-    void deallocateAll()
-    {
-        if (m_entries) {
-            for (uint32_t i = 0; i < m_entriesLength; ++i) {
-                if (!isDeletedEntry(m_entries[i]))
-                    m_entries[i].~ValueType();
-            }
-            Malloc::free(m_entries);
-        }
-        if (m_buckets)
-            Malloc::free(m_buckets);
+        TableHeader* table = m_table;
+        uint32_t bucketCount = table->bucketCount;
+        uint32_t newIndex = table->entriesLength;
+        uint32_t liveCount = table->liveCount;
+        ASSERT(newIndex < entriesCapacityFromBucketCount(bucketCount));
+        ASSERT(insertSlot < bucketCount);
+        // When the table has no live entries, firstAliveIndex == entriesLength == newIndex
+        // already, so appending keeps the invariant without touching it.
+        ASSERT(liveCount || table->firstAliveIndex == newIndex);
+        ValueType* entries = entriesForTable(table, bucketCount);
+        constructEntry(entries[newIndex]);
+        bucketsForTable(table)[insertSlot] = newIndex;
+        table->entriesLength = newIndex + 1;
+        table->liveCount = liveCount + 1;
+        return { iterator(this, entries, newIndex), true };
     }
 
     template<typename K>
     AddResult internalAdd(K&& key, NOESCAPE const auto& valueFunctor)
     {
-        if (!m_buckets) {
-            initializeBuckets(initialBucketCount);
-            allocateEntries(entriesCapacityFromBucketCount(initialBucketCount));
-        }
+        if (!m_table) [[unlikely]]
+            m_table = allocateTable(initialBucketCount);
 
+        TableHeader* table = m_table;
+        uint32_t bucketCount = table->bucketCount;
+        uint32_t entriesLength = table->entriesLength;
+        uint32_t liveCount = table->liveCount;
+        uint32_t* buckets = bucketsForTable(table);
+        ValueType* entries = entriesForTable(table, bucketCount);
         uint32_t hash = HashFunctions::hash(key);
-        uint32_t mask = m_bucketCount - 1;
-        uint32_t probeCount = 0;
-        uint32_t i = hash & mask;
-        uint32_t insertSlot = UINT32_MAX;
+        auto [existingIndex, insertSlot] = probeForAdd<HashFunctions>(entries, buckets, bucketCount, key, hash);
+        if (existingIndex != noEntry)
+            return { iterator(this, entries, existingIndex), false };
 
-        while (true) {
-            uint32_t index = m_buckets[i];
-            if (index == emptyBucket) {
-                if (insertSlot == UINT32_MAX)
-                    insertSlot = i;
-                break;
-            }
-            if (isDeletedEntry(m_entries[index])) {
-                if (insertSlot == UINT32_MAX)
-                    insertSlot = i;
-            } else if (HashFunctions::equal(Extractor::extract(m_entries[index]), key))
-                return { iterator(this, index), false };
-            ++probeCount;
-            i = (i + probeCount) & mask;
-        }
+        if (entriesLength == entriesCapacityFromBucketCount(bucketCount)) [[unlikely]]
+            return addAfterRehash(hash, valueFunctor);
 
-        if (m_entriesLength == m_entriesCapacity) {
-            rehashForAdd();
-            insertSlot = probeForEmpty(hash);
-        }
+        ASSERT(liveCount || table->firstAliveIndex == entriesLength);
+        new (NotNull, std::addressof(entries[entriesLength])) ValueType(valueFunctor());
+        buckets[insertSlot] = entriesLength;
+        table->entriesLength = entriesLength + 1;
+        table->liveCount = liveCount + 1;
+        return { iterator(this, entries, entriesLength), true };
+    }
 
-        uint32_t newIndex = m_entriesLength;
-        new (NotNull, std::addressof(m_entries[newIndex])) ValueType(valueFunctor());
-        m_buckets[insertSlot] = newIndex;
-        auto result = AddResult { iterator(this, newIndex), true };
-        ++m_entriesLength;
-        ++m_liveCount;
+    NEVER_INLINE AddResult addAfterRehash(uint32_t hash, NOESCAPE const auto& valueFunctor)
+    {
+        // The functor may copy from an entry of this table (e.g. map.set(newKey, it->value)),
+        // so materialize the new entry before rehashForAdd() moves the old entries and frees
+        // their storage.
+        ValueType newEntry(valueFunctor());
+        rehashForAdd();
+        return appendEntry(probeForEmpty(bucketsForTable(m_table), m_table->bucketCount, hash), [&](ValueType& slot) ALWAYS_INLINE_LAMBDA {
+            new (NotNull, std::addressof(slot)) ValueType(WTF::move(newEntry));
+        });
+    }
+
+    template<typename HashTranslator, typename K>
+    NEVER_INLINE AddResult translatorAddAfterRehash(uint32_t hash, K&& key, NOESCAPE const auto& valueFunctor)
+    {
+        // The key or the functor may refer to an entry of this table, so build the new
+        // entry before rehashForAdd() moves the old entries and frees their storage.
+        union TemporaryEntry {
+            TemporaryEntry() { }
+            ~TemporaryEntry() { }
+            ValueType value;
+        } newEntry;
+        constructEmptyEntry(newEntry.value);
+        HashTranslator::translate(newEntry.value, std::forward<K>(key), valueFunctor);
+        rehashForAdd();
+        auto result = appendEntry(probeForEmpty(bucketsForTable(m_table), m_table->bucketCount, hash), [&](ValueType& slot) ALWAYS_INLINE_LAMBDA {
+            new (NotNull, std::addressof(slot)) ValueType(WTF::move(newEntry.value));
+        });
+        std::destroy_at(std::addressof(newEntry.value));
         return result;
     }
 
     void removeEntryAtIndex(uint32_t index)
     {
-        ASSERT_WITH_SECURITY_IMPLICATION(index < m_entriesLength);
-        ASSERT_WITH_SECURITY_IMPLICATION(!isDeletedEntry(m_entries[index]));
+        ASSERT(m_table);
+        TableHeader* table = m_table;
+        uint32_t entriesLength = table->entriesLength;
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(index < entriesLength);
+        ValueType* entries = entriesForTable(table);
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!isDeletedEntry(entries[index]));
+
+        uint32_t liveCount = table->liveCount - 1;
+        bool wasFirstAlive = index == table->firstAliveIndex;
 
         // The bucket slot keeps pointing at this entry; probes skip it via
         // isDeletedEntry, so no second probe is needed here.
-        hashTraitsDeleteBucket<Traits>(m_entries[index]);
+        hashTraitsDeleteBucket<Traits>(entries[index]);
 
-        --m_liveCount;
+        table->liveCount = liveCount;
+        if (!liveCount || wasFirstAlive)
+            advanceFirstAliveIndex();
 
         shrinkIfNeeded();
     }
 
-    void rehashForAdd()
+    NEVER_INLINE void rehashForAdd()
     {
         // Entries array is full. Grow if mostly live, otherwise compact in place.
-        if (m_liveCount >= m_entriesCapacity * 3 / 4)
-            rehash(m_bucketCount << 1);
-        else
+        uint32_t bucketCount = m_table->bucketCount;
+        if (m_table->liveCount >= entriesCapacityFromBucketCount(bucketCount) * 3 / 4) {
+            RELEASE_ASSERT(bucketCount < maxBucketCount);
+            rehash(bucketCount << 1);
+        } else
             compactInPlace();
     }
 
+    // The check stays inline since every removal runs it; the rehash it rarely triggers does not.
     void shrinkIfNeeded()
     {
-        if (m_bucketCount <= initialBucketCount)
+        uint32_t bucketCount = m_table->bucketCount;
+        if (bucketCount <= initialBucketCount)
             return;
-        if (m_liveCount >= m_entriesLength / 4)
+        if (m_table->liveCount >= m_table->entriesLength / 4) [[likely]]
             return;
-        rehash(std::max<uint32_t>(m_bucketCount >> 1, initialBucketCount));
+        rehash(std::max<uint32_t>(bucketCount >> 1, initialBucketCount));
     }
 
-    void compactInPlace()
+    NEVER_INLINE void compactInPlace()
     {
+        TableHeader* table = m_table;
+        uint32_t bucketCount = table->bucketCount;
+        uint32_t* buckets = bucketsForTable(table);
+        ValueType* entries = entriesForTable(table, bucketCount);
+        uint32_t entriesLength = table->entriesLength;
         uint32_t writeIndex = 0;
-        for (uint32_t readIndex = 0; readIndex < m_entriesLength; ++readIndex) {
-            if (isDeletedEntry(m_entries[readIndex]))
+        for (uint32_t readIndex = table->firstAliveIndex; readIndex < entriesLength; ++readIndex) {
+            if (isDeletedEntry(entries[readIndex]))
                 continue;
             if (readIndex != writeIndex) {
-                new (NotNull, std::addressof(m_entries[writeIndex])) ValueType(WTF::move(m_entries[readIndex]));
-                m_entries[readIndex].~ValueType();
+                new (NotNull, std::addressof(entries[writeIndex])) ValueType(WTF::move(entries[readIndex]));
+                std::destroy_at(std::addressof(entries[readIndex]));
             }
             ++writeIndex;
         }
-        m_entriesLength = writeIndex;
-        m_liveCount = writeIndex;
+        table->entriesLength = writeIndex;
+        table->liveCount = writeIndex;
+        table->firstAliveIndex = 0;
 
-        std::fill_n(m_buckets, m_bucketCount, emptyBucket);
-        for (uint32_t i = 0; i < m_entriesLength; ++i)
-            insertIntoFreshBuckets(i);
+        clearBuckets(buckets, bucketCount);
+        for (uint32_t i = 0; i < writeIndex; ++i)
+            insertIntoFreshBuckets(buckets, bucketCount, entries[i], i);
     }
 
-    void rehash(uint32_t newBucketCount)
+    NEVER_INLINE void rehash(uint32_t newBucketCount)
     {
-        uint32_t* oldBuckets = m_buckets;
-        ValueType* oldEntries = m_entries;
-        uint32_t oldLength = m_entriesLength;
+        TableHeader* newTable = allocateTable(newBucketCount);
+        TableHeader* oldTable = std::exchange(m_table, newTable);
+        ValueType* oldEntries = entriesForTable(oldTable);
+        uint32_t oldEntriesLength = oldTable->entriesLength;
+        uint32_t* newBuckets = bucketsForTable(newTable);
+        ValueType* newEntries = entriesForTable(newTable, newBucketCount);
 
-        uint32_t newCapacity = entriesCapacityFromBucketCount(newBucketCount);
-
-        initializeBuckets(newBucketCount);
-        allocateEntries(newCapacity);
-
-        m_entriesLength = 0;
-        m_liveCount = 0;
-
-        for (uint32_t i = 0; i < oldLength; ++i) {
-            if (!isDeletedEntry(oldEntries[i])) {
-                new (NotNull, std::addressof(m_entries[m_entriesLength])) ValueType(WTF::move(oldEntries[i]));
-                oldEntries[i].~ValueType();
-                insertIntoFreshBuckets(m_entriesLength);
-                ++m_entriesLength;
-                ++m_liveCount;
-            }
+        uint32_t newLength = 0;
+        for (uint32_t i = oldTable->firstAliveIndex; i < oldEntriesLength; ++i) {
+            if (isDeletedEntry(oldEntries[i]))
+                continue;
+            new (NotNull, std::addressof(newEntries[newLength])) ValueType(WTF::move(oldEntries[i]));
+            std::destroy_at(std::addressof(oldEntries[i]));
+            insertIntoFreshBuckets(newBuckets, newBucketCount, newEntries[newLength], newLength);
+            ++newLength;
         }
+        // Entries are packed at [0, entriesLength), so firstAliveIndex stays 0.
+        newTable->entriesLength = newLength;
+        newTable->liveCount = newLength;
+        ASSERT(!newTable->firstAliveIndex);
 
-        Malloc::free(oldEntries);
-        Malloc::free(oldBuckets);
+        Malloc::free(oldTable);
     }
 
-    uint32_t* m_buckets { nullptr };
-    ValueType* m_entries { nullptr };
-    uint32_t m_bucketCount { 0 };
-    uint32_t m_entriesCapacity { 0 };
-    uint32_t m_entriesLength { 0 };
-    uint32_t m_liveCount { 0 };
+    TableHeader* m_table { nullptr };
 };
 
 template<typename TableType, typename ValueType>
@@ -648,8 +831,9 @@ public:
     ValueType* get() const
     {
         ASSERT(m_table);
+        ASSERT(m_entries == m_table->entries());
         ASSERT_WITH_SECURITY_IMPLICATION(m_index < m_table->entriesLength());
-        return &m_table->entries()[m_index];
+        return &m_entries[m_index];
     }
 
     ValueType& operator*() const { return *get(); }
@@ -676,9 +860,10 @@ public:
         ASSERT(m_table);
         ASSERT_WITH_SECURITY_IMPLICATION(m_index > 0);
         --m_index;
-        while (m_index > 0 && m_table->isDeletedEntry(m_table->entries()[m_index]))
+        ASSERT(m_entries == m_table->entries());
+        while (m_index > 0 && m_table->isDeletedEntry(m_entries[m_index]))
             --m_index;
-        ASSERT(!m_table->isDeletedEntry(m_table->entries()[m_index]));
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!m_table->isDeletedEntry(m_entries[m_index]));
         return *this;
     }
 
@@ -700,20 +885,28 @@ private:
     // Give OrderedHashMap/OrderedHashSet access to m_index for remove(iterator)
     template<typename, typename, typename, typename, typename, typename, typename> friend class OrderedHashTable;
 
-    OrderedHashTableIterator(TableType* table, uint32_t index)
+    // The table only creates iterators at entriesLength or at a live entry, so there is
+    // nothing to skip here.
+    OrderedHashTableIterator(TableType* table, ValueType* entries, uint32_t index)
         : m_table(table)
+        , m_entries(entries)
         , m_index(index)
     {
-        skipDeleted();
+        ASSERT(m_entries == m_table->entries());
+        ASSERT(m_index == m_table->entriesLength() || (m_index < m_table->entriesLength() && !m_table->isDeletedEntry(m_entries[m_index])));
     }
 
     void skipDeleted()
     {
-        while (m_index < m_table->entriesLength() && m_table->isDeletedEntry(m_table->entries()[m_index]))
+        ASSERT(m_entries == m_table->entries());
+        while (m_index < m_table->entriesLength() && m_table->isDeletedEntry(m_entries[m_index]))
             ++m_index;
     }
 
     TableType* m_table { nullptr };
+    // Cached so that stepping does not recompute the entries address, which depends on the
+    // bucket count. Adding to or removing from the table may rehash and invalidate it.
+    ValueType* m_entries { nullptr };
     uint32_t m_index { 0 };
 };
 
@@ -730,6 +923,7 @@ public:
 
     OrderedHashTableConstIterator(const OrderedHashTableIterator<std::remove_const_t<TableType>, ValueType>& other)
         : m_table(other.m_table)
+        , m_entries(other.m_entries)
         , m_index(other.m_index)
     {
     }
@@ -737,8 +931,9 @@ public:
     const ValueType* get() const
     {
         ASSERT(m_table);
+        ASSERT(m_entries == m_table->entries());
         ASSERT_WITH_SECURITY_IMPLICATION(m_index < m_table->entriesLength());
-        return &m_table->entries()[m_index];
+        return &m_entries[m_index];
     }
 
     const ValueType& operator*() const { return *get(); }
@@ -765,9 +960,10 @@ public:
         ASSERT(m_table);
         ASSERT_WITH_SECURITY_IMPLICATION(m_index > 0);
         --m_index;
-        while (m_index > 0 && m_table->isDeletedEntry(m_table->entries()[m_index]))
+        ASSERT(m_entries == m_table->entries());
+        while (m_index > 0 && m_table->isDeletedEntry(m_entries[m_index]))
             --m_index;
-        ASSERT(!m_table->isDeletedEntry(m_table->entries()[m_index]));
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!m_table->isDeletedEntry(m_entries[m_index]));
         return *this;
     }
 
@@ -787,20 +983,28 @@ private:
     friend TableType;
     template<typename, typename, typename, typename, typename, typename, typename> friend class OrderedHashTable;
 
-    OrderedHashTableConstIterator(const TableType* table, uint32_t index)
+    // The table only creates iterators at entriesLength or at a live entry, so there is
+    // nothing to skip here.
+    OrderedHashTableConstIterator(const TableType* table, const ValueType* entries, uint32_t index)
         : m_table(table)
+        , m_entries(entries)
         , m_index(index)
     {
-        skipDeleted();
+        ASSERT(m_entries == m_table->entries());
+        ASSERT(m_index == m_table->entriesLength() || (m_index < m_table->entriesLength() && !m_table->isDeletedEntry(m_entries[m_index])));
     }
 
     void skipDeleted()
     {
-        while (m_index < m_table->entriesLength() && m_table->isDeletedEntry(m_table->entries()[m_index]))
+        ASSERT(m_entries == m_table->entries());
+        while (m_index < m_table->entriesLength() && m_table->isDeletedEntry(m_entries[m_index]))
             ++m_index;
     }
 
     const TableType* m_table { nullptr };
+    // Cached so that stepping does not recompute the entries address, which depends on the
+    // bucket count. Adding to or removing from the table may rehash and invalidate it.
+    const ValueType* m_entries { nullptr };
     uint32_t m_index { 0 };
 };
 

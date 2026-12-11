@@ -33,6 +33,9 @@
 
 namespace TestWebKitAPI {
 
+static_assert(sizeof(OrderedHashSet<int>) == sizeof(void*));
+static_assert(sizeof(OrderedHashSet<String>) == sizeof(void*));
+
 TEST(WTF_OrderedHashSet, EmptySet)
 {
     OrderedHashSet<int> set;
@@ -163,6 +166,127 @@ TEST(WTF_OrderedHashSet, Clear)
     EXPECT_TRUE(set.isEmpty());
     EXPECT_EQ(0u, set.size());
     EXPECT_TRUE(set.begin() == set.end());
+}
+
+TEST(WTF_OrderedHashSet, TakeAnyDrainLinearity)
+{
+    // Draining from the front leaves a growing prefix of deleted entries. begin() used to
+    // rescan that prefix on every call, which made this loop quadratic.
+    constexpr int count = 50000;
+    OrderedHashSet<int> set;
+    for (int i = 1; i <= count; ++i)
+        set.add(i);
+
+    bool drainedInOrder = true;
+    for (int i = 1; i <= count; ++i) {
+        if (set.first() != i || set.takeAny() != i)
+            drainedInOrder = false;
+    }
+    EXPECT_TRUE(drainedInOrder);
+    EXPECT_TRUE(set.isEmpty());
+    EXPECT_TRUE(set.begin() == set.end());
+    EXPECT_TRUE(set.rbegin() == set.rend());
+
+    // FIFO usage: keep the set at a steady size while repeatedly taking the oldest value.
+    for (int i = 1; i <= 64; ++i)
+        set.add(i);
+    for (int i = 65; i <= count; ++i) {
+        set.add(i);
+        if (set.takeAny() != i - 64)
+            drainedInOrder = false;
+    }
+    EXPECT_TRUE(drainedInOrder);
+    EXPECT_EQ(64u, set.size());
+    EXPECT_EQ(count - 63, set.first());
+    EXPECT_EQ(count, set.last());
+}
+
+TEST(WTF_OrderedHashSet, FirstAliveIndexAfterMiddleAndFrontRemovals)
+{
+    OrderedHashSet<int> set;
+    for (int i = 1; i <= 10; ++i)
+        set.add(i);
+
+    // Removing from the middle leaves the front alone.
+    set.remove(5);
+    EXPECT_EQ(1, set.first());
+    EXPECT_EQ(1, *set.begin());
+
+    set.remove(1);
+    EXPECT_EQ(2, set.first());
+
+    set.remove(3);
+    EXPECT_EQ(2, set.first());
+
+    // Removing the front skips over the already-deleted 3.
+    set.remove(2);
+    EXPECT_EQ(4, set.first());
+    EXPECT_EQ(4, *set.begin());
+    EXPECT_EQ(10, set.last());
+    EXPECT_EQ(10, *set.rbegin());
+    EXPECT_EQ(10, *--set.end());
+
+    // removeIf deleting the front and the next live entry after a hole.
+    EXPECT_TRUE(set.removeIf([](int value) {
+        return value == 4 || value == 6;
+    }));
+    EXPECT_EQ(7, set.first());
+
+    Vector<int> values;
+    for (int value : set)
+        values.append(value);
+    EXPECT_EQ(Vector<int>({ 7, 8, 9, 10 }), values);
+
+    values.clear();
+    for (auto it = set.rbegin(); it != set.rend(); ++it)
+        values.append(*it);
+    EXPECT_EQ(Vector<int>({ 10, 9, 8, 7 }), values);
+
+    // Removing from the back down to one entry; this crosses the shrink threshold.
+    set.remove(10);
+    set.remove(9);
+    set.remove(8);
+    EXPECT_EQ(1u, set.size());
+    EXPECT_EQ(7, set.first());
+    EXPECT_EQ(7, set.last());
+    EXPECT_EQ(7, *--set.end());
+
+    set.remove(7);
+    EXPECT_TRUE(set.isEmpty());
+    EXPECT_TRUE(set.begin() == set.end());
+    EXPECT_TRUE(set.rbegin() == set.rend());
+
+    // Re-adding after the set became empty, without a reallocation in between.
+    set.add(42);
+    set.add(43);
+    EXPECT_EQ(42, set.first());
+    EXPECT_EQ(43, set.last());
+
+    EXPECT_TRUE(set.removeIf([](int) {
+        return true;
+    }));
+    EXPECT_TRUE(set.isEmpty());
+    EXPECT_TRUE(set.begin() == set.end());
+    set.add(44);
+    EXPECT_EQ(44, set.first());
+    EXPECT_EQ(44, set.takeAny());
+
+    set.add(1);
+    set.add(2);
+    set.clear();
+    EXPECT_TRUE(set.begin() == set.end());
+    set.add(3);
+    EXPECT_EQ(3, set.first());
+    EXPECT_EQ(3, set.last());
+
+    // A copy starts at the first live entry of the source.
+    set.add(4);
+    set.add(5);
+    set.remove(3);
+    OrderedHashSet<int> copy = set;
+    EXPECT_EQ(4, copy.first());
+    EXPECT_EQ(5, copy.last());
+    EXPECT_EQ(2u, copy.size());
 }
 
 TEST(WTF_OrderedHashSet, Swap)
