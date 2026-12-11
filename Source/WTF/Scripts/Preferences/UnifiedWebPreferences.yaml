@@ -463,11 +463,11 @@ AnimatedImageAsyncDecodingEnabled:
 
 AnimationTriggersEnabled:
   type: bool
-  status: testable
+  status: stable
   category: animation
   humanReadableName: "Animation Triggers"
   humanReadableDescription: "Support for the timeline-trigger, animation-trigger and event-trigger CSS properties"
-  defaultValue: false
+  defaultValue: true
 
 AnonymousBlockGenerationDisabled:
   type: bool
