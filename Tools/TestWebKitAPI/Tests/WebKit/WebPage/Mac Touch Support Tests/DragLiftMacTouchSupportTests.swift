@@ -725,6 +725,141 @@ extension MacTouchSupportTests.DragLift {
     }
 }
 
+#if HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+extension MacTouchSupportTests.DragLift {
+    @Test
+    func holdingStillOnLinkLiftsItAtTheMediumPress() async throws {
+        try await page.load(html: Self.linkHTML).wait()
+        let linkBounds = try await screenBounds(ofElementWithID: "link")
+
+        // Perfectly still, so that only the drag press itself can start the drag.
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1) {
+            await recap.play { composer in
+                composer.drag(withStart: linkBounds.center, end: linkBounds.center, duration: .seconds(0.6))
+            }
+        }
+
+        #expect(drags.gestureNames == ["WKDragPressGesture"])
+        let gestureState = try #require(drags.gestureStates.first)
+        #expect(gestureState == .began || gestureState == .changed)
+    }
+
+    @Test
+    func holdingStillOnImageLiftsItAtTheMediumPress() async throws {
+        try await loadHTMLWithImage()
+        let imageBounds = try await screenBounds(ofElementWithID: "image")
+
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1) {
+            await withMockedImageAnalyzer(response: .success(.init(lines: [])), after: .zero) {
+                await recap.play { composer in
+                    composer.drag(withStart: imageBounds.center, end: imageBounds.center, duration: .seconds(0.6))
+                }
+            }
+        }
+
+        #expect(drags.gestureNames == ["WKDragPressGesture"])
+        let gestureState = try #require(drags.gestureStates.first)
+        #expect(gestureState == .began || gestureState == .changed)
+    }
+
+    @Test
+    func holdingStillOnDraggableElementDoesNotLiftIt() async throws {
+        let html = #"<div id="draggable" draggable="true" style="width: 200px; height: 100px; background: blue;"></div>"#
+        try await page.load(html: html).wait()
+        let draggableBounds = try await screenBounds(ofElementWithID: "draggable")
+
+        // Only links and images lift at the medium press; other draggable content still waits for the touch to move.
+        let drags = try await recordingGestureDrags {
+            await recap.play { composer in
+                composer.drag(withStart: draggableBounds.center, end: draggableBounds.center, duration: .seconds(0.6))
+            }
+        }
+        await page.waitForPendingMouseEvents()
+
+        #expect(drags.count == 0)
+    }
+
+    @Test
+    func holdingStillOnLinkPresentsItsMenuOnceTheDragDwells() async throws {
+        try await page.load(html: Self.linkHTML).wait()
+        try await recordDragAndContextMenuEvents()
+        let linkBounds = try await screenBounds(ofElementWithID: "link")
+
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, startingRealDrags: true) {
+            presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await recap.play { composer in
+                    composer.humanTap(at: linkBounds.center, for: .seconds(2))
+                }
+                try await waitForDragEnd()
+            }
+        }
+
+        #expect(drags.gestureNames == ["WKDragPressGesture"])
+        // The drag's menu, and not the long press's as well.
+        #expect(presentedMenus?.count == 1)
+        #expect(presentedMenus?.menusPresentedByDrags.count == 1)
+        let menu = try #require(presentedMenus?.menus.first)
+        #expect(containsItem(withIdentifier: _WKMenuItemIdentifierOpenLink, in: menu))
+        let events = try await dragAndContextMenuEvents()
+        #expect(events == ["dragstart", "contextmenu", "dragend"])
+    }
+
+    @Test
+    func draggingLinkAwayBeforeTheDwellDoesNotAskForItsMenu() async throws {
+        try await page.load(html: Self.linkHTML).wait()
+        try await recordDragAndContextMenuEvents()
+        let linkBounds = try await screenBounds(ofElementWithID: "link")
+        let moveEnd = CGPoint(x: linkBounds.center.x + 200, y: linkBounds.center.y + 150)
+
+        // Still moving once the dwell would have elapsed, so a dwell that movement didn't cancel would show its menu.
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags(expectingAtLeast: 1, startingRealDrags: true) {
+            presentedMenus = try await recordingMenuPresentations {
+                await recap.play { composer in
+                    composer.drag(withStart: linkBounds.center, end: moveEnd, duration: .seconds(1), tapAndWait: .seconds(0.45))
+                }
+                try await waitForDragEnd()
+            }
+        }
+
+        #expect(drags.gestureNames == ["WKDragPressGesture"])
+        #expect(presentedMenus?.count == 0)
+        let events = try await dragAndContextMenuEvents()
+        #expect(events == ["dragstart", "dragend"])
+    }
+
+    @Test
+    func declinedLinkDragPresentsLongPressMenu() async throws {
+        let html = """
+            \(Self.linkHTML)
+            <script>
+            document.addEventListener("dragstart", event => event.preventDefault());
+            </script>
+            """
+        try await page.load(html: html).wait()
+        let linkBounds = try await screenBounds(ofElementWithID: "link")
+
+        var presentedMenus: RecordedMenuPresentations?
+        let drags = try await recordingGestureDrags {
+            presentedMenus = try await recordingMenuPresentations(expectingAtLeast: 1) {
+                await recap.play { composer in
+                    composer.humanTap(at: linkBounds.center, for: .seconds(2))
+                }
+            }
+        }
+        await page.waitForPendingMouseEvents()
+
+        #expect(drags.count == 0)
+        #expect(presentedMenus?.count == 1)
+        #expect(presentedMenus?.menusPresentedByDrags.isEmpty == true)
+        let menu = try #require(presentedMenus?.menus.first)
+        #expect(containsItem(withIdentifier: _WKMenuItemIdentifierOpenLink, in: menu))
+        #expect(try await contextMenuEventCount() == 1)
+    }
+}
+#endif // HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+
 extension MacTouchSupportTests.DragLiftWithSiteIsolation {
     @Test
     func contextMenuForTouchDragInCrossSiteIframeComesOnlyFromTheProcessThatStartedTheDrag() async throws {
@@ -1020,7 +1155,7 @@ extension MacTouchSupportTests.DragLift {
             completion?()
         }
         let popUpMenu: PopUpMenu = { menu, _, _ in
-            recorded.record(menu)
+            recorded.record(menu, presentedByDrag: true)
         }
         let popUpContextMenuWithEvent: PopUpContextMenuWithEvent = { _, menu, _, _ in
             recorded.record(menu)
@@ -1233,13 +1368,18 @@ private final class RecordedGestureDrags {
 @MainActor
 private final class RecordedMenuPresentations {
     private(set) var menus: [NSMenu] = []
+    // An NSDragContextMenuController presents its menu through a different NSMenu method than a long press does.
+    private(set) var menusPresentedByDrags: [NSMenu] = []
 
     var count: Int {
         menus.count
     }
 
-    func record(_ menu: NSMenu) {
+    func record(_ menu: NSMenu, presentedByDrag: Bool = false) {
         menus.append(menu)
+        if presentedByDrag {
+            menusPresentedByDrags.append(menu)
+        }
     }
 }
 

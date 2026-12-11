@@ -137,6 +137,10 @@ extension WKAppKitGestureController {
     final var dragGestureDidReceiveDragStart = false
     @nonobjc
     final var dragIdentifier: UInt64 = 0
+    #if HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+    @nonobjc
+    final var dragPressContextMenuLocationInView: NSPoint?
+    #endif
 
     @nonobjc
     final var potentialTapIsInProgress = false

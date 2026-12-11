@@ -70,6 +70,11 @@ DECLARE_SYSTEM_HEADER
 #import <AppKit/NSViewMenuContext_Private.h>
 #endif
 
+#if HAVE(APPKIT_DRAG_CONTEXT_MENU_PROVIDER)
+#import <AppKit/NSDragContextMenuController.h>
+#import <AppKit/NSDragging_Private.h>
+#endif
+
 #if HAVE(LIQUID_GLASS)
 #import <AppKit/NSGlassEffectView_Private.h>
 #endif
@@ -316,6 +321,23 @@ typedef NS_ENUM(NSInteger, _NSViewMenuRequestSource) {
 
 #endif // HAVE(APPKIT_GESTURES_SUPPORT)
 
+#if HAVE(APPKIT_DRAG_CONTEXT_MENU_PROVIDER)
+
+NS_HEADER_AUDIT_BEGIN(nullability, sendability)
+
+@interface NSDragContextMenuController : NSObject
+- (instancetype)initWithView:(NSView *)view;
+@end
+
+@interface NSDraggingSession ()
+@property (readonly) BOOL isTouchDragging;
+@property (strong, nullable) NSDragContextMenuController *contextMenuController;
+@end
+
+NS_HEADER_AUDIT_END(nullability, sendability)
+
+#endif // HAVE(APPKIT_DRAG_CONTEXT_MENU_PROVIDER)
+
 #endif
 
 @interface NSPopover (IPI)
@@ -373,6 +395,13 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 @interface NSPanGestureRecognizer (Staging_188247170)
 - (NSPoint)_startLocationInView:(NSView *)view;
 @end
+
+#if HAVE(APPKIT_DRAG_CONTEXT_MENU_PROVIDER)
+// FIXME: Move this above once <rdar://problem/188886125> is in an SDK.
+@interface NSDragContextMenuController (Staging_188886125)
+@property (nullable, copy) void (^contextMenuProvider)(void (^completionHandler)(NSMenu * _Nullable menu));
+@end
+#endif
 
 @interface NSGestureRecognizer (IPI)
 @property (setter=_setIsScrollGestureRecognizer:) BOOL _isScrollGestureRecognizer;

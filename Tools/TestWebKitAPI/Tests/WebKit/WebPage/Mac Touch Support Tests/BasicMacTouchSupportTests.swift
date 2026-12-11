@@ -666,9 +666,11 @@ extension MacTouchSupportTests.Basic {
 
     @Test
     func touchAndHoldThatOpensContextMenuCancelsPointer() async throws {
+        // A press that became a drag would get the drag's menu, not the long press's.
         let html = """
             <a id="link" href="https://webkit.org" style="font-size: 30px; display: block;">WebKit Link</a>
             <script>
+            document.addEventListener("dragstart", event => event.preventDefault());
             window.eventLog = [];
             for (const type of ["pointerdown", "pointerup", "pointercancel"])
                 document.getElementById("link").addEventListener(type, event => window.eventLog.push(`${event.type}:${event.button}`));
@@ -1659,8 +1661,12 @@ extension MacTouchSupportTests.Basic {
 
     @Test
     func touchAndHoldOnLinkOpensContextMenuBeforeLifting() async throws {
+        // A press that became a drag would get the drag's menu, not the long press's.
         let html = """
             <a id="link" href="https://webkit.org" style="font-size: 30px; display: block;">WebKit Link</a>
+            <script>
+            document.addEventListener("dragstart", event => event.preventDefault());
+            </script>
             """
         try await page.load(html: html).wait()
 
@@ -1858,9 +1864,11 @@ extension MacTouchSupportTests.Basic {
         let imageURL = try #require(Bundle.testResources.url(forResource: "400x400-green", withExtension: "png"))
         try await page.load(imageURL).wait()
 
+        // A press that became a drag would get the drag's menu, not the long press's.
         try await page.callJavaScript {
             """
             document.images[0].id = "image";
+            document.addEventListener("dragstart", event => event.preventDefault());
             """
         }
 
@@ -1883,8 +1891,12 @@ extension MacTouchSupportTests.Basic {
         let image = #"<img id="image" src="400x400-green.png" style="display: block">"#
         let content = insideLink ? #"<a href="https://webkit.org">\#(image)</a>"# : image
 
+        // A press that became a drag would get the drag's menu, not the long press's.
         let html = """
             <div style="-webkit-user-select: none; user-select: none">\(content)</div>
+            <script>
+            document.addEventListener("dragstart", event => event.preventDefault());
+            </script>
             """
         try await page.load(html: html, baseURL: baseURL).wait()
 

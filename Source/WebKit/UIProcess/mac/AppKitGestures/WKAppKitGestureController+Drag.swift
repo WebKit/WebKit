@@ -88,14 +88,19 @@ extension WKAppKitGestureController {
 
         let locationInWindow = gesture.location(in: nil)
         let timestamp = GetCurrentEventTime()
-        func sendMouseEvent(_ type: NSEvent.EventType, pressure: Float, reportingMovement: Bool) {
+        func sendMouseEvent(
+            _ type: NSEvent.EventType,
+            pressure: Float,
+            reportingMovement: Bool,
+            canInitiateDrag: WebCore.PlatformMouseEvent.CanInitiateDrag = .Yes
+        ) {
             sendSyntheticMouseEvent(
                 type,
                 at: locationInWindow,
                 to: impl,
                 modifierFlags: gesture.modifierFlags,
                 pressure: pressure,
-                canInitiateDrag: .Yes,
+                canInitiateDrag: canInitiateDrag,
                 timestamp: timestamp,
                 reportingMovementFor: reportingMovement ? dragPressGestureRecognizer : nil
             )
@@ -112,6 +117,19 @@ extension WKAppKitGestureController {
             dragGestureHasSentMouseDown = true
 
             dragPressGestureRecognizer.beginReportingMovement(fromWindowLocation: locationInWindow)
+
+            #if HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+            // Holding still already told a link or image drag apart from a tap. Lifting it cancels the long press, so the
+            // drag presents the long press's menu instead, where the long press would have shown one.
+            dragPressContextMenuLocationInView = nil
+            let information = positionInformation.currentInformation
+            if information.isLink || information.isImage {
+                if information.representsSecondaryClickableElement {
+                    dragPressContextMenuLocationInView = webView.convert(locationInWindow, from: nil)
+                }
+                sendMouseEvent(.leftMouseDragged, pressure: 1, reportingMovement: true, canInitiateDrag: .WithoutHysteresis)
+            }
+            #endif
 
         case .changed:
             // Drive WebCore's drag-initiation hysteresis. Once the session exists, AppKit tracks the
@@ -183,6 +201,34 @@ extension WKAppKitGestureController {
 
         return shouldDrag
     }
+
+    #if HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+    // AppKit asks only once the drag dwells in place, so a drag that moves on never fires contextmenu on the page.
+    private func attachContextMenuController(to session: NSDraggingSession, at point: NSPoint) {
+        guard let webView = view else {
+            return
+        }
+
+        let controller = NSDragContextMenuController(view: webView)
+        controller.contextMenuProvider = { [weak self, weak webView] completionHandler in
+            guard let self, let page = webView?._protectedPage().get() else {
+                completionHandler(nil)
+                return
+            }
+
+            Logger.viewGestures.log(
+                "[pageProxyID=\(self.pageLogIdentifier)] Drag dwelled; requesting the page's menu at \(String(reflecting: point))"
+            )
+            page.requestContextMenuForDrag(
+                WebCore.IntPoint(point),
+                consuming: .init { menu in
+                    completionHandler(menu.get())
+                }
+            )
+        }
+        session.contextMenuController = controller
+    }
+    #endif
 
     // MARK: Text-Selection Drags
 
@@ -300,7 +346,15 @@ extension WKAppKitGestureController {
 
         if let continuation = textSelectionDrag?.continuation.take() {
             continuation.resume(returning: Isolated(session))
+            return
         }
+
+        #if HAVE_APPKIT_DRAG_CONTEXT_MENU_PROVIDER
+        // Only our drag press's drags; a selection's gets its menu from the selection manager.
+        if dragGestureHasSentMouseDown, let point = dragPressContextMenuLocationInView, session.isTouchDragging {
+            attachContextMenuController(to: session, at: point)
+        }
+        #endif
     }
 
     func draggingSessionEnded(_ session: NSDraggingSession) {

@@ -253,7 +253,7 @@ public nonisolated(nonsending) func withSwizzledObjectiveCInstanceMethod<Result,
     replacing class: AnyClass,
     name: Selector,
     with implementation: Any,
-    perform body: @concurrent () async throws(Failure) -> sending Result
+    perform body: nonisolated(nonsending) () async throws(Failure) -> sending Result
 ) async throws(Failure) -> sending Result where Result: ~Copyable, Failure: Error {
     guard let targetMethod = unsafe class_getInstanceMethod(`class`, name) else {
         fatalError("\(`class`) does not respond to \(name)")
@@ -302,7 +302,7 @@ public nonisolated(nonsending) func withSwizzledObjectiveCInstanceMethod<Result,
     replacing class: AnyClass,
     name: Selector,
     wrapping makeImplementation: (_ originalImplementation: IMP) -> Any,
-    perform body: @concurrent () async throws(Failure) -> sending Result
+    perform body: nonisolated(nonsending) () async throws(Failure) -> sending Result
 ) async throws(Failure) -> sending Result where Result: ~Copyable, Failure: Error {
     guard let targetMethod = unsafe class_getInstanceMethod(`class`, name) else {
         fatalError("\(`class`) does not respond to \(name)")
