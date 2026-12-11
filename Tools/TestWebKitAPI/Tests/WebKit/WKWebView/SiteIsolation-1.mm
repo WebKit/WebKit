@@ -4751,6 +4751,42 @@ TEST(SiteIsolation, TargetedElementInfoOfCrossOriginIframeIncludesAudibleMedia)
     EXPECT_TRUE([target hasAudibleMedia]);
 }
 
+TEST(SiteIsolation, ActiveNowPlayingSessionInfoIncludesCrossOriginIframe)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+    HTTPServer server({
+        { "/mainframe"_s, { "<p>main frame text</p><iframe id='frame' src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<p>iframe with video</p><video title='Iframe Title' src='/video-with-audio.mp4' webkit-playsinline loop></video>"_s } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setMediaTypesRequiringUserActionForPlayback:WKAudiovisualMediaTypeNone];
+    // The proxy configuration is non-persistent, which otherwise blanks the session's metadata.
+    [configuration preferences]._allowPrivacySensitiveOperationsInNonPersistentDataStores = YES;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr iframe = waitForFrameText(webView, { 0 }, @"iframe with video");
+
+    playVideoAndWaitForAudio(webView, iframe.get());
+
+    auto nowPlayingSessionTitle = [&] {
+        __block bool done = false;
+        __block RetainPtr<NSString> title;
+        [webView _requestActiveNowPlayingSessionInfo:^(BOOL, BOOL, NSString *sessionTitle, double, double, NSInteger, NSUInteger) {
+            title = sessionTitle;
+            done = true;
+        }];
+        Util::run(&done);
+        return title;
+    };
+    // The main frame has no media, so the title can only come from the iframe's process.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [nowPlayingSessionTitle() isEqualToString:@"Iframe Title"];
+    }));
+}
+
 TEST(SiteIsolation, TargetedElementInfoOfCrossOriginIframeHasLargeReplacedDescendant)
 {
     HTTPServer server({
