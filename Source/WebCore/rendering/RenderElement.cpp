@@ -967,42 +967,6 @@ bool RenderElement::layerCreationAllowedForSubtree() const
     return true;
 }
 
-void RenderElement::propagateStyleToAnonymousChildren(StylePropagationType propagationType)
-{
-    // FIXME: We could save this call when the change only affected non-inherited properties.
-    CheckedRef parentStyle = style();
-    for (CheckedRef elementChild : childrenOfType<RenderElement>(*this)) {
-        if (!elementChild->isAnonymous() || elementChild->style().pseudoElementType() || elementChild->isViewTransitionContainingBlock())
-            continue;
-
-        auto display = elementChild->style().display();
-        bool isBlockOrRuby = is<RenderBlock>(elementChild.get()) || display == Style::DisplayType::InlineRuby || display == Style::DisplayType::RubyBase;
-        if (propagationType == StylePropagationType::BlockAndRubyChildren && !isBlockOrRuby)
-            continue;
-
-        // RenderFragmentedFlows are updated through RenderBlockFlow::updateStylesForColumnChildren().
-        if (is<RenderFragmentedFlow>(elementChild.get()))
-            continue;
-
-        auto newStyle = [&] {
-            if (display == Style::DisplayType::RubyBase || display == Style::DisplayType::InlineRuby)
-                return createAnonymousStyleForRuby(parentStyle, display);
-            return Style::ComputedStyle::createAnonymousStyleWithDisplay(parentStyle, display);
-        }();
-
-        if (parentStyle->specifiesColumns()) {
-            if (elementChild->style().specifiesColumns())
-                newStyle->inheritColumnPropertiesFrom(parentStyle);
-            if (elementChild->style().columnSpan() == ColumnSpan::All)
-                newStyle->setColumnSpan(ColumnSpan::All);
-        }
-
-        updateAnonymousChildStyle(newStyle);
-        
-        elementChild->setStyle(WTF::move(newStyle));
-    }
-}
-
 static inline bool rendererHasBackground(const RenderElement* renderer)
 {
     return renderer && renderer->hasBackground();
