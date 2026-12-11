@@ -14054,6 +14054,257 @@ TEST_P(TextureSizeTextureArrayTest, BaseLevelVariesInTextureArray)
     EXPECT_PIXEL_NEAR(0, 0, 32, 16, 0, 255, 2);
 }
 
+// Tests of texelFetch() and texelFetchOffset(), which fetch the texel P, or P + offset, of the
+// level base + lod of the texture, with the array layer in the last component of P for the array
+// forms, and the offset not applied to the layer (ESSL 3.00 section 8.8, OpenGL ES 3.0
+// section 2.12.9.2). Each draw fetches a texel for each pixel p of the window, and the test
+// compares the pixels with the texels.
+class TexelFetchTestES3 : public ANGLETest<>
+{
+  protected:
+    TexelFetchTestES3()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    // The texel (x, y, z) of the level `level` of each texture, which is unique within the texture.
+    static GLColor TexelColor(GLint x, GLint y, GLint z, GLint level)
+    {
+        return GLColor(static_cast<GLubyte>(x * 32 + level * 8),
+                       static_cast<GLubyte>(y * 32 + z * 8), static_cast<GLubyte>(255 - level * 64),
+                       255);
+    }
+
+    // The size of the level `level` of a texture of `target`, whose level 0 is `size`. The layers
+    // of 2D array textures don't shrink.
+    static std::array<GLsizei, 3> LevelSize(GLenum target,
+                                            const std::array<GLsizei, 3> &size,
+                                            GLint level)
+    {
+        return {std::max(size[0] >> level, 1), std::max(size[1] >> level, 1),
+                target == GL_TEXTURE_3D ? std::max(size[2] >> level, 1) : size[2]};
+    }
+
+    // Defines `levels` levels of `texture` of `target`, whose level 0 is `size`, with the texels of
+    // TexelColor().
+    static void DefineTexture(GLuint texture,
+                              GLenum target,
+                              const std::array<GLsizei, 3> &size,
+                              GLint levels)
+    {
+        glBindTexture(target, texture);
+        if (target == GL_TEXTURE_2D)
+        {
+            glTexStorage2D(target, levels, GL_RGBA8, size[0], size[1]);
+        }
+        else
+        {
+            glTexStorage3D(target, levels, GL_RGBA8, size[0], size[1], size[2]);
+        }
+        for (GLint level = 0; level < levels; ++level)
+        {
+            const std::array<GLsizei, 3> levelSize = LevelSize(target, size, level);
+            std::vector<GLColor> texels;
+            for (GLint z = 0; z < levelSize[2]; ++z)
+            {
+                for (GLint y = 0; y < levelSize[1]; ++y)
+                {
+                    for (GLint x = 0; x < levelSize[0]; ++x)
+                    {
+                        texels.push_back(TexelColor(x, y, z, level));
+                    }
+                }
+            }
+            if (target == GL_TEXTURE_2D)
+            {
+                glTexSubImage2D(target, level, 0, 0, levelSize[0], levelSize[1], GL_RGBA,
+                                GL_UNSIGNED_BYTE, texels.data());
+            }
+            else
+            {
+                glTexSubImage3D(target, level, 0, 0, 0, levelSize[0], levelSize[1], levelSize[2],
+                                GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
+            }
+        }
+        // The levels other than the base level are undefined for the texel fetches when the
+        // minification filter is NEAREST or LINEAR.
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+
+    // Draws with a fragment shader that outputs `fetch`, an expression of the texel that the pixel
+    // p of the window fetches from the sampler s of `samplerType`, which can use the uniforms
+    // layer and lod, and expects the pixels of the region of `width` x `height` at the origin to
+    // be the texels (p.x, p.y, `z`) of the level `level`.
+    void drawAndExpectTexels(const char *samplerType,
+                             const std::string &fetch,
+                             GLint layer,
+                             GLint lod,
+                             GLsizei width,
+                             GLsizei height,
+                             GLint z,
+                             GLint level)
+    {
+        // pixel is the window coordinates of the fragment, which the viewport at the origin maps
+        // the quad to.
+        constexpr char kVS[] = R"(#version 300 es
+in vec4 a_position;
+uniform vec2 viewportSize;
+out vec2 pixel;
+void main()
+{
+    gl_Position = a_position;
+    pixel = (a_position.xy * 0.5 + 0.5) * viewportSize;
+})";
+        const std::string fs = std::string(R"(#version 300 es
+precision highp float;
+uniform highp )") + samplerType +
+                               R"( s;
+uniform int layer;
+uniform int lod;
+in vec2 pixel;
+out vec4 color;
+void main()
+{
+    ivec2 p = ivec2(pixel);
+    color = )" + fetch + R"(;
+})";
+        SCOPED_TRACE(::testing::Message() << fetch << " with layer " << layer << ", lod " << lod);
+        ANGLE_GL_PROGRAM(program, kVS, fs.c_str());
+        glUseProgram(program);
+        glUniform2f(glGetUniformLocation(program, "viewportSize"), static_cast<GLfloat>(width),
+                    static_cast<GLfloat>(height));
+        glUniform1i(glGetUniformLocation(program, "s"), 0);
+        glUniform1i(glGetUniformLocation(program, "layer"), layer);
+        glUniform1i(glGetUniformLocation(program, "lod"), lod);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glViewport(0, 0, width, height);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        ASSERT_GL_NO_ERROR();
+
+        std::vector<GLColor> actual(width * height);
+        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, actual.data());
+        ASSERT_GL_NO_ERROR();
+        for (GLint y = 0; y < height; ++y)
+        {
+            for (GLint x = 0; x < width; ++x)
+            {
+                const GLColor expected = TexelColor(x, y, z, level);
+                if (actual[y * width + x] != expected)
+                {
+                    // Report the first pixel that differs.
+                    ADD_FAILURE() << "Pixel (" << x << ", " << y << "): expected " << expected
+                                  << ", actual " << actual[y * width + x];
+                    return;
+                }
+            }
+        }
+    }
+
+    // Tests texelFetch(), and texelFetchOffset() with each of `offsets`, of each layer or slice of
+    // each level of a texture of `target`, whose level 0 is `size`, from the base level
+    // `baseLevel`. The 2D and 2D array forms take the x and y of the offsets.
+    void testTexelFetch(GLenum target,
+                        const std::array<GLsizei, 3> &size,
+                        GLint levels,
+                        GLint baseLevel,
+                        const char *samplerType,
+                        const std::vector<std::array<GLint, 3>> &offsets)
+    {
+        GLTexture texture;
+        DefineTexture(texture, target, size, levels);
+        glTexParameteri(target, GL_TEXTURE_BASE_LEVEL, baseLevel);
+
+        const bool is2D = target == GL_TEXTURE_2D;
+        const bool is3D = target == GL_TEXTURE_3D;
+        for (GLint lod = 0; baseLevel + lod < levels; ++lod)
+        {
+            const GLint level                      = baseLevel + lod;
+            const std::array<GLsizei, 3> levelSize = LevelSize(target, size, level);
+            for (GLint layer = 0; layer < levelSize[2]; ++layer)
+            {
+                drawAndExpectTexels(
+                    samplerType,
+                    is2D ? "texelFetch(s, p, lod)" : "texelFetch(s, ivec3(p, layer), lod)", layer,
+                    lod, levelSize[0], levelSize[1], layer, level);
+                // P + offset is the texel (p.x, p.y, layer), and P is out of the level for some
+                // of the pixels.
+                for (const std::array<GLint, 3> &offset : offsets)
+                {
+                    std::stringstream fetch;
+                    if (is2D)
+                    {
+                        fetch << "texelFetchOffset(s, p - ivec2(" << offset[0] << ", " << offset[1]
+                              << "), lod, ivec2(" << offset[0] << ", " << offset[1] << "))";
+                    }
+                    else if (is3D)
+                    {
+                        fetch << "texelFetchOffset(s, ivec3(p, layer) - ivec3(" << offset[0] << ", "
+                              << offset[1] << ", " << offset[2] << "), lod, ivec3(" << offset[0]
+                              << ", " << offset[1] << ", " << offset[2] << "))";
+                    }
+                    else
+                    {
+                        fetch << "texelFetchOffset(s, ivec3(p - ivec2(" << offset[0] << ", "
+                              << offset[1] << "), layer), lod, ivec2(" << offset[0] << ", "
+                              << offset[1] << "))";
+                    }
+                    drawAndExpectTexels(samplerType, fetch.str(), layer, lod, levelSize[0],
+                                        levelSize[1], layer, level);
+                }
+            }
+        }
+    }
+};
+
+// Test texelFetch() and texelFetchOffset() of each level of a 2D texture.
+TEST_P(TexelFetchTestES3, Texture2D)
+{
+    testTexelFetch(GL_TEXTURE_2D, {8, 4, 1}, 3, 0, "sampler2D", {{1, 2, 0}, {-3, -1, 0}});
+}
+
+// Test texelFetch() and texelFetchOffset() of each layer of each level of a 2D array texture.
+TEST_P(TexelFetchTestES3, Texture2DArray)
+{
+    testTexelFetch(GL_TEXTURE_2D_ARRAY, {8, 4, 3}, 3, 0, "sampler2DArray",
+                   {{1, 2, 0}, {-3, -1, 0}});
+}
+
+// Test texelFetch() and texelFetchOffset() of each slice of each level of a 3D texture.
+TEST_P(TexelFetchTestES3, Texture3D)
+{
+    testTexelFetch(GL_TEXTURE_3D, {8, 4, 4}, 3, 0, "sampler3D", {{1, 2, 1}, {-3, -1, -2}});
+}
+
+// Test that the lod of texelFetch() and texelFetchOffset() of 2D, 2D array and 3D textures is
+// counted from the base level.
+TEST_P(TexelFetchTestES3, BaseLevel)
+{
+    testTexelFetch(GL_TEXTURE_2D, {8, 4, 1}, 3, 1, "sampler2D", {{1, -1, 0}});
+    testTexelFetch(GL_TEXTURE_2D_ARRAY, {8, 4, 3}, 3, 1, "sampler2DArray", {{1, -1, 0}});
+    testTexelFetch(GL_TEXTURE_3D, {8, 4, 4}, 3, 1, "sampler3D", {{1, -1, 1}});
+}
+
+// Test texelFetch() of a 2D array texture with a constant P and lod, and with a layer and a lod
+// that are computed in the shader.
+TEST_P(TexelFetchTestES3, Texture2DArrayExpressions)
+{
+    GLTexture texture;
+    DefineTexture(texture, GL_TEXTURE_2D_ARRAY, {8, 4, 3}, 3);
+    drawAndExpectTexels("sampler2DArray", "texelFetch(s, ivec3(p, 2), 1)", 0, 0, 4, 2, 2, 1);
+    drawAndExpectTexels("sampler2DArray", "texelFetch(s, ivec3(p.x, p.y, layer + 1), lod * 2)", 1,
+                        1, 2, 1, 2, 2);
+    drawAndExpectTexels("sampler2DArray", "texelFetch(s, ivec3(p, 0).zyx.zyx, 0)", 0, 0, 8, 4, 0,
+                        0);
+}
+
 // When sampling a texture without an alpha channel, "1" is returned as the alpha value.
 // ES 3.0.4 table 3.24
 TEST_P(Texture2DTestES3, TextureRGBImplicitAlpha1)
@@ -30797,6 +31048,9 @@ ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureLevelDefinitionTestES3,
                                  ES3_WEBGPU());
 
 ANGLE_INSTANTIATE_TEST_ES2(TextureLevelDefinitionTest);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TexelFetchTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(TexelFetchTestES3, ES3_WEBGPU());
 
 ANGLE_INSTANTIATE_TEST_ES2(SamplerInStructTest);
 ANGLE_INSTANTIATE_TEST_ES2(SamplerInStructAsFunctionParameterTest);

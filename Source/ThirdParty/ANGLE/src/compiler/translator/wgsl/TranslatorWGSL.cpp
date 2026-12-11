@@ -1808,6 +1808,8 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     size_t lodIndex    = 0;
     size_t offsetIndex = 0;
     size_t pIndex      = 0;
+    // The offset of texelFetchOffset(), which is added to the coordinates.
+    size_t texelOffsetIndex = 0;
 
     size_t dpdxIndex = 0;
     size_t dpdyIndex = 0;
@@ -1994,13 +1996,24 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
         case EOpTexelFetchOffset:
         case EOpTexelFetch:
         {
+            // ESSL 3.00 section 8.8: texelFetch() takes the array layer from the last component of
+            // P for the array forms, and texelFetchOffset() adds the offset to the texel
+            // coordinates, but not to the layer, as textureOffset() does. WGSL textureLoad() takes
+            // the array layer as an argument of its own, and has no offset argument
+            // (https://www.w3.org/TR/WGSL/#textureload).
             pIndex   = 1;
             lodIndex = 2;
             if (args.size() == 4)
             {
-                offsetIndex = 3;
+                texelOffsetIndex = 3;
             }
             ASSERT(args.size() == 3 || args.size() == 4);
+
+            if (IsSampler2DArray(samplerType))
+            {
+                coordsSwizzle = ImmutableString(k2DCoordsSwizzle.data(), k2DCoordsSwizzle.size());
+                arrayIndexSwizzle = ImmutableString(".z");
+            }
 
             wgslFunctionName = ImmutableString("textureLoad");
             setWgslTextureVarName();
@@ -2246,6 +2259,12 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
         traversePArg();
         mSink << coordsSwizzle;
         outputProjectionDivisionIfNecessary();
+        if (texelOffsetIndex != 0)
+        {
+            mSink << " + (";
+            args[texelOffsetIndex]->traverse(this);
+            mSink << ")";
+        }
     }
 
     if (!arrayIndexSwizzle.empty())
