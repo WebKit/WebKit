@@ -58,7 +58,7 @@ private:
         : NonEscapableBorrow(lease)
     {
     }
-} SWIFT_NONESCAPABLE;
+} SWIFT_VIEW;
 
 }
 

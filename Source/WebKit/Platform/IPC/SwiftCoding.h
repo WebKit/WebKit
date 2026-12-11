@@ -107,7 +107,7 @@ private:
         value = *decoded;
         return true;
     }
-} SWIFT_NONESCAPABLE;
+} SWIFT_VIEW;
 
 // The reply to a message whose Swift receiver takes Swift types, which generated Swift encodes and sends.
 // Cancelling it, or dropping it unsent, sends the default reply that cancelling a C++ handler's
