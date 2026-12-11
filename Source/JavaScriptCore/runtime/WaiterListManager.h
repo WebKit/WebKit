@@ -26,11 +26,11 @@
 
 #include <JavaScriptCore/DeferredWorkTimer.h>
 #include <JavaScriptCore/JSPromise.h>
-#include <wtf/Condition.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
 #include <wtf/SentinelLinkedList.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TimeWithDynamicClockType.h>
 
 namespace JSC {
 
@@ -60,11 +60,11 @@ public:
         return m_globalObject;
     }
 
-    Condition& condition() LIFETIME_BOUND
-    {
-        ASSERT(!m_isAsync);
-        return m_condition;
-    }
+    // shouldStop() is checked under the parking queue's lock, which notify() also takes, so a notifier can
+    // change what shouldStop() reads and then call notify() without holding listLock.
+    template<typename Functor>
+    void waitUntil(Lock& listLock, const TimeWithDynamicClockType& timeout, NOESCAPE const Functor& shouldStop) WTF_REQUIRES_LOCK(listLock);
+    void notify();
 
     RefPtr<DeferredWorkTimer::Ticket> ticket(const AbstractLocker&) const
     {
@@ -116,7 +116,6 @@ private:
     JSGlobalObject* m_globalObject { nullptr };
     ThreadSafeWeakPtr<DeferredWorkTimer::Ticket> m_ticket { nullptr };
     RefPtr<RunLoop::DispatchTimer> m_timer { nullptr };
-    Condition m_condition;
     bool m_isAsync { false };
 };
 

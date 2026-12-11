@@ -35,6 +35,7 @@
 #include "VMTrapsInlines.h"
 #include <wtf/DataLog.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/ParkingLot.h>
 #include <wtf/RawPointer.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -61,6 +62,30 @@ Waiter::Waiter(JSPromise* promise)
     , m_ticket(m_vm->deferredWorkTimer->addPendingWork(DeferredWorkTimer::WorkType::AtSomePoint, *m_vm, promise, { }))
     , m_isAsync(true)
 {
+}
+
+template<typename Functor>
+void Waiter::waitUntil(Lock& listLock, const TimeWithDynamicClockType& timeout, NOESCAPE const Functor& shouldStop) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
+{
+    ASSERT(!m_isAsync);
+    bool didUnlock = false;
+    ParkingLot::parkConditionally(this,
+        [&] {
+            return !shouldStop();
+        },
+        [&]() WTF_IGNORES_THREAD_SAFETY_ANALYSIS {
+            listLock.unlock();
+            didUnlock = true;
+        },
+        timeout);
+    if (didUnlock)
+        listLock.lock();
+}
+
+void Waiter::notify()
+{
+    ASSERT(!m_isAsync);
+    ParkingLot::unparkOne(this);
 }
 
 
@@ -94,7 +119,7 @@ WaiterListManager::WaitSyncResult WaiterListManager::waitSyncImpl(VM& vm, ValueT
         dataLogLnIf(WaiterListsManagerInternal::verbose, "<WaiterListManager> <Thread:", Thread::currentSingleton(), "> added a new SyncWaiter=", syncWaiter.get(), " to a waiterList for ptr ", RawPointer(ptr));
 
         while (syncWaiter->isOnList() && time.now() < time && !isTerminating())
-            syncWaiter->condition().waitUntil(list->lock, time.approximate<WallTime>());
+            syncWaiter->waitUntil(list->lock, time.approximate<WallTime>(), isTerminating);
 
         if (isTerminating()) {
             if (syncWaiter->isOnList()) {
@@ -226,7 +251,7 @@ void WaiterListManager::notifyWaiterImpl(const AbstractLocker& listLocker, Ref<W
         return;
     }
 
-    waiter->condition().notifyOne();
+    waiter->notify();
 }
 
 size_t WaiterListManager::waiterListSize(void* ptr)
