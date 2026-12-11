@@ -200,6 +200,12 @@ InByStatus InByStatus::computeForPropertyInlineCacheWithoutExitSiteFeedback(cons
                 return InByStatus(TakesSlowPath);
             }
 
+            if (propertyCache->accessType == AccessType::HasPrivateName && access.type() == AccessCase::InMiss) {
+                if (!result.appendVariant(InByVariant(access.identifier(), StructureSet(structure))))
+                    return InByStatus(TakesSlowPath);
+                continue;
+            }
+
             ComplexGetStatus complexGetStatus = ComplexGetStatus::computeFor(structure, access.conditionSet(), access.uid());
             switch (complexGetStatus.kind()) {
             case ComplexGetStatus::ShouldSkip:
