@@ -1993,6 +1993,55 @@ TEST(WKDownload, CancelNoResumeData)
     });
 }
 
+TEST(WKDownload, CancelImmediatelyAfterDecidingDestination)
+{
+    [TestProtocol registerWithScheme:@"http"];
+
+    RetainPtr expectedDownloadFile = tempFileThatDoesNotExist();
+    RetainPtr delegate = adoptNS([TestDownloadDelegate new]);
+    RetainPtr webView = adoptNS([WKWebView new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    __block bool cancelled = false;
+    delegate.get().navigationResponseDidBecomeDownload = ^(WKWebView *, WKNavigationResponse *, WKDownload *download) {
+        download.delegate = delegate.get();
+    };
+    delegate.get().decideDestinationUsingResponse = ^(WKDownload *download, NSURLResponse *, NSString *, void (^completionHandler)(NSURL *)) {
+        completionHandler(expectedDownloadFile.get());
+        [download cancel:^(NSData *) {
+            cancelled = true;
+        }];
+    };
+
+    RetainPtr<WKWebsiteDataStore> dataStore = [webView configuration].websiteDataStore;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://pass"]]];
+    Util::run(&cancelled);
+
+    pid_t networkProcessIdentifier = [dataStore _networkProcessIdentifier];
+    EXPECT_NE(networkProcessIdentifier, 0);
+
+    // Run a second download to completion in the same session. Any late NSURLSession callbacks for the
+    // cancelled task are delivered on the same serial delegate queue, so they will have been processed by then.
+    RetainPtr secondDownloadFile = tempFileThatDoesNotExist();
+    __block bool secondDownloadDone = false;
+    delegate.get().decideDestinationUsingResponse = ^(WKDownload *, NSURLResponse *, NSString *, void (^completionHandler)(NSURL *)) {
+        completionHandler(secondDownloadFile.get());
+    };
+    delegate.get().downloadDidFinish = ^(WKDownload *) {
+        secondDownloadDone = true;
+    };
+    delegate.get().didFailWithError = ^(WKDownload *, NSError *, NSData *) {
+        secondDownloadDone = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://pass"]]];
+    Util::run(&secondDownloadDone);
+
+    EXPECT_EQ([dataStore _networkProcessIdentifier], networkProcessIdentifier);
+    EXPECT_EQ(kill(networkProcessIdentifier, 0), 0);
+
+    [TestProtocol unregister];
+}
+
 TEST(WKDownload, FailNoResumeData)
 {
     RetainPtr delegate = adoptNS([TestDownloadDelegate new]);
