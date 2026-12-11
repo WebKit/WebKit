@@ -26,6 +26,7 @@
 #include "config.h"
 #include "TimelineTrigger.h"
 
+#include "AnimationTriggersController.h"
 #include "Document.h"
 #include "DocumentTimeline.h"
 #include "NodeDocument.h"
@@ -66,7 +67,9 @@ ExceptionOr<Ref<TimelineTrigger>> TimelineTrigger::create(Document& document, Ve
         ranges.append(range.releaseReturnValue());
     }
 
-    return adoptRef(*new TimelineTrigger(WTF::move(ranges)));
+    Ref trigger = adoptRef(*new TimelineTrigger(WTF::move(ranges)));
+    document.ensureAnimationTriggersController().addScriptOriginatedTrigger(trigger);
+    return trigger;
 }
 
 TimelineTrigger::TimelineTrigger(const Styleable& declaringStyleable)

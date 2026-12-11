@@ -32,6 +32,7 @@
 #include "Styleable.h"
 #include "TimelineTrigger.h"
 #include <wtf/WeakHashMap.h>
+#include <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
@@ -50,6 +51,7 @@ public:
     ~AnimationTriggersController() = default;
 
     void registerNamedTimeline(const AtomString&, const Styleable&, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
+    void addScriptOriginatedTrigger(TimelineTrigger&);
 
     void scrollableAreaDidScroll(const ScrollableArea&);
     void updateTriggers();
@@ -67,6 +69,7 @@ private:
     void forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>&) const;
 
     WeakHashMap<ScrollTimeline, Ref<TimelineTrigger>> m_triggers;
+    WeakHashSet<TimelineTrigger> m_scriptOriginatedTriggers;
 };
 
 } // namespace WebCore

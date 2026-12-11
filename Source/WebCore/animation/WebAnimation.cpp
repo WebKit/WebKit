@@ -1624,11 +1624,6 @@ bool WebAnimation::isHeldAtStartByTrigger() const
     return isAwaitingTrigger() || (m_wasResetByTrigger && playState() == PlayState::Paused);
 }
 
-std::pair<AnimationTriggerAction, AnimationTriggerAction> WebAnimation::triggerActions() const
-{
-    return { AnimationTriggerAction::None, AnimationTriggerAction::None };
-}
-
 void WebAnimation::runTriggerAction(AnimationTriggerAction action)
 {
     // https://drafts.csswg.org/animation-triggers-1/#animation-actions

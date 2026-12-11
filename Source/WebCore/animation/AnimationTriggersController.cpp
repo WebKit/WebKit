@@ -77,6 +77,11 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
     trigger->setActiveRange(WTF::move(activeRange));
 }
 
+void AnimationTriggersController::addScriptOriginatedTrigger(TimelineTrigger& trigger)
+{
+    m_scriptOriginatedTriggers.add(trigger);
+}
+
 RefPtr<TimelineTrigger> AnimationTriggersController::triggerForTimeline(ScrollTimeline& timeline) const
 {
     auto it = m_triggers.find(timeline);
@@ -87,11 +92,20 @@ RefPtr<TimelineTrigger> AnimationTriggersController::triggerForTimeline(ScrollTi
 
 void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>& function) const
 {
+    auto didStop = false;
     forEachTimeline([&](ScrollTimeline& timeline) {
         if (RefPtr trigger = triggerForTimeline(timeline))
-            return function(*trigger);
-        return false;
+            didStop = function(*trigger);
+        return didStop;
     });
+
+    if (didStop)
+        return;
+
+    for (Ref trigger : copyToVectorOf<Ref<TimelineTrigger>>(m_scriptOriginatedTriggers)) {
+        if (function(trigger))
+            return;
+    }
 }
 
 std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNameForAnimation(const CSSAnimation& animation) const

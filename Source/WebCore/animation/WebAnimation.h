@@ -28,6 +28,7 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/AnimationFrameRate.h>
 #include <WebCore/AnimationFrameRatePreset.h>
+#include <WebCore/AnimationTriggerAction.h>
 #include <WebCore/CSSNumericValue.h>
 #include <WebCore/CSSOMKeywordValue.h>
 #include <WebCore/EventTarget.h>
@@ -52,7 +53,6 @@ class AnimationEffect;
 class AnimationEventBase;
 class AnimationTimeline;
 class AnimationTrigger;
-enum class AnimationTriggerAction : uint8_t;
 enum class AnimationTriggerTransition : bool;
 class Document;
 class KeyframeEffect;
@@ -163,6 +163,8 @@ public:
 
     AnimationTrigger* trigger() const { return m_trigger.get(); }
     void setTrigger(RefPtr<AnimationTrigger>&&);
+    virtual std::pair<AnimationTriggerAction, AnimationTriggerAction> triggerActions() const { return m_triggerActions; }
+    void setTriggerActions(AnimationTriggerAction activateAction, AnimationTriggerAction deactivateAction) { m_triggerActions = { activateAction, deactivateAction }; }
 
     virtual bool isAwaitingTrigger() const { return m_trigger && !m_hasBeenTriggered; }
     bool hasBeenTriggered() const { return m_hasBeenTriggered; }
@@ -214,8 +216,6 @@ protected:
 
     enum class AutoRewind : bool { No, Yes };
     ExceptionOr<void> play(AutoRewind);
-
-    virtual std::pair<AnimationTriggerAction, AnimationTriggerAction> triggerActions() const;
 
 private:
     enum class DidSeek : bool { No, Yes };
@@ -291,6 +291,7 @@ private:
 
     ResolvableTimelineRange m_timelineRange;
     RefPtr<AnimationTrigger> m_trigger;
+    std::pair<AnimationTriggerAction, AnimationTriggerAction> m_triggerActions { AnimationTriggerAction::None, AnimationTriggerAction::None };
 };
 
 } // namespace WebCore

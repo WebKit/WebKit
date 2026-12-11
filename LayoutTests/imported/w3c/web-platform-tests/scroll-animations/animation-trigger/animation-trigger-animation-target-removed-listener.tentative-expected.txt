@@ -1,3 +1,4 @@
+finish listener ran
 
-FAIL triggered animation with event listener can trigger after target is removed. promise_test: Unhandled rejection with value: object "TypeError: trigger.addAnimation is not a function. (In 'trigger.addAnimation(animation, "play-forwards", "play-backwards")', 'trigger.addAnimation' is undefined)"
+PASS triggered animation with event listener can trigger after target is removed.
 

@@ -1,3 +1,3 @@
 
-FAIL Multiple triggers on same animation throws. promise_test: Unhandled rejection with value: object "TypeError: trigger1.getAnimations is not a function. (In 'trigger1.getAnimations()', 'trigger1.getAnimations' is undefined)"
+PASS Multiple triggers on same animation throws.
 

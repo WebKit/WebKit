@@ -27,10 +27,54 @@
 #include "AnimationTrigger.h"
 
 #include "WebAnimation.h"
+#include "WebAnimationUtilities.h"
 
 namespace WebCore {
 
 AnimationTrigger::~AnimationTrigger() = default;
+
+ExceptionOr<void> AnimationTrigger::addAnimation(WebAnimation& animation, AnimationTriggerAction activateAction, AnimationTriggerAction deactivateAction)
+{
+    // https://github.com/w3c/csswg-drafts/pull/14044 (attach an animation to a trigger)
+    RefPtr currentTrigger = animation.trigger();
+    if (currentTrigger && currentTrigger != this)
+        return Exception { ExceptionCode::NotSupportedError, "An animation cannot be attached to multiple triggers."_s };
+
+    if (animation.playState() == WebAnimation::PlayState::Idle) {
+        auto pauseResult = animation.pause();
+        if (pauseResult.hasException())
+            return pauseResult.releaseException();
+    }
+
+    auto currentActivationAction = currentTrigger ? animation.triggerActions().first : AnimationTriggerAction::None;
+
+    animation.setTriggerActions(activateAction, deactivateAction);
+    animation.setTrigger(this);
+
+    // Newly attached animations are activated by the trigger's next update if it is active.
+    auto it = m_animations.find(animation);
+    if (it != m_animations.end() && it->value == State::Active && currentActivationAction != activateAction)
+        animation.triggerDidTransition(AnimationTriggerTransition::Activation);
+
+    return { };
+}
+
+void AnimationTrigger::removeAnimation(WebAnimation& animation)
+{
+    if (animation.trigger() != this)
+        return;
+
+    animation.setTrigger(nullptr);
+}
+
+Vector<Ref<WebAnimation>> AnimationTrigger::getAnimations() const
+{
+    auto animations = this->animations();
+    std::ranges::sort(animations, compareAnimationsByCompositeOrder, [](auto& animation) -> WebAnimation& {
+        return animation.get();
+    });
+    return animations;
+}
 
 void AnimationTrigger::animationWasAttached(WebAnimation& animation)
 {

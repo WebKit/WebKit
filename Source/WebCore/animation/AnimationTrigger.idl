@@ -23,8 +23,12 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+// https://github.com/w3c/csswg-drafts/pull/14044
 [
     EnabledBySetting=AnimationTriggersEnabled,
     Exposed=Window
 ] interface AnimationTrigger {
+    undefined addAnimation(WebAnimation animation, AnimationTriggerAction activateAction, optional AnimationTriggerAction deactivateAction = "none");
+    undefined removeAnimation(WebAnimation animation);
+    sequence<WebAnimation> getAnimations();
 };
