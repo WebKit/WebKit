@@ -61,6 +61,7 @@
 #import <wtf/Borrow.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
@@ -135,6 +136,17 @@ NODELETE static CharacterRange rangeClampedToLength(CharacterRange range, unsign
     range.location = std::min<uint64_t>(range.location, length);
     range.length = std::min<uint64_t>(range.length, length - range.location);
     return range;
+}
+
+static String preservedRangesDescription(const AttributedString& attributedString)
+{
+    StringBuilder builder;
+    for (auto& range : writingToolsPreservedRanges(attributedString)) {
+        if (!builder.isEmpty())
+            builder.append(", "_s);
+        builder.append('(', range.location, ", "_s, range.length, ')');
+    }
+    return builder.toString();
 }
 
 static std::optional<SimpleRange> contextRangeForSession(Document& document, const std::optional<WritingTools::Session>& session)
@@ -291,6 +303,8 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
         return;
     }
 
+    RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => context length: %u, selected range: (%llu, %llu), preserved ranges: [%s]", makeUTF8CString(session->identifier.toString()), attributedStringLength, selectedTextCharacterRange.location, selectedTextCharacterRange.length, makeUTF8CString(preservedRangesDescription(attributedStringFromRange)));
+
     switch (session->type) {
     case WritingTools::Session::Type::Proofreading:
         if (session->isForProofreadingReview != WritingTools::IsForProofreadingReview::Yes) {
@@ -329,6 +343,9 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
 void WritingToolsController::didBeginWritingToolsSession(const WritingTools::Session& session, const Vector<WritingTools::Context>& contexts)
 {
     RELEASE_LOG(WritingTools, "WritingToolsController::didBeginWritingToolsSession [received contexts: %zu]", contexts.size());
+
+    for (auto& context : borrow(contexts))
+        RELEASE_LOG(WritingTools, "WritingToolsController::didBeginWritingToolsSession => context length: %u, range: (%llu, %llu)", context.attributedText.string.length(), context.range.location, context.range.length);
 
     if (session.type != WritingTools::Session::Type::Proofreading) {
         // FIXME: Refactor this function into specialized functions per session type.
@@ -839,7 +856,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
 
 void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange(const WritingTools::Session& session, const AttributedString& attributedText, const CharacterRange& range, const WritingTools::Context& context, bool finished)
 {
-    RELEASE_LOG(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange [range: %llu, %llu; finished: %d]", range.location, range.length, finished);
+    RELEASE_LOG(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange [range: (%llu, %llu); text length: %u; context range: (%llu, %llu); finished: %d]", range.location, range.length, attributedText.string.length(), context.range.location, context.range.length, finished);
 
     if (session.compositionType == WritingTools::Session::CompositionType::SmartReply) {
         smartReplySessionDidReceiveTextWithReplacementRange(session, attributedText, range, context, finished);

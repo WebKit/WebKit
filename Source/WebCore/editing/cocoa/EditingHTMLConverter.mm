@@ -531,4 +531,40 @@ AttributedString editingAttributedStringReplacingNoBreakSpace(const SimpleRange&
     return editingAttributedStringInternal(range, behaviors, includedElements, ReplaceAllNoBreakSpaces::Yes);
 }
 
+#if ENABLE(WRITING_TOOLS)
+Vector<CharacterRange> writingToolsPreservedRanges(const AttributedString& attributedString)
+{
+    String preservedAttributeName { WTWritingToolsPreservedAttributeName };
+
+    auto hasPreservedAttribute = [&](const auto& attributes) {
+        for (auto& pair : attributes) {
+            if (pair.key != preservedAttributeName)
+                continue;
+
+            auto* value = std::get_if<double>(&pair.value.value);
+            return value && *value;
+        }
+
+        return false;
+    };
+
+    Vector<CharacterRange> preservedRanges;
+    for (auto& [range, attributes] : borrow(attributedString.attributes)) {
+        if (!hasPreservedAttribute(attributes))
+            continue;
+
+        if (!preservedRanges.isEmpty()) {
+            if (auto& lastRange = preservedRanges.last(); lastRange.location + lastRange.length == range.location) {
+                lastRange.length += range.length;
+                continue;
+            }
+        }
+
+        preservedRanges.append({ range.location, range.length });
+    }
+
+    return preservedRanges;
+}
+#endif
+
 }
