@@ -105,6 +105,10 @@ ALWAYS_INLINE void RemoteGraphicsContextProxy::send(T&& message)
     }
     auto result = connection->send(std::forward<T>(message), m_identifier);
     if (result != IPC::Error::NoError) [[unlikely]] {
+        // A closed connection is not unresponsive, and its sends keep failing until the rendering
+        // backend disconnects this context, so do not log each of them.
+        if (result == IPC::Error::InvalidConnection)
+            return;
         RELEASE_LOG(RemoteLayerBuffers, "RemoteGraphicsContextProxy::send - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING,
             IPC::description(T::name()).characters(), IPC::errorAsString(result).characters());
         didBecomeUnresponsive();

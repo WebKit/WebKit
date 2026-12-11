@@ -358,6 +358,34 @@ TEST_F(StreamConnectionTest, InvalidateUnopened)
     clientConnection->invalidate();
 }
 
+// The server is never opened, so nothing frees buffer space. Once the buffer of the closed connection is
+// full, sending fails at once instead of waiting for the timeout.
+TEST_F(StreamConnectionTest, SendToFullBufferOfInvalidConnectionIsInvalidConnection)
+{
+    auto connectionPair = IPC::StreamClientConnection::create(defaultBufferSizeLog2, defaultTimeout);
+    ASSERT_TRUE(!!connectionPair);
+    auto [clientConnection, serverConnectionHandle] = WTF::move(*connectionPair);
+    auto serverConnection = IPC::StreamServerConnection::tryCreate(WTF::move(serverConnectionHandle), { }).releaseNonNull();
+    auto cleanup = localReferenceBarrier();
+    Ref mockClientReceiver = MockStreamClientConnectionClient::create();
+    clientConnection->open(mockClientReceiver);
+    clientConnection->invalidate();
+
+    // Each message takes at least the minimum message size of 16 bytes, so this is more than fits.
+    const unsigned maxMessageCount = 2u << (defaultBufferSizeLog2 - 4);
+    auto error = IPC::Error::NoError;
+    unsigned messageCount = 0;
+    for (; messageCount < maxMessageCount && error == IPC::Error::NoError; ++messageCount)
+        error = clientConnection->send(MockStreamTestMessage1 { }, ObjectIdentifier<TestObjectIdentifierTag>(77));
+    EXPECT_EQ(IPC::Error::InvalidConnection, error);
+    EXPECT_LT(messageCount, maxMessageCount);
+
+    serverQueue().dispatch([this, serverConnection] {
+        assertIsCurrent(serverQueue());
+        serverConnection->invalidate();
+    });
+}
+
 struct MockStreamTestMessageBlockingEncode {
     static constexpr bool isSync = false;
     static constexpr bool isStreamEncodable = true;
