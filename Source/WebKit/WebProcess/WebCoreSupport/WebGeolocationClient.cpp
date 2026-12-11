@@ -29,7 +29,9 @@
 #if ENABLE(GEOLOCATION)
 
 #include "GeolocationPermissionRequestManager.h"
+#include "MessageSenderInlines.h"
 #include "WebGeolocationManager.h"
+#include "WebPageProxyMessages.h"
 #include "WebProcess.h"
 #include <WebCore/Geolocation.h>
 #include <WebCore/GeolocationPositionData.h>
@@ -92,6 +94,12 @@ void WebGeolocationClient::cancelPermissionRequest(Geolocation& geolocation)
 {
     if (m_page)
         protect(m_page->geolocationPermissionRequestManager())->cancelRequestForGeolocation(geolocation);
+}
+
+void WebGeolocationClient::activeRequestsDidChange(HasActiveGeolocationRequests hasActiveRequests)
+{
+    if (RefPtr page = m_page)
+        page->send(Messages::WebPageProxy::SetHasActiveGeolocationRequests(hasActiveRequests));
 }
 
 } // namespace WebKit

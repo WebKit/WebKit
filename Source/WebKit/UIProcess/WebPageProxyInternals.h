@@ -354,6 +354,8 @@ public:
     WebCore::Color underPageBackgroundColorOverride;
     WebCore::Color underlayColor;
     RunLoop::Timer updateReportedMediaCaptureStateTimer;
+    HashSet<WebCore::ProcessIdentifier> processesWithActiveGeolocationRequests;
+    RunLoop::Timer geolocationUsageRecentTimer;
     HashMap<WebURLSchemeHandlerIdentifier, Ref<WebURLSchemeHandler>> urlSchemeHandlersByIdentifier;
     std::optional<WebCore::FloatRect> viewExposedRect;
     std::optional<WebCore::FloatSize> viewportSizeForCSSViewportUnits;

@@ -57,6 +57,7 @@ private:
 
     void requestPermission(WebCore::Geolocation&) final;
     void cancelPermissionRequest(WebCore::Geolocation&) final;
+    void activeRequestsDidChange(WebCore::HasActiveGeolocationRequests) final;
 
     WeakPtr<WebPage> m_page;
 };

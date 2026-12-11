@@ -775,6 +775,9 @@ public:
     virtual void displayCaptureSurfacesChanged() { }
     virtual void systemAudioCaptureChanged() { }
 
+    virtual void geolocationUsageStateWillChange() { }
+    virtual void geolocationUsageStateDidChange() { }
+
     virtual void videoControlsManagerDidChange() { }
     virtual void videosInElementFullscreenChanged() { }
 

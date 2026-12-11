@@ -329,6 +329,7 @@ messages -> WebPageProxy {
     # Geolocation messages
     [EnabledBy=GeolocationAPIEnabled] RequestGeolocationPermissionForFrame(WebKit::GeolocationIdentifier geolocationID, struct WebKit::FrameInfoData frameInfo, enum:bool WebCore::AccuracyMode requestedAccuracyMode)
     [EnabledBy=GeolocationAPIEnabled] RevokeGeolocationAuthorizationToken(String authorizationToken);
+    [EnabledBy=GeolocationAPIEnabled] SetHasActiveGeolocationRequests(enum:bool WebCore::HasActiveGeolocationRequests hasActiveRequests)
 
 #if ENABLE(MEDIA_STREAM)
     # MediaSteam messages
