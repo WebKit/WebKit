@@ -383,6 +383,7 @@ public:
     virtual bool isParentProcessAFullWebBrowser() const { return false; }
 
     virtual void dispatchLoadEventToOwnerElementInAnotherProcess() = 0;
+    virtual void renderFallbackContentInOwnerElementInAnotherProcess();
 
     virtual void documentLoaderDetached(NavigationIdentifier, LoadWillContinueInAnotherProcess) { }
 

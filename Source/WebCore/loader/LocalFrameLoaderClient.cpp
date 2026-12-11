@@ -81,6 +81,10 @@ RefPtr<Frame> LocalFrameLoaderClient::provisionalParentFrame() const
     return nullptr;
 }
 
+void LocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess()
+{
+}
+
 bool LocalFrameLoaderClient::isProvisionalFrame() const
 {
     return false;

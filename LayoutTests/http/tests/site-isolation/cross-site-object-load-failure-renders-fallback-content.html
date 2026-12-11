@@ -1,0 +1,14 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("Tests that a cross-site object element renders its fallback content when its load fails with an HTTP error or a network error.");
+jsTestIsAsync = true;
+
+onload = () => {
+    shouldBecomeEqual("document.getElementById('httpErrorFallback').offsetHeight > 0", "true", () => {
+        shouldBecomeEqual("document.getElementById('networkErrorFallback').offsetHeight > 0", "true", finishJSTest);
+    });
+};
+</script>
+<object data="http://localhost:8000/misc/error404.pl" type="text/html"><p id="httpErrorFallback">HTTP error fallback</p></object>
+<object data="http://localhost:54321/" type="text/html"><p id="networkErrorFallback">Network error fallback</p></object>

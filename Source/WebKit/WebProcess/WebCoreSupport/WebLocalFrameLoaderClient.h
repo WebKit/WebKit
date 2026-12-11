@@ -331,6 +331,7 @@ private:
 
 
     void dispatchLoadEventToOwnerElementInAnotherProcess() final;
+    void renderFallbackContentInOwnerElementInAnotherProcess() final;
 
     void frameNameChanged(const String&) final;
 

@@ -2263,6 +2263,12 @@ void WebLocalFrameLoaderClient::dispatchLoadEventToOwnerElementInAnotherProcess(
         page->send(Messages::WebPageProxy::DispatchLoadEventToFrameOwnerElement(m_frame->frameID()));
 }
 
+void WebLocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess()
+{
+    if (RefPtr page = m_frame->page())
+        page->send(Messages::WebPageProxy::RenderFallbackContentInFrameOwnerElement(m_frame->frameID()));
+}
+
 void WebLocalFrameLoaderClient::frameNameChanged(const String& frameName)
 {
     if (!siteIsolationEnabled())

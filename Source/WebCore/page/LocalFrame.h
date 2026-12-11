@@ -173,6 +173,8 @@ public:
     const FrameLoader& loader() const LIFETIME_BOUND { return m_loader.get(); }
     FrameLoader& loader() LIFETIME_BOUND { return m_loader.get(); }
 
+    bool renderFallbackContentInOwnerElement();
+
     inline FrameSelection& selection(); // Defined in LocalFrameInlines.h
     inline const FrameSelection& selection() const; // Defined in LocalFrameInlines.h
     ScriptController& script() LIFETIME_BOUND { return m_script; }

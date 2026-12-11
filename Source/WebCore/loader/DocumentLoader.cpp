@@ -64,7 +64,7 @@
 #include "FrameTree.h"
 #include "HTMLFormElement.h"
 #include "HTMLFrameOwnerElement.h"
-#include "HTMLObjectElement.h"
+#include "HTMLPlugInElement.h"
 #include "HTTPHeaderNames.h"
 #include "HTTPParsers.h"
 #include "HTTPStatusCodes.h"
@@ -1248,8 +1248,7 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
         int status = m_response.httpStatusCode(); // Status may be zero when loading substitute data, in particular from a WebArchive.
         if (status) {
             if (!isHttpOkStatus(status)) {
-                if (RefPtr owner = dynamicDowncast<HTMLObjectElement>(frame->ownerElement())) {
-                    owner->renderFallbackContent();
+                if (frame->renderFallbackContentInOwnerElement()) {
                     // object elements are no longer rendered after we fallback, so don't
                     // keep trying to process data from their load
                     cancelMainResourceLoad(protect(frameLoader())->cancelledError(m_request));

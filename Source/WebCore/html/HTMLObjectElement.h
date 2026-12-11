@@ -39,7 +39,7 @@ public:
 
     NODELETE bool hasFallbackContent() const;
     bool useFallbackContent() const final { return m_useFallbackContent; }
-    void renderFallbackContent();
+    WEBCORE_EXPORT void renderFallbackContent();
 
     bool willValidate() const final { return false; }
 

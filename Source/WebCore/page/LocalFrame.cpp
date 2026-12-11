@@ -77,6 +77,7 @@
 #include "HTMLFrameElementBase.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLNames.h"
+#include "HTMLObjectElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableRowElement.h"
 #include "HitTestResult.h"
@@ -384,6 +385,21 @@ void LocalFrame::setDocument(RefPtr<Document>&& newDocument)
 void LocalFrame::frameDetached()
 {
     loader().frameDetached();
+}
+
+bool LocalFrame::renderFallbackContentInOwnerElement()
+{
+    if (RefPtr owner = dynamicDowncast<HTMLObjectElement>(ownerElement())) {
+        owner->renderFallbackContent();
+        return true;
+    }
+
+    RefPtr parentFrame = tree().parent();
+    if (!parentFrame)
+        parentFrame = protect(loader().client())->provisionalParentFrame();
+    if (is<RemoteFrame>(parentFrame))
+        protect(loader().client())->renderFallbackContentInOwnerElementInAnotherProcess();
+    return false;
 }
 
 bool LocalFrame::preventsParentFromBeingComplete() const

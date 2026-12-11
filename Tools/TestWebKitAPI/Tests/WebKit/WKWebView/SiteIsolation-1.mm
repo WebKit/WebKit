@@ -1288,6 +1288,39 @@ TEST(SiteIsolation, FrameAncestorsBlocksServiceWorkerResponseInCrossOriginIframe
     EXPECT_FALSE([bodyText containsString:@"served by service worker"]);
 }
 
+TEST(SiteIsolation, CrossOriginObjectWithHTTPErrorRendersFallbackContent)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><object data='https://webkit.org/missing' type='text/html'><p id='fallback'>fallback</p></object></body>"_s } },
+        { "/missing"_s, { 404, { { "Content-Type"_s, "text/html"_s } }, "<body>not found</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // Fallback content is only rendered once the object element gives up on its content frame.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"document.getElementById('fallback').offsetHeight > 0"] boolValue];
+    }));
+}
+
+TEST(SiteIsolation, CrossOriginObjectWithNetworkErrorRendersFallbackContent)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><object data='https://webkit.org/terminate' type='text/html'><p id='fallback'>fallback</p></object></body>"_s } },
+        { "/terminate"_s, { HTTPResponse::Behavior::TerminateConnectionAfterReceivingRequest } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"document.getElementById('fallback').offsetHeight > 0"] boolValue];
+    }));
+}
+
 TEST(SiteIsolation, BackgroundExtendsBeyondPageInCrossOriginIframe)
 {
     HTTPServer server({
