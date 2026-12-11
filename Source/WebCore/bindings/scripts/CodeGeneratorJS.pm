@@ -9424,7 +9424,7 @@ sub GenerateCallTracer()
     if (scalar(@$arguments)) {
         push(@$outputArray, ", { " . join(", ", map {
             my ($idlType, @processArguments) = @$_;
-            $callTracer . "::processArgument<$idlType>(impl, " . join(", ", @processArguments) . ")";
+            $callTracer . "::processArgument<$idlType>(impl, " . join(", ", map { "auto { $_ }" } @processArguments) . ")";
         } @$arguments) . " }");
     }
     push(@$outputArray, ");\n");
