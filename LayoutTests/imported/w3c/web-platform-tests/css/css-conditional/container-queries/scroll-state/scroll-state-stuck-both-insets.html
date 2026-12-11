@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<title>@container: scroll-state(stuck) with insets on both sides of an axis</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#stuck">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#stickypos-insets">
+<meta name="assert" content="Opposite edges along the same axis never match at the same time; the container matches the edge it is shifted to stay inside.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/css-conditional/container-queries/support/cq-testcommon.js"></script>
+<script src="/css/css-transitions/support/helper.js"></script>
+<style>
+  #scroller { width: 100px; height: 200px; overflow-y: auto; }
+  .before { height: 300px; }
+  .after { height: 1000px; }
+  #sticky {
+    container-type: scroll-state;
+    position: sticky;
+    top: 0;
+    bottom: 0;
+    height: 50px;
+  }
+
+  #target {
+    --top: no;
+    --bottom: no;
+    --none: no;
+  }
+  @container scroll-state(stuck: top) { #target { --top: yes; } }
+  @container scroll-state(stuck: bottom) { #target { --bottom: yes; } }
+  @container scroll-state(stuck: none) { #target { --none: yes; } }
+</style>
+<div id="scroller">
+  <div class="before"></div>
+  <div id="sticky">
+    <div id="target"></div>
+  </div>
+  <div class="after"></div>
+</div>
+<script>
+  setup(() => assert_implements_scroll_state_container_queries());
+
+  function value(name) {
+    return getComputedStyle(document.getElementById("target")).getPropertyValue(name).trim();
+  }
+
+  promise_test(async t => {
+    scroller.scrollTop = 0;
+    await waitForAnimationFrames(2);
+    assert_equals(value("--bottom"), "yes", "scroll-state(stuck: bottom)");
+    assert_equals(value("--top"), "no", "scroll-state(stuck: top)");
+    assert_equals(value("--none"), "no", "scroll-state(stuck: none)");
+  }, "Laid out below the scrollport: stuck to the bottom edge only");
+
+  promise_test(async t => {
+    scroller.scrollTop = 250;
+    await waitForAnimationFrames(2);
+    assert_equals(value("--none"), "yes", "scroll-state(stuck: none)");
+    assert_equals(value("--top"), "no", "scroll-state(stuck: top)");
+    assert_equals(value("--bottom"), "no", "scroll-state(stuck: bottom)");
+  }, "Laid out inside the scrollport: not stuck");
+
+  promise_test(async t => {
+    scroller.scrollTop = 600;
+    await waitForAnimationFrames(2);
+    assert_equals(value("--top"), "yes", "scroll-state(stuck: top)");
+    assert_equals(value("--bottom"), "no", "scroll-state(stuck: bottom)");
+    assert_equals(value("--none"), "no", "scroll-state(stuck: none)");
+  }, "Laid out above the scrollport: stuck to the top edge only");
+</script>

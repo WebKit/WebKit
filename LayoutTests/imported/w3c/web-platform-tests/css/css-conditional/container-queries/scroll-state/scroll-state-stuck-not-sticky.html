@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<title>@container: scroll-state(stuck) on a container that is not sticky positioned</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#stuck">
+<meta name="assert" content="None of the values match if the query container is not sticky positioned.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/css-conditional/container-queries/support/cq-testcommon.js"></script>
+<script src="/css/css-transitions/support/helper.js"></script>
+<style>
+  #container { container-type: scroll-state; }
+
+  #target {
+    --stuck: no;
+    --none: no;
+    --top: no;
+    --not-none: no;
+  }
+  @container scroll-state(stuck) { #target { --stuck: yes; } }
+  @container scroll-state(stuck: none) { #target { --none: yes; } }
+  @container scroll-state(stuck: top) { #target { --top: yes; } }
+  @container not scroll-state(stuck: none) { #target { --not-none: yes; } }
+</style>
+<div id="container">
+  <div id="target"></div>
+</div>
+<script>
+  setup(() => assert_implements_scroll_state_container_queries());
+
+  function value(name) {
+    return getComputedStyle(document.getElementById("target")).getPropertyValue(name).trim();
+  }
+
+  promise_test(async t => {
+    await waitForAnimationFrames(2);
+    assert_equals(value("--stuck"), "no", "scroll-state(stuck)");
+    assert_equals(value("--none"), "no", "scroll-state(stuck: none)");
+    assert_equals(value("--top"), "no", "scroll-state(stuck: top)");
+  }, "A container that is not sticky positioned matches no stuck value, not even none");
+
+  promise_test(async t => {
+    await waitForAnimationFrames(2);
+    assert_equals(value("--not-none"), "yes", "not scroll-state(stuck: none)");
+  }, "A container that is not sticky positioned matches negated none");
+</script>
