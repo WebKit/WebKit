@@ -59,6 +59,9 @@ struct PlatformCALayerDelegatedContents;
 struct PlatformCALayerDelegatedContentsFinishedEvent;
 struct PlatformCALayerInProcessDelegatedContents;
 struct PlatformCALayerInProcessDelegatedContentsFinishedEvent;
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+struct PortalInteractionLayer;
+#endif
 
 typedef Vector<RefPtr<PlatformCALayer>> PlatformCALayerList;
 using AcceleratedEffects = Vector<Ref<AcceleratedEffect>>;
@@ -343,6 +346,10 @@ public:
     virtual bool isDescendentOfSeparatedPortal() const = 0;
     virtual void setIsDescendentOfSeparatedPortal(bool) = 0;
 #endif
+#endif
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, PlatformLayerIdentifier portalContentsLayerID);
 #endif
 
 #if HAVE(CORE_MATERIAL)

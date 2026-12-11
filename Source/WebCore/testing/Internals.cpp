@@ -9847,6 +9847,31 @@ void Internals::modelSceneGraphAsText(Element& element, const ModelSceneGraphAsT
 
     completionHandler({ });
 }
+
+void Internals::modelLayerTreeAsText(Element& element, unsigned options, DOMPromiseDeferred<IDLDOMString>&& promise)
+{
+    protect(element.document())->updateStyleIfNeeded();
+
+    auto completionHandler = [promise = WTF::move(promise)](String&& layerTree) mutable {
+        if (layerTree.isNull()) {
+            promise.reject(Exception { ExceptionCode::InvalidStateError, "The element has no loaded model"_s });
+            return;
+        }
+        promise.resolve(WTF::move(layerTree));
+    };
+
+#if ENABLE(SPATIAL_PORTAL)
+    CheckedPtr controller = element.spatialPortalController();
+    if (controller) {
+        controller->layerTreeAsTextForTesting(options, WTF::move(completionHandler));
+        return;
+    }
+#else
+    UNUSED_PARAM(options);
+#endif
+
+    completionHandler({ });
+}
 #endif
 
 #if ENABLE(SPATIAL_PORTAL)

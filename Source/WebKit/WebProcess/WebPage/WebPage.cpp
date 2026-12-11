@@ -500,6 +500,7 @@
 
 #if ENABLE(MODEL_PROCESS)
 #include "ModelProcessConnection.h"
+#include "ModelProcessModelPlayerManager.h"
 #endif
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -6690,6 +6691,23 @@ void WebPage::stageModeSessionDidEnd(std::optional<FrameIdentifier> frameID, std
     if (RefPtr localRoot = localRootFrame(frameID))
         localRoot->eventHandler().stageModeSessionDidEnd(nodeID);
 }
+
+#if ENABLE(SPATIAL_PORTAL)
+void WebPage::setPortalInteractionRegionContexts(PlatformLayerIdentifier modelLayerIdentifier, Vector<std::pair<NodeIdentifier, LayerHostingContextID>>&& contexts)
+{
+    if (contexts.isEmpty())
+        m_portalInteractionRegionContexts.remove(modelLayerIdentifier);
+    else
+        m_portalInteractionRegionContexts.set(modelLayerIdentifier, WTF::move(contexts));
+
+    WebProcess::singleton().modelProcessModelPlayerManager().portalInteractionRegionContextsDidChange(*this, modelLayerIdentifier);
+}
+
+Vector<std::pair<NodeIdentifier, LayerHostingContextID>> WebPage::portalInteractionRegionContexts(PlatformLayerIdentifier modelLayerIdentifier) const
+{
+    return m_portalInteractionRegionContexts.get(modelLayerIdentifier);
+}
+#endif
 #endif
 
 WebUndoStep* WebPage::webUndoStep(WebUndoStepID stepID)

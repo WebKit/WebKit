@@ -236,12 +236,6 @@ void ModelPlayer::portalPromotedChildDidPaint()
 {
 }
 
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-void ModelPlayer::portalPromotedChildEventRegionDidChange()
-{
-}
-#endif
-
 bool ModelPlayer::hostsPortalPromotedChild(NodeIdentifier) const
 {
     return false;
@@ -340,6 +334,11 @@ std::optional<double> ModelPlayer::getEffectiveDynamicRangeLimitValue() const
 
 #if ENABLE(MODEL_PROCESS)
 void ModelPlayer::sceneGraphAsTextForTesting(std::optional<NodeIdentifier>, Vector<std::pair<NodeIdentifier, String>>&&, const ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    completionHandler({ });
+}
+
+void ModelPlayer::layerTreeAsTextForTesting(uint64_t, CompletionHandler<void(String&&)>&& completionHandler)
 {
     completionHandler({ });
 }

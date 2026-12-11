@@ -1195,6 +1195,18 @@ void PlatformCALayerRemote::setIsDescendentOfSeparatedPortal(bool value)
 #endif
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+void PlatformCALayerRemote::setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>& layers, WebCore::PlatformLayerIdentifier portalContentsLayerID)
+{
+    PortalInteractionLayers portalInteractionLayers { portalContentsLayerID, layers };
+    if (m_properties.portalInteractionLayers == portalInteractionLayers)
+        return;
+
+    m_properties.portalInteractionLayers = WTF::move(portalInteractionLayers);
+    m_properties.notePropertiesChanged(LayerChange::PortalInteractionLayersChanged);
+}
+#endif
+
 #if HAVE(CORE_MATERIAL)
 
 WebCore::AppleVisualEffectData PlatformCALayerRemote::appleVisualEffectData() const

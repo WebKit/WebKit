@@ -53,7 +53,7 @@ private:
     RefPtr<OpaqueJSString> lastUndoLabel() const override;
     RefPtr<OpaqueJSString> firstRedoLabel() const override;
     RefPtr<OpaqueJSString> caLayerTreeAsText() const override;
-    RefPtr<OpaqueJSString> caLayerTreeAsTextForLayerWithID(uint64_t layerID) const override;
+    RefPtr<OpaqueJSString> caLayerTreeAsTextForLayerWithID(uint64_t layerID, unsigned options) const override;
     NSUndoManager *platformUndoManager() const override;
     JSObjectRef propertiesOfLayerWithID(uint64_t layerID) const final;
     RefPtr<OpaqueJSString> delegatedZoomOverrideAsText() const final;

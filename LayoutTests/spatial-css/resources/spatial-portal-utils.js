@@ -199,6 +199,61 @@ const parseSceneGraph = text => {
 
 const parentOfElement = (entities, label) => entities.find(entity => entity.element === label)?.parent;
 
+const layerTreeAsTextOptions = {
+    includeLayerClasses: 1 << 2,
+    includeNames: 1 << 3,
+    includeTransforms: 1 << 4,
+};
+
+const layerTreeProperties = {
+    "layer sublayer transform": "sublayerTransform",
+    "layer transform": "transform",
+    "layer bounds": "bounds",
+    "layer position": "position",
+    "layer anchorPoint": "anchorPoint",
+    "layer class": "className",
+    "layer name": "name",
+    "separated": "separated",
+    "type": "type",
+};
+
+const parseLayerTree = text => {
+    const layers = [];
+    const openLayers = [];
+    for (const line of (text ?? "").split("\n")) {
+        const depth = line.search(/\S/);
+        if (depth < 0)
+            continue;
+
+        while (openLayers.length && openLayers.at(-1).depth >= depth)
+            openLayers.pop();
+
+        const content = line.trim().replace(/\)+$/, "");
+        if (content === "(" || content === "(CALayer tree root") {
+            const layer = { depth, parent: openLayers.at(-1) ?? null, sublayers: [] };
+            layer.parent?.sublayers.push(layer);
+            layers.push(layer);
+            openLayers.push(layer);
+            continue;
+        }
+
+        const property = Object.keys(layerTreeProperties).find(name => content.startsWith(`(${name} `));
+        if (property && openLayers.length)
+            openLayers.at(-1)[layerTreeProperties[property]] = content.slice(property.length + 2);
+    }
+    return layers;
+};
+
+const layerDescendants = layer => layer.sublayers.flatMap(sublayer => [sublayer, ...layerDescendants(sublayer)]);
+
+const layerTransformValues = layer => layer.transform ? layer.transform.replace(/[\[\]]/g, "").trim().split(/\s+/).map(Number) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+const portalLayerTreeOptions = layerTreeAsTextOptions.includeLayerClasses | layerTreeAsTextOptions.includeNames | layerTreeAsTextOptions.includeTransforms;
+
+const uiProcessLayerTree = async element => parseLayerTree(await UIHelper.getCALayerTreeForCompositedElement(element, portalLayerTreeOptions));
+
+const modelProcessLayerTree = async element => parseLayerTree(await internals.modelLayerTreeAsText(element, portalLayerTreeOptions));
+
 const modelSceneGraph = async element => parseSceneGraph(await internals.modelSceneGraphAsText(element));
 
 // The entities of hosted layers follow them as Core Animation commits, so a test waits for the scene graph it expects.

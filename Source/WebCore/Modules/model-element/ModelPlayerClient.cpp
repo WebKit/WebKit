@@ -41,6 +41,10 @@ bool ModelPlayerClient::willRenderPortalFrame(ModelPlayer&)
 void ModelPlayerClient::didUpdateHostedPortalChildren(ModelPlayer&)
 {
 }
+
+void ModelPlayerClient::didUpdateAnchoredPortalChildTransforms(ModelPlayer&)
+{
+}
 #endif
 
 }

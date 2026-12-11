@@ -457,7 +457,7 @@ public:
 
     NODELETE bool isIntegerTranslation() const;
 
-    NODELETE bool containsOnlyFiniteValues() const;
+    NODELETE WEBCORE_EXPORT bool containsOnlyFiniteValues() const;
 
     // Returns the matrix without 3D components.
     NODELETE TransformationMatrix to2dTransform() const;
