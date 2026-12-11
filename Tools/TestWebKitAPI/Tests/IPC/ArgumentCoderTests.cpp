@@ -34,6 +34,7 @@
 #include "SecurityFlags.h"
 #include "StreamConnectionEncoder.h"
 #include "Helpers/Test.h"
+#include <WebCore/PermissionsPolicy.h>
 #include <WebCore/QuirkTable.h>
 #include <WebCore/ShareableResource.h>
 #include <WebCore/SharedBuffer.h>
@@ -839,6 +840,31 @@ TEST(ArgumentCoderSecurityFlags, BitBelongingToNoFlagIsRejectedNotCrashed)
 
         auto flags = decoder->decode<WebKit::SecurityFlags::Storage>();
         EXPECT_FALSE(flags.has_value());
+    }
+}
+
+TEST(PermissionsPolicyIPC, EnabledFeaturesRoundTrip)
+{
+    WebCore::PermissionsPolicy::InheritedPolicy enabledFeatures;
+    enabledFeatures.set(static_cast<size_t>(WebCore::PermissionsPolicy::Feature::Camera));
+    enabledFeatures.set(static_cast<size_t>(WebCore::PermissionsPolicy::Feature::CrossOriginIsolated));
+    WebCore::PermissionsPolicy original { enabledFeatures };
+
+    auto words = original.enabledFeaturesForIPC();
+    auto policy = WebCore::PermissionsPolicy::fromEnabledFeaturesForIPC(words);
+    ASSERT_TRUE(policy.has_value());
+    EXPECT_EQ(policy->enabledFeaturesForIPC(), words);
+}
+
+TEST(PermissionsPolicyIPC, BitBelongingToNoFeatureIsRejected)
+{
+    constexpr size_t featureCount = WebCore::PermissionsPolicy::InheritedPolicy::size();
+    if constexpr (!(featureCount % 64))
+        GTEST_SKIP() << "every bit belongs to a feature at this feature count";
+    else {
+        std::array<uint64_t, WebCore::PermissionsPolicy::ipcWordCount> words { };
+        words[featureCount / 64] |= 1ULL << (featureCount % 64);
+        EXPECT_FALSE(WebCore::PermissionsPolicy::fromEnabledFeaturesForIPC(words).has_value());
     }
 }
 

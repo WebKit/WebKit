@@ -26,7 +26,8 @@
 #pragma once
 
 #include <WebCore/Allowlist.h>
-#include <wtf/HashSet.h>
+#include <array>
+#include <wtf/BitSet.h>
 #include <wtf/HashTraits.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/StringHash.h>
@@ -83,12 +84,15 @@ public:
     NODELETE bool inheritedPolicyValueForFeature(Feature) const;
 
     // InheritedPolicy contains enabled features.
-    using InheritedPolicy = HashSet<Feature, IntHash<Feature>>;
+    using InheritedPolicy = WTF::BitSet<static_cast<size_t>(Feature::Invalid)>;
     PermissionsPolicy(const InheritedPolicy& inheritedPolicy)
         : m_inheritedPolicy(inheritedPolicy)
     {
     }
-    InheritedPolicy inheritedPolicy() const { return m_inheritedPolicy; }
+
+    static constexpr size_t ipcWordCount = (InheritedPolicy::size() + 63) / 64;
+    WEBCORE_EXPORT std::array<uint64_t, ipcWordCount> enabledFeaturesForIPC() const;
+    WEBCORE_EXPORT static std::optional<PermissionsPolicy> fromEnabledFeaturesForIPC(std::array<uint64_t, ipcWordCount>);
 
     // https://w3c.github.io/webappsec-permissions-policy/#policy-directives
     using PolicyDirective = HashMap<Feature, Allowlist, IntHash<Feature>>;

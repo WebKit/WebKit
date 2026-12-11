@@ -7119,10 +7119,9 @@ struct WebCore::OwnerPermissionsPolicyData {
     Invalid
 };
 
-class WebCore::PermissionsPolicy {
-    WebCore::PermissionsPolicy::InheritedPolicy inheritedPolicy()
+[CreateUsing=fromEnabledFeaturesForIPC] class WebCore::PermissionsPolicy {
+    std::array<uint64_t, 1> enabledFeaturesForIPC()
 };
-using WebCore::PermissionsPolicy::InheritedPolicy = HashSet<WebCore::PermissionsPolicy::Feature, IntHash<WebCore::PermissionsPolicy::Feature>>;
 using WebCore::OwnerPermissionsPolicyData::PolicyDirective = HashMap<WebCore::PermissionsPolicy::Feature, WebCore::Allowlist, IntHash<WebCore::PermissionsPolicy::Feature>>;
 
 #if PLATFORM(COCOA)

@@ -446,7 +446,7 @@ bool PermissionsPolicy::inheritedPolicyValueForFeature(Feature feature) const
 {
     ASSERT(feature != Feature::Invalid);
 
-    return m_inheritedPolicy.contains(feature);
+    return m_inheritedPolicy.get(static_cast<size_t>(feature));
 }
 
 // https://w3c.github.io/webappsec-permissions-policy/#algo-create-for-navigable
@@ -455,7 +455,7 @@ PermissionsPolicy::PermissionsPolicy(const Document& document)
     auto ownerPermissionsPolicy = document.ownerPermissionsPolicy();
     forEachFeature([&](auto feature) {
         if (computeInheritedPolicyValueInContainer(feature, ownerPermissionsPolicy, document.securityOrigin().data()))
-            m_inheritedPolicy.add(feature);
+            m_inheritedPolicy.set(static_cast<size_t>(feature));
     });
 }
 
@@ -463,8 +463,30 @@ PermissionsPolicy::PermissionsPolicy(const Document& document)
 PermissionsPolicy::PermissionsPolicy()
 {
     forEachFeature([&](auto feature) {
-        m_inheritedPolicy.add(feature);
+        m_inheritedPolicy.set(static_cast<size_t>(feature));
     });
+}
+
+std::array<uint64_t, PermissionsPolicy::ipcWordCount> PermissionsPolicy::enabledFeaturesForIPC() const
+{
+    std::array<uint64_t, ipcWordCount> words { };
+    for (size_t index : m_inheritedPolicy)
+        words[index / 64] |= 1ULL << (index % 64);
+    return words;
+}
+
+std::optional<PermissionsPolicy> PermissionsPolicy::fromEnabledFeaturesForIPC(std::array<uint64_t, ipcWordCount> words)
+{
+    InheritedPolicy inheritedPolicy;
+    for (size_t index = 0; index < ipcWordCount * 64; ++index) {
+        if (!(words[index / 64] & (1ULL << (index % 64))))
+            continue;
+        // A bit belonging to no feature can only be a sender bug.
+        if (index >= InheritedPolicy::size())
+            return std::nullopt;
+        inheritedPolicy.set(index);
+    }
+    return PermissionsPolicy { inheritedPolicy };
 }
 
 bool PermissionsPolicy::isFeatureEnabled(Feature feature, const Document& document, ShouldReportViolation shouldReportViolation)
