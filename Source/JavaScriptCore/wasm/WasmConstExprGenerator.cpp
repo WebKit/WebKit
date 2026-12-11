@@ -484,7 +484,7 @@ public:
             : m_signature(WTF::move(signature))
         { }
 
-        NODELETE const BlockSignature& signature() const { return m_signature; }
+        NODELETE const BlockSignature& signature() const LIFETIME_BOUND { return m_signature; }
         NODELETE FunctionArgCount branchTargetArity() const { return 0; }
         NODELETE Type branchTargetType(unsigned) const { return Types::Void; }
     private:
@@ -525,7 +525,7 @@ public:
     {
     }
 
-    NODELETE const Vector<FunctionSpaceIndex>& declaredFunctions() const { return m_declaredFunctions; }
+    NODELETE const Vector<FunctionSpaceIndex>& declaredFunctions() const LIFETIME_BOUND { return m_declaredFunctions; }
     NODELETE uint32_t maxStackHeight() const { return m_maxStackHeight; }
     NODELETE void setParser(FunctionParser<ConstExprGenerator>* parser) { m_parser = parser; };
 

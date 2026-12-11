@@ -42,7 +42,7 @@ public:
     NODELETE static Ref<StyleRuleKeyframes> create(const AtomString& name);
     ~StyleRuleKeyframes();
     
-    NODELETE const Vector<Ref<StyleRuleKeyframe>>& keyframes() const;
+    NODELETE const Vector<Ref<StyleRuleKeyframe>>& keyframes() const LIFETIME_BOUND;
 
     void parserAppendKeyframe(RefPtr<StyleRuleKeyframe>&&);
     void wrapperAppendKeyframe(Ref<StyleRuleKeyframe>&&);

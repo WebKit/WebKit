@@ -57,7 +57,7 @@ public:
         m_insertions.append(insertion);
     }
 
-    Value* insertValue(size_t index, Value* value)
+    Value* insertValue(size_t index, Value* value LIFETIME_BOUND)
     {
         appendInsertion(Insertion(index, value));
         return value;

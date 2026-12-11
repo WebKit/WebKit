@@ -57,7 +57,7 @@ public:
     bool startLoading();
     void stopLoading();
 
-    std::optional<ApplicationManifest>& processManifest();
+    std::optional<ApplicationManifest>& processManifest() LIFETIME_BOUND;
 
 private:
     ApplicationManifestLoader(DocumentLoader&, const URL&, bool);

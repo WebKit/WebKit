@@ -53,7 +53,7 @@ using LinearEasingFunction = FunctionNotation<CSSValueID::Linear, LinearEasingPa
 
 DEFINE_TYPE_WRAPPER_GET(LinearEasingParameters, stops);
 
-template<size_t I> const auto& get(const LinearEasingParameters::Stop& value)
+template<size_t I> const auto& get(const LinearEasingParameters::Stop& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.output;
@@ -61,7 +61,7 @@ template<size_t I> const auto& get(const LinearEasingParameters::Stop& value)
         return value.input;
 }
 
-template<size_t I> const auto& get(const LinearEasingParameters::Stop::Length& value)
+template<size_t I> const auto& get(const LinearEasingParameters::Stop::Length& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.input;

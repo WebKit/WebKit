@@ -328,7 +328,7 @@ public:
     {
     }
 
-    NODELETE const std::optional<Position>& initialMove() const { return m_initialMove; }
+    NODELETE const std::optional<Position>& initialMove() const LIFETIME_BOUND { return m_initialMove; }
 
 private:
     NODELETE static Position toPosition(FloatPoint p)

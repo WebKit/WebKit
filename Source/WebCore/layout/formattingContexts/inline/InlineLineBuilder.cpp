@@ -207,8 +207,8 @@ struct LineCandidate {
     NODELETE void reset();
 
     struct InlineContent {
-        NODELETE const InlineContentBreaker::ContinuousContent& continuousContent() const { return m_continuousContent; }
-        NODELETE InlineContentBreaker::ContinuousContent& continuousContent() { return m_continuousContent; }
+        NODELETE const InlineContentBreaker::ContinuousContent& continuousContent() const LIFETIME_BOUND { return m_continuousContent; }
+        NODELETE InlineContentBreaker::ContinuousContent& continuousContent() LIFETIME_BOUND { return m_continuousContent; }
         NODELETE const InlineItem* trailingLineBreak() const { return m_trailingLineBreak; }
         NODELETE const InlineItem* trailingWordBreakOpportunity() const { return m_trailingWordBreakOpportunity; }
 

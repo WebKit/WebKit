@@ -65,7 +65,7 @@ public:
     NodeKind kind() const override;
     StructureRole role() const { return m_role; }
     StructureRole& role() LIFETIME_BOUND { return m_role; }
-    Identifier& name() override { return m_name; }
+    Identifier& name() LIFETIME_BOUND override { return m_name; }
     StructureMember::List& members() LIFETIME_BOUND { return m_members; }
     Structure* original() const { return m_original; }
     Structure* packed() const { return m_packed; }

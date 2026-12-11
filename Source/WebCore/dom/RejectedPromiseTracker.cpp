@@ -78,7 +78,7 @@ public:
         return m_promise.get();
     }
 
-    NODELETE const String& unmaskedSourceURL() const { return m_unmaskedSourceURL; }
+    NODELETE const String& unmaskedSourceURL() const LIFETIME_BOUND { return m_unmaskedSourceURL; }
 
 private:
     const Ref<DOMPromise> m_promise;

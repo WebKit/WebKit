@@ -55,7 +55,7 @@ public:
     WEBCORE_EXPORT WebSocketHandshake(const URL&, const String& protocol, const String& userAgent, const String& clientOrigin, bool allowCookies, bool isAppInitiated);
     WEBCORE_EXPORT ~WebSocketHandshake();
 
-    NODELETE WEBCORE_EXPORT const URL& url() const;
+    NODELETE WEBCORE_EXPORT const URL& url() const LIFETIME_BOUND;
     void setURL(const URL&);
     WEBCORE_EXPORT URL httpURLForAuthenticationAndCookies() const;
     const String host() const;
@@ -85,7 +85,7 @@ public:
     String serverWebSocketAccept() const;
     WEBCORE_EXPORT String acceptedExtensions() const;
 
-    NODELETE WEBCORE_EXPORT const ResourceResponse& serverHandshakeResponse() const;
+    NODELETE WEBCORE_EXPORT const ResourceResponse& serverHandshakeResponse() const LIFETIME_BOUND;
 
     WEBCORE_EXPORT void addExtensionProcessor(std::unique_ptr<WebSocketExtensionProcessor>);
 

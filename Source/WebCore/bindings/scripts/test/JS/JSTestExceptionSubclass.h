@@ -48,7 +48,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    TestExceptionSubclass& wrapped() const
+    TestExceptionSubclass& wrapped() const LIFETIME_BOUND
     {
         // JSTestExceptionSubclass wrappers always wrap TestExceptionSubclass objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<TestExceptionSubclass&>(Base::wrapped());

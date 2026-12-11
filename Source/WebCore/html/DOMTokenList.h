@@ -55,7 +55,7 @@ public:
     ExceptionOr<bool> replace(const AtomString& token, const AtomString& newToken);
     ExceptionOr<bool> supports(StringView token);
 
-    Element& element() const { return m_element.get(); }
+    Element& element() const LIFETIME_BOUND { return m_element.get(); }
 
     WEBCORE_EXPORT void setValue(const AtomString&);
     WEBCORE_EXPORT const AtomString& value() const;

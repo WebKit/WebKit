@@ -593,7 +593,7 @@ public:
         }
     }
 
-    NODELETE CollapsedBorder* nextBorder()
+    NODELETE CollapsedBorder* nextBorder() LIFETIME_BOUND
     {
         for (unsigned i = 0; i < m_count; i++) {
             if (m_borders[i].borderValue.exists() && m_borders[i].shouldPaint) {

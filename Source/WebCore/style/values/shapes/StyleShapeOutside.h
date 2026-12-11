@@ -126,7 +126,7 @@ private:
 
 DEFINE_TYPE_WRAPPER_GET(ShapeOutside::Image, image);
 
-template<size_t I> const auto& get(const ShapeOutside::ShapeAndShapeBox& value)
+template<size_t I> const auto& get(const ShapeOutside::ShapeAndShapeBox& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.shape;

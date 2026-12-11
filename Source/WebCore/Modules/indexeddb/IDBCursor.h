@@ -52,7 +52,7 @@ public:
 
     using Source = Variant<Ref<IDBObjectStore>, Ref<IDBIndex>>;
 
-    const Source& source() const;
+    const Source& source() const LIFETIME_BOUND;
     IDBCursorDirection direction() const;
 
     IDBKey* key() LIFETIME_BOUND { return m_key.get(); }

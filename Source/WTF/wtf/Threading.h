@@ -339,7 +339,7 @@ protected:
     NODELETE static qos_class_t adjustedQOSClass(qos_class_t);
 #endif
 
-    NODELETE static const char* normalizeThreadName(const char* threadName);
+    NODELETE static const char* normalizeThreadName(const char* threadName LIFETIME_BOUND);
 
     enum JoinableState : uint8_t {
         // The default thread state. The thread can be joined on.

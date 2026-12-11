@@ -96,7 +96,7 @@ struct Position {
 
     bool operator==(const Position&) const = default;
 };
-template<size_t I> const auto& get(const Position& position)
+template<size_t I> const auto& get(const Position& position LIFETIME_BOUND)
 {
     if constexpr (!I)
         return position.x;

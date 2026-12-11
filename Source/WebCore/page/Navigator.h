@@ -55,7 +55,7 @@ public:
     bool pdfViewerEnabled();
     bool cookieEnabled() const;
     bool javaEnabled() const { return false; }
-    const String& userAgent() const final;
+    const String& userAgent() const LIFETIME_BOUND final;
     String platform() const final;
     void userAgentChanged();
     bool onLine() const final;
@@ -69,7 +69,7 @@ public:
 
     NODELETE int maxTouchPoints() const;
 
-    WEBCORE_EXPORT GPU* gpu();
+    WEBCORE_EXPORT GPU* gpu() LIFETIME_BOUND;
 
     NODELETE Page* page();
 

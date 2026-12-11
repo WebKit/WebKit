@@ -65,7 +65,7 @@ class ParsedStyleSheet {
 public:
     ParsedStyleSheet();
 
-    NODELETE const String& text() const { ASSERT(m_hasText); return m_text; }
+    NODELETE const String& text() const LIFETIME_BOUND { ASSERT(m_hasText); return m_text; }
     void setText(const String&);
     void clearText();
     NODELETE bool hasText() const { return m_hasText; }

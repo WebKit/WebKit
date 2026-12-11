@@ -75,9 +75,9 @@ public:
         return adoptRef(*new RenderedFont(WTF::move(metadata)));
     }
 
-    const InspectorFontMetadata& metadata() const { return m_metadata; }
+    const InspectorFontMetadata& metadata() const LIFETIME_BOUND { return m_metadata; }
 
-    const CharacterSet& characters() const { return m_characters; }
+    const CharacterSet& characters() const LIFETIME_BOUND { return m_characters; }
     void addCharacter(char32_t character) { m_characters.add(character); }
 
 private:
@@ -204,7 +204,7 @@ class InspectorFontUsageRecorder final : public GraphicsContext {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(InspectorFontUsageRecorder);
 public:
     const RenderedFonts& renderedFonts() const { return m_renderedFonts; }
-    const CharacterSet& missingCharacters() const { return m_missingCharacters; }
+    const CharacterSet& missingCharacters() const LIFETIME_BOUND { return m_missingCharacters; }
 
 private:
     Ref<RenderedFont> ensureRenderedFont(const Font& font)

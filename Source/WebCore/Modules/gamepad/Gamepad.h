@@ -56,8 +56,8 @@ public:
 
     bool connected() const { return m_connected; }
     double timestamp() const;
-    NODELETE const Vector<double>& axes() const;
-    NODELETE const Vector<Ref<GamepadButton>>& buttons() const;
+    NODELETE const Vector<double>& axes() const LIFETIME_BOUND;
+    NODELETE const Vector<Ref<GamepadButton>>& buttons() const LIFETIME_BOUND;
     const GamepadHapticEffectTypeSet& supportedEffectTypes() const LIFETIME_BOUND { return m_supportedEffectTypes; }
 
     void updateFromPlatformGamepad(const PlatformGamepad&);

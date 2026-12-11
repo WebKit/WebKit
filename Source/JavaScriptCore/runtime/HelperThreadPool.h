@@ -142,8 +142,8 @@ private:
     HelperThreadPool();
 
     const ClassLimits& limits(HelperThreadClass helperClass) const { return m_limits[static_cast<unsigned>(helperClass)]; }
-    ClassState& classState(HelperThreadClass helperClass) WTF_REQUIRES_LOCK(*m_lock) { return m_classes[static_cast<unsigned>(helperClass)]; }
-    const ClassState& classState(HelperThreadClass helperClass) const WTF_REQUIRES_LOCK(*m_lock) { return m_classes[static_cast<unsigned>(helperClass)]; }
+    ClassState& classState(HelperThreadClass helperClass) LIFETIME_BOUND WTF_REQUIRES_LOCK(*m_lock) { return m_classes[static_cast<unsigned>(helperClass)]; }
+    const ClassState& classState(HelperThreadClass helperClass) const LIFETIME_BOUND WTF_REQUIRES_LOCK(*m_lock) { return m_classes[static_cast<unsigned>(helperClass)]; }
 
     // Taking m_lock also gives helperThreadPoolLock, but the analysis can't see that.
     void assertIsHolding(const AbstractLocker&) const WTF_REQUIRES_LOCK(*m_lock) WTF_ASSERTS_ACQUIRED_CAPABILITY(helperThreadPoolLock) { }

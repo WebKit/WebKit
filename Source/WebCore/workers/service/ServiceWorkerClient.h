@@ -59,7 +59,7 @@ public:
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 
-    NODELETE const URL& url() const;
+    NODELETE const URL& url() const LIFETIME_BOUND;
     NODELETE FrameType frameType() const;
     NODELETE Type type() const;
     String id() const;

@@ -50,7 +50,7 @@ public:
     WEBCORE_EXPORT static Ref<VideoFrameCV> create(CMSampleBufferRef, bool isMirrored, Rotation);
     WEBCORE_EXPORT ~VideoFrameCV();
 
-    CVPixelBufferRef pixelBuffer() const final { return m_pixelBuffer.get(); }
+    CVPixelBufferRef pixelBuffer() const LIFETIME_BOUND final { return m_pixelBuffer.get(); }
 
     // VideoFrame overrides.
     WEBCORE_EXPORT WebCore::IntSize presentationSize() const final;

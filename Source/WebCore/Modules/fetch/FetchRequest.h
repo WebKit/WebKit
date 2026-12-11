@@ -61,7 +61,7 @@ public:
     static Ref<FetchRequest> create(ScriptExecutionContext&, std::optional<FetchBody>&&, Ref<FetchHeaders>&&, ResourceRequest&&, FetchOptions&&, String&& referrer);
 
     const String& method() const LIFETIME_BOUND { return m_request.httpMethod(); }
-    NODELETE const String& urlString() const;
+    NODELETE const String& urlString() const LIFETIME_BOUND;
     FetchHeaders& headers() LIFETIME_BOUND { return m_headers.get(); }
     const FetchHeaders& headers() const LIFETIME_BOUND { return m_headers.get(); }
 

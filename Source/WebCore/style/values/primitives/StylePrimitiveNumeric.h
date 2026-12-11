@@ -634,7 +634,7 @@ template<CSS::Range R, typename V> struct PrimitiveNumericWrapperBase<LengthPerc
 
     bool operator==(const PrimitiveNumericWrapperBase&) const = default;
 
-    template<size_t> friend const auto& get(const PrimitiveNumericWrapperBase& self)
+    template<size_t> friend const auto& get(const PrimitiveNumericWrapperBase& self LIFETIME_BOUND)
     {
         return self.value;
     }

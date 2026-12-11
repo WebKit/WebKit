@@ -75,7 +75,7 @@ public:
 
     NODELETE ServiceWorker* getNewestWorker() const;
 
-    NODELETE const String& scope() const;
+    NODELETE const String& scope() const LIFETIME_BOUND;
 
     NODELETE ServiceWorkerUpdateViaCache updateViaCache() const;
     NODELETE void setUpdateViaCache(ServiceWorkerUpdateViaCache);

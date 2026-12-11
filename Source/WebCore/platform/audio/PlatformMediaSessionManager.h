@@ -51,7 +51,7 @@ protected:
     void setCurrentSession(PlatformMediaSessionInterface&) override;
     RefPtr<PlatformMediaSessionInterface> currentSession() const final;
 
-    WeakListHashSet<PlatformMediaSessionInterface>& sessions() const final;
+    WeakListHashSet<PlatformMediaSessionInterface>& sessions() const LIFETIME_BOUND final;
     Vector<WeakPtr<PlatformMediaSessionInterface>> copySessionsToVector() const final;
     WeakPtr<PlatformMediaSessionInterface> bestEligibleSessionForRemoteControls(NOESCAPE const Function<bool(const PlatformMediaSessionInterface&)>&, PlatformMediaSessionPlaybackControlsPurpose) final;
 

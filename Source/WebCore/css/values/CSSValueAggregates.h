@@ -211,10 +211,10 @@ template<CSSValueID C, typename T> struct FunctionNotation {
     T parameters;
 
     // Forward * and -> to the parameters for convenience.
-    const T& operator*() const { return parameters; }
+    const T& operator*() const LIFETIME_BOUND { return parameters; }
     T& operator*() { return parameters; }
-    const T* operator->() const { return &parameters; }
-    T* operator->() { return &parameters; }
+    const T* operator->() const LIFETIME_BOUND { return &parameters; }
+    T* operator->() LIFETIME_BOUND { return &parameters; }
     operator const T&() const { return parameters; }
     operator T&() { return parameters; }
 
@@ -230,7 +230,7 @@ template<CSSValueID C, typename T> bool operator==(const UniqueRef<FunctionNotat
     return arePointingToEqualData(a, b);
 }
 
-template<size_t, CSSValueID C, typename T> const auto& get(const FunctionNotation<C, T>& function)
+template<size_t, CSSValueID C, typename T> const auto& get(const FunctionNotation<C, T>& function LIFETIME_BOUND)
 {
     return function.parameters;
 }
@@ -1820,7 +1820,7 @@ template<typename T> struct SpaceSeparatedRectEdges : RectEdges<T> {
     constexpr bool operator==(const SpaceSeparatedRectEdges<T>&) const = default;
 };
 
-template<size_t I, typename T> const auto& get(const SpaceSeparatedRectEdges<T>& rectEdges)
+template<size_t I, typename T> const auto& get(const SpaceSeparatedRectEdges<T>& rectEdges LIFETIME_BOUND)
 {
     if constexpr (!I)
         return rectEdges.top();
@@ -1857,7 +1857,7 @@ template<typename T> struct CommaSeparatedRectEdges : RectEdges<T> {
     constexpr bool operator==(const CommaSeparatedRectEdges<T>&) const = default;
 };
 
-template<size_t I, typename T> const auto& get(const CommaSeparatedRectEdges<T>& rectEdges)
+template<size_t I, typename T> const auto& get(const CommaSeparatedRectEdges<T>& rectEdges LIFETIME_BOUND)
 {
     if constexpr (!I)
         return rectEdges.top();

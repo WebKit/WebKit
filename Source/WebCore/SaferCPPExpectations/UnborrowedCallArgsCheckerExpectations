@@ -32,7 +32,6 @@ css/CSSFontFace.cpp
 css/CSSGroupingRule.cpp
 css/CSSImageSetValue.cpp
 css/CSSKeyframeRule.cpp
-css/CSSKeyframesRule.cpp
 css/CSSStyleSheet.cpp
 css/CSSStyleSheetObservableArray.cpp
 css/MediaList.cpp

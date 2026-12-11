@@ -157,7 +157,7 @@ struct IPIntControlType {
 
     NODELETE BlockType blockType() const { return m_blockType; }
     NODELETE CatchKind catchKind() const { return m_catchKind; }
-    NODELETE const BlockSignature& signature() const { return m_signature; }
+    NODELETE const BlockSignature& signature() const LIFETIME_BOUND { return m_signature; }
     NODELETE unsigned stackSize() const { return m_stackSize; }
 
     Type branchTargetType(unsigned i) const

@@ -96,7 +96,7 @@ public:
     }
 
     JSValue jsString(CloneBase&);
-    const String& string() const { return m_string; }
+    const String& string() const LIFETIME_BOUND { return m_string; }
     String takeString() { return WTF::move(m_string); }
 
 private:

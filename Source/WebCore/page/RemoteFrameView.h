@@ -42,7 +42,7 @@ public:
 
     Type viewType() const final { return Type::Remote; }
     void writeRenderTreeAsText(TextStream&, OptionSet<RenderAsTextFlag>) override;
-    RemoteFrame& frame() const final { return m_frame; }
+    RemoteFrame& frame() const LIFETIME_BOUND final { return m_frame; }
 
     NODELETE WEBCORE_EXPORT LayoutRect layoutViewportRect() const final;
     WEBCORE_EXPORT IntSize contentsSize() const final;

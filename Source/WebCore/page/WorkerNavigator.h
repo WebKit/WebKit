@@ -43,7 +43,7 @@ public:
 
     virtual ~WorkerNavigator();
 
-    NODELETE const String& userAgent() const final;
+    NODELETE const String& userAgent() const LIFETIME_BOUND final;
     String platform() const final;
     NODELETE bool onLine() const final;
     void setIsOnline(bool isOnline) { m_isOnline = isOnline; }

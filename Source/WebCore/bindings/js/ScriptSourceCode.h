@@ -92,7 +92,7 @@ public:
 
     CachedScript* cachedScript() const LIFETIME_BOUND { return m_cachedScript.get(); }
 
-    const URL& url() const { return m_provider->sourceOrigin().url(); }
+    const URL& url() const LIFETIME_BOUND { return m_provider->sourceOrigin().url(); }
     
 private:
     const Ref<JSC::SourceProvider> m_provider;

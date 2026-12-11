@@ -53,9 +53,9 @@ struct ViewTimeline {
     ViewTimeline();
     ViewTimeline(ProgressTimelineName&&);
 
-    const ProgressTimelineName& name() const { return data().m_name; }
+    const ProgressTimelineName& name() const LIFETIME_BOUND { return data().m_name; }
     ProgressTimelineAxis axis() const { return data().m_axis; }
-    const ViewTimelineInsetItem& inset() const { return data().m_inset; }
+    const ViewTimelineInsetItem& inset() const LIFETIME_BOUND { return data().m_inset; }
 
     static ProgressTimelineName initialName() { return CSS::Keyword::None { }; }
     static ProgressTimelineAxis initialAxis() { return ProgressTimelineAxis::Block; }

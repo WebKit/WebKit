@@ -150,12 +150,12 @@ private:
         return DecodingDestination::Base;
     }
 
-    Destination& destination(std::optional<DecodingDestination> decodingDestination)
+    Destination& destination(std::optional<DecodingDestination> decodingDestination) LIFETIME_BOUND
     {
         return m_destinations[decodingDestination.value_or(decodingDestinationIfExists())];
     }
 
-    const Destination& destination(std::optional<DecodingDestination> decodingDestination) const
+    const Destination& destination(std::optional<DecodingDestination> decodingDestination) const LIFETIME_BOUND
     {
         return m_destinations[decodingDestination.value_or(decodingDestinationIfExists())];
     }

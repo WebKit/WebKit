@@ -51,8 +51,8 @@ public:
 private:
     InlineIterator::SVGTextBoxIterator textBoxIterator() const;
 
-    const RenderSVGInlineText& renderer() const { return m_renderer; }
-    const RenderBoxModelObject& parentRenderer() const { return m_parentRenderer; }
+    const RenderSVGInlineText& renderer() const LIFETIME_BOUND { return m_renderer; }
+    const RenderBoxModelObject& parentRenderer() const LIFETIME_BOUND { return m_parentRenderer; }
     OptionSet<RenderSVGResourceMode> paintingResourceMode() const { return m_paintingResourceMode; }
 
     void paintDecoration(Style::TextDecorationLine, const SVGTextFragment&);

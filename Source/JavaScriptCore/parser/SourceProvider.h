@@ -297,7 +297,7 @@ public:
         return m_data.size();
     }
 
-    const Vector<uint8_t>& dataVector() const
+    const Vector<uint8_t>& dataVector() const LIFETIME_BOUND
     {
         return m_data;
     }

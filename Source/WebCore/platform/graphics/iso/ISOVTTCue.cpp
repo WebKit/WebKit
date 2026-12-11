@@ -35,7 +35,7 @@ namespace WebCore {
 
 class ISOStringBox final : public ISOBox {
 public:
-    NODELETE const String& contents() { return m_contents; }
+    NODELETE const String& contents() LIFETIME_BOUND { return m_contents; }
 
 private:
     bool parse(const ByteView& view, unsigned& offset) override

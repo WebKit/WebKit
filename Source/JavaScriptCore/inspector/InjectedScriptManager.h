@@ -60,7 +60,7 @@ public:
     JS_EXPORT_PRIVATE virtual void discardInjectedScripts();
     JS_EXPORT_PRIVATE virtual std::optional<Protocol::Runtime::ExecutionContextId> discardInjectedScriptFor(JSC::JSGlobalObject&);
 
-    NODELETE JS_EXPORT_PRIVATE InjectedScriptHost& injectedScriptHost();
+    NODELETE JS_EXPORT_PRIVATE InjectedScriptHost& injectedScriptHost() LIFETIME_BOUND;
     InspectorEnvironment& inspectorEnvironment() const { return *m_environment; }
 
     JS_EXPORT_PRIVATE InjectedScript injectedScriptFor(JSC::JSGlobalObject*);

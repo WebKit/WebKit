@@ -46,7 +46,7 @@ struct WebkitCrossfade {
 
     bool operator==(const WebkitCrossfade&) const = default;
 };
-template<size_t I> const auto& get(const WebkitCrossfade& value)
+template<size_t I> const auto& get(const WebkitCrossfade& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.from;
@@ -69,7 +69,7 @@ struct CrossfadeComponent {
 
     bool operator==(const CrossfadeComponent&) const = default;
 };
-template<size_t I> const auto& get(const CrossfadeComponent& value)
+template<size_t I> const auto& get(const CrossfadeComponent& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.image;

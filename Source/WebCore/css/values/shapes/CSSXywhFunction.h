@@ -43,7 +43,7 @@ struct Xywh {
 };
 using XywhFunction = FunctionNotation<CSSValueID::Xywh, Xywh>;
 
-template<size_t I> const auto& get(const Xywh& value)
+template<size_t I> const auto& get(const Xywh& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.location;

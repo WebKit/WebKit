@@ -117,16 +117,16 @@ public:
     NODELETE WEBCORE_EXPORT void makeIdentity();
 
     NODELETE WEBCORE_EXPORT AffineTransform& multiply(const AffineTransform& other);
-    NODELETE WEBCORE_EXPORT AffineTransform& scale(double);
-    NODELETE WEBCORE_EXPORT AffineTransform& scale(double sx, double sy);
-    NODELETE WEBCORE_EXPORT AffineTransform& scaleNonUniform(double sx, double sy); // Same as scale(sx, sy).
-    NODELETE WEBCORE_EXPORT AffineTransform& scale(const FloatSize&);
+    NODELETE WEBCORE_EXPORT AffineTransform& scale(double) LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT AffineTransform& scale(double sx, double sy) LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT AffineTransform& scaleNonUniform(double sx, double sy) LIFETIME_BOUND; // Same as scale(sx, sy).
+    NODELETE WEBCORE_EXPORT AffineTransform& scale(const FloatSize&) LIFETIME_BOUND;
     WEBCORE_EXPORT AffineTransform& rotate(double);
-    WEBCORE_EXPORT AffineTransform& rotateRadians(double);
+    WEBCORE_EXPORT AffineTransform& rotateRadians(double) LIFETIME_BOUND;
     AffineTransform& rotateFromVector(double x, double y);
-    NODELETE WEBCORE_EXPORT AffineTransform& translate(double tx, double ty);
-    NODELETE WEBCORE_EXPORT AffineTransform& translate(const FloatPoint&);
-    NODELETE WEBCORE_EXPORT AffineTransform& translate(const FloatSize&);
+    NODELETE WEBCORE_EXPORT AffineTransform& translate(double tx, double ty) LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT AffineTransform& translate(const FloatPoint&) LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT AffineTransform& translate(const FloatSize&) LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT AffineTransform& shear(double sx, double sy);
     NODELETE WEBCORE_EXPORT AffineTransform& flipX();
     NODELETE WEBCORE_EXPORT AffineTransform& flipY();

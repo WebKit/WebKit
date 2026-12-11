@@ -65,7 +65,7 @@ public:
 
     ScrollableArea& scrollableArea() const { return m_scrollableArea; }
 
-    KeyboardScrollingAnimator *keyboardScrollingAnimator() const final { return m_keyboardScrollingAnimator.ptr(); }
+    KeyboardScrollingAnimator *keyboardScrollingAnimator() const LIFETIME_BOUND final { return m_keyboardScrollingAnimator.ptr(); }
 
     enum class ScrollBehavior : uint8_t {
         RespectScrollSnap,

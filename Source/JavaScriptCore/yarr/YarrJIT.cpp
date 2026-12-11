@@ -2311,7 +2311,7 @@ class YarrGenerator final : public YarrJITInfo {
             return m_laterFailures.empty() && m_pendingReturns.isEmpty() && !m_pendingFallthrough;
         }
 
-        NODELETE BacktrackRecords& backtrackRecords()
+        NODELETE BacktrackRecords& backtrackRecords() LIFETIME_BOUND
         {
             return m_backtrackRecords;
         }

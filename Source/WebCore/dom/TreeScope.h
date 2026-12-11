@@ -138,7 +138,7 @@ public:
     RefPtr<Element> findAnchor(StringView name);
     NODELETE bool isMatchingAnchor(HTMLAnchorElement&, StringView name);
 
-    inline ContainerNode& rootNode() const; // Defined in TreeScopeInlines.h
+    inline ContainerNode& rootNode() const LIFETIME_BOUND; // Defined in TreeScopeInlines.h
 
     inline IdTargetObserverRegistry& idTargetObserverRegistry();
     IdTargetObserverRegistry* idTargetObserverRegistryIfExists() LIFETIME_BOUND { return m_idTargetObserverRegistry.get(); }

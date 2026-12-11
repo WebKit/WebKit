@@ -244,7 +244,7 @@ public:
 
     DECLARE_EXPORT_INFO;
 
-    InferredValue<JSFunction>& singleton()
+    InferredValue<JSFunction>& singleton() LIFETIME_BOUND
     {
         return m_singleton;
     }

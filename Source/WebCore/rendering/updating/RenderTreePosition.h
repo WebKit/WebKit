@@ -42,7 +42,7 @@ public:
     {
     }
 
-    RenderElement& parent() const { return m_parent.get(); }
+    RenderElement& parent() const LIFETIME_BOUND { return m_parent.get(); }
     RenderObject* nextSibling() const { ASSERT(m_hasValidNextSibling); return m_nextSibling.get(); }
 
     void computeNextSibling(const Node&);

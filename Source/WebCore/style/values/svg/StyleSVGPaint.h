@@ -149,7 +149,7 @@ private:
     Color m_color { WebCore::Color { } };
 };
 
-template<size_t I> const auto& get(const SVGPaint::URLNone& value)
+template<size_t I> const auto& get(const SVGPaint::URLNone& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.url;
@@ -157,7 +157,7 @@ template<size_t I> const auto& get(const SVGPaint::URLNone& value)
         return value.none;
 }
 
-template<size_t I> const auto& get(const SVGPaint::URLColor& value)
+template<size_t I> const auto& get(const SVGPaint::URLColor& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.url;

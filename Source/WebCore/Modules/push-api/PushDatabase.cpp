@@ -276,7 +276,7 @@ class PushDatabase::Storage : public ThreadSafeRefCounted<Storage, WTF::Destruct
 public:
     static Ref<Storage> create(Ref<WorkQueue>&& queue, UniqueRef<SQLiteDatabase>&& database) { return adoptRef(*new Storage(WTF::move(queue), WTF::move(database))); }
 
-    NODELETE SQLiteDatabase& database() { return m_db; }
+    NODELETE SQLiteDatabase& database() LIFETIME_BOUND { return m_db; }
 
     SQLiteStatementAutoResetScope cachedStatement(ASCIILiteral query);
     template<typename... Args> SQLiteStatementAutoResetScope bindStatement(ASCIILiteral query, Args&&...);

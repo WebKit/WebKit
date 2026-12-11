@@ -98,7 +98,7 @@ public:
     // Context State
 
     const SourceBrush& fillBrush() const LIFETIME_BOUND { return m_state.fillBrush(); }
-    const Color& fillColor() const { return fillBrush().color(); }
+    const Color& fillColor() const LIFETIME_BOUND { return fillBrush().color(); }
     const Gradient* fillGradient() const { return fillBrush().gradient(); }
     const AffineTransform& fillGradientSpaceTransform() const { return fillBrush().gradientSpaceTransform(); }
     const Pattern* fillPattern() const { return fillBrush().pattern(); }
@@ -111,7 +111,7 @@ public:
     void setFillRule(WindRule fillRule) { m_state.setFillRule(fillRule); didUpdateState(m_state); }
 
     const SourceBrush& strokeBrush() const LIFETIME_BOUND { return m_state.strokeBrush(); }
-    const Color& strokeColor() const { return strokeBrush().color(); }
+    const Color& strokeColor() const LIFETIME_BOUND { return strokeBrush().color(); }
     const Gradient* strokeGradient() const { return strokeBrush().gradient(); }
     const AffineTransform& strokeGradientSpaceTransform() const { return strokeBrush().gradientSpaceTransform(); }
     const Pattern* strokePattern() const { return strokeBrush().pattern(); }

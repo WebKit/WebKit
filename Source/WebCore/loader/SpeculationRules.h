@@ -83,7 +83,7 @@ public:
         DocumentPredicate(DocumentPredicate&&) = default;
         DocumentPredicate& operator=(DocumentPredicate&&) = default;
 
-        NODELETE const PredicateVariant& value() const;
+        NODELETE const PredicateVariant& value() const LIFETIME_BOUND;
 
     private:
         PredicateVariant m_value;

@@ -54,7 +54,7 @@ public:
 
     WEBCORE_EXPORT ~CSSToLengthConversionData();
 
-    const Style::ComputedStyle& style() const { return *m_style; }
+    const Style::ComputedStyle& style() const LIFETIME_BOUND { return *m_style; }
     const Style::ComputedStyle* rootStyle() const { return m_rootStyle.get(); }
     const Style::ComputedStyle* parentStyle() const { return m_parentStyle.get(); }
     const RenderView* renderView() const { return m_renderView.get(); }

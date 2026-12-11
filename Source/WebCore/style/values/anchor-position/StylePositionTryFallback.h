@@ -72,7 +72,7 @@ struct PositionTryFallback {
     bool operator==(const PositionTryFallback&) const;
 };
 
-template<size_t I> const auto& get(const PositionTryFallback::RuleAndTactics& value)
+template<size_t I> const auto& get(const PositionTryFallback::RuleAndTactics& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.rule;

@@ -42,7 +42,7 @@ struct FreeformGradientColorStop {
     bool operator==(const FreeformGradientColorStop&) const = default;
 };
 
-template<size_t I> const auto& get(const FreeformGradientColorStop& value)
+template<size_t I> const auto& get(const FreeformGradientColorStop& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.color;
@@ -64,7 +64,7 @@ struct FreeformGradient {
     bool operator==(const FreeformGradient&) const = default;
 };
 
-template<size_t I> const auto& get(const FreeformGradient& value)
+template<size_t I> const auto& get(const FreeformGradient& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.colorInterpolationMethod;

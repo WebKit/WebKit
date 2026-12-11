@@ -92,8 +92,8 @@ public:
 
     WEBCORE_EXPORT ~Report();
 
-    NODELETE WEBCORE_EXPORT const String& type() const;
-    NODELETE WEBCORE_EXPORT const String& url() const;
+    NODELETE WEBCORE_EXPORT const String& type() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const String& url() const LIFETIME_BOUND;
     ReportBody* body() const LIFETIME_BOUND { return m_body.get(); }
     RefPtr<ReportBody> bodyForSerialization() const { return m_body; }
 

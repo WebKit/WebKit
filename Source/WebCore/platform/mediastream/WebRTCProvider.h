@@ -86,10 +86,10 @@ public:
 
 protected:
 #if ENABLE(WEB_RTC)
-    std::optional<RTCRtpCapabilities>& audioDecodingCapabilities();
-    std::optional<RTCRtpCapabilities>& videoDecodingCapabilities();
-    std::optional<RTCRtpCapabilities>& audioEncodingCapabilities();
-    std::optional<RTCRtpCapabilities>& videoEncodingCapabilities();
+    std::optional<RTCRtpCapabilities>& audioDecodingCapabilities() LIFETIME_BOUND;
+    std::optional<RTCRtpCapabilities>& videoDecodingCapabilities() LIFETIME_BOUND;
+    std::optional<RTCRtpCapabilities>& audioEncodingCapabilities() LIFETIME_BOUND;
+    std::optional<RTCRtpCapabilities>& videoEncodingCapabilities() LIFETIME_BOUND;
 
     std::optional<RTCRtpCodec> codecCapability(const std::optional<MIMEType>&, const std::optional<RTCRtpCapabilities>&);
 

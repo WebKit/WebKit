@@ -47,7 +47,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    TestDefaultToJSONIndirectInheritance& wrapped() const
+    TestDefaultToJSONIndirectInheritance& wrapped() const LIFETIME_BOUND
     {
         // JSTestDefaultToJSONIndirectInheritance wrappers always wrap TestDefaultToJSONIndirectInheritance objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<TestDefaultToJSONIndirectInheritance&>(Base::wrapped());

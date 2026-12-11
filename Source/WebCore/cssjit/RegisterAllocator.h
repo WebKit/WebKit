@@ -148,7 +148,7 @@ public:
         return numberToAllocate;
     }
 
-    const Vector<JSC::MacroAssembler::RegisterID, calleeSavedRegisterCount>& reserveCalleeSavedRegisters(unsigned count)
+    const Vector<JSC::MacroAssembler::RegisterID, calleeSavedRegisterCount>& reserveCalleeSavedRegisters(unsigned count) LIFETIME_BOUND
     {
         RELEASE_ASSERT(!m_reservedCalleeSavedRegisters.size());
         for (auto registerId : std::span { calleeSavedRegisters }.first(count)) {

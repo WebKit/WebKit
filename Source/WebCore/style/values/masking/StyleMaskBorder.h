@@ -53,9 +53,9 @@ struct MaskBorder {
 
     // Alias accessors for using in generic contexts with `BorderImage`.
     const MaskBorderSource& source() const { return maskBorderSource; }
-    const MaskBorderSlice& slice() const { return maskBorderSlice; }
-    const MaskBorderWidth& width() const { return maskBorderWidth; }
-    const MaskBorderOutset& outset() const { return maskBorderOutset; }
+    const MaskBorderSlice& slice() const LIFETIME_BOUND { return maskBorderSlice; }
+    const MaskBorderWidth& width() const LIFETIME_BOUND { return maskBorderWidth; }
+    const MaskBorderOutset& outset() const LIFETIME_BOUND { return maskBorderOutset; }
     const MaskBorderRepeat& repeat() const { return maskBorderRepeat; }
 
     bool operator==(const MaskBorder&) const = default;

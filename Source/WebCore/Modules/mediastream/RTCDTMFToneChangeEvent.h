@@ -45,7 +45,7 @@ public:
 
     NODELETE static Ref<RTCDTMFToneChangeEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
-    NODELETE const String& tone() const;
+    NODELETE const String& tone() const LIFETIME_BOUND;
 
 private:
     RTCDTMFToneChangeEvent(const String& tone);

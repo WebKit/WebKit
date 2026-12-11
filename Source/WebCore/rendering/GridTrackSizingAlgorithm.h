@@ -128,7 +128,7 @@ public:
     // Required by RenderGrid. Try to minimize the exposed surface.
     const Grid& grid() const LIFETIME_BOUND { return m_grid; }
 
-    const RenderGrid* renderGrid() const { return m_renderGrid; };
+    const RenderGrid* renderGrid() const LIFETIME_BOUND { return m_renderGrid; };
 
     LayoutUnit minContentSize() const { return m_minContentSize; };
     LayoutUnit maxContentSize() const { return m_maxContentSize; };

@@ -40,7 +40,7 @@ struct CounterResetValue {
 
     bool operator==(const CounterResetValue&) const = default;
 };
-template<size_t I> const auto& get(const CounterResetValue& value)
+template<size_t I> const auto& get(const CounterResetValue& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.name;

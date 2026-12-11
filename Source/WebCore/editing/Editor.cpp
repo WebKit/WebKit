@@ -4149,12 +4149,12 @@ std::optional<SimpleRange> Editor::findString(const String& target, FindOptions 
     return resultRange;
 }
 
-template<typename T> NODELETE static auto& start(T& range, FindOptions options)
+template<typename T> NODELETE static auto& start(T& range LIFETIME_BOUND, FindOptions options)
 {
     return options.contains(FindOption::Backwards) ? range.end : range.start;
 }
 
-template<typename T> NODELETE static auto& end(T& range, FindOptions options)
+template<typename T> NODELETE static auto& end(T& range LIFETIME_BOUND, FindOptions options)
 {
     return options.contains(FindOption::Backwards) ? range.start : range.end;
 }

@@ -49,7 +49,7 @@ struct ColorScheme {
 
 template<> struct Serialize<ColorScheme> { void operator()(StringBuilder&, const SerializationContext&, const ColorScheme&); };
 
-template<size_t I> const auto& get(const ColorScheme& colorScheme)
+template<size_t I> const auto& get(const ColorScheme& colorScheme LIFETIME_BOUND)
 {
     if constexpr (!I)
         return colorScheme.schemes;

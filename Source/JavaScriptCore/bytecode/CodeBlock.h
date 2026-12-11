@@ -482,7 +482,7 @@ public:
         return codeOrigins().get(index.bits());
     }
 
-    CompressedLazyValueProfileHolder& lazyValueProfiles()
+    CompressedLazyValueProfileHolder& lazyValueProfiles() LIFETIME_BOUND
     {
         return m_lazyValueProfiles;
     }
@@ -1055,7 +1055,7 @@ private:
 
     std::unique_ptr<RareData> m_rareData;
     NO_UNIQUE_ADDRESS CrashChecker m_checker;
-    ALWAYS_INLINE CrashChecker& checker() { return m_checker; }
+    ALWAYS_INLINE CrashChecker& checker() LIFETIME_BOUND { return m_checker; }
 
 #if ASSERT_ENABLED
     Lock m_cachedIdentifierUidsLock;

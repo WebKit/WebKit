@@ -37,7 +37,7 @@ class CSSMathMax final : public CSSMathValue {
 public:
     static ExceptionOr<Ref<CSSMathMax>> create(FixedVector<CSSNumberish>&&);
     static ExceptionOr<Ref<CSSMathMax>> create(Vector<Ref<CSSNumericValue>>&&);
-    NODELETE const CSSNumericArray& values() const;
+    NODELETE const CSSNumericArray& values() const LIFETIME_BOUND;
 
     std::optional<CSSCalc::Child> toCalcTreeNode() const final;
 

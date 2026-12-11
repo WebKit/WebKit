@@ -72,7 +72,7 @@ public:
     }
 
     const Wasm::RTT& rttFromFunctionIndexSpace(FunctionSpaceIndex functionIndexSpace) const;
-    const Wasm::ModuleInformation& moduleInformation() const { return m_moduleInformation.get(); }
+    const Wasm::ModuleInformation& moduleInformation() const LIFETIME_BOUND { return m_moduleInformation.get(); }
 
     void applyCompileOptions(const WebAssemblyCompileOptions&);
 
@@ -87,7 +87,7 @@ public:
 
     CodePtr<WasmEntryPtrTag> importFunctionStub(FunctionSpaceIndex importFunctionNum) { return m_wasmToJSExitStubs[importFunctionNum].code(); }
 
-    IPIntCallees& ipintCallees() const { return m_ipintCallees.get(); }
+    IPIntCallees& ipintCallees() const LIFETIME_BOUND { return m_ipintCallees.get(); }
 
     Ref<Wasm::InstanceAnchor> registerAnchor(JSWebAssemblyInstance*);
 

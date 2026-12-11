@@ -193,18 +193,18 @@ public:
     
     DocumentWriter& writer() const LIFETIME_BOUND { return m_writer; }
 
-    const ResourceRequest& originalRequest() const;
-    const ResourceRequest& originalRequestCopy() const;
+    const ResourceRequest& originalRequest() const LIFETIME_BOUND;
+    const ResourceRequest& originalRequestCopy() const LIFETIME_BOUND;
 
-    const ResourceRequest& request() const;
-    ResourceRequest& request();
+    const ResourceRequest& request() const LIFETIME_BOUND;
+    ResourceRequest& request() LIFETIME_BOUND;
 
     CachedResourceLoader& cachedResourceLoader() LIFETIME_BOUND { return m_cachedResourceLoader; }
 
     const SubstituteData& substituteData() const LIFETIME_BOUND { return m_substituteData; }
 
     const URL& url() const;
-    const URL& unreachableURL() const;
+    const URL& unreachableURL() const LIFETIME_BOUND;
 
     const URL& originalURL() const;
     const URL& responseURL() const;

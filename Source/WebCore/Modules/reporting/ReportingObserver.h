@@ -61,7 +61,7 @@ public:
 
     void appendQueuedReportIfCorrectType(const Ref<Report>&);
 
-    NODELETE ReportingObserverCallback& callbackConcurrently();
+    NODELETE ReportingObserverCallback& callbackConcurrently() LIFETIME_BOUND;
 
     bool virtualHasPendingActivity() const final;
 

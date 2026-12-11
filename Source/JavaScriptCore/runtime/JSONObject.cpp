@@ -700,7 +700,7 @@ enum class FailureReason : uint8_t {
 // The lengths in characters of the last two results produced by a dynamic-buffer FastStringifier of each character
 // type are kept in the VM, the newer in the low 32 bits.
 template<typename CharType>
-static uint64_t& dynamicBufferLengths(VM& vm)
+static uint64_t& dynamicBufferLengths(VM& vm LIFETIME_BOUND)
 {
     if constexpr (std::is_same_v<CharType, Latin1Character>)
         return vm.recentLatin1JSONStringifyLengths();

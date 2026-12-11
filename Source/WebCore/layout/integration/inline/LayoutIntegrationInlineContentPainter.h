@@ -60,7 +60,7 @@ public:
 private:
     void paintDisplayBox(const InlineDisplay::Box&);
     void paintEllipsis(size_t lineIndex);
-    NODELETE const RenderBlock& root() const;
+    NODELETE const RenderBlock& root() const LIFETIME_BOUND;
 
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;

@@ -88,10 +88,10 @@ public:
 
     T& at(BoxSide side) LIFETIME_BOUND { return m_sides[static_cast<size_t>(side)]; }
     T& operator[](BoxSide side) LIFETIME_BOUND { return m_sides[static_cast<size_t>(side)]; }
-    T& top() { return at(BoxSide::Top); }
-    T& right() { return at(BoxSide::Right); }
-    T& bottom() { return at(BoxSide::Bottom); }
-    T& left() { return at(BoxSide::Left); }
+    T& top() LIFETIME_BOUND { return at(BoxSide::Top); }
+    T& right() LIFETIME_BOUND { return at(BoxSide::Right); }
+    T& bottom() LIFETIME_BOUND { return at(BoxSide::Bottom); }
+    T& left() LIFETIME_BOUND { return at(BoxSide::Left); }
 
     const T& at(BoxSide side) const LIFETIME_BOUND { return m_sides[static_cast<size_t>(side)]; }
     const T& operator[](BoxSide side) const LIFETIME_BOUND { return m_sides[static_cast<size_t>(side)]; }
@@ -132,17 +132,17 @@ public:
         return copy;
     }
 
-    T& before(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockStart)); }
-    T& after(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockEnd)); }
-    T& start(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineStart)); }
-    T& end(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineEnd)); }
+    T& before(WritingMode writingMode) LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockStart)); }
+    T& after(WritingMode writingMode) LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockEnd)); }
+    T& start(WritingMode writingMode) LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineStart)); }
+    T& end(WritingMode writingMode) LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineEnd)); }
     T& logicalLeft(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::LogicalLeft)); }
     T& logicalRight(WritingMode writingMode) { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::LogicalRight)); }
 
-    const T& before(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockStart)); }
-    const T& after(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockEnd)); }
-    const T& start(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineStart)); }
-    const T& end(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineEnd)); }
+    const T& before(WritingMode writingMode) const LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockStart)); }
+    const T& after(WritingMode writingMode) const LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::BlockEnd)); }
+    const T& start(WritingMode writingMode) const LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineStart)); }
+    const T& end(WritingMode writingMode) const LIFETIME_BOUND { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::InlineEnd)); }
     const T& logicalLeft(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::LogicalLeft)); }
     const T& logicalRight(WritingMode writingMode) const { return at(mapSideLogicalToPhysical(writingMode, LogicalBoxSide::LogicalRight)); }
 

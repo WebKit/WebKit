@@ -80,7 +80,7 @@ public:
     void finishConsumingStream(Ref<DeferredPromise>&&);
 
     Type type() const { return filteredResponse().type(); }
-    const String& url() const;
+    const String& url() const LIFETIME_BOUND;
     const URL& firstURL() const LIFETIME_BOUND { return m_internalResponse.isRedirected() ? m_requestURL : m_internalResponse.url(); }
     bool redirected() const { return filteredResponse().isRedirected(); }
     int status() const { return filteredResponse().httpStatusCode(); }

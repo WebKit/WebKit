@@ -477,7 +477,7 @@ bool Graph::terminalsAreValid()
 }
 
 NODELETE static BasicBlock* unboxLoopNode(const CPSCFG::Node& node) { return node.node(); }
-NODELETE static BasicBlock* unboxLoopNode(BasicBlock* block) { return block; }
+NODELETE static BasicBlock* unboxLoopNode(BasicBlock* block LIFETIME_BOUND) { return block; }
 
 void Graph::dumpBlockHeader(PrintStream& out, const char* prefixStr, BasicBlock* block, PhiNodeDumpMode phiNodeDumpMode, DumpContext* context)
 {

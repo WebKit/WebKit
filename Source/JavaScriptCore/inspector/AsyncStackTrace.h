@@ -55,7 +55,7 @@ public:
     JS_EXPORT_PRIVATE bool topCallFrameIsBoundary() const;
     bool truncated() const { return m_truncated; }
 
-    const RefPtr<AsyncStackTrace>& parentStackTrace() const { return m_parent; }
+    const RefPtr<AsyncStackTrace>& parentStackTrace() const LIFETIME_BOUND { return m_parent; }
 
     void willDispatchAsyncCall(size_t maxDepth);
     void didDispatchAsyncCall();

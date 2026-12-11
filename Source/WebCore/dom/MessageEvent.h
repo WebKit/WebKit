@@ -76,7 +76,7 @@ public:
     const std::optional<MessageEventSource>& source() const LIFETIME_BOUND { return m_source; }
     const Vector<Ref<MessagePort>>& ports() const LIFETIME_BOUND { return m_ports; }
 
-    const DataType& data() const
+    const DataType& data() const LIFETIME_BOUND
     {
         IGNORE_CLANG_WARNINGS_BEGIN("thread-safety-reference-return")
         return m_data;

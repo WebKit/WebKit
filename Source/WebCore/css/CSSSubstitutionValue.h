@@ -59,7 +59,7 @@ public:
     bool equals(const CSSSubstitutionValue&) const;
     String customCSSText(const CSS::SerializationContext&) const;
 
-    NODELETE const CSSParserContext& context() const;
+    NODELETE const CSSParserContext& context() const LIFETIME_BOUND;
 
     const CSSVariableData& data() const LIFETIME_BOUND { return m_data.get(); }
 

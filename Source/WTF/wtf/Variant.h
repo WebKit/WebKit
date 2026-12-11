@@ -451,7 +451,7 @@ namespace mpark {
       using std::forward;
 
       template <typename T>
-      inline constexpr remove_reference_t<T> &&move(T &&t) noexcept {
+      inline constexpr remove_reference_t<T> &&move(T &&t LIFETIME_BOUND) noexcept {
         return static_cast<remove_reference_t<T> &&>(t);
       }
 
@@ -1629,9 +1629,9 @@ IGNORE_GCC_WARNINGS_END
         alignas(align_) unsigned char storage_[size_];
       };
 
-      friend inline constexpr base &as_base(base &b) { return b; }
-      friend inline constexpr const base &as_base(const base &b) { return b; }
-      friend inline constexpr base &&as_base(base &&b) { return lib::move(b); }
+      friend inline constexpr base &as_base(base &b LIFETIME_BOUND) { return b; }
+      friend inline constexpr const base &as_base(const base &b LIFETIME_BOUND) { return b; }
+      friend inline constexpr base &&as_base(base &&b LIFETIME_BOUND) { return lib::move(b); }
       friend inline constexpr const base &&as_base(const base &&b) { return lib::move(b); }
 
       data_t data_;

@@ -49,7 +49,7 @@ struct Polygon {
 };
 using PolygonFunction = FunctionNotation<CSSValueID::Polygon, Polygon>;
 
-template<size_t I> const auto& get(const Polygon& value)
+template<size_t I> const auto& get(const Polygon& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.fillRule;

@@ -85,7 +85,7 @@ struct TimelineTrigger {
     TimelineTrigger();
     TimelineTrigger(TimelineTriggerName&&);
 
-    const TimelineTriggerName& name() const { return data().m_name; }
+    const TimelineTriggerName& name() const LIFETIME_BOUND { return data().m_name; }
     const SingleAnimationTimeline& source() const LIFETIME_BOUND { return data().m_source; }
     const SingleAnimationRangeStart& activationRangeStart() const LIFETIME_BOUND { return data().m_activationRangeStart; }
     const SingleAnimationRangeEnd& activationRangeEnd() const LIFETIME_BOUND { return data().m_activationRangeEnd; }

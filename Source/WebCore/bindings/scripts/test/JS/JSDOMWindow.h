@@ -50,7 +50,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    DOMWindow& wrapped() const
+    DOMWindow& wrapped() const LIFETIME_BOUND
     {
         // JSDOMWindow wrappers always wrap DOMWindow objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<DOMWindow&>(Base::wrapped());

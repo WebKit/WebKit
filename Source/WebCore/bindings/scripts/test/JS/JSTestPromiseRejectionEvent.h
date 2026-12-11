@@ -48,7 +48,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    TestPromiseRejectionEvent& wrapped() const
+    TestPromiseRejectionEvent& wrapped() const LIFETIME_BOUND
     {
         // JSTestPromiseRejectionEvent wrappers always wrap TestPromiseRejectionEvent objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<TestPromiseRejectionEvent&>(Base::wrapped());

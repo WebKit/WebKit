@@ -53,7 +53,7 @@ struct ColorScheme {
     bool operator==(const ColorScheme&) const = default;
 };
 
-template<size_t I> const auto& get(const ColorScheme& colorScheme)
+template<size_t I> const auto& get(const ColorScheme& colorScheme LIFETIME_BOUND)
 {
     if constexpr (!I)
         return colorScheme.schemes;

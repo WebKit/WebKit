@@ -77,7 +77,7 @@ public:
 
     bool isClosed() const { return m_closed; }
 
-    NODELETE const String& sessionId() const;
+    NODELETE const String& sessionId() const LIFETIME_BOUND;
     NODELETE double expiration() const;
     NODELETE Ref<MediaKeyStatusMap> keyStatuses() const;
 

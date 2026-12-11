@@ -47,7 +47,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    DedicatedWorkerGlobalScope& wrapped() const
+    DedicatedWorkerGlobalScope& wrapped() const LIFETIME_BOUND
     {
         // JSDedicatedWorkerGlobalScope wrappers always wrap DedicatedWorkerGlobalScope objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<DedicatedWorkerGlobalScope&>(Base::wrapped());

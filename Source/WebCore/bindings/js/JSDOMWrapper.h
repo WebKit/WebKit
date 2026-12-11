@@ -115,7 +115,7 @@ public:
     JSDOMGlobalObject* realm() const { return uncheckedDowncast<JSDOMGlobalObject>(JSC::JSNonFinalObject::realm()); }
     ScriptExecutionContext* scriptExecutionContext() const { return realm()->scriptExecutionContext(); }
 
-    ImplementationClass& wrapped() const { return downcast<ImplementationClass>(embeddedArrayLike()); }
+    ImplementationClass& wrapped() const LIFETIME_BOUND { return downcast<ImplementationClass>(embeddedArrayLike()); }
     constexpr static bool hasCustomPtrTraits() { return false; };
 
 protected:

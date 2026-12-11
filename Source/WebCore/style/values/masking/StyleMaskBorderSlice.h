@@ -83,7 +83,7 @@ struct MaskBorderSlice {
 
     bool operator==(const MaskBorderSlice&) const = default;
 };
-template<size_t I> const auto& get(const MaskBorderSlice& value)
+template<size_t I> const auto& get(const MaskBorderSlice& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.values;

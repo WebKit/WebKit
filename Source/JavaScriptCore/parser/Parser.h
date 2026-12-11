@@ -1678,12 +1678,12 @@ private:
         return m_token.m_startPosition.offset;
     }
     
-    ALWAYS_INLINE const JSTextPosition& tokenStartPosition()
+    ALWAYS_INLINE const JSTextPosition& tokenStartPosition() LIFETIME_BOUND
     {
         return m_token.m_startPosition;
     }
 
-    ALWAYS_INLINE const JSTextPosition& tokenEndPosition()
+    ALWAYS_INLINE const JSTextPosition& tokenEndPosition() LIFETIME_BOUND
     {
         return m_token.m_endPosition;
     }

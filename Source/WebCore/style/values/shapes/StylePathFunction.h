@@ -54,7 +54,7 @@ struct Path {
 };
 using PathFunction = FunctionNotation<CSSValueID::Path, Path>;
 
-template<size_t I> const auto& get(const Path& value)
+template<size_t I> const auto& get(const Path& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.fillRule;

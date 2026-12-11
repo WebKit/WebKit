@@ -44,7 +44,7 @@ struct Circle {
 };
 using CircleFunction = FunctionNotation<CSSValueID::Circle, Circle>;
 
-template<size_t I> const auto& get(const Circle& value)
+template<size_t I> const auto& get(const Circle& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.radius;

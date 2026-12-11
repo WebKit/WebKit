@@ -91,7 +91,7 @@ public:
 
     NODELETE RefPtr<ThreadableWebSocketChannel> channel() const;
 
-    NODELETE const URL& url() const;
+    NODELETE const URL& url() const LIFETIME_BOUND;
     NODELETE State readyState() const;
     NODELETE uint64_t bufferedAmount() const;
 

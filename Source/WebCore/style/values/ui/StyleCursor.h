@@ -86,7 +86,7 @@ struct Cursor {
     bool operator==(const Cursor&) const = default;
 };
 
-template<size_t I> const auto& get(const Cursor& value)
+template<size_t I> const auto& get(const Cursor& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.images;

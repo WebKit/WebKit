@@ -54,7 +54,7 @@ struct ScrollSnapAlign {
     constexpr bool operator==(const ScrollSnapAlign&) const = default;
 };
 
-template<size_t I> constexpr const auto& get(const ScrollSnapAlign& value)
+template<size_t I> constexpr const auto& get(const ScrollSnapAlign& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.blockAlign;

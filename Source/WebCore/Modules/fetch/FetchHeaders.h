@@ -50,7 +50,7 @@ public:
     ExceptionOr<void> append(const String& name, const String& value);
     ExceptionOr<void> remove(const String&);
     ExceptionOr<String> get(const String&) const;
-    NODELETE const Vector<String>& getSetCookie() const;
+    NODELETE const Vector<String>& getSetCookie() const LIFETIME_BOUND;
     ExceptionOr<bool> has(const String&) const;
     ExceptionOr<void> set(const String& name, const String& value);
 

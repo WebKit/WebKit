@@ -61,17 +61,17 @@ public:
 
     T& at(BoxCorner corner) LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
     T& operator[](BoxCorner corner) LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
-    T& topLeft() { return at(BoxCorner::TopLeft); }
-    T& topRight() { return at(BoxCorner::TopRight); }
-    T& bottomLeft() { return at(BoxCorner::BottomLeft); }
-    T& bottomRight() { return at(BoxCorner::BottomRight); }
+    T& topLeft() LIFETIME_BOUND { return at(BoxCorner::TopLeft); }
+    T& topRight() LIFETIME_BOUND { return at(BoxCorner::TopRight); }
+    T& bottomLeft() LIFETIME_BOUND { return at(BoxCorner::BottomLeft); }
+    T& bottomRight() LIFETIME_BOUND { return at(BoxCorner::BottomRight); }
 
     const T& at(BoxCorner corner) const LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
     const T& operator[](BoxCorner corner) const LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
-    const T& topLeft() const { return at(BoxCorner::TopLeft); }
-    const T& topRight() const { return at(BoxCorner::TopRight); }
-    const T& bottomLeft() const { return at(BoxCorner::BottomLeft); }
-    const T& bottomRight() const { return at(BoxCorner::BottomRight); }
+    const T& topLeft() const LIFETIME_BOUND { return at(BoxCorner::TopLeft); }
+    const T& topRight() const LIFETIME_BOUND { return at(BoxCorner::TopRight); }
+    const T& bottomLeft() const LIFETIME_BOUND { return at(BoxCorner::BottomLeft); }
+    const T& bottomRight() const LIFETIME_BOUND { return at(BoxCorner::BottomRight); }
 
     void setAt(BoxCorner corner, const T& v) { at(corner) = v; }
     void setTopLeft(const T& topLeft) { setAt(BoxCorner::TopLeft, topLeft); }

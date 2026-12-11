@@ -48,7 +48,7 @@ struct SymbolsParameters {
 };
 using SymbolsFunction = FunctionNotation<CSSValueID::Symbols, SymbolsParameters>;
 
-template<size_t I> const auto& get(const SymbolsParameters& value)
+template<size_t I> const auto& get(const SymbolsParameters& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.system;

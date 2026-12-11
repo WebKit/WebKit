@@ -62,7 +62,7 @@ public:
     void errorIfPossible(Exception&&);
     void errorIfPossible(JSC::JSGlobalObject&, JSC::JSValue);
 
-    NODELETE InternalWritableStream& internalWritableStream();
+    NODELETE InternalWritableStream& internalWritableStream() LIFETIME_BOUND;
     enum class Type : uint8_t {
         Default,
         FileSystem,

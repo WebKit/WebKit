@@ -504,12 +504,12 @@ template<size_t Minimum, size_t Maximum, class F> ALWAYS_INLINE decltype(auto) v
 
 // `asVariant` is used to allow subclasses of Variant to work with `switchOn`.
 
-template<class... Ts> ALWAYS_INLINE constexpr Variant<Ts...>& asVariant(Variant<Ts...>& v)
+template<class... Ts> ALWAYS_INLINE constexpr Variant<Ts...>& asVariant(Variant<Ts...>& v LIFETIME_BOUND)
 {
     return v;
 }
 
-template<class... Ts> ALWAYS_INLINE constexpr const Variant<Ts...>& asVariant(const Variant<Ts...>& v)
+template<class... Ts> ALWAYS_INLINE constexpr const Variant<Ts...>& asVariant(const Variant<Ts...>& v LIFETIME_BOUND)
 {
     return v;
 }

@@ -68,7 +68,7 @@ public:
     std::optional<CustomPropertyOrKeyword> resolveFunctionResult();
     std::optional<CustomPropertyOrKeyword> computeCustomPropertyValueForSyntax(const AtomString&, const CSSCustomPropertySyntax&, const CSSVariableData&);
 
-    BuilderState& state() { return m_state; }
+    BuilderState& state() LIFETIME_BOUND { return m_state; }
     const MatchResult& matchResult() const { return m_cascade.matchResult(); }
 
     ValueOrReference<HashSet<AnimatableCSSProperty>> overriddenAnimatedProperties() const { return m_cascade.overriddenAnimatedProperties(); }

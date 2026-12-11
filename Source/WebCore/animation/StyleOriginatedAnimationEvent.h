@@ -36,7 +36,7 @@ public:
     virtual ~StyleOriginatedAnimationEvent();
 
     double elapsedTime() const { return m_elapsedTime; }
-    const String& pseudoElement();
+    const String& pseudoElement() LIFETIME_BOUND;
     const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier() const LIFETIME_BOUND { return m_pseudoElementIdentifier; }
 
 protected:

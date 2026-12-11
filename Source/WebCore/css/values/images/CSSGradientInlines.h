@@ -31,7 +31,7 @@ namespace WebCore::CSS {
 
 // MARK: - GradientColorStop get<>
 
-template<size_t I, typename C, typename P> const auto& get(const GradientColorStop<C, P>& stop)
+template<size_t I, typename C, typename P> const auto& get(const GradientColorStop<C, P>& stop LIFETIME_BOUND)
 {
     if constexpr (!I)
         return stop.color;
@@ -41,7 +41,7 @@ template<size_t I, typename C, typename P> const auto& get(const GradientColorSt
 
 // MARK: - LinearGradient get<>
 
-template<size_t I> const auto& get(const LinearGradient& gradient)
+template<size_t I> const auto& get(const LinearGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -53,7 +53,7 @@ template<size_t I> const auto& get(const LinearGradient& gradient)
 
 // MARK: - PrefixedLinearGradient get<>
 
-template<size_t I> const auto& get(const PrefixedLinearGradient& gradient)
+template<size_t I> const auto& get(const PrefixedLinearGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -65,7 +65,7 @@ template<size_t I> const auto& get(const PrefixedLinearGradient& gradient)
 
 // MARK: - DeprecatedLinearGradient get<>
 
-template<size_t I> const auto& get(const DeprecatedLinearGradient& gradient)
+template<size_t I> const auto& get(const DeprecatedLinearGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -77,7 +77,7 @@ template<size_t I> const auto& get(const DeprecatedLinearGradient& gradient)
 
 // MARK: - RadialGradient get<>
 
-template<size_t I> const auto& get(const RadialGradient::Ellipse& ellipse)
+template<size_t I> const auto& get(const RadialGradient::Ellipse& ellipse LIFETIME_BOUND)
 {
     if constexpr (!I)
         return ellipse.size;
@@ -85,7 +85,7 @@ template<size_t I> const auto& get(const RadialGradient::Ellipse& ellipse)
         return ellipse.position;
 }
 
-template<size_t I> const auto& get(const RadialGradient::Circle& circle)
+template<size_t I> const auto& get(const RadialGradient::Circle& circle LIFETIME_BOUND)
 {
     if constexpr (!I)
         return circle.size;
@@ -93,7 +93,7 @@ template<size_t I> const auto& get(const RadialGradient::Circle& circle)
         return circle.position;
 }
 
-template<size_t I> const auto& get(const RadialGradient& gradient)
+template<size_t I> const auto& get(const RadialGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -105,7 +105,7 @@ template<size_t I> const auto& get(const RadialGradient& gradient)
 
 // MARK: - PrefixedRadialGradient get<>
 
-template<size_t I> const auto& get(const PrefixedRadialGradient::Ellipse& ellipse)
+template<size_t I> const auto& get(const PrefixedRadialGradient::Ellipse& ellipse LIFETIME_BOUND)
 {
     if constexpr (!I)
         return ellipse.size;
@@ -113,7 +113,7 @@ template<size_t I> const auto& get(const PrefixedRadialGradient::Ellipse& ellips
         return ellipse.position;
 }
 
-template<size_t I> const auto& get(const PrefixedRadialGradient::Circle& circle)
+template<size_t I> const auto& get(const PrefixedRadialGradient::Circle& circle LIFETIME_BOUND)
 {
     if constexpr (!I)
         return circle.size;
@@ -121,7 +121,7 @@ template<size_t I> const auto& get(const PrefixedRadialGradient::Circle& circle)
         return circle.position;
 }
 
-template<size_t I> const auto& get(const PrefixedRadialGradient& gradient)
+template<size_t I> const auto& get(const PrefixedRadialGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -133,7 +133,7 @@ template<size_t I> const auto& get(const PrefixedRadialGradient& gradient)
 
 // MARK: - DeprecatedRadialGradient get<>
 
-template<size_t I> const auto& get(const DeprecatedRadialGradient::GradientBox& gradientBox)
+template<size_t I> const auto& get(const DeprecatedRadialGradient::GradientBox& gradientBox LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradientBox.first;
@@ -145,7 +145,7 @@ template<size_t I> const auto& get(const DeprecatedRadialGradient::GradientBox& 
         return gradientBox.secondRadius;
 }
 
-template<size_t I> const auto& get(const DeprecatedRadialGradient& gradient)
+template<size_t I> const auto& get(const DeprecatedRadialGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;
@@ -157,7 +157,7 @@ template<size_t I> const auto& get(const DeprecatedRadialGradient& gradient)
 
 // MARK: - ConicGradient get<>
 
-template<size_t I> const auto& get(const ConicGradient::GradientBox& gradientBox)
+template<size_t I> const auto& get(const ConicGradient::GradientBox& gradientBox LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradientBox.angle;
@@ -165,7 +165,7 @@ template<size_t I> const auto& get(const ConicGradient::GradientBox& gradientBox
         return gradientBox.position;
 }
 
-template<size_t I> const auto& get(const ConicGradient& gradient)
+template<size_t I> const auto& get(const ConicGradient& gradient LIFETIME_BOUND)
 {
     if constexpr (!I)
         return gradient.colorInterpolationMethod;

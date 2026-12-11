@@ -55,7 +55,7 @@ struct FontPaletteMixParameters {
     bool operator==(const FontPaletteMixParameters&) const = default;
 };
 
-template<size_t I> const auto& get(const FontPaletteMixParameters& value)
+template<size_t I> const auto& get(const FontPaletteMixParameters& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.colorInterpolationMethod;
@@ -63,7 +63,7 @@ template<size_t I> const auto& get(const FontPaletteMixParameters& value)
         return value.components;
 }
 
-template<size_t I> const auto& get(const FontPaletteMixParameters::Component& value)
+template<size_t I> const auto& get(const FontPaletteMixParameters::Component& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.palette;

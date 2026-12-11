@@ -40,7 +40,7 @@ public:
     NODELETE WEBCORE_EXPORT static Ref<TestReportBody> create(String&& message);
 
     WEBCORE_EXPORT const String& type() const final;
-    NODELETE WEBCORE_EXPORT const String& message() const;
+    NODELETE WEBCORE_EXPORT const String& message() const LIFETIME_BOUND;
 
 private:
     TestReportBody(String&& message);

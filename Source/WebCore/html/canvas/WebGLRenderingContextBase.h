@@ -782,7 +782,7 @@ protected:
         void clear();
         size_t memoryCost() const;
     };
-    NODELETE ReadSurfaceBuffer& readSurfaceBuffer(SurfaceBuffer);
+    NODELETE ReadSurfaceBuffer& readSurfaceBuffer(SurfaceBuffer) LIFETIME_BOUND;
 
     ReadSurfaceBuffer m_readDrawingBuffer;
     ReadSurfaceBuffer m_readDisplayBuffer;

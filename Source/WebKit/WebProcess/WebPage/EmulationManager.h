@@ -52,7 +52,7 @@ public:
     // An empty string clears the override, matching Page.setEmulatedMedia("").
     void setEmulatedMedia(const String&);
 
-    const EmulationOverrides& overrides() const { return m_overrides; }
+    const EmulationOverrides& overrides() const LIFETIME_BOUND { return m_overrides; }
 
     // Re-evaluate media queries on the owning page against the current overrides. The values reach
     // a frame via its PageAgentProxy::applyEmulatedMedia hook; this just forces the re-evaluation.

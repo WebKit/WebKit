@@ -99,7 +99,7 @@ protected:
     public:
         static Ref<Shared> create(T&& obj) { return adoptRef(*new Shared(WTF::move(obj))); }
 
-        T& get() { return m_obj; };
+        T& get() LIFETIME_BOUND { return m_obj; };
     private:
         Shared(T&& obj)
             : m_obj(WTF::move(obj))

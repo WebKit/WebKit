@@ -50,7 +50,7 @@ struct TransformOrigin {
     bool operator==(const TransformOrigin&) const = default;
 };
 
-template<size_t I> const auto& get(const TransformOrigin& value)
+template<size_t I> const auto& get(const TransformOrigin& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.x;

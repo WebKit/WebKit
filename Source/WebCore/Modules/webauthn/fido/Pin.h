@@ -139,7 +139,7 @@ struct SetPinRequest {
 public:
     const WebCore::CryptoKeyAES& sharedKey() const LIFETIME_BOUND { return m_sharedKey.get(); }
     WEBCORE_EXPORT static std::optional<SetPinRequest> tryCreate(PINUVAuthProtocol, const String& newPin, const WebCore::CryptoKeyEC&);
-    NODELETE WEBCORE_EXPORT const Vector<uint8_t>& pinAuth() const;
+    NODELETE WEBCORE_EXPORT const Vector<uint8_t>& pinAuth() const LIFETIME_BOUND;
 
     friend Vector<uint8_t> encodeAsCBOR(const SetPinRequest&);
 
@@ -230,7 +230,7 @@ class HmacSecretResponse {
 public:
     WEBCORE_EXPORT static std::optional<HmacSecretResponse> parse(PINUVAuthProtocol, const WebCore::CryptoKeyAES& sharedKey, const Vector<uint8_t>& encryptedOutput);
 
-    NODELETE WEBCORE_EXPORT const Vector<uint8_t>& output() const;
+    NODELETE WEBCORE_EXPORT const Vector<uint8_t>& output() const LIFETIME_BOUND;
 
 private:
     explicit HmacSecretResponse(Vector<uint8_t>&& decryptedOutput);

@@ -777,7 +777,7 @@ public:
     NODELETE void didTransitionFromThisStructureWithoutFiringWatchpoint() const;
     void fireStructureTransitionWatchpoint(DeferredStructureTransitionWatchpointFire*) const;
 
-    InlineWatchpointSet& transitionWatchpointSet() const
+    InlineWatchpointSet& transitionWatchpointSet() const LIFETIME_BOUND
     {
         return m_transitionWatchpointSet;
     }

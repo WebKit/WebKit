@@ -155,9 +155,9 @@ private:
         uint32_t hash = static_cast<uint32_t>(bits) ^ static_cast<uint32_t>(bits >> 32);
         return m_doubleCache->m_doubleCache[hash & (doubleCacheSize - 1)];
     }
-    CacheEntryWithJSString<int>& lookup(int i) { return m_intCache[WTF::IntHash<int>::hash(i) & (cacheSize - 1)]; }
-    CacheEntry<unsigned>& lookup(unsigned i) { return m_unsignedCache[WTF::IntHash<unsigned>::hash(i) & (cacheSize - 1)]; }
-    ALWAYS_INLINE StringWithJSString& lookupSmallString(unsigned i)
+    CacheEntryWithJSString<int>& lookup(int i) LIFETIME_BOUND { return m_intCache[WTF::IntHash<int>::hash(i) & (cacheSize - 1)]; }
+    CacheEntry<unsigned>& lookup(unsigned i) LIFETIME_BOUND { return m_unsignedCache[WTF::IntHash<unsigned>::hash(i) & (cacheSize - 1)]; }
+    ALWAYS_INLINE StringWithJSString& lookupSmallString(unsigned i) LIFETIME_BOUND
     {
         ASSERT(i < cacheSize);
         if (m_smallIntCache[i].value.isNull())

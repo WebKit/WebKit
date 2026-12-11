@@ -62,8 +62,8 @@ public:
     WallTime firstSeen() const { return m_firstSeen; }
 
     bool isTransient() const { return m_isTransient; }
-    const URL& firstPartyForCookies() const { ASSERT(!m_isTransient); return m_firstPartyForCookies; }
-    const WebCore::HTTPHeaderMap& requestHeaders() const { ASSERT(!m_isTransient); return m_requestHeaders; }
+    const URL& firstPartyForCookies() const LIFETIME_BOUND { ASSERT(!m_isTransient); return m_firstPartyForCookies; }
+    const WebCore::HTTPHeaderMap& requestHeaders() const LIFETIME_BOUND { ASSERT(!m_isTransient); return m_requestHeaders; }
     WebCore::ResourceLoadPriority priority() const { ASSERT(!m_isTransient); return m_priority; }
     AllowCookies allowCookies() const { ASSERT(!m_isTransient); return m_allowCookies; }
     WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const { ASSERT(!m_isTransient); return m_storedCredentialsPolicy; }

@@ -42,7 +42,7 @@ struct GridNameRepeatFunctionParameters {
 };
 using GridNameRepeatFunction = FunctionNotation<CSSValueID::Repeat, GridNameRepeatFunctionParameters>;
 
-template<size_t I> const auto& get(const GridNameRepeatFunctionParameters& value)
+template<size_t I> const auto& get(const GridNameRepeatFunctionParameters& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.repetitions;

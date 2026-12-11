@@ -67,10 +67,10 @@ public:
     void setStep(Step s) { m_step = s; }
 
     JSModuleLoader::ModuleReferrer referrer() const;
-    const AbstractModuleRecord::ModuleRequest& moduleRequest() const { return m_moduleRequest; }
+    const AbstractModuleRecord::ModuleRequest& moduleRequest() const LIFETIME_BOUND { return m_moduleRequest; }
     JSCell* payload() const { return m_payload.get(); }
     ModuleRegistryEntry* entry() const { return m_entry.get(); }
-    ScriptFetcher* scriptFetcher() const { return m_scriptFetcher.get(); }
+    ScriptFetcher* scriptFetcher() const LIFETIME_BOUND { return m_scriptFetcher.get(); }
     AbstractModuleRecord* module() const { return m_module.get(); }
     void module(VM& vm, AbstractModuleRecord* mod) { m_module.set(vm, this, mod); }
 

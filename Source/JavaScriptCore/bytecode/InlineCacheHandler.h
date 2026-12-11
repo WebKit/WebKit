@@ -89,7 +89,7 @@ public:
     void addOwner(CodeBlock*);
     void removeOwner(CodeBlock*);
 
-    PolymorphicAccessJITStubRoutine* stubRoutine() { return m_stubRoutine.get(); }
+    PolymorphicAccessJITStubRoutine* stubRoutine() LIFETIME_BOUND { return m_stubRoutine.get(); }
 
     InlineCacheHandler* next() const { return m_next.get(); }
     void setNext(RefPtr<InlineCacheHandler>&& next)

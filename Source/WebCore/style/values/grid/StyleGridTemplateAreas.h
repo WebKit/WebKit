@@ -58,7 +58,7 @@ struct GridTemplateAreas {
         return direction == GridTrackSizingDirection::Columns ? map.columnCount : map.rowCount;
     }
 
-    const GridNamedLinesMap& implicitNamedGridLines(GridTrackSizingDirection direction) const
+    const GridNamedLinesMap& implicitNamedGridLines(GridTrackSizingDirection direction) const LIFETIME_BOUND
     {
         return direction == GridTrackSizingDirection::Columns ? implicitNamedGridColumnLines : implicitNamedGridRowLines;
     }

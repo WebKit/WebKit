@@ -99,7 +99,7 @@ public:
     WEBCORE_EXPORT unsigned naturalHeight() const;
 
     const URL& currentURL() const LIFETIME_BOUND { return m_currentURL; }
-    WEBCORE_EXPORT const AtomString& currentSrc();
+    WEBCORE_EXPORT const AtomString& currentSrc() LIFETIME_BOUND;
 
     NODELETE bool isServerMap() const;
 

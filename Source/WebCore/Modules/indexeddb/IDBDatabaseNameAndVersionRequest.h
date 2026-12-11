@@ -51,7 +51,7 @@ public:
 
     ~IDBDatabaseNameAndVersionRequest();
 
-    const IDBResourceIdentifier& resourceIdentifier() const;
+    const IDBResourceIdentifier& resourceIdentifier() const LIFETIME_BOUND;
 
     // ActiveDOMObject.
     void ref() const final { ThreadSafeRefCounted::ref(); }

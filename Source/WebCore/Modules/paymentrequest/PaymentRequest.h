@@ -71,7 +71,7 @@ public:
     void abort(AbortPromise&&);
     void canMakePayment(Document&, CanMakePaymentPromise&&);
 
-    NODELETE const String& id() const;
+    NODELETE const String& id() const LIFETIME_BOUND;
     PaymentAddress* shippingAddress() const LIFETIME_BOUND { return m_shippingAddress.get(); }
     const String& shippingOption() const LIFETIME_BOUND { return m_shippingOption; }
     NODELETE std::optional<PaymentShippingType> shippingType() const;

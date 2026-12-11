@@ -75,7 +75,7 @@ private:
 
     void scheduleToRun() final;
     bool isContextThread() const final;
-    MicrotaskQueue& microtaskQueue() final;
+    MicrotaskQueue& microtaskQueue() LIFETIME_BOUND final;
 
     void startIdlePeriod(MonotonicTime);
     bool hasPendingIdleCallbacks();

@@ -57,7 +57,7 @@ public:
     const String& group() const LIFETIME_BOUND { return m_group; }
     bool synchronizable() const { return m_synchronizable; }
 #if PLATFORM(COCOA)
-    SecAccessControlRef accessControl() const { return m_accessControl.get(); }
+    SecAccessControlRef accessControl() const LIFETIME_BOUND { return m_accessControl.get(); }
     LAContext * laContext() const LIFETIME_BOUND { return m_laContext.get(); }
 #endif
     RefPtr<ArrayBuffer> largeBlob() const { return m_largeBlob; }

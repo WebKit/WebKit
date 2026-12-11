@@ -7710,12 +7710,12 @@ protected:
         RELEASE_ASSERT(m_allowScratchRegister);
         return cachedMemoryTempRegister().registerIDInvalidate();
     }
-    ALWAYS_INLINE CachedTempRegister& dataMemoryTempRegister()
+    ALWAYS_INLINE CachedTempRegister& dataMemoryTempRegister() LIFETIME_BOUND
     {
         RELEASE_ASSERT(m_allowScratchRegister);
         return m_dataMemoryTempRegister;
     }
-    ALWAYS_INLINE CachedTempRegister& cachedMemoryTempRegister()
+    ALWAYS_INLINE CachedTempRegister& cachedMemoryTempRegister() LIFETIME_BOUND
     {
         RELEASE_ASSERT(m_allowScratchRegister);
         return m_cachedMemoryTempRegister;

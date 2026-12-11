@@ -40,7 +40,7 @@ struct GridMinMaxFunctionParameters {
 };
 using GridMinMaxFunction = FunctionNotation<CSSValueID::Minmax, GridMinMaxFunctionParameters>;
 
-template<size_t I> const auto& get(const GridMinMaxFunctionParameters& value)
+template<size_t I> const auto& get(const GridMinMaxFunctionParameters& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.min;

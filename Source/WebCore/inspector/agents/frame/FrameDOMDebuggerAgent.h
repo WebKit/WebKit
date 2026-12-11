@@ -61,7 +61,7 @@ private:
 
     // Weak keys, since this agent is not told when a node is destroyed.
     using DOMBreakpointMap = WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData>;
-    DOMBreakpointMap& domBreakpoints(Inspector::Protocol::DOMDebugger::DOMBreakpointType);
+    DOMBreakpointMap& domBreakpoints(Inspector::Protocol::DOMDebugger::DOMBreakpointType) LIFETIME_BOUND;
     void clearDOMBreakpoints();
     bool canPauseRunningScript();
     void breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType, Node& breakpointOwner, Ref<JSC::Breakpoint>&&, Node* targetNode = nullptr, bool insertion = false);

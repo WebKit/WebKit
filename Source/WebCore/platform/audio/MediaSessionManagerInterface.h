@@ -192,7 +192,7 @@ public:
     virtual bool isMediaSessionManagerGLib() const;
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final;
+    const Logger& logger() const LIFETIME_BOUND final;
 #endif
 
 protected:

@@ -53,7 +53,7 @@ struct ParamSpec {
     bool operator==(const ParamSpec&) const = default;
 };
 
-template<size_t I> const auto& get(const ParamSpec::Custom& custom)
+template<size_t I> const auto& get(const ParamSpec::Custom& custom LIFETIME_BOUND)
 {
     if constexpr (!I)
         return custom.name;
@@ -70,7 +70,7 @@ struct LinkParameter {
     bool operator==(const LinkParameter&) const = default;
 };
 
-template<size_t I> const auto& get(const LinkParameter& parameter)
+template<size_t I> const auto& get(const LinkParameter& parameter LIFETIME_BOUND)
 {
     if constexpr (!I)
         return parameter.spec;

@@ -262,9 +262,9 @@ namespace JSC {
 
         RegisterID* local() const { return m_localRegister.get(); }
         RegisterID* propertyName() const { return m_propertyName.get(); }
-        RegisterID* propertyOffset() const { return m_propertyOffset.get(); }
-        RegisterID* enumerator() const { return m_enumerator.get(); }
-        RegisterID* mode() const { return m_mode.get(); }
+        RegisterID* propertyOffset() const LIFETIME_BOUND { return m_propertyOffset.get(); }
+        RegisterID* enumerator() const LIFETIME_BOUND { return m_enumerator.get(); }
+        RegisterID* mode() const LIFETIME_BOUND { return m_mode.get(); }
         const std::optional<Variable>& baseVariable() const LIFETIME_BOUND { return m_baseVariable; }
 
         void addGetInst(unsigned instIndex, int propertyRegIndex)
@@ -416,7 +416,7 @@ namespace JSC {
         void createVariable(UniquedStringImpl*, VarKind, SymbolTable*, ExistingVariableMode = VerifyExisting); // Creates the variable, or asserts that the already-created variable is sufficiently compatible.
         
         // Returns the register storing "this"
-        RegisterID* thisRegister() { return &m_thisRegister; }
+        RegisterID* thisRegister() LIFETIME_BOUND { return &m_thisRegister; }
         RegisterID* argumentsRegister() { return m_argumentsRegister; }
         RegisterID* newTarget()
         {
@@ -451,7 +451,7 @@ namespace JSC {
 
         // Functions for handling of dst register
 
-        RegisterID* ignoredResult() { return &m_ignoredResultRegister; }
+        RegisterID* ignoredResult() LIFETIME_BOUND { return &m_ignoredResultRegister; }
 
         // This will be allocated in the temporary region of registers, but it will
         // not be marked as a temporary. This will ensure that finalDestination() does
@@ -710,7 +710,7 @@ namespace JSC {
         void emitProfileControlFlow(int);
         
         RegisterID* emitLoadArrowFunctionLexicalEnvironment(UniquedStringImpl*);
-        RegisterID* ensureThis();
+        RegisterID* ensureThis() LIFETIME_BOUND;
         void emitLoadThisFromArrowFunctionLexicalEnvironment();
         RegisterID* emitLoadNewTargetFromArrowFunctionLexicalEnvironment();
 
@@ -722,7 +722,7 @@ namespace JSC {
 
         template<typename UnaryOp>
             requires (UnaryOp::opcodeID != op_negate)
-        RegisterID* emitUnaryOp(RegisterID* dst, RegisterID* src)
+        RegisterID* emitUnaryOp(RegisterID* dst LIFETIME_BOUND, RegisterID* src)
         {
             if constexpr (UnaryOp::opcodeID == op_unsigned)
                 UnaryOp::emit(this, dst, src, m_codeBlock->addUnaryArithProfile());
@@ -731,10 +731,10 @@ namespace JSC {
             return dst;
         }
 
-        RegisterID* emitUnaryOp(OpcodeID, RegisterID* dst, RegisterID* src, ResultType);
+        RegisterID* emitUnaryOp(OpcodeID, RegisterID* dst LIFETIME_BOUND, RegisterID* src, ResultType);
 
         template<typename BinaryOp>
-        RegisterID* emitBinaryOp(RegisterID* dst, RegisterID* src1, RegisterID* src2, OperandTypes types = { })
+        RegisterID* emitBinaryOp(RegisterID* dst LIFETIME_BOUND, RegisterID* src1, RegisterID* src2, OperandTypes types = { })
         {
             UNUSED_PARAM(types);
             if constexpr (BinaryOp::opcodeID == op_add || BinaryOp::opcodeID == op_mul || BinaryOp::opcodeID == op_sub || BinaryOp::opcodeID == op_div || BinaryOp::opcodeID == op_bitand || BinaryOp::opcodeID == op_bitor || BinaryOp::opcodeID == op_bitxor)
@@ -746,10 +746,10 @@ namespace JSC {
             return dst;
         }
 
-        RegisterID* emitBinaryOp(OpcodeID, RegisterID* dst, RegisterID* src1, RegisterID* src2, OperandTypes);
+        RegisterID* emitBinaryOp(OpcodeID, RegisterID* dst LIFETIME_BOUND, RegisterID* src1, RegisterID* src2, OperandTypes);
 
         template<typename EqOp>
-        RegisterID* emitEqualityOp(RegisterID* dst, RegisterID* src1, RegisterID* src2)
+        RegisterID* emitEqualityOp(RegisterID* dst LIFETIME_BOUND, RegisterID* src1, RegisterID* src2)
         {
             static_assert(EqOp::opcodeID == op_eq || EqOp::opcodeID == op_stricteq);
             if (!emitEqualityOpImpl(dst, src1, src2))
@@ -798,11 +798,11 @@ namespace JSC {
         RegisterID* moveLinkTimeConstant(RegisterID* dst, LinkTimeConstant);
         RegisterID* moveEmptyValue(RegisterID* dst);
 
-        RegisterID* emitToNumber(RegisterID* dst, RegisterID* src);
+        RegisterID* emitToNumber(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
         RegisterID* emitToNumeric(RegisterID* dst, RegisterID* src);
-        RegisterID* emitToString(RegisterID* dst, RegisterID* src);
-        RegisterID* emitToObject(RegisterID* dst, RegisterID* src, UniquedStringImpl* message);
-        RegisterID* emitToThis(RegisterID* srcDst);
+        RegisterID* emitToString(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
+        RegisterID* emitToObject(RegisterID* dst LIFETIME_BOUND, RegisterID* src, UniquedStringImpl* message);
+        RegisterID* emitToThis(RegisterID* srcDst LIFETIME_BOUND);
         RegisterID* emitInc(RegisterID* srcDst);
         RegisterID* emitDec(RegisterID* srcDst);
 
@@ -817,10 +817,10 @@ namespace JSC {
         RegisterID* emitDirectGetById(RegisterID* dst, RegisterID* base, UniquedStringImpl* property);
         RegisterID* emitPutById(RegisterID* base, UniquedStringImpl* property, RegisterID* value);
         RegisterID* emitPutById(RegisterID* base, RegisterID* thisValue, UniquedStringImpl* property, RegisterID* value);
-        RegisterID* emitDirectPutById(RegisterID* base, UniquedStringImpl* property, RegisterID* value);
+        RegisterID* emitDirectPutById(RegisterID* base, UniquedStringImpl* property, RegisterID* value LIFETIME_BOUND);
         RegisterID* emitDeleteById(RegisterID* dst, RegisterID* base, UniquedStringImpl*);
-        RegisterID* emitGetByVal(RegisterID* dst, RegisterID* base, RegisterID* property);
-        RegisterID* emitGetByVal(RegisterID* dst, RegisterID* base, RegisterID* thisValue, RegisterID* property);
+        RegisterID* emitGetByVal(RegisterID* dst LIFETIME_BOUND, RegisterID* base, RegisterID* property);
+        RegisterID* emitGetByVal(RegisterID* dst LIFETIME_BOUND, RegisterID* base, RegisterID* thisValue, RegisterID* property);
         RegisterID* emitGetPrototypeOf(RegisterID* dst, RegisterID* value);
 
         template<InvalidPrototypeMode mode>
@@ -840,29 +840,29 @@ namespace JSC {
         RegisterID* emitPutByVal(RegisterID* base, RegisterID* thisValue, RegisterID* property, RegisterID* value);
         RegisterID* emitPutByValWithECMAMode(RegisterID* base, RegisterID* thisValue, RegisterID* property, RegisterID* value, ECMAMode);
         RegisterID* emitEnumeratorPutByVal(ForInContext&, RegisterID* base, RegisterID* property, RegisterID* value);
-        RegisterID* emitDirectPutByVal(RegisterID* base, RegisterID* property, RegisterID* value);
+        RegisterID* emitDirectPutByVal(RegisterID* base, RegisterID* property, RegisterID* value LIFETIME_BOUND);
         RegisterID* emitDeleteByVal(RegisterID* dst, RegisterID* base, RegisterID* property);
 
         RegisterID* emitGetInternalField(RegisterID* dst, RegisterID* base, unsigned index);
-        RegisterID* emitPutInternalField(RegisterID* base, unsigned index, RegisterID* value);
+        RegisterID* emitPutInternalField(RegisterID* base, unsigned index, RegisterID* value LIFETIME_BOUND);
         RegisterID* emitDefinePrivateField(RegisterID* base, RegisterID* property, RegisterID* value);
         RegisterID* emitPrivateFieldPut(RegisterID* base, RegisterID* property, RegisterID* value);
-        RegisterID* emitGetPrivateName(RegisterID* dst, RegisterID* base, RegisterID* property);
+        RegisterID* emitGetPrivateName(RegisterID* dst LIFETIME_BOUND, RegisterID* base, RegisterID* property);
         RegisterID* emitHasPrivateName(RegisterID* dst, RegisterID* base, RegisterID* property);
-        RegisterID* emitHasStructureWithFlags(RegisterID* dst, RegisterID* src, unsigned flags);
+        RegisterID* emitHasStructureWithFlags(RegisterID* dst LIFETIME_BOUND, RegisterID* src, unsigned flags);
 
         void emitCreatePrivateBrand(const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd);
         void emitInstallPrivateBrand(RegisterID* target);
         void emitInstallPrivateClassBrand(RegisterID* target);
 
-        RegisterID* emitGetPrivateBrand(RegisterID* dst, RegisterID* scope, bool isStatic);
+        RegisterID* emitGetPrivateBrand(RegisterID* dst LIFETIME_BOUND, RegisterID* scope, bool isStatic);
         RegisterID* emitHasPrivateBrand(RegisterID* dst, RegisterID* base, RegisterID* brand, bool isStatic);
         void emitCheckPrivateBrand(RegisterID* base, RegisterID* brand, bool isStatic);
 
         void emitSuperSamplerBegin();
         void emitSuperSamplerEnd();
 
-        RegisterID* emitIdWithProfile(RegisterID* src, SpeculatedType profile);
+        RegisterID* emitIdWithProfile(RegisterID* src LIFETIME_BOUND, SpeculatedType profile);
         void emitUnreachable();
 
         void emitPutGetterById(RegisterID* base, UniquedStringImpl* property, unsigned propertyDescriptorOptions, RegisterID* getter);
@@ -878,11 +878,11 @@ namespace JSC {
         void emitPutAsyncGeneratorFields(RegisterID* nextFunction);
 
         NODELETE ExpectedFunction expectedFunctionForIdentifier(UniquedStringImpl*);
-        RegisterID* emitCall(RegisterID* dst, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
-        RegisterID* emitCallInTailPosition(RegisterID* dst, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCall(RegisterID* dst LIFETIME_BOUND, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCallInTailPosition(RegisterID* dst LIFETIME_BOUND, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
         RegisterID* emitCallDirectEval(RegisterID* dst, RegisterID* func, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
-        RegisterID* emitCallVarargs(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
-        RegisterID* emitCallVarargsWithSpread(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, ElementNode* elements, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCallVarargs(RegisterID* dst LIFETIME_BOUND, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCallVarargsWithSpread(RegisterID* dst LIFETIME_BOUND, RegisterID* func, RegisterID* thisRegister, ElementNode* elements, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
         RegisterID* emitCallVarargsInTailPosition(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
         RegisterID* emitConstructVarargs(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
 
@@ -913,10 +913,10 @@ namespace JSC {
         RegisterID* emitReturn(RegisterID* src);
 
         RegisterID* emitConstruct(RegisterID* dst, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd);
-        RegisterID* emitSuperConstruct(RegisterID* dst, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, bool isDefaultDerivedConstructorCall);
+        RegisterID* emitSuperConstruct(RegisterID* dst LIFETIME_BOUND, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, bool isDefaultDerivedConstructorCall);
         RegisterID* emitStrcat(RegisterID* dst, RegisterID* src, int count);
         void emitToPrimitive(RegisterID* dst, RegisterID* src);
-        RegisterID* emitToPropertyKey(RegisterID* dst, RegisterID* src);
+        RegisterID* emitToPropertyKey(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
         RegisterID* emitToPropertyKeyOrNumber(RegisterID* dst, RegisterID* src);
 
         NODELETE ResolveType resolveType();
@@ -924,7 +924,7 @@ namespace JSC {
         RegisterID* emitResolveScope(RegisterID* dst, const Variable&);
         RegisterID* emitGetFromScope(RegisterID* dst, RegisterID* scope, const Variable&, ResolveMode);
         RegisterID* emitLoadPrivateName(const Variable&);
-        RegisterID* emitPutToScope(RegisterID* scope, const Variable&, RegisterID* value, ResolveMode, InitializationMode);
+        RegisterID* emitPutToScope(RegisterID* scope, const Variable&, RegisterID* value LIFETIME_BOUND, ResolveMode, InitializationMode);
         RegisterID* emitPutToScopeDynamic(RegisterID* scope, UniquedStringImpl*, RegisterID* value, ResolveMode, InitializationMode);
 
         RegisterID* emitResolveScopeForHoistingFuncDeclInEval(RegisterID* dst, UniquedStringImpl*);
@@ -971,14 +971,14 @@ namespace JSC {
         RegisterID* emitIsArrayIterator(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, JSArrayIteratorType); }
         RegisterID* emitIsWrapForValidIterator(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, JSWrapForValidIteratorType); }
         RegisterID* emitIsRegExpStringIterator(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, JSRegExpStringIteratorType); }
-        RegisterID* emitIsObject(RegisterID* dst, RegisterID* src);
-        RegisterID* emitIsCallable(RegisterID* dst, RegisterID* src);
-        RegisterID* emitIsConstructor(RegisterID* dst, RegisterID* src);
+        RegisterID* emitIsObject(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
+        RegisterID* emitIsCallable(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
+        RegisterID* emitIsConstructor(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
         RegisterID* emitIsNumber(RegisterID* dst, RegisterID* src);
-        RegisterID* emitIsNull(RegisterID* dst, RegisterID* src) { return emitEqualityOp<OpStricteq>(dst, src, emitLoad(nullptr, jsNull())); }
-        RegisterID* emitIsUndefined(RegisterID* dst, RegisterID* src) { return emitEqualityOp<OpStricteq>(dst, src, emitLoad(nullptr, jsUndefined())); }
-        RegisterID* emitIsUndefinedOrNull(RegisterID* dst, RegisterID* src);
-        RegisterID* emitIsEmpty(RegisterID* dst, RegisterID* src);
+        RegisterID* emitIsNull(RegisterID* dst LIFETIME_BOUND, RegisterID* src) { return emitEqualityOp<OpStricteq>(dst, src, emitLoad(nullptr, jsNull())); }
+        RegisterID* emitIsUndefined(RegisterID* dst LIFETIME_BOUND, RegisterID* src) { return emitEqualityOp<OpStricteq>(dst, src, emitLoad(nullptr, jsUndefined())); }
+        RegisterID* emitIsUndefinedOrNull(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
+        RegisterID* emitIsEmpty(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
         RegisterID* emitIsDerivedArray(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, DerivedArrayType); }
         RegisterID* emitIsDisposableStack(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, DisposableStackType); }
         RegisterID* emitIsAsyncDisposableStack(RegisterID* dst, RegisterID* src) { return emitIsCellWithType(dst, src, AsyncDisposableStackType); }
@@ -1044,7 +1044,7 @@ namespace JSC {
         void verifyScopeRegisterDepth();
 
         template<typename ConstructOp>
-        RegisterID* emitConstructImpl(RegisterID* dst, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, bool isDefaultDerivedConstructorCall);
+        RegisterID* emitConstructImpl(RegisterID* dst LIFETIME_BOUND, RegisterID* func, RegisterID* lazyThis, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, bool isDefaultDerivedConstructorCall);
 
     public:
         enum class ScopeType : uint8_t { CatchScope, CatchScopeWithSimpleParameter, LetConstScope, FunctionNameScope, ClassScope };
@@ -1192,7 +1192,7 @@ namespace JSC {
         ParserError generate(unsigned&);
         NODELETE Variable variableForLocalEntry(UniquedStringImpl*, const SymbolTableEntry::Fast&, int symbolTableConstantIndex, bool isLexicallyScoped);
 
-        RegisterID* kill(RegisterID* dst)
+        RegisterID* kill(RegisterID* dst LIFETIME_BOUND)
         {
             m_staticPropertyAnalyzer.kill(dst);
             return dst;
@@ -1222,7 +1222,7 @@ namespace JSC {
         NODELETE LexicallyScopedFeatures computeFeaturesForCallDirectEval();
         
         template<typename CallOp>
-        RegisterID* emitCall(RegisterID* dst, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCall(RegisterID* dst LIFETIME_BOUND, RegisterID* func, ExpectedFunction, CallArguments&, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
 
         RegisterID* emitCallIterator(RegisterID* iterator, RegisterID* argument, ThrowableExpressionData*);
 
@@ -1289,7 +1289,7 @@ namespace JSC {
         RegisterID* emitSuperConstructVarargs(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
 
         template<typename CallOp>
-        RegisterID* emitCallVarargs(RegisterID* dst, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
+        RegisterID* emitCallVarargs(RegisterID* dst LIFETIME_BOUND, RegisterID* func, RegisterID* thisRegister, RegisterID* arguments, RegisterID* firstFreeRegister, int32_t firstVarArgOffset, const JSTextPosition& divot, const JSTextPosition& divotStart, const JSTextPosition& divotEnd, DebuggableCall);
         
         void emitLogShadowChickenPrologueIfNecessary();
         void emitLogShadowChickenTailIfNecessary();

@@ -330,7 +330,7 @@ public:
         LayoutRect absoluteBounds;
     };
 
-    NODELETE auto& backingProviderCandidates() { return m_backingProviderCandidates; }
+    NODELETE auto& backingProviderCandidates() LIFETIME_BOUND { return m_backingProviderCandidates; }
 
     NODELETE const RenderLayer* firstProviderCandidateLayer() const
     {

@@ -51,7 +51,7 @@ struct MaskBorder {
 
     bool operator==(const MaskBorder&) const = default;
 };
-template<size_t I> const auto& get(const MaskBorder& value)
+template<size_t I> const auto& get(const MaskBorder& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.maskBorderSource;

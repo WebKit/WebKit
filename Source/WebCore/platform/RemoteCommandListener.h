@@ -53,7 +53,7 @@ public:
 
     using RemoteCommandsSet = PlatformMediaSessionRemoteCommandsSet;
     void setSupportedCommands(const RemoteCommandsSet&);
-    NODELETE const RemoteCommandsSet& supportedCommands() const;
+    NODELETE const RemoteCommandsSet& supportedCommands() const LIFETIME_BOUND;
 
     virtual void updateSupportedCommands();
     void scheduleSupportedCommandsUpdate();

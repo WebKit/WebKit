@@ -401,7 +401,7 @@ private:
         m_urlToLoad = trimmedURL.toString();
     }
 
-    NODELETE const String& charset() const
+    NODELETE const String& charset() const LIFETIME_BOUND
     {
         return m_charset;
     }

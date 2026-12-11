@@ -71,7 +71,7 @@ protected:
     void incrementReadItemCount() { ++m_readItemCount; }
     uint64_t lengthOfItemBeingRead() const { return m_itemLengthList[m_readItemCount]; }
     WEBCORE_EXPORT void clearAsyncStream();
-    NODELETE WEBCORE_EXPORT BlobData* blobData() const;
+    NODELETE WEBCORE_EXPORT BlobData* blobData() const LIFETIME_BOUND;
     FileStream* syncStream() const;
     AsyncFileStream* asyncStream() const;
     WEBCORE_EXPORT void resizeBuffer(size_t);

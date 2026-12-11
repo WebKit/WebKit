@@ -44,7 +44,7 @@ struct Ray {
 };
 using RayFunction = FunctionNotation<CSSValueID::Ray, Ray>;
 
-template<size_t I> const auto& get(const Ray& value)
+template<size_t I> const auto& get(const Ray& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.angle;

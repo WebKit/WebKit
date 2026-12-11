@@ -28649,7 +28649,7 @@ IGNORE_CLANG_WARNINGS_END
         return result;
     }
 
-    NODELETE AvailabilityMap& availabilityMap() { return m_availabilityCalculator.m_availability; }
+    NODELETE AvailabilityMap& availabilityMap() LIFETIME_BOUND { return m_availabilityCalculator.m_availability; }
 
     NODELETE VM& vm() { return m_graph.m_vm; }
     NODELETE CodeBlock* codeBlock() { return m_graph.m_codeBlock; }

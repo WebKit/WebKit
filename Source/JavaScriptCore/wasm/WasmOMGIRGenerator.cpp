@@ -301,7 +301,7 @@ public:
 
         NODELETE BlockType blockType() const { return controlBlockType; }
 
-        NODELETE const BlockSignature& signature() const { return m_signature; }
+        NODELETE const BlockSignature& signature() const LIFETIME_BOUND { return m_signature; }
 
         bool hasNonVoidresult() const { return m_signature.returnCount() > 0; }
 
@@ -474,7 +474,7 @@ public:
         return cell;
     }
 
-    NODELETE Value* pointerOfWasmRef(Value* ref)
+    NODELETE Value* pointerOfWasmRef(Value* ref LIFETIME_BOUND)
     {
         return ref;
     }

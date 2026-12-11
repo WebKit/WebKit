@@ -79,7 +79,7 @@ struct LineRun {
     bool isContentful() const { return (isText() && textContent().length) || isAtomicInlineBox() || isLineBreak() || isBlock(); }
     static bool isContentfulOrHasDecoration(const LineRun&, const InlineFormattingContext&);
 
-    const Box& layoutBox() const { return *m_layoutBox; }
+    const Box& layoutBox() const LIFETIME_BOUND { return *m_layoutBox; }
     struct Text {
         size_t start { 0 };
         size_t length { 0 };

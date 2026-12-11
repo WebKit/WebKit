@@ -234,7 +234,7 @@ private:
 };
 
 struct IdentityExtractor {
-    template<typename T> static const T& extract(const T& t) { return t; }
+    template<typename T> static const T& extract(const T& t LIFETIME_BOUND) { return t; }
 };
 
 template<typename ValueTraits, typename HashFunctions>

@@ -166,8 +166,8 @@ private:
     };
 
     static unsigned entryTypeIndex(PerformanceEntry::Type type) { return static_cast<unsigned>(type); }
-    NODELETE PerformanceEntryBuffer& entryBufferTuple(PerformanceEntry::Type);
-    NODELETE const PerformanceEntryBuffer& entryBufferTuple(PerformanceEntry::Type) const;
+    NODELETE PerformanceEntryBuffer& entryBufferTuple(PerformanceEntry::Type) LIFETIME_BOUND;
+    NODELETE const PerformanceEntryBuffer& entryBufferTuple(PerformanceEntry::Type) const LIFETIME_BOUND;
 
     NODELETE void initializeEntryBufferMap();
     bool addToEntryBuffer(PerformanceEntry&);

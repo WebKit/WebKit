@@ -161,7 +161,7 @@ public:
         return WTF::move(m_entry);
     }
 
-    NODELETE const std::optional<ResourceRequest>& revalidationRequest() const { return m_speculativeValidationRequest; }
+    NODELETE const std::optional<ResourceRequest>& revalidationRequest() const LIFETIME_BOUND { return m_speculativeValidationRequest; }
     NODELETE bool wasRevalidated() const { return !!m_speculativeValidationRequest; }
 
 private:

@@ -411,9 +411,9 @@ public:
     ExceptionOr<Ref<TextTrack>> addTextTrack(const AtomString& kind, const AtomString& label, const AtomString& language);
     ExceptionOr<void> removeTextTrack(TextTrack&);
 
-    AudioTrackList& ensureAudioTracks();
-    TextTrackList& ensureTextTracks();
-    VideoTrackList& ensureVideoTracks();
+    AudioTrackList& ensureAudioTracks() LIFETIME_BOUND;
+    TextTrackList& ensureTextTracks() LIFETIME_BOUND;
+    VideoTrackList& ensureVideoTracks() LIFETIME_BOUND;
     AudioTrackList* audioTracks() const LIFETIME_BOUND { return m_audioTracks.get(); }
     TextTrackList* textTracks() const LIFETIME_BOUND { return m_textTracks.get(); }
     VideoTrackList* videoTracks() const LIFETIME_BOUND { return m_videoTracks.get(); }

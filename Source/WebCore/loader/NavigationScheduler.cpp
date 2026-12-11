@@ -173,7 +173,7 @@ protected:
     }
 
     NODELETE Document& initiatingDocument() const { return m_initiatingDocument.get(); }
-    NODELETE SecurityOrigin* securityOrigin() const { return m_securityOrigin.get(); }
+    NODELETE SecurityOrigin* securityOrigin() const LIFETIME_BOUND { return m_securityOrigin.get(); }
     NODELETE const URL& url() const { return m_url; }
     NODELETE const String& referrer() const { return m_referrer; }
 

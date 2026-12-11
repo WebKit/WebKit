@@ -57,7 +57,7 @@ private:
     template<typename Function> void traverseRemovedElements(NOESCAPE const Function&);
     template<typename Function> void traverseAddedElements(NOESCAPE const Function&);
 
-    Element& parentElement() { return *m_parentElement; }
+    Element& parentElement() LIFETIME_BOUND { return *m_parentElement; }
 
     const RefPtr<Element> m_parentElement;
     const ContainerNode::ChildChange& m_childChange;

@@ -47,7 +47,7 @@ public:
 
     DocumentFragment& fragmentForInsertion() const;
     DocumentFragment& content() const;
-    NODELETE DocumentFragment* contentIfAvailable() const;
+    NODELETE DocumentFragment* contentIfAvailable() const LIFETIME_BOUND;
 
     const AtomString& shadowRootMode() const;
     const AtomString& shadowRootSlotAssignment() const;

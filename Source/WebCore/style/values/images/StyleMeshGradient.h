@@ -47,7 +47,7 @@ struct MeshGradientRelativeControlPoint {
     bool operator==(const MeshGradientRelativeControlPoint&) const = default;
 };
 
-template<size_t I> const auto& get(const MeshGradientRelativeControlPoint& value)
+template<size_t I> const auto& get(const MeshGradientRelativeControlPoint& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.offset;
@@ -67,7 +67,7 @@ struct MeshGradientAbsolutePosition {
     bool operator==(const MeshGradientAbsolutePosition&) const = default;
 };
 
-template<size_t I> const auto& get(const MeshGradientAbsolutePosition& value)
+template<size_t I> const auto& get(const MeshGradientAbsolutePosition& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.position;
@@ -87,7 +87,7 @@ struct MeshGradientRelativePosition {
     bool operator==(const MeshGradientRelativePosition&) const = default;
 };
 
-template<size_t I> const auto& get(const MeshGradientRelativePosition& value)
+template<size_t I> const auto& get(const MeshGradientRelativePosition& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.offset;
@@ -107,7 +107,7 @@ struct MeshGradientPoint {
     bool operator==(const MeshGradientPoint&) const = default;
 };
 
-template<size_t I> const auto& get(const MeshGradientPoint& value)
+template<size_t I> const auto& get(const MeshGradientPoint& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.color;
@@ -130,7 +130,7 @@ struct MeshGradient {
     bool operator==(const MeshGradient&) const = default;
 };
 
-template<size_t I> const auto& get(const MeshGradient& value)
+template<size_t I> const auto& get(const MeshGradient& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.colorInterpolationMethod;

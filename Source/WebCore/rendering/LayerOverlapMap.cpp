@@ -185,8 +185,8 @@ private:
 
     void recursiveOutputToStream(TextStream&, const ClippingScope&, unsigned depth) const;
 
-    NODELETE const ClippingScope& rootScope() const { return m_rootScope; }
-    NODELETE ClippingScope& rootScope() { return m_rootScope; }
+    NODELETE const ClippingScope& rootScope() const LIFETIME_BOUND { return m_rootScope; }
+    NODELETE ClippingScope& rootScope() LIFETIME_BOUND { return m_rootScope; }
 
     ClippingScope m_rootScope;
     const CheckedRef<const RenderLayer> m_scopeLayer;

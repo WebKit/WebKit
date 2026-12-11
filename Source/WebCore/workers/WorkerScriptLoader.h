@@ -86,7 +86,7 @@ public:
     const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const LIFETIME_BOUND { return m_crossOriginEmbedderPolicy; }
     IPAddressSpace ipAddressSpace() const { return m_ipAddressSpace; }
     const URL& url() const LIFETIME_BOUND { return m_url; }
-    NODELETE const URL& responseURL() const;
+    NODELETE const URL& responseURL() const LIFETIME_BOUND;
     ResourceResponse::Source responseSource() const { return m_responseSource; }
     bool isRedirected() const { return m_isRedirected; }
     const CertificateInfo& certificateInfo() const LIFETIME_BOUND { return m_certificateInfo; }

@@ -334,7 +334,7 @@ public:
     DFG::ExitProfile& exitProfile() LIFETIME_BOUND { return m_exitProfile; }
 #endif
 
-    UnlinkedMetadataTable& metadata() { return m_metadata.get(); }
+    UnlinkedMetadataTable& metadata() LIFETIME_BOUND { return m_metadata.get(); }
 
     size_t metadataSizeInBytes()
     {

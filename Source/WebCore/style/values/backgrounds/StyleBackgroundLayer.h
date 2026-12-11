@@ -149,8 +149,8 @@ private:
     FOR_EACH_BACKGROUND_LAYER_PROPERTY(DECLARE_COORDINATED_VALUE_LIST_IS_SET_AND_IS_FILLED_MEMBERS)
 
     // Needed by macros to access members.
-    BackgroundLayer& data() { return *this; }
-    const BackgroundLayer& data() const { return *this; }
+    BackgroundLayer& data() LIFETIME_BOUND { return *this; }
+    const BackgroundLayer& data() const LIFETIME_BOUND { return *this; }
 };
 
 FOR_EACH_BACKGROUND_LAYER_REFERENCE(DECLARE_COORDINATED_VALUE_LIST_PROPERTY_ACCESSOR_REFERENCE)

@@ -51,10 +51,10 @@ public:
 
     virtual ~IDBIndex();
 
-    NODELETE const String& name() const;
+    NODELETE const String& name() const LIFETIME_BOUND;
     ExceptionOr<void> setName(const String&);
     NODELETE IDBObjectStore& objectStore();
-    NODELETE const IDBKeyPath& keyPath() const;
+    NODELETE const IDBKeyPath& keyPath() const LIFETIME_BOUND;
     NODELETE bool unique() const;
     NODELETE bool multiEntry() const;
 

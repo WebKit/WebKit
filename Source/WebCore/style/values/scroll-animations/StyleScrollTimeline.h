@@ -51,7 +51,7 @@ struct ScrollTimeline {
     ScrollTimeline();
     ScrollTimeline(ProgressTimelineName&&);
 
-    const ProgressTimelineName& name() const { return data().m_name; }
+    const ProgressTimelineName& name() const LIFETIME_BOUND { return data().m_name; }
     ProgressTimelineAxis axis() const { return data().m_axis; }
 
     static ProgressTimelineName initialName() { return CSS::Keyword::None { }; }

@@ -450,7 +450,7 @@ void PropertyCascade::addPositionTryFallbackProperties()
     addMatch(*m_positionTryFallbackProperties, Origin::PositionFallback, IsImportant::No);
 }
 
-NODELETE static auto& declarationsForOrigin(const MatchResult& matchResult, PropertyCascade::Origin origin)
+NODELETE static auto& declarationsForOrigin(const MatchResult& matchResult LIFETIME_BOUND, PropertyCascade::Origin origin)
 {
     switch (origin) {
     case PropertyCascade::Origin::UserAgent: return matchResult.userAgentDeclarations;

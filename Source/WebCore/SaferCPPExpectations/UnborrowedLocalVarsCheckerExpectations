@@ -148,7 +148,6 @@ html/DOMFormData.cpp
 html/DirectoryFileListCreator.cpp
 html/FormController.cpp
 html/HTMLElement.cpp
-html/HTMLFormControlsCollection.cpp
 html/HTMLImageElement.cpp
 html/HTMLMediaElement.cpp
 html/HTMLPlugInElement.cpp

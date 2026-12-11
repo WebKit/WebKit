@@ -303,7 +303,7 @@ public:
 
     AbsoluteAbstractHeap absolute;
 
-    IndexedAbstractHeap* forIndexingType(IndexingType indexingType)
+    IndexedAbstractHeap* forIndexingType(IndexingType indexingType) LIFETIME_BOUND
     {
         switch (indexingType) {
         case ALL_BLANK_INDEXING_TYPES:
@@ -328,7 +328,7 @@ public:
         }
     }
 
-    IndexedAbstractHeap& forArrayType(DFG::Array::Type type)
+    IndexedAbstractHeap& forArrayType(DFG::Array::Type type) LIFETIME_BOUND
     {
         switch (type) {
         case DFG::Array::Int32:

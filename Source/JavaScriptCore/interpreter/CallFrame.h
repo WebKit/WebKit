@@ -215,8 +215,8 @@ using JSInstruction = BaseInstruction<JSOpcodeTraits>;
         VM& deprecatedVM() const;
 
         static CallFrame* create(Register* callFrameBase) { return static_cast<CallFrame*>(callFrameBase); }
-        Register* registers() { return this; }
-        const Register* registers() const { return this; }
+        Register* registers() LIFETIME_BOUND { return this; }
+        const Register* registers() const LIFETIME_BOUND { return this; }
 
         CallFrame& operator=(const Register& r) { *static_cast<Register*>(this) = r; return *this; }
 

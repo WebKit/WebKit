@@ -65,7 +65,7 @@ private:
     NODELETE const Document* document() const;
 
     void stopEffects(CompletionHandler<void()>&&);
-    NODELETE RefPtr<DeferredPromise>& promiseForEffectType(EffectType);
+    NODELETE RefPtr<DeferredPromise>& promiseForEffectType(EffectType) LIFETIME_BOUND;
 
     // ActiveDOMObject.
     void suspend(ReasonForSuspension) final;

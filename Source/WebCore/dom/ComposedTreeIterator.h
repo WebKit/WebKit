@@ -49,8 +49,8 @@ public:
 
     ComposedTreeIterator& operator++() { return traverseNext(); }
 
-    ComposedTreeIterator& traverseNext();
-    ComposedTreeIterator& traverseNextSkippingChildren();
+    ComposedTreeIterator& traverseNext() LIFETIME_BOUND;
+    ComposedTreeIterator& traverseNextSkippingChildren() LIFETIME_BOUND;
     ComposedTreeIterator& traverseNextSibling();
     ComposedTreeIterator& traversePreviousSibling();
 

@@ -154,7 +154,7 @@ private:
     Variant<CSS::Keyword::None, CSS::Keyword::Normal, Data> m_value;
 };
 
-template<size_t I> const auto& get(const Content::Data& value)
+template<size_t I> const auto& get(const Content::Data& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.visible;

@@ -1102,7 +1102,7 @@ public:
         });
     }
 
-    NODELETE HashSet<JSCell*>& holders() { return m_holders; }
+    NODELETE HashSet<JSCell*>& holders() LIFETIME_BOUND { return m_holders; }
 
     void analyzeEdge(JSCell* from, JSCell* to, RootMarkReason reason) final
     {

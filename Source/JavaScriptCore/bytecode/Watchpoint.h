@@ -549,7 +549,7 @@ public:
     NODELETE JS_EXPORT_PRIVATE void takeWatchpointsToFire(WatchpointSet*);
 
 protected:
-    WatchpointSet& watchpointsToFire() { return m_watchpointsToFire; }
+    WatchpointSet& watchpointsToFire() LIFETIME_BOUND { return m_watchpointsToFire; }
 
 private:
     WatchpointSet m_watchpointsToFire;

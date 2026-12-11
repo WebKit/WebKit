@@ -40,7 +40,7 @@ struct TextShadow {
     bool operator==(const TextShadow&) const = default;
 };
 
-template<size_t I> const auto& get(const TextShadow& value)
+template<size_t I> const auto& get(const TextShadow& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.color;

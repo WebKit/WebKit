@@ -124,7 +124,7 @@ public:
     }
 
     NODELETE bool isUsingSource(const RealtimeMediaSource& source) const { return m_source.ptr() == &source; }
-    NODELETE RealtimeMediaSource& source() { return m_source; }
+    NODELETE RealtimeMediaSource& source() LIFETIME_BOUND { return m_source; }
 
     void audioUnitWillStart() final
     {

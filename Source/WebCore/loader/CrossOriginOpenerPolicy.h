@@ -63,7 +63,7 @@ struct CrossOriginOpenerPolicy {
     String reportingEndpoint;
     String reportOnlyReportingEndpoint;
 
-    const String& reportingEndpointForDisposition(COOPDisposition) const;
+    const String& reportingEndpointForDisposition(COOPDisposition) const LIFETIME_BOUND;
     bool hasReportingEndpoint(COOPDisposition) const;
 
     CrossOriginOpenerPolicy isolatedCopy() const &;

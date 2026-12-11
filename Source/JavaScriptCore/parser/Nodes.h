@@ -2059,7 +2059,7 @@ namespace JSC {
 
         static constexpr bool scopeIsFunction = false;
 
-        ModuleScopeData& moduleScopeData()
+        ModuleScopeData& moduleScopeData() LIFETIME_BOUND
         {
             return m_moduleScopeData;
         }

@@ -58,7 +58,7 @@ struct BorderRadius : RectCorners<BorderRadiusValue> {
     bool operator==(const BorderRadius&) const = default;
 };
 
-template<size_t I> const auto& get(const BorderRadius& value)
+template<size_t I> const auto& get(const BorderRadius& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.topLeft();

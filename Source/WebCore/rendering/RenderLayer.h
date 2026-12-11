@@ -202,7 +202,7 @@ public:
     String name() const;
 
     inline Page& page() const; // Defined in RenderLayerInlines.h
-    RenderLayerModelObject& renderer() const { return m_renderer; }
+    RenderLayerModelObject& renderer() const LIFETIME_BOUND { return m_renderer; }
     RenderBox* renderBox() const { return dynamicDowncast<RenderBox>(renderer()); }
 
     RenderLayer* parent() const LIFETIME_BOUND { return m_parent.get(); }

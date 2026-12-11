@@ -47,7 +47,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    PaintWorkletGlobalScope& wrapped() const
+    PaintWorkletGlobalScope& wrapped() const LIFETIME_BOUND
     {
         // JSPaintWorkletGlobalScope wrappers always wrap PaintWorkletGlobalScope objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<PaintWorkletGlobalScope&>(Base::wrapped());

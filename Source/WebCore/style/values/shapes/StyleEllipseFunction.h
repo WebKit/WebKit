@@ -47,7 +47,7 @@ struct Ellipse {
 };
 using EllipseFunction = FunctionNotation<CSSValueID::Ellipse, Ellipse>;
 
-template<size_t I> const auto& get(const Ellipse& value)
+template<size_t I> const auto& get(const Ellipse& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.radii;

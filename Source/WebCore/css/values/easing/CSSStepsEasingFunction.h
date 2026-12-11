@@ -73,7 +73,7 @@ using StepsEasingFunction = FunctionNotation<CSSValueID::Steps, StepsEasingParam
 
 DEFINE_TYPE_WRAPPER_GET(StepsEasingParameters, value);
 
-template<size_t I, typename T, typename K, auto shouldSerializeKeyword> const auto& get(const StepsEasingParameters::Kind<T, K, shouldSerializeKeyword>& value)
+template<size_t I, typename T, typename K, auto shouldSerializeKeyword> const auto& get(const StepsEasingParameters::Kind<T, K, shouldSerializeKeyword>& value LIFETIME_BOUND)
 {
     return value.steps;
 }

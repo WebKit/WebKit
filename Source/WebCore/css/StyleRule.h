@@ -312,7 +312,7 @@ private:
 
 class StyleRuleGroup : public StyleRuleBase {
 public:
-    NODELETE const Vector<Ref<StyleRuleBase>>& childRules() const;
+    NODELETE const Vector<Ref<StyleRuleBase>>& childRules() const LIFETIME_BOUND;
 
     void wrapperInsertRule(unsigned, Ref<StyleRuleBase>&&);
     void wrapperRemoveRule(unsigned);

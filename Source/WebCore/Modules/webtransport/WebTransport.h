@@ -92,7 +92,7 @@ public:
     NODELETE void setAnticipatedConcurrentIncomingUnidirectionalStreams(std::optional<uint16_t>);
     NODELETE std::optional<uint16_t> anticipatedConcurrentIncomingBidirectionalStreams();
     NODELETE void setAnticipatedConcurrentIncomingBidirectionalStreams(std::optional<uint16_t>);
-    NODELETE String& protocol();
+    NODELETE String& protocol() LIFETIME_BOUND;
     NODELETE FetchHeaders* responseHeaders();
     NODELETE DOMPromise& closed();
     NODELETE DOMPromise& draining();

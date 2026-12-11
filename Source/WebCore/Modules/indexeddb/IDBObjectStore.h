@@ -72,9 +72,9 @@ public:
     static UniqueRef<IDBObjectStore> create(ScriptExecutionContext&, const IDBObjectStoreInfo&, IDBTransaction&);
     ~IDBObjectStore();
 
-    NODELETE const String& name() const;
+    NODELETE const String& name() const LIFETIME_BOUND;
     ExceptionOr<void> setName(const String&);
-    NODELETE const std::optional<IDBKeyPath>& keyPath() const;
+    NODELETE const std::optional<IDBKeyPath>& keyPath() const LIFETIME_BOUND;
     Ref<DOMStringList> indexNames() const;
     NODELETE IDBTransaction& transaction();
     NODELETE bool autoIncrement() const;

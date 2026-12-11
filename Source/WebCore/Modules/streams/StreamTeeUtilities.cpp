@@ -99,7 +99,7 @@ public:
         m_branch2Reason.clear();
     }
 
-    NODELETE ReadableStream& stream() const { return m_stream; }
+    NODELETE ReadableStream& stream() const LIFETIME_BOUND { return m_stream; }
     NODELETE ReadableStream* branch1() const { return m_branch1.get(); }
     NODELETE ReadableStream* branch2() const { return m_branch2.get(); }
     NODELETE void setBranch1(ReadableStream& stream) { m_branch1 = &stream; }

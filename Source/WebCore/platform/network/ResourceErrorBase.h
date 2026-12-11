@@ -60,10 +60,10 @@ class ResourceErrorBase {
 public:
     WEBCORE_EXPORT ResourceError isolatedCopy() const;
 
-    const String& domain() const { lazyInit(); return m_domain; }
+    const String& domain() const LIFETIME_BOUND { lazyInit(); return m_domain; }
     int errorCode() const { lazyInit(); return m_errorCode; }
-    const URL& failingURL() const { lazyInit(); return m_failingURL; }
-    const String& localizedDescription() const { lazyInit(); return m_localizedDescription; }
+    const URL& failingURL() const LIFETIME_BOUND { lazyInit(); return m_failingURL; }
+    const String& localizedDescription() const LIFETIME_BOUND { lazyInit(); return m_localizedDescription; }
 
     String sanitizedDescription() const { return m_isSanitized  == IsSanitized::Yes ? m_localizedDescription : "Load failed"_s; }
 

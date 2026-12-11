@@ -92,7 +92,7 @@ private:
     FilterImage(const FloatRect& primitiveSubregion, const FloatRect& imageRect, const IntRect& absoluteImageRect, bool isAlphaImage, bool isValidPremultiplied, RenderingMode, const ColorSpace&, ImageBufferAllocator&);
     FilterImage(const FloatRect& primitiveSubregion, const FloatRect& imageRect, const IntRect& absoluteImageRect, Ref<ImageBuffer>&&, ImageBufferAllocator&);
 
-    NODELETE RefPtr<PixelBuffer>& pixelBufferSlot(AlphaPremultiplication);
+    NODELETE RefPtr<PixelBuffer>& pixelBufferSlot(AlphaPremultiplication) LIFETIME_BOUND;
 
     // Does not initialize destinationPixelBuffer when it returns false; use copyPixelBuffer().
     bool unsafeCopyPixelBuffer(PixelBuffer& destinationPixelBuffer, const IntRect& sourceRect);

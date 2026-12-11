@@ -39,7 +39,7 @@ class Viewport final : public RefCounted<Viewport>, public LocalDOMWindowPropert
 public:
     static Ref<Viewport> create(LocalDOMWindow& window) { return adoptRef(*new Viewport(window)); }
 
-    const Vector<Ref<DOMRect>>& segments() const;
+    const Vector<Ref<DOMRect>>& segments() const LIFETIME_BOUND;
 
     void invalidateSegments();
 

@@ -3116,7 +3116,7 @@ public:
         m_refCount = refCount;
     }
     
-    Edge& child1()
+    Edge& child1() LIFETIME_BOUND
     {
         ASSERT(!(m_flags & NodeHasVarArgs));
         return children.child1();
@@ -3130,13 +3130,13 @@ public:
         return children.child1Unchecked();
     }
 
-    Edge& child2()
+    Edge& child2() LIFETIME_BOUND
     {
         ASSERT(!(m_flags & NodeHasVarArgs));
         return children.child2();
     }
 
-    Edge& child3()
+    Edge& child3() LIFETIME_BOUND
     {
         ASSERT(!(m_flags & NodeHasVarArgs));
         return children.child3();

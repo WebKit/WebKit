@@ -60,7 +60,7 @@ public:
         return m_globalObject;
     }
 
-    Condition& condition()
+    Condition& condition() LIFETIME_BOUND
     {
         ASSERT(!m_isAsync);
         return m_condition;

@@ -46,7 +46,7 @@ struct Inset {
 };
 using InsetFunction = FunctionNotation<CSSValueID::Inset, Inset>;
 
-template<size_t I> const auto& get(const Inset& value)
+template<size_t I> const auto& get(const Inset& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.insets;

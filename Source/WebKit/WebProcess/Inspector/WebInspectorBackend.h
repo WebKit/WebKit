@@ -152,7 +152,7 @@ public:
     // process joining under Site Isolation inherits the config.
     void setEmulationOverrides(Inspector::EmulationOverrides&&);
 
-    Inspector::EmulationManager& emulationManager() { return m_emulationManager.get(); }
+    Inspector::EmulationManager& emulationManager() LIFETIME_BOUND { return m_emulationManager.get(); }
 
     // Set up / tear down every per-frame instrumentation agent for a frame. Callers
     // don't need to know which agents are frame-scoped; each helper no-ops unless its

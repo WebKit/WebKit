@@ -41,8 +41,8 @@ class CredentialBase {
 public:
     NODELETE WEBCORE_EXPORT bool isEmpty() const;
     
-    NODELETE WEBCORE_EXPORT const String& user() const;
-    NODELETE WEBCORE_EXPORT const String& password() const;
+    NODELETE WEBCORE_EXPORT const String& user() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const String& password() const LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT bool hasPassword() const;
     NODELETE WEBCORE_EXPORT CredentialPersistence persistence() const;
 

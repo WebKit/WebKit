@@ -49,7 +49,7 @@ public:
 
     const String& name() const LIFETIME_BOUND { return m_name; }
     const String& virtualPath() const LIFETIME_BOUND { return m_virtualPath; }
-    NODELETE DOMFileSystem& filesystem() const;
+    NODELETE DOMFileSystem& filesystem() const LIFETIME_BOUND;
 
     void getParent(ScriptExecutionContext&, RefPtr<FileSystemEntryCallback>&&, RefPtr<ErrorCallback>&&);
 

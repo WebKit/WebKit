@@ -42,7 +42,7 @@ struct Rect {
 };
 using RectFunction = FunctionNotation<CSSValueID::Rect, Rect>;
 
-template<size_t I> const auto& get(const Rect& value)
+template<size_t I> const auto& get(const Rect& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.edges;

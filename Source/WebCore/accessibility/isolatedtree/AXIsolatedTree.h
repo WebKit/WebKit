@@ -494,7 +494,7 @@ public:
         // true if any child hosts a cross-frame subtree (i.e. a LocalFrame).
         bool hasCrossFrameChild { false };
     };
-    HashMap<AXID, CachedUnignoredChildren>& cachedUnignoredChildrenMap() { AX_ASSERT(!isMainThread()); return m_cachedUnignoredChildren; }
+    HashMap<AXID, CachedUnignoredChildren>& cachedUnignoredChildrenMap() LIFETIME_BOUND { AX_ASSERT(!isMainThread()); return m_cachedUnignoredChildren; }
 
     void generateSubtree(AccessibilityObject&);
     bool shouldCreateNodeChange(AccessibilityObject&);
@@ -703,7 +703,7 @@ private:
     // Returns a direct reference to m_workingChanges, the main-thread-only buffer that
     // accumulates writes between AX thread handoff points. As the name says, this marks the
     // buffer dirty, so only call it when you actually intend to write to the buffer.
-    PendingChanges& markDirtyAndGetWorkingChanges()
+    PendingChanges& markDirtyAndGetWorkingChanges() LIFETIME_BOUND
     {
         AX_ASSERT(isMainThread());
         m_workingChangesDirty = true;

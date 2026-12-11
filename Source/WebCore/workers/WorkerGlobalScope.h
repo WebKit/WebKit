@@ -115,7 +115,7 @@ public:
     CacheStorageConnection& cacheStorageConnection();
     MessagePortChannelProvider& messagePortChannelProvider();
 
-    WorkerSWClientConnection& swClientConnection();
+    WorkerSWClientConnection& swClientConnection() LIFETIME_BOUND;
     void updateServiceWorkerClientData() final;
 
     WEBCORE_EXPORT Ref<WorkerThread> thread() const;
@@ -127,7 +127,7 @@ public:
     void close();
 
     virtual ExceptionOr<void> importScripts(const FixedVector<Variant<Ref<TrustedScriptURL>, String>>& urls);
-    WorkerNavigator& navigator();
+    WorkerNavigator& navigator() LIFETIME_BOUND;
 
     NODELETE void setIsOnline(bool);
     bool isOnline() const { return m_isOnline; }
@@ -161,7 +161,7 @@ public:
     void createImageBitmap(ImageBitmap::Source&&, int sx, int sy, int sw, int sh, ImageBitmapOptions&&, ImageBitmap::Promise&&);
 
     CSSValuePool& cssValuePool() final;
-    CSSFontSelector* cssFontSelector() final;
+    CSSFontSelector* cssFontSelector() LIFETIME_BOUND final;
     Ref<FontFaceSet> fonts();
     RefPtr<FontLoadRequest> fontLoadRequest(const CSS::URL&, bool isSVG, bool isInitiatingElementInUserAgentShadowTree) final;
     void beginLoadingFontSoon(FontLoadRequest&) final;

@@ -74,7 +74,7 @@ public:
     NODELETE const MatchResult& matchResult() const;
     NODELETE Ref<MatchResult> releaseMatchResult();
 
-    NODELETE const Vector<MatchedStyleRule>& matchedRuleList() const;
+    NODELETE const Vector<MatchedStyleRule>& matchedRuleList() const LIFETIME_BOUND;
 
     void clearMatchedRules();
 
@@ -127,7 +127,7 @@ private:
     void addMatchedRule(const RuleData&, unsigned specificity, unsigned scopingRootDistance, const RuleSet&, const MatchRequest&);
     void addMatchedProperties(MatchedProperties&&, DeclarationOrigin);
 
-    const Element& element() const { return m_element.get(); }
+    const Element& element() const LIFETIME_BOUND { return m_element.get(); }
 
     const Ref<const Element> m_element;
     const Ref<const RuleSet> m_authorStyle;

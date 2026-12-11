@@ -51,10 +51,10 @@ struct BorderImage {
     BorderImageRepeat borderImageRepeat;
 
     // Alias accessors for using in generic contexts with `MaskBorder`.
-    const BorderImageSource& source() const { return borderImageSource; }
-    const BorderImageSlice& slice() const { return borderImageSlice; }
-    const BorderImageWidth& width() const { return borderImageWidth; }
-    const BorderImageOutset& outset() const { return borderImageOutset; }
+    const BorderImageSource& source() const LIFETIME_BOUND { return borderImageSource; }
+    const BorderImageSlice& slice() const LIFETIME_BOUND { return borderImageSlice; }
+    const BorderImageWidth& width() const LIFETIME_BOUND { return borderImageWidth; }
+    const BorderImageOutset& outset() const LIFETIME_BOUND { return borderImageOutset; }
     const BorderImageRepeat& repeat() const { return borderImageRepeat; }
 
     bool operator==(const BorderImage&) const = default;

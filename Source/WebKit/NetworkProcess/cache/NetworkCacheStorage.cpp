@@ -81,7 +81,7 @@ public:
     }
 
     NODELETE Storage::ReadOperationIdentifier identifier() const { return m_identifier; }
-    NODELETE const Key& key() const { return m_key; }
+    NODELETE const Key& key() const LIFETIME_BOUND { return m_key; }
     NODELETE unsigned priority() const { return m_priority; }
     NODELETE bool isCanceled() const { return m_isCanceled; }
     NODELETE bool canFinish() const { return !m_waitsForRecord && !m_waitsForBlob; }
@@ -223,7 +223,7 @@ public:
     }
 
     NODELETE Storage::WriteOperationIdentifier identifier() const { return m_identifier; }
-    NODELETE const Record& record() const WTF_REQUIRES_CAPABILITY(mainThread) { return m_record; }
+    NODELETE const Record& record() const LIFETIME_BOUND WTF_REQUIRES_CAPABILITY(mainThread) { return m_record; }
     void invokeMappedBodyHandler(const Data&);
     NODELETE bool storeBlobInMemoryCache() const { return m_storeBlobInMemoryCache; }
 
@@ -287,7 +287,7 @@ public:
         String recordPath;
         WallTime lastAccessTime;
     };
-    HashMap<String, PartitionEntry>& ensurePartitionMap()
+    HashMap<String, PartitionEntry>& ensurePartitionMap() LIFETIME_BOUND
     {
         RELEASE_ASSERT(!isMainRunLoop());
         return m_partitionMap;

@@ -62,7 +62,7 @@ struct DropShadow {
 };
 using DropShadowFunction = FunctionNotation<CSSValueID::DropShadow, DropShadow>;
 
-template<size_t I> const auto& get(const DropShadow& value)
+template<size_t I> const auto& get(const DropShadow& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.color;

@@ -173,7 +173,7 @@ public:
     }
 
     Frame& operator*() { return m_frame; }
-    ALWAYS_INLINE Frame* operator->() { return &m_frame; }
+    ALWAYS_INLINE Frame* operator->() LIFETIME_BOUND { return &m_frame; }
     void unwindToMachineCodeBlockFrame();
 
     bool topEntryFrameIsEmpty() const { return m_topEntryFrameIsEmpty; }

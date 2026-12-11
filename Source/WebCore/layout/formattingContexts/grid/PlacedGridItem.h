@@ -59,7 +59,7 @@ public:
     size_t rowStartLine() const { return m_gridAreaLines.rowStartLine; }
     size_t rowEndLine() const { return m_gridAreaLines.rowEndLine; }
 
-    const ElementBox& layoutBox() const { return m_layoutBox; }
+    const ElementBox& layoutBox() const LIFETIME_BOUND { return m_layoutBox; }
     const StyleSelfAlignmentData& inlineAxisAlignment() const LIFETIME_BOUND { return m_inlineAxisAlignment; }
     const StyleSelfAlignmentData& blockAxisAlignment() const LIFETIME_BOUND { return m_blockAxisAlignment; }
 

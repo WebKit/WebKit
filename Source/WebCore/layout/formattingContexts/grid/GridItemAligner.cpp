@@ -72,7 +72,8 @@ static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPosition
             return 0_lu;
         }
 
-        auto& layoutBox = placedGridItems[gridItemIndex].layoutBox();
+        Borrow borrowedPlacedGridItems { placedGridItems };
+        auto& layoutBox = borrowedPlacedGridItems[gridItemIndex].layoutBox();
         auto gridItemWritingMode = placedGridItems[gridItemIndex].writingMode();
         // FIXME: A scroll container's baseline should be clamped to its border box.
         auto itemBaseline = GridItemBaseline::blockAxis(GridLayoutUtils::blockAxisBaselineForGridItem(layoutBox, gridItemWritingMode, formattingContextWritingMode,

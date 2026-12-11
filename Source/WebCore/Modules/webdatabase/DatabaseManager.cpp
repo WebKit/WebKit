@@ -53,7 +53,7 @@ public:
     ProposedDatabase(DatabaseManager&, SecurityOrigin&, const String& name, const String& displayName, unsigned long estimatedSize);
     ~ProposedDatabase();
 
-    NODELETE SecurityOrigin& origin() { return m_origin; }
+    NODELETE SecurityOrigin& origin() LIFETIME_BOUND { return m_origin; }
     NODELETE DatabaseDetails& details() { return m_details; }
 
 private:

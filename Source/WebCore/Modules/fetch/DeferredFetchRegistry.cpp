@@ -124,9 +124,9 @@ public:
 
     RecordIdentifier identifier() const { return m_identifier; }
     DeferredFetchIdentifier quotaIdentifier() const { return m_quotaIdentifier; }
-    const ResourceRequest& request() const { return m_request; }
+    const ResourceRequest& request() const LIFETIME_BOUND { return m_request; }
     ResourceRequest takeRequest() { return WTF::move(m_request); }
-    const ResourceLoaderOptions& options() const { return m_options; }
+    const ResourceLoaderOptions& options() const LIFETIME_BOUND { return m_options; }
     FetchLaterResult& result() { return m_result.get(); }
 
     void setAbortAlgorithmIdentifier(RefPtr<AbortSignal>&& signal, uint32_t identifier)

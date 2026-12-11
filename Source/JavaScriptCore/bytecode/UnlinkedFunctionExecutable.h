@@ -85,7 +85,7 @@ public:
     ~UnlinkedFunctionExecutable();
 
     const Identifier& name() const;
-    const Identifier& ecmaName() const
+    const Identifier& ecmaName() const LIFETIME_BOUND
     {
         if (m_isInferredName)
             return Identifiers::nullIdentifier();

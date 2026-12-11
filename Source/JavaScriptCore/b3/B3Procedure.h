@@ -101,7 +101,7 @@ public:
     void printOrigin(PrintStream& out, Origin origin) const;
 
     void setName(String name) { m_name = WTF::move(name); }
-    const String& name() const { return m_name; }
+    const String& name() const LIFETIME_BOUND { return m_name; }
 
     // This is a debugging hack. Sometimes while debugging B3 you need to break the abstraction
     // and get at the DFG Graph, or whatever data structure the frontend used to describe the

@@ -45,7 +45,7 @@ struct GridTrackRepeatFunctionParameters {
 };
 using GridTrackRepeatFunction = FunctionNotation<CSSValueID::Repeat, GridTrackRepeatFunctionParameters>;
 
-template<size_t I> const auto& get(const GridTrackRepeatFunctionParameters& value)
+template<size_t I> const auto& get(const GridTrackRepeatFunctionParameters& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.repetitions;

@@ -40,10 +40,10 @@ public:
     WEBCORE_EXPORT AuthenticationChallengeBase(const ProtectionSpace& protectionSpace, const Credential& proposedCredential, unsigned previousFailureCount, const ResourceResponse& response, const ResourceError& error);
 
     NODELETE WEBCORE_EXPORT unsigned previousFailureCount() const;
-    NODELETE WEBCORE_EXPORT const Credential& proposedCredential() const;
-    NODELETE WEBCORE_EXPORT const ProtectionSpace& protectionSpace() const;
-    NODELETE WEBCORE_EXPORT const ResourceResponse& failureResponse() const;
-    NODELETE WEBCORE_EXPORT const ResourceError& error() const;
+    NODELETE WEBCORE_EXPORT const Credential& proposedCredential() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const ProtectionSpace& protectionSpace() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const ResourceResponse& failureResponse() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const ResourceError& error() const LIFETIME_BOUND;
     
     NODELETE WEBCORE_EXPORT bool isNull() const;
     NODELETE WEBCORE_EXPORT void nullify();

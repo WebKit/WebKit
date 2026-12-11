@@ -46,8 +46,8 @@ public:
     const URL& extensionBaseURL() const LIFETIME_BOUND { return m_extensionBaseURL; }
     const CompiledContentExtension& compiledExtension() const LIFETIME_BOUND { return m_compiledExtension.get(); }
     NODELETE StyleSheetContents* globalDisplayNoneStyleSheet();
-    const DFABytecodeInterpreter::Actions& topURLActions(const URL& topURL) const;
-    const DFABytecodeInterpreter::Actions& frameURLActions(const URL& frameURL) const;
+    const DFABytecodeInterpreter::Actions& topURLActions(const URL& topURL) const LIFETIME_BOUND;
+    const DFABytecodeInterpreter::Actions& frameURLActions(const URL& frameURL) const LIFETIME_BOUND;
     const Vector<uint64_t>& universalActions() const LIFETIME_BOUND { return m_universalActions; }
     DFABytecodeInterpreter::Actions interpretURLFilters(const String& url, ResourceFlags) const;
 

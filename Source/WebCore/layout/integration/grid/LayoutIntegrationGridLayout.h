@@ -91,8 +91,8 @@ private:
     void updateOverflow(RenderGrid&);
     void populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackPositions&);
 
-    const Layout::ElementBox& gridBox() const { return *m_gridBox; }
-    Layout::ElementBox& gridBox() { return *m_gridBox; }
+    const Layout::ElementBox& gridBox() const LIFETIME_BOUND { return *m_gridBox; }
+    Layout::ElementBox& gridBox() LIFETIME_BOUND { return *m_gridBox; }
 
     const RenderGrid& gridBoxRenderer() const { return downcast<RenderGrid>(*m_gridBox->rendererForIntegration()); }
     RenderGrid& gridBoxRenderer() { return downcast<RenderGrid>(*m_gridBox->rendererForIntegration()); }

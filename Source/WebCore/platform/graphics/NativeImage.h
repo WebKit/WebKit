@@ -93,7 +93,7 @@ public:
     WEBCORE_EXPORT virtual ~NativeImage();
 
     WEBCORE_EXPORT virtual PlatformImagePtr platformImage() const;
-    NODELETE WEBCORE_EXPORT const std::optional<GainMap>& gainMap() const;
+    NODELETE WEBCORE_EXPORT const std::optional<GainMap>& gainMap() const LIFETIME_BOUND;
     WEBCORE_EXPORT virtual IntSize size() const;
     WEBCORE_EXPORT virtual bool hasAlpha() const;
     WEBCORE_EXPORT size_t sizeInBytes() const;

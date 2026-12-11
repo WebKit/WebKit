@@ -83,7 +83,7 @@ struct BorderImageSlice {
 
     bool operator==(const BorderImageSlice&) const = default;
 };
-template<size_t I> const auto& get(const BorderImageSlice& value)
+template<size_t I> const auto& get(const BorderImageSlice& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.values;

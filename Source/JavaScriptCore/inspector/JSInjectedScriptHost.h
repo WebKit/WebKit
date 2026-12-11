@@ -57,7 +57,7 @@ public:
     static JSC::JSObject* createPrototype(JSC::VM&, JSC::JSGlobalObject*);
     static void destroy(JSC::JSCell*);
 
-    InjectedScriptHost& impl() const { return m_wrapped; }
+    InjectedScriptHost& impl() const LIFETIME_BOUND { return m_wrapped; }
 
     // Attributes.
     JSC::JSValue evaluate(JSC::JSGlobalObject*) const;

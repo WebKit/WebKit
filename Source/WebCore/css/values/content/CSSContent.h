@@ -177,7 +177,7 @@ template<size_t I> const auto& get(const ContentCountersFunctionParameters& valu
         return value.style;
 }
 
-template<size_t I> const auto& get(const Content::Data& value)
+template<size_t I> const auto& get(const Content::Data& value LIFETIME_BOUND)
 {
     if constexpr (!I)
         return value.visible;

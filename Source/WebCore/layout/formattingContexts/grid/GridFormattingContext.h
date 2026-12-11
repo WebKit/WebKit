@@ -127,7 +127,7 @@ public:
 
     PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
 
-    const ElementBox& root() const { return m_gridBox; }
+    const ElementBox& root() const LIFETIME_BOUND { return m_gridBox; }
 
     const IntegrationUtils& integrationUtils() const LIFETIME_BOUND { return m_integrationUtils; }
 

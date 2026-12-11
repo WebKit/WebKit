@@ -51,7 +51,7 @@ public:
     }
     static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
-    ExposedStar& wrapped() const
+    ExposedStar& wrapped() const LIFETIME_BOUND
     {
         // JSExposedStar wrappers always wrap ExposedStar objects.
         SUPPRESS_MEMORY_UNSAFE_CAST return static_cast<ExposedStar&>(Base::wrapped());

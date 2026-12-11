@@ -895,7 +895,7 @@ private:
         // Allow calling ->then()/whenSettled() again for more promise chaining or ->track() to
         // end chaining and track the request for future disconnection.
         // Defined -> operator for consistency in calling pattern.
-        ThenCommand* operator->() { return this; }
+        ThenCommand* operator->() LIFETIME_BOUND { return this; }
 
         operator RefPtr<PromiseType>()
         {

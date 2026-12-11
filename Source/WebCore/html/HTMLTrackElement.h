@@ -58,7 +58,7 @@ public:
     NODELETE ReadyState readyState() const;
     void setReadyState(ReadyState);
 
-    NODELETE TextTrack& track();
+    NODELETE TextTrack& track() LIFETIME_BOUND;
 
     void scheduleLoad();
 

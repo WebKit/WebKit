@@ -2547,7 +2547,7 @@ private:
             m_conditionalCompares.append({ ccmpCondition, defaultFlags, left, right, opcode });
         }
 
-        NODELETE const Vector<ConditionalCompare, 16>& conditionalCompares() const
+        NODELETE const Vector<ConditionalCompare, 16>& conditionalCompares() const LIFETIME_BOUND
         {
             return m_conditionalCompares;
         }

@@ -1985,7 +1985,7 @@ public:
         return Structure::create(vm, globalObject, prototype, TypeInfo(ObjectType, StructureFlags), info());
     }
 
-    NODELETE Wasm::StreamingParser& streamingParser() { return m_streamingParser; }
+    NODELETE Wasm::StreamingParser& streamingParser() LIFETIME_BOUND { return m_streamingParser; }
 
     void finishCreation(VM& vm)
     {
@@ -2071,7 +2071,7 @@ public:
         return Structure::create(vm, globalObject, prototype, TypeInfo(ObjectType, StructureFlags), info());
     }
 
-    NODELETE Wasm::StreamingCompiler& streamingCompiler() { return m_streamingCompiler.get(); }
+    NODELETE Wasm::StreamingCompiler& streamingCompiler() LIFETIME_BOUND { return m_streamingCompiler.get(); }
 
     NODELETE JSPromise* promise() const { return m_promise.get(); }
 

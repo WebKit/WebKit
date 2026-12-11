@@ -133,13 +133,13 @@ public:
     void clearResolver();
     void releaseMemory();
 
-    const Document& document() const { return m_document; }
-    Document& document() { return m_document; }
+    const Document& document() const LIFETIME_BOUND { return m_document; }
+    Document& document() LIFETIME_BOUND { return m_document; }
     const ShadowRoot* shadowRoot() const { return m_shadowRoot; }
     ShadowRoot* shadowRoot() { return m_shadowRoot; }
 
     // The document scope for this scope's tree (itself if this is the document scope).
-    NODELETE DocumentScope& documentScope();
+    NODELETE DocumentScope& documentScope() LIFETIME_BOUND;
 
     NODELETE CheckedPtr<const Scope> hostScope() const;
 

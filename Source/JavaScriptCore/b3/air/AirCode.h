@@ -90,7 +90,7 @@ public:
 
     Procedure& proc() { return m_proc; }
     
-    const Vector<Reg>& regsInPriorityOrder(Bank bank) const
+    const Vector<Reg>& regsInPriorityOrder(Bank bank) const LIFETIME_BOUND
     {
         switch (bank) {
         case GP:
@@ -375,7 +375,7 @@ private:
 
     void setRegsInPriorityOrder(Bank, const Vector<Reg>&);
     
-    Vector<Reg>& regsInPriorityOrderImpl(Bank bank)
+    Vector<Reg>& regsInPriorityOrderImpl(Bank bank) LIFETIME_BOUND
     {
         switch (bank) {
         case GP:

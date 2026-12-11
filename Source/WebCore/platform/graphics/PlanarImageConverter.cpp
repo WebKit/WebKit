@@ -238,7 +238,7 @@ public:
         m_plane = asSource(packed);
     }
 
-    const SourcePlane& plane() const { return m_plane; }
+    const SourcePlane& plane() const LIFETIME_BOUND { return m_plane; }
 
 private:
     Vector<uint16_t> m_storage;
@@ -256,7 +256,7 @@ public:
             m_plane = packedPlane(m_storage, plane.width, plane.height, plane.format, plane.channels);
     }
 
-    const DestinationPlane& plane() const { return m_plane; }
+    const DestinationPlane& plane() const LIFETIME_BOUND { return m_plane; }
 
     void commit() const
     {
