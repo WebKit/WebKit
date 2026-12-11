@@ -46,6 +46,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/encoding/sharedarraybuffer.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/encoding/single-byte-decoder-iframe.window.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/single-byte-decoder.any.js
+/LayoutTests/imported/w3c/web-platform-tests/encoding/single-byte-encode-form.html
 /LayoutTests/imported/w3c/web-platform-tests/encoding/sniffing.html
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-arguments.any.js
 /LayoutTests/imported/w3c/web-platform-tests/encoding/textdecoder-byte-order-marks.any.js
