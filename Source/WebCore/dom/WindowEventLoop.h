@@ -64,7 +64,7 @@ public:
     CustomElementQueue& backupElementQueue();
 
     void scheduleIdlePeriod();
-    void opportunisticallyRunIdleCallbacks(std::optional<MonotonicTime> deadline = std::nullopt);
+    void opportunisticallyRunIdleCallbacks(MonotonicTime deadline);
     MonotonicTime computeIdleDeadline();
 
     WEBCORE_EXPORT static void breakToAllowRenderingUpdate();
@@ -78,8 +78,10 @@ private:
     MicrotaskQueue& microtaskQueue() final;
 
     void startIdlePeriod(MonotonicTime);
+    bool hasPendingIdleCallbacks();
     bool shouldEndIdlePeriod();
     std::optional<MonotonicTime> nextScheduledWorkTime() const;
+    std::optional<MonotonicTime> earliestScheduledWorkTimeBefore(MonotonicTime) const;
     std::optional<MonotonicTime> nextRenderingTime() const;
     void didReachTimeToRun();
     void didFireIdleTimer();
@@ -106,6 +108,7 @@ private:
 
     MonotonicTime m_lastIdlePeriodStartTime;
     Seconds m_expectedIdleCallbackDuration { 4_ms };
+    bool m_firingIdleTimer { false };
     mutable Markable<MonotonicTime> m_nextRenderingTimeCache;
 };
 

@@ -41,6 +41,7 @@
 #include "ThreadTimers.h"
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/RunLoop.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -108,43 +109,41 @@ MicrotaskQueue& WindowEventLoop::microtaskQueue()
 
 void WindowEventLoop::scheduleIdlePeriod()
 {
+    // The idle timer reschedules itself until all idle callbacks are serviced.
+    if (m_idleTimer.isActive() || m_firingIdleTimer)
+        return;
     m_idleTimer.startOneShot(0_s);
 }
 
-void WindowEventLoop::opportunisticallyRunIdleCallbacks(std::optional<MonotonicTime> deadline)
+void WindowEventLoop::opportunisticallyRunIdleCallbacks(MonotonicTime deadline)
 {
+    if (!hasPendingIdleCallbacks()) {
+        m_idleTimer.stop();
+        return;
+    }
+
     if (shouldEndIdlePeriod())
-        return; // No need to schedule m_idleTimer since there is a task. didReachTimeToRun() will call this function.
-
-    auto hasPendingIdleCallbacks = findMatchingAssociatedContext([&](ScriptExecutionContext& context) {
-        if (auto* document = dynamicDowncast<Document>(context))
-            return document->hasPendingIdleCallback();
-        return false;
-    });
-
-    if (!hasPendingIdleCallbacks)
         return;
 
     auto now = MonotonicTime::now();
-    if (auto scheduledWork = nextScheduledWorkTime()) {
-        if (*scheduledWork < now + m_expectedIdleCallbackDuration) {
-            // No pending tasks. Schedule m_idleTimer after all DOM timers and rAF.
-            auto timeToScheduledWork = *scheduledWork - now;
-            if (timeToScheduledWork < 0_s) // Timer may have been scheduled to fire in the past.
-                timeToScheduledWork = 0_s;
-            decayIdleCallbackDuration();
-            m_idleTimer.startOneShot(timeToScheduledWork + 1_ms);
-            return;
-        }
-    }
-
-    if (deadline && *deadline < now + m_expectedIdleCallbackDuration) {
-        // No pending tasks. Schedule m_idleTimer immediately.
+    if (earliestScheduledWorkTimeBefore(now + m_expectedIdleCallbackDuration)) {
         decayIdleCallbackDuration();
-        m_idleTimer.startOneShot(0_s);
         return;
     }
 
+    if (deadline < now + m_expectedIdleCallbackDuration) {
+        decayIdleCallbackDuration();
+        return;
+    }
+
+    startIdlePeriod(now);
+
+    if (!hasPendingIdleCallbacks())
+        m_idleTimer.stop();
+}
+
+void WindowEventLoop::startIdlePeriod(MonotonicTime now)
+{
     m_lastIdlePeriodStartTime = now;
 
     forEachAssociatedContext([&](ScriptExecutionContext& context) {
@@ -155,8 +154,18 @@ void WindowEventLoop::opportunisticallyRunIdleCallbacks(std::optional<MonotonicT
             idleCallbackController->startIdlePeriod();
     });
 
+    constexpr Seconds expectedIdleCallbackDurationLimit = 500_ms;
     auto duration = MonotonicTime::now() - m_lastIdlePeriodStartTime;
-    m_expectedIdleCallbackDuration = (m_expectedIdleCallbackDuration + duration) / 2;
+    m_expectedIdleCallbackDuration = std::min(expectedIdleCallbackDurationLimit, (m_expectedIdleCallbackDuration + duration) / 2);
+}
+
+bool WindowEventLoop::hasPendingIdleCallbacks()
+{
+    return findMatchingAssociatedContext([](ScriptExecutionContext& context) {
+        if (auto* document = dynamicDowncast<Document>(context))
+            return document->hasPendingIdleCallback();
+        return false;
+    });
 }
 
 bool WindowEventLoop::shouldEndIdlePeriod()
@@ -171,13 +180,9 @@ bool WindowEventLoop::shouldEndIdlePeriod()
 
 MonotonicTime WindowEventLoop::computeIdleDeadline()
 {
-    auto idleDeadline = m_lastIdlePeriodStartTime + 50_ms;
-
-    auto workTime = nextScheduledWorkTime();
-    if (workTime && *workTime < idleDeadline)
-        idleDeadline = *workTime;
-
-    return idleDeadline;
+    constexpr Seconds maxIdlePeriodDuration = 50_ms;
+    auto idleDeadline = m_lastIdlePeriodStartTime + maxIdlePeriodDuration;
+    return earliestScheduledWorkTimeBefore(idleDeadline).value_or(idleDeadline);
 }
 
 std::optional<MonotonicTime> WindowEventLoop::nextScheduledWorkTime() const
@@ -189,6 +194,14 @@ std::optional<MonotonicTime> WindowEventLoop::nextScheduledWorkTime() const
     if (!renderingTime)
         return timerTime;
     return *timerTime < *renderingTime ? *timerTime : *renderingTime;
+}
+
+std::optional<MonotonicTime> WindowEventLoop::earliestScheduledWorkTimeBefore(MonotonicTime deadline) const
+{
+    auto nextScheduledWork = nextScheduledWorkTime();
+    if (nextScheduledWork && nextScheduledWork < deadline)
+        return nextScheduledWork;
+    return std::nullopt;
 }
 
 void WindowEventLoop::addAssociatedContext(ScriptExecutionContext& context)
@@ -233,15 +246,40 @@ std::optional<MonotonicTime> WindowEventLoop::nextRenderingTime() const
 void WindowEventLoop::didReachTimeToRun()
 {
     Ref protectedThis { *this }; // Executing tasks may remove the last reference to this WindowEventLoop.
-    auto deadline = ApproximateTime::now() + ThreadTimers::maxDurationOfFiringTimers;
-    run(commonVM(), deadline);
-    opportunisticallyRunIdleCallbacks(deadline.approximate<MonotonicTime>());
+    run(commonVM(), ApproximateTime::now() + ThreadTimers::maxDurationOfFiringTimers);
 }
 
 void WindowEventLoop::didFireIdleTimer()
 {
     Ref protectedThis { *this }; // Executing idle tasks may remove the last reference to this WindowEventLoop.
-    opportunisticallyRunIdleCallbacks();
+    SetForScope firingIdleTimer { m_firingIdleTimer, true };
+
+    if (!hasPendingIdleCallbacks())
+        return;
+
+    if (shouldEndIdlePeriod()) {
+        // A scheduleToRunIfNeeded() ensures we always clear shouldEndIdlePeriod() eventually:
+        scheduleToRunIfNeeded();
+        m_idleTimer.startOneShot(0_s);
+        return;
+    }
+
+    auto now = MonotonicTime::now();
+    if (auto scheduledWork = earliestScheduledWorkTimeBefore(now + m_expectedIdleCallbackDuration)) {
+        auto timeToScheduledWork = std::max(0_s, *scheduledWork - now);
+        decayIdleCallbackDuration();
+        m_idleTimer.startOneShot(timeToScheduledWork + 1_ms);
+        return;
+    }
+
+    startIdlePeriod(now);
+
+    // FIXME: Evaluate other values for delayBetweenIdlePeriods. Browsers have
+    // freedom to choose when to schedule idle periods. Waiting more allows more
+    // small callbacks to run at once, but also increases idle callback latency.
+    constexpr Seconds delayBetweenIdlePeriods = 50_ms;
+    if (hasPendingIdleCallbacks())
+        m_idleTimer.startOneShot(delayBetweenIdlePeriods);
 }
 
 void WindowEventLoop::queueMutationObserverCompoundMicrotask()
