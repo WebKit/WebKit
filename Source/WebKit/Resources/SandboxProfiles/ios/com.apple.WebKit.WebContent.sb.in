@@ -66,6 +66,11 @@
 (with-filter (require-not (process-attribute is-apple-signed-executable))
     (allow file-read* file-write*
         (container-subpath "tmp")))
+(with-filter (process-attribute is-apple-signed-executable)
+    (allow file-read*
+        (container-subpath "tmp"))
+    (allow file-write* (with telemetry-backtrace)
+        (container-subpath "tmp")))
 #else
 (allow file-read* file-write* (with telemetry) (with report)
     (container-subpath "tmp"))
