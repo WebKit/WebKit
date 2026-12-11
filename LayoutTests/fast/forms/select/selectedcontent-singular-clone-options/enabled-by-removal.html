@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Stands in for https://github.com/web-platform-tests/wpt/pull/66434 until it can be imported. -->
+<title>A selectedcontent element that a removal enables gets the options cloned in a microtask</title>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<select id=outer>
+  <button><selectedcontent></selectedcontent></button>
+  <option>outer</option>
+</select>
+
+<script>
+promise_test(async () => {
+  const wrapper = document.createElement("div");
+  const inner = document.createElement("select");
+  const button = document.createElement("button");
+  const selectedcontent = document.createElement("selectedcontent");
+  button.append(selectedcontent);
+  inner.append(button, new Option("one"), new Option("two"));
+  wrapper.append(inner);
+  outer.append(wrapper);
+
+  inner.value = "two";
+  await Promise.resolve();
+  assert_equals(selectedcontent.innerHTML, "", "A selectedcontent element in a nested select is disabled");
+
+  wrapper.remove();
+  inner.value = "one";
+  assert_equals(selectedcontent.innerHTML, "", "The options are cloned in a microtask");
+
+  await Promise.resolve();
+  assert_equals(selectedcontent.querySelector(":scope > option:checked")?.textContent, "one");
+}, "Removing a nested select from its ancestor select enables its selectedcontent element");
+</script>

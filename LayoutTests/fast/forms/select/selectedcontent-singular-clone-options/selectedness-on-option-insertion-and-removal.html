@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- Stands in for https://github.com/web-platform-tests/wpt/pull/66434 until it can be imported. -->
+<title>The selectedness of the clones follows inserted, removed, and moved selected options right away</title>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<script>
+function createSelect(t, markup) {
+  const select = document.createElement("select");
+  select.innerHTML = `<button><selectedcontent></selectedcontent></button>${markup}`;
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function checkedClones(select) {
+  return [...select.querySelectorAll("selectedcontent > option:checked")].map(clone => clone.textContent);
+}
+
+promise_test(async t => {
+  const select = createSelect(t, "<option selected>one</option><option>two</option>");
+  assert_array_equals(checkedClones(select), ["one"]);
+
+  select.add(new Option("three", "", true, true));
+  assert_array_equals(checkedClones(select), [], "The clone of the option that is no longer selected isn't selected");
+
+  await Promise.resolve();
+  assert_array_equals(checkedClones(select), ["three"], "The options are cloned again in a microtask");
+}, "Inserting a selected option updates the selectedness of the existing clones right away");
+
+promise_test(async t => {
+  const select = createSelect(t, "<option selected>one</option><option>two</option>");
+  select.options[0].remove();
+  assert_array_equals(checkedClones(select), ["two"], "The clone of the newly selected option is selected");
+
+  await Promise.resolve();
+  assert_array_equals(checkedClones(select), ["two"]);
+  assert_equals(select.querySelectorAll("selectedcontent > option").length, 1, "The options are cloned again in a microtask");
+}, "Removing the selected option updates the selectedness of the existing clones right away");
+
+promise_test(async t => {
+  const select = createSelect(t, "<option selected>one</option><option>two</option><option>three</option>");
+  const removed = select.options[0];
+  removed.remove();
+  select.options[1].selected = true;
+  assert_true(removed.selected, "The removed option stays selected");
+  assert_array_equals(checkedClones(select), ["three"], "The clone of the removed option isn't selected");
+
+  await Promise.resolve();
+  assert_array_equals(checkedClones(select), ["three"]);
+}, "The clone of a removed option isn't selected before the options are cloned again");
+
+promise_test(async t => {
+  const first = createSelect(t, "<option selected>one</option><option>two</option>");
+  const second = createSelect(t, "<option selected>three</option>");
+  second.append(first.options[0]);
+  assert_array_equals(checkedClones(first), ["two"], "The first select");
+  assert_array_equals(checkedClones(second), [], "The second select");
+
+  await Promise.resolve();
+  assert_array_equals(checkedClones(first), ["two"], "The first select after the microtask");
+  assert_array_equals(checkedClones(second), ["one"], "The second select after the microtask");
+}, "Appending the selected option to another select updates the selectedness of the existing clones of both right away");
+
+promise_test(async t => {
+  const first = createSelect(t, "<option selected>one</option>");
+  const second = createSelect(t, "<option selected>two</option><option>three</option>");
+  first.moveBefore(second.options[0], null);
+  assert_array_equals(checkedClones(first), [], "The first select");
+  assert_array_equals(checkedClones(second), ["three"], "The second select");
+
+  await Promise.resolve();
+  assert_array_equals(checkedClones(first), ["two"], "The first select after the microtask");
+  assert_array_equals(checkedClones(second), ["three"], "The second select after the microtask");
+}, "Moving the selected option to another select updates the selectedness of the existing clones of both right away");
+</script>

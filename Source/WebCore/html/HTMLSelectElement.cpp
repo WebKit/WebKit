@@ -1906,6 +1906,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
 {
     auto oldBoxType = boxType();
     bool oldMultiple = m_multiple;
+    bool clonedOptions = shouldCloneOptionsToSelectedContent();
     bool couldHaveBaseAppearance = canHaveBaseAppearance();
     int oldSelectedIndex = selectedIndex();
     setSizeAndMultiple(m_size, !value.isNull());
@@ -1921,7 +1922,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
             invalidateButtonText();
             updateSelectedContentIfEnabled();
         }
-        if (shouldCloneOptionsToSelectedContent())
+        if (!clonedOptions && shouldCloneOptionsToSelectedContent())
             cloneOptionsIntoSelectedContent();
     }
 }
@@ -2881,6 +2882,16 @@ void HTMLSelectElement::queueSelectedContentUpdate()
         if (RefPtr select = weakThis)
             select->performPendingSelectedContentUpdate();
     });
+}
+
+// An inserted, removed, or moved option can change the selection, which the existing clones reflect right away.
+void HTMLSelectElement::updateClonedOptionSelectedStates()
+{
+    if (!shouldCloneOptionsToSelectedContent() || !isFinishedParsingChildren() || !m_selectedContentDescendantCount || !updatesSelectedContent())
+        return;
+
+    for (Ref selectedContent : selectedContentElements())
+        selectedContent->updateClonedOptionSelectedStates();
 }
 
 // https://html.spec.whatwg.org/#perform-a-select's-pending-selectedcontent-update
