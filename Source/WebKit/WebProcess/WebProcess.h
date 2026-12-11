@@ -822,6 +822,7 @@ private:
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void sendMessageToWebProcessExtension(UserMessage&&);
+    void addGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>>&&);
 #endif
 
 #if ENABLE(CFPREFS_DIRECT_MODE)

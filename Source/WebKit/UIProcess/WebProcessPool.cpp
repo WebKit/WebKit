@@ -175,6 +175,10 @@
 #include <sys/sysctl.h>
 #endif
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+#include "GLShaderCacheStorage.h"
+#endif
+
 #define WEBPROCESSPOOL_RELEASE_LOG(channel, fmt, ...) RELEASE_LOG(channel, "%p - WebProcessPool::" fmt, static_cast<void*>(this), ##__VA_ARGS__)
 #define WEBPROCESSPOOL_RELEASE_LOG_STATIC(channel, fmt, ...) RELEASE_LOG(channel, "WebProcessPool::" fmt, ##__VA_ARGS__)
 #define WEBPROCESSPOOL_RELEASE_LOG_ERROR(channel, fmt, ...) RELEASE_LOG_ERROR(channel, "%p - WebProcessPool::" fmt, static_cast<void*>(this), ##__VA_ARGS__)
@@ -1013,6 +1017,12 @@ WebProcessDataStoreParameters WebProcessPool::webProcessDataStoreParameters(WebP
     }
 #endif // PLATFORM(IOS_FAMILY) && !USE(EXTENSIONKIT)
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    std::optional<WebCore::SharedMemory::Handle> glShaderCacheFileHandle;
+    if (RefPtr storage = websiteDataStore.glShaderCacheStorage())
+        glShaderCacheFileHandle = storage->createFileHandle();
+#endif
+
     return WebProcessDataStoreParameters {
         websiteDataStore.sessionID(),
         WTF::move(mediaCacheDirectory),
@@ -1033,6 +1043,9 @@ WebProcessDataStoreParameters WebProcessPool::webProcessDataStoreParameters(WebP
         websiteDataStore.trackingPreventionEnabled()
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
         , websiteDataStore.computeIsOptInCookiePartitioningEnabled()
+#endif
+#if PLATFORM(GTK) || PLATFORM(WPE)
+        , WTF::move(glShaderCacheFileHandle)
 #endif
     };
 }
@@ -1152,6 +1165,13 @@ void WebProcessPool::initializeNewWebProcess(WebProcessProxy& process, WebsiteDa
     parameters.isPrintProcess = process.isPrintProcess();
 
     process.initializeWebProcess(WTF::move(parameters));
+
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (websiteDataStore) {
+        if (RefPtr storage = websiteDataStore->glShaderCacheStorage())
+            storage->sendUnwrittenEntries(process);
+    }
+#endif
 
 #if HAVE(MEDIA_ACCESSIBILITY_FRAMEWORK)
     setMediaAccessibilityPreferences(process);

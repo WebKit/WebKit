@@ -866,6 +866,7 @@ private:
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void sendMessageToWebContext(UserMessage&&);
     void sendMessageToWebContextWithReply(UserMessage&&, CompletionHandler<void(UserMessage&&)>&&);
+    void storeGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>>&&);
 #endif
 
     void createSpeechRecognitionServer(SpeechRecognitionServerIdentifier);

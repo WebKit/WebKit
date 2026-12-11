@@ -193,6 +193,7 @@ messages -> WebProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 #if PLATFORM(GTK) || PLATFORM(WPE)
     SendMessageToWebProcessExtension(struct WebKit::UserMessage userMessage)
     SetAvailableInputDevices(OptionSet<WebKit::AvailableInputDevices> availableInputDevices)
+    AddGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>> entries)
 #endif
 
     SeedResourceLoadStatisticsForTesting(WebCore::RegistrableDomain firstPartyDomain, WebCore::RegistrableDomain thirdPartyDomain, bool shouldScheduleNotification) -> ()

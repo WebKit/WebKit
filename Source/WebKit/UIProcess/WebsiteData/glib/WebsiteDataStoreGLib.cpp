@@ -26,6 +26,8 @@
 #include "config.h"
 #include "WebsiteDataStore.h"
 
+#include "GLShaderCacheStorage.h"
+#include <WebCore/GLShaderCache.h>
 #include <wtf/FileSystem.h>
 #include <wtf/NeverDestroyed.h>
 
@@ -83,6 +85,13 @@ UnifiedOriginStorageLevel WebsiteDataStore::defaultUnifiedOriginStorageLevel()
 #else
     return UnifiedOriginStorageLevel::None;
 #endif
+}
+
+GLShaderCacheStorage* WebsiteDataStore::glShaderCacheStorage()
+{
+    if (!m_glShaderCacheStorage && isPersistent() && WebCore::GLShaderCache::mode() == WebCore::GLShaderCache::Mode::Persistent)
+        m_glShaderCacheStorage = GLShaderCacheStorage::create(cacheDirectoryFileSystemRepresentation("GLShaderCache"_s, m_configuration->baseCacheDirectory()));
+    return m_glShaderCacheStorage.get();
 }
 
 void WebsiteDataStore::platformInitialize()

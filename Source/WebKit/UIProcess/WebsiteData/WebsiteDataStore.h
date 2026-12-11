@@ -115,6 +115,9 @@ class AuxiliaryProcessProxy;
 class SecKeyProxyStore;
 class DeviceIdHashSaltStorage;
 class DownloadProxy;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+class GLShaderCacheStorage;
+#endif
 class NetworkProcessProxy;
 class SOAuthorizationCoordinator;
 class VirtualAuthenticatorManager;
@@ -341,6 +344,10 @@ public:
     void allowTLSCertificateChainForLocalPCMTesting(const WebCore::CertificateInfo&);
 
     DeviceIdHashSaltStorage& ensureDeviceIdHashSaltStorage() LIFETIME_BOUND;
+
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    GLShaderCacheStorage* glShaderCacheStorage();
+#endif
 
 #if ENABLE(ENCRYPTED_MEDIA)
     DeviceIdHashSaltStorage& ensureMediaKeysHashSaltStorage() LIFETIME_BOUND;
@@ -646,6 +653,9 @@ private:
     FileSystem::Salt m_mediaKeysStorageSalt WTF_GUARDED_BY_LOCK(m_resolveDirectoriesLock);
     const Ref<const WebsiteDataStoreConfiguration> m_configuration;
     const RefPtr<DeviceIdHashSaltStorage> m_deviceIdHashSaltStorage;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    RefPtr<GLShaderCacheStorage> m_glShaderCacheStorage;
+#endif
 #if ENABLE(ENCRYPTED_MEDIA)
     const RefPtr<DeviceIdHashSaltStorage> m_mediaKeysHashSaltStorage;
 #endif
