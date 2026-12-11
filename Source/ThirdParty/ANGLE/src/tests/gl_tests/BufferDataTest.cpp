@@ -1156,6 +1156,33 @@ TEST_P(BufferDataTest, BufferSizeValidation32Bit)
     EXPECT_GL_ERROR(GL_INVALID_VALUE);
 }
 
+// Test that glBufferData generates GL_OUT_OF_MEMORY when it can't create a data store of the
+// requested size, and that the buffer can get a data store of a smaller size and be drawn with
+// afterwards.
+TEST_P(BufferDataTest, DataStoreTooLargeIsOutOfMemory)
+{
+    ANGLE_SKIP_TEST_IF(sizeof(GLsizeiptr) < 8);
+    constexpr GLsizeiptr kTooLargeSize = GLsizeiptr{1} << 40;
+
+    glBindBuffer(GL_ARRAY_BUFFER, mBuffer);
+    glBufferData(GL_ARRAY_BUFFER, kTooLargeSize, nullptr, GL_STATIC_DRAW);
+    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+
+    const std::array<GLfloat, 6> data = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    glBufferData(GL_ARRAY_BUFFER, sizeof(data), data.data(), GL_STATIC_DRAW);
+    ASSERT_GL_NO_ERROR();
+    GLint bufferSize = 0;
+    glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &bufferSize);
+    EXPECT_EQ(static_cast<GLint>(sizeof(data)), bufferSize);
+
+    glVertexAttribPointer(mAttribLocation, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(mAttribLocation);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 2, getWindowHeight() / 2, GLColor::red);
+}
+
 // Some drivers generate errors when array buffer bindings are left mapped during draw calls.
 // crbug.com/1345777
 TEST_P(BufferDataTestES3, GLDriverErrorWhenMappingArrayBuffersDuringDraw)

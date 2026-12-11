@@ -96,6 +96,14 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
         (hasData && !mBuffer.canMapForWrite()))
     {
+        // WebGPU fails the creation of a buffer larger than the maxBufferSize limit of the device,
+        // so the GL can't create a data store of that size.
+        ANGLE_CHECK(contextWgpu,
+                    rx::roundUpPow2(size, webgpu::kBufferSizeAlignment) <=
+                        contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize,
+                    "The buffer is larger than the maxBufferSize of the WebGPU device.",
+                    GL_OUT_OF_MEMORY);
+
         newBuffer           = true;
         bool replacesBuffer = mBuffer.valid();
 
