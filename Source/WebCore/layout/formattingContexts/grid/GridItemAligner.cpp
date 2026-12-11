@@ -58,7 +58,7 @@ static Vector<UsedMargins> computeMargins(const PlacedGridItems& placedGridItems
 
 // https://drafts.csswg.org/css-align-3/#align-by-baseline
 static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPositions(const PlacedGridItems& placedGridItems, const AxisBaselineSharingGroups& baselineSharingGroups, LogicalBoxAxis alignmentAxis, const Vector<UsedMargins>& usedMargins,
-    const Vector<LayoutUnit>& borderBoxSizes, const Vector<LayoutUnit>& gridAreaSizes, const TrackPositions& trackPositions, WritingMode formattingContextWritingMode, const IntegrationUtils& integrationUtils)
+    const Vector<LayoutUnit>& borderBoxSizes, const Vector<LayoutUnit>& gridAreaSizes, const TrackPositions& trackPositions, const IntegrationUtils& integrationUtils)
 {
     auto gridAreaStartPosition = [&](size_t gridItemIndex) {
         auto& gridItem = placedGridItems[gridItemIndex];
@@ -74,10 +74,10 @@ static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPosition
 
         Borrow borrowedPlacedGridItems { placedGridItems };
         auto& layoutBox = borrowedPlacedGridItems[gridItemIndex].layoutBox();
-        auto gridItemWritingMode = placedGridItems[gridItemIndex].writingMode();
         // FIXME: A scroll container's baseline should be clamped to its border box.
-        auto itemBaseline = GridItemBaseline::blockAxis(GridLayoutUtils::blockAxisBaselineForGridItem(layoutBox, gridItemWritingMode, formattingContextWritingMode,
-            baselineAlignmentPreference, integrationUtils));
+        auto itemBaseline = GridItemBaseline::blockAxis(baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First
+            ? integrationUtils.firstLineBaselineForGridItem(layoutBox)
+            : integrationUtils.lastLineBaselineForGridItem(layoutBox));
         return itemBaseline.resolve(borderBoxSizes[gridItemIndex]);
     };
 
@@ -181,12 +181,12 @@ GridItemAlignmentResult GridItemAligner::alignGridItems(const PlacedGridItems& p
     auto& layoutState = this->layoutState();
     auto& integrationUtils = formattingContext().integrationUtils();
     auto& baselineSharingGroups = layoutState.baselineSharingGroups;
-    auto formattingContextWritingMode = formattingContext().writingMode();
     auto inlineAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.inlineAxis, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes,
-        gridAreaSizes.inlineSizes, usedTrackPositions.columns, formattingContextWritingMode, integrationUtils);
+        gridAreaSizes.inlineSizes, usedTrackPositions.columns, integrationUtils);
     auto blockAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.blockAxis, LogicalBoxAxis::Block, usedBlockMarginsForAlignment, usedBlockSizes,
-        gridAreaSizes.blockSizes, usedTrackPositions.rows, formattingContextWritingMode, integrationUtils);
+        gridAreaSizes.blockSizes, usedTrackPositions.rows, integrationUtils);
 
+    auto formattingContextWritingMode = formattingContext().writingMode();
     auto inlineAxisPositions = performSelfAlignment(placedGridItems, LogicalBoxAxis::Inline, formattingContextWritingMode, usedInlineMarginsForAlignment, usedInlineSizes, gridAreaSizes.inlineSizes, inlineAxisBaselineAlignedMarginBoxPositions);
     auto blockAxisPositions = performSelfAlignment(placedGridItems, LogicalBoxAxis::Block, formattingContextWritingMode, usedBlockMarginsForAlignment, usedBlockSizes, gridAreaSizes.blockSizes, blockAxisBaselineAlignedMarginBoxPositions);
 

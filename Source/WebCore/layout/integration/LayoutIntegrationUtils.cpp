@@ -103,17 +103,6 @@ void IntegrationUtils::layoutGridItem(const ElementBox& box, std::optional<Layou
     LayoutIntegration::layoutGridItemWithFormattingContext(box, overridingBorderBoxLogicalWidth, overridingBorderBoxLogicalHeight, gridAreaInlineSize, gridAreaBlockSize, const_cast<LayoutState&>(m_globalLayoutState.get()));
 }
 
-LayoutUnit IntegrationUtils::layoutGridItemAtGridAreaInlineSize(const ElementBox& box, LayoutUnit gridAreaInlineSize) const
-{
-    ASSERT(box.isGridItem());
-    CheckedRef renderer = downcast<RenderBox>(*box.rendererForIntegration());
-    renderer->setNeedsLayout(MarkingBehavior::OnlyThis);
-
-    LayoutIntegration::layoutGridItemWithFormattingContext(box, { }, { }, gridAreaInlineSize, { }, const_cast<LayoutState&>(m_globalLayoutState.get()));
-
-    return m_globalLayoutState->geometryForBox(box).borderBoxHeight();
-}
-
 std::optional<LayoutUnit> IntegrationUtils::firstLineBaselineForGridItem(const ElementBox& box) const
 {
     ASSERT(box.isGridItem());

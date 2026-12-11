@@ -426,19 +426,6 @@ bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& grid
     return false;
 }
 
-std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridItemBox, const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
-    Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference, const IntegrationUtils& integrationUtils)
-{
-    // An item orthogonal to the grid has no baseline set in the grid's block axis.
-    // https://drafts.csswg.org/css-align-3/#baseline-export
-    if (gridItemWritingMode.isOrthogonal(gridWritingMode))
-        return { };
-
-    if (baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First)
-        return integrationUtils.firstLineBaselineForGridItem(gridItemBox);
-    return integrationUtils.lastLineBaselineForGridItem(gridItemBox);
-}
-
 NODELETE static bool spansAutoMinTrackSizingFunction(WTF::Range<size_t> spannedTrackIndexes, const TrackSizingFunctionsList& trackSizingFunctions)
 {
     for (auto trackIndex : std::views::iota(spannedTrackIndexes.begin(), spannedTrackIndexes.end())) {
