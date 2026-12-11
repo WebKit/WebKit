@@ -41,7 +41,7 @@ namespace WebCore {
 
 class Range;
 
-enum class TextIndicatorOption : uint16_t;
+enum class TextIndicatorOption : uint32_t;
 enum class TextAnimationRunMode : uint8_t;
 
 }

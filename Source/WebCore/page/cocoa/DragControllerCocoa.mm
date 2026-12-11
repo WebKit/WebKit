@@ -39,16 +39,22 @@
 #import "Element.h"
 #import "File.h"
 #import "FrameDestructionObserverInlines.h"
+#import "FrameSelection.h"
+#import "FrameSnapshotting.h"
 #import "HTMLAttachmentElement.h"
 #import "LocalFrame.h"
 #import "LocalFrameView.h"
 #import "NodeDocument.h"
 #import "Page.h"
+#import "PaintTextStyle.h"
 #import "Pasteboard.h"
 #import "PasteboardStrategy.h"
 #import "PlatformStrategies.h"
 #import "Range.h"
+#import "RenderText.h"
+#import "StyleComputedStyle+GettersInlines.h"
 #import "TextIndicator.h"
+#import "TextIterator.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <wtf/Borrow.h>
 
@@ -174,6 +180,56 @@ void DragController::declareAndWriteDragImage(DataTransfer& dataTransfer, Elemen
 {
     client().declareAndWriteDragImage(dataTransfer.pasteboard().name(), element, url, label, protect(protect(element.document())->frame()));
 }
+
+RefPtr<TextIndicator> DragController::textIndicatorForLink(Element& linkElement)
+{
+    static constexpr OptionSet options {
+        TextIndicatorOption::TightlyFitContent,
+        TextIndicatorOption::RespectTextColor,
+        TextIndicatorOption::UseBoundingRectAndPaintAllContentForComplexRanges,
+        TextIndicatorOption::ExpandClipBeyondVisibleRect,
+        TextIndicatorOption::ComputeEstimatedBackgroundColor
+    };
+
+    return TextIndicator::createWithRange(makeRangeSelectingNodeContents(linkElement), options, TextIndicatorPresentationTransition::None, { });
+}
+
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+
+static bool containsTextIllegibleAgainstColor(const SimpleRange& range, const Color& backgroundColor)
+{
+    for (TextIterator iterator(range); !iterator.atEnd(); iterator.advance()) {
+        RefPtr node = iterator.node();
+        CheckedPtr renderText = node ? dynamicDowncast<RenderText>(node->renderer()) : nullptr;
+        if (renderText && !Paint::textColorIsLegibleAgainstBackgroundColor(protect(renderText->style())->color(), backgroundColor))
+            return true;
+    }
+    return false;
+}
+
+RefPtr<TextIndicator> DragController::textIndicatorForLiftedSelection(LocalFrame& frame)
+{
+    if (RefPtr document = frame.document())
+        document->updateLayout();
+
+    auto range = frame.selection().selection().toNormalizedRange();
+    if (!range)
+        return nullptr;
+
+    // Only the selection is painted, since the platter follows its lines rather than their bounding rect.
+    OptionSet options {
+        TextIndicatorOption::RespectTextColor,
+        TextIndicatorOption::ComputeEstimatedBackgroundColor,
+        TextIndicatorOption::IncludeReplacedContent
+    };
+
+    if (containsTextIllegibleAgainstColor(*range, estimatedBackgroundColorForRange(*range, frame)))
+        options.add(TextIndicatorOption::PaintAllContent);
+
+    return TextIndicator::createWithSelectionInFrame(frame, options, TextIndicatorPresentationTransition::None, { });
+}
+
+#endif // HAVE(APPKIT_DRAG_LIFT_PLATTER)
 
 #if PLATFORM(MAC)
 
@@ -336,15 +392,7 @@ static RetainPtr<CGImageRef> cgImageFromTextIndicator(const TextIndicator& textI
 
 std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndicatorForLink(Element& linkElement, URL&, const String&, float)
 {
-    constexpr OptionSet<TextIndicatorOption> defaultLinkIndicatorOptions {
-        TextIndicatorOption::TightlyFitContent,
-        TextIndicatorOption::RespectTextColor,
-        TextIndicatorOption::UseBoundingRectAndPaintAllContentForComplexRanges,
-        TextIndicatorOption::ExpandClipBeyondVisibleRect,
-        TextIndicatorOption::ComputeEstimatedBackgroundColor
-    };
-
-    RefPtr textIndicator = TextIndicator::createWithRange(makeRangeSelectingNodeContents(linkElement), defaultLinkIndicatorOptions, TextIndicatorPresentationTransition::None, { });
+    RefPtr textIndicator = textIndicatorForLink(linkElement);
     if (!textIndicator)
         return { };
 

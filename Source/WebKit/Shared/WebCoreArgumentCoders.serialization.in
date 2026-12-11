@@ -4535,7 +4535,7 @@ enum class WebCore::TextIndicatorPresentationTransition : uint8_t {
     FadeIn,
 };
 
-[OptionSet] enum class WebCore::TextIndicatorOption : uint16_t {
+[OptionSet] enum class WebCore::TextIndicatorOption : uint32_t {
     RespectTextColor,
     PaintBackgrounds,
     PaintAllContent,
@@ -4552,6 +4552,7 @@ enum class WebCore::TextIndicatorPresentationTransition : uint8_t {
     SkipReplacedContent,
     SnapshotContentAt3xBaseScale,
     IncludeDocumentMarkers,
+    IncludeReplacedContent,
 };
 
 using WebCore::TransferredMessagePort = std::pair<WebCore::MessagePortIdentifier, WebCore::MessagePortIdentifier>;

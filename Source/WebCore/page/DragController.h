@@ -142,7 +142,13 @@ private:
 
     static bool shouldUseFileIconForDragImage(const RenderImage&);
     static DragImage createDragImageForElementImage(RenderImage&, const IntRect& layoutRect, Page&, float deviceScaleFactor);
-    void doImageDrag(RenderImage&, CachedImage&, const IntPoint&, const IntRect&, LocalFrame&, IntPoint&, const DragState&, PromisedAttachmentInfo&&);
+#if PLATFORM(COCOA)
+    static RefPtr<TextIndicator> textIndicatorForLink(Element&);
+#endif
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+    static RefPtr<TextIndicator> textIndicatorForLiftedSelection(LocalFrame&);
+#endif
+    void doImageDrag(RenderImage&, CachedImage&, const IntPoint&, const IntRect&, LocalFrame&, IntPoint&, const DragState&, PromisedAttachmentInfo&&, bool isTouchDrag);
     void doSystemDrag(DragImage, RefPtr<TextIndicator>&&, std::optional<Path>&& visiblePath, const IntPoint&, const IntPoint&, LocalFrame&, const DragState&, PromisedAttachmentInfo&&, const std::optional<FrameIdentifier>&);
     void beginDrag(DragItem, LocalFrame&, const IntPoint& mouseDownPoint, const IntPoint& mouseDraggedPoint, DataTransfer&, DragSourceAction);
 

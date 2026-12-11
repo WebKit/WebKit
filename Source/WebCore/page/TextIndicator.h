@@ -73,7 +73,7 @@ enum class TextIndicatorPresentationTransition : uint8_t {
 };
 
 // Make sure to keep these in sync with the ones in Internals.idl.
-enum class TextIndicatorOption : uint16_t {
+enum class TextIndicatorOption : uint32_t {
     // Use the styled text color instead of forcing black text (the default)
     RespectTextColor = 1 << 0,
 
@@ -131,6 +131,10 @@ enum class TextIndicatorOption : uint16_t {
 
     // Include document markers in the snapshot
     IncludeDocumentMarkers = 1 << 15,
+
+    // If the Range has replaced content or form fields, like images, indicate their bounds along with the text rects,
+    // and paint all content within them rather than only the Range
+    IncludeReplacedContent = 1 << 16,
 };
 
 struct TextIndicatorData {

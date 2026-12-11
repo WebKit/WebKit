@@ -132,6 +132,7 @@
 #import <WebCore/LegacyNSPasteboardTypes.h>
 #import <WebCore/LoaderNSURLExtras.h>
 #import <WebCore/LocalizedStrings.h>
+#import <WebCore/NativeImage.h>
 #import <WebCore/NodeHTMLConverter.h>
 #import <WebCore/NowPlayingInfo.h>
 #import <WebCore/Pasteboard.h>
@@ -5080,6 +5081,94 @@ void WebViewImpl::startWindowDrag()
     [protect(window()) performWindowDragWithEvent:m_lastMouseDownEvent.get()];
 }
 
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+
+struct LiftedDragImage {
+    RetainPtr<NSImage> image;
+    NSRect frame;
+};
+
+static std::optional<LiftedDragImage> liftedDragImage(const WebCore::TextIndicator& textIndicator, NSView *view)
+{
+    RefPtr contentImage = textIndicator.contentImage();
+    if (!contentImage)
+        return std::nullopt;
+
+    // The rects come from the web process, so a platter that couldn't be on screen isn't drawn.
+    auto textBoundingRect = textIndicator.textBoundingRectInRootViewCoordinates();
+    NSRect bounds = [view bounds];
+    if (!NSContainsRect(NSInsetRect(bounds, -NSWidth(bounds), -NSHeight(bounds)), textBoundingRect))
+        return std::nullopt;
+
+    WebCore::FloatRect textBoundsInBoundingRectCoordinates { { }, textBoundingRect.size() };
+    Vector<WebCore::FloatRect> textRects;
+    for (auto rect : textIndicator.textRectsInBoundingRectCoordinates()) {
+        if (rect.isEmpty() || !textBoundsInBoundingRectCoordinates.contains(rect))
+            return std::nullopt;
+        rect.moveBy(textBoundingRect.location());
+        textRects.append(rect);
+    }
+
+    // The platter is shaped from one rect per line, as NSTextView's is, but the indicator has one per text box.
+    std::ranges::sort(textRects, { }, [](const auto& rect) {
+        return rect.y();
+    });
+    Vector<WebCore::FloatRect> lineRects;
+    for (auto& rect : textRects) {
+        // Boxes on one line overlap by at least half the shorter one, even in different fonts.
+        if (!lineRects.isEmpty()) {
+            auto& lineRect = lineRects.last();
+            if (std::min(lineRect.maxY(), rect.maxY()) - rect.y() >= std::min(lineRect.height(), rect.height()) / 2) {
+                lineRect.unite(rect);
+                continue;
+            }
+        }
+        lineRects.append(rect);
+    }
+
+    RetainPtr lineRectValues = createNSArray(lineRects, [](const auto& rect) {
+        return [NSValue valueWithRect:rect];
+    });
+    RetainPtr platterPath = [NSTextSelectionManager _liftBackgroundPathForRects:lineRectValues.get() inView:view];
+    // -bounds raises on an empty path.
+    if ([platterPath isEmpty])
+        return std::nullopt;
+
+    // The path's bounds are aligned to the view's backing, so they can frame the image without resampling it.
+    NSRect platterFrame = [platterPath bounds];
+    RetainPtr toPlatter = [NSAffineTransform transform];
+    [toPlatter translateXBy:-NSMinX(platterFrame) yBy:-NSMinY(platterFrame)];
+    [platterPath transformUsingAffineTransform:toPlatter.get()];
+
+    auto backgroundColor = textIndicator.estimatedBackgroundColor();
+    RetainPtr platterColor = backgroundColor.isVisible() ? cocoaColor(backgroundColor) : nullptr;
+    // A page background that isn't opaque is drawn over NSTextView's fallback color, as the page is over the window.
+    bool fillsTextBackground = !backgroundColor.isOpaque();
+    RetainPtr textImage = adoptNS([[NSImage alloc] initWithCGImage:contentImage->platformImage().get() size:textBoundingRect.size()]);
+    NSRect textFrame = NSOffsetRect(textBoundingRect, -NSMinX(platterFrame), -NSMinY(platterFrame));
+
+    // The image may be drawn after the view's appearance changes, and the fallback color is dynamic.
+    RetainPtr appearance = [view effectiveAppearance];
+    RetainPtr image = [NSImage imageWithSize:platterFrame.size flipped:YES drawingHandler:makeBlockPtr([appearance, platterPath, platterColor, fillsTextBackground, textImage, textFrame](NSRect) {
+        [appearance performAsCurrentDrawingAppearance:^{
+            if (fillsTextBackground) {
+                [NSColor.textBackgroundColor setFill];
+                [platterPath fill];
+            }
+            if (platterColor) {
+                [platterColor setFill];
+                [platterPath fill];
+            }
+            [textImage drawInRect:textFrame fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+        }];
+        return YES;
+    }).get()];
+
+    return LiftedDragImage { WTF::move(image), platterFrame };
+}
+
+#endif // HAVE(APPKIT_DRAG_LIFT_PLATTER)
+
 void WebViewImpl::startDrag(const WebCore::DragItem& item, ShareableBitmap::Handle&& dragImageHandle, const std::optional<WebCore::FrameIdentifier>& frameID)
 {
     auto dragImageAsBitmap = ShareableBitmap::create(WTF::move(dragImageHandle));
@@ -5120,6 +5209,15 @@ void WebViewImpl::startDrag(const WebCore::DragItem& item, ShareableBitmap::Hand
         cancelDrag();
         return;
     }
+
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+    if (RefPtr textIndicator = item.textIndicator; textIndicator && [gestureController activeDragGestureRecognizer]) {
+        if (auto liftedImage = liftedDragImage(*textIndicator, protector.get())) {
+            dragNSImage = WTF::move(liftedImage->image);
+            draggingFrame = liftedImage->frame;
+        }
+    }
+#endif
 
     auto startDraggingSessionWithItems = makeBlockPtr([weakThis = WeakPtr { *this }, promisedAttachmentInfo = item.promisedAttachmentInfo, dragNSImage, draggingFrame, isImageDrag, canUseFilePromiseForImageDrag, pasteboard, lastMouseDownEvent = m_lastMouseDownEvent, frameID](NSArray<NSDraggingItem *> *adjustedItems) {
         BEGIN_BLOCK_OBJC_EXCEPTIONS

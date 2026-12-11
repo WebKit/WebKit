@@ -41,6 +41,8 @@
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"
+#include "HTMLSelectElement.h"
+#include "HTMLTextFormControlElement.h"
 #include "ImageBuffer.h"
 #include "IntRect.h"
 #include "LocalFrame.h"
@@ -310,6 +312,20 @@ static bool hasAnyIllegibleColors(TextIndicatorData& data, const Color& backgrou
     return !hasOnlyLegibleTextColors || textColors.isEmpty();
 }
 
+// Images and form fields aren't covered by the Range's text rects.
+static bool appendReplacedContentRects(const SimpleRange& range, Vector<FloatRect>& rects)
+{
+    bool appended = false;
+    for (Ref node : intersectingNodes(range)) {
+        CheckedPtr renderer = node->renderer();
+        if (!renderer || !(renderer->isRenderReplaced() || is<HTMLTextFormControlElement>(node) || is<HTMLSelectElement>(node)))
+            continue;
+        rects.append(renderer->absoluteBoundingBoxRect());
+        appended = true;
+    }
+    return appended;
+}
+
 static bool containsOnlyWhiteSpaceText(const SimpleRange& range)
 {
     for (Ref node : intersectingNodes(range)) {
@@ -360,6 +376,8 @@ static bool initializeIndicator(TextIndicatorData& data, LocalFrame& frame, cons
         textRects = RenderObject::absoluteTextRects(range, behavior).map([&](auto& rect) -> FloatRect {
             return rect;
         });
+        if (data.options.contains(TextIndicatorOption::IncludeReplacedContent) && appendReplacedContentRects(range, textRects))
+            data.options.add(TextIndicatorOption::PaintAllContent);
     }
 
     if (textRects.isEmpty())

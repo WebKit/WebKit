@@ -1029,6 +1029,13 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
     m_draggingImageURL = URL();
     m_sourceDragOperationMask = sourceOperationMask;
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // The client lifts touch drags, so text and links get a text indicator and images aren't dimmed.
+    bool isTouchDrag = dragEvent.inputSource() == MouseEventInputSource::Touch;
+#else
+    bool isTouchDrag = false;
+#endif
+
     DragImage dragImage;
     RefPtr<TextIndicator> dragImageTextIndicator;
     std::optional<Path> dragImageVisiblePath;
@@ -1114,6 +1121,10 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
             dragImage.dissolveToFraction(DragImageAlpha);
             if (textIndicator && textIndicator->contentImage())
                 dragImageTextIndicator = textIndicator;
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+            if (isTouchDrag)
+                dragImageTextIndicator = textIndicatorForLiftedSelection(src);
+#endif
             dragLoc = dragLocForSelectionDrag(src);
             m_dragOffset = IntPoint(dragOrigin.x() - dragLoc.x(), dragOrigin.y() - dragLoc.y());
         }
@@ -1167,7 +1178,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
         client().willPerformDragSourceAction(DragSourceAction::Image, dragOrigin, dataTransfer);
 
         if (!dragImage)
-            doImageDrag(*renderImage, *cachedImage, dragOrigin, hitTestResult->imageRect(), src, m_dragOffset, state, WTF::move(attachmentInfo));
+            doImageDrag(*renderImage, *cachedImage, dragOrigin, hitTestResult->imageRect(), src, m_dragOffset, state, WTF::move(attachmentInfo), isTouchDrag);
         else {
             // DHTML defined drag image
             doSystemDrag(WTF::move(dragImage), WTF::move(dragImageTextIndicator), WTF::move(dragImageVisiblePath), dragLoc, dragOrigin, src, state, WTF::move(attachmentInfo), rootFrameID);
@@ -1224,6 +1235,10 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
                 dragImage.adjustForDeviceScaleFactor(m_page->deviceScaleFactor());
                 if (textIndicator && textIndicator->contentImage())
                     dragImageTextIndicator = textIndicator;
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+                if (isTouchDrag)
+                    dragImageTextIndicator = textIndicatorForLink(element);
+#endif
             }
         }
 
@@ -1356,7 +1371,7 @@ DragImage DragController::createDragImageForElementImage(RenderImage& renderImag
     return DragImage::create(*nativeImage, &page.chrome(), 1);
 }
 
-void DragController::doImageDrag(RenderImage& renderImage, CachedImage& cachedImage, const IntPoint& dragOrigin, const IntRect& layoutRect, LocalFrame& frame, IntPoint& dragImageOffset, const DragState& state, PromisedAttachmentInfo&& attachmentInfo)
+void DragController::doImageDrag(RenderImage& renderImage, CachedImage& cachedImage, const IntPoint& dragOrigin, const IntRect& layoutRect, LocalFrame& frame, IntPoint& dragImageOffset, const DragState& state, PromisedAttachmentInfo&& attachmentInfo, bool isTouchDrag)
 {
     IntPoint mouseDownPoint = dragOrigin;
     IntPoint scaledOrigin;
@@ -1369,7 +1384,8 @@ void DragController::doImageDrag(RenderImage& renderImage, CachedImage& cachedIm
         auto fittedSize = dragImage.size();
 
         dragImage.adjustForDeviceScaleFactor(deviceScaleFactor);
-        dragImage.dissolveToFraction(DragImageAlpha);
+        if (!isTouchDrag)
+            dragImage.dissolveToFraction(DragImageAlpha);
 
         // Properly orient the drag image and orient it differently if it's smaller than the original.
         float scale = fittedSize.width() / (float)layoutRect.width();

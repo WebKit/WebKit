@@ -356,6 +356,13 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 #endif
 @end
 
+#if HAVE(APPKIT_DRAG_LIFT_PLATTER)
+// Declared here rather than imported, since NSTextSelectionManager_Private.h redeclares the category above.
+@interface NSTextSelectionManager (DragLift_SPI)
++ (NSBezierPath *)_liftBackgroundPathForRects:(NSArray<NSValue *> *)rects inView:(NSView *)view;
+@end
+#endif
+
 // FIXME: Move this above once <rdar://problem/188247170> is in an SDK.
 @interface NSPanGestureRecognizer (Staging_188247170)
 - (NSPoint)_startLocationInView:(NSView *)view;
