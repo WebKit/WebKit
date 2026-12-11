@@ -2978,8 +2978,9 @@ String RenderBlock::updateSecurityDiscCharacters(const Style::ComputedStyle& sty
         return WTF::move(string);
     // This PUA character in the system font is used to render password field dots on Cocoa platforms.
     constexpr char16_t textSecurityDiscPUACodePoint = 0xF79A;
-    Ref font = style.fontCascade().primaryFont();
-    if (!(font->platformData().isSystemFont() && font->glyphForCharacter(textSecurityDiscPUACodePoint)))
+    GlyphData glyphData = style.fontCascade().glyphDataForCharacter(textSecurityDiscPUACodePoint, false);
+    RefPtr font = glyphData.font;
+    if (!glyphData.glyph || !font || !font->platformData().isSystemFont())
         return WTF::move(string);
 
     // See RenderText::setRenderedText()
