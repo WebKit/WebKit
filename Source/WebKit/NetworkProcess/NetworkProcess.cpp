@@ -727,6 +727,14 @@ void NetworkProcess::setHostedDomains(WebCore::ProcessIdentifier processIdentifi
         connection->setHostedDomains(WTF::move(domains));
 }
 
+std::optional<size_t> NetworkProcess::allowedFirstPartyDomainCountForLogging(WebCore::ProcessIdentifier processIdentifier) const
+{
+    auto iterator = m_allowedFirstPartiesForCookies.find(processIdentifier);
+    if (iterator == m_allowedFirstPartiesForCookies.end())
+        return std::nullopt;
+    return iterator->value.domains.size();
+}
+
 bool NetworkProcess::allowsFirstPartySite(WebCore::ProcessIdentifier processIdentifier, const WebCore::Site& site) const
 {
     auto iterator = m_allowedFirstPartiesForCookies.find(processIdentifier);
