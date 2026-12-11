@@ -33,6 +33,7 @@
 #include "GLContext.h"
 #include "GraphicsContext.h"
 #include "GraphicsTypesGL.h"
+#include "Logging.h"
 #include "TextureMapperFlags.h"
 #include "TextureMapperShaderProgram.h"
 #include <wtf/HashMap.h>
@@ -173,7 +174,21 @@ Ref<TextureMapperShaderProgram> TextureMapperGLData::getShaderProgram(TextureMap
 {
     ASSERT(!options.isEmpty());
     auto addResult = m_sharedGLData->m_programs.ensure(options.toRaw(), [options] {
-        return TextureMapperShaderProgram::create(options);
+        unsigned maxRoundedRects = roundedRectMaxClips();
+        Ref<TextureMapperShaderProgram> program = TextureMapperShaderProgram::create(options, maxRoundedRects);
+        if (!program->isLinked() && options.contains(TextureMapperShaderProgram::RoundedRectClip)) {
+            // Some drivers report more fragment uniform vectors than they can link: build the shader again
+            // with fewer rounded rectangle clips, and keep the limit that links for the next clips. A failure
+            // that has another cause links with none of them, and the limit stays.
+            for (unsigned clips = maxRoundedRects - 1; clips && !program->isLinked(); --clips) {
+                program = TextureMapperShaderProgram::create(options, clips);
+                if (program->isLinked())
+                    lowerRoundedRectMaxClips(clips);
+            }
+        }
+        if (!program->isLinked())
+            RELEASE_LOG_ERROR(Compositing, "TextureMapperShaderProgram: the shader program with options 0x%x failed to link; layers drawn with it stay empty", options.toRaw());
+        return program;
     });
     return *addResult.iterator->value;
 }
@@ -473,6 +488,9 @@ static TransformationMatrix colorSpaceMatrixForFlags(OptionSet<TextureMapperFlag
 
 static void prepareRoundedRectClip(TextureMapperShaderProgram& program, const float* rects, const float* transforms, int nRects)
 {
+    // The limit can have been lowered after these clips were added (see getShaderProgram()): drop the innermost.
+    nRects = std::min<int>(nRects, roundedRectMaxClips());
+
     glUseProgram(program.programID());
 
     glUniform1i(program.roundedRectNumberLocation(), nRects);
