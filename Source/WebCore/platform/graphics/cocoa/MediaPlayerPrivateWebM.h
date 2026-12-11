@@ -124,6 +124,7 @@ private:
     bool paused() const final;
     bool timeIsProgressing() const final;
     void playInternal(std::optional<MonotonicTime> = std::nullopt);
+    void pauseInternal(std::optional<MonotonicTime> = std::nullopt);
 
     bool supportsPlayAtHostTime() const final { return true; }
     bool supportsPauseAtHostTime() const final { return true; }
@@ -403,6 +404,7 @@ private:
     Ref<NativePromiseRequest> m_rendererSeekRequest;
     Ref<NativePromiseRequest> m_stallRequest;
     std::atomic<bool> m_seeking { false };
+    std::atomic<bool> m_isPlaying { false };
     std::optional<MediaTimePromise::AutoRejectProducer> m_seekPromise WTF_GUARDED_BY_CAPABILITY(mainThread);
 #if HAVE(SPATIAL_TRACKING_LABEL)
     String m_defaultSpatialTrackingLabel WTF_GUARDED_BY_CAPABILITY(mainThread);

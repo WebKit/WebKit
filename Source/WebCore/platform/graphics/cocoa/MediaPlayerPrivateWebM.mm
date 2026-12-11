@@ -497,12 +497,13 @@ void MediaPlayerPrivateWebM::pause()
 {
     assertIsMainThread();
     ALWAYS_LOG(LOGIDENTIFIER);
-    m_renderer->pause();
+    pauseInternal();
 }
 
 bool MediaPlayerPrivateWebM::paused() const
 {
-    return m_renderer->paused();
+    assertIsMainThread();
+    return !m_isPlaying;
 }
 
 bool MediaPlayerPrivateWebM::playAtHostTime(const MonotonicTime& hostTime)
@@ -517,7 +518,7 @@ bool MediaPlayerPrivateWebM::pauseAtHostTime(const MonotonicTime& hostTime)
 {
     assertIsMainThread();
     ALWAYS_LOG(LOGIDENTIFIER);
-    m_renderer->pause(hostTime);
+    pauseInternal(hostTime);
     return true;
 }
 
@@ -525,6 +526,7 @@ void MediaPlayerPrivateWebM::playInternal(std::optional<MonotonicTime> hostTime)
 {
     assertIsMainThread();
     ALWAYS_LOG(LOGIDENTIFIER);
+    m_isPlaying = true;
     ensureOnRunningQueue([weakThis = ThreadSafeWeakPtr { *this }, hostTime] {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
@@ -539,6 +541,16 @@ void MediaPlayerPrivateWebM::playInternal(std::optional<MonotonicTime> hostTime)
                     protectedThis->seekToTarget(SeekTarget::zero());
             });
         }
+    });
+}
+
+void MediaPlayerPrivateWebM::pauseInternal(std::optional<MonotonicTime> hostTime)
+{
+    assertIsMainThread();
+    m_isPlaying = false;
+    ensureOnRunningQueue([weakThis = ThreadSafeWeakPtr { *this }, hostTime] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->m_renderer->pause(hostTime);
     });
 }
 
@@ -763,7 +775,7 @@ bool MediaPlayerPrivateWebM::seeking() const
 
 bool MediaPlayerPrivateWebM::shouldBePlaying() const
 {
-    return !m_renderer->paused() && !seeking();
+    return m_isPlaying && !seeking();
 }
 
 void MediaPlayerPrivateWebM::setRateDouble(double rate)
@@ -1042,7 +1054,7 @@ void MediaPlayerPrivateWebM::durationReachedActionIfNeeded()
             if (!protectedThis)
                 return;
             if (protectedThis->currentTime() >= protectedThis->duration())
-                protectedThis->m_renderer->pause();
+                protectedThis->pauseInternal();
             if (RefPtr player = protectedThis->m_player.get())
                 player->timeChanged();
         });

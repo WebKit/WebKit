@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Seeking while play() is pending, before the first frame is available, must not leave playback stalled.</title>
+    <script src="media-source-loader.js"></script>
+    <script src="../video-test.js"></script>
+    <script src="../utilities.js"></script>
+    <script>
+
+    var source;
+    var sourceBuffer;
+    var loader;
+    var playPromise;
+    var seekedPromise;
+
+    function loaderPromise(loader) {
+        return new Promise((resolve, reject) => {
+            loader.onload = resolve;
+            loader.onerror = reject;
+        });
+    }
+
+    async function init() {
+        findMediaElement();
+
+        loader = new MediaSourceLoader('content/test-fragmented-video-manifest.json');
+        await loaderPromise(loader);
+
+        video.muted = true;
+        run('source = new MediaSource()');
+        run('video.src = URL.createObjectURL(source)');
+        await waitFor(source, 'sourceopen');
+        run('sourceBuffer = source.addSourceBuffer(loader.type())');
+        run('sourceBuffer.appendBuffer(loader.initSegment())');
+        await waitFor(sourceBuffer, 'update');
+        testExpected('video.readyState', HTMLMediaElement.HAVE_METADATA);
+
+        seekedPromise = waitFor(video, 'seeked', true);
+        run('playPromise = video.play()');
+        run('video.currentTime = 0.5');
+
+        for (let index = 0; index < 3; ++index) {
+            run(`sourceBuffer.appendBuffer(loader.mediaSegment(${index}))`);
+            await waitFor(sourceBuffer, 'update');
+        }
+
+        await seekedPromise;
+        await playPromise;
+        await testExpectedEventually('video.currentTime', 1, '>=', 5000);
+        endTest();
+    }
+    </script>
+</head>
+<body onload="init()">
+    <video playsinline></video>
+</body>
+</html>

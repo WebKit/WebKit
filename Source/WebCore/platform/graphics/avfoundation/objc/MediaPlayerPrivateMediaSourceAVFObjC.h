@@ -375,6 +375,7 @@ private:
     MediaTime m_lastSeekTime WTF_GUARDED_BY_CAPABILITY(mainThread);
     FloatSize m_naturalSize; WTF_GUARDED_BY_CAPABILITY(mainThread)
     double m_rate WTF_GUARDED_BY_CAPABILITY(mainThread) { 1 };
+    bool m_isPlaying WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
     mutable bool m_loadingProgressed WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
     bool m_hasAvailableVideoFrame WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
     bool m_allRenderersHaveAvailableSamples WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
