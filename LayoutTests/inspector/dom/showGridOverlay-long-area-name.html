@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function paintOverlay()
+{
+    // WebKitTestRunner does not paint the inspector's page overlay, so draw it directly.
+    internals.paintInspectorOverlay();
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("DOM.showGridOverlay.LongAreaName");
+
+    suite.addTestCase({
+        name: "DOM.showGridOverlay.LongAreaName",
+        description: "A grid area name far wider than its area should be truncated without hanging.",
+        async test() {
+            let documentNode = await WI.domManager.requestDocument();
+            let node = WI.domManager.nodeForId(await documentNode.querySelector("#named-grid"));
+
+            // showLayoutOverlay() takes the area names option from the setting, which is off by default.
+            WI.settings.gridOverlayShowAreaNames.value = true;
+            try {
+                await node.showLayoutOverlay({color: WI.Color.fromString("blue")});
+                await InspectorTest.evaluateInPage("paintOverlay()");
+                InspectorTest.pass("Should paint the grid overlay.");
+
+                await node.hideLayoutOverlay();
+            } finally {
+                WI.settings.gridOverlayShowAreaNames.reset();
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a grid overlay with an area name far wider than its area paints without hanging.</p>
+<div id="named-grid" style="position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 30px; grid-template-rows: 20px; pointer-events: none"></div>
+<script>
+document.getElementById("named-grid").style.gridTemplateAreas = '"' + "a".repeat(200000) + '"';
+</script>
+</body>
+</html>

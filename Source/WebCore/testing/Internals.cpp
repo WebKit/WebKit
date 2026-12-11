@@ -2424,6 +2424,22 @@ ExceptionOr<unsigned> Internals::inspectorPaintRectCount()
     return protect(document->page()->inspectorController())->paintRectCount();
 }
 
+ExceptionOr<void> Internals::paintInspectorOverlay()
+{
+    RefPtr document = contextDocument();
+    RefPtr view = document ? document->view() : nullptr;
+    if (!view || !document->page())
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    // WebKitTestRunner does not paint the inspector's page overlay, so draw it here the way the overlay would.
+    RefPtr imageBuffer = ImageBuffer::create(view->visibleContentRect().size(), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
+    if (!imageBuffer)
+        return Exception { ExceptionCode::InvalidStateError };
+
+    protect(document->page()->inspectorController())->drawHighlight(imageBuffer->context());
+    return { };
+}
+
 ExceptionOr<unsigned> Internals::markerCountForNode(Node& node, const String& markerType)
 {
     OptionSet<DocumentMarkerType> markerTypes;
