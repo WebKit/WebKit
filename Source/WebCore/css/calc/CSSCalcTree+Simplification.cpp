@@ -1332,7 +1332,9 @@ std::optional<Child> simplify(Sign& root, const SimplificationOptions& options)
 {
     return WTF::switchOn(root.a,
         [&]<Numeric T>(const T& a) -> std::optional<Child> {
-            if (!magnitudeComparable(a, options))
+            // Unlike abs(), sign() depends on whether the value is zero, so relative units (e.g. `cqw`, `em`)
+            // that can compute to zero must be resolved before the sign can be determined.
+            if (!fullyResolved(a, options))
                 return { };
             return makeChild(Number { .value = executeMathOperation<Sign>(a.value) });
         },
