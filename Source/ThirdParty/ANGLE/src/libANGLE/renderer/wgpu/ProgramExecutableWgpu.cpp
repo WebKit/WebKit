@@ -197,11 +197,24 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                 WGPUBindGroupEntry textureBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
                 textureBindGroupEntry.binding = textureSlot;
 
+                // The view starts at the base level and ends at the maximum level, so that the
+                // level 0 of the view, which textureDimensions() and the sampling of WGSL count the
+                // levels from, is the base level, as in the OpenGL ES 3.0 specification, sections
+                // 2.12.9.3 and 3.8.10.4. The image can have the levels below the base level when
+                // the base level changes after its creation.
+                webgpu::ImageHelper *image           = textureWgpu->getImage();
+                const gl::TextureState &textureState = textureWgpu->getState();
+                const gl::LevelIndex baseLevel(textureState.getEffectiveBaseLevel());
+                const gl::LevelIndex maxLevel(
+                    std::min<GLuint>(textureState.getEffectiveMaxLevel(),
+                                     static_cast<GLuint>(image->getLastAllocatedLevel().get())));
+                ASSERT(image->isTextureLevelInAllocatedImage(baseLevel) && maxLevel >= baseLevel);
                 webgpu::TextureViewHandle textureView;
-                ANGLE_TRY(textureWgpu->getImage()->createFullTextureView(
-                    textureView,
-                    /*desiredViewDimension=*/gl_wgpu::GetWgpuTextureViewDimension(
-                        samplerBinding.textureType)));
+                ANGLE_TRY(image->createTextureView(
+                    baseLevel, static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1), 0,
+                    image->getTextureDescriptor().size.depthOrArrayLayers, textureView,
+                    gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
+                    WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
                 textureViews.push_back(textureView);
                 textureBindGroupEntry.textureView = textureView.get();
                 bindings.push_back(textureBindGroupEntry);

@@ -2663,8 +2663,8 @@ fn _umain()
   (ANGLE_output_global._ufragColor) += (textureSampleLevel(ANGLE_texture_samp2D, ANGLE_sampler_samp2D, (vec2<f32>(0.5f, 0.5f)).xy, 0.0f));
   (ANGLE_output_global._ufragColor) += (textureSampleLevel(ANGLE_texture_samp3D, ANGLE_sampler_samp3D, (vec3<f32>(0.5f, 0.5f, 0.5f)).xyz, 0.0f));
   (ANGLE_output_global._ufragColor) += (textureSampleLevel(ANGLE_texture_sampCube, ANGLE_sampler_sampCube, (vec3<f32>(0.5f, 0.5f, 0.5f)).xyz, 0.0f));
-  var _usize2D : vec2<i32> = (textureDimensions(ANGLE_texture_samp2D, 0i));
-  var _usize3D : vec3<i32> = (textureDimensions(ANGLE_texture_samp3D, 0i));
+  var _usize2D : vec2<i32> = (vec2<i32>(textureDimensions(ANGLE_texture_samp2D, 0i)));
+  var _usize3D : vec3<i32> = (vec3<i32>(textureDimensions(ANGLE_texture_samp3D, 0i)));
   (ANGLE_output_global._ufragColor) += (textureLoad(ANGLE_texture_samp2D, (vec2<i32>((vec2<f32>(0.5f, 0.5f)) * (vec2<f32>(_usize2D)))), 0i));
   (ANGLE_output_global._ufragColor) += (textureLoad(ANGLE_texture_samp3D, (vec3<i32>((vec3<f32>(0.5f, 0.5f, 0.5f)) * (vec3<f32>(_usize3D)))), 0i));
   (ANGLE_output_global._ufragColor) += (textureLoad(ANGLE_texture_samp2D, (vec2<i32>((vec2<f32>(0.5f, 0.5f)) * (vec2<f32>(_usize2D)))), 0i, vec2<i32>(0i, 0i)));
@@ -2817,8 +2817,8 @@ struct ANGLEUniformBlock
 fn _umain()
 {
   (ANGLE_output_global._ufragColor) = (vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(textureDimensions(ANGLE_texture_samp2DShadow, 0i)), 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(textureDimensions(ANGLE_texture_sampCubeShadow, 0i)), 0.0f, 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(vec2<i32>(textureDimensions(ANGLE_texture_samp2DShadow, 0i))), 0.0f, 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(vec2<i32>(textureDimensions(ANGLE_texture_sampCubeShadow, 0i))), 0.0f, 0.0f));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_samp2DShadow, ANGLE_sampler_samp2DShadow, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, (vec3<f32>(0.5f, 0.5f, 0.5f)).z)));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_sampCubeShadow, ANGLE_sampler_sampCubeShadow, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).xyz, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).w)));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(TODO_CANNOT_USE_BIAS_WITH_SHADOW_SAMPLER(ANGLE_texture_samp2DShadow, ANGLE_sampler_samp2DShadow, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, (vec3<f32>(0.5f, 0.5f, 0.5f)).z, 0.0f)));
@@ -2945,15 +2945,15 @@ struct ANGLEUniformBlock
 fn _umain()
 {
   (ANGLE_output_global._ufragColor) = (vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(textureDimensions(ANGLE_texture_samp2DArray, 0i)), 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(textureDimensions(ANGLE_texture_samp2DArrayShadow, 0i)), 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_samp2DArray, 0i)), i32(textureNumLayers(ANGLE_texture_samp2DArray)))), 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_samp2DArrayShadow, 0i)), i32(textureNumLayers(ANGLE_texture_samp2DArrayShadow)))), 0.0f));
   (ANGLE_output_global._ufragColor) += (textureSample(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z)));
   (ANGLE_output_global._ufragColor) += (textureSampleBias(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), 0.0f));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_samp2DArrayShadow, ANGLE_sampler_samp2DArrayShadow, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).xy, i32((vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).z), (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).w)));
   (ANGLE_output_global._ufragColor) += (textureSampleLevel(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), 0.0f));
   (ANGLE_output_global._ufragColor) += (textureSample(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), vec2<i32>(0i, 0i)));
   (ANGLE_output_global._ufragColor) += (textureSampleBias(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), 0.0f, vec2<i32>(0i, 0i)));
-  var _usize2DArray : vec3<i32> = (textureDimensions(ANGLE_texture_samp2DArray, 0i));
+  var _usize2DArray : vec3<i32> = (vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_samp2DArray, 0i)), i32(textureNumLayers(ANGLE_texture_samp2DArray))));
   (ANGLE_output_global._ufragColor) += (textureLoad(ANGLE_texture_samp2DArray, (vec3<i32>((vec3<f32>(0.5f, 0.5f, 0.5f)) * (vec3<f32>(_usize2DArray)))), 0i));
   (ANGLE_output_global._ufragColor) += (textureLoad(ANGLE_texture_samp2DArray, (vec3<i32>((vec3<f32>(0.5f, 0.5f, 0.5f)) * (vec3<f32>(_usize2DArray)))), 0i, vec2<i32>(0i, 0i)));
   (ANGLE_output_global._ufragColor) += (textureSampleLevel(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), 0.0f, vec2<i32>(0i, 0i)));
@@ -4475,6 +4475,43 @@ fn ANGLE_construct_1(p0 : mat3x3<f32>) -> mat2x2<f32>
 )";
     compile(shaderString);
     EXPECT_TRUE(foundInCode(helpersString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that textureSize() is the conversion of textureDimensions() into ints, with the number of
+// layers of textureNumLayers() for the array textures, for each type of sampler.
+TEST_F(WGSLOutputTest, TextureSize)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform highp sampler2D s2D;
+        uniform highp sampler3D s3D;
+        uniform highp samplerCube sCube;
+        uniform highp sampler2DArray s2DArray;
+        uniform highp sampler2DShadow s2DShadow;
+        uniform highp samplerCubeShadow sCubeShadow;
+        uniform highp sampler2DArrayShadow s2DArrayShadow;
+        uniform highp isampler2D i2D;
+        uniform highp usampler2DArray u2DArray;
+        uniform int lod;
+
+        out vec4 color;
+
+        void main()
+        {
+            ivec2 a = textureSize(s2D, lod) + textureSize(sCube, 1) + textureSize(s2DShadow, 0) +
+                      textureSize(sCubeShadow, lod) + textureSize(i2D, 0);
+            ivec3 b = textureSize(s3D, 0) + textureSize(s2DArray, lod) +
+                      textureSize(s2DArrayShadow, 0) + textureSize(u2DArray, 0);
+            color = vec4(float(a.x), float(b.z), 0.0, 1.0);
+        })";
+    const std::string &mainString =
+        R"(  var _ua : vec2<i32> = (((((vec2<i32>(textureDimensions(ANGLE_texture_s2D, (ANGLE_defaultUniformBlock)._ulod))) + (vec2<i32>(textureDimensions(ANGLE_texture_sCube, 1i)))) + (vec2<i32>(textureDimensions(ANGLE_texture_s2DShadow, 0i)))) + (vec2<i32>(textureDimensions(ANGLE_texture_sCubeShadow, (ANGLE_defaultUniformBlock)._ulod)))) + (vec2<i32>(textureDimensions(ANGLE_texture_i2D, 0i))));
+  var _ub : vec3<i32> = ((((vec3<i32>(textureDimensions(ANGLE_texture_s3D, 0i))) + (vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_s2DArray, (ANGLE_defaultUniformBlock)._ulod)), i32(textureNumLayers(ANGLE_texture_s2DArray))))) + (vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_s2DArrayShadow, 0i)), i32(textureNumLayers(ANGLE_texture_s2DArrayShadow))))) + (vec3<i32>(vec2<i32>(textureDimensions(ANGLE_texture_u2DArray, 0i)), i32(textureNumLayers(ANGLE_texture_u2DArray)))));
+)";
+    compile(shaderString);
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 

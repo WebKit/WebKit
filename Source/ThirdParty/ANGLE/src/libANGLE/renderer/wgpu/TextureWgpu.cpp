@@ -1140,16 +1140,23 @@ angle::Result TextureWgpu::maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu,
         return angle::Result::Continue;
     }
 
+    // The levels that the texture uses, which the image has: the maximum level is not larger than
+    // the base level plus the number of the levels of the size of the base level (the OpenGL ES 3.0
+    // specification, section 3.8.10.4). The maximum level of a mutable texture is 1000 by default.
     gl::LevelIndex newBaseLevel = gl::LevelIndex(mState.getEffectiveBaseLevel());
-    gl::LevelIndex newMaxLevel  = gl::LevelIndex(mState.getEffectiveMaxLevel());
+    gl::LevelIndex newMaxLevel  = gl::LevelIndex(mState.getMipmapMaxLevel());
     ASSERT(newBaseLevel <= newMaxLevel);
+
+    // The levels are compared with those of the state at the next sync.
+    const gl::LevelIndex stateBaseLevel(mState.getBaseLevel());
+    const gl::LevelIndex stateMaxLevel(mState.getMaxLevel());
 
     if (!mImage->isInitialized())
     {
         // The image is created with the current base and max levels. Otherwise the next sync after
         // its creation would see them as changed, and release it with its contents.
-        mCurrentBaseLevel = newBaseLevel;
-        mCurrentMaxLevel  = newMaxLevel;
+        mCurrentBaseLevel = stateBaseLevel;
+        mCurrentMaxLevel  = stateMaxLevel;
         return angle::Result::Continue;
     }
 
@@ -1173,8 +1180,8 @@ angle::Result TextureWgpu::maybeUpdateBaseMaxLevels(ContextWgpu *contextWgpu,
         return angle::Result::Continue;
     }
 
-    mCurrentBaseLevel = newBaseLevel;
-    mCurrentMaxLevel  = newMaxLevel;
+    mCurrentBaseLevel = stateBaseLevel;
+    mCurrentMaxLevel  = stateMaxLevel;
 
     return angle::Result::Continue;
 }

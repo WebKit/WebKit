@@ -8521,6 +8521,271 @@ TEST_P(Texture2DTestES3_RecreateImmutableOnBaseLevelIncrease,
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
     Texture2DTestES3_RecreateImmutableOnBaseLevelIncrease);
+
+// Tests of textureSize(), which returns the size of the level base + lod of the texture as an
+// ivecN, with the number of layers last for the array textures (ESSL 3.00 section 8.8 and the
+// OpenGL ES 3.0 specification, section 2.12.9.3).
+class TextureSizeTestES3 : public ANGLETest<>
+{
+  protected:
+    TextureSizeTestES3()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    // Draws with a fragment shader that outputs green if |condition|, which can use textureSize()
+    // of the sampler s of |samplerType| at the unit 0, and the uniforms lod and one, which are 1,
+    // is true, and red otherwise.
+    void drawAndExpectGreen(const char *samplerType, const char *condition)
+    {
+        std::string fs = "#version 300 es\nprecision highp float;\nuniform highp ";
+        fs += samplerType;
+        fs += " s;\nuniform int lod;\nuniform int one;\nout vec4 color;\nvoid main()\n{\n";
+        fs += "    bool ok = ";
+        fs += condition;
+        fs += ";\n    color = ok ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);\n}\n";
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.c_str());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "s"), 0);
+        glUniform1i(glGetUniformLocation(program, "lod"), 1);
+        glUniform1i(glGetUniformLocation(program, "one"), 1);
+        glClearColor(0, 0, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+        ASSERT_GL_NO_ERROR();
+        SCOPED_TRACE(condition);
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+    }
+};
+
+// Test textureSize() of a 2D texture, of each level, with a constant and a uniform lod, and its
+// use as an ivec2 in comparisons, arithmetic, assignments and conversions.
+TEST_P(TextureSizeTestES3, Texture2D)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 3, GL_RGBA8, 7, 5);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+    drawAndExpectGreen("sampler2D",
+                       "textureSize(s, 0) == ivec2(7, 5) && textureSize(s, 1) == ivec2(3, 2) && "
+                       "textureSize(s, 2) == ivec2(1, 1)");
+    drawAndExpectGreen("sampler2D",
+                       "textureSize(s, lod) == ivec2(3, 2) && "
+                       "textureSize(s, lod + one) == ivec2(1)");
+    drawAndExpectGreen("sampler2D",
+                       "textureSize(s, 0).x * one - 7 == 0 && textureSize(s, 0) / 2 == ivec2(3, 2) "
+                       "&& textureSize(s, 0).y > 4 && -textureSize(s, 1).x == -3");
+    drawAndExpectGreen("sampler2D",
+                       "vec2(textureSize(s, 0)) == vec2(7.0, 5.0) && "
+                       "uvec2(textureSize(s, 1)) == uvec2(3u, 2u)");
+}
+
+// Test textureSize() of a 3D texture, whose depth is the size of each level.
+TEST_P(TextureSizeTestES3, Texture3D)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_3D, texture);
+    glTexStorage3D(GL_TEXTURE_3D, 3, GL_RGBA8, 6, 4, 3);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+    drawAndExpectGreen("sampler3D",
+                       "textureSize(s, 0) == ivec3(6, 4, 3) && "
+                       "textureSize(s, lod) == ivec3(3, 2, 1) && "
+                       "textureSize(s, 2) == ivec3(1)");
+}
+
+// Test textureSize() of a cube map, which is the size of a face.
+TEST_P(TextureSizeTestES3, TextureCube)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 4, GL_RGBA8, 8, 8);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+    drawAndExpectGreen("samplerCube",
+                       "textureSize(s, 0) == ivec2(8) && "
+                       "textureSize(s, lod) == ivec2(4) && "
+                       "textureSize(s, 3) == ivec2(1)");
+}
+
+// Test textureSize() of a 2D array texture, whose last component is the number of layers at each
+// level.
+TEST_P(TextureSizeTestES3, Texture2DArray)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 3, GL_RGBA8, 6, 4, 5);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+    drawAndExpectGreen("sampler2DArray",
+                       "textureSize(s, 0) == ivec3(6, 4, 5) && "
+                       "textureSize(s, lod) == ivec3(3, 2, 5) && "
+                       "textureSize(s, 2) == ivec3(1, 1, 5)");
+    drawAndExpectGreen("sampler2DArray",
+                       "textureSize(s, 0).z * one == 5 && "
+                       "textureSize(s, 0).xy == ivec2(6, 4)");
+}
+
+// Test that textureSize() counts the levels from the base level, for mutable and immutable
+// textures, and for a base level that changes after the texture is used.
+TEST_P(TextureSizeTestES3, BaseLevel)
+{
+    for (bool immutable : {false, true})
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        if (immutable)
+        {
+            glTexStorage2D(GL_TEXTURE_2D, 4, GL_RGBA8, 8, 8);
+        }
+        else
+        {
+            for (GLint level = 0; level < 4; ++level)
+            {
+                glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA8, 8 >> level, 8 >> level, 0, GL_RGBA,
+                             GL_UNSIGNED_BYTE, nullptr);
+            }
+        }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+        drawAndExpectGreen("sampler2D",
+                           "textureSize(s, 0) == ivec2(8) && "
+                           "textureSize(s, lod) == ivec2(4)");
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+        drawAndExpectGreen("sampler2D",
+                           "textureSize(s, 0) == ivec2(4) && "
+                           "textureSize(s, lod) == ivec2(2) && "
+                           "textureSize(s, 2) == ivec2(1)");
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 2);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 2);
+        drawAndExpectGreen("sampler2D", "textureSize(s, 0) == ivec2(2)");
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1000);
+        drawAndExpectGreen("sampler2D",
+                           "textureSize(s, 0) == ivec2(8) && "
+                           "textureSize(s, 3) == ivec2(1)");
+    }
+}
+
+// Test that the base level of a 2D array texture and of a 3D texture are counted from too.
+TEST_P(TextureSizeTestES3, BaseLevel3DAndArray)
+{
+    GLTexture texture3D;
+    glBindTexture(GL_TEXTURE_3D, texture3D);
+    glTexStorage3D(GL_TEXTURE_3D, 3, GL_RGBA8, 8, 4, 4);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 1);
+    drawAndExpectGreen("sampler3D",
+                       "textureSize(s, 0) == ivec3(4, 2, 2) && "
+                       "textureSize(s, lod) == ivec3(2, 1, 1)");
+
+    GLTexture texture2DArray;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture2DArray);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 3, GL_RGBA8, 8, 4, 3);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, 1);
+    drawAndExpectGreen("sampler2DArray",
+                       "textureSize(s, 0) == ivec3(4, 2, 3) && "
+                       "textureSize(s, lod) == ivec3(2, 1, 3)");
+}
+
+// Test that sampling a texture whose base level changes after its use samples the base level.
+TEST_P(TextureSizeTestES3, SampleBaseLevel)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    const std::array<GLColor, 3> levelColors = {GLColor::red, GLColor::green, GLColor::blue};
+    for (GLint level = 0; level < 3; ++level)
+    {
+        const GLsizei size = 4 >> level;
+        std::vector<GLColor> data(size * size, levelColors[level]);
+        glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     data.data());
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Texture2DLod(), essl3_shaders::fs::Texture2DLod());
+    glUseProgram(program);
+    const GLint lodLoc = glGetUniformLocation(program, essl3_shaders::LodUniform());
+    ASSERT_NE(-1, lodLoc);
+
+    for (GLint baseLevel = 0; baseLevel < 3; ++baseLevel)
+    {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, baseLevel);
+        for (GLint lod = 0; lod < 3 - baseLevel; ++lod)
+        {
+            glUniform1f(lodLoc, static_cast<float>(lod));
+            drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_COLOR_EQ(0, 0, levelColors[baseLevel + lod])
+                << "base level " << baseLevel << ", lod " << lod;
+        }
+    }
+}
+
+// Test textureSize() in a vertex shader.
+TEST_P(TextureSizeTestES3, VertexShader)
+{
+    constexpr char kVS[]        = R"(#version 300 es
+precision highp float;
+in vec4 a_position;
+uniform highp sampler2D s;
+out float ok;
+void main()
+{
+    gl_Position = a_position;
+    ok = textureSize(s, 0) == ivec2(5, 3) && textureSize(s, 1) == ivec2(2, 1) ? 1.0 : 0.0;
+})";
+    constexpr char kFS[]        = R"(#version 300 es
+precision highp float;
+in float ok;
+out vec4 color;
+void main()
+{
+    color = ok == 1.0 ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);
+})";
+    GLint maxVertexTextureUnits = 0;
+    glGetIntegerv(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, &maxVertexTextureUnits);
+    ANGLE_SKIP_TEST_IF(maxVertexTextureUnits == 0);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, 5, 3);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+}
+
+// Test that a shader with textureSize() of a level outside of the texture, whose result is
+// undefined (the OpenGL ES 3.0 specification, section 2.12.9.3), draws.
+TEST_P(TextureSizeTestES3, LevelOutsideTexture)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 4, 4);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+    drawAndExpectGreen("sampler2D",
+                       "textureSize(s, -1).x * 0 + textureSize(s, 5).y * 0 + "
+                       "textureSize(s, -lod).x * 0 == 0");
+}
+
 // Whether the levels of the textures of TextureLevelDefinitionTestES3 get their contents from
 // uploads, or from draws to the levels.
 enum class TextureLevelContents
@@ -30360,7 +30625,11 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTextureArrayTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTextureArrayTest,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
-                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
+                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain),
+                               ES3_WEBGPU());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTestES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureLevelDefinitionTestES3);
 ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureLevelDefinitionTestES3,

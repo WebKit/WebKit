@@ -1965,13 +1965,31 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     {
         case EOpTextureSize:
         {
-            lodIndex = 1;
+            // ESSL 3.00 section 8.8 and the OpenGL ES 3.0 specification, section 2.12.9.3:
+            // textureSize() returns the size of the level base + lod of the texture as an ivecN,
+            // with the number of layers last for the array textures.
+            // WGSL textureDimensions() returns the size of the level lod of the texture view as a
+            // u32 or vecN<u32>, without the layers, which textureNumLayers() returns. The backend
+            // binds the views that start at the base level of the texture.
             ASSERT(args.size() == 2);
-
-            wgslFunctionName = ImmutableString("textureDimensions");
             setWgslTextureVarName();
+            const bool isArray = IsSampler2DArray(samplerType);
+            emitType(function.getReturnType());
+            mSink << "(";
+            if (isArray)
+            {
+                mSink << "vec2<i32>(";
+            }
+            mSink << "textureDimensions(" << wgslTextureVarName << ", ";
+            args[1]->traverse(this);
+            mSink << ")";
+            if (isArray)
+            {
+                mSink << "), i32(textureNumLayers(" << wgslTextureVarName << "))";
+            }
+            mSink << ")";
+            return;
         }
-        break;
 
         case EOpTexelFetchOffset:
         case EOpTexelFetch:
