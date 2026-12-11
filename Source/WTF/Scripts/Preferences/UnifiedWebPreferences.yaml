@@ -5534,11 +5534,11 @@ ReplayCGDisplayListsIntoBackingStore:
 
 RequestIdleCallbackEnabled:
   type: bool
-  status: testable
+  status: stable
   category: dom
   humanReadableName: "requestIdleCallback"
   humanReadableDescription: "Enable requestIdleCallback support"
-  defaultValue: false
+  defaultValue: true
 
 RequestStorageAccessThrowsExceptionUntilReload:
   type: bool
