@@ -899,8 +899,11 @@ void WebProcessProxy::getLaunchOptions(ProcessLauncher::LaunchOptions& launchOpt
 
     if (shouldEnableLockdownMode())
         launchOptions.extraInitializationData.add<HashTranslatorASCIILiteral>("enable-lockdown-mode"_s, "1"_s);
-    else if (shouldEnableEnhancedSecurity())
+    else if (shouldEnableEnhancedSecurity()) {
         launchOptions.extraInitializationData.add<HashTranslatorASCIILiteral>("enable-enhanced-security"_s, "1"_s);
+        if (processPool().enhancedSecurityUsesBaselineJIT())
+            launchOptions.extraInitializationData.add<HashTranslatorASCIILiteral>("enable-enhanced-security-baseline-jit"_s, "1"_s);
+    }
 }
 
 #if !PLATFORM(GTK) && !PLATFORM(WPE)

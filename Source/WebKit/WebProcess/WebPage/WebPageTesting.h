@@ -57,6 +57,7 @@ private:
 
     void isLayerTreeFrozen(CompletionHandler<void(bool)>&&);
     void numberOfLiveDocuments(CompletionHandler<void(uint64_t)>&&);
+    void enabledJSCTiers(CompletionHandler<void(Vector<String>&&)>&&);
     void preferredRenderingUpdateIntervalInMilliseconds(CompletionHandler<void(double)>&&);
     void setPermissionLevel(const String& origin, bool allowed);
     void isEditingCommandEnabled(const String& commandName, CompletionHandler<void(bool)>&&);

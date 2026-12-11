@@ -669,7 +669,7 @@ void compileSelector(CompiledSelector& compiledSelector, const CSSSelector& sele
 {
     ASSERT(compiledSelector.status == SelectorCompilationStatus::NotCompiled);
 
-    if (!JSC::Options::useJIT()) {
+    if (!JSC::Options::useCSSJIT()) {
         compiledSelector.status = SelectorCompilationStatus::CannotCompile;
         return;
     }

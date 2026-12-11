@@ -747,6 +747,7 @@ NODELETE static inline void disableAllJITOptions()
     Options::useDFGJIT() = false;
     Options::useFTLJIT() = false;
     Options::useDOMJIT() = false;
+    Options::useCSSJIT() = false;
     Options::useRegExpJIT() = false;
     Options::useJITCage() = false;
     Options::useConcurrentJIT() = false;
@@ -825,6 +826,9 @@ void Options::notifyOptionsChanged()
 #endif
 #if !ENABLE(YARR_JIT)
     Options::useRegExpJIT() = false;
+#endif
+#if !ENABLE(CSS_SELECTOR_JIT)
+    Options::useCSSJIT() = false;
 #endif
 #if !ENABLE(DFG_JIT)
     Options::useDFGJIT() = false;

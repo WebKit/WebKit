@@ -9394,6 +9394,7 @@ TEST(ProcessSwap, COEPProcessSwapOnSiteWhereLockdownModeIsDisabled)
     RetainPtr webViewConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [webViewConfiguration.get().defaultWebpagePreferences addObserver:kvo.get() forKeyPath:@"lockdownModeEnabled" options:NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld context:nil];
     [webViewConfiguration setProcessPool:processPool.get()];
+    TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityBaselineJITEnabled", false);
     for (_WKFeature *feature in [WKPreferences _features]) {
         if ([feature.key isEqualToString:@"CrossOriginOpenerPolicyEnabled"])
             [[webViewConfiguration preferences] _setEnabled:YES forFeature:feature];
@@ -10147,6 +10148,7 @@ TEST(ProcessSwap, LockdownModeSystemSettingChangeDoesNotReloadViewsWhenModeIsSet
 
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
     TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
+    TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityBaselineJITEnabled", false);
     EXPECT_TRUE(webViewConfiguration.get().defaultWebpagePreferences.lockdownModeEnabled);
     webViewConfiguration.get().defaultWebpagePreferences.lockdownModeEnabled = NO; // Explicitly opt out via default WKWebpagePreferences.
 
@@ -10243,6 +10245,7 @@ TEST(ProcessSwap, LockdownModeSystemSettingChangeDoesNotReloadViewsWhenModeIsSet
 
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
     TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
+    TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityBaselineJITEnabled", false);
     EXPECT_TRUE(webViewConfiguration.get().defaultWebpagePreferences.lockdownModeEnabled);
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);

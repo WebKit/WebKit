@@ -232,6 +232,7 @@ public:
     void disconnectProcess(WebProcessProxy&);
 
     Ref<WebPageProxy> createWebPage(PageClient&, Ref<API::PageConfiguration>&&);
+    bool enhancedSecurityUsesBaselineJIT() const { return m_enhancedSecurityUsesBaselineJIT; }
 
     void pageBeginUsingWebsiteDataStore(WebPageProxy&, WebsiteDataStore&);
     void pageEndUsingWebsiteDataStore(WebPageProxy&, WebsiteDataStore&);
@@ -826,6 +827,7 @@ private:
 
     bool m_hasUsedSiteIsolation { false };
     bool m_hasUsedSharedProcessEnhancedSecurity { false };
+    bool m_enhancedSecurityUsesBaselineJIT { false };
 
     HashMap<PAL::SessionID, WeakPtr<WebProcessProxy>> m_dummyProcessProxies; // Lightweight WebProcessProxy objects without backing process.
 

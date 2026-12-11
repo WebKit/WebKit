@@ -582,6 +582,7 @@ struct ProcessSwapBackForwardTests {
     ) -> (webView: TestWKWebView, navigationDelegate: TestNavigationDelegate) {
         let configuration = WKWebViewConfiguration(httpsProxyFor: server)
         configuration.setFeature("EnhancedSecurityEnabledByDefault", enabled: false)
+        configuration.setFeature("EnhancedSecurityBaselineJITEnabled", enabled: false)
         return siteIsolatedWebViewAndDelegate(configuration: configuration)
     }
 

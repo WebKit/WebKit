@@ -11,7 +11,7 @@ function plistbuddy()
 # Mac entitlements
 # ========================================
 
-function mac_process_webcontent_entitlements()
+function mac_process_webcontent_jit_entitlements()
 {
     plistbuddy Add :com.apple.security.cs.allow-jit bool YES
 
@@ -21,7 +21,11 @@ function mac_process_webcontent_entitlements()
         plistbuddy Add :com.apple.private.verified-jit-mode integer 1
         plistbuddy Add :com.apple.security.cs.single-jit bool YES
     fi
+}
 
+function mac_process_webcontent_entitlements()
+{
+    mac_process_webcontent_jit_entitlements
     mac_process_webcontent_shared_entitlements
 }
 
@@ -41,6 +45,7 @@ function mac_process_webcontent_captiveportal_entitlements()
 
 function mac_process_webcontent_enhancedsecurity_entitlements()
 {
+    mac_process_webcontent_jit_entitlements
     mac_process_webcontent_shared_entitlements
 }
 
@@ -345,14 +350,18 @@ function maccatalyst_process_webcontent_shared_entitlements()
     webcontent_sandbox_entitlements
 }
 
-function maccatalyst_process_webcontent_entitlements()
+function maccatalyst_process_webcontent_jit_entitlements()
 {
     plistbuddy Add :com.apple.security.cs.allow-jit bool YES
 
     plistbuddy Add :com.apple.private.verified-jit bool YES
     plistbuddy Add :com.apple.private.verified-jit-mode integer 1
     plistbuddy Add :com.apple.security.cs.single-jit bool YES
+}
 
+function maccatalyst_process_webcontent_entitlements()
+{
+    maccatalyst_process_webcontent_jit_entitlements
     maccatalyst_process_webcontent_shared_entitlements
 }
 
@@ -369,6 +378,7 @@ function maccatalyst_process_webcontent_captiveportal_entitlements()
 
 function maccatalyst_process_webcontent_enhancedsecurity_entitlements()
 {
+    maccatalyst_process_webcontent_jit_entitlements
     maccatalyst_process_webcontent_shared_entitlements
 }
 
@@ -475,7 +485,7 @@ function ios_family_process_webcontent_shared_entitlements()
     webcontent_sandbox_entitlements
 }
 
-function ios_family_process_webcontent_entitlements()
+function ios_family_process_webcontent_jit_entitlements()
 {
     if [[ "${PLATFORM_NAME}" != watchos && "${PLATFORM_NAME}" != appletvos ]]; then
         plistbuddy Add :com.apple.private.verified-jit bool YES
@@ -490,6 +500,11 @@ function ios_family_process_webcontent_entitlements()
             plistbuddy Add :dynamic-codesigning bool YES
         fi
     fi
+}
+
+function ios_family_process_webcontent_entitlements()
+{
+    ios_family_process_webcontent_jit_entitlements
     plistbuddy Add :com.apple.developer.kernel.extended-virtual-addressing bool YES
 
     ios_family_process_webcontent_shared_entitlements
@@ -513,6 +528,7 @@ function ios_family_process_webcontent_captiveportal_entitlements()
 function ios_family_process_webcontent_enhancedsecurity_entitlements()
 {
     plistbuddy Add :com.apple.private.webkit.enhanced-security bool YES
+    ios_family_process_webcontent_jit_entitlements
     plistbuddy Add :com.apple.developer.kernel.extended-virtual-addressing bool YES
 
     ios_family_process_webcontent_shared_entitlements

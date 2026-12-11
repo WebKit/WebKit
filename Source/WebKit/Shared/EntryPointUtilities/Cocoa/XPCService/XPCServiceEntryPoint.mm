@@ -147,8 +147,12 @@ bool XPCServiceInitializerDelegate::getExtraInitializationData(HashMap<String, S
         extraInitializationData.add("enable-lockdown-mode"_s, isLockdownModeEnabled);
     else {
         auto enableEnhancedSecurity = xpcDictionaryGetString(extraDataInitializationDataObject.get(), "enable-enhanced-security"_s);
-        if (!enableEnhancedSecurity.isEmpty())
+        if (!enableEnhancedSecurity.isEmpty()) {
             extraInitializationData.add("enable-enhanced-security"_s, enableEnhancedSecurity);
+            auto enableEnhancedSecurityBaselineJIT = xpcDictionaryGetString(extraDataInitializationDataObject.get(), "enable-enhanced-security-baseline-jit"_s);
+            if (!enableEnhancedSecurityBaselineJIT.isEmpty())
+                extraInitializationData.add("enable-enhanced-security-baseline-jit"_s, enableEnhancedSecurityBaselineJIT);
+        }
     }
 
     if (!isClientSandboxed()) {
@@ -199,7 +203,7 @@ void setOSTransaction(OSObjectPtr<os_transaction_t>&& transaction)
 }
 #endif
 
-void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLockdownMode, EnableEnhancedSecurity enableEnhancedSecurity, bool isWebContentProcess)
+void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLockdownMode, EnableEnhancedSecurity enableEnhancedSecurity, EnableEnhancedSecurityBaselineJIT enableEnhancedSecurityBaselineJIT, bool isWebContentProcess)
 {
     RELEASE_ASSERT(!g_jscConfig.initializeHasBeenCalled);
 
@@ -209,17 +213,27 @@ void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLoc
     // JSC::Options::initialize runs its customization callback only on the first
     // call, so every option has to be predetermined and set in a single call.
     bool lockdownMode = enableLockdownMode == EnableLockdownMode::Yes;
-    bool disableJIT = xpc_dictionary_get_bool(initializerMessage, "disable-jit") || enableEnhancedSecurity == EnableEnhancedSecurity::Yes;
+    // Recognize the Enhanced Security binary itself, so it never gets the full JIT if launched without enable-enhanced-security.
+    bool enhancedSecurity = enableEnhancedSecurity == EnableEnhancedSecurity::Yes
+        || WTF::processHasEntitlement("com.apple.private.webkit.enhanced-security"_s)
+        || StringView::fromLatin1(getprogname()).startsWith("com.apple.WebKit.WebContent.EnhancedSecurity"_s);
+    bool disableJIT = xpc_dictionary_get_bool(initializerMessage, "disable-jit");
+    bool enhancedSecurityBaselineJIT = enhancedSecurity && !disableJIT && enableEnhancedSecurityBaselineJIT == EnableEnhancedSecurityBaselineJIT::Yes
+        && JSC::ExecutableAllocator::isJITAllowedForProcess();
+    if (enhancedSecurity && !enhancedSecurityBaselineJIT)
+        disableJIT = true;
 
     if (lockdownMode) {
-        RELEASE_ASSERT(enableEnhancedSecurity == EnableEnhancedSecurity::No);
+        RELEASE_ASSERT(!enhancedSecurity);
         JSC::Options::machExceptionHandlerSandboxPolicy = JSC::Options::SandboxPolicy::Block;
     }
 
-    if (!lockdownMode && !disableJIT)
+    if (!lockdownMode && !disableJIT && !enhancedSecurityBaselineJIT)
         return;
 
+    bool didCustomizeOptions = false;
     JSC::Options::initialize([&] {
+        didCustomizeOptions = true;
         if (lockdownMode) {
             JSC::ExecutableAllocator::disableJIT();
             JSC::Options::useGenerationalGC() = false;
@@ -231,7 +245,17 @@ void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLoc
             JSC::Options::alwaysHaveABadTime() = true;
         } else if (disableJIT)
             JSC::ExecutableAllocator::disableJIT();
+        else if (enhancedSecurityBaselineJIT) {
+            JSC::Options::useDFGJIT() = false;
+            JSC::Options::useFTLJIT() = false;
+            JSC::Options::useLOLJIT() = false;
+            JSC::Options::useRegExpJIT() = false;
+            JSC::Options::useDOMJIT() = false;
+            JSC::Options::useCSSJIT() = false;
+            JSC::Options::useOMGJIT() = false;
+        }
     });
+    RELEASE_ASSERT(didCustomizeOptions);
 }
 
 void disableJSC(NOESCAPE WTF::CompletionHandler<void(void)>&& beforeFinalizeHandler)

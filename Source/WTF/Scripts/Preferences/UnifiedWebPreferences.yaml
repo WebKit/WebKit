@@ -2320,6 +2320,16 @@ EncryptedMediaAPIEnabled:
   sharedPreferenceForWebProcess: true
   mediaPlaybackRelated: true
 
+EnhancedSecurityBaselineJITEnabled:
+  type: bool
+  status: internal
+  category: security
+  defaultsOverridable: true
+  humanReadableName: "Enhanced Security Baseline JIT"
+  humanReadableDescription: "Enables the Baseline JIT and WebAssembly BBQ JIT in Enhanced Security processes where the platform allows JIT"
+  excludeFrom: [ WebKitLegacy, WebCore ]
+  defaultValue: true
+
 EnhancedSecurityEnabledByDefault:
   type: bool
   status: internal

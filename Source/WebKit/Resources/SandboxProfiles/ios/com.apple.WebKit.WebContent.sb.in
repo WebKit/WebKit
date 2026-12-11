@@ -28,8 +28,10 @@
 (allow dynamic-code-generation)
 (with-filter (lockdown-mode)
     (deny dynamic-code-generation))
+#if PLATFORM(WATCHOS) || PLATFORM(APPLETV)
 (with-filter (enhanced-security)
     (deny dynamic-code-generation))
+#endif
 
 (with-filter (mac-policy-name "Sandbox")
     (allow system-mac-syscall (mac-syscall-number 5 65)))

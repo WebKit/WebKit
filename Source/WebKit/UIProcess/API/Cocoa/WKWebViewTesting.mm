@@ -1442,6 +1442,17 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     });
 }
 
+- (void)_enabledJSCTiersForTesting:(void (^)(NSArray<NSString *> *tiers))completionHandler
+{
+    RefPtr pageForTesting = _page->pageForTesting();
+    if (!pageForTesting)
+        return completionHandler(@[]);
+
+    pageForTesting->enabledJSCTiers([completionHandler = makeBlockPtr(completionHandler)](Vector<String>&& tiers) {
+        completionHandler(createNSArray(tiers).get());
+    });
+}
+
 - (void)_setDisplayForTesting:(uint32_t)displayID nominalFramesPerSecond:(unsigned)nominalFramesPerSecond
 {
     if (RefPtr pageForTesting = _page->pageForTesting())

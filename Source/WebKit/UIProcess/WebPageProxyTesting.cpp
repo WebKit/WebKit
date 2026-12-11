@@ -112,6 +112,11 @@ void WebPageProxyTesting::numberOfLiveDocuments(CompletionHandler<void(uint64_t)
     sendWithAsyncReply(Messages::WebPageTesting::NumberOfLiveDocuments(), WTF::move(completionHandler));
 }
 
+void WebPageProxyTesting::enabledJSCTiers(CompletionHandler<void(Vector<String>&&)>&& completionHandler)
+{
+    sendWithAsyncReply(Messages::WebPageTesting::EnabledJSCTiers(), WTF::move(completionHandler));
+}
+
 void WebPageProxyTesting::setDisplayForTesting(uint32_t displayID, unsigned nominalFramesPerSecond)
 {
     m_displayNominalFramesPerSecondOverride = nominalFramesPerSecond;

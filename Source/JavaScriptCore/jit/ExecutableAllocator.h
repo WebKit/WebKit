@@ -68,6 +68,7 @@ public:
     RefPtr<ExecutableMemoryHandle> allocate(size_t, JITCompilationEffort) { return nullptr; }
 
     NODELETE static void disableJIT() { };
+    NODELETE static bool isJITAllowedForProcess() { return false; }
     
     bool isValidExecutableMemory(const AbstractLocker&, void*) { return false; }
 
@@ -330,6 +331,7 @@ public:
     static double memoryPressureMultiplier(size_t addedMemoryUsage);
 
     JS_EXPORT_PRIVATE static void disableJIT();
+    NODELETE JS_EXPORT_PRIVATE static bool isJITAllowedForProcess();
 
     RefPtr<ExecutableMemoryHandle> allocate(size_t sizeInBytes, JITCompilationEffort);
 
