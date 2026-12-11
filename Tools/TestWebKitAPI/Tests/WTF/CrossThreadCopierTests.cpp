@@ -27,7 +27,10 @@
 
 #include "Helpers/Test.h"
 #include <wtf/CrossThreadCopier.h>
+#include <wtf/ListHashSet.h>
+#include <wtf/Threading.h>
 #include <wtf/URL.h>
+#include <wtf/URLHash.h>
 #include <wtf/Variant.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/WTFString.h>
@@ -213,6 +216,63 @@ TEST(WTF_CrossThreadCopier, HashSet)
     EXPECT_TRUE(set.isEmpty());
     for (auto& item : copy2)
         EXPECT_EQ(item.impl(), impls.get(item.utf8()));
+}
+
+TEST(WTF_CrossThreadCopier, ListHashSet)
+{
+    HashMap<CString, StringImpl*> impls;
+    Vector<String> expected { "foo"_str, "bar"_str, "baz"_str };
+
+    static_assert(CrossThreadCopier<ListHashSet<String>>::IsNeeded);
+    ListHashSet<String> set;
+    set.add("foo"_str);
+    set.add("bar"_str);
+    set.add("baz"_str);
+    for (auto& item : set)
+        impls.add(item.utf8(), item.impl());
+
+    auto copy = crossThreadCopy(set);
+    EXPECT_EQ(copyToVector(copy), expected);
+    for (auto& item : copy)
+        EXPECT_NE(item.impl(), impls.get(item.utf8()));
+
+    auto copy2 = crossThreadCopy(WTF::move(set));
+    EXPECT_EQ(copyToVector(copy2), expected);
+    EXPECT_TRUE(set.isEmpty());
+    for (auto& item : copy2)
+        EXPECT_EQ(item.impl(), impls.get(item.utf8()));
+
+    // URL::isolatedCopy() still copies its string.
+    static_assert(CrossThreadCopier<ListHashSet<URL>>::IsNeeded);
+    HashMap<CString, StringImpl*> urlImpls;
+    Vector<URL> expectedURLs { URL { "https://example.com/foo"_str }, URL { "https://example.com/bar"_str }, URL { "https://example.com/baz"_str } };
+
+    ListHashSet<URL> urlSet;
+    urlSet.add(URL { "https://example.com/foo"_str });
+    urlSet.add(URL { "https://example.com/bar"_str });
+    urlSet.add(URL { "https://example.com/baz"_str });
+    for (auto& item : urlSet)
+        urlImpls.add(item.string().utf8(), item.string().impl());
+
+    auto urlCopy = crossThreadCopy(urlSet);
+    EXPECT_EQ(copyToVector(urlCopy), expectedURLs);
+    for (auto& item : urlCopy)
+        EXPECT_NE(item.string().impl(), urlImpls.get(item.string().utf8()));
+
+    auto urlCopy2 = crossThreadCopy(WTF::move(urlSet));
+    EXPECT_EQ(copyToVector(urlCopy2), expectedURLs);
+    EXPECT_TRUE(urlSet.isEmpty());
+    for (auto& item : urlCopy2)
+        EXPECT_EQ(item.string().impl(), urlImpls.get(item.string().utf8()));
+
+    static_assert(!CrossThreadCopier<ListHashSet<int>>::IsNeeded);
+    ListHashSet<int> intSet { 3, 1, 2 };
+    Vector<int> expectedInts { 3, 1, 2 };
+    auto intCopy = crossThreadCopy(intSet);
+    EXPECT_EQ(copyToVector(intCopy), expectedInts);
+    auto intCopy2 = crossThreadCopy(WTF::move(intSet));
+    EXPECT_EQ(copyToVector(intCopy2), expectedInts);
+    EXPECT_TRUE(intSet.isEmpty());
 }
 
 TEST(WTF_CrossThreadCopier, Optional)
