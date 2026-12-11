@@ -1,0 +1,5 @@
+
+PASS inner scrollable in both axes: both scroll containers are compensated
+FAIL inner scrollable in y only: #outer's x scroll is still compensated assert_equals: x scroll of #outer is compensated expected 50 but got 45
+FAIL inner scrollable in x only: #outer's y scroll is still compensated assert_equals: y scroll of #outer is compensated expected 50 but got 45
+

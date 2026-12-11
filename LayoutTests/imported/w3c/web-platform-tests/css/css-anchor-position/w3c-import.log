@@ -328,6 +328,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-scrollable-anchor-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-scrollable-anchor-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-scrollable-anchor.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-single-axis-default-anchor.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-single-axis-mixed-anchor.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-single-axis.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-002-expected.html
