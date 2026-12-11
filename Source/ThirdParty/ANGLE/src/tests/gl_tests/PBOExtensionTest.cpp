@@ -1221,6 +1221,235 @@ TEST_P(PixelUnpackBufferWriteAfterUploadTestES3, CopyUploadAndWriteInTurn)
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests glReadPixels into a pixel pack buffer, and an upload from the buffer bound as a pixel
+// unpack buffer after it. The OpenGL ES 3.0 specification, section 4.3.1, says that the data
+// argument of glReadPixels is an offset into the buffer bound to GL_PIXEL_PACK_BUFFER, and that the
+// pack parameters lay out the pixels from that offset. The bytes that the pixels don't cover keep
+// their contents.
+class PixelPackBufferTestES3 : public PixelUnpackBufferTestES3
+{
+  protected:
+    // How the buffer gets its earlier contents.
+    enum class Creation
+    {
+        // glBufferData on GL_PIXEL_PACK_BUFFER.
+        PixelPackBufferData,
+        // glBufferData on GL_PIXEL_UNPACK_BUFFER.
+        PixelUnpackBufferData,
+        // glBufferData on GL_PIXEL_PACK_BUFFER, and a glCopyBufferSubData to the buffer.
+        PixelPackCopyBufferSubData,
+        // glBufferData on GL_COPY_WRITE_BUFFER, and a glCopyBufferSubData to the buffer.
+        CopyWriteCopyBufferSubData,
+    };
+
+    static const char *GetCreationName(Creation creation)
+    {
+        switch (creation)
+        {
+            case Creation::PixelPackBufferData:
+                return "PixelPackBufferData";
+            case Creation::PixelUnpackBufferData:
+                return "PixelUnpackBufferData";
+            case Creation::PixelPackCopyBufferSubData:
+                return "PixelPackCopyBufferSubData";
+            case Creation::CopyWriteCopyBufferSubData:
+                return "CopyWriteCopyBufferSubData";
+        }
+        return "";
+    }
+
+    static void CreateBuffer(Creation creation,
+                             const std::vector<uint8_t> &contents,
+                             GLuint buffer,
+                             GLuint copySourceBuffer)
+    {
+        const GLsizeiptr size = static_cast<GLsizeiptr>(contents.size());
+        switch (creation)
+        {
+            case Creation::PixelPackBufferData:
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+                glBufferData(GL_PIXEL_PACK_BUFFER, size, contents.data(), GL_STREAM_READ);
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                break;
+            case Creation::PixelUnpackBufferData:
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, buffer);
+                glBufferData(GL_PIXEL_UNPACK_BUFFER, size, contents.data(), GL_STREAM_READ);
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+                break;
+            case Creation::PixelPackCopyBufferSubData:
+            case Creation::CopyWriteCopyBufferSubData:
+            {
+                const GLenum target = creation == Creation::PixelPackCopyBufferSubData
+                                          ? GL_PIXEL_PACK_BUFFER
+                                          : GL_COPY_WRITE_BUFFER;
+                glBindBuffer(target, buffer);
+                glBufferData(target, size, nullptr, GL_STREAM_READ);
+                glBindBuffer(GL_COPY_READ_BUFFER, copySourceBuffer);
+                glBufferData(GL_COPY_READ_BUFFER, size, contents.data(), GL_STATIC_DRAW);
+                glCopyBufferSubData(GL_COPY_READ_BUFFER, target, 0, 0, size);
+                glBindBuffer(GL_COPY_READ_BUFFER, 0);
+                glBindBuffer(target, 0);
+                break;
+            }
+        }
+    }
+
+    // Reads the pixels of the region of `read` of the window, which has the texels of a texture
+    // of `kPatternWidth` x `kPatternHeight`, into a buffer with the pack parameters of `read`, and
+    // uploads them from the buffer, with the same unpack parameters, to a texture.
+    void testReadPixels(const Upload &readIn)
+    {
+        constexpr GLsizei kPatternWidth  = 64;
+        constexpr GLsizei kPatternHeight = 16;
+        Upload pattern;
+        pattern.width  = kPatternWidth;
+        pattern.height = kPatternHeight;
+
+        pattern                                = Normalize(pattern);
+        const std::vector<uint8_t> patternData = MakeData(kPatternWidth * kPatternHeight * 4, 5);
+        GLTexture patternTexture;
+        defineTexture(patternTexture, pattern, {});
+        DoUpload(pattern, patternData.data());
+        useProgram(GL_TEXTURE_2D, kPatternWidth, kPatternHeight, 0);
+        glViewport(0, 0, kPatternWidth, kPatternHeight);
+        drawQuad(m2DProgram, essl3_shaders::PositionAttrib(), 0.5f);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        ASSERT_GL_NO_ERROR();
+
+        // The upload from the buffer is of a texture of the size of the region.
+        const Upload read       = Normalize(readIn);
+        const Layout layout     = GetLayout(read);
+        const size_t bufferSize = (layout.size + 3) / 4 * 4 + 8;
+        std::vector<uint8_t> expected(bufferSize, 0xEE);
+        for (GLint y = 0; y < read.height; ++y)
+        {
+            for (GLint x = 0; x < read.width; ++x)
+            {
+                const size_t patternOffset = ((read.y + y) * kPatternWidth + read.x + x) * 4;
+                memcpy(&expected[layout.getTexelOffset(x, y, 0)], &patternData[patternOffset], 4);
+            }
+        }
+        const std::vector<uint8_t> initialContents(bufferSize, 0xEE);
+
+        for (Creation creation :
+             {Creation::PixelPackBufferData, Creation::PixelUnpackBufferData,
+              Creation::PixelPackCopyBufferSubData, Creation::CopyWriteCopyBufferSubData})
+        {
+            SCOPED_TRACE(GetCreationName(creation));
+            GLBuffer buffer;
+            GLBuffer copySourceBuffer;
+            CreateBuffer(creation, initialContents, buffer, copySourceBuffer);
+
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+            glPixelStorei(GL_PACK_ALIGNMENT, read.alignment);
+            glPixelStorei(GL_PACK_ROW_LENGTH, read.rowLength);
+            glPixelStorei(GL_PACK_SKIP_PIXELS, read.skipPixels);
+            glPixelStorei(GL_PACK_SKIP_ROWS, read.skipRows);
+            glReadPixels(read.x, read.y, read.width, read.height, GL_RGBA, GL_UNSIGNED_BYTE,
+                         reinterpret_cast<void *>(read.offset));
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+            glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            ASSERT_GL_NO_ERROR();
+
+            Upload upload = read;
+            upload.x      = 0;
+            upload.y      = 0;
+            GLTexture texture;
+            defineTexture(texture, upload, {});
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, buffer);
+            DoUpload(upload, reinterpret_cast<const void *>(upload.offset));
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            ASSERT_GL_NO_ERROR();
+            expectUpload(texture, upload, {}, expected);
+
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+            const uint8_t *contents = static_cast<const uint8_t *>(glMapBufferRange(
+                GL_PIXEL_PACK_BUFFER, 0, static_cast<GLsizeiptr>(bufferSize), GL_MAP_READ_BIT));
+            ASSERT_NE(nullptr, contents);
+            for (size_t i = 0; i < bufferSize; ++i)
+            {
+                if (contents[i] != expected[i])
+                {
+                    ADD_FAILURE() << "Byte " << i << ": expected " << int(expected[i])
+                                  << ", actual " << int(contents[i]);
+                    break;
+                }
+            }
+            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            ASSERT_GL_NO_ERROR();
+        }
+    }
+};
+
+// Tests glReadPixels at the offset 0.
+TEST_P(PixelPackBufferTestES3, ReadPixels)
+{
+    Upload read;
+    read.x      = 2;
+    read.y      = 3;
+    read.width  = 8;
+    read.height = 5;
+    testReadPixels(read);
+}
+
+// Tests glReadPixels at a nonzero offset.
+TEST_P(PixelPackBufferTestES3, ReadPixelsWithOffset)
+{
+    Upload read;
+    read.x      = 1;
+    read.y      = 4;
+    read.width  = 5;
+    read.height = 6;
+    read.offset = 12;
+    testReadPixels(read);
+}
+
+// Tests glReadPixels with GL_PACK_ROW_LENGTH, GL_PACK_SKIP_PIXELS and GL_PACK_SKIP_ROWS. The bytes
+// between the rows keep their contents.
+TEST_P(PixelPackBufferTestES3, ReadPixelsWithRowLengthAndSkip)
+{
+    Upload read;
+    read.x          = 3;
+    read.y          = 1;
+    read.width      = 6;
+    read.height     = 4;
+    read.rowLength  = 11;
+    read.skipPixels = 3;
+    read.skipRows   = 2;
+    read.offset     = 8;
+    testReadPixels(read);
+}
+
+// Tests glReadPixels with rows of 256 bytes.
+TEST_P(PixelPackBufferTestES3, ReadPixelsRowsOf256Bytes)
+{
+    Upload read;
+    read.width     = 64;
+    read.height    = 4;
+    read.y         = 2;
+    read.rowLength = 64;
+    read.offset    = 256;
+    testReadPixels(read);
+}
+
+// Tests glReadPixels at an offset that is not a multiple of 4, with GL_PACK_ALIGNMENT of 1.
+TEST_P(PixelPackBufferTestES3, ReadPixelsUnalignedOffset)
+{
+    Upload read;
+    read.x         = 5;
+    read.y         = 2;
+    read.width     = 3;
+    read.height    = 3;
+    read.alignment = 1;
+    read.rowLength = 5;
+    read.offset    = 1;
+    testReadPixels(read);
+}
+
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
 // tests should be run against.
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(PBOExtensionTest);
@@ -1230,3 +1459,6 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(PixelUnpackBufferTestES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(PixelUnpackBufferWriteAfterUploadTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(PixelUnpackBufferWriteAfterUploadTestES3, ES3_WEBGPU());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(PixelPackBufferTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(PixelPackBufferTestES3, ES3_WEBGPU());

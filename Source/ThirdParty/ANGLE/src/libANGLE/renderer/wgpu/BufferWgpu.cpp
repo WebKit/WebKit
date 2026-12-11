@@ -246,10 +246,10 @@ angle::Result BufferWgpu::writeData(ContextWgpu *contextWgpu,
     }
     else
     {
-        // No unsubmitted command uses the buffer, so a queue write is in order.
-        // TODO: WebGPU drops writes with an offset or a size that is not a multiple of 4. These
-        // still take this path for buffers that cannot be copied from, which have no copy of their
-        // contents.
+        // No unsubmitted command uses the buffer, so a queue write is in order. WebGPU drops writes
+        // with an offset or a size that is not a multiple of 4, so the write is widened to the
+        // aligned range around it, from the copy of the contents that every buffer that can't be
+        // mapped for writing gets, as it can be copied from or mapped for reading.
         const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
         webgpu::QueueHandle queue = contextWgpu->getQueue();
         webgpu::GetPerfCounters().bufferWrites++;
@@ -270,10 +270,25 @@ angle::Result BufferWgpu::initShadowData(ContextWgpu *contextWgpu)
         return angle::Result::Continue;
     }
 
-    const DawnProcTable *wgpu = webgpu::GetProcs(contextWgpu);
-    if (!(wgpu->bufferGetUsage(mBuffer.getBuffer().get()) & WGPUBufferUsage_CopySrc))
+    if (!mBuffer.canCopyFrom())
     {
-        return angle::Result::Continue;
+        if (!mBuffer.canMapForRead())
+        {
+            return angle::Result::Continue;
+        }
+        // The pixel pack buffers, which can't be copied from, are read with a mapping after the
+        // commands that write them are submitted, as in readData().
+        ANGLE_TRY(mBuffer.unmap());
+        if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu))
+        {
+            ANGLE_TRY(contextWgpu->flush(webgpu::RenderPassClosureReason::BufferReadback));
+        }
+        ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Read, 0, size));
+        ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&mShadowData, size));
+        // SAFETY: getMapReadPointer() returns the mapping of the size bytes at 0.
+        mShadowData.span().copy_from(ANGLE_UNSAFE_BUFFERS(
+            angle::Span<const uint8_t>(mBuffer.getMapReadPointer(0, size), size)));
+        return mBuffer.unmap();
     }
 
     webgpu::BufferReadback readback;
