@@ -148,6 +148,7 @@ protected:
 
     virtual bool shouldStartHeapInstrument() const { return true; }
     virtual bool shouldToggleInstrument(Inspector::Protocol::Timeline::Instrument) const { return true; }
+    virtual bool shouldSendRenderingFramesWithoutChildren() const { return false; }
     void autoCaptureStarted() const;
 
     // The debugger agent whose breakpoints are turned off during a programmatic capture.

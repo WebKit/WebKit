@@ -410,6 +410,13 @@ bool PageTimelineAgent::shouldStartHeapInstrument() const
     return InspectorTimelineAgent::shouldStartHeapInstrument();
 }
 
+bool PageTimelineAgent::shouldSendRenderingFramesWithoutChildren() const
+{
+    // Under site isolation, script, layout and paint records come from frame targets, so they never nest under
+    // this agent's rendering frames. The frontend groups them into these frames by time instead.
+    return protect(m_inspectedPage)->settings().siteIsolationEnabled();
+}
+
 #if PLATFORM(COCOA)
 static bool hasFramesInOtherProcesses(const LocalFrame& localMainFrame)
 {

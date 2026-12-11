@@ -790,7 +790,7 @@ void InspectorTimelineAgent::didCompleteCurrentRecord(TimelineRecordType type)
         ASSERT_UNUSED(type, entry.type == type);
 
         // Don't send RenderingFrame records that have no children to reduce noise.
-        if (entry.type == TimelineRecordType::RenderingFrame && !entry.children->length())
+        if (entry.type == TimelineRecordType::RenderingFrame && !entry.children->length() && !shouldSendRenderingFramesWithoutChildren())
             return;
 
         didCompleteRecordEntry(entry);

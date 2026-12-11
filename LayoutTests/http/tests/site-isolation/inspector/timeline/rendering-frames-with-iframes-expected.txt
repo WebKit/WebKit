@@ -1,0 +1,40 @@
+Test that under Site Isolation, the page's rendering frames contain the script and layout records that frame targets in the page's process report, and none from frame targets in other processes.
+
+
+
+== Running test suite: SiteIsolation.Timeline.RenderingFramesWithIframes
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.Setup
+PASS: The main frame should be in the page's process.
+PASS: The same-origin iframe should be in the page's process.
+PASS: The cross-origin iframe should be in another process than the page.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.AnimationFrames
+PASS: Capturing stopped.
+PASS: The page target should send rendering frames without children.
+PASS: There should be rendering frames.
+PASS: Every rendering frame should contain work.
+PASS: Rendering frame indices should start at zero and increase consecutively.
+PASS: Every child of a rendering frame should have that frame as its parent.
+PASS: No rendering frame should have a negative Other duration.
+PASS: Every rendering frame should contain records of only one process.
+PASS: The main frame should have a Script record for each animation callback.
+PASS: The main frame's animation callbacks should belong to rendering frames.
+PASS: Each of the main frame's animation callbacks should start within its rendering frame.
+PASS: Rendering frames with the main frame's animation callbacks should account for both script and layout work.
+PASS: The main frame should have forced layout records.
+PASS: The main frame's forced layouts should belong to rendering frames.
+PASS: The same-origin iframe should have a Script record for each animation callback.
+PASS: The same-origin iframe's animation callbacks should belong to rendering frames.
+PASS: Each of the same-origin iframe's animation callbacks should start within its rendering frame.
+PASS: Rendering frames with the same-origin iframe's animation callbacks should account for both script and layout work.
+PASS: The same-origin iframe should have forced layout records.
+PASS: The same-origin iframe's forced layouts should belong to rendering frames.
+PASS: The cross-origin iframe should have a Script record for each animation callback.
+PASS: Some of the cross-origin iframe's animation callbacks should start during a rendering frame of the page's process.
+PASS: The cross-origin iframe's animation callbacks should not belong to rendering frames of the page's process.
+PASS: The cross-origin iframe's forced layouts should not belong to rendering frames of the page's process.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.OverlappingChildren
+PASS: The Script duration should count the overlapping time twice.
+PASS: The Other duration should be zero, not negative.
+

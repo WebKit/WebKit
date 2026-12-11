@@ -67,7 +67,6 @@ imported/w3c/web-platform-tests/webrtc/RTCRtpReceiver-audio-jitterBufferTarget-s
 imported/w3c/web-platform-tests/webrtc/RTCRtpReceiver-getSynchronizationSources.https.html [ Pass Failure ]
 inspector/worker/debugger-shared-breakpoint.html [ Pass ]
 webkit.org/b/334204 inspector/runtime/execution-context-in-frame-with-failed-load.html [ Skip ]
-webkit.org/b/330198 inspector/timeline/timeline-event-RenderingFrame.html [ Failure ]
 webkit.org/b/330867 http/tests/inspector/network/set-extra-http-headers.html [ Failure ]
 webkit.org/b/330882 http/tests/inspector/network/fetch-network-data.html [ Failure ]
 webkit.org/b/330882 http/tests/inspector/network/har/har-page.html [ Failure ]

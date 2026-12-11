@@ -91,6 +91,7 @@ private:
     void internalStop() override;
 
     bool shouldStartHeapInstrument() const override;
+    bool shouldSendRenderingFramesWithoutChildren() const override;
 
     void captureScreenshot();
     void takeScreenshotInClient(double snapshotStartTime);

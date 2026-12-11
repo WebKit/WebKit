@@ -1,0 +1,139 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/rendering-frames.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.RenderingFramesWithIframes");
+
+    let mainFrameTarget;
+    let sameOriginFrameTarget;
+    let crossOriginFrameTarget;
+
+    // The frontend drops rendering frames that are still empty after grouping, so count them as the page target sends them.
+    let emptyRenderingFramePayloadCount = 0;
+    let originalEventRecorded = WI.timelineManager.eventRecorded;
+    WI.timelineManager.eventRecorded = function(target, recordPayload) {
+        if (target === WI.mainTarget && recordPayload.type === InspectorBackend.Enum.Timeline.EventType.RenderingFrame && !recordPayload.children?.length)
+            ++emptyRenderingFramePayloadCount;
+        return originalEventRecorded.call(this, target, recordPayload);
+    };
+
+    async function renderFramesInTarget(target) {
+        let {result: promise} = await FrameTimelineTest.evaluateInTarget(target, "renderFrames()");
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
+        if (response.wasThrown)
+            throw new Error(`renderFrames() threw: ${response.result.description}`);
+        return response.result.value;
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesWithIframes.Setup",
+        description: "Find the iframes' frame targets and wait for their scripts.",
+        async test() {
+            WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Layout, WI.TimelineRecord.Type.RenderingFrame];
+
+            // Each iframe target is found by its document's URL, so it is already in its final process.
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            sameOriginFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?same-origin");
+            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?cross-origin");
+            InspectorTest.assert(sameOriginFrameTarget, "Should find the same-origin iframe target.");
+            InspectorTest.assert(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
+
+            let pageProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
+            InspectorTest.expectEqual(WI.TargetManager.processKeyForTarget(mainFrameTarget), pageProcessKey, "The main frame should be in the page's process.");
+            InspectorTest.expectEqual(WI.TargetManager.processKeyForTarget(sameOriginFrameTarget), pageProcessKey, "The same-origin iframe should be in the page's process.");
+            InspectorTest.expectNotEqual(WI.TargetManager.processKeyForTarget(crossOriginFrameTarget), pageProcessKey, "The cross-origin iframe should be in another process than the page.");
+
+            for (let target of [sameOriginFrameTarget, crossOriginFrameTarget]) {
+                let hasScript = await FrameTimelineTest.failIfTargetRemoved(target, waitForExpressionInTarget(target, "typeof renderFrames === 'function'"), "its script");
+                InspectorTest.assert(hasScript, "The iframe target should have loaded its script.");
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesWithIframes.AnimationFrames",
+        description: "Rendering frames of the page's process should contain the animation callbacks and forced layouts of the frames in that process, and none of the cross-origin iframe's.",
+        async test() {
+            await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget, sameOriginFrameTarget, crossOriginFrameTarget]);
+            let recording = WI.timelineManager.activeRecording;
+            emptyRenderingFramePayloadCount = 0;
+
+            let [mainFrameCallbackIdentifiers, sameOriginFrameCallbackIdentifiers, crossOriginFrameCallbackIdentifiers] = await Promise.all([
+                renderFramesInTarget(mainFrameTarget),
+                renderFramesInTarget(sameOriginFrameTarget),
+                renderFramesInTarget(crossOriginFrameTarget),
+            ]);
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            // Frame targets report the work, so the page target's rendering frames often have no children of their own.
+            InspectorTest.expectGreaterThan(emptyRenderingFramePayloadCount, 0, "The page target should send rendering frames without children.");
+
+            let frames = recording.timelines.get(WI.TimelineRecord.Type.RenderingFrame).records;
+            InspectorTest.expectGreaterThan(frames.length, 0, "There should be rendering frames.");
+            InspectorTest.expectTrue(frames.every((frame) => frame.children.length), "Every rendering frame should contain work.");
+            InspectorTest.expectTrue(frames.every((frame, index) => frame.frameIndex === index), "Rendering frame indices should start at zero and increase consecutively.");
+            InspectorTest.expectTrue(frames.every((frame) => frame.children.every((record) => record.parent === frame)), "Every child of a rendering frame should have that frame as its parent.");
+            InspectorTest.expectTrue(frames.every((frame) => frame.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Other) >= 0), "No rendering frame should have a negative Other duration.");
+            let processKeyForRecord = (record) => WI.TargetManager.processKeyForTarget(record.target);
+            InspectorTest.expectTrue(frames.every((frame) => frame.children.every((record) => processKeyForRecord(record) === processKeyForRecord(frame.children[0]))), "Every rendering frame should contain records of only one process.");
+            let pageProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
+            let pageProcessFrames = frames.filter((frame) => processKeyForRecord(frame.children[0]) === pageProcessKey);
+
+            let scriptRecords = recording.timelines.get(WI.TimelineRecord.Type.Script).records;
+            let forcedLayoutRecords = recording.timelines.get(WI.TimelineRecord.Type.Layout).records.filter((record) => record.eventType === WI.LayoutTimelineRecord.EventType.ForcedLayout);
+            function animationCallbacks(target, callbackIdentifiers) {
+                return scriptRecords.filter((record) => record.target === target && record.eventType === WI.ScriptTimelineRecord.EventType.AnimationFrameFired && callbackIdentifiers.includes(record.details));
+            }
+
+            for (let [description, target, callbackIdentifiers] of [["main frame", mainFrameTarget, mainFrameCallbackIdentifiers], ["same-origin iframe", sameOriginFrameTarget, sameOriginFrameCallbackIdentifiers]]) {
+                let callbacks = animationCallbacks(target, callbackIdentifiers);
+                InspectorTest.expectEqual(callbacks.length, 3, `The ${description} should have a Script record for each animation callback.`);
+                InspectorTest.expectTrue(callbacks.every((record) => record.parent instanceof WI.RenderingFrameTimelineRecord && record.parent.children.includes(record)), `The ${description}'s animation callbacks should belong to rendering frames.`);
+                InspectorTest.expectTrue(callbacks.every((record) => record.parent.startTime <= record.startTime && record.startTime <= record.parent.endTime), `Each of the ${description}'s animation callbacks should start within its rendering frame.`);
+                InspectorTest.expectTrue(callbacks.every((record) => record.parent.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Script) > 0 && record.parent.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Layout) > 0), `Rendering frames with the ${description}'s animation callbacks should account for both script and layout work.`);
+
+                let forcedLayouts = forcedLayoutRecords.filter((record) => record.target === target);
+                InspectorTest.expectGreaterThan(forcedLayouts.length, 0, `The ${description} should have forced layout records.`);
+                InspectorTest.expectTrue(forcedLayouts.every((record) => record.parent instanceof WI.RenderingFrameTimelineRecord), `The ${description}'s forced layouts should belong to rendering frames.`);
+            }
+
+            let crossOriginFrameCallbacks = animationCallbacks(crossOriginFrameTarget, crossOriginFrameCallbackIdentifiers);
+            InspectorTest.expectEqual(crossOriginFrameCallbacks.length, 3, "The cross-origin iframe should have a Script record for each animation callback.");
+            InspectorTest.expectTrue(crossOriginFrameCallbacks.some((record) => pageProcessFrames.some((frame) => frame.startTime <= record.startTime && record.startTime <= frame.endTime)), "Some of the cross-origin iframe's animation callbacks should start during a rendering frame of the page's process.");
+            InspectorTest.expectFalse(crossOriginFrameCallbacks.some((record) => pageProcessFrames.includes(record.parent)), "The cross-origin iframe's animation callbacks should not belong to rendering frames of the page's process.");
+            InspectorTest.expectFalse(forcedLayoutRecords.some((record) => record.target === crossOriginFrameTarget && pageProcessFrames.includes(record.parent)), "The cross-origin iframe's forced layouts should not belong to rendering frames of the page's process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesWithIframes.OverlappingChildren",
+        description: "A rendering frame whose children overlap in time should not have a negative Other duration.",
+        async test() {
+            let frame = new WI.RenderingFrameTimelineRecord(0, 1);
+            for (let [startTime, endTime] of [[0, 0.75], [0.25, 1]]) {
+                let record = new WI.ScriptTimelineRecord(mainFrameTarget, WI.ScriptTimelineRecord.EventType.AnimationFrameFired, startTime, endTime);
+                record.parent = frame;
+                frame.children.push(record);
+            }
+
+            InspectorTest.expectEqual(frame.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Script), 1.5, "The Script duration should count the overlapping time twice.");
+            InspectorTest.expectEqual(frame.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Other), 0, "The Other duration should be zero, not negative.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, the page's rendering frames contain the script and layout records that frame targets in the page's process report, and none from frame targets in other processes.</p>
+<div id="box" style="width: 100px; height: 20px; background: green"></div>
+<iframe src="resources/rendering-frame.html?same-origin"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/timeline/resources/rendering-frame.html?cross-origin"></iframe>
+</body>
