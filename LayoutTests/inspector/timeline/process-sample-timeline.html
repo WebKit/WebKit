@@ -969,6 +969,144 @@ function test()
     });
 
     suite.addTestCase({
+        name: "ProcessSampleTimeline.SamplesOfOneProcess",
+        description: "A process should give its own samples in a time range, and its sample closest to a time.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            let samples = phaseOffsetSamples();
+            for (let [target, record] of [[targetA, samples.a10], [targetB, samples.b10_2], [targetA, samples.a10_5], [targetB, samples.b10_7], [targetA, samples.a11], [targetB, samples.b11_2], [targetA, samples.a11_5]])
+                addSample(timeline, leaders, target, record);
+
+            InspectorTest.expectFalse(timeline.records.includes(samples.a10_5), "The combined records should not be the samples.");
+
+            InspectorTest.log("Samples in 10.4-10.6, where a sample covers the half second before it:");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("A", 10.4, 10.6), [samples.a10_5, samples.a11], "A should give the samples that overlap the range.");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("B", 10.4, 10.6), [samples.b10_7], "B should give the samples that overlap the range.");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("B", 10.4, 10.6, {includeRecordBeforeStart: true, includeRecordAfterEnd: true}), [samples.b10_2, samples.b10_7, samples.b11_2], "B should add the sample before and the sample after the range when asked.");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("A", 10.5, 11), [samples.a10_5, samples.a11, samples.a11_5], "A sample that touches either end of the range should be in the range.");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("A", 12, 13, {includeRecordBeforeStart: true}), [samples.a11_5], "A range after every sample should give only the sample before it when asked.");
+            InspectorTest.expectShallowEqual(timeline.recordsForProcessInTimeRange("C", 10, 12), [], "A process that never reported should give no sample.");
+
+            InspectorTest.log("Sample closest to a time:");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("B", 10.4), samples.b10_2, "B's sample closest to 10.4 should be the one at 10.2.");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("B", 10.5), samples.b10_7, "B's sample closest to 10.5 should be the one at 10.7.");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("A", 10.5), samples.a10_5, "A's sample at 10.5 should be the one closest to 10.5.");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("B", 9), samples.b10_2, "B's first sample should be the closest before every sample.");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("B", 20), samples.b11_2, "B's last sample should be the closest after every sample.");
+            InspectorTest.expectEqual(timeline.recordForProcessNearTime("C", 10.5), null, "A process that never reported should have no sample.");
+
+            InspectorTest.log("Samples of two captures:");
+            let recording = createTwoProcessRecording();
+            let cpuTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            InspectorTest.expectShallowEqual(cpuTimeline.recordsForProcessInTimeRange("B", 10, 21).map((record) => record.timestamp), [10.2, 10.7, 20.5], "B should give its samples of both captures.");
+            InspectorTest.expectEqual(cpuTimeline.recordForProcessNearTime("B", 15).timestamp, 10.7, "B's sample closest to a time in the gap should be the closer one.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.DisplayNameForProcess",
+        description: "A process should be named when it reports, after the host of the frame that leads it, or of the main frame for the page's process. It should keep its name after its targets go away.",
+        async test() {
+            const pageTargetWithoutProcess = {identifier: "page-3", type: WI.TargetType.Page};
+            let frameTargetB = {identifier: "frame-4", type: WI.TargetType.Frame, processIdentifier: "B", displayName: "https://frame.example/inner.html"};
+            let frameTargetD = {identifier: "frame-5", type: WI.TargetType.Frame, processIdentifier: "D", displayName: "Frame"};
+            let targets = [targetA, frameTargetB, pageTargetWithoutProcess, frameTargetD];
+
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let time = 10;
+            function report(reportingTargets, leaders) {
+                reportingTargets.forEach((target, i) => timeline.addProcessRecord(target, cpuSample(time + i / 10, [mainThread(10)]), leaders));
+                ++time;
+            }
+            function names() {
+                return timeline.processKeys.map((processKey) => timeline.displayNameForProcess(processKey));
+            }
+
+            InspectorTest.log("Without leaders, such as before the targets are known:");
+            report(targets, []);
+            InspectorTest.expectShallowEqual(Array.from(timeline.processRecords.keys()), ["A", "B", pageTargetWithoutProcess, "D"], "Every target should report for its own process.");
+            InspectorTest.expectShallowEqual(names(), ["Process 1", "Process 2", "Process 3", "Process 4"], "Every process should be named after its place.");
+
+            // The test page is a file, which has no host.
+            let mainFrameURL = "https://page.example/index.html";
+            Object.defineProperty(WI.networkManager, "mainFrame", {get: () => ({url: mainFrameURL}), configurable: true});
+            try {
+                InspectorTest.log("With leaders:");
+                report(targets, targets);
+                InspectorTest.expectShallowEqual(names(), ["page.example", "page.example", "frame.example", "Process 4"], "The page's processes should come first, named after the main frame. A frame's process should be named after its frame, and a frame without a URL should keep the name of its place.");
+
+                InspectorTest.log("The frame of B and the main frame navigate.");
+                frameTargetB.displayName = "https://other.example/";
+                mainFrameURL = "https://next.example/";
+                InspectorTest.expectEqual(timeline.displayNameForProcess("B"), "frame.example", "A process should keep its name until it reports again.");
+                report(targets, targets);
+                InspectorTest.expectShallowEqual(names(), ["next.example", "next.example", "other.example", "Process 4"], "A process should be named after the host it shows when it reports.");
+
+                InspectorTest.log("The targets of A and B go away, and the main frame navigates again.");
+                let leaders = [pageTargetWithoutProcess, frameTargetD];
+                mainFrameURL = "https://last.example/";
+                report(leaders, leaders);
+                InspectorTest.expectShallowEqual(names(), ["next.example", "last.example", "other.example", "Process 4"], "A process without targets should keep its last name, and a live page's process should follow the main frame.");
+            } finally {
+                delete WI.networkManager.mainFrame;
+            }
+
+            timeline.reset();
+            report([targetA], [targetA]);
+            InspectorTest.expectEqual(timeline.displayNameForProcess("A"), "Process 1", "A reset should forget the names.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ProcessKeys",
+        description: "The page's processes should come first, then the other processes, each in the order of their first sample.",
+        async test() {
+            const targetC = {identifier: "frame-7", type: WI.TargetType.Frame, processIdentifier: "C"};
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            timeline.addProcessRecord(targetB, cpuSample(10, [mainThread(10)]), []);
+            timeline.addProcessRecord(targetC, cpuSample(10.1, [mainThread(10)]), []);
+            timeline.addProcessRecord(targetA, cpuSample(10.2, [mainThread(10)]), []);
+            InspectorTest.expectShallowEqual(timeline.processKeys, ["B", "C", "A"], "Without leaders, the processes should be in the order of their first sample.");
+            InspectorTest.expectEqual(timeline.displayNameForProcess("A"), "Process 3", "A process without a host should be named after its place in that order.");
+
+            let leaders = [targetA, targetB, targetC];
+            timeline.addProcessRecord(targetB, cpuSample(10.5, [mainThread(10)]), leaders);
+            InspectorTest.expectShallowEqual(timeline.processKeys, ["B", "C", "A"], "A sample from a frame's process should not change the order.");
+            timeline.addProcessRecord(targetA, cpuSample(10.7, [mainThread(10)]), leaders);
+            InspectorTest.expectShallowEqual(timeline.processKeys, ["A", "B", "C"], "The page's process should come first once it reports while a page target leads it.");
+            InspectorTest.expectEqual(timeline.displayNameForProcess("A"), "Process 1", "Its place in the name should follow.");
+
+            timeline.addProcessRecord(targetC, cpuSample(11, [mainThread(10)]), [targetC]);
+            InspectorTest.expectShallowEqual(timeline.processKeys, ["A", "B", "C"], "The page's process should stay first after its targets go away.");
+
+            timeline.reset();
+            timeline.addProcessRecord(targetB, cpuSample(20, [mainThread(10)]), leaders);
+            timeline.addProcessRecord(targetA, cpuSample(20.2, [mainThread(10)]), []);
+            InspectorTest.expectShallowEqual(timeline.processKeys, ["B", "A"], "A reset should forget the page's process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.IsReportingProcess",
+        description: "A process should report while the target that last sent its samples leads it, until the capture stops.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+            timeline.addProcessRecord(targetA, cpuSample(10, [mainThread(10)]), leaders);
+            timeline.addProcessRecord(targetB, cpuSample(10.2, [mainThread(10)]), leaders);
+
+            InspectorTest.expectThat(timeline.isReportingProcess("A", leaders), "A should report while its target leads it.");
+            InspectorTest.expectFalse(timeline.isReportingProcess("A", [targetB]), "A should not report after its target stops leading it.");
+            InspectorTest.expectFalse(timeline.isReportingProcess("A", [{identifier: "frame-6", type: WI.TargetType.Frame, processIdentifier: "A"}]), "A should not report while it has a new leader that did not send a sample.");
+            InspectorTest.expectFalse(timeline.isReportingProcess("C", leaders), "A process that never sent a sample should not report.");
+
+            timeline.flushProcessRecords(leaders);
+            InspectorTest.expectFalse(timeline.isReportingProcess("B", leaders), "No process should report after the capture stops.");
+        }
+    });
+
+    suite.addTestCase({
         name: "ProcessSampleTimeline.Import",
         description: "Imported records should be added as they are, including records that combine processes.",
         async test() {

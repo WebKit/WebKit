@@ -627,6 +627,62 @@ PASS: Record at 20 should have usage 40.
 PASS: Record at 20 should have main thread usage 40.
 PASS: Record at 20 should have worker thread usage 0.
 
+-- Running test case: ProcessSampleTimeline.SamplesOfOneProcess
+A sample at 10: 10 (usage 40, main 40, worker 0)
+B sample at 10.2: no record
+A sample at 10.5: no record
+B sample at 10.7: 10.5 (usage 62, main 56, worker 6)
+A sample at 11: no record
+B sample at 11.2: 11 (usage 64, main 60, worker 4)
+A sample at 11.5: no record
+PASS: The combined records should not be the samples.
+Samples in 10.4-10.6, where a sample covers the half second before it:
+PASS: A should give the samples that overlap the range.
+PASS: B should give the samples that overlap the range.
+PASS: B should add the sample before and the sample after the range when asked.
+PASS: A sample that touches either end of the range should be in the range.
+PASS: A range after every sample should give only the sample before it when asked.
+PASS: A process that never reported should give no sample.
+Sample closest to a time:
+PASS: B's sample closest to 10.4 should be the one at 10.2.
+PASS: B's sample closest to 10.5 should be the one at 10.7.
+PASS: A's sample at 10.5 should be the one closest to 10.5.
+PASS: B's first sample should be the closest before every sample.
+PASS: B's last sample should be the closest after every sample.
+PASS: A process that never reported should have no sample.
+Samples of two captures:
+PASS: B should give its samples of both captures.
+PASS: B's sample closest to a time in the gap should be the closer one.
+
+-- Running test case: ProcessSampleTimeline.DisplayNameForProcess
+Without leaders, such as before the targets are known:
+PASS: Every target should report for its own process.
+PASS: Every process should be named after its place.
+With leaders:
+PASS: The page's processes should come first, named after the main frame. A frame's process should be named after its frame, and a frame without a URL should keep the name of its place.
+The frame of B and the main frame navigate.
+PASS: A process should keep its name until it reports again.
+PASS: A process should be named after the host it shows when it reports.
+The targets of A and B go away, and the main frame navigates again.
+PASS: A process without targets should keep its last name, and a live page's process should follow the main frame.
+PASS: A reset should forget the names.
+
+-- Running test case: ProcessSampleTimeline.ProcessKeys
+PASS: Without leaders, the processes should be in the order of their first sample.
+PASS: A process without a host should be named after its place in that order.
+PASS: A sample from a frame's process should not change the order.
+PASS: The page's process should come first once it reports while a page target leads it.
+PASS: Its place in the name should follow.
+PASS: The page's process should stay first after its targets go away.
+PASS: A reset should forget the page's process.
+
+-- Running test case: ProcessSampleTimeline.IsReportingProcess
+PASS: A should report while its target leads it.
+PASS: A should not report after its target stops leading it.
+PASS: A should not report while it has a new leader that did not send a sample.
+PASS: A process that never sent a sample should not report.
+PASS: No process should report after the capture stops.
+
 -- Running test case: ProcessSampleTimeline.Import
 PASS: Should not fail a frontend assertion.
 PASS: Should import every CPU record.

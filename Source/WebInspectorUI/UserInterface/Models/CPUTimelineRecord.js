@@ -48,8 +48,6 @@ WI.CPUTimelineRecord = class CPUTimelineRecord extends WI.TimelineRecord
             if (thread.type === InspectorBackend.Enum.CPUProfiler.ThreadInfoType.Main) {
                 // A record that combines processes has a main thread for each, tagged with its process.
                 console.assert(!this._mainThreadUsage || thread.processKey, "There should only be one main thread.");
-                // FIXME: <https://webkit.org/b/333704> The views show one "Main Thread" row that adds up the main
-                // threads of every process. Show one row per process instead.
                 this._mainThreadUsage += thread.usage;
                 continue;
             }

@@ -115,6 +115,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         if (!this.didInitialLayout)
             return;
 
+        this._breakdownSubtitleElement.textContent = WI.UIString("Main Thread");
+        this._breakdownSubtitleElement.title = WI.UIString("Breakdown of time spent on the main thread");
         this._breakdownChart.clear();
         this._breakdownChart.needsLayout();
         this._clearBreakdownLegend();
@@ -139,6 +141,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         clearUsageView(this._webkitThreadUsageView);
         clearUsageView(this._unknownThreadUsageView);
 
+        this._mainThreadUsageView.element.classList.remove("hidden");
+        this._removeProcessViews();
         this._removeWorkerThreadViews();
 
         this._sectionLimit = CPUTimelineView.defaultSectionLimit;
@@ -179,15 +183,15 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
             let chartElement = parentElement.appendChild(document.createElement("div"));
             chartElement.classList.add("chart");
 
-            let chartSubtitleElement = chartElement.appendChild(document.createElement("div"));
-            chartSubtitleElement.classList.add("subtitle");
-            chartSubtitleElement.textContent = subtitle;
+            let subtitleElement = chartElement.appendChild(document.createElement("div"));
+            subtitleElement.classList.add("subtitle");
+            subtitleElement.textContent = subtitle;
             if (tooltip)
-                chartSubtitleElement.title = tooltip;
+                subtitleElement.title = tooltip;
 
-            let chartFlexContainerElement = chartElement.appendChild(document.createElement("div"));
-            chartFlexContainerElement.classList.add("container");
-            return chartFlexContainerElement;
+            let containerElement = chartElement.appendChild(document.createElement("div"));
+            containerElement.classList.add("container");
+            return {containerElement, subtitleElement};
         }
 
         function appendLegendRow(legendElement, sampleType) {
@@ -209,7 +213,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
             return sizeElement;
         }
 
-        let breakdownChartContainerElement = createChartContainer(overviewElement, WI.UIString("Main Thread"), WI.UIString("Breakdown of time spent on the main thread"));
+        let {containerElement: breakdownChartContainerElement, subtitleElement: breakdownSubtitleElement} = createChartContainer(overviewElement, WI.UIString("Main Thread"), WI.UIString("Breakdown of time spent on the main thread"));
+        this._breakdownSubtitleElement = breakdownSubtitleElement;
         this._breakdownChart = new WI.CircleChart({size: 120, innerRadiusRatio: 0.5});
         this._breakdownChart.segments = Object.values(WI.CPUTimelineView.SampleType);
         this.addSubview(this._breakdownChart);
@@ -226,11 +231,9 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let dividerElement = overviewElement.appendChild(document.createElement("div"));
         dividerElement.classList.add("divider");
 
-        let energyContainerElement = createChartContainer(overviewElement, WI.UIString("Energy Impact"), WI.UIString("Estimated energy impact."));
+        let {containerElement: energyContainerElement, subtitleElement: energySubtitleElement} = createChartContainer(overviewElement, WI.UIString("Energy Impact"), WI.UIString("Estimated energy impact."));
         energyContainerElement.classList.add("energy");
 
-        let energyChartElement = energyContainerElement.parentElement;
-        let energySubtitleElement = energyChartElement.firstChild;
         let energyInfoElement = energySubtitleElement.appendChild(document.createElement("span"));
         energyInfoElement.classList.add("info", WI.Popover.IgnoreAutoDismissClassName);
         energyInfoElement.textContent = "?";
@@ -341,6 +344,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         this.addSubview(this._unknownThreadUsageView);
         this._threadsDetailsElement.appendChild(this._unknownThreadUsageView.element);
 
+        this._processViews = [];
         this._workerViews = [];
 
         this._sourcesFilter = {
@@ -352,7 +356,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let bottomOverviewElement = contentElement.appendChild(document.createElement("div"));
         bottomOverviewElement.classList.add("overview");
 
-        let statisticsContainerElement = createChartContainer(bottomOverviewElement, WI.UIString("Statistics"));
+        let {containerElement: statisticsContainerElement} = createChartContainer(bottomOverviewElement, WI.UIString("Statistics"));
         statisticsContainerElement.classList.add("stats");
 
         this._statisticsTable = statisticsContainerElement.appendChild(document.createElement("table"));
@@ -374,7 +378,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let bottomDividerElement = bottomOverviewElement.appendChild(document.createElement("div"));
         bottomDividerElement.classList.add("divider");
 
-        let sourcesContainerElement = createChartContainer(bottomOverviewElement, WI.UIString("Sources"));
+        let {containerElement: sourcesContainerElement} = createChartContainer(bottomOverviewElement, WI.UIString("Sources"));
         sourcesContainerElement.classList.add("stats");
 
         this._sourcesTable = sourcesContainerElement.appendChild(document.createElement("table"));
@@ -615,6 +619,12 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
         this._visibleEndTimeInLayout = visibleEndTime;
 
+        let processesData = [];
+        if (this._threadsDetailsElement.open && this.representedObject.processRecords.size > 1) {
+            for (let processKey of this.representedObject.processKeys)
+                processesData.push(this._mainThreadDataForProcess(processKey, graphStartTime, visibleEndTime, originalDiscontinuities));
+        }
+
         function bestThreadLayoutMax(value) {
             if (value > 100)
                 return Math.ceil(value);
@@ -719,14 +729,31 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         // Layout the combined graph to the maximum total CPU usage.
         // Layout all the thread graphs to the same time scale, the maximum across threads / thread groups.
         this._layoutMax = max;
-        this._threadLayoutMax = bestThreadLayoutMax(Math.max(mainThreadMax, webkitThreadMax, unknownThreadMax, workerMax));
+        let mainThreadLayoutMax = processesData.length ? Math.max(...processesData.map((processData) => processData.max)) : mainThreadMax;
+        this._threadLayoutMax = bestThreadLayoutMax(Math.max(mainThreadLayoutMax, webkitThreadMax, unknownThreadMax, workerMax));
 
         layoutView(this._cpuUsageView, null, CPUTimelineView.cpuUsageViewHeight, this._layoutMax, {dataPoints, min, max, average});
 
         if (this._threadsDetailsElement.open) {
-            layoutView(this._mainThreadUsageView, "mainThreadUsage", CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, {dataPoints, min: mainThreadMin, max: mainThreadMax, average: mainThreadAverage});
+            this._mainThreadUsageView.element.classList.toggle("hidden", !!processesData.length);
+            if (!processesData.length)
+                layoutView(this._mainThreadUsageView, "mainThreadUsage", CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, {dataPoints, min: mainThreadMin, max: mainThreadMax, average: mainThreadAverage});
             layoutView(this._webkitThreadUsageView, "webkitThreadUsage", CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, {dataPoints, min: webkitThreadMin, max: webkitThreadMax, average: webkitThreadAverage});
             layoutView(this._unknownThreadUsageView, "unknownThreadUsage", CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, {dataPoints, min: unknownThreadMin, max: unknownThreadMax, average: unknownThreadAverage});
+
+            this._removeProcessViews();
+
+            for (let processData of processesData) {
+                let processName = this.representedObject.displayNameForProcess(processData.processKey);
+                let processView = new WI.CPUUsageView(WI.UIString("%s \u2014 Main Thread", "Title of the CPU usage graph of the main thread of one process. %s is the name of the process, such as the host of its frames.").format(processName));
+                processView.element.classList.add("main-thread");
+                processView.__processKey = processData.processKey;
+                this.addSubview(processView);
+                this._threadsDetailsElement.insertBefore(processView.element, this._mainThreadUsageView.element);
+                this._processViews.push(processView);
+
+                layoutView(processView, "usage", CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, processData);
+            }
 
             this._removeWorkerThreadViews();
 
@@ -761,6 +788,10 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
     _layoutBreakdownChart()
     {
+        let hasMultipleProcesses = this.representedObject.processRecords.size > 1;
+        this._breakdownSubtitleElement.textContent = hasMultipleProcesses ? WI.UIString("Main Threads") : WI.UIString("Main Thread");
+        this._breakdownSubtitleElement.title = hasMultipleProcesses ? WI.UIString("Breakdown of time spent on the main threads") : WI.UIString("Breakdown of time spent on the main thread");
+
         let {samples, samplesScript, samplesLayout, samplesPaint, samplesStyle, samplesIdle} = this._statisticsData;
 
         let nonIdleSamplesCount = samples.length - samplesIdle;
@@ -789,8 +820,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         if (!samplesElement) {
             samplesElement = centerElement.appendChild(document.createElement("div"));
             samplesElement.classList.add("samples");
-            samplesElement.title = WI.UIString("Time spent on the main thread");
         }
+        samplesElement.title = hasMultipleProcesses ? WI.UIString("Time spent on the main threads") : WI.UIString("Time spent on the main thread");
 
         let millisecondsStringNoDecimal = WI.UIString("%.0fms").format(nonIdleSamplesCount);
         samplesElement.textContent = millisecondsStringNoDecimal;
@@ -1373,6 +1404,80 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         };
     }
 
+    _mainThreadDataForProcess(processKey, startTime, endTime, discontinuities)
+    {
+        let processRecords = this.representedObject.processRecords.get(processKey);
+        let recordsInRange = this.representedObject.recordsForProcessInTimeRange(processKey, startTime, endTime);
+        let records = this.representedObject.recordsForProcessInTimeRange(processKey, startTime, endTime, {
+            includeRecordBeforeStart: !discontinuities.length || discontinuities[0].startTime > startTime,
+        });
+        discontinuities = discontinuities.filter((discontinuity) => discontinuity.endTime > startTime);
+
+        let dataPoints = [];
+
+        // A process that starts or stops reporting inside the range has no usage outside of its samples.
+        if (records[0]?.startTime > startTime && records[0] === processRecords[0]) {
+            let firstTimestamp = Math.min(records[0].timestamp, endTime);
+            dataPoints.push({time: startTime, usage: 0}, {time: firstTimestamp, usage: 0});
+            discontinuities = discontinuities.filter((discontinuity) => discontinuity.endTime > firstTimestamp);
+        }
+
+        for (let record of records) {
+            let time = record.timestamp;
+            let usage = record.mainThreadUsage;
+            if (discontinuities.length && discontinuities[0].endTime <= time) {
+                let startDiscontinuity = discontinuities.shift();
+                let endDiscontinuity = startDiscontinuity;
+                while (discontinuities.length && discontinuities[0].endTime <= time)
+                    endDiscontinuity = discontinuities.shift();
+                if (endDiscontinuity.endTime > endTime) {
+                    if (startDiscontinuity.startTime <= endTime) {
+                        if (dataPoints.length)
+                            dataPoints.push({time: startDiscontinuity.startTime, usage: dataPoints.lastValue.usage});
+                        dataPoints.push({time: startDiscontinuity.startTime, usage: 0});
+                    }
+                    break;
+                }
+                if (dataPoints.length)
+                    dataPoints.push({time: startDiscontinuity.startTime, usage: dataPoints.lastValue.usage});
+                dataPoints.push({time: startDiscontinuity.startTime, usage: 0});
+                dataPoints.push({time: endDiscontinuity.endTime, usage: 0});
+                dataPoints.push({time: endDiscontinuity.endTime, usage});
+            }
+            // The end can be inside the view, before the next sample of this process, so stop the graph at the end.
+            if (time > endTime) {
+                if (dataPoints.lastValue?.time < endTime) {
+                    let previousDataPoint = dataPoints.lastValue;
+                    usage = previousDataPoint.usage + (usage - previousDataPoint.usage) * (endTime - previousDataPoint.time) / (time - previousDataPoint.time);
+                    dataPoints.push({time: endTime, usage});
+                } else if (!dataPoints.length)
+                    dataPoints.push({time: endTime, usage});
+                break;
+            }
+            dataPoints.push({time, usage});
+        }
+
+        // A process that still reports can be late with its samples while it is busy, so only a process that stopped drops to zero.
+        let lastRecord = records.lastValue;
+        if (lastRecord && lastRecord === processRecords.lastValue && lastRecord.timestamp + WI.CPUTimelineRecord.samplingRatePerSecond < endTime && !this.representedObject.isReportingProcess(processKey, WI.targetManager.processLeaders))
+            dataPoints.push({time: lastRecord.timestamp, usage: 0});
+
+        return {
+            processKey,
+            dataPoints,
+            min: recordsInRange.reduce((min, record) => Math.min(min, record.mainThreadUsage), Infinity),
+            max: recordsInRange.reduce((max, record) => Math.max(max, record.mainThreadUsage), -Infinity),
+            average: WI.Timeline.timeWeightedAverage(recordsInRange, startTime, endTime, (record) => record.mainThreadUsage),
+        };
+    }
+
+    _removeProcessViews()
+    {
+        for (let view of this._processViews)
+            this.removeSubview(view);
+        this._processViews = [];
+    }
+
     _removeWorkerThreadViews()
     {
         if (!this._workerViews.length)
@@ -1757,7 +1862,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
         let {mainThreadUsage, workerThreadUsage, webkitThreadUsage, unknownThreadUsage, workersData} = record;
 
-        function addOverlayPoint(view, graphHeight, layoutMax, value) {
+        function addOverlayPoint(view, graphHeight, layoutMax, value, pointX = x) {
             if (!value)
                 return;
 
@@ -1767,7 +1872,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
                 return graphHeight - ((value / graphMax) * graphHeight);
             }
 
-            view.chart.addPointMarker(x, yScale(value));
+            view.chart.addPointMarker(pointX, yScale(value));
             view.chart.needsLayout();
         }
 
@@ -1779,8 +1884,22 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         addOverlayPoint(this._cpuUsageView, CPUTimelineView.cpuUsageViewHeight, this._layoutMax, mainThreadUsage + workerThreadUsage + webkitThreadUsage + unknownThreadUsage);
 
         if (this._threadsDetailsElement.open) {
-            this._mainThreadUsageView.updateLegend(mainThreadUsage);
-            addOverlayPoint(this._mainThreadUsageView, CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, mainThreadUsage);
+            if (this._processViews.length) {
+                for (let processView of this._processViews) {
+                    // Processes sample at different times, so show the sample of this process closest to the overlay.
+                    let processRecord = this.representedObject.recordForProcessNearTime(processView.__processKey, time);
+                    if (!processRecord || Math.abs(processRecord.timestamp - time) > WI.CPUTimelineRecord.samplingRatePerSecond) {
+                        processView.updateLegend(NaN);
+                        continue;
+                    }
+
+                    processView.updateLegend(processRecord.mainThreadUsage);
+                    addOverlayPoint(processView, CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, processRecord.mainThreadUsage, xScale(processRecord.timestamp));
+                }
+            } else {
+                this._mainThreadUsageView.updateLegend(mainThreadUsage);
+                addOverlayPoint(this._mainThreadUsageView, CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, mainThreadUsage);
+            }
 
             this._webkitThreadUsageView.updateLegend(webkitThreadUsage);
             addOverlayPoint(this._webkitThreadUsageView, CPUTimelineView.threadCPUUsageViewHeight, this._threadLayoutMax, webkitThreadUsage);
@@ -1815,6 +1934,9 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         clearGraphOverlayElement(this._mainThreadUsageView);
         clearGraphOverlayElement(this._webkitThreadUsageView);
         clearGraphOverlayElement(this._unknownThreadUsageView);
+
+        for (let processView of this._processViews)
+            clearGraphOverlayElement(processView);
 
         for (let workerView of this._workerViews)
             clearGraphOverlayElement(workerView);

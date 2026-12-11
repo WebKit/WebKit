@@ -32,6 +32,59 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
 
     get processRecords() { return this._processRecords; }
 
+    // The page's processes come first, then the others, each in the order of their first sample.
+    get processKeys()
+    {
+        let [pageProcessKeys, otherProcessKeys] = Array.from(this._processRecords.keys()).partition((processKey) => this._pageProcessKeys.has(processKey));
+        return pageProcessKeys.concat(otherProcessKeys);
+    }
+
+    recordsForProcessInTimeRange(processKey, startTime, endTime, {includeRecordBeforeStart, includeRecordAfterEnd} = {})
+    {
+        let records = this._processRecords.get(processKey);
+        if (!records)
+            return [];
+
+        let lowerIndex = records.lowerBound(startTime, (time, record) => time - record.endTime);
+        if (includeRecordBeforeStart && lowerIndex > 0)
+            --lowerIndex;
+
+        let upperIndex = records.upperBound(endTime, (time, record) => time - record.startTime);
+        if (includeRecordAfterEnd && upperIndex < records.length)
+            ++upperIndex;
+
+        return records.slice(lowerIndex, upperIndex);
+    }
+
+    recordForProcessNearTime(processKey, time)
+    {
+        let records = this._processRecords.get(processKey);
+        if (!records)
+            return null;
+
+        let index = records.lowerBound(time, (time, record) => time - record.timestamp);
+        let recordBefore = records[index - 1];
+        let recordAfter = records[index];
+        if (!recordBefore || !recordAfter)
+            return recordBefore || recordAfter || null;
+        return time - recordBefore.timestamp < recordAfter.timestamp - time ? recordBefore : recordAfter;
+    }
+
+    displayNameForProcess(processKey)
+    {
+        let host = this._hostForProcess.get(processKey);
+        if (host)
+            return WI.displayNameForHost(host);
+        return WI.UIString("Process %d").format(this.processKeys.indexOf(processKey) + 1);
+    }
+
+    // Only the target that last reported counts. Another target can lead the process without reporting, e.g. a frame
+    // of a new page in the old page's process.
+    isReportingProcess(processKey, processLeaders)
+    {
+        return processLeaders.includes(this._reportingTargetForProcess.get(processKey));
+    }
+
     addProcessRecord(target, record, processLeaders)
     {
         console.assert(record.type === this.type, record);
@@ -53,7 +106,18 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         if (this._expectedTargetForProcess.get(processKey)?.target === target)
             this._expectedTargetForProcess.delete(processKey);
 
-        if (!this._clockProcessKey || !this._isReporting(this._clockProcessKey, processLeaders))
+        // Name the process now, so it keeps its name after its targets are gone. A page target is named "Page", so name
+        // its process after the main frame.
+        let leader = processLeaders.find((target) => WI.TargetManager.processKeyForTarget(target) === processKey);
+        let isPageProcess = leader && leader.type !== WI.TargetType.Frame;
+        let url = isPageProcess ? WI.networkManager.mainFrame?.url : leader?.displayName;
+        let host = url && parseURL(url).host;
+        if (host)
+            this._hostForProcess.set(processKey, host);
+        if (isPageProcess)
+            this._pageProcessKeys.add(processKey);
+
+        if (!this._clockProcessKey || !this.isReportingProcess(this._clockProcessKey, processLeaders))
             this._clockProcessKey = processKey;
 
         let lastBinEndTime = this._pendingBinEndTimes.lastValue ?? this._lastBinEndTime;
@@ -120,6 +184,8 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         super.reset(suppressEvents);
 
         this._processRecords = new Map;
+        this._hostForProcess = new Map;
+        this._pageProcessKeys = new Set;
         this._resetCapture();
     }
 
@@ -141,13 +207,6 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         this._lastBinEndTime = NaN;
     }
 
-    // Only the target that last reported counts. Another target can lead the process without reporting, e.g. a frame
-    // of a new page in the old page's process.
-    _isReporting(processKey, processLeaders)
-    {
-        return processLeaders.includes(this._reportingTargetForProcess.get(processKey));
-    }
-
     _lastSampleTimeForExpectedProcess(processKey, startTime)
     {
         return Math.max(this._captureRecordsForProcess.get(processKey)?.lastValue.timestamp ?? -Infinity, startTime);
@@ -156,7 +215,7 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
     _isWaitingForProcess(endTime, processLeaders)
     {
         for (let [processKey, records] of this._captureRecordsForProcess) {
-            if (records.lastValue.timestamp < endTime && this._isReporting(processKey, processLeaders))
+            if (records.lastValue.timestamp < endTime && this.isReportingProcess(processKey, processLeaders))
                 return true;
         }
 
