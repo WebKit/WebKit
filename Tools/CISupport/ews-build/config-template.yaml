@@ -112,10 +112,10 @@ workers:
     $map:
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 101, count: 9, tag: gtk-build-ews, platform: gtk}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 121, count: 4, tag: gtk-gtk3-gcc-build-ews, platform: gtk}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 141, count: 10, tag: gtk-wk2-tests-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 141, count: 20, tag: gtk-wk2-tests-ews, platform: gtk}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 161, count: 5, tag: api-tests-gtk-ews, platform: gtk}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 201, count: 9, tag: wpe-build-ews, platform: wpe}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 221, count: 10, tag: wpe-wk2-tests-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 221, count: 20, tag: wpe-wk2-tests-ews, platform: wpe}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 241, count: 5, tag: api-tests-wpe-ews, platform: wpe}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 261, count: 8, tag: jsc-tests-wpe-ews, platform: wpe}
 
@@ -380,7 +380,7 @@ builders:
     platform: gtk
     configuration: release
     triggered_by: [gtk-build-ews]
-    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-wk2-tests-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 20)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-wk2-tests-ews'\").name"}}
   - name: iOS-26-Build-EWS
     shortname: ios
     icon: buildOnly
@@ -648,7 +648,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-wk2-tests-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 20)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-wk2-tests-ews'\").name"}}
   - name: JSC-Tests-WPE-EWS
     shortname: jsc-wpe
     icon: testOnly
