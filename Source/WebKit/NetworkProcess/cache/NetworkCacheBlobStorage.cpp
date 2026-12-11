@@ -29,6 +29,7 @@
 #include "Logging.h"
 #include "NetworkCacheFileSystem.h"
 #include <fcntl.h>
+#include <wtf/Borrow.h>
 #include <wtf/FileSystem.h>
 #include <wtf/Locker.h>
 #include <wtf/RunLoop.h>
@@ -58,8 +59,9 @@ BlobStorage::MemoryCache::MemoryCache(unsigned fileLimit)
 std::optional<BlobStorage::Blob> BlobStorage::MemoryCache::get(const String& path)
 {
     Locker locker { m_lock };
-    auto it = m_cache.find(path);
-    if (it == m_cache.end())
+    Borrow cache { m_cache };
+    auto it = cache->find(path);
+    if (it == cache->end())
         return std::nullopt;
 
     const Blob& blob = it->value;

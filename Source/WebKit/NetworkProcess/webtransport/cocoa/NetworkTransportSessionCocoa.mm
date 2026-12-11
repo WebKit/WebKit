@@ -597,7 +597,7 @@ void NetworkTransportSession::terminate(WebCore::WebTransportSessionErrorCode co
         nw_connection_cancel(m_datagramConnection.get());
 
     auto streams = std::exchange(m_streams, { });
-    for (auto& stream : streams.values())
+    for (auto& stream : borrow(streams).values())
         stream->cancel(code);
 
     nw_connection_group_cancel(m_connectionGroup.get());

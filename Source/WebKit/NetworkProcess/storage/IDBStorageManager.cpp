@@ -210,7 +210,7 @@ IDBStorageManager::IDBStorageManager(WorkQueue& queue, const String& path, IDBSt
 IDBStorageManager::~IDBStorageManager()
 {
     m_isClosing = true;
-    for (auto& database : m_databases.values())
+    for (auto& database : borrow(m_databases).values())
         database->immediateClose();
 }
 
@@ -221,14 +221,14 @@ bool IDBStorageManager::isActive() const
 
 bool IDBStorageManager::hasDataInMemory() const
 {
-    return std::ranges::any_of(m_databases.values(), [&](auto& database) {
+    return std::ranges::any_of(borrow(m_databases).values(), [&](auto& database) {
         return database->hasDataInMemory();
     });
 }
 
 void IDBStorageManager::closeDatabasesForDeletion()
 {
-    for (auto& database : m_databases.values())
+    for (auto& database : borrow(m_databases).values())
         database->immediateClose();
 
     m_databases.clear();
@@ -239,7 +239,7 @@ void IDBStorageManager::stopDatabaseActivitiesForSuspend()
     if (m_path.isEmpty())
         return;
 
-    for (auto& database : m_databases.values()) {
+    for (auto& database : borrow(m_databases).values()) {
         // Only stop databases with non-ephemeral backing store that can hold database file lock.
         if (!database->identifier().isTransient())
             database->abortActiveTransactions();
@@ -248,11 +248,9 @@ void IDBStorageManager::stopDatabaseActivitiesForSuspend()
 
 WebCore::IDBServer::UniqueIDBDatabase& IDBStorageManager::getOrCreateUniqueIDBDatabase(const WebCore::IDBDatabaseIdentifier& identifier) LIFETIME_BOUND
 {
-    auto addResult = m_databases.add(identifier, nullptr);
-    if (addResult.isNewEntry)
-        addResult.iterator->value = makeUnique<WebCore::IDBServer::UniqueIDBDatabase>(m_queue, *this, identifier);
-
-    return *addResult.iterator->value;
+    return *m_databases.ensure(identifier, [&] {
+        return makeUnique<WebCore::IDBServer::UniqueIDBDatabase>(m_queue, *this, identifier);
+    }).iterator->value;
 }
 
 void IDBStorageManager::openDatabase(WebCore::IDBServer::IDBConnectionToClient& connectionToClient, const WebCore::IDBOpenRequestData& requestData)
@@ -280,7 +278,7 @@ Vector<WebCore::IDBDatabaseNameAndVersion> IDBStorageManager::getAllDatabaseName
 {
     Vector<WebCore::IDBDatabaseNameAndVersion> result;
     HashSet<String> visitedDatabasePaths;
-    for (auto& database : m_databases.values()) {
+    for (auto& database : borrow(m_databases).values()) {
         auto path = database->filePath();
         if (!path.isEmpty())
             visitedDatabasePaths.add(path);
@@ -362,7 +360,7 @@ void IDBStorageManager::requestSpace(const WebCore::ClientOrigin&, uint64_t size
 
 void IDBStorageManager::handleLowMemoryWarning()
 {
-    for (auto& database : m_databases.values())
+    for (auto& database : borrow(m_databases).values())
         database->handleLowMemoryWarning();
 }
 

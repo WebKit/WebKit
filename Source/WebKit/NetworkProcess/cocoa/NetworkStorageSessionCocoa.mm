@@ -40,6 +40,7 @@
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/CallbackAggregator.h>
 #import <wtf/ProcessPrivilege.h>
 #import <wtf/URL.h>
@@ -454,8 +455,9 @@ void NetworkStorageSession::registerCookieChangeListenersIfNecessary()
         if (!checkedThis)
             return;
         String host = domainForChangedCookie;
-        auto it = checkedThis->m_cookieChangeObservers.find(host);
-        if (it == checkedThis->m_cookieChangeObservers.end())
+        Borrow cookieChangeObservers { checkedThis->m_cookieChangeObservers };
+        auto it = cookieChangeObservers->find(host);
+        if (it == cookieChangeObservers->end())
             return;
         auto cookies = nsCookiesToCookieVector(addedCookies, [](NSHTTPCookie *cookie) {
             return !cookie.HTTPOnly;
@@ -471,7 +473,7 @@ void NetworkStorageSession::registerCookieChangeListenersIfNecessary()
         if (!checkedThis)
             return;
         if (removeAllCookies) {
-            for (auto& observers : checkedThis->m_cookieChangeObservers.values()) {
+            for (auto& observers : borrow(checkedThis->m_cookieChangeObservers).values()) {
                 for (Ref observer : observers)
                     observer->allCookiesDeleted();
             }
@@ -479,8 +481,9 @@ void NetworkStorageSession::registerCookieChangeListenersIfNecessary()
         }
 
         String host = domainForRemovedCookies;
-        auto it = checkedThis->m_cookieChangeObservers.find(host);
-        if (it == checkedThis->m_cookieChangeObservers.end())
+        Borrow cookieChangeObservers { checkedThis->m_cookieChangeObservers };
+        auto it = cookieChangeObservers->find(host);
+        if (it == cookieChangeObservers->end())
             return;
 
         auto cookies = nsCookiesToCookieVector(removedCookies, [](NSHTTPCookie *cookie) {

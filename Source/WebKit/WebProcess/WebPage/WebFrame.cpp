@@ -363,7 +363,7 @@ void WebFrame::invalidate()
 
     // A download check survives navigation, including the navigation that tears this frame down.
     auto pendingPolicyChecks = std::exchange(m_pendingPolicyChecks, { });
-    for (auto& policyCheck : pendingPolicyChecks.values())
+    for (auto& policyCheck : borrow(pendingPolicyChecks).values())
         policyCheck.policyFunction(PolicyAction::Ignore);
 
     RefPtr page = m_page.get();
@@ -781,7 +781,7 @@ void WebFrame::invalidatePolicyListeners()
     }
 
     // Survivors go back before this point because cancelling can start a load, adding new checks.
-    for (auto& policyCheck : policyChecksToCancel.values())
+    for (auto& policyCheck : borrow(policyChecksToCancel).values())
         policyCheck.policyFunction(PolicyAction::Ignore);
 }
 

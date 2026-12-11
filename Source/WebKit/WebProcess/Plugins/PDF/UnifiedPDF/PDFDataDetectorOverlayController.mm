@@ -157,16 +157,19 @@ bool PDFDataDetectorOverlayController::handleMouseEvent(const WebCore::PlatformM
     m_staleDataDetectorItemWithHighlight = std::exchange(m_activeDataDetectorItemWithHighlight, { { }, { } });
     RefPtr<PDFDataDetectorItem> dataDetectorItemForActiveHighlight;
 
-    if (auto iterator = m_pdfDataDetectorItemsWithHighlightsMap.find(pageIndex); iterator != m_pdfDataDetectorItemsWithHighlightsMap.end()) {
-        for (auto& [dataDetectorItem, coreHighlight] : borrow(iterator->value)) {
-            Boolean isOverButton = NO;
-            if (!PAL::softLink_DataDetectors_DDHighlightPointIsOnHighlight(protect(coreHighlight->highlight()).get(), mousePositionInRootViewContentsSpace, &isOverButton))
-                continue;
+    {
+        Borrow itemsWithHighlightsMap { m_pdfDataDetectorItemsWithHighlightsMap };
+        if (auto iterator = itemsWithHighlightsMap->find(pageIndex); iterator != itemsWithHighlightsMap->end()) {
+            for (auto& [dataDetectorItem, coreHighlight] : borrow(iterator->value)) {
+                Boolean isOverButton = NO;
+                if (!PAL::softLink_DataDetectors_DDHighlightPointIsOnHighlight(protect(coreHighlight->highlight()).get(), mousePositionInRootViewContentsSpace, &isOverButton))
+                    continue;
 
-            mouseIsOverActiveHighlightButton = isOverButton;
-            m_activeDataDetectorItemWithHighlight.first = dataDetectorItem.copyRef();
-            m_activeDataDetectorItemWithHighlight.second = coreHighlight.copyRef();
-            break;
+                mouseIsOverActiveHighlightButton = isOverButton;
+                m_activeDataDetectorItemWithHighlight.first = dataDetectorItem.copyRef();
+                m_activeDataDetectorItemWithHighlight.second = coreHighlight.copyRef();
+                break;
+            }
         }
     }
 
@@ -219,7 +222,14 @@ void PDFDataDetectorOverlayController::updateDataDetectorHighlightsIfNeeded(PDFD
     bool shouldUpdatePlatformHighlightData = true;
 
     // FIXME: Simplify this logic to only cache on the first PDFPage query by calling `.ensure()` once we figure out why the first few fetches sometimes return bogus results.
-    if (auto it = m_pdfDataDetectorItemsWithHighlightsMap.find(pageIndex); it == m_pdfDataDetectorItemsWithHighlightsMap.end() || it->value.isEmpty()) {
+    bool hasCachedDataDetectorItems = false;
+    {
+        Borrow itemsWithHighlightsMap { m_pdfDataDetectorItemsWithHighlightsMap };
+        auto it = itemsWithHighlightsMap->find(pageIndex);
+        hasCachedDataDetectorItems = it != itemsWithHighlightsMap->end() && !it->value.isEmpty();
+    }
+
+    if (!hasCachedDataDetectorItems) {
         auto dataDetectorItemsWithHighlights = [&]() -> PDFDataDetectorItemsWithHighlights {
             RetainPtr page = plugin->pageAtIndex(pageIndex);
 #if HAVE(PDFPAGE_DATA_DETECTOR_RESULTS)

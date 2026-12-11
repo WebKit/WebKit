@@ -221,7 +221,7 @@ NetworkConnectionToWebProcess::~NetworkConnectionToWebProcess()
     closeAllEntangledMessagePorts();
 
     auto completionHandlers = std::exchange(m_messageBatchDeliveryCompletionHandlers, { });
-    for (auto& completionHandler : completionHandlers.values())
+    for (auto& completionHandler : borrow(completionHandlers).values())
         completionHandler();
 
 #if HAVE(COOKIE_CHANGE_LISTENER_API)
@@ -857,7 +857,7 @@ void NetworkConnectionToWebProcess::sendAllDeferredFetches()
     // A document that goes away without deactivating, including when its process disappears,
     // still has to have its deferred fetches sent.
     auto deferredFetches = std::exchange(m_deferredFetches, { });
-    for (auto& [reservationIdentifier, parameters] : deferredFetches) {
+    for (auto& [reservationIdentifier, parameters] : borrow(deferredFetches)) {
         CONNECTION_RELEASE_LOG(Loading, "sendAllDeferredFetches: (reservationIdentifier=%" PRIu64 ")", reservationIdentifier.toUInt64());
         scheduleResourceLoad(NetworkResourceLoadParameters { *parameters }, std::nullopt);
         releaseBlobURLsForDeferredFetch(reservationIdentifier, parameters.get());
@@ -924,13 +924,11 @@ void NetworkConnectionToWebProcess::recordLocalNetworkAccessFrame(FrameIdentifie
 
 auto NetworkConnectionToWebProcess::localNetworkAccessFrameRecord(FrameIdentifier frameID, std::optional<FrameIdentifier> parentFrameID) const -> std::optional<LocalNetworkAccessFrameRecord>
 {
-    if (auto iterator = m_localNetworkAccessFrameRecords.find(frameID); iterator != m_localNetworkAccessFrameRecords.end())
-        return iterator->value;
+    if (auto record = m_localNetworkAccessFrameRecords.getOptional(frameID))
+        return record;
     if (!parentFrameID)
         return std::nullopt;
-    if (auto iterator = m_localNetworkAccessFrameRecords.find(*parentFrameID); iterator != m_localNetworkAccessFrameRecords.end())
-        return iterator->value;
-    return std::nullopt;
+    return m_localNetworkAccessFrameRecords.getOptional(*parentFrameID);
 }
 
 void NetworkConnectionToWebProcess::prefetchDNS(const String& hostname)

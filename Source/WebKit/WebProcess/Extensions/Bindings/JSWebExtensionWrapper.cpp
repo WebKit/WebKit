@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "JSWebExtensionWrapper.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
@@ -491,7 +492,7 @@ JSValueRef fromObject(JSContextRef context, HashMap<String, Protected<JSValueRef
 
     auto result = JSObjectMake(context, nullptr, nullptr);
 
-    for (auto& key : object.keys()) {
+    for (auto& key : borrow(object).keys()) {
         RefPtr jsKey = toJSString(key);
         JSObjectSetProperty(context, result, jsKey.get(), object.get(key).get(), 0, nullptr);
     }

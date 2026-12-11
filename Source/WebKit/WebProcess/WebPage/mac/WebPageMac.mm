@@ -1200,8 +1200,7 @@ void WebPage::openPDFWithPreview(PDFPluginIdentifier identifier, CompletionHandl
 
 void WebPage::createPDFHUD(PDFPluginBase& plugin, WebCore::FrameIdentifier frameID, const IntRect& boundingBox)
 {
-    auto addResult = m_pdfPlugInsWithHUD.add(plugin.identifier(), plugin);
-    if (!addResult.isNewEntry)
+    if (!m_pdfPlugInsWithHUD.add(plugin.identifier(), plugin).isNewEntry)
         return;
 
     send(Messages::WebPageProxy::CreatePDFHUD(plugin.identifier(), frameID, boundingBox));

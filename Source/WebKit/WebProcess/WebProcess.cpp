@@ -501,7 +501,7 @@ void WebProcess::initializeConnection(IPC::Connection* connection)
     protect(m_wasmDebuggerDispatcher)->initializeConnection(*connection);
 #endif
 
-    for (auto& supplement : m_supplements.values())
+    for (auto& supplement : borrow(m_supplements).values())
         supplement->initializeConnection(connection);
 }
 
@@ -576,7 +576,7 @@ void WebProcess::initializeWebProcess(WebProcessCreationParameters&& parameters,
             auto maintainBackForwardCache = m_allowExitOnMemoryPressure ? WebCore::MaintainBackForwardCache::No : WebCore::MaintainBackForwardCache::Yes;
             auto maintainMemoryCache = (m_allowExitOnMemoryPressure || !m_hasSuspendedPageProxy) ? WebCore::MaintainMemoryCache::No : WebCore::MaintainMemoryCache::Yes;
             WebCore::releaseMemory(critical, synchronous, maintainBackForwardCache, maintainMemoryCache);
-            for (auto& page : m_pageMap.values())
+            for (auto& page : borrow(m_pageMap).values())
                 page->releaseMemory(critical);
         });
 #if ENABLE(PERIODIC_MEMORY_MONITOR)
@@ -621,7 +621,7 @@ void WebProcess::initializeWebProcess(WebProcessCreationParameters&& parameters,
 
 #if !RELEASE_LOG_DISABLED
     PAL::registerNotifyCallback("com.apple.WebKit.logPageState"_s, [this, protectedThis = Ref { *this }] {
-        for (auto& page : m_pageMap.values()) {
+        for (auto& page : borrow(m_pageMap).values()) {
             int64_t loadCommitTime = 0;
 #if USE(OS_STATE)
             loadCommitTime = static_cast<int64_t>(page->loadCommitTime().secondsSinceEpoch().seconds());
@@ -652,7 +652,7 @@ void WebProcess::initializeWebProcess(WebProcessCreationParameters&& parameters,
             WEBPROCESS_RELEASE_LOG_ERROR(Process, "Failed to create injected bundle for path [%" PUBLIC_LOG_STRING "]; bundle plug-in callbacks will not fire for any WebPage in this process", makeUTF8CString(parameters.injectedBundlePath));
     }
 
-    for (auto& supplement : m_supplements.values())
+    for (auto& supplement : borrow(m_supplements).values())
         supplement->initialize(parameters);
 #if ENABLE(GPU_PROCESS) && ENABLE(VIDEO)
     protect(remoteMediaPlayerManager())->initialize(parameters);
@@ -862,7 +862,7 @@ void WebProcess::setWebsiteDataStoreParameters(WebProcessDataStoreParameters&& p
 
     m_mediaKeysStorageDirectory = parameters.mediaKeyStorageDirectory;
     m_mediaKeysStorageSalt = parameters.mediaKeysStorageSalt;
-    for (auto& supplement : m_supplements.values())
+    for (auto& supplement : borrow(m_supplements).values())
         supplement->setWebsiteDataStore(parameters);
 
     platformSetWebsiteDataStoreParameters(WTF::move(parameters));
@@ -900,7 +900,7 @@ void WebProcess::updateIsBroadcastChannelEnabled()
 #if USE(AUDIO_SESSION)
 void WebProcess::remoteAudioSessionConfigurationChanged(const RemoteAudioSessionConfiguration& configuration)
 {
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         RefPtr manager = page->mediaSessionManagerIfExists();
         if (!manager)
             continue;
@@ -1116,14 +1116,15 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
         parameters.bidiPreloadScripts = WTF::move(pendingScripts);
 #endif
 
-    auto addResult = m_pageMap.ensure(pageID, [&] {
+    bool isNewEntry = false;
+    Ref page = m_pageMap.ensure(pageID, [&] {
+        isNewEntry = true;
         return WebPage::create(pageID, WTF::move(parameters));
-    });
-    Ref page { addResult.iterator->value };
+    }).iterator->value;
 
     // It is necessary to check for page existence here since during a window.open() (or targeted
     // link) the WebPage gets created both in the synchronous handler and through the normal way.
-    if (addResult.isNewEntry) {
+    if (isNewEntry) {
 #if ENABLE(WEBDRIVER_BIDI)
         // An injected-bundle callback can receive an update during WebPage::create().
         if (auto pendingScripts = m_pendingBidiPreloadScripts.take(pageID); pendingScripts.revision)
@@ -1160,7 +1161,7 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
     }
 
 #if ENABLE(WEBDRIVER_BIDI)
-    if (addResult.isNewEntry && !isProcessSwap) {
+    if (isNewEntry && !isProcessSwap) {
         if (RefPtr automationSession = automationSessionProxy()) {
             if (RefPtr frame = page->localMainFrame(); frame && frame->loader().stateMachine().isDisplayingInitialEmptyDocument())
                 automationSession->runPreloadScriptsForFrame(page->mainWebFrame());
@@ -1562,7 +1563,7 @@ void WebProcess::logDiagnosticMessageForNetworkProcessCrash()
         page = webPage->corePage();
 
     if (!page) {
-        for (auto& webPage : m_pageMap.values()) {
+        for (auto& webPage : borrow(m_pageMap).values()) {
             if (RefPtr corePage = webPage->corePage()) {
                 page = WTF::move(corePage);
                 break;
@@ -1607,7 +1608,7 @@ void WebProcess::networkProcessConnectionClosed(NetworkProcessConnection* connec
         m_libWebRTCNetwork->networkProcessCrashed();
 #endif
 
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         page->stopAllURLSchemeTasks();
 #if ENABLE(APPLE_PAY)
         if (RefPtr paymentCoordinator = page->paymentCoordinator())
@@ -1672,7 +1673,7 @@ GPUProcessConnection& WebProcess::ensureGPUProcessConnection() LIFETIME_BOUND
             m_gpuProcessConnection = GPUProcessConnection::create(WTF::move(gpuConnection));
         }
         protect(parentProcessConnection())->send(Messages::WebProcessProxy::CreateGPUProcessConnection(m_gpuProcessConnection->identifier(),  WTF::move(connectionIdentifiers->client)), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
-        for (auto& page : m_pageMap.values())
+        for (auto& page : borrow(m_pageMap).values())
             page->gpuProcessConnectionDidBecomeAvailable(Ref { *m_gpuProcessConnection });
     }
     return *m_gpuProcessConnection;
@@ -1703,7 +1704,7 @@ void WebProcess::gpuProcessConnectionClosed()
         closedConnection = std::exchange(m_gpuProcessConnection, nullptr);
     }
 
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->gpuProcessConnectionWasDestroyed();
 
 #if ENABLE(MEDIA_STREAM) && PLATFORM(COCOA)
@@ -1818,7 +1819,7 @@ void WebProcess::setTextCheckerState(OptionSet<TextCheckerState> textCheckerStat
     if (!continuousSpellCheckingTurnedOff && !grammarCheckingTurnedOff)
         return;
 
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         if (continuousSpellCheckingTurnedOff)
             page->unmarkAllMisspellings();
         if (grammarCheckingTurnedOff)
@@ -1874,7 +1875,7 @@ void WebProcess::deleteWebsiteDataForOrigin(OptionSet<WebsiteDataType> websiteDa
 
 void WebProcess::reloadExecutionContextsForOrigin(const ClientOrigin& origin, std::optional<FrameIdentifier> triggeringFrame, CompletionHandler<void()>&& completionHandler)
 {
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         if (RefPtr corePage = page->corePage())
             corePage->reloadExecutionContextsForOrigin(origin, triggeringFrame);
     }
@@ -1897,7 +1898,7 @@ void WebProcess::deleteWebsiteDataForOrigins(OptionSet<WebsiteDataType> websiteD
 void WebProcess::setHiddenPageDOMTimerThrottlingIncreaseLimit(Seconds seconds)
 {
     m_hiddenPageDOMTimerThrottlingIncreaseLimit = seconds;
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->setHiddenPageDOMTimerThrottlingIncreaseLimit(seconds);
 }
 
@@ -1988,7 +1989,7 @@ void WebProcess::releaseMemory(CompletionHandler<void()>&& completionHandler)
     WEBPROCESS_RELEASE_LOG(ProcessSuspension, "releaseMemory: BEGIN");
     SetForScope allowExitScope(m_allowExitOnMemoryPressure, false);
     MemoryPressureHandler::singleton().releaseMemory(Critical::Yes, Synchronous::Yes);
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->releaseMemory(Critical::Yes);
     WEBPROCESS_RELEASE_LOG(ProcessSuspension, "releaseMemory: END");
     completionHandler();
@@ -2017,7 +2018,7 @@ void WebProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime estim
 #if ENABLE(VIDEO)
     suspendAllMediaBuffering();
 
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->processWillSuspend();
 #endif
 
@@ -2065,7 +2066,7 @@ void WebProcess::markAllLayersVolatile(CompletionHandler<void()>&& completionHan
 {
     WEBPROCESS_RELEASE_LOG_FORWARDABLE(ProcessSuspension, WebProcessMarkAllLayersVolatile);
     auto callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         page->markLayersVolatile([this, protectedThis = Ref { *this }, callbackAggregator, pageID = page->identifier()] (bool succeeded) {
             if (succeeded)
                 WEBPROCESS_RELEASE_LOG(ProcessSuspension, "markAllLayersVolatile: Successfuly marked layers as volatile for webPageID=%" PRIu64, pageID.toUInt64());
@@ -2078,21 +2079,21 @@ void WebProcess::markAllLayersVolatile(CompletionHandler<void()>&& completionHan
 void WebProcess::cancelMarkAllLayersVolatile()
 {
     WEBPROCESS_RELEASE_LOG(ProcessSuspension, "cancelMarkAllLayersVolatile:");
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->cancelMarkLayersVolatile();
 }
 
 void WebProcess::freezeAllLayerTrees()
 {
     WEBPROCESS_RELEASE_LOG_FORWARDABLE(ProcessSuspension, WebProcessFreezeAllLayerTrees);
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->freezeLayerTree(WebPage::LayerTreeFreezeReason::ProcessSuspended);
 }
 
 void WebProcess::unfreezeAllLayerTrees()
 {
     WEBPROCESS_RELEASE_LOG(ProcessSuspension, "unfreezeAllLayerTrees: WebProcess is unfreezing all layer trees");
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->unfreezeLayerTree(WebPage::LayerTreeFreezeReason::ProcessSuspended);
 }
 
@@ -2115,7 +2116,7 @@ void WebProcess::processDidResume()
 #endif
 
 #if ENABLE(VIDEO)
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->processDidResume();
     resumeAllMediaBuffering();
 #endif
@@ -2221,7 +2222,7 @@ void WebProcess::nonVisibleProcessMemoryCleanupTimerFired()
         return;
 
     WebCore::releaseMemory(Critical::Yes, Synchronous::No, MaintainBackForwardCache::Yes, MaintainMemoryCache::No);
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->releaseMemory(Critical::Yes);
 }
 #endif
@@ -2259,7 +2260,7 @@ void WebProcess::clearResourceLoadStatistics()
 {
     if (auto* observer = ResourceLoadObserver::singletonIfExists())
         observer->clearState();
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         page->clearPageLevelStorageAccess();
         page->revokeFrameSpecificStorageAccess();
     }
@@ -2552,13 +2553,13 @@ void WebProcess::revokeUserMediaDeviceSandboxExtensions(const Vector<String>& ex
 #if ENABLE(VIDEO)
 void WebProcess::suspendAllMediaBuffering()
 {
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->suspendAllMediaBuffering();
 }
 
 void WebProcess::resumeAllMediaBuffering()
 {
-    for (auto& page : m_pageMap.values())
+    for (auto& page : borrow(m_pageMap).values())
         page->resumeAllMediaBuffering();
 }
 #endif
@@ -2570,7 +2571,7 @@ void WebProcess::clearCurrentModifierStateForTesting()
 
 bool WebProcess::areAllPagesThrottleable() const
 {
-    return std::ranges::all_of(m_pageMap.values(), [](auto& page) {
+    return std::ranges::all_of(borrow(m_pageMap).values(), [](auto& page) {
         return page->isThrottleable();
     });
 }
@@ -2619,9 +2620,9 @@ void WebProcess::setDomainsWithUserInteraction(HashSet<WebCore::RegistrableDomai
 
 void WebProcess::setDomainsWithCrossPageStorageAccess(HashMap<TopFrameDomain, Vector<SubResourceDomain>>&& domains, CompletionHandler<void()>&& completionHandler)
 {
-    for (auto& [domain, subResourceDomains] : domains) {
+    for (auto& [domain, subResourceDomains] : borrow(domains)) {
         for (auto& subResourceDomain : borrow(subResourceDomains)) {
-            for (auto& webPage : m_pageMap.values())
+            for (auto& webPage : borrow(m_pageMap).values())
                 webPage->addDomainWithPageLevelStorageAccess(domain, subResourceDomain);
         }
     }
@@ -3004,13 +3005,13 @@ void WebProcess::didReceiveRemoteCommand(PlatformMediaSession::RemoteControlComm
     if (!targetSession) {
         // The GPU process named no target session for this process. Let every page's manager re-select
         // locally rather than drop the command.
-        for (auto& page : m_pageMap.values())
+        for (auto& page : borrow(m_pageMap).values())
             page->didReceiveRemoteCommand(type, argument, std::nullopt);
         return;
     }
 
     // The GPU process elected one session, and at most one page's manager owns it.
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         if (page->didReceiveRemoteCommand(type, argument, targetSession))
             return;
     }
@@ -3018,7 +3019,7 @@ void WebProcess::didReceiveRemoteCommand(PlatformMediaSession::RemoteControlComm
     // The elected session went away or stopped accepting commands between the election and now. Fall back to
     // local re-selection rather than drop the command. Best effort only: m_pageMap has no stable order, and a
     // page can have a manager of its own, so there is no cross-page current-session order to follow here.
-    for (auto& page : m_pageMap.values()) {
+    for (auto& page : borrow(m_pageMap).values()) {
         if (page->didReceiveRemoteCommand(type, argument, std::nullopt))
             return;
     }

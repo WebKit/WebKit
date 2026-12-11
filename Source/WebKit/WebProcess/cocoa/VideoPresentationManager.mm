@@ -229,10 +229,9 @@ VideoPresentationManager::ModelInterfaceTuple VideoPresentationManager::createMo
 
 const VideoPresentationManager::ModelInterfaceTuple& VideoPresentationManager::ensureModelAndInterface(WebCore::MediaPlayerClientIdentifier contextId, bool createlayerHostingContext) LIFETIME_BOUND
 {
-    auto addResult = m_contextMap.ensure(contextId, [&] {
+    return m_contextMap.ensure(contextId, [&] {
         return createModelAndInterface(contextId, createlayerHostingContext);
-    });
-    return addResult.iterator->value;
+    }).iterator->value;
 }
 
 Ref<WebCore::VideoPresentationModelVideoElement> VideoPresentationManager::ensureModel(WebCore::MediaPlayerClientIdentifier contextId)
@@ -278,9 +277,7 @@ RefPtr<WebCore::HTMLVideoElement> VideoPresentationManager::videoElementForConte
 
 void VideoPresentationManager::addClientForContext(WebCore::MediaPlayerClientIdentifier contextId)
 {
-    auto addResult = m_clientCounts.add(contextId, 1);
-    if (!addResult.isNewEntry)
-        addResult.iterator->value++;
+    m_clientCounts.add(contextId, 0).iterator->value++;
 }
 
 void VideoPresentationManager::removeClientForContext(WebCore::MediaPlayerClientIdentifier contextId)
@@ -942,10 +939,10 @@ void VideoPresentationManager::ensureUpdatedVideoDimensions(WebCore::MediaPlayer
     if (!page)
         return;
 
-    auto it = m_contextMap.find(contextId);
-    if (it == m_contextMap.end())
+    auto modelAndInterface = m_contextMap.getOptional(contextId);
+    if (!modelAndInterface)
         return;
-    Ref model = std::get<0>(it->value);
+    Ref model = std::get<0>(*modelAndInterface);
 
     auto videoDimensions = model->videoDimensions();
     if (videoDimensions == existingVideoDimensions)

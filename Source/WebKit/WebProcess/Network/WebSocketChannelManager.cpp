@@ -28,6 +28,7 @@
 
 #include "Decoder.h"
 #include <WebCore/WebSocketIdentifier.h>
+#include <wtf/Borrow.h>
 
 namespace WebKit {
 
@@ -57,7 +58,7 @@ void WebSocketChannelManager::networkProcessCrashed()
         return WTF::move(m_channels);
     }();
 
-    for (auto& weakChannel : channels.values()) {
+    for (auto& weakChannel : borrow(channels).values()) {
         if (RefPtr channel = weakChannel)
             channel->networkProcessCrashed();
     }
@@ -68,10 +69,7 @@ void WebSocketChannelManager::didReceiveMessage(IPC::Connection& connection, IPC
     RefPtr<WebSocketChannel> channel;
     {
         Locker locker { m_lock };
-        auto iterator = m_channels.find(AtomicObjectIdentifier<WebCore::WebSocketIdentifierType>(decoder.destinationID()));
-        if (iterator == m_channels.end())
-            return;
-        channel = iterator->value.get();
+        channel = m_channels.get(AtomicObjectIdentifier<WebCore::WebSocketIdentifierType>(decoder.destinationID())).get();
     }
 
     if (channel)

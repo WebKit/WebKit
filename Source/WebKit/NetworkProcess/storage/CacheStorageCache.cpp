@@ -182,7 +182,7 @@ Vector<CacheStorageRecordInformation> CacheStorageCache::findRecords(const WebCo
     Vector<CacheStorageRecordInformation> targetRecordInfos;
     auto url = options.request.url();
     if (url.isNull()) {
-        for (auto& urlRecords : m_records.values()) {
+        for (auto& urlRecords : borrow(m_records).values()) {
             auto newTargetRecordInfos = WTF::map(urlRecords, [&](const auto& record) {
                 return record;
             });
@@ -192,8 +192,9 @@ Vector<CacheStorageRecordInformation> CacheStorageCache::findRecords(const WebCo
         if (!options.ignoreMethod && options.request.httpMethod() != "GET"_s)
             return { };
 
-        auto iterator = m_records.find(computeKeyURL(url));
-        if (iterator == m_records.end())
+        Borrow records { m_records };
+        auto iterator = records->find(computeKeyURL(url));
+        if (iterator == records->end())
             return { };
 
         WebCore::CacheQueryOptions queryOptions { options.ignoreSearch, options.ignoreMethod, options.ignoreVary };
@@ -298,8 +299,9 @@ CacheStorageRecordInformation* CacheStorageCache::findExistingRecord(const WebCo
 {
     assertIsOnCorrectQueue();
 
-    auto iterator = m_records.find(computeKeyURL(request.url()));
-    if (iterator == m_records.end())
+    Borrow records { m_records };
+    auto iterator = records->find(computeKeyURL(request.url()));
+    if (iterator == records->end())
         return nullptr;
 
     WebCore::CacheQueryOptions options;
@@ -452,7 +454,7 @@ void CacheStorageCache::removeAllRecords()
 
     uint64_t sizeDecreased = 0;
     Vector<CacheStorageRecordInformation> targetRecordInfos;
-    for (auto& urlRecords : m_records.values()) {
+    for (auto& urlRecords : borrow(m_records).values()) {
         for (auto& record : borrow(urlRecords)) {
             targetRecordInfos.append(record);
             sizeDecreased += record.size();

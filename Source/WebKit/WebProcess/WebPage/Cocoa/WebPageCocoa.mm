@@ -1389,8 +1389,9 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);
     const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](auto& key, auto& value) {
-        auto it = m_internals->linkDecorationFilteringData.find(key);
-        if (it == m_internals->linkDecorationFilteringData.end())
+        Borrow linkDecorationFilteringData { m_internals->linkDecorationFilteringData };
+        auto it = linkDecorationFilteringData->find(key);
+        if (it == linkDecorationFilteringData->end())
             return false;
 
         constexpr auto base = 10;
@@ -2146,12 +2147,11 @@ WKAccessibilityWebPageObject* WebPage::accessibilityRemoteObject()
 
 WKAccessibilityWebPageObject* WebPage::ensureRemoteFrameAccessibilityElement(WebCore::FrameIdentifier frameID)
 {
-    auto result = m_remoteFrameAccessibilityElements.ensure(frameID, [&] {
+    return m_remoteFrameAccessibilityElements.ensure(frameID, [&] {
         // The presenting process identifier is corrected by registerRemoteFrameAccessibilityTokens
         // once the UI process binds this frame.
         return createMockAccessibilityElementWithPresenter(0);
-    });
-    return result.iterator->value.get();
+    }).iterator->value.get();
 }
 
 WKAccessibilityWebPageObject* WebPage::accessibilityRemoteObjectForFrame(WebCore::LocalFrame& frame)

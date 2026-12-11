@@ -62,7 +62,7 @@ NetworkInterceptionSink::~NetworkInterceptionSink()
     // The page is going away, so do not resume paused requests into it. A paused response's
     // CompletionHandler must still run; WebResourceLoader handles a loader that is gone.
     auto pendingResponses = std::exchange(m_inspectorPendingResponses, { });
-    for (auto& pendingResponse : pendingResponses.values())
+    for (auto& pendingResponse : borrow(pendingResponses).values())
         pendingResponse->continuation(pendingResponse->originalResponse, nullptr);
 }
 
@@ -124,14 +124,14 @@ bool NetworkInterceptionSink::pauseResponseForInspector(ResourceLoaderIdentifier
 void NetworkInterceptionSink::continueInspectorPauses()
 {
     auto pendingRequests = std::exchange(m_inspectorPendingRequests, { });
-    for (auto& pendingRequest : pendingRequests.values()) {
+    for (auto& pendingRequest : borrow(pendingRequests).values()) {
         Ref loader = pendingRequest->loader;
         if (!loader->reachedTerminalState())
             pendingRequest->continuation(loader->request());
     }
 
     auto pendingResponses = std::exchange(m_inspectorPendingResponses, { });
-    for (auto& pendingResponse : pendingResponses.values())
+    for (auto& pendingResponse : borrow(pendingResponses).values())
         pendingResponse->continuation(pendingResponse->originalResponse, nullptr);
 }
 

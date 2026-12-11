@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "GPUConnectionToWebProcess.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GPU_PROCESS)
 
@@ -711,10 +712,10 @@ void GPUConnectionToWebProcess::createRenderingBackend(RemoteRenderingBackendIde
     auto streamConnection = IPC::StreamServerConnection::tryCreate(WTF::move(connectionHandle), params);
     MESSAGE_CHECK(streamConnection);
 
-    auto addResult = m_remoteRenderingBackendMap.ensure(identifier, [&] {
+    bool isNewEntry = m_remoteRenderingBackendMap.ensure(identifier, [&] {
         return IPC::ScopedActiveMessageReceiveQueue { RemoteRenderingBackend::create(*this, identifier, streamConnection.releaseNonNull()) };
-    });
-    if (!addResult.isNewEntry) {
+    }).isNewEntry;
+    if (!isNewEntry) {
         streamConnection->invalidate();
         MESSAGE_CHECK(false);
     }
@@ -736,10 +737,9 @@ void GPUConnectionToWebProcess::createGraphicsContextGL(RemoteGraphicsContextGLI
 #endif
     MESSAGE_CHECK(!attributes.supportWebGLDraftExtensions || m_sharedPreferencesForWebProcess.webGLDraftExtensionsEnabled);
 
-    auto it = m_remoteRenderingBackendMap.find(renderingBackendIdentifier);
-    if (it == m_remoteRenderingBackendMap.end())
+    RefPtr renderingBackend = m_remoteRenderingBackendMap.get(renderingBackendIdentifier);
+    if (!renderingBackend)
         return;
-    RefPtr renderingBackend = it->value.get();
 
     IPC::StreamServerConnectionParameters params;
 #if ENABLE(IPC_TESTING_API)
@@ -748,10 +748,10 @@ void GPUConnectionToWebProcess::createGraphicsContextGL(RemoteGraphicsContextGLI
     auto streamConnection = IPC::StreamServerConnection::tryCreate(WTF::move(connectionHandle), params);
     MESSAGE_CHECK(streamConnection);
 
-    auto addResult = m_remoteGraphicsContextGLMap.ensure(identifier, [&] {
+    bool isNewEntry = m_remoteGraphicsContextGLMap.ensure(identifier, [&] {
         return IPC::ScopedActiveMessageReceiveQueue { RemoteGraphicsContextGL::create(*this, WTF::move(attributes), identifier, *renderingBackend, streamConnection.releaseNonNull()) };
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void GPUConnectionToWebProcess::releaseGraphicsContextGL(RemoteGraphicsContextGLIdentifier identifier)
@@ -798,10 +798,9 @@ void GPUConnectionToWebProcess::createGPU(RemoteGPUIdentifier identifier, Remote
 {
     MESSAGE_CHECK(m_sharedPreferencesForWebProcess.webGPUEnabled);
 
-    auto it = m_remoteRenderingBackendMap.find(renderingBackendIdentifier);
-    if (it == m_remoteRenderingBackendMap.end())
+    RefPtr renderingBackend = m_remoteRenderingBackendMap.get(renderingBackendIdentifier);
+    if (!renderingBackend)
         return;
-    RefPtr renderingBackend = it->value.get();
 
     IPC::StreamServerConnectionParameters params;
 #if ENABLE(IPC_TESTING_API)
@@ -810,10 +809,10 @@ void GPUConnectionToWebProcess::createGPU(RemoteGPUIdentifier identifier, Remote
     auto streamConnection = IPC::StreamServerConnection::tryCreate(WTF::move(connectionHandle), params);
     MESSAGE_CHECK(streamConnection);
 
-    auto addResult = m_remoteGPUMap.ensure(identifier, [&] {
+    bool isNewEntry = m_remoteGPUMap.ensure(identifier, [&] {
         return IPC::ScopedActiveMessageReceiveQueue { RemoteGPU::create(identifier, *this, *renderingBackend, streamConnection.releaseNonNull()) };
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void GPUConnectionToWebProcess::releaseGPU(RemoteGPUIdentifier identifier)
@@ -885,15 +884,18 @@ void GPUConnectionToWebProcess::setNowPlayingInfoForPage(NowPlayingInfo&& nowPla
 
 void GPUConnectionToWebProcess::becomeNowPlayingOwner(WebCore::PageIdentifier pageIdentifier)
 {
-    auto it = m_nowPlayingCandidates.find(pageIdentifier);
-    if (it == m_nowPlayingCandidates.end())
-        return;
+    {
+        Borrow nowPlayingCandidates { m_nowPlayingCandidates };
+        auto it = nowPlayingCandidates->find(pageIdentifier);
+        if (it == nowPlayingCandidates->end())
+            return;
 
-    m_isNowPlayingManagerClient = true;
-    Ref gpuProcess = this->gpuProcess();
-    gpuProcess->nowPlayingManager().addClient(*this);
-    if (it->value->info)
-        gpuProcess->nowPlayingManager().setNowPlayingInfo(*it->value->info);
+        m_isNowPlayingManagerClient = true;
+        Ref gpuProcess = this->gpuProcess();
+        gpuProcess->nowPlayingManager().addClient(*this);
+        if (it->value->info)
+            gpuProcess->nowPlayingManager().setNowPlayingInfo(*it->value->info);
+    }
     updateSupportedRemoteCommands();
 }
 
@@ -1014,10 +1016,10 @@ RemoteMediaEngineConfigurationFactoryProxy& GPUConnectionToWebProcess::mediaEngi
 
 void GPUConnectionToWebProcess::createAudioHardwareListener(RemoteAudioHardwareListenerIdentifier identifier)
 {
-    auto addResult = m_remoteAudioHardwareListenerMap.ensure(identifier, [&]() {
+    bool isNewEntry = m_remoteAudioHardwareListenerMap.ensure(identifier, [&] {
         return RemoteAudioHardwareListenerProxy::create(*this, WTF::move(identifier));
-    });
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void GPUConnectionToWebProcess::releaseAudioHardwareListener(RemoteAudioHardwareListenerIdentifier identifier)
@@ -1424,9 +1426,8 @@ bool GPUConnectionToWebProcess::isAlwaysOnLoggingAllowed() const
 #if HAVE(AUDIT_TOKEN)
 std::optional<audit_token_t> GPUConnectionToWebProcess::presentingApplicationAuditToken(WebCore::PageIdentifier pageIdentifier) const
 {
-    auto iterator = m_presentingApplicationAuditTokens.find(pageIdentifier);
-    if (iterator != m_presentingApplicationAuditTokens.end())
-        return iterator->value.auditToken();
+    if (auto auditToken = m_presentingApplicationAuditTokens.getOptional(pageIdentifier))
+        return auditToken->auditToken();
 
     if (auto parentAuditToken = protect(m_gpuProcess->parentProcessConnection())->getAuditToken())
         return *parentAuditToken;

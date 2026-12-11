@@ -405,9 +405,6 @@ static bool inline canRequestUseSpeculativeRevalidation(const WebCore::ResourceR
 void Cache::startAsyncRevalidationIfNeeded(const WebCore::ResourceRequest& request, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, const NetworkCache::Key& key, std::unique_ptr<Entry>&& entry, const GlobalFrameID& frameID, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections)
 {
     m_pendingAsyncRevalidations.ensure(key, [&] {
-        auto addResult = m_pendingAsyncRevalidationByPage.ensure(frameID, [] {
-            return WeakHashSet<AsyncRevalidation>();
-        });
         Ref revalidation = AsyncRevalidation::create(*this, frameID, request, storedCredentialsPolicy, WTF::move(entry), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [weakThis = WeakPtr { *this }, key](auto result) {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
@@ -416,7 +413,9 @@ void Cache::startAsyncRevalidationIfNeeded(const WebCore::ResourceRequest& reque
             protectedThis->m_pendingAsyncRevalidations.remove(key);
             LOG_WITH_STREAM(NetworkCache, stream << "(NetworkProcess) revalidation completed for '"_s << key.identifier() << "' with result "_s << static_cast<int>(result));
         });
-        addResult.iterator->value.add(revalidation.get());
+        m_pendingAsyncRevalidationByPage.ensure(frameID, [] {
+            return WeakHashSet<AsyncRevalidation>();
+        }).iterator->value.add(revalidation.get());
         return revalidation;
     });
 }
@@ -707,8 +706,9 @@ bool Cache::removeFromCompressionDictionaryIndex(const Key& key, WallTime regist
 
 Vector<Key> Cache::compressionDictionaryKeys(const String& partition) const
 {
-    auto it = m_compressionDictionaryIndex.find(partition);
-    if (it == m_compressionDictionaryIndex.end())
+    Borrow compressionDictionaryIndex { m_compressionDictionaryIndex };
+    auto it = compressionDictionaryIndex->find(partition);
+    if (it == compressionDictionaryIndex->end())
         return { };
 
     return it->value.map([](auto& entry) {
@@ -740,7 +740,7 @@ void Cache::populateCompressionDictionaryIndex()
         auto& population = *m_compressionDictionaryIndexPopulation;
         if (entry->timeStamp() >= population.clearedSince)
             return;
-        if (auto it = population.removedKeys.find(entry->key()); it != population.removedKeys.end() && entry->timeStamp() <= it->value)
+        if (auto removedTime = population.removedKeys.getOptional(entry->key()); removedTime && entry->timeStamp() <= *removedTime)
             return;
 
         addToCompressionDictionaryIndex(*entry);
@@ -1050,9 +1050,7 @@ void Cache::fetchData(bool shouldComputeSize, CompletionHandler<void(Vector<Webs
             if (origin.isNull() || origin.isOpaque())
                 return;
 
-            auto result = originsAndSizes.add(WTF::move(origin), 0);
-            if (shouldComputeSize)
-                result.iterator->value += traversalRecord->record.header.size() + traversalRecord->recordInfo.bodySize;
+            originsAndSizes.add(WTF::move(origin), 0).iterator->value += shouldComputeSize ? traversalRecord->record.header.size() + traversalRecord->recordInfo.bodySize : 0;
             return;
         }
 

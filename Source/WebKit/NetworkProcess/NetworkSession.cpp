@@ -558,10 +558,7 @@ std::optional<WebCore::RegistrableDomain> NetworkSession::firstPartyHostCNAMEDom
     if (firstPartyHost.isNull())
         return std::nullopt;
 
-    auto iterator = m_firstPartyHostCNAMEDomains.find(firstPartyHost);
-    if (iterator == m_firstPartyHostCNAMEDomains.end())
-        return std::nullopt;
-    return iterator->value;
+    return m_firstPartyHostCNAMEDomains.getOptional(firstPartyHost);
 }
 
 void NetworkSession::setResolvedCNAMEChainForTesting(String&& host, Vector<String>&& chain)
@@ -581,10 +578,7 @@ std::optional<Vector<String>> NetworkSession::resolvedCNAMEChainForTesting(const
     if (host.isEmpty())
         return std::nullopt;
 
-    auto iterator = m_resolvedCNAMEChainsForTesting.find(host);
-    if (iterator == m_resolvedCNAMEChainsForTesting.end())
-        return std::nullopt;
-    return iterator->value;
+    return m_resolvedCNAMEChainsForTesting.getOptional(host);
 }
 
 void NetworkSession::resetFirstPartyDNSData()
@@ -609,11 +603,7 @@ std::optional<WebCore::IPAddress> NetworkSession::firstPartyHostIPAddress(const 
     if (firstPartyHost.isEmpty())
         return std::nullopt;
 
-    auto iterator = m_firstPartyHostIPAddresses.find(firstPartyHost);
-    if (iterator == m_firstPartyHostIPAddresses.end())
-        return std::nullopt;
-
-    return { iterator->value };
+    return m_firstPartyHostIPAddresses.getOptional(firstPartyHost);
 }
 
 void NetworkSession::storePrivateClickMeasurement(WebCore::PrivateClickMeasurement&& unattributedPrivateClickMeasurement)
@@ -896,10 +886,9 @@ Vector<std::unique_ptr<NetworkSession::CachedNetworkResourceLoader::PendingClaim
 
 void NetworkSession::setParkedLoaderDestinationAndResolvePendingClaims(NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier destinationWebProcess)
 {
-    auto entry = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (entry == m_loadersAwaitingWebProcessTransfer.end())
+    RefPtr parkedLoader = m_loadersAwaitingWebProcessTransfer.get(identifier);
+    if (!parkedLoader)
         return;
-    Ref parkedLoader = entry->value;
     parkedLoader->setDestinationWebProcess(destinationWebProcess);
 
     const auto pendingClaims = parkedLoader->takePendingClaims();
@@ -928,10 +917,10 @@ void NetworkSession::setParkedLoaderDestinationAndResolvePendingClaims(NetworkRe
 
 NetworkSession::LoaderAwaitingWebProcessTransferClaim NetworkSession::takeLoaderAwaitingWebProcessTransfer(NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier callerWebProcess)
 {
-    auto it = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (it == m_loadersAwaitingWebProcessTransfer.end())
+    RefPtr loaderAwaitingTransfer = m_loadersAwaitingWebProcessTransfer.get(identifier);
+    if (!loaderAwaitingTransfer)
         return { nullptr, LoaderAwaitingWebProcessTransferOutcome::NotFound };
-    auto destination = it->value->destinationWebProcess();
+    auto destination = loaderAwaitingTransfer->destinationWebProcess();
     if (!destination)
         return { nullptr, LoaderAwaitingWebProcessTransferOutcome::Pending };
     if (*destination != callerWebProcess)
@@ -948,10 +937,10 @@ RefPtr<NetworkResourceLoader> NetworkSession::takeParkedLoaderForOriginalProcess
 
 bool NetworkSession::queuePendingLoaderClaim(NetworkResourceLoadIdentifier identifier, WeakPtr<NetworkConnectionToWebProcess> connection, NetworkResourceLoadParameters&& loadParameters)
 {
-    auto it = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (it == m_loadersAwaitingWebProcessTransfer.end())
+    RefPtr loaderAwaitingTransfer = m_loadersAwaitingWebProcessTransfer.get(identifier);
+    if (!loaderAwaitingTransfer)
         return true;
-    return protect(it->value)->addPendingClaim(WTF::move(connection), WTF::move(loadParameters));
+    return loaderAwaitingTransfer->addPendingClaim(WTF::move(connection), WTF::move(loadParameters));
 }
 
 void NetworkSession::removeLoaderWaitingWebProcessTransfer(NetworkResourceLoadIdentifier identifier)

@@ -82,11 +82,10 @@ RefPtr<InjectedBundleRangeHandle> InjectedBundleRangeHandle::getOrCreate(WebCore
         return nullptr;
 
     RefPtr<InjectedBundleRangeHandle> newRange;
-    auto result = domRangeHandleCache().ensure(*range, [&] {
+    return Ref { domRangeHandleCache().ensure(*range, [&] {
         newRange = adoptRef(*new InjectedBundleRangeHandle(*range));
         return WeakRef { *newRange };
-    });
-    return newRange ? newRange.releaseNonNull() : Ref { result.iterator->value.get() };
+    }).iterator->value.get() };
 }
 
 InjectedBundleRangeHandle::InjectedBundleRangeHandle(WebCore::Range& range)

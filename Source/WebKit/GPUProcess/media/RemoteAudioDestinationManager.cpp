@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "RemoteAudioDestinationManager.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GPU_PROCESS) && ENABLE(WEB_AUDIO)
 
@@ -348,10 +349,13 @@ void RemoteAudioDestinationManager::startAudioDestination(RemoteAudioDestination
 
     bool isPlaying = false;
     size_t latency = 0;
-    if (auto* item = m_audioDestinations.get(identifier)) {
-        item->start();
-        isPlaying = item->isPlaying();
-        latency = item->audioUnitLatency();
+    {
+        Borrow audioDestinations { m_audioDestinations };
+        if (auto* item = audioDestinations->get(identifier)) {
+            item->start();
+            isPlaying = item->isPlaying();
+            latency = item->audioUnitLatency();
+        }
     }
     completionHandler(isPlaying, latency);
 }
@@ -364,9 +368,12 @@ void RemoteAudioDestinationManager::stopAudioDestination(RemoteAudioDestinationI
     MESSAGE_CHECK_COMPLETION(!connection->isLockdownModeEnabled(), completionHandler(false));
 
     bool isPlaying = false;
-    if (auto* item = m_audioDestinations.get(identifier)) {
-        item->stop();
-        isPlaying = item->isPlaying();
+    {
+        Borrow audioDestinations { m_audioDestinations };
+        if (auto* item = audioDestinations->get(identifier)) {
+            item->stop();
+            isPlaying = item->isPlaying();
+        }
     }
     completionHandler(isPlaying);
 }
@@ -374,7 +381,8 @@ void RemoteAudioDestinationManager::stopAudioDestination(RemoteAudioDestinationI
 #if PLATFORM(COCOA)
 void RemoteAudioDestinationManager::audioSamplesStorageChanged(RemoteAudioDestinationIdentifier identifier, ConsumerSharedCARingBuffer::Handle&& handle)
 {
-    if (auto* item = m_audioDestinations.get(identifier))
+    Borrow audioDestinations { m_audioDestinations };
+    if (auto* item = audioDestinations->get(identifier))
         item->audioSamplesStorageChanged(WTF::move(handle));
 }
 #endif

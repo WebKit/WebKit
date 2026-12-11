@@ -221,12 +221,7 @@ RetainPtr<WKCustomProtocol> LegacyCustomProtocolManager::protocolForID(LegacyCus
 {
     Locker locker { m_customProtocolMapLock };
 
-    CustomProtocolMap::const_iterator it = m_customProtocolMap.find(customProtocolID);
-    if (it == m_customProtocolMap.end())
-        return nil;
-    
-    ASSERT(it->value);
-    return it->value;
+    return m_customProtocolMap.get(customProtocolID);
 }
 
 } // namespace WebKit

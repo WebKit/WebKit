@@ -90,13 +90,15 @@ void NetworkBroadcastChannelRegistry::unregisterChannel(IPC::Connection& connect
     MESSAGE_CHECK(!name.isNull(), connection);
     MESSAGE_CHECK(isOriginAllowedForConnection(connection, origin), connection);
 
-    auto channelsForOriginIterator = m_broadcastChannels.find(origin);
-    ASSERT(channelsForOriginIterator != m_broadcastChannels.end());
-    if (channelsForOriginIterator == m_broadcastChannels.end())
+    Borrow broadcastChannels { m_broadcastChannels };
+    auto channelsForOriginIterator = broadcastChannels->find(origin);
+    ASSERT(channelsForOriginIterator != broadcastChannels->end());
+    if (channelsForOriginIterator == broadcastChannels->end())
         return;
-    auto connectionIdentifiersForNameIterator = channelsForOriginIterator->value.find(name);
-    ASSERT(connectionIdentifiersForNameIterator != channelsForOriginIterator->value.end());
-    if (connectionIdentifiersForNameIterator == channelsForOriginIterator->value.end())
+    Borrow channelsForOrigin { channelsForOriginIterator->value };
+    auto connectionIdentifiersForNameIterator = channelsForOrigin->find(name);
+    ASSERT(connectionIdentifiersForNameIterator != channelsForOrigin->end());
+    if (connectionIdentifiersForNameIterator == channelsForOrigin->end())
         return;
 
     ASSERT(connectionIdentifiersForNameIterator->value.contains(connection.uniqueID()));
@@ -110,13 +112,15 @@ void NetworkBroadcastChannelRegistry::postMessage(IPC::Connection& connection, I
     MESSAGE_CHECK_COMPLETION(!name.isNull(), connection, completionHandler());
     MESSAGE_CHECK_COMPLETION(isOriginAllowedForConnection(connection, origin), connection, completionHandler());
 
-    auto channelsForOriginIterator = m_broadcastChannels.find(origin);
-    ASSERT(channelsForOriginIterator != m_broadcastChannels.end());
-    if (channelsForOriginIterator == m_broadcastChannels.end())
+    Borrow broadcastChannels { m_broadcastChannels };
+    auto channelsForOriginIterator = broadcastChannels->find(origin);
+    ASSERT(channelsForOriginIterator != broadcastChannels->end());
+    if (channelsForOriginIterator == broadcastChannels->end())
         return completionHandler();
-    auto connectionIdentifiersForNameIterator = channelsForOriginIterator->value.find(name);
-    ASSERT(connectionIdentifiersForNameIterator != channelsForOriginIterator->value.end());
-    if (connectionIdentifiersForNameIterator == channelsForOriginIterator->value.end())
+    Borrow channelsForOrigin { channelsForOriginIterator->value };
+    auto connectionIdentifiersForNameIterator = channelsForOrigin->find(name);
+    ASSERT(connectionIdentifiersForNameIterator != channelsForOrigin->end());
+    if (connectionIdentifiersForNameIterator == channelsForOrigin->end())
         return completionHandler();
 
     CompletionHandlerCallingScope blobURLsInFlight;

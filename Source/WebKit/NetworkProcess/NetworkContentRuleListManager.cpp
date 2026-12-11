@@ -50,7 +50,7 @@ NetworkContentRuleListManager::~NetworkContentRuleListManager()
         return;
 
     WebCore::ContentExtensions::ContentExtensionsBackend backend;
-    for (auto& callbacks : pendingCallbacks.values()) {
+    for (auto& callbacks : borrow(pendingCallbacks).values()) {
         for (auto& callback : borrow(callbacks))
             callback(backend);
     }
@@ -68,10 +68,13 @@ void NetworkContentRuleListManager::deref() const
 
 void NetworkContentRuleListManager::contentExtensionsBackend(UserContentControllerIdentifier identifier, BackendCallback&& callback)
 {
-    auto iterator = m_contentExtensionBackends.find(identifier);
-    if (iterator != m_contentExtensionBackends.end()) {
-        callback(*iterator->value);
-        return;
+    {
+        Borrow contentExtensionBackends { m_contentExtensionBackends };
+        auto iterator = contentExtensionBackends->find(identifier);
+        if (iterator != contentExtensionBackends->end()) {
+            callback(*iterator->value);
+            return;
+        }
     }
     m_pendingCallbacks.ensure(identifier, [] {
         return Vector<BackendCallback> { };
@@ -100,8 +103,9 @@ void NetworkContentRuleListManager::addContentRuleLists(UserContentControllerIde
 
 void NetworkContentRuleListManager::removeContentRuleList(UserContentControllerIdentifier identifier, const String& name)
 {
-    auto iterator = m_contentExtensionBackends.find(identifier);
-    if (iterator == m_contentExtensionBackends.end())
+    Borrow contentExtensionBackends { m_contentExtensionBackends };
+    auto iterator = contentExtensionBackends->find(identifier);
+    if (iterator == contentExtensionBackends->end())
         return;
 
     iterator->value->removeContentExtension(name);
@@ -109,8 +113,9 @@ void NetworkContentRuleListManager::removeContentRuleList(UserContentControllerI
 
 void NetworkContentRuleListManager::removeAllContentRuleLists(UserContentControllerIdentifier identifier)
 {
-    auto iterator = m_contentExtensionBackends.find(identifier);
-    if (iterator == m_contentExtensionBackends.end())
+    Borrow contentExtensionBackends { m_contentExtensionBackends };
+    auto iterator = contentExtensionBackends->find(identifier);
+    if (iterator == contentExtensionBackends->end())
         return;
 
     iterator->value->removeAllContentExtensions();

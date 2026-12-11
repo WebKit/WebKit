@@ -125,7 +125,8 @@ void WebResourceLoadObserver::updateCentralStatisticsStore(CompletionHandler<voi
 
 String WebResourceLoadObserver::statisticsForURL(const URL& url)
 {
-    auto* statistics = m_resourceStatisticsMap.get(RegistrableDomain { url });
+    Borrow resourceStatisticsMap { m_resourceStatisticsMap };
+    auto* statistics = resourceStatisticsMap->get(RegistrableDomain { url });
     if (!statistics)
         return emptyString();
 
@@ -468,9 +469,10 @@ void WebResourceLoadObserver::logSubresourceLoadingForTesting(const RegistrableD
 
 bool WebResourceLoadObserver::hasCrossPageStorageAccess(const SubFrameDomain& subDomain, const TopFrameDomain& topDomain) const
 {
-    auto it = m_domainsWithCrossPageStorageAccess.find(topDomain);
+    Borrow domainsWithCrossPageStorageAccess { m_domainsWithCrossPageStorageAccess };
+    auto it = domainsWithCrossPageStorageAccess->find(topDomain);
 
-    if (it != m_domainsWithCrossPageStorageAccess.end())
+    if (it != domainsWithCrossPageStorageAccess->end())
         return it->value.contains(subDomain);
 
     return false;
@@ -478,7 +480,7 @@ bool WebResourceLoadObserver::hasCrossPageStorageAccess(const SubFrameDomain& su
 
 void WebResourceLoadObserver::setDomainsWithCrossPageStorageAccess(HashMap<TopFrameDomain, Vector<SubFrameDomain>>&& domains, CompletionHandler<void()>&& completionHandler)
 {
-    for (const auto& [topDomain, subResourceDomains] : domains) {
+    for (const auto& [topDomain, subResourceDomains] : borrow(domains)) {
         for (auto& subResourceDomain : borrow(subResourceDomains)) {
             m_domainsWithCrossPageStorageAccess.ensure(topDomain, [] {
                 return HashSet<RegistrableDomain> { };

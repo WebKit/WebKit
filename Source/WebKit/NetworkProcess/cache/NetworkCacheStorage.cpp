@@ -499,7 +499,7 @@ void Storage::synchronize()
 
     for (auto& operation : m_pendingWriteOperations)
         m_recordFilterHashesAddedDuringSynchronization.append(operation->record().key.hash());
-    for (auto& operation : m_activeWriteOperations.values())
+    for (auto& operation : borrow(m_activeWriteOperations).values())
         m_recordFilterHashesAddedDuringSynchronization.append(operation->record().key.hash());
 
     LOG(NetworkCacheStorage, "(NetworkProcess) synchronizing cache");
@@ -775,16 +775,19 @@ std::optional<BlobStorage::Blob> Storage::storeBodyAsBlob(WriteOperationIdentifi
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, blob, identifier] {
         assertIsMainThread();
 
-        auto* writeOperation = m_activeWriteOperations.get(identifier);
-        RELEASE_ASSERT(writeOperation);
+        {
+            Borrow activeWriteOperations { m_activeWriteOperations };
+            auto* writeOperation = activeWriteOperations->get(identifier);
+            RELEASE_ASSERT(writeOperation);
 
-        if (m_blobFilter)
-            m_blobFilter->add(writeOperation->record().key.hash());
+            if (m_blobFilter)
+                m_blobFilter->add(writeOperation->record().key.hash());
 
-        if (m_synchronizationInProgress)
-            m_blobFilterHashesAddedDuringSynchronization.append(writeOperation->record().key.hash());
+            if (m_synchronizationInProgress)
+                m_blobFilterHashesAddedDuringSynchronization.append(writeOperation->record().key.hash());
 
-        writeOperation->invokeMappedBodyHandler(blob.data);
+            writeOperation->invokeMappedBodyHandler(blob.data);
+        }
         finishWriteOperationActivity(identifier);
     });
     return blob;
@@ -932,11 +935,16 @@ void Storage::readRecordFromData(Storage::ReadOperationIdentifier identifier, Mo
 
     auto recordIOEndTime = MonotonicTime::now();
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, recordIOStartTime, recordIOEndTime, record = crossThreadCopy(WTF::move(record))]() mutable {
-        auto* readOperation = m_activeReadOperations.get(identifier);
-        RELEASE_ASSERT(readOperation);
+        bool canFinish;
+        {
+            Borrow activeReadOperations { m_activeReadOperations };
+            auto* readOperation = activeReadOperations->get(identifier);
+            RELEASE_ASSERT(readOperation);
 
-        readOperation->finishReadRecord(WTF::move(record), recordIOStartTime, recordIOEndTime);
-        if (readOperation->canFinish())
+            readOperation->finishReadRecord(WTF::move(record), recordIOStartTime, recordIOEndTime);
+            canFinish = readOperation->canFinish();
+        }
+        if (canFinish)
             finishReadOperation(identifier);
     });
 }
@@ -950,11 +958,16 @@ void Storage::readBlobIfNecessary(Storage::ReadOperationIdentifier identifier, c
     auto blob = m_blobStorage.get(blobPath);
     auto blobIOEndTime = MonotonicTime::now();
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, blob = WTF::move(blob), blobIOStartTime, blobIOEndTime]() mutable {
-        auto* readOperation = m_activeReadOperations.get(identifier);
-        RELEASE_ASSERT(readOperation);
+        bool canFinish;
+        {
+            Borrow activeReadOperations { m_activeReadOperations };
+            auto* readOperation = activeReadOperations->get(identifier);
+            RELEASE_ASSERT(readOperation);
 
-        readOperation->finishReadBlob(WTF::move(blob), blobIOStartTime, blobIOEndTime);
-        if (readOperation->canFinish())
+            readOperation->finishReadBlob(WTF::move(blob), blobIOStartTime, blobIOEndTime);
+            canFinish = readOperation->canFinish();
+        }
+        if (canFinish)
             finishReadOperation(identifier);
     });
 }
@@ -984,7 +997,7 @@ void Storage::cancelAllReadOperations()
 {
     RELEASE_ASSERT(RunLoop::isMain());
 
-    for (auto& readOperation : m_activeReadOperations.values())
+    for (auto& readOperation : borrow(m_activeReadOperations).values())
         readOperation->cancel();
 
     size_t pendingCount = m_pendingReadOperations.size();
@@ -1126,7 +1139,7 @@ void Storage::retrieve(const Key& key, unsigned priority, RetrieveCompletionHand
     if (retrieveFromMemory(m_pendingWriteOperations, key, completionHandler))
         return;
 
-    if (retrieveFromMemory(m_activeWriteOperations.values(), key, completionHandler))
+    if (retrieveFromMemory(borrow(m_activeWriteOperations).values(), key, completionHandler))
         return;
 
     auto readOperation = makeUnique<ReadOperation>(key, priority, WTF::move(completionHandler));
@@ -1174,12 +1187,12 @@ void Storage::traverseInternal(const String& partitionName, const String& type, 
             if (flags & TraverseFlag::LastAccessedRecordPerPartition) {
                 ASSERT(!flags.containsAny({ TraverseFlag::ComputeWorth, TraverseFlag::ShareCount }));
                 auto mtime = FileSystem::fileModificationTime(recordPath);
-                auto it = traverseOperation->ensurePartitionMap().find(recordDirectoryPath);
-                if (it == traverseOperation->ensurePartitionMap().end())
-                    traverseOperation->ensurePartitionMap().set(recordDirectoryPath, TraverseOperation::PartitionEntry { recordPath, mtime.value_or(WallTime { }) });
-                else if (mtime && *mtime > it->value.lastAccessTime) {
-                    it->value.recordPath = recordPath;
-                    it->value.lastAccessTime = *mtime;
+                auto addResult = traverseOperation->ensurePartitionMap().ensure(recordDirectoryPath, [&] {
+                    return TraverseOperation::PartitionEntry { recordPath, mtime.value_or(WallTime { }) };
+                });
+                if (!addResult.isNewEntry && mtime && *mtime > addResult.iterator->value.lastAccessTime) {
+                    addResult.iterator->value.recordPath = recordPath;
+                    addResult.iterator->value.lastAccessTime = *mtime;
                 }
                 return;
             }
@@ -1224,7 +1237,7 @@ void Storage::traverseInternal(const String& partitionName, const String& type, 
             traverseRecordsFiles(recordsPathIsolatedCopy(), type, traverseFunction);
 
         if (flags & TraverseFlag::LastAccessedRecordPerPartition) {
-            for (auto& [directoryPath, entry] : traverseOperation->ensurePartitionMap()) {
+            for (auto& [directoryPath, entry] : borrow(traverseOperation->ensurePartitionMap())) {
                 traverseOperation->waitAndIncrementActivityCount();
                 auto channel = IOChannel::open(WTF::move(entry.recordPath), IOChannel::Type::Read);
                 channel->read(0, std::numeric_limits<size_t>::max(), WorkQueue::mainSingleton(), [this, protectedThis, traverseOperation, accessTime = entry.lastAccessTime](auto fileData, int) {

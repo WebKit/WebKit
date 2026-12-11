@@ -75,8 +75,7 @@ bool RTCDataChannelRemoteManager::connectToRemoteSource(WebCore::RTCDataChannelI
     if (!handler)
         return false;
 
-    auto iterator = m_sources.add(remoteIdentifier.object(), WebCore::RTCDataChannelRemoteSource::create(localIdentifier, remoteIdentifier, makeUniqueRefFromNonNullUniquePtr(WTF::move(handler)), remoteSourceConnection()));
-    return iterator.isNewEntry;
+    return m_sources.add(remoteIdentifier.object(), WebCore::RTCDataChannelRemoteSource::create(localIdentifier, remoteIdentifier, makeUniqueRefFromNonNullUniquePtr(WTF::move(handler)), remoteSourceConnection())).isNewEntry;
 }
 
 WebCore::RTCDataChannelRemoteHandlerConnection& RTCDataChannelRemoteManager::remoteHandlerConnection() LIFETIME_BOUND
@@ -99,12 +98,11 @@ void RTCDataChannelRemoteManager::postTaskToHandler(WebCore::RTCDataChannelIdent
     if (WebCore::Process::identifier() != handlerIdentifier.processIdentifier())
         return;
 
-    auto iterator = m_handlers.find(handlerIdentifier.object());
-    if (iterator == m_handlers.end())
+    auto remoteHandler = m_handlers.getOptional(handlerIdentifier.object());
+    if (!remoteHandler)
         return;
-    auto& remoteHandler = iterator->value;
 
-    WebCore::ScriptExecutionContext::postTaskTo(*remoteHandler.contextIdentifier, [weakHandler = remoteHandler.handler, function = WTF::move(function)](auto&) mutable {
+    WebCore::ScriptExecutionContext::postTaskTo(*remoteHandler->contextIdentifier, [weakHandler = WTF::move(remoteHandler->handler), function = WTF::move(function)](auto&) mutable {
         if (CheckedPtr handler = weakHandler)
             function(*handler);
     });

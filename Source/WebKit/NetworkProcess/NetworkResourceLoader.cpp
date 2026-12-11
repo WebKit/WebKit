@@ -1157,7 +1157,7 @@ void NetworkResourceLoader::processUseAsDictionaryHeader(const ResourceResponse&
         return;
 
     NetworkCache::CompressionDictionaryEntry::Info info;
-    for (auto& [name, valueAndParameters] : *dictionaryValue) {
+    for (auto& [name, valueAndParameters] : borrow(*dictionaryValue)) {
         auto& value = valueAndParameters.first;
         if (name == "match"_s) {
             auto* match = stringBareItem(value);

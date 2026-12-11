@@ -276,9 +276,12 @@ static constexpr unsigned maxCachedReferencesPerFrame = 1000;
 
 bool WebAutomationSessionProxy::isKnownReference(WebCore::FrameIdentifier frameID, const String& nodeHandle)
 {
-    auto findResult = m_knownReferences.find(frameID);
-    if (findResult != m_knownReferences.end() && findResult->value.contains(nodeHandle))
-        return true;
+    {
+        Borrow knownReferences { m_knownReferences };
+        auto findResult = knownReferences->find(frameID);
+        if (findResult != knownReferences->end() && findResult->value.contains(nodeHandle))
+            return true;
+    }
 
     // This process has no record of the handle, which is also what a process that
     // replaced the previous one after a browsing-context-group swap would see. Only
@@ -919,7 +922,7 @@ void WebAutomationSessionProxy::willDestroyGlobalObjectForFrame(WebCore::FrameId
     String errorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
 
     auto map = m_webFramePendingEvaluateJavaScriptCallbacksMap.take(frameID);
-    for (auto& callback : map.values())
+    for (auto& callback : borrow(map).values())
         callback(String(errorMessage), String(errorType));
 }
 
@@ -932,7 +935,7 @@ void WebAutomationSessionProxy::endAutomationSession()
 
     // Invalidate outstanding evaluations before completing them.
     auto bidiHandleOwners = std::exchange(m_bidiHandleOwners, { });
-    for (auto& scriptObject : bidiHandleOwners.values())
+    for (auto& scriptObject : borrow(bidiHandleOwners).values())
         discardBidiHandleState(scriptObject.get());
 #endif
 
@@ -943,8 +946,8 @@ void WebAutomationSessionProxy::endAutomationSession()
     String errorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InternalError);
 
     auto pendingCallbacksMap = std::exchange(m_webFramePendingEvaluateJavaScriptCallbacksMap, { });
-    for (auto& frameCallbacks : pendingCallbacksMap.values()) {
-        for (auto& callback : frameCallbacks.values())
+    for (auto& frameCallbacks : borrow(pendingCallbacksMap).values()) {
+        for (auto& callback : borrow(frameCallbacks).values())
             callback(String(errorMessage), String(errorType));
     }
 
@@ -1999,11 +2002,11 @@ void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std
 std::optional<RealmIdentifier> WebAutomationSessionProxy::realmIdentifierForFrame(WebCore::LocalFrame& frame) const
 {
     RefPtr window = frame.window();
-    auto realmIterator = m_frameRealms.find(frame.frameID());
-    if (!window || realmIterator == m_frameRealms.end() || realmIterator->value.windowIdentifier != window->identifier())
+    auto realm = m_frameRealms.getOptional(frame.frameID());
+    if (!window || !realm || realm->windowIdentifier != window->identifier())
         return std::nullopt;
 
-    return realmIterator->value.realmIdentifier;
+    return realm->realmIdentifier;
 }
 
 std::optional<RealmIdentifier> WebAutomationSessionProxy::ensureRealmForFrame(WebCore::LocalFrame& frame)
@@ -2169,12 +2172,12 @@ void WebAutomationSessionProxy::scriptRealmCreated(WebCore::FrameIdentifier fram
     if (!frame)
         return;
 
-    if (auto realmIterator = m_frameRealms.find(frameID); realmIterator != m_frameRealms.end()) {
+    if (auto realm = m_frameRealms.getOptional(frameID)) {
         // The window already has its realm, which it may have got before script created its JS global object.
         // HTML gives a window to the next document only if their origins are the same origin-domain, and the
         // realm stays. WebKit also does if the initial empty document's origin was never initialized, as in a
         // window created through the API (see DocumentWriter::begin()). That would be a new window, so a new realm.
-        if (realmIterator->value.windowIdentifier == windowIdentifier && realmIterator->value.origin == origin)
+        if (realm->windowIdentifier == windowIdentifier && realm->origin == origin)
             return;
 
         // The frame has a new window, and nothing reported that the previous one left it.
@@ -2190,8 +2193,8 @@ void WebAutomationSessionProxy::scriptRealmCreated(WebCore::FrameIdentifier fram
 void WebAutomationSessionProxy::scriptRealmDestroyed(WebCore::FrameIdentifier frameID, const WebCore::GlobalWindowIdentifier& windowIdentifier)
 {
     // A window that is no longer the frame's, such as one in the back/forward cache, has no realm to destroy.
-    auto realmIterator = m_frameRealms.find(frameID);
-    if (realmIterator == m_frameRealms.end() || realmIterator->value.windowIdentifier != windowIdentifier)
+    auto realm = m_frameRealms.getOptional(frameID);
+    if (!realm || realm->windowIdentifier != windowIdentifier)
         return;
 
     removeRealm(frameID);
@@ -2227,15 +2230,16 @@ void WebAutomationSessionProxy::scriptDedicatedWorkerRealmCreated(const String& 
         return;
 
     DedicatedWorkerRealmKey key { ownerFrameIdentifier, workerIdentifier };
-    auto workerRealmIterator = m_dedicatedWorkerRealmInfo.find(key);
-    if (workerRealmIterator == m_dedicatedWorkerRealmInfo.end()) {
+    auto workerRealmInfo = m_dedicatedWorkerRealmInfo.getOptional(key);
+    if (!workerRealmInfo) {
         auto realmIdentifier = RealmIdentifier::generate();
-        workerRealmIterator = m_dedicatedWorkerRealmInfo.add(key, DedicatedWorkerRealmInfo { realmIdentifier, *ownerRealmIdentifier, ownerDocumentIdentifier }).iterator;
-    } else if (workerRealmIterator->value.ownerRealmIdentifier != *ownerRealmIdentifier
-        || workerRealmIterator->value.ownerDocumentIdentifier != ownerDocumentIdentifier)
+        workerRealmInfo = DedicatedWorkerRealmInfo { realmIdentifier, *ownerRealmIdentifier, ownerDocumentIdentifier };
+        m_dedicatedWorkerRealmInfo.add(key, *workerRealmInfo);
+    } else if (workerRealmInfo->ownerRealmIdentifier != *ownerRealmIdentifier
+        || workerRealmInfo->ownerDocumentIdentifier != ownerDocumentIdentifier)
         return;
 
-    protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::ScriptDedicatedWorkerRealmCreated(workerIdentifier, ownerFrameIdentifier, workerRealmIterator->value.realmIdentifier, workerRealmIterator->value.ownerRealmIdentifier, origin), 0);
+    protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::ScriptDedicatedWorkerRealmCreated(workerIdentifier, ownerFrameIdentifier, workerRealmInfo->realmIdentifier, workerRealmInfo->ownerRealmIdentifier, origin), 0);
 }
 
 void WebAutomationSessionProxy::scriptDedicatedWorkerRealmDestroyed(const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, WebCore::ScriptExecutionContextIdentifier ownerDocumentIdentifier)

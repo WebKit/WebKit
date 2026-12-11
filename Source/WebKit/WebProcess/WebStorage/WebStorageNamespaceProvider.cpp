@@ -31,6 +31,7 @@
 #include "WebPage.h"
 #include "WebPageInlines.h"
 #include "WebProcess.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/WeakPtr.h>
@@ -63,12 +64,17 @@ void WebStorageNamespaceProvider::incrementUseCount(const StorageNamespaceImpl::
 void WebStorageNamespaceProvider::decrementUseCount(const StorageNamespaceImpl::Identifier identifier)
 {
     if (auto& provider = existingStorageNameSpaceProvider()) {
-        auto iterator = provider->m_sessionStorageNamespaces.find(identifier);
-        if (iterator == provider->m_sessionStorageNamespaces.end())
-            return;
-        auto& sessionStorageNamespaces = iterator->value;
-        ASSERT(sessionStorageNamespaces.useCount);
-        if (!--sessionStorageNamespaces.useCount)
+        bool isUnused = false;
+        {
+            Borrow sessionStorageNamespacesMap { provider->m_sessionStorageNamespaces };
+            auto iterator = sessionStorageNamespacesMap->find(identifier);
+            if (iterator == sessionStorageNamespacesMap->end())
+                return;
+            auto& sessionStorageNamespaces = iterator->value;
+            ASSERT(sessionStorageNamespaces.useCount);
+            isUnused = !--sessionStorageNamespaces.useCount;
+        }
+        if (isUnused)
             provider->m_sessionStorageNamespaces.remove(identifier);
     }
 }

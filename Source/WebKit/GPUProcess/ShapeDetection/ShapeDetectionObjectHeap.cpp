@@ -44,20 +44,20 @@ ObjectHeap::~ObjectHeap() = default;
 
 void ObjectHeap::addObject(ShapeDetectionIdentifier identifier, RemoteBarcodeDetector& barcodeDetector)
 {
-    auto result = m_barcodeDetectors.add(identifier, barcodeDetector);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_barcodeDetectors.add(identifier, barcodeDetector).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void ObjectHeap::addObject(ShapeDetectionIdentifier identifier, RemoteFaceDetector& faceDetector)
 {
-    auto result = m_faceDetectors.add(identifier, faceDetector);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_faceDetectors.add(identifier, faceDetector).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void ObjectHeap::addObject(ShapeDetectionIdentifier identifier, RemoteTextDetector& textDetector)
 {
-    auto result = m_textDetectors.add(identifier, textDetector);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_textDetectors.add(identifier, textDetector).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void ObjectHeap::removeObject(ShapeDetectionIdentifier identifier)

@@ -27,6 +27,7 @@
 #include "WebPasteboardOverrides.h"
 
 #include <WebCore/PasteboardItemInfo.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebKit {
@@ -61,8 +62,9 @@ void WebPasteboardOverrides::removeOverride(const String& pasteboardName, const 
 
 Vector<String> WebPasteboardOverrides::overriddenTypes(const String& pasteboardName)
 {
-    auto it = m_overridesMap.find(pasteboardName);
-    if (it == m_overridesMap.end())
+    Borrow overridesMap { m_overridesMap };
+    auto it = overridesMap->find(pasteboardName);
+    if (it == overridesMap->end())
         return { };
 
     return copyToVector(it->value.keys());
@@ -84,12 +86,14 @@ std::optional<WebCore::PasteboardItemInfo> WebPasteboardOverrides::overriddenInf
 
 bool WebPasteboardOverrides::getDataForOverride(const String& pasteboardName, const String& type, Vector<uint8_t>& data) const
 {
-    auto pasteboardIterator = m_overridesMap.find(pasteboardName);
-    if (pasteboardIterator == m_overridesMap.end())
+    Borrow overridesMap { m_overridesMap };
+    auto pasteboardIterator = overridesMap->find(pasteboardName);
+    if (pasteboardIterator == overridesMap->end())
         return false;
 
-    auto typeIterator = pasteboardIterator->value.find(type);
-    if (typeIterator == pasteboardIterator->value.end())
+    Borrow overrides { pasteboardIterator->value };
+    auto typeIterator = overrides->find(type);
+    if (typeIterator == overrides->end())
         return false;
 
     data = typeIterator->value;

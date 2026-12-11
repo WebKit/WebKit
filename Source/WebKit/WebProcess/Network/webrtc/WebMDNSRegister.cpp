@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "WebMDNSRegister.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(WEB_RTC)
 
@@ -55,10 +56,12 @@ void WebMDNSRegister::deref() const
 void WebMDNSRegister::finishedRegisteringMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, const String& ipAddress, String&& name, std::optional<MDNSRegisterError> error, CompletionHandler<void(const String&, std::optional<MDNSRegisterError>)>&& completionHandler)
 {
     if (!error) {
-        auto iterator = m_registeringDocuments.find(documentIdentifier);
-        if (iterator == m_registeringDocuments.end())
-            return completionHandler(name, WebCore::MDNSRegisterError::DNSSD);
-        iterator->value.add(ipAddress, name);
+        Borrow registeringDocuments { m_registeringDocuments };
+        auto iterator = registeringDocuments->find(documentIdentifier);
+        if (iterator == registeringDocuments->end())
+            error = WebCore::MDNSRegisterError::DNSSD;
+        else
+            iterator->value.add(ipAddress, name);
     }
 
     completionHandler(name, error);
@@ -79,9 +82,8 @@ void WebMDNSRegister::registerMDNSName(ScriptExecutionContextIdentifier identifi
         return HashMap<String, String> { };
     }).iterator->value;
 
-    auto iterator = map.find(ipAddress);
-    if (iterator != map.end()) {
-        callback(iterator->value, { });
+    if (auto mdnsName = map.getOptional(ipAddress)) {
+        callback(*mdnsName, { });
         return;
     }
 

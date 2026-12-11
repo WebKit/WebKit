@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "ViewUpdateDispatcher.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(UI_SIDE_COMPOSITING)
 
@@ -91,7 +92,7 @@ void ViewUpdateDispatcher::dispatchVisibleContentRectUpdate()
         update = std::exchange(m_latestUpdate, { });
     }
 
-    for (auto& slot : update) {
+    for (auto& slot : borrow(update)) {
         if (RefPtr webPage = WebProcess::singleton().webPage(slot.key))
             webPage->updateVisibleContentRects(slot.value.get().visibleContentRectUpdateInfo, slot.value.get().oldestTimestamp);
     }

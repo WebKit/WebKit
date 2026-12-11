@@ -31,6 +31,7 @@
 #include "NetworkStorageManager.h"
 #include <WebCore/UniqueIDBDatabaseConnection.h>
 #include <WebCore/UniqueIDBDatabaseTransaction.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #define MESSAGE_CHECK_WITH_RETURN_VALUE(assertion, connection, returnValue) MESSAGE_CHECK_WITH_RETURN_VALUE_BASE(assertion, connection, returnValue)
@@ -46,16 +47,16 @@ IDBStorageRegistry::~IDBStorageRegistry() = default;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IDBStorageRegistry);
 
-WebCore::IDBServer::IDBConnectionToClient* IDBStorageRegistry::ensureConnectionToClient(IPC::Connection& ipcConnection, const WebCore::IDBResourceIdentifier& requestIdentifier, NetworkStorageManager& networkStorageManager)
+RefPtr<WebCore::IDBServer::IDBConnectionToClient> IDBStorageRegistry::ensureConnectionToClient(IPC::Connection& ipcConnection, const WebCore::IDBResourceIdentifier& requestIdentifier, NetworkStorageManager& networkStorageManager)
 {
     MESSAGE_CHECK_WITH_RETURN_VALUE(requestIdentifier.connectionIdentifier(), ipcConnection, nullptr);
     auto identifier = *requestIdentifier.connectionIdentifier();
-    auto addResult = m_connectionsToClient.add(identifier, nullptr);
-    if (addResult.isNewEntry)
-        addResult.iterator->value = makeUnique<IDBStorageConnectionToClient>(ipcConnection.uniqueID(), identifier, networkStorageManager);
+    CheckedPtr connectionToClient = m_connectionsToClient.ensure(identifier, [&] {
+        return makeUnique<IDBStorageConnectionToClient>(ipcConnection.uniqueID(), identifier, networkStorageManager);
+    }).iterator->value.get();
 
-    MESSAGE_CHECK_WITH_RETURN_VALUE(addResult.iterator->value->ipcConnection() == ipcConnection.uniqueID(), ipcConnection, nullptr);
-    return &addResult.iterator->value->connectionToClient();
+    MESSAGE_CHECK_WITH_RETURN_VALUE(connectionToClient->ipcConnection() == ipcConnection.uniqueID(), ipcConnection, nullptr);
+    return &connectionToClient->connectionToClient();
 }
 
 WebCore::IDBServer::IDBConnectionToClient* IDBStorageRegistry::existingConnectionToClient(WebCore::IDBConnectionIdentifier identifier)
@@ -67,7 +68,7 @@ WebCore::IDBServer::IDBConnectionToClient* IDBStorageRegistry::existingConnectio
 void IDBStorageRegistry::removeConnectionToClient(IPC::Connection::UniqueID connection)
 {
     auto allConnectionsToClient = std::exchange(m_connectionsToClient, { });
-    for (auto& [identifier, connectionToClient] : allConnectionsToClient) {
+    for (auto& [identifier, connectionToClient] : borrow(allConnectionsToClient)) {
         if (connectionToClient->ipcConnection() != connection) {
             m_connectionsToClient.add(identifier, WTF::move(connectionToClient));
             continue;
@@ -111,10 +112,10 @@ void IDBStorageRegistry::unregisterTransaction(WebCore::IDBServer::UniqueIDBData
 bool IDBStorageRegistry::isValidConnectionForIPC(WebCore::IDBServer::UniqueIDBDatabaseConnection& databaseConnection, IPC::Connection& ipcConnection)
 {
     auto connectionIdentifier = databaseConnection.connectionToClient().identifier();
-    auto it = m_connectionsToClient.find(connectionIdentifier);
-    if (it == m_connectionsToClient.end())
+    CheckedPtr connectionToClient = m_connectionsToClient.get(connectionIdentifier);
+    if (!connectionToClient)
         return true;
-    return it->value->ipcConnection() == ipcConnection.uniqueID();
+    return connectionToClient->ipcConnection() == ipcConnection.uniqueID();
 }
 
 SUPPRESS_NODELETE RefPtr<WebCore::IDBServer::UniqueIDBDatabaseConnection> IDBStorageRegistry::connection(WebCore::IDBDatabaseConnectionIdentifier identifier, IPC::Connection& ipcConnection)

@@ -284,8 +284,8 @@ static void collectFrameWebArchives(WebCore::FrameIdentifier frameIdentifier, Ha
             LegacyWebArchive::ShouldArchiveSubframes::No
         };
         if (RefPtr archive = WebCore::LegacyWebArchive::create(*document, WTF::move(options))) {
-            auto result = archives.add(localFrame->frameID(), archive.releaseNonNull());
-            RELEASE_ASSERT(result.isNewEntry);
+            bool isNewEntry = archives.add(localFrame->frameID(), archive.releaseNonNull()).isNewEntry;
+            RELEASE_ASSERT(isNewEntry);
         }
     }
 }

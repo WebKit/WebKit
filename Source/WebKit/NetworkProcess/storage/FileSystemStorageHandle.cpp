@@ -296,11 +296,10 @@ std::expected<WebCore::FileSystemWritableFileStreamIdentifier, FileSystemStorage
 
 std::optional<FileSystemStorageError> FileSystemStorageHandle::closeWritable(WebCore::FileSystemWritableFileStreamIdentifier streamIdentifier, WebCore::FileSystemWriteCloseReason reason)
 {
-    auto iterator = m_activeWritableFiles.find(streamIdentifier);
-    if (iterator == m_activeWritableFiles.end())
+    auto activeWritableFile = m_activeWritableFiles.takeOptional(streamIdentifier);
+    if (!activeWritableFile)
         return FileSystemStorageError::InvalidState;
 
-    auto activeWritableFile = m_activeWritableFiles.take(iterator);
     RefPtr manager = m_manager.get();
     if (!manager)
         return FileSystemStorageError::Unknown;
@@ -308,13 +307,13 @@ std::optional<FileSystemStorageError> FileSystemStorageHandle::closeWritable(Web
     manager->releaseLockForFile(m_path);
 
     if (reason == WebCore::FileSystemWriteCloseReason::Aborted) {
-        activeWritableFile.handle = { };
-        FileSystem::deleteFile(activeWritableFile.path);
+        activeWritableFile->handle = { };
+        FileSystem::deleteFile(activeWritableFile->path);
         return std::nullopt;
     }
 
-    ASSERT(!activeWritableFile.path.isEmpty());
-    if (!FileSystem::copyFile(m_path, activeWritableFile.path))
+    ASSERT(!activeWritableFile->path.isEmpty());
+    if (!FileSystem::copyFile(m_path, activeWritableFile->path))
         return FileSystemStorageError::Unknown;
 
     return std::nullopt;
@@ -322,8 +321,9 @@ std::optional<FileSystemStorageError> FileSystemStorageHandle::closeWritable(Web
 
 std::optional<FileSystemStorageError> FileSystemStorageHandle::executeCommandForWritableInternal(WebCore::FileSystemWritableFileStreamIdentifier streamIdentifier, WebCore::FileSystemWriteCommandType type, std::optional<uint64_t> position, std::optional<uint64_t> size, std::span<const uint8_t> dataBytes, bool hasDataError)
 {
-    auto iterator = m_activeWritableFiles.find(streamIdentifier);
-    if (iterator == m_activeWritableFiles.end())
+    Borrow activeWritableFiles { m_activeWritableFiles };
+    auto iterator = activeWritableFiles->find(streamIdentifier);
+    if (iterator == activeWritableFiles->end())
         return FileSystemStorageError::InvalidState;
 
     auto& activeWritableFile = iterator->value;
@@ -381,8 +381,9 @@ std::optional<size_t> FileSystemStorageHandle::computeCommandSpace(WebCore::File
     if (type != WebCore::FileSystemWriteCommandType::Write && type != WebCore::FileSystemWriteCommandType::Truncate)
         return 0;
 
-    auto iterator = m_activeWritableFiles.find(streamIdentifier);
-    if (iterator == m_activeWritableFiles.end())
+    Borrow activeWritableFiles { m_activeWritableFiles };
+    auto iterator = activeWritableFiles->find(streamIdentifier);
+    if (iterator == activeWritableFiles->end())
         return { };
 
     auto& activeWritableFile = iterator->value;

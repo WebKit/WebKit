@@ -193,7 +193,7 @@ bool GPUProcess::canExitUnderMemoryPressure() const
     if (m_capturePreviewManager)
         return false;
 #endif
-    for (auto& webProcessConnection : m_webProcessConnections.values()) {
+    for (auto& webProcessConnection : borrow(m_webProcessConnections).values()) {
         if (!webProcessConnection->allowsExitUnderMemoryPressure())
             return false;
     }
@@ -240,7 +240,7 @@ void GPUProcess::lowMemoryHandler(Critical critical, Synchronous synchronous)
     RELEASE_LOG(Process, "GPUProcess::lowMemoryHandler: critical=%d, synchronous=%d", critical == Critical::Yes, synchronous == Synchronous::Yes);
     tryExitIfUnused();
 
-    for (auto& connection : m_webProcessConnections.values())
+    for (auto& connection : borrow(m_webProcessConnections).values())
         connection->lowMemoryHandler(critical, synchronous);
 
     WebCore::releaseGraphicsMemory(critical, synchronous);
@@ -604,8 +604,7 @@ WebCore::ImageBufferTransferIdentifier GPUProcess::depositTransferredImageBuffer
 {
     Locker locker(m_globalResourceLocker);
     auto identifier = WebCore::ImageBufferTransferIdentifier::createVersion4();
-    auto result = m_transferredImageBuffers.add(identifier, TransferredImageBuffer { owner, WTF::move(imageBuffer) });
-    RELEASE_ASSERT(result.isNewEntry);
+    RELEASE_ASSERT(m_transferredImageBuffers.add(identifier, TransferredImageBuffer { owner, WTF::move(imageBuffer) }).isNewEntry);
     return identifier;
 }
 
@@ -649,11 +648,10 @@ Ref<RemoteSnapshot> GPUProcess::ensureSnapshot(RemoteSnapshotIdentifier snapshot
     bool isNewEntry = false;
     {
         Locker locker(m_globalResourceLocker);
-        auto result = m_snapshots.ensure(snapshotIdentifier, [&] {
+        snapshot = m_snapshots.ensure(snapshotIdentifier, [&] {
+            isNewEntry = true;
             return RemoteSnapshot::create(rootFrameIdentifier);
-        });
-        snapshot = result.iterator->value.ptr();
-        isNewEntry = result.isNewEntry;
+        }).iterator->value.ptr();
     }
     // Only one frame can be the root.
     if (snapshot->rootFrameIdentifier() != rootFrameIdentifier)
@@ -864,7 +862,7 @@ void GPUProcess::setOrientationForMediaCapture(WebCore::IntDegrees orientation)
         manager->setOrientation(orientation);
 #endif
 
-    for (auto& connection : m_webProcessConnections.values())
+    for (auto& connection : borrow(m_webProcessConnections).values())
         connection->setOrientationForMediaCapture(orientation);
 }
 
@@ -884,7 +882,7 @@ void GPUProcess::rotationAngleForCaptureDeviceChanged(const String& persistentId
     if (RefPtr manager = m_capturePreviewManager)
         manager->rotationAngleForCaptureDeviceChanged(persistentId, rotation);
 #endif
-    for (auto& connection : m_webProcessConnections.values())
+    for (auto& connection : borrow(m_webProcessConnections).values())
         connection->rotationAngleForCaptureDeviceChanged(persistentId, rotation);
 }
 
@@ -1167,12 +1165,8 @@ void GPUProcess::addSession(PAL::SessionID sessionID, GPUProcessSessionParameter
 
 void GPUProcess::removeSession(PAL::SessionID sessionID)
 {
-    auto findResult = m_sessions.find(sessionID);
-    if (findResult == m_sessions.end()) {
+    if (!m_sessions.remove(sessionID))
         ASSERT_NOT_REACHED("Invalid SessionID");
-        return;
-    }
-    m_sessions.remove(findResult);
 }
 
 const String& GPUProcess::mediaCacheDirectory(PAL::SessionID sessionID) const
@@ -1256,7 +1250,7 @@ void GPUProcess::terminateWebProcess(WebCore::ProcessIdentifier identifier, IPC:
 #if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)
 void GPUProcess::processIsStartingToCaptureAudio(GPUConnectionToWebProcess& process)
 {
-    for (auto& connection : m_webProcessConnections.values())
+    for (auto& connection : borrow(m_webProcessConnections).values())
         connection->processIsStartingToCaptureAudio(process);
 }
 #endif

@@ -88,7 +88,7 @@ AsyncPDFRenderer::~AsyncPDFRenderer()
 
 void AsyncPDFRenderer::teardown()
 {
-    for (auto& keyValuePair : m_layerIDtoLayerMap) {
+    for (auto& keyValuePair : borrow(m_layerIDtoLayerMap)) {
         auto& layer = keyValuePair.value;
         if (CheckedPtr tiledBacking = layer->tiledBacking())
             tiledBacking->setClient(nullptr);
@@ -273,8 +273,9 @@ std::optional<PDFTileRenderIdentifier> AsyncPDFRenderer::enqueueTileRenderForTil
     auto tileInfo = TileForGrid { gridIdentifier, tileIndex };
 
     auto haveValidTile = [&](const TileForGrid& tileInfo) {
-        auto it = m_rendereredTiles.find(tileInfo);
-        if (it == m_rendereredTiles.end())
+        Borrow rendereredTiles { m_rendereredTiles };
+        auto it = rendereredTiles->find(tileInfo);
+        if (it == rendereredTiles->end())
             return false;
 
         auto& renderInfo = it->value.tileInfo;
@@ -426,11 +427,9 @@ void AsyncPDFRenderer::didRevalidateTiles(TiledBacking& tiledBacking, TileGridId
 
 auto AsyncPDFRenderer::revalidationStateForGrid(TileGridIdentifier gridIdentifier) LIFETIME_BOUND -> RevalidationStateForGrid&
 {
-    auto addResult = m_gridRevalidationState.ensure(gridIdentifier, [] {
+    return *m_gridRevalidationState.ensure(gridIdentifier, [] {
         return makeUnique<RevalidationStateForGrid>();
-    });
-
-    return *addResult.iterator->value;
+    }).iterator->value;
 }
 
 void AsyncPDFRenderer::trackRendersForStaleTileMaintenance(TileGridIdentifier gridIdentifier, HashSet<PDFTileRenderIdentifier>&& revalidationRenderIdentifiers)
@@ -517,15 +516,18 @@ std::optional<PDFTileRenderIdentifier> AsyncPDFRenderer::enqueueTileRenderIfNece
 
     // If there's an existing partial render for this tile, we need to override it, uniting partial updates.
     // We can't support multiple full/partial renders per tile since we have no ordering guarantees on which finishes first.
-    auto it = m_pendingTileRenders.find(tileInfo);
-    if (it != m_pendingTileRenders.end()) {
-        auto& existingRenderInfo = it->value.renderInfo;
+    {
+        Borrow pendingTileRenders { m_pendingTileRenders };
+        auto it = pendingTileRenders->find(tileInfo);
+        if (it != pendingTileRenders->end()) {
+            auto& existingRenderInfo = it->value.renderInfo;
 
-        // If we already have a full tile paint pending, no need to start a new one.
-        if (existingRenderInfo == renderInfo)
-            return std::nullopt;
+            // If we already have a full tile paint pending, no need to start a new one.
+            if (existingRenderInfo == renderInfo)
+                return std::nullopt;
 
-        renderInfo.renderRect.unite(existingRenderInfo.renderRect);
+            renderInfo.renderRect.unite(existingRenderInfo.renderRect);
+        }
     }
 
     auto renderIdentifier = PDFTileRenderIdentifier::generate();
@@ -739,7 +741,7 @@ bool AsyncPDFRenderer::paintTilesForPage(const GraphicsLayer* layer, GraphicsCon
 
     {
         // If we have any tiles from a previous tile size or scale config, paint them first so we don't flash back to the low-res page preview.
-        for (auto& keyValuePair : m_rendereredTilesForOldState) {
+        for (auto& keyValuePair : borrow(m_rendereredTilesForOldState)) {
             auto& tileForGrid = keyValuePair.key;
             auto& renderedTile = keyValuePair.value;
 
@@ -781,7 +783,7 @@ bool AsyncPDFRenderer::paintTilesForPage(const GraphicsLayer* layer, GraphicsCon
         context.concatCTM(scaleTransform);
 
         // Linear traversal of all the tiles isn't great.
-        for (auto& keyValuePair : m_rendereredTiles) {
+        for (auto& keyValuePair : borrow(m_rendereredTiles)) {
             auto& tileForGrid = keyValuePair.key;
             auto& renderedTile = keyValuePair.value;
 
@@ -833,7 +835,7 @@ void AsyncPDFRenderer::setNeedsRenderForRect(GraphicsLayer& layer, const FloatRe
     auto boundsInTileCoordinates = bounds;
     boundsInTileCoordinates.scale(tiledBacking->tilingScaleFactor());
 
-    for (auto& keyValuePair : m_rendereredTiles) {
+    for (auto& keyValuePair : borrow(m_rendereredTiles)) {
         auto& tileInfo = keyValuePair.key;
         auto& renderedTile = keyValuePair.value;
         auto tileRect = renderedTile.tileInfo.tileRect;

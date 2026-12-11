@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "WebResourceInterceptController.h"
+#include <wtf/Borrow.h>
 
 namespace WebKit {
 
@@ -54,8 +55,9 @@ void WebResourceInterceptController::defer(WebCore::ResourceLoaderIdentifier ide
 {
     ASSERT(isIntercepting(identifier));
 
-    auto iterator = m_interceptedResponseQueue.find(identifier);
-    if (iterator != m_interceptedResponseQueue.end())
+    Borrow interceptedResponseQueue { m_interceptedResponseQueue };
+    auto iterator = interceptedResponseQueue->find(identifier);
+    if (iterator != interceptedResponseQueue->end())
         iterator->value.append(WTF::move(function));
 }
 

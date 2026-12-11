@@ -70,7 +70,7 @@ NotificationPermissionRequestManager::~NotificationPermissionRequestManager()
 {
 #if ENABLE(NOTIFICATIONS)
     auto requestsPerOrigin = std::exchange(m_requestsPerOrigin, { });
-    for (auto& permissionHandlers : requestsPerOrigin.values())
+    for (auto& permissionHandlers : borrow(requestsPerOrigin).values())
         callPermissionHandlersWith(permissionHandlers, Permission::Denied);
 #endif
 }

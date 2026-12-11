@@ -875,7 +875,7 @@ std::span<const ASCIILiteral> ResourceLoadStatisticsStore::sortedTables()
 std::optional<Vector<String>> ResourceLoadStatisticsStore::checkForMissingTablesInSchema()
 {
     Vector<String> missingTables;
-    for (auto& table : expectedTableAndIndexQueries().keys()) {
+    for (auto& table : borrow(expectedTableAndIndexQueries()).keys()) {
         if (!this->tableExists(table))
             missingTables.append(String(table));
     }
@@ -939,7 +939,7 @@ bool ResourceLoadStatisticsStore::needsUpdatedSchema()
     if (missingReferenceToObservedDomains() || missingUniqueIndices())
         return true;
 
-    for (auto& table : expectedTableAndIndexQueries().keys()) {
+    for (auto& table : borrow(expectedTableAndIndexQueries()).keys()) {
         UNUSED_PARAM(table);
         ASSERT(currentTableAndIndexQueries(table) == expectedTableAndIndexQueries().get(table));
     }
@@ -1656,7 +1656,7 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
         }
     }
 
-    auto domainIDsOfInterest = buildIntegerList(results.keys());
+    auto domainIDsOfInterest = buildIntegerList(borrow(results).keys());
 
     auto subresourceUnderTopFrameDomainsStatement = m_database->prepareStatementSlow(makeString("SELECT subresourceDomainID, COUNT(topFrameDomainID) FROM SubresourceUnderTopFrameDomains WHERE subresourceDomainID IN ("_s, domainIDsOfInterest, ") GROUP BY subresourceDomainID"_s));
     if (subresourceUnderTopFrameDomainsStatement) {
@@ -1665,8 +1665,9 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
             ASSERT(domainID);
             if (!domainID)
                 continue;
-            auto result = results.find(domainID);
-            if (result != results.end())
+            Borrow borrowedResults { results };
+            auto result = borrowedResults->find(domainID);
+            if (result != borrowedResults->end())
                 result->value.subresourceUnderTopFrameDomainsCount = static_cast<unsigned>(subresourceUnderTopFrameDomainsStatement->columnInt(1));
         }
     }
@@ -1678,8 +1679,9 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
             ASSERT(domainID);
             if (!domainID)
                 continue;
-            auto result = results.find(domainID);
-            if (result != results.end())
+            Borrow borrowedResults { results };
+            auto result = borrowedResults->find(domainID);
+            if (result != borrowedResults->end())
                 result->value.subresourceUniqueRedirectsToCount = static_cast<unsigned>(subresourceUniqueRedirectsToCountStatement->columnInt(1));
         }
     }
@@ -1691,8 +1693,9 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
             ASSERT(domainID);
             if (!domainID)
                 continue;
-            auto result = results.find(domainID);
-            if (result != results.end())
+            Borrow borrowedResults { results };
+            auto result = borrowedResults->find(domainID);
+            if (result != borrowedResults->end())
                 result->value.subframeUnderTopFrameDomainsCount = static_cast<unsigned>(subframeUnderTopFrameDomainsCountStatement->columnInt(1));
         }
     }
@@ -1704,8 +1707,9 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
             ASSERT(domainID);
             if (!domainID)
                 continue;
-            auto result = results.find(domainID);
-            if (result != results.end())
+            Borrow borrowedResults { results };
+            auto result = borrowedResults->find(domainID);
+            if (result != borrowedResults->end())
                 result->value.topFrameUniqueRedirectsToCount = static_cast<unsigned>(topFrameUniqueRedirectsToCountStatement->columnInt(1));
         }
     }
@@ -1723,7 +1727,7 @@ void ResourceLoadStatisticsStore::reclassifyResources()
 
     auto transaction = beginTransactionIfNecessary();
 
-    for (auto& resourceStatistic : notVeryPrevalentResources.values()) {
+    for (auto& resourceStatistic : borrow(notVeryPrevalentResources).values()) {
         if (shouldSkip(resourceStatistic.registrableDomain))
             continue;
 
@@ -1952,7 +1956,7 @@ void ResourceLoadStatisticsStore::grantStorageAccess(SubFrameDomain&& subFrameDo
                 return;
             }
             if (additionalDomainGrants) {
-                for (auto&& [quirkTopFrameDomain, subFrameDomains] : additionalDomainGrants->quirkDomains) {
+                for (auto&& [quirkTopFrameDomain, subFrameDomains] : borrow(additionalDomainGrants->quirkDomains)) {
                     for (auto&& quirkSubFrameDomain : borrow(subFrameDomains)) {
                         if (quirkTopFrameDomain == topFrameDomain && quirkSubFrameDomain == subFrameDomain)
                             continue;

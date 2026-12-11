@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "NetworkRTCUDPSocketCocoa.h"
+#import <wtf/Borrow.h>
 
 #if USE(LIBWEBRTC) && PLATFORM(COCOA)
 
@@ -332,7 +333,7 @@ void NetworkRTCUDPSocketCocoaConnections::close()
     Locker locker { m_nwConnectionsLock };
     m_isClosed = true;
 
-    for (auto& connection : m_nwConnections.values()) {
+    for (auto& connection : borrow(m_nwConnections).values()) {
         connection.tracker->markAsStopped();
         if (!connection.tracker->hasPendingSend())
             nw_connection_cancel(connection.nwConnection.get());
@@ -357,7 +358,7 @@ void NetworkRTCUDPSocketCocoaConnections::setOption(int option, int value)
     m_trafficClass = trafficClass;
 
     Locker locker { m_nwConnectionsLock };
-    for (auto& connection : m_nwConnections.values())
+    for (auto& connection : borrow(m_nwConnections).values())
         nw_connection_reset_traffic_class(connection.nwConnection.get(), *m_trafficClass);
 }
 

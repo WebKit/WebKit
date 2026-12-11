@@ -281,7 +281,7 @@ void WebSWClientConnection::clear()
     clearPendingJobs();
 
     auto retrieveRecordResponseBodyCallbacks = std::exchange(m_retrieveRecordResponseBodyCallbacks, { });
-    for (auto& callback : retrieveRecordResponseBodyCallbacks.values())
+    for (auto& callback : borrow(retrieveRecordResponseBodyCallbacks).values())
         callback(makeUnexpected(ResourceError { errorDomainWebKitInternal, 0, { }, "Connection to network process lost"_s }));
 
     // Destroying these tasks fires their captured CompletionHandlerWithFinalizer

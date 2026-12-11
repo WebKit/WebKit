@@ -27,6 +27,7 @@
 #include "StorageAreaBase.h"
 
 #include "StorageAreaMapMessages.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -61,13 +62,13 @@ void StorageAreaBase::removeListener(IPC::Connection::UniqueID connection)
 
 void StorageAreaBase::notifyListenersAboutClear()
 {
-    for (auto& [connection, identifier] : m_listeners)
+    for (auto& [connection, identifier] : borrow(m_listeners))
         IPC::Connection::send(connection, Messages::StorageAreaMap::ClearCache(StorageAreaBase::nextMessageIdentifier()), identifier.toUInt64());
 }
 
 void StorageAreaBase::dispatchEvents(IPC::Connection::UniqueID sourceConnection, StorageAreaImplIdentifier sourceImplIdentifier, const String& key, const String& oldValue, const String& newValue, const String& urlString) const
 {
-    for (auto& [connection, identifier] : m_listeners) {
+    for (auto& [connection, identifier] : borrow(m_listeners)) {
         std::optional<StorageAreaImplIdentifier> implIdentifier;
         if (connection == sourceConnection)
             implIdentifier = sourceImplIdentifier;

@@ -85,7 +85,7 @@ RemoteRenderingBackendProxy::RemoteRenderingBackendProxy(SerialFunctionDispatche
 
 RemoteRenderingBackendProxy::~RemoteRenderingBackendProxy()
 {
-    for (auto& markAsVolatileHandlers : m_markAsVolatileRequests.values())
+    for (auto& markAsVolatileHandlers : borrow(m_markAsVolatileRequests).values())
         markAsVolatileHandlers(false);
 
     if (!m_connection)
@@ -234,13 +234,13 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
     disconnectGPUProcess();
     m_remoteResourceCacheProxy->disconnect();
 
-    for (auto& weakImageBuffer : m_imageBuffers.values()) {
+    for (auto& weakImageBuffer : borrow(m_imageBuffers).values()) {
         RefPtr imageBuffer = weakImageBuffer.get();
         if (!imageBuffer)
             continue;
         imageBuffer->disconnect();
     }
-    for (auto& weakImageBufferSet : m_imageBufferSets.values()) {
+    for (auto& weakImageBufferSet : borrow(m_imageBufferSets).values()) {
         RefPtr imageBufferSet = weakImageBufferSet.get();
         if (!imageBufferSet)
             continue;
@@ -248,7 +248,7 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
     }
 
     // Note: sends below will re-enter at ensureGPUProcessConnection.
-    for (auto& [identifier, weakImageBuffer] : m_imageBuffers) {
+    for (auto& [identifier, weakImageBuffer] : borrow(m_imageBuffers)) {
         RefPtr imageBuffer  = weakImageBuffer.get();
         if (!imageBuffer)
             continue;
@@ -261,7 +261,7 @@ void RemoteRenderingBackendProxy::gpuProcessConnectionDidClose()
         else
             send(Messages::RemoteRenderingBackend::CreateImageBuffer(imageBuffer->logicalSize(), imageBuffer->renderingMode(), imageBuffer->renderingPurpose(), imageBuffer->resolutionScale(), imageBuffer->colorSpace(), { imageBuffer->pixelFormat(), useLosslessCompression }, identifier, imageBuffer->contextIdentifier()));
     }
-    for (auto& [identifier, weakImageBufferSet] : m_imageBufferSets) {
+    for (auto& [identifier, weakImageBufferSet] : borrow(m_imageBufferSets)) {
         RefPtr imageBufferSet = weakImageBufferSet.get();
         if (!imageBufferSet)
             continue;
@@ -336,8 +336,8 @@ RefPtr<RemoteImageBufferProxy> RemoteRenderingBackendProxy::createImageBuffer(co
             send(Messages::RemoteRenderingBackend::CreateMappableImageBuffer(imageBuffer->logicalSize(), imageBuffer->renderingMode(), imageBuffer->renderingPurpose(), imageBuffer->resolutionScale(), imageBuffer->colorSpace(), { imageBuffer->pixelFormat(), bufferFormat.useLosslessCompression }, WTF::move(*backingStore), identifier, imageBuffer->contextIdentifier()));
         else
             send(Messages::RemoteRenderingBackend::CreateImageBuffer(imageBuffer->logicalSize(), imageBuffer->renderingMode(), imageBuffer->renderingPurpose(), imageBuffer->resolutionScale(), imageBuffer->colorSpace(), { imageBuffer->pixelFormat(), bufferFormat.useLosslessCompression }, identifier, imageBuffer->contextIdentifier()));
-        auto addResult = m_imageBuffers.add(identifier, *imageBuffer);
-        ASSERT_UNUSED(addResult, addResult.isNewEntry);
+        bool isNewEntry = m_imageBuffers.add(identifier, *imageBuffer).isNewEntry;
+        ASSERT_UNUSED(isNewEntry, isNewEntry);
     }
 
     return imageBuffer;
@@ -355,8 +355,8 @@ Ref<RemoteImageBufferSetProxy> RemoteRenderingBackendProxy::createImageBufferSet
 {
     Ref result = RemoteImageBufferSetProxy::create(*this, client);
     send(Messages::RemoteRenderingBackend::CreateImageBufferSet(result->identifier(), result->contextIdentifier()));
-    auto addResult = m_imageBufferSets.add(result->identifier(), result);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_imageBufferSets.add(result->identifier(), result).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     return result;
 }
 
@@ -423,8 +423,8 @@ RefPtr<RemoteImageBufferProxy> RemoteRenderingBackendProxy::moveToImageBuffer(Re
         return nullptr;
     Ref result = RemoteImageBufferProxy::createForSerializedBuffer(serialized.parameters(), WTF::move(backend), *this);
     auto resultIdentifier = result->renderingResourceIdentifier();
-    auto addResult = m_imageBuffers.add(resultIdentifier, result);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_imageBuffers.add(resultIdentifier, result).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     send(Messages::RemoteRenderingBackend::MoveToImageBuffer(serialized.identifier(), resultIdentifier, result->contextIdentifier()));
     return result;
 }
@@ -449,8 +449,8 @@ RefPtr<RemoteImageBufferProxy> RemoteRenderingBackendProxy::takeTransferredBuffe
         return nullptr;
     Ref result = RemoteImageBufferProxy::createForSerializedBuffer(handle.parameters, WTF::move(backend), *this);
     auto resultIdentifier = result->renderingResourceIdentifier();
-    auto addResult = m_imageBuffers.add(resultIdentifier, result);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_imageBuffers.add(resultIdentifier, result).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     send(Messages::RemoteRenderingBackend::TakeTransferredBuffer(handle, resultIdentifier, result->contextIdentifier()));
     return result;
 }

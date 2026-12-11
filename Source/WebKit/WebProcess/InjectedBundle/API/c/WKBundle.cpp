@@ -47,6 +47,7 @@
 #include <WebCore/MemoryRelease.h>
 #include <WebCore/ResourceLoadObserver.h>
 #include <WebCore/ServiceWorkerThreadProxy.h>
+#include <wtf/Borrow.h>
 
 WKTypeID WKBundleGetTypeID()
 {
@@ -112,7 +113,7 @@ WKArrayRef WKBundleGetLiveDocumentURLsForTesting(WKBundleRef bundleRef, bool exc
 
     auto liveURLs = adoptWK(WKMutableArrayCreate());
 
-    for (const auto& it : liveDocuments) {
+    for (const auto& it : borrow(liveDocuments)) {
         auto urlInfo = adoptWK(WKMutableDictionaryCreate());
 
         auto documentIDKey = adoptWK(WKStringCreateWithUTF8CString("id"));

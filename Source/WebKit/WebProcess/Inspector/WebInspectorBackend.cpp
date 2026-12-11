@@ -895,7 +895,7 @@ void WebInspectorBackend::setSettingOverride(const String& settingName, std::opt
 void WebInspectorBackend::setBootstrapScript(const String& source)
 {
     m_bootstrapScript = source;
-    for (auto& proxy : m_framePageAgentProxies.values())
+    for (auto& proxy : borrow(m_framePageAgentProxies).values())
         proxy->setBootstrapScript(source);
 }
 

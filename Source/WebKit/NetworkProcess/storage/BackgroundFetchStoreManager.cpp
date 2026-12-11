@@ -242,12 +242,14 @@ void BackgroundFetchStoreManager::retrieveResponseBody(const String& identifier,
     assertIsCurrent(m_taskQueue.get());
 
     if (m_path.isEmpty()) {
-        auto iterator = m_nonPersistentChunks.find(identifier);
-        if (iterator == m_nonPersistentChunks.end() || iterator->value.size() <= index) {
-            callback(RefPtr<SharedBuffer> { });
-            return;
+        RefPtr<SharedBuffer> buffer;
+        {
+            Borrow nonPersistentChunks { m_nonPersistentChunks };
+            auto iterator = nonPersistentChunks->find(identifier);
+            if (iterator != nonPersistentChunks->end() && iterator->value.size() > index)
+                buffer = borrow(iterator->value)[index].copyBuffer()->makeContiguous();
         }
-        callback(borrow(iterator->value)[index].copyBuffer()->makeContiguous());
+        callback(WTF::move(buffer));
         return;
     }
 

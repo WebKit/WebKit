@@ -261,13 +261,13 @@ WebCore::SQLiteStatementAutoResetScope SQLiteStorageArea::cachedStatement(Statem
 std::expected<String, StorageError> SQLiteStorageArea::getItem(const String& key)
 {
     if (m_cache) {
-        auto iterator = m_cache->find(key);
-        if (iterator == m_cache->end())
+        auto value = m_cache->getOptional(key);
+        if (!value)
             return makeUnexpected(StorageError::ItemNotFound);
 
-        if (auto* valueString = std::get_if<String>(&iterator->value)) {
+        if (auto* valueString = std::get_if<String>(&*value)) {
             ASSERT(!valueString->isNull());
-            return *valueString;
+            return WTF::move(*valueString);
         }
     }
 
@@ -322,12 +322,12 @@ HashMap<String, String> SQLiteStorageArea::allItems()
                 return { };
             }
 
-            auto iterator = m_cache->find(key);
-            RELEASE_ASSERT(iterator != m_cache->end());
+            auto value = m_cache->getOptional(key);
+            RELEASE_ASSERT(value);
 
-            if (auto* valueString = std::get_if<String>(&iterator->value)) {
+            if (auto* valueString = std::get_if<String>(&*value)) {
                 ASSERT(!valueString->isNull());
-                items.add(key, *valueString);
+                items.add(key, WTF::move(*valueString));
                 continue;
             }
 
@@ -547,19 +547,23 @@ void SQLiteStorageArea::updateCacheIfNeeded(const String& key, const String& val
         return;
 
     ASSERT(m_cacheSize);
-    auto iter = m_cache->find(key);
-    bool itemExists = iter != m_cache->end();
+    bool itemExists = false;
     unsigned oldKeySize = 0;
     unsigned oldValueSize = 0;
     unsigned keySize = key.sizeInBytes();
     unsigned valueSize = value.sizeInBytes();
-    if (itemExists) {
-        oldKeySize = iter->key.sizeInBytes();
-        WTF::switchOn(iter->value, [&](unsigned valueSize) {
-            oldValueSize = valueSize;
-        }, [&](const String& value) {
-            oldValueSize = value.sizeInBytes();
-        });
+    {
+        Borrow cache { *m_cache };
+        auto iter = cache->find(key);
+        itemExists = iter != cache->end();
+        if (itemExists) {
+            oldKeySize = iter->key.sizeInBytes();
+            WTF::switchOn(iter->value, [&](unsigned valueSize) {
+                oldValueSize = valueSize;
+            }, [&](const String& value) {
+                oldValueSize = value.sizeInBytes();
+            });
+        }
     }
 
     CheckedUint32 newCacheSize = *m_cacheSize;
@@ -582,7 +586,7 @@ void SQLiteStorageArea::updateCacheIfNeeded(const String& key, const String& val
     if (newCacheSize.hasOverflowed()) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::updateCacheIfNeeded newCacheSize has overflowed: cacheSize - %u, oldKeySize - %u, oldValueSize - %u, keySize - %u, valueSize - %u, will recompute", *m_cacheSize, oldKeySize, oldValueSize, keySize, valueSize);
         newCacheSize = 0;
-        for (auto& value : m_cache->values()) {
+        for (auto& value : borrow(*m_cache).values()) {
             WTF::switchOn(value, [&](unsigned size) {
                 newCacheSize += size;
             }, [&](const String& value) {
@@ -605,8 +609,9 @@ bool SQLiteStorageArea::requestSpace(const String& key, const String& value)
 
     ASSERT(m_cacheSize);
     CheckedUint32 newCacheSize = *m_cacheSize;
-    auto iter = m_cache->find(key);
-    if (iter == m_cache->end())
+    Borrow cache { *m_cache };
+    auto iter = cache->find(key);
+    if (iter == cache->end())
         newCacheSize += key.sizeInBytes();
     else {
         auto oldValueSize = WTF::switchOn(iter->value, [](unsigned valueSize) {

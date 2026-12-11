@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "RemoteMeshProxy.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GPU_PROCESS)
 
@@ -356,7 +357,7 @@ static std::pair<simd_float4, simd_float4> makeCenterAndExtents(simd_float4 minC
 std::pair<simd_float4, simd_float4> RemoteMeshProxy::mergedCenterAndExtents() const
 {
     ModelBounds merged;
-    for (auto& bounds : m_modelBounds.values()) {
+    for (auto& bounds : borrow(m_modelBounds).values()) {
         merged.minCorner = simd_min(merged.minCorner, bounds.minCorner);
         merged.maxCorner = simd_max(merged.maxCorner, bounds.maxCorner);
     }
@@ -369,11 +370,11 @@ std::pair<simd_float4, simd_float4> RemoteMeshProxy::mergedCenterAndExtents() co
 
 std::optional<std::pair<simd_float4, simd_float4>> RemoteMeshProxy::centerAndExtents(WebCore::NodeIdentifier nodeID) const
 {
-    auto it = m_modelBounds.find(nodeID);
-    if (it == m_modelBounds.end() || it->value.boundsAreEmpty())
+    auto bounds = m_modelBounds.getOptional(nodeID);
+    if (!bounds || bounds->boundsAreEmpty())
         return std::nullopt;
 
-    return makeCenterAndExtents(it->value.minCorner, it->value.maxCorner);
+    return makeCenterAndExtents(bounds->minCorner, bounds->maxCorner);
 }
 
 void RemoteMeshProxy::removeModel(WebCore::NodeIdentifier nodeID)

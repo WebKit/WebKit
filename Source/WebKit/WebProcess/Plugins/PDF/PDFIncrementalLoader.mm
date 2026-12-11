@@ -331,9 +331,10 @@ void PDFIncrementalLoader::receivedNonLinearizedPDFSentinel()
     incrementalLoaderLog(makeString("Cancelling all "_s, m_requestData->streamLoaderMap.size(), " range request loaders"_s));
 #endif
 
-    for (auto iterator = m_requestData->streamLoaderMap.begin(); iterator != m_requestData->streamLoaderMap.end(); iterator = m_requestData->streamLoaderMap.begin()) {
-        removeOutstandingByteRangeRequest(iterator->value);
-        cancelAndForgetStreamLoader(protect(iterator->key));
+    while (!m_requestData->streamLoaderMap.isEmpty()) {
+        auto [streamLoader, identifier] = *borrow(m_requestData->streamLoaderMap).begin();
+        removeOutstandingByteRangeRequest(identifier);
+        cancelAndForgetStreamLoader(streamLoader);
     }
 }
 
@@ -403,7 +404,7 @@ void PDFIncrementalLoader::incrementalPDFStreamDidReceiveData(const SharedBuffer
         return;
 
     HashSet<ByteRangeRequestIdentifier> handledRequests;
-    for (auto& request : m_requestData->outstandingByteRangeRequests.values()) {
+    for (auto& request : borrow(m_requestData->outstandingByteRangeRequests).values()) {
         if (request.completeIfPossible(*this))
             handledRequests.add(request.identifier());
     }
@@ -426,7 +427,7 @@ void PDFIncrementalLoader::unconditionalCompleteOutstandingRangeRequests()
 {
     ASSERT(isMainRunLoop());
 
-    for (auto& request : m_requestData->outstandingByteRangeRequests.values())
+    for (auto& request : borrow(m_requestData->outstandingByteRangeRequests).values())
         request.completeUnconditionally(*this);
 
     m_requestData->outstandingByteRangeRequests.clear();
@@ -476,13 +477,20 @@ void PDFIncrementalLoader::streamLoaderDidStart(ByteRangeRequestIdentifier reque
     if (!streamLoader)
         return;
 
-    auto iterator = m_requestData->outstandingByteRangeRequests.find(requestIdentifier);
-    if (iterator == m_requestData->outstandingByteRangeRequests.end()) {
+    bool foundRequest = false;
+    {
+        Borrow outstandingByteRangeRequests { m_requestData->outstandingByteRangeRequests };
+        auto iterator = outstandingByteRangeRequests->find(requestIdentifier);
+        if (iterator != outstandingByteRangeRequests->end()) {
+            iterator->value.setStreamLoader(*streamLoader);
+            foundRequest = true;
+        }
+    }
+    if (!foundRequest) {
         streamLoader->cancel(streamLoader->cancelledError());
         return;
     }
 
-    iterator->value.setStreamLoader(*streamLoader);
     m_requestData->streamLoaderMap.set(streamLoader.releaseNonNull(), requestIdentifier);
 
 #if !LOG_DISABLED

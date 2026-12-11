@@ -84,9 +84,8 @@ MediaPlayerEnums::SupportsType RemoteMediaPlayerMIMETypeCache::supportsTypeAndCo
     SupportedTypesAndCodecsKey searchKey { parameters.type->serialize(), parameters.platformType, parameters.requiresRemotePlayback, targetType };
 
     if (m_supportsTypeAndCodecsCache) {
-        auto it = m_supportsTypeAndCodecsCache->find(searchKey);
-        if (it != m_supportsTypeAndCodecsCache->end())
-            return it->value;
+        if (auto supportsType = m_supportsTypeAndCodecsCache->getOptional(searchKey))
+            return *supportsType;
     }
 
     if (!m_supportsTypeAndCodecsCache)

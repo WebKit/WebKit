@@ -142,7 +142,7 @@ void RemoteSnapshot::abandonUnresolvedFrames()
     Vector<FrameIdentifier> frames;
     {
         Locker locker(m_lock);
-        for (auto& [frameIdentifier, frame] : m_frames) {
+        for (auto& [frameIdentifier, frame] : borrow(m_frames)) {
             if (!frame.isResolved())
                 frames.append(frameIdentifier);
         }
@@ -223,8 +223,9 @@ bool RemoteSnapshot::applyFrame(FrameIdentifier frameIdentifier, GraphicsContext
     RefPtr<const DisplayList::DisplayList> displayList;
     {
         Locker locker(m_lock);
-        auto iterator = m_frames.find(frameIdentifier);
-        if (iterator == m_frames.end())
+        Borrow frames { m_frames };
+        auto iterator = frames->find(frameIdentifier);
+        if (iterator == frames->end())
             return false;
         if (iterator->value.isAbandoned)
             return true;
@@ -272,8 +273,9 @@ std::optional<DisplayListData> RemoteSnapshot::createDisplayListData(FrameIdenti
     RefPtr<const DisplayList::DisplayList> displayList;
     {
         Locker locker(m_lock);
-        auto iterator = m_frames.find(rootFrameIdentifier);
-        if (iterator != m_frames.end() && iterator->value.displayList)
+        Borrow frames { m_frames };
+        auto iterator = frames->find(rootFrameIdentifier);
+        if (iterator != frames->end() && iterator->value.displayList)
             displayList = iterator->value.displayList->displayList();
     }
     if (!displayList)

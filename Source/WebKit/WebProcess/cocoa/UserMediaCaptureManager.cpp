@@ -127,11 +127,11 @@ void UserMediaCaptureManager::removeSource(RealtimeMediaSourceIdentifier identif
 
 void UserMediaCaptureManager::sourceStopped(RealtimeMediaSourceIdentifier identifier, bool didFail)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [didFail](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [didFail](Ref<RemoteRealtimeAudioSource>& source) {
         source->captureStopped(didFail);
     }, [didFail](Ref<RemoteRealtimeVideoSource>& source) {
         source->captureStopped(didFail);
@@ -140,11 +140,11 @@ void UserMediaCaptureManager::sourceStopped(RealtimeMediaSourceIdentifier identi
 
 void UserMediaCaptureManager::sourceMutedChanged(RealtimeMediaSourceIdentifier identifier, bool muted, bool interrupted)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [muted, interrupted](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [muted, interrupted](Ref<RemoteRealtimeAudioSource>& source) {
         source->sourceMutedChanged(muted, interrupted);
     }, [muted, interrupted](Ref<RemoteRealtimeVideoSource>& source) {
         source->sourceMutedChanged(muted, interrupted);
@@ -153,11 +153,11 @@ void UserMediaCaptureManager::sourceMutedChanged(RealtimeMediaSourceIdentifier i
 
 void UserMediaCaptureManager::sourceSettingsChanged(RealtimeMediaSourceIdentifier identifier, RealtimeMediaSourceSettings&& settings)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [&](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [&](Ref<RemoteRealtimeAudioSource>& source) {
         source->setSettings(WTF::move(settings));
     }, [&](Ref<RemoteRealtimeVideoSource>& source) {
         source->setSettings(WTF::move(settings));
@@ -166,11 +166,11 @@ void UserMediaCaptureManager::sourceSettingsChanged(RealtimeMediaSourceIdentifie
 
 void UserMediaCaptureManager::sourceConfigurationChanged(RealtimeMediaSourceIdentifier identifier, String&& persistentID, RealtimeMediaSourceSettings&& settings, RealtimeMediaSourceCapabilities&& capabilities)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [&](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [&](Ref<RemoteRealtimeAudioSource>& source) {
         source->configurationChanged(WTF::move(persistentID), WTF::move(settings), WTF::move(capabilities));
     }, [&](Ref<RemoteRealtimeVideoSource>& source) {
         source->configurationChanged(WTF::move(persistentID), WTF::move(settings), WTF::move(capabilities));
@@ -179,11 +179,11 @@ void UserMediaCaptureManager::sourceConfigurationChanged(RealtimeMediaSourceIden
 
 void UserMediaCaptureManager::applyConstraintsSucceeded(RealtimeMediaSourceIdentifier identifier, RealtimeMediaSourceSettings&& settings)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [&](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [&](Ref<RemoteRealtimeAudioSource>& source) {
         source->applyConstraintsSucceeded(WTF::move(settings));
     }, [&](Ref<RemoteRealtimeVideoSource>& source) {
         source->applyConstraintsSucceeded(WTF::move(settings));
@@ -192,11 +192,11 @@ void UserMediaCaptureManager::applyConstraintsSucceeded(RealtimeMediaSourceIdent
 
 void UserMediaCaptureManager::applyConstraintsFailed(RealtimeMediaSourceIdentifier identifier, WebCore::MediaConstraintType invalidConstraint, String&& message)
 {
-    auto iterator = m_sources.find(identifier);
-    if (iterator == m_sources.end())
+    auto source = m_sources.getOptional(identifier);
+    if (!source)
         return;
 
-    switchOn(iterator->value, [&](Ref<RemoteRealtimeAudioSource>& source) {
+    switchOn(*source, [&](Ref<RemoteRealtimeAudioSource>& source) {
         source->applyConstraintsFailed(invalidConstraint, WTF::move(message));
     }, [&](Ref<RemoteRealtimeVideoSource>& source) {
         source->applyConstraintsFailed(invalidConstraint, WTF::move(message));

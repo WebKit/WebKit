@@ -144,14 +144,13 @@ BackendResourceDataStore::ResourceData* BackendResourceDataStore::resourceDataFo
 
 void BackendResourceDataStore::ensureNoDataForId(ResourceLoaderIdentifier resourceID)
 {
-    auto it = m_resourceDataMap.find(resourceID);
-    if (it == m_resourceDataMap.end())
+    auto takenResourceData = m_resourceDataMap.takeOptional(resourceID);
+    if (!takenResourceData)
         return;
 
-    ResourceData& resourceData = it->value.get();
+    ResourceData& resourceData = takenResourceData->get();
     if (resourceData.hasContent() || resourceData.hasData())
         m_contentSize -= resourceData.evictContent();
-    m_resourceDataMap.remove(it);
 }
 
 bool BackendResourceDataStore::ensureFreeSpace(size_t size)

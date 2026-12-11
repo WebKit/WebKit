@@ -38,6 +38,7 @@
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
 #include <WebCore/AuthenticationChallenge.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -102,7 +103,7 @@ bool AuthenticationManager::shouldCoalesceChallenge(std::optional<WebPageProxyId
     if (!canCoalesceChallenge(challenge))
         return false;
 
-    for (auto& item : m_challenges) {
+    for (auto& item : borrow(m_challenges)) {
         if (item.key != challengeID && item.value->pageID == pageID && ProtectionSpace::compare(challenge.protectionSpace(), item.value->challenge.protectionSpace()))
             return true;
     }
@@ -111,7 +112,8 @@ bool AuthenticationManager::shouldCoalesceChallenge(std::optional<WebPageProxyId
 
 Vector<AuthenticationChallengeIdentifier> AuthenticationManager::coalesceChallengesMatching(AuthenticationChallengeIdentifier challengeID) const
 {
-    auto* challenge = m_challenges.get(challengeID);
+    Borrow challenges { m_challenges };
+    auto* challenge = challenges->get(challengeID);
     if (!challenge) {
         ASSERT_NOT_REACHED();
         return { };
@@ -123,7 +125,7 @@ Vector<AuthenticationChallengeIdentifier> AuthenticationManager::coalesceChallen
     if (!canCoalesceChallenge(challenge->challenge))
         return challengesToCoalesce;
 
-    for (auto& item : m_challenges) {
+    for (auto& item : challenges) {
         if (item.key != challengeID && item.value->pageID == challenge->pageID && ProtectionSpace::compare(challenge->challenge.protectionSpace(), item.value->challenge.protectionSpace()))
             challengesToCoalesce.append(item.key);
     }

@@ -60,6 +60,7 @@
 #include <WebCore/SimpleRange.h>
 #include <WebCore/TextIterator.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/Seconds.h>
 #include <wtf/StdLibExtras.h>
@@ -621,7 +622,7 @@ Vector<WebCore::FloatRect> WebFoundTextRangeController::rectsForTextMatchesInRec
         if (RefPtr pluginView = WebPage::pluginViewForFrame(localFrame.get())) {
             Vector<WebFoundTextRange::PDFData> foundRanges;
 
-            for (auto& [range, style] : m_decoratedRanges) {
+            for (auto& [range, style] : borrow(m_decoratedRanges)) {
                 if (style != FindDecorationStyle::Found)
                     continue;
 

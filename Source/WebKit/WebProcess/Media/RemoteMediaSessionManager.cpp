@@ -39,6 +39,7 @@
 #include "WebProcess.h"
 #include <WebCore/AudioSession.h>
 #include <WebCore/PlatformMediaSession.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -183,14 +184,17 @@ void RemoteMediaSessionManager::clientCharacteristicsChanged(WebCore::PlatformMe
 {
     REMOTE_MEDIA_SESSION_MANAGER_BASE_CLASS::clientCharacteristicsChanged(session, positionChanged);
 
-    auto iterator = m_cachedSessionState.find(session.mediaSessionIdentifier());
-    if (iterator == m_cachedSessionState.end())
-        return;
+    {
+        Borrow cachedSessionState { m_cachedSessionState };
+        auto iterator = cachedSessionState->find(session.mediaSessionIdentifier());
+        if (iterator == cachedSessionState->end())
+            return;
 
-    CheckedRef client = session.client();
-    if (iterator->value->shouldOverrideEnteringBackgroundInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::EnteringBackground)
-        && iterator->value->shouldOverrideSuspendedUnderLockInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock))
-        return;
+        CheckedRef client = session.client();
+        if (iterator->value->shouldOverrideEnteringBackgroundInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::EnteringBackground)
+            && iterator->value->shouldOverrideSuspendedUnderLockInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock))
+            return;
+    }
 
     send(Messages::RemoteMediaSessionManagerProxy::MediaSessionStateChanged(currentSessionState(session)));
 }

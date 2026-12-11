@@ -46,6 +46,7 @@
 #include <WebCore/SWServer.h>
 #include <WebCore/SWServerWorker.h>
 #include <WebCore/ServiceWorkerContextData.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -92,13 +93,13 @@ void WebSWServerToContextConnection::sendWithAsyncReplyToParentProcess(T&& messa
 void WebSWServerToContextConnection::stop()
 {
     auto fetches = WTF::move(m_ongoingFetches);
-    for (auto& weakPtr : fetches.values()) {
+    for (auto& weakPtr : borrow(fetches).values()) {
         if (RefPtr fetch = weakPtr.get())
             fetch->contextClosed();
     }
 
     auto downloads = WTF::move(m_ongoingDownloads);
-    for (auto& weakPtr : downloads.values()) {
+    for (auto& weakPtr : borrow(downloads).values()) {
         if (RefPtr download = weakPtr.get())
             download->contextClosed();
     }
@@ -328,7 +329,7 @@ void WebSWServerToContextConnection::didSaveScriptsToDisk(ServiceWorkerIdentifie
     // Send file-mapped ScriptBuffers over to the ServiceWorker process so that it can replace its heap-allocated copies and save on dirty memory.
     auto scriptToSend = script.containsSingleFileMappedSegment() ? script : ScriptBuffer();
     HashMap<URL, ScriptBuffer> importedScriptsToSend;
-    for (auto& pair : importedScripts) {
+    for (auto& pair : borrow(importedScripts)) {
         if (pair.value.containsSingleFileMappedSegment())
             importedScriptsToSend.add(pair.key, pair.value);
     }

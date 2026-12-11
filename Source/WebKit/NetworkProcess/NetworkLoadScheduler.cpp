@@ -175,21 +175,19 @@ void NetworkLoadScheduler::scheduleMainResourceLoad(NetworkLoad& load)
         return;
     }
 
-    auto iter = m_pendingMainResourcePreconnects.find(mainResourceLoadKey(protocolHostAndPort, load.parameters().request.httpUserAgent()));
-    if (iter == m_pendingMainResourcePreconnects.end()) {
-        load.start();
-        return;
+    {
+        Borrow pendingMainResourcePreconnects { m_pendingMainResourcePreconnects };
+        auto iter = pendingMainResourcePreconnects->find(mainResourceLoadKey(protocolHostAndPort, load.parameters().request.httpUserAgent()));
+        if (iter != pendingMainResourcePreconnects->end() && iter->value.pendingPreconnects) {
+            auto& info = iter->value;
+            --info.pendingPreconnects;
+            info.pendingLoads.add(load);
+            RELEASE_LOG(Network, "%p - NetworkLoadScheduler::scheduleMainResourceLoad deferring load %p; %u pending preconnects; %u pending loads", this, &load, info.pendingPreconnects, info.pendingLoads.computeSize());
+            return;
+        }
     }
 
-    auto& info = iter->value;
-    if (!info.pendingPreconnects) {
-        load.start();
-        return;
-    }
-
-    --info.pendingPreconnects;
-    info.pendingLoads.add(load);
-    RELEASE_LOG(Network, "%p - NetworkLoadScheduler::scheduleMainResourceLoad deferring load %p; %u pending preconnects; %u pending loads", this, &load, info.pendingPreconnects, info.pendingLoads.computeSize());
+    load.start();
 }
 
 void NetworkLoadScheduler::unscheduleMainResourceLoad(NetworkLoad& load, const WebCore::NetworkLoadMetrics* metrics)
@@ -211,15 +209,9 @@ void NetworkLoadScheduler::unscheduleMainResourceLoad(NetworkLoad& load, const W
 void NetworkLoadScheduler::startedPreconnectForMainResource(const URL& url, const String& userAgent)
 {
     auto key = mainResourceLoadKey(url.protocolHostAndPort(), userAgent);
-    auto iter = m_pendingMainResourcePreconnects.find(key);
-    if (iter != m_pendingMainResourcePreconnects.end()) {
-        PendingMainResourcePreconnectInfo& info = iter->value;
-        info.pendingPreconnects++;
-        return;
-    }
-
-    PendingMainResourcePreconnectInfo info;
-    m_pendingMainResourcePreconnects.add(key, WTF::move(info));
+    ++m_pendingMainResourcePreconnects.ensure(key, [] {
+        return PendingMainResourcePreconnectInfo { 0, { } };
+    }).iterator->value.pendingPreconnects;
 }
 
 void NetworkLoadScheduler::finishedPreconnectForMainResource(const URL& url, const String& userAgent, const WebCore::ResourceError& error)
@@ -297,7 +289,8 @@ auto NetworkLoadScheduler::contextForLoad(const NetworkLoad& load) -> HostContex
     if (!load.url().protocolIsInHTTPFamily())
         return nullptr;
 
-    auto* pageContext = m_pageContexts.get(*load.parameters().webPageID);
+    Borrow pageContexts { m_pageContexts };
+    auto* pageContext = pageContexts->get(*load.parameters().webPageID);
     if (!pageContext)
         return nullptr;
 

@@ -44,6 +44,7 @@
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/Page.h>
 #import <WebCore/PixelFormat.h>
+#import <wtf/Borrow.h>
 #import <wtf/SetForScope.h>
 #import <wtf/SystemTracing.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -155,11 +156,11 @@ void RemoteLayerTreeContext::layerDidEnterContext(PlatformCALayerRemote& layer, 
 
 RefPtr<HTMLVideoElement> RemoteLayerTreeContext::videoElementForLayer(PlatformLayerIdentifier layerID) const
 {
-    auto it = m_videoLayers.find(layerID);
-    if (it == m_videoLayers.end())
+    auto contextIdentifier = m_videoLayers.getOptional(layerID);
+    if (!contextIdentifier)
         return nullptr;
 
-    RefPtr videoElement = protect(protect(webPage())->videoPresentationManager())->videoElementForContext(it->value);
+    RefPtr videoElement = protect(protect(webPage())->videoPresentationManager())->videoElementForContext(*contextIdentifier);
     if (!videoElement)
         RELEASE_LOG_ERROR(RemoteLayerTree, "RemoteLayerTreeContext::videoElementForLayer: layer %" PRIu64 " is registered as a video layer but has no video element; remote layer hosting will not be set up", layerID.object().toUInt64());
 
@@ -234,7 +235,7 @@ RemoteLayerTreeContext::FullStateEncodingScope::FullStateEncodingScope(RemoteLay
     constexpr OptionSet<LayerChange> propertiesNotSent { LayerChange::BackingStoreChanged };
 
     m_layers.reserveInitialCapacity(context.m_livePlatformLayers.size());
-    for (auto& weakLayer : context.m_livePlatformLayers.values()) {
+    for (auto& weakLayer : borrow(context.m_livePlatformLayers).values()) {
         RefPtr layer = weakLayer;
         if (!layer || context.m_createdLayers.contains(layer->layerID()))
             continue;
@@ -283,16 +284,14 @@ void RemoteLayerTreeContext::willStartAnimationOnLayer(PlatformCALayerRemote& la
 
 void RemoteLayerTreeContext::animationDidStart(WebCore::PlatformLayerIdentifier layerID, const String& key, MonotonicTime startTime)
 {
-    auto it = m_layersWithAnimations.find(layerID);
-    if (it != m_layersWithAnimations.end())
-        RefPtr { it->value.get() }->animationStarted(key, startTime);
+    if (RefPtr layer = m_layersWithAnimations.get(layerID))
+        layer->animationStarted(key, startTime);
 }
 
 void RemoteLayerTreeContext::animationDidEnd(WebCore::PlatformLayerIdentifier layerID, const String& key)
 {
-    auto it = m_layersWithAnimations.find(layerID);
-    if (it != m_layersWithAnimations.end())
-        RefPtr { it->value.get() }->animationEnded(key);
+    if (RefPtr layer = m_layersWithAnimations.get(layerID))
+        layer->animationEnded(key);
 }
 
 Ref<RemoteRenderingBackendProxy> RemoteLayerTreeContext::ensureRemoteRenderingBackendProxy()

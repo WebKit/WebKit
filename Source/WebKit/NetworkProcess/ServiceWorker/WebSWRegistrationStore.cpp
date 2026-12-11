@@ -127,7 +127,7 @@ void WebSWRegistrationStore::updateToStorage(CompletionHandler<void()>&& callbac
 
     Vector<WebCore::ServiceWorkerRegistrationKey> registrationsToDelete;
     Vector<WebCore::ServiceWorkerContextData> registrationsToUpdate;
-    for (auto& [key, registation] : m_updates) {
+    for (auto& [key, registation] : borrow(m_updates)) {
         if (!registation)
             registrationsToDelete.append(key);
         else

@@ -30,6 +30,7 @@
 #include "SQLiteStorageArea.h"
 #include "StorageAreaRegistry.h"
 #include <WebCore/SecurityOriginData.h>
+#include <wtf/Borrow.h>
 #include <wtf/FileSystem.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -275,13 +276,13 @@ bool LocalStorageManager::setStorageMap(WebCore::ClientOrigin clientOrigin, Hash
 
     if (clientOrigin.topOrigin == clientOrigin.clientOrigin) {
         Ref localStorageArea = ensureLocalStorageArea(clientOrigin, WTF::move(workQueue));
-        for (auto& [key, value] : storageMap) {
+        for (auto& [key, value] : borrow(storageMap)) {
             if (!localStorageArea->setItem({ }, { }, WTF::move(key), WTF::move(value), { }))
                 succeeded = false;
         }
     } else {
         Ref transientStorageArea = ensureTransientLocalStorageArea(clientOrigin);
-        for (auto& [key, value] : storageMap) {
+        for (auto& [key, value] : borrow(storageMap)) {
             if (!transientStorageArea->setItem({ }, { }, WTF::move(key), WTF::move(value), { }))
                 succeeded = false;
         }

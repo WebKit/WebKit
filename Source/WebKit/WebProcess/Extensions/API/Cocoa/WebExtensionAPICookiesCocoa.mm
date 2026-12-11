@@ -30,6 +30,7 @@
 #import "config.h"
 #import "WebExtensionAPICookies.h"
 #import "WebExtensionAPIKeys.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
@@ -120,7 +121,7 @@ static inline NSArray *toWebAPI(const HashMap<PAL::SessionID, Vector<WebExtensio
 {
     auto *result = [NSMutableArray arrayWithCapacity:stores.size()];
 
-    for (const auto& entry : stores) {
+    for (const auto& entry : borrow(stores)) {
         auto *tabIdentifiers = createNSArray(entry.value, [](const auto& tabIdentifier) {
             return @(toWebAPI(tabIdentifier));
         }).get();

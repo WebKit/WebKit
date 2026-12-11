@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "WebGPUObjectHeap.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GPU_PROCESS)
 
@@ -81,8 +82,8 @@ ObjectHeap::~ObjectHeap() = default;
 template<typename Identifier, typename Object>
 static void addToMap(HashMap<Identifier, IPC::ScopedActiveMessageReceiveQueue<Object>>& map, Identifier identifier, Object& object)
 {
-    auto result = map.add(identifier, IPC::ScopedActiveMessageReceiveQueue<Object> { protect(object) });
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = map.add(identifier, IPC::ScopedActiveMessageReceiveQueue<Object> { protect(object) }).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 template<typename Identifier, typename Object>
@@ -559,8 +560,9 @@ ObjectHeap::ExistsAndValid ObjectHeap::objectExistsAndValid(WebGPUIdentifier ide
     applyToMaps(*this, [&](const auto&... maps) {
         auto checkMap = [&](const auto& map) {
             using Identifier = typename std::remove_cvref_t<decltype(map)>::KeyType;
-            auto iterator = map.find(Identifier { identifier.toUInt64() });
-            if (iterator == map.end())
+            Borrow borrowedMap { map };
+            auto iterator = borrowedMap->find(Identifier { identifier.toUInt64() });
+            if (iterator == borrowedMap->end())
                 return;
             result.exists = true;
             // A compositor integration has no invalid state.

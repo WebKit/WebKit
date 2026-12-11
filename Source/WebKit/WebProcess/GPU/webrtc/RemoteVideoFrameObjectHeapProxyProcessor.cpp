@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "RemoteVideoFrameObjectHeapProxy.h"
+#include <wtf/Borrow.h>
 
 #if PLATFORM(COCOA) && ENABLE(GPU_PROCESS) && ENABLE(VIDEO)
 
@@ -91,7 +92,7 @@ void RemoteVideoFrameObjectHeapProxyProcessor::clearCallbacks()
     }
 
     m_queue->dispatch([callbacks = WTF::move(callbacks)]() mutable {
-        for (auto& callback : callbacks.values())
+        for (auto& callback : borrow(callbacks).values())
             callback({ });
     });
 }

@@ -43,17 +43,19 @@ static CacheStorageRecord copyCacheStorageRecord(const CacheStorageRecord& recor
 
 void CacheStorageMemoryStore::readAllRecordInfos(ReadAllRecordInfosCallback&& callback)
 {
-    callback(WTF::map(m_records.values(), [](const auto& record) {
+    auto recordInfos = WTF::map(borrow(m_records).values(), [](const auto& record) {
         RELEASE_ASSERT(record);
         return record->info;
-    }));
+    });
+    callback(WTF::move(recordInfos));
 }
 
 void CacheStorageMemoryStore::readRecords(const Vector<CacheStorageRecordInformation>& recordInfos, ReadRecordsCallback&& callback)
 {
     auto result = WTF::map(recordInfos, [&](auto& recordInfo) -> std::optional<CacheStorageRecord> {
-        auto iterator = m_records.find(recordInfo.identifier());
-        if (iterator == m_records.end())
+        Borrow records { m_records };
+        auto iterator = records->find(recordInfo.identifier());
+        if (iterator == records->end())
             return std::nullopt;
         return copyCacheStorageRecord(*iterator->value);
     });

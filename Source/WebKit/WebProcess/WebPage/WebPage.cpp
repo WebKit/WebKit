@@ -1053,7 +1053,7 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
 
     m_mainFrame->initWithCoreMainFrame(*this, protect(page->mainFrame()));
 
-    for (const auto& iterator : parameters.urlSchemeHandlers)
+    for (const auto& iterator : borrow(parameters.urlSchemeHandlers))
         registerURLSchemeHandler(iterator.value, iterator.key);
     for (auto& scheme : borrow(parameters.urlSchemesWithLegacyCustomProtocolHandlers))
         LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler({ scheme });
@@ -1640,11 +1640,10 @@ void WebPage::updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteF
         if (!childView)
             continue;
 
-        auto it = childrenInfo.find(localChild->frameID());
-        if (it == childrenInfo.end())
+        RefPtr layoutInfo = childrenInfo.get(localChild->frameID());
+        if (!layoutInfo)
             continue;
 
-        Ref layoutInfo = it->value;
         bool needsViewportContentsChanged = false;
 
         auto ownerHasRenderer = layoutInfo->ownerHasRenderer();
@@ -6699,8 +6698,8 @@ WebUndoStep* WebPage::webUndoStep(WebUndoStepID stepID)
 
 void WebPage::addWebUndoStep(WebUndoStepID stepID, Ref<WebUndoStep>&& entry)
 {
-    auto addResult = m_undoStepMap.set(stepID, WTF::move(entry));
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_undoStepMap.set(stepID, WTF::move(entry)).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void WebPage::removeWebEditCommand(WebUndoStepID stepID)
@@ -7879,7 +7878,7 @@ bool WebPage::recordRemoteSnapshot(RemoteSnapshotIdentifier snapshotIdentifier, 
     // resolved. Dispatched even while the UI process is blocked waiting for the snapshot, since that
     // process is the one that asks the frame's process to record it.
     Ref parentProcessConnection = *WebProcess::singleton().parentProcessConnection();
-    for (auto& [paintedFrameID, paintedFrame] : m_remoteSnapshotState->paintedFrames)
+    for (auto& [paintedFrameID, paintedFrame] : borrow(m_remoteSnapshotState->paintedFrames))
         parentProcessConnection->send(Messages::WebProcessProxy::DrawFrameToSnapshot(paintedFrameID, paintedFrame.rectRelativeToVisibleContent, snapshotIdentifier, renderingMode, paintedFrame.scale), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 
     remoteRenderingBackend->sinkSnapshotRecorderIntoSnapshotFrame(WTF::move(m_remoteSnapshotState->recorder), frameIdentifier, Ref { m_remoteSnapshotState->callback }->chain());
@@ -8088,7 +8087,8 @@ void WebPage::removeResourceRequest(WebCore::ResourceLoaderIdentifier identifier
 {
     if (frame) {
         auto frameID = frame->frameID();
-        if (auto it = m_networkResourceRequestIdentifiersForPageLoadTiming.find(frameID); it != m_networkResourceRequestIdentifiersForPageLoadTiming.end()) {
+        Borrow networkResourceRequestIdentifiersForPageLoadTiming { m_networkResourceRequestIdentifiersForPageLoadTiming };
+        if (auto it = networkResourceRequestIdentifiersForPageLoadTiming->find(frameID); it != networkResourceRequestIdentifiersForPageLoadTiming->end()) {
             if (it->value.remove(identifier) && it->value.isEmpty())
                 send(Messages::WebPageProxy::EndNetworkRequestsForPageLoadTiming(frameID, WallTime::now()));
         }
@@ -9735,7 +9735,7 @@ WebURLSchemeHandlerProxy* WebPage::urlSchemeHandlerForScheme(StringView scheme)
 void WebPage::stopAllURLSchemeTasks()
 {
     HashSet<Ref<WebURLSchemeHandlerProxy>> handlers;
-    for (auto& handler : m_schemeToURLSchemeHandlerProxyMap.values())
+    for (auto& handler : borrow(m_schemeToURLSchemeHandlerProxyMap).values())
         handlers.add(handler);
 
     for (auto& handler : handlers)
@@ -9747,8 +9747,8 @@ void WebPage::registerURLSchemeHandler(WebURLSchemeHandlerIdentifier handlerIden
     WEBPAGE_RELEASE_LOG(Process, "registerURLSchemeHandler: Registered handler %" PRIu64 " for the '%s' scheme", handlerIdentifier.toUInt64(), makeUTF8CString(scheme));
     WebCore::LegacySchemeRegistry::registerURLSchemeAsHandledBySchemeHandler(scheme);
     WebCore::LegacySchemeRegistry::registerURLSchemeAsCORSEnabled(scheme);
-    auto schemeResult = m_schemeToURLSchemeHandlerProxyMap.add(scheme, WebURLSchemeHandlerProxy::create(*this, handlerIdentifier));
-    m_identifierToURLSchemeHandlerProxyMap.add(handlerIdentifier, Ref { schemeResult.iterator->value }.get());
+    Ref handler = m_schemeToURLSchemeHandlerProxyMap.add(scheme, WebURLSchemeHandlerProxy::create(*this, handlerIdentifier)).iterator->value;
+    m_identifierToURLSchemeHandlerProxyMap.add(handlerIdentifier, handler.get());
 }
 
 void WebPage::urlSchemeTaskWillPerformRedirection(WebURLSchemeHandlerIdentifier handlerIdentifier, WebCore::ResourceLoaderIdentifier taskIdentifier, ResourceResponse&& response, ResourceRequest&& request, CompletionHandler<void(WebCore::ResourceRequest&&)>&& completionHandler)
@@ -9994,8 +9994,9 @@ void WebPage::addDomainWithPageLevelStorageAccess(const RegistrableDomain& topLe
 
 bool WebPage::hasPageLevelStorageAccess(const RegistrableDomain& topLevelDomain, const RegistrableDomain& resourceDomain) const
 {
-    auto it = m_internals->domainsWithPageLevelStorageAccess.find(topLevelDomain);
-    return it != m_internals->domainsWithPageLevelStorageAccess.end() && it->value.contains(resourceDomain);
+    Borrow domainsWithPageLevelStorageAccess { m_internals->domainsWithPageLevelStorageAccess };
+    auto it = domainsWithPageLevelStorageAccess->find(topLevelDomain);
+    return it != domainsWithPageLevelStorageAccess->end() && it->value.contains(resourceDomain);
 }
 
 void WebPage::clearPageLevelStorageAccess()

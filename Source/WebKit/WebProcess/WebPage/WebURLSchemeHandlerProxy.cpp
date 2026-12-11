@@ -56,8 +56,8 @@ WebURLSchemeHandlerProxy::~WebURLSchemeHandlerProxy()
 void WebURLSchemeHandlerProxy::startNewTask(ResourceLoader& loader, WebFrame& webFrame)
 {
     Ref task = WebURLSchemeTaskProxy::create(*this, loader, webFrame);
-    auto result = m_tasks.add(*loader.identifier(), task);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_tasks.add(*loader.identifier(), task).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 
     protect(WebProcess::singleton().webLoaderStrategy())->addURLSchemeTaskProxy(task);
     task->startLoading();

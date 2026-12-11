@@ -156,7 +156,8 @@ void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdenti
     auto identifier = PendingRegistrationRequestIdentifier::generate();
     Ref connection = m_connection.get();
     auto pendingRequest = makeUnique<PendingRegistrationRequest>(connection.get(), WTF::move(name), String { ipAddress }, sessionID(), WTF::move(completionHandler));
-    auto addResult = pendingRegistrationRequestMap().add(identifier, WTF::move(pendingRequest));
+    auto utf8Name = makeUTF8CString(pendingRequest->name);
+    pendingRegistrationRequestMap().add(identifier, WTF::move(pendingRequest));
     DNSRecordRef record { nullptr };
     auto error = DNSServiceRegisterRecord(service,
         &record,
@@ -166,7 +167,7 @@ void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdenti
         kDNSServiceFlagsUnique,
 #endif
         0,
-        makeUTF8CString(addResult.iterator->value->name).legacyCStringPointer(),
+        utf8Name.legacyCStringPointer(),
         kDNSServiceType_A,
         kDNSServiceClass_IN,
         4,

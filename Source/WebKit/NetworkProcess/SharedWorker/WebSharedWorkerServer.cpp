@@ -39,6 +39,7 @@
 #include <WebCore/Site.h>
 #include <WebCore/WorkerFetchResult.h>
 #include <WebCore/WorkerOptions.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -143,7 +144,7 @@ void WebSharedWorkerServer::didFinishFetchingSharedWorkerScript(WebSharedWorker&
 
 bool WebSharedWorkerServer::needsContextConnectionForRegistrableDomain(const WebCore::RegistrableDomain& registrableDomain) const
 {
-    for (auto& sharedWorker : m_sharedWorkers.values()) {
+    for (auto& sharedWorker : borrow(m_sharedWorkers).values()) {
         if (registrableDomain == sharedWorker->topRegistrableDomain())
             return true;
     }
@@ -184,8 +185,7 @@ void WebSharedWorkerServer::addContextConnection(WebSharedWorkerServerToContextC
     RELEASE_LOG(SharedWorker, "WebSharedWorkerServer::addContextConnection(%p) webProcessIdentifier=%" PRIu64, &contextConnection, contextConnection.webProcessIdentifier() ? contextConnection.webProcessIdentifier()->toUInt64() : 0);
 
     ContextConnectionKey key { contextConnection.registrableDomain(), contextConnection.crossOriginEmbedderPolicyValue() };
-    auto result = m_contextConnections.add(key, contextConnection);
-    if (!result.isNewEntry)
+    if (!m_contextConnections.add(key, contextConnection).isNewEntry)
         return;
 
     contextConnectionCreated(contextConnection);
@@ -214,7 +214,7 @@ void WebSharedWorkerServer::contextConnectionCreated(WebSharedWorkerServerToCont
     RELEASE_LOG(SharedWorker, "WebSharedWorkerServer::contextConnectionCreated(%p) webProcessIdentifier=%" PRIu64, &contextConnection, contextConnection.webProcessIdentifier() ? contextConnection.webProcessIdentifier()->toUInt64() : 0);
     auto& registrableDomain = contextConnection.registrableDomain();
     auto coep = contextConnection.crossOriginEmbedderPolicyValue();
-    for (auto& sharedWorker : m_sharedWorkers.values()) {
+    for (auto& sharedWorker : borrow(m_sharedWorkers).values()) {
         if (registrableDomain != sharedWorker->topRegistrableDomain())
             continue;
         if (!sharedWorker->didFinishFetching())

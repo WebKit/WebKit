@@ -1112,7 +1112,7 @@ void FindController::updateMatchRectsIfNeeded()
 void FindController::clearMatchRects()
 {
     m_matchRectsNeedUpdate = true;
-    for (auto& rootMatchRects : m_matchRectsByRoot.values()) {
+    for (auto& rootMatchRects : borrow(m_matchRectsByRoot).values()) {
         if (rootMatchRects.rects.isEmpty())
             continue;
         rootMatchRects.rects = { };

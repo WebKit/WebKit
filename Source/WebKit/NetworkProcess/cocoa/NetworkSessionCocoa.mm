@@ -1498,7 +1498,7 @@ CheckedRef<SessionWrapper> SessionSet::isolatedSession(WebCore::StoredCredential
     if (isolatedSessions.size() > maxNumberOfIsolatedSessions) {
         WebCore::RegistrableDomain keyToRemove;
         auto oldestTimestamp = WallTime::now();
-        for (auto& key : isolatedSessions.keys()) {
+        for (auto& key : borrow(isolatedSessions).keys()) {
             auto timestamp = isolatedSessions.get(key)->lastUsed;
             if (timestamp < oldestTimestamp) {
                 oldestTimestamp = timestamp;
@@ -1518,7 +1518,7 @@ bool NetworkSessionCocoa::hasIsolatedSession(const WebCore::RegistrableDomain& d
 {
     if (m_defaultSessionSet->isolatedSessions.contains(domain))
         return true;
-    for (auto& sessionSet : m_perPageSessionSets.values()) {
+    for (auto& sessionSet : borrow(m_perPageSessionSets).values()) {
         if (sessionSet->isolatedSessions.contains(domain))
             return true;
     }
@@ -1529,7 +1529,7 @@ bool NetworkSessionCocoa::hasIsolatedSession(const WebCore::RegistrableDomain& d
 void NetworkSessionCocoa::clearIsolatedSessions()
 {
     m_defaultSessionSet->isolatedSessions.clear();
-    for (auto& sessionSet : m_perPageSessionSets.values())
+    for (auto& sessionSet : borrow(m_perPageSessionSets).values())
         sessionSet->isolatedSessions.clear();
 }
 
@@ -1542,7 +1542,7 @@ void NetworkSessionCocoa::invalidateAndCancelSessionSet(SessionSet& sessionSet)
     [sessionSet.sessionWithoutCredentialStorage->delegate sessionInvalidated];
     [sessionSet.ephemeralStatelessSession->delegate sessionInvalidated];
 
-    for (auto& session : sessionSet.isolatedSessions.values()) {
+    for (auto& session : borrow(sessionSet.isolatedSessions).values()) {
         [session->sessionWithCredentialStorage->session invalidateAndCancel];
         [session->sessionWithCredentialStorage->delegate sessionInvalidated];
         [session->sessionWithoutCredentialStorage->session invalidateAndCancel];
@@ -1563,7 +1563,7 @@ void NetworkSessionCocoa::invalidateAndCancel()
     NetworkSession::invalidateAndCancel();
 
     invalidateAndCancelSessionSet(m_defaultSessionSet.get());
-    for (auto& sessionSet : m_perPageSessionSets.values())
+    for (auto& sessionSet : borrow(m_perPageSessionSets).values())
         invalidateAndCancelSessionSet(sessionSet.get());
 
     for (auto& sessionWrapper : borrow(m_replacedSessionWrappers)) {
@@ -1778,8 +1778,8 @@ void NetworkSessionCocoa::addWebSocketTask(WebSocketTask& task)
     CheckedPtr sessionWrapper = task.sessionWrapper();
     RELEASE_ASSERT(sessionWrapper);
     auto& webSocketDataTaskMap = sessionWrapper->webSocketDataTaskMap;
-    auto addResult = webSocketDataTaskMap.add(task.identifier(), &task);
-    RELEASE_ASSERT(addResult.isNewEntry);
+    bool isNewEntry = webSocketDataTaskMap.add(task.identifier(), &task).isNewEntry;
+    RELEASE_ASSERT(isNewEntry);
     RELEASE_LOG(NetworkSession, "NetworkSessionCocoa::addWebSocketTask, web socket count is %u", webSocketDataTaskMap.size());
 }
 
@@ -1805,14 +1805,15 @@ void NetworkSessionCocoa::addWebPageNetworkParameters(WebPageProxyIdentifier pag
         return;
     }
 
-    auto addResult2 = m_perPageSessionSets.add(pageID, SessionSet::create());
-    ASSERT(addResult2.isNewEntry);
+    Ref sessionSet = SessionSet::create();
+    bool isNewEntry = m_perPageSessionSets.add(pageID, sessionSet.copyRef()).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     RetainPtr<NSURLSessionConfiguration> configuration = adoptNS([m_defaultSessionSet->sessionWithCredentialStorage->session.get().configuration copy]);
 #if USE(APPLE_INTERNAL_SDK)
     configuration.get()._attributedBundleIdentifier = parameters.attributedBundleIdentifier().createNSString().get();
 #endif
-    initializeNSURLSessionsInSet(protect(addResult2.iterator->value), configuration.get());
-    addResult1.iterator->value = addResult2.iterator->value.get();
+    initializeNSURLSessionsInSet(sessionSet, configuration.get());
+    addResult1.iterator->value = sessionSet.get();
 
     m_attributedBundleIdentifierFromPageIdentifiers.add(pageID, parameters.attributedBundleIdentifier());
 }
@@ -1910,8 +1911,8 @@ void NetworkSessionCocoa::dataTaskWithRequest(WebPageProxyIdentifier pageID, Web
 #if HAVE(NSURLSESSION_TASK_DELEGATE)
     task.get().delegate = delegate.get();
 #endif
-    auto addResult = m_dataTasksForAPI.add(identifier, task.get());
-    RELEASE_ASSERT(addResult.isNewEntry);
+    bool isNewEntry = m_dataTasksForAPI.add(identifier, task.get()).isNewEntry;
+    RELEASE_ASSERT(isNewEntry);
     [task resume];
     completionHandler(identifier);
 }
@@ -1945,7 +1946,7 @@ void NetworkSessionCocoa::removeWebPageNetworkParameters(WebPageProxyIdentifier 
 size_t NetworkSessionCocoa::countNonDefaultSessionSets() const
 {
     HashSet<Ref<SessionSet>> uniqueSets;
-    for (auto& set : m_perPageSessionSets.values())
+    for (auto& set : borrow(m_perPageSessionSets).values())
         uniqueSets.add(set);
     return uniqueSets.size();
 }
@@ -2035,10 +2036,10 @@ void NetworkSessionCocoa::forEachSessionWrapper(NOESCAPE const Function<void(Uni
     HashSet<Ref<SessionSet>> sessionSets;
     sessionSets.add(m_defaultSessionSet);
 
-    for (auto& set : m_perPageSessionSets.values())
+    for (auto& set : borrow(m_perPageSessionSets).values())
         sessionSets.add(set);
 
-    for (auto& weakSet : m_perParametersSessionSets.values()) {
+    for (auto& weakSet : borrow(m_perParametersSessionSets).values()) {
         if (RefPtr set = weakSet)
             sessionSets.add(set.releaseNonNull());
     }
@@ -2052,7 +2053,7 @@ void NetworkSessionCocoa::forEachSessionWrapper(NOESCAPE const Function<void(Uni
             function(sessionSet->appBoundSession->sessionWithoutCredentialStorage);
         }
 
-        for (auto& isolatedSession : sessionSet->isolatedSessions.values()) {
+        for (auto& isolatedSession : borrow(sessionSet->isolatedSessions).values()) {
             if (isolatedSession) {
                 function(isolatedSession->sessionWithCredentialStorage);
                 function(isolatedSession->sessionWithoutCredentialStorage);

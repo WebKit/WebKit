@@ -698,8 +698,8 @@ void WebLoaderStrategy::startLocalLoad(WebCore::ResourceLoader& resourceLoader)
 
 void WebLoaderStrategy::addURLSchemeTaskProxy(WebURLSchemeTaskProxy& task)
 {
-    auto result = m_urlSchemeTasks.add(task.identifier(), task);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry = m_urlSchemeTasks.add(task.identifier(), task).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
 
 void WebLoaderStrategy::removeURLSchemeTaskProxy(WebURLSchemeTaskProxy& task)
@@ -772,7 +772,7 @@ void WebLoaderStrategy::networkProcessCrashed()
 {
     WEBLOADERSTRATEGY_RELEASE_LOG_ERROR_BASIC("networkProcessCrashed: failing all pending resource loaders");
 
-    for (auto& loader : m_webResourceLoaders.values()) {
+    for (auto& loader : borrow(m_webResourceLoaders).values()) {
         scheduleInternallyFailedLoad(*protect(loader->resourceLoader()));
         loader->detachFromCoreLoader();
     }
@@ -780,7 +780,7 @@ void WebLoaderStrategy::networkProcessCrashed()
     m_webResourceLoaders.clear();
 
     auto preconnectCompletionHandlers = WTF::move(m_preconnectCompletionHandlers);
-    for (auto& preconnectCompletionHandler : preconnectCompletionHandlers.values())
+    for (auto& preconnectCompletionHandler : borrow(preconnectCompletionHandlers).values())
         preconnectCompletionHandler(internalError(URL()));
 }
 
@@ -1097,8 +1097,8 @@ void WebLoaderStrategy::preconnectTo(WebCore::ResourceRequest&& request, WebPage
     if (completionHandler) {
         auto preconnectionIdentifier = WebCore::ResourceLoaderIdentifier::generate();
         preconnectRequest.preconnectionIdentifier = preconnectionIdentifier;
-        auto addResult = m_preconnectCompletionHandlers.add(preconnectionIdentifier, WTF::move(completionHandler));
-        ASSERT_UNUSED(addResult, addResult.isNewEntry);
+        bool isNewEntry = m_preconnectCompletionHandlers.add(preconnectionIdentifier, WTF::move(completionHandler)).isNewEntry;
+        ASSERT_UNUSED(isNewEntry, isNewEntry);
     }
 
     // FIXME: Use sendWithAsyncReply instead of preconnectionIdentifier

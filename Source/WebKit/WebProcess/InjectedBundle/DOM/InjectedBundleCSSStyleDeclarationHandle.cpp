@@ -57,11 +57,10 @@ RefPtr<InjectedBundleCSSStyleDeclarationHandle> InjectedBundleCSSStyleDeclaratio
         return nullptr;
 
     RefPtr<InjectedBundleCSSStyleDeclarationHandle> newHandle;
-    auto result = domStyleDeclarationHandleCache().ensure(*styleDeclaration, [&] {
+    return Ref { domStyleDeclarationHandleCache().ensure(*styleDeclaration, [&] {
         newHandle = adoptRef(*new InjectedBundleCSSStyleDeclarationHandle(*styleDeclaration));
         return WeakRef { *newHandle };
-    });
-    return newHandle ? newHandle.releaseNonNull() : Ref { result.iterator->value.get() };
+    }).iterator->value.get() };
 }
 
 InjectedBundleCSSStyleDeclarationHandle::InjectedBundleCSSStyleDeclarationHandle(CSSStyleDeclaration& styleDeclaration)

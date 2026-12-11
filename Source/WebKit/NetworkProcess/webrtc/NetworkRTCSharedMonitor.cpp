@@ -31,6 +31,7 @@
 #include "Logging.h"
 #include "NetworkRTCMonitor.h"
 #include "NetworkRTCProvider.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/WorkQueue.h>
 
@@ -96,9 +97,8 @@ void NetworkRTCSharedMonitor::removeListener(NetworkRTCMonitor& monitor)
 webrtc::AdapterType NetworkRTCSharedMonitor::adapterTypeFromInterfaceName(const char* interfaceName) const
 {
 #if PLATFORM(COCOA)
-    auto iterator = m_adapterTypes.find(String::fromUTF8(interfaceName));
-    if (iterator != m_adapterTypes.end())
-        return iterator->value;
+    if (auto adapterType = m_adapterTypes.getOptional(String::fromUTF8(interfaceName)))
+        return *adapterType;
 #endif
     return webrtc::GetAdapterTypeFromName(interfaceName);
 }
@@ -135,14 +135,15 @@ void NetworkRTCSharedMonitor::onGatheredNetworks(RTCNetwork::IPAddress&& ipv4, R
             network.id = ++m_networkLastIndex;
     } else {
         bool didChange = networkMap.size() != networkMap.size();
-        for (auto& keyValue : networkMap) {
-            auto iterator = m_networkMap.find(keyValue.key);
-            bool isFound = iterator != m_networkMap.end();
+        for (auto& keyValue : borrow(networkMap)) {
+            Borrow currentNetworkMap { m_networkMap };
+            auto iterator = currentNetworkMap->find(keyValue.key);
+            bool isFound = iterator != currentNetworkMap->end();
             keyValue.value.id = isFound ? iterator->value.id : ++m_networkLastIndex;
             didChange |= !isFound || NetworkRTCMonitor::hasNetworkChanged(keyValue.value, iterator->value);
         }
         if (!didChange) {
-            for (auto& keyValue : m_networkMap) {
+            for (auto& keyValue : borrow(m_networkMap)) {
                 if (!networkMap.contains(keyValue.key)) {
                     didChange = true;
                     break;

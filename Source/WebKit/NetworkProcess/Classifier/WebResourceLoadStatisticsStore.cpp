@@ -242,7 +242,7 @@ void WebResourceLoadStatisticsStore::loadWebsitesWithUserInteraction(CompletionH
             // crossThreadCopy() has no WallTime specialization, and only the keys need isolating.
             isolatedDomains = HashMap<RegistrableDomain, WallTime> { };
             isolatedDomains->reserveInitialCapacity(domains->size());
-            for (auto& [domain, time] : *domains)
+            for (auto& [domain, time] : borrow(*domains))
                 isolatedDomains->set(crossThreadCopy(domain), time);
         }
 
@@ -437,8 +437,13 @@ void WebResourceLoadStatisticsStore::requestStorageAccess(RegistrableDomain&& su
     }
 
     if (hasUserGestureOrNoUserGestureRequired == HasUserGestureOrNoUserGestureRequired::No) {
-        auto it = m_domainsGrantedStorageAccessPermissionInPage.find(webPageProxyID);
-        if (it == m_domainsGrantedStorageAccessPermissionInPage.end() || !it->value.contains({ topFrameDomain, subFrameDomain }))
+        bool hasPermission;
+        {
+            Borrow domainsGrantedStorageAccessPermissionInPage { m_domainsGrantedStorageAccessPermissionInPage };
+            auto it = domainsGrantedStorageAccessPermissionInPage->find(webPageProxyID);
+            hasPermission = it != domainsGrantedStorageAccessPermissionInPage->end() && it->value.contains({ topFrameDomain, subFrameDomain });
+        }
+        if (!hasPermission)
             return completionHandler({ StorageAccessWasGranted::No, StorageAccessPromptWasShown::No, scope, topFrameDomain, subFrameDomain });
     }
 
@@ -503,8 +508,14 @@ void WebResourceLoadStatisticsStore::queryStorageAccessPermission(SubFrameDomain
 
     if (isEphemeral()) {
         if (webPageProxyID) {
-            if (auto it = m_domainsGrantedStorageAccessPermissionInPage.find(*webPageProxyID); it != m_domainsGrantedStorageAccessPermissionInPage.end())
-                return completionHandler(it->value.contains({ topFrameDomain, subFrameDomain }) ? PermissionState::Granted : PermissionState::Prompt);
+            std::optional<bool> hasPermission;
+            {
+                Borrow domainsGrantedStorageAccessPermissionInPage { m_domainsGrantedStorageAccessPermissionInPage };
+                if (auto it = domainsGrantedStorageAccessPermissionInPage->find(*webPageProxyID); it != domainsGrantedStorageAccessPermissionInPage->end())
+                    hasPermission = it->value.contains({ topFrameDomain, subFrameDomain });
+            }
+            if (hasPermission)
+                return completionHandler(*hasPermission ? PermissionState::Granted : PermissionState::Prompt);
         }
         return completionHandler(PermissionState::Prompt);
     }
@@ -534,7 +545,8 @@ void WebResourceLoadStatisticsStore::startListeningForStorageAccessPermissionCha
 
 void WebResourceLoadStatisticsStore::stopListeningForStorageAccessPermissionChanges(StorageAccessPermissionChangeObserver& observer, TopFrameDomain&& topFrameDomain, SubFrameDomain&& subFrameDomain)
 {
-    if (auto it = m_storageAccessPermissionChangeObservers.find({ WTF::move(topFrameDomain), WTF::move(subFrameDomain) }); it != m_storageAccessPermissionChangeObservers.end())
+    Borrow observers { m_storageAccessPermissionChangeObservers };
+    if (auto it = observers->find({ WTF::move(topFrameDomain), WTF::move(subFrameDomain) }); it != observers->end())
         it->value.remove(observer);
 }
 
@@ -565,8 +577,8 @@ void WebResourceLoadStatisticsStore::isLoggedIn(RegistrableDomain&& domain, Comp
 {
     RELEASE_ASSERT(RunLoop::isMain());
 
-    auto it = m_loginStatus.find(domain);
-    completionHandler(it != m_loginStatus.end() && it->value.first == IsLoggedIn::LoggedIn);
+    auto loginStatus = m_loginStatus.getOptional(domain);
+    completionHandler(loginStatus && loginStatus->first == IsLoggedIn::LoggedIn);
 }
 
 void WebResourceLoadStatisticsStore::requestStorageAccessEphemeral(const RegistrableDomain& subFrameDomain, const RegistrableDomain& topFrameDomain, FrameIdentifier frameID, WebPageProxyIdentifier webPageProxyID, StorageAccessScope scope, CanRequestStorageAccessWithoutUserInteraction canRequestStorageAccessWithoutUserInteraction, std::optional<OrganizationStorageAccessPromptQuirk>&& storageAccessPromptQuirk, CompletionHandler<void(RequestStorageAccessResult)>&& completionHandler)
@@ -1471,7 +1483,7 @@ void WebResourceLoadStatisticsStore::callUpdatePrevalentDomainsToBlockCookiesFor
         }
 
         HashMap<TopFrameDomain, Vector<SubResourceDomain>> domainsWithStorageAccessQuirk;
-        for (auto& [firstPartyDomain, requestingDomains] : domainsToBlock.domainsWithStorageAccess) {
+        for (auto& [firstPartyDomain, requestingDomains] : borrow(domainsToBlock.domainsWithStorageAccess)) {
             for (auto& requestingDomain : borrow(requestingDomains)) {
                 if (WebCore::loginDomainMatchesRequestingDomain(firstPartyDomain, requestingDomain))
                     domainsWithStorageAccessQuirk.add(firstPartyDomain, Vector<SubResourceDomain> { }).iterator->value.append(requestingDomain);
@@ -1569,8 +1581,8 @@ void WebResourceLoadStatisticsStore::removeDataForDomain(RegistrableDomain domai
 {
     RELEASE_ASSERT(RunLoop::isMain());
 
-    for (auto it = m_domainsGrantedStorageAccessPermissionInPage.begin(); it != m_domainsGrantedStorageAccessPermissionInPage.end(); ++it) {
-        it->value.removeIf([&domain](const auto& pair) {
+    for (auto& domainsGranted : borrow(m_domainsGrantedStorageAccessPermissionInPage).values()) {
+        domainsGranted.removeIf([&domain](const auto& pair) {
             return pair.first == domain;
         });
     }
@@ -1733,8 +1745,9 @@ void WebResourceLoadStatisticsStore::clearFrameLoadRecordsForStorageAccess(WebPa
 StorageAccessWasGranted WebResourceLoadStatisticsStore::storageAccessWasGrantedValueForFrame(WebCore::FrameIdentifier frameID, const WebCore::RegistrableDomain& domain)
 {
     StorageAccessRequestRecordKey key { frameID, domain };
-    auto iter = m_storageAccessRequestRecords.find(key);
-    if (iter == m_storageAccessRequestRecords.end())
+    Borrow storageAccessRequestRecords { m_storageAccessRequestRecords };
+    auto iter = storageAccessRequestRecords->find(key);
+    if (iter == storageAccessRequestRecords->end())
         return StorageAccessWasGranted::Yes;
 
     auto& value = iter->value;
@@ -1782,7 +1795,8 @@ void WebResourceLoadStatisticsStore::wasGrantedStorageAccessPermissionInPage(Web
     }).iterator->value.add({ topFrameDomain, subFrameDomain });
 
     if (result.isNewEntry) {
-        if (auto it = m_storageAccessPermissionChangeObservers.find({ topFrameDomain, subFrameDomain }); it != m_storageAccessPermissionChangeObservers.end()) {
+        Borrow observers { m_storageAccessPermissionChangeObservers };
+        if (auto it = observers->find({ topFrameDomain, subFrameDomain }); it != observers->end()) {
             for (Ref observer : it->value)
                 observer->storageAccessPermissionChanged(topFrameDomain, subFrameDomain);
         }

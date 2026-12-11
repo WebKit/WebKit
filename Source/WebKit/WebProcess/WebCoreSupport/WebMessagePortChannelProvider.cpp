@@ -146,10 +146,13 @@ void WebMessagePortChannelProvider::takeAllMessagesForPort(const MessagePortIden
             }
         }
 
-        auto iterator = provider.m_inProcessPortMessages.find(port);
-        if (iterator != provider.m_inProcessPortMessages.end()) {
-            auto pendingMessages = std::exchange(iterator->value, { });
-            messages.appendVector(WTF::move(pendingMessages));
+        {
+            Borrow inProcessPortMessages { provider.m_inProcessPortMessages };
+            auto iterator = inProcessPortMessages->find(port);
+            if (iterator != inProcessPortMessages->end()) {
+                auto pendingMessages = std::exchange(iterator->value, { });
+                messages.appendVector(WTF::move(pendingMessages));
+            }
         }
         completionHandler(WTF::move(messages), [messageBatchIdentifier] {
             protect(networkProcessConnection())->send(Messages::NetworkConnectionToWebProcess::DidDeliverMessagePortMessages { *messageBatchIdentifier }, 0);
@@ -159,9 +162,16 @@ void WebMessagePortChannelProvider::takeAllMessagesForPort(const MessagePortIden
 
 void WebMessagePortChannelProvider::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget)
 {
-    auto iterator = m_inProcessPortMessages.find(remoteTarget);
-    if (iterator != m_inProcessPortMessages.end()) {
-        iterator->value.append(WTF::move(message));
+    bool isInProcessPort = false;
+    {
+        Borrow inProcessPortMessages { m_inProcessPortMessages };
+        auto iterator = inProcessPortMessages->find(remoteTarget);
+        if (iterator != inProcessPortMessages->end()) {
+            iterator->value.append(WTF::move(message));
+            isInProcessPort = true;
+        }
+    }
+    if (isInProcessPort) {
         WebProcess::singleton().messagesAvailableForPort(remoteTarget);
         return;
     }

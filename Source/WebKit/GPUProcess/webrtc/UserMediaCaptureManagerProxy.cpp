@@ -713,12 +713,11 @@ void UserMediaCaptureManagerProxy::stopProducingData(RealtimeMediaSourceIdentifi
 
 void UserMediaCaptureManagerProxy::removeSource(RealtimeMediaSourceIdentifier id)
 {
-    auto iterator = m_proxies.find(id);
-    if (iterator == m_proxies.end())
+    RefPtr removedProxy = m_proxies.take(id);
+    if (!removedProxy)
         return;
 
-    Ref source = iterator->value->source();
-    m_proxies.remove(iterator);
+    Ref source = removedProxy->source();
 
     for (auto& proxy : m_proxies.values()) {
         if (proxy->isUsingSource(source))
@@ -726,8 +725,9 @@ void UserMediaCaptureManagerProxy::removeSource(RealtimeMediaSourceIdentifier id
     }
 
     if (auto pageIdentifier = source->pageIdentifier()) {
-        auto iterator = m_pageSources.find(*pageIdentifier);
-        if (iterator != m_pageSources.end()) {
+        Borrow pageSourcesMap { m_pageSources };
+        auto iterator = pageSourcesMap->find(*pageIdentifier);
+        if (iterator != pageSourcesMap->end()) {
             auto& pageSources = iterator->value;
             if (source->deviceType() == WebCore::CaptureDevice::DeviceType::Camera) {
                 if (pageSources.cameraSources.remove(source.get())) {
@@ -869,7 +869,7 @@ void UserMediaCaptureManagerProxy::clear()
 void UserMediaCaptureManagerProxy::close()
 {
     auto proxies = std::exchange(m_proxies, { });
-    for (auto& proxy : proxies.values())
+    for (auto& proxy : borrow(proxies).values())
         proxy->stop();
 }
 

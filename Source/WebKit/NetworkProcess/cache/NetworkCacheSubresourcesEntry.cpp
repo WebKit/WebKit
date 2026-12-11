@@ -114,9 +114,8 @@ static Vector<SubresourceInfo> makeSubresourceInfoVector(const Vector<std::uniqu
         
         SubresourceInfo* previousInfo = nullptr;
         if (previousSubresources) {
-            auto it = previousMap.find(load->key);
-            if (it != previousMap.end())
-                previousInfo = &(*previousSubresources)[it->value];
+            if (auto index = previousMap.getOptional(load->key))
+                previousInfo = &(*previousSubresources)[*index];
         }
         
         result.append({ load->key, load->request, load->storedCredentialsPolicy, previousInfo });

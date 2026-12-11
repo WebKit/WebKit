@@ -184,11 +184,10 @@ NotificationClient::Permission WebNotificationManager::policyForOrigin(const Str
     if (originString.isEmpty())
         return NotificationClient::Permission::Default;
 
-    auto it = m_permissionsMap.find(originString);
-    if (it != m_permissionsMap.end()) {
-        if (it->value && page)
+    if (auto permission = m_permissionsMap.getOptional(originString)) {
+        if (*permission && page)
             sendNotificationMessage(Messages::NotificationManagerMessageHandler::PageWasNotifiedOfNotificationPermission(), page);
-        return it->value ? NotificationClient::Permission::Granted : NotificationClient::Permission::Denied;
+        return *permission ? NotificationClient::Permission::Granted : NotificationClient::Permission::Denied;
     }
 #else
     UNUSED_PARAM(originString);

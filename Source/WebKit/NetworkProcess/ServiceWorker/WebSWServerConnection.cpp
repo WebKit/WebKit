@@ -100,10 +100,10 @@ WebSWServerConnection::~WebSWServerConnection()
     if (CheckedPtr session = this->session())
         session->unregisterSWServerConnection(*this);
     if (RefPtr server = this->server()) {
-        for (const auto& keyValue : m_clientOrigins)
+        for (const auto& keyValue : borrow(m_clientOrigins))
             server->unregisterServiceWorkerClient(keyValue.value, keyValue.key);
     }
-    for (auto& completionHandler : m_unregisterJobs.values())
+    for (auto& completionHandler : borrow(m_unregisterJobs).values())
         completionHandler(false);
 }
 
@@ -461,11 +461,11 @@ URL WebSWServerConnection::clientURLFromIdentifier(ServiceWorkerOrClientIdentifi
         return { };
 
     return WTF::switchOn(contextIdentifier, [&](ScriptExecutionContextIdentifier clientIdentifier) -> URL {
-        auto iterator = m_clientOrigins.find(clientIdentifier);
-        if (iterator == m_clientOrigins.end())
+        auto clientOrigin = m_clientOrigins.getOptional(clientIdentifier);
+        if (!clientOrigin)
             return { };
 
-        auto clientData = server->serviceWorkerClientWithOriginByID(iterator->value, clientIdentifier);
+        auto clientData = server->serviceWorkerClientWithOriginByID(*clientOrigin, clientIdentifier);
         if (!clientData)
             return { };
 
@@ -584,7 +584,7 @@ void WebSWServerConnection::registerServiceWorkerClientInternal(WebCore::ClientO
 
     MESSAGE_CHECK(!contextOrigin.isNull());
 
-    bool isNewOrigin = std::ranges::all_of(m_clientOrigins.values(), [&contextOrigin](auto& origin) {
+    bool isNewOrigin = std::ranges::all_of(borrow(m_clientOrigins).values(), [&contextOrigin](auto& origin) {
         return contextOrigin != origin.clientOrigin;
     });
     RefPtr server = this->server();
@@ -630,7 +630,7 @@ void WebSWServerConnection::unregisterServiceWorkerClient(const ScriptExecutionC
     if (!m_isThrottleable)
         updateThrottleState();
 
-    bool isDeletedOrigin = std::ranges::all_of(m_clientOrigins.values(), [&clientOrigin](auto& origin) {
+    bool isDeletedOrigin = std::ranges::all_of(borrow(m_clientOrigins).values(), [&clientOrigin](auto& origin) {
         return clientOrigin.clientOrigin != origin.clientOrigin;
     });
 
@@ -648,7 +648,7 @@ void WebSWServerConnection::unregisterServiceWorkerClient(const ScriptExecutionC
 
 bool WebSWServerConnection::hasMatchingClient(const RegistrableDomain& domain) const
 {
-    return std::ranges::any_of(m_clientOrigins.values(), [&domain](auto& origin) {
+    return std::ranges::any_of(borrow(m_clientOrigins).values(), [&domain](auto& origin) {
         return domain.matches(origin.clientOrigin);
     });
 }
@@ -674,7 +674,7 @@ void WebSWServerConnection::setThrottleState(bool isThrottleable)
 void WebSWServerConnection::updateThrottleState()
 {
     HashSet<SecurityOriginData> origins;
-    for (auto& origin : m_clientOrigins.values())
+    for (auto& origin : borrow(m_clientOrigins).values())
         origins.add(origin.clientOrigin);
 
     RefPtr server = this->server();
@@ -981,15 +981,15 @@ void WebSWServerConnection::transferServiceWorkerLoadToNewWebProcess(NetworkReso
 std::optional<SWServer::GatheredClientData> WebSWServerConnection::gatherClientData(ScriptExecutionContextIdentifier clientIdentifier)
 {
     ASSERT(clientIdentifier.processIdentifier() == identifier());
-    auto iterator = m_clientOrigins.find(clientIdentifier);
-    if (iterator == m_clientOrigins.end())
+    auto clientOrigin = m_clientOrigins.getOptional(clientIdentifier);
+    if (!clientOrigin)
         return { };
 
     RefPtr server = this->server();
     if (!server)
         return { };
 
-    return server->gatherClientData(iterator->value, clientIdentifier);
+    return server->gatherClientData(*clientOrigin, clientIdentifier);
 }
 
 void WebSWServerConnection::updateBackgroundFetchRegistration(const WebCore::BackgroundFetchInformation& information)
