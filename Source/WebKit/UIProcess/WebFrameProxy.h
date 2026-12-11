@@ -31,6 +31,7 @@
 #include "MessageReceiver.h"
 #include "ProvisionalFrameCreationParameters.h"
 #include "Untrusted.h"
+#include <WebCore/CachePolicy.h>
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/DocumentSecurityPolicy.h>
 #include <WebCore/FrameGeometrySyncData.h>
@@ -351,6 +352,7 @@ public:
 
     std::optional<WebCore::IntRect> remoteFrameRect() const { return m_remoteFrameRect; }
     void setRemoteFrameRect(WebCore::IntRect rect) { m_remoteFrameRect = rect; }
+    void setSubresourceCachePolicy(WebCore::CachePolicy policy) { m_subresourceCachePolicy = policy; }
 
     const WebCore::FrameGeometrySyncData& frameGeometry() const LIFETIME_BOUND { return m_frameGeometry; }
     void setFrameGeometry(const WebCore::FrameGeometrySyncData& geometry) { m_frameGeometry = geometry; }
@@ -445,6 +447,7 @@ private:
     std::optional<WebCore::IntRect> m_remoteFrameRect;
     WebCore::FrameGeometrySyncData m_frameGeometry;
     WebCore::FrameViewportInfo m_frameViewportInfo;
+    WebCore::CachePolicy m_subresourceCachePolicy { WebCore::CachePolicy::Verify };
 #if PLATFORM(MAC)
     std::optional<FindOverlayData> m_findOverlayData;
     FindOverlayDataGeneration m_findOverlayDataGeneration;

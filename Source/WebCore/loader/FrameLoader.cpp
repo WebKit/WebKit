@@ -716,6 +716,7 @@ bool FrameLoader::didOpenURL()
 void FrameLoader::didExplicitOpen()
 {
     m_isComplete = false;
+    broadcastSubresourceCachePolicyIfChanged();
     m_didCallImplicitClose = false;
 
     // Calling document.open counts as committing the first real document load.
@@ -943,6 +944,7 @@ void FrameLoader::didBeginDocument(bool dispatch, LocalDOMWindow* previousWindow
 {
     m_needsToDetachDocument = true;
     m_isComplete = false;
+    broadcastSubresourceCachePolicyIfChanged();
     m_isWaitingForDelegatedBackForwardLoad = false;
     m_delegatedBackForwardLoadDecision = std::nullopt;
     m_didCallImplicitClose = false;
@@ -1101,6 +1103,7 @@ void FrameLoader::checkCompleted()
         return;
 
     m_isComplete = true;
+    broadcastSubresourceCachePolicyIfChanged();
 
     checkCallImplicitClose(); // if we didn't do it before
 
@@ -1558,8 +1561,10 @@ void FrameLoader::completed()
 
 void FrameLoader::started()
 {
-    for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(m_frame.get()))
+    for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(m_frame.get())) {
         localFrame->loader().m_isComplete = false;
+        localFrame->loader().broadcastSubresourceCachePolicyIfChanged();
+    }
 }
 
 void FrameLoader::prepareForLoadStart()
@@ -2668,6 +2673,7 @@ void FrameLoader::setState(FrameState newState)
 {
     FrameState oldState = m_state;
     m_state = newState;
+    broadcastSubresourceCachePolicyIfChanged();
     
     if (newState == FrameState::Provisional)
         provisionalLoadStarted();
@@ -3089,6 +3095,7 @@ void FrameLoader::open(CachedFrameBase& cachedFrame)
 
     m_needsToDetachDocument = true;
     m_isComplete = false;
+    broadcastSubresourceCachePolicyIfChanged();
     m_didCallImplicitClose = false;
     setOutgoingReferrer(url);
 
@@ -3185,8 +3192,13 @@ CachePolicy FrameLoader::subresourceCachePolicy(const URL& url) const
     if (m_loadType == FrameLoadType::ReloadFromOrigin)
         return CachePolicy::Reload;
 
-    if (auto* parentFrame = dynamicDowncast<LocalFrame>(m_frame->tree().parent())) {
-        CachePolicy parentCachePolicy = parentFrame->loader().subresourceCachePolicy(url);
+    if (RefPtr parentFrame = m_frame->tree().parent()) {
+        // A parent in another process shares its policy through FrameTreeSyncData.
+        auto parentCachePolicy = CachePolicy::Verify;
+        if (auto* localParent = dynamicDowncast<LocalFrame>(parentFrame))
+            parentCachePolicy = localParent->loader().subresourceCachePolicy(url);
+        else
+            parentCachePolicy = parentFrame->frameTreeSyncData().frameSubresourceCachePolicy;
         if (parentCachePolicy != CachePolicy::Verify)
             return parentCachePolicy;
     }
@@ -3216,6 +3228,19 @@ CachePolicy FrameLoader::subresourceCachePolicy(const URL& url) const
 
     RELEASE_ASSERT_NOT_REACHED();
     return CachePolicy::Verify;
+}
+
+void FrameLoader::broadcastSubresourceCachePolicyIfChanged()
+{
+    if (!m_frame->settings().siteIsolationEnabled())
+        return;
+
+    auto cachePolicy = subresourceCachePolicy(m_documentLoader ? m_documentLoader->url() : URL { });
+    if (cachePolicy == m_broadcastSubresourceCachePolicy)
+        return;
+
+    m_broadcastSubresourceCachePolicy = cachePolicy;
+    m_client->broadcastFrameSubresourceCachePolicyToOtherProcesses(cachePolicy);
 }
 
 void FrameLoader::dispatchDidFailProvisionalLoad(DocumentLoader& provisionalDocumentLoader, const ResourceError& error, WillInternallyHandleFailure willInternallyHandleFailure)

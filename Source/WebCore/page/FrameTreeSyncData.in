@@ -31,6 +31,7 @@ FrameDocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/
 FrameDocumentSecurityPolicy : std::optional<WebCore::DocumentSecurityPolicy> [Headers=<WebCore/DocumentSecurityPolicy.h>]
 FrameURLProtocol : String [Headers=<wtf/text/WTFString.h>]
 FrameRect : WebCore::IntRect [Headers=<WebCore/IntRect.h>]
+FrameSubresourceCachePolicy : WebCore::CachePolicy [Headers=<WebCore/CachePolicy.h>]
 
 ## Layout information for Intersection Observer
 

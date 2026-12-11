@@ -602,6 +602,52 @@ TEST(SiteIsolation, NavigationAfterWindowOpen)
         Util::spinRunLoop();
 }
 
+TEST(SiteIsolation, ReloadFromOriginRefetchesCachedSubresourcesOfCrossOriginIframe)
+{
+    size_t mainFrameScriptRequests = 0;
+    size_t iframeScriptRequests = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/example"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<script src='/main-frame-script.js'></script><iframe src='https://webkit.org/iframe'></iframe><script>if (!window.opener && !window.openedWindow) window.openedWindow = window.open('https://webkit.org/opened')</script>"_s).serialize());
+                continue;
+            }
+            if (path == "/iframe"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<script src='/iframe-script.js'></script>"_s).serialize());
+                continue;
+            }
+            if (path == "/opened"_s) {
+                co_await connection.awaitableSend(HTTPResponse("opened"_s).serialize());
+                continue;
+            }
+            if (path == "/main-frame-script.js"_s)
+                ++mainFrameScriptRequests;
+            else if (path == "/iframe-script.js"_s)
+                ++iframeScriptRequests;
+            co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/javascript"_s }, { "Cache-Control"_s, "max-age=3600"_s } }, "window.scriptRan = true"_s).serialize());
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // The popup keeps the process for webkit.org, and with it the memory cache that has the iframe's script, alive
+    // while the opener reloads, so the reloaded iframe goes back to that process.
+    auto [opener, opened] = openerAndOpenedViews(server);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[opener.webView objectByEvaluatingJavaScript:@"document.readyState"] isEqualToString:@"complete"];
+    }));
+    EXPECT_EQ(mainFrameScriptRequests, 1u);
+    EXPECT_EQ(iframeScriptRequests, 1u);
+
+    [opener.webView reloadFromOrigin];
+    [opener.navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([opener.webView firstChildFrame]._processIdentifier, [opened.webView _webProcessIdentifier]);
+
+    // Reload from origin must not use cached subresources, in the iframe either.
+    EXPECT_EQ(mainFrameScriptRequests, 2u);
+    EXPECT_EQ(iframeScriptRequests, 2u);
+}
+
 TEST(SiteIsolation, CrossSiteNavigationOfPageWithPopupClearsWindowName)
 {
     HTTPServer server({

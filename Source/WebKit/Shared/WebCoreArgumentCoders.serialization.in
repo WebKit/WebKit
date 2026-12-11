@@ -164,6 +164,14 @@ enum class WebCore::EnterKeyHint : uint8_t {
     Send
 };
 
+header: <WebCore/CachePolicy.h>
+enum class WebCore::CachePolicy : uint8_t {
+    Verify,
+    Revalidate,
+    Reload,
+    HistoryBuffer
+};
+
 header: <WebCore/LoadSchedulingMode.h>
 enum class WebCore::LoadSchedulingMode : uint8_t {
     Direct,

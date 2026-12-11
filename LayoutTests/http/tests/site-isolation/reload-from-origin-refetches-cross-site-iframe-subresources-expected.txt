@@ -1,0 +1,4 @@
+Tests that reloading from origin refetches the subresources of a cross-site iframe, even when its process still has them in its memory cache.
+
+PASS: The iframe refetched its script.
+

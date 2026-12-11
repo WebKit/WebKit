@@ -1,0 +1,53 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that reloading from origin refetches the subresources of a cross-site iframe, even when its process still has them in its memory cache.</p>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+    // Turn off the disk cache, so that the iframe's script comes either from its process's memory cache or from the server.
+    testRunner.setCacheModel(0);
+}
+
+function finish(message)
+{
+    document.getElementById("result").textContent = message;
+    sessionStorage.removeItem("popupPID");
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+const isReload = !!sessionStorage.getItem("popupPID");
+let iframePID;
+
+window.addEventListener("message", (event) => {
+    if (event.data.type == "iframe") {
+        if (!isReload) {
+            // The popup keeps the iframe's process, and with it the memory cache that has the iframe's script, alive while this page reloads.
+            iframePID = event.data.pid;
+            window.open("http://localhost:8000/site-isolation/resources/report-process-id.html");
+            return;
+        }
+        if (event.data.pid != sessionStorage.getItem("popupPID"))
+            return finish("FAIL: The reloaded iframe is not in the process of the popup.");
+        if (event.data.previousRandomNumber == event.data.randomNumber)
+            return finish("FAIL: The iframe used its cached script.");
+        return finish("PASS: The iframe refetched its script.");
+    }
+
+    if (event.data.type == "processId") {
+        if (event.data.pid != iframePID)
+            return finish("FAIL: The popup is not in the process of the iframe.");
+        sessionStorage.setItem("popupPID", event.data.pid);
+        testRunner.reloadFromOrigin();
+    }
+});
+
+// localhost and 127.0.0.1 are different sites.
+document.write(`<iframe src="http://localhost:8000/site-isolation/resources/iframe-with-cached-random-script.html${isReload ? "" : "?first"}"></iframe>`);
+</script>
+</body>
+</html>

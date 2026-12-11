@@ -11509,6 +11509,7 @@ NODELETE static bool frameTreePropertyCanBeBroadcastByWebProcess(WebCore::FrameT
 {
     switch (property) {
     case WebCore::FrameTreeSyncDataType::FrameRect:
+    case WebCore::FrameTreeSyncDataType::FrameSubresourceCachePolicy:
         return true;
     case WebCore::FrameTreeSyncDataType::FrameCanCreatePaymentSession:
     case WebCore::FrameTreeSyncDataType::FrameDocumentSecurityOrigin:
@@ -11558,6 +11559,8 @@ void WebPageProxy::broadcastFrameTreeSyncData(IPC::Connection& connection, Frame
 
     if (dataType == WebCore::FrameTreeSyncDataType::FrameRect)
         webFrameProxy->setRemoteFrameRect(std::get<IntRect>(data.value));
+    else if (dataType == WebCore::FrameTreeSyncDataType::FrameSubresourceCachePolicy)
+        webFrameProxy->setSubresourceCachePolicy(std::get<WebCore::CachePolicy>(data.value));
 
     // The sender may not have seen site isolation being disabled yet.
     if (!protect(preferences())->siteIsolationEnabled())

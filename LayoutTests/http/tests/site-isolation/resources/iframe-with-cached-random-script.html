@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<script src="cached-random-script.py"></script>
+<script>
+if (location.search == "?first")
+    localStorage.removeItem("randomNumber");
+const previousRandomNumber = localStorage.getItem("randomNumber");
+localStorage.setItem("randomNumber", randomNumber);
+parent.postMessage({ type: "iframe", previousRandomNumber, randomNumber, pid: window.internals ? internals.processIdentifier : 0 }, "*");
+</script>

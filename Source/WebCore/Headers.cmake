@@ -1681,7 +1681,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     layout/formattingContexts/block/BlockFormattingState.h
     layout/formattingContexts/block/BlockLayoutState.h
 
-
     layout/formattingContexts/flex/FlexFormattingContext.h
     layout/formattingContexts/flex/FlexFormattingUtils.h
     layout/formattingContexts/flex/FlexLayoutState.h
@@ -1860,6 +1859,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/archive/ArchiveResource.h
     loader/archive/ArchiveResourceCollection.h
     loader/archive/mhtml/MHTMLArchive.h
+
+    loader/cache/CachePolicy.h
     loader/cache/CachedCSSStyleSheet.h
     loader/cache/CachedFontLoadRequest.h
     loader/cache/CachedImage.h

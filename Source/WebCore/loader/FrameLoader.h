@@ -33,6 +33,7 @@
 
 #include <WebCore/AgentClusterAssignment.h>
 #include <WebCore/BackForwardCacheCommitData.h>
+#include <WebCore/CachePolicy.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/FrameLoaderStateMachine.h>
 #include <WebCore/FrameLoaderTypes.h>
@@ -100,7 +101,6 @@ class SerializedScriptValue;
 class SubstituteData;
 class DocumentPrefetcher;
 
-enum class CachePolicy : uint8_t;
 enum class IsSameDocumentNavigation : bool;
 enum class NewLoadInProgress : bool;
 enum class NavigationPolicyDecision : uint8_t;
@@ -524,6 +524,7 @@ private:
     // SubframeLoader specific.
     void loadURLIntoChildFrame(const URL&, const String& referer, LocalFrame&);
     void started();
+    void broadcastSubresourceCachePolicyIfChanged();
 
     // PolicyChecker specific.
     void clearProvisionalLoadForPolicyCheck();
@@ -577,6 +578,7 @@ private:
 
     PageDismissalType m_pageDismissalEventBeingDispatched { PageDismissalType::None };
     bool m_isComplete { false };
+    CachePolicy m_broadcastSubresourceCachePolicy { CachePolicy::Verify };
     bool m_needsToDetachDocument { false };
 
     URL m_submittedFormURL;
