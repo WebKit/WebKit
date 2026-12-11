@@ -1107,6 +1107,29 @@ function test()
     });
 
     suite.addTestCase({
+        name: "ProcessSampleTimeline.Memory.MaximumTotalSizeForProcess",
+        description: "A process should give the largest total size of its own samples, which is smaller than the largest combined record.",
+        async test() {
+            let timeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+            let leaders = [targetA, targetB];
+            addSample(timeline, leaders, targetA, memorySample(10, {javascript: 100, images: 50}));
+            addSample(timeline, leaders, targetB, memorySample(10.2, {javascript: 400}));
+            addSample(timeline, leaders, targetA, memorySample(10.5, {javascript: 300, jit: 20}));
+            addSample(timeline, leaders, targetB, memorySample(10.7, {javascript: 200, other: 10}));
+            addSample(timeline, leaders, targetA, memorySample(11, {javascript: 120}));
+            flush(timeline, leaders);
+
+            InspectorTest.expectEqual(timeline.maximumTotalSizeForProcess("A"), 320, "A's largest sample should be the one at 10.5, with every category.");
+            InspectorTest.expectEqual(timeline.maximumTotalSizeForProcess("B"), 400, "B's largest sample should be the one at 10.2.");
+            InspectorTest.expectEqual(Math.max(...timeline.records.map((record) => record.totalSize)), 720, "The largest combined record should add up both processes.");
+            InspectorTest.expectEqual(timeline.maximumTotalSizeForProcess("C"), 0, "A process that never reported should have no size.");
+
+            timeline.reset();
+            InspectorTest.expectEqual(timeline.maximumTotalSizeForProcess("A"), 0, "A reset should forget the samples.");
+        }
+    });
+
+    suite.addTestCase({
         name: "ProcessSampleTimeline.Import",
         description: "Imported records should be added as they are, including records that combine processes.",
         async test() {
