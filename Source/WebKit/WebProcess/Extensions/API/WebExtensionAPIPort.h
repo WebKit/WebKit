@@ -50,6 +50,7 @@ public:
     using PortSet = HashSet<Ref<WebExtensionAPIPort>>;
 
     static PortSet get(WebExtensionPortChannelIdentifier);
+    static void disconnectPortsForPage(WebPageProxyIdentifier);
 
     WebExtensionContentWorldType targetContentWorldType() const { return m_targetContentWorldType; }
     WebExtensionPortChannelIdentifier channelIdentifier() const { return *m_channelIdentifier; }

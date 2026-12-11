@@ -70,6 +70,23 @@ WebExtensionAPIPort::PortSet WebExtensionAPIPort::get(WebExtensionPortChannelIde
     return result;
 }
 
+void WebExtensionAPIPort::disconnectPortsForPage(WebPageProxyIdentifier pageProxyIdentifier)
+{
+    // Disconnecting removes the port from the map, so collect them first.
+    Vector<Ref<WebExtensionAPIPort>> portsToDisconnect;
+
+    for (auto& ports : webExtensionPorts().values()) {
+        for (auto& weakPort : ports) {
+            Ref port = weakPort;
+            if (port->owningPageProxyIdentifier() == pageProxyIdentifier)
+                portsToDisconnect.append(WTF::move(port));
+        }
+    }
+
+    for (Ref port : portsToDisconnect)
+        port->disconnect();
+}
+
 void WebExtensionAPIPort::add()
 {
     ASSERT(!isQuarantined());

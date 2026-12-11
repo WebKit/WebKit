@@ -33,6 +33,7 @@
 #include "JSWebExtensionWrapper.h"
 #include "MessageSenderInlines.h"
 #include "WebExtensionAPINamespace.h"
+#include "WebExtensionAPIPort.h"
 #include "WebExtensionAPITest.h"
 #include "WebExtensionAPIWebPageNamespace.h"
 #include "WebExtensionContextProxy.h"
@@ -374,6 +375,21 @@ void WebExtensionControllerProxy::didFailLoadForFrame(WebPage& page, WebFrame& f
         return;
 
     WebProcess::singleton().send(Messages::WebExtensionController::DidFailLoadForFrame(page.webPageProxyIdentifier(), toFrameParameters(frame, url), WallTime::now()), identifier());
+}
+
+void WebExtensionControllerProxy::willCacheFrame(WebPage& page, WebFrame& frame)
+{
+#if PLATFORM(COCOA)
+    // A root frame caches its whole frame tree. Under Site Isolation a cross-site iframe is a root frame in its own process.
+    // Close its ports so messages are not queued for a document that can't receive them.
+    if (!frame.isRootFrame())
+        return;
+
+    WebExtensionAPIPort::disconnectPortsForPage(page.webPageProxyIdentifier());
+#else
+    UNUSED_PARAM(page);
+    UNUSED_PARAM(frame);
+#endif
 }
 
 } // namespace WebKit

@@ -1747,6 +1747,14 @@ String WebLocalFrameLoaderClient::overrideContentSecurityPolicy() const
 
 void WebLocalFrameLoaderClient::savePlatformDataToCachedFrame(CachedFrame*)
 {
+#if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
+    RefPtr webPage = m_frame->page();
+    if (!webPage)
+        return;
+
+    if (RefPtr extensionControllerProxy = webPage->webExtensionControllerProxy())
+        extensionControllerProxy->willCacheFrame(*webPage, m_frame);
+#endif
 }
 
 void WebLocalFrameLoaderClient::transitionToCommittedFromCachedFrame(CachedFrame*)

@@ -194,6 +194,41 @@ struct WKWebExtensionAPIRuntimeTests {
         }
     }
 
+    /// Serves a first page at `/` and a second page at `/second`, loads an extension with the resources `resources` returns for
+    /// the second page's `localhost` URL, grants the extension access to both pages, loads the first page in the default tab
+    /// once the extension sends `Load Tab`, and runs the extension until it finishes.
+    private func loadAndRunWithTwoPages(
+        manifest: [String: Any],
+        sourceLocation: SourceLocation = #_sourceLocation,
+        resources: (_ secondPageURL: URL) -> [String: Any]
+    ) async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+            Route("/second", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+            let secondPageURL = url.appending(path: "second")
+
+            let manager = try loadWebExtension(manifest: manifest, resources: resources(secondPageURL))
+            let context = try #require(manager.context, sourceLocation: sourceLocation)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView, sourceLocation: sourceLocation)
+            webView.load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
     // MARK: - Enums and Basic Properties
 
     @Test
@@ -2582,6 +2617,198 @@ struct WKWebExtensionAPIRuntimeTests {
             manifest: runtimeContentScriptManifest,
             resources: ["background.js": backgroundScript, "content.js": contentScript]
         )
+    }
+
+    @Test
+    func portDisconnectsInBackgroundWhenContentScriptPageEntersBackForwardCache() async throws {
+        try await loadAndRunWithTwoPages(manifest: runtimeContentScriptManifest) { secondPageURL in
+            let backgroundScript = """
+                browser.runtime.onConnect.addListener((port) => {
+                  if (port.name !== 'firstPagePort')
+                    return
+
+                  port.onDisconnect.addListener(() => {
+                    browser.test.assertTrue(true, 'Should trigger the onDisconnect event when the page enters the back/forward cache')
+
+                    browser.test.notifyPass()
+                  })
+
+                  browser.tabs.update(port.sender.tab.id, { url: '\(secondPageURL.absoluteString)' })
+                })
+
+                browser.test.sendMessage('Load Tab')
+                """
+
+            let contentScript = """
+                // Keep the port reachable so garbage collection can't disconnect it.
+                if (location.pathname === '/')
+                  globalThis.firstPagePort = browser.runtime.connect({ name: 'firstPagePort' })
+                """
+
+            return ["background.js": backgroundScript, "content.js": contentScript]
+        }
+    }
+
+    @Test
+    func portIsDisconnectedWhenContentScriptPageIsRestoredFromBackForwardCache() async throws {
+        try await loadAndRunWithTwoPages(manifest: runtimeContentScriptManifest) { secondPageURL in
+            let backgroundScript = """
+                let firstPageTabID
+
+                browser.runtime.onConnect.addListener((port) => {
+                  if (port.name !== 'firstPagePort')
+                    return
+
+                  firstPageTabID = port.sender.tab.id
+
+                  browser.tabs.update(firstPageTabID, { url: '\(secondPageURL.absoluteString)' })
+                })
+
+                browser.runtime.onMessage.addListener((message) => {
+                  if (message?.name === 'secondPageLoaded')
+                    browser.tabs.goBack(firstPageTabID)
+                })
+
+                browser.test.sendMessage('Load Tab')
+                """
+
+            let contentScript = """
+                if (location.pathname === '/') {
+                  const port = browser.runtime.connect({ name: 'firstPagePort' })
+
+                  window.addEventListener('pageshow', (event) => {
+                    if (!event.persisted)
+                      return
+
+                    let postMessageError
+                    try {
+                      port.postMessage('Message after restore')
+                    } catch (error) {
+                      postMessageError = error
+                    }
+
+                    browser.test.assertTrue(!!postMessageError, 'Should not be able to post to a port closed by the back/forward cache')
+
+                    browser.test.notifyPass()
+                  })
+                } else
+                  browser.runtime.sendMessage({ name: 'secondPageLoaded' })
+                """
+
+            return ["background.js": backgroundScript, "content.js": contentScript]
+        }
+    }
+
+    @Test
+    func portOnNextPageWorksAfterPreviousPageEntersBackForwardCache() async throws {
+        try await loadAndRunWithTwoPages(manifest: runtimeContentScriptManifest) { secondPageURL in
+            let backgroundScript = """
+                browser.runtime.onConnect.addListener((port) => {
+                  if (port.name === 'firstPagePort') {
+                    browser.tabs.update(port.sender.tab.id, { url: '\(secondPageURL.absoluteString)' })
+                    return
+                  }
+
+                  browser.test.assertEq(port.name, 'secondPagePort', 'Port name should be secondPagePort')
+
+                  port.onMessage.addListener((message) => {
+                    browser.test.assertEq(message, 'Hello from second page', 'Should receive the correct message content')
+
+                    port.postMessage('Received by background')
+                  })
+                })
+
+                browser.test.sendMessage('Load Tab')
+                """
+
+            let contentScript = """
+                if (location.pathname === '/') {
+                  globalThis.firstPagePort = browser.runtime.connect({ name: 'firstPagePort' })
+                } else {
+                  const port = browser.runtime.connect({ name: 'secondPagePort' })
+
+                  port.onMessage.addListener((response) => {
+                    browser.test.assertEq(response, 'Received by background', 'Should get the response from the background script')
+
+                    browser.test.notifyPass()
+                  })
+
+                  port.postMessage('Hello from second page')
+                }
+                """
+
+            return ["background.js": backgroundScript, "content.js": contentScript]
+        }
+    }
+
+    @Test
+    func portInCrossSiteFrameDisconnectsWhenPageEntersBackForwardCacheWithSiteIsolation() async throws {
+        let previousShouldEnableSiteIsolation = TestWebExtensionManager.shouldEnableSiteIsolation
+        TestWebExtensionManager.shouldEnableSiteIsolation = true
+        defer { TestWebExtensionManager.shouldEnableSiteIsolation = previousShouldEnableSiteIsolation }
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body><script>const frame = document.createElement('iframe'); frame.src = location.href.replace('localhost', '127.0.0.1') + 'frame'; document.body.append(frame)</script></body>"
+            }
+            Route("/frame", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+            Route("/second", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        try await server.run { configuration in
+            let secondPageURL = configuration.localhostAddress.appending(path: "second")
+
+            let backgroundScript = """
+                browser.runtime.onConnect.addListener((port) => {
+                  if (port.name !== 'framePort')
+                    return
+
+                  port.onDisconnect.addListener(() => {
+                    browser.test.assertTrue(true, 'Should trigger the onDisconnect event when the page enters the back/forward cache')
+
+                    browser.test.notifyPass()
+                  })
+
+                  browser.tabs.update(port.sender.tab.id, { url: '\(secondPageURL.absoluteString)' })
+                })
+
+                browser.test.sendMessage('Load Tab')
+                """
+
+            let contentScript = """
+                // Keep the port reachable so garbage collection can't disconnect it.
+                if (window.top !== window)
+                  globalThis.framePort = browser.runtime.connect({ name: 'framePort' })
+                """
+
+            var manifest = runtimeContentScriptManifest
+            manifest["content_scripts"] = [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/*", "*://127.0.0.1/*"],
+                    "all_frames": true,
+                ]
+            ]
+
+            let resources: [String: Any] = ["background.js": backgroundScript, "content.js": contentScript]
+
+            let manager = try loadWebExtension(manifest: manifest, resources: resources)
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.address)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
     }
 
     @Test
