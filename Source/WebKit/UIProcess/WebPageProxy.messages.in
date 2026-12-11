@@ -169,6 +169,7 @@ messages -> WebPageProxy {
     DidDispatchLoadEventAfterExplicitOpenForFrame(WebCore::FrameIdentifier frameID)
 #endif
     DidDestroyNavigation(WebCore::NavigationIdentifier navigationID)
+    DidChangeNavigationBeforePolicyCheck(WebCore::FrameIdentifier frameID, bool hasNavigationBeforePolicyCheck)
     UpdateSandboxFlags(WebCore::FrameIdentifier frameID, WebCore::SandboxFlags sandboxFlags)
     UpdateReferrerPolicy(WebCore::FrameIdentifier frameID, WebCore::ReferrerPolicy referrerPolicy)
     UpdateOpener(WebCore::FrameIdentifier frameID, std::optional<WebCore::FrameIdentifier> newOpener)

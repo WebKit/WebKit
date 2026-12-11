@@ -447,6 +447,8 @@ void WebAutomationSession::didDestroyFrame(FrameIdentifier frameID)
         callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(FrameNotFound)));
     for (auto& callback : m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.take(frameID))
         callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(FrameNotFound)));
+    m_childFrameNavigationsBeforeLoad.remove(frameID);
+    m_navigationsBeforePolicyCheckPerFrame.remove(frameID);
 
     schedulePageAndFramesLoadCheck();
 
@@ -994,9 +996,11 @@ void WebAutomationSession::waitForNavigationToComplete(const Inspector::Protocol
     // dialog was started in an onload handler, so in case of normal page load strategy the
     // load will not finish until the dialog is dismissed. Instead of waiting for the timeout,
     // we return without waiting since we know it will timeout for sure. We want to check
-    // arguments first, though.
-    bool shouldTimeoutDueToUnexpectedAlert = pageLoadStrategy == Inspector::Protocol::Automation::PageLoadStrategy::Normal
-        && page->pageLoadState().isLoading() && m_client->isShowingJavaScriptDialogOnPage(*this, *page);
+    // arguments first, though. A navigation that hasn't started loading can't start while
+    // the dialog is open either.
+    bool isLoading = page->pageLoadState().isLoading();
+    bool shouldTimeoutDueToUnexpectedAlert = (!isLoading || pageLoadStrategy == Inspector::Protocol::Automation::PageLoadStrategy::Normal)
+        && m_client && m_client->isShowingJavaScriptDialogOnPage(*this, *page);
 
     if (!optionalFrameHandle.isEmpty()) {
         bool frameNotFound = false;
@@ -1034,22 +1038,159 @@ static void addPendingNavigationCallback(HashMap<T, Vector<CallbackType>>& map, 
     vector.append(WTF::move(callback));
 }
 
+// The page's load state shows a navigation that the page started only once its provisional load starts. Before that, it
+// can be queued in a web process, wait in the traversal queue, be in its policy check, or wait for the old page's
+// beforeunload handler after a decision to use it.
+bool WebAutomationSession::hasMainFrameNavigationBeforeLoad(WebPageProxy& page)
+{
+    if (page.hasSessionHistoryTraversalWaitingForFrames())
+        return true;
+    if (RefPtr mainFrame = page.mainFrame(); mainFrame && (mainFrame->hasActiveNavigationPolicyListener() || hasNavigationBeforePolicyCheck(*mainFrame)))
+        return true;
+    auto it = m_mainFrameNavigationsBeforeLoad.find(page.identifier());
+    return it != m_mainFrameNavigationsBeforeLoad.end() && page.navigationState().hasNavigation(it->value);
+}
+
+bool WebAutomationSession::hasChildFrameNavigationBeforeLoad(WebFrameProxy& frame)
+{
+    if (frame.hasActiveNavigationPolicyListener() || hasNavigationBeforePolicyCheck(frame))
+        return true;
+    // A history traversal of a child frame goes through the main frame's navigation scheduler, or the traversal queue.
+    RefPtr page = frame.page();
+    if (page && page->hasSessionHistoryTraversalWaitingForFrames())
+        return true;
+    if (RefPtr mainFrame = page ? page->mainFrame() : nullptr; mainFrame && hasNavigationBeforePolicyCheck(*mainFrame))
+        return true;
+    auto it = m_childFrameNavigationsBeforeLoad.find(frame.frameID());
+    return page && it != m_childFrameNavigationsBeforeLoad.end() && page->navigationState().hasNavigation(it->value);
+}
+
+// A process that left the page, or crashed, doesn't report the end of its navigations.
+bool WebAutomationSession::hasNavigationBeforePolicyCheck(const WebFrameProxy& frame) const
+{
+    auto it = m_navigationsBeforePolicyCheckPerFrame.find(frame.frameID());
+    RefPtr page = frame.page();
+    if (it == m_navigationsBeforePolicyCheckPerFrame.end() || !page)
+        return false;
+    bool hasNavigation = false;
+    page->forEachWebContentProcess([&](auto& process, auto) {
+        hasNavigation |= !process.wasTerminated() && it->value.contains(process.coreProcessIdentifier());
+    });
+    return hasNavigation;
+}
+
+// A wait bound to a navigation that the command started ends with that navigation's load, or a later one's (see
+// takePendingPageNavigationCallbacks()), even if the navigation was destroyed before its load started.
+void WebAutomationSession::respondToWaitsForNavigationBeforeLoadIfNoneLeft(WebPageProxy& page)
+{
+    Ref pageLoadState = page.pageLoadState();
+    if (pageLoadState->isLoading() || pageLoadState->hasUncommittedLoad() || hasMainFrameNavigationBeforeLoad(page))
+        return;
+    auto takeUnboundWaits = [&](auto& map) {
+        Vector<Inspector::CommandCallback<void>> callbacks;
+        auto it = map.find(page.identifier());
+        if (it == map.end())
+            return callbacks;
+        it->value.removeAllMatching([&](auto& pending) {
+            if (pending.navigation)
+                return false;
+            callbacks.append(WTF::move(pending.callback));
+            return true;
+        });
+        if (it->value.isEmpty())
+            map.remove(it);
+        return callbacks;
+    };
+    respondToPendingNavigationCallbacksWithSuccess(takeUnboundWaits(m_pendingNormalNavigationInBrowsingContextCallbacksPerPage));
+    respondToPendingNavigationCallbacksWithSuccess(takeUnboundWaits(m_pendingEagerNavigationInBrowsingContextCallbacksPerPage));
+}
+
+void WebAutomationSession::respondToWaitsForNavigationBeforeLoadIfNoneLeft(WebFrameProxy& frame)
+{
+    if (frame.frameLoadState().state() != FrameLoadState::State::Finished || hasChildFrameNavigationBeforeLoad(frame))
+        return;
+    respondToPendingNavigationCallbacksWithSuccess(m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame.take(frame.frameID()));
+    respondToPendingNavigationCallbacksWithSuccess(m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.take(frame.frameID()));
+}
+
+void WebAutomationSession::respondToWaitsForNavigationBeforeLoadInPageIfNoneLeft(WebPageProxy& page)
+{
+    respondToWaitsForNavigationBeforeLoadIfNoneLeft(page);
+    auto frameIDs = copyToVector(m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame.keys());
+    frameIDs.appendVector(copyToVector(m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.keys()));
+    for (auto frameID : frameIDs) {
+        if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && frame->page() == &page)
+            respondToWaitsForNavigationBeforeLoadIfNoneLeft(*frame);
+    }
+}
+
+void WebAutomationSession::navigationPolicyCheckStartedForFrame(WebFrameProxy& frame, const API::Navigation& navigation)
+{
+    // The check also runs for each redirect of a load in progress, which the waits for that load cover.
+    RefPtr page = frame.page();
+    if (!page)
+        return;
+    if (!frame.isMainFrame()) {
+        if (frame.frameLoadState().state() == FrameLoadState::State::Finished)
+            m_childFrameNavigationsBeforeLoad.set(frame.frameID(), navigation.navigationID());
+        return;
+    }
+    if (!page->pageLoadState().isLoading() && !page->pageLoadState().hasUncommittedLoad())
+        m_mainFrameNavigationsBeforeLoad.set(page->identifier(), navigation.navigationID());
+}
+
+// The web process sends a navigation's policy check before it reports this end, so a navigation that leaves nothing
+// pending went nowhere, e.g. it was a javascript: URL.
+void WebAutomationSession::navigationBeforePolicyCheckChangedForFrame(WebFrameProxy& frame, WebCore::ProcessIdentifier processID, bool hasNavigationBeforePolicyCheck)
+{
+    if (hasNavigationBeforePolicyCheck) {
+        m_navigationsBeforePolicyCheckPerFrame.ensure(frame.frameID(), [] {
+            return HashSet<WebCore::ProcessIdentifier> { };
+        }).iterator->value.add(processID);
+        return;
+    }
+
+    auto it = m_navigationsBeforePolicyCheckPerFrame.find(frame.frameID());
+    if (it == m_navigationsBeforePolicyCheckPerFrame.end() || !it->value.remove(processID))
+        return;
+    if (it->value.isEmpty())
+        m_navigationsBeforePolicyCheckPerFrame.remove(it);
+
+    if (!frame.isMainFrame()) {
+        respondToWaitsForNavigationBeforeLoadIfNoneLeft(frame);
+        return;
+    }
+    if (RefPtr page = frame.page())
+        respondToWaitsForNavigationBeforeLoadInPageIfNoneLeft(*page);
+}
+
+// The frames that took a traversal report its policy check or load before the queue hears that they took it.
+void WebAutomationSession::sessionHistoryTraversalsChanged(WebPageProxy& page)
+{
+    respondToWaitsForNavigationBeforeLoadInPageIfNoneLeft(page);
+}
+
 void WebAutomationSession::waitForNavigationToCompleteOnPage(WebPageProxy& page, Inspector::Protocol::Automation::PageLoadStrategy loadStrategy, Seconds timeout, Inspector::CommandCallback<void>&& callback, RefPtr<API::Navigation>&& navigation, SameDocumentNavigation sameDocumentNavigation)
 {
     Ref pageLoadState = page.pageLoadState();
 
-    if (loadStrategy == Inspector::Protocol::Automation::PageLoadStrategy::None || (!pageLoadState->isLoading() && !pageLoadState->hasUncommittedLoad())) {
+    // A wait for a navigation before its load (see hasMainFrameNavigationBeforeLoad()) ends with the main frame's next
+    // navigation notification, which may be a same-document navigation.
+    bool waitsForNavigationBeforeLoad = !navigation && sameDocumentNavigation == SameDocumentNavigation::No && !pageLoadState->isLoading() && !pageLoadState->hasUncommittedLoad() && hasMainFrameNavigationBeforeLoad(page);
+
+    if (loadStrategy == Inspector::Protocol::Automation::PageLoadStrategy::None || (!pageLoadState->isLoading() && !pageLoadState->hasUncommittedLoad() && !waitsForNavigationBeforeLoad)) {
         callback({ });
         return;
     }
 
+    bool completesWithFirstNotification = sameDocumentNavigation == SameDocumentNavigation::Yes || waitsForNavigationBeforeLoad;
     startLoadTimer(timeout);
     switch (loadStrategy) {
     case Inspector::Protocol::Automation::PageLoadStrategy::Normal:
-        addPendingNavigationCallback(m_pendingNormalNavigationInBrowsingContextCallbacksPerPage, page.identifier(), PendingPageNavigationCallback { WTF::move(navigation), sameDocumentNavigation == SameDocumentNavigation::Yes, false, WTF::move(callback) });
+        addPendingNavigationCallback(m_pendingNormalNavigationInBrowsingContextCallbacksPerPage, page.identifier(), PendingPageNavigationCallback { WTF::move(navigation), completesWithFirstNotification, false, WTF::move(callback) });
         break;
     case Inspector::Protocol::Automation::PageLoadStrategy::Eager:
-        addPendingNavigationCallback(m_pendingEagerNavigationInBrowsingContextCallbacksPerPage, page.identifier(), PendingPageNavigationCallback { WTF::move(navigation), sameDocumentNavigation == SameDocumentNavigation::Yes, false, WTF::move(callback) });
+        addPendingNavigationCallback(m_pendingEagerNavigationInBrowsingContextCallbacksPerPage, page.identifier(), PendingPageNavigationCallback { WTF::move(navigation), completesWithFirstNotification, false, WTF::move(callback) });
         break;
     case Inspector::Protocol::Automation::PageLoadStrategy::None:
         ASSERT_NOT_REACHED();
@@ -1058,7 +1199,8 @@ void WebAutomationSession::waitForNavigationToCompleteOnPage(WebPageProxy& page,
 
 void WebAutomationSession::waitForNavigationToCompleteOnFrame(WebFrameProxy& frame, Inspector::Protocol::Automation::PageLoadStrategy loadStrategy, Seconds timeout, Inspector::CommandCallback<void>&& callback, LoadStarted loadStarted)
 {
-    bool isLoading = loadStarted == LoadStarted::Yes || frame.frameLoadState().state() != FrameLoadState::State::Finished;
+    // A child frame's waits end with its next navigation notification anyway.
+    bool isLoading = loadStarted == LoadStarted::Yes || frame.frameLoadState().state() != FrameLoadState::State::Finished || (!frame.isMainFrame() && hasChildFrameNavigationBeforeLoad(frame));
     if (loadStrategy == Inspector::Protocol::Automation::PageLoadStrategy::None || !isLoading) {
         callback({ });
         return;
@@ -1256,6 +1398,21 @@ void WebAutomationSession::willShowJavaScriptDialog(WebPageProxy& page, const St
         }
         // A prompt can keep a frame from finishing its load, as one keeps a page loading.
         respondToPendingPageAndFramesLoadCallbacksWithSuccess(page->identifier());
+        // One can also keep a navigation from starting its load, e.g. an alert() in a task queued before it.
+        if (!page->pageLoadState().isLoading()) {
+            for (auto& pending : m_pendingNormalNavigationInBrowsingContextCallbacksPerPage.take(page->identifier()))
+                pending.callback({ });
+            for (auto& pending : m_pendingEagerNavigationInBrowsingContextCallbacksPerPage.take(page->identifier()))
+                pending.callback({ });
+            auto frameIDs = copyToVector(m_childFrameNavigationsBeforeLoad.keys());
+            frameIDs.appendVector(copyToVector(m_navigationsBeforePolicyCheckPerFrame.keys()));
+            for (auto frameID : frameIDs) {
+                if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && frame->page() == page.ptr()) {
+                    respondToPendingNavigationCallbacksWithSuccess(m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame.take(frameID));
+                    respondToPendingNavigationCallbacksWithSuccess(m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.take(frameID));
+                }
+            }
+        }
 
         if (!m_evaluateJavaScriptFunctionCallbacks.isEmpty()) {
             for (auto key : copyToVector(m_evaluateJavaScriptFunctionCallbacks.keys())) {
@@ -1761,6 +1918,7 @@ void WebAutomationSession::navigationOccurredForFrame(const WebFrameProxy& frame
 {
     if (frame.isMainFrame()) {
         Ref page = *protect(frame.page());
+        m_mainFrameNavigationsBeforeLoad.remove(page->identifier());
 
         // Child frames keep their handles across a load or a same-document navigation of the main frame: the frames
         // that the new document created while it loaded, the frames of a document that only navigated within itself,
@@ -1776,6 +1934,7 @@ void WebAutomationSession::navigationOccurredForFrame(const WebFrameProxy& frame
         respondToPendingNavigationCallbacksWithSuccess(takePendingPageNavigationCallbacks(m_pendingEagerNavigationInBrowsingContextCallbacksPerPage, page, finishedNavigation, UnboundWaits::Keep, notification));
         m_domainNotifier->browsingContextCleared(handleForWebPageProxy(page));
     } else {
+        m_childFrameNavigationsBeforeLoad.remove(frame.frameID());
         respondToPendingNavigationCallbacksWithSuccess(m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.take(frame.frameID()));
         respondToPendingNavigationCallbacksWithSuccess(m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame.take(frame.frameID()));
     }
@@ -1788,6 +1947,19 @@ void WebAutomationSession::navigationDestroyed(const WebPageProxy& page, const A
 #if ENABLE(WEBDRIVER_BIDI)
     m_navigationsStartedBySession.remove(navigation.navigationID());
 #endif
+
+    // A navigation can end before its load starts, e.g. when the client ignores it, or beforeunload keeps the page.
+    if (auto it = m_mainFrameNavigationsBeforeLoad.find(page.identifier()); it != m_mainFrameNavigationsBeforeLoad.end() && it->value == navigation.navigationID())
+        m_mainFrameNavigationsBeforeLoad.remove(it);
+    if (RefPtr protectedPage = WebProcessProxy::webPage(page.identifier()))
+        respondToWaitsForNavigationBeforeLoadIfNoneLeft(*protectedPage);
+    for (auto frameID : copyToVector(m_childFrameNavigationsBeforeLoad.keys())) {
+        if (m_childFrameNavigationsBeforeLoad.get(frameID) != navigation.navigationID())
+            continue;
+        m_childFrameNavigationsBeforeLoad.remove(frameID);
+        if (RefPtr frame = WebFrameProxy::webFrame(frameID))
+            respondToWaitsForNavigationBeforeLoadIfNoneLeft(*frame);
+    }
 
     // The navigation ended without reporting it, e.g. its policy check was cancelled by another load. That
     // load may have no navigation of its own (an error page), so the waits bound to the destroyed navigation
@@ -2427,6 +2599,15 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
 
     String handle = handleForWebPageProxy(page);
     m_domainNotifier->browsingContextCleared(handle);
+    m_mainFrameNavigationsBeforeLoad.remove(page.identifier());
+    m_childFrameNavigationsBeforeLoad.removeIf([&](auto& entry) {
+        RefPtr frame = WebFrameProxy::webFrame(entry.key);
+        return !frame || frame->page() == &page;
+    });
+    m_navigationsBeforePolicyCheckPerFrame.removeIf([&](auto& entry) {
+        RefPtr frame = WebFrameProxy::webFrame(entry.key);
+        return !frame || frame->page() == &page;
+    });
 
     for (auto& pending : m_pendingNormalNavigationInBrowsingContextCallbacksPerPage.take(page.identifier()))
         pending.callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));

@@ -202,6 +202,9 @@ public:
     enum class NavigationNotification : bool { LoadEnded, SameDocumentNavigation };
     void navigationOccurredForFrame(const WebFrameProxy&, API::Navigation* = nullptr, NavigationNotification = NavigationNotification::LoadEnded);
     void navigationDestroyed(const WebPageProxy&, const API::Navigation&);
+    void navigationPolicyCheckStartedForFrame(WebFrameProxy&, const API::Navigation&);
+    void navigationBeforePolicyCheckChangedForFrame(WebFrameProxy&, WebCore::ProcessIdentifier, bool hasNavigationBeforePolicyCheck);
+    void sessionHistoryTraversalsChanged(WebPageProxy&);
     void documentLoadedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>, WallTime timestamp);
     void loadCompletedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>, WallTime timestamp);
     void inspectorFrontendLoaded(const WebPageProxy&);
@@ -468,6 +471,12 @@ private:
     Vector<Inspector::CommandCallback<void>> takePendingPageNavigationCallbacks(HashMap<WebPageProxyIdentifier, Vector<PendingPageNavigationCallback>>&, const WebPageProxy&, API::Navigation* finishedNavigation, UnboundWaits, NavigationNotification = NavigationNotification::LoadEnded);
     enum class SameDocumentNavigation : bool { No, Yes };
     void waitForNavigationToCompleteOnPage(WebPageProxy&, Inspector::Protocol::Automation::PageLoadStrategy, Seconds, Inspector::CommandCallback<void>&&, RefPtr<API::Navigation>&& = nullptr, SameDocumentNavigation = SameDocumentNavigation::No);
+    bool hasMainFrameNavigationBeforeLoad(WebPageProxy&);
+    bool hasChildFrameNavigationBeforeLoad(WebFrameProxy&);
+    bool hasNavigationBeforePolicyCheck(const WebFrameProxy&) const;
+    void respondToWaitsForNavigationBeforeLoadIfNoneLeft(WebPageProxy&);
+    void respondToWaitsForNavigationBeforeLoadIfNoneLeft(WebFrameProxy&);
+    void respondToWaitsForNavigationBeforeLoadInPageIfNoneLeft(WebPageProxy&);
     void waitForHistoryTraversalToComplete(WebPageProxy&, Inspector::Protocol::Automation::PageLoadStrategy, Seconds, Inspector::CommandCallback<void>&&, RefPtr<API::Navigation>&&);
     // Traverses the session history by a delta, as history.go() does: unlike the Back and Forward buttons, it doesn't
     // skip the entries that script added without user interaction.
@@ -687,6 +696,12 @@ private:
     HashMap<WebCore::FrameIdentifier, Vector<Inspector::CommandCallback<void>>> m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame;
     HashMap<WebCore::FrameIdentifier, Vector<Inspector::CommandCallback<void>>> m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame;
     HashMap<WebPageProxyIdentifier, Vector<PendingPageNavigationCallback>> m_pendingPageAndFramesLoadCallbacksPerPage;
+    // From the start of a policy check (see hasMainFrameNavigationBeforeLoad()). The main frame's is kept for its page,
+    // because a cross-site navigation can replace the main frame.
+    HashMap<WebPageProxyIdentifier, WebCore::NavigationIdentifier> m_mainFrameNavigationsBeforeLoad;
+    HashMap<WebCore::FrameIdentifier, WebCore::NavigationIdentifier> m_childFrameNavigationsBeforeLoad;
+    // Per process, because with Site Isolation, a process can queue a navigation of a frame that another process hosts.
+    HashMap<WebCore::FrameIdentifier, HashSet<WebCore::ProcessIdentifier>> m_navigationsBeforePolicyCheckPerFrame;
     bool m_pageAndFramesLoadCheckIsScheduled { false };
     HashMap<WebPageProxyIdentifier, Inspector::CommandCallback<void>> m_pendingInspectorCallbacksPerPage;
 #if ENABLE(WEBDRIVER_KEYBOARD_INTERACTIONS)
