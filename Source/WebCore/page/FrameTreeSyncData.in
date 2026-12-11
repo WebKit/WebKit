@@ -29,6 +29,7 @@
 FrameCanCreatePaymentSession : bool
 FrameDocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/SecurityOrigin.h>]
 FrameDocumentSecurityPolicy : std::optional<WebCore::DocumentSecurityPolicy> [Headers=<WebCore/DocumentSecurityPolicy.h>]
+FrameInsecureNavigationRequestsToUpgrade : HashSet<WebCore::SecurityOriginData> [Headers=<WebCore/SecurityOriginData.h>,<wtf/HashSet.h>]
 FrameURLProtocol : String [Headers=<wtf/text/WTFString.h>]
 FrameRect : WebCore::IntRect [Headers=<WebCore/IntRect.h>]
 FrameSubresourceCachePolicy : WebCore::CachePolicy [Headers=<WebCore/CachePolicy.h>]

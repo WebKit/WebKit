@@ -187,8 +187,19 @@ WebFrameProxy::WebFrameProxy(WebPageProxy& page, FrameProcess& process, FrameIde
     updateDocumentSecurityOrigin();
 
     // The initial about:blank document is as secure as its creator and in its agent cluster.
-    if (RefPtr creator = parent ? parent : opener; creator && creator->m_documentSecurityPolicy)
-        m_documentSecurityPolicy = DocumentSecurityPolicy { { }, { }, creator->m_documentSecurityPolicy->isSecureContext, creator->m_documentSecurityPolicy->agentClusterIdentifier, m_effectiveSandboxFlags.contains(WebCore::SandboxFlag::Origin) };
+    if (RefPtr creator = parent ? parent : opener; creator && creator->m_documentSecurityPolicy) {
+        m_documentSecurityPolicy = DocumentSecurityPolicy {
+            .crossOriginEmbedderPolicy = { },
+            .crossOriginOpenerPolicy = { },
+            .isSecureContext = creator->m_documentSecurityPolicy->isSecureContext,
+            .agentClusterIdentifier = creator->m_documentSecurityPolicy->agentClusterIdentifier,
+            .isSandboxedOrigin = m_effectiveSandboxFlags.contains(WebCore::SandboxFlag::Origin),
+            .isContentDispositionAttachmentSandboxed = false,
+            .hasUpgradeInsecureRequests = parent && creator->m_documentSecurityPolicy->hasUpgradeInsecureRequests,
+        };
+    }
+    if (parent)
+        m_cspOriginsThatUpgradeInsecureNavigations = parent->m_cspOriginsThatUpgradeInsecureNavigations;
 }
 
 WebFrameProxy::~WebFrameProxy()
@@ -403,6 +414,8 @@ void WebFrameProxy::didCommitLoad(const String& contentType, bool containsPlugin
     m_documentSecurityPolicy = WTF::move(documentSecurityPolicy);
     if ((m_effectiveSandboxFlags | responseSandboxFlags).contains(WebCore::SandboxFlag::Origin))
         m_documentSecurityPolicy->isSandboxedOrigin = true;
+    if (RefPtr parent = parentFrame())
+        cspOriginsThatUpgradeInsecureNavigations.addAll(parent->cspOriginsThatUpgradeInsecureNavigations());
     m_cspOriginsThatUpgradeInsecureNavigations = WTF::move(cspOriginsThatUpgradeInsecureNavigations);
     m_lastActivationTimestamp = -MonotonicTime::infinity();
 
@@ -943,7 +956,7 @@ Ref<FrameTreeSyncData> WebFrameProxy::calculateFrameTreeSyncData() const
     bool isSecureForPaymentSession = false;
 #endif
 
-    return FrameTreeSyncData::create(isSecureForPaymentSession, securityOrigin(), m_documentSecurityPolicy, url().protocol().toString(), IntRect { }, m_subresourceCachePolicy, FrameGeometrySyncData { m_frameGeometry }, FrameViewportInfo { m_frameViewportInfo });
+    return FrameTreeSyncData::create(isSecureForPaymentSession, securityOrigin(), m_documentSecurityPolicy, m_cspOriginsThatUpgradeInsecureNavigations, url().protocol().toString(), IntRect { }, m_subresourceCachePolicy, FrameGeometrySyncData { m_frameGeometry }, FrameViewportInfo { m_frameViewportInfo });
 }
 
 Ref<SecurityOrigin> WebFrameProxy::securityOrigin() const
@@ -1257,7 +1270,13 @@ void WebFrameProxy::didChangeCSPOriginsThatUpgradeInsecureNavigations(IPC::Conne
     if (!process().hasConnection(connection))
         return;
 
+    if (RefPtr parent = parentFrame())
+        cspOriginsThatUpgradeInsecureNavigations.addAll(parent->cspOriginsThatUpgradeInsecureNavigations());
     setCSPOriginsThatUpgradeInsecureNavigations(WTF::move(cspOriginsThatUpgradeInsecureNavigations));
+    if (m_documentSecurityPolicy)
+        m_documentSecurityPolicy->hasUpgradeInsecureRequests = true;
+    if (RefPtr webPage = page(); webPage && protect(webPage->preferences())->siteIsolationEnabled())
+        broadcastFrameTreeSyncData(calculateFrameTreeSyncData());
 }
 
 void WebFrameProxy::findFocusableElementDescendingIntoRemoteFrame(WebCore::FocusDirection direction, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement, CompletionHandler<void(WebCore::FoundElementInRemoteFrame)>&& completionHandler)

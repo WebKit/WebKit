@@ -8977,9 +8977,17 @@ void Document::initContentSecurityPolicy()
     if (!m_frame)
         return;
     ASSERT(m_frame->document() != this);
-    RefPtr parentFrame = dynamicDowncast<LocalFrame>(m_frame->tree().parent());
+    RefPtr parentOrProvisionalParent = m_frame->tree().parent();
+    if (!parentOrProvisionalParent)
+        parentOrProvisionalParent = protect(m_frame->loader().client())->provisionalParentFrame();
+    RefPtr parentFrame = dynamicDowncast<LocalFrame>(parentOrProvisionalParent);
     if (parentFrame)
         protect(contentSecurityPolicy())->copyUpgradeInsecureRequestStateFrom(*protect(parentFrame->document()->contentSecurityPolicy()));
+    else if (parentOrProvisionalParent) {
+        auto& syncData = parentOrProvisionalParent->frameTreeSyncData();
+        bool parentUpgradesInsecureRequests = syncData.frameDocumentSecurityPolicy && syncData.frameDocumentSecurityPolicy->hasUpgradeInsecureRequests;
+        protect(contentSecurityPolicy())->inheritUpgradeInsecureRequestStateFromParent(parentUpgradesInsecureRequests, syncData.frameInsecureNavigationRequestsToUpgrade);
+    }
 
     // FIXME: Remove this special plugin document logic. We are stricter than the CSP 3 spec. with regards to plugins: we prefer to
     // inherit the full policy unless the plugin document is opened in a new window. The CSP 3 spec. implies that only plugin documents

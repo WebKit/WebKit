@@ -11527,6 +11527,7 @@ NODELETE static bool frameTreePropertyCanBeBroadcastByWebProcess(WebCore::FrameT
     case WebCore::FrameTreeSyncDataType::FrameCanCreatePaymentSession:
     case WebCore::FrameTreeSyncDataType::FrameDocumentSecurityOrigin:
     case WebCore::FrameTreeSyncDataType::FrameDocumentSecurityPolicy:
+    case WebCore::FrameTreeSyncDataType::FrameInsecureNavigationRequestsToUpgrade:
     case WebCore::FrameTreeSyncDataType::FrameURLProtocol:
     case WebCore::FrameTreeSyncDataType::FrameGeometry:
     case WebCore::FrameTreeSyncDataType::FrameViewportInfo:

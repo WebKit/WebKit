@@ -233,6 +233,7 @@ public:
     const String& selfProtocol() const LIFETIME_BOUND { return m_selfSourceProtocol; };
 
     void setUpgradeInsecureRequests(bool);
+    void inheritUpgradeInsecureRequestStateFromParent(bool upgradeInsecureRequests, const HashSet<SecurityOriginData>& insecureNavigationRequestsToUpgrade);
     bool upgradeInsecureRequests() const { return m_upgradeInsecureRequests; }
     enum class InsecureRequestType { Load, FormSubmission, Navigation };
     enum class AlwaysUpgradeRequest : bool { No, Yes };

@@ -1,4 +1,5 @@
 PASS: FrameCanCreatePaymentSession was rejected
 PASS: FrameDocumentSecurityPolicy was rejected
+PASS: FrameInsecureNavigationRequestsToUpgrade was rejected
 PASS: FrameURLProtocol was rejected
 

@@ -2808,13 +2808,14 @@ void FrameLoader::commitProvisionalLoad()
         // The cached Document is not installed in the frame until cachedPage->restore() below.
         Ref restoredDocument = *cachedPage->document();
         CheckedPtr restoredContentSecurityPolicy = restoredDocument->contentSecurityPolicy();
+        bool hasUpgradeInsecureRequests = restoredContentSecurityPolicy && restoredContentSecurityPolicy->upgradeInsecureRequests();
         dispatchDidCommitLoad(BackForwardCacheCommitData {
             cachedPage->cachedMainFrame()->hasInsecureContent(),
             cachedPage->cachedMainFrame()->usedLegacyTLS(),
             cachedPage->cachedMainFrame()->wasPrivateRelayed(),
             restoredDocument->identifier(),
             restoredDocument->securityOrigin().data(),
-            DocumentSecurityPolicy { restoredDocument->crossOriginEmbedderPolicy(), restoredDocument->crossOriginOpenerPolicy(), restoredDocument->isSecureContext() ? IsSecureContext::Yes : IsSecureContext::No, restoredDocument->agentClusterIdentifier(), restoredDocument->isSandboxed(SandboxFlag::Origin), restoredDocument->shouldEnforceContentDispositionAttachmentSandbox() },
+            DocumentSecurityPolicy { restoredDocument->crossOriginEmbedderPolicy(), restoredDocument->crossOriginOpenerPolicy(), restoredDocument->isSecureContext() ? IsSecureContext::Yes : IsSecureContext::No, restoredDocument->agentClusterIdentifier(), restoredDocument->isSandboxed(SandboxFlag::Origin), restoredDocument->shouldEnforceContentDispositionAttachmentSandbox(), hasUpgradeInsecureRequests },
             restoredContentSecurityPolicy ? restoredContentSecurityPolicy->insecureNavigationRequestsToUpgrade() : HashSet<SecurityOriginData> { },
             restoredDocument->isPluginDocument()
         });

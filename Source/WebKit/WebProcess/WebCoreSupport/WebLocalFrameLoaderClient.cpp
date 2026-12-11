@@ -101,6 +101,7 @@
 #include <WebCore/PluginDocument.h>
 #include <WebCore/PolicyChecker.h>
 #include <WebCore/ProgressTracker.h>
+#include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceTiming.h>
@@ -476,11 +477,26 @@ void WebLocalFrameLoaderClient::dispatchDidChangeMainDocument()
     webPage->send(Messages::WebPageProxy::DidChangeMainDocument(m_frame->frameID(), navigationID));
 }
 
+// ProcessSpeaksForDomain rejects cross-site origins inherited from a RemoteFrame parent.
+static HashSet<SecurityOriginData> filterCSPOriginsToDocumentDomain(const HashSet<SecurityOriginData>& origins, const URL& documentURL)
+{
+    if (origins.isEmpty())
+        return { };
+
+    RegistrableDomain documentDomain { documentURL };
+    HashSet<SecurityOriginData> filteredOrigins;
+    for (auto& origin : origins) {
+        if (RegistrableDomain { origin } == documentDomain)
+            filteredOrigins.add(origin);
+    }
+    return filteredOrigins;
+}
+
 void WebLocalFrameLoaderClient::dispatchDidChangeCSPOriginsThatUpgradeInsecureNavigations(const HashSet<WebCore::SecurityOriginData>& cspOriginsThatUpgradeInsecureNavigations)
 {
     if (!siteIsolationEnabled())
         return;
-    m_frame->send(Messages::WebFrameProxy::DidChangeCSPOriginsThatUpgradeInsecureNavigations(cspOriginsThatUpgradeInsecureNavigations));
+    m_frame->send(Messages::WebFrameProxy::DidChangeCSPOriginsThatUpgradeInsecureNavigations(filterCSPOriginsToDocumentDomain(cspOriginsThatUpgradeInsecureNavigations, protect(m_localFrame->document())->url())));
 }
 
 void WebLocalFrameLoaderClient::dispatchWillChangeDocument(const URL& currentURL, const URL& newURL)
@@ -699,6 +715,8 @@ void WebLocalFrameLoaderClient::dispatchDidCommitLoad(const std::optional<BackFo
     CheckedPtr contentSecurityPolicy = document->contentSecurityPolicy();
     auto& liveCSPOriginsThatUpgradeInsecureNavigations = contentSecurityPolicy->insecureNavigationRequestsToUpgrade();
     const auto& cspOriginsThatUpgradeInsecureNavigations = backForwardCacheData ? backForwardCacheData->cspOriginsThatUpgradeInsecureNavigations : liveCSPOriginsThatUpgradeInsecureNavigations;
+    auto& documentURL = backForwardCacheData ? documentLoader->request().url() : document->url();
+    auto reportedCSPOrigins = siteIsolationEnabled() ? filterCSPOriginsToDocumentDomain(cspOriginsThatUpgradeInsecureNavigations, documentURL) : cspOriginsThatUpgradeInsecureNavigations;
     auto documentSecurityPolicy = backForwardCacheData ? backForwardCacheData->documentSecurityPolicy : *coreLocalFrame->frameDocumentSecurityPolicy();
     bool containsPluginDocument = backForwardCacheData ? backForwardCacheData->isPluginDocument : m_localFrame->document()->isPluginDocument();
 
@@ -719,7 +737,7 @@ void WebLocalFrameLoaderClient::dispatchDidCommitLoad(const std::optional<BackFo
         ASSERT(frame->isMainFrame());
         frameInfo.documentID = backForwardCacheData->documentID;
     }
-    webPage->send(Messages::WebPageProxy::DidCommitLoadForFrame(frame->frameID(), WTF::move(frameInfo), WTF::move(reportedOrigin), documentLoader->request(), documentLoader->navigationID(), documentLoader->response().mimeType(), m_frameHasCustomContentProvider, m_localFrame->loader().loadType(), !certificateInfo.isEmpty(), usedLegacyTLS, wasPrivateRelayed, documentLoader->response().proxyName(), documentLoader->response().source(), containsPluginDocument, hasInsecureContent, documentLoader->mouseEventPolicy(), WTF::move(documentSecurityPolicy), cspOriginsThatUpgradeInsecureNavigations, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get()), m_localFrame->loader().loadingFromCachedPage() ? RestoredFromBackForwardCache::Yes : RestoredFromBackForwardCache::No, WTF::move(redirectReplaceFrameState)));
+    webPage->send(Messages::WebPageProxy::DidCommitLoadForFrame(frame->frameID(), WTF::move(frameInfo), WTF::move(reportedOrigin), documentLoader->request(), documentLoader->navigationID(), documentLoader->response().mimeType(), m_frameHasCustomContentProvider, m_localFrame->loader().loadType(), !certificateInfo.isEmpty(), usedLegacyTLS, wasPrivateRelayed, documentLoader->response().proxyName(), documentLoader->response().source(), containsPluginDocument, hasInsecureContent, documentLoader->mouseEventPolicy(), WTF::move(documentSecurityPolicy), reportedCSPOrigins, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get()), m_localFrame->loader().loadingFromCachedPage() ? RestoredFromBackForwardCache::Yes : RestoredFromBackForwardCache::No, WTF::move(redirectReplaceFrameState)));
     webPage->didCommitLoad(m_frame.ptr());
 }
 

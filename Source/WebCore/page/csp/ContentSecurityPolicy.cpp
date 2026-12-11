@@ -49,6 +49,7 @@
 #include "JSWindowProxy.h"
 #include "LegacySchemeRegistry.h"
 #include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "LocalFrameLoaderClient.h"
 #include "OriginAccessPatterns.h"
 #include "PingLoader.h"
@@ -1234,10 +1235,15 @@ void ContentSecurityPolicy::setUpgradeInsecureRequests(bool upgradeInsecureReque
     notifyInsecureNavigationRequestsToUpgradeChanged();
 }
 
+void ContentSecurityPolicy::inheritUpgradeInsecureRequestStateFromParent(bool upgradeInsecureRequests, const HashSet<SecurityOriginData>& insecureNavigationRequestsToUpgrade)
+{
+    m_upgradeInsecureRequests = upgradeInsecureRequests;
+    m_insecureNavigationRequestsToUpgrade = insecureNavigationRequestsToUpgrade;
+}
+
 void ContentSecurityPolicy::inheritInsecureNavigationRequestsToUpgradeFromOpener(const ContentSecurityPolicy& other)
 {
     m_insecureNavigationRequestsToUpgrade.addAll(other.m_insecureNavigationRequestsToUpgrade);
-    notifyInsecureNavigationRequestsToUpgradeChanged();
 }
 
 HashSet<SecurityOriginData> ContentSecurityPolicy::takeNavigationRequestsToUpgrade()
@@ -1248,7 +1254,6 @@ HashSet<SecurityOriginData> ContentSecurityPolicy::takeNavigationRequestsToUpgra
 void ContentSecurityPolicy::setInsecureNavigationRequestsToUpgrade(HashSet<SecurityOriginData>&& insecureNavigationRequests)
 {
     m_insecureNavigationRequestsToUpgrade = WTF::move(insecureNavigationRequests);
-    notifyInsecureNavigationRequestsToUpgradeChanged();
 }
 
 void ContentSecurityPolicy::notifyInsecureNavigationRequestsToUpgradeChanged() const
@@ -1259,7 +1264,7 @@ void ContentSecurityPolicy::notifyInsecureNavigationRequestsToUpgradeChanged() c
     if (!document->settings().siteIsolationEnabled())
         return;
     RefPtr frame = document->frame();
-    if (!frame)
+    if (!frame || frame->document() != document)
         return;
     frame->loader().client().dispatchDidChangeCSPOriginsThatUpgradeInsecureNavigations(m_insecureNavigationRequestsToUpgrade);
 }
