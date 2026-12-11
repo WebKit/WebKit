@@ -346,6 +346,16 @@
 #define RETURNS_NONNULL __attribute__((returns_nonnull))
 #endif
 
+/* ARC_ABI_TAG */
+
+// Under ARC, an inline function returning an Objective-C object at +0 retains and autoreleases it; under MRR, it doesn't.
+// Give the ARC copy a distinct mangled name so the linker can't hand it to MRR callers.
+#if COMPILER_HAS_CLANG_FEATURE(objc_arc)
+#define ARC_ABI_TAG __attribute__((abi_tag("ARC")))
+#else
+#define ARC_ABI_TAG
+#endif
+
 /* PRESERVE_MOST */
 
 // Shrinks the register set a caller must spill around a call.
