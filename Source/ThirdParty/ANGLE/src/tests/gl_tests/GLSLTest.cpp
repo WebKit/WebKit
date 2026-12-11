@@ -30281,6 +30281,134 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
 
+// Test the out and inout arguments that are components of vectors, of locals and of globals.
+TEST_P(GLSLBuiltInTest, OutArgumentsThatAreVectorComponents)
+{
+    testStatements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    setToTwice(v.y, 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    setToTwice(v[3], 1.5);
+    ok = ok && v == vec4(1, 10, 3, 3);
+    doubleIt(v.z);
+    ok = ok && v == vec4(1, 10, 6, 3);
+    doubleIt(v[0]);
+    ok = ok && v == vec4(2, 10, 6, 3);
+    setToTwice(g.x, 2.0);
+    doubleIt(g.x);
+    ok = ok && g == vec2(8, 0);
+    swap(v.xw, g);
+    ok = ok && v == vec4(8, 10, 6, 0) && g == vec2(2, 3);)",
+                   R"(
+vec2 g = vec2(0);
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+void swap(inout vec2 a, inout vec2 b) { vec2 t = a; a = b; b = t; }
+)");
+}
+
+// Test the out and inout arguments that are components of vectors indexed dynamically, whose
+// indices are evaluated once.
+TEST_P(GLSLBuiltInTest_ES3, OutArgumentsThatAreDynamicallyIndexedVectorComponents)
+{
+    testESSL3Statements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    int i = ione;
+    setToTwice(v[i], 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    doubleIt(v[i++]);
+    ok = ok && v == vec4(1, 20, 3, 4) && i == 2;
+    vec3 a[2] = vec3[2](vec3(1), vec3(2) * one);
+    doubleIt(a[ione][i--]);
+    ok = ok && a[1] == vec3(2, 2, 4) && a[0] == vec3(1) && i == 1;)",
+                        R"(
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+)");
+}
+
+// Test the out and inout arguments that are components of swizzles of vectors selected with
+// constant indices, of vectors that are locals, globals, elements of arrays, columns of matrices
+// and members of structs.
+TEST_P(GLSLBuiltInTest, OutArgumentsThatAreConstantlyIndexedComponentsOfSwizzles)
+{
+    testStatements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    setToTwice(v.zyx[1], 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    doubleIt(v.xw[1]);
+    ok = ok && v == vec4(1, 10, 3, 8);
+    doubleIt(v.wzyx.yx[0]);
+    ok = ok && v == vec4(1, 10, 6, 8);
+    swap(v.wzyx.xz, g);
+    ok = ok && v == vec4(1, 7, 6, 5) && g == vec2(8, 10);
+    setToTwice(g.yx[0], 1.5);
+    ok = ok && g == vec2(8, 3);
+    vec3 a[2];
+    a[0] = vec3(1) * one;
+    a[1] = vec3(2) * one;
+    setToTwice(a[1].zx[1], 1.5);
+    ok = ok && a[1] == vec3(3, 2, 2) && a[0] == vec3(1);
+    mat2 m = mat2(1, 2, 3, 4) * one;
+    doubleIt(m[1].yx[0]);
+    ok = ok && m == mat2(1, 2, 3, 8);
+    S s = S(one, vec3(1, 2, 3) * one);
+    setToTwice(s.v.zx[1], 2.0);
+    ok = ok && s.v == vec3(4, 2, 3) && s.f == 1.0;)",
+                   R"(
+vec2 g = vec2(5, 7);
+struct S { float f; vec3 v; };
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+void swap(inout vec2 a, inout vec2 b) { vec2 t = a; a = b; b = t; }
+)");
+}
+
+// Test the out and inout arguments that are components of swizzles of vectors selected with
+// dynamic indices, whose indices are evaluated once, of vectors that are locals, elements of
+// arrays, columns of matrices and members of structs.
+TEST_P(GLSLBuiltInTest_ES3, OutArgumentsThatAreDynamicallyIndexedComponentsOfSwizzles)
+{
+    // TODO: The Metal backend generates MSL that fails to compile for the dynamic indices into
+    // swizzles, ANGLE_elem_ref(ANGLE_swizzle_ref(v, 0u, 1u), i).
+    ANGLE_SKIP_TEST_IF(IsMetal());
+    testESSL3Statements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    int i = ione;
+    setToTwice(v.xy[i], 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    doubleIt(v.yx[i]);
+    ok = ok && v == vec4(2, 10, 3, 4);
+    doubleIt(v.wzyx.yx[i - 1]);
+    ok = ok && v == vec4(2, 10, 6, 4);
+    doubleIt(v.zw[uone]);
+    ok = ok && v == vec4(2, 10, 6, 8);
+    doubleIt(v.wzx[i++]);
+    ok = ok && v == vec4(2, 10, 12, 8) && i == 2;
+    setToTwice(v.yzw[i--], 0.5);
+    ok = ok && v == vec4(2, 10, 12, 1) && i == 1;
+    setToTwice(g.yx[i], 1.5);
+    ok = ok && g == vec2(3, 7);
+    vec3 a[2] = vec3[2](vec3(1), vec3(2) * one);
+    int j = 0;
+    setToTwice(a[ione].zx[i], 1.5);
+    ok = ok && a[1] == vec3(3, 2, 2) && a[0] == vec3(1);
+    doubleIt(a[j++].zyx[i + 1]);
+    ok = ok && a[0] == vec3(2, 1, 1) && a[1] == vec3(3, 2, 2) && j == 1;
+    mat3 m = mat3(1, 2, 3, 4, 5, 6, 7, 8, 9) * one;
+    doubleIt(m[ione].zy[i]);
+    ok = ok && m == mat3(1, 2, 3, 4, 10, 6, 7, 8, 9);
+    S s = S(one, vec3(1, 2, 3) * one);
+    setToTwice(s.v.zx[i], 2.0);
+    ok = ok && s.v == vec3(4, 2, 3) && s.f == 1.0;)",
+                        R"(
+vec2 g = vec2(5, 7);
+struct S { float f; vec3 v; };
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+)");
+}
+
 // Test the texture functions of EXT_shader_texture_lod, which sample the level of detail that they
 // specify or that their derivatives select, of 2D textures and cube maps whose level 0 is red and
 // level 1 green.

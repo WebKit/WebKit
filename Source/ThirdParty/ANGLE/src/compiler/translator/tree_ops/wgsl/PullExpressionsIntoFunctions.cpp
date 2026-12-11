@@ -9,6 +9,8 @@
 
 #include "compiler/translator/tree_ops/wgsl/PullExpressionsIntoFunctions.h"
 
+#include <algorithm>
+
 #include "common/log_utils.h"
 #include "compiler/translator/BaseTypes.h"
 #include "compiler/translator/Common.h"
@@ -54,6 +56,105 @@ const TType *GetHelperType(const TType &type, std::optional<TQualifier> qualifie
     }
 
     return newType;
+}
+
+// Returns whether the l-value |expr| is a component of a vector, a swizzle or an index of a vector,
+// whose address WGSL can't take. The components of a vector are scalars or vectors, which can only
+// be swizzled or indexed further, so they are always the outermost part of an l-value.
+bool IsVectorComponent(TIntermTyped *expr)
+{
+    if (expr->getAsSwizzleNode())
+    {
+        return true;
+    }
+    TIntermBinary *binary = expr->getAsBinaryNode();
+    return binary && (binary->getOp() == EOpIndexDirect || binary->getOp() == EOpIndexIndirect) &&
+           binary->getLeft()->getType().isVector() && !binary->getLeft()->getType().isArray();
+}
+
+// The components of a vector that an l-value selects with a chain of swizzles and indices, such as
+// v.zx, v[i], v.zyx[1] or v.yx[i]. The l-value is |vector|.|offsets| if |dynamicIndex| is null, and
+// |vector|[|offsets|[|dynamicIndex|]] otherwise.
+struct VectorComponents
+{
+    TIntermTyped *vector = nullptr;
+    TVector<uint32_t> offsets;
+    TIntermTyped *dynamicIndex = nullptr;
+};
+
+VectorComponents GetVectorComponents(TIntermTyped *lvalue)
+{
+    // The swizzles and the indices, from the outermost to the innermost.
+    TVector<TIntermTyped *> selectors;
+    TIntermTyped *vector = lvalue;
+    while (IsVectorComponent(vector))
+    {
+        selectors.push_back(vector);
+        if (TIntermSwizzle *swizzle = vector->getAsSwizzleNode())
+        {
+            vector = swizzle->getOperand();
+        }
+        else
+        {
+            vector = vector->getAsBinaryNode()->getLeft();
+        }
+    }
+
+    VectorComponents components;
+    components.vector = vector;
+    for (uint32_t offset = 0; offset < vector->getType().getNominalSize(); ++offset)
+    {
+        components.offsets.push_back(offset);
+    }
+    for (auto selector = selectors.rbegin(); selector != selectors.rend(); ++selector)
+    {
+        // A dynamic index selects a scalar, which can't be swizzled or indexed further.
+        ASSERT(!components.dynamicIndex);
+        if (TIntermSwizzle *swizzle = (*selector)->getAsSwizzleNode())
+        {
+            TVector<uint32_t> offsets;
+            for (uint32_t offset : swizzle->getSwizzleOffsets())
+            {
+                offsets.push_back(components.offsets[offset]);
+            }
+            components.offsets = std::move(offsets);
+            continue;
+        }
+        TIntermTyped *index = (*selector)->getAsBinaryNode()->getRight();
+        if (TIntermConstantUnion *constantIndex = index->getAsConstantUnion())
+        {
+            // The parser rejects constant indices that are out of the range of the vector.
+            const TConstantUnion *value = constantIndex->getConstantValue();
+            const int64_t offset        = value->getType() == EbtUInt
+                                              ? static_cast<int64_t>(value->getUConst())
+                                              : static_cast<int64_t>(value->getIConst());
+            const int64_t maxOffset     = static_cast<int64_t>(components.offsets.size()) - 1;
+            ASSERT(offset >= 0 && offset <= maxOffset);
+            const size_t clampedOffset =
+                static_cast<size_t>(std::clamp<int64_t>(offset, 0, maxOffset));
+            components.offsets = {components.offsets[clampedOffset]};
+            continue;
+        }
+        components.dynamicIndex = index;
+    }
+    return components;
+}
+
+// Returns whether |offsets| select all the components of a vector of |size| components in order.
+bool IsIdentitySwizzle(const TVector<uint32_t> &offsets, uint8_t size)
+{
+    if (offsets.size() != size)
+    {
+        return false;
+    }
+    for (uint32_t i = 0; i < offsets.size(); ++i)
+    {
+        if (offsets[i] != i)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
@@ -178,6 +279,13 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
                 // temporaries.
                 TQualifier q = argRootVariable->getType().getQualifier();
                 if (q != EvqTemporary && !IsParam(q))
+                {
+                    foundIncompatibleOutparam = true;
+                    break;
+                }
+                // WGSL can't take the address of a component of a vector, so the arguments that
+                // are components are passed through temporaries.
+                if (IsVectorComponent(aggregate->getChildNode(i)->getAsTyped()))
                 {
                     foundIncompatibleOutparam = true;
                     break;
@@ -356,27 +464,87 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
 
             if (paramQ == EvqParamInOut || paramQ == EvqParamOut)
             {
+                // WGSL can't take the address of a component of a vector, so if the argument is
+                // one, save a pointer to the vector, and access the component through it. The
+                // chain of swizzles and indices that selects the component, such as v.yx[i], is
+                // resolved into the offsets of the components in the vector, and a dynamic index
+                // into those offsets, if any. The dynamic index is saved too, after the pointer,
+                // as it can have side effects.
+                TIntermTyped *pointee        = arg;
+                const bool isVectorComponent = IsVectorComponent(arg);
+                VectorComponents components;
+                if (isVectorComponent)
+                {
+                    components = GetVectorComponents(arg);
+                    pointee    = components.vector;
+                }
+                ASSERT(!IsVectorComponent(pointee));
+
                 // If inout-param, save pointer to argument. Otherwise we may evaluate arg twice,
                 // and even though arg must be an l-value, it can still have side effects (e.g. in
                 // x[i++] = ...);
-                TVariable *newArgPtr =
-                    CreateTempVariable(mSymbolTable, &param->getType(), EvqTemporary);
+                const TType *pointeeType = GetHelperType(pointee->getType(), EvqTemporary);
+                TVariable *newArgPtr     = CreateTempVariable(mSymbolTable, pointeeType);
                 TFunction *getPointerFunc =
                     new TFunction(mSymbolTable, ImmutableString("ANGLE_takePointer"),
-                                  SymbolType::AngleInternal, &param->getType(), false);
+                                  SymbolType::AngleInternal, pointeeType, false);
                 getPointerFunc->addParameter(
-                    CreateTempVariable(mSymbolTable, &param->getType(), EvqParamInOut));
-                TIntermSequence *getPointerCallArgs = new TIntermSequence({arg});
+                    CreateTempVariable(mSymbolTable, pointeeType, EvqParamInOut));
+                TIntermSequence *getPointerCallArgs = new TIntermSequence({pointee});
                 TIntermAggregate *getPointerCall =
                     TIntermAggregate::CreateRawFunctionCall(*getPointerFunc, getPointerCallArgs);
                 // temp_ptr = &arg; (argument should only reference global variables)
                 initSequence.push_back(CreateTempInitDeclarationNode(newArgPtr, getPointerCall));
+
+                // index = i; or, if the dynamic index is into a swizzle, such as in v.yx[i], the
+                // offset of the component in the vector:
+                // index = ivec2(1, 0)[i];
+                TIntermTyped *componentIndex = nullptr;
+                if (TIntermTyped *dynamicIndex = components.dynamicIndex)
+                {
+                    const TVector<uint32_t> &offsets = components.offsets;
+                    if (!IsIdentitySwizzle(offsets, pointee->getType().getNominalSize()))
+                    {
+                        ASSERT(offsets.size() >= 2 && offsets.size() <= 4);
+                        TConstantUnion *offsetValues = new TConstantUnion[offsets.size()];
+                        for (size_t j = 0; j < offsets.size(); ++j)
+                        {
+                            offsetValues[j].setIConst(static_cast<int>(offsets[j]));
+                        }
+                        TType *offsetsType = new TType(EbtInt, EbpHigh, EvqConst,
+                                                       static_cast<uint8_t>(offsets.size()));
+                        dynamicIndex       = new TIntermBinary(
+                            EOpIndexIndirect, new TIntermConstantUnion(offsetValues, *offsetsType),
+                            dynamicIndex);
+                    }
+                    TVariable *indexVar = CreateTempVariable(
+                        mSymbolTable, GetHelperType(dynamicIndex->getType(), EvqTemporary),
+                        EvqTemporary);
+                    initSequence.push_back(CreateTempInitDeclarationNode(indexVar, dynamicIndex));
+                    componentIndex = new TIntermSymbol(indexVar);
+                }
+
+                // The argument, through the pointer. (The traverser will see the pointer variable
+                // and automatically dereference it.)
+                auto argThroughPointer = [&]() -> TIntermTyped * {
+                    TIntermTyped *pointer = new TIntermSymbol(newArgPtr);
+                    if (componentIndex)
+                    {
+                        return new TIntermBinary(EOpIndexIndirect, pointer,
+                                                 componentIndex->deepCopy());
+                    }
+                    if (isVectorComponent)
+                    {
+                        return new TIntermSwizzle(pointer, components.offsets);
+                    }
+                    return pointer;
+                };
+
                 if (paramQ == EvqParamInOut)
                 {
-                    // temp = *temp_ptr; (The traverser will see the pointer variable and
-                    // automatically dereference it.)
+                    // temp = *temp_ptr;
                     initSequence.push_back(
-                        CreateTempInitDeclarationNode(newArg, new TIntermSymbol(newArgPtr)));
+                        CreateTempInitDeclarationNode(newArg, argThroughPointer()));
                 }
                 else
                 {
@@ -389,7 +557,7 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
                 // After the function call:
                 // *temp_ptr = temp;
                 finishSequence.push_back(
-                    CreateTempAssignmentNode(newArgPtr, new TIntermSymbol(newArg)));
+                    new TIntermBinary(EOpAssign, argThroughPointer(), new TIntermSymbol(newArg)));
             }
             else if (paramQ == EvqParamIn || paramQ == EvqParamConst)
             {

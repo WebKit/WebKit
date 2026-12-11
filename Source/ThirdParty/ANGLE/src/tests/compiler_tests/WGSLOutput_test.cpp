@@ -1434,6 +1434,100 @@ TEST_F(WGSLOutputTest, MixWithBoolSelector)
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that the out and inout arguments that are components of vectors are passed through
+// temporaries, and are assigned through a pointer to the vector, as WGSL can't take the address of
+// a component of a vector.
+TEST_F(WGSLOutputTest, OutArgumentsThatAreVectorComponents)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform int i;
+
+        out vec4 color;
+
+        void setToOne(out float x)
+        {
+            x = 1.0;
+        }
+
+        void main()
+        {
+            vec4 v = vec4(0.0);
+            setToOne(v.y);
+            setToOne(v[i]);
+            color = v;
+        })";
+    const std::string &functionsString =
+        R"(fn sbc4()
+{
+  let sbc1 : ptr<private, vec4<f32>> = (&(_uv));
+  var sbc0 : f32;
+  _usetToOne(&sbc0);
+  (((*sbc1)).y) = (sbc0);
+}
+
+fn sbca()
+{
+  let sbc6 : ptr<private, vec4<f32>> = (&(_uv));
+  var sbc9 : i32 = ((ANGLE_defaultUniformBlock)._ui);
+  var sbc5 : f32;
+  _usetToOne(&sbc5);
+  (((*sbc6))[clamp((sbc9), 0, 3)]) = (sbc5);
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(functionsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that the out and inout arguments that are components of swizzles of vectors selected with
+// indices are passed through temporaries, and are assigned through a pointer to the vector, with
+// the offsets of the components in the vector.
+TEST_F(WGSLOutputTest, OutArgumentsThatAreIndexedComponentsOfSwizzles)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform int i;
+
+        out vec4 color;
+
+        void setToOne(out float x)
+        {
+            x = 1.0;
+        }
+
+        void main()
+        {
+            vec4 v = vec4(0.0);
+            setToOne(v.zyx[1]);
+            setToOne(v.wzyx.yx[i]);
+            color = v;
+        })";
+    const std::string &functionsString =
+        R"(fn sbc4()
+{
+  let sbc1 : ptr<private, vec4<f32>> = (&(_uv));
+  var sbc0 : f32;
+  _usetToOne(&sbc0);
+  (((*sbc1)).y) = (sbc0);
+}
+
+fn sbca()
+{
+  let sbc6 : ptr<private, vec4<f32>> = (&(_uv));
+  var sbc9 : i32 = ((vec2<i32>(2i, 3i))[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)]);
+  var sbc5 : f32;
+  _usetToOne(&sbc5);
+  (((*sbc6))[clamp((sbc9), 0, 3)]) = (sbc5);
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(functionsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =
