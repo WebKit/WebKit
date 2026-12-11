@@ -310,6 +310,9 @@ TextStream& operator<<(TextStream& ts, PlatformCALayer::LayerType layerType)
     case PlatformCALayer::LayerType::LayerTypeScrollContainerLayer:
         ts << "scroll-container-layer"_s;
         break;
+    case PlatformCALayer::LayerType::LayerTypePortalLayer:
+        ts << "portal-layer"_s;
+        break;
     case PlatformCALayer::LayerType::LayerTypeCustom:
         ts << "custom-layer"_s;
         break;

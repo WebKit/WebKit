@@ -363,6 +363,15 @@ static Class scrollViewScrollIndicatorClassSingleton()
 
 @end
 
+@implementation WKPortalView
+
++ (Class)layerClass
+{
+    return [CAPortalLayer class];
+}
+
+@end
+
 @implementation WKShapeView
 
 + (Class)layerClass

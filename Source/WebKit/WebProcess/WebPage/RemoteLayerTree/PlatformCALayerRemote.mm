@@ -1020,6 +1020,20 @@ void PlatformCALayerRemote::setHidesFromScreenCapture(bool hides)
     m_properties.notePropertiesChanged(LayerChange::HidesFromScreenCaptureChanged);
 }
 
+void PlatformCALayerRemote::setPortalSourceLayer(PlatformCALayer* layer)
+{
+    ASSERT(m_layerType == PlatformCALayer::LayerType::LayerTypePortalLayer);
+    if (isEquivalentLayer(layer, m_properties.portalSourceLayerID))
+        return;
+
+    if (layer)
+        m_properties.portalSourceLayerID = layer->layerID();
+    else
+        m_properties.portalSourceLayerID = { };
+
+    m_properties.notePropertiesChanged(LayerChange::PortalLayerSourceChanged);
+}
+
 void PlatformCALayerRemote::setAntialiasesEdges(bool antialiases)
 {
     if (antialiases == m_properties.antialiasesEdges)

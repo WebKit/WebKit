@@ -1,0 +1,57 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+<style>
+    body { margin: 0; }
+    .scroller {
+        width: 100px;
+        height: 100px;
+        overflow: auto;
+        scrollbar-width: none;
+        isolation: isolate;
+    }
+    .box {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 200px;
+        height: 100px;
+        background-color: green;
+    }
+    .box.preserves-3d {
+        transform-style: preserve-3d;
+    }
+    .box.preserves-3d > .child {
+        transform: translateZ(1px);
+    }
+    .child {
+        width: 50px;
+        height: 50px;
+        background-color: green;
+    }
+    .spacer {
+        height: 500px;
+    }
+</style>
+</head>
+<body>
+    <div class="scroller">
+        <div class="box"><div class="child"></div></div>
+        <div class="spacer"></div>
+    </div>
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+    if (window.testRunner)
+        testRunner.waitUntilDone();
+
+    (async () => {
+        await UIHelper.renderingUpdate();
+        document.querySelector(".box").classList.add("preserves-3d");
+        await UIHelper.renderingUpdate();
+
+        if (window.testRunner)
+            testRunner.notifyDone();
+    })();
+</script>
+</body>
+</html>

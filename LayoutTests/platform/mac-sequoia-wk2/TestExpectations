@@ -17,6 +17,11 @@ http/tests/resourceLoadStatistics/website-data-removal-for-site-navigated-to-wit
 # http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party-after-ws-redirect.html also fails there.
 http/tests/storageAccess/websocket-blocked-sending-cookie-as-third-party-after-ws-redirect-from-worker.https.html [ Failure ] # rdar://172426568
 http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party-after-ws-redirect.html [ Failure ] # rdar://172426568
+
+# CAPortalLayer is not used before macOS 26, so elements that escape a composited scroller's clip are still clipped.
+webkit.org/b/334166 imported/w3c/web-platform-tests/css/css-position/position-fixed-scroll-nested-fixed.html [ ImageOnlyFailure ]
+webkit.org/b/334166 compositing/scrolling/async-overflow-scrolling/absolute-outside-scroller-becomes-very-wide.html [ ImageOnlyFailure ]
+webkit.org/b/334166 compositing/scrolling/async-overflow-scrolling/absolute-outside-scroller-gains-preserve-3d.html [ ImageOnlyFailure ]
 ###
 ### NOTICE: Unless you know that the issue for which you're setting expectations specifically only
 ### occurs on Sequoia, you should probably use the platform/mac-wk2/TestExpectations file, NOT this one.

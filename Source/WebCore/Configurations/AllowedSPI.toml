@@ -274,6 +274,19 @@ symbols = [
     "CGDataProviderCreateWithCopyOfData",
 ]
 
+# Used to draw a composited layer outside the clip of a scroller that does not contain it.
+[[temporary-usage]]
+request = "rdar://194497704"
+cleanup = "rdar://194497741"
+classes = ["CAPortalLayer"]
+selectors = [
+    { name = "setHidesSourceLayer:", class = "CAPortalLayer" },
+    { name = "setMatchesOpacity:", class = "CAPortalLayer" },
+    { name = "setMatchesPosition:", class = "CAPortalLayer" },
+    { name = "setMatchesTransform:", class = "CAPortalLayer" },
+    { name = "setSourceLayer:", class = "CAPortalLayer" },
+]
+
 [[temporary-usage]]
 request = "rdar://159947920"
 cleanup = "rdar://159948141"

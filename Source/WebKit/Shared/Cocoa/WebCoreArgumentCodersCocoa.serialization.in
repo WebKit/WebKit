@@ -404,6 +404,7 @@ enum class WebCore::PlatformCALayerLayerType : uint8_t {
 #endif
     LayerTypeShapeLayer,
     LayerTypeScrollContainerLayer,
+    LayerTypePortalLayer,
 #if ENABLE(MODEL_ELEMENT)
     LayerTypeModelLayer,
 #endif

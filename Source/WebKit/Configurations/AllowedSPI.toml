@@ -458,6 +458,15 @@ selectors = [
 ]
 requires = ["HAVE_ALLOW_ONLY_PARTITIONED_COOKIES"]
 
+# Used to draw a composited layer outside the clip of a scroller that does not contain it.
+[[temporary-usage]]
+request = "rdar://194497704"
+cleanup = "rdar://194497741"
+classes = ["CAPortalLayer"]
+selectors = [
+    { name = "setSourceLayer:", class = "CAPortalLayer" },
+]
+
 [[temporary-usage]]
 request = "rdar://157886016"
 cleanup = "rdar://157886056"

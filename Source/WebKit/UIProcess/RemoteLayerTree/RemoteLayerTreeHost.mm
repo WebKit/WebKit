@@ -43,6 +43,7 @@
 #import <WebCore/ColorSpace.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/IOSurface.h>
+#import <WebCore/PlatformCALayerCocoa.h>
 #import <WebCore/PlatformLayer.h>
 #import <WebCore/ShareableBitmap.h>
 #import <WebCore/WebCoreCALayerExtras.h>
@@ -253,6 +254,12 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
     };
     Vector<LayerAndClone> clonesToUpdate;
 
+    struct PortalAndSource {
+        PlatformLayerIdentifier portalLayerID;
+        Markable<PlatformLayerIdentifier> sourceLayerID;
+    };
+    Vector<PortalAndSource> portalsToUpdate;
+
     for (auto& [layerID, properties] : transaction.changedLayerProperties()) {
         RefPtr node = nodeForID(layerID);
         ASSERT(node);
@@ -312,6 +319,9 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 
         RemoteLayerTreePropertyApplier::applyProperties(*node, this, properties, m_nodes);
 
+        if (properties.changedProperties.contains(LayerChange::PortalLayerSourceChanged))
+            portalsToUpdate.append({ layerID, properties.portalSourceLayerID });
+
         if (properties.changedProperties.contains(LayerChange::DisplayOnlyImageChanged))
             applyDisplayOnlyImage(*node, processIdentifier, properties.displayOnlyImage);
 
@@ -325,6 +335,10 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
     
     for (const auto& layerAndClone : borrow(clonesToUpdate))
         [layerForID(layerAndClone.layerID) setContents:[layerForID(layerAndClone.cloneLayerID) contents]];
+
+    // Sources are resolved after all layers in the transaction exist.
+    for (const auto& portalAndSource : borrow(portalsToUpdate))
+        updatePortalLayerSource(portalAndSource.portalLayerID, portalAndSource.sourceLayerID);
 
     for (auto& destroyedLayer : transaction.destroyedLayers())
         layerWillBeRemoved(processIdentifier, destroyedLayer);
@@ -353,6 +367,24 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 #endif
 
     return rootLayerChanged;
+}
+
+void RemoteLayerTreeHost::updatePortalLayerSource(PlatformLayerIdentifier portalLayerID, std::optional<PlatformLayerIdentifier> sourceLayerID)
+{
+    RetainPtr portalLayer = dynamic_objc_cast<CAPortalLayer>(layerForID(portalLayerID).get());
+    if (!portalLayer) {
+        RELEASE_LOG_FAULT(RemoteLayerTree, "RemoteLayerTreeHost::updatePortalLayerSource - layer %llu is not a portal", portalLayerID.object().toUInt64());
+        return;
+    }
+
+    // A portal may only draw a layer of the web process that owns it.
+    if (sourceLayerID && sourceLayerID->processIdentifier() != portalLayerID.processIdentifier()) {
+        RELEASE_LOG_FAULT(RemoteLayerTree, "RemoteLayerTreeHost::updatePortalLayerSource - portal %llu has a source from another process", portalLayerID.object().toUInt64());
+        [portalLayer setSourceLayer:nil];
+        return;
+    }
+
+    [portalLayer setSourceLayer:sourceLayerID ? layerForID(sourceLayerID).get() : nil];
 }
 
 void RemoteLayerTreeHost::asyncSetLayerContents(PlatformLayerIdentifier layerID, WebKit::RemoteLayerBackingStoreProperties&& properties)
@@ -648,6 +680,12 @@ RefPtr<RemoteLayerTreeNode> RemoteLayerTreeHost::makeNode(const IPC::Connection&
 
     case PlatformCALayer::LayerType::LayerTypeShapeLayer:
         return makeWithLayer(adoptNS([[CAShapeLayer alloc] init]));
+
+    case PlatformCALayer::LayerType::LayerTypePortalLayer: {
+        RetainPtr portalLayer = adoptNS([[CAPortalLayer alloc] init]);
+        PlatformCALayerCocoa::configurePortalLayer(portalLayer.get());
+        return makeWithLayer(WTF::move(portalLayer));
+    }
     }
     ASSERT_NOT_REACHED();
     return nullptr;

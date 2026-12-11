@@ -336,6 +336,12 @@ public:
     GraphicsLayer* layerForScrollCorner() const LIFETIME_BOUND { return m_layerForScrollCorner.get(); }
     GraphicsLayer* overflowControlsContainer() const LIFETIME_BOUND { return m_overflowControlsContainer.get(); }
 
+    // Draws this layer outside the scroll container of its compositing ancestor, when its containing block is outside of it.
+    GraphicsLayer* clipEscapeLayer() const LIFETIME_BOUND { return m_clipEscapeLayer.get(); }
+    void updateClipEscapeLayer(bool needsClipEscapeLayer);
+    // For a scroller, the clip escape layers of descendants that escape its scroll container.
+    void setClipEscapeLayers(Vector<Ref<GraphicsLayer>>&&);
+
     GraphicsLayer* layerForContents() const;
 
     void adjustOverflowControlsPositionRelativeToAncestor(const RenderLayer&);
@@ -574,6 +580,8 @@ private:
 
     RefPtr<GraphicsLayer> m_scrollContainerLayer; // Only used if the layer is using composited scrolling.
     RefPtr<GraphicsLayer> m_scrolledContentsLayer; // Only used if the layer is using composited scrolling.
+    RefPtr<GraphicsLayer> m_clipEscapeLayer;
+    RefPtr<GraphicsLayer> m_clipEscapeLayersContainer;
 
     LayoutRect m_compositedBounds;
     LayoutSize m_subpixelOffsetFromRenderer; // This is the subpixel distance between the primary graphics layer and the associated renderer's bounds.

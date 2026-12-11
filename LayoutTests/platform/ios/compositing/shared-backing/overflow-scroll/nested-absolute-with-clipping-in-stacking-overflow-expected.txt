@@ -11,7 +11,7 @@
           (bounds 304.00 304.00)
           (opacity 0.80)
           (drawsContent 1)
-          (children 1
+          (children 2
             (GraphicsLayer
               (offsetFromRenderer width=2 height=2)
               (position 2.00 2.00)
@@ -28,8 +28,16 @@
                       (bounds 140.00 140.00)
                       (contentsOpaque 1)
                       (drawsContent 1)
+                      (layerPortalSource 1)
                     )
                   )
+                )
+              )
+            )
+            (GraphicsLayer
+              (children 1
+                (GraphicsLayer
+                  (layerPortal 1)
                 )
               )
             )

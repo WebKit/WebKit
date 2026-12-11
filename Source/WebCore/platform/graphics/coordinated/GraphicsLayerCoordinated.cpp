@@ -66,6 +66,8 @@ bool GraphicsLayer::supportsLayerType(Type type)
 #else
         return true;
 #endif
+    case Type::LayerPortal:
+        return false;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }

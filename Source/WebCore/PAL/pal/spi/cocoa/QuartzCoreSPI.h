@@ -51,6 +51,7 @@ DECLARE_SYSTEM_HEADER
 #import <QuartzCore/CALayerHost.h>
 #import <QuartzCore/CALayerPrivate.h>
 #import <QuartzCore/CAMediaTimingFunctionPrivate.h>
+#import <QuartzCore/CAPortalLayer.h>
 #import <QuartzCore/QuartzCorePrivate.h>
 
 #if PLATFORM(MAC)
@@ -228,6 +229,8 @@ typedef enum {
 
 @interface CAPortalLayer : CALayer
 @property (weak) CALayer *sourceLayer;
+@property BOOL hidesSourceLayer;
+@property BOOL matchesOpacity;
 @property BOOL matchesPosition;
 @property BOOL matchesTransform;
 @end

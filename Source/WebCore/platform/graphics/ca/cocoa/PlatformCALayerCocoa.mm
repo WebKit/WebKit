@@ -206,6 +206,15 @@ NODELETE static NSString *toCAFilterType(PlatformCALayer::FilterType type)
     }
 }
 
+void PlatformCALayerCocoa::configurePortalLayer(CAPortalLayer *portalLayer)
+{
+    // The portal draws the source at the source's position on screen, and the source is not drawn in place.
+    portalLayer.hidesSourceLayer = YES;
+    portalLayer.matchesPosition = YES;
+    portalLayer.matchesTransform = YES;
+    portalLayer.matchesOpacity = YES;
+}
+
 PlatformCALayer::LayerType PlatformCALayerCocoa::layerTypeForPlatformLayer(PlatformLayer* layer)
 {
     if (PAL::isAVFoundationFrameworkAvailable() && [layer isKindOfClass:PAL::getAVPlayerLayerClassSingleton()])
@@ -279,6 +288,9 @@ PlatformCALayerCocoa::PlatformCALayerCocoa(LayerType layerType, PlatformCALayerC
         layerClass = [CAShapeLayer class];
         // fillColor defaults to opaque black.
         break;
+    case LayerType::LayerTypePortalLayer:
+        layerClass = [CAPortalLayer class];
+        break;
     case LayerType::LayerTypeCustom:
         break;
     }
@@ -294,6 +306,9 @@ PlatformCALayerCocoa::PlatformCALayerCocoa(LayerType layerType, PlatformCALayerC
     if (isBackdropLayer)
         [(CABackdropLayer *)m_layer.get() setWindowServerAware:NO];
 #endif
+
+    if (layerType == LayerType::LayerTypePortalLayer)
+        configurePortalLayer((CAPortalLayer *)m_layer.get());
 
     commonInit();
 }
@@ -1027,6 +1042,15 @@ void PlatformCALayerCocoa::setHidesFromScreenCapture(bool hides)
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS
     [m_layer _web_setHidesFromScreenCapture:hides];
+    END_BLOCK_OBJC_EXCEPTIONS
+}
+
+void PlatformCALayerCocoa::setPortalSourceLayer(PlatformCALayer* sourceLayer)
+{
+    ASSERT(m_layerType == LayerType::LayerTypePortalLayer);
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+    RetainPtr<CALayer> sourcePlatformLayer = sourceLayer ? sourceLayer->platformLayer() : nil;
+    [(CAPortalLayer *)m_layer.get() setSourceLayer:sourcePlatformLayer.get()];
     END_BLOCK_OBJC_EXCEPTIONS
 }
 

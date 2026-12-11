@@ -546,6 +546,7 @@ void RemoteLayerBackingStore::drawInContext(GraphicsContext& context)
     case PlatformCALayer::LayerType::LayerTypeContentsProvidedLayer:
     case PlatformCALayer::LayerType::LayerTypeShapeLayer:
     case PlatformCALayer::LayerType::LayerTypeScrollContainerLayer:
+    case PlatformCALayer::LayerType::LayerTypePortalLayer:
 #if ENABLE(MODEL_ELEMENT)
     case PlatformCALayer::LayerType::LayerTypeModelLayer:
 #endif

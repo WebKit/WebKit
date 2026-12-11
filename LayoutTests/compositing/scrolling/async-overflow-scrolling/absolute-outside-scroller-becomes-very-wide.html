@@ -1,0 +1,49 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+<style>
+    body { margin: 0; }
+    .scroller {
+        width: 100px;
+        height: 100px;
+        overflow: auto;
+        scrollbar-width: none;
+        isolation: isolate;
+    }
+    .box {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 200px;
+        height: 100px;
+        background-image: linear-gradient(green, green);
+    }
+    .box.wide {
+        width: 3000px;
+    }
+    .spacer {
+        height: 500px;
+    }
+</style>
+</head>
+<body>
+    <div class="scroller">
+        <div class="box"></div>
+        <div class="spacer"></div>
+    </div>
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+    if (window.testRunner)
+        testRunner.waitUntilDone();
+
+    (async () => {
+        await UIHelper.renderingUpdate();
+        document.querySelector(".box").classList.add("wide");
+        await UIHelper.renderingUpdate();
+
+        if (window.testRunner)
+            testRunner.notifyDone();
+    })();
+</script>
+</body>
+</html>

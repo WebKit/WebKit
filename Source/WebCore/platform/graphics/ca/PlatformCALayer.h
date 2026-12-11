@@ -103,6 +103,7 @@ enum class PlatformCALayerLayerType : uint8_t {
 #endif
         LayerTypeShapeLayer,
         LayerTypeScrollContainerLayer,
+        LayerTypePortalLayer,
 #if ENABLE(MODEL_ELEMENT)
         LayerTypeModelLayer,
 #endif
@@ -297,6 +298,7 @@ public:
     virtual void setShadowPath(const Path&) = 0;
 
     virtual void setHidesFromScreenCapture(bool) = 0;
+    virtual void setPortalSourceLayer(PlatformCALayer*) = 0;
 
     virtual void setAntialiasesEdges(bool) = 0;
 

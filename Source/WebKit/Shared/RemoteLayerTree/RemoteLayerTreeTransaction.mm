@@ -268,6 +268,8 @@ static void dumpChangedLayers(TextStream& ts, const LayerPropertiesMap& changedL
                 ts.dumpProperty("animationExtent"_s, "unknown");
         }
 #endif
+        if (layerProperties.changedProperties & LayerChange::PortalLayerSourceChanged)
+            ts.dumpProperty("portalSourceLayer"_s, layerProperties.portalSourceLayerID);
 
         if (auto displayOnlyImage = layerProperties.displayOnlyImage)
             ts.dumpProperty("displayOnlyImage"_s, *displayOnlyImage);

@@ -264,6 +264,7 @@ struct RenderLayerCompositor::UpdateBackingTraversalState {
     NODELETE UpdateBackingTraversalState stateForDescendants() const
     {
         UpdateBackingTraversalState state(compositingAncestor, layersClippedByScrollers, overflowScrollLayers);
+        state.clipEscapingLayers = clipEscapingLayers;
 #if !LOG_DISABLED
         state.depth = depth + 1;
 #endif
@@ -276,6 +277,8 @@ struct RenderLayerCompositor::UpdateBackingTraversalState {
     Vector<RenderLayer*>* layersClippedByScrollers;
     // List of layers with composited overflow:scroll.
     Vector<RenderLayer*>* overflowScrollLayers;
+    // List of layers whose containing block is outside the scroll container of compositingAncestor.
+    Vector<RenderLayer*>* clipEscapingLayers { nullptr };
 
 #if !LOG_DISABLED
     unsigned depth { 0 };
@@ -1753,6 +1756,63 @@ void RenderLayerCompositor::collectViewTransitionNewContentLayers(RenderLayer& l
         childList.append(Ref { *backing->childForSuperlayersExcludingViewTransitions() });
 }
 
+// A composited scroller clips every layer parented in its scrolled contents layer, but a layer whose containing block
+// is outside of the scroller should not be clipped by it, like position:fixed in a scrollable position:fixed element.
+static bool layerEscapesCompositedScrollerClip(const RenderLayer& layer, const RenderLayer& compositingAncestor)
+{
+    if (!layer.renderer().isOutOfFlowPositioned())
+        return false;
+
+    if (!GraphicsLayer::supportsLayerType(GraphicsLayer::Type::LayerPortal))
+        return false;
+
+    auto* compositingAncestorBacking = compositingAncestor.backing();
+    if (!compositingAncestorBacking || !compositingAncestorBacking->hasScrollingLayer())
+        return false;
+
+    bool escapes = false;
+    traverseAncestorLayers(layer, [&](const RenderLayer& ancestorLayer, bool isContainingBlockChain, bool) {
+        if (&ancestorLayer != &compositingAncestor)
+            return AncestorTraversal::Continue;
+
+        escapes = !ancestorLayerMayClip(layer, ancestorLayer, isContainingBlockChain);
+        return AncestorTraversal::Stop;
+    });
+    return escapes;
+}
+
+// A portal draws its layer above everything else in the scroller. So an escaping layer only gets a portal if it is already
+// topmost in the scroller's paint order, meaning the scroller's last children are escaping layers. An escaping layer with
+// something painted above it keeps being clipped by the scroller, so that the paint order stays right.
+// Returns the portals, in paint order.
+static Vector<Ref<GraphicsLayer>> updateClipEscapingPortals(const Vector<Ref<GraphicsLayer>>& scrollerChildren, const Vector<RenderLayer*>& clipEscapingLayers)
+{
+    HashSet<RefPtr<GraphicsLayer>> escapingChildren;
+    for (auto* layer : clipEscapingLayers) {
+        if (auto* backing = layer->backing())
+            escapingChildren.add(backing->childForSuperlayers());
+    }
+
+    // The scroller's children are in paint order, so its topmost children are at the end.
+    HashSet<RefPtr<GraphicsLayer>> topmostEscapingChildren;
+    for (auto& child : scrollerChildren | std::views::reverse) {
+        if (!escapingChildren.contains(child.ptr()))
+            break;
+        topmostEscapingChildren.add(child.ptr());
+    }
+
+    Vector<Ref<GraphicsLayer>> portalLayers;
+    for (auto* layer : clipEscapingLayers) {
+        auto* backing = layer->backing();
+        if (!backing)
+            continue;
+        backing->updateClipEscapeLayer(topmostEscapingChildren.contains(backing->childForSuperlayers()));
+        if (RefPtr portalLayer = backing->clipEscapeLayer())
+            portalLayers.append(portalLayer.releaseNonNull());
+    }
+    return portalLayers;
+}
+
 void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector<Ref<GraphicsLayer>>& childLayersOfEnclosingLayer, UpdateBackingTraversalState& traversalState, ScrollingTreeState& scrollingTreeState, OptionSet<UpdateLevel> updateLevel)
 {
     layer.updateDescendantDependentFlags();
@@ -1766,7 +1826,8 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
     UpdateBackingTraversalState traversalStateForDescendants = traversalState.stateForDescendants();
     Vector<RenderLayer*> layersClippedByScrollers;
     Vector<RenderLayer*> compositedOverflowScrollLayers;
-    
+    Vector<RenderLayer*> clipEscapingLayers;
+
     if (layer.needsScrollingTreeUpdate())
         scrollingTreeState.needSynchronousScrollingReasonsUpdate = true;
 
@@ -1822,6 +1883,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
         traversalStateForDescendants.compositingAncestor = &layer;
         traversalStateForDescendants.layersClippedByScrollers = &layersClippedByScrollers;
         traversalStateForDescendants.overflowScrollLayers = &compositedOverflowScrollLayers;
+        traversalStateForDescendants.clipEscapingLayers = &clipEscapingLayers;
 
 #if !LOG_DISABLED
         logLayerInfo(layer, "updateBackingAndHierarchy"_s, traversalState.depth);
@@ -1908,6 +1970,8 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
 
             collectViewTransitionNewContentLayers(layer, childList);
 
+            auto clipEscapingPortalLayers = updateClipEscapingPortals(layerChildren, clipEscapingLayers);
+
             if (!widgetLayerAttachment.widgetLayersAttachedAsChildren) {
                 // If the layer has a clipping layer the overflow controls layers will be siblings of the clipping layer.
                 // Otherwise, the overflow control layers are normal children.
@@ -1919,6 +1983,8 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
                 adjustOverflowScrollbarContainerLayers(layer, compositedOverflowScrollLayers, layersClippedByScrollers, layerChildren);
                 RefPtr { layerBacking->parentForSublayers() }->setChildren(WTF::move(layerChildren));
             }
+
+            layerBacking->setClipEscapeLayers(WTF::move(clipEscapingPortalLayers));
         }
 
         // Layers that are captured in a view transition get manually parented to their pseudo in collectViewTransitionNewContentLayers.
@@ -1929,6 +1995,12 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
 
         if (!skipAddToEnclosing)
             childLayersOfEnclosingLayer.append(Ref { *layerBacking->childForSuperlayers() });
+
+        bool escapesScrollContainer = !skipAddToEnclosing && traversalState.compositingAncestor && layerEscapesCompositedScrollerClip(layer, *traversalState.compositingAncestor);
+        if (escapesScrollContainer && traversalState.clipEscapingLayers)
+            traversalState.clipEscapingLayers->append(&layer);
+        else
+            layerBacking->updateClipEscapeLayer(false);
 
         if (layerBacking->hasAncestorClippingLayers() && layerBacking->ancestorClippingStack()->hasAnyScrollingLayers())
             traversalState.layersClippedByScrollers->append(&layer);

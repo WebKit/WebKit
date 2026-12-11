@@ -34,7 +34,8 @@ enum class GraphicsLayerType : uint8_t {
     TiledBacking,
     ScrollContainer,
     ScrolledContents,
-    Shape
+    Shape,
+    LayerPortal // Draws another layer (the portal source) in place of this layer, ignoring the source's ancestor clips.
 };
 
 enum class GraphicsLayerMode : uint8_t {

@@ -255,6 +255,9 @@ public:
     WEBCORE_EXPORT void setShadowPath(const Path&) override;
 
     WEBCORE_EXPORT void setHidesFromScreenCapture(bool) override;
+    WEBCORE_EXPORT void setPortalSourceLayer(GraphicsLayer*) override;
+    WEBCORE_EXPORT void portalSourcePlatformLayerDidChange() override;
+    WEBCORE_EXPORT void setIsPortalSourceLayer(bool) override;
 
 #if ENABLE(SPATIAL_PORTAL)
     WEBCORE_EXPORT void setIsHostedInSpatialPortalScene(bool) override;
@@ -562,6 +565,7 @@ private:
     void updateShadowPath();
 
     void updateHidesFromScreenCapture();
+    void updatePortalLayerSource();
 
     void updateBlendMode();
 
@@ -710,6 +714,7 @@ private:
 #if ENABLE(SPATIAL_PORTAL)
         HostedInSpatialPortalSceneChanged       = 1LLU << 51,
 #endif
+        PortalLayerSourceChanged                = 1LLU << 52,
     };
     typedef uint64_t LayerChangeFlags;
     static ASCIILiteral layerChangeAsString(LayerChange);

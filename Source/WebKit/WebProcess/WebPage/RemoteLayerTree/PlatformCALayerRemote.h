@@ -205,6 +205,7 @@ public:
     void setShadowPath(const WebCore::Path&) override;
 
     void setHidesFromScreenCapture(bool) override;
+    void setPortalSourceLayer(WebCore::PlatformCALayer*) override;
 
     void setAntialiasesEdges(bool) override;
 

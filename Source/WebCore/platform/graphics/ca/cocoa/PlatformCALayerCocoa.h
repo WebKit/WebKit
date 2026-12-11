@@ -29,6 +29,7 @@
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/PlatformCALayer.h>
 
+OBJC_CLASS CAPortalLayer;
 OBJC_CLASS NSObject;
 
 namespace WebCore {
@@ -42,6 +43,7 @@ public:
     static Ref<PlatformCALayerCocoa> create(void* platformLayer, PlatformCALayerClient*);
 
     WEBCORE_EXPORT static LayerType layerTypeForPlatformLayer(PlatformLayer*);
+    WEBCORE_EXPORT static void configurePortalLayer(CAPortalLayer *);
 
     ~PlatformCALayerCocoa();
 
@@ -167,6 +169,7 @@ public:
     void setShadowPath(const Path&) override;
 
     void setHidesFromScreenCapture(bool) override;
+    void setPortalSourceLayer(PlatformCALayer*) override;
 
     void setAntialiasesEdges(bool) override;
 

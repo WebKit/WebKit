@@ -63,6 +63,9 @@ class WebPageProxy;
 @interface WKBackdropView : WKCompositingView
 @end
 
+@interface WKPortalView : WKCompositingView
+@end
+
 @interface WKShapeView : WKCompositingView
 @end
 

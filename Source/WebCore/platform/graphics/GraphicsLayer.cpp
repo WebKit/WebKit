@@ -142,6 +142,7 @@ bool GraphicsLayer::supportsLayerType(Type type)
     case Type::TiledBacking:
         return true;
     case Type::Shape:
+    case Type::LayerPortal:
         return false;
     }
     ASSERT_NOT_REACHED();
@@ -194,6 +195,7 @@ GraphicsLayer::GraphicsLayer(Type type, GraphicsLayerClient& layerClient)
     , m_isMaskLayer(false)
     , m_isBackdropRoot(false)
     , m_hidesFromScreenCapture(false)
+    , m_isPortalSourceLayer(false)
     , m_isTrackingDisplayListReplay(false)
     , m_userInteractionEnabled(true)
     , m_canDetachBackingStore(true)
@@ -994,6 +996,12 @@ void GraphicsLayer::dumpProperties(TextStream& ts, OptionSet<LayerTreeAsTextOpti
 
     if (m_hidesFromScreenCapture)
         ts << indent << "(hidesFromScreenCapture "_s << m_hidesFromScreenCapture << ")\n"_s;
+
+    if (type() == Type::LayerPortal)
+        ts << indent << "(layerPortal 1)\n"_s;
+
+    if (m_isPortalSourceLayer)
+        ts << indent << "(layerPortalSource 1)\n"_s;
 
 #if ENABLE(SPATIAL_PORTAL)
     if (m_isHostedInSpatialPortalScene)

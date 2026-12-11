@@ -141,6 +141,7 @@ private:
 
     void applyDisplayOnlyImage(RemoteLayerTreeNode&, WebCore::ProcessIdentifier sender, Markable<RemoteSnapshotIdentifier>);
     void layerWillBeRemoved(WebCore::ProcessIdentifier, WebCore::PlatformLayerIdentifier);
+    void updatePortalLayerSource(WebCore::PlatformLayerIdentifier portalLayerID, std::optional<WebCore::PlatformLayerIdentifier> sourceLayerID);
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     void updateScrollViewsHidingInteractionRegions();

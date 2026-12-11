@@ -12,7 +12,7 @@ This layer should be composited.
           (bounds 202.00 202.00)
           (opacity 0.80)
           (drawsContent 1)
-          (children 2
+          (children 3
             (GraphicsLayer
               (offsetFromRenderer width=1 height=1)
               (position 1.00 1.00)
@@ -29,6 +29,7 @@ This layer should be composited.
                       (bounds 320.00 40.00)
                       (contentsOpaque 1)
                       (drawsContent 1)
+                      (layerPortalSource 1)
                     )
                   )
                 )
@@ -52,6 +53,13 @@ This layer should be composited.
                   (position 185.00 185.00)
                   (bounds 15.00 15.00)
                   (drawsContent 1)
+                )
+              )
+            )
+            (GraphicsLayer
+              (children 1
+                (GraphicsLayer
+                  (layerPortal 1)
                 )
               )
             )

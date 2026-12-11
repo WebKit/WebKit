@@ -314,9 +314,14 @@ bool GraphicsLayer::supportsLayerType(Type type)
     case Type::ScrollContainer:
     case Type::ScrolledContents:
     case Type::TiledBacking:
-        return true;
     case Type::Shape:
         return true;
+    case Type::LayerPortal:
+#if HAVE(CORE_ANIMATION_RELIABLE_PORTAL_SOURCE)
+        return true;
+#else
+        return false;
+#endif
     }
     ASSERT_NOT_REACHED();
     return false;
@@ -431,6 +436,9 @@ void GraphicsLayerCA::initialize(Type layerType)
         break;
     case Type::Shape:
         platformLayerType = PlatformCALayer::LayerType::LayerTypeShapeLayer;
+        break;
+    case Type::LayerPortal:
+        platformLayerType = PlatformCALayer::LayerType::LayerTypePortalLayer;
         break;
     case Type::TiledBacking:
         platformLayerType = PlatformCALayer::LayerType::LayerTypeTiledBackingLayer;
@@ -1013,6 +1021,30 @@ void GraphicsLayerCA::setIsHostedInSpatialPortalScene(bool hosted)
     noteLayerPropertyChanged(HostedInSpatialPortalSceneChanged);
 }
 #endif
+
+void GraphicsLayerCA::setPortalSourceLayer(GraphicsLayer* layer)
+{
+    if (layer == portalSourceLayer())
+        return;
+
+    GraphicsLayer::setPortalSourceLayer(layer);
+    noteLayerPropertyChanged(PortalLayerSourceChanged);
+}
+
+void GraphicsLayerCA::portalSourcePlatformLayerDidChange()
+{
+    noteLayerPropertyChanged(PortalLayerSourceChanged, DontScheduleFlush);
+    client().notifySubsequentFlushRequired(this);
+}
+
+void GraphicsLayerCA::setIsPortalSourceLayer(bool isPortalSourceLayer)
+{
+    if (isPortalSourceLayer == this->isPortalSourceLayer())
+        return;
+
+    GraphicsLayer::setIsPortalSourceLayer(isPortalSourceLayer);
+    noteLayerPropertyChanged(NeedsComputeVisibleAndCoverageRect);
+}
 
 void GraphicsLayerCA::setBackdropFiltersRect(const FloatRoundedRect& backdropFiltersRect)
 {
@@ -1888,7 +1920,11 @@ GraphicsLayerCA::VisibleAndCoverageRects GraphicsLayerCA::computeVisibleAndCover
     if (CheckedPtr backing = this->tiledBacking())
         clipRectForSelf = backing->adjustedTileClipRectForObscuredInsets(clipRectForSelf);
 
-    if (!applyWasClamped && !mapWasClamped)
+    if (isPortalSourceLayer()) {
+        // A portal draws this layer outside of its ancestors' clips, so they don't limit what needs to be painted.
+        if (accumulation == TransformState::FlattenTransform)
+            state.reset(clipRectForSelf, state.isMappingSecondaryQuad() ? std::optional<FloatQuad> { clipRectForSelf } : std::nullopt);
+    } else if (!applyWasClamped && !mapWasClamped)
         clipRectForSelf.intersect(clipRectFromParent);
 
     if (masksToBounds()) {
@@ -2482,6 +2518,8 @@ void GraphicsLayerCA::commitLayerChangesBeforeSublayers(CommitState& commitState
     if (m_uncommittedChanges & HostedInSpatialPortalSceneChanged)
         updatePrimaryLayerHidden();
 #endif
+    if (m_uncommittedChanges & PortalLayerSourceChanged)
+        updatePortalLayerSource();
 
     if (m_uncommittedChanges & BackdropFiltersRectChanged)
         updateBackdropFiltersRect();
@@ -3041,6 +3079,16 @@ void GraphicsLayerCA::updateBackdropRoot()
 void GraphicsLayerCA::updateHidesFromScreenCapture()
 {
     protect(m_layer)->setHidesFromScreenCapture(hidesFromScreenCapture());
+}
+
+void GraphicsLayerCA::updatePortalLayerSource()
+{
+    if (type() != Type::LayerPortal)
+        return;
+
+    RefPtr source = downcast<GraphicsLayerCA>(portalSourceLayer());
+    RefPtr sourcePlatformLayer = source ? source->layerForSuperlayer() : nullptr;
+    protect(m_layer)->setPortalSourceLayer(sourcePlatformLayer.get());
 }
 
 void GraphicsLayerCA::updateBlendMode()
@@ -5027,6 +5075,7 @@ ASCIILiteral GraphicsLayerCA::layerChangeAsString(LayerChange layerChange)
 #if ENABLE(SPATIAL_PORTAL)
     case LayerChange::HostedInSpatialPortalSceneChanged: return "HostedInSpatialPortalSceneChanged"_s;
 #endif
+    case LayerChange::PortalLayerSourceChanged: return "PortalLayerSourceChanged"_s;
     }
     ASSERT_NOT_REACHED();
     return ""_s;

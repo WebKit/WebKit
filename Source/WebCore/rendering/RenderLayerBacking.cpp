@@ -800,6 +800,8 @@ void RenderLayerBacking::destroyGraphicsLayers()
     GraphicsLayer::unparentAndClear(m_backgroundLayer);
     GraphicsLayer::unparentAndClear(m_childContainmentLayer);
     GraphicsLayer::unparentAndClear(m_scrollContainerLayer);
+    GraphicsLayer::unparentAndClear(m_clipEscapeLayer);
+    GraphicsLayer::unparentAndClear(m_clipEscapeLayersContainer);
     GraphicsLayer::unparentAndClear(m_scrolledContentsLayer);
 #if USE(SYSTEM_PREVIEW) && ENABLE(MODEL_PROCESS)
     GraphicsLayer::unparentAndClear(m_systemPreviewBadgeLayer);
@@ -1520,6 +1522,10 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
         // Ensure that we fix up the position of m_overflowControlsContainer.
         m_owningLayer.setNeedsCompositingGeometryUpdate();
     }
+
+    // After the overflow controls, so the clip escape layers draw over the scrollbars.
+    if (RefPtr container = m_clipEscapeLayersContainer; container && (graphicsLayer->children().isEmpty() || graphicsLayer->children().last().ptr() != container.get()))
+        graphicsLayer->addChild(*container);
 
     // FIXME: Overlow controls need to be above the flattening layer?
     if (RefPtr flatteningLayer = tileCacheFlatteningLayer()) {
@@ -4790,6 +4796,40 @@ GraphicsLayer* RenderLayerBacking::parentForSublayers() const
     return m_childContainmentLayer ? m_childContainmentLayer.get() : m_graphicsLayer.get();
 }
 
+void RenderLayerBacking::updateClipEscapeLayer(bool needsClipEscapeLayer)
+{
+    RefPtr previousSource = m_clipEscapeLayer ? m_clipEscapeLayer->portalSourceLayer() : nullptr;
+    RefPtr source = needsClipEscapeLayer ? childForSuperlayers() : nullptr;
+    if (previousSource && previousSource != source)
+        previousSource->setIsPortalSourceLayer(false);
+
+    if (!needsClipEscapeLayer) {
+        GraphicsLayer::unparentAndClear(m_clipEscapeLayer);
+        return;
+    }
+
+    if (!m_clipEscapeLayer)
+        m_clipEscapeLayer = createGraphicsLayer("clip escape layer"_s, GraphicsLayer::Type::LayerPortal);
+
+    source->setIsPortalSourceLayer(true);
+    protect(m_clipEscapeLayer)->setPortalSourceLayer(source.get());
+}
+
+void RenderLayerBacking::setClipEscapeLayers(Vector<Ref<GraphicsLayer>>&& clipEscapeLayers)
+{
+    if (clipEscapeLayers.isEmpty()) {
+        GraphicsLayer::unparentAndClear(m_clipEscapeLayersContainer);
+        return;
+    }
+
+    if (!m_clipEscapeLayersContainer) {
+        m_clipEscapeLayersContainer = createGraphicsLayer("clip escape layers"_s);
+        protect(m_graphicsLayer)->addChild(*m_clipEscapeLayersContainer);
+    }
+
+    protect(m_clipEscapeLayersContainer)->setChildren(WTF::move(clipEscapeLayers));
+}
+
 GraphicsLayer* RenderLayerBacking::childForSuperlayers() const
 {
     if (m_owningLayer.isRenderViewLayer()) {
@@ -5543,6 +5583,9 @@ bool RenderLayerBacking::paintsOpaquelyAtNonIntegralScales(const GraphicsLayer*)
 
 void RenderLayerBacking::didChangePlatformLayerForLayer(const GraphicsLayer* layer)
 {
+    if (RefPtr clipEscapeLayer = m_clipEscapeLayer; clipEscapeLayer && layer == clipEscapeLayer->portalSourceLayer())
+        clipEscapeLayer->portalSourcePlatformLayerDidChange();
+
     protect(compositor())->didChangePlatformLayerForLayer(protect(m_owningLayer), layer);
 }
 
