@@ -83,7 +83,7 @@ static uint32_t expectedVMCount = 0;
 static DebugServer* debugServer = nullptr;
 static ExecutionHandler* executionHandler = nullptr;
 UNUSED_FUNCTION static const TestScript* currentScript = nullptr;
-UNUSED_FUNCTION bool doneTesting = false;
+UNUSED_FUNCTION std::atomic<bool> doneTesting = false;
 
 #define VLOG(...) dataLogLnIf(verboseLogging, __VA_ARGS__)
 #define TEST_LOG(...) dataLogLn(__VA_ARGS__)
@@ -682,6 +682,9 @@ static void waitForVMCleanupFromPreviousTest()
     });
 
     CHECK(cleanedUp, "VMs not cleaned up within timeout (count: ", VMManager::info().numberOfVMs, ")");
+    // Clear the exit flag only once no VM is left to poll $.shouldExit(): an agent that hasn't polled
+    // yet would otherwise never see it and loop forever.
+    doneTesting = false;
     TEST_LOG("All VMs cleaned up successfully");
 }
 
@@ -738,7 +741,6 @@ static void cleanupAfterScript(const TestScript& script, RefPtr<Thread>& workerT
     doneTesting = true;
     workerThread->waitForCompletion();
     executionHandler->reset();
-    doneTesting = false;
 }
 
 // ========== MAIN TEST RUNNER ==========
