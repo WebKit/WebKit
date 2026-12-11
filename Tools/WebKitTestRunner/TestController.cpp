@@ -2123,7 +2123,7 @@ void TestController::reattachPageToWebProcess()
 ASCIILiteral TestController::webProcessName()
 {
     // FIXME: Find a way to not hardcode the process name.
-#if PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#if USE(EXTENSIONKIT) || (PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR))
     return "com.apple.WebKit.WebContent"_s;
 #elif PLATFORM(COCOA)
     return "com.apple.WebKit.WebContent.Development"_s;
@@ -2139,7 +2139,7 @@ ASCIILiteral TestController::webProcessName()
 ASCIILiteral TestController::networkProcessName()
 {
     // FIXME: Find a way to not hardcode the process name.
-#if PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#if USE(EXTENSIONKIT) || (PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR))
     return "com.apple.WebKit.Networking"_s;
 #elif PLATFORM(COCOA)
     return "com.apple.WebKit.Networking.Development"_s;
@@ -2155,7 +2155,7 @@ ASCIILiteral TestController::networkProcessName()
 ASCIILiteral TestController::gpuProcessName()
 {
     // FIXME: Find a way to not hardcode the process name.
-#if PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+#if USE(EXTENSIONKIT) || (PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR))
     return "com.apple.WebKit.GPU"_s;
 #elif PLATFORM(COCOA)
     return "com.apple.WebKit.GPU.Development"_s;
