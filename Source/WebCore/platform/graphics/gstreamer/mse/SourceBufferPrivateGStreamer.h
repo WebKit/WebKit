@@ -87,7 +87,7 @@ public:
 
     ContentType type() const { return m_type; }
 
-    RegisteredTrack registerTrack(TrackID, StreamType);
+    std::optional<RegisteredTrack> registerTrack(TrackID, StreamType);
     void unregisterTrack(TrackID);
 
 #if !RELEASE_LOG_DISABLED
