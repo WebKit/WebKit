@@ -2898,6 +2898,11 @@
 // The WebGPU backend draws nothing with GL_UNSIGNED_BYTE indices and primitive restart after the
 // indices change.
 42266907 WGPU : StateChangeTestES3.PrimitiveRestartWithUnsignedBytes*/* = SKIP
+// Draws that sample shadow samplers write nothing.
+42266907 WGPU : Texture2DArrayLayerSelectionTestES3.ShadowRoundsAndClampsLayerCoordinate/* = SKIP
+// WGSL has no textureSampleCompareGrad(), so the shaders that use textureGrad() of shadow samplers
+// fail to compile.
+42266907 WGPU : Texture2DArrayLayerSelectionTestES3.ShadowGradRoundsAndClampsLayerCoordinate/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFan/* = SKIP
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFanElements/* = SKIP

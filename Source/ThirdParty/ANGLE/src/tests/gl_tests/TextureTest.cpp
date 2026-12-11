@@ -10797,6 +10797,160 @@ TEST_P(Texture2DArrayTestES3, TextureArrayRedefineThenUse)
     EXPECT_PIXEL_COLOR_EQ(px, py, GLColor::green);
 }
 
+// The number of layers of the textures of the array layer selection tests.
+constexpr GLsizei kLayerSelectionDepth = 4;
+
+// The layer coordinates that the array layer selection tests sample at.
+constexpr float kLayerSelectionCoordinates[] = {
+    0.0f,  0.4f,  0.5f,  0.6f, 1.49f, 1.5f,    2.5f,     -0.4f,
+    -0.5f, -0.6f, -3.0f, 3.4f, 9.0f,  1.0e10f, -1.0e10f,
+};
+
+// ES 3.0 section 3.8.10: the layer that a lookup with the layer coordinate r selects from a texture
+// of d layers is max(0, min(d - 1, floor(r + 0.5))).
+int GetSelectedLayer(float layerCoordinate)
+{
+    return static_cast<int>(std::clamp(std::floor(layerCoordinate + 0.5f), 0.0f,
+                                       static_cast<float>(kLayerSelectionDepth - 1)));
+}
+
+class Texture2DArrayLayerSelectionTestES3 : public Texture2DArrayTestES3
+{
+  protected:
+    // Draws with a fragment shader that writes the result of lookupExpression for each layer
+    // coordinate in the uniform float layer, and checks that it reads the color of the selected
+    // layer.
+    void testLayerSelection(const char *samplerType,
+                            const char *lookupExpression,
+                            const GLColor (&layerColors)[kLayerSelectionDepth])
+    {
+        std::stringstream fs;
+        fs << "#version 300 es\n"
+           << "precision highp float;\n"
+           << "uniform highp " << samplerType << " tex;\n"
+           << "uniform float layer;\n"
+           << "out vec4 fragColor;\n"
+           << "void main()\n"
+           << "{\n"
+           << "    fragColor = " << lookupExpression << ";\n"
+           << "}\n";
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.str().c_str());
+        glUseProgram(program);
+        GLint layerLocation = glGetUniformLocation(program, "layer");
+        ASSERT_NE(-1, layerLocation);
+
+        for (float layerCoordinate : kLayerSelectionCoordinates)
+        {
+            glUniform1f(layerLocation, layerCoordinate);
+            drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+            EXPECT_PIXEL_COLOR_EQ(0, 0, layerColors[GetSelectedLayer(layerCoordinate)])
+                << lookupExpression << " with layer = " << layerCoordinate;
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+};
+
+// Tests that lookups from 2D array textures round the layer coordinate to the nearest layer and
+// clamp it to the layers of the texture, rather than truncate it.
+TEST_P(Texture2DArrayLayerSelectionTestES3, RoundsAndClampsLayerCoordinate)
+{
+    const GLColor kLayerColors[kLayerSelectionDepth] = {GLColor::red, GLColor::green, GLColor::blue,
+                                                        GLColor::yellow};
+    std::vector<GLColor> pixels;
+    for (const GLColor &color : kLayerColors)
+    {
+        pixels.insert(pixels.end(), 2 * 2, color);
+    }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m2DArrayTexture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 2, 2, kLayerSelectionDepth, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, pixels.data());
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr const char *kLookups[] = {
+        "texture(tex, vec3(0.5, 0.5, layer))",
+        "texture(tex, vec3(0.5, 0.5, layer), 0.0)",
+        "textureLod(tex, vec3(0.5, 0.5, layer), 0.0)",
+        "textureGrad(tex, vec3(0.5, 0.5, layer), vec2(0.0), vec2(0.0))",
+        "textureOffset(tex, vec3(0.5, 0.5, layer), ivec2(1, -1))",
+        "textureOffset(tex, vec3(0.5, 0.5, layer), ivec2(1, -1), 0.0)",
+        "textureLodOffset(tex, vec3(0.5, 0.5, layer), 0.0, ivec2(1, -1))",
+        "textureGradOffset(tex, vec3(0.5, 0.5, layer), vec2(0.0), vec2(0.0), ivec2(1, -1))",
+    };
+    for (const char *lookup : kLookups)
+    {
+        testLayerSelection("sampler2DArray", lookup, kLayerColors);
+    }
+}
+
+// Creates a depth texture of kLayerSelectionDepth layers that compares the depth reference with
+// GL_LEQUAL. The layer i is cleared to the depth 0.1 + 0.2 * i, so the comparisons with the depth
+// references 0.2, 0.4 and 0.6 in the fragment shaders of the shadow tests write black, red, yellow
+// and white for the layers.
+void SetUpShadowLayerSelectionTexture(GLuint texture)
+{
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_DEPTH_COMPONENT32F, 2, 2, kLayerSelectionDepth);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    for (GLsizei layer = 0; layer < kLayerSelectionDepth; ++layer)
+    {
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, layer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glClearDepthf(0.1f + 0.2f * static_cast<float>(layer));
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glClearDepthf(1.0f);
+    ASSERT_GL_NO_ERROR();
+}
+
+const GLColor kShadowLayerSelectionColors[kLayerSelectionDepth] = {GLColor::black, GLColor::red,
+                                                                   GLColor::yellow, GLColor::white};
+
+// Tests that texture() from 2D array shadow samplers rounds the layer coordinate to the nearest
+// layer and clamps it to the layers of the texture, rather than truncates it.
+TEST_P(Texture2DArrayLayerSelectionTestES3, ShadowRoundsAndClampsLayerCoordinate)
+{
+    SetUpShadowLayerSelectionTexture(m2DArrayTexture);
+    testLayerSelection("sampler2DArrayShadow",
+                       "vec4(texture(tex, vec4(0.5, 0.5, layer, 0.2)), "
+                       "texture(tex, vec4(0.5, 0.5, layer, 0.4)), "
+                       "texture(tex, vec4(0.5, 0.5, layer, 0.6)), 1.0)",
+                       kShadowLayerSelectionColors);
+}
+
+// Tests that textureGrad() and textureGradOffset() from 2D array shadow samplers round the layer
+// coordinate to the nearest layer and clamp it to the layers of the texture, rather than truncate
+// it.
+TEST_P(Texture2DArrayLayerSelectionTestES3, ShadowGradRoundsAndClampsLayerCoordinate)
+{
+    SetUpShadowLayerSelectionTexture(m2DArrayTexture);
+    testLayerSelection("sampler2DArrayShadow",
+                       "vec4(textureGrad(tex, vec4(0.5, 0.5, layer, 0.2), vec2(0.0), vec2(0.0)), "
+                       "textureGrad(tex, vec4(0.5, 0.5, layer, 0.4), vec2(0.0), vec2(0.0)), "
+                       "textureGrad(tex, vec4(0.5, 0.5, layer, 0.6), vec2(0.0), vec2(0.0)), 1.0)",
+                       kShadowLayerSelectionColors);
+    testLayerSelection("sampler2DArrayShadow",
+                       "vec4(textureGradOffset(tex, vec4(0.5, 0.5, layer, 0.2), vec2(0.0), "
+                       "vec2(0.0), ivec2(1, -1)), "
+                       "textureGradOffset(tex, vec4(0.5, 0.5, layer, 0.4), vec2(0.0), "
+                       "vec2(0.0), ivec2(1, -1)), "
+                       "textureGradOffset(tex, vec4(0.5, 0.5, layer, 0.6), vec2(0.0), "
+                       "vec2(0.0), ivec2(1, -1)), 1.0)",
+                       kShadowLayerSelectionColors);
+}
+
 // Test that redefining an out-of-range mip level after texture storage is released does not cause a
 // use-after-free.
 TEST_P(Texture2DArrayTestES3, RedefineOffChainMipLevelAfterStorageRelease)
@@ -30600,6 +30754,9 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayTestES3,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
                                ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayLayerSelectionTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayLayerSelectionTestES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayTestES3_OversizedMipLevels);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayTestES3_OversizedMipLevels,

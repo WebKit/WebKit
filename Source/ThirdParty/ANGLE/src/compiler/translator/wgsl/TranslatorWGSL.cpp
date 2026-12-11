@@ -2251,8 +2251,24 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     if (!arrayIndexSwizzle.empty())
     {
         mSink << ", i32(";
-        traversePArg();
-        mSink << arrayIndexSwizzle << ")";
+        if (wgslSamplerVarName.empty())
+        {
+            // texelFetch(): the layer is already an integer.
+            traversePArg();
+            mSink << arrayIndexSwizzle;
+        }
+        else
+        {
+            // ES 3.0 section 3.8.10: the layer is max(0, min(d - 1, floor(r + 0.5))). WGSL round()
+            // rounds half to even, and i32() truncates toward zero. WGSL clamps the array index
+            // of textureSample*() too, but clamping before the conversion does not depend on how
+            // the implementation converts values outside the range of i32.
+            mSink << "clamp(floor(";
+            traversePArg();
+            mSink << arrayIndexSwizzle << " + 0.5f), 0.0f, f32(textureNumLayers("
+                  << wgslTextureVarName << ") - 1))";
+        }
+        mSink << ")";
     }
 
     if (!depthRefSwizzle.empty())
