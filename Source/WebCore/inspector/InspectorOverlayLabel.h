@@ -105,6 +105,8 @@ public:
     FloatPoint location() const { return m_location; }
     void setLocation(FloatPoint location) { m_location = location; }
 
+    const Vector<Content>& contents() const { return m_contents; }
+
     static FloatSize expectedSize(const Vector<Content>&, Arrow::Direction);
     static FloatSize expectedSize(const String&, Arrow::Direction);
 

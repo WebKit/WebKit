@@ -54,6 +54,7 @@
 #import "WKQuickLookPreviewController.h"
 #import "WKSharingServicePickerDelegate.h"
 #import "WebContextMenuProxyMac.h"
+#import "WebPageInspectorController.h"
 #import <WebCore/ColorSpace.h>
 #import "WebPageMessages.h"
 #import "WebPageProxyInternals.h"
@@ -69,7 +70,9 @@
 #import <WebCore/GraphicsLayer.h>
 #import <WebCore/LegacyNSPasteboardTypes.h>
 #import <WebCore/LocalizedStrings.h>
+#import <WebCore/NullGraphicsContext.h>
 #import <WebCore/Pasteboard.h>
+#import <WebCore/PathElement.h>
 #import <WebCore/PlatformEventFactoryMac.h>
 #import <WebCore/Quirks.h>
 #import <WebCore/RemoteUserInputEventData.h>
@@ -85,6 +88,7 @@
 #import <pal/spi/mac/NSMenuSPI.h>
 #import <pal/spi/mac/NSPasteboardSPI.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/FileHandle.h>
 #import <wtf/FileSystem.h>
 #import <wtf/ProcessPrivilege.h>
@@ -1409,6 +1413,199 @@ void WebPageProxy::dispatchTrackedPointerEvent(std::optional<FrameIdentifier> fr
 
         protectedThis->dispatchTrackedPointerEvent(remoteUserInputEventData->targetFrameID, phase, FloatPoint { remoteUserInputEventData->transformedPoint }, modifiers, WTF::move(completionHandler));
     } });
+}
+
+// A frame's process, which its page can compromise, sends highlights that the UI process draws over the page on every
+// redraw, so they are limited. A highlight of a real page needs far less, but an extreme transform or a huge node list
+// can exceed these, so a highlight past them is dropped like one that cannot apply, rather than failing a MESSAGE_CHECK.
+// The drawing code also expects finite geometry, and geometry this far off the page is never visible.
+static constexpr float maximumFrameHighlightCoordinate { 1e9 };
+static constexpr size_t maximumFrameHighlightItemCount { 50000 };
+static constexpr size_t maximumFrameHighlightStringLength { 1000 };
+static constexpr size_t maximumFrameHighlightTextLength { 1000000 };
+
+struct FrameHighlightSize {
+    size_t itemCount { 0 };
+    size_t textLength { 0 };
+};
+
+static bool isWithinLimits(const FloatPoint& point, FrameHighlightSize&)
+{
+    return std::abs(point.x()) <= maximumFrameHighlightCoordinate && std::abs(point.y()) <= maximumFrameHighlightCoordinate;
+}
+
+static bool isWithinLimits(const FloatQuad& quad, FrameHighlightSize& size)
+{
+    return isWithinLimits(quad.p1(), size) && isWithinLimits(quad.p2(), size) && isWithinLimits(quad.p3(), size) && isWithinLimits(quad.p4(), size);
+}
+
+static bool isWithinLimits(const FloatLine& line, FrameHighlightSize& size)
+{
+    return isWithinLimits(line.start(), size) && isWithinLimits(line.end(), size);
+}
+
+static bool isWithinLimits(const String& string, FrameHighlightSize& size)
+{
+    size.textLength += string.length();
+    return string.length() <= maximumFrameHighlightStringLength && size.textLength <= maximumFrameHighlightTextLength;
+}
+
+static bool isWithinLimits(const InspectorOverlayLabel::Content& content, FrameHighlightSize& size)
+{
+    return isWithinLimits(content.text, size);
+}
+
+static bool isWithinLimits(const InspectorOverlayHighlight::GridHighlightOverlay::Area& area, FrameHighlightSize& size)
+{
+    return isWithinLimits(area.name, size) && isWithinLimits(area.quad, size);
+}
+
+static bool isWithinLimits(const Path& path, FrameHighlightSize& size)
+{
+    bool allPointsAreWithinLimits { true };
+    path.applyElements([&](const PathElement& element) {
+        ++size.itemCount;
+        std::span<const FloatPoint> points { element.points };
+        switch (element.type) {
+        case PathElement::Type::MoveToPoint:
+        case PathElement::Type::AddLineToPoint:
+            points = points.first(1);
+            break;
+        case PathElement::Type::AddQuadCurveToPoint:
+            points = points.first(2);
+            break;
+        case PathElement::Type::AddCurveToPoint:
+            break;
+        case PathElement::Type::CloseSubpath:
+            points = { };
+            break;
+        }
+        for (auto& point : points)
+            allPointsAreWithinLimits = allPointsAreWithinLimits && isWithinLimits(point, size);
+    });
+    return allPointsAreWithinLimits && size.itemCount <= maximumFrameHighlightItemCount;
+}
+
+static bool isWithinLimits(const InspectorOverlayLabel&, FrameHighlightSize&);
+static bool isWithinLimits(const InspectorOverlayHighlight::GridHighlightOverlay&, FrameHighlightSize&);
+static bool isWithinLimits(const InspectorOverlayHighlight::FlexHighlightOverlay&, FrameHighlightSize&);
+static bool isWithinLimits(const InspectorOverlayHighlight::NodeInfo&, FrameHighlightSize&);
+
+template<typename T> static bool isWithinLimits(const Vector<T>& values, FrameHighlightSize& size)
+{
+    size.itemCount += values.size();
+    return size.itemCount <= maximumFrameHighlightItemCount && std::ranges::all_of(values, [&](auto& value) {
+        return isWithinLimits(value, size);
+    });
+}
+
+static bool isWithinLimits(const InspectorOverlayLabel& label, FrameHighlightSize& size)
+{
+    return isWithinLimits(label.location(), size) && isWithinLimits(label.contents(), size);
+}
+
+static bool isWithinLimits(const InspectorOverlayHighlight::GridHighlightOverlay& overlay, FrameHighlightSize& size)
+{
+    return isWithinLimits(overlay.gridLines, size) && isWithinLimits(overlay.gaps, size) && isWithinLimits(overlay.areas, size) && isWithinLimits(overlay.labels, size);
+}
+
+static bool isWithinLimits(const InspectorOverlayHighlight::FlexHighlightOverlay& overlay, FrameHighlightSize& size)
+{
+    return isWithinLimits(overlay.containerBounds, size) && isWithinLimits(overlay.itemBounds, size) && isWithinLimits(overlay.mainAxisGaps, size) && isWithinLimits(overlay.mainAxisSpaceBetweenItemsAndGaps, size)
+        && isWithinLimits(overlay.spaceBetweenItemsAndCrossAxisSpace, size) && isWithinLimits(overlay.crossAxisGaps, size) && isWithinLimits(overlay.labels, size);
+}
+
+static bool isWithinLimits(const InspectorOverlayHighlight::NodeInfo& nodeInfo, FrameHighlightSize& size)
+{
+    if (auto& shape { nodeInfo.shapeOutside }) {
+        if ((shape->boundingQuad && !isWithinLimits(*shape->boundingQuad, size)) || (shape->marginPath && !isWithinLimits(*shape->marginPath, size)) || !isWithinLimits(shape->shapePath, size))
+            return false;
+    }
+    return isWithinLimits(nodeInfo.quads, size) && isWithinLimits(nodeInfo.titleContents, size)
+        && (!nodeInfo.gridHighlightOverlay || isWithinLimits(*nodeInfo.gridHighlightOverlay, size)) && (!nodeInfo.flexHighlightOverlay || isWithinLimits(*nodeInfo.flexHighlightOverlay, size));
+}
+
+static bool isWithinLimits(const InspectorOverlayHighlight& highlight)
+{
+    FrameHighlightSize size;
+    return isWithinLimits(highlight.quads, size) && isWithinLimits(highlight.gridHighlightOverlays, size) && isWithinLimits(highlight.flexHighlightOverlays, size) && isWithinLimits(highlight.nodeInfos, size);
+}
+
+// A highlight can race with its frame leaving the sender's process, so drop a message that cannot
+// apply rather than failing a MESSAGE_CHECK, which would terminate a web process that did nothing wrong.
+void WebPageProxy::showFrameInspectorHighlight(IPC::Connection& connection, FrameIdentifier frameID, InspectorOverlayHighlight&& highlight)
+{
+    if (m_isClosed || !protect(preferences())->siteIsolationEnabled() || !m_inspectorController->hasFrontends())
+        return;
+
+    RefPtr frame { WebFrameProxy::webFrame(frameID) };
+    Ref process { WebProcessProxy::fromConnection(connection) };
+    if (!frame || frame->page() != this || &frame->process() != process.ptr())
+        return;
+
+    if (!isWithinLimits(highlight)) {
+        m_inspectorController->clearFrameHighlight(frameID);
+        return;
+    }
+
+    // Frame highlights have no rulers yet, so drop rulerData rather than store it unchecked.
+    highlight.rulerData = std::nullopt;
+    m_inspectorController->setFrameHighlight(frameID, process->coreProcessIdentifier(), WTF::move(highlight));
+}
+
+void WebPageProxy::hideFrameInspectorHighlight(IPC::Connection& connection, FrameIdentifier frameID)
+{
+    RefPtr frame { WebFrameProxy::webFrame(frameID) };
+    Ref process { WebProcessProxy::fromConnection(connection) };
+    if (!frame || frame->page() != this || &frame->process() != process.ptr())
+        return;
+
+    m_inspectorController->clearFrameHighlight(frameID);
+}
+
+RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
+{
+    auto dictionaryForRect = [](const FloatRect& rect) {
+        return adoptNS([@{ @"x": @(rect.x()), @"y": @(rect.y()), @"width": @(rect.width()), @"height": @(rect.height()) } mutableCopy]);
+    };
+
+    auto pageGeometry { m_inspectorController->frameHighlightPageGeometry() };
+    NullGraphicsContext context;
+
+    RetainPtr frames { adoptNS([[NSMutableArray alloc] init]) };
+    for (auto& frameHighlight : m_inspectorController->frameHighlights().values()) {
+        auto& highlight { frameHighlight.highlight.get() };
+        auto geometry { InspectorOverlay::drawFrameHighlight(context, highlight, pageGeometry) };
+
+        RetainPtr nodes { adoptNS([[NSMutableArray alloc] init]) };
+        for (size_t i = 0; i < geometry.nodes.size(); ++i) {
+            RetainPtr node { adoptNS([[NSMutableDictionary alloc] init]) };
+            [node setObject:dictionaryForRect(geometry.nodes[i].bounds).get() forKey:@"bounds"];
+
+            if (!geometry.nodes[i].titleBounds.isEmpty()) {
+                StringBuilder titleText;
+                for (auto& content : borrow(highlight.nodeInfos[i].titleContents))
+                    titleText.append(content.text);
+
+                RetainPtr title { dictionaryForRect(geometry.nodes[i].titleBounds) };
+                [title setObject:titleText.toString().createNSString().get() forKey:@"text"];
+                [node setObject:title.get() forKey:@"title"];
+            }
+
+            [nodes addObject:node.get()];
+        }
+
+        RetainPtr quads { adoptNS([[NSMutableArray alloc] init]) };
+        for (auto& quad : borrow(highlight.quads))
+            [quads addObject:dictionaryForRect(quad.boundingBox()).get()];
+
+        [frames addObject:@{ @"nodes": nodes.get(), @"quads": quads.get() }];
+    }
+
+    return @{
+        @"frames": frames.get(),
+        @"viewport": @{ @"width": @(pageGeometry.viewportSize.width()), @"height": @(pageGeometry.viewportSize.height()) },
+    };
 }
 
 } // namespace WebKit

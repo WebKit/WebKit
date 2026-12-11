@@ -3,6 +3,13 @@
 <script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
 <script src="resources/frame-document-splicing-test-utilities.js"></script>
 <script>
+function uiInspectorHighlight()
+{
+    return new Promise((resolve) => {
+        testRunner.runUIScript(`(() => uiController.uiScriptComplete(JSON.stringify(uiController.contentsOfUserInterfaceItem("inspectorHighlight") ?? null)))()`, resolve);
+    });
+}
+
 function test() {
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.DOM.NestedFrameHighlight");
 
@@ -17,6 +24,11 @@ function test() {
     let rootTargetNode = null;
     let innerTargetNode = null;
     let liveTargets = new Set;
+
+    // macOS draws frame highlights in the UI process, in page coordinates. Elsewhere the local root draws
+    // them on its own overlay, in its own coordinates, so map the UI process's back by the root's offset.
+    let drawsInUIProcess = false;
+    let rootOrigins = new Map;
 
     function rectsExpression(hook) {
         return `JSON.stringify(Array.from(internals.${hook}(), (rect) => [rect.x, rect.y, rect.width, rect.height].join()))`;
@@ -34,7 +46,27 @@ function test() {
         return rects.sort();
     }
 
+    async function readUIInspectorHighlight() {
+        let {result: promise} = await pageTarget.RuntimeAgent.evaluate.invoke({expression: "uiInspectorHighlight()", objectGroup: "test"});
+        let {result} = await pageTarget.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
+        return JSON.parse(result.value);
+    }
+
+    // The UI process reports one box per node, where the overlay reports the node's four quads, which are equal here.
+    async function uiRects(target) {
+        let ui = await readUIInspectorHighlight();
+        let [x, y] = rootOrigins.get(target) ?? [0, 0];
+        let rects = [];
+        for (let frame of ui?.inspectorHighlight?.frames ?? []) {
+            for (let {bounds} of frame.nodes)
+                rects.push(...repeated([bounds.x - x, bounds.y - y, bounds.width, bounds.height].map(Math.round).join(), 4));
+        }
+        return JSON.stringify(rects);
+    }
+
     function localRootRects(target, expectedCount) {
+        if (drawsInUIProcess)
+            return pollRects(() => uiRects(target), expectedCount);
         return pollRects(() => evaluateInFrameTarget(target, rectsExpression("inspectorLocalRootHighlightRects")), expectedCount);
     }
 
@@ -75,6 +107,10 @@ function test() {
             liveTargets.add(pageTarget);
             liveTargets.add(crossRootTarget);
             liveTargets.add(otherRootTarget);
+
+            drawsInUIProcess = !!(await readUIInspectorHighlight());
+            rootOrigins.set(crossRootTarget, [0, 0]);
+            rootOrigins.set(otherRootTarget, [0, 160]);
 
             ({target: crossNestedTarget, node: innerTargetNode} = await nestedTargetAndNode("hover-inner-frame.html?root=cross"));
             InspectorTest.expectThat(crossNestedTarget !== crossRootTarget, "The nested frame and its root should be distinct targets.");
@@ -184,6 +220,8 @@ function test() {
         async test() {
             let mainProcessRootTarget = await frameTargetForURLContainingWhenReady("highlight-nested-root-frame.html?root=back-main");
             InspectorTest.expectNotNull(mainProcessRootTarget, "Should find the local root frame target in the main frame's process.");
+            // #back is at 400, 160 in the page, and its nested local root at 20, 30 in #back.
+            rootOrigins.set(mainProcessRootTarget, [420, 190]);
             let {target, node} = await nestedTargetAndNode("hover-inner-frame.html?root=back-main");
 
             await highlightNode(target, node);
