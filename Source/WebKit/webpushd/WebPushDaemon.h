@@ -175,6 +175,9 @@ private:
 
 #if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     void showNotificationOnWebCenter(PushClientConnection&, const WebCore::PushSubscriptionSetIdentifier&, const WebCore::NotificationData&, CompletionHandler<void()>&&);
+    Vector<WebCore::NotificationData> notificationsOnWebCenter(PushClientConnection&, const WebCore::PushSubscriptionSetIdentifier&, const URL& registrationURL, const String& tag);
+    void cancelNotificationOnWebCenter(PushClientConnection&, const WebCore::PushSubscriptionSetIdentifier&, const WebCore::SecurityOriginData&, const WTF::UUID& notificationID);
+    RetainPtr<id> webCenter(const String& centerIdentifier) const;
     String webCenterBundlesDirectory() const;
 #endif
 

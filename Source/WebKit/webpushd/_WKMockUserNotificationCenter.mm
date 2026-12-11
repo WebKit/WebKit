@@ -219,6 +219,20 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 {
     [m_notifications addObject:notification];
 }
+
+- (NSArray<NSUserNotification *> *)deliveredNotifications
+{
+    return adoptNS([m_notifications copy]).autorelease();
+}
+
+- (void)removeDeliveredNotification:(NSUserNotification *)notification
+{
+    // Like usernoted, remove by identifier rather than by object.
+    RetainPtr<NSString> identifier = notification.identifier;
+    [m_notifications filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSUserNotification *deliveredNotification, NSDictionary *) {
+        return ![deliveredNotification.identifier isEqualToString:identifier.get()];
+    }]];
+}
 ALLOW_DEPRECATED_DECLARATIONS_END
 
 @end
