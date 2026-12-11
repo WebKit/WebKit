@@ -2445,11 +2445,13 @@ EventTimingEnabled:
 
 ExemptAllowlistedCookiesFromItp:
   type: bool
-  status: unstable
+  status: testable
   category: privacy
   humanReadableName: "Exempt Allowlisted Cookies From ITP Data Removal"
   humanReadableDescription: "Exempt allowlisted cookies and local storage from ITP data deletion"
-  defaultValue: false
+  defaultValue:
+    default: false
+    WebKit: WebKit::defaultExemptAllowlistedCookiesFromItp()
 
 ExperimentalSandboxEnabled:
   type: bool

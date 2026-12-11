@@ -605,4 +605,13 @@ bool defaultWebTransportEnabled()
 #endif
 }
 
+bool defaultExemptAllowlistedCookiesFromItp()
+{
+#if ENABLE(EXEMPT_ALLOWLISTED_STORAGE_FROM_ITP)
+    return true;
+#else
+    return false;
+#endif
+}
+
 } // namespace WebKit

@@ -296,4 +296,6 @@ NODELETE bool defaultWebContentRestrictionsAskToEnabled();
 
 bool defaultWebTransportEnabled();
 
+bool defaultExemptAllowlistedCookiesFromItp();
+
 } // namespace WebKit
