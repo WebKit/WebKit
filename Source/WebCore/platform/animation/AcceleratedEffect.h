@@ -109,7 +109,17 @@ public:
     NODELETE bool animatesTransformRelatedProperty() const;
 
     std::optional<Seconds> timeUntilNextTransformRelatedStep(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
-    WEBCORE_EXPORT std::optional<Seconds> transformRelatedValuesSamplingIntervalOffset(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const;
+
+    // How the transform-related values of an effect associated with a monotonic timeline change at a given time.
+    struct TransformRelatedValueChanges {
+        // Set if values change continuously, as the offset relative to the provided time of an interval of the
+        // provided duration over which values can be sampled to determine how fast they change. That interval
+        // lies within the current iteration since values may change discontinuously from one iteration to the next.
+        std::optional<Seconds> samplingIntervalOffset;
+        // Set if values change in discrete steps, as the number of steps per second.
+        std::optional<double> stepsPerSecond;
+    };
+    WEBCORE_EXPORT TransformRelatedValueChanges transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const;
 
 private:
     AcceleratedEffect(const KeyframeEffect&, const IntRect&, const OptionSet<AcceleratedEffectProperty>&);
@@ -119,6 +129,12 @@ private:
     void validateFilters(const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>&);
     ResolvedEffectTiming resolvedTiming(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
     std::optional<double> progressUntilNextTransformRelatedStep(double iterationProgress) const;
+    struct TransformRelatedStepsInterval {
+        int numberOfSteps;
+        double startProgress;
+        double endProgress;
+    };
+    std::optional<TransformRelatedStepsInterval> transformRelatedStepsInterval(double iterationProgress) const;
 
     // KeyframeInterpolation
     bool isPropertyAdditiveOrCumulative(KeyframeInterpolation::Property) const final;

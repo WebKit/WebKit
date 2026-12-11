@@ -17,6 +17,14 @@
     background-color: gray;
 }
 
+.css-steps-animation {
+    animation: css-steps-animation 1s steps(10) infinite;
+}
+
+@keyframes css-steps-animation {
+    to { translate: 500px; }
+}
+
 </style>
 
 <script src="../../resources/testharness.js"></script>
@@ -106,6 +114,38 @@ promise_test(async test => {
     await waitForAnimationSpeedUpdates();
     await assertHighFrameRate(false, "A short animation translating content 400 points per second does not yield high frame rate display refreshes");
 }, "Content moving back to its initial position at the start of each iteration does not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // Content moves 500 points per second on average, and 50 points at once with each step.
+    await startAnimation(target, { translate: ["0px", "500px"] }, { duration: 1000, easing: "steps(10)", iterations: Infinity });
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "An animation translating content in 10 steps per second does not yield high frame rate display refreshes");
+}, "Animations with a steps() easing changing values 10 times per second do not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    await startAnimation(target, [{ translate: "0px", easing: "steps(10)" }, { translate: "500px" }], { duration: 1000, iterations: Infinity });
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "An animation translating content in 10 steps per second does not yield high frame rate display refreshes");
+}, "Animations with steps() keyframe easing changing values 10 times per second do not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    target.classList.add("css-steps-animation");
+    await animationAcceleration(target.getAnimations()[0]);
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+    await waitForAnimationSpeedUpdates();
+    await assertHighFrameRate(false, "A CSS animation translating content in 10 steps per second does not yield high frame rate display refreshes");
+}, "CSS Animations with a steps() timing function changing values 10 times per second do not warrant a high frame rate.");
+
+promise_test(async test => {
+    const target = createBox(test);
+    // Each step only moves content by a single point.
+    await startAnimation(target, { translate: ["0px", "100px"] }, { duration: 1000, easing: "steps(100)", iterations: Infinity });
+    await assertHighFrameRate(true, "An animation translating content in 100 steps per second yields high frame rate display refreshes");
+}, "Animations with a steps() easing changing values 100 times per second warrant a high frame rate.");
 
 promise_test(async test => {
     const target = createBox(test);

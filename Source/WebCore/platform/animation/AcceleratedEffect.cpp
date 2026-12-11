@@ -441,22 +441,17 @@ ResolvedEffectTiming AcceleratedEffect::resolvedTiming(WebAnimationTime timeline
     });
 }
 
-std::optional<double> AcceleratedEffect::progressUntilNextTransformRelatedStep(double iterationProgress) const
+auto AcceleratedEffect::transformRelatedStepsInterval(double iterationProgress) const -> std::optional<TransformRelatedStepsInterval>
 {
-    auto progressUntilNextStepInInterval = [iterationProgress](double intervalStartProgress, double intervalEndProgress, const TimingFunction* timingFunction) -> std::optional<double> {
+    auto stepsInterval = [](double intervalStartProgress, double intervalEndProgress, const TimingFunction* timingFunction) -> std::optional<TransformRelatedStepsInterval> {
         RefPtr stepsTimingFunction = dynamicDowncast<StepsTimingFunction>(timingFunction);
-        if (!stepsTimingFunction || intervalEndProgress <= intervalStartProgress)
+        if (!stepsTimingFunction || intervalEndProgress <= intervalStartProgress || stepsTimingFunction->numberOfSteps() <= 0)
             return std::nullopt;
-
-        auto numberOfSteps = stepsTimingFunction->numberOfSteps();
-        auto intervalProgress = intervalEndProgress - intervalStartProgress;
-        auto iterationProgressMappedToCurrentInterval = (iterationProgress - intervalStartProgress) / intervalProgress;
-        auto nextStepProgress = std::ceil(iterationProgressMappedToCurrentInterval * numberOfSteps) / numberOfSteps;
-        return (nextStepProgress - iterationProgressMappedToCurrentInterval) * intervalProgress;
+        return TransformRelatedStepsInterval { stepsTimingFunction->numberOfSteps(), intervalStartProgress, intervalEndProgress };
     };
 
     if (RefPtr stepsTimingFunction = dynamicDowncast<StepsTimingFunction>(m_timing.timingFunction))
-        return progressUntilNextStepInInterval(0, 1, stepsTimingFunction.get());
+        return stepsInterval(0, 1, stepsTimingFunction.get());
 
     if (!is<LinearTimingFunction>(m_timing.timingFunction))
         return std::nullopt;
@@ -475,7 +470,7 @@ std::optional<double> AcceleratedEffect::progressUntilNextTransformRelatedStep(d
             continue;
         if (keyframe.offset() > iterationProgress) {
             RefPtr timingFunction = timingFunctionForIntervalStartKeyframe(intervalStartKeyframe);
-            return progressUntilNextStepInInterval(intervalStartProgress, keyframe.offset(), timingFunction);
+            return stepsInterval(intervalStartProgress, keyframe.offset(), timingFunction);
         }
         intervalStartKeyframe = &keyframe;
         intervalStartProgress = keyframe.offset();
@@ -483,7 +478,20 @@ std::optional<double> AcceleratedEffect::progressUntilNextTransformRelatedStep(d
 
     // We're in the interval ending with the implicit 100% keyframe.
     RefPtr timingFunction = timingFunctionForIntervalStartKeyframe(intervalStartKeyframe);
-    return progressUntilNextStepInInterval(intervalStartProgress, 1, timingFunction);
+    return stepsInterval(intervalStartProgress, 1, timingFunction);
+}
+
+std::optional<double> AcceleratedEffect::progressUntilNextTransformRelatedStep(double iterationProgress) const
+{
+    auto stepsInterval = transformRelatedStepsInterval(iterationProgress);
+    if (!stepsInterval)
+        return std::nullopt;
+
+    auto numberOfSteps = stepsInterval->numberOfSteps;
+    auto intervalProgress = stepsInterval->endProgress - stepsInterval->startProgress;
+    auto iterationProgressMappedToCurrentInterval = (iterationProgress - stepsInterval->startProgress) / intervalProgress;
+    auto nextStepProgress = std::ceil(iterationProgressMappedToCurrentInterval * numberOfSteps) / numberOfSteps;
+    return (nextStepProgress - iterationProgressMappedToCurrentInterval) * intervalProgress;
 }
 
 std::optional<Seconds> AcceleratedEffect::timeUntilNextTransformRelatedStep(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const
@@ -509,15 +517,24 @@ std::optional<Seconds> AcceleratedEffect::timeUntilNextTransformRelatedStep(WebA
     return *iterationDuration * *progressUntilNextStep / std::abs(m_playbackRate);
 }
 
-std::optional<Seconds> AcceleratedEffect::transformRelatedValuesSamplingIntervalOffset(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const
+auto AcceleratedEffect::transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const -> TransformRelatedValueChanges
 {
     // Values don't change with time for progress-based timelines or paused effects.
     if (timelineDuration || m_paused || !m_playbackRate || !animatesTransformRelatedProperty())
-        return std::nullopt;
+        return { };
 
     auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);
-    if (resolvedTiming.phase != AnimationEffectPhase::Active || !resolvedTiming.currentIteration)
-        return std::nullopt;
+    if (resolvedTiming.phase != AnimationEffectPhase::Active || !resolvedTiming.simpleIterationProgress || !resolvedTiming.currentIteration)
+        return { };
+
+    auto iterationDuration = m_timing.iterationDuration.time();
+    if (!iterationDuration || !*iterationDuration)
+        return { };
+
+    if (auto stepsInterval = transformRelatedStepsInterval(*resolvedTiming.simpleIterationProgress)) {
+        auto intervalDuration = *iterationDuration * (stepsInterval->endProgress - stepsInterval->startProgress) / std::abs(m_playbackRate);
+        return { .stepsPerSecond = stepsInterval->numberOfSteps / intervalDuration.seconds() };
+    }
 
     auto offsetIsWithinCurrentIteration = [&](Seconds offset) {
         auto resolvedTimingAtOffset = this->resolvedTiming(timelineTime + offset, timelineDuration);
@@ -528,10 +545,10 @@ std::optional<Seconds> AcceleratedEffect::transformRelatedValuesSamplingInterval
 
     // Prefer sampling values up to the provided time, and otherwise from it.
     if (offsetIsWithinCurrentIteration(-samplingIntervalDuration))
-        return -samplingIntervalDuration;
+        return { .samplingIntervalOffset = -samplingIntervalDuration };
     if (offsetIsWithinCurrentIteration(samplingIntervalDuration))
-        return 0_s;
-    return std::nullopt;
+        return { .samplingIntervalOffset = 0_s };
+    return { };
 }
 
 void AcceleratedEffect::apply(AcceleratedEffectValues& values, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const

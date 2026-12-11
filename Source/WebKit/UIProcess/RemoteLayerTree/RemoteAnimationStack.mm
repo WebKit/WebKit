@@ -272,24 +272,28 @@ WebCore::AcceleratedEffectValues RemoteAnimationStack::computeValues() const
     return values;
 }
 
-std::optional<double> RemoteAnimationStack::timeBasedTransformSpeed(const WebCore::FloatPoint& anchorPoint) const
+auto RemoteAnimationStack::timeBasedTransformMotion(const WebCore::FloatPoint& anchorPoint) const -> std::optional<TimeBasedTransformMotion>
 {
     if (!m_hasTimeBasedTransformAnimations)
         return std::nullopt;
 
     // Rather than estimating the speed from the values applied for successive display refreshes, which
     // depends on how often the display refreshes, we determine how much the transform changes over a
-    // short interval. Each animation whose values change with time is sampled over such an interval within
+    // short interval. Each animation changing values continuously is sampled over such an interval within
     // its current iteration, while other animations are evaluated at the current time for both samples so
     // that they don't contribute to the speed. We pick 8ms because it's close to the duration of one frame
-    // when updating animations at 120Hz.
+    // when updating animations at 120Hz. For animations changing values in discrete steps we use the number
+    // of steps per second to determine an adequate frame rate instead.
     static constexpr auto samplingIntervalDuration = 8_ms;
+    TimeBasedTransformMotion motion;
     auto intervalStartValues = m_baseValues;
     auto intervalEndValues = m_baseValues;
     for (auto& animation : borrow(m_animations)) {
-        auto samplingIntervalOffset = animation->transformRelatedValuesSamplingIntervalOffset(samplingIntervalDuration);
-        auto intervalStartOffset = samplingIntervalOffset.value_or(0_s);
-        auto intervalEndOffset = samplingIntervalOffset ? intervalStartOffset + samplingIntervalDuration : 0_s;
+        auto changes = animation->transformRelatedValueChanges(samplingIntervalDuration);
+        if (changes.stepsPerSecond)
+            motion.stepsPerSecond = std::max(motion.stepsPerSecond, *changes.stepsPerSecond);
+        auto intervalStartOffset = changes.samplingIntervalOffset.value_or(0_s);
+        auto intervalEndOffset = changes.samplingIntervalOffset ? intervalStartOffset + samplingIntervalDuration : 0_s;
         animation->apply(intervalStartValues, intervalStartOffset);
         animation->apply(intervalEndValues, intervalEndOffset);
     }
@@ -297,7 +301,7 @@ std::optional<double> RemoteAnimationStack::timeBasedTransformSpeed(const WebCor
     auto intervalStartTransform = intervalStartValues.computedTransformationMatrix(m_bounds);
     auto intervalEndTransform = intervalEndValues.computedTransformationMatrix(m_bounds);
     if (intervalStartTransform == intervalEndTransform)
-        return 0;
+        return motion;
 
     // The transform is applied about the layer's anchor point, so express the layer corners relative
     // to it. Translations, scales and rotations all move the corners, and the corner furthest from
@@ -314,7 +318,8 @@ std::optional<double> RemoteAnimationStack::timeBasedTransformSpeed(const WebCor
         auto distance = (intervalEndTransform.mapPoint(point) - intervalStartTransform.mapPoint(point)).diagonalLength();
         maximumDistance = std::max<double>(maximumDistance, distance);
     }
-    return maximumDistance / samplingIntervalDuration.seconds();
+    motion.speed = maximumDistance / samplingIntervalDuration.seconds();
+    return motion;
 }
 
 void RemoteAnimationStack::clear(PlatformLayer *layer)

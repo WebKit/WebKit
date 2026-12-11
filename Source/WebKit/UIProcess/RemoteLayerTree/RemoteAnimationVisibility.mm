@@ -49,6 +49,11 @@ static constexpr CGFloat scrollViewVisibilityMarginRatio = 0.5;
 // which is what we use on ProMotion devices as the high frame rate display
 // link update cadence.
 static constexpr double fastAnimationSpeedThreshold = 480;
+
+// Animations changing values in discrete steps warrant a high frame rate if they change values more
+// often than the display update cadence at a lower frame rate so that all steps are visible.
+static constexpr double maximumStepsPerSecondAtLowFrameRate = 60;
+
 static constexpr Seconds speedUpdateInterval = 50_ms;
 static constexpr Seconds fastAnimationHysteresis = 250_ms;
 
@@ -156,12 +161,18 @@ bool RemoteAnimationVisibility::updateHighImpactMonotonicAnimations(MonotonicTim
 
     // First, determine how fast each animated layer moves on screen due to its own animations.
     HashMap<WebCore::PlatformLayerIdentifier, double> screenSpeeds;
+    double maximumStepsPerSecond = 0;
     for (auto& [layerID, geometry] : m_screenGeometries) {
         RefPtr animationStack = animationStackForLayerID(layerID);
         if (!animationStack)
             continue;
-        if (auto speed = animationStack->timeBasedTransformSpeed(geometry.anchorPoint); speed && std::isfinite(*speed))
-            screenSpeeds.set(layerID, *speed * geometry.scale);
+        auto motion = animationStack->timeBasedTransformMotion(geometry.anchorPoint);
+        if (!motion)
+            continue;
+        if (std::isfinite(motion->speed))
+            screenSpeeds.set(layerID, motion->speed * geometry.scale);
+        if (std::isfinite(motion->stepsPerSecond))
+            maximumStepsPerSecond = std::max(maximumStepsPerSecond, motion->stepsPerSecond);
     }
 
     // Now, account for animated ancestors moving the layer as well.
@@ -175,7 +186,7 @@ bool RemoteAnimationVisibility::updateHighImpactMonotonicAnimations(MonotonicTim
         maximumScreenSpeed = std::max(maximumScreenSpeed, totalScreenSpeed);
     }
 
-    if (maximumScreenSpeed >= fastAnimationSpeedThreshold)
+    if (maximumScreenSpeed >= fastAnimationSpeedThreshold || maximumStepsPerSecond > maximumStepsPerSecondAtLowFrameRate)
         m_lastFastAnimationTime = now;
     else if (m_screenGeometries.isEmpty()) {
         // Animations slowing down keep warranting a high frame rate for a little while, but not once

@@ -72,7 +72,16 @@ public:
     bool hasProgressBasedAnimations() const { return m_hasProgressBasedAnimations; }
     bool affectsTransform() const { return m_affectedLayerProperties.contains(LayerProperty::Transform); }
 
-    std::optional<double> timeBasedTransformSpeed(const WebCore::FloatPoint& anchorPoint) const;
+    // How time-based animations currently change the transform of this stack's layer. The anchor
+    // point, about which the transform is applied, is in the layer's coordinate space.
+    struct TimeBasedTransformMotion {
+        // The speed at which animations changing values continuously move the corners of the layer,
+        // in units of the layer's superlayer coordinate space per second.
+        double speed { 0 };
+        // The highest number of steps per second among animations changing values in discrete steps.
+        double stepsPerSecond { 0 };
+    };
+    std::optional<TimeBasedTransformMotion> timeBasedTransformMotion(const WebCore::FloatPoint& anchorPoint) const;
 
     void clear(PlatformLayer*);
 

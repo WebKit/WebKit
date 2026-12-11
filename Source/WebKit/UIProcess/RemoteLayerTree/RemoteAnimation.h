@@ -47,7 +47,7 @@ public:
     const Vector<WebCore::AcceleratedEffect::Keyframe>& keyframes() const LIFETIME_BOUND { return m_effect->keyframes(); }
 
     void apply(WebCore::AcceleratedEffectValues&, Seconds timeOffset = 0_s);
-    std::optional<Seconds> transformRelatedValuesSamplingIntervalOffset(Seconds samplingIntervalDuration) const;
+    WebCore::AcceleratedEffect::TransformRelatedValueChanges transformRelatedValueChanges(Seconds samplingIntervalDuration) const;
 
     Ref<JSON::Object> toJSONForTesting() const;
 

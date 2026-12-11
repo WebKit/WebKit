@@ -5,5 +5,9 @@ PASS Slow rotations do not warrant a high frame rate.
 PASS Fast rotations warrant a high frame rate.
 PASS Animations of ancestors contribute to how fast content moves on screen.
 PASS Content moving back to its initial position at the start of each iteration does not warrant a high frame rate.
+PASS Animations with a steps() easing changing values 10 times per second do not warrant a high frame rate.
+PASS Animations with steps() keyframe easing changing values 10 times per second do not warrant a high frame rate.
+PASS CSS Animations with a steps() timing function changing values 10 times per second do not warrant a high frame rate.
+PASS Animations with a steps() easing changing values 100 times per second warrant a high frame rate.
 PASS Display refreshes stop happening at a high frame rate once fast animations no longer run.
 
