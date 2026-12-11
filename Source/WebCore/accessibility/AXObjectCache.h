@@ -384,6 +384,8 @@ public:
     void onEventListenerAdded(Node&, const AtomString& eventType);
     void onEventListenerRemoved(Node&, const AtomString& eventType);
     void onFocusChange(Element* oldElement, Element* newElement);
+    void onFocusNavigationStartingNodeChanged(Node*);
+    void onFragmentNavigation(Element& target);
     void onFrameSelectionFocusedOrActiveStateChanged(Document&);
     void onInertOrVisibilityChange(RenderElement&);
 #if ENABLE(VIDEO)
@@ -941,6 +943,7 @@ private:
 
     // The AX focus is more finegrained than the notion of focused Node. This method handles those cases where the focused AX object is a descendant or a sub-part of the focused Node.
     RefPtr<AccessibilityObject> focusedObjectForNode(Node*);
+    RefPtr<AccessibilityObject> focusedObjectForDocumentWithoutFocusedElement(Document&);
     static AccessibilityObject* focusedImageMapUIElement(HTMLAreaElement&);
 
     void notificationPostTimerFired();
@@ -1234,6 +1237,11 @@ private:
     // still inside the aria-hidden region, the aria-hidden is permanently overridden.
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_pendingAriaHiddenFocusTarget;
     bool m_needsAriaHiddenFocusCheck { false };
+
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_fragmentNavigationTarget;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    bool m_deferredIsolatedTreeFocusSync { false };
+#endif
 
     unsigned m_cacheUpdateDeferredCount { 0 };
 

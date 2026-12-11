@@ -905,7 +905,7 @@ RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForPage(const Page* page
 
     if (RefPtr focusedElement = document->focusedElement())
         return focusedObjectForNode(focusedElement.get());
-    return focusedObjectForNode(document.get());
+    return focusedObjectForDocumentWithoutFocusedElement(*document);
 }
 
 RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForLocalFrame()
@@ -947,7 +947,7 @@ RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForLocalFrame()
     document->updateStyleIfNeeded();
     if (RefPtr focusedElement = document->focusedElement())
         return focusedObjectForNode(focusedElement.get());
-    return focusedObjectForNode(document.get());
+    return focusedObjectForDocumentWithoutFocusedElement(*document);
 }
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
@@ -994,6 +994,16 @@ void AXObjectCache::updateAncestorFramesFocusedObject()
     }
 }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE) && ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+
+RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForDocumentWithoutFocusedElement(Document& document)
+{
+    if (RefPtr target = m_fragmentNavigationTarget; target && target->isConnected() && &target->document() == &document
+        && document.focusNavigationStartingNode(FocusDirection::Forward) == target) {
+        if (RefPtr targetObject = AccessibilityObject::firstAccessibleObjectFromNode(target.get()))
+            return targetObject;
+    }
+    return focusedObjectForNode(&document);
+}
 
 RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForNode(Node* focusedNode)
 {
@@ -2961,6 +2971,32 @@ void AXObjectCache::onFocusChange(Element* oldElement, Element* newElement)
             m_performCacheUpdateTimer.startOneShot(0_s);
     } else
         handleFocusedUIElementChanged(oldElement, newElement);
+}
+
+void AXObjectCache::onFocusNavigationStartingNodeChanged(Node* node)
+{
+    RefPtr target = m_fragmentNavigationTarget;
+    if (!target || target == node)
+        return;
+
+    m_fragmentNavigationTarget = nullptr;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    m_deferredIsolatedTreeFocusSync = true;
+    if (!m_performCacheUpdateTimer.isActive())
+        m_performCacheUpdateTimer.startOneShot(0_s);
+#endif
+}
+
+void AXObjectCache::onFragmentNavigation(Element& target)
+{
+    m_fragmentNavigationTarget = target;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    setIsolatedTreeFocusedObject(focusedObjectForLocalFrame().get());
+#if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+    updateAncestorFramesFocusedObject();
+#endif
+#endif
+    platformHandleFocusedUIElementChanged(nullptr, AccessibilityObject::firstAccessibleObjectFromNode(&target));
 }
 
 void AXObjectCache::onFrameSelectionFocusedOrActiveStateChanged(Document& document)
@@ -6765,6 +6801,11 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
         recomputeIsIgnored(oldFocusedNode);
         recomputeIsIgnored(newFocusedNode);
     }
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (std::exchange(m_deferredIsolatedTreeFocusSync, false))
+        setIsolatedTreeFocusedObject(focusedObjectForLocalFrame().get());
+#endif
+
     // If we changed the focused element, that could affect what modal should be active, so recompute it.
     bool shouldRecomputeModal = m_deferredFocusedNodeChange.has_value();
     RefPtr newFocusElement = m_deferredFocusedNodeChange ? m_deferredFocusedNodeChange->second.get() : nullptr;

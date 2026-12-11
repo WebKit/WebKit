@@ -1,0 +1,62 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="button">Button</button>
+<p id="paragraph">Some text to click on.</p>
+<div style="height: 3000px"></div>
+<h2 id="first">First section</h2>
+<div style="height: 3000px"></div>
+<h2 id="second">Second section</h2>
+<div style="height: 3000px"></div>
+
+<script>
+var output = "This test verifies that navigating to a fragment whose target is not focusable reports the target as the focused accessibility element, until the sequential focus navigation starting point moves elsewhere.\n\n";
+
+function focusedDOMIdentifier() {
+    const focusedElement = accessibilityController.focusedElement;
+    return focusedElement ? focusedElement.domIdentifier : "";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async () => {
+        output += expect("focusedDOMIdentifier() === 'first'", "false");
+
+        await waitForNotification(null, "AXFocusChanged", () => { location.hash = "first"; });
+        output += await expectAsync("focusedDOMIdentifier()", "'first'");
+
+        output += "\nFocusing an element moves accessibility focus to it:\n";
+        document.getElementById("button").focus();
+        output += await expectAsync("focusedDOMIdentifier()", "'button'");
+
+        output += "\nBlurring it does not return accessibility focus to the old fragment target:\n";
+        document.activeElement.blur();
+        output += await expectAsync("focusedDOMIdentifier() === 'first'", "false");
+
+        output += "\nNavigating to another fragment reports its target:\n";
+        await waitForNotification(null, "AXFocusChanged", () => { location.hash = "second"; });
+        output += await expectAsync("focusedDOMIdentifier()", "'second'");
+
+        if (window.eventSender) {
+            output += "\nClicking elsewhere moves the starting point, so the fragment target is no longer reported:\n";
+            window.scrollTo(0, 0);
+            const rect = document.getElementById("paragraph").getBoundingClientRect();
+            eventSender.mouseMoveTo(rect.left + 5, rect.top + rect.height / 2);
+            eventSender.mouseDown();
+            eventSender.mouseUp();
+            output += await expectAsync("focusedDOMIdentifier() === 'second'", "false");
+        }
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

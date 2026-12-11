@@ -7106,13 +7106,15 @@ void Document::setFocusNavigationStartingNode(Node* node)
         return;
 
     m_focusNavigationStartingNodeIsRemoved = false;
-    if (!node || shouldResetFocusNavigationStartingNode(*node)) {
+    if (!node || shouldResetFocusNavigationStartingNode(*node))
         m_focusNavigationStartingNode = nullptr;
-        return;
+    else {
+        ASSERT(node != this);
+        m_focusNavigationStartingNode = node;
     }
 
-    ASSERT(!node || node != this);
-    m_focusNavigationStartingNode = node;
+    if (CheckedPtr cache = existingAXObjectCache())
+        cache->onFocusNavigationStartingNodeChanged(m_focusNavigationStartingNode.get());
 }
 
 Element* Document::focusNavigationStartingNode(FocusDirection direction) const
