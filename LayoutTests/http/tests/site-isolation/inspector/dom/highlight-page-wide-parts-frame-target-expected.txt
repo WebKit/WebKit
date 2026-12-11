@@ -37,6 +37,29 @@ PASS: Should draw the rect at 230, 320 in the page.
 PASS: Main frame should be scrolled by 100px.
 PASS: Should draw the box of '#target' 100px higher.
 
+-- Running test case: RulersAndGuides
+PASS: Should draw the rulers along the top and left edges.
+PASS: Should draw guide lines from '#target' to the edges of the page's viewport.
+PASS: Should label the page's visual viewport size.
+
+-- Running test case: RulerExclusion
+PASS: Should draw the horizontal ruler along the bottom edge.
+
+-- Running test case: NoRulersRequested
+PASS: Should draw no rulers or guide lines.
+
+-- Running test case: RulersAtTinyPageScale
+PASS: UI process should draw the cross-site iframe's highlight without rulers.
+PASS: The page's process should draw the page's highlight.
+
+-- Running test case: ViewportSizeLabelWithHeader
+PASS: Should label the page's visual viewport size without the 50px header.
+
+-- Running test case: RulersFollowScrollOfFixedFrame
+PASS: Should draw the rulers at scroll offset 0.
+PASS: Should redraw the rulers at scroll offset 100.
+PASS: Should keep the box of '#target' in place.
+
 -- Running test case: MainFrameScrollsWhileShown
 PASS: Should draw the box of '#target' before the main frame scrolls.
 PASS: Should move the box of '#target' 100px higher.
