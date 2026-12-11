@@ -25,13 +25,29 @@ namespace rx
 
 namespace
 {
+// The stride of the vertices that are streamed in |format|. WebGPU requires vertex buffer strides
+// that are multiples of 4 bytes, so the vertices of the 8-bit and 16-bit formats of fewer than 4
+// bytes are padded.
+size_t GetStreamedVertexStride(const webgpu::Format &format)
+{
+    return rx::roundUpPow2<size_t>(format.getActualBufferFormat().pixelBytes, 4);
+}
+
 bool AttributeNeedsStreaming(ContextWgpu *context,
                              const gl::VertexAttribute &attrib,
                              const gl::VertexBinding &binding,
                              const gl::Buffer *bufferGl)
 {
+    // WebGPU requires the vertex buffer strides and offsets to be multiples of 4 bytes, and a
+    // validation error loses the commands of the command encoder. The attributes of the other
+    // strides and offsets, which OpenGL ES allows, are streamed.
     const size_t stride = ComputeVertexAttributeStride(attrib, binding);
     if (stride % 4 != 0)
+    {
+        return true;
+    }
+
+    if (reinterpret_cast<uintptr_t>(attrib.pointer) % 4 != 0)
     {
         return true;
     }
@@ -442,22 +458,34 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
         const webgpu::Format &vertexFormat =
             contextWgpu->getFormat(attrib.format->glInternalFormat);
-        size_t destTypeSize = vertexFormat.getActualBufferFormat().pixelBytes;
+        const size_t destTypeSize = vertexFormat.getActualBufferFormat().pixelBytes;
+        const size_t destStride   = GetStreamedVertexStride(vertexFormat);
 
         VertexCopyFunction copyFunction = vertexFormat.getVertexLoadFunction();
         ASSERT(copyFunction != nullptr);
         ASSERT(!stagingData.empty());
-        copyFunction(
-            ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex)), sourceStride,
-            streamedVertexCount,
-            stagingData.subspan(currentStagingDataPosition, streamedVertexCount * destTypeSize)
-                .data());
+        angle::Span<uint8_t> destData =
+            stagingData.subspan(currentStagingDataPosition, streamedVertexCount * destStride);
+        const uint8_t *sourceData = ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex));
+        if (destStride == destTypeSize)
+        {
+            copyFunction(sourceData, sourceStride, streamedVertexCount, destData.data());
+        }
+        else
+        {
+            // The padding of each vertex is not read.
+            for (size_t vertex = 0; vertex < streamedVertexCount; ++vertex)
+            {
+                copyFunction(ANGLE_UNSAFE_TODO(sourceData + sourceStride * vertex), sourceStride, 1,
+                             destData.subspan(vertex * destStride, destTypeSize).data());
+            }
+        }
 
-        size_t copySize = rx::roundUpPow2(streamedVertexCount * destTypeSize,
-                                          webgpu::kBufferCopyToBufferAlignment);
+        size_t copySize =
+            rx::roundUpPow2(streamedVertexCount * destStride, webgpu::kBufferCopyToBufferAlignment);
         // Pad the streaming buffer with empty data at the beginning to put the vertex data at the
-        // same index location. The stride is tightly packed.
-        size_t destCopyOffset = firstIndex * destTypeSize;
+        // same index location.
+        size_t destCopyOffset = firstIndex * destStride;
 
         ANGLE_TRY(ensureBufferCreated(
             context, mStreamingArrayBuffers[attribIndex], destCopyOffset + copySize, attribIndex,
@@ -542,8 +570,7 @@ angle::Result VertexArrayWgpu::syncDirtyAttrib(ContextWgpu *contextWgpu,
         else
         {
             SetBitField(mCurrentAttribs[attribIndex].offset, 0);
-            SetBitField(mCurrentAttribs[attribIndex].stride,
-                        webgpuFormat.getActualBufferFormat().pixelBytes);
+            SetBitField(mCurrentAttribs[attribIndex].stride, GetStreamedVertexStride(webgpuFormat));
             mCurrentArrayBuffers[attribIndex].buffer = &mStreamingArrayBuffers[attribIndex];
             mCurrentArrayBuffers[attribIndex].offset = 0;
         }
@@ -708,10 +735,10 @@ angle::Result VertexArrayWgpu::calculateStagingBufferSize(
 
             const webgpu::Format &vertexFormat =
                 contextWgpu->getFormat(attrib.format->glInternalFormat);
-            size_t destTypeSize = vertexFormat.getActualBufferFormat().pixelBytes;
-            ASSERT(destTypeSize > 0);
+            size_t destStride = GetStreamedVertexStride(vertexFormat);
+            ASSERT(destStride > 0);
 
-            size_t attribSize = destTypeSize * elementCount;
+            size_t attribSize = destStride * elementCount;
             *stagingBufferSizeOut +=
                 rx::roundUpPow2(attribSize, webgpu::kBufferCopyToBufferAlignment);
         }

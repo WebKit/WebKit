@@ -7059,7 +7059,126 @@ void main()
     }
 }
 
+// Tests of the vertex attributes of 8-bit and 16-bit components with 1 and 2 components, in buffers
+// with the strides and the offsets that OpenGL ES allows, which needn't be multiples of 4 bytes or
+// of the size of the components (the OpenGL ES 3.0 specification, section 2.8).
+class VertexAttributeFormatAndAlignmentTest : public ANGLETest<>
+{
+  protected:
+    VertexAttributeFormatAndAlignmentTest()
+    {
+        setWindowWidth(8);
+        setWindowHeight(8);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+TEST_P(VertexAttributeFormatAndAlignmentTest, ByteAndShortFormats)
+{
+    constexpr char kVS[] = R"(precision highp float;
+attribute vec2 position;
+attribute vec2 value;
+varying vec2 vValue;
+void main()
+{
+    gl_Position = vec4(position, 0, 1);
+    vValue = value;
+})";
+    constexpr char kFS[] = R"(precision highp float;
+varying vec2 vValue;
+void main()
+{
+    gl_FragColor = vec4(vValue, 0, 1);
+})";
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    const GLint positionLoc = glGetAttribLocation(program, "position");
+    const GLint valueLoc    = glGetAttribLocation(program, "value");
+    ASSERT_NE(-1, positionLoc);
+    ASSERT_NE(-1, valueLoc);
+
+    const std::array<GLfloat, 12> positions = {-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1};
+    GLBuffer positionBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, positionBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(positions), positions.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLoc);
+
+    struct Type
+    {
+        GLenum type;
+        size_t size;
+        GLboolean normalized;
+        // The bytes of the component values, and the value that the shader reads.
+        std::array<uint8_t, 2> bytes;
+        float value;
+    };
+    // 0x40 is 64 / 255 normalized for the unsigned bytes, and 64 / 127 for the signed ones. 0x4000
+    // is 16384 / 65535 and 16384 / 32767.
+    const std::array<Type, 8> types = {{
+        {GL_UNSIGNED_BYTE, 1, GL_TRUE, {0x40, 0}, 64.0f / 255.0f},
+        {GL_BYTE, 1, GL_TRUE, {0x40, 0}, 64.0f / 127.0f},
+        {GL_UNSIGNED_BYTE, 1, GL_FALSE, {1, 0}, 1.0f},
+        {GL_BYTE, 1, GL_FALSE, {1, 0}, 1.0f},
+        {GL_UNSIGNED_SHORT, 2, GL_TRUE, {0x00, 0x40}, 16384.0f / 65535.0f},
+        {GL_SHORT, 2, GL_TRUE, {0x00, 0x40}, 16384.0f / 32767.0f},
+        {GL_UNSIGNED_SHORT, 2, GL_FALSE, {1, 0}, 1.0f},
+        {GL_SHORT, 2, GL_FALSE, {1, 0}, 1.0f},
+    }};
+
+    for (const Type &type : types)
+    {
+        for (GLint components : {1, 2})
+        {
+            const size_t attribSize = type.size * components;
+            for (GLsizei stride : {0, 1, 2, 3, 4, 5, 6, 8})
+            {
+                const size_t effectiveStride = stride == 0 ? attribSize : stride;
+                if (effectiveStride < attribSize)
+                {
+                    continue;
+                }
+                for (size_t offset : {0, 1, 2, 3, 4})
+                {
+                    // The first component is the value, and the second one is zero. The bytes of
+                    // the vertices overlap when the stride is smaller than the attribute.
+                    std::vector<uint8_t> data(offset + effectiveStride * 6 + attribSize, 0xff);
+                    for (size_t vertex = 0; vertex < 6; ++vertex)
+                    {
+                        uint8_t *attrib = data.data() + offset + vertex * effectiveStride;
+                        memset(attrib, 0, attribSize);
+                        memcpy(attrib, type.bytes.data(), type.size);
+                    }
+                    GLBuffer valueBuffer;
+                    glBindBuffer(GL_ARRAY_BUFFER, valueBuffer);
+                    glBufferData(GL_ARRAY_BUFFER, data.size(), data.data(), GL_STATIC_DRAW);
+                    glVertexAttribPointer(valueLoc, components, type.type, type.normalized, stride,
+                                          reinterpret_cast<const void *>(offset));
+                    glEnableVertexAttribArray(valueLoc);
+
+                    glClearColor(0, 0, 1, 1);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                    glDrawArrays(GL_TRIANGLES, 0, 6);
+                    ASSERT_GL_NO_ERROR();
+                    const GLColor expected(static_cast<GLubyte>(type.value * 255.0f + 0.5f), 0, 0,
+                                           255);
+                    std::ostringstream trace;
+                    trace << "type " << type.type << ", normalized " << int(type.normalized)
+                          << ", components " << components << ", stride " << stride << ", offset "
+                          << offset;
+                    SCOPED_TRACE(trace.str());
+                    EXPECT_PIXEL_COLOR_NEAR(4, 4, expected, 1);
+                }
+            }
+        }
+    }
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(IndexedDrawStreamingTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(VertexAttributeFormatAndAlignmentTest, ES3_WEBGPU());
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(WebGLIndexedDrawStreamingTest, ES3_WEBGPU());
 
 // Tests vertex attributes whose WebGPU vertex formats have large values: the 32-bit integer formats
