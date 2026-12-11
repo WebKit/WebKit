@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="button" aria-describedby="description">Press</button>
+<span id="description">Old text</span>
+
+<button id="nested-button" aria-describedby="nested-description">Press</button>
+<span id="nested-description"><b id="nested-bold">Old nested text</b></span>
+
+<script>
+var output = "This test ensures that an element's description updates when the text of its aria-describedby target changes in place.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("accessibilityController.accessibleElementById('button').customContent", "'description: Old text'");
+    output += expect("accessibilityController.accessibleElementById('nested-button').customContent", "'description: Old nested text'");
+
+    setTimeout(async function() {
+        // Change the data of the existing text node, rather than replacing it.
+        document.getElementById("description").firstChild.data = "New text";
+        output += await expectAsync("accessibilityController.accessibleElementById('button').customContent", "'description: New text'");
+
+        // Do the same for a text node nested inside an element child of the target.
+        document.getElementById("nested-bold").firstChild.data = "New nested text";
+        output += await expectAsync("accessibilityController.accessibleElementById('nested-button').customContent", "'description: New nested text'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
