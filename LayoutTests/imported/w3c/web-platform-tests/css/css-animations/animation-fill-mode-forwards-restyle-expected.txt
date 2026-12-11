@@ -1,0 +1,4 @@
+
+PASS animation-fill-mode: forwards keeps applying end values across restyles after animationend
+PASS without fill-mode, the element snaps back to its underlying style after the animation finishes
+

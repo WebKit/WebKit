@@ -29,6 +29,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/Document-getAnimations.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/Element-getAnimations-dynamic-changes.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/Element-getAnimations.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/KeyframeEffect-getKeyframes-cross-document.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/KeyframeEffect-getKeyframes-non-css-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/KeyframeEffect-getKeyframes.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/KeyframeEffect-setKeyframes.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/KeyframeEffect-target.tentative.html
@@ -57,6 +59,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-base-response-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-base-response-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-base-response-004.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-base-response-005.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-before-initial-box-construction-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-change-underlying-value-changed-in-flight.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-common-ref.html
@@ -77,11 +80,13 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-duration-infinite-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-duration-infinite-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-duration-infinite.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-fill-mode-forwards-restyle.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-important-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-important-002-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-important-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-important-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-important-with-transition.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-in-offscreen-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-iteration-count-009.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-iteration-count-010.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/animation-iteration-count-calc.html
@@ -129,6 +134,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/dialog-backdrop-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-contents-animates.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-interpolation.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-none-animation-finished.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-none-dont-cancel-pseudo.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-none-dont-cancel.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/display-none-prevents-starting-in-subtree.html
@@ -149,6 +155,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inheritance-pseudo-element-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inheritance-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inheritance.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inherited-animation-opacity-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inherited-animation-opacity.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inherited-animation-transform-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/inherited-animation-transform.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/jump-start-animation-before-phase-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/jump-start-animation-before-phase-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/jump-start-animation-before-phase.html
@@ -171,6 +181,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/parent-after-change-style-pseudo-element-flicker-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/parent-after-change-style-pseudo-element-flicker.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/pending-style-changes-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/position-relative-to-static-z-index.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/retarget-animation-style-update.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/revert-rule-keyframes-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/revert-rule-keyframes.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/sample-on-last-keyframe.html
@@ -179,6 +191,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-color-visited-currentcolor.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation-zoom-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation-zoom-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation-zoom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-transform-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-use-transform-keyframes-custom-property-override-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/svg-use-transform-keyframes-custom-property-override-ref.html
