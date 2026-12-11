@@ -98,7 +98,6 @@ struct FlexLayoutConstraints {
     LayoutUnit flowAwareBorderAndPaddingEnd;
     LayoutUnit flowAwareBorderAndPaddingBefore;
     LayoutUnit mainAxisAvailableSpace;
-    LayoutUnit mainAxisSizeForLengthResolution;
     LayoutUnit mainAxisBorderBoxExtent;
     LayoutUnit crossAxisSizeForLengthResolution;
     LayoutUnit mainAxisScrollbarExtent;
