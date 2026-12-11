@@ -169,6 +169,7 @@ void ContextWgpu::onDestroy(const gl::Context *context)
 {
     mIncompleteTextures.onDestroy(context);
     mActiveTextures.fill(nullptr);
+    mSamplerCache.clear();
     mImageLoadContext = {};
 }
 
@@ -353,6 +354,16 @@ void ContextWgpu::invalidateCurrentTextures()
     ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
     executableWgpu->markSamplerBindingsDirty();
     mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
+}
+
+webgpu::SamplerHandle ContextWgpu::getSampler(const gl::SamplerState &samplerState)
+{
+    return getSampler(gl_wgpu::GetWgpuSamplerDesc(&samplerState));
+}
+
+webgpu::SamplerHandle ContextWgpu::getSampler(const WGPUSamplerDescriptor &desc)
+{
+    return mSamplerCache.getSampler(webgpu::GetProcs(this), getDevice(), desc);
 }
 
 void ContextWgpu::invalidateDriverUniforms()

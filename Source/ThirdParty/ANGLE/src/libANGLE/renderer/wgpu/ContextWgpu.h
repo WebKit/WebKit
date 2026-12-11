@@ -387,6 +387,11 @@ class ContextWgpu : public ContextImpl
         return mActiveTextures;
     }
 
+    // The sampler of |samplerState|. The draws of the same sampler state share one.
+    webgpu::SamplerHandle getSampler(const gl::SamplerState &samplerState);
+    // The sampler of |desc|, whose chained structs and label are not used.
+    webgpu::SamplerHandle getSampler(const WGPUSamplerDescriptor &desc);
+
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
     {
@@ -547,6 +552,7 @@ class ContextWgpu : public ContextImpl
 
     IncompleteTextureSet mIncompleteTextures;
     gl::ActiveTextureArray<TextureWgpu *> mActiveTextures = {};
+    webgpu::SamplerCache mSamplerCache;
 
     uint64_t mSubmitSerial = 0;
 

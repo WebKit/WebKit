@@ -910,9 +910,7 @@ angle::Result UtilsWgpu::blitColor(ContextWgpu *context,
         samplerDesc.minFilter = WGPUFilterMode_Nearest;
     }
 
-    webgpu::GetPerfCounters().samplers++;
-    webgpu::SamplerHandle sampler = webgpu::SamplerHandle::Acquire(
-        wgpu, wgpu->deviceCreateSampler(context->getDevice().get(), &samplerDesc));
+    webgpu::SamplerHandle sampler = context->getSampler(samplerDesc);
 
     WGPUBindGroupDescriptor bgDesc  = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     WGPUBindGroupEntry bgEntries[2] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};

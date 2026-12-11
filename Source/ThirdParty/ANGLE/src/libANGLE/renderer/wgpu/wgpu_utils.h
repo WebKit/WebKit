@@ -12,6 +12,7 @@
 #include <webgpu/webgpu.h>
 #include <atomic>
 #include <climits>
+#include <unordered_map>
 
 #include "libANGLE/Caps.h"
 #include "libANGLE/Error.h"
@@ -471,6 +472,45 @@ struct PerfCounters
 };
 
 PerfCounters &GetPerfCounters();
+
+// The samplers of the sampler descriptors. A sampler is immutable, so the bind groups of the same
+// sampler state share one instead of creating one each.
+class SamplerCache : angle::NonCopyable
+{
+  public:
+    SamplerCache();
+    ~SamplerCache();
+
+    // The sampler of |desc|, whose chained structs and label are not used.
+    SamplerHandle getSampler(const DawnProcTable *wgpu,
+                             const DeviceHandle &device,
+                             const WGPUSamplerDescriptor &desc);
+    void clear() { mSamplers.clear(); }
+
+  private:
+    // The fields of WGPUSamplerDescriptor that a sampler depends on, without padding, so that the
+    // keys are hashed and compared as bytes.
+    struct Key
+    {
+        WGPUAddressMode addressModeU;
+        WGPUAddressMode addressModeV;
+        WGPUAddressMode addressModeW;
+        WGPUFilterMode magFilter;
+        WGPUFilterMode minFilter;
+        WGPUMipmapFilterMode mipmapFilter;
+        float lodMinClamp;
+        float lodMaxClamp;
+        WGPUCompareFunction compare;
+        uint32_t maxAnisotropy;
+
+        bool operator==(const Key &other) const;
+    };
+    struct KeyHash
+    {
+        size_t operator()(const Key &key) const;
+    };
+    std::unordered_map<Key, SamplerHandle, KeyHash> mSamplers;
+};
 
 void GenerateCaps(const WGPULimits &limitWgpu,
                   gl::Caps *glCaps,

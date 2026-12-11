@@ -15735,6 +15735,228 @@ TEST_P(StateChangeTestES3, Uint8IndexIdenticalDrawsNonZeroOffset)
 
 }  // anonymous namespace
 
+// Tests that each draw samples the textures, with the sampler state, that are bound when it is
+// issued, when they change between draws to the same framebuffer. The backends that use render
+// passes record these draws in one render pass. Each draw draws a column of the framebuffer.
+class SamplingUpdateOrderTest : public ANGLETest<>
+{
+  protected:
+    static constexpr GLsizei kColumnCount = 4;
+    static constexpr GLsizei kColumnWidth = 4;
+    static constexpr GLsizei kHeight      = 4;
+
+    SamplingUpdateOrderTest()
+    {
+        setWindowWidth(kColumnCount * kColumnWidth);
+        setWindowHeight(kHeight);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    static constexpr char kVS[] = R"(attribute vec2 a_position;
+uniform vec4 u_rect;
+void main()
+{
+    gl_Position = vec4(u_rect.xy + a_position * u_rect.zw, 0.0, 1.0);
+})";
+
+    static constexpr char kFS[] = R"(precision mediump float;
+uniform sampler2D u_texture;
+uniform vec2 u_coord;
+void main()
+{
+    gl_FragColor = texture2D(u_texture, u_coord);
+})";
+
+    void testSetUp() override
+    {
+        mProgram = CompileProgram(kVS, kFS);
+        ASSERT_NE(0u, mProgram);
+        useProgram(mProgram);
+
+        constexpr std::array<GLfloat, 12> kUnitQuad = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
+        glBindBuffer(GL_ARRAY_BUFFER, mQuadBuffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(kUnitQuad), kUnitQuad.data(), GL_STATIC_DRAW);
+        bindQuad(mProgram);
+
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void testTearDown() override { glDeleteProgram(mProgram); }
+
+    // Uses |program|, a program of kVS, and samples at the coordinates (0.5, 0.5).
+    void useProgram(GLuint program)
+    {
+        glUseProgram(program);
+        mRectLocation = glGetUniformLocation(program, "u_rect");
+        ASSERT_NE(-1, mRectLocation);
+        const GLint coordLocation = glGetUniformLocation(program, "u_coord");
+        if (coordLocation != -1)
+        {
+            glUniform2f(coordLocation, 0.5f, 0.5f);
+        }
+    }
+
+    void bindQuad(GLuint program)
+    {
+        const GLint positionLocation = glGetAttribLocation(program, "a_position");
+        ASSERT_NE(-1, positionLocation);
+        glBindBuffer(GL_ARRAY_BUFFER, mQuadBuffer);
+        glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glEnableVertexAttribArray(positionLocation);
+    }
+
+    void setCoord(GLfloat x, GLfloat y)
+    {
+        glUniform2f(glGetUniformLocation(mProgram, "u_coord"), x, y);
+    }
+
+    // Draws the column |column| with the current program.
+    void drawColumn(int column)
+    {
+        const GLfloat width = 2.0f / kColumnCount;
+        glUniform4f(mRectLocation, -1.0f + width * column, -1.0f, width, 2.0f);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+
+    // Expects the colors of the first |colors.size()| columns.
+    void expectColumns(const std::vector<GLColor> &colors)
+    {
+        ASSERT_GL_NO_ERROR();
+        for (size_t column = 0; column < colors.size(); ++column)
+        {
+            EXPECT_PIXEL_RECT_EQ(static_cast<GLint>(column) * kColumnWidth, 0, kColumnWidth,
+                                 kHeight, colors[column]);
+        }
+    }
+
+    // Defines the level 0 of the 2D texture |texture| as a row of |colors|, with nearest filtering
+    // and the wrap mode |wrap|. Leaves it bound.
+    void initTexture(GLuint texture, const std::vector<GLColor> &colors, GLenum wrap)
+    {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(colors.size()), 1, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, colors.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+    }
+
+    GLuint mProgram = 0;
+    GLBuffer mQuadBuffer;
+    GLint mRectLocation = -1;
+};
+
+class SamplingUpdateOrderTestES3 : public SamplingUpdateOrderTest
+{};
+
+// Tests a change of the wrap mode of the bound texture between draws. The draws sample a texture
+// of two texels, red and green, at s = 1.25, which wraps to the red texel with REPEAT and clamps to
+// the green one with CLAMP_TO_EDGE and MIRRORED_REPEAT.
+TEST_P(SamplingUpdateOrderTest, TextureWrapChangeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::green}, GL_REPEAT);
+    setCoord(1.25f, 0.5f);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    drawColumn(2);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+    drawColumn(3);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red, GLColor::green});
+}
+
+// Tests a change of the magnification filter of the bound texture between draws. At s = 0.375,
+// between the centers of the red and the green texels, nearest filtering samples the red texel, and
+// linear filtering three quarters of red and one quarter of green.
+TEST_P(SamplingUpdateOrderTest, TextureFilterChangeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::green}, GL_CLAMP_TO_EDGE);
+    setCoord(0.375f, 0.5f);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(2);
+    ASSERT_GL_NO_ERROR();
+
+    const GLColor kMix(191, 64, 0, 255);
+    EXPECT_PIXEL_COLOR_EQ(kColumnWidth / 2, kHeight / 2, GLColor::red);
+    EXPECT_PIXEL_COLOR_NEAR(kColumnWidth + kColumnWidth / 2, kHeight / 2, kMix, 2);
+    EXPECT_PIXEL_COLOR_EQ(2 * kColumnWidth + kColumnWidth / 2, kHeight / 2, GLColor::red);
+}
+
+// Tests switching between two textures of the same contents and different wrap modes between draws.
+TEST_P(SamplingUpdateOrderTest, TexturesOfDifferentWrapModesBetweenDraws)
+{
+    GLTexture repeatTexture;
+    initTexture(repeatTexture, {GLColor::red, GLColor::green}, GL_REPEAT);
+    GLTexture clampTexture;
+    initTexture(clampTexture, {GLColor::red, GLColor::green}, GL_CLAMP_TO_EDGE);
+    setCoord(1.25f, 0.5f);
+    glBindTexture(GL_TEXTURE_2D, repeatTexture);
+    drawColumn(0);
+    glBindTexture(GL_TEXTURE_2D, clampTexture);
+    drawColumn(1);
+    glBindTexture(GL_TEXTURE_2D, repeatTexture);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests binding and unbinding a sampler object of another wrap mode than the texture between draws.
+TEST_P(SamplingUpdateOrderTestES3, SamplerObjectBindingChangeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::green}, GL_REPEAT);
+    GLSampler sampler;
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    setCoord(1.25f, 0.5f);
+    drawColumn(0);
+    glBindSampler(0, sampler);
+    drawColumn(1);
+    glBindSampler(0, 0);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests a change of the wrap mode of the bound sampler object between draws.
+TEST_P(SamplingUpdateOrderTestES3, SamplerObjectParameterChangeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red, GLColor::green}, GL_CLAMP_TO_EDGE);
+    GLSampler sampler;
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glBindSampler(0, sampler);
+    setCoord(1.25f, 0.5f);
+    drawColumn(0);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    drawColumn(1);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    drawColumn(2);
+    glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    setCoord(0.375f, 0.5f);
+    drawColumn(3);
+    ASSERT_GL_NO_ERROR();
+
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+    EXPECT_PIXEL_COLOR_NEAR(3 * kColumnWidth + kColumnWidth / 2, kHeight / 2,
+                            GLColor(191, 64, 0, 255), 2);
+}
+
 // Counts the WebGPU objects that the WebGPU backend creates to draw a frame, with the counters of
 // the group "webgpu" of GL_AMD_performance_monitor. A frame draws a grid of cells, one cell per
 // draw, and ends with glFlush().
@@ -15943,7 +16165,7 @@ TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    countObjectsOfSecondFrame(kDrawCount, [&](int) {
+    const ObjectCounts counts = countObjectsOfSecondFrame(kDrawCount, [&](int) {
         glClear(GL_COLOR_BUFFER_BIT);
         for (int draw = 0; draw < kDrawCount; ++draw)
         {
@@ -15951,6 +16173,8 @@ TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
             drawCell(draw);
         }
     });
+    // The textures have the same sampler state, whose sampler the frame 0 created.
+    EXPECT_EQ(0u, counts.samplers);
 
     for (int draw = 0; draw < kDrawCount; ++draw)
     {
@@ -15998,7 +16222,7 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    countObjectsOfSecondFrame(kTextureCount, [&](int frame) {
+    const ObjectCounts counts = countObjectsOfSecondFrame(kTextureCount, [&](int frame) {
         glClear(GL_COLOR_BUFFER_BIT);
         for (int draw = 0; draw < kTextureCount; ++draw)
         {
@@ -16008,6 +16232,7 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
             drawCell(draw);
         }
     });
+    EXPECT_EQ(0u, counts.samplers);
 
     for (int draw = 0; draw < kTextureCount; ++draw)
     {
@@ -16223,6 +16448,11 @@ ANGLE_INSTANTIATE_TEST_ES31(ValidationStateChangeTestES31);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VertexAttribArrayStateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES3(VertexAttribArrayStateChangeTest);
+
+ANGLE_INSTANTIATE_TEST_ES2(SamplingUpdateOrderTest);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SamplingUpdateOrderTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(SamplingUpdateOrderTestES3, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WebGPUObjectCountTest);
 ANGLE_INSTANTIATE_TEST(WebGPUObjectCountTest, ES2_WEBGPU(), ES3_WEBGPU());

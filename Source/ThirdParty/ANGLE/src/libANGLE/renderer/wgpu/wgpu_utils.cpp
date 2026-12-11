@@ -5,7 +5,11 @@
 //
 
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
+#include "common/unsafe_buffers.h"
 
+#include <cstring>
+
+#include "common/hash_utils.h"
 #include "common/log_utils.h"
 #include "libANGLE/renderer/renderer_utils.h"
 #include "libANGLE/renderer/wgpu/ContextWgpu.h"
@@ -273,6 +277,70 @@ PerfCounters &GetPerfCounters()
 {
     static PerfCounters sPerfCounters;
     return sPerfCounters;
+}
+
+SamplerCache::SamplerCache() = default;
+
+SamplerCache::~SamplerCache() = default;
+
+SamplerHandle SamplerCache::getSampler(const DawnProcTable *wgpu,
+                                       const DeviceHandle &device,
+                                       const WGPUSamplerDescriptor &desc)
+{
+    Key key;
+    key.addressModeU  = desc.addressModeU;
+    key.addressModeV  = desc.addressModeV;
+    key.addressModeW  = desc.addressModeW;
+    key.magFilter     = desc.magFilter;
+    key.minFilter     = desc.minFilter;
+    key.mipmapFilter  = desc.mipmapFilter;
+    key.lodMinClamp   = desc.lodMinClamp;
+    key.lodMaxClamp   = desc.lodMaxClamp;
+    key.compare       = desc.compare;
+    key.maxAnisotropy = desc.maxAnisotropy;
+
+    auto iter = mSamplers.find(key);
+    if (iter != mSamplers.end())
+    {
+        return iter->second;
+    }
+
+    // The levels of detail are floats, so an application can make many samplers. A bind group keeps
+    // its samplers, so the samplers that the cache drops stay valid for the bind groups that use
+    // them.
+    constexpr size_t kMaxSamplers = 1024;
+    if (mSamplers.size() >= kMaxSamplers)
+    {
+        mSamplers.clear();
+    }
+
+    WGPUSamplerDescriptor samplerDesc = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    samplerDesc.addressModeU          = desc.addressModeU;
+    samplerDesc.addressModeV          = desc.addressModeV;
+    samplerDesc.addressModeW          = desc.addressModeW;
+    samplerDesc.magFilter             = desc.magFilter;
+    samplerDesc.minFilter             = desc.minFilter;
+    samplerDesc.mipmapFilter          = desc.mipmapFilter;
+    samplerDesc.lodMinClamp           = desc.lodMinClamp;
+    samplerDesc.lodMaxClamp           = desc.lodMaxClamp;
+    samplerDesc.compare               = desc.compare;
+    samplerDesc.maxAnisotropy         = desc.maxAnisotropy;
+    GetPerfCounters().samplers++;
+    SamplerHandle sampler =
+        SamplerHandle::Acquire(wgpu, wgpu->deviceCreateSampler(device.get(), &samplerDesc));
+    mSamplers.emplace(key, sampler);
+    return sampler;
+}
+
+bool SamplerCache::Key::operator==(const Key &other) const
+{
+    static_assert(sizeof(Key) == 10 * sizeof(uint32_t), "The key must have no padding");
+    return ANGLE_UNSAFE_TODO(memcmp(this, &other, sizeof(Key))) == 0;
+}
+
+size_t SamplerCache::KeyHash::operator()(const Key &key) const
+{
+    return angle::ComputeGenericHash(angle::byte_span_from_ref(key));
 }
 
 void GenerateCaps(const WGPULimits &limitsWgpu,
