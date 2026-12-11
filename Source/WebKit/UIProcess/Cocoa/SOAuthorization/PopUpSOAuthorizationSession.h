@@ -60,8 +60,9 @@ private:
     void completeInternal(const WebCore::ResourceResponse&, NSData *) final;
 
     void initSecretWebView();
+    void releaseOpenerState();
 
-    const Ref<API::PageConfiguration> m_configuration;
+    RefPtr<API::PageConfiguration> m_configuration;
     NewPageCallback m_newPageCallback;
     UIClientCallback m_uiClientCallback;
 
