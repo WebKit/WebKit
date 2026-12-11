@@ -36,6 +36,7 @@ class IntelligenceTextEffectChunk: PlatformIntelligenceTextEffectChunk {
         let finished: Bool
         let characterDelta: Int
         let replacement: (@concurrent () async -> Void)
+        var didPerformReplacement = false
 
         init(range: Range<Int>, finished: Bool, characterDelta: Int, replacement: @escaping (@concurrent () async -> Void)) {
             self.finished = finished
