@@ -10,6 +10,7 @@
 #include "libANGLE/renderer/wgpu/ContextWgpu.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -1060,8 +1061,8 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
                 updateFrontFace(glState);
                 break;
             case gl::state::DIRTY_BIT_POLYGON_OFFSET_FILL_ENABLED:
-                break;
             case gl::state::DIRTY_BIT_POLYGON_OFFSET:
+                updatePipelineDepthBias();
                 break;
             case gl::state::DIRTY_BIT_RASTERIZER_DISCARD_ENABLED:
                 break;
@@ -1236,6 +1237,39 @@ void ContextWgpu::updatePipelineColorMasks()
     }
 
     if (changed)
+    {
+        invalidateCurrentRenderPipeline();
+    }
+}
+
+void ContextWgpu::updatePipelineDepthBias()
+{
+    // The OpenGL ES 3.0 specification, section 3.6.2: with POLYGON_OFFSET_FILL enabled, the depth
+    // of the fragments of a polygon is offset by factor * m + units * r, where m is the maximum
+    // depth slope of the polygon and r is the minimum resolvable difference of the depth buffer.
+    // WebGPU applies depthBiasSlopeScale * m + depthBias * r, with r of the format of the depth
+    // attachment, to the triangles only, like OpenGL ES, which has no polygon offset of points and
+    // lines. depthBias is an integer, so units is rounded to the nearest integer.
+    const gl::RasterizerState &rasterState = mState.getRasterizerState();
+    int32_t depthBias                      = 0;
+    float depthBiasSlopeScale              = 0.0f;
+    float depthBiasClamp                   = 0.0f;
+    if (rasterState.polygonOffsetFill)
+    {
+        // WebGPU requires finite values. Infinities become the largest finite values.
+        auto finite = [](float value) {
+            return std::isnan(value) ? 0.0f
+                                     : std::clamp(value, std::numeric_limits<float>::lowest(),
+                                                  std::numeric_limits<float>::max());
+        };
+        depthBias           = static_cast<int32_t>(std::clamp<double>(
+            std::round(finite(rasterState.polygonOffsetUnits)), std::numeric_limits<int32_t>::min(),
+            std::numeric_limits<int32_t>::max()));
+        depthBiasSlopeScale = finite(rasterState.polygonOffsetFactor);
+        // EXT_polygon_offset_clamp. 0 is no clamp in both APIs.
+        depthBiasClamp = finite(rasterState.polygonOffsetClamp);
+    }
+    if (mRenderPipelineDesc.setDepthBias(depthBias, depthBiasSlopeScale, depthBiasClamp))
     {
         invalidateCurrentRenderPipeline();
     }

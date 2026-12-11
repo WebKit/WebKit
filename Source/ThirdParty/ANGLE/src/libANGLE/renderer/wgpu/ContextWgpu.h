@@ -368,6 +368,7 @@ class ContextWgpu : public ContextImpl
     void invalidateDriverUniforms();
 
     void updatePipelineColorMasks();
+    void updatePipelineDepthBias();
     void updateFrontFace(const gl::State &glState);
 
     void ensureCommandEncoderCreated();

@@ -166,6 +166,8 @@ class RenderPipelineDesc final
                            WGPUStencilOperation depthFailOp,
                            WGPUStencilOperation passOp);
 
+    bool setDepthBias(int32_t depthBias, float depthBiasSlopeScale, float depthBiasClamp);
+
     bool setStencilReadMask(uint8_t readeMask);
     bool setStencilWriteMask(uint8_t writeMask);
 

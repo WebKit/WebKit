@@ -15733,6 +15733,211 @@ TEST_P(StateChangeTestES3, Uint8IndexIdenticalDrawsNonZeroOffset)
     ASSERT_GL_NO_ERROR();
 }
 
+constexpr char kPolygonOffsetVS[] = R"(precision highp float;
+attribute vec4 position;
+void main()
+{
+    gl_Position = position;
+    gl_PointSize = 1.0;
+})";
+
+// The coordinate of the center of the pixel |pixel| of |size| pixels, in normalized device
+// coordinates.
+float PolygonOffsetPixelCenterNdc(int pixel, int size)
+{
+    return (2.0f * pixel + 1.0f) / size - 1.0f;
+}
+
+// Draws a red quad at depth 0.5 into a framebuffer with a depth attachment of |depthFormat|, then
+// a green quad, a green line along the row 4 and a green point at the pixel (20, 20), all at the
+// same depth, with the depth function |depthFunc| and the polygon offset (|factor|, |units|) if
+// |enableOffset|.
+void DrawWithPolygonOffset(GLuint program,
+                           GLenum depthFormat,
+                           bool enableOffset,
+                           GLfloat factor,
+                           GLfloat units,
+                           GLenum depthFunc,
+                           GLFramebuffer *framebuffer,
+                           GLRenderbuffer *color,
+                           GLRenderbuffer *depth)
+{
+    constexpr GLsizei kSize = 32;
+    glBindRenderbuffer(GL_RENDERBUFFER, *color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    glBindRenderbuffer(GL_RENDERBUFFER, *depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, depthFormat, kSize, kSize);
+    glBindFramebuffer(GL_FRAMEBUFFER, *framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, *color);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, *depth);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+
+    glUseProgram(program);
+    const GLint colorLoc    = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    const GLint positionLoc = glGetAttribLocation(program, "position");
+
+    glClearColor(0, 0, 1, 1);
+    glClearDepthf(1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+
+    // Normalized device z 0 is window z 0.5.
+    const std::array<Vector3, 4> quad = {Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(-1, 1, 0),
+                                         Vector3(1, 1, 0)};
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, quad.data());
+    glEnableVertexAttribArray(positionLoc);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    if (enableOffset)
+    {
+        glEnable(GL_POLYGON_OFFSET_FILL);
+    }
+    glPolygonOffset(factor, units);
+    glDepthFunc(depthFunc);
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    const float lineY                          = PolygonOffsetPixelCenterNdc(4, kSize);
+    const std::array<Vector3, 2> linePositions = {Vector3(-1, lineY, 0), Vector3(1, lineY, 0)};
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, linePositions.data());
+    glDrawArrays(GL_LINES, 0, 2);
+
+    const Vector3 point(PolygonOffsetPixelCenterNdc(20, kSize),
+                        PolygonOffsetPixelCenterNdc(20, kSize), 0);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, &point);
+    glDrawArrays(GL_POINTS, 0, 1);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_DEPTH_TEST);
+}
+
+// Test that the units of the polygon offset offset the depth of polygons, and not of points and
+// lines (the OpenGL ES 3.0 specification, section 3.6.2), for each depth format.
+TEST_P(StateChangeTestES3, PolygonOffsetUnits)
+{
+    ANGLE_GL_PROGRAM(program, kPolygonOffsetVS, essl1_shaders::fs::UniformColor());
+
+    for (GLenum depthFormat :
+         {GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT24, GL_DEPTH24_STENCIL8, GL_DEPTH_COMPONENT32F})
+    {
+        GLFramebuffer framebuffer;
+        GLRenderbuffer color;
+        GLRenderbuffer depth;
+
+        // An offset of -2 units brings the polygon in front of the earlier one.
+        DrawWithPolygonOffset(program, depthFormat, true, 0, -2, GL_LESS, &framebuffer, &color,
+                              &depth);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::green) << "depth format " << depthFormat;
+
+        // An offset of 2 units pushes the polygon behind the earlier one. The line and the point
+        // are not offset, so they pass GL_LEQUAL.
+        DrawWithPolygonOffset(program, depthFormat, true, 0, 2, GL_LEQUAL, &framebuffer, &color,
+                              &depth);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::red) << "depth format " << depthFormat;
+        EXPECT_PIXEL_COLOR_EQ(10, 4, GLColor::green) << "depth format " << depthFormat;
+        EXPECT_PIXEL_COLOR_EQ(20, 20, GLColor::green) << "depth format " << depthFormat;
+
+        // Without an offset, the polygon at the same depth fails GL_LESS.
+        DrawWithPolygonOffset(program, depthFormat, true, 0, 0, GL_LESS, &framebuffer, &color,
+                              &depth);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::red) << "depth format " << depthFormat;
+    }
+}
+
+// Test that the polygon offset applies only while POLYGON_OFFSET_FILL is enabled.
+TEST_P(StateChangeTestES3, PolygonOffsetFillDisabled)
+{
+    ANGLE_GL_PROGRAM(program, kPolygonOffsetVS, essl1_shaders::fs::UniformColor());
+
+    GLFramebuffer framebuffer;
+    GLRenderbuffer color;
+    GLRenderbuffer depth;
+    DrawWithPolygonOffset(program, GL_DEPTH_COMPONENT24, false, -4, -4, GL_LESS, &framebuffer,
+                          &color, &depth);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::red);
+
+    DrawWithPolygonOffset(program, GL_DEPTH_COMPONENT24, true, -4, -4, GL_LESS, &framebuffer,
+                          &color, &depth);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::green);
+
+    // The offset that was set while POLYGON_OFFSET_FILL was disabled applies once it is enabled.
+    DrawWithPolygonOffset(program, GL_DEPTH_COMPONENT24, false, 0, -4, GL_LESS, &framebuffer,
+                          &color, &depth);
+    EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::red);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    const GLint positionLoc           = glGetAttribLocation(program, "position");
+    const std::array<Vector3, 4> quad = {Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(-1, 1, 0),
+                                         Vector3(1, 1, 0)};
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, quad.data());
+    glUniform4f(glGetUniformLocation(program, essl1_shaders::ColorUniform()), 1, 1, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_DEPTH_TEST);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::yellow);
+}
+
+// Test that the polygon offset applies to the polygons of both windings, and with a depth slope.
+TEST_P(StateChangeTestES3, PolygonOffsetFactorAndWinding)
+{
+    ANGLE_GL_PROGRAM(program, kPolygonOffsetVS, essl1_shaders::fs::UniformColor());
+    GLFramebuffer framebuffer;
+    GLRenderbuffer color;
+    GLRenderbuffer depth;
+
+    for (GLenum frontFace : {GL_CCW, GL_CW})
+    {
+        glFrontFace(frontFace);
+        // The quad has no depth slope, so the factor alone doesn't offset it.
+        DrawWithPolygonOffset(program, GL_DEPTH_COMPONENT32F, true, -8, 0, GL_LESS, &framebuffer,
+                              &color, &depth);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::red);
+
+        DrawWithPolygonOffset(program, GL_DEPTH_COMPONENT32F, true, -8, -2, GL_LESS, &framebuffer,
+                              &color, &depth);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(10, 10, GLColor::green);
+    }
+    glFrontFace(GL_CCW);
+
+    // A quad whose depth goes from 0 at the left to 1 at the right, drawn over itself with a
+    // factor that brings it in front.
+    glUseProgram(program);
+    const GLint colorLoc    = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    const GLint positionLoc = glGetAttribLocation(program, "position");
+    glClearDepthf(1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS);
+    const std::array<Vector3, 4> slope = {Vector3(-1, -1, -1), Vector3(1, -1, 1),
+                                          Vector3(-1, 1, -1), Vector3(1, 1, 1)};
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, slope.data());
+    glEnableVertexAttribArray(positionLoc);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1, 0);
+    glDepthFunc(GL_LESS);
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(1, 1, 30, 30, GLColor::green);
+}
+
 }  // anonymous namespace
 
 // Tests that each draw samples the textures, with the sampler state, that are bound when it is

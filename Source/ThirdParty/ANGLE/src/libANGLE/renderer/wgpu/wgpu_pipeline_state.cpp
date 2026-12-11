@@ -323,6 +323,22 @@ bool RenderPipelineDesc::setStencilBackOps(WGPUStencilOperation failOp,
     return true;
 }
 
+bool RenderPipelineDesc::setDepthBias(int32_t depthBias,
+                                      float depthBiasSlopeScale,
+                                      float depthBiasClamp)
+{
+    if (mDepthStencilState.depthBias == depthBias &&
+        mDepthStencilState.depthBiasSlopeScalef == depthBiasSlopeScale &&
+        mDepthStencilState.depthBiasClamp == depthBiasClamp)
+    {
+        return false;
+    }
+    mDepthStencilState.depthBias            = depthBias;
+    mDepthStencilState.depthBiasSlopeScalef = depthBiasSlopeScale;
+    mDepthStencilState.depthBiasClamp       = depthBiasClamp;
+    return true;
+}
+
 bool RenderPipelineDesc::setStencilReadMask(uint8_t readMask)
 {
     if (mDepthStencilState.stencilReadMask == readMask)
@@ -536,9 +552,17 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
         depthStencilState.stencilReadMask  = packedDepthStencilState.stencilReadMask;
         depthStencilState.stencilWriteMask = packedDepthStencilState.stencilWriteMask;
 
-        depthStencilState.depthBias           = packedDepthStencilState.depthBias;
-        depthStencilState.depthBiasSlopeScale = packedDepthStencilState.depthBiasSlopeScalef;
-        depthStencilState.depthBiasClamp      = packedDepthStencilState.depthBiasClamp;
+        // WebGPU requires no depth bias for the point and line topologies, which OpenGL ES doesn't
+        // offset either.
+        const bool isTriangleTopology =
+            pipelineDesc.primitive.topology == WGPUPrimitiveTopology_TriangleList ||
+            pipelineDesc.primitive.topology == WGPUPrimitiveTopology_TriangleStrip;
+        if (isTriangleTopology)
+        {
+            depthStencilState.depthBias           = packedDepthStencilState.depthBias;
+            depthStencilState.depthBiasSlopeScale = packedDepthStencilState.depthBiasSlopeScalef;
+            depthStencilState.depthBiasClamp      = packedDepthStencilState.depthBiasClamp;
+        }
 
         pipelineDesc.depthStencil = &depthStencilState;
     }

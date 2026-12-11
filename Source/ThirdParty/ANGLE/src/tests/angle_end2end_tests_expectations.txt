@@ -2889,9 +2889,6 @@
 // The WebGPU backend doesn't implement transform feedback.
 42266907 WGPU : StateChangeTestES3.DrawPausedXfbThenNonXfbLines/* = SKIP
 42266907 WGPU : StateChangeTestES3.RedefineTransformFeedbackBuffer/* = SKIP
-// The WebGPU backend doesn't implement glPolygonOffset.
-42266907 WGPU : StateChangeTestES3.PolygonOffset/* = SKIP
-42266907 WGPU : StateChangeTestES3.PolygonOffsetFill/* = SKIP
 // The WebGPU backend doesn't implement GL_RASTERIZER_DISCARD.
 42266907 WGPU : StateChangeTestES3.RasterizerDiscard/* = SKIP
 // The WebGPU backend doesn't implement different front and back stencil references.
