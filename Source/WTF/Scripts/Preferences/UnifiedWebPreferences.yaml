@@ -504,7 +504,9 @@ AppKitTouchTextSelectionUIEnabled:
   humanReadableDescription: "Use AppKit's selection UI for text selected with direct touch"
   condition: HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)
   excludeFrom: [ WebKitLegacy, WebCore ]
-  defaultValue: false
+  defaultValue:
+    "HAVE(APPKIT_TOUCH_TEXT_SELECTION_UI)": true
+    default: false
 
 AppleMailPaginationQuirkEnabled:
   type: bool
