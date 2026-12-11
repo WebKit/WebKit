@@ -36,7 +36,10 @@
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
+#import <WebKit/WKWebsiteDataStorePrivate.h>
+#import <WebKit/_WKFeature.h>
 #import <wtf/Function.h>
+#import <wtf/Vector.h>
 
 #if PLATFORM(MAC)
 #import "AppKitSPI.h"
@@ -317,3 +320,59 @@ TEST(ProcessSuspension, SharedProcessMixedInactiveSchedulingPolicies)
 }
 
 #endif // USE(RUNNINGBOARD)
+
+#if ENABLE(IPC_TESTING_API) && ENABLE(OPT_IN_PARTITIONED_COOKIES)
+
+static unsigned optInCookiePartitioningUpdateCount(TestWKWebView *webView)
+{
+    return [[webView objectByEvaluatingJavaScript:@"messages.length"] unsignedIntValue];
+}
+
+TEST(ProcessSuspension, OptInCookiePartitioningStateUpdates)
+{
+    RetainPtr dataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    // The UI process only sends the opt-in cookie partitioning state to web processes when tracking prevention is enabled.
+    [dataStore _setResourceLoadStatisticsEnabled:YES];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:dataStore.get()];
+    configuration.get().preferences._siteIsolationEnabled = NO;
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"hello"];
+    [webView objectByEvaluatingJavaScript:@"var messages = []; var messageName = IPC.messages.WebProcess_SetOptInCookiePartitioningEnabled.name;"
+        "IPC.addIncomingMessageListener('UI', (message) => { if (message.name == messageName) messages.push(message); }); true"];
+
+    // Adding a page to a process that is already registered with the data store should not resend the state.
+    RetainPtr relatedConfiguration = adoptNS([configuration copy]);
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    [relatedConfiguration _setRelatedWebView:webView.get()];
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    RetainPtr relatedWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:relatedConfiguration.get() addToWindow:NO]);
+    EXPECT_EQ([relatedWebView _webProcessIdentifier], [webView _webProcessIdentifier]);
+    EXPECT_EQ(optInCookiePartitioningUpdateCount(webView.get()), 0u);
+
+    [webView _setThrottleStateForTesting:0];
+
+    // Registering a new web process with the data store sends the state to every web process using it, but a
+    // suspended process should only get the latest state once it resumes.
+    Vector<RetainPtr<TestWKWebView>> otherWebViews;
+    for (unsigned i = 0; i < 3; ++i) {
+        RetainPtr otherWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get() addToWindow:NO]);
+        [otherWebView synchronouslyLoadHTMLString:@"hello"];
+        EXPECT_NE([otherWebView _webProcessIdentifier], [webView _webProcessIdentifier]);
+        otherWebViews.append(WTF::move(otherWebView));
+    }
+    EXPECT_EQ(optInCookiePartitioningUpdateCount(webView.get()), 0u);
+
+    [webView _setThrottleStateForTesting:2];
+    EXPECT_EQ(optInCookiePartitioningUpdateCount(webView.get()), 1u);
+}
+
+#endif // ENABLE(IPC_TESTING_API) && ENABLE(OPT_IN_PARTITIONED_COOKIES)
