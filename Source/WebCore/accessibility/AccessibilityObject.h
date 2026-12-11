@@ -892,6 +892,7 @@ public:
 #endif // PLATFORM(IOS_FAMILY)
 
     virtual FloatRect localRect() const { return { }; }
+    virtual FloatRect initialRelativeFrame() const { return { }; }
     virtual bool isNonLayerSVGObject() const { return false; }
 
     class iterator;

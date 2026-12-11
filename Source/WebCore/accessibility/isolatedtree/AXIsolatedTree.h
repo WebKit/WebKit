@@ -203,7 +203,7 @@ enum class AXProperty : uint16_t {
     HorizontalScrollBar,
     IdentifierAttribute,
     IncrementButton,
-    InitialLocalRect,
+    InitialRelativeFrame,
     InnerHTML,
     InternalLinkElement,
     IsARIAGridRow,

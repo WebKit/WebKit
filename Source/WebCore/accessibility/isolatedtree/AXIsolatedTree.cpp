@@ -1387,7 +1387,7 @@ void AXIsolatedTree::updateFrame(AXID axID, IntRect&& newFrame)
     AXPropertyVector properties;
     properties.append({ AXProperty::RelativeFrame, WTF::move(newFrame) });
     // We can clear the initially-cached rough frame, since the object's frame has been cached.
-    properties.append({ AXProperty::InitialLocalRect, FloatRect() });
+    properties.append({ AXProperty::InitialRelativeFrame, FloatRect() });
     markDirtyAndGetWorkingChanges().propertyChanges.append({ axID, WTF::move(properties) });
 }
 
@@ -2591,7 +2591,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             // AccessibilityMenuListPopup's elementRect is hardcoded to return an empty rect, so preserve that behavior.
             setProperty(AXProperty::RelativeFrame, IntRect());
         } else
-            setProperty(AXProperty::InitialLocalRect, object.localRect());
+            setProperty(AXProperty::InitialRelativeFrame, object.initialRelativeFrame());
 
         if (isWebArea) {
             setProperty(AXProperty::IsEditableWebArea, object.isEditableWebArea());
