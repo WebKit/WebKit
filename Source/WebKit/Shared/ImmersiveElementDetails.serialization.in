@@ -22,8 +22,9 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 
-#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
 header: "ImmersiveElementDetails.h"
+
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
 [CustomHeader, RValue] struct WebKit::ImmersiveImageDetails {
     WebCore::ShareableBitmapHandle handle;
     [Validator='!*focalLengthIn35mm || (std::isfinite(**focalLengthIn35mm) && **focalLengthIn35mm > 0)'] std::optional<float> focalLengthIn35mm;
