@@ -29,6 +29,7 @@
 
 #include "Logging.h"
 #include <WebCore/PlatformXR.h>
+#include <WebCore/Quaternion.h>
 #include <openxr/openxr.h>
 #include <openxr/openxr_reflection.h>
 #include <wtf/text/MakeString.h>
@@ -94,6 +95,18 @@ inline PlatformXR::FrameData::Pose XrIdentityPose()
 inline PlatformXR::FrameData::Pose XrPosefToPose(XrPosef pose)
 {
     return { { pose.position.x, pose.position.y, pose.position.z }, { pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w } };
+}
+
+// Returns the pose of 'child' (expressed in the parent space) expressed in the space where 'parent' is defined.
+inline XrPosef XrPosefMultiply(const XrPosef& parent, const XrPosef& child)
+{
+    WebCore::Quaternion parentOrientation { parent.orientation.x, parent.orientation.y, parent.orientation.z, parent.orientation.w };
+    auto orientation = parentOrientation.accumulate({ child.orientation.x, child.orientation.y, child.orientation.z, child.orientation.w });
+    auto position = parentOrientation.rotate({ child.position.x, child.position.y, child.position.z });
+    return {
+        { static_cast<float>(orientation.x), static_cast<float>(orientation.y), static_cast<float>(orientation.z), static_cast<float>(orientation.w) },
+        { parent.position.x + position.x(), parent.position.y + position.y(), parent.position.z + position.z() }
+    };
 }
 
 inline PlatformXR::FrameData::View XrViewToView(XrView view)

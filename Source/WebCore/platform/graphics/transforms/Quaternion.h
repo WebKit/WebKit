@@ -29,6 +29,8 @@
 
 namespace WebCore {
 
+class FloatPoint3D;
+
 struct Quaternion {
     double x, y, z, w;
 
@@ -38,7 +40,9 @@ struct Quaternion {
     }
 
     Quaternion slerp(const Quaternion& other, double progress);
-    Quaternion NODELETE accumulate(const Quaternion& other);
+    WEBCORE_EXPORT Quaternion accumulate(const Quaternion& other) const NODELETE;
+    WEBCORE_EXPORT Quaternion conjugate() const NODELETE;
+    WEBCORE_EXPORT FloatPoint3D rotate(const FloatPoint3D&) const NODELETE;
     Quaternion interpolate(const Quaternion& other, double progress, CompositeOperation);
 };
 
