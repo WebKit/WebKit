@@ -637,6 +637,7 @@ using ImageBufferBackendHandle = Variant<
 #endif
 >;
 using ImageOptions = OptionSet<ImageOption>;
+using LayerHostingContextID = uint32_t;
 using PDFPluginIdentifier = ObjectIdentifier<PDFPluginIdentifierType>;
 using SnapshotOptions = OptionSet<SnapshotOption>;
 using StorageNamespaceIdentifier = ObjectIdentifier<StorageNamespaceIdentifierType>;
@@ -1562,6 +1563,10 @@ public:
     void stageModeSessionDidBegin(std::optional<WebCore::FrameIdentifier>, WebCore::NodeIdentifier, const WebCore::TransformationMatrix&);
     void stageModeSessionDidUpdate(std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::NodeIdentifier>, const WebCore::TransformationMatrix&);
     void stageModeSessionDidEnd(std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::NodeIdentifier>);
+#if ENABLE(SPATIAL_PORTAL)
+    void setPortalInteractionRegionContexts(WebCore::PlatformLayerIdentifier, Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&&);
+    Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>> portalInteractionRegionContexts(WebCore::PlatformLayerIdentifier) const;
+#endif
 #endif
 
     void beginPrinting(WebCore::FrameIdentifier, const PrintInfo&);
@@ -3675,6 +3680,10 @@ private:
     };
     // Keyed by node rather than layer: a reload changes the layer but not the node.
     HashMap<WebCore::NodeIdentifier, VolumetricSceneRequest> m_volumetricSceneElements;
+#endif
+
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
+    HashMap<WebCore::PlatformLayerIdentifier, Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>> m_portalInteractionRegionContexts;
 #endif
 
     mutable RefPtr<Logger> m_logger;

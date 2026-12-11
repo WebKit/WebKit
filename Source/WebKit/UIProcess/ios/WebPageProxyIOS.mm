@@ -2064,6 +2064,13 @@ RefPtr<PortalPresentationManagerProxy> WebPageProxy::portalPresentationManagerPr
 {
     return internals().portalPresentationManagerProxy;
 }
+
+#if ENABLE(SPATIAL_PORTAL)
+void WebPageProxy::setPortalInteractionRegionContexts(WebCore::PlatformLayerIdentifier modelLayerIdentifier, const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>& contexts)
+{
+    protect(m_legacyMainFrameProcess)->send(Messages::WebPage::SetPortalInteractionRegionContexts(modelLayerIdentifier, contexts), webPageIDInMainFrameProcess());
+}
+#endif
 #endif
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)

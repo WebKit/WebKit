@@ -40,6 +40,10 @@
 #include <WebCore/AcceleratedEffectValues.h>
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+#include <WebCore/PortalTransform.h>
+#endif
+
 namespace WebKit {
 
 class RemoteLayerBackingStore;
@@ -68,6 +72,9 @@ enum class LayerChangeIndex : size_t {
     HidesFromScreenCaptureChanged,
 #if ENABLE(THREADED_ANIMATIONS)
     AnimationExtentChanged,
+#endif
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    PortalInteractionLayersChanged,
 #endif
 };
 
@@ -135,6 +142,9 @@ enum class LayerChange : uint64_t {
 #if ENABLE(THREADED_ANIMATIONS)
     AnimationExtentChanged              = 1LLU << static_cast<size_t>(LayerChangeIndex::AnimationExtentChanged),
 #endif
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    PortalInteractionLayersChanged      = 1LLU << static_cast<size_t>(LayerChangeIndex::PortalInteractionLayersChanged),
+#endif
 };
 
 struct RemoteLayerBackingStoreOrProperties {
@@ -149,6 +159,15 @@ struct RemoteLayerBackingStoreOrProperties {
     // Used in the UI process.
     std::unique_ptr<RemoteLayerBackingStoreProperties> properties;
 };
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+struct PortalInteractionLayers {
+    WebCore::PlatformLayerIdentifier portalContentsLayerID;
+    Vector<WebCore::PortalInteractionLayer> layers;
+
+    bool operator==(const PortalInteractionLayers&) const = default;
+};
+#endif
 
 struct LayerProperties {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(LayerProperties);
@@ -243,6 +262,9 @@ struct LayerProperties {
     bool hidesFromScreenCapture { false };
 #if ENABLE(THREADED_ANIMATIONS)
     std::optional<WebCore::FloatRect> animationExtent;
+#endif
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    std::optional<PortalInteractionLayers> portalInteractionLayers;
 #endif
 };
 

@@ -128,6 +128,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 @property (nonatomic, readonly) NSString *_caLayerTreeAsText;
 
 - (NSString *)_caLayerTreeAsTextForLayerWithID:(unsigned long long)layerID;
+- (NSString *)_caLayerTreeAsTextForLayerWithID:(unsigned long long)layerID options:(_WKCALayerTreeAsTextOptions)options;
 - (NSString *)_caLayerTreeAsTextForLayer:(CALayer *)layer;
 - (NSString *)_caLayerTreeAsTextWithOptions:(_WKCALayerTreeAsTextOptions)options;
 - (NSString *)_caLayerTreeAsTextForLayer:(CALayer *)layer options:(_WKCALayerTreeAsTextOptions)options;

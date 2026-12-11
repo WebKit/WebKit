@@ -105,6 +105,16 @@ void ModelProcessModelPlayerManager::didUnloadModelProcessModelPlayer(WebCore::M
         WebProcess::singleton().send(Messages::WebProcessPool::StoppedPlayingModels(), 0);
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+void ModelProcessModelPlayerManager::portalInteractionRegionContextsDidChange(WebPage& page, WebCore::PlatformLayerIdentifier modelLayerIdentifier)
+{
+    for (auto& weakPlayer : m_players.values()) {
+        if (RefPtr player = weakPlayer)
+            player->portalInteractionRegionContextsDidChange(page, modelLayerIdentifier);
+    }
+}
+#endif
+
 void ModelProcessModelPlayerManager::modelProcessConnectionDidClose(ModelProcessConnection&)
 {
     m_modelProcessConnection = nullptr;

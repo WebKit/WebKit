@@ -199,6 +199,31 @@ void ModelProcessModelPlayer::didUpdateAnchoredPortalChildTransforms(Vector<std:
     m_anchoredPortalChildTransforms.clear();
     for (auto& [rootNodeID, transform] : transforms)
         m_anchoredPortalChildTransforms.set(rootNodeID, transform);
+
+    if (RefPtr client = m_client)
+        client->didUpdateAnchoredPortalChildTransforms(*this);
+}
+
+void ModelProcessModelPlayer::portalInteractionRegionContextsDidChange(WebPage& page, WebCore::PlatformLayerIdentifier modelLayerIdentifier)
+{
+    if (m_page.get() != &page || m_modelLayerIdentifier != modelLayerIdentifier)
+        return;
+
+    sendPortalInteractionRegionContexts();
+}
+
+void ModelProcessModelPlayer::sendPortalInteractionRegionContexts()
+{
+    RefPtr page = m_page;
+    if (!page || !m_modelLayerIdentifier)
+        return;
+
+    auto contexts = page->portalInteractionRegionContexts(*m_modelLayerIdentifier);
+    if (contexts.isEmpty() && !m_hasSentPortalInteractionRegionContexts)
+        return;
+
+    m_hasSentPortalInteractionRegionContexts = !contexts.isEmpty();
+    send(Messages::ModelProcessModelPlayerProxy::SetPortalInteractionRegionContexts(WTF::move(contexts)));
 }
 
 void ModelProcessModelPlayer::didUpdateDisplayedPortalChildren(Vector<WebCore::NodeIdentifier>&& rootNodeIDs)
@@ -354,6 +379,13 @@ void ModelProcessModelPlayer::configureGraphicsLayer(WebCore::GraphicsLayer& gra
     auto layerHostingContextIdentifier = m_layerHostingContextIdentifier;
     if (!layerHostingContextIdentifier)
         return;
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (m_modelLayerIdentifier != modelLayerIdentifier) {
+        m_modelLayerIdentifier = modelLayerIdentifier;
+        sendPortalInteractionRegionContexts();
+    }
+#endif
 
     graphicsLayer.setContentsToModelContext(
         WebCore::ModelContext::create(
@@ -663,8 +695,8 @@ void ModelProcessModelPlayer::setSelectedPortalPromotedChild(std::optional<WebCo
 
 void ModelProcessModelPlayer::setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&& selections)
 {
-    if (selections.size() > ModelProcessModelPlayerProxy::maximumPortalHostedLayers)
-        selections.shrink(ModelProcessModelPlayerProxy::maximumPortalHostedLayers);
+    if (selections.size() > WebCore::maximumPortalHostedLayers)
+        selections.shrink(WebCore::maximumPortalHostedLayers);
     for (auto& selection : selections) {
         if (selection.highlightRects.size() > ModelProcessModelPlayerProxy::maximumSelectionHighlightRects)
             selection.highlightRects.shrink(ModelProcessModelPlayerProxy::maximumSelectionHighlightRects);
@@ -709,16 +741,6 @@ void ModelProcessModelPlayer::portalPromotedChildDidPaint()
     m_portalFrameRetries = 0;
     startPortalFrameTimerIfNeeded();
 }
-
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-void ModelProcessModelPlayer::portalPromotedChildEventRegionDidChange()
-{
-    // The hosted layers carry their interaction regions, which the next frame sends again, once every layer has updated.
-    m_portalHostedLayersNeedResolution = true;
-    m_portalFrameRetries = 0;
-    startPortalFrameTimerIfNeeded();
-}
-#endif
 
 bool ModelProcessModelPlayer::hostsPortalPromotedChild(WebCore::NodeIdentifier rootNodeID) const
 {
@@ -794,10 +816,6 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
             .transform = child.transform,
             .isOpaque = backing->isOpaque,
             .cornerRadius = child.cornerRadius,
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-            // The layer is hidden in the page while the scene draws it, and with it the glow of its regions.
-            .interactionRegions = child.layer->eventRegion().interactionRegions(),
-#endif
         });
     }
 
@@ -808,8 +826,8 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
     m_portalHostedLayersNeedResolution = !unresolvedRoots.isEmpty();
 
     // So do the children that come after the most layers the model process accepts.
-    if (layers.size() > ModelProcessModelPlayerProxy::maximumPortalHostedLayers) {
-        auto firstRootOverLimit = layers[ModelProcessModelPlayerProxy::maximumPortalHostedLayers].rootNodeID;
+    if (layers.size() > WebCore::maximumPortalHostedLayers) {
+        auto firstRootOverLimit = layers[WebCore::maximumPortalHostedLayers].rootNodeID;
         auto firstLayerOfThatRoot = layers.findIf([&](auto& layer) {
             return layer.rootNodeID == firstRootOverLimit;
         });
@@ -1027,6 +1045,11 @@ void ModelProcessModelPlayer::updateVolumetricPresentationSize(const WebCore::Fl
 void ModelProcessModelPlayer::sceneGraphAsTextForTesting(std::optional<WebCore::NodeIdentifier> rootNode, Vector<std::pair<WebCore::NodeIdentifier, String>>&& modelLabels, const WebCore::ModelSceneGraphAsTextOptions& options, CompletionHandler<void(String&&)>&& completionHandler)
 {
     sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::SceneGraphAsTextForTesting(rootNode, modelLabels, options), WTF::move(completionHandler));
+}
+
+void ModelProcessModelPlayer::layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::LayerTreeAsTextForTesting(options), WTF::move(completionHandler));
 }
 
 }

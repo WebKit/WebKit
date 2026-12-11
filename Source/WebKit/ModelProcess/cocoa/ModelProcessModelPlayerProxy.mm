@@ -29,6 +29,7 @@
 
 #if ENABLE(MODEL_PROCESS)
 
+#import "CALayerTreeAsText.h"
 #import "LayerHostingContext.h"
 #import "Logging.h"
 #import "ModelConnectionToWebProcess.h"
@@ -36,9 +37,6 @@
 #import "ModelProcessModelPlayerMessages.h"
 #import "WKModelProcessModelLayer.h"
 #import "WKRKEntity.h"
-#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-#import "RemoteLayerTreeInteractionRegionLayers.h"
-#endif
 #if HAVE(CORE_RE)
 #import "WKStageMode.h"
 #import "WKUSDStageConverter.h"
@@ -72,6 +70,7 @@
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/WeakPtr.h>
 #import <wtf/WorkQueue.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/TextStream.h>
 
@@ -1848,29 +1847,24 @@ static RetainPtr<CALayer> makePortalSceneLayer()
 }
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-// As in the UI process, the interaction regions of a hosted layer get glow layers, which light up where the user looks.
-static void updateInteractionRegionLayers(CALayer *sceneLayer, const WebCore::PortalHostedLayer& hostedLayer)
+void ModelProcessModelPlayerProxy::updateInteractionRegionsHost(PortalSceneLayer& sceneLayer)
 {
-    RetainPtr<CALayer> container;
-    for (CALayer *sublayer in [sceneLayer sublayers]) {
-        if ([[sublayer name] isEqualToString:@"InteractionRegions Container"]) {
-            container = sublayer;
-            break;
-        }
+    auto contextID = sceneLayer.hostedLayer.kind == WebCore::PortalHostedLayerKind::Content ? m_portalInteractionRegionContexts.getOptional(sceneLayer.hostedLayer.nodeID) : std::nullopt;
+    if (RetainPtr host = sceneLayer.interactionRegionsHost; host && (!contextID || [host contextId] != *contextID)) {
+        [host removeFromSuperlayer];
+        sceneLayer.interactionRegionsHost = nil;
     }
-    if (hostedLayer.interactionRegions.isEmpty()) {
-        [container removeFromSuperlayer];
+
+    if (!contextID || sceneLayer.interactionRegionsHost)
         return;
-    }
 
-    if (!container) {
-        container = adoptNS([[CALayer alloc] init]);
-        [container setName:@"InteractionRegions Container"];
-        [container setDelegate:[WebActionDisablingCALayerDelegate shared]];
-        [sceneLayer addSublayer:container.get()];
-    }
-
-    updateLayersForInteractionRegions(container.get(), hostedLayer.interactionRegions, WebCore::FloatRect { { }, hostedLayer.quadRectInChildSpace.size() });
+    RetainPtr host = checked_objc_cast<CALayerHost>(LayerHostingContext::createPlatformLayerForHostingContext(*contextID));
+    [host setName:@"InteractionRegions Host"];
+    [host setDelegate:[WebActionDisablingCALayerDelegate shared]];
+    [host setAnchorPoint:CGPointZero];
+    [host setPosition:CGPointZero];
+    [sceneLayer.layer addSublayer:host.get()];
+    sceneLayer.interactionRegionsHost = WTF::move(host);
 }
 #endif
 
@@ -1911,7 +1905,7 @@ void ModelProcessModelPlayerProxy::PortalSceneLayerContentsDeleter::operator()(W
 
 void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalHostedLayer>&& hostedLayers)
 {
-    MESSAGE_CHECK_BASE(hostedLayers.size() <= maximumPortalHostedLayers, m_webProcessConnection.get());
+    MESSAGE_CHECK_BASE(hostedLayers.size() <= WebCore::maximumPortalHostedLayers, m_webProcessConnection.get());
 
     if (!m_layer)
         return;
@@ -1958,8 +1952,8 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
         bool isNewSceneLayer = existingIndex == notFound;
         auto sceneLayer = isNewSceneLayer ? PortalSceneLayer { hostedLayer, makePortalSceneLayer(), nullptr, nullptr } : WTF::move(m_portalSceneLayers[existingIndex]);
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-        if (isNewSceneLayer || sceneLayer.hostedLayer.interactionRegions != hostedLayer.interactionRegions)
-            updateInteractionRegionLayers(sceneLayer.layer.get(), hostedLayer);
+        if (isNewSceneLayer)
+            updateInteractionRegionsHost(sceneLayer);
 #endif
 #if ENABLE(VIDEO)
         if (hostedLayer.kind == WebCore::PortalHostedLayerKind::Video && hostedLayer.videoLayerHostingContextID) {
@@ -2000,6 +1994,24 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
     updateDisplayedPortalChildren();
 }
 
+void ModelProcessModelPlayerProxy::setPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&& contexts)
+{
+    MESSAGE_CHECK_BASE(contexts.size() <= WebCore::maximumPortalHostedLayers, m_webProcessConnection.get());
+
+#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    m_portalInteractionRegionContexts.clear();
+    for (auto& [nodeID, contextID] : contexts) {
+        if (contextID)
+            m_portalInteractionRegionContexts.set(nodeID, contextID);
+    }
+
+    for (auto& sceneLayer : m_portalSceneLayers) {
+        if (sceneLayer.layer)
+            updateInteractionRegionsHost(sceneLayer);
+    }
+#endif
+}
+
 void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, WebCore::PortalHostedLayerKind kind, MachSendRight&& sendRight)
 {
     auto index = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
@@ -2038,7 +2050,7 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIde
 
 void ModelProcessModelPlayerProxy::setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&& selections)
 {
-    MESSAGE_CHECK_BASE(selections.size() <= maximumPortalHostedLayers, m_webProcessConnection.get());
+    MESSAGE_CHECK_BASE(selections.size() <= WebCore::maximumPortalHostedLayers, m_webProcessConnection.get());
     for (const auto& selection : selections)
         MESSAGE_CHECK_BASE(selection.highlightRects.size() <= maximumSelectionHighlightRects, m_webProcessConnection.get());
 
@@ -2327,7 +2339,7 @@ static RetainPtr<CALayer> makeAnchoredPortalChildGroupLayer()
 
 void ModelProcessModelPlayerProxy::setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement)
 {
-    MESSAGE_CHECK_BASE(m_anchoredPortalChildren.size() < maximumPortalHostedLayers || m_anchoredPortalChildren.contains(rootNodeID), m_webProcessConnection.get());
+    MESSAGE_CHECK_BASE(m_anchoredPortalChildren.size() < WebCore::maximumPortalHostedLayers || m_anchoredPortalChildren.contains(rootNodeID), m_webProcessConnection.get());
 
     if (!anchorNode && !m_anchoredPortalChildren.contains(rootNodeID))
         return;
@@ -2859,6 +2871,16 @@ void ModelProcessModelPlayerProxy::sceneGraphAsTextForTesting(std::optional<WebC
     UNUSED_PARAM(options);
     completionHandler({ });
 #endif
+}
+
+void ModelProcessModelPlayerProxy::layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    if (!m_layer) {
+        completionHandler({ });
+        return;
+    }
+
+    completionHandler(caLayerTreeAsText(m_layer.get(), static_cast<_WKCALayerTreeAsTextOptions>(options)));
 }
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)

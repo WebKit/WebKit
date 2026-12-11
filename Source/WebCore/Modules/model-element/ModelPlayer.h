@@ -182,9 +182,6 @@ public:
     virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, const String& placement);
     virtual void setPortalPromotedChildren(const Vector<PortalPromotedChild>&);
     virtual void portalPromotedChildDidPaint();
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    virtual void portalPromotedChildEventRegionDidChange();
-#endif
     virtual bool hostsPortalPromotedChild(NodeIdentifier) const;
     virtual void setPromotedChildAnchor(NodeIdentifier rootNodeID, std::optional<NodeIdentifier> anchorNode, const String& placement);
     virtual std::optional<TransformationMatrix> anchoredPromotedChildTransform(NodeIdentifier rootNodeID) const;
@@ -212,6 +209,7 @@ public:
 
 #if ENABLE(MODEL_PROCESS)
     virtual void sceneGraphAsTextForTesting(std::optional<NodeIdentifier> rootNode, Vector<std::pair<NodeIdentifier, String>>&& modelLabels, const ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&&);
+    virtual void layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&&);
 #endif
 };
 

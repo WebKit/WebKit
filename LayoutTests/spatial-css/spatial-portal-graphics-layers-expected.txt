@@ -10,7 +10,10 @@
           (position 8.00 8.00)
           (bounds 300.00 150.00)
           (drawsContent 1)
-          (children 1
+          (children 2
+            (GraphicsLayer
+              (bounds 300.00 150.00)
+            )
             (GraphicsLayer
               (bounds 300.00 150.00)
               (drawsContent 1)

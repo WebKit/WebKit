@@ -7497,9 +7497,6 @@ header: <WebCore/PortalTransform.h>
     Markable<WebCore::LayerHostingContextIdentifier> videoLayerHostingContextID;
 #endif
     float cornerRadius;
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    Vector<WebCore::InteractionRegion> interactionRegions;
-#endif
 };
 
 header: <WebCore/PortalTransform.h>
@@ -7511,6 +7508,16 @@ header: <WebCore/PortalTransform.h>
     std::optional<WebCore::FloatRect> endGrabberCaretRect;
     WebCore::Color tintColor;
 };
+
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+header: <WebCore/PortalTransform.h>
+[CustomHeader] struct WebCore::PortalInteractionLayer {
+    WebCore::NodeIdentifier nodeID;
+    WebCore::FloatSize size;
+    WebCore::TransformationMatrix transform;
+    Vector<WebCore::InteractionRegion> interactionRegions;
+};
+#endif
 
 header: <WebCore/PortalAction.h>
 enum class WebCore::PortalActionKind : bool;
