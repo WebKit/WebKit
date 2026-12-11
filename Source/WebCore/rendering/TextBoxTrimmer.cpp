@@ -31,6 +31,7 @@
 #include "InlineIteratorLineBoxInlines.h"
 #include "LocalFrameViewInlines.h"
 #include "RenderBoxModelObjectInlines.h"
+#include "RenderElementInlines.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderObjectDocument.h"
 #include "RenderView.h"
@@ -55,9 +56,16 @@ static void removeTextBoxTrimStart(LocalFrameViewLayoutContext& layoutContext)
     layoutContext.setTextBoxTrim(LocalFrameViewLayoutContext::TextBoxTrim { false, textBoxTrim->lastFormattedLineRoot });
 }
 
+// "The first formatted line of a block container ... that contains block-level content ... is the first formatted line of its first in-flow block-level child."
+// https://drafts.csswg.org/css-pseudo-4/#first-text-line
+static bool isInFlowBlockLevelBox(const RenderBlockFlow& blockContainer)
+{
+    return blockContainer.isInFlow() && blockContainer.isBlockLevelBox() && !blockContainer.isExcludedFromNormalLayout();
+}
+
 static bool shouldIgnoreAsFirstLastFormattedLineContainer(const RenderBlockFlow& container)
 {
-    if (container.style().display() == Style::DisplayType::RubyText || container.createsNewFormattingContext())
+    if (container.style().display() == Style::DisplayType::RubyText)
         return true;
     // Empty anonymous blocks should be ignored as they are implementation detail.
     if (container.isAnonymousBlock()) {
@@ -72,7 +80,7 @@ static inline CheckedPtr<RenderBlockFlow> firstFormattedLineRoot(const RenderBlo
 {
     for (CheckedPtr child = enclosingBlockContainer.firstChild(); child; child = child->nextSibling()) {
         CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(*child);
-        if (!blockContainer || blockContainer->createsNewFormattingContext() || blockContainer->isFirstLetter())
+        if (!blockContainer || !isInFlowBlockLevelBox(*blockContainer) || blockContainer->isFirstLetter())
             continue;
         if (blockContainer->hasContentfulInlineOrBlockLine())
             return blockContainer;
@@ -109,7 +117,7 @@ static CheckedPtr<RenderBlockFlow> lastFormattedLineRoot(const RenderBlockFlow& 
 
     for (CheckedPtr child = enclosingBlockContainer.lastChild(); child; child = child->previousSibling()) {
         CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(*child);
-        if (!blockContainer || blockContainer->createsNewFormattingContext() || blockContainer->isFirstLetter())
+        if (!blockContainer || !isInFlowBlockLevelBox(*blockContainer) || blockContainer->isFirstLetter())
             continue;
         if (blockContainer->hasContentfulInlineOrBlockLine()) {
             if (CheckedPtr candidate = lastFormattedLineRoot(*blockContainer))
@@ -211,9 +219,7 @@ void TextBoxTrimmer::handleTextBoxTrimNoneBeforeLayout()
 {
     auto& layoutContext = m_blockContainer->view().frameView().layoutContext();
     // This is when the block container does not have text-box-trim set.
-    // 1. trimming from ancestors does not get propagated into formatting contexts e.g inside inline-block.
-    // 2. border and padding (before) prevent trim start.
-    if (protect(m_blockContainer)->createsNewFormattingContext()) {
+    if (!isInFlowBlockLevelBox(*protect(m_blockContainer))) {
         m_previousTextBoxTrimStatus = layoutContext.textBoxTrim();
         m_shouldRestoreTextBoxTrimStatus = true;
         // Run layout on this subtree with no text-box-trim.
