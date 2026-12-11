@@ -34,13 +34,40 @@ const int64_t crv = -1;
 const int64_t kty = 1;
 const int64_t x = -2;
 const int64_t y = -3;
+// RSA key parameters: https://www.rfc-editor.org/rfc/rfc8230
+const int64_t n = -1;
+const int64_t e = -2;
+// AKP key parameters: https://www.rfc-editor.org/rfc/rfc9964
+const int64_t pub = -1;
 
 // Values
+const int64_t OKP = 1;
 const int64_t EC2 = 2;
+const int64_t RSA = 3;
+const int64_t AKP = 7;
 const int64_t ES256 = -7;
+const int64_t EdDSA = -8;
+const int64_t ESP256 = -9;
+const int64_t Ed25519 = -19;
+const int64_t ES384 = -35;
+const int64_t ES512 = -36;
+const int64_t PS256 = -37;
+const int64_t PS384 = -38;
+const int64_t PS512 = -39;
+const int64_t MLDSA44 = -48;
+const int64_t MLDSA65 = -49;
+const int64_t MLDSA87 = -50;
+const int64_t ESP384 = -51;
+const int64_t ESP512 = -52;
 const int64_t RS256 = -257;
+const int64_t RS384 = -258;
+const int64_t RS512 = -259;
+const int64_t RS1 = -65535;
 const int64_t ECDH256 = -25;
 const int64_t P_256 = 1;
+const int64_t P384 = 2;
+const int64_t P521 = 3;
+const int64_t Ed25519Curve = 6;
 
 } // namespace COSE
 
