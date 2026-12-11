@@ -43,6 +43,31 @@ function test()
                 {name: "beta", value: "gamma"},
             ]);
 
+            test(`flag`, [
+                {name: "", value: "flag"},
+            ]);
+
+            test(`foo=bar; flag; alpha=beta`, [
+                {name: "foo", value: "bar"},
+                {name: "", value: "flag"},
+                {name: "alpha", value: "beta"},
+            ]);
+
+            test(`foo bar=baz; alpha=beta`, [
+                {name: "foo bar", value: "baz"},
+                {name: "alpha", value: "beta"},
+            ]);
+
+            test(` foo = bar `, [
+                {name: "foo", value: "bar"},
+            ]);
+
+            test(`=v`, [
+                {name: "", value: "v"},
+            ]);
+
+            test(`=`, []);
+
             return true;
         }
     });

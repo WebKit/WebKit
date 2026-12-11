@@ -91,13 +91,18 @@ WI.Cookie = class Cookie
 
         let pairs = header.split(/; /);
         for (let pair of pairs) {
-            let match = pair.match(/^(?<name>[^\s=]+)[ \t]*=[ \t]*(?<value>.*)$/);
-            if (!match) {
-                WI.reportInternalError("Failed to parse Cookie pair", {header, pair});
+            if (!pair)
                 continue;
-            }
 
-            let {name, value} = match.groups;
+            // Without an "=", the name is empty and the whole pair is the value.
+            // <https://httpwg.org/http-extensions/rfc6265bis.html>
+            let separatorIndex = pair.indexOf("=");
+            let name = (separatorIndex === -1 ? "" : pair.substring(0, separatorIndex)).trim();
+            let value = (separatorIndex === -1 ? pair : pair.substring(separatorIndex + 1)).trim();
+
+            if (!name && !value)
+                continue;
+
             cookies.push(new WI.Cookie(WI.Cookie.Type.Request, name, value));
         }
 
