@@ -1,0 +1,14 @@
+A child change that can flip :empty makes style invalidation visit what a selector with :empty can affect only once, before the change if :empty stops matching and after it if it starts matching.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getComputedStyle(next.firstChild).color is "rgb(0, 128, 0)"
+PASS traversalCount(() => box.append(document.createElement('b'))) is 10
+PASS getComputedStyle(next.firstChild).color is "rgb(0, 0, 0)"
+PASS traversalCount(() => box.firstChild.remove()) is 10
+PASS getComputedStyle(next.firstChild).color is "rgb(0, 128, 0)"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

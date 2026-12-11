@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<style>
+.box:empty + .next span { color: green; }
+</style>
+<body>
+<div id="container"><div class="box" id="box"></div><div class="next" id="next"></div></div>
+<script>
+description("A child change that can flip :empty makes style invalidation visit what a selector with :empty can affect only once, before the change if :empty stops matching and after it if it starts matching.");
+
+for (let i = 0; i < 10; i++)
+    next.append(document.createElement("span"));
+document.body.offsetHeight;
+
+function traversalCount(change) {
+    internals.resetStyleInvalidationTraversalCount();
+    change();
+    document.body.offsetHeight;
+    return internals.styleInvalidationTraversalCount;
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    shouldBeEqualToString("getComputedStyle(next.firstChild).color", "rgb(0, 128, 0)");
+    shouldBe("traversalCount(() => box.append(document.createElement('b')))", "10");
+    shouldBeEqualToString("getComputedStyle(next.firstChild).color", "rgb(0, 0, 0)");
+    shouldBe("traversalCount(() => box.firstChild.remove())", "10");
+    shouldBeEqualToString("getComputedStyle(next.firstChild).color", "rgb(0, 128, 0)");
+}
+</script>

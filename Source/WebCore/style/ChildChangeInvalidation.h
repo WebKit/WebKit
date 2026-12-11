@@ -52,6 +52,7 @@ private:
     void invalidateForHasSiblings(MatchingHasSelectors&, MutationPhase);
 
     NODELETE bool emptyStateMayChange() const;
+    NODELETE bool canBeEmptyAfterChange() const;
 
     template<typename Function> void traverseRemovedElements(NOESCAPE const Function&);
     template<typename Function> void traverseAddedElements(NOESCAPE const Function&);
@@ -77,7 +78,7 @@ inline ChildChangeInvalidation::ChildChangeInvalidation(ContainerNode& container
         return;
 
     if (m_parentElement->styleAffectedByEmpty() && emptyStateMayChange())
-        m_emptyInvalidation.emplace(*m_parentElement, CSSSelector::PseudoClass::Empty, PseudoClassChangeInvalidation::AnyValue);
+        m_emptyInvalidation.emplace(*m_parentElement, CSSSelector::PseudoClass::Empty, canBeEmptyAfterChange());
 
     if (m_needsHasInvalidation)
         invalidateForHasBeforeMutation();

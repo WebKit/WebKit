@@ -79,6 +79,11 @@ bool ChildChangeInvalidation::emptyStateMayChange() const
     return isInsertionForStyle(m_childChange) == wasEmpty;
 }
 
+bool ChildChangeInvalidation::canBeEmptyAfterChange() const
+{
+    return !isInsertionForStyle(m_childChange);
+}
+
 NODELETE static bool isSiblingHasRelation(const MatchElement& matchElement)
 {
     if (!matchElement.hasRelation)
