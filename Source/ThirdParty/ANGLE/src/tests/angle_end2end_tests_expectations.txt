@@ -2892,9 +2892,8 @@
 // The WebGPU backend doesn't implement glPolygonOffset.
 42266907 WGPU : StateChangeTestES3.PolygonOffset/* = SKIP
 42266907 WGPU : StateChangeTestES3.PolygonOffsetFill/* = SKIP
-// The WebGPU backend doesn't implement GL_RASTERIZER_DISCARD, or culling of GL_FRONT_AND_BACK.
+// The WebGPU backend doesn't implement GL_RASTERIZER_DISCARD.
 42266907 WGPU : StateChangeTestES3.RasterizerDiscard/* = SKIP
-42266907 WGPU : StateChangeTestES3.CullFaceAndFrontFace/* = SKIP
 // The WebGPU backend doesn't implement different front and back stencil references.
 42266907 WGPU : StateChangeTestES3.StencilReferenceAndCompareMask/* = SKIP
 42266907 WGPU : StateChangeTestES3.StencilTestAndFunc/* = SKIP

@@ -785,8 +785,8 @@ WGPUCullMode GetCullMode(gl::CullFaceMode mode, bool cullFaceEnabled)
         case gl::CullFaceMode::Back:
             return WGPUCullMode_Back;
         case gl::CullFaceMode::FrontAndBack:
-            UNIMPLEMENTED();
-            return WGPUCullMode_None;  // Emulated
+            // ContextWgpu skips the draws of polygons (ContextWgpu::cullsAllPrimitives()).
+            return WGPUCullMode_None;
         default:
             UNREACHABLE();
             return WGPUCullMode_None;

@@ -458,6 +458,9 @@ class ContextWgpu : public ContextImpl
         mDirtyBits.set(DIRTY_BIT_RENDER_PIPELINE_DESC);
     }
 
+    // Whether the draw of |mode| draws nothing, as the state culls all its primitives.
+    bool cullsAllPrimitives(gl::PrimitiveMode mode) const;
+
     angle::Result setupDraw(const gl::Context *context,
                             gl::PrimitiveMode mode,
                             GLint firstVertexOrInvalid,

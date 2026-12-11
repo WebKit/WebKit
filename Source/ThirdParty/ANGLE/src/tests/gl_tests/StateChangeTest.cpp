@@ -16015,6 +16015,135 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
     }
 }
 
+namespace
+{
+constexpr char kCullAndOffsetVS[] = R"(precision highp float;
+attribute vec4 position;
+void main()
+{
+    gl_Position = position;
+    gl_PointSize = 1.0;
+})";
+
+// The coordinate of the center of the pixel |pixel| of |size| pixels, in normalized device
+// coordinates.
+float PixelCenterNdc(int pixel, int size)
+{
+    return (2.0f * pixel + 1.0f) / size - 1.0f;
+}
+}  // namespace
+
+// Test that culling FRONT_AND_BACK discards the polygons of all the draw calls, whatever their
+// winding, while points and lines are drawn (the OpenGL ES 3.0 specification, section 3.6.1).
+TEST_P(StateChangeTest, CullFrontAndBack)
+{
+    ANGLE_GL_PROGRAM(program, kCullAndOffsetVS, essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLoc    = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    const GLint positionLoc = glGetAttribLocation(program, "position");
+    ASSERT_NE(-1, colorLoc);
+    ASSERT_NE(-1, positionLoc);
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_FRONT_AND_BACK);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+
+    // Polygons of both windings, drawn with glDrawArrays and glDrawElements.
+    for (GLenum frontFace : {GL_CCW, GL_CW})
+    {
+        glFrontFace(frontFace);
+        drawQuad(program, "position", 0.5f);
+        drawQuad(program, "position", 0.5f, 1.0f, /*useVertexBuffer=*/true);
+        drawIndexedQuad(program, "position", 0.5f);
+    }
+    glFrontFace(GL_CCW);
+
+    // A triangle strip, of both windings.
+    const std::array<Vector3, 4> stripPositions = {Vector3(-1, -1, 0.5f), Vector3(1, -1, 0.5f),
+                                                   Vector3(-1, 1, 0.5f), Vector3(1, 1, 0.5f)};
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, stripPositions.data());
+    glEnableVertexAttribArray(positionLoc);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDrawArrays(GL_TRIANGLE_STRIP, 1, 3);
+    EXPECT_PIXEL_RECT_EQ(0, 0, w, h, GLColor::blue);
+
+    // A line along the row 10 and a point at the pixel (40, 50), which culling doesn't discard.
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    const float lineY                          = PixelCenterNdc(10, h);
+    const std::array<Vector3, 2> linePositions = {Vector3(-1, lineY, 0.5f),
+                                                  Vector3(1, lineY, 0.5f)};
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, linePositions.data());
+    glDrawArrays(GL_LINES, 0, 2);
+    glDrawArrays(GL_LINE_STRIP, 0, 2);
+    const Vector3 point(PixelCenterNdc(40, w), PixelCenterNdc(50, h), 0.5f);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, &point);
+    glDrawArrays(GL_POINTS, 0, 1);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(1, 10, w - 2, 1, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(40, 50, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(40, 49, GLColor::blue);
+    EXPECT_PIXEL_RECT_EQ(0, 11, w, 38, GLColor::blue);
+
+    // Culling the back faces draws the front faces again, and culling no face draws all of them.
+    glCullFace(GL_BACK);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 0, stripPositions.data());
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    EXPECT_PIXEL_RECT_EQ(0, 0, w, h, GLColor::red);
+
+    glCullFace(GL_FRONT_AND_BACK);
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    EXPECT_PIXEL_RECT_EQ(0, 0, w, h, GLColor::red);
+
+    glDisable(GL_CULL_FACE);
+    glFrontFace(GL_CW);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    EXPECT_PIXEL_RECT_EQ(0, 0, w, h, GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test that a draw that culls FRONT_AND_BACK doesn't change the state that the next draws use.
+TEST_P(StateChangeTest, CullFrontAndBackThenDraw)
+{
+    ANGLE_GL_PROGRAM(program, kCullAndOffsetVS, essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLoc = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, colorLoc);
+
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_FRONT_AND_BACK);
+    drawQuad(program, "position", 0.5f);
+
+    // The uniform and the vertex data change between the culled draw and the next ones.
+    glDisable(GL_CULL_FACE);
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    drawQuad(program, "position", 0.5f, 0.5f);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glUniform4f(colorLoc, 1, 1, 0, 1);
+    drawIndexedQuad(program, "position", 0.5f, 0.25f);
+    ASSERT_GL_NO_ERROR();
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+    EXPECT_PIXEL_COLOR_EQ(w / 4 + 1, h / 4 + 1, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(w * 3 / 8 + 1, h * 3 / 8 + 1, w / 4 - 2, h / 4 - 2, GLColor::yellow);
+}
+
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(LineLoopStateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeRenderTest);
