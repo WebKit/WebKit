@@ -2439,7 +2439,7 @@ fn _umain()
   var _ua : bool = (bool(((ANGLE_defaultUniformBlock)._uunis)._ua));
   var _uaArr : array<bool, 2> = (ANGLE_Convert_Array2_ANGLE_wrapped_uint_ElementsTo_bool_Elements(((ANGLE_defaultUniformBlock)._uunis)._uaArr));
   var _uaIndexed : bool = (bool(((ANGLE_defaultUniformBlock)._uunis)._uaArr[1i].elem));
-  (ANGLE_output_global._ufragColor) = (vec4<f32>(_ua, (_uaArr)[0i], _uaIndexed, 1.0f));
+  (ANGLE_output_global._ufragColor) = (vec4<f32>(f32(_ua), f32((_uaArr)[0i]), f32(_uaIndexed), 1.0f));
 }
 @fragment
 fn wgslMain() -> ANGLE_Output_Annotated
@@ -2773,8 +2773,8 @@ struct ANGLEUniformBlock
 fn _umain()
 {
   (ANGLE_output_global._ufragColor) = (vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(textureDimensions(ANGLE_texture_samp2DShadow, 0i), 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(textureDimensions(ANGLE_texture_sampCubeShadow, 0i), 0.0f, 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(textureDimensions(ANGLE_texture_samp2DShadow, 0i)), 0.0f, 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec2<f32>(textureDimensions(ANGLE_texture_sampCubeShadow, 0i)), 0.0f, 0.0f));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_samp2DShadow, ANGLE_sampler_samp2DShadow, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, (vec3<f32>(0.5f, 0.5f, 0.5f)).z)));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_sampCubeShadow, ANGLE_sampler_sampCubeShadow, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).xyz, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).w)));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(TODO_CANNOT_USE_BIAS_WITH_SHADOW_SAMPLER(ANGLE_texture_samp2DShadow, ANGLE_sampler_samp2DShadow, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, (vec3<f32>(0.5f, 0.5f, 0.5f)).z, 0.0f)));
@@ -2901,8 +2901,8 @@ struct ANGLEUniformBlock
 fn _umain()
 {
   (ANGLE_output_global._ufragColor) = (vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(textureDimensions(ANGLE_texture_samp2DArray, 0i), 0.0f));
-  (ANGLE_output_global._ufragColor) += (vec4<f32>(textureDimensions(ANGLE_texture_samp2DArrayShadow, 0i), 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(textureDimensions(ANGLE_texture_samp2DArray, 0i)), 0.0f));
+  (ANGLE_output_global._ufragColor) += (vec4<f32>(vec3<f32>(textureDimensions(ANGLE_texture_samp2DArrayShadow, 0i)), 0.0f));
   (ANGLE_output_global._ufragColor) += (textureSample(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z)));
   (ANGLE_output_global._ufragColor) += (textureSampleBias(ANGLE_texture_samp2DArray, ANGLE_sampler_samp2DArray, (vec3<f32>(0.5f, 0.5f, 0.5f)).xy, i32((vec3<f32>(0.5f, 0.5f, 0.5f)).z), 0.0f));
   (ANGLE_output_global._ufragColor) += (vec4<f32>(textureSampleCompare(ANGLE_texture_samp2DArrayShadow, ANGLE_sampler_samp2DArrayShadow, (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).xy, i32((vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).z), (vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f)).w)));
@@ -4282,4 +4282,75 @@ fn wgslMain() -> ANGLE_Output_Annotated
 )";
     compile(shaderString);
     EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Test that the arguments of the constructors of vectors, matrices and scalars are converted to the
+// component type of the constructed type, that the runs of their components that the constructed
+// type takes are swizzled out of them, and that the arguments that are not cheap to evaluate and
+// are referenced more than once are the parameters of a helper function.
+TEST_F(WGSLOutputTest, ConstructorsWithMixedTypes)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+        uniform int i;
+        uniform uint u;
+        uniform bool b;
+        uniform ivec2 i2;
+        uniform uvec3 u3;
+        uniform bvec4 b4;
+        uniform vec3 v3;
+        uniform mat2 m2;
+        uniform mat3 m3;
+
+        out vec4 color;
+
+        mat3 g() { return m3; }
+
+        void main()
+        {
+            vec4 v = vec4(i2, f, b) + vec4(i) + vec4(b4) + vec4(f, u3) + vec4(m2) + vec4(v3.xy, i2.y, u);
+            ivec3 iv = ivec3(v3) + ivec3(i2, f) + ivec3(b4) + ivec3(u, b, f);
+            uvec2 uv = uvec2(i2) + uvec2(f) + uvec2(b4) + uvec2(i, b4);
+            bool bv = all(bvec3(u3)) && any(bvec3(i2, f)) && all(bvec3(i)) && any(bvec3(v3.x, b4));
+            float s = float(i2) + float(b4) + float(m2) + float(i) + float(b);
+            int si = int(v3) + int(u3) + int(b) + int(f);
+            uint su = uint(i2) + uint(b) + uint(f);
+            bool sb = bool(i2) && bool(f) && bool(u);
+            mat2 m = mat2(i) + mat2(b) + mat2(i2, b4.xy) + mat2(i, f, u, b) + mat2(v3, i) + mat2(m3);
+            mat3 n = mat3(m2) + mat3(g()) + mat3(u3, i2, b, v3) + mat3(mat2(g()));
+            mat2x3 p = mat2x3(u3, i2, b) + mat2x3(m2) + mat2x3(f);
+            color = v + vec4(iv, 1.0) + vec4(uv, bv, sb) + vec4(s, si, su, 1.0) + vec4(m[0], n[1].xy) +
+                    vec4(p[0], 1.0);
+        })";
+    const std::string &helpersString =
+        R"(fn ANGLE_construct_0(p0 : mat2x2<f32>) -> mat3x3<f32>
+{
+  return mat3x3<f32>(vec3<f32>(p0[0], 0.0f), vec3<f32>(p0[1], 0.0f), vec3<f32>(0.0f, 0.0f, 1.0f));
+}
+
+fn ANGLE_construct_1(p0 : mat3x3<f32>) -> mat2x2<f32>
+{
+  return mat2x2<f32>(p0[0].xy, p0[1].xy);
+}
+)";
+    const std::string &mainString =
+        R"(  var _uv : vec4<f32> = ((((((vec4<f32>(vec2<f32>((ANGLE_defaultUniformBlock)._ui2), (ANGLE_defaultUniformBlock)._uf, f32(bool((ANGLE_defaultUniformBlock)._ub)))) + (vec4<f32>(f32((ANGLE_defaultUniformBlock)._ui)))) + (vec4<f32>((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)))) + (vec4<f32>((ANGLE_defaultUniformBlock)._uf, vec3<f32>((ANGLE_defaultUniformBlock)._uu3)))) + (vec4<f32>((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[0], (ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[1]))) + (vec4<f32>(((ANGLE_defaultUniformBlock)._uv3).xy, f32(((ANGLE_defaultUniformBlock)._ui2).y), f32((ANGLE_defaultUniformBlock)._uu))));
+  var _uiv : vec3<i32> = ((((vec3<i32>((ANGLE_defaultUniformBlock)._uv3)) + (vec3<i32>((ANGLE_defaultUniformBlock)._ui2, i32((ANGLE_defaultUniformBlock)._uf)))) + (vec3<i32>(((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).xyz))) + (vec3<i32>(i32((ANGLE_defaultUniformBlock)._uu), i32(bool((ANGLE_defaultUniformBlock)._ub)), i32((ANGLE_defaultUniformBlock)._uf))));
+  var _uuv : vec2<u32> = ((((vec2<u32>((ANGLE_defaultUniformBlock)._ui2)) + (vec2<u32>(u32((ANGLE_defaultUniformBlock)._uf)))) + (vec2<u32>(((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).xy))) + (vec2<u32>(u32((ANGLE_defaultUniformBlock)._ui), u32(((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).x))));
+  var _ubv : bool = ((((all(vec3<bool>((ANGLE_defaultUniformBlock)._uu3))) && (any(vec3<bool>(vec2<bool>((ANGLE_defaultUniformBlock)._ui2), bool((ANGLE_defaultUniformBlock)._uf))))) && (all(vec3<bool>(bool((ANGLE_defaultUniformBlock)._ui))))) && (any(vec3<bool>(bool(((ANGLE_defaultUniformBlock)._uv3).x), ((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).xy))));
+  var _us : f32 = (((((f32(((ANGLE_defaultUniformBlock)._ui2).x)) + (f32(((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).x))) + (f32((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[0].x))) + (f32((ANGLE_defaultUniformBlock)._ui))) + (f32(bool((ANGLE_defaultUniformBlock)._ub))));
+  var _usi : i32 = ((((i32(((ANGLE_defaultUniformBlock)._uv3).x)) + (i32(((ANGLE_defaultUniformBlock)._uu3).x))) + (i32(bool((ANGLE_defaultUniformBlock)._ub)))) + (i32((ANGLE_defaultUniformBlock)._uf)));
+  var _usu : u32 = (((u32(((ANGLE_defaultUniformBlock)._ui2).x)) + (u32(bool((ANGLE_defaultUniformBlock)._ub)))) + (u32((ANGLE_defaultUniformBlock)._uf)));
+  var _usb : bool = (((bool(((ANGLE_defaultUniformBlock)._ui2).x)) && (bool((ANGLE_defaultUniformBlock)._uf))) && (bool((ANGLE_defaultUniformBlock)._uu)));
+  var _um : mat2x2<f32> = ((((((mat2x2<f32>(vec2<f32>(f32((ANGLE_defaultUniformBlock)._ui), 0.0f), vec2<f32>(0.0f, f32((ANGLE_defaultUniformBlock)._ui)))) + (mat2x2<f32>(vec2<f32>(f32(bool((ANGLE_defaultUniformBlock)._ub)), 0.0f), vec2<f32>(0.0f, f32(bool((ANGLE_defaultUniformBlock)._ub)))))) + (mat2x2<f32>(vec2<f32>((ANGLE_defaultUniformBlock)._ui2), vec2<f32>(((vec4<u32>(0u) != (ANGLE_defaultUniformBlock)._ub4)).xy)))) + (mat2x2<f32>(f32((ANGLE_defaultUniformBlock)._ui), (ANGLE_defaultUniformBlock)._uf, f32((ANGLE_defaultUniformBlock)._uu), f32(bool((ANGLE_defaultUniformBlock)._ub))))) + (mat2x2<f32>(((ANGLE_defaultUniformBlock)._uv3).xy, vec2<f32>(((ANGLE_defaultUniformBlock)._uv3).z, f32((ANGLE_defaultUniformBlock)._ui))))) + (mat2x2<f32>(((ANGLE_defaultUniformBlock)._um3)[0].xy, ((ANGLE_defaultUniformBlock)._um3)[1].xy)));
+  var _un : mat3x3<f32> = ((((mat3x3<f32>(vec3<f32>((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[0], 0.0f), vec3<f32>((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[1], 0.0f), vec3<f32>(0.0f, 0.0f, 1.0f))) + (mat3x3<f32>(_ug()))) + (mat3x3<f32>(vec3<f32>((ANGLE_defaultUniformBlock)._uu3), vec3<f32>(vec2<f32>((ANGLE_defaultUniformBlock)._ui2), f32(bool((ANGLE_defaultUniformBlock)._ub))), (ANGLE_defaultUniformBlock)._uv3))) + (ANGLE_construct_0(ANGLE_construct_1(_ug()))));
+  var _up : mat2x3<f32> = (((mat2x3<f32>(vec3<f32>((ANGLE_defaultUniformBlock)._uu3), vec3<f32>(vec2<f32>((ANGLE_defaultUniformBlock)._ui2), f32(bool((ANGLE_defaultUniformBlock)._ub))))) + (mat2x3<f32>(vec3<f32>((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[0], 0.0f), vec3<f32>((ANGLE_Convert_Mat2x2((ANGLE_defaultUniformBlock)._um2))[1], 0.0f)))) + (mat2x3<f32>(vec3<f32>((ANGLE_defaultUniformBlock)._uf, 0.0f, 0.0f), vec3<f32>(0.0f, (ANGLE_defaultUniformBlock)._uf, 0.0f))));
+  (ANGLE_output_global._ucolor) = ((((((_uv) + (vec4<f32>(vec3<f32>(_uiv), 1.0f))) + (vec4<f32>(vec2<f32>(_uuv), f32(_ubv), f32(_usb)))) + (vec4<f32>(_us, f32(_usi), f32(_usu), 1.0f))) + (vec4<f32>((_um)[0i], ((_un)[1i]).xy))) + (vec4<f32>((_up)[0i], 1.0f)));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(helpersString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }

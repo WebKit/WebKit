@@ -31113,6 +31113,115 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Test the constructors of vectors whose arguments have other component types than the vector,
+// which converts each component to its component type (GLSL ES 1.00 and 3.00 section 5.4.1 and
+// 5.4.2): a number is true if it is not 0, and true and false are 1 and 0.
+TEST_P(GLSLBuiltInTest, VectorConstructorsWithMixedTypes)
+{
+    testStatements(R"(
+    bool t = one > 0.0;
+    bool f = one < 0.0;
+    float h = 2.5 * one;
+    int two = 2 * ione;
+    vec2 v2 = vec2(0.0, h);
+    ivec2 i2 = ivec2(-ione, two);
+    bvec2 b2 = bvec2(t, f);
+    // Vectors of float.
+    ok = ok && vec2(i2) == vec2(-1.0, 2.0) && vec2(b2) == vec2(1.0, 0.0);
+    ok = ok && vec2(ione) == vec2(1.0) && vec3(t) == vec3(1.0) && vec4(f) == vec4(0.0);
+    ok = ok && vec3(i2, one) == vec3(-1.0, 2.0, 1.0) && vec3(h, b2) == vec3(2.5, 1.0, 0.0);
+    ok = ok && vec4(i2, b2) == vec4(-1.0, 2.0, 1.0, 0.0);
+    ok = ok && vec4(ione, t, h, two) == vec4(1.0, 1.0, 2.5, 2.0);
+    ok = ok && vec4(b2, v2) == vec4(1.0, 0.0, 0.0, 2.5);
+    ok = ok && vec4(ivec3(i2, ione), f) == vec4(-1.0, 2.0, 1.0, 0.0);
+    // Vectors of int.
+    ok = ok && ivec2(v2) == ivec2(0, 2) && ivec2(b2) == ivec2(1, 0);
+    ok = ok && ivec2(h) == ivec2(2) && ivec3(t) == ivec3(1) && ivec4(-h) == ivec4(-2);
+    ok = ok && ivec3(v2, ione) == ivec3(0, 2, 1) && ivec3(t, v2) == ivec3(1, 0, 2);
+    ok = ok && ivec4(v2, b2) == ivec4(0, 2, 1, 0) && ivec4(h, f, two, -h) == ivec4(2, 0, 2, -2);
+    ok = ok && ivec4(i2, v2) == ivec4(-1, 2, 0, 2);
+    // Vectors of bool.
+    ok = ok && bvec2(v2) == bvec2(false, true) && bvec2(i2) == bvec2(true, true);
+    ok = ok && bvec2(h) == bvec2(true) && bvec3(ione - 1) == bvec3(false);
+    ok = ok && bvec3(v2, ione) == bvec3(false, true, true);
+    ok = ok && bvec4(i2 * 0, h, t) == bvec4(false, false, true, true);
+    ok = ok && bvec4(f, 0.0 * one, two, b2.x) == bvec4(false, false, true, true);
+    // The last argument can have more components than the vector needs.
+    ok = ok && vec2(ivec3(i2, two)) == vec2(-1.0, 2.0) && vec3(h, ivec4(two)) == vec3(2.5, 2.0, 2.0);
+    ok = ok && ivec3(i2, vec2(h)) == ivec3(-1, 2, 2) && bvec2(vec3(v2, h)) == bvec2(false, true);
+    ok = ok && vec3(bvec4(t)) == vec3(1.0) && ivec2(one, bvec3(f)) == ivec2(1, 0);)");
+}
+
+// Test the constructors of scalars from vectors and matrices, which take the first component, and
+// convert it to the type of the scalar.
+TEST_P(GLSLBuiltInTest, ScalarConstructorsFromVectors)
+{
+    testStatements(R"(
+    float h = 2.5 * one;
+    ok = ok && float(ivec2(2 * ione, 3)) == 2.0 && float(bvec3(one > 0.0)) == 1.0;
+    ok = ok && float(vec4(h)) == 2.5 && float(mat2(h)) == 2.5;
+    ok = ok && int(vec2(h, one)) == 2 && int(bvec2(one < 0.0, true)) == 0;
+    ok = ok && int(ivec3(-ione)) == -1 && int(mat3(-h)) == -2;
+    ok = ok && bool(vec2(0.0 * one, one)) == false && bool(ivec4(ione)) == true;
+    ok = ok && bool(bvec2(one > 0.0, false)) && bool(mat2(one));
+    ok = ok && float(ione) == 1.0 && int(h) == 2 && bool(h) && !bool(ione - 1);
+    ok = ok && float(one > 0.0) == 1.0 && int(one < 0.0) == 0;)");
+}
+
+// Test the constructors of matrices whose arguments are vectors and scalars of other component
+// types than float, which are converted to float, and whose columns don't start at the arguments.
+TEST_P(GLSLBuiltInTest, MatrixConstructorsWithMixedTypes)
+{
+    testStatements(R"(
+    bool t = one > 0.0;
+    ivec2 i2 = ivec2(ione, 2 * ione);
+    ivec3 i3 = ivec3(i2, 3);
+    bvec2 b2 = bvec2(t, !t);
+    ok = ok && mat2(ione) == mat2(1.0) && mat2(t) == mat2(1.0) && mat3(2 * ione) == mat3(2.0);
+    ok = ok && mat2(i2, b2) == mat2(1.0, 2.0, 1.0, 0.0);
+    ok = ok && mat2(ione, t, 3.0 * one, 4) == mat2(1.0, 1.0, 3.0, 4.0);
+    ok = ok && mat2(i3, b2.x) == mat2(1.0, 2.0, 3.0, 1.0);
+    ok = ok && mat2(one, i3) == mat2(1.0, 1.0, 2.0, 3.0);
+    ok = ok && mat3(i3, b2, i2, one, ivec2(4)) == mat3(1.0, 2.0, 3.0, 1.0, 0.0, 1.0, 2.0, 1.0, 4.0);
+    ok = ok && mat3(bvec3(t), vec3(0.5), i3) == mat3(1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 1.0, 2.0, 3.0);
+    ok = ok && mat2(ivec4(i2, i2)) == mat2(1.0, 2.0, 1.0, 2.0);
+    ok = ok && mat2(i2, ivec3(3, 4, 5)) == mat2(1.0, 2.0, 3.0, 4.0);
+    // Vectors from matrices.
+    ok = ok && ivec4(mat2(2.5 * one)) == ivec4(2, 0, 0, 2);
+    ok = ok && bvec4(mat2(one)) == bvec4(true, false, false, true);
+    ok = ok && ivec3(mat2(one)) == ivec3(1, 0, 0) && vec3(ione, mat2(one)) == vec3(1.0, 1.0, 0.0);)");
+}
+
+// Test the constructors of vectors, scalars and matrices, of which ESSL 3.00 has non-square ones,
+// whose arguments have other component types, with unsigned integers, which ESSL 3.00 adds. The
+// conversions between int and uint preserve the bits (GLSL ES 3.00 section 5.4.1).
+TEST_P(GLSLBuiltInTest_ES3, ConstructorsWithMixedTypes)
+{
+    testESSL3Statements(R"(
+    bool t = one > 0.0;
+    vec2 v2 = vec2(0.0, 2.5) * one;
+    ivec2 i2 = ivec2(-ione, 2);
+    uvec2 u2 = uvec2(uone, 2u * uone);
+    ok = ok && vec3(u2, ione) == vec3(1.0, 2.0, 1.0) && vec4(u2, t, i2.x) == vec4(1.0, 2.0, 1.0, -1.0);
+    ok = ok && vec2(uone) == vec2(1.0) && vec2(u2) == vec2(1.0, 2.0);
+    ok = ok && ivec3(u2, t) == ivec3(1, 2, 1) && ivec2(uvec2(0xFFFFFFFFu) * uone) == ivec2(-1);
+    ok = ok && ivec4(u2, v2) == ivec4(1, 2, 0, 2) && ivec2(uone) == ivec2(1);
+    ok = ok && uvec3(v2, t) == uvec3(0u, 2u, 1u) && uvec3(i2 * -1, ione) == uvec3(1u, 0xFFFFFFFEu, 1u);
+    ok = ok && uvec4(t, ione, one, u2.y) == uvec4(1u, 1u, 1u, 2u) && uvec2(i2) == uvec2(0xFFFFFFFFu, 2u);
+    ok = ok && uvec2(2.5 * one) == uvec2(2u) && uvec3(t) == uvec3(1u) && uvec4(ione) == uvec4(1u);
+    ok = ok && uvec2(bvec2(t, !t)) == uvec2(1u, 0u) && uvec2(ivec3(ione)) == uvec2(1u);
+    ok = ok && bvec3(u2 - uone, uone) == bvec3(false, true, true) && bvec2(uone - 1u) == bvec2(false);
+    ok = ok && uint(vec2(2.5 * one)) == 2u && uint(ivec2(-ione)) == 0xFFFFFFFFu;
+    ok = ok && int(uvec2(uone)) == 1 && float(uvec3(3u * uone)) == 3.0 && !bool(uvec2(0u) * uone);
+    ok = ok && uint(one > 0.0) == 1u && uint(mat2(2.5 * one)) == 2u;
+    ok = ok && uvec4(mat2(2.0 * one)) == uvec4(2u, 0u, 0u, 2u);
+    ok = ok && mat2x3(u2, i2, t, uone) == mat2x3(1.0, 2.0, -1.0, 2.0, 1.0, 1.0);
+    ok = ok && mat3x2(uvec3(uone), bvec3(t)) == mat3x2(1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+    ok = ok && mat2x4(uone) == mat2x4(1.0) && mat4x3(t) == mat4x3(1.0);
+    ok = ok && mat4x2(ivec4(i2, i2), uvec4(u2, u2)) == mat4x2(-1.0, 2.0, -1.0, 2.0, 1.0, 2.0, 1.0, 2.0);
+    ok = ok && mat3x2(i2, uvec3(u2, 3u), one) == mat3x2(-1.0, 2.0, 1.0, 2.0, 3.0, 1.0);)");
+}
+
 }  // anonymous namespace
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND_ES32(

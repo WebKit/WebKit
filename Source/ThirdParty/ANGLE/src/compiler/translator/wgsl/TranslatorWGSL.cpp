@@ -7,6 +7,8 @@
 #include "compiler/translator/wgsl/TranslatorWGSL.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <string_view>
@@ -202,6 +204,10 @@ class OutputWGSLTraverser : public TIntermTraverser
     // support, if any, in which case the output is incomplete.
     const TString &unhandledConstruct() const { return mUnhandledConstruct; }
 
+    // The helper functions of the constructors that reference an argument more than once, which
+    // are module-scope declarations.
+    const TInfoSinkBase &constructorHelpers() const { return mConstructorHelpers; }
+
   protected:
     void visitSymbol(TIntermSymbol *node) override;
     void visitConstantUnion(TIntermConstantUnion *node) override;
@@ -272,6 +278,10 @@ class OutputWGSLTraverser : public TIntermTraverser
     void emitTextureBuiltin(const TOperator op,
                             const TIntermSequence &args,
                             const TFunction &function);
+    void emitConstructor(const TType &type, const TIntermSequence &args);
+
+    TInfoSinkBase mConstructorHelpers;
+    int mConstructorHelperCount = 0;
 
     bool emitForLoop(TIntermLoop *);
     bool emitWhileLoop(TIntermLoop *);
@@ -2249,6 +2259,369 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     mSink << ")";
 }
 
+namespace
+{
+// A run of the components of an argument of a constructor: the components [first, first + count)
+// of the column `column` of a matrix argument, or of a vector or scalar argument, whose column is
+// 0.
+struct ConstructorArgComponents
+{
+    size_t arg;
+    uint8_t column;
+    uint8_t first;
+    uint8_t count;
+};
+
+uint8_t GetColumnCount(const TType &type)
+{
+    return type.isMatrix() ? type.getCols() : 1;
+}
+
+uint8_t GetColumnSize(const TType &type)
+{
+    return type.isMatrix() ? type.getRows() : type.getNominalSize();
+}
+
+// Whether an expression is cheap and has no side effects, so that it can be evaluated more than
+// once.
+bool CanEvaluateMoreThanOnce(TIntermTyped *node)
+{
+    if (node->getAsSymbolNode() != nullptr || node->getAsConstantUnion() != nullptr)
+    {
+        return true;
+    }
+    if (TIntermSwizzle *swizzle = node->getAsSwizzleNode())
+    {
+        return CanEvaluateMoreThanOnce(swizzle->getOperand());
+    }
+    if (TIntermBinary *binary = node->getAsBinaryNode())
+    {
+        switch (binary->getOp())
+        {
+            case EOpIndexDirect:
+            case EOpIndexDirectStruct:
+            case EOpIndexDirectInterfaceBlock:
+                return CanEvaluateMoreThanOnce(binary->getLeft());
+            default:
+                return false;
+        }
+    }
+    return false;
+}
+
+const char *GetWgslScalarTypeName(TBasicType type)
+{
+    switch (type)
+    {
+        case EbtFloat:
+            return "f32";
+        case EbtInt:
+            return "i32";
+        case EbtUInt:
+            return "u32";
+        case EbtBool:
+            return "bool";
+        default:
+            UNREACHABLE();
+            return "";
+    }
+}
+}  // namespace
+
+// GLSL ES 3.00 section 5.4.2 (and GLSL ES 1.00 section 5.4.2) constructs a scalar from the first
+// component of its argument, a vector or a matrix from the components of its arguments in order,
+// each converted to the component type of the constructed type, a vector from a single scalar by
+// replicating it, and a matrix from a single scalar on the diagonal, or from a single matrix with
+// the identity for the components that the matrix doesn't have. The last argument can have more
+// components than needed. The WGSL constructors (https://www.w3.org/TR/WGSL/#value-constructor-
+// builtin-function) take components of the constructed component type only, a vector the
+// scalars and vectors of its components, or a single vector of another component type, and a
+// matrix all its scalars or all its columns, or a single matrix of the same size. This emits the
+// WGSL constructor with each run of components of an argument converted to the component type. If
+// an argument that is not cheap to evaluate is referenced more than once, the constructor is a
+// call of a helper function that takes the arguments as parameters.
+void OutputWGSLTraverser::emitConstructor(const TType &type, const TIntermSequence &args)
+{
+    const TBasicType basicType = type.getBasicType();
+    const char *scalarTypeName = GetWgslScalarTypeName(basicType);
+
+    // The runs of components of the arguments, for each vector of the result: the result, or each
+    // column of a matrix. A scalar result has a single vector of one component.
+    std::vector<std::vector<ConstructorArgComponents>> vectors;
+    // The components of the vectors of a matrix constructed from a single scalar or matrix that
+    // are not from the argument, which are 0, or 1 on the diagonal.
+    bool fillWithIdentity = false;
+
+    const TType &arg0Type = args[0]->getAsTyped()->getType();
+    const uint8_t columns = GetColumnCount(type);
+    const uint8_t rows    = type.isScalar() ? 1 : GetColumnSize(type);
+    if (!type.isMatrix() && args.size() == 1 && arg0Type.isScalar() && type.isVector())
+    {
+        // A vector from a single scalar, which is replicated.
+        vectors.push_back({{0, 0, 0, 1}});
+    }
+    else if (type.isMatrix() && args.size() == 1 && arg0Type.isMatrix() &&
+             arg0Type.getCols() == columns && arg0Type.getRows() == rows)
+    {
+        // WGSL constructs a matrix from a matrix of the same size.
+        WriteWgslType(mSink, type, {});
+        groupedTraverse(*args[0]);
+        return;
+    }
+    else if (type.isMatrix() && args.size() == 1 && (arg0Type.isScalar() || arg0Type.isMatrix()))
+    {
+        // A matrix from a single scalar, on the diagonal, or from a single matrix, with the
+        // identity for the components that the matrix doesn't have.
+        fillWithIdentity = true;
+        for (uint8_t column = 0; column < columns; ++column)
+        {
+            if (arg0Type.isScalar())
+            {
+                vectors.push_back({{0, 0, 0, 1}});
+            }
+            else if (column < arg0Type.getCols())
+            {
+                vectors.push_back({{0, column, 0, std::min<uint8_t>(rows, arg0Type.getRows())}});
+            }
+            else
+            {
+                vectors.push_back({});
+            }
+        }
+    }
+    else
+    {
+        // The components of the arguments in order, from the first.
+        size_t arg       = 0;
+        uint8_t column   = 0;
+        uint8_t consumed = 0;
+        for (uint8_t vector = 0; vector < columns; ++vector)
+        {
+            vectors.emplace_back();
+            uint8_t needed = rows;
+            while (needed > 0)
+            {
+                ASSERT(arg < args.size());
+                const TType &argType = args[arg]->getAsTyped()->getType();
+                const uint8_t size   = GetColumnSize(argType);
+                const uint8_t count  = std::min<uint8_t>(needed, size - consumed);
+                vectors.back().push_back({arg, column, consumed, count});
+                needed -= count;
+                consumed += count;
+                if (consumed == size)
+                {
+                    consumed = 0;
+                    if (++column == GetColumnCount(argType))
+                    {
+                        column = 0;
+                        ++arg;
+                    }
+                }
+            }
+        }
+    }
+
+    // Use a helper function if an argument that is not cheap to evaluate is referenced more than
+    // once.
+    std::vector<int> references(args.size(), 0);
+    for (const std::vector<ConstructorArgComponents> &vector : vectors)
+    {
+        for (const ConstructorArgComponents &components : vector)
+        {
+            ++references[components.arg];
+        }
+    }
+    bool useHelper = false;
+    for (size_t arg = 0; arg < args.size(); ++arg)
+    {
+        useHelper =
+            useHelper || (references[arg] > 1 && !CanEvaluateMoreThanOnce(args[arg]->getAsTyped()));
+    }
+
+    auto emitVectorType = [scalarTypeName](TInfoSinkBase &out, uint8_t size) {
+        if (size == 1)
+        {
+            out << scalarTypeName;
+        }
+        else
+        {
+            out << "vec" << static_cast<int>(size) << "<" << scalarTypeName << ">";
+        }
+    };
+
+    // Emits the constructor to `out`, with `emitArg` emitting each argument, in parentheses if
+    // `grouped`.
+    auto emitConstructorTo = [&](TInfoSinkBase &out,
+                                 const std::function<void(size_t, bool)> &emitArg) {
+        // Emits the run of components of an argument, converted to the component type.
+        auto emitComponents = [&](const ConstructorArgComponents &components, bool convert) {
+            const TType &argType = args[components.arg]->getAsTyped()->getType();
+            const bool isWholeColumn =
+                components.first == 0 && components.count == GetColumnSize(argType);
+            convert = convert && argType.getBasicType() != basicType;
+            if (convert)
+            {
+                emitVectorType(out, components.count);
+                out << "(";
+            }
+            emitArg(components.arg, argType.isMatrix() || !isWholeColumn);
+            if (argType.isMatrix())
+            {
+                out << "[" << static_cast<int>(components.column) << "]";
+            }
+            if (!isWholeColumn)
+            {
+                out << ".";
+                for (uint8_t i = 0; i < components.count; ++i)
+                {
+                    out << "xyzw"[components.first + i];
+                }
+            }
+            if (convert)
+            {
+                out << ")";
+            }
+        };
+
+        // Emits a vector of the result.
+        auto emitVector = [&](const std::vector<ConstructorArgComponents> &vector,
+                              uint8_t vectorIndex, bool isResult) {
+            if (fillWithIdentity)
+            {
+                // The components of the argument, and 0, or 1 on the diagonal, for the others.
+                const uint8_t argComponents = vector.empty() ? 0 : vector[0].count;
+                if (!arg0Type.isScalar() && argComponents == rows)
+                {
+                    emitComponents(vector[0], true);
+                    return;
+                }
+                emitVectorType(out, rows);
+                out << "(";
+                for (uint8_t row = 0; row < rows; ++row)
+                {
+                    if (row != 0)
+                    {
+                        out << ", ";
+                    }
+                    if (arg0Type.isScalar() ? row == vectorIndex : row == 0 && argComponents > 0)
+                    {
+                        emitComponents(vector[0], true);
+                        if (!arg0Type.isScalar())
+                        {
+                            row += argComponents - 1;
+                        }
+                    }
+                    else
+                    {
+                        out << (row == vectorIndex && !arg0Type.isScalar() ? "1.0f" : "0.0f");
+                    }
+                }
+                out << ")";
+                return;
+            }
+            // A single run of all the components of the vector is converted by the constructor of
+            // the vector, unless it is the column of a matrix, which needs a vector of float.
+            const bool isSingleRun = vector.size() == 1 && vector[0].count == rows;
+            if (isSingleRun && !isResult)
+            {
+                emitComponents(vector[0], true);
+                return;
+            }
+            if (!isResult)
+            {
+                emitVectorType(out, rows);
+            }
+            out << "(";
+            for (size_t i = 0; i < vector.size(); ++i)
+            {
+                if (i != 0)
+                {
+                    out << ", ";
+                }
+                emitComponents(vector[i], !isSingleRun);
+            }
+            out << ")";
+        };
+
+        WriteWgslType(out, type, {});
+        const bool allArgsAreScalars = std::all_of(args.begin(), args.end(), [](TIntermNode *arg) {
+            return arg->getAsTyped()->getType().isScalar();
+        });
+        if (type.isMatrix() && !fillWithIdentity && allArgsAreScalars)
+        {
+            // All the scalars of the matrix.
+            out << "(";
+            for (size_t arg = 0; arg < args.size(); ++arg)
+            {
+                if (arg != 0)
+                {
+                    out << ", ";
+                }
+                emitComponents({arg, 0, 0, 1}, true);
+            }
+            out << ")";
+        }
+        else if (type.isMatrix())
+        {
+            out << "(";
+            for (uint8_t column = 0; column < columns; ++column)
+            {
+                if (column != 0)
+                {
+                    out << ", ";
+                }
+                emitVector(vectors[column], column, false);
+            }
+            out << ")";
+        }
+        else
+        {
+            emitVector(vectors[0], 0, true);
+        }
+    };
+
+    if (!useHelper)
+    {
+        emitConstructorTo(mSink, [&](size_t arg, bool grouped) {
+            if (grouped)
+            {
+                groupedTraverse(*args[arg]);
+            }
+            else
+            {
+                args[arg]->traverse(this);
+            }
+        });
+        return;
+    }
+
+    // fn ANGLE_construct_N(p0 : T0, p1 : T1, ...) -> T { return T(...); }
+    const int helper = mConstructorHelperCount++;
+    mConstructorHelpers << "fn ANGLE_construct_" << helper << "(";
+    for (size_t arg = 0; arg < args.size(); ++arg)
+    {
+        mConstructorHelpers << (arg == 0 ? "" : ", ") << "p" << arg << " : ";
+        WriteWgslType(mConstructorHelpers, args[arg]->getAsTyped()->getType(), {});
+    }
+    mConstructorHelpers << ") -> ";
+    WriteWgslType(mConstructorHelpers, type, {});
+    mConstructorHelpers << "\n{\n  return ";
+    emitConstructorTo(mConstructorHelpers,
+                      [&](size_t arg, bool) { mConstructorHelpers << "p" << arg; });
+    mConstructorHelpers << ";\n}\n\n";
+
+    mSink << "ANGLE_construct_" << helper << "(";
+    for (size_t arg = 0; arg < args.size(); ++arg)
+    {
+        if (arg != 0)
+        {
+            mSink << ", ";
+        }
+        args[arg]->traverse(this);
+    }
+    mSink << ")";
+}
+
 bool OutputWGSLTraverser::visitAggregate(Visit, TIntermAggregate *aggregateNode)
 {
     const TIntermSequence &args = *aggregateNode->getSequence();
@@ -2281,9 +2654,15 @@ bool OutputWGSLTraverser::visitAggregate(Visit, TIntermAggregate *aggregateNode)
 
     if (aggregateNode->isConstructor())
     {
-
-        emitType(retType);
-        emitArgList();
+        if (retType.isArray() || retType.getStruct() != nullptr)
+        {
+            emitType(retType);
+            emitArgList();
+        }
+        else
+        {
+            emitConstructor(retType, args);
+        }
 
         return false;
     }
@@ -3683,6 +4062,8 @@ bool TranslatorWGSL::translate(TIntermBlock *root,
 
     sink << "\n";
     OutputUniformWrapperStructsAndConversions(sink, wgslGenerationMetadataForUniforms);
+
+    sink << traverser.constructorHelpers().str();
 
     // The traverser output needs to be in the code after uniform wrapper structs are emitted above,
     // since the traverser code references the wrapper struct types.
