@@ -292,6 +292,16 @@ public:
     id<MTLCounterSampleBuffer> timestampsBuffer(id<MTLCommandBuffer>, size_t);
     void resolveTimestampsForBuffer(id<MTLCommandBuffer>);
     id<MTLSharedEvent> _Nonnull resolveTimestampsSharedEvent();
+    // https://www.w3.org/TR/webgpu/#abstract-opdef-current-queue-timestamp
+    // https://www.w3.org/TR/hr-time-3/#dfn-coarsen-time
+    static constexpr uint64_t timestampQuantizationNanoseconds = 1'000'000;
+    struct TimestampCoarseningParameters {
+        uint64_t origin { 0 };
+        uint64_t randomPhase { 0 };
+        uint64_t randomBase { 0 };
+    };
+    TimestampCoarseningParameters timestampCoarseningParameters() const;
+    id<MTLComputePipelineState> _Nullable coarsenTimestampsPipelineState() const;
     uint32_t maxVerticesPerDrawCall() const { return m_maxVerticesPerDrawCall; }
     void trackTimestampsBuffer(id<MTLCommandBuffer>, id<MTLCounterSampleBuffer>);
 
@@ -436,6 +446,9 @@ private:
     id<MTLBuffer> _Nullable m_dispatchCallBuffer { nil };
     id<MTLComputePipelineState> _Nullable m_dispatchCallPipelineState { nil };
     mutable id<MTLComputePipelineState> _Nullable m_premultiplyAlphaPipeline { nil };
+    mutable id<MTLComputePipelineState> _Nullable m_coarsenTimestampsPipelineState { nil };
+    mutable bool m_coarsenTimestampsPipelineCreationFailed { false };
+    mutable std::optional<TimestampCoarseningParameters> m_timestampCoarseningParameters;
     mutable id<MTLDepthStencilState> _Nullable m_clearDepthStencilState { nil };
 
     id<MTLRenderPipelineState> _Nullable m_indexBufferClampUintPSO { nil };
