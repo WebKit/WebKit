@@ -81,13 +81,16 @@ actor SwiftTestsController: TestRunner {
                 }
                 .joined(separator: "\n")
 
-            print("**FAIL** \(testID.canonicalizedRepresentation)\n\(failureDescriptions)")
+            print("**FAIL** \(testID.canonicalizedRepresentation)\n\(failureDescriptions)\n**END**")
+            fflush(nil)
 
         case .testEnded:
             print("**PASS** \(testID.canonicalizedRepresentation)")
+            fflush(nil)
 
         case .testSkipped:
             print("**DISABLED** \(testID.canonicalizedRepresentation)")
+            fflush(nil)
 
         default:
             break

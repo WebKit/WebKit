@@ -53,9 +53,9 @@ class Printer : public ::testing::EmptyTestEventListener {
     virtual void OnTestEnd(const ::testing::TestInfo& test_info)
     {
         if (test_info.result()->Passed())
-            std::cout << "**PASS** " << test_info.test_case_name() << "." << test_info.name() << "\n";
+            std::cout << "**PASS** " << test_info.test_case_name() << "." << test_info.name() << "\n" << std::flush;
         else
-            std::cout << "**FAIL** " << test_info.test_case_name() << "." << test_info.name() << "\n" << failures;
+            std::cout << "**FAIL** " << test_info.test_case_name() << "." << test_info.name() << "\n" << failures << "**END**\n" << std::flush;
 
         failures = std::string();
     }
