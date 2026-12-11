@@ -265,7 +265,7 @@ public:
     GstAudioBuffer* get();
     GstAudioInfo* info();
 
-    template<typename T> Vector<std::span<T>> samples(size_t offset) const;
+    template<typename T> Vector<Vector<T>> samples(size_t frameOffset) const;
 
     explicit operator bool() const { return m_isValid; }
 
