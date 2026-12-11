@@ -67,20 +67,6 @@ RefPtr<TextControlInnerTextElement> RenderTextControl::innerTextElement() const
     return protect(textFormControlElement())->innerTextElement();
 }
 
-void RenderTextControl::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-    auto innerText = innerTextElement();
-    if (!innerText)
-        return;
-    if (diff == Style::DifferenceResult::RepaintIfText || diff == Style::DifferenceResult::Repaint) {
-        // Repaint is expected to be propagated down to the shadow tree when non-inherited style property changes
-        // (e.g. text-decoration-color) since that's where the value actually takes effect.
-        if (CheckedPtr innerTextRenderer = innerText->renderer())
-            innerTextRenderer->repaint();
-    }
-}
-
 int RenderTextControl::scrollbarThickness() const
 {
     // FIXME: We should get the size of the scrollbar from the RenderTheme instead.

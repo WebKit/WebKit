@@ -276,34 +276,6 @@ void RenderTextControlSingleLine::layout()
     }
 }
 
-void RenderTextControlSingleLine::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderTextControl::styleDidChange(diff, oldStyle);
-
-    // We may have set the width and the height in the old style in layout().
-    // Reset them now to avoid getting a spurious layout hint.
-    RefPtr innerBlock = innerBlockElement();
-    if (CheckedPtr innerBlockRenderer = innerBlock ? innerBlock->renderer() : nullptr) {
-        CheckedRef innerBlockStyle = innerBlockRenderer->mutableStyle();
-        innerBlockStyle->setHeight(CSS::Keyword::Auto { });
-        innerBlockStyle->setWidth(CSS::Keyword::Auto { });
-    }
-    RefPtr container = containerElement();
-    if (CheckedPtr containerRenderer = container ? container->renderer() : nullptr) {
-        CheckedRef containerStyle = containerRenderer->mutableStyle();
-        containerStyle->setHeight(CSS::Keyword::Auto { });
-        containerStyle->setWidth(CSS::Keyword::Auto { });
-    }
-    if (diff == Style::DifferenceResult::Layout) {
-        if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
-            innerTextRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
-        if (RefPtr placeholder = protect(inputElement())->placeholderElement()) {
-            if (CheckedPtr placeholderRenderer = placeholder->renderer())
-                placeholderRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
-        }
-    }
-}
-
 bool RenderTextControlSingleLine::hasControlClip() const
 {
     auto shouldClipInnerContent = [&] {
