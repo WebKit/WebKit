@@ -86,3 +86,6 @@ try {
 }
 
 throw a(), b(), c();
+
+
+try {} catch (e) {}
