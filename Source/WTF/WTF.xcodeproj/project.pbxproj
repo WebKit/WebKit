@@ -722,6 +722,7 @@
 		DDF307E327C086DF006A526F /* AtomStringHash.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A4731F151A825B004123FF /* AtomStringHash.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E427C086DF006A526F /* StringView.h in Headers */ = {isa = PBXBuildFile; fileRef = 1A6EB1DF187D0BD30030126F /* StringView.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E527C086DF006A526F /* UniquedStringImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 70ECA60C1B02426800449739 /* UniquedStringImpl.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		F4B80E022F0C000100A1B2C3 /* UniquedStringTable.h in Headers */ = {isa = PBXBuildFile; fileRef = F4B80E012F0C000100A1B2C3 /* UniquedStringTable.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E627C086DF006A526F /* IntegerToStringConversion.h in Headers */ = {isa = PBXBuildFile; fileRef = 26147B0815DDCCDC00DDB907 /* IntegerToStringConversion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E727C086DF006A526F /* TextBreakIteratorInternalICU.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C181C821D3079AC00F5FA16 /* TextBreakIteratorInternalICU.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF307E827C086DF006A526F /* UTF8ConversionError.h in Headers */ = {isa = PBXBuildFile; fileRef = FEF295BF20B49DCB00CF283A /* UTF8ConversionError.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1530,6 +1531,7 @@
 		E3A70D032F0C000100A1B2C3 /* GenerateAtomStrings.rb */ = {isa = PBXFileReference; lastKnownFileType = text.script.ruby; path = GenerateAtomStrings.rb; sourceTree = "<group>"; };
 		70ECA60B1B02426800449739 /* SymbolImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SymbolImpl.h; sourceTree = "<group>"; };
 		70ECA60C1B02426800449739 /* UniquedStringImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UniquedStringImpl.h; sourceTree = "<group>"; };
+		F4B80E012F0C000100A1B2C3 /* UniquedStringTable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UniquedStringTable.h; sourceTree = "<group>"; };
 		70ECA60E1B02426800449739 /* UniquedStringImpl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UniquedStringImpl.cpp; sourceTree = "<group>"; };
 		7203449A26A6C44C000A5F54 /* MonotonicObjectIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MonotonicObjectIdentifier.h; sourceTree = "<group>"; };
 		79038E05224B05A7004C0738 /* SpanningTree.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SpanningTree.h; sourceTree = "<group>"; };
@@ -3101,6 +3103,7 @@
 				A3E4DD921F3A803400DED0B4 /* TextStream.h */,
 				70ECA60E1B02426800449739 /* UniquedStringImpl.cpp */,
 				70ECA60C1B02426800449739 /* UniquedStringImpl.h */,
+				F4B80E012F0C000100A1B2C3 /* UniquedStringTable.h */,
 				FEF295BF20B49DCB00CF283A /* UTF8ConversionError.h */,
 				CDD4AC772D9C309A00D11414 /* UTF8CStringView.cpp */,
 				CDD4AC782D9C309A00D11414 /* UTF8CStringView.h */,
@@ -4103,6 +4106,7 @@
 				DD3DC8A627A4BF8E007E5B61 /* UnionFind.h in Headers */,
 				DD3DC98727A4BF8E007E5B61 /* UniqueArray.h in Headers */,
 				DDF307E527C086DF006A526F /* UniquedStringImpl.h in Headers */,
+				F4B80E022F0C000100A1B2C3 /* UniquedStringTable.h in Headers */,
 				142BA8CE2ED6593500D28212 /* UniquelyOwned.h in Headers */,
 				14CD52322EEC8E4D00E45E97 /* UniquelyOwnedPtr.h in Headers */,
 				DD3DC90227A4BF8E007E5B61 /* UniqueRef.h in Headers */,

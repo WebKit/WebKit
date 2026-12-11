@@ -51,6 +51,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/UUID.h>
 #include <wtf/text/AtomStringImpl.h>
+#include <wtf/text/SymbolRegistry.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
@@ -784,9 +785,9 @@ public:
             if (m_isRegistered) {
                 String str(buffer);
                 if (m_isPrivate)
-                    symbol = static_cast<SymbolImpl*>(&protect(vm.privateSymbolRegistry())->symbolForKey(str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::privateSymbolForKey(*str.impl()).leakRef());
                 else
-                    symbol = static_cast<SymbolImpl*>(&protect(vm.symbolRegistry())->symbolForKey(str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::symbolForKey(*str.impl()).leakRef());
             } else if (m_isWellKnownSymbol)
                 symbol = BuiltinNames::singleton().lookUpWellKnownSymbol(buffer);
             else

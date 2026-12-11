@@ -112,7 +112,7 @@ JSC_DEFINE_HOST_FUNCTION(symbolConstructorFor, (JSGlobalObject* globalObject, Ca
     auto string = stringKey->value(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    return JSValue::encode(Symbol::create(vm, protect(vm.symbolRegistry())->symbolForKey(string->impl())));
+    return JSValue::encode(Symbol::create(vm, SymbolRegistry::symbolForKey(*string->impl())));
 }
 
 const ASCIILiteral SymbolKeyForTypeError { "Symbol.keyFor requires that the first argument be a symbol"_s };
@@ -128,10 +128,10 @@ JSC_DEFINE_HOST_FUNCTION(symbolConstructorKeyFor, (JSGlobalObject* globalObject,
 
     PrivateName privateName = asSymbol(symbolValue)->privateName();
     SymbolImpl& uid = privateName.uid();
-    if (!uid.symbolRegistry())
+    if (!uid.isRegistered())
         return JSValue::encode(jsUndefined());
 
-    ASSERT(uid.symbolRegistry() == &vm.symbolRegistry());
+    ASSERT(!uid.isPrivate());
     ASSERT(!uid.isNullSymbol());
     return JSValue::encode(asSymbol(symbolValue)->description(vm));
 }

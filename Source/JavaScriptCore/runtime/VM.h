@@ -629,8 +629,6 @@ public:
     JSCell* currentlyDestructingCallbackObject { nullptr };
     const ClassInfo* currentlyDestructingCallbackObjectClassInfo { nullptr };
 
-    const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
-    const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
     // The set must outlive this VM.
     void setExternalPrivateNameSet(const MemoryCompactLookupOnlyRobinHoodHashSet<String>& set)
     {
@@ -659,9 +657,6 @@ public:
 
     bool mightHaveThirdPartyTaintedCode() const { return m_mightHaveThirdPartyTaintedCode; }
     void setMightHaveThirdPartyTaintedCode() { m_mightHaveThirdPartyTaintedCode = true; }
-
-    WTF::SymbolRegistry& symbolRegistry() { return m_symbolRegistry.get(); }
-    WTF::SymbolRegistry& privateSymbolRegistry() { return m_privateSymbolRegistry.get(); }
 
     WriteBarrier<JSBigInt> heapBigIntConstantOne;
     WriteBarrier<JSBigInt> heapBigIntConstantZero;

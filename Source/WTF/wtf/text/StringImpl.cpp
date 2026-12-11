@@ -139,8 +139,8 @@ StringImpl::~StringImpl()
             AtomStringImpl::remove(uncheckedDowncast<AtomStringImpl>(this));
     } else if (currentState.isSymbol()) {
         auto& symbol = uncheckedDowncast<SymbolImpl>(*this);
-        if (CheckedPtr symbolRegistry = symbol.symbolRegistry())
-            SUPPRESS_UNCOUNTED_ARG symbolRegistry->remove(*symbol.asRegisteredSymbolImpl());
+        if (symbol.isRegistered())
+            SymbolRegistry::remove(uncheckedDowncast<RegisteredSymbolImpl>(*this));
     }
 
     switch (currentState.bufferOwnership()) {

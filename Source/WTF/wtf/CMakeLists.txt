@@ -513,6 +513,7 @@ set(WTF_PUBLIC_HEADERS
     text/UTF8CStringView.h
     text/UTF8ConversionError.h
     text/UniquedStringImpl.h
+    text/UniquedStringTable.h
     text/WTFString.h
 
     text/icu/TextBreakIteratorICU.h

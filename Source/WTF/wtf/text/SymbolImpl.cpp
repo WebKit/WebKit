@@ -26,7 +26,7 @@
 #include "config.h"
 #include <wtf/text/SymbolImpl.h>
 
-#include <wtf/text/SymbolRegistry.h>
+#include <atomic>
 
 namespace WTF {
 
@@ -50,7 +50,7 @@ SymbolImpl::SymbolImpl(std::span<const char16_t> characters, Ref<StringImpl>&& b
 
 SymbolImpl::SymbolImpl(Flags flags)
     : UniquedStringImpl(CreateSymbol)
-    , m_owner(StringImpl::empty())
+    , m_owner(&Ref { *StringImpl::empty() }.leakRef())
     , m_hashForSymbolShiftedWithFlagCount(nextHashForSymbol())
     , m_flags(flags | s_flagIsNullSymbol)
 {
@@ -75,15 +75,13 @@ PrivateSymbolImpl::PrivateSymbolImpl(std::span<const char16_t> characters, Ref<S
 {
 }
 
-RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const Latin1Character> characters, Ref<StringImpl>&& base, SymbolRegistry& registry, Flags flags)
+RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const Latin1Character> characters, Ref<StringImpl>&& base, Flags flags)
     : SymbolImpl(characters, WTF::move(base), flags)
-    , m_symbolRegistry(&registry)
 {
 }
 
-RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const char16_t> characters, Ref<StringImpl>&& base, SymbolRegistry& registry, Flags flags)
+RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const char16_t> characters, Ref<StringImpl>&& base, Flags flags)
     : SymbolImpl(characters, WTF::move(base), flags)
-    , m_symbolRegistry(&registry)
 {
 }
 
@@ -95,10 +93,9 @@ RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const char16_t> characters,
 // normal hash would lead to lots of conflicts.
 unsigned SymbolImpl::nextHashForSymbol()
 {
-    static unsigned s_nextHashForSymbol = 0;
-    s_nextHashForSymbol += 1 << s_flagCount;
-    s_nextHashForSymbol |= 1u << 31;
-    return s_nextHashForSymbol;
+    static std::atomic<unsigned> s_nextHashForSymbol { 0 };
+    unsigned nextHash = s_nextHashForSymbol.fetch_add(1u << s_flagCount, std::memory_order_relaxed) + (1u << s_flagCount);
+    return nextHash | (1u << 31);
 }
 
 Ref<SymbolImpl> SymbolImpl::create(StringImpl& rep)
@@ -124,22 +121,16 @@ Ref<PrivateSymbolImpl> PrivateSymbolImpl::create(StringImpl& rep)
     return adoptRef(*new PrivateSymbolImpl(rep.span16(), *ownerRep));
 }
 
-Ref<RegisteredSymbolImpl> RegisteredSymbolImpl::create(StringImpl& rep, SymbolRegistry& symbolRegistry)
+Ref<RegisteredSymbolImpl> RegisteredSymbolImpl::create(StringImpl& rep, unsigned hash, Flags flags)
 {
+    ASSERT(flags & s_flagIsRegistered);
     RefPtr ownerRep = (rep.bufferOwnership() == BufferSubstring) ? rep.substringBuffer() : &rep;
     ASSERT(ownerRep->bufferOwnership() != BufferSubstring);
-    if (rep.is8Bit())
-        return adoptRef(*new RegisteredSymbolImpl(rep.span8(), *ownerRep, symbolRegistry));
-    return adoptRef(*new RegisteredSymbolImpl(rep.span16(), *ownerRep, symbolRegistry));
-}
-
-Ref<RegisteredSymbolImpl> RegisteredSymbolImpl::createPrivate(StringImpl& rep, SymbolRegistry& symbolRegistry)
-{
-    RefPtr ownerRep = (rep.bufferOwnership() == BufferSubstring) ? rep.substringBuffer() : &rep;
-    ASSERT(ownerRep->bufferOwnership() != BufferSubstring);
-    if (rep.is8Bit())
-        return adoptRef(*new RegisteredSymbolImpl(rep.span8(), *ownerRep, symbolRegistry, s_flagIsRegistered | s_flagIsPrivate));
-    return adoptRef(*new RegisteredSymbolImpl(rep.span16(), *ownerRep, symbolRegistry, s_flagIsRegistered | s_flagIsPrivate));
+    Ref symbol = rep.is8Bit()
+        ? adoptRef(*new RegisteredSymbolImpl(rep.span8(), *ownerRep, flags))
+        : adoptRef(*new RegisteredSymbolImpl(rep.span16(), *ownerRep, flags));
+    symbol->setHash(hash);
+    return symbol;
 }
 
 } // namespace WTF

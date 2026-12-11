@@ -33,7 +33,7 @@ namespace WTF {
 
 // Every way into the table goes through its construction, so no atom can be created at runtime with the same
 // characters as a static atom before the static one is in the table.
-AtomStringTable::AtomStringTable()
+template<> AtomStringTable::UniquedStringTable()
 {
     m_table.reserveInitialCapacity(AtomStrings::count);
     for (auto& atom : AtomStrings::data.atoms)

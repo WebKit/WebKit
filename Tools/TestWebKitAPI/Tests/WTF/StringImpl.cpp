@@ -32,6 +32,7 @@
 #include <wtf/text/ExternalStringImpl.h>
 #include <wtf/text/StringImplMallocWithBackgroundPrefault.h>
 #include <wtf/text/SymbolImpl.h>
+#include <wtf/text/SymbolRegistry.h>
 #include <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -1129,6 +1130,109 @@ TEST(WTF, StringImplConcurrentSubstringBaseCostAndRef)
 
         EXPECT_EQ(totalCost.load<MemoryOrder::Relaxed>(), 62u);
         EXPECT_TRUE(sub->hasOneRef());
+    }
+}
+
+TEST(WTF, SymbolRegistryIsSameObjectOnAllThreads)
+{
+    String key { "SymbolRegistryIsSameObjectOnAllThreads"_s };
+    Ref publicSymbol = SymbolRegistry::symbolForKey(*key.impl());
+    Ref privateSymbol = SymbolRegistry::privateSymbolForKey(*key.impl());
+
+    EXPECT_NE(publicSymbol.ptr(), privateSymbol.ptr());
+    EXPECT_TRUE(publicSymbol->isRegistered());
+    EXPECT_FALSE(publicSymbol->isPrivate());
+    EXPECT_TRUE(privateSymbol->isRegistered());
+    EXPECT_TRUE(privateSymbol->isPrivate());
+
+    RefPtr<RegisteredSymbolImpl> otherThreadPublic;
+    RefPtr<RegisteredSymbolImpl> otherThreadPrivate;
+    RefPtr<RegisteredSymbolImpl> otherThreadLookUpPublic;
+    RefPtr<RegisteredSymbolImpl> otherThreadLookUpPrivate;
+    Thread::create("SymbolRegistryIsSameObjectOnAllThreads"_s, [&] {
+        String threadKey { "SymbolRegistryIsSameObjectOnAllThreads"_s };
+        otherThreadPublic = SymbolRegistry::symbolForKey(*threadKey.impl());
+        otherThreadPrivate = SymbolRegistry::privateSymbolForKey(*threadKey.impl());
+        otherThreadLookUpPublic = SymbolRegistry::lookUp(*threadKey.impl());
+        otherThreadLookUpPrivate = SymbolRegistry::lookUpPrivate(*threadKey.impl());
+    })->waitForCompletion();
+
+    EXPECT_EQ(otherThreadPublic.get(), publicSymbol.ptr());
+    EXPECT_EQ(otherThreadPrivate.get(), privateSymbol.ptr());
+    EXPECT_EQ(otherThreadLookUpPublic.get(), publicSymbol.ptr());
+    EXPECT_EQ(otherThreadLookUpPrivate.get(), privateSymbol.ptr());
+}
+
+TEST(WTF, SymbolRegistryEmptyKey)
+{
+    String empty { emptyString() };
+    {
+        Ref publicEmpty = SymbolRegistry::symbolForKey(*empty.impl());
+        Ref privateEmpty = SymbolRegistry::privateSymbolForKey(*empty.impl());
+        EXPECT_NE(publicEmpty.ptr(), privateEmpty.ptr());
+        EXPECT_EQ(publicEmpty->length(), 0u);
+        EXPECT_FALSE(publicEmpty->isNullSymbol());
+        EXPECT_TRUE(publicEmpty->isRegistered());
+        EXPECT_EQ(SymbolRegistry::lookUp(*empty.impl()).get(), publicEmpty.ptr());
+        EXPECT_EQ(SymbolRegistry::lookUpPrivate(*empty.impl()).get(), privateEmpty.ptr());
+    }
+    EXPECT_FALSE(SymbolRegistry::lookUp(*empty.impl()));
+    EXPECT_FALSE(SymbolRegistry::lookUpPrivate(*empty.impl()));
+}
+
+TEST(WTF, SymbolRegistryDestroyedOnAnotherThread)
+{
+    String key { "SymbolRegistryDestroyedOnAnotherThread"_s };
+    RefPtr<RegisteredSymbolImpl> symbol = SymbolRegistry::symbolForKey(*key.impl());
+    EXPECT_EQ(SymbolRegistry::lookUp(*key.impl()).get(), symbol.get());
+
+    Thread::create("SymbolRegistryDestroyedOnAnotherThread"_s, [symbol = WTF::move(symbol)] mutable {
+        symbol = nullptr;
+    })->waitForCompletion();
+    EXPECT_FALSE(SymbolRegistry::lookUp(*key.impl()));
+
+    Ref newSymbol = SymbolRegistry::symbolForKey(*key.impl());
+    EXPECT_EQ(SymbolRegistry::lookUp(*key.impl()).get(), newSymbol.ptr());
+}
+
+TEST(WTF, SymbolRegistryConcurrentAddAndRemove)
+{
+    static constexpr std::array literals { "SymbolRegistryConcurrent0"_s, "SymbolRegistryConcurrent1"_s, "SymbolRegistryConcurrent2"_s, "SymbolRegistryConcurrent3"_s, ""_s };
+    constexpr unsigned threadCount = 8;
+    constexpr unsigned iterationCount = 5000;
+
+    std::atomic<unsigned> failureCount { 0 };
+    Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
+    for (unsigned i = 0; i < threadCount; ++i) {
+        threads.append(Thread::create("SymbolRegistryConcurrentAddAndRemove"_s, [&failureCount, i] {
+            for (unsigned j = 0; j < iterationCount; ++j) {
+                auto literal = literals[(i + j) % literals.size()];
+                String key { literal.span8() };
+
+                Ref publicSymbol = SymbolRegistry::symbolForKey(*key.impl());
+                Ref privateSymbol = SymbolRegistry::privateSymbolForKey(*key.impl());
+                if (publicSymbol.ptr() == privateSymbol.ptr())
+                    ++failureCount;
+                if (SymbolRegistry::symbolForKey(*key.impl()).ptr() != publicSymbol.ptr())
+                    ++failureCount;
+                if (SymbolRegistry::privateSymbolForKey(*key.impl()).ptr() != privateSymbol.ptr())
+                    ++failureCount;
+                if (SymbolRegistry::lookUp(*key.impl()).get() != publicSymbol.ptr())
+                    ++failureCount;
+                if (SymbolRegistry::lookUpPrivate(*key.impl()).get() != privateSymbol.ptr())
+                    ++failureCount;
+            }
+        }));
+    }
+    for (auto& thread : threads)
+        thread->waitForCompletion();
+
+    EXPECT_EQ(failureCount.load(), 0u);
+
+    for (auto literal : literals) {
+        String key { literal.span8() };
+        EXPECT_FALSE(SymbolRegistry::lookUp(*key.impl()));
+        EXPECT_FALSE(SymbolRegistry::lookUpPrivate(*key.impl()));
     }
 }
 

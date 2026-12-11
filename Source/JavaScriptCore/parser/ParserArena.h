@@ -52,7 +52,7 @@ namespace JSC {
 
         UniquedStringImpl* makeBigIntDecimalIdentifier(VM&, UniquedStringImpl*, uint8_t radix);
         UniquedStringImpl* makeNumericIdentifier(VM&, double number);
-        UniquedStringImpl* makePrivateIdentifier(VM&, ASCIILiteral, unsigned);
+        UniquedStringImpl* makePrivateIdentifier(ASCIILiteral, unsigned);
 
     public:
         static const int MaximumCachableCharacter = 128;
