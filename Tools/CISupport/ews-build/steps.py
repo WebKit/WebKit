@@ -6433,6 +6433,10 @@ class RunAPITests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin):
     def _should_apply_failure_limits(self):
         return GitHub.NO_FAILURE_LIMITS_LABEL not in self.getProperty('github_labels', [])
 
+    def tests_to_run(self):
+        # An empty list runs the whole suite.
+        return []
+
     @defer.inlineCallbacks
     def run(self):
         self.log_observer_json = logobserver.BufferLogObserver()
@@ -6457,14 +6461,11 @@ class RunAPITests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin):
         if additionalArguments:
             self.command += additionalArguments
 
-        if self.name == RunAPITestsWithoutChange.name:
-            first_results_failing_tests = set(self.getProperty('api_first_run_failures', set()))
-            second_results_failing_tests = set(self.getProperty('api_second_run_failures', set()))
-            list_failed_tests_with_change = sorted(first_results_failing_tests.union(second_results_failing_tests))
-            if platform in ['gtk', 'wpe']:
-                list_failed_tests_with_change = sorted({test.split(':', 1)[0] for test in list_failed_tests_with_change})
-            if list_failed_tests_with_change:
-                self.command = self.command + [quote(t) for t in list_failed_tests_with_change]
+        tests_to_run = self.tests_to_run()
+        if platform in ['gtk', 'wpe']:
+            tests_to_run = sorted({test.split(':', 1)[0] for test in tests_to_run})
+        if tests_to_run:
+            self.command = self.command + [quote(t) for t in tests_to_run]
         if SHOULD_FILTER_LOGS is True:
             self.command = self.shell_command(' '.join(self.command) + ' 2>&1 | Tools/Scripts/filter-test-logs api')
 
@@ -6498,7 +6499,7 @@ class RunAPITests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin):
         if rc in [SUCCESS, WARNINGS]:
             message = 'Passed API tests'
             if self.name == ReRunAPITests.name:
-                first_results_failing_tests = self.getProperty('api_first_run_failures', [])
+                first_results_failing_tests = sorted(self.failures_with_change('first'))
                 if first_results_failing_tests:
                     flaky_failures_string = ', '.join(first_results_failing_tests)
                     pluralSuffix = 's' if len(first_results_failing_tests) > 1 else ''
@@ -6652,12 +6653,20 @@ class ReRunAPITests(RunAPITests):
     suffix = 'api_second_run'
     results_db_stage = 'second-run'
 
+    def tests_to_run(self):
+        # Only the first run's failures can be told flaky or consistent by running them again, so skip
+        # the rest of the suite. Fall back to the full suite when the first run stopped early at the
+        # failure limit (leaving the rest of the suite unrun) or produced no parseable failures.
+        if self.getProperty('api_first_run_exceeded_failure_limit', False):
+            return []
+        return sorted(self.failures_with_change('first'))
+
     @defer.inlineCallbacks
     def parse_and_set_failures(self):
         failures = yield super().parse_and_set_failures()
 
         # A test failing one of the two runs and passing the other flaked across the steps.
-        if (first_run_failures := self.getProperty('api_first_run_failures', None)) is not None:
+        if (first_run_failures := self.getProperty('api_first_run_failures_filtered', self.getProperty('api_first_run_failures', None))) is not None:
             unique_failures = set(first_run_failures) ^ set(failures)
             if self.getProperty('api_first_run_exceeded_failure_limit', False) or self.getProperty('api_second_run_exceeded_failure_limit', False):
                 yield self._addToLog(self.results_db_log_name, 'A run exceeded the failure limit, so the two runs are not comparable\n')
@@ -6773,6 +6782,11 @@ class RunAPITestsWithoutChange(RunAPITests):
     results_db_flaky_type = 'WithinStepCleanTree'
     results_db_stage = 'clean-tree'
     EXIT_AFTER_FAILURES = None
+
+    def tests_to_run(self):
+        first_results_failing_tests = set(self.getProperty('api_first_run_failures', set()))
+        second_results_failing_tests = set(self.getProperty('api_second_run_failures', set()))
+        return sorted(first_results_failing_tests.union(second_results_failing_tests))
 
     def doOnFailure(self):
         pass

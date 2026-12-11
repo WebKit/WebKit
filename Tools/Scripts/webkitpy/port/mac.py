@@ -51,6 +51,7 @@ class MacPort(DarwinPort):
     SDK = 'macosx'
     ARCHITECTURES = ['x86_64', 'x86', 'arm64']
     DEFAULT_ARCHITECTURE = 'x86_64'
+    LOW_MEMORY_DEBUG_BYTES = 16 * 1024 * 1024 * 1024
     DRIVER_NAMES = ('WebKitTestRunner', 'DumpRenderTree')
 
     def __init__(self, host, port_name, **kwargs):
@@ -272,13 +273,19 @@ class MacPort(DarwinPort):
         # Anecdotal evidence suggests that a 4 core/8 core logical machine may run into this, but that a 2 core/4 core logical machine does not.
         default_count = int(.75 * default_count) if default_count > 4 else default_count
 
+        # Each Debug WebKit process is large, so 1.5x oversubscription on a low-memory arm64 Mac (e.g. 8 cores,
+        # 16GB) spawns dozens of Debug processes, swaps, and times out. Use one worker per core there.
+        total_memory = self.host.platform.total_bytes_memory()
+        if (self.architecture() == 'arm64' and (self.get_option('configuration') or '').lower() == 'debug'
+                and total_memory and total_memory <= self.LOW_MEMORY_DEBUG_BYTES):
+            default_count = min(default_count, self._executive.cpu_count())
+
         if self.get_option('guard_malloc'):
             # Some 12 core Macs get a lot of tests time out when running 18 WebKitTestRunner processes (it's not clear what this depends on).
             # <rdar://problem/25750302>
             default_count = min(default_count, 12)
 
         # Make sure we have enough ram to support that many instances:
-        total_memory = self.host.platform.total_bytes_memory()
         if total_memory:
             bytes_per_drt = 256 * 1024 * 1024  # Assume each DRT needs 256MB to run.
             overhead = 2048 * 1024 * 1024  # Assume we need 2GB free for the O/S
