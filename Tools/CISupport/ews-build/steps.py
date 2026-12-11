@@ -3115,18 +3115,20 @@ class Trigger(trigger.Trigger):
         return properties_to_pass
 
 
-class TestWithFailureCount(shell.Test):
+class TestWithFailureCount(PerBuildStdioLogMixin, shell.Test):
     failedTestsFormatString = '%d test%s failed'
     failedTestCount = 0
 
     @defer.inlineCallbacks
     def run(self):
-        self.log_observer = logobserver.BufferLogObserver(wantStderr=True)
-        self.addLogObserver('stdio', self.log_observer)
+        yield self.setup_suppression()
+        cmd = yield self.makeRemoteShellCommand(collectStdout=True, collectStderr=True)
+        yield self.runCommand(cmd)
+        yield self.finish_logs()
+        yield self.createSummary()
+        rc = self.evaluateCommand(cmd)
 
-        rc = yield super().run()
-
-        self.failedTestCount = self.countFailures(rc)
+        self.failedTestCount = self.countFailures(cmd.stdout + cmd.stderr)
         self.failedTestPluralSuffix = '' if self.failedTestCount == 1 else 's'
 
         if self.failedTestCount:
@@ -3134,7 +3136,12 @@ class TestWithFailureCount(shell.Test):
         else:
             defer.returnValue(rc)
 
-    def countFailures(self, returncode):
+    @defer.inlineCallbacks
+    def finish_logs(self):
+        if 'stdio' in self.logs:
+            yield super().finish_logs()
+
+    def countFailures(self, output):
         raise NotImplementedError
 
     def getResultSummary(self):
@@ -3160,10 +3167,8 @@ class CheckStyle(TestWithFailureCount):
     def __init__(self, **kwargs):
         super().__init__(logEnviron=False, **kwargs)
 
-    def countFailures(self, returncode):
-        log_text = self.log_observer.getStdout() + self.log_observer.getStderr()
-
-        match = re.search(r'Total errors found: (?P<errors>\d+) in (?P<files>\d+) files', log_text)
+    def countFailures(self, output):
+        match = re.search(r'Total errors found: (?P<errors>\d+) in (?P<files>\d+) files', output)
         if not match:
             return 0
         return int(match.group('errors'))
@@ -8438,7 +8443,7 @@ class MapBranchAlias(shell.ShellCommand):
         return not self.doStepIf(step)
 
 
-class ValidateChangeContent(shell.ShellCommand, AddToLogMixin):
+class ValidateChangeContent(PerBuildStdioLogMixin, shell.ShellCommand, AddToLogMixin):
     name = 'validate-change-content'
     haltOnFailure = True
     flunkOnFailure = True
@@ -8495,21 +8500,20 @@ class ValidateChangeContent(shell.ShellCommand, AddToLogMixin):
         return results == SUCCESS or not self.doStepIf(step)
 
     @defer.inlineCallbacks
-    def run(self, BufferLogObserverClass=logobserver.BufferLogObserver):
+    def run(self):
         remote = self.getProperty('remote', DEFAULT_REMOTE)
         base_ref = self.getProperty('github.base.ref', DEFAULT_BRANCH)
         self.command = ['git', '-c', 'color.ui=false', 'diff', f'remotes/{remote}/{base_ref}...HEAD']
 
-        self.log_observer = BufferLogObserverClass(wantStderr=True)
-        self.addLogObserver('stdio', self.log_observer)
-
-        rc = yield super().run()
+        cmd = yield self.makeRemoteShellCommand(collectStdout=True)
+        yield self.runCommand(cmd)
+        rc = cmd.results()
 
         if rc != SUCCESS:
             self.summary = 'Failed to check for conflict markers'
             return defer.returnValue(SKIPPED)
 
-        locations = self.conflict_markers_in_diff(self.log_observer.getStdout())
+        locations = self.conflict_markers_in_diff(cmd.stdout)
         if not locations:
             self.summary = 'No conflict markers found'
             return defer.returnValue(SUCCESS)
