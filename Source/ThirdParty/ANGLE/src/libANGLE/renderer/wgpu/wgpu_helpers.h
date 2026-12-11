@@ -292,6 +292,17 @@ class ImageHelper : public angle::Subject
                                     Optional<WGPUTextureViewDimension> desiredViewDimension,
                                     WGPUTextureAspect aspect,
                                     WGPUTextureFormat format);
+    // A view of the texture, as createTextureView() creates it, that the image keeps until the
+    // texture is replaced or released, so that the draws that sample the same levels and layers of
+    // the texture share one.
+    angle::Result getTextureView(gl::LevelIndex targetLevel,
+                                 uint32_t levelCount,
+                                 uint32_t layerIndex,
+                                 uint32_t arrayLayerCount,
+                                 WGPUTextureViewDimension viewDimension,
+                                 WGPUTextureAspect aspect,
+                                 WGPUTextureFormat format,
+                                 TextureViewHandle *textureViewOut);
     LevelIndex toWgpuLevel(gl::LevelIndex levelIndexGl) const;
     gl::LevelIndex toGlLevel(LevelIndex levelIndexWgpu) const;
     bool isTextureLevelInAllocatedImage(gl::LevelIndex textureLevel) const;
@@ -332,9 +343,25 @@ class ImageHelper : public angle::Subject
                                                            bool renderPassHasStencil);
     angle::Result encodeClear(ContextWgpu *contextWgpu, const SubresourceUpdate &update);
     std::vector<SubresourceUpdate> *getLevelUpdates(gl::LevelIndex level);
+    // Releases the views of getTextureView(), which are of the previous texture, when mTexture is
+    // replaced or released.
+    void onTextureChanged();
 
     const DawnProcTable *mProcTable = nullptr;
     TextureHandle mTexture;
+    struct CachedTextureView
+    {
+        gl::LevelIndex targetLevel;
+        uint32_t levelCount;
+        uint32_t layerIndex;
+        uint32_t arrayLayerCount;
+        WGPUTextureViewDimension viewDimension;
+        WGPUTextureAspect aspect;
+        WGPUTextureFormat format;
+        TextureViewHandle view;
+    };
+    // The views of getTextureView(), of mTexture.
+    std::vector<CachedTextureView> mTextureViews;
     WGPUTextureDescriptor mTextureDescriptor   = {};
     bool mInitialized                          = false;
 

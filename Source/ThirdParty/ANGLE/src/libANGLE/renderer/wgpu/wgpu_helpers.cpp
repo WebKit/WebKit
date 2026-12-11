@@ -163,6 +163,7 @@ angle::Result ImageHelper::initImage(const DawnProcTable *wgpu,
     mTexture =
         TextureHandle::Acquire(wgpu, wgpu->deviceCreateTexture(device.get(), &mTextureDescriptor));
     mInitialized         = true;
+    onTextureChanged();
 
     return angle::Result::Continue;
 }
@@ -179,6 +180,7 @@ angle::Result ImageHelper::initExternal(const DawnProcTable *wgpu,
     mFirstAllocatedLevel = gl::LevelIndex(0);
     mTexture             = externalTexture;
     mInitialized         = true;
+    onTextureChanged();
 
     return angle::Result::Continue;
 }
@@ -734,6 +736,12 @@ void ImageHelper::resetImage()
     mTextureDescriptor   = WGPU_TEXTURE_DESCRIPTOR_INIT;
     mInitialized         = false;
     mFirstAllocatedLevel = gl::LevelIndex(0);
+    onTextureChanged();
+}
+
+void ImageHelper::onTextureChanged()
+{
+    mTextureViews.clear();
 }
 
 void ImageHelper::stageCopyOfLevel(gl::LevelIndex levelGL, uint32_t layerIndex, uint32_t layerCount)
@@ -1078,6 +1086,47 @@ angle::Result ImageHelper::createTextureView(
     GetPerfCounters().textureViews++;
     textureViewOut = TextureViewHandle::Acquire(
         mProcTable, mProcTable->textureCreateView(mTexture.get(), &textureViewDesc));
+    return angle::Result::Continue;
+}
+
+angle::Result ImageHelper::getTextureView(gl::LevelIndex targetLevel,
+                                          uint32_t levelCount,
+                                          uint32_t layerIndex,
+                                          uint32_t arrayLayerCount,
+                                          WGPUTextureViewDimension viewDimension,
+                                          WGPUTextureAspect aspect,
+                                          WGPUTextureFormat format,
+                                          TextureViewHandle *textureViewOut)
+{
+    for (const CachedTextureView &cachedView : mTextureViews)
+    {
+        if (cachedView.targetLevel == targetLevel && cachedView.levelCount == levelCount &&
+            cachedView.layerIndex == layerIndex && cachedView.arrayLayerCount == arrayLayerCount &&
+            cachedView.viewDimension == viewDimension && cachedView.aspect == aspect &&
+            cachedView.format == format)
+        {
+            *textureViewOut = cachedView.view;
+            return angle::Result::Continue;
+        }
+    }
+
+    TextureViewHandle view;
+    ANGLE_TRY(createTextureView(targetLevel, levelCount, layerIndex, arrayLayerCount, view,
+                                viewDimension, aspect, format));
+
+    // A texture is sampled through a view of its levels from the base level to the maximum level,
+    // and of all its layers, for each of the dimensions of the samplers that sample it, so it has
+    // few of them. The oldest view is released when it has more. A bind group keeps its views, so a
+    // released view stays valid for the bind groups that use it.
+    constexpr size_t kMaxTextureViews = 16;
+    if (mTextureViews.size() >= kMaxTextureViews)
+    {
+        mTextureViews.erase(mTextureViews.begin());
+    }
+    mTextureViews.push_back({targetLevel, levelCount, layerIndex, arrayLayerCount, viewDimension,
+                             aspect, format, view});
+
+    *textureViewOut = std::move(view);
     return angle::Result::Continue;
 }
 

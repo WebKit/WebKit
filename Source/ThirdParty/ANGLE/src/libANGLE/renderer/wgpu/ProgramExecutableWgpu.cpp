@@ -206,11 +206,11 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                                      static_cast<GLuint>(image->getLastAllocatedLevel().get())));
                 ASSERT(image->isTextureLevelInAllocatedImage(baseLevel) && maxLevel >= baseLevel);
                 webgpu::TextureViewHandle textureView;
-                ANGLE_TRY(image->createTextureView(
+                ANGLE_TRY(image->getTextureView(
                     baseLevel, static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1), 0,
-                    image->getTextureDescriptor().size.depthOrArrayLayers, textureView,
+                    image->getTextureDescriptor().size.depthOrArrayLayers,
                     gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
-                    WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
+                    WGPUTextureAspect_All, WGPUTextureFormat_Undefined, &textureView));
                 textureViews.push_back(textureView);
                 textureBindGroupEntry.textureView = textureView.get();
                 bindings.push_back(textureBindGroupEntry);

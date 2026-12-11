@@ -16059,7 +16059,28 @@ void main()
 };
 
 class SamplingUpdateOrderTestES3 : public SamplingUpdateOrderTest
-{};
+{
+  protected:
+    static constexpr char kVS3[] = R"(#version 300 es
+in vec2 a_position;
+uniform vec4 u_rect;
+void main()
+{
+    gl_Position = vec4(u_rect.xy + a_position * u_rect.zw, 0.0, 1.0);
+})";
+
+    // Samples the level of detail 1, so that the maximum level, as the base level, changes the
+    // level that it samples.
+    static constexpr char kLod1FS[] = R"(#version 300 es
+precision mediump float;
+uniform sampler2D u_texture;
+uniform vec2 u_coord;
+out vec4 fragColor;
+void main()
+{
+    fragColor = textureLod(u_texture, u_coord, 1.0);
+})";
+};
 
 // Tests a change of the wrap mode of the bound texture between draws. The draws sample a texture
 // of two texels, red and green, at s = 1.25, which wraps to the red texel with REPEAT and clamps to
@@ -16115,6 +16136,141 @@ TEST_P(SamplingUpdateOrderTest, TexturesOfDifferentWrapModesBetweenDraws)
     glBindTexture(GL_TEXTURE_2D, repeatTexture);
     drawColumn(2);
     expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests redefining the level 0 of the bound texture with another size between draws, which
+// replaces the image of the texture.
+TEST_P(SamplingUpdateOrderTest, TextureRedefinitionOfOtherSizeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    const std::array<GLColor, 4> greenPixels = {GLColor::green, GLColor::green, GLColor::green,
+                                                GLColor::green};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, greenPixels.data());
+    drawColumn(1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::blue);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::blue});
+}
+
+// Tests redefining the level 0 of the bound texture with another format between draws, which
+// replaces the image of the texture.
+TEST_P(SamplingUpdateOrderTest, TextureRedefinitionOfOtherFormatBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    const std::array<GLubyte, 4> greenRGB = {0, 255, 0, 0};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, greenRGB.data());
+    drawColumn(1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::blue);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::blue});
+}
+
+// Tests redefining the level 0 of the bound texture with the same size and format, and other
+// contents, between draws.
+TEST_P(SamplingUpdateOrderTest, TextureRedefinitionOfSameSizeBetweenDraws)
+{
+    GLTexture texture;
+    initTexture(texture, {GLColor::red}, GL_CLAMP_TO_EDGE);
+    drawColumn(0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    drawColumn(1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::red);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests a change of the base level of the bound texture between draws. The level 0 is red and the
+// level 1 is green.
+TEST_P(SamplingUpdateOrderTestES3, BaseLevelChangeBetweenDraws)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests a change of the base level of the bound immutable texture between draws. The level 0 is red
+// and the level 1 is green.
+TEST_P(SamplingUpdateOrderTestES3, BaseLevelOfImmutableTextureChangeBetweenDraws)
+{
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, 2, 2);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    drawColumn(2);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests a change of the maximum level of the bound texture between draws that sample the level of
+// detail 1. The level 0 is red and the level 1 is green.
+TEST_P(SamplingUpdateOrderTestES3, MaxLevelChangeBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(program, kVS3, kLod1FS);
+    useProgram(program);
+    bindQuad(program);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, 2, 2);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+    drawColumn(2);
+    expectColumns({GLColor::green, GLColor::red, GLColor::green});
+}
+
+// Tests glGenerateMipmap of the bound texture between draws that sample the level of detail 1.
+TEST_P(SamplingUpdateOrderTestES3, GenerateMipmapBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(program, kVS3, kLod1FS);
+    useProgram(program);
+    bindQuad(program);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    drawColumn(0);
+    const std::array<GLColor, 4> greenPixels = {GLColor::green, GLColor::green, GLColor::green,
+                                                GLColor::green};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, greenPixels.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    drawColumn(1);
+    expectColumns({GLColor::red, GLColor::green});
 }
 
 // Tests binding and unbinding a sampler object of another wrap mode than the texture between draws.
@@ -16380,6 +16536,8 @@ TEST_P(WebGPUObjectCountTest, DrawsWithTextureSwitches)
     });
     // The textures have the same sampler state, whose sampler the frame 0 created.
     EXPECT_EQ(0u, counts.samplers);
+    // The frame 0 created the views of the textures.
+    EXPECT_EQ(0u, counts.textureViews);
 
     for (int draw = 0; draw < kDrawCount; ++draw)
     {
@@ -16438,6 +16596,7 @@ TEST_P(WebGPUObjectCountTest, UploadsBetweenDraws)
         }
     });
     EXPECT_EQ(0u, counts.samplers);
+    EXPECT_EQ(0u, counts.textureViews);
 
     for (int draw = 0; draw < kTextureCount; ++draw)
     {
