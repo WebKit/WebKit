@@ -37,6 +37,8 @@ WI.DebuggerData = class DebuggerData
         this._pauseData = null;
         this._stackTrace = null;
 
+        this.activeSourceMapStep = null;
+
         this._scriptIdMap = new Map;
         this._scriptContentIdentifierMap = new Map;
 

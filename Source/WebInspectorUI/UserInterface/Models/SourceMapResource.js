@@ -35,6 +35,7 @@ WI.SourceMapResource = class SourceMapResource extends WI.Resource
         this._sourceMap = sourceMap;
         this._inlineContent = inlineContent || null;
         this._ignored = ignored || false;
+        this._statementBoundaryPositions = null;
 
         var inheritedMIMEType = this._sourceMap.originalSourceCode instanceof WI.Resource ? this._sourceMap.originalSourceCode.syntheticMIMEType : null;
 
@@ -205,5 +206,68 @@ WI.SourceMapResource = class SourceMapResource extends WI.Resource
         if (!startSourceCodeLocation || !endSourceCodeLocation)
             return null;
         return new WI.SourceCodeTextRange(this._sourceMap.originalSourceCode, startSourceCodeLocation, endSourceCodeLocation);
+    }
+
+    get statementBoundaryPositions()
+    {
+        return this._statementBoundaryPositions;
+    }
+
+    updateStatementBoundaryPositionsIfNeeded()
+    {
+        if (this._statementBoundaryPositions)
+            return;
+
+        this._statementBoundaryPositions = [];
+
+        let fileExtensionForMIMEType = WI.fileExtensionForMIMEType(this.mimeTypeComponents.type);
+        if (!this.isScript && fileExtensionForMIMEType !== "js" && fileExtensionForMIMEType !== "jsx")
+            return;
+
+        this.requestScriptSyntaxTree((syntaxTree) => {
+            if (!syntaxTree?.parsedSuccessfully)
+                return;
+
+            let boundaries = [];
+            function addBoundary(position) {
+                if (!position)
+                    return;
+
+                let index = insertionIndexForObjectInListSortedByFunction(position, boundaries, WI.SourceCodePosition.compare);
+                if (index >= boundaries.length || !position.equals(boundaries[index]))
+                    boundaries.splice(index, 0, position);
+            }
+
+            syntaxTree.forEachNode((node) => {
+                if (WI.ScriptSyntaxTree.BoundaryNodeTypes.has(node.type))
+                    addBoundary(node.startPosition);
+
+                if (node.type === WI.ScriptSyntaxTree.NodeType.VariableDeclaration) {
+                    for (let declaration of node.declarations.slice(1))
+                        addBoundary(declaration.startPosition);
+                } else if (node.type === WI.ScriptSyntaxTree.NodeType.DoWhileStatement)
+                    addBoundary(node.test.startPosition);
+
+                if (node.type === WI.ScriptSyntaxTree.NodeType.FunctionDeclaration || node.type === WI.ScriptSyntaxTree.NodeType.FunctionExpression || node.type === WI.ScriptSyntaxTree.NodeType.ArrowFunctionExpression) {
+                    if (node.body?.type === WI.ScriptSyntaxTree.NodeType.BlockStatement) {
+                        if (node.body.endPosition.columnNumber)
+                            addBoundary(node.body.endPosition.offsetColumn(-1));
+                        else
+                            addBoundary(node.body.endPosition);
+                    }
+                }
+            });
+            this._statementBoundaryPositions = boundaries;
+        });
+    }
+
+    // Protected
+
+    sourceTypeForScriptSyntaxTree()
+    {
+        // Most tools that produce source maps almost always use modules,
+        // which are (mostly) a superset of classic-script parsing,
+        // so maximize the chance the original content parses successfully.
+        return WI.Script.SourceType.Module;
     }
 };

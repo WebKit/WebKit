@@ -446,6 +446,10 @@ WI.SettingsTabContentView = class SettingsTabContentView extends WI.TabContentVi
         sourcesGroup.addSetting(WI.settings.experimentalLimitSourceCodeHighlighting, WI.UIString("Limit syntax highlighting on long lines of code"));
         sourcesGroup.addSetting(WI.settings.experimentalUseFuzzyMatchingForCSSCodeCompletion, WI.UIString("Use fuzzy matching for CSS code completion"));
 
+        // COMPATIBILITY (iOS 13.4): Debugger.stepNext did not exist yet.
+        if (InspectorBackend.hasCommand("Debugger.stepNext"))
+            sourcesGroup.addSetting(WI.settings.experimentalSourceMapStepping, WI.UIString("Follow source maps when stepping"));
+
         experimentalSettingsView.addSeparator();
 
         let searchGroup = experimentalSettingsView.addGroup(WI.UIString("Search:"));

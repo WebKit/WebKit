@@ -16,6 +16,19 @@ function test()
     }
 
     suite.addTestCase({
+        name: "SourceCodeLocation.ResourceLessScripts",
+        test() {
+            let firstScript = new WI.LocalScript(null, null, null, WI.Script.SourceType.Program, "first();");
+            let secondScript = new WI.LocalScript(null, null, null, WI.Script.SourceType.Program, "second();");
+            let location = firstScript.createSourceCodeLocation(0, 0);
+
+            InspectorTest.expectEqual(location.isEqual(null), false, "A missing location should compare false.");
+            InspectorTest.expectEqual(location.isEqual(secondScript.createSourceCodeLocation(0, 0)), false, "Positions in different resource-less scripts should compare unequal.");
+            InspectorTest.expectEqual(location.isEqual(firstScript.createSourceCodeLocation(0, 0)), true, "Positions in the same resource-less script should compare equal.");
+        },
+    });
+
+    suite.addTestCase({
         name: "SourceCodeLocation.AddingChangeListenerInitializesLocation",
         test() {
             let sourceCode = WI.networkManager.mainFrame.mainResource;

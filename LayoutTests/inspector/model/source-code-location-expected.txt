@@ -2,6 +2,11 @@ Tests for WI.SourceCodeLocation.
 
 
 == Running test suite: SourceCodeLocation
+-- Running test case: SourceCodeLocation.ResourceLessScripts
+PASS: A missing location should compare false.
+PASS: Positions in different resource-less scripts should compare unequal.
+PASS: Positions in the same resource-less script should compare equal.
+
 -- Running test case: SourceCodeLocation.AddingChangeListenerInitializesLocation
 PASS: LocationChanged should fire once when the source code is formatted.
 PASS: DisplayLocationChanged should fire once when the source code is formatted.

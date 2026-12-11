@@ -730,6 +730,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     pause()
     {
+        for (let targetData of this._targetDebuggerDataMap.values())
+            targetData.activeSourceMapStep = null;
+
         if (this.paused)
             return Promise.resolve();
 
@@ -745,6 +748,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     resume()
     {
+        for (let targetData of this._targetDebuggerDataMap.values())
+            targetData.activeSourceMapStep = null;
+
         if (!this.paused)
             return Promise.resolve();
 
@@ -763,10 +769,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (!this.paused || !this._activeCallFrame)
             return Promise.reject(new Error("Cannot step next because debugger is not paused."));
 
-        return Promise.all([
-            this.awaitEvent(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this),
-            this._activeCallFrame.target.DebuggerAgent.stepNext(),
-        ]);
+        return this._step((debuggerAgent) => debuggerAgent.stepNext());
     }
 
     stepOver()
@@ -774,10 +777,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (!this.paused || !this._activeCallFrame)
             return Promise.reject(new Error("Cannot step over because debugger is not paused."));
 
-        return Promise.all([
-            this.awaitEvent(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this),
-            this._activeCallFrame.target.DebuggerAgent.stepOver(),
-        ]);
+        // When following a source map, "step over" repeats "step next" (see `_stepUsingSourceMap`) so
+        // stepping tracks original statements even when several were compiled into one generated statement.
+        return this._stepUsingSourceMap((debuggerAgent) => debuggerAgent.stepNext()) || this._step((debuggerAgent) => debuggerAgent.stepOver());
     }
 
     stepInto()
@@ -785,10 +787,8 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (!this.paused || !this._activeCallFrame)
             return Promise.reject(new Error("Cannot step into because debugger is not paused."));
 
-        return Promise.all([
-            this.awaitEvent(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this),
-            this._activeCallFrame.target.DebuggerAgent.stepInto(),
-        ]);
+        let step = (debuggerAgent) => debuggerAgent.stepInto();
+        return this._stepUsingSourceMap(step) || this._step(step);
     }
 
     stepOut()
@@ -796,20 +796,20 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (!this.paused || !this._activeCallFrame)
             return Promise.reject(new Error("Cannot step out because debugger is not paused."));
 
-        return Promise.all([
-            this.awaitEvent(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this),
-            this._activeCallFrame.target.DebuggerAgent.stepOut(),
-        ]);
+        return this._step((debuggerAgent) => debuggerAgent.stepOut());
     }
 
     continueUntilNextRunLoop(target)
     {
-        return this.dataForTarget(target).continueUntilNextRunLoop();
+        let targetData = this.dataForTarget(target);
+        targetData.activeSourceMapStep = null;
+        return targetData.continueUntilNextRunLoop();
     }
 
     resumeThread(target)
     {
         let targetData = this.dataForTarget(target);
+        targetData.activeSourceMapStep = null;
 
         // A frame target that no paused target pauses together with is independent, so resuming it is a full resume.
         // Any other target shares its process with the paused ones, so keep the bounded advance (bug 164305): resuming
@@ -821,6 +821,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     continueToLocation(script, lineNumber, columnNumber)
     {
+        this.dataForTarget(script.target).activeSourceMapStep = null;
         return script.target.DebuggerAgent.continueToLocation({scriptId: script.id, lineNumber, columnNumber});
     }
 
@@ -1051,8 +1052,12 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
         WI.Script.resetUniqueDisplayNameNumbers(target);
 
-        for (let script of this._targetDebuggerDataMap.get(target)?.scripts || [])
-            script.releaseDisplayName();
+        let targetData = this._targetDebuggerDataMap.get(target);
+        if (targetData) {
+            targetData.activeSourceMapStep = null;
+            for (let script of targetData.scripts)
+                script.releaseDisplayName();
+        }
 
         // Only clear state belonging to the target that was cleared. The Debugger domain's
         // targetTypes includes "frame", so a subframe appearing emits this for its own target.
@@ -1117,9 +1122,29 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
             return;
         }
 
+        let sourceMapStep = targetData.activeSourceMapStep;
+        if (sourceMapStep && this._shouldContinueSteppingUsingSourceMap(sourceMapStep, pauseReason, activeCallFrame, callFrames.length)) {
+            sourceMapStep.command(target.DebuggerAgent).catch((error) => {
+                if (targetData.activeSourceMapStep !== sourceMapStep)
+                    return;
+
+                targetData.activeSourceMapStep = null;
+                WI.reportInternalError(error);
+                this.debuggerDidPause(target, callFramesPayload, reason, data, asyncStackTracePayload);
+            });
+            return;
+        }
+
+        targetData.activeSourceMapStep = null;
+
         let stackTrace = new WI.StackTrace(callFrames, {
             parentStackTrace: WI.StackTrace.fromPayload(target, asyncStackTracePayload, {deliveredOnTarget: true}),
         });
+
+        let activeSourceCodeLocation = activeCallFrame.sourceCodeLocation;
+        if (WI.settings.experimentalSourceMapStepping.value && activeSourceCodeLocation.hasMappedLocation())
+            activeSourceCodeLocation.displaySourceCode.updateStatementBoundaryPositionsIfNeeded();
+
         targetData.updateForPause(stackTrace, pauseReason, pauseData);
 
         // Pause other targets because at least one target has paused.
@@ -1840,8 +1865,12 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
             }
         }
 
-        for (let script of this._targetDebuggerDataMap.get(target)?.scripts || [])
-            script.releaseDisplayName();
+        let targetData = this._targetDebuggerDataMap.get(target);
+        if (targetData) {
+            targetData.activeSourceMapStep = null;
+            for (let script of targetData.scripts)
+                script.releaseDisplayName();
+        }
 
         this._targetDebuggerDataMap.delete(target);
 
@@ -1907,6 +1936,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     _didResumeInternal(target)
     {
+        let targetData = this._targetDebuggerDataMap.get(target);
+        if (targetData)
+            targetData.activeSourceMapStep = null;
+
         if (!this.paused)
             return;
 
@@ -1963,6 +1996,98 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
             this.dispatchEventToListeners(WI.DebuggerManager.Event.ProbeSetAdded, {probeSet});
         }
         return probeSet;
+    }
+
+    _step(command, sourceMapStep)
+    {
+        sourceMapStep ||= null;
+
+        let targetData = this.dataForTarget(this._activeCallFrame.target);
+        targetData.activeSourceMapStep = sourceMapStep;
+
+        return Promise.all([
+            this.awaitEvent(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this),
+            command(targetData.target.DebuggerAgent).catch((error) => {
+                if (targetData.activeSourceMapStep === sourceMapStep)
+                    targetData.activeSourceMapStep = null;
+                throw error;
+            }),
+        ]);
+    }
+
+    _stepUsingSourceMap(command)
+    {
+        if (!WI.settings.experimentalSourceMapStepping.value)
+            return null;
+
+        // COMPATIBILITY (iOS 13.4): Debugger.stepNext did not exist yet.
+        let target = this._activeCallFrame.target;
+        if (!target.hasCommand("Debugger.stepNext"))
+            return null;
+
+        let callFrames = this.dataForTarget(target).stackTrace?.callFrames;
+        let sourceCodeLocation = callFrames?.[0]?.sourceCodeLocation;
+        if (!sourceCodeLocation?.hasMappedLocation())
+            return null;
+
+        sourceCodeLocation.displaySourceCode.updateStatementBoundaryPositionsIfNeeded();
+
+        return this._step(command, {
+            command,
+            sourceCodeLocation,
+            callFrameCount: callFrames.length,
+            stepCount: 0,
+        });
+    }
+
+    _shouldContinueSteppingUsingSourceMap(sourceMapStep, pauseReason, callFrame, callFrameCount)
+    {
+        if (!WI.settings.experimentalSourceMapStepping.value)
+            return false;
+
+        // Never skip a real pause (i.e. only skip pauses from stepping).
+        if (pauseReason !== WI.DebuggerManager.PauseReason.Other)
+            return false;
+
+        // Prevent loops (or a pathological source map) from infinitely stepping.
+        if (sourceMapStep.stepCount >= 500)
+            return false;
+
+        if (callFrameCount !== sourceMapStep.callFrameCount)
+            return false;
+
+        let startSourceCodeLocation = sourceMapStep.sourceCodeLocation;
+        let currentSourceCodeLocation = callFrame.sourceCodeLocation;
+
+        if (!currentSourceCodeLocation.hasMappedLocation())
+            return false;
+
+        if (currentSourceCodeLocation.displaySourceCode !== startSourceCodeLocation.displaySourceCode)
+            return false;
+
+        // Skip generated pauses (e.g. sub-expression calls) that map to the same original statement.
+        if (this._findClosestSourceMapStatementBoundary(currentSourceCodeLocation).equals(this._findClosestSourceMapStatementBoundary(startSourceCodeLocation))) {
+            ++sourceMapStep.stepCount;
+            return true;
+        }
+
+        if (currentSourceCodeLocation.displayIsAfter(startSourceCodeLocation))
+            return false;
+
+        // Only pause when the generated location also moved backwards if the mapped
+        // location also moved backwards (e.g. a loop revisiting an earlier statement).
+        if (currentSourceCodeLocation.isBefore(startSourceCodeLocation))
+            return false;
+
+        ++sourceMapStep.stepCount;
+        return true;
+    }
+
+    _findClosestSourceMapStatementBoundary(sourceCodeLocation)
+    {
+        let boundaries = sourceCodeLocation.displaySourceCode.statementBoundaryPositions;
+        let index = (boundaries?.upperBound(sourceCodeLocation.displayPosition(), WI.SourceCodePosition.compare) || 0) - 1;
+        return boundaries?.[index] || new WI.SourceCodePosition(sourceCodeLocation.displayLineNumber, 0);
     }
 
     *#allSupportedTargets() {
