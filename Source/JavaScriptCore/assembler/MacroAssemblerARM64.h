@@ -8025,6 +8025,10 @@ protected:
             loadUnsignedImmediate<datasize>(rt, rn, static_cast<unsigned>(offset));
             return true;
         }
+        if (auto lowOffset = tryFoldBaseAndHighOffsetPart<datasize>(rn, offset)) {
+            loadUnsignedImmediate<datasize>(rt, memoryTempRegister, lowOffset.value());
+            return true;
+        }
         return false;
     }
 
@@ -8037,6 +8041,10 @@ protected:
         }
         if (Assembler::canEncodePImmOffset<loadSize>(offset)) {
             loadSignedAddressedByUnsignedImmediate<datasize, loadSize>(rt, rn, static_cast<unsigned>(offset));
+            return true;
+        }
+        if (auto lowOffset = tryFoldBaseAndHighOffsetPart<loadSize>(rn, offset)) {
+            loadSignedAddressedByUnsignedImmediate<datasize, loadSize>(rt, memoryTempRegister, lowOffset.value());
             return true;
         }
         return false;
@@ -8053,6 +8061,10 @@ protected:
             m_assembler.ldr<datasize>(rt, rn, static_cast<unsigned>(offset));
             return true;
         }
+        if (auto lowOffset = tryFoldBaseAndHighOffsetPart<datasize>(rn, offset)) {
+            m_assembler.ldr<datasize>(rt, memoryTempRegister, lowOffset.value());
+            return true;
+        }
         return false;
     }
 
@@ -8065,6 +8077,10 @@ protected:
         }
         if (Assembler::canEncodePImmOffset<datasize>(offset)) {
             storeUnsignedImmediate<datasize>(rt, rn, static_cast<unsigned>(offset));
+            return true;
+        }
+        if (auto lowOffset = tryFoldBaseAndHighOffsetPart<datasize>(rn, offset)) {
+            storeUnsignedImmediate<datasize>(rt, memoryTempRegister, lowOffset.value());
             return true;
         }
         return false;
@@ -8081,7 +8097,45 @@ protected:
             m_assembler.str<datasize>(rt, rn, static_cast<unsigned>(offset));
             return true;
         }
+        if (auto lowOffset = tryFoldBaseAndHighOffsetPart<datasize>(rn, offset)) {
+            m_assembler.str<datasize>(rt, memoryTempRegister, lowOffset.value());
+            return true;
+        }
         return false;
+    }
+
+    static bool canMoveInOneInstruction(int64_t value)
+    {
+        if (LogicalImmediate::create64(static_cast<uint64_t>(value)).isValid())
+            return true;
+        unsigned zeroHalfwords = 0;
+        unsigned onesHalfwords = 0;
+        for (unsigned i = 0; i < 4; ++i) {
+            uint16_t halfword = getHalfword(static_cast<uint64_t>(value), i);
+            zeroHalfwords += !halfword;
+            onesHalfwords += halfword == 0xffff;
+        }
+        return zeroHalfwords >= 3 || onesHalfwords >= 3;
+    }
+
+    // Splits base + offset into memoryTempRegister = base +/- (high << 12) and a low part that a scaled unsigned immediate encodes.
+    // An offset that one instruction materializes is left to the register-offset form, which is no longer.
+    template<int accessSize>
+    ALWAYS_INLINE std::optional<unsigned> tryFoldBaseAndHighOffsetPart(RegisterID base, int32_t offset)
+    {
+        int32_t high = offset >> 12;
+        unsigned low = offset & 0xfff;
+        if (low & (accessSize / 8 - 1))
+            return std::nullopt;
+        if (canMoveInOneInstruction(offset))
+            return std::nullopt;
+        if (high > 0 && isUInt12(high))
+            m_assembler.add<64>(getCachedMemoryTempRegisterIDAndInvalidate(), base, UInt12(high), 12);
+        else if (high < 0 && isUInt12(-high))
+            m_assembler.sub<64>(getCachedMemoryTempRegisterIDAndInvalidate(), base, UInt12(-high), 12);
+        else
+            return std::nullopt;
+        return low;
     }
 
     std::optional<RegisterID> tryFoldBaseAndOffsetPart(BaseIndex address)

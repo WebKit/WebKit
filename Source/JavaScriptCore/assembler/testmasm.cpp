@@ -45,6 +45,7 @@
 #include <wtf/PtrTag.h>
 #include <wtf/StringPrintStream.h>
 #include <wtf/Threading.h>
+#include <wtf/UnalignedAccess.h>
 #include <wtf/WTFProcess.h>
 #include <wtf/WeakRandom.h>
 #include <wtf/text/StringCommon.h>
@@ -1432,6 +1433,112 @@ void testLoad64ExtendedAddress()
 
     for (size_t i = 0; i < table.size(); ++i)
         CHECK_EQ(invoke<uint64_t>(test, i), table[i]);
+}
+
+void testLoadStoreLargeOffsetAddress()
+{
+    // Offsets that no single load or store immediate encodes, on both sides of what an add or sub of a shifted 12-bit immediate reaches.
+    static constexpr std::array<int32_t, 12> offsets { 0x1000, 0x1008, 0x1001, 0xfff8, 0x10000, 0x22600, 0x1afa0, 0x5e758, 0xfff000, 0xffffe0, 0x1000000, 0x1000ff8 };
+    static constexpr size_t span = 0x1001100;
+
+    struct Loaded {
+        uint64_t u64;
+        uint64_t u32;
+        uint64_t u16;
+        uint64_t u8;
+        int64_t s32To64;
+        int64_t s16To64;
+        int64_t s8To64;
+        int32_t s16To32;
+        int32_t s8To32;
+        double d;
+        float f;
+    };
+
+    auto buffer = makeUniqueArray<uint8_t>(2 * span);
+    uint8_t* base = buffer.get() + span;
+
+    auto run = [&](int32_t offset) {
+        auto store = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.store64(GPRInfo::argumentGPR1, CCallHelpers::Address(GPRInfo::argumentGPR0, offset));
+            jit.store32(GPRInfo::argumentGPR1, CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 8));
+            jit.store16(GPRInfo::argumentGPR1, CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 12));
+            jit.store8(GPRInfo::argumentGPR1, CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 14));
+            jit.move64ToDouble(GPRInfo::argumentGPR1, FPRInfo::fpRegT0);
+            jit.storeDouble(FPRInfo::fpRegT0, CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 16));
+            jit.move32ToFloat(GPRInfo::argumentGPR1, FPRInfo::fpRegT0);
+            jit.storeFloat(FPRInfo::fpRegT0, CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 24));
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+
+        auto load = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            GPRReg scratch = GPRInfo::argumentGPR2;
+            jit.load64(CCallHelpers::Address(GPRInfo::argumentGPR0, offset), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, u64)));
+            jit.load32(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 8), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, u32)));
+            jit.load16(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 12), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, u16)));
+            jit.load8(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 14), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, u8)));
+            jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 8), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, s32To64)));
+            jit.load16SignedExtendTo64(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 12), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, s16To64)));
+            jit.load8SignedExtendTo64(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 14), scratch);
+            jit.store64(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, s8To64)));
+            jit.load16SignedExtendTo32(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 12), scratch);
+            jit.store32(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, s16To32)));
+            jit.load8SignedExtendTo32(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 14), scratch);
+            jit.store32(scratch, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, s8To32)));
+            jit.loadDouble(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 16), FPRInfo::fpRegT0);
+            jit.storeDouble(FPRInfo::fpRegT0, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, d)));
+            jit.loadFloat(CCallHelpers::Address(GPRInfo::argumentGPR0, offset + 24), FPRInfo::fpRegT0);
+            jit.storeFloat(FPRInfo::fpRegT0, CCallHelpers::Address(GPRInfo::argumentGPR1, OBJECT_OFFSETOF(Loaded, f)));
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+
+        for (uint64_t value : { 0x0123456789abcdefULL, 0xfedcba98f6f4b2f0ULL }) {
+            uint8_t* field = base + offset;
+            memsetSpan(std::span { field - 8, 44 }, 0xa5);
+            invoke<void>(store, base, value);
+
+            CHECK_EQ(WTF::unalignedLoad<uint64_t>(field), value);
+            CHECK_EQ(WTF::unalignedLoad<uint32_t>(field + 8), static_cast<uint32_t>(value));
+            CHECK_EQ(WTF::unalignedLoad<uint16_t>(field + 12), static_cast<uint16_t>(value));
+            CHECK_EQ(field[14], static_cast<uint8_t>(value));
+            CHECK_EQ(field[15], 0xa5);
+            CHECK_EQ(WTF::unalignedLoad<uint64_t>(field + 16), value);
+            CHECK_EQ(WTF::unalignedLoad<uint32_t>(field + 24), static_cast<uint32_t>(value));
+            for (int i = 1; i <= 8; ++i) {
+                CHECK_EQ(field[-i], 0xa5);
+                CHECK_EQ(field[27 + i], 0xa5);
+            }
+
+            Loaded loaded;
+            invoke<void>(load, base, &loaded);
+            CHECK_EQ(loaded.u64, value);
+            CHECK_EQ(loaded.u32, static_cast<uint32_t>(value));
+            CHECK_EQ(loaded.u16, static_cast<uint16_t>(value));
+            CHECK_EQ(loaded.u8, static_cast<uint8_t>(value));
+            CHECK_EQ(loaded.s32To64, static_cast<int32_t>(value));
+            CHECK_EQ(loaded.s16To64, static_cast<int16_t>(value));
+            CHECK_EQ(loaded.s8To64, static_cast<int8_t>(value));
+            CHECK_EQ(loaded.s16To32, static_cast<int16_t>(value));
+            CHECK_EQ(loaded.s8To32, static_cast<int8_t>(value));
+            CHECK_EQ(std::bit_cast<uint64_t>(loaded.d), value);
+            CHECK_EQ(std::bit_cast<uint32_t>(loaded.f), static_cast<uint32_t>(value));
+        }
+    };
+
+    for (auto offset : offsets) {
+        run(offset);
+        run(-offset);
+    }
 }
 
 void testBranchTest16ExtendedAddress()
@@ -10927,6 +11034,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testBranchSubAndNegCarryIsBorrow());
     RUN(testStore64Imm64AddressPointer());
     RUN(testLoad64ExtendedAddress());
+    RUN(testLoadStoreLargeOffsetAddress());
     RUN(testBranchTest16ExtendedAddress());
 
     RUN(testAdd32Imm());
