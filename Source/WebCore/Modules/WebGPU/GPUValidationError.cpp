@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUValidationError.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 GPUValidationError::GPUValidationError(String&& message)
@@ -49,4 +51,4 @@ const String& GPUValidationError::message() const
 
 }
 
-
+#endif // ENABLE(WEBGPU)

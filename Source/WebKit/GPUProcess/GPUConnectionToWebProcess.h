@@ -32,13 +32,12 @@
 #include "MessageReceiverMap.h"
 #include "RemoteAudioHardwareListenerIdentifier.h"
 #include "RemoteAudioSessionIdentifier.h"
-#include "RemoteGPU.h"
 #include "RemoteRemoteCommandListenerIdentifier.h"
 #include "RemoteRenderingBackendIdentifier.h"
 #include "RemoteSnapshotIdentifier.h"
 #include "ScopedActiveMessageReceiveQueue.h"
 #include "SharedPreferencesForWebProcess.h"
-#include "WebGPUIdentifier.h"
+#include "StreamServerConnection.h"
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageBufferTransferIdentifier.h>
 #include <WebCore/IntDegrees.h>
@@ -61,6 +60,15 @@
 #if ENABLE(WEBGL)
 #include "RemoteGraphicsContextGLIdentifier.h"
 #include <WebCore/GraphicsContextGLAttributes.h>
+#endif
+
+#if ENABLE(WEBGPU)
+#include "RemoteGPU.h"
+#include "WebGPUIdentifier.h"
+#endif
+
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
 #endif
 
 #if PLATFORM(MAC)
@@ -324,8 +332,10 @@ private:
     void releaseGraphicsContextGL(RemoteGraphicsContextGLIdentifier);
 #endif
 
+#if ENABLE(WEBGPU)
     void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&);
     void releaseGPU(RemoteGPUIdentifier);
+#endif
 
     void setNowPlayingInfoForPage(WebCore::NowPlayingInfo&&, std::optional<WebCore::PageIdentifier>);
     void abandonSnapshotFrame(RemoteSnapshotIdentifier, WebCore::FrameIdentifier);
@@ -441,8 +451,10 @@ private:
     using RemoteGraphicsContextGLMap = HashMap<RemoteGraphicsContextGLIdentifier, IPC::ScopedActiveMessageReceiveQueue<RemoteGraphicsContextGL>>;
     RemoteGraphicsContextGLMap m_remoteGraphicsContextGLMap;
 #endif
+#if ENABLE(WEBGPU)
     using RemoteGPUMap = HashMap<RemoteGPUIdentifier, IPC::ScopedActiveMessageReceiveQueue<RemoteGPU>>;
     RemoteGPUMap m_remoteGPUMap;
+#endif
 #if ENABLE(ENCRYPTED_MEDIA)
     const RefPtr<RemoteCDMFactoryProxy> m_cdmFactoryProxy;
 #endif

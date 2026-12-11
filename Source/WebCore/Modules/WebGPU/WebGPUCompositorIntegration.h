@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/AlphaPremultiplication.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/WebGPUCppAPI.h>
@@ -94,3 +96,5 @@ private:
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

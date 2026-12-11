@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDeviceLostReason.h"
 #include "WebGPUDeviceLostInfo.h"
 #include <optional>
@@ -57,3 +59,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

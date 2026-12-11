@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBufferBindingLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUBufferBindingType.h"
 #include <wtf/JSONValues.h>
 
@@ -41,3 +43,5 @@ Ref<JSON::Object> GPUBufferBindingLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

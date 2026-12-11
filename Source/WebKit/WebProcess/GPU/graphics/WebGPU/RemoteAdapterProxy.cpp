@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteAdapterProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteAdapterMessages.h"
 #include "RemoteDeviceProxy.h"
@@ -86,4 +86,4 @@ bool RemoteAdapterProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // HAVE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

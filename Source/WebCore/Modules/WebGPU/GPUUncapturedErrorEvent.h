@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "Event.h"
 #include "GPUError.h"
 #include "GPUUncapturedErrorEventInit.h"
@@ -54,3 +56,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

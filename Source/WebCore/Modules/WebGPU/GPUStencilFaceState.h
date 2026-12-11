@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCompareFunction.h"
 #include "GPUStencilOperation.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -52,3 +54,5 @@ struct GPUStencilFaceState {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

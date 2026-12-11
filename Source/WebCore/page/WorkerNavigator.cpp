@@ -73,6 +73,8 @@ bool WorkerNavigator::onLine() const
     return m_isOnline;
 }
 
+#if ENABLE(WEBGPU)
+
 #if HAVE(WEBGPU_IMPLEMENTATION)
 // Used both for the first backing of navigator.gpu and for each one that replaces a lost backing.
 static RefPtr<WebGPUIntegration> createGPUForWebGPU(WorkerGlobalScope& context)
@@ -106,6 +108,8 @@ GPU* WorkerNavigator::gpu()
     return nullptr;
 #endif
 }
+
+#endif // ENABLE(WEBGPU)
 
 void WorkerNavigator::setAppBadge(ScriptExecutionContext&, std::optional<unsigned long long> badge, Ref<DeferredPromise>&& promise)
 {

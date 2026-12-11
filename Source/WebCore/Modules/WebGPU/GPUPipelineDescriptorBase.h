@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUAutoLayoutMode.h"
 #include "GPUObjectDescriptorBase.h"
 #include "GPUPipelineLayout.h"
@@ -96,3 +98,5 @@ struct GPUPipelineDescriptorBase : public GPUObjectDescriptorBase {
 
 
 }
+
+#endif // ENABLE(WEBGPU)

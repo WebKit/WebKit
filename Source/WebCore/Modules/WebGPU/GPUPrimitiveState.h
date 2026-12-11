@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCullMode.h"
 #include "GPUFrontFace.h"
 #include "GPUIndexFormat.h"
@@ -60,3 +62,5 @@ struct GPUPrimitiveState {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

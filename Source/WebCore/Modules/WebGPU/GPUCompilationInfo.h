@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCompilationMessage.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Ref.h>
@@ -53,3 +55,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

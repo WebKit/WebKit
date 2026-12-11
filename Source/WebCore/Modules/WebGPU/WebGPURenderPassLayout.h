@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUObjectDescriptorBase.h>
 #include <optional>
@@ -39,3 +41,5 @@ struct WebGPURenderPassLayout : public WebGPUObjectDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

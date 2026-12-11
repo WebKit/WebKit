@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBindGroupLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 
 namespace WebCore {
@@ -61,3 +63,5 @@ void GPUBindGroupLayout::setLabel(String&& label)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 
@@ -47,3 +49,5 @@ private:
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

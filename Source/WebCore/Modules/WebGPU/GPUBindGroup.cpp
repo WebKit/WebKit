@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBindGroup.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBindGroupLayout.h"
 #include "GPUDevice.h"
 #include "GPUExternalTexture.h"
@@ -68,3 +70,5 @@ GPUBindGroup::GPUBindGroup(Ref<WebGPU::BindGroup>&& backing, String&& label, Ref
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

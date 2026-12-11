@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCompilationInfo.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 Vector<Ref<GPUCompilationMessage>> GPUCompilationInfo::messages() const
@@ -36,3 +38,5 @@ Vector<Ref<GPUCompilationMessage>> GPUCompilationInfo::messages() const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

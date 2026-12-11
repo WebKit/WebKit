@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBlendComponent.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
@@ -47,3 +49,5 @@ struct GPUBlendState {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

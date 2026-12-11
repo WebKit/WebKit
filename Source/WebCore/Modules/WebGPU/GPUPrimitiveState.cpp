@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUPrimitiveState.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUCullMode.h"
 #include "JSGPUFrontFace.h"
 #include "JSGPUIndexFormat.h"
@@ -47,3 +49,5 @@ Ref<JSON::Object> GPUPrimitiveState::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

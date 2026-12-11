@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPUQuerySet.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -52,3 +54,5 @@ struct GPURenderPassTimestampWrites {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

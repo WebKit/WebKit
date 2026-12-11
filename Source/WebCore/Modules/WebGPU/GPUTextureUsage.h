@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/GPUIntegralTypes.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
@@ -66,3 +68,5 @@ inline OptionSet<::WebGPU::TextureUsage> convertTextureUsageFlagsToBacking(GPUTe
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

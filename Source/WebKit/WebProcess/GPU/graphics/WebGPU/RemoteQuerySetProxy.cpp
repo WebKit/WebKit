@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteQuerySetProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteQuerySetMessages.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -69,4 +69,4 @@ bool RemoteQuerySetProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

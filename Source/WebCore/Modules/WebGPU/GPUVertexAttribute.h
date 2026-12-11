@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPUVertexFormat.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -51,3 +53,5 @@ struct GPUVertexAttribute {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

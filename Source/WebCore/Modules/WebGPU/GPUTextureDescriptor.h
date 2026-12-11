@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUExtent3DDict.h"
 #include "GPUIntegralTypes.h"
 #include "GPUObjectDescriptorBase.h"
@@ -67,3 +69,5 @@ struct GPUTextureDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#enumdef-gpucomparefunction
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUCompareFunction {
     "never",

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUExternalTextureDescriptor.h>
@@ -61,3 +63,5 @@ struct WebGPUExternalImageSource {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUObjectDescriptorBase.h"
 #include <WebCore/WebGPUCppAPI.h>
 
@@ -40,3 +42,5 @@ struct GPUCommandBufferDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

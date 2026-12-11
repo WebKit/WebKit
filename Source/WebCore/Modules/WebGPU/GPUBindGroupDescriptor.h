@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBindGroupEntry.h"
 #include "GPUBindGroupLayout.h"
 #include "GPUObjectDescriptorBase.h"
@@ -80,3 +82,5 @@ struct GPUBindGroupDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

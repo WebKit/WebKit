@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUExternalTextureDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSPredefinedColorSpace.h"
 #include <wtf/JSONValues.h>
 
@@ -40,3 +42,5 @@ Ref<JSON::Object> GPUExternalTextureDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

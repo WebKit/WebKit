@@ -26,9 +26,12 @@
 #include "config.h"
 #include "JSGPUError.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUInternalError.h"
 #include "GPUOutOfMemoryError.h"
 #include "GPUValidationError.h"
+
 #include "JSDOMWrapperCache.h"
 #include "JSGPUInternalError.h"
 #include "JSGPUOutOfMemoryError.h"
@@ -60,3 +63,5 @@ JSValue toJS(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObjec
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

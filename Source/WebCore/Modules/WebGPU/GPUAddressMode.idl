@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#enumdef-gpuaddressmode
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUAddressMode {
     "clamp-to-edge",

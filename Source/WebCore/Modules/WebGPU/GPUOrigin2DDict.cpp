@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUOrigin2DDict.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -54,3 +56,5 @@ Ref<JSON::Value> toJSON(const GPUOrigin2D& origin)
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

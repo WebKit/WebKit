@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUStencilFaceState.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUCompareFunction.h"
 #include "JSGPUStencilOperation.h"
 #include <wtf/JSONValues.h>
@@ -43,3 +45,5 @@ Ref<JSON::Object> GPUStencilFaceState::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

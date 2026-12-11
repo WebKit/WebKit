@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBasedCanvasRenderingContext.h"
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
@@ -77,3 +79,5 @@ protected:
 } // namespace WebCore
 
 SPECIALIZE_TYPE_TRAITS_CANVASRENDERINGCONTEXT(WebCore::GPUCanvasContext, isWebGPU())
+
+#endif // ENABLE(WEBGPU)

@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteAdapter.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteAdapterMessages.h"
 #include "RemoteDevice.h"
@@ -98,4 +98,4 @@ void RemoteAdapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, We
 
 } // namespace WebKit
 
-#endif // HAVE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

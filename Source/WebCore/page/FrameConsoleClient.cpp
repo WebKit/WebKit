@@ -58,7 +58,6 @@
 #include "JSDOMGlobalObject.h"
 #include "JSDOMRectReadOnly.h"
 #include "JSExecState.h"
-#include "JSGPUDevice.h"
 #include "JSHTMLCanvasElement.h"
 #include "JSImageBitmap.h"
 #include "JSImageBitmapRenderingContext.h"
@@ -98,6 +97,10 @@
 
 #if ENABLE(WEBDRIVER_BIDI)
 #include "AutomationInstrumentation.h"
+#endif
+
+#if ENABLE(WEBGPU)
+#include "JSGPUDevice.h"
 #endif
 
 namespace WebCore {
@@ -349,8 +352,10 @@ void FrameConsoleClient::record(JSC::JSGlobalObject* lexicalGlobalObject, Ref<Sc
         JSC::VM& vm = lexicalGlobalObject->vm();
         if (RefPtr context = canvasRenderingContext(vm, target))
             InspectorInstrumentation::consoleStartRecordingCanvas(*context, *lexicalGlobalObject, objectArgumentAt(arguments, 1));
+#if ENABLE(WEBGPU)
         else if (RefPtr device = JSGPUDevice::toWrapped(vm, target))
             InspectorInstrumentation::consoleStartRecordingCanvas(*device, *lexicalGlobalObject, objectArgumentAt(arguments, 1));
+#endif
     }
 }
 
@@ -363,8 +368,10 @@ void FrameConsoleClient::recordEnd(JSC::JSGlobalObject* lexicalGlobalObject, Ref
         JSC::VM& vm = lexicalGlobalObject->vm();
         if (RefPtr context = canvasRenderingContext(vm, target))
             InspectorInstrumentation::consoleStopRecordingCanvas(*context);
+#if ENABLE(WEBGPU)
         else if (RefPtr device = JSGPUDevice::toWrapped(vm, target))
             InspectorInstrumentation::consoleStopRecordingCanvas(*device);
+#endif
     }
 }
 

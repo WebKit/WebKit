@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
@@ -64,3 +66,5 @@ inline ::WebGPU::Origin2D convertToBacking(const GPUOrigin2D& origin2D)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

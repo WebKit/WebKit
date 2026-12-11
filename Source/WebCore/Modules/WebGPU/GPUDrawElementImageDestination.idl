@@ -30,6 +30,7 @@ typedef (sequence<GPUIntegerCoordinate> or GPUExtent3DDict) GPUExtent3D;
 
 // https://github.com/WICG/html-in-canvas
 [
+    Conditional=WEBGPU,
     EnabledBySetting=HTMLInCanvasEnabled,
 ] dictionary GPUDrawElementImageDestination : GPUImageCopyTextureTagged {
     GPUExtent3D size;

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
@@ -75,3 +77,5 @@ inline OptionSet<::WebGPU::BufferUsage> convertBufferUsageFlagsToBacking(GPUBuff
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

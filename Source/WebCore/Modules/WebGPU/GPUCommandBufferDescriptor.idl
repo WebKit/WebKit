@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucommandbufferdescriptor
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUCommandBufferDescriptor : GPUObjectDescriptorBase {
 };

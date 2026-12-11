@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPU.h"
 
+#if ENABLE(WEBGPU)
+
 #include "EventLoop.h"
 #include "GPUAdapter.h"
 #include "GPUPresentationContext.h"
@@ -133,3 +135,5 @@ RefPtr<GPUCompositorIntegration> GPU::createCompositorIntegration(WebGPUIntegrat
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

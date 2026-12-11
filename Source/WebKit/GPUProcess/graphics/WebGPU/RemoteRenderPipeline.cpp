@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteRenderPipeline.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteBindGroupLayout.h"
 #include "RemoteRenderPipelineMessages.h"
@@ -77,4 +77,4 @@ void RemoteRenderPipeline::setLabel(String&& label)
 
 } // namespace WebKit
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUAdapterInfo.h"
 #include "GPUDevice.h"
 #include "GPUDeviceDescriptor.h"
@@ -74,3 +76,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

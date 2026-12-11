@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#enumdef-gpufeaturename
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUFeatureName {
     "depth-clip-control",

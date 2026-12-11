@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Vector.h>
 
@@ -37,3 +39,5 @@ struct WebGPUVertexBufferLayout {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

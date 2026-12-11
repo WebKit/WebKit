@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUStorageTextureBindingLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUStorageTextureAccess.h"
 #include "JSGPUTextureFormat.h"
 #include "JSGPUTextureViewDimension.h"
@@ -43,3 +45,5 @@ Ref<JSON::Object> GPUStorageTextureBindingLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

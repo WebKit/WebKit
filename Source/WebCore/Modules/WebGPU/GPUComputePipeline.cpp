@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUComputePipeline.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBindGroupLayout.h"
 #include "GPUDevice.h"
 #include "InspectorInstrumentation.h"
@@ -158,3 +160,5 @@ void GPUComputePipeline::updateShader(const String& source, CompletionHandler<vo
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

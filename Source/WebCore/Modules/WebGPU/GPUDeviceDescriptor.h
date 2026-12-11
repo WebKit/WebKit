@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUFeatureName.h"
 #include "GPUObjectDescriptorBase.h"
 #include "GPUQueueDescriptor.h"
@@ -64,3 +66,5 @@ struct GPUDeviceDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

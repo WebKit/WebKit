@@ -35,7 +35,6 @@
 #include "RemoteGraphicsContextGLIdentifier.h"
 #include "RemoteRenderingBackendIdentifier.h"
 #include "StreamServerConnection.h"
-#include "WebGPUIdentifier.h"
 #include <WebCore/AudioSession.h>
 #include <WebCore/MediaSessionIdentifier.h>
 #include <WebCore/PlatformMediaSession.h>
@@ -45,6 +44,10 @@
 #include <wtf/RefCounted.h>
 #include <wtf/ThreadSafeWeakHashSet.h>
 #include <wtf/text/WTFString.h>
+
+#if ENABLE(WEBGPU)
+#include "WebGPUIdentifier.h"
+#endif
 
 namespace WebCore {
 class CAAudioStreamDescription;
@@ -126,8 +129,10 @@ public:
     void createGraphicsContextGL(RemoteGraphicsContextGLIdentifier, const WebCore::GraphicsContextGLAttributes&, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&);
     void releaseGraphicsContextGL(RemoteGraphicsContextGLIdentifier);
 #endif
+#if ENABLE(WEBGPU)
     void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&);
     void releaseGPU(RemoteGPUIdentifier);
+#endif
 
     class Client : public AbstractThreadSafeRefCountedAndCanMakeWeakPtr {
     public:

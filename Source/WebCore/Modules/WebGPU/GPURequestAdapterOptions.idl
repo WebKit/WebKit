@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpurequestadapteroptions
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPURequestAdapterOptions {
     // Deliberately a DOMString rather than an enum: an unrecognized feature level has to resolve

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBindGroupLayoutEntry.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -49,3 +51,5 @@ Ref<JSON::Object> GPUBindGroupLayoutEntry::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

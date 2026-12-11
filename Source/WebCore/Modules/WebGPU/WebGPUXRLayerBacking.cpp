@@ -26,6 +26,8 @@
 #include "config.h"
 #include "WebGPUXRLayerBacking.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -49,3 +51,5 @@ void WebGPUXRLayerBacking::startFrame(size_t frameIndex, MachSendRight&& colorBu
 #endif
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

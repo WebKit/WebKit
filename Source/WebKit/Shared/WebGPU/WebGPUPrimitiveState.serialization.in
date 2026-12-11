@@ -22,7 +22,7 @@
 
 header: "WebGPUPrimitiveState.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 header: <WebGPU/WebGPUCpp.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct ::WebGPU::PrimitiveState {
     ::WebGPU::PrimitiveTopology topology;

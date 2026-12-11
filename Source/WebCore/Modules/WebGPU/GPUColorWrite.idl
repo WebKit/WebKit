@@ -27,6 +27,7 @@
 
 typedef [EnforceRange] unsigned long GPUColorWriteFlags;
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     Exposed=(Window,Worker),
     SecureContext

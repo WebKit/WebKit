@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "BufferSource.h"
 #include "EventTarget.h"
 #include "GPUIntegralTypes.h"
@@ -94,3 +96,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

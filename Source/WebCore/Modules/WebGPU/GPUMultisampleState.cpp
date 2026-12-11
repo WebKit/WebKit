@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUMultisampleState.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -40,3 +42,5 @@ Ref<JSON::Object> GPUMultisampleState::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

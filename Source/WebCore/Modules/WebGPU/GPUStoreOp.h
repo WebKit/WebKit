@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -47,3 +49,5 @@ inline ::WebGPU::StoreOp convertToBacking(GPUStoreOp storeOp)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

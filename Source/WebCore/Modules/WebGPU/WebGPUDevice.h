@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/text/WTFString.h>
@@ -46,3 +48,5 @@ void createComputePipelineWithPipelineLayoutFromPipelineAsync(::WebGPU::Device&,
 void createRenderPipelineWithPipelineLayoutFromPipelineAsync(::WebGPU::Device&, const WebGPURenderPipelineDescriptor&, const ::WebGPU::RenderPipeline& pipelineToReplace, CompletionHandler<void(std::expected<Ref<::WebGPU::RenderPipeline>, ::WebGPU::PipelineError>&&)>&&);
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

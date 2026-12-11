@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBufferMapState.h"
 #include "GPUIntegralTypes.h"
 #include "GPUMapMode.h"
@@ -111,3 +113,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

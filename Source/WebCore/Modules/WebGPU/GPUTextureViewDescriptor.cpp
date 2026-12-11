@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUTextureViewDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUTextureAspect.h"
 #include "JSGPUTextureFormat.h"
 #include "JSGPUTextureViewDimension.h"
@@ -53,3 +55,5 @@ Ref<JSON::Object> GPUTextureViewDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

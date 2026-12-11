@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUObjectDescriptorBase.h>
 #include <WebCore/WebGPUShaderModuleCompilationHint.h>
 #include <wtf/text/WTFString.h>
@@ -38,3 +40,5 @@ struct WebGPUShaderModuleDescriptor : public WebGPUObjectDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

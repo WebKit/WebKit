@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -92,3 +94,5 @@ inline ::WebGPU::BlendFactor convertToBacking(GPUBlendFactor blendFactor)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

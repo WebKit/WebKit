@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <optional>
 
@@ -41,3 +43,5 @@ struct WebGPUColorTargetState {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -69,7 +69,9 @@ public:
 
     NODELETE int maxTouchPoints() const;
 
+#if ENABLE(WEBGPU)
     WEBCORE_EXPORT GPU* gpu();
+#endif
 
     NODELETE Page* page();
 
@@ -93,6 +95,8 @@ private:
     mutable String m_userAgent;
     mutable String m_platform;
     mutable RefPtr<NavigatorUAData> m_navigatorUAData;
+#if ENABLE(WEBGPU)
     const RefPtr<GPU> m_gpuForWebGPU;
+#endif
 };
 }

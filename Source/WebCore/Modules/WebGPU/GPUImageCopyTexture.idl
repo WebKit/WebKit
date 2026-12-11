@@ -32,6 +32,7 @@ typedef (sequence<GPUIntegerCoordinate> or GPUOrigin3DDict) GPUOrigin3D;
 // FIXME: This has been rename to `GPUTexelCopyTextureInfo`
 // https://gpuweb.github.io/gpuweb/#gputexelcopytextureinfo
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUImageCopyTexture {
     required GPUTexture texture;

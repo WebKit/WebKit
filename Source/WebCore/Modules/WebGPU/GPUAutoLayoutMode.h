@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 enum class GPUAutoLayoutMode : uint8_t {
@@ -32,3 +34,5 @@ enum class GPUAutoLayoutMode : uint8_t {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -35,10 +35,6 @@
 #include "DOMMatrix2DInit.h"
 #include "DOMPointInit.h"
 #include "EventLoop.h"
-#include "GPUCanvasContext.h"
-#include "GPUComputePipeline.h"
-#include "GPUDevice.h"
-#include "GPURenderPipeline.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLVideoElement.h"
@@ -88,6 +84,14 @@
 #include "OffscreenCanvas.h"
 #include "OffscreenCanvasRenderingContext2D.h"
 #endif
+
+#if ENABLE(WEBGPU)
+#include "GPUCanvasContext.h"
+#include "GPUComputePipeline.h"
+#include "GPUDevice.h"
+#include "GPURenderPipeline.h"
+#endif
+
 namespace WebCore {
 
 using namespace Inspector;
@@ -172,6 +176,7 @@ void InspectorCanvasAgent::internalEnable()
         }
     }
 
+#if ENABLE(WEBGPU)
     Vector<WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData>> devices;
     {
         Locker locker { GPUDevice::instancesLock() };
@@ -189,6 +194,7 @@ void InspectorCanvasAgent::internalEnable()
         if (device)
             bindCanvas(protect(*device), false);
     }
+#endif // ENABLE(WEBGPU)
 
 #if ENABLE(WEBGL)
     {
@@ -204,6 +210,7 @@ void InspectorCanvasAgent::internalEnable()
     }
 #endif
 
+#if ENABLE(WEBGPU)
     Vector<std::pair<WeakPtr<GPUComputePipeline>, WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData>>> computePipelines;
     {
         Locker locker { GPUComputePipeline::instancesLock() };
@@ -239,6 +246,7 @@ void InspectorCanvasAgent::internalEnable()
         if (pipeline && device)
             didCreateWebGPURenderPipeline(protect(*device), protect(*pipeline));
     }
+#endif // ENABLE(WEBGPU)
 }
 
 void InspectorCanvasAgent::internalDisable()
@@ -403,9 +411,13 @@ void InspectorCanvasAgent::setShaderProgramHighlighted(const Inspector::Protocol
         return;
     }
 
-    inspectorProgram->prepareRenderPipelinesForHighlighting([callback = WTF::move(callback)]() mutable {
+#if ENABLE(WEBGPU)
+    inspectorProgram->prepareRenderPipelinesForHighlighting([callback = WTF::move(callback)] mutable {
         callback->sendSuccess();
     });
+#else
+    callback->sendSuccess();
+#endif
 }
 
 void InspectorCanvasAgent::didCreateCanvasRenderingContext(CanvasRenderingContext& context)
@@ -427,12 +439,14 @@ void InspectorCanvasAgent::didCreateCanvasRenderingContext(CanvasRenderingContex
 void InspectorCanvasAgent::didChangeCanvasSize(CanvasRenderingContext& context)
 {
     RefPtr<InspectorCanvas> inspectorCanvas;
+#if ENABLE(WEBGPU)
     if (RefPtr gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(context)) {
         RefPtr device = gpuCanvasContext->device();
         if (!device)
             return;
         inspectorCanvas = findInspectorCanvas(*device);
     } else
+#endif
         inspectorCanvas = findInspectorCanvas(context);
 
     ASSERT(inspectorCanvas);
@@ -445,12 +459,14 @@ void InspectorCanvasAgent::didChangeCanvasSize(CanvasRenderingContext& context)
 void InspectorCanvasAgent::didChangeCanvasMemory(const CanvasRenderingContext& context)
 {
     RefPtr<InspectorCanvas> inspectorCanvas;
+#if ENABLE(WEBGPU)
     if (RefPtr gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(context)) {
         RefPtr device = gpuCanvasContext->device();
         if (!device)
             return;
         inspectorCanvas = findInspectorCanvas(*device);
     } else
+#endif
         inspectorCanvas = findInspectorCanvas(context);
 
     ASSERT(inspectorCanvas);
@@ -469,12 +485,14 @@ void InspectorCanvasAgent::didChangeCSSCanvasClientNodes(CanvasBase& canvasBase)
     }
 
     RefPtr<InspectorCanvas> inspectorCanvas;
+#if ENABLE(WEBGPU)
     if (RefPtr gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(*context)) {
         RefPtr device = gpuCanvasContext->device();
         if (!device)
             return;
         inspectorCanvas = findInspectorCanvas(*device);
     } else
+#endif
         inspectorCanvas = findInspectorCanvas(*context);
 
     ASSERT(inspectorCanvas);
@@ -525,6 +543,7 @@ void InspectorCanvasAgent::didFinishRecordingCanvasFrame(CanvasRenderingContext&
     didFinishRecordingCanvasFrame(*inspectorCanvas, forceDispatch);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasAgent::didFinishRecordingCanvasFrame(GPUDevice& device, bool forceDispatch)
 {
     if (!device.hasActiveInspectorCanvasCallTracer())
@@ -537,6 +556,7 @@ void InspectorCanvasAgent::didFinishRecordingCanvasFrame(GPUDevice& device, bool
 
     didFinishRecordingCanvasFrame(*inspectorCanvas, forceDispatch);
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::didFinishRecordingCanvasFrame(InspectorCanvas& inspectorCanvas, bool forceDispatch)
 {
@@ -574,6 +594,7 @@ void InspectorCanvasAgent::consoleStartRecordingCanvas(CanvasRenderingContext& c
     consoleStartRecordingCanvas(*inspectorCanvas, exec, options);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasAgent::consoleStartRecordingCanvas(GPUDevice& device, JSC::JSGlobalObject& exec, JSC::JSObject* options)
 {
     RefPtr inspectorCanvas = findInspectorCanvas(device);
@@ -583,6 +604,7 @@ void InspectorCanvasAgent::consoleStartRecordingCanvas(GPUDevice& device, JSC::J
 
     consoleStartRecordingCanvas(*inspectorCanvas, exec, options);
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::consoleStartRecordingCanvas(InspectorCanvas& inspectorCanvas, JSC::JSGlobalObject& exec, JSC::JSObject* options)
 {
@@ -605,10 +627,12 @@ void InspectorCanvasAgent::consoleStopRecordingCanvas(CanvasRenderingContext& co
     didFinishRecordingCanvasFrame(context, true);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasAgent::consoleStopRecordingCanvas(GPUDevice& device)
 {
     didFinishRecordingCanvasFrame(device, true);
 }
+#endif // ENABLE(WEBGPU)
 
 #if ENABLE(WEBGL)
 
@@ -665,6 +689,8 @@ bool InspectorCanvasAgent::isWebGLProgramHighlighted(WebGLProgram& program)
 }
 
 #endif // ENABLE(WEBGL)
+
+#if ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::didCreateWebGPUDevice(GPUDevice& device)
 {
@@ -799,6 +825,8 @@ RefPtr<WebGPU::RenderPipeline> InspectorCanvasAgent::renderPipelineForWebGPUHigh
     return inspectorProgram->renderPipelineForHighlighting(canvasColorAttachmentMask);
 }
 
+#endif // ENABLE(WEBGPU)
+
 void InspectorCanvasAgent::recordAction(CanvasRenderingContext& canvasRenderingContext, String&& name, InspectorCanvasProcessedArguments&& arguments)
 {
     ASSERT(canvasRenderingContext.hasActiveInspectorCanvasCallTracer());
@@ -831,6 +859,7 @@ void InspectorCanvasAgent::recordAction(CanvasRenderingContext& canvasRenderingC
         didFinishRecordingCanvasFrame(canvasRenderingContext, true);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasAgent::recordAction(GPUDevice& device, String&& name, InspectorCanvasProcessedArguments&& arguments)
 {
     ASSERT(device.hasActiveInspectorCanvasCallTracer());
@@ -862,6 +891,7 @@ void InspectorCanvasAgent::recordAction(GPUDevice& device, InspectorCanvasProces
     if (!inspectorCanvas->hasBufferSpace())
         didFinishRecordingCanvasFrame(device, true);
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::recordActionResult(CanvasRenderingContext& canvasRenderingContext, InspectorCanvasProcessedArgument&& result)
 {
@@ -878,6 +908,7 @@ void InspectorCanvasAgent::recordActionResult(CanvasRenderingContext& canvasRend
         didFinishRecordingCanvasFrame(canvasRenderingContext, true);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasAgent::recordActionResult(GPUDevice& device, InspectorCanvasProcessedArgument&& result)
 {
     ASSERT(device.hasActiveInspectorCanvasCallTracer());
@@ -892,6 +923,7 @@ void InspectorCanvasAgent::recordActionResult(GPUDevice& device, InspectorCanvas
     if (!inspectorCanvas->hasBufferSpace())
         didFinishRecordingCanvasFrame(device, true);
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::scheduleRecordingCanvasFrame(InspectorCanvas& inspectorCanvas)
 {
@@ -912,8 +944,10 @@ void InspectorCanvasAgent::scheduleRecordingCanvasFrame(InspectorCanvas& inspect
 
                     if (RefPtr canvasRenderingContext = inspectorCanvas->canvasContext(); canvasRenderingContext && canvasRenderingContext->hasActiveInspectorCanvasCallTracer())
                         canvasAgent->didFinishRecordingCanvasFrame(*canvasRenderingContext);
+#if ENABLE(WEBGPU)
                     else if (RefPtr device = inspectorCanvas->deviceContext(); device && device->hasActiveInspectorCanvasCallTracer())
                         canvasAgent->didFinishRecordingCanvasFrame(*device);
+#endif
                 }
 
                 canvasAgent->m_recordingCanvasIdentifiers.clear();
@@ -1023,6 +1057,7 @@ Ref<InspectorCanvas> InspectorCanvasAgent::bindCanvas(CanvasRenderingContext& co
     return inspectorCanvas;
 }
 
+#if ENABLE(WEBGPU)
 Ref<InspectorCanvas> InspectorCanvasAgent::bindCanvas(GPUDevice& device, bool captureBacktrace)
 {
     auto inspectorCanvas = InspectorCanvas::create(device);
@@ -1032,6 +1067,7 @@ Ref<InspectorCanvas> InspectorCanvasAgent::bindCanvas(GPUDevice& device, bool ca
 
     return inspectorCanvas;
 }
+#endif // ENABLE(WEBGPU)
 
 Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvasAgent::buildObjectForCanvas(InspectorCanvas& inspectorCanvas, bool captureBacktrace)
 {
@@ -1125,6 +1161,7 @@ RefPtr<InspectorCanvas> InspectorCanvasAgent::findInspectorCanvas(const CanvasRe
     return nullptr;
 }
 
+#if ENABLE(WEBGPU)
 RefPtr<InspectorCanvas> InspectorCanvasAgent::findInspectorCanvas(const GPUDevice& device)
 {
     for (auto& inspectorCanvas : m_identifierToInspectorCanvas.values()) {
@@ -1133,6 +1170,7 @@ RefPtr<InspectorCanvas> InspectorCanvasAgent::findInspectorCanvas(const GPUDevic
     }
     return nullptr;
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasAgent::unbindProgram(InspectorShaderProgram& inspectorProgram)
 {
@@ -1171,6 +1209,8 @@ RefPtr<InspectorShaderProgram> InspectorCanvasAgent::findInspectorProgram(WebGLP
 
 #endif // ENABLE(WEBGL)
 
+#if ENABLE(WEBGPU)
+
 RefPtr<InspectorShaderProgram> InspectorCanvasAgent::findInspectorProgram(GPUComputePipeline& pipeline)
 {
     for (auto& inspectorProgram : m_identifierToInspectorProgram.values()) {
@@ -1188,5 +1228,7 @@ RefPtr<InspectorShaderProgram> InspectorCanvasAgent::findInspectorProgram(GPURen
     }
     return nullptr;
 }
+
+#endif // ENABLE(WEBGPU)
 
 } // namespace WebCore

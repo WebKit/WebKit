@@ -1534,11 +1534,13 @@ void InspectorInstrumentation::consoleStartRecordingCanvasImpl(InstrumentingAgen
         canvasAgent->consoleStartRecordingCanvas(context, exec, options);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorInstrumentation::consoleStartRecordingCanvasImpl(InstrumentingAgents& instrumentingAgents, GPUDevice& device, JSC::JSGlobalObject& exec, JSC::JSObject* options)
 {
     if (CheckedPtr canvasAgent = instrumentingAgents.enabledCanvasAgent())
         canvasAgent->consoleStartRecordingCanvas(device, exec, options);
 }
+#endif
 
 void InspectorInstrumentation::consoleStopRecordingCanvasImpl(InstrumentingAgents& instrumentingAgents, CanvasRenderingContext& context)
 {
@@ -1546,11 +1548,13 @@ void InspectorInstrumentation::consoleStopRecordingCanvasImpl(InstrumentingAgent
         canvasAgent->consoleStopRecordingCanvas(context);
 }
 
+#if ENABLE(WEBGPU)
 void InspectorInstrumentation::consoleStopRecordingCanvasImpl(InstrumentingAgents& instrumentingAgents, GPUDevice& device)
 {
     if (CheckedPtr canvasAgent = instrumentingAgents.enabledCanvasAgent())
         canvasAgent->consoleStopRecordingCanvas(device);
 }
+#endif
 
 void InspectorInstrumentation::didDispatchDOMStorageEventImpl(InstrumentingAgents& instrumentingAgents, Page& page, const String& key, const String& oldValue, const String& newValue, StorageType storageType, const SecurityOrigin& securityOrigin)
 {
@@ -1671,6 +1675,7 @@ void InspectorInstrumentation::didChangeCSSCanvasClientNodesImpl(InstrumentingAg
 {
     RefPtr<InstrumentingAgents> agents = &instrumentingAgents;
 
+#if ENABLE(WEBGPU)
     if (RefPtr gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(canvasBase.renderingContext())) {
         RefPtr device = gpuCanvasContext->device();
         if (!device)
@@ -1680,6 +1685,7 @@ void InspectorInstrumentation::didChangeCSSCanvasClientNodesImpl(InstrumentingAg
         if (!agents)
             return;
     }
+#endif
 
     if (CheckedPtr frameCanvasAgent = agents->enabledFrameCanvasAgent())
         frameCanvasAgent->didChangeCSSCanvasClientNodes(canvasBase);
@@ -1697,6 +1703,7 @@ void InspectorInstrumentation::didChangeCanvasSizeImpl(InstrumentingAgents& inst
 {
     CheckedPtr<InspectorCanvasAgent> canvasAgent;
 
+#if ENABLE(WEBGPU)
     if (RefPtr gpuCanvasContext = dynamicDowncast<GPUCanvasContext>(context)) {
         RefPtr device = gpuCanvasContext->device();
         if (!device)
@@ -1708,6 +1715,7 @@ void InspectorInstrumentation::didChangeCanvasSizeImpl(InstrumentingAgents& inst
 
         canvasAgent = agents->enabledCanvasAgent();
     } else
+#endif
         canvasAgent = instrumentingAgents.enabledCanvasAgent();
 
     if (canvasAgent)
@@ -1767,6 +1775,7 @@ bool InspectorInstrumentation::isWebGLProgramHighlightedImpl(InstrumentingAgents
 }
 #endif
 
+#if ENABLE(WEBGPU)
 void InspectorInstrumentation::didCreateWebGPUDeviceImpl(InstrumentingAgents& instrumentingAgents, GPUDevice& device)
 {
     if (CheckedPtr canvasAgent = instrumentingAgents.enabledCanvasAgent())
@@ -1846,6 +1855,7 @@ RefPtr<WebGPU::RenderPipeline> InspectorInstrumentation::renderPipelineForWebGPU
         return canvasAgent->renderPipelineForWebGPUHighlighting(pipeline, canvasColorAttachmentMask);
     return nullptr;
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorInstrumentation::willApplyKeyframeEffectImpl(InstrumentingAgents& instrumentingAgents, const Styleable& target, KeyframeEffect& effect, const ComputedEffectTiming& computedTiming)
 {

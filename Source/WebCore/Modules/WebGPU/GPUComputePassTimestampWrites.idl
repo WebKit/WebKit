@@ -29,6 +29,7 @@
 typedef [EnforceRange] unsigned long GPUSize32;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUComputePassTimestampWrites {
     required GPUQuerySet querySet;

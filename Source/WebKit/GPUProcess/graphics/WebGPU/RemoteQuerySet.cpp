@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteQuerySet.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteQuerySetMessages.h"
 #include "StreamServerConnection.h"
@@ -72,4 +72,4 @@ void RemoteQuerySet::setLabel(String&& label)
 
 } // namespace WebKit
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

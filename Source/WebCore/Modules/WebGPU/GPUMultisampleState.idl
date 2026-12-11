@@ -30,6 +30,7 @@ typedef [EnforceRange] unsigned long GPUSize32;
 typedef [EnforceRange] unsigned long GPUSampleMask;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUMultisampleState {
     GPUSize32 count = 1;

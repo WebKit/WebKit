@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUObjectDescriptorBase.h"
 #include "GPUQuerySet.h"
 #include "GPURenderPassColorAttachment.h"
@@ -64,3 +66,5 @@ struct GPURenderPassDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

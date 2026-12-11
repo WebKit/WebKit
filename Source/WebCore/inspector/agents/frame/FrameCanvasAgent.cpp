@@ -30,13 +30,16 @@
 #include "Document.h"
 #include "FrameDOMAgent.h"
 #include "FrameDestructionObserverInlines.h"
-#include "GPUDevice.h"
 #include "HTMLCanvasElement.h"
 #include "InspectorCanvas.h"
 #include "InstrumentingAgents.h"
 #include "LocalFrame.h"
 #include "NodeDocument.h"
 #include <wtf/TZoneMallocInlines.h>
+
+#if ENABLE(WEBGPU)
+#include "GPUDevice.h"
+#endif
 
 namespace WebCore {
 
@@ -140,6 +143,7 @@ void FrameCanvasAgent::frameNavigated(LocalFrame& frame)
         unbindCanvas(inspectorCanvas);
 }
 
+#if ENABLE(WEBGPU)
 void FrameCanvasAgent::didChangeGPUDeviceClientNodes(GPUDevice& device)
 {
     InspectorCanvasAgent::didChangeGPUDeviceClientNodes(device);
@@ -152,6 +156,7 @@ void FrameCanvasAgent::didChangeGPUDeviceClientNodes(GPUDevice& device)
     dispatchCSSCanvasClientNodesChanged(*inspectorCanvas);
     dispatchNodesChanged(*inspectorCanvas);
 }
+#endif // ENABLE(WEBGPU)
 
 bool FrameCanvasAgent::matchesCurrentContext(ScriptExecutionContext* scriptExecutionContext) const
 {

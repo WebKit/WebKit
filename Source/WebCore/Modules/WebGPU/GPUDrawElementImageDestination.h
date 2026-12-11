@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUExtent3DDict.h"
 #include "GPUImageCopyTextureTagged.h"
 #include <wtf/Forward.h>
@@ -38,3 +40,5 @@ struct GPUDrawElementImageDestination : public GPUImageCopyTextureTagged {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

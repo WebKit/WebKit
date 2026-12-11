@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUPipelineDescriptorBase.h"
 #include "GPUProgrammableStage.h"
 #include "WebGPUComputePipelineDescriptor.h"
@@ -47,3 +49,5 @@ struct GPUComputePipelineDescriptor : public GPUPipelineDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

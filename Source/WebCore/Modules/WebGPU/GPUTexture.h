@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPUTextureAspect.h"
 #include "GPUTextureDimension.h"
@@ -119,3 +121,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

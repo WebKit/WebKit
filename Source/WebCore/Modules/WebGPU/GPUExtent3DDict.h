@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
@@ -67,3 +69,5 @@ inline ::WebGPU::Extent3D convertToBacking(const GPUExtent3D& extent3D)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

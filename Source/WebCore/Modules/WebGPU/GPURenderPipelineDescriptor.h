@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDepthStencilState.h"
 #include "GPUFragmentState.h"
 #include "GPUMultisampleState.h"
@@ -63,3 +65,5 @@ struct GPURenderPipelineDescriptor : public GPUPipelineDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)
