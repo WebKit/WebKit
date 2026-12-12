@@ -837,7 +837,7 @@ Vector<Ref<AudioTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Au
 
     for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
         Ref track = trackList->item(i);
-        String language = displayNameForLanguageLocale(track->validBCP47Language());
+        String language = displayNameForLanguageLocale(track->validBCP47Language().impl());
         tracksForMenu.append(WTF::move(track));
     }
 
@@ -871,7 +871,7 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
         if (!kinds.contains(track->kind()))
             continue;
 
-        String language = displayNameForLanguageLocale(track->validBCP47Language());
+        String language = displayNameForLanguageLocale(track->validBCP47Language().impl());
 
         if (displayMode == CaptionDisplayMode::Manual) {
             LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because selection mode is 'manual'"_s);
@@ -935,7 +935,7 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
         // Now that we have filtered for the user's accessibility/translation preference, add  all tracks with a unique language without regard to track type.
         for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
             Ref track = *trackList->item(i);
-            String language = displayNameForLanguageLocale(track->language());
+            String language = displayNameForLanguageLocale(track->language().impl());
 
             if (tracksForMenu.contains(track.ptr()))
                 continue;
@@ -976,7 +976,7 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
         bool exactMatch = false;
         auto userLanguageIndex = indexOfBestMatchingLanguageInList(track->validBCP47Language(), preferredLanguages, exactMatch);
         auto displayName = trackDisplayName(track, preferredLanguages);
-        auto languageDisplayName = displayNameForLanguageLocale(languageIdentifier(track->validBCP47Language()));
+        String languageDisplayName = displayNameForLanguageLocale(languageIdentifier(track->validBCP47Language()).impl());
         auto isMainContent = track->isMainProgramContent();
         auto isCC = track->isClosedCaptions();
         auto uniqueId = track->uniqueId();

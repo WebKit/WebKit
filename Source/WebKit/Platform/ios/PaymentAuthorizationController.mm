@@ -159,7 +159,7 @@
 - (NSString *)presentationSceneBundleIdentifierForPaymentAuthorizationController:(PKPaymentAuthorizationController *)controller
 {
     if (!_presenter)
-        return applicationBundleIdentifier().createNSString().autorelease();
+        return createNSString(applicationBundleIdentifier()).autorelease();
     return nsStringNilIfEmpty(_presenter->bundleIdentifier()).autorelease();
 }
 #endif

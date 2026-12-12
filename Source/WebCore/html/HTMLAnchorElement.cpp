@@ -414,7 +414,7 @@ std::optional<PrivateClickMeasurement> HTMLAnchorElement::parsePrivateClickMeasu
         return std::nullopt;
 
 #if PLATFORM(COCOA)
-    auto bundleID = applicationBundleIdentifier();
+    String bundleID = applicationBundleIdentifier();
 #else
     String bundleID;
 #endif
@@ -488,7 +488,7 @@ std::optional<PrivateClickMeasurement> HTMLAnchorElement::parsePrivateClickMeasu
     }
 
 #if PLATFORM(COCOA)
-    auto bundleID = applicationBundleIdentifier();
+    String bundleID = applicationBundleIdentifier();
 #else
     String bundleID;
 #endif

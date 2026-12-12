@@ -820,7 +820,7 @@ void MediaSessionManagerCocoa::updateNowPlayingSuppression(const NowPlayingInfo*
     } else {
         setPreferredState(MRNowPlayingActivityUIStateRound);
 
-        RetainPtr parentApplicationBundleIdentifier = applicationBundleIdentifier().createNSString();
+        RetainPtr parentApplicationBundleIdentifier = createNSString(applicationBundleIdentifier());
         RetainPtr presentingApplicationBundleIdentifier = nowPlayingInfo->metadata.sourceApplicationIdentifier.createNSString();
         NSSet *bundleIdentifiers = [NSSet setWithArray:@[parentApplicationBundleIdentifier.get(), presentingApplicationBundleIdentifier.get()]];
         RELEASE_LOG(Media, "MediaSessionManagerCocoa::updateNowPlayingSuppression: setting suppressPresentationOverBundleIdentifiers to %@", bundleIdentifiers);

@@ -666,10 +666,10 @@ bool BaseDateAndTimeInputType::setupDateTimeChooserParameters(DateTimeChooserPar
     parameters.required = element->isRequired();
 
     if (!document->settings().langAttributeAwareFormControlUIEnabled())
-        parameters.locale = AtomString { defaultLanguage() };
+        parameters.locale = AtomString { defaultLanguage().get() };
     else {
         AtomString locale = element->effectiveLang();
-        parameters.locale = locale.isEmpty() ? AtomString { defaultLanguage() } : locale;
+        parameters.locale = locale.isEmpty() ? AtomString { defaultLanguage().get() } : locale;
     }
 
     auto stepRange = createStepRange(AnyStepHandling::Reject);

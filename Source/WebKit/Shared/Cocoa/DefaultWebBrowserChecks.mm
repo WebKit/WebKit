@@ -151,7 +151,7 @@ void determineTrackingPreventionState()
 
     Ref queue = WorkQueue::create("com.apple.WebKit.itpCheckQueue"_s);
     itpQueue() = queue.copyRef();
-    queue->dispatch([appWasLinkedOnOrAfter, bundleIdentifier = applicationBundleIdentifier().isolatedCopy()] {
+    queue->dispatch([appWasLinkedOnOrAfter, bundleIdentifier = String { applicationBundleIdentifier() }.isolatedCopy()] {
         currentTrackingPreventionState = determineTrackingPreventionStateInternal(appWasLinkedOnOrAfter, bundleIdentifier) ? TrackingPreventionState::Enabled : TrackingPreventionState::Disabled;
         RunLoop::mainSingleton().dispatch([] {
             itpQueue() = nullptr;
@@ -263,7 +263,7 @@ bool isParentProcessAFullWebBrowser(AuxiliaryProcess& auxiliaryProcess)
         return WTF::hasEntitlement(*auditToken, "com.apple.developer.web-browser"_s);
     }();
 
-    auto bundleID = applicationBundleIdentifier();
+    String bundleID = applicationBundleIdentifier();
 
     if (isRunningTest(bundleID))
         return true;

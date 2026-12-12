@@ -3731,7 +3731,7 @@ void NetworkProcess::updateBundleIdentifier(String&& bundleIdentifier, Completio
 {
 #if PLATFORM(COCOA)
     clearApplicationBundleIdentifierTestingOverride();
-    setApplicationBundleIdentifierOverride(bundleIdentifier);
+    setApplicationBundleIdentifierOverride(bundleIdentifier.impl());
 #endif
     completionHandler();
 }

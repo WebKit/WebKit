@@ -244,7 +244,7 @@ void AuxiliaryProcess::platformInitialize(const AuxiliaryProcessInitializationPa
 
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:retainPtr([[NSBundle mainBundle] bundlePath]).get()];
 
-    setApplicationBundleIdentifier(parameters.clientBundleIdentifier);
+    setApplicationBundleIdentifier(parameters.clientBundleIdentifier.impl());
 
 #if USE(SOURCE_APPLICATION_AUDIT_DATA)
     if (OSObjectPtr<xpc_connection_t> connection = parameters.connectionIdentifier.xpcConnection) {

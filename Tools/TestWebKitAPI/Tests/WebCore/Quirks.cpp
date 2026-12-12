@@ -1765,7 +1765,7 @@ TEST_F(QuirksTest, NeedsCustomUserAgentOverrideHSBC)
 #if PLATFORM(MAC)
 TEST_F(QuirksTest, NeedsCustomUserAgentOverrideInstacartSafariWebApp)
 {
-    setApplicationBundleIdentifierOverride("com.apple.Safari.WebApp"_s);
+    setApplicationBundleIdentifierOverride("com.apple.Safari.WebApp"_si);
     auto agent = customUserAgentFor("https://www.instacart.com/"_s);
     clearApplicationBundleIdentifierTestingOverride();
 

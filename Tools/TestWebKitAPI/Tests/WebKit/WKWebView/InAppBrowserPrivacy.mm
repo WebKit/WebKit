@@ -131,14 +131,14 @@ static bool subFrameReceivedScriptSource = false;
 static void cleanUpInAppBrowserPrivacyTestSettings()
 {
     clearApplicationBundleIdentifierTestingOverride();
-    setApplicationBundleIdentifier("com.apple.WebKit.TestWebKitAPI"_s);
+    setApplicationBundleIdentifier("com.apple.WebKit.TestWebKitAPI"_si);
 }
 
 static void initializeInAppBrowserPrivacyTestSettings()
 {
     WTF::initializeMainThread();
     clearApplicationBundleIdentifierTestingOverride();
-    setApplicationBundleIdentifier("inAppBrowserPrivacyTestIdentifier"_s);
+    setApplicationBundleIdentifier("inAppBrowserPrivacyTestIdentifier"_si);
 }
 
 TEST(InAppBrowserPrivacy, NonAppBoundDomainFailedUserScriptAtStart)

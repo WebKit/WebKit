@@ -310,8 +310,8 @@ bool WebExtension::parseManifest(StringView manifestString)
     m_manifestJSON = *manifestObject;
 
     if (auto defaultLocale = manifestObject->getString(defaultLocaleManifestKey); !defaultLocale.isNull()) {
-        auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey));
-        if (!parsedLocale.languageCode.isEmpty()) {
+        auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey).impl());
+        if (!isEmpty(parsedLocale.languageCode)) {
             if (supportedLocales().contains(defaultLocale))
                 m_defaultLocale = defaultLocale;
             else
@@ -908,7 +908,7 @@ String WebExtension::bestMatchLocale()
     if (supportedLocales.size() == 1)
         return supportedLocales.first();
 
-    auto preferredLocale = defaultLanguage(ShouldMinimizeLanguages::No);
+    String preferredLocale = defaultLanguage(ShouldMinimizeLanguages::No);
 
     bool exactMatch = false;
     auto bestMatchIndex = indexOfBestMatchingLanguageInList(preferredLocale, supportedLocales, exactMatch);
@@ -916,13 +916,13 @@ String WebExtension::bestMatchLocale()
         return supportedLocales[bestMatchIndex];
 
 #if PLATFORM(COCOA)
-    auto preferredLocaleComponents = parseLocale(preferredLocale);
+    auto preferredLocaleComponents = parseLocale(preferredLocale.impl());
 
     // On Apple platforms, the best match search uses Foundation, which skips "zh" when the preferred locale is "zh-Hant",
     // likely assuming "zh" refers to simplified Chinese. However, web extensions expect the base language to be selected
     // if it is supported, regardless of specific variants.
     auto matchingLanguageIndex = supportedLocales.findIf([&](const auto& locale) {
-        return equalIgnoringASCIICase(locale, preferredLocaleComponents.languageCode);
+        return equalIgnoringASCIICase(locale.impl(), preferredLocaleComponents.languageCode.get());
     });
 
     if (matchingLanguageIndex != notFound)

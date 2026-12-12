@@ -107,7 +107,7 @@ bool SVGTests::isValid() const
     auto& systemLanguageList = attributes->systemLanguage().items();
     if (!systemLanguageList.isEmpty()) {
         // Match against the same value navigator.language / navigator.languages exposes.
-        if (!userLanguageMatchesAnyListedTag(defaultLanguage(), systemLanguageList))
+        if (!userLanguageMatchesAnyListedTag(defaultLanguage().get(), systemLanguageList))
             return false;
     }
 
