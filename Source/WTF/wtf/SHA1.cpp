@@ -41,6 +41,17 @@
 #include <wtf/cf/VectorCF.h>
 #endif
 
+#if !PLATFORM(COCOA) && CPU(ARM64) && (defined(__ARM_FEATURE_SHA2) || OS(LINUX))
+#define MAY_HAVE_ARM64_SHA1 1
+#include <arm_neon.h>
+#if !defined(__ARM_FEATURE_SHA2) && OS(LINUX)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+#else
+#define MAY_HAVE_ARM64_SHA1 0
+#endif
+
 namespace WTF {
 
 #if PLATFORM(COCOA)
@@ -102,6 +113,53 @@ static inline uint32_t rotateLeft(int n, uint32_t x)
     return (x << n) | (x >> (32 - n));
 }
 
+#if MAY_HAVE_ARM64_SHA1
+static bool hasARM64SHA1Instructions()
+{
+#if defined(__ARM_FEATURE_SHA2)
+    return true;
+#elif OS(LINUX)
+    static const bool hasInstructions = getauxval(AT_HWCAP) & HWCAP_SHA1;
+    return hasInstructions;
+#else
+    return false;
+#endif
+}
+
+// Uses the ARMv8 Cryptography Extension SHA-1 instructions, 4 rounds per instruction.
+__attribute__((target("+sha2")))
+static void processBlockARM64(std::array<uint32_t, 5>& hash, std::span<const uint8_t, 64> block)
+{
+    uint32x4_t abcd = vld1q_u32(hash.data());
+    uint32_t e = hash[4];
+
+    // w[i % 4] holds the message schedule words for rounds 4 * i to 4 * i + 3.
+    // The loops are unrolled so that w stays in registers; otherwise it is spilled to the stack, which is much slower.
+    std::array<uint32x4_t, 4> w;
+#pragma GCC unroll 4
+    for (unsigned i = 0; i < 4; ++i)
+        w[i] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(block.subspan(i * 16, 16).data())));
+
+#pragma GCC unroll 20
+    for (unsigned i = 0; i < 20; ++i) {
+        if (i >= 4)
+            w[i % 4] = vsha1su1q_u32(vsha1su0q_u32(w[i % 4], w[(i + 1) % 4], w[(i + 2) % 4]), w[(i + 3) % 4]);
+        uint32x4_t wk = vaddq_u32(w[i % 4], vdupq_n_u32(k(i * 4)));
+        uint32_t nextE = vsha1h_u32(vgetq_lane_u32(abcd, 0));
+        if (i < 5)
+            abcd = vsha1cq_u32(abcd, e, wk);
+        else if (i >= 10 && i < 15)
+            abcd = vsha1mq_u32(abcd, e, wk);
+        else
+            abcd = vsha1pq_u32(abcd, e, wk);
+        e = nextE;
+    }
+
+    vst1q_u32(hash.data(), vaddq_u32(vld1q_u32(hash.data()), abcd));
+    hash[4] += e;
+}
+#endif
+
 SHA1::SHA1()
 {
     reset();
@@ -109,6 +167,16 @@ SHA1::SHA1()
 
 void SHA1::addBytes(std::span<const std::byte> input)
 {
+#if MAY_HAVE_ARM64_SHA1
+    while (input.size() >= 64 - m_cursor && hasARM64SHA1Instructions()) {
+        size_t length = 64 - m_cursor;
+        memcpySpan(std::span { m_buffer }.subspan(m_cursor), consumeSpan(input, length));
+        m_totalBytes += length;
+        m_cursor = 0;
+        processBlockARM64(m_hash, m_buffer);
+    }
+#endif
+
     for (auto byte : input) {
         ASSERT(m_cursor < 64);
         m_buffer[m_cursor++] = std::to_integer<uint8_t>(byte);
@@ -161,6 +229,14 @@ void SHA1::finalize()
 void SHA1::processBlock()
 {
     ASSERT(m_cursor == 64);
+
+#if MAY_HAVE_ARM64_SHA1
+    if (hasARM64SHA1Instructions()) {
+        processBlockARM64(m_hash, m_buffer);
+        m_cursor = 0;
+        return;
+    }
+#endif
 
     std::array <uint32_t, 80> w { };
     for (int t = 0; t < 16; ++t)
