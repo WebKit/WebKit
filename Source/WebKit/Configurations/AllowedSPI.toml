@@ -1061,6 +1061,7 @@ selectors = [
 [[equivalent-api]]
 request = "rdar://194565370"
 selectors = [
+    { name = "setCurrentAttributionStringWithFormat:auditToken:", class = "?" },
     { name = "setCurrentAttributionWebsiteString:auditToken:", class = "?" },
     { name = "targetWithPid:environmentIdentifier:", class = "?" },
 ]
@@ -1953,3 +1954,44 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# Used to have the capture server pick up camera and microphone sandbox
+# extensions granted to the GPU process. Other browsers can use public
+# BrowserEngineKit API (BEMediaEnvironment /
+# +[BEProcessCapability mediaPlaybackAndCaptureWithEnvironment:]).
+[[equivalent-api]]
+request = "rdar://194565370"
+selectors = [
+    { name = "ensureServerConnection", class = "?" },
+]
+
+# Used for the AirPlay route picker and the name of the current route. Other
+# browsers can use public AVRoutePickerView and AVAudioSession.currentRoute.
+[[equivalent-api]]
+request = "rdar://194867115"
+classes = [
+    "MPAVRoutingController",
+    "MPMediaControlsConfiguration",
+    "MPMediaControlsViewController",
+]
+selectors = [
+    { name = "setDidDismissHandler:", class = "?" },
+    { name = "setDiscoveryMode:", class = "?" },
+    { name = "setOverrideRouteSharingPolicy:routingContextUID:", class = "?" },
+    { name = "setSortByIsVideoRoute:", class = "?" },
+]
+
+# Used for Live Text in fullscreen video. Other browsers can use public
+# AVPlayerViewController.allowsVideoFrameAnalysis.
+[[equivalent-api]]
+request = "rdar://194862692"
+selectors = [
+    { name = "setImageAnalysis:", class = "?" },
+]
+
+# Network SPI used by WebKit's network stack implementation (known tracker
+# disposition for WebRTC sockets). Other browser engines can, and often do,
+# provide their own network stack implementation.
+[[not-web-essential]]
+request = "rdar://193957895"
+symbols = ["NEHelperTrackerGetDisposition"]

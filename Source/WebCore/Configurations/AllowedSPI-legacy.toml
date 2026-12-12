@@ -40,13 +40,6 @@ oY6V/ODyNFzbMOIJct2IHbiUf4aaoI6Khm30OcKovDlA+lame0EUE7Zns7XmZOi2JQoglzlV7YOl
 jq3mNhQIq6z+Js/yoLwjxBvSKKROIDHQ4RpOJ+Ryzzyn1Dupiq3Khx2ypYrL6g==
 '''
 
-# This is SPI, but it's marked as public on 26.x releases due to rdar://148943382.
-[[legacy]]
-selectors = [
-    { name = "isSystemVoice", class = "?" },
-]
-requires = ["!SDKDB_HAS_164901718"]
-
 [[legacy]]
 selectors = [
     { name = "_setTitle:", class = "?" },
@@ -60,19 +53,8 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 # ------------------------------------------------------------------------
 
 [[legacy]]
-selectors = [
-    { name = "webPlayerLayer", class = "?" },
-    { name = "transferVideoViewTo:", class = "?" },
-]
 symbols = [
     "CGPathAddContinuousRoundedRect",
-]
-
-[[legacy]]
-# These are needed to only show built-in voices to reduce fingerprinting surface area.
-selectors = [
-    { name = "speechVoicesIncludingSuperCompact", class = "?" },
-    { name = "speechVoicesIncludingSuperCompactWithCompletionHandler:", class = "?" },
 ]
 
 [[legacy]]
@@ -80,14 +62,10 @@ classes = [
     "AVBackgroundView",
     "AVOutputDeviceMenuController",
     "AVPlayerController",
-    "AVSystemController",
     "AVTouchBarMediaSelectionOption",
     "LSBundleProxy",
     "RVItem",
     "RVSelection",
-    "SBSStatusBarStyleOverridesAssertion",
-    "SBSStatusBarStyleOverridesCoordinator",
-    "STDynamicActivityAttributionPublisher",
     "UITextEffectsWindow",
     "__AVPlayerLayerView",
 ]
@@ -96,44 +74,29 @@ selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
-    { name = "acquireWithHandler:invalidationHandler:", class = "?" },
-    { name = "assertionWithStatusBarStyleOverrides:forPID:exclusive:showsWhenForeground:", class = "?" },
     { name = "attributeKeys", class = "?" },
     { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
-    { name = "canParseExtendedMIMEType:", class = "?" },
     { name = "currentTimeStamp", class = "?" },
     { name = "currentValue", class = "AVValueTiming" },
     { name = "document:attachment:forURL:", class = "?" },
     { name = "fontWithFamilyName:traits:size:", class = "?" },
     { name = "highlightRange", class = "?" },
     { name = "initWithPlayerLayerView:", class = "?" },
-    { name = "initWithStorageDirectoryAtURL:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
-    { name = "optionID", class = "?" },
     { name = "pictureInPicturePlayerLayerView", class = "?" },
-    { name = "processContentKeyRequestInitializationData:options:", class = "?" },
     { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
     { name = "setAllowsHitTesting:", class = "?" },
-    { name = "setAttribute:forKey:error:", class = "?" },
     { name = "setHeaderLevel:", class = "?" },
-    { name = "setRegisteredStyleOverrides:reply:", class = "?" },
-    { name = "setVideoView:", class = "?" },
-    { name = "sharedAVSystemController", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     { name = "startRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "valueForTimeStamp:", class = "?" },
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
     { name = "valueWithCAColorMatrix:", class = "?" },
-    { name = "videoView", class = "?" },
     { name = "viewControllerForView:", class = "?" },
 ]
 symbols = [
-    "AVCaptureSessionSetAuthorizedToUseCameraInMultipleForegroundAppLayout",
-    "AudioComponentApplyServerRegistrations",
-    "AudioComponentFetchServerRegistrations",
-    "AudioDeviceDuck",
     "CGContextDrawPDFPageWithAnnotations",
     "CGIOSurfaceContextCreateImage",
     "CGIOSurfaceContextCreateImageReference",
@@ -145,26 +108,10 @@ symbols = [
     "FPFontCopyPostScriptName",
     "FPFontCopySFNTData",
     "FPFontCreateFontsFromData",
-    "FigVideoTargetCreateWithVideoReceiverEndpointID",
-    "MAAudibleMediaPrefCopyPreferDescriptiveVideo",
-    "MACaptionAppearanceCopyFontDescriptorWithStrokeForStyle",
-    "MRMediaRemoteCopyPickableRoutes",
-    "MRMediaRemoteGetLocalOrigin",
-    "MRMediaRemoteSetParentApplication",
-    "MTShouldPlayHDRVideo",
     "SecCertificateGetSignatureHashAlgorithm",
     "SecTrustDeserialize",
     "SecTrustSerialize",
     "SecTrustSetClientAuditToken",
-    "VTCopyAV1DecoderCapabilitiesDictionary",
-    "VTCopyHEVCDecoderCapabilitiesDictionary",
-    "VTGetDefaultColorAttributesWithHints",
-    "VTGetGVADecoderAvailability",
-    "VTPixelBufferConformerCopyConformedPixelBuffer",
-    "VTPixelBufferConformerCreateWithAttributes",
-    "VTPixelBufferConformerIsConformantPixelBuffer",
-    "VTRestrictVideoDecoders",
-    "VTSelectAndCreateVideoDecoderInstance",
     "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
     "CFStringGetRangeOfCharacterClusterAtIndex",
 ]
