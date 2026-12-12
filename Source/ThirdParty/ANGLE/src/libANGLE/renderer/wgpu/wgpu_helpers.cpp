@@ -521,6 +521,26 @@ angle::Result ImageHelper::stageTextureUpload(ContextWgpu *contextWgpu,
     return angle::Result::Continue;
 }
 
+void ImageHelper::stageTextureUploadFromBuffer(ContextWgpu *contextWgpu,
+                                               const gl::ImageIndex &index,
+                                               const gl::Offset &destOffset,
+                                               const gl::Extents &glExtents,
+                                               BufferHandle buffer,
+                                               const WGPUTexelCopyBufferLayout &layout)
+{
+    if (glExtents.empty())
+    {
+        return;
+    }
+    mProcTable = webgpu::GetProcs(contextWgpu);
+    gl::LevelIndex levelGL(index.getLevelIndex());
+    const SubresourceCopyRegion copyRegion = GetSubresourceCopyRegion(index, destOffset, glExtents);
+    appendSubresourceUpdate(
+        levelGL,
+        SubresourceUpdate(UpdateSource::Texture, levelGL, copyRegion.layerIndex,
+                          copyRegion.layerCount, copyRegion.copyBox, std::move(buffer), layout));
+}
+
 void ImageHelper::stageClear(gl::LevelIndex targetLevel,
                              uint32_t layerIndex,
                              uint32_t layerCount,
@@ -1361,6 +1381,11 @@ bool BufferHelper::canMapForWrite() const
 {
     return (mMappedState.has_value() && (mMappedState->mode & WGPUMapMode_Write)) ||
            (mBuffer && (mProcTable->bufferGetUsage(mBuffer.get()) & WGPUBufferUsage_MapWrite));
+}
+
+bool BufferHelper::canCopyFrom() const
+{
+    return mBuffer && (mProcTable->bufferGetUsage(mBuffer.get()) & WGPUBufferUsage_CopySrc);
 }
 
 bool BufferHelper::isMappedForRead() const

@@ -191,14 +191,18 @@ class TextureWgpu : public TextureImpl, public angle::ObserverInterface
                                const gl::ImageIndex &index,
                                const gl::Extents &size,
                                const gl::PixelUnpackState &unpack,
+                               gl::Buffer *unpackBuffer,
                                const uint8_t *pixels);
 
+    // Stages the upload of the texels of `area` from `pixels`, which is a pointer to client memory
+    // when `unpackBuffer` is null, and an offset into `unpackBuffer` otherwise.
     angle::Result setSubImageImpl(const gl::Context *context,
                                   const webgpu::Format &webgpuFormat,
                                   GLenum type,
                                   const gl::ImageIndex &index,
                                   const gl::Box &area,
                                   const gl::PixelUnpackState &unpack,
+                                  gl::Buffer *unpackBuffer,
                                   const uint8_t *pixels);
 
     // Makes the image ready for a copy from `srcImage` into the region of `extents` at `dstOffset`
