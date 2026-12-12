@@ -2696,26 +2696,76 @@ imported/w3c/web-platform-tests/fonts [ Skip ]
 imported/w3c/web-platform-tests/images [ Skip ]
 imported/w3c/web-platform-tests/tools [ Skip ]
 
-# Skip WPT infrastructure tests using expectation manifest.
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/browsers/firefox [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/expected-fail/failing-test.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/expected-fail/timeout.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_and_fail.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_cycle_fail.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail-print.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail-print.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_ref_timeout.html [ Skip ]
-webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_timeout.html [ Skip ]
+# Skip WPT infrastructure tests that depend on .ini metadata (fuzzy, gecko prefs) that the runner does not read.
+imported/w3c/web-platform-tests/infrastructure/wpt-metadata/ [ Skip ]
 
 # WPT infrastructure tests failing.
-imported/w3c/web-platform-tests/infrastructure/assumptions/ahem.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/infrastructure/assumptions/min-font-size.html [ ImageOnlyFailure ]
-webkit.org/b/197011 imported/w3c/web-platform-tests/infrastructure/testdriver [ Skip ] # largely supported; some actions need interactive window
-imported/w3c/web-platform-tests/infrastructure/testdriver/key-source-pause.html [ Pass ] # does not need an interactive window
-webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/server/wpt-server-websocket.sub.html [ Skip ] # non deterministic URL in text dump
+webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Crash ]
+
+# WPT testdriver: WebDriver BiDi is not implemented in testdriver-vendor.js.
+imported/w3c/web-platform-tests/infrastructure/testdriver/bidi [ Skip ]
+
+# WPT testdriver: these time out.
+imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip ]
+
+# WPT reftests: these hang by design and are smoketests for timeout handling.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_timeout.html [ Timeout ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_ref_timeout.html [ Timeout ]
+
+# WPT reftests: these are expected to fail, as they do upstream.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_fail-print.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_mismatch_fail-print.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-1.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-4.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-6.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-7.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest_multiple_mismatch-1.html [ ImageOnlyFailure ]
+
+# WPT reftests: only one reference is compared, so these fail but pass upstream.
+webkit.org/b/270794 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_match_and_mismatch-2.html [ ImageOnlyFailure ]
+webkit.org/b/270794 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_multiple_match-0.html [ ImageOnlyFailure ]
+
+# WPT reftests: the .www. file name flag is not honoured, so the test is not loaded from the www host.
+imported/w3c/web-platform-tests/infrastructure/reftest/reftest.www.sub.html [ ImageOnlyFailure ]
+
+# WPT testdriver: the vendor keeps only the last pointer source and one touch per stream, touch actions produce no
+# pointer events, and pen input is reported as mouse.
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPoints.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseFirstPoint.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseSecondPoint.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsSimultaneousMove.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsTwoTouchStarts.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsWithPause.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEventProperties.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEvents.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEventProperties.html [ Skip ]
+
+# WPT testdriver: the file_upload baseline embeds a wptserve traceback with an absolute local path.
+imported/w3c/web-platform-tests/infrastructure/testdriver/file_upload.sub.html [ Skip ]
+
+# WPT testdriver: a pause-only action source is not applied, so the measured delay is 0.
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
+
+# WPT infrastructure: these are not tests according to the WPT manifest (iframe children, navigation targets and references).
+imported/w3c/web-platform-tests/infrastructure/channels/child_message.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/channels/child_script.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/channels/serialize_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/fuzzy-ref-1.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/green.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/legacy/reftest_and_mismatch_1.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/red.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/testdriver-child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/iframeChild.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child_crossorigin.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child_testdriver.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_outer_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_outer_child.sub.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/navigate_target.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/refresh_target.html [ Skip ]
 
 # application-xml.xml doesn't dispatch load event
 imported/w3c/web-platform-tests/scroll-to-text-fragment/non-html-documents.html [ Skip ]

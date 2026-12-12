@@ -73,7 +73,6 @@ skipped_directories = {
     "script-tests",
     "tools",
     "reference",
-    "reftest",
 }
 
 # Files ending in -ref/-notref aren't considered expectations, but are skipped.
