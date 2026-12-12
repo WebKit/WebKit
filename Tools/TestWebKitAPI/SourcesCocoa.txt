@@ -435,6 +435,7 @@ Tests/WebKit/WKWebView/_WKWebAuthenticationPanel.mm @nonARC
 Tests/WebKit/WKWebView/iOSMouseSupport.mm @nonARC
 Tests/WebKit/WKWebView/iOSStylusSupport.mm @nonARC
 
+Tests/WebKit/WKWebView/UI/CallToActionInPictureInPicture.mm @nonARC
 Tests/WebKit/WKWebView/UI/ElementFullscreen.mm @nonARC
 Tests/WebKit/WKWebView/UI/VideoInShadowDOMElementFullscreen.mm @nonARC
 Tests/WebKit/WKWebView/UI/VideoPresentationMode.mm @nonARC
