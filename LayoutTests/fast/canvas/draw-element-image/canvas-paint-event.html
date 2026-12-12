@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>CanvasPaintEvent interface name and [SameObject] changedElements</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+test(() => {
+    assert_equals(typeof CanvasPaintEvent, 'function', 'CanvasPaintEvent should be exposed on window');
+    assert_equals(typeof PaintEvent, 'undefined', 'Old PaintEvent name should not be exposed');
+
+    const emptyEvent = new CanvasPaintEvent('paint');
+    assert_true(emptyEvent instanceof CanvasPaintEvent);
+    assert_true(emptyEvent instanceof Event);
+    assert_equals(emptyEvent.type, 'paint');
+    assert_array_equals(emptyEvent.changedElements, []);
+    assert_true(Object.isFrozen(emptyEvent.changedElements));
+    assert_equals(emptyEvent.changedElements, emptyEvent.changedElements);
+
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    const customEvent = new CanvasPaintEvent('paint', { changedElements: [a, b] });
+    assert_array_equals(customEvent.changedElements, [a, b]);
+    assert_true(Object.isFrozen(customEvent.changedElements));
+    assert_equals(customEvent.changedElements, customEvent.changedElements);
+}, 'CanvasPaintEvent exposes the standard interface name and caches changedElements');
+</script>

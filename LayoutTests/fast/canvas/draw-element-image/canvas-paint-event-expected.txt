@@ -1,0 +1,3 @@
+
+PASS CanvasPaintEvent exposes the standard interface name and caches changedElements
+

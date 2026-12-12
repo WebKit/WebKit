@@ -8673,7 +8673,6 @@ webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/d
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/opacity-zero-ancestor.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-after-scroll-2.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-after-scroll.tentative.html [ Skip ]
-webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-changedElements.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-display-none.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-iframe-post-tree-order.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/onpaint-post-tree-order-shadow-dom.tentative.html [ Skip ]
