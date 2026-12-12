@@ -483,6 +483,10 @@ bool ScrollTimeline::canBeAccelerated() const
 
     ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
 
+    auto data = computeTimelineData();
+    if (!(data.rangeEnd - data.rangeStart))
+        return false;
+
     CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
     return sourceScrollableArea && !!sourceScrollableArea->scrollingNodeID();
 }
