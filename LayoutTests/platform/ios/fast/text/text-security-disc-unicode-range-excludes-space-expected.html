@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+@font-face {
+    font-family: RangeWithoutSpace;
+    src: local("Helvetica Neue");
+    unicode-range: U+0000;
+}
+div { font-size: 48px; }
+.system-ui { font-family: RangeWithoutSpace, system-ui; }
+.apple-system { font-family: RangeWithoutSpace, -apple-system; }
+</style>
+</head>
+<body>
+<p>This test makes sure that text-security: disc does not draw .notdef glyphs when an @font-face whose unicode-range excludes U+0020 precedes the system font.</p>
+<div class="system-ui">&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;</div>
+<div class="apple-system">&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;&#x25CF;</div>
+</body>
+</html>
