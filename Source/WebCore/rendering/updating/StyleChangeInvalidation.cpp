@@ -132,7 +132,97 @@
 #include "TextManipulationController.h"
 #include <wtf/ZippedRange.h>
 
+#if ENABLE(SPATIAL_PORTAL)
+#include "ElementAncestorIteratorInlines.h"
+#include "SpatialPortalController.h"
+#include "StylePortalTransform.h"
+#include "TypedElementDescendantIteratorInlines.h"
+#endif
+
 namespace WebCore {
+
+#if ENABLE(SPATIAL_PORTAL)
+static bool isNestedInsideSpatialPortal(const Element& element)
+{
+    for (Ref ancestor : ancestorsOfType<Element>(element)) {
+        if (ancestor->establishesSpatialPortal())
+            return true;
+    }
+    return false;
+}
+
+static PortalActionKind portalActionKind(PortalActionType portalAction)
+{
+    switch (portalAction) {
+    case PortalActionType::None:
+        return PortalActionKind::None;
+    case PortalActionType::Orbit:
+        return PortalActionKind::Orbit;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+// `portal-action: orbit` requires `auto` to be part of the `portal-transform`.
+static PortalActionKind usedPortalActionKind(PortalActionKind portalAction, const Style::PortalTransform& portalTransform)
+{
+    if (!portalTransform.hasAuto())
+        return PortalActionKind::None;
+    return portalAction;
+}
+
+static void pushSpatialPortalProperties(Element& element, const RenderBox& box)
+{
+    auto& style = box.style();
+    if (CheckedPtr controller = element.spatialPortalController()) {
+        controller->updatePortalTransform(box);
+        controller->setPortalAction(usedPortalActionKind(portalActionKind(style.portalAction()), style.portalTransform()));
+    }
+}
+
+#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
+static void notifyEnvironmentMapStyleDidChange(Element& element)
+{
+    if (CheckedPtr controller = element.spatialPortalController())
+        controller->environmentMapStyleDidChange();
+}
+#endif
+
+static void updateSpatialPortalController(Element& element)
+{
+    bool hadController = element.establishesSpatialPortal();
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());
+    if (box && box->style().spatial() == SpatialType::Portal && !isNestedInsideSpatialPortal(element))
+        element.ensureSpatialPortalController();
+    else
+        element.clearSpatialPortalController();
+
+    if (box && hadController != element.establishesSpatialPortal()) {
+        pushSpatialPortalProperties(element, *box);
+#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
+        notifyEnvironmentMapStyleDidChange(element);
+#endif
+
+        if (CheckedPtr layer = box->layer()) {
+            layer->setNeedsCompositingConfigurationUpdate();
+            layer->setDescendantsNeedCompositingRequirementsTraversal();
+        }
+    }
+}
+
+static void spatialPortalStyleDidChange(Element& element)
+{
+    updateSpatialPortalController(element);
+
+    for (Ref descendant : descendantsOfType<Element>(element)) {
+        if (CheckedPtr box = dynamicDowncast<RenderBox>(descendant->renderer()); box && box->style().spatial() == SpatialType::Portal)
+            updateSpatialPortalController(descendant);
+    }
+
+    for (Ref model : descendantsOfType<HTMLModelElement>(element))
+        model->spatialPortalContextDidChange();
+}
+#endif
 
 static bool effectiveVisibilityOrZIndexChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
@@ -314,8 +404,16 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
 
 void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* oldStyle)
 {
+    initializeLoadedImage(oldStyle);
     updateControlPart();
+#if ENABLE(SMART_IMAGE_RESIZER)
+    invalidateSmartImageResizer(oldStyle);
+#endif
     updateShapeOutside(oldStyle);
+#if ENABLE(SPATIAL_PORTAL)
+    updateSpatialPortal(oldStyle);
+#endif
+    updateImageAltTextSize();
     updateTableLayout(oldStyle);
     updateMenuListOptionsWidth(oldStyle);
     invalidateSVGCachedGeometry(oldStyle);
@@ -341,6 +439,73 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle* 
     scheduleCursorUpdate(oldStyle);
 #endif
     updateImageClients(oldStyle);
+}
+
+void StyleChangeInvalidation::initializeLoadedImage(const Style::ComputedStyle* oldStyle)
+{
+    if (CheckedPtr image = dynamicDowncast<RenderImage>(m_renderer); image && !oldStyle)
+        image->initializeLoadedImage(image->styleImage());
+}
+
+#if ENABLE(SMART_IMAGE_RESIZER)
+void StyleChangeInvalidation::invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle)
+{
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer); box && box->imageResizerNeedsUpdateAfterStyleChange(oldStyle))
+        box->view().setSmartImageResizerNeedsUpdate();
+}
+#endif
+
+#if ENABLE(SPATIAL_PORTAL)
+void StyleChangeInvalidation::updateSpatialPortal(const Style::ComputedStyle* oldStyle)
+{
+    CheckedRef renderer = m_renderer;
+    CheckedRef newStyle = renderer->style();
+
+    auto scheduleAnchorUpdate = [&] {
+        if (!is<RenderLayerModelObject>(renderer) || !oldStyle)
+            return;
+        if (oldStyle->positionAnchor() == newStyle->positionAnchor() && oldStyle->positionContext() == newStyle->positionContext())
+            return;
+        RefPtr parentElement = renderer->element() ? renderer->element()->parentElement() : nullptr;
+        if (CheckedPtr controller = parentElement ? parentElement->spatialPortalController() : nullptr)
+            controller->scheduleAnchorUpdate();
+    };
+    scheduleAnchorUpdate();
+
+    auto updatePortal = [&] {
+        CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+        RefPtr element = box ? box->element() : nullptr;
+        if (!element)
+            return;
+        auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
+        if (oldSpatial != newStyle->spatial())
+            spatialPortalStyleDidChange(*element);
+
+        if (newStyle->spatial() != SpatialType::Portal)
+            return;
+        pushSpatialPortalProperties(*element, *box);
+#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
+        if (!oldStyle || oldStyle->environmentMap() != newStyle->environmentMap())
+            notifyEnvironmentMapStyleDidChange(*element);
+#endif
+    };
+    updatePortal();
+
+#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
+    if (CheckedPtr model = dynamicDowncast<RenderModel>(renderer); model && (!oldStyle || newStyle->environmentMap() != oldStyle->environmentMap()))
+        protect(model->modelElement())->environmentMapStyleDidChange();
+#endif
+}
+#endif
+
+void StyleChangeInvalidation::updateImageAltTextSize()
+{
+    CheckedPtr image = dynamicDowncast<RenderImage>(m_renderer);
+    if (!image || !image->needsToSetSizeForAltText())
+        return;
+    if (!image->altText().isEmpty() && image->setImageSizeForAltText(protect(image->cachedImage())))
+        image->repaintOrMarkForLayout(ImageSizeChangeForAltText);
+    image->setNeedsToSetSizeForAltText(false);
 }
 
 void StyleChangeInvalidation::updateControlPart()

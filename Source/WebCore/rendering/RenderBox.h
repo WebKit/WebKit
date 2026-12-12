@@ -620,9 +620,6 @@ protected:
     RenderBox(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
     RenderBox(Type, Document&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag> = { }, TypeSpecificFlags = { });
 
-#if ENABLE(SMART_IMAGE_RESIZER) || ENABLE(SPATIAL_PORTAL)
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-#endif
     void updateFromStyle() override;
 
     void willBeDestroyed() override;
@@ -690,6 +687,9 @@ private:
     void updateShapeOutsideInfoAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle, Style::Difference);
 
     void updateControlPartAfterStyleChange();
+#if ENABLE(SMART_IMAGE_RESIZER)
+    bool imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const;
+#endif
     ControlPart* controlPart() const;
 
     bool scrollLayer(ScrollDirection, ScrollGranularity, unsigned stepCount, Element** stopElement);
