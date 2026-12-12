@@ -37,6 +37,7 @@
 #include "HTTPParsers.h"
 #include "InspectorInstrumentation.h"
 #include "JSBlob.h"
+#include "MIMEType.h"
 #include "MIMETypeRegistry.h"
 #include "Quirks.h"
 #include "ReadableStreamToSharedBufferSink.h"
@@ -116,14 +117,14 @@ ExceptionOr<Ref<FetchResponse>> FetchResponse::create(ScriptExecutionContext& co
             headers->fastSet(HTTPHeaderName::ContentType, bodyWithType->type);
     }
 
-    auto contentType = headers->fastGet(HTTPHeaderName::ContentType);
-
     auto r = adoptRef(*new FetchResponse(&context, WTF::move(body), WTF::move(headers), { }));
     r->suspendIfNeeded();
 
-    auto mimeType = extractMIMETypeFromMediaType(contentType);
-    r->m_internalResponse.setMimeType(mimeType.isEmpty() ? String { defaultMIMEType() } : WTF::move(mimeType));
-    r->m_internalResponse.setTextEncodingName(extractCharsetFromMediaType(contentType).toString());
+    if (auto mimeType = r->mimeType()) {
+        r->m_internalResponse.setMimeType(String { mimeType->essence() });
+        r->m_internalResponse.setTextEncodingName(String { mimeType->charset() });
+    } else
+        r->m_internalResponse.setMimeType(String { defaultMIMEType() });
 
     if (auto expectedContentLength = parseContentLength(r->m_headers->fastGet(HTTPHeaderName::ContentLength)))
         r->m_internalResponse.setExpectedContentLength(*expectedContentLength);
@@ -721,7 +722,7 @@ void FetchResponse::didSucceed(const NetworkLoadMetrics& metrics)
     }
 
     if (m_body)
-        m_body->loadingSucceeded(contentType());
+        m_body->loadingSucceeded(mimeType());
 }
 
 void FetchResponse::receivedData(Ref<SharedBuffer>&& buffer)

@@ -43,6 +43,7 @@ class DOMFormData;
 class FetchBodyOwner;
 class FetchBodySource;
 class FormData;
+class MIMEType;
 class ReadableStream;
 
 class FetchBodyConsumer final : public CanMakeWeakPtr<FetchBodyConsumer>, public CanMakeCheckedPtr<FetchBodyConsumer> {
@@ -76,13 +77,13 @@ public:
     void clean();
 
     void extract(ReadableStream&, ReadableStreamToSharedBufferSink::Callback&&);
-    void resolve(Ref<DeferredPromise>&&, const String& contentType, FetchBodyOwner*, ReadableStream*);
-    void resolveWithData(Ref<DeferredPromise>&&, const String& contentType, std::span<const uint8_t>);
-    void resolveWithFormData(Ref<DeferredPromise>&&, const String& contentType, const FormData&, ScriptExecutionContext*);
+    void resolve(Ref<DeferredPromise>&&, const std::optional<MIMEType>&, FetchBodyOwner*, ReadableStream*);
+    void resolveWithData(Ref<DeferredPromise>&&, const std::optional<MIMEType>&, std::span<const uint8_t>);
+    void resolveWithFormData(Ref<DeferredPromise>&&, const std::optional<MIMEType>&, const FormData&, ScriptExecutionContext*);
     void consumeFormDataAsStream(const FormData&, FetchBodySource&, ScriptExecutionContext*);
 
     void loadingFailed(const Exception&);
-    void loadingSucceeded(const String& contentType);
+    void loadingSucceeded(const std::optional<MIMEType>&);
 
     void setConsumePromise(Ref<DeferredPromise>&&);
     void setSource(Ref<FetchBodySource>&&);
@@ -90,10 +91,10 @@ public:
 
     void setAsLoading() { m_isLoading = true; }
 
-    static RefPtr<DOMFormData> packageFormData(ScriptExecutionContext*, const String& contentType, std::span<const uint8_t> data);
+    static RefPtr<DOMFormData> packageFormData(ScriptExecutionContext*, const std::optional<MIMEType>&, std::span<const uint8_t> data);
 
 private:
-    Ref<Blob> takeAsBlob(ScriptExecutionContext*, const String& contentType);
+    Ref<Blob> takeAsBlob(ScriptExecutionContext*, const std::optional<MIMEType>&);
     void resetConsumePromise();
 
     Type m_type;
