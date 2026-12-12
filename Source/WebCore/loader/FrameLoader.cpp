@@ -3235,7 +3235,7 @@ void FrameLoader::broadcastSubresourceCachePolicyIfChanged()
     if (!m_frame->settings().siteIsolationEnabled())
         return;
 
-    auto cachePolicy = subresourceCachePolicy(m_documentLoader ? m_documentLoader->url() : URL { });
+    auto cachePolicy = subresourceCachePolicy(m_documentLoader ? protect(m_documentLoader)->url() : URL { });
     if (cachePolicy == m_broadcastSubresourceCachePolicy)
         return;
 

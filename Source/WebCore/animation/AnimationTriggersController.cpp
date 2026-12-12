@@ -42,6 +42,7 @@
 #include "WebAnimation.h"
 #include "WebAnimationTypes.h"
 #include <JavaScriptCore/VM.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/text/TextStream.h>
 
@@ -55,7 +56,7 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
     auto& timelines = this->timelines(name);
 
     RefPtr trigger = [&] -> RefPtr<TimelineTrigger> {
-        for (auto& timeline : timelines) {
+        for (auto& timeline : borrow(timelines)) {
             if (RefPtr viewTimeline = dynamicDowncast<ViewTimeline>(timeline); viewTimeline && viewTimeline->subjectStyleable() == subject) {
                 if (RefPtr existingTrigger = triggerForTimeline(*viewTimeline))
                     return existingTrigger;

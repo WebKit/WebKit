@@ -34,6 +34,7 @@
 #include "SampledGradientBuilder.h"
 #include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cg/CoreGraphicsSPI.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/ThreadSpecific.h>
 #include <wtf/TinyLRUCache.h>
@@ -393,7 +394,7 @@ GradientRendererCG::Gradient GradientRendererCG::makeInterpolatedGradient(ColorI
     });
     Vector<CGFloat> components;
     components.reserveInitialCapacity(colorStops.size() * 4);
-    for (auto& stop : colorStops) {
+    for (auto& stop : borrow(colorStops)) {
         auto [r, g, b, a] = stop.color.toColorTypeLossy<OutputSpaceColorType>().resolved();
         components.appendList({ r, g, b, a });
     }
