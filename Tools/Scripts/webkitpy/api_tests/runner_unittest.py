@@ -23,9 +23,9 @@
 """Unit tests for runner.py."""
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
-from webkitpy.api_tests.runner import EarlyExitException, Runner, report_result, run_background_load, run_parallel_safety_iterations, run_shard, suite_name
+from webkitpy.api_tests.runner import EarlyExitException, Runner, _Worker, report_result, run_background_load, run_parallel_safety_iterations, run_shard, suite_name
 from webkitpy.common.program_status import ProgramStatus
 from webkitpy.common.program_status_mock import TTYStringIO, encoded
 
@@ -124,9 +124,10 @@ class RunnerRunTest(unittest.TestCase):
     def tearDown(self):
         Runner.instance = self._saved_instance
 
-    def _run(self, parallel_safety_tests, num_workers=6, iterations=3, parallel=None, groups=None):
+    def _run(self, parallel_safety_tests, num_workers=6, iterations=3, parallel=None, groups=None, simulator=False):
         options = dict(test_parallel_safety=parallel_safety_tests, parallel_safety_iterations=iterations, fully_parallel=False)
         port = MagicMock()
+        port.is_simulator.return_value = simulator
         port.get_option.side_effect = lambda name: options.get(name)
         parallel = parallel or self.PARALLEL
         port.filter_api_tests_by_blocklist.return_value = (parallel, self.BLOCKLISTED)
@@ -145,7 +146,7 @@ class RunnerRunTest(unittest.TestCase):
 
         self.assertEqual(task_pool.call_count, 1)
         checked_calls = self._calls(task_pool, run_parallel_safety_iterations)
-        self.assertEqual([call.args[1:] for call in checked_calls], [('TestWebKitAPI.SiteIsolation.Target', 3), ('TestWebKitAPI.System.Target', 3)])
+        self.assertEqual([call.args[1:] for call in checked_calls], [('TestWebKitAPI.SiteIsolation.Target', 3, None), ('TestWebKitAPI.System.Target', 3, None)])
         self.assertFalse(any(call.kwargs.get('repeat') for call in checked_calls))
 
         background_calls = self._calls(task_pool, run_background_load)
@@ -170,7 +171,7 @@ class RunnerRunTest(unittest.TestCase):
     def test_parallel_safety_checks_a_blocklisted_test(self):
         task_pool = self._run(['TestWebKitAPI.System.Target'], iterations=1)
 
-        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.System.Target', 1)])
+        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.System.Target', 1, None)])
         background_tests = sorted(test for call in self._calls(task_pool, run_background_load) for _, tests in call.args[1] for test in tests)
         self.assertEqual(background_tests, sorted(self.PARALLEL))
         self.assertEqual(self._calls(task_pool, run_shard), [])
@@ -184,7 +185,7 @@ class RunnerRunTest(unittest.TestCase):
 
         self.assertEqual(task_pool.call_args.kwargs['workers'], 1)
         self.assertEqual(task_pool.call_args.kwargs['mutually_exclusive_groups'], [])
-        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.SiteIsolation.Target', 3)])
+        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.SiteIsolation.Target', 3, None)])
         self.assertEqual(self._calls(task_pool, run_background_load), [])
 
     def test_parallel_safety_with_two_workers_runs_background_on_one(self):
@@ -192,6 +193,24 @@ class RunnerRunTest(unittest.TestCase):
 
         self.assertEqual(task_pool.call_args.kwargs['workers'], 2)
         self.assertEqual(len(self._calls(task_pool, run_background_load)), 1)
+
+    def test_parallel_safety_on_a_simulator_starts_the_checked_tests_after_a_background_chunk(self):
+        parallel = self.PARALLEL + ['TestWebKitAPI.Other.A', 'TestWebKitAPI.Third.A']
+        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target', 'TestWebKitAPI.System.Target'], num_workers=3, parallel=parallel, simulator=True)
+
+        background_chunks = [chunk for call in self._calls(task_pool, run_background_load) for chunk in call.args[1]]
+        warm_up_chunks = [call.args[3] for call in self._calls(task_pool, run_parallel_safety_iterations)]
+        self.assertEqual(len(warm_up_chunks), 2)
+        self.assertTrue(all(chunk == warm_up_chunks[0] for chunk in warm_up_chunks))
+        self.assertIn(warm_up_chunks[0], background_chunks)
+
+    def test_parallel_safety_on_a_simulator_with_a_chunk_per_background_worker_has_no_warm_up(self):
+        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target'], simulator=True)
+        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.SiteIsolation.Target', 3, None)])
+
+    def test_parallel_safety_on_a_simulator_without_background_load_has_no_warm_up(self):
+        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target'], num_workers=1, simulator=True)
+        self.assertEqual([call.args[1:] for call in self._calls(task_pool, run_parallel_safety_iterations)], [('TestWebKitAPI.SiteIsolation.Target', 3, None)])
 
     def test_without_parallel_safety_runs_shards_then_the_system_shard(self):
         task_pool = self._run(None)
@@ -336,6 +355,28 @@ class CommandForPortTest(unittest.TestCase):
         self.assertEqual(
             Runner.command_for_port(port, ['TestWTF']),
             ['/usr/bin/xcrun', 'simctl', 'spawn', 'udid-0', 'TestWTF'])
+
+
+class WorkerParallelSafetyTest(unittest.TestCase):
+    def test_a_checked_worker_runs_its_warm_up_chunk_once_before_its_iterations(self):
+        port = MagicMock()
+        port.get_option.return_value = None
+        worker = _Worker(port, 100)
+        chunk = ('TestWebKitAPI.Other', ['TestWebKitAPI.Other.A', 'TestWebKitAPI.Other.B'])
+        with patch.object(worker, 'run') as run, patch.object(worker, '_run_single_test') as run_single_test:
+            worker.run_parallel_safety_iterations('TestWebKitAPI.Suite.First', 2, chunk)
+            worker.run_parallel_safety_iterations('TestWebKitAPI.Suite.Second', 1, chunk)
+        run.assert_called_once_with('TestWebKitAPI.Other', 'TestWebKitAPI.Other.A', 'TestWebKitAPI.Other.B')
+        self.assertEqual(run_single_test.call_args_list, [call('TestWebKitAPI', 'Suite.First'), call('TestWebKitAPI', 'Suite.First'), call('TestWebKitAPI', 'Suite.Second')])
+
+    def test_a_checked_worker_without_a_warm_up_chunk_only_runs_its_iterations(self):
+        port = MagicMock()
+        port.get_option.return_value = None
+        worker = _Worker(port, 100)
+        with patch.object(worker, 'run') as run, patch.object(worker, '_run_single_test') as run_single_test:
+            worker.run_parallel_safety_iterations('TestWebKitAPI.Suite.First', 1, None)
+        run.assert_not_called()
+        self.assertEqual(run_single_test.call_args_list, [call('TestWebKitAPI', 'Suite.First')])
 
 
 if __name__ == '__main__':

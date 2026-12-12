@@ -68,10 +68,8 @@ def run_shard(name, *tests):
     return _Worker.instance.run(name, *tests)
 
 
-def run_parallel_safety_iterations(test_name, iterations):
-    binary_name, _, test = test_name.partition('.')
-    for _ in range(iterations):
-        _Worker.instance._run_single_test(binary_name, test)
+def run_parallel_safety_iterations(test_name, iterations, warm_up_chunk):
+    _Worker.instance.run_parallel_safety_iterations(test_name, iterations, warm_up_chunk)
 
 
 def run_background_load(chunks):
@@ -313,12 +311,16 @@ class Runner(object):
         iterations = self.port.get_option('parallel_safety_iterations') or 1
         checked_workers = min(len(checked_tests), max(1, workers // 3))
         background_workers = min(len(background_chunks), workers - checked_workers)
+        # The first tests on each simulator run several times slower than the rest, so the checked tests start after one background chunk.
+        warm_up_chunk = background_chunks[-1] if len(background_chunks) > background_workers > 0 and self.port.is_simulator() else None
         if background_chunks and not background_workers:
             _log.warning('Test-parallel-safety mode: only one worker, so the tests are checked without background load')
         background_groups = [f'parallel-safety-background-{index}' for index in range(background_workers)]
 
         _log.info(f'Test-parallel-safety mode: running {len(checked_tests)} test(s) {iterations} time(s) each on {checked_workers} worker(s), '
                   f'with {len(background_chunks)} background chunk(s) on {background_workers} worker(s): {checked_tests}')
+        if warm_up_chunk:
+            _log.info('Test-parallel-safety mode: each checked worker runs one background chunk before its first iteration')
 
         self._num_workers = checked_workers + background_workers
         with TaskPool(
@@ -330,7 +332,7 @@ class Runner(object):
                 pool.do(run_background_load, background_chunks[index::background_workers], repeat=True, group=group)
             # One task per test, so a test never runs alongside another copy of itself.
             for test in checked_tests:
-                pool.do(run_parallel_safety_iterations, test, iterations)
+                pool.do(run_parallel_safety_iterations, test, iterations, warm_up_chunk)
             pool.wait()
 
     def result_map_by_status(self, status=None):
@@ -362,6 +364,7 @@ class _Worker(object):
         # ServerProcess doesn't allow for a timeout of 'None,' this uses a week instead of None.
         self._timeout = int(self._port.get_option('timeout')) if self._port.get_option('timeout') else 60 * 24 * 7
         self._background_chunk_index = 0
+        self._warmed_up = False
 
     @classmethod
     def _filter_noisy_output(cls, output):
@@ -471,6 +474,15 @@ class _Worker(object):
             self._filter_noisy_output(output_buffer),
             elapsed=time.time() - started,
         ))
+
+    def run_parallel_safety_iterations(self, test_name, iterations, warm_up_chunk):
+        if warm_up_chunk and not self._warmed_up:
+            self._warmed_up = True
+            name, tests = warm_up_chunk
+            self.run(name, *tests)
+        binary_name, _, test = test_name.partition('.')
+        for _ in range(iterations):
+            self._run_single_test(binary_name, test)
 
     def run_next_background_chunk(self, chunks):
         name, tests = chunks[self._background_chunk_index % len(chunks)]
