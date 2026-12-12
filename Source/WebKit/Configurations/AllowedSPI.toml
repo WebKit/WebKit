@@ -1946,6 +1946,7 @@ allow-unused = true
 
 # Used to pass the originating URL when requesting a web-distributed app install.This is MarketplaceKit API,
 # but it is missing from some ManagedAppDistribution SDKDB baselines.
+[[temporary-usage]]
 request = "rdar://194637395"
 cleanup = "rdar://194949153"
 symbols = [
