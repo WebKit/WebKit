@@ -80,7 +80,10 @@ void HTMLSelectedContentElement::removingSteps(RemovalType removalType, Containe
 {
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
-    recalculateDisabledness();
+    bool wasDisabled = m_isDisabled;
+    RefPtr select = recalculateDisabledness();
+    if (wasDisabled && !m_isDisabled && select)
+        select->queueSelectedContentUpdate();
 }
 
 void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
@@ -123,7 +126,7 @@ void HTMLSelectedContentElement::updateClonedOptionSelectedStates()
 
     for (Ref clone : childrenOfType<HTMLOptionElement>(*this)) {
         if (RefPtr option = clone->selectedContentSource())
-            clone->setSelectedState(option->selected());
+            clone->setSelectedState(option->ownerSelectElement() == m_owningSelect.get() && option->selected());
     }
 }
 

@@ -1,0 +1,7 @@
+
+PASS Inserting a selected option updates the selectedness of the existing clones right away
+PASS Removing the selected option updates the selectedness of the existing clones right away
+PASS The clone of a removed option isn't selected before the options are cloned again
+PASS Appending the selected option to another select updates the selectedness of the existing clones of both right away
+PASS Moving the selected option to another select updates the selectedness of the existing clones of both right away
+

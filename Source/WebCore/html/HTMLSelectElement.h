@@ -211,6 +211,7 @@ public:
     void queueSelectedContentUpdate();
     void queueSelectedContentUpdate(const HTMLOptionElement&);
     void performPendingSelectedContentUpdate();
+    void updateClonedOptionSelectedStates();
     RefPtr<HTMLOptionElement> selectedOptionForSelectedContent() const;
     void resetSelectedness(HTMLOptionElement* oldSelectedOption);
     bool hasPendingSelectedContentUpdate() const { return !m_multiple && m_hasQueuedSelectedContentUpdate; }

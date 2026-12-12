@@ -194,6 +194,8 @@ auto HTMLOptionElement::insertionSteps(InsertionType insertionType, ContainerNod
             protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
         if (newOwnerSelect) {
             newOwnerSelect->queueSelectedContentUpdate(*this);
+            if (selectedWithoutUpdate())
+                newOwnerSelect->updateClonedOptionSelectedStates();
             result = NeedsPostConnectionSteps::Yes;
         }
     }
@@ -240,6 +242,8 @@ void HTMLOptionElement::removingSteps(RemovalType removalType, ContainerNode& ol
         select->setRecalcListItems();
         select->invalidateButtonText();
         select->queueSelectedContentUpdate(*this);
+        if (selectedWithoutUpdate())
+            select->updateClonedOptionSelectedStates();
         invalidateShadowTree();
     }
 }
@@ -269,6 +273,8 @@ void HTMLOptionElement::movingSteps(MovingType movingType, ContainerNode& oldPar
         oldSelect->setRecalcListItems();
         oldSelect->invalidateButtonText();
         oldSelect->queueSelectedContentUpdate(*this);
+        if (selectedWithoutUpdate())
+            oldSelect->updateClonedOptionSelectedStates();
     }
 
     if (newSelect) {
@@ -277,6 +283,8 @@ void HTMLOptionElement::movingSteps(MovingType movingType, ContainerNode& oldPar
         if (selectedWithoutUpdate())
             newSelect->selectedOptionAdded(*this);
         newSelect->queueSelectedContentUpdate(*this);
+        if (selectedWithoutUpdate())
+            newSelect->updateClonedOptionSelectedStates();
     }
 
     invalidateShadowTree();
