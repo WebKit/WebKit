@@ -127,7 +127,7 @@ void DNSResolveQueueCFNet::performDNSLookup(const String& hostname, Ref<Completi
     if (auto auditToken = applicationAuditToken())
         nw_parameters_set_source_application(parameters.get(), auditToken.value());
 #else
-    if (auto bundleID = applicationBundleIdentifier(); !bundleID.isEmpty())
+    if (String bundleID = applicationBundleIdentifier(); !bundleID.isEmpty())
         nw_parameters_set_source_application_by_bundle_id(parameters.get(), makeUTF8CString(bundleID).legacyCStringPointer());
 #endif
 

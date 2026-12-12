@@ -149,7 +149,7 @@ void NetworkProcessProxy::setBackupExclusionPeriodForTesting(PAL::SessionID sess
 void NetworkProcessProxy::getWindowSceneAndBundleIdentifierForPaymentPresentation(WebPageProxyIdentifier webPageProxyIdentifier, CompletionHandler<void(const String&, const String&)>&& completionHandler)
 {
     auto sceneIdentifier = nullString();
-    auto bundleIdentifier = applicationBundleIdentifier();
+    String bundleIdentifier = applicationBundleIdentifier();
     auto page = WebProcessProxy::webPage(webPageProxyIdentifier);
     if (!page || !page->pageClient()) {
         completionHandler(sceneIdentifier, bundleIdentifier);

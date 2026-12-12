@@ -56,9 +56,9 @@ NODELETE static Vector<String>& preferredLanguagesOverride() WTF_REQUIRES_LOCK(l
     return override;
 }
 static std::optional<bool> cachedUserPrefersSimplifiedChinese WTF_GUARDED_BY_LOCK(languagesLock);
-NODELETE static String& cachedUserPreferredChineseLocale() WTF_REQUIRES_LOCK(languagesLock)
+NODELETE static RefPtr<StringImpl>& cachedUserPreferredChineseLocale() WTF_REQUIRES_LOCK(languagesLock)
 {
-    static NeverDestroyed<String> locale;
+    static NeverDestroyed<RefPtr<StringImpl>> locale;
     return locale;
 }
 
@@ -90,7 +90,7 @@ void languageDidChange()
         cachedFullPlatformPreferredLanguages().clear();
         cachedMinimizedPlatformPreferredLanguages().clear();
         cachedUserPrefersSimplifiedChinese = std::nullopt;
-        cachedUserPreferredChineseLocale() = String();
+        cachedUserPreferredChineseLocale() = nullptr;
     }
 
     Locker locker { observerMapLock };
@@ -98,16 +98,16 @@ void languageDidChange()
         observer.value(observer.key);
 }
 
-String defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguages)
+RefPtr<StringImpl> defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguages)
 {
     auto languages = userPreferredLanguages(shouldMinimizeLanguages);
     if (languages.size()) {
         LOG_WITH_STREAM(Language, stream << "defaultLanguage() is returning " << languages[0]);
-        return languages[0];
+        return languages[0].impl();
     }
 
     LOG(Language, "defaultLanguage() is returning the empty string.");
-    return emptyString();
+    return StringImpl::empty();
 }
 
 // This returns a reference to a Vector<String> protected by languagesLock.
@@ -154,22 +154,22 @@ bool userPrefersSimplifiedChinese()
     return *cachedUserPrefersSimplifiedChinese;
 }
 
-static String computeUserPreferredChineseLocale() WTF_REQUIRES_LOCK(languagesLock)
+static RefPtr<StringImpl> computeUserPreferredChineseLocale() WTF_REQUIRES_LOCK(languagesLock)
 {
     // FIXME: This is not passing ShouldMinimizeLanguages::No and then getting minimized languages,
     // which may cause the matching below to fail.
     for (auto& language : computeUserPreferredLanguages(ShouldMinimizeLanguages::Yes)) {
         if (startsWithLettersIgnoringASCIICase(language, "zh-"_s))
-            return language;
+            return language.impl();
     }
     return "zh-hans"_s; // We have no signal. Pick one option arbitrarily.
 }
 
-String userPreferredChineseLocale()
+RefPtr<StringImpl> userPreferredChineseLocale()
 {
     Locker locker { languagesLock };
     auto& locale = cachedUserPreferredChineseLocale();
-    if (locale.isNull())
+    if (!locale)
         locale = computeUserPreferredChineseLocale();
     return crossThreadCopy(locale);
 }
@@ -187,39 +187,39 @@ void overrideUserPreferredLanguages(const Vector<String>& override)
     languageDidChange();
 }
 
-static String canonicalLanguageIdentifier(const String& languageCode)
+static RefPtr<StringImpl> canonicalLanguageIdentifier(StringImpl* languageCode)
 {
-    return makeStringByReplacingAll(languageCode.convertToASCIILowercase(), '_', '-');
+    return makeStringByReplacingAll(convertToASCIILowercase(languageCode), '_', '-');
 }
 
-LocaleComponents parseLocale(const String& localeIdentifier)
+LocaleComponents parseLocale(StringImpl* localeIdentifier)
 {
     // Parse the components of the identifier per BCP47. https://www.ietf.org/rfc/bcp/bcp47.txt
 
     LocaleComponents result;
 
-    auto components = canonicalLanguageIdentifier(localeIdentifier).split('-');
+    auto components = split(canonicalLanguageIdentifier(localeIdentifier), '-');
     if (components.isEmpty())
         return result;
 
     // First component is always the language code.
-    result.languageCode = components[0].convertToASCIILowercase();
+    result.languageCode = convertToASCIILowercase(components[0]);
 
     // If only a language code is present, return it.
     if (components.size() <= 1)
         return result;
 
     // If the second component is four characters, interpret it as a script code.
-    if (components[1].length() == 4)
-        result.scriptCode = makeString(components[1].left(1).convertToASCIIUppercase(), components[1].substring(1));
+    if (length(components[1]) == 4)
+        result.scriptCode = makeString(convertToASCIIUppercase(left(components[1], 1)), substring(components[1], 1)).releaseImpl();
 
     // Determine region code component based on presence of script code.
-    auto regionCodeCandidate = components.size() >= 3 && !result.scriptCode.isEmpty() ? components[2] : components[1];
+    auto regionCodeCandidate = components.size() >= 3 && !isEmpty(result.scriptCode) ? components[2] : components[1];
 
     // 2 character codes (e.g., "US") are ISO 3166-1 alpha-2; 3 character codes (e.g., "001") are ISO 3166-1 numeric.
-    if (regionCodeCandidate.length() == 2)
-        result.regionCode = regionCodeCandidate.convertToASCIIUppercase();
-    else if (regionCodeCandidate.length() == 3 && parseInteger<uint16_t>(regionCodeCandidate, 10))
+    if (length(regionCodeCandidate) == 2)
+        result.regionCode = convertToASCIIUppercase(regionCodeCandidate);
+    else if (length(regionCodeCandidate) == 3 && parseInteger<uint16_t>(StringView { regionCodeCandidate }, 10))
         result.regionCode = regionCodeCandidate;
 
     return result;
@@ -232,27 +232,27 @@ size_t indexOfBestMatchingLanguageInList(const String& language, const Vector<St
     if (language.isEmpty() || languageList.isEmpty())
         return notFound;
 
-    auto canonicalizedLanguage = canonicalLanguageIdentifier(language);
-    auto components = parseLocale(canonicalizedLanguage);
+    auto canonicalizedLanguage = canonicalLanguageIdentifier(language.impl());
+    auto components = parseLocale(canonicalizedLanguage.get());
 
     auto languageOnlyMatchIndex = notFound;
     auto partialMatchIndex = notFound;
 
     for (size_t i = 0; i < languageList.size(); ++i) {
-        auto canonicalizedLanguageFromList = canonicalLanguageIdentifier(languageList[i]);
-        if (canonicalizedLanguage == canonicalizedLanguageFromList) {
+        auto canonicalizedLanguageFromList = canonicalLanguageIdentifier(languageList[i].impl());
+        if (equal(canonicalizedLanguage, canonicalizedLanguageFromList)) {
             exactMatch = true;
             return i;
         }
 
-        auto componentsFromList = parseLocale(canonicalizedLanguageFromList);
-        if (components.languageCode == componentsFromList.languageCode) {
+        auto componentsFromList = parseLocale(canonicalizedLanguageFromList.get());
+        if (equal(components.languageCode, componentsFromList.languageCode)) {
             // If it's a language-only match, store the first occurrence.
-            if (languageOnlyMatchIndex == notFound && componentsFromList.scriptCode.isEmpty() && componentsFromList.regionCode.isEmpty())
+            if (languageOnlyMatchIndex == notFound && isEmpty(componentsFromList.scriptCode) && isEmpty(componentsFromList.regionCode))
                 languageOnlyMatchIndex = i;
 
             // If it's a partial match (language and script), store the first occurrence.
-            if (partialMatchIndex == notFound && components.scriptCode == componentsFromList.scriptCode && !componentsFromList.regionCode.isEmpty())
+            if (partialMatchIndex == notFound && equal(components.scriptCode, componentsFromList.scriptCode) && !isEmpty(componentsFromList.regionCode))
                 partialMatchIndex = i;
         }
     }
@@ -271,11 +271,11 @@ size_t indexOfBestMatchingLanguageInList(const String& language, const Vector<St
 
 #endif // !PLATFORM(COCOA)
 
-String displayNameForLanguageLocale(const String& localeName)
+RefPtr<StringImpl> displayNameForLanguageLocale(StringImpl* localeName)
 {
 #if USE(CF)
-    if (!localeName.isEmpty())
-        return adoptCF(CFLocaleCopyDisplayNameForPropertyValue(adoptCF(CFLocaleCopyCurrent()).get(), kCFLocaleIdentifier, localeName.createCFString().get())).get();
+    if (!isEmpty(localeName))
+        return StringImpl::create(adoptCF(CFLocaleCopyDisplayNameForPropertyValue(adoptCF(CFLocaleCopyCurrent()).get(), kCFLocaleIdentifier, createCFString(localeName).get())).get());
 #endif
     return localeName;
 }

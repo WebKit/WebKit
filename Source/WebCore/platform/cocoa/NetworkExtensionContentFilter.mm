@@ -74,7 +74,7 @@ void NetworkExtensionContentFilter::initialize(const URL* url)
     m_queue = adoptOSObject(dispatch_queue_create("WebKit NetworkExtension Filtering", serialQueueWithAutoreleasePoolAttrSingleton()));
     ASSERT_UNUSED(url, !url);
     m_neFilterSource = adoptNS([[NEFilterSource alloc] initWithDecisionQueue:m_queue.get()]);
-    [m_neFilterSource setSourceAppIdentifier:applicationBundleIdentifier().createNSString().get()];
+    [m_neFilterSource setSourceAppIdentifier:createNSString(applicationBundleIdentifier()).get()];
     [m_neFilterSource setSourceAppPid:legacyPresentingApplicationPID()];
 }
 

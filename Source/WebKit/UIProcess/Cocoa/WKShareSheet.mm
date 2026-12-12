@@ -521,7 +521,7 @@ static void appendFilesAsShareableURLs(RetainPtr<NSMutableArray>&& shareDataArra
 {
     RetainPtr quarantineProperties = @{
         bridge_cast(kLSQuarantineTypeKey): bridge_cast(kLSQuarantineTypeWebDownload),
-        bridge_cast(kLSQuarantineAgentBundleIdentifierKey): applicationBundleIdentifier().createNSString().get()
+        bridge_cast(kLSQuarantineAgentBundleIdentifierKey): createNSString(applicationBundleIdentifier()).get()
     };
 
     if (![fileURL setResourceValue:quarantineProperties.get() forKey:NSURLQuarantinePropertiesKey error:nil])

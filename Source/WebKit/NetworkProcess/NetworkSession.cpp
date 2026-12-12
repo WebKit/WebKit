@@ -784,7 +784,7 @@ void NetworkSession::allowTLSCertificateChainForLocalPCMTesting(const WebCore::C
 void NetworkSession::setPrivateClickMeasurementAppBundleIDForTesting(String&& appBundleIDForTesting)
 {
 #if PLATFORM(COCOA)
-    auto appBundleID = applicationBundleIdentifier();
+    String appBundleID = applicationBundleIdentifier();
     if (!isRunningTest(appBundleID))
         SAFE_WTFLOGALWAYS("isRunningTest() returned false. appBundleID is %s.", appBundleID.isEmpty() ? "empty"_s : makeUTF8CString(appBundleID));
     RELEASE_ASSERT(isRunningTest(applicationBundleIdentifier()));

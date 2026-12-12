@@ -74,7 +74,7 @@ void FontDescription::setComputedLocale(const AtomString& computedLocale)
 {
     m_computedLocale = computedLocale;
     m_script = localeToScriptCode(m_computedLocale);
-    m_usedLocale = m_script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale() } : m_computedLocale;
+    m_usedLocale = m_script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale;
 }
 
 #if !PLATFORM(COCOA)

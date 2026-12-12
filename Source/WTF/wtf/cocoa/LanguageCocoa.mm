@@ -58,14 +58,14 @@ size_t indexOfBestMatchingLanguageInList(const String& language, const Vector<St
     return index;
 }
 
-LocaleComponents parseLocale(const String& localeIdentifier)
+LocaleComponents parseLocale(StringImpl* localeIdentifier)
 {
-    auto locale = retainPtr([NSLocale localeWithLocaleIdentifier:localeIdentifier.createNSString().get()]);
+    auto locale = retainPtr([NSLocale localeWithLocaleIdentifier:createNSString(localeIdentifier).get()]);
 
     return {
-        locale.get().languageCode,
-        locale.get().scriptCode,
-        locale.get().countryCode
+        StringImpl::create(locale.get().languageCode),
+        StringImpl::create(locale.get().scriptCode),
+        StringImpl::create(locale.get().countryCode)
     };
 }
 

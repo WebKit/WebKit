@@ -60,7 +60,7 @@ const GlobalObjectMethodTable* JSWorkletGlobalScopeBase::globalObjectMethodTable
         &currentScriptExecutionOwner,
         &scriptExecutionStatus,
         &reportViolationForUnsafeEval,
-        [] { return defaultLanguage(); },
+        [] -> String { return defaultLanguage(); },
 #if ENABLE(WEBASSEMBLY)
         &compileStreaming,
         &instantiateStreaming,

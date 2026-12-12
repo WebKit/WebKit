@@ -75,9 +75,9 @@ WebExtensionLocalization::WebExtensionLocalization(WebExtension& webExtension)
     RELEASE_LOG_DEBUG(Extensions, "Loaded default locale %s", makeUTF8CString(defaultLocaleString));
 
     auto bestLocaleString = webExtension.bestMatchLocale();
-    auto defaultLocaleComponents = parseLocale(defaultLocaleString);
-    auto bestLocaleComponents = parseLocale(bestLocaleString);
-    auto bestLocaleLanguageOnlyString = bestLocaleComponents.languageCode;
+    auto defaultLocaleComponents = parseLocale(defaultLocaleString.impl());
+    auto bestLocaleComponents = parseLocale(bestLocaleString.impl());
+    String bestLocaleLanguageOnlyString = bestLocaleComponents.languageCode.get();
 
     RELEASE_LOG_DEBUG(Extensions, "Best locale is %s", makeUTF8CString(bestLocaleString));
 
