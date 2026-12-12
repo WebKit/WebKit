@@ -780,12 +780,16 @@ WI.CSSManager = class CSSManager extends WI.Object
         if (!event.target.isMainFrame())
             return;
 
-        // Clear our maps when the main frame navigates.
+        // Clear our maps when the main frame navigates, except for the style sheets of targets that belong to the new page.
+        let {targetsAddedDuringPageTargetTransition} = event.data;
+        for (let [key, styleSheet] of this._styleSheetIdentifierMap) {
+            if (targetsAddedDuringPageTargetTransition?.has(styleSheet.owningTarget))
+                continue;
 
-        for (let styleSheet of this._styleSheetIdentifierMap.values())
             styleSheet.releaseDisplayName();
+            this._styleSheetIdentifierMap.delete(key);
+        }
 
-        this._styleSheetIdentifierMap.clear();
         this._styleSheetFrameURLMap.clear();
         this._modifiedStyles.clear();
 

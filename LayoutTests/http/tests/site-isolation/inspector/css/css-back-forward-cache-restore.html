@@ -1,0 +1,73 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../target/resources/back-forward-cache-test-utilities.js"></script>
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.BackForwardCacheRestore");
+
+        function leafStyleSheetDescriptions() {
+            return WI.cssManager.styleSheets
+                .filter((styleSheet) => styleSheet.url.endsWith("/back-forward-cache-style.css") && styleSheet.owningTarget instanceof WI.FrameTarget && !styleSheet.owningTarget.isDestroyed)
+                .map((styleSheet) => `${styleSheet.url} (${styleSheet.owningTarget.type} target)`)
+                .sort();
+        }
+
+        // Nothing reports when the frontend has heard about every style sheet, so poll.
+        async function logLeafStyleSheets(label) {
+            let descriptions = [];
+            for (let attempt = 0; attempt < 30; ++attempt) {
+                descriptions = leafStyleSheetDescriptions();
+                if (descriptions.length)
+                    break;
+                await Promise.delay(100);
+            }
+            InspectorTest.log(`Leaf frame style sheets ${label}:`);
+            InspectorTest.log(descriptions.join("\n") || "(none)");
+            return descriptions;
+        }
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.BackForwardCacheRestore.StyleSheets",
+            description: "After going back across sites to a page restored from the back/forward cache, the restored subframe's style sheet is known.",
+            async test() {
+                let originalStyleSheets = await logLeafStyleSheets("before navigation");
+
+                await navigateAndWaitForLeafFrame("Navigating cross-origin", `navigateCrossOrigin();`);
+
+                InspectorTest.log("Going back...");
+                InspectorTest.deferOutputUntilTestPageIsReloaded();
+                InspectorTest.evaluateInPage(`history.back();`);
+                await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+
+                let restoredStyleSheets = await logLeafStyleSheets("after going back");
+                InspectorTest.expectShallowEqual(restoredStyleSheets, originalStyleSheets, "The leaf frame's style sheets after going back should match the ones before navigation.");
+            },
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that the style sheet of a subframe is known after going back, across sites, to a page from the back/forward cache.</p>
+    <script>
+        let iframe = document.createElement("iframe");
+        let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+        iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/css/resources/back-forward-cache-leaf-iframe.html`;
+        document.body.append(iframe);
+    </script>
+</body>

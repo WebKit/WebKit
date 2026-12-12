@@ -41,6 +41,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         this._waitingForMainFrameResourceTreePayload = true;
         this._transitioningPageTarget = false;
+        this._targetsBeforePageTargetTransition = null;
         this._needsAggregatedResourceTreeMerge = false;
         this._networkEventsDuringPageTargetTransition = new Multimap;
 
@@ -297,6 +298,14 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._transitioningPageTarget = true;
         this._waitingForMainFrameResourceTreePayload = true;
         this._networkEventsDuringPageTargetTransition = new Multimap;
+
+        // Under Site Isolation, the new page target describes frames in other processes only as placeholders, so merge the
+        // aggregated tree after the bootstrap.
+        this._needsAggregatedResourceTreeMerge = true;
+
+        // Targets added from now on belong to the new page, and can report their state before the emulated main resource
+        // change below would reset it.
+        this._targetsBeforePageTargetTransition = new Set(WI.targets.filter((target) => target !== WI.pageTarget));
 
         let pageTarget = WI.pageTarget;
         console.assert(pageTarget && !pageTarget.isProvisional, pageTarget);
@@ -739,6 +748,11 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         if (frameWasLoadedInstantly)
             frame.mainResource.markAsFinished();
+
+        // Under Site Isolation, a document restored from the back/forward cache brings back subframes that no event describes,
+        // and initialize() above detached them.
+        if (!framePayload.parentId)
+            this._requestAggregatedResourceTree();
     }
 
     frameDidAttach(frameIdentifier, parentFrameIdentifier)
@@ -1622,7 +1636,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         // but they don't listen for main frame changes.
         if (this._transitioningPageTarget) {
             this._transitioningPageTarget = false;
-            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource);
+
+            let targetsBeforePageTargetTransition = this._targetsBeforePageTargetTransition;
+            this._targetsBeforePageTargetTransition = null;
+            let targetsAddedDuringPageTargetTransition = new Set(WI.targets.filter((target) => !targetsBeforePageTargetTransition?.has(target)));
+
+            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource, {targetsAddedDuringPageTargetTransition});
         }
 
         if (this._needsAggregatedResourceTreeMerge) {
@@ -1634,6 +1653,9 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     // Only served once ProxyingPageAgent is live, which the first Frame target signals; see initializeTarget.
     _requestAggregatedResourceTree()
     {
+        if (!this._enabledPageForSiteIsolation)
+            return;
+
         if (!WI.backendTarget || !WI.backendTarget.hasDomain("Page"))
             return;
 
@@ -1834,20 +1856,35 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             if (!parentFrame)
                 return;
 
+            // A frame with no committed document yet, e.g. an iframe of a document that just committed, has nothing to
+            // describe. Live events add it when its document commits.
+            if (!framePayload.url)
+                return;
+
             frame = this._createFrame(framePayload);
             parentFrame.addChildFrame(frame);
-        } else if (this._canUpdateMainResourceFromPayload(frame, framePayload)) {
-            frame.updateInitialPlaceholderMainResource(framePayload.url, {
-                mimeType: framePayload.mimeType,
-                loaderIdentifier: framePayload.loaderId,
-                name: framePayload.name,
-                securityOrigin: framePayload.securityOrigin,
-            });
+        } else {
+            // A frame restored from the back/forward cache with its parent's document is still known, but the parent's
+            // navigation removed it from the frame tree. Attach the same frame again, which keeps the resources it has.
+            if (parentFrame && !frame.parentFrame && frame !== this._mainFrame)
+                parentFrame.addChildFrame(frame);
+
+            // The page target describes the main frame itself. After a back/forward cache restore, the snapshot can even
+            // describe the document it replaced.
+            if (parentFrame && this._canUpdateMainResourceFromPayload(frame, framePayload)) {
+                frame.updateInitialPlaceholderMainResource(framePayload.url, {
+                    mimeType: framePayload.mimeType,
+                    loaderIdentifier: framePayload.loaderId,
+                    name: framePayload.name,
+                    securityOrigin: framePayload.securityOrigin,
+                });
+            }
         }
 
         for (let resourcePayload of payload.resources || []) {
-            // The main resource is included as a resource. Skip it, since the frame already has one.
-            if (resourcePayload.type === "Document" && resourcePayload.url === framePayload.url)
+            // The main resource is included as a resource. Skip it, since the frame already has one. Compare with the model's
+            // main resource too, since the snapshot's URL for the main frame can be older (see above).
+            if (resourcePayload.type === "Document" && (resourcePayload.url === framePayload.url || resourcePayload.url === frame.mainResource.url))
                 continue;
 
             // Never replace: a resource the frontend watched load carries request, timing and size data this

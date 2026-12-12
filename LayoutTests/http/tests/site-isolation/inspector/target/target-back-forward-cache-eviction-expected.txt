@@ -1,0 +1,28 @@
+CONSOLE MESSAGE: Hello from leaf-iframe http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+CONSOLE MESSAGE: Hello from leaf-iframe http://127.0.0.1:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+CONSOLE MESSAGE: Hello from leaf-iframe http://127.0.0.1:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+Test that evicting a page from the back/forward cache does not report its frames to the frontend.
+
+
+
+== Running test suite: SiteIsolation.Target.BackForwardCacheEviction
+-- Running test case: SiteIsolation.Target.BackForwardCacheEviction.CrossSite
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+PASS: Should have the new page's main, middle, and leaf frame targets.
+Evicting the previous page from the back/forward cache...
+PASS: The back/forward list should be cleared.
+Frame targets added: 0, committed: 0, removed: 0
+PASS: No frame should be reported as detached.
+PASS: The current page's frame targets should remain.
+
+-- Running test case: SiteIsolation.Target.BackForwardCacheEviction.SameSite
+Navigating within the site...
+PASS: The new page's leaf frame should have a frame target.
+PASS: Should have the new page's main, middle, and leaf frame targets.
+Evicting the previous page from the back/forward cache...
+PASS: The back/forward list should be cleared.
+Frame targets added: 0, committed: 0, removed: 0
+PASS: No frame should be reported as detached.
+PASS: The current page's frame targets should remain.
+

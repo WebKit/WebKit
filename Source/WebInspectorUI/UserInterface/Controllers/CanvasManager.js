@@ -386,16 +386,28 @@ WI.CanvasManager = class CanvasManager extends WI.Object
         if (!event.target.isMainFrame())
             return;
 
-        WI.Canvas.resetUniqueDisplayNameNumbers();
+        // Keep the canvases of targets that belong to the new page.
+        let {targetsAddedDuringPageTargetTransition} = event.data;
+        for (let [target, canvasForIdentifierMap] of this._canvasForIdentifierForTargetMap) {
+            if (targetsAddedDuringPageTargetTransition?.has(target))
+                continue;
 
-        for (let canvasForIdentifierMap of this._canvasForIdentifierForTargetMap.values()) {
-            for (let canvas of canvasForIdentifierMap.values())
+            for (let canvas of canvasForIdentifierMap.values()) {
                 this._saveRecordings(canvas);
+                this._canvasCollection.remove(canvas);
+            }
+
+            this._canvasForIdentifierForTargetMap.delete(target);
         }
 
-        this._canvasCollection.clear();
-        this._canvasForIdentifierForTargetMap.clear();
-        this._shaderProgramForIdentifierForTargetMap.clear();
+        for (let target of this._shaderProgramForIdentifierForTargetMap.keys()) {
+            if (!targetsAddedDuringPageTargetTransition?.has(target))
+                this._shaderProgramForIdentifierForTargetMap.delete(target);
+        }
+
+        // Kept canvases may already use display name numbers.
+        if (!this._canvasCollection.size)
+            WI.Canvas.resetUniqueDisplayNameNumbers();
     }
 
     // Testing

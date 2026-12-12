@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "InstrumentedFrameRecord.h"
 #include "MessageReceiver.h"
 #include "Untrusted.h"
 #include "WebPageInspectorAgentBase.h"
@@ -56,6 +57,8 @@ class NetworkLoadMetrics;
 }
 
 namespace WebKit {
+class ProvisionalFrameProxy;
+class WebFrameProxy;
 class WebProcessProxy;
 }
 
@@ -83,8 +86,18 @@ public:
     void willDestroyFrontendAndBackend(DisconnectReason) final;
 
     bool isEnabled() const { return m_enabled; }
-    void enableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier);
-    void disableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier, WebKit::ShouldNotifyWebProcess = WebKit::ShouldNotifyWebProcess::Yes);
+
+    // Each frame in the page's attached frame tree holds a registration for its document, and one for its provisional
+    // frame if it has one. Registering does nothing while the agent is disabled.
+    void registerFrame(WebKit::WebFrameProxy&);
+    void registerProvisionalFrame(const WebKit::ProvisionalFrameProxy&);
+    // Returns whether the frame held that registration. WebContent is not told when the registration's key is closedPage,
+    // a WebPage that was closed.
+    bool unregisterFrame(WebCore::FrameIdentifier, IsProvisionalFrame, std::optional<InstrumentedFrameRecord::Key> closedPage = std::nullopt);
+    // The provisional frame's registration replaces the frame's old one.
+    void didCommitProvisionalFrame(WebCore::FrameIdentifier);
+    Vector<WebCore::FrameIdentifier> registeredFrameIDs() const { return m_frameRecord.frameIDs(); }
+
     void processDidTerminate(WebKit::WebProcessProxy&);
 
     // NetworkBackendDispatcherHandler
@@ -110,6 +123,9 @@ public:
 #endif
 
 private:
+    // Reference counted per (process, page): one message receiver and one Enable/Disable message per key.
+    void enableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier);
+    void disableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier, WebKit::ShouldNotifyWebProcess);
     void didRemoveLastRegistrationForProcess(WebCore::ProcessIdentifier);
     // IPC::MessageReceiver
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
@@ -144,6 +160,7 @@ private:
 
     bool m_enabled { false };
     HashMap<std::pair<WebCore::ProcessIdentifier, WebCore::PageIdentifier>, unsigned> m_instrumentedProcessPageCounts;
+    InstrumentedFrameRecord m_frameRecord;
 
     WebCore::HTTPHeaderMap m_extraRequestHeaders;
     bool m_resourceCachingDisabled { false };

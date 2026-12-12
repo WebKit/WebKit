@@ -1,0 +1,16 @@
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/canvas/canvas-back-forward-cache-restore.html
+Test that the canvas of a subframe is listed after going back, across sites, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.Canvas.BackForwardCacheRestore
+-- Running test case: SiteIsolation.Canvas.BackForwardCacheRestore.Canvases
+Leaf frame canvases before navigation:
+http://localhost:8000/site-isolation/inspector/canvas/resources/back-forward-cache-leaf-iframe.html: canvas-2d
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+Going back...
+Leaf frame canvases after going back:
+http://localhost:8000/site-isolation/inspector/canvas/resources/back-forward-cache-leaf-iframe.html: canvas-2d
+PASS: The leaf frame's canvases after going back should match the ones before navigation.
+
