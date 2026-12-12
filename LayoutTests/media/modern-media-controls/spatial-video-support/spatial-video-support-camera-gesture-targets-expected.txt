@@ -1,0 +1,39 @@
+Testing that the spatial video renderer pans from a drag on the video and not from a drag on the controls. Its pointer listeners are on the media controls container in the capture phase, so without a check on what was hit, scrubbing or changing the volume would move the camera as well as the control.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS support._active is true
+
+Dragging across the rendering canvas pans:
+PASS yawFromCanvas is within 0.0001 of -0.3
+
+So does dragging on the container or the controls root, which are what a drag on the video itself hits once the controls have faded:
+PASS yawAfterDraggingOn(container, 2) is yawFromCanvas
+PASS yawAfterDraggingOn(controlsElement, 3) is yawFromCanvas
+
+Dragging the scrubber does not. The thumb follows the finger and the camera stays where it was:
+PASS yawAfterDraggingOn(scrubber, 4) is 0
+
+Neither does a drag that starts anywhere else inside the controls, such as the bar the buttons sit on:
+PASS yawAfterDraggingOn(controlsBar, 5) is 0
+
+A pointer it ignored is not one it tracks, so a pinch that ends over a control cannot anchor a pan to it:
+PASS support._activePointers.has(4) is false
+PASS support._dragging is false
+PASS yawAfterDraggingOn(scrubber, 6) is 0
+PASS support._needsPanAnchor is true
+
+It also leaves the release alone, which is what a slider listens for on the controls root to stop changing. Cancelling it is what left a scrub paused, since that is where playback resumes:
+PASS releasesSeenByControlsWhenDraggingOn(scrubber, 7) is 1
+
+A release that ends a pan is still cancelled, so the tap it would otherwise read as does not reach the controls:
+PASS releasesSeenByControlsWhenDraggingOn(controlsElement, 8) is 0
+
+Zooming follows the same rule: the wheel moves the field of view over the video, and is left to the control over a control:
+PASS fieldOfViewAfterWheelingOn(canvas) is within 0.0001 of 64
+PASS fieldOfViewAfterWheelingOn(scrubber) is 60
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
