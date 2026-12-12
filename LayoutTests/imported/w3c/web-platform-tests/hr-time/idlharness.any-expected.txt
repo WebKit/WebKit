@@ -3,6 +3,7 @@ PASS idl_test setup
 PASS idl_test validation
 PASS Partial interface mixin WindowOrWorkerGlobalScope: original interface mixin defined
 PASS Partial interface mixin WindowOrWorkerGlobalScope: member names are unique
+FAIL Partial interface AudioWorkletGlobalScope: original interface defined assert_true: Original interface should be defined expected true got false
 PASS Partial interface Window: member names are unique
 PASS Window includes GlobalEventHandlers: member names are unique
 PASS Window includes WindowEventHandlers: member names are unique
@@ -26,6 +27,7 @@ PASS Performance interface: performance must inherit property "now()" with the p
 PASS Performance interface: performance must inherit property "timeOrigin" with the proper type
 PASS Performance interface: performance must inherit property "toJSON()" with the proper type
 PASS Performance interface: default toJSON operation on performance
+PASS WorkletPerformance interface: existence and properties of interface object
 PASS Window interface: attribute performance
 PASS Window interface: self must inherit property "performance" with the proper type
 
