@@ -198,7 +198,7 @@ public:
         if (!m_track)
             return;
 
-        GST_DEBUG_OBJECT(m_src.get(), "Starting observation of track %s", makeUTF8CString(m_track->id()));
+        GST_DEBUG_OBJECT(m_src.get(), "Starting observation of track %s", m_track->id());
         m_track->addObserver(*this);
         if (m_track->isAudio())
             m_track->source().addAudioSampleObserver(*this);
@@ -215,7 +215,7 @@ public:
         if (!m_track)
             return;
 
-        GST_DEBUG_OBJECT(m_src.get(), "Stopping observation of track %s", makeUTF8CString(m_track->id()));
+        GST_DEBUG_OBJECT(m_src.get(), "Stopping observation of track %s", m_track->id());
         m_isObserving = false;
 
         if (m_track->isAudio())
@@ -386,7 +386,7 @@ public:
             m_videoMirrored = videoMirrored;
 
             auto orientation = webkitGstImageOrientationTag(m_videoRotation, videoMirrored);
-            GST_DEBUG_OBJECT(m_src.get(), "Setting orientation tag: %s", makeUTF8CString(orientation));
+            GST_DEBUG_OBJECT(m_src.get(), "Setting orientation tag: %s", orientation);
             GRefPtr tags = adoptGRef(gst_tag_list_make_writable(gst_stream_get_tags(m_stream.get())));
             gst_tag_list_add(tags.get(), GST_TAG_MERGE_REPLACE, GST_TAG_IMAGE_ORIENTATION, makeUTF8CString(orientation).legacyCStringPointer(), nullptr);
             gst_stream_set_tags(m_stream.get(), tags.get());
@@ -810,7 +810,7 @@ void WebKitMediaStreamObserver::didRemoveTrack(MediaStreamTrackPrivate& track)
     auto self = WEBKIT_MEDIA_STREAM_SRC_CAST(src.get());
     auto priv = self->priv;
 
-    GST_DEBUG_OBJECT(self, "Track with ID %s was removed", makeUTF8CString(track.id()));
+    GST_DEBUG_OBJECT(self, "Track with ID %s was removed", track.id());
 
     String sourceId;
     for (auto& [padName, currentSource] : priv->sources) {
@@ -1141,7 +1141,7 @@ void webkitMediaStreamSrcAddTrack(WebKitMediaStreamSrc* self, MediaStreamTrackPr
         counter = self->priv->videoPadCounter.exchangeAdd(1);
     }
 
-    GST_DEBUG_OBJECT(self, "Setup %s source for track %s", sourceType.characters(), makeUTF8CString(track->id()));
+    GST_DEBUG_OBJECT(self, "Setup %s source for track %s", sourceType.characters(), track->id());
 
     auto padName = makeString(sourceType, "_src"_s, counter);
     Ref source = InternalSource::create(GST_ELEMENT_CAST(self), *track, padName, consumerIsVideoPlayer);

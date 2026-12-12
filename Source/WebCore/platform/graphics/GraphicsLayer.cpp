@@ -1183,14 +1183,14 @@ void showGraphicsLayerTree(const WebCore::GraphicsLayer* layer)
         return;
 
     String output = layer->layerTreeAsText(WebCore::AllLayerTreeAsTextOptions);
-    SAFE_WTFLOGALWAYS("%s\n", makeUTF8CString(output));
+    SAFE_WTFLOGALWAYS("%s\n", output);
 
     // The tree is too large to print to the os log so save the tree output
     // to a file in case we don't have easy access to stderr.
     auto [tempFilePath, fileHandle] = FileSystem::openTemporaryFile("GraphicsLayerTree"_s);
     if (fileHandle) {
         fileHandle.write(utf8Bytes(output));
-        SAFE_WTFLOGALWAYS("Saved GraphicsLayer Tree to %s", makeUTF8CString(tempFilePath));
+        SAFE_WTFLOGALWAYS("Saved GraphicsLayer Tree to %s", tempFilePath);
     } else
         WTFLogAlways("Failed to open temporary file for saving the GraphicsLayer Tree.");
 }

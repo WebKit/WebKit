@@ -92,7 +92,7 @@ WebDriverService::~WebDriverService()
 
 static void printUsageStatement(const char* programName)
 {
-    SAFE_PRINTF("Usage: %s options\n", makeUTF8CString(String::fromLatin1(programName)));
+    SAFE_PRINTF("Usage: %s options\n", String::fromLatin1(programName));
     SAFE_PRINTF("  -h,          --help             Prints this help message\n");
     SAFE_PRINTF("  -p <port>,   --port=<port>      Port number the driver will use\n");
     SAFE_PRINTF("               --host=<host>      Host IP the driver will use, or either 'local' or 'all' (default: 'local')\n");
@@ -167,7 +167,7 @@ int WebDriverService::run(int argc, char** argv)
                 bool isOrigin = origin.isValid() && origin.protocolIsInHTTPFamily() && origin.path() == "/"_s
                     && !origin.hasQuery() && !origin.hasFragmentIdentifier() && !origin.hasCredentials();
                 if (!isOrigin) {
-                    SAFE_FPRINTF(stderr, "Invalid origin %s in --allow-origins, expected <scheme>://<host>[:<port>]\n", makeUTF8CString(originString));
+                    SAFE_FPRINTF(stderr, "Invalid origin %s in --allow-origins, expected <scheme>://<host>[:<port>]\n", originString);
                     return EXIT_FAILURE;
                 }
                 allowedOrigins.append(WTF::move(origin));
@@ -220,8 +220,8 @@ int WebDriverService::run(int argc, char** argv)
 
     auto port = parseInteger<uint16_t>(portString);
     if (!port) {
-        RELEASE_LOG_ERROR(WebDriverClassic, "Invalid port %s provided", makeUTF8CString(portString));
-        SAFE_FPRINTF(stderr, "Invalid port %s provided\n", makeUTF8CString(portString));
+        RELEASE_LOG_ERROR(WebDriverClassic, "Invalid port %s provided", portString);
+        SAFE_FPRINTF(stderr, "Invalid port %s provided\n", portString);
         return EXIT_FAILURE;
     }
 
@@ -230,8 +230,8 @@ int WebDriverService::run(int argc, char** argv)
     if (!bidiPortString.isNull()) {
         bidiPort = parseInteger<uint16_t>(bidiPortString);
         if (!bidiPort) {
-            RELEASE_LOG_ERROR(WebDriverBiDi, "Invalid WebSocket BiDi port %s explicitly provided. Aborting.", makeUTF8CString(bidiPortString));
-            SAFE_FPRINTF(stderr, "Invalid WebSocket BiDi port %s explicitly provided. Aborting.\n", makeUTF8CString(bidiPortString));
+            RELEASE_LOG_ERROR(WebDriverBiDi, "Invalid WebSocket BiDi port %s explicitly provided. Aborting.", bidiPortString);
+            SAFE_FPRINTF(stderr, "Invalid WebSocket BiDi port %s explicitly provided. Aborting.\n", bidiPortString);
             return EXIT_FAILURE;
         }
     } else {
@@ -252,12 +252,12 @@ int WebDriverService::run(int argc, char** argv)
     if (m_targetAddress.isEmpty())
         RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d bidi=%d", programNameStr, hostStr, *port, *bidiPort);
     else
-        RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d bidi=%d target=%s:%d", programNameStr, hostStr, *port, *bidiPort, makeUTF8CString(m_targetAddress), m_targetPort);
+        RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d bidi=%d target=%s:%d", programNameStr, hostStr, *port, *bidiPort, m_targetAddress, m_targetPort);
 #else
     if (m_targetAddress.isEmpty())
         RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d", programNameStr, hostStr, *port);
     else
-        RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d target=%s:%d", programNameStr, hostStr, *port, makeUTF8CString(m_targetAddress), m_targetPort);
+        RELEASE_LOG_INFO(WebDriverClassic, "%s starting: http=%s:%d target=%s:%d", programNameStr, hostStr, *port, m_targetAddress, m_targetPort);
 #endif
 
 #if !PLATFORM(COCOA)
@@ -278,7 +278,7 @@ int WebDriverService::run(int argc, char** argv)
         SAFE_FPRINTF(stderr, "FATAL: Unable to listen for WebSocket BiDi server at host %s and port %d.\n", hostStr, *bidiPort);
         return EXIT_FAILURE;
     }
-    RELEASE_LOG_INFO(WebDriverBiDi, "Started WebSocket BiDi server at %s", makeUTF8CString(*bidiServerURL));
+    RELEASE_LOG_INFO(WebDriverBiDi, "Started WebSocket BiDi server at %s", *bidiServerURL);
 #endif // ENABLE(WEBDRIVER_BIDI)
 
     RunLoop::run();
@@ -429,7 +429,7 @@ void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Func
 
 #if !RELEASE_LOG_DISABLED
     if (LOG_CHANNEL(WebDriverClassic).state != WTFLogChannelState::Off) {
-        RELEASE_LOG_INFO(WebDriverClassic, "HTTP request %s %s (body=%zu bytes)", makeUTF8CString(request.method), makeUTF8CString(request.path), request.dataLength);
+        RELEASE_LOG_INFO(WebDriverClassic, "HTTP request %s %s (body=%zu bytes)", request.method, request.path, request.dataLength);
         actualReplyHandler = [startTime = MonotonicTime::now(), replyHandler = WTF::move(actualReplyHandler)](HTTPRequestHandler::Response&& response) mutable {
             RELEASE_LOG_INFO(WebDriverClassic, "HTTP response %u in %.0fms", response.statusCode, (MonotonicTime::now() - startTime).milliseconds());
             replyHandler(WTF::move(response));
@@ -576,7 +576,7 @@ bool WebDriverService::acceptHandshake(HTTPRequestHandler::Request&& request)
     auto& resources = m_bidiServer->listener()->resources;
     auto foundResource = std::ranges::find(resources, resourceName);
     if (foundResource == resources.end()) {
-        RELEASE_LOG(WebDriverBiDi, "Resource name %s not found in listener's list of WebSocket resources. Rejecting handshake.", makeUTF8CString(resourceName));
+        RELEASE_LOG(WebDriverBiDi, "Resource name %s not found in listener's list of WebSocket resources. Rejecting handshake.", resourceName);
         return false;
     }
 
@@ -593,13 +593,13 @@ bool WebDriverService::acceptHandshake(HTTPRequestHandler::Request&& request)
 
     auto sessionID = m_bidiServer->getSessionID(resourceName);
     if (sessionID.isNull()) {
-        RELEASE_LOG(WebDriverBiDi, "No session ID found for resource name %s. Rejecting handshake.", makeUTF8CString(resourceName));
+        RELEASE_LOG(WebDriverBiDi, "No session ID found for resource name %s. Rejecting handshake.", resourceName);
         return false;
     }
 
     // FIXME Properly support multiple sessions in the future
     if (!m_session || sessionID != m_session->id()) {
-        RELEASE_LOG(WebDriverBiDi, "No active session found for session ID %s. Rejecting handshake.", makeUTF8CString(sessionID));
+        RELEASE_LOG(WebDriverBiDi, "No active session found for session ID %s. Rejecting handshake.", sessionID);
         return false;
     }
 
@@ -655,7 +655,7 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     const auto* localSessionBoundCommand = findBidiCommand(s_sessionBoundBidiCommands, method);
     bool isRemoteSessionBoundCommand = bidiSessionBoundCommandNames.contains(method);
     if (!staticCommand && !localSessionBoundCommand && !isRemoteSessionBoundCommand) {
-        RELEASE_LOG_ERROR(WebDriverBiDi, "Unknown BiDi command: %s", makeUTF8CString(method));
+        RELEASE_LOG_ERROR(WebDriverBiDi, "Unknown BiDi command: %s", method);
         completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownCommand, connection, makeString("Unknown command: "_s, method), commandId));
         return;
     }
@@ -692,7 +692,7 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     }
 
     ASSERT(isRemoteSessionBoundCommand);
-    RELEASE_LOG(WebDriverBiDi, "Relaying BiDi command to the browser: %s", makeUTF8CString(method));
+    RELEASE_LOG(WebDriverBiDi, "Relaying BiDi command to the browser: %s", method);
     m_session->relayBidiCommand(makeString(message.payload), *commandId, [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
         resultMessage.connection = connection;
         completionHandler(WTF::move(resultMessage));
@@ -1423,11 +1423,11 @@ void WebDriverService::createSession(Vector<Capabilities>&& capabilitiesList, Re
                 capabilitiesObject->setString("webSocketUrl"_s, webSocketURL);
                 m_session->setHasBiDiEnabled(true);
             } else {
-                RELEASE_LOG(WebDriverBiDi, "BiDi support not enabled for session %s", makeUTF8CString(m_session->id()));
+                RELEASE_LOG(WebDriverBiDi, "BiDi support not enabled for session %s", m_session->id());
                 if (!m_session->hasBiDiEnabled())
-                    RELEASE_LOG(WebDriverBiDi, "BiDi flag not set for session %s", makeUTF8CString(m_session->id()));
+                    RELEASE_LOG(WebDriverBiDi, "BiDi flag not set for session %s", m_session->id());
                 if (!capabilities.webSocketURL || !*capabilities.webSocketURL)
-                    RELEASE_LOG(WebDriverBiDi, "webSocketURL not set for session %s", makeUTF8CString(m_session->id()));
+                    RELEASE_LOG(WebDriverBiDi, "webSocketURL not set for session %s", m_session->id());
             }
 #endif
 
@@ -3090,7 +3090,7 @@ void WebDriverService::bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, Funct
     session->close([session](CommandResult&& result) {
         if (result.isError()) {
             auto errorMessage = result.errorMessage().value_or(emptyString());
-            RELEASE_LOG_ERROR(WebDriverBiDi, "Failed to clean up session %s after session.end: %s (%s)", makeUTF8CString(session->id()), makeUTF8CString(result.errorString()), makeUTF8CString(errorMessage));
+            RELEASE_LOG_ERROR(WebDriverBiDi, "Failed to clean up session %s after session.end: %s (%s)", session->id(), result.errorString(), errorMessage);
         }
     });
 }

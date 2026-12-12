@@ -141,7 +141,7 @@ void GarbageCollectionController::dumpHeapForVM(VM& vm)
     auto utf8String = makeUTF8CString(jsonData);
 
     fileHandle.write(byteCast<uint8_t>(utf8String.span()));
-    SAFE_WTFLOGALWAYS("Dumped GC heap to %s%s", makeUTF8CString(tempFilePath), isMainThread() ? ""_s : " for Worker"_s);
+    SAFE_WTFLOGALWAYS("Dumped GC heap to %s%s", tempFilePath, isMainThread() ? ""_s : " for Worker"_s);
 }
 
 void GarbageCollectionController::dumpHeap()

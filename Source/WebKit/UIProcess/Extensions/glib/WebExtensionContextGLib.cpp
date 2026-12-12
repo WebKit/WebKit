@@ -108,7 +108,7 @@ WebExtensionContext::~WebExtensionContext()
 
 void WebExtensionContext::recordError(Ref<API::Error> error)
 {
-    RELEASE_LOG_ERROR(Extensions, "Error recorded: %s", makeUTF8CString(error->localizedDescription()));
+    RELEASE_LOG_ERROR(Extensions, "Error recorded: %s", error->localizedDescription());
 
     // Only the first occurrence of each error is recorded in the array. This prevents duplicate errors,
     // such as repeated "resource not found" errors, from being included multiple times.

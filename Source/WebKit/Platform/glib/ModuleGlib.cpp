@@ -38,7 +38,7 @@ bool Module::load()
 {
     m_handle = g_module_open(makeUTF8CString(m_path).legacyCStringPointer(), G_MODULE_BIND_LAZY);
     if (!m_handle)
-        SAFE_WTFLOGALWAYS("Error loading module '%s': %s", makeUTF8CString(m_path), UTF8CStringView::unsafeFromUTF8(g_module_error()));
+        SAFE_WTFLOGALWAYS("Error loading module '%s': %s", m_path, UTF8CStringView::unsafeFromUTF8(g_module_error()));
     return m_handle;
 }
 

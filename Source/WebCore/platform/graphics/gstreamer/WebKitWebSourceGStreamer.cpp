@@ -590,7 +590,7 @@ static bool webKitWebSrcSetExtraHeader(const String& field, const GValue* value,
             fieldContent = GMallocString::unsafeAdoptFromUTF8(g_value_dup_string(&dest));
     }
 
-    GST_DEBUG("Appending extra header: \"%s: %s\"", makeUTF8CString(field), fieldContent.utf8());
+    GST_DEBUG("Appending extra header: \"%s: %s\"", field, fieldContent.utf8());
     request.setHTTPHeaderField(field, fieldContent.span());
     return true;
 }
@@ -1126,7 +1126,7 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
         caps = adoptGRef(gst_caps_new_simple("application/x-icy", "metadata-interval", G_TYPE_INT, *metadataInterval, nullptr));
 
         String contentType = response.httpHeaderField(HTTPHeaderName::ContentType);
-        GST_DEBUG_OBJECT(src.get(), "R%u: Response ContentType: %s", m_requestNumber, makeUTF8CString(contentType));
+        GST_DEBUG_OBJECT(src.get(), "R%u: Response ContentType: %s", m_requestNumber, contentType);
         gst_caps_set_simple(caps.get(), "content-type", G_TYPE_STRING, makeUTF8CString(contentType).legacyCStringPointer(), nullptr);
     }
     if (caps) {
@@ -1256,10 +1256,10 @@ void CachedResourceStreamingClient::loadFailed(PlatformMediaResource&, const Res
         return;
 
     if (!error.isCancellation()) {
-        GST_ERROR_OBJECT(src.get(), "R%u: Have failure: %s", m_requestNumber, makeUTF8CString(error.localizedDescription()));
+        GST_ERROR_OBJECT(src.get(), "R%u: Have failure: %s", m_requestNumber, error.localizedDescription());
         GST_ELEMENT_ERROR(src.get(), RESOURCE, FAILED, ("R%u: %s", m_requestNumber, makeUTF8CString(error.localizedDescription()).legacyCStringPointer()), (nullptr));
     } else
-        GST_LOG_OBJECT(src.get(), "R%u: Request cancelled: %s", m_requestNumber, makeUTF8CString(error.localizedDescription()));
+        GST_LOG_OBJECT(src.get(), "R%u: Request cancelled: %s", m_requestNumber, error.localizedDescription());
 
     members->doesHaveEOS = true;
     members->responseCondition.notifyOne();

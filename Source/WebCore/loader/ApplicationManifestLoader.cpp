@@ -101,7 +101,7 @@ bool ApplicationManifestLoader::startLoading()
     if (RefPtr resource = m_resource)
         resource->addClient(*this);
     else {
-        LOG_ERROR("Failed to start load for application manifest at url %s (error: %s)", makeUTF8CString(resourceRequestURL.string()), makeUTF8CString(cachedResource.error().localizedDescription()));
+        LOG_ERROR("Failed to start load for application manifest at url %s (error: %s)", resourceRequestURL.string(), cachedResource.error().localizedDescription());
         return false;
     }
 

@@ -184,7 +184,7 @@ private:
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
         isKnownHighValueDomain = WebKit::HighValueFraudTargetDomainsController::singleton().contains(site.domain());
 #endif
-        RELEASE_LOG(SiteIsolation, "WebsiteDataStoreClient::didDetectPossibleLogin: site %" SENSITIVE_LOG_STRING ", method %d, isKnownHighValueDomain %d", makeUTF8CString(site.loggingString()), static_cast<int>(loginMethod), isKnownHighValueDomain);
+        RELEASE_LOG(SiteIsolation, "WebsiteDataStoreClient::didDetectPossibleLogin: site %" SENSITIVE_LOG_STRING ", method %d, isKnownHighValueDomain %d", site.loggingString(), static_cast<int>(loginMethod), isKnownHighValueDomain);
         [m_delegate.get() websiteDataStore:dataStore.get() didDetectPossibleLoginOnDomain:site.domain().string().createNSString().get() method:method isKnownHighValueDomain:isKnownHighValueDomain];
     }
 
@@ -1438,7 +1438,7 @@ struct WKWebsiteData {
     }
 #endif
 
-    RELEASE_LOG(Push, "Sending persistent notification click from origin %" SENSITIVE_LOG_STRING " to network process to handle", makeUTF8CString(notificationData.originString));
+    RELEASE_LOG(Push, "Sending persistent notification click from origin %" SENSITIVE_LOG_STRING " to network process to handle", notificationData.originString);
 
     notificationData.sourceSession = _websiteDataStore->sessionID();
     protect(protect(*_websiteDataStore)->networkProcess())->processNotificationEvent(notificationData, WebCore::NotificationEventType::Click, [completionHandler = makeBlockPtr(completionHandler)] (bool wasProcessed) {
@@ -1461,7 +1461,7 @@ struct WKWebsiteData {
 
 -(void)_processWebCorePersistentNotificationClose:(const WebCore::NotificationData&)notificationData completionHandler:(void(^)(bool))completionHandler
 {
-    RELEASE_LOG(Push, "Sending persistent notification close from origin %" SENSITIVE_LOG_STRING " to network process to handle", makeUTF8CString(notificationData.originString));
+    RELEASE_LOG(Push, "Sending persistent notification close from origin %" SENSITIVE_LOG_STRING " to network process to handle", notificationData.originString);
 
     protect(protect(*_websiteDataStore)->networkProcess())->processNotificationEvent(notificationData, WebCore::NotificationEventType::Close, [completionHandler = makeBlockPtr(completionHandler)] (bool wasProcessed) {
         RELEASE_LOG(Push, "Notification close event processing complete. Callback result: %d", wasProcessed);

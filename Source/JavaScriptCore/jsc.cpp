@@ -1235,7 +1235,7 @@ static RefPtr<Uint8Array> fillBufferWithContentsOfFile(const String& fileName)
 {
     FILE* f = posixFopen(makeUTF8CString(fileName), "rb"_s);
     if (!f) {
-        SAFE_FPRINTF(stderr, "Could not open file: %s\n", makeUTF8CString(fileName));
+        SAFE_FPRINTF(stderr, "Could not open file: %s\n", fileName);
         return nullptr;
     }
 
@@ -1273,7 +1273,7 @@ static bool fillBufferWithContentsOfFile(const String& fileName, Vector<char>& b
     auto fileNameUTF = tryMakeUTF8CString(fileName);
     if (!fileNameUTF.has_value()) {
         constexpr unsigned maxLength = 256;
-        SAFE_FPRINTF(stderr, "Error when parsing file name: %s%s\n", makeUTF8CString(StringView(fileName).left(maxLength)), fileName.length() > maxLength ? "..."_s : ""_s);
+        SAFE_FPRINTF(stderr, "Error when parsing file name: %s%s\n", StringView(fileName).left(maxLength), fileName.length() > maxLength ? "..."_s : ""_s);
         return false;
     }
     if (FileSystem::statFile(fileNameUTF->spanIncludingNullTerminator(), statBuf) == -1) {
@@ -1468,7 +1468,7 @@ static bool fetchModuleFromLocalFileSystem(const URL& fileURL, Vector& buffer)
     FILE* f = posixFopen(pathName, "r"_s);
 #endif
     if (!f) {
-        SAFE_FPRINTF(stderr, "Could not open file: %s\n", makeUTF8CString(fileName));
+        SAFE_FPRINTF(stderr, "Could not open file: %s\n", fileName);
         return false;
     }
 
@@ -1833,7 +1833,7 @@ JSC_DEFINE_HOST_FUNCTION(functionJSCStack, (JSGlobalObject* globalObject, CallFr
 
     FunctionJSCStackFunctor functor(trace);
     StackVisitor::visit(callFrame, vm, functor);
-    SAFE_FPRINTF(stderr, "%s", makeUTF8CString(trace.toString()));
+    SAFE_FPRINTF(stderr, "%s", trace.toString());
     return JSValue::encode(jsUndefined());
 }
 
@@ -3947,7 +3947,7 @@ static void dumpException(GlobalObject* globalObject, JSValue exception)
         CHECK_EXCEPTION();
         auto lineNumberString = lineNumberValue.toWTFString(globalObject);
         CHECK_EXCEPTION();
-        SAFE_PRINTF("at %s:%s\n", makeUTF8CString(fileNameString), makeUTF8CString(lineNumberString));
+        SAFE_PRINTF("at %s:%s\n", fileNameString, lineNumberString);
     }
     
     if (!stackValue.isUndefinedOrNull()) {
@@ -3970,19 +3970,19 @@ static bool checkUncaughtException(VM& vm, GlobalObject* globalObject, JSValue e
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
     scope.clearException();
     if (!exception) {
-        SAFE_PRINTF("Expected uncaught exception with name '%s' but none was thrown\n", makeUTF8CString(expectedExceptionName));
+        SAFE_PRINTF("Expected uncaught exception with name '%s' but none was thrown\n", expectedExceptionName);
         return false;
     }
 
     JSValue exceptionClass = globalObject->get(globalObject, Identifier::fromString(vm, expectedExceptionName));
     if (!exceptionClass.isObject() || scope.exception()) {
-        SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class is not defined\n", makeUTF8CString(expectedExceptionName));
+        SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class is not defined\n", expectedExceptionName);
         return false;
     }
 
     bool isInstanceOfExpectedException = uncheckedDowncast<JSObject>(exceptionClass)->hasInstance(globalObject, exception);
     if (scope.exception()) {
-        SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class fails performing hasInstance\n", makeUTF8CString(expectedExceptionName));
+        SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class fails performing hasInstance\n", expectedExceptionName);
         return false;
     }
     if (isInstanceOfExpectedException) {
@@ -3991,7 +3991,7 @@ static bool checkUncaughtException(VM& vm, GlobalObject* globalObject, JSValue e
         return true;
     }
 
-    SAFE_PRINTF("Expected uncaught exception with name '%s' but exception value is not instance of this exception class\n", makeUTF8CString(expectedExceptionName));
+    SAFE_PRINTF("Expected uncaught exception with name '%s' but exception value is not instance of this exception class\n", expectedExceptionName);
     dumpException(globalObject, exception);
     return false;
 }
@@ -4170,7 +4170,7 @@ static void runInteractive(GlobalObject* globalObject)
         } while (error.syntaxErrorType() == ParserError::SyntaxErrorRecoverable);
         
         if (error.isValid()) {
-            SAFE_PRINTF("%s:%d\n", makeUTF8CString(error.message()), error.line());
+            SAFE_PRINTF("%s:%d\n", error.message(), error.line());
             continue;
         }
         

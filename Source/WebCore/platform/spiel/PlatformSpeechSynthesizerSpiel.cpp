@@ -220,7 +220,7 @@ void SpielSpeechWrapper::speakUtterance(RefPtr<PlatformSpeechSynthesisUtterance>
 
     const auto& uri = utterance->voice()->voiceURI();
     if (!m_voices.contains(uri)) {
-        GST_ERROR("Unknown voice URI: %s", makeUTF8CString(uri));
+        GST_ERROR("Unknown voice URI: %s", uri);
         ASSERT_NOT_REACHED();
         return;
     }

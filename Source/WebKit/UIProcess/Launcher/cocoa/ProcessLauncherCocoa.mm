@@ -496,7 +496,7 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
 #endif
 
         if (event)
-            LOG_ERROR("Error while launching %s: %s", name, makeUTF8CString(xpcDictionaryGetString(event, xpcErrorDescriptionKey)));
+            LOG_ERROR("Error while launching %s: %s", name, xpcDictionaryGetString(event, xpcErrorDescriptionKey));
         else
             LOG_ERROR("Error while launching %s: No xpc_object_t event available.", name);
 

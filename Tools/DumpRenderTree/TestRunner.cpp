@@ -2127,7 +2127,7 @@ void TestRunner::waitToDumpWatchdogTimerFired()
 
     auto logs = getAndResetAccumulatedLogs();
     if (!isEmpty(logs))
-        SAFE_FPRINTF(testResult, "Logs accumulated during test run:\n%s\n", makeUTF8CString(logs));
+        SAFE_FPRINTF(testResult, "Logs accumulated during test run:\n%s\n", logs);
 
     notifyDone();
 }

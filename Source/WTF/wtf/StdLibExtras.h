@@ -1304,18 +1304,19 @@ template<ObjectiveCObjectPointer T> inline T CLANG_POINTER_CONVERSION safeNSStri
 template<typename T> requires (!ObjectiveCObjectPointer<std::decay_t<T>>)
 NODELETE inline decltype(auto) safeNSStringPrintfType(T&& argument) { return safePrintfType(std::forward<T>(argument)); }
 
-#define SAFE_NSSTRING_PRINTF_TYPE(...) WTF_FOR_EACH(WTF::safeNSStringPrintfType, __VA_ARGS__)
+#define WTF_SAFE_NSSTRING_PRINTF_ARGUMENT(argument) WTF::safeNSStringPrintfType(WTF::printfStorage(argument))
+#define SAFE_NSSTRING_PRINTF_TYPE(...) WTF_FOR_EACH(WTF_SAFE_NSSTRING_PRINTF_ARGUMENT, __VA_ARGS__)
 
 #define SAFE_WTFLOGALWAYS(format, ...) \
     SUPPRESS_UNCOUNTED_ARG WTFLogAlways(format __VA_OPT__(, SAFE_NSSTRING_PRINTF_TYPE(__VA_ARGS__)))
 
 // For call sites that log to a channel they were handed, so cannot use LOG() and LOG_VERBOSE(). The file and
-// function of SAFE_WTFLOG_VERBOSE() are converted with logPrintfType(), so either a typed string or __FILE__ works.
+// function of SAFE_WTFLOG_VERBOSE() are converted like the other arguments, so either a string or __FILE__ works.
 #define SAFE_WTFLOG(channel, format, ...) \
     SUPPRESS_UNCOUNTED_ARG WTFLog(channel, format __VA_OPT__(, SAFE_NSSTRING_PRINTF_TYPE(__VA_ARGS__)))
 
 #define SAFE_WTFLOG_VERBOSE(file, line, function, channel, format, ...) \
-    SUPPRESS_UNCOUNTED_ARG WTFLogVerbose(WTF::logPrintfType(file), line, WTF::logPrintfType(function), channel, format __VA_OPT__(, SAFE_NSSTRING_PRINTF_TYPE(__VA_ARGS__)))
+    SUPPRESS_UNCOUNTED_ARG WTFLogVerbose(WTF_PRINTF_ARGUMENT(file), line, WTF_PRINTF_ARGUMENT(function), channel, format __VA_OPT__(, SAFE_NSSTRING_PRINTF_TYPE(__VA_ARGS__)))
 
 #if OS(DARWIN)
 // For call sites that log to an os_log_t they hold, so cannot use the RELEASE_LOG() family. os_log() accepts %@
@@ -1358,17 +1359,17 @@ NODELETE inline decltype(auto) safeNSStringPrintfType(T&& argument) { return saf
 
 #if ENABLE(JOURNALD_LOG)
 // sd_journal_send() takes a list of "FIELD=format", arguments... groups, so every argument, including the
-// formats, is converted with logPrintfType(), which passes those through. The macros supply the terminating
+// formats, is converted with printfType(), which passes those through. The macros supply the terminating
 // nullptr themselves: the functions are declared with the sentinel attribute, which requires a null pointer
 // constant rather than the result of a conversion.
 #define SAFE_SD_JOURNAL_SEND(format, ...) \
     sd_journal_send(format WTF_LOG_PRINTF_ARGS(__VA_ARGS__), nullptr)
 
 #define SAFE_SD_JOURNAL_SEND_WITH_LOCATION(file, line, function, format, ...) \
-    sd_journal_send_with_location(WTF::logPrintfType(file), WTF::logPrintfType(line), WTF::logPrintfType(function), format WTF_LOG_PRINTF_ARGS(__VA_ARGS__), nullptr)
+    sd_journal_send_with_location(WTF_PRINTF_ARGUMENT(file), WTF_PRINTF_ARGUMENT(line), WTF_PRINTF_ARGUMENT(function), format WTF_LOG_PRINTF_ARGS(__VA_ARGS__), nullptr)
 #endif
 
-// logPrintfType() and LOG_PRINTF_TYPE(), the logging counterpart to safePrintfType(), are defined
+// printfType() and PRINTF_TYPE(), the logging counterpart to safePrintfType(), are defined
 // in wtf/Assertions.h too, next to the LOG and RELEASE_LOG macro families that use them.
 
 template<typename T>

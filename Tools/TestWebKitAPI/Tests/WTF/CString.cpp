@@ -561,3 +561,47 @@ TEST(WTF, CStringFromPrintStream)
     EXPECT_FALSE(empty.toASCIICString().isNull());
     EXPECT_EQ(empty.toASCIICString(), ASCIICString { ""_s });
 }
+
+template<typename T, typename Result> constexpr bool printfStorageReturns = std::same_as<decltype(WTF::printfStorage(std::declval<T>())), Result>;
+static_assert(printfStorageReturns<String&, UTF8CString>);
+static_assert(printfStorageReturns<const String&, UTF8CString>);
+static_assert(printfStorageReturns<String&&, UTF8CString>);
+static_assert(printfStorageReturns<AtomString&, UTF8CString>);
+static_assert(printfStorageReturns<StringView, UTF8CString>);
+static_assert(printfStorageReturns<StringImpl&, UTF8CString>);
+static_assert(printfStorageReturns<AtomStringImpl&, UTF8CString>);
+static_assert(printfStorageReturns<Ref<StringImpl>&, UTF8CString>);
+static_assert(printfStorageReturns<RefPtr<AtomStringImpl>, UTF8CString>);
+static_assert(printfStorageReturns<ASCIILiteral, const ASCIILiteral&>);
+static_assert(printfStorageReturns<UTF8CString, const UTF8CString&>);
+static_assert(printfStorageReturns<StringImpl*, UTF8CString>);
+static_assert(printfStorageReturns<const AtomStringImpl*, UTF8CString>);
+static_assert(printfStorageReturns<const void*, const void*>);
+static_assert(printfStorageReturns<const char (&)[3], const char*>);
+
+TEST(WTF, SafePrintfStrings)
+{
+    std::array<char, 64> buffer;
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|%s|%s", String("ab"_s), StringView("cd"_s), AtomString("ef"_s), makeString('g', 'h'));
+    EXPECT_STREQ("ab|cd|ef|gh", buffer.data());
+
+    Ref<StringImpl> stringImpl = StringImpl::create("ij"_span);
+    RefPtr<AtomStringImpl> atomStringImpl = AtomStringImpl::add("kl"_span);
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|%s|%s|%s|", stringImpl, atomStringImpl, stringImpl.get(), *atomStringImpl, atomStringImpl.get());
+    EXPECT_STREQ("ij|kl|ij|kl|kl|", buffer.data());
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", RefPtr<StringImpl>(), static_cast<StringImpl*>(nullptr));
+    EXPECT_STREQ("||", buffer.data());
+
+    // As with makeUTF8CString(), a null string is empty.
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", String::fromUTF8("caf\xC3\xA9"), String());
+    EXPECT_STREQ("caf\xC3\xA9||", buffer.data());
+
+    // Everything else passes through, including a bit-field, which a reference cannot bind to.
+    struct {
+        unsigned bits : 3;
+    } bitField { 5 };
+    SAFE_SPRINTF(std::span { buffer }, "%u|%d|%s", bitField.bits, 42, "literal"_s);
+    EXPECT_STREQ("5|42|literal", buffer.data());
+
+    EXPECT_STREQ("ab", WTF::printfType(WTF::printfStorage(String("ab"_s))));
+}

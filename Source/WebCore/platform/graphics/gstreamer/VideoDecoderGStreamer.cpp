@@ -117,19 +117,19 @@ void GStreamerVideoDecoder::create(const String& codecName, const Config& config
     auto& scanner = GStreamerRegistryScanner::singleton();
     auto lookupResult = scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, codecName, usingHardware);
     if (usingHardware && !lookupResult) {
-        GST_DEBUG("No hardware decoder found for codec %s, falling back to software", makeUTF8CString(codecName));
+        GST_DEBUG("No hardware decoder found for codec %s, falling back to software", codecName);
         lookupResult = scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Decoding, codecName, false);
     }
 
     if (!lookupResult) {
-        GST_WARNING("No decoder found for codec %s", makeUTF8CString(codecName));
+        GST_WARNING("No decoder found for codec %s", codecName);
         callback(makeUnexpected(makeString("No decoder found for codec "_s, codecName)));
         return;
     }
 
     GRefPtr<GstElement> element = gst_element_factory_create(lookupResult.factory.get(), nullptr);
     if (!element) {
-        GST_WARNING("Unable to create decoder for codec %s", makeUTF8CString(codecName));
+        GST_WARNING("Unable to create decoder for codec %s", codecName);
         callback(makeUnexpected(makeString("Unable to create decoder for codec "_s, codecName)));
         return;
     }
@@ -137,7 +137,7 @@ void GStreamerVideoDecoder::create(const String& codecName, const Config& config
     Ref decoder = adoptRef(*new GStreamerVideoDecoder(codecName, config, WTF::move(outputCallback), WTF::move(element)));
     Ref internalDecoder = decoder->m_internalDecoder;
     if (!internalDecoder->isConfigured()) {
-        GST_WARNING("Internal video decoder failed to configure for codec %s", makeUTF8CString(codecName));
+        GST_WARNING("Internal video decoder failed to configure for codec %s", codecName);
         callback(makeUnexpected(makeString("Internal video decoder failed to configure for codec "_s, codecName)));
         return;
     }
@@ -189,7 +189,7 @@ GStreamerInternalVideoDecoder::GStreamerInternalVideoDecoder(const String& codec
     , m_rotation(config.rotation)
     , m_isMirrored(config.isMirrored)
 {
-    GST_DEBUG_OBJECT(element.get(), "Configuring decoder for codec %s", makeUTF8CString(codecName));
+    GST_DEBUG_OBJECT(element.get(), "Configuring decoder for codec %s", codecName);
     configureVideoDecoderForHarnessing(element);
 
 #if USE(GSTREAMER_GL)
@@ -230,7 +230,7 @@ GStreamerInternalVideoDecoder::GStreamerInternalVideoDecoder(const String& codec
         if (!gst_element_factory_can_sink_all_caps(factory, m_inputCaps.get()))
             parser = "h265parse"_s;
     } else {
-        GST_ERROR("Codec %s not wired in yet", makeUTF8CString(codecName));
+        GST_ERROR("Codec %s not wired in yet", codecName);
         return;
     }
 
