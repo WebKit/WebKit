@@ -828,11 +828,6 @@ void AssemblyHelpers::emitLoadStructure(RegisterID source, RegisterID dest)
     emitNonNullDecodeZeroExtendedStructureID(dest, dest);
 }
 
-void AssemblyHelpers::emitLoadStructure(VM&, RegisterID source, RegisterID dest)
-{
-    emitLoadStructure(source, dest);
-}
-
 void AssemblyHelpers::emitEncodeStructureID(RegisterID source, RegisterID dest)
 {
 #if CPU(ADDRESS64)
@@ -842,13 +837,13 @@ void AssemblyHelpers::emitEncodeStructureID(RegisterID source, RegisterID dest)
 #endif
 }
 
-void AssemblyHelpers::emitLoadPrototype(VM& vm, GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath)
+void AssemblyHelpers::emitLoadPrototype(GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath)
 {
     ASSERT(resultGPR != objectGPR);
 
     slowPath.append(branchTest8(MacroAssembler::NonZero, MacroAssembler::Address(objectGPR, JSObject::typeInfoFlagsOffset()), TrustedImm32(OverridesGetPrototype)));
 
-    emitLoadStructure(vm, objectGPR, resultGPR);
+    emitLoadStructure(objectGPR, resultGPR);
     loadValue(MacroAssembler::Address(resultGPR, Structure::prototypeOffset()), resultGPR);
     auto hasMonoProto = branchIfNotEmpty(resultGPR);
     loadValue(MacroAssembler::Address(objectGPR, offsetRelativeToBase(knownPolyProtoOffset)), resultGPR);
@@ -947,10 +942,10 @@ void AssemblyHelpers::emitRandomThunk(JSGlobalObject* globalObject, GPRReg scrat
     emitRandomThunkImpl(*this, scratch0, scratch1, scratch2, result, loadFromHigh, storeToHigh, loadFromLow, storeToLow);
 }
 
-void AssemblyHelpers::emitRandomThunk(VM& vm, GPRReg scratch0, GPRReg scratch1, GPRReg scratch2, GPRReg scratch3, FPRReg result)
+void AssemblyHelpers::emitRandomThunk(GPRReg scratch0, GPRReg scratch1, GPRReg scratch2, GPRReg scratch3, FPRReg result)
 {
     emitGetFromCallFrameHeaderPtr(CallFrameSlot::callee, scratch3);
-    emitLoadStructure(vm, scratch3, scratch3);
+    emitLoadStructure(scratch3, scratch3);
     loadPtr(Address(scratch3, Structure::realmOffset()), scratch3);
     // Now, scratch3 holds JSGlobalObject*.
 
@@ -1397,7 +1392,7 @@ void AssemblyHelpers::emitConvertValueToBoolean(VM& vm, GPRReg value, GPRReg res
         ASSERT(scratchIfShouldCheckMasqueradesAsUndefined != InvalidGPRReg);
         JumpList isNotMasqueradesAsUndefined;
         isNotMasqueradesAsUndefined.append(branchTest8(Zero, Address(value, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined)));
-        emitLoadStructure(vm, value, result);
+        emitLoadStructure(value, result);
         move(TrustedImmPtr(globalObject), scratchIfShouldCheckMasqueradesAsUndefined);
         isNotMasqueradesAsUndefined.append(branchPtr(NotEqual, Address(result, Structure::realmOffset()), scratchIfShouldCheckMasqueradesAsUndefined));
 
@@ -1466,7 +1461,7 @@ AssemblyHelpers::JumpList AssemblyHelpers::branchIfValue(VM& vm, GPRReg value, G
         ASSERT(scratchIfShouldCheckMasqueradesAsUndefined != InvalidGPRReg);
         JumpList isNotMasqueradesAsUndefined;
         isNotMasqueradesAsUndefined.append(branchTest8(Zero, Address(value, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined)));
-        emitLoadStructure(vm, value, scratch);
+        emitLoadStructure(value, scratch);
         if (std::holds_alternative<JSGlobalObject*>(globalObject))
             move(TrustedImmPtr(std::get<JSGlobalObject*>(globalObject)), scratchIfShouldCheckMasqueradesAsUndefined);
         else if (std::holds_alternative<GPRReg>(globalObject))

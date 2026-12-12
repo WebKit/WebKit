@@ -59,7 +59,7 @@ class JSC_CACHE_LINE_ALIGNED InlineCacheHandler : public RefCounted<InlineCacheH
     friend class InlineCacheHandlerWithJSCall;
 public:
     static Ref<InlineCacheHandler> create(Ref<InlineCacheHandler>&&, CodeBlock*, PropertyInlineCache&, Ref<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, unsigned callLinkInfoCount);
-    static Ref<InlineCacheHandler> createPreCompiled(Ref<InlineCacheHandler>&&, CodeBlock*, PropertyInlineCache&, Ref<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, AccessCase&, CacheType);
+    static Ref<InlineCacheHandler> createPreCompiled(Ref<InlineCacheHandler>&&, CodeBlock*, PropertyInlineCache&, CodePtr<JITStubRoutinePtrTag> callTarget, RefPtr<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, AccessCase&, CacheType);
 
     ~InlineCacheHandler();
 
@@ -138,7 +138,7 @@ public:
 
 protected:
     InlineCacheHandler();
-    InlineCacheHandler(bool makesJSCalls, Ref<InlineCacheHandler>&&, Ref<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, CacheType);
+    InlineCacheHandler(bool makesJSCalls, Ref<InlineCacheHandler>&&, CodePtr<JITStubRoutinePtrTag> callTarget, RefPtr<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, CacheType);
 
     static Ref<InlineCacheHandler> createSlowPath(VM&, AccessType);
 
@@ -188,7 +188,7 @@ public:
     static constexpr ptrdiff_t offsetOfCallLinkInfo() { return OBJECT_OFFSETOF(InlineCacheHandlerWithJSCall, m_callLinkInfo); }
 
 private:
-    InlineCacheHandlerWithJSCall(Ref<InlineCacheHandler>&&, Ref<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, CacheType);
+    InlineCacheHandlerWithJSCall(Ref<InlineCacheHandler>&&, CodePtr<JITStubRoutinePtrTag> callTarget, RefPtr<PolymorphicAccessJITStubRoutine>&&, std::unique_ptr<PropertyInlineCacheClearingWatchpoint>&&, CacheType);
 
     DataOnlyCallLinkInfo m_callLinkInfo;
 };

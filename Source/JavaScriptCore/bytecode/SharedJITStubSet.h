@@ -150,8 +150,8 @@ public:
         return nullptr;
     }
 
-    RefPtr<PolymorphicAccessJITStubRoutine> getStatelessStub(StatelessCacheKey) const;
-    void setStatelessStub(StatelessCacheKey, Ref<PolymorphicAccessJITStubRoutine>);
+    MacroAssemblerCodeRef<JITStubRoutinePtrTag> getStatelessCode(StatelessCacheKey) const;
+    void setStatelessCode(StatelessCacheKey, MacroAssemblerCodeRef<JITStubRoutinePtrTag>);
 
     MacroAssemblerCodeRef<JITStubRoutinePtrTag> getDOMJITCode(DOMJITCacheKey) const;
     void setDOMJITCode(DOMJITCacheKey, MacroAssemblerCodeRef<JITStubRoutinePtrTag>);
@@ -161,7 +161,7 @@ public:
 
 private:
     HashSet<Hash::Key, Hash, Hash::KeyTraits> m_stubs;
-    HashMap<StatelessCacheKey, Ref<PolymorphicAccessJITStubRoutine>> m_statelessStubs;
+    HashMap<StatelessCacheKey, MacroAssemblerCodeRef<JITStubRoutinePtrTag>> m_statelessCodes;
     HashMap<DOMJITCacheKey, MacroAssemblerCodeRef<JITStubRoutinePtrTag>> m_domJITCodes;
     std::array<RefPtr<InlineCacheHandler>, numberOfAccessTypes> m_slowPathHandlers { };
 };

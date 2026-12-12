@@ -139,7 +139,7 @@ void JIT::emit_op_typeof_is_undefined(const JSInstruction* currentInstruction)
     Jump notMasqueradesAsUndefined = jump();
 
     isMasqueradesAsUndefined.link(this);
-    emitLoadStructure(vm(), regT0, regT1);
+    emitLoadStructure(regT0, regT1);
     loadGlobalObject(regT0);
     loadPtr(Address(regT1, Structure::realmOffset()), regT1);
     comparePtr(Equal, regT0, regT1, regT0);
@@ -258,7 +258,7 @@ void JIT::emit_op_has_structure_with_flags(const JSInstruction* currentInstructi
     unsigned flags = bytecode.m_flags;
 
     emitGetVirtualRegister(object, regT0);
-    emitLoadStructure(vm(), regT0, regT2);
+    emitLoadStructure(regT0, regT2);
 
     test32(NonZero, Address(regT2, Structure::bitFieldOffset()), TrustedImm32(flags), regT0);
     boxBoolean(regT0, regT0);
@@ -411,7 +411,7 @@ void JIT::emit_op_jeq_null(const JSInstruction* currentInstruction)
 
     // First, handle JSCell cases - check MasqueradesAsUndefined bit on the structure.
     Jump isNotMasqueradesAsUndefined = branchTest8(Zero, Address(regT0, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined));
-    emitLoadStructure(vm(), regT0, regT2);
+    emitLoadStructure(regT0, regT2);
     loadGlobalObject(regT0);
     addJump(branchPtr(Equal, Address(regT2, Structure::realmOffset()), regT0), target);
     Jump masqueradesGlobalObjectIsForeign = jump();
@@ -436,7 +436,7 @@ void JIT::emit_op_jneq_null(const JSInstruction* currentInstruction)
 
     // First, handle JSCell cases - check MasqueradesAsUndefined bit on the structure.
     addJump(branchTest8(Zero, Address(regT0, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined)), target);
-    emitLoadStructure(vm(), regT0, regT2);
+    emitLoadStructure(regT0, regT2);
     loadGlobalObject(regT0);
     addJump(branchPtr(NotEqual, Address(regT2, Structure::realmOffset()), regT0), target);
     Jump wasNotImmediate = jump();
@@ -1281,7 +1281,7 @@ void JIT::emit_op_eq_null(const JSInstruction* currentInstruction)
     Jump wasNotMasqueradesAsUndefined = jump();
 
     isMasqueradesAsUndefined.link(this);
-    emitLoadStructure(vm(), regT0, regT2);
+    emitLoadStructure(regT0, regT2);
     loadGlobalObject(regT0);
     loadPtr(Address(regT2, Structure::realmOffset()), regT2);
     comparePtr(Equal, regT0, regT2, regT0);
@@ -1313,7 +1313,7 @@ void JIT::emit_op_neq_null(const JSInstruction* currentInstruction)
     Jump wasNotMasqueradesAsUndefined = jump();
 
     isMasqueradesAsUndefined.link(this);
-    emitLoadStructure(vm(), regT0, regT2);
+    emitLoadStructure(regT0, regT2);
     loadGlobalObject(regT0);
     loadPtr(Address(regT2, Structure::realmOffset()), regT2);
     comparePtr(NotEqual, regT0, regT2, regT0);
@@ -2130,7 +2130,7 @@ void JIT::emit_op_get_prototype_of(const JSInstruction* currentInstruction)
     slowCases.append(branchIfNotCell(regT0));
     slowCases.append(branchIfNotObject(regT0));
 
-    emitLoadPrototype(vm(), regT0, regT2, slowCases);
+    emitLoadPrototype(regT0, regT2, slowCases);
     addSlowCase(slowCases);
 
     emitValueProfilingSite(bytecode, regT2);

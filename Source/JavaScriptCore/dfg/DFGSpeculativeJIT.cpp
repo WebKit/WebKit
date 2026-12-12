@@ -4717,7 +4717,7 @@ void SpeculativeJIT::compileHasStructureWithFlags(Node* node)
     GPRReg objectGPR = object.gpr();
     GPRReg resultGPR = result.gpr();
 
-    emitLoadStructure(vm(), objectGPR, resultGPR);
+    emitLoadStructure(objectGPR, resultGPR);
     test32(NonZero, Address(resultGPR, Structure::bitFieldOffset()), TrustedImm32(node->structureFlags()), resultGPR);
 
     unblessedBooleanResult(resultGPR, node);
@@ -8015,7 +8015,7 @@ void SpeculativeJIT::compileGetGlobalObject(Node* node)
 
     speculateObject(node->child1(), objectGPR);
 
-    emitLoadStructure(vm(), objectGPR, resultGPR);
+    emitLoadStructure(objectGPR, resultGPR);
     loadPtr(Address(resultGPR, Structure::realmOffset()), resultGPR);
     cellResult(resultGPR, node);
 }
@@ -11208,7 +11208,7 @@ void SpeculativeJIT::compileCheckJSCast(Node* node)
         GPRReg otherGPR = other.gpr();
         GPRReg specifiedGPR = specified.gpr();
 
-        emitLoadStructure(vm(), baseGPR, otherGPR);
+        emitLoadStructure(baseGPR, otherGPR);
         loadPtr(Address(otherGPR, Structure::classInfoOffset()), otherGPR);
         move(TrustedImmPtr(node->classInfo()), specifiedGPR);
 
@@ -11507,7 +11507,7 @@ void SpeculativeJIT::compileFunctionToString(Node* node)
 
     speculateFunction(node->child1(), function.gpr());
 
-    emitLoadStructure(vm(), function.gpr(), result.gpr());
+    emitLoadStructure(function.gpr(), result.gpr());
     loadPtr(Address(result.gpr(), Structure::classInfoOffset()), result.gpr());
     static_assert(std::is_final_v<JSBoundFunction>, "We don't handle subclasses when comparing classInfo below");
     slowCases.append(branchPtr(Equal, result.gpr(), TrustedImmPtr(JSBoundFunction::info())));
@@ -15516,7 +15516,7 @@ void SpeculativeJIT::compileGetPropertyEnumerator(Node* node)
             if (onlyStructure)
                 move(TrustedImmPtr(onlyStructure), scratch1GPR);
             else
-                emitLoadStructure(vm(), baseGPR, scratch1GPR);
+                emitLoadStructure(baseGPR, scratch1GPR);
             loadPtr(Address(scratch1GPR, Structure::previousOrRareDataOffset()), scratch1GPR);
             slowCases.append(branchTestPtr(Zero, scratch1GPR));
             slowCases.append(branchIfStructure(scratch1GPR));
@@ -16094,7 +16094,7 @@ void SpeculativeJIT::compileOwnPropertyKeysVariant(Node* node)
             speculateObject(node->child1(), objectGPR);
 
             JumpList slowCases;
-            emitLoadStructure(vm(), objectGPR, structureGPR);
+            emitLoadStructure(objectGPR, structureGPR);
             loadPtr(Address(structureGPR, Structure::previousOrRareDataOffset()), scratchGPR);
 
             slowCases.append(branchTestPtr(Zero, scratchGPR));
@@ -16181,7 +16181,7 @@ void SpeculativeJIT::compileObjectAssign(Node* node)
 
         genericCases.append(branchIfNotType(sourceGPR, FinalObjectType));
         genericCases.append(branchTest8(NonZero, Address(sourceGPR, JSObject::indexingTypeAndMiscOffset()), CCallHelpers::TrustedImm32(IndexingShapeMask)));
-        emitLoadStructure(vm(), sourceGPR, scratch1GPR);
+        emitLoadStructure(sourceGPR, scratch1GPR);
         if constexpr (sizeof(Structure::SeenProperties) == sizeof(void*))
             doneCases.append(branchTestPtr(Zero, Address(scratch1GPR, Structure::seenPropertiesOffset())));
         else
@@ -16276,7 +16276,7 @@ void SpeculativeJIT::compileObjectToString(Node* node)
         speculateObject(node->child1(), argumentGPR);
 
         JumpList slowCases;
-        emitLoadStructure(vm(), argumentGPR, resultGPR);
+        emitLoadStructure(argumentGPR, resultGPR);
         loadPtr(Address(resultGPR, Structure::previousOrRareDataOffset()), resultGPR);
 
         slowCases.append(branchTestPtr(Zero, resultGPR));
@@ -16962,7 +16962,7 @@ void SpeculativeJIT::compileGetPrototypeOf(Node* node)
             break;
         }
 
-        emitLoadStructure(vm(), objectGPR, tempGPR);
+        emitLoadStructure(objectGPR, tempGPR);
 
         AbstractValue& value = m_state.forNode(node->child1());
         if ((value.m_type && !(value.m_type & ~SpecObject)) && value.m_structure.isFinite()) {
@@ -17001,7 +17001,7 @@ void SpeculativeJIT::compileGetPrototypeOf(Node* node)
         speculateObject(node->child1(), objectGPR);
 
         JumpList slowCases;
-        emitLoadPrototype(vm(), objectGPR, resultGPR, slowCases);
+        emitLoadPrototype(objectGPR, resultGPR, slowCases);
         addSlowPathGenerator(slowPathCall(slowCases, this, operationGetPrototypeOfObject,
             resultGPR, LinkableConstant::globalObject(*this, node), objectGPR));
 
@@ -17017,7 +17017,7 @@ void SpeculativeJIT::compileGetPrototypeOf(Node* node)
 
         slowCases.append(branchIfNotObject(valueGPR));
 
-        emitLoadPrototype(vm(), valueGPR, resultGPR, slowCases);
+        emitLoadPrototype(valueGPR, resultGPR, slowCases);
         addSlowPathGenerator(slowPathCall(slowCases, this, operationGetPrototypeOf,
             resultGPR, LinkableConstant::globalObject(*this, node), valueGPR));
 
