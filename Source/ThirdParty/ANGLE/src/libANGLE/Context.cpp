@@ -4287,8 +4287,10 @@ Extensions Context::generateSupportedExtensions() const
         }
     }
 
-// Disable the explicit context extension if the entry points are not compiled.
-#if !defined(ANGLE_ENABLE_EXPLICIT_CONTEXT)
+// Enable GL_ANGLE_explicit_context on all backends when the entry points are compiled.
+#if defined(ANGLE_ENABLE_EXPLICIT_CONTEXT)
+    supportedExtensions.explicitContextANGLE = true;
+#else
     supportedExtensions.explicitContextANGLE = false;
 #endif
 

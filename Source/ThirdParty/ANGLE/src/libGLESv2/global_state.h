@@ -144,9 +144,15 @@ ANGLE_INLINE Context *GetValidGlobalContext()
 ANGLE_INLINE Context *GetContext(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx)
 {
     egl::Display *dpyPacked = egl::PackParam<egl::Display *>(static_cast<EGLDisplay>(dpy));
-    ASSERT(dpyPacked);
+    ASSERT(egl::Display::isValidDisplay(dpyPacked));
+    ASSERT(dpyPacked->isInitializedAndNotTerminating());
     ContextID ctxPacked = egl::PackParam<ContextID>(static_cast<EGLContext>(ctx));
-    return dpyPacked->getContextRef(ctxPacked).get();
+    Context *context    = dpyPacked->getContext(ctxPacked);
+    ASSERT(context != nullptr);
+    ASSERT(!context->isDestroyed());
+    ASSERT(context->hasBeenCurrent());
+    ASSERT(!context->isCurrentOnAnyThread() || egl::GetCurrentThread()->getContext() == context);
+    return context;
 }
 
 ANGLE_INLINE Context *GetValidContext(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx)
@@ -157,6 +163,9 @@ ANGLE_INLINE Context *GetValidContext(GLeglDisplayANGLE dpy, GLeglContextANGLE c
 
 // Generate a context lost error on the context if it is non-null and lost.
 void GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint entryPoint);
+void GenerateContextLostErrorOnContext(GLeglDisplayANGLE dpy,
+                                       GLeglContextANGLE ctx,
+                                       angle::EntryPoint entryPoint);
 
 #if defined(ANGLE_FORCE_CONTEXT_CHECK_EVERY_CALL)
 // TODO(b/177574181): This should be handled in a backend-specific way.

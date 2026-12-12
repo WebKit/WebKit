@@ -1325,6 +1325,33 @@ GLES_EXT_SOURCE_INCLUDES = TEMPLATE_SOURCES_INCLUDES.format(
 using namespace gl;
 """
 
+GLES_EXT_EXPLICIT_CONTEXT_SOURCE_INCLUDES = """\
+#include "libGLESv2/entry_points_gles_ext_explicit_context_autogen.h"
+
+#include "common/entry_points_enum_autogen.h"
+#include "common/gl_enum_utils.h"
+#include "libANGLE/Context.h"
+#include "libANGLE/Context.inl.h"
+#include "libANGLE/capture/capture_gles_1_0_autogen.h"
+#include "libANGLE/capture/capture_gles_2_0_autogen.h"
+#include "libANGLE/capture/capture_gles_3_0_autogen.h"
+#include "libANGLE/capture/capture_gles_3_1_autogen.h"
+#include "libANGLE/capture/capture_gles_3_2_autogen.h"
+#include "libANGLE/capture/capture_gles_ext_autogen.h"
+#include "libANGLE/context_private_call.inl.h"
+#include "libANGLE/context_private_call_autogen.h"
+#include "libANGLE/entry_points_utils.h"
+#include "libANGLE/validationES1.h"
+#include "libANGLE/validationES2.h"
+#include "libANGLE/validationES3.h"
+#include "libANGLE/validationES31.h"
+#include "libANGLE/validationES32.h"
+#include "libANGLE/validationESEXT.h"
+#include "libGLESv2/global_state.h"
+
+using namespace gl;
+"""
+
 EGL_HEADER_INCLUDES = """\
 #include <EGL/egl.h>
 #include <export.h>
@@ -2224,10 +2251,13 @@ def get_valid_context_check(cmd_name):
     return "ANGLE_LIKELY(context != nullptr)"
 
 
-def get_constext_lost_error_generator(cmd_name, entry_point_name):
+def get_constext_lost_error_generator(cmd_name, entry_point_name, explicit_context):
     # Don't generate context lost errors on commands that accept lost contexts
     if is_context_lost_acceptable_cmd(cmd_name):
         return ""
+
+    if explicit_context:
+        return "GenerateContextLostErrorOnContext(dpy, ctx, {name});".format(name=entry_point_name)
 
     return "GenerateContextLostErrorOnCurrentGlobalContext({name});".format(name=entry_point_name)
 
@@ -2760,7 +2790,7 @@ def format_entry_point_def(api, command_node, cmd_name, proto, params, cmd_packe
         "valid_context_check":
             get_valid_context_check(cmd_name),
         "constext_lost_error_generator":
-            get_constext_lost_error_generator(cmd_name, entry_point_name),
+            get_constext_lost_error_generator(cmd_name, entry_point_name, explicit_context),
         "event_comment":
             event_comment,
         "mapbufferrange_return_modification":
@@ -4732,7 +4762,7 @@ def main():
                "libGLESv2", "gl.xml and gl_angle_ext.xml")
     write_file("gles_ext_explicit_context", "GLES extension", TEMPLATE_ENTRY_POINT_SOURCE,
                "\n".join([item for item in explicit_context_defs]), "cpp",
-               GLES_EXT_SOURCE_INCLUDES, "libGLESv2", "gl.xml and gl_angle_ext.xml")
+               GLES_EXT_EXPLICIT_CONTEXT_SOURCE_INCLUDES, "libGLESv2", "gl.xml and gl_angle_ext.xml")
 
     write_gl_validation_header("ESEXT", "ES extension", ext_validation_protos,
                                "gl.xml and gl_angle_ext.xml")

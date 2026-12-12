@@ -21,6 +21,7 @@ angle_end2end_tests_sources = [
   "egl_tests/EGLDeviceWebGPUTest.cpp",
   "egl_tests/EGLDisplaySelectionTest.cpp",
   "egl_tests/EGLDisplayTest.cpp",
+  "egl_tests/EGLExplicitContextTest.cpp",
   "egl_tests/EGLLockSurface3Test.cpp",
   "egl_tests/EGLMemoryUsageReportTest.cpp",
   "egl_tests/EGLMultiContextTest.cpp",
