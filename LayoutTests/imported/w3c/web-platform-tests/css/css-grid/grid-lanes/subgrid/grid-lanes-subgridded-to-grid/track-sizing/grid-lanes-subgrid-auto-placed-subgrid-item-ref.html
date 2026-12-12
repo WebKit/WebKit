@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Reference: an item placed in an auto-placed subgrid of a grid lanes subgrid sizes only the tracks it can end up in</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<style>
+.container {
+  position: relative;
+  width: 100px;
+  height: 20px;
+  background: gray;
+}
+.item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 50px;
+  height: 20px;
+  background: green;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="item"></div>
+</div>
+</body>
+</html>
