@@ -1,0 +1,5 @@
+
+PASS scrollsnapchange event fires after snap target changes via scrollTo
+PASS Element.onscrollsnapchange event fires after snap target changes viascrollTo
+PASS scrollsnapchange is not fired if snap target doesn't change on programmatic scroll
+

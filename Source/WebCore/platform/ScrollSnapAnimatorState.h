@@ -80,6 +80,8 @@ public:
     
     void setActiveSnapIndexForAxis(ScrollEventAxis, std::optional<unsigned>);
 
+    ScrollSnapTargets currentSnapTargets() const;
+
     std::optional<unsigned> closestSnapPointForOffset(ScrollEventAxis, ScrollOffset, const ScrollExtents&, float pageScale) const;
     float adjustedScrollDestination(ScrollEventAxis, FloatPoint destinationOffset, float velocity, std::optional<float> originalOffset, const ScrollExtents&, float pageScale, ScrollSnapPointSelectionMethod = ScrollSnapPointSelectionMethod::Closest) const;
 

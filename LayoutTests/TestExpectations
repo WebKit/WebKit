@@ -5604,9 +5604,11 @@ imported/w3c/web-platform-tests/css/css-scroll-snap/multicol-002.html [ Pass Fai
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-relayout/multiple-aligned-targets/prefer-first-in-flat-tree-order.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-fling-past-furthest-area.html [ Skip ]
 
-# Scroll snap events are not implemented
-imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events [ Skip ]
-imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-snap-type-pair-005.html [ Skip ]
+# ::column::scroll-marker isn't supported.
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/snap-events-with-nested-pseudo-target.tentative.html [ Skip ]
+# Scrollers can't be focused, so these can't scroll them with the keyboard.
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchange/scrollsnapchange-scrolling-non-snapping-axis.tentative.html [ Skip ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-scroll.tentative.html?include=keyboard [ Skip ]
 
 # Cocoa-only
 media/media-source/remoteplayback-from-source-element.html [ Skip ]

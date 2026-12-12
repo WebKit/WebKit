@@ -1,0 +1,4 @@
+
+PASS snapTarget for scrollsnapchange is the owning element when a snap area belongs to a pseudo-element
+PASS snapTarget for scrollsnapchanging is the owning element when a snap area belongs to a pseudo-element
+

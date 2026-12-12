@@ -1,0 +1,6 @@
+ÃŸ
+
+PASS scrollsnapchanging fires on programmatic scrolls that changes a scroller's snap targets.
+PASS Document.scrollsnapchanging fires on programmatic scrolls that changes ascroller's snap targets.
+PASS scrollsnapchanging does not fire on programmatic scrolls that don't trigger a change in snap targets.
+

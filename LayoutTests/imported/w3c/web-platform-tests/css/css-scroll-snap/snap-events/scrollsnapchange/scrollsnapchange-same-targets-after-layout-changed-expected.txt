@@ -1,0 +1,9 @@
+
+1
+
+2
+
+
+PASS scrollsnapchange doesn't fire after layout change if snapped to the same elements
+PASS scrollsnapchange doesn't fire after snap to the same targets after scroll. elements
+
