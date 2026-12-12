@@ -146,7 +146,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TestMessageWithAliasedParameter(const Ref<WebKit::FrameState>& frameState)
+    explicit TestMessageWithAliasedParameter(const Ref<WebKit::FrameState>& frameState LIFETIME_BOUND)
         : m_frameState(frameState)
     {
     }
@@ -199,7 +199,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    TestThrowingMessageWithoutReply(const Ref<WebKit::FrameState>& frameState, const WebCore::FrameIdentifier& frameID)
+    TestThrowingMessageWithoutReply(const Ref<WebKit::FrameState>& frameState LIFETIME_BOUND, const WebCore::FrameIdentifier& frameID LIFETIME_BOUND)
         : m_frameState(frameState)
         , m_frameID(frameID)
     {

@@ -51,7 +51,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit NoOptions(const String& url)
+    explicit NoOptions(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -76,7 +76,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = true;
 
-    explicit NoIndices(const String& url)
+    explicit NoIndices(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -105,7 +105,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = true;
 
-    explicit OneIndex(const String& url)
+    explicit OneIndex(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -135,7 +135,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = true;
 
-    MultipleIndices(const String& url, const int& foo, const int& bar, const int& baz)
+    MultipleIndices(const String& url LIFETIME_BOUND, const int& foo LIFETIME_BOUND, const int& bar LIFETIME_BOUND, const int& baz LIFETIME_BOUND)
         : m_url(url)
         , m_foo(foo)
         , m_bar(bar)

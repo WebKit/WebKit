@@ -54,7 +54,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendImageData(const RefPtr<WebCore::ImageData>& s0)
+    explicit SendImageData(const RefPtr<WebCore::ImageData>& s0 LIFETIME_BOUND)
         : m_s0(s0)
     {
     }
@@ -106,8 +106,8 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendBitmapOrText(Variant<String, WebCore::ShareableBitmapHandle>&& content)
-        : m_content(WTF::move(content))
+    explicit SendBitmapOrText(Variant<String, WebCore::ShareableBitmapHandle>&& contentMoveIn)
+        : m_content(WTF::move(contentMoveIn))
     {
     }
 
@@ -118,7 +118,7 @@ public:
     }
 
 private:
-    Variant<String, WebCore::ShareableBitmapHandle>&& m_content;
+    Variant<String, WebCore::ShareableBitmapHandle> m_content;
 };
 
 class ReceiveImageDataReply {
@@ -131,7 +131,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit ReceiveImageDataReply(const RefPtr<WebCore::ImageData>& r0)
+    explicit ReceiveImageDataReply(const RefPtr<WebCore::ImageData>& r0 LIFETIME_BOUND)
         : m_r0(r0)
     {
     }

@@ -55,7 +55,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendCVPixelBuffer(const RetainPtr<CVPixelBufferRef>& s0)
+    explicit SendCVPixelBuffer(const RetainPtr<CVPixelBufferRef>& s0 LIFETIME_BOUND)
         : m_s0(s0)
     {
     }
@@ -111,7 +111,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit ReceiveCVPixelBufferReply(const RetainPtr<CVPixelBufferRef>& r0)
+    explicit ReceiveCVPixelBufferReply(const RetainPtr<CVPixelBufferRef>& r0 LIFETIME_BOUND)
         : m_r0(r0)
     {
     }

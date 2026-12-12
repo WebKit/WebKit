@@ -98,7 +98,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    MessageWithoutReply(uint32_t value, const String& name, const Vector<uint64_t>& values)
+    MessageWithoutReply(uint32_t value, const String& name LIFETIME_BOUND, const Vector<uint64_t>& values LIFETIME_BOUND)
         : m_value(value)
         , m_name(name)
         , m_values(values)
@@ -156,7 +156,7 @@ public:
     using ReplyArguments = std::tuple<WebKit::TestSwiftStruct>;
     using Reply = CompletionHandler<void(WebKit::TestSwiftStruct&&)>;
     using Promise = WTF::NativePromise<WebKit::TestSwiftStruct, IPC::Error>;
-    MessageWithReply(const WebKit::TestSwiftStruct& payload, const std::optional<int32_t>& delta)
+    MessageWithReply(const WebKit::TestSwiftStruct& payload LIFETIME_BOUND, const std::optional<int32_t>& delta LIFETIME_BOUND)
         : m_payload(payload)
         , m_delta(delta)
     {
@@ -189,7 +189,7 @@ public:
     using ReplyArguments = std::tuple<bool, Vector<String>, std::optional<double>>;
     using Reply = CompletionHandler<void(bool, Vector<String>&&, std::optional<double>&&)>;
     using Promise = WTF::NativePromise<std::tuple<bool, Vector<String>, std::optional<double>>, IPC::Error>;
-    MessageWithMultipleReplies(const Vector<String>& names, const Markable<WebCore::FrameIdentifier>& frameID)
+    MessageWithMultipleReplies(const Vector<String>& names LIFETIME_BOUND, const Markable<WebCore::FrameIdentifier>& frameID LIFETIME_BOUND)
         : m_names(names)
         , m_frameID(frameID)
     {
@@ -222,7 +222,7 @@ public:
     using ReplyArguments = std::tuple<>;
     using Reply = CompletionHandler<void()>;
     using Promise = WTF::NativePromise<void, IPC::Error>;
-    explicit MessageWithEmptyReply(const WebCore::FrameIdentifier& frameID)
+    explicit MessageWithEmptyReply(const WebCore::FrameIdentifier& frameID LIFETIME_BOUND)
         : m_frameID(frameID)
     {
     }
@@ -252,7 +252,7 @@ public:
     using ReplyArguments = std::tuple<RefPtr<WebKit::TestSwiftRefCountedClass>>;
     using Reply = CompletionHandler<void(RefPtr<WebKit::TestSwiftRefCountedClass>&&)>;
     using Promise = WTF::NativePromise<RefPtr<WebKit::TestSwiftRefCountedClass>, IPC::Error>;
-    MessageWithRefs(const Ref<WebKit::TestSwiftRefCountedClass>& object, const RefPtr<WebKit::TestSwiftRefCountedClass>& optionalObject, const Vector<Ref<WebKit::TestSwiftRefCountedClass>>& objects)
+    MessageWithRefs(const Ref<WebKit::TestSwiftRefCountedClass>& object LIFETIME_BOUND, const RefPtr<WebKit::TestSwiftRefCountedClass>& optionalObject LIFETIME_BOUND, const Vector<Ref<WebKit::TestSwiftRefCountedClass>>& objects LIFETIME_BOUND)
         : m_object(object)
         , m_optionalObject(optionalObject)
         , m_objects(objects)
@@ -286,7 +286,7 @@ public:
     static constexpr auto callbackThread = WTF::CompletionHandlerCallThread::ConstructionThread;
     using ReplyArguments = std::tuple<uint8_t>;
     using Reply = CompletionHandler<void(uint8_t)>;
-    SynchronousMessage(WebKit::TestSwiftEnum kind, const OptionSet<WebKit::TestSwiftOptionSet>& options)
+    SynchronousMessage(WebKit::TestSwiftEnum kind, const OptionSet<WebKit::TestSwiftOptionSet>& options LIFETIME_BOUND)
         : m_kind(kind)
         , m_options(options)
     {
@@ -344,7 +344,7 @@ public:
     using ReplyArguments = std::tuple<uint8_t>;
     using Reply = CompletionHandler<void(uint8_t)>;
     using Promise = WTF::NativePromise<uint8_t, IPC::Error>;
-    MessageWithCxxTypes(const Ref<WebKit::FrameState>& frameState, uint32_t param)
+    MessageWithCxxTypes(const Ref<WebKit::FrameState>& frameState LIFETIME_BOUND, uint32_t param)
         : m_frameState(frameState)
         , m_param(param)
     {
@@ -372,7 +372,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit MessageWithReplyReply(const WebKit::TestSwiftStruct& reply)
+    explicit MessageWithReplyReply(const WebKit::TestSwiftStruct& reply LIFETIME_BOUND)
         : m_reply(reply)
     {
     }
@@ -397,7 +397,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    MessageWithMultipleRepliesReply(bool found, const Vector<String>& matches, const std::optional<double>& score)
+    MessageWithMultipleRepliesReply(bool found, const Vector<String>& matches LIFETIME_BOUND, const std::optional<double>& score LIFETIME_BOUND)
         : m_found(found)
         , m_matches(matches)
         , m_score(score)
@@ -450,7 +450,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit MessageWithRefsReply(const RefPtr<WebKit::TestSwiftRefCountedClass>& reply)
+    explicit MessageWithRefsReply(const RefPtr<WebKit::TestSwiftRefCountedClass>& reply LIFETIME_BOUND)
         : m_reply(reply)
     {
     }

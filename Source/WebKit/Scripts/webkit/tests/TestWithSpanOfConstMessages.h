@@ -51,7 +51,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TestSpanOfConstFloat(const std::span<const float>& floats)
+    explicit TestSpanOfConstFloat(const std::span<const float>& floats LIFETIME_BOUND)
         : m_floats(floats)
     {
     }
@@ -76,7 +76,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TestSpanOfConstFloatSegments(const std::span<const WebCore::FloatSegment>& floatSegments)
+    explicit TestSpanOfConstFloatSegments(const std::span<const WebCore::FloatSegment>& floatSegments LIFETIME_BOUND)
         : m_floatSegments(floatSegments)
     {
     }

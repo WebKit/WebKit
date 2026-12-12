@@ -73,7 +73,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit LoadURL(const String& url)
+    explicit LoadURL(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -99,7 +99,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit LoadSomething(const String& url)
+    explicit LoadSomething(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -126,7 +126,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TouchEvent(const WebKit::WebTouchEvent& event)
+    explicit TouchEvent(const WebKit::WebTouchEvent& event LIFETIME_BOUND)
         : m_event(event)
     {
     }
@@ -153,7 +153,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit AddEvent(const WebKit::WebTouchEvent& event)
+    explicit AddEvent(const WebKit::WebTouchEvent& event LIFETIME_BOUND)
         : m_event(event)
     {
     }
@@ -180,7 +180,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit LoadSomethingElse(const String& url)
+    explicit LoadSomethingElse(const String& url LIFETIME_BOUND)
         : m_url(url)
     {
     }
@@ -259,7 +259,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit PreferencesDidChange(const WebKit::WebPreferencesStore& store)
+    explicit PreferencesDidChange(const WebKit::WebPreferencesStore& store LIFETIME_BOUND)
         : m_store(store)
     {
     }
@@ -312,7 +312,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    SendInts(const Vector<uint64_t>& ints, const Vector<Vector<uint64_t>>& intVectors)
+    SendInts(const Vector<uint64_t>& ints LIFETIME_BOUND, const Vector<Vector<uint64_t>>& intVectors LIFETIME_BOUND)
         : m_ints(ints)
         , m_intVectors(intVectors)
     {
@@ -345,7 +345,7 @@ public:
     using ReplyArguments = std::tuple<bool>;
     using Reply = CompletionHandler<void(bool)>;
     using Promise = WTF::NativePromise<bool, IPC::Error>;
-    CreatePlugin(uint64_t pluginInstanceID, const WebKit::Plugin::Parameters& parameters)
+    CreatePlugin(uint64_t pluginInstanceID, const WebKit::Plugin::Parameters& parameters LIFETIME_BOUND)
         : m_pluginInstanceID(pluginInstanceID)
         , m_parameters(parameters)
     {
@@ -378,7 +378,7 @@ public:
     using ReplyArguments = std::tuple<>;
     using Reply = CompletionHandler<void()>;
     using Promise = WTF::NativePromise<void, IPC::Error>;
-    RunJavaScriptAlert(uint64_t frameID, const String& message)
+    RunJavaScriptAlert(uint64_t frameID, const String& message LIFETIME_BOUND)
         : m_frameID(frameID)
         , m_message(message)
     {
@@ -439,7 +439,7 @@ public:
     static constexpr auto callbackThread = WTF::CompletionHandlerCallThread::ConstructionThread;
     using ReplyArguments = std::tuple<IPC::Connection::Handle>;
     using Reply = CompletionHandler<void(IPC::Connection::Handle&&)>;
-    explicit GetPluginProcessConnection(const String& pluginPath)
+    explicit GetPluginProcessConnection(const String& pluginPath LIFETIME_BOUND)
         : m_pluginPath(pluginPath)
     {
     }
@@ -520,7 +520,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit TemplateTest(const HashMap<String, std::pair<String, uint64_t>>& a)
+    explicit TemplateTest(const HashMap<String, std::pair<String, uint64_t>>& a LIFETIME_BOUND)
         : m_a(a)
     {
     }
@@ -545,7 +545,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SetVideoLayerID(const WebCore::PlatformLayerIdentifier& videoLayerID)
+    explicit SetVideoLayerID(const WebCore::PlatformLayerIdentifier& videoLayerID LIFETIME_BOUND)
         : m_videoLayerID(videoLayerID)
     {
     }
@@ -575,7 +575,7 @@ public:
     using ReplyArguments = std::tuple<NotDispatchableFromWebContent>;
     using Reply = CompletionHandler<void(NotDispatchableFromWebContent&&)>;
     using Promise = WTF::NativePromise<NotDispatchableFromWebContent, IPC::Error>;
-    explicit OpaqueTypeSecurityAssertion(const NotDispatchableFromWebContent& ping)
+    explicit OpaqueTypeSecurityAssertion(const NotDispatchableFromWebContent& ping LIFETIME_BOUND)
         : m_ping(ping)
     {
     }
@@ -602,8 +602,8 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    DidCreateWebProcessConnection(MachSendRight&& connectionIdentifier, const OptionSet<WebKit::SelectionFlags>& flags)
-        : m_connectionIdentifier(WTF::move(connectionIdentifier))
+    DidCreateWebProcessConnection(MachSendRight&& connectionIdentifierMoveIn, const OptionSet<WebKit::SelectionFlags>& flags LIFETIME_BOUND)
+        : m_connectionIdentifier(WTF::move(connectionIdentifierMoveIn))
         , m_flags(flags)
     {
     }
@@ -616,7 +616,7 @@ public:
     }
 
 private:
-    MachSendRight&& m_connectionIdentifier;
+    MachSendRight m_connectionIdentifier;
     SUPPRESS_FORWARD_DECL_MEMBER const OptionSet<WebKit::SelectionFlags>& m_flags;
 };
 #endif
@@ -664,7 +664,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit DeprecatedOperation(const IPC::DummyType& dummy)
+    explicit DeprecatedOperation(const IPC::DummyType& dummy LIFETIME_BOUND)
         : m_dummy(dummy)
     {
     }
@@ -691,7 +691,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit ExperimentalOperation(const IPC::DummyType& dummy)
+    explicit ExperimentalOperation(const IPC::DummyType& dummy LIFETIME_BOUND)
         : m_dummy(dummy)
     {
     }
@@ -764,7 +764,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit GetPluginsReply(const Vector<WebCore::PluginInfo>& plugins)
+    explicit GetPluginsReply(const Vector<WebCore::PluginInfo>& plugins LIFETIME_BOUND)
         : m_plugins(plugins)
     {
     }
@@ -789,7 +789,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit OpaqueTypeSecurityAssertionReply(const NotDispatchableFromWebContent& pong)
+    explicit OpaqueTypeSecurityAssertionReply(const NotDispatchableFromWebContent& pong LIFETIME_BOUND)
         : m_pong(pong)
     {
     }
@@ -816,7 +816,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit InterpretKeyEventReply(const Vector<WebCore::KeypressCommand>& commandName)
+    explicit InterpretKeyEventReply(const Vector<WebCore::KeypressCommand>& commandName LIFETIME_BOUND)
         : m_commandName(commandName)
     {
     }

@@ -122,7 +122,7 @@ public:
     using ReplyArguments = std::tuple<uint8_t>;
     using Reply = CompletionHandler<void(uint8_t)>;
     using Promise = WTF::NativePromise<uint8_t, IPC::Error>;
-    SwiftTypedMessage(const String& url, const Vector<uint32_t>& values)
+    SwiftTypedMessage(const String& url LIFETIME_BOUND, const Vector<uint32_t>& values LIFETIME_BOUND)
         : m_url(url)
         , m_values(values)
     {
@@ -150,7 +150,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SwiftTypedMessageWithoutReply(const std::optional<uint64_t>& value)
+    explicit SwiftTypedMessageWithoutReply(const std::optional<uint64_t>& value LIFETIME_BOUND)
         : m_value(value)
     {
     }
@@ -178,7 +178,7 @@ public:
     static constexpr auto callbackThread = WTF::CompletionHandlerCallThread::ConstructionThread;
     using ReplyArguments = std::tuple<String>;
     using Reply = CompletionHandler<void(String&&)>;
-    explicit SwiftTypedSynchronousMessage(const WebKit::TestSwiftStruct& payload)
+    explicit SwiftTypedSynchronousMessage(const WebKit::TestSwiftStruct& payload LIFETIME_BOUND)
         : m_payload(payload)
     {
     }

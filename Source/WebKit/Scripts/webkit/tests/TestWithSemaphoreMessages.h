@@ -51,7 +51,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendSemaphore(const IPC::Semaphore& s0)
+    explicit SendSemaphore(const IPC::Semaphore& s0 LIFETIME_BOUND)
         : m_s0(s0)
     {
     }
@@ -103,7 +103,7 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit ReceiveSemaphoreReply(const IPC::Semaphore& r0)
+    explicit ReceiveSemaphoreReply(const IPC::Semaphore& r0 LIFETIME_BOUND)
         : m_r0(r0)
     {
     }
