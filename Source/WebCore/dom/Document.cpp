@@ -8532,6 +8532,14 @@ Document* Document::mainFrameDocument() const
     return document;
 }
 
+bool Document::isTopLevelMediaDocument() const
+{
+    if (!frame())
+        return false;
+
+    return isMediaDocument() && frame()->isMainFrame();
+}
+
 RefPtr<Document> Document::sameOriginTopLevelTraversable() const
 {
     if (!m_frame)

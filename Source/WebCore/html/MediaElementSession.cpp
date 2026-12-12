@@ -138,7 +138,7 @@ NODELETE static bool pageExplicitlyAllowsElementToAutoplayInline(const HTMLMedia
 {
     auto& document = element.document();
     auto* page = document.page();
-    return document.isMediaDocument() && !document.ownerElement() && page && page->allowsMediaDocumentInlinePlayback();
+    return document.isTopLevelMediaDocument() && page && page->allowsMediaDocumentInlinePlayback();
 }
 
 #if ENABLE(MEDIA_SESSION)
@@ -477,7 +477,7 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
     if (!page || page->mediaPlaybackIsSuspended())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::PageConsentRequired, "Playback is suspended"_s);
 
-    if (document->isMediaDocument() && !document->ownerElement())
+    if (document->isTopLevelMediaDocument())
         return { };
 
     if (startingAudiblePlaybackWhileHiddenRequiresUserGesture(state, forAutoplay, *element, document))
@@ -1171,7 +1171,7 @@ bool MediaElementSession::requiresFullscreenForVideoPlayback() const
         return !element->hasAttributeWithoutSynchronization(HTMLNames::webkit_playsinlineAttr);
 #endif
 
-    if (element->document().isMediaDocument() && element->document().ownerElement())
+    if (element->document().isMediaDocument() && !protect(element->document())->isTopLevelMediaDocument())
         return false;
 
     return !element->hasAttributeWithoutSynchronization(HTMLNames::playsinlineAttr);
@@ -1788,7 +1788,7 @@ void MediaElementSession::updateMediaUsageIfChanged()
         isElementRectMostlyInMainFrame(*element),
         !!playbackStateChangePermitted(MediaPlaybackState::Playing),
         page->mediaPlaybackIsSuspended(),
-        document->isMediaDocument() && !document->ownerElement(),
+        document->isTopLevelMediaDocument(),
         pageExplicitlyAllowsElementToAutoplayInline(*element),
         requiresFullscreenForVideoPlayback() && !fullscreenPermitted(),
         isVideo && hasBehaviorRestriction(RequireUserGestureForVideoRateChange) && !processingUserGesture,

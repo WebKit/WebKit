@@ -1329,6 +1329,46 @@ TEST(SiteIsolation, FrameAncestorsBlocksServiceWorkerResponseInCrossOriginIframe
     EXPECT_FALSE([bodyText containsString:@"served by service worker"]);
 }
 
+
+TEST(SiteIsolation, MediaDocumentInCrossOriginIframeRequiresUserGestureToPlay)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"test-mse" ofType:@"mp4"] options:0 error:NULL];
+    HTTPResponse videoResponse { videoData.get() };
+    videoResponse.setHeaderField("Content-Type"_s, "video/mp4"_s);
+
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://webkit.org/test-mse.mp4'></iframe>"_s } },
+        { "/test-mse.mp4"_s, videoResponse }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeAll;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr childFrame = [webView firstChildFrame];
+
+#if !PLATFORM(IOS_FAMILY)
+    // The media document's video downloads automatically but on iOS, a user gesture is needed to download it.
+    // On Mac, we wait for enough data to be downloaded to check autoplay is blocked.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"document.querySelector('video')?.readyState ?? 0" inFrame:childFrame.get()] intValue] == 4;
+    }));
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"document.querySelector('video').paused" inFrame:childFrame.get()] boolValue]);
+#endif
+
+    __block RetainPtr<id> playResult;
+    __block bool done = false;
+    [webView _callAsyncJavaScript:@"try { await document.querySelector('video').play(); return 'played'; } catch (error) { return error.name; }" arguments:nil inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld withUserGesture:NO completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        playResult = result;
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_WK_STREQ(playResult.get(), "NotAllowedError");
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"document.querySelector('video').paused" inFrame:childFrame.get()] boolValue]);
+}
+
 TEST(SiteIsolation, CrossOriginObjectWithHTTPErrorRendersFallbackContent)
 {
     HTTPServer server({

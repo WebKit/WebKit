@@ -750,7 +750,7 @@ void HTMLMediaElement::initializeMediaSession()
     if (document->settings().requiresUserGestureToStartAudiblePlaybackWhenHidden())
         mediaSession->addBehaviorRestriction(MediaElementSession::RequireUserGestureToStartAudiblePlaybackWhenHidden);
 
-    if (document->ownerElement() || !document->isMediaDocument()) {
+    if (!document->isTopLevelMediaDocument()) {
         if (m_shouldVideoPlaybackRequireUserGesture) {
             mediaSession->addBehaviorRestriction(MediaElementSession::RequireUserGestureForVideoRateChange);
             if (document->settings().requiresUserGestureToLoadVideo())
@@ -9598,7 +9598,7 @@ void HTMLMediaElement::removeBehaviorRestrictionsAfterFirstUserGesture(MediaElem
 void HTMLMediaElement::updateRateChangeRestrictions()
 {
     Ref document = this->document();
-    if (!document->ownerElement() && document->isMediaDocument())
+    if (document->isTopLevelMediaDocument())
         return;
 
     RefPtr page = document->page();
