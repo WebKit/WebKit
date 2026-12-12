@@ -325,6 +325,7 @@ struct ElementCreationOptions;
 struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
+struct NavigationRequester;
 struct OwnerPermissionsPolicyData;
 struct SecurityPolicyViolationEventInit;
 struct StartViewTransitionOptions;
@@ -343,6 +344,7 @@ class RTCPeerConnection;
 #endif
 
 enum class CollectionType : uint8_t;
+enum class LinkComponentHidingAudience : uint8_t;
 enum class CSSPropertyID : uint16_t;
 enum class DidUpdateAnyContentRelevancy : bool;
 
@@ -964,7 +966,10 @@ public:
     WEBCORE_EXPORT void setURL(URL&&);
     WEBCORE_EXPORT const URL& urlForBindings();
 
-    URL adjustedURL() const;
+    OptionSet<LinkComponentHidingAudience> linkComponentHidingAudience();
+    // What document.URL is for the scripts that link components are hidden from, whichever script is running.
+    const URL& adjustedURLForBindings() LIFETIME_BOUND;
+    URL navigationSourceURL() const;
     ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForBindings();
 
     const URL& creationURL() const LIFETIME_BOUND { return m_creationURL; }
@@ -1291,6 +1296,9 @@ public:
 
     WEBCORE_EXPORT String domain() const;
     ExceptionOr<void> setDomain(const String& newDomain);
+    String domainForBindings();
+    ExceptionOr<void> setDomainForBindings(const String& newDomain);
+    String originForBindings();
 
     NODELETE void overrideLastModified(const std::optional<WallTime>&);
     WEBCORE_EXPORT String lastModified() const;
@@ -2366,6 +2374,12 @@ private:
     void updateTitleFromTitleElement();
     void updateTitle(const StringWithDirection&);
     void updateBaseURL();
+    bool isCrossSiteScript();
+    bool isKnownTrackingScript();
+    bool shouldAdjustURLForBindings();
+    URL adjustedURL() const;
+    bool shouldAdjustReferrerForBindings(const NavigationRequester&);
+    bool shouldAdjustOriginForBindings();
 
     RefPtr<HTMLMetaElement> determineActiveThemeColorMetaElement();
     void themeColorChanged();
@@ -2499,7 +2513,7 @@ private:
     URL m_cookieURL; // The URL to use for cookie access.
     URL m_firstPartyForCookies; // The policy URL for third-party cookie blocking.
     URL m_siteForCookies; // The policy URL for Same-Site cookies.
-    URL m_adjustedURL; // The URL to return for bindings after a cross-site navigation when advanced privacy protections are enabled.
+    std::optional<URL> m_adjustedURL; // The URL to return for bindings after a cross-site navigation when advanced privacy protections are enabled.
     std::optional<ConsistentQueryParameterFilteringLevel> m_consistentQueryParameterFilteringLevelForBindings;
 
     // Document.documentURI:

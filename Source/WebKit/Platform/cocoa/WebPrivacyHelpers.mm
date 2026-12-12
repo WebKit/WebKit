@@ -201,7 +201,7 @@ static std::optional<unsigned> linkComponentIndexFromKey(StringView key, ASCIILi
     return index;
 }
 
-Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView json)
+Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView json)
 {
     RefPtr root = JSON::Value::parseJSON(json);
     RefPtr entries = root ? root->asArray() : nullptr;
@@ -222,7 +222,33 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
         return true;
     };
 
-    Vector<WebCore::LinkComponentHidingData> result;
+    // Reads one set of URL constraints. Returns an error message if any of them is malformed. When empty values are
+    // rejected, a constraint that is present but empty is malformed rather than meaning "no constraint".
+    enum class EmptyValues : bool { Allowed, Rejected };
+    auto parseURLConstraints = [&](const JSON::Object& object, ASCIILiteral domainKey, ASCIILiteral subdomainKey, ASCIILiteral pathKey, EmptyValues emptyValues, WebCore::DocumentURLMutationURLConstraints& constraints) -> std::optional<ASCIILiteral> {
+        auto isExplicitlyEmpty = [&](const String& value) {
+            return emptyValues == EmptyValues::Rejected && !value.isNull() && value.isEmpty();
+        };
+
+        String domain;
+        if (!optionalString(object, domainKey, domain))
+            return "expected a string domain."_s;
+        if (isExplicitlyEmpty(domain))
+            return "empty domain."_s;
+        if (!domain.isEmpty()) {
+            WebCore::RegistrableDomain registrableDomain { URL { makeString("http://"_s, domain) } };
+            if (registrableDomain.isEmpty())
+                return "invalid domain."_s;
+            constraints.domain = WTF::move(registrableDomain);
+        }
+        if (!optionalString(object, subdomainKey, constraints.subdomain) || !optionalString(object, pathKey, constraints.path))
+            return "expected a string."_s;
+        if (isExplicitlyEmpty(constraints.subdomain) || isExplicitlyEmpty(constraints.path))
+            return "empty subdomain or path."_s;
+        return std::nullopt;
+    };
+
+    Vector<WebCore::DocumentURLMutationData> result;
     Vector<String> ignoredEntries;
     for (size_t i = 0; i < entries->length(); ++i) {
         RefPtr object = entries->get(i)->asObject();
@@ -231,7 +257,7 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
             continue;
         }
 
-        WebCore::LinkComponentHidingData rule;
+        WebCore::DocumentURLMutationData rule;
 
         auto componentName = object->getString("component"_s);
         auto key = object->getString("key"_s);
@@ -261,29 +287,25 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
             continue;
         }
 
+        if (auto error = parseURLConstraints(*object, "domain"_s, "subdomain"_s, "path"_s, EmptyValues::Allowed, rule.documentURL)) {
+            ignoredEntries.append(makeString("entry "_s, i, ": "_s, *error));
+            continue;
+        }
+
         // The domain is optional for query rules, where "*" means any domain. It is required for every other
         // component, and must name a specific domain.
-        String domain;
-        if (RefPtr<JSON::Value> domainValue; object->getValue("domain"_s, domainValue) && !domainValue->isNull()) {
-            if (!domainValue->asString(domain)) {
-                ignoredEntries.append(makeString("entry "_s, i, ": expected a string domain."_s));
-                continue;
-            }
-        }
-        if (rule.component != WebCore::LinkComponent::Query && (domain.isEmpty() || domain == "*"_s)) {
+        if (rule.component != WebCore::LinkComponent::Query && !rule.documentURL.domain) {
             ignoredEntries.append(makeString("entry "_s, i, ": a specific domain is required."_s));
             continue;
         }
-        if (!domain.isEmpty() && domain != "*"_s) {
-            WebCore::RegistrableDomain registrableDomain { URL { makeString("http://"_s, domain) } };
-            if (registrableDomain.isEmpty()) {
-                ignoredEntries.append(makeString("entry "_s, i, ": invalid domain."_s));
-                continue;
-            }
-            rule.domain = WTF::move(registrableDomain);
+
+        // An empty source constraint would silently match every source, so it's more likely a mistake than intended.
+        if (auto error = parseURLConstraints(*object, "sourceDomain"_s, "sourceSubdomain"_s, "sourcePath"_s, EmptyValues::Rejected, rule.sourceURL)) {
+            ignoredEntries.append(makeString("entry "_s, i, ": invalid source constraint: "_s, *error));
+            continue;
         }
 
-        if (!optionalString(*object, "subdomain"_s, rule.subdomain) || !optionalString(*object, "path"_s, rule.path) || !optionalString(*object, "pattern"_s, rule.pattern)) {
+        if (!optionalString(*object, "pattern"_s, rule.pattern)) {
             ignoredEntries.append(makeString("entry "_s, i, ": expected a string."_s));
             continue;
         }
@@ -300,12 +322,12 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
     return result;
 }
 
-unsigned LinkComponentHidingController::resourceTypeValue() const
+unsigned DocumentURLMutationController::resourceTypeValue() const
 {
     return WPResourceTypeLinkComponentHidingRules;
 }
 
-void LinkComponentHidingController::updateList(CompletionHandler<void()>&& completion)
+void DocumentURLMutationController::updateList(CompletionHandler<void()>&& completion)
 {
     ASSERT(RunLoop::isMain());
     if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestLinkComponentHidingRules:completionHandler:)]) {
@@ -333,7 +355,7 @@ void LinkComponentHidingController::updateList(CompletionHandler<void()>&& compl
             return;
         }
 
-        auto rules = parseLinkComponentHidingData(String::fromUTF8(span(data)));
+        auto rules = parseDocumentURLMutationData(String::fromUTF8(span(data)));
         RELEASE_LOG(ResourceLoadStatistics, "Loaded %zu link component hiding rules from WebPrivacy.", rules.size());
         setCachedListData(WTF::move(rules));
     }];

@@ -1171,9 +1171,9 @@ struct WKWebsiteData {
     protect(*_websiteDataStore)->setLinkDecorationFilteringDataForTesting(makeVector<String>(queryParameters), makeBlockPtr(completionHandler));
 }
 
-- (void)_setLinkComponentHidingDataForTesting:(NSString *)json completionHandler:(void (^)(void))completionHandler
+- (void)_setDocumentURLMutationDataForTesting:(NSString *)json completionHandler:(void (^)(void))completionHandler
 {
-    protect(*_websiteDataStore)->setLinkComponentHidingDataForTesting(json, makeBlockPtr(completionHandler));
+    protect(*_websiteDataStore)->setDocumentURLMutationDataForTesting(json, makeBlockPtr(completionHandler));
 }
 
 - (void)_setResolvedCNAMEChainForTesting:(NSArray<NSString *> *)cnameChain forHost:(NSString *)host completionHandler:(void (^)(void))completionHandler

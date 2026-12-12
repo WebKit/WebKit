@@ -2226,10 +2226,10 @@ void WebsiteDataStore::setLinkDecorationFilteringDataForTesting(Vector<String>&&
     completionHandler();
 }
 
-void WebsiteDataStore::setLinkComponentHidingDataForTesting(const String& json, CompletionHandler<void()>&& completionHandler)
+void WebsiteDataStore::setDocumentURLMutationDataForTesting(const String& json, CompletionHandler<void()>&& completionHandler)
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-    LinkComponentHidingController::sharedSingleton().setCachedListDataForTesting(parseLinkComponentHidingData(json));
+    DocumentURLMutationController::sharedSingleton().setCachedListDataForTesting(parseDocumentURLMutationData(json));
 #else
     UNUSED_PARAM(json);
 #endif
