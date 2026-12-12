@@ -7966,6 +7966,7 @@ class CleanGitRepo(steps.ShellSequence, ShellMixin):
     haltOnFailure = False
     flunkOnFailure = False
     logEnviron = False
+    STALE_GIT_FILES = ('gc.log', 'index.lock', 'packed-refs.lock', 'packed-refs.new', 'HEAD.lock', 'config.lock', 'FETCH_HEAD.lock')
 
     def __init__(self, default_branch=DEFAULT_BRANCH, remote=DEFAULT_REMOTE, **kwargs):
         super().__init__(timeout=5 * 60, **kwargs)
@@ -7974,15 +7975,9 @@ class CleanGitRepo(steps.ShellSequence, ShellMixin):
 
     def run(self):
         self.commands = []
-        stale_git_files = ['gc.log', 'index.lock', 'packed-refs.lock', 'packed-refs.new', 'HEAD.lock', 'config.lock', 'FETCH_HEAD.lock']
-        for stale_file in stale_git_files:
-            if self.getProperty('platform', '*') == 'win':
-                path = r'.git\{}'.format(stale_file)
-                command = self.shell_command(r'del {} || {}'.format(path, self.shell_exit_0()))
-            else:
-                path = '.git/{}'.format(stale_file)
-                command = self.shell_command('rm -f {} || {}'.format(path, self.shell_exit_0()))
-            self.commands.append(util.ShellArg(command=command, logname='stdio'))
+        stale_paths = ' '.join(f'.git/{stale_file}' for stale_file in self.STALE_GIT_FILES)
+        stale_files_command = self.shell_command(f'rm -f {stale_paths} || {self.shell_exit_0()}')
+        self.commands.append(util.ShellArg(command=stale_files_command, logname='stdio'))
 
         for command in [
             self.shell_command('git rebase --abort || {}'.format(self.shell_exit_0())),
@@ -7992,7 +7987,6 @@ class CleanGitRepo(steps.ShellSequence, ShellMixin):
             self.shell_command(f"git for-each-ref --format='delete %(refname) %(objectname)' refs/heads | git update-ref --stdin || {self.shell_exit_0()}"),  # Delete all local branches
             ['git', 'branch', '--no-track', self.default_branch],  # Create local instance of branch from HEAD, but don't track it
             self.shell_command("git remote | grep -v '{}$' | xargs -L 1 git remote rm || {}".format(self.git_remote, self.shell_exit_0())),
-            ['git', 'prune'],
         ]:
             self.commands.append(util.ShellArg(command=command, logname='stdio'))
         return super().run()

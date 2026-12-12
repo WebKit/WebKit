@@ -11985,15 +11985,12 @@ class TestCleanGitRepo(BuildStepMixinAdditions, unittest.TestCase):
         return self.tear_down_test_build_step()
 
     def default_remote_commands(self, branch='main', remote='origin', platform='unix', switch_exit=0):
-        shell = 'bash' if platform == 'win' else '/bin/bash'
-        exit_0 = 'exit 0' if platform == 'win' else 'true'
+        shell = 'bash' if platform in ('win', 'playstation') else '/bin/bash'
+        exit_0 = 'exit 0' if platform in ('win', 'playstation') else 'true'
         stale_files = ['gc.log', 'index.lock', 'packed-refs.lock', 'packed-refs.new', 'HEAD.lock', 'config.lock', 'FETCH_HEAD.lock']
-        if platform == 'win':
-            stale_commands = [ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', rf'del .git\{f} || {exit_0}'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout='') for f in stale_files]
-        else:
-            stale_commands = [ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f'rm -f .git/{f} || {exit_0}'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout='') for f in stale_files]
+        stale_paths = ' '.join(f'.git/{f}' for f in stale_files)
         return [
-            *stale_commands,
+            ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f'rm -f {stale_paths} || {exit_0}'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
             ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f'git rebase --abort || {exit_0}'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
             ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f'git cherry-pick --abort || {exit_0}'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
             ExpectShell(command=['git', 'clean', '-f', '-d'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
@@ -12001,7 +11998,6 @@ class TestCleanGitRepo(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f"git for-each-ref --format='delete %(refname) %(objectname)' refs/heads | git update-ref --stdin || {exit_0}"], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
             ExpectShell(command=['git', 'branch', '--no-track', branch], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
             ExpectShell(command=[shell, '--posix', '-o', 'pipefail', '-c', f"git remote | grep -v '{remote}$' | xargs -L 1 git remote rm || {exit_0}"], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
-            ExpectShell(command=['git', 'prune'], workdir='wkdir', timeout=300, log_environ=False).exit(0).log('stdio', stdout=''),
         ]
 
     def test_success(self):
@@ -12016,6 +12012,14 @@ class TestCleanGitRepo(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('buildername', 'Win-Build-EWS')
         self.setProperty('platform', 'win')
         self.expectRemoteCommands(*self.default_remote_commands(platform='win'))
+        self.expect_outcome(result=SUCCESS, state_string='Cleaned up git repository')
+        return self.run_step()
+
+    def test_success_playstation(self):
+        self.setup_step(CleanGitRepo())
+        self.setProperty('buildername', 'PlayStation-Build-EWS')
+        self.setProperty('platform', 'playstation')
+        self.expectRemoteCommands(*self.default_remote_commands(platform='playstation'))
         self.expect_outcome(result=SUCCESS, state_string='Cleaned up git repository')
         return self.run_step()
 
