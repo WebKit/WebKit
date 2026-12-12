@@ -1158,3 +1158,20 @@ request = "rdar://194670988"
 selectors = [
     { name = "_accessibilityUnregister", class = "?" },
 ]
+
+# Use of CoreAnimation for WebKit's compositing: CSS filters, mix-blend-mode and
+# backdrop-filter delegated to CoreAnimation filters and backdrop layers, partial
+# repaints and layer contents and layout tweaks. Other browser engines can
+# provide their own compositor implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+classes = [
+    "CABackdropLayer",
+    "CAFilter",
+]
+selectors = [
+    { name = "filterWithType:", class = "?" },
+    { name = "regionBeingDrawn", class = "?" },
+    { name = "reloadValueForKeyPath:", class = "?" },
+    { name = "setNeedsLayoutOnGeometryChange:", class = "?" },
+]

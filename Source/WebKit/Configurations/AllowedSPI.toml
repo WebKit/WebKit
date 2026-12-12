@@ -1568,3 +1568,28 @@ selectors = [
     { name = "overridesForCategory:completion:", class = "SecurityOverridesManager" },
 ]
 requires = ["HAVE_SECURITY_OVERRIDES"]
+
+# Use of CoreAnimation for WebKit's compositing in the UI process: backdrop-filter
+# layers, vibrancy filters for -apple-visual-effect, animation timing for remote
+# layers, and synchronizing UI process work with Core Animation transaction
+# commits. Other browser engines can provide their own compositor
+# implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+classes = [
+    "CABackdropLayer",
+    "CAFilter",
+]
+selectors = [
+    { name = "addCommitHandler:forPhase:", class = "?" },
+    { name = "currentPhase", class = "?" },
+    { name = "filterWithType:", class = "?" },
+    { name = "setInheritsTiming:", class = "?" },
+]
+
+# Used to free CoreAnimation backing stores on process suspension or when a
+# WebContent process no longer has visible pages. rdar://190546075 requests that this become API.
+[[temporary-usage]]
+request = "rdar://190546075"
+cleanup = "rdar://190550227"
+symbols = ["CABackingStoreCollectBlocking"]

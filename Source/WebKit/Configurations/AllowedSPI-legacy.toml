@@ -48,11 +48,6 @@ DL3jk3PIcDUJqx7qNln14YzvyZOT4+UeGK6It205rj2d/9qFA72hQZizPsyyRpZ5cClCIqXFRo1Q
 
 [[legacy]]
 classes = [
-    "CAFilter",
-]
-
-[[legacy]]
-classes = [
 ]
 swift-decls = [
     { name = "UIKit.UITextEffectView.EffectID", type_kinds = { "EffectID" = "struct" } },
@@ -76,7 +71,6 @@ selectors = [
     { name = "canPerformAuthorizationWithURL:responseCode:callerBundleIdentifier:useInternalExtensions:completion:", class = "?" },
     { name = "cancelExtensionRequestWithIdentifier:", class = "?" },
     { name = "columnFrameAtPoint:", class = "?" },
-    { name = "filterWithType:", class = "?" },
     { name = "htmlData", class = "?" },
     { name = "quad", class = "VKCTranslatedParagraph" },
     { name = "rtfData", class = "?" },
@@ -130,7 +124,6 @@ classes = [
     "_UITextDragCaretView",
     "_UIViewControllerOneToOneTransitionContext",
     "_UIWebHighlightLongPressGestureRecognizer",
-    "CABackdropLayer",
     "CALayerHost",
     "LSAppLink",
     "LSBundleProxy",
@@ -216,7 +209,6 @@ selectors = [
     { name = "createBagForSubProfile", class = "AMSUIEngagementTask" },
     { name = "createIdentityFromEndpoint:error:", class = "?" },
     { name = "crossSiteTrackingPreventionRelaxedDomains", class = "?" },
-    { name = "currentPhase", class = "?" },
     { name = "currentProcess", class = "?" },
     { name = "currentState", class = "?" },
     { name = "defaultWorkspace", class = "?" },
@@ -310,7 +302,6 @@ selectors = [
     { name = "setImageAnalysis:", class = "?" },
     { name = "setImageSource:", class = "?" },
     { name = "setImageURL:", class = "?" },
-    { name = "setInheritsTiming:", class = "?" },
     { name = "setInitialDirection", class = "?" },
     { name = "setMaxThumbnailSize:", class = "?" },
     { name = "setOverrideRouteSharingPolicy:routingContextUID:", class = "?" },
@@ -356,13 +347,11 @@ selectors = [
     { name = "visiblePeripheralFrame", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_performAsDataOwner:block:", class = "?" },
-    { name = "addCommitHandler:forPhase:", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     ]
 symbols = [
-    "CABackingStoreCollectBlocking",
     "CGImageSourceDisableHardwareDecoding",
     "CGImageSourceEnableRestrictedDecoding",
     "CGPDFDocumentIsTaggedPDF",
