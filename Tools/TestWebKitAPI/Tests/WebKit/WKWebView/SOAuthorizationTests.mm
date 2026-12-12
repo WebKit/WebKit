@@ -1509,6 +1509,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedSuppressActiveSessionWithLateCa
     // AppSSO delivers the cancellation of the suppressed authorization asynchronously, after the new session has started.
     // It should not abort the new session.
     [gDelegate authorizationDidCancel:firstAuthorization.get()];
+    ASSERT_FALSE(appSSONavigationFailed);
 
     RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
@@ -1518,7 +1519,6 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedSuppressActiveSessionWithLateCa
     navigationCompleted = false;
     Util::run(&navigationCompleted);
 #endif
-    EXPECT_FALSE(appSSONavigationFailed);
     EXPECT_WK_STREQ(redirectURL.get().absoluteString, finalURL);
 }
 
