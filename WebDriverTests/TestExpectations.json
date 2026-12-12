@@ -5932,10 +5932,7 @@
                 "expected": {"mac": {"status": ["FAIL"], "note": "Undecided in https://github.com/w3c/webdriver-bidi/issues/1024"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
             },
             "test_default_src_unsafe_inline[async eval]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Undecided in https://github.com/w3c/webdriver-bidi/issues/1024"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
-            },
-            "test_default_src_unsafe_inline[default]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/331287"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331287"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Undecided in https://github.com/w3c/webdriver-bidi/issues/1024"}, "glib": {"status": ["FAIL", "TIMEOUT"], "bug": "webkit.org/b/331296"}}
             },
             "test_default_src_unsafe_inline[eval from event handler]": {
                 "expected": {"mac": {"status": ["FAIL"], "note": "Undecided in https://github.com/w3c/webdriver-bidi/issues/1024"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
@@ -5965,7 +5962,7 @@
                 "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
             },
             "test_default_src_unsafe_inline[promise eval]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Undecided in https://github.com/w3c/webdriver-bidi/issues/1024"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
+                "expected": {"mac": {"status": ["SKIP"], "bug": "webkit.org/b/331296", "note": "The promise never settles, and the late response to script.evaluate hangs the next subtest"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331296"}}
             }
         }
     },

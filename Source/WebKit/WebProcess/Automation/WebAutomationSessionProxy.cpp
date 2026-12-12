@@ -38,6 +38,7 @@
 #include "WebPage.h"
 #include "WebProcess.h"
 #include <JavaScriptCore/APICast.h>
+#include <JavaScriptCore/Completion.h>
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/Exception.h>
 #include <JavaScriptCore/JSArray.h>
@@ -47,6 +48,7 @@
 #include <JavaScriptCore/JSObjectRef.h>
 #include <JavaScriptCore/JSStringRefPrivate.h>
 #include <JavaScriptCore/OpaqueJSString.h>
+#include <JavaScriptCore/SourceCode.h>
 #include <JavaScriptCore/SourceTaintedness.h>
 #include <WebCore/AXObjectCache.h>
 #include <WebCore/AccessibilityObject.h>
@@ -311,7 +313,20 @@ static JSValueRef evaluate(JSContextRef context, JSObjectRef function, JSObjectR
         return JSValueMakeUndefined(context);
 
     RefPtr script = adoptRef(JSValueToStringCopy(context, arguments[0], exception));
-    return JSEvaluateScript(context, script.get(), nullptr, nullptr, 0, exception);
+    if (!script)
+        return JSValueMakeUndefined(context);
+
+    auto* globalObject = toJS(context);
+    JSC::JSLockHolder locker(globalObject);
+    // Don't use JSEvaluateScript(), which converts an exception to a string with page script to report it.
+    NakedPtr<JSC::Exception> evaluationException;
+    auto result = JSC::profiledEvaluate(globalObject, JSC::ProfilingReason::API, JSC::makeSource(script->string(), JSC::SourceOrigin { }, JSC::SourceTaintedOrigin::Untainted), JSC::JSValue(), evaluationException);
+    if (evaluationException) {
+        if (exception)
+            *exception = toRef(globalObject, evaluationException->value());
+        return JSValueMakeUndefined(context);
+    }
+    return toRef(globalObject, result);
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
