@@ -870,6 +870,74 @@ function test()
     });
 
     suite.addTestCase({
+        name: "ProcessSampleTimeline.Memory.HandoverToNewReporter",
+        description: "When another target takes over reporting for a process, Memory records should wait for it so its first sample is neither dropped nor replaced by a stale value.",
+        async test() {
+            let timeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+            let leaders = [targetA, targetB];
+
+            let recordCountAtHandover = null;
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, memorySample(10, {javascript: 100}));
+                addSample(timeline, leaders, targetB, memorySample(10.2, {images: 500}));
+                addSample(timeline, leaders, targetA, memorySample(10.5, {javascript: 100}));
+                addSample(timeline, leaders, targetB, memorySample(10.7, {images: 600}));
+
+                InspectorTest.log("The target that reports for B goes away. Another target of B takes over reporting.");
+                leaders = [targetA, otherTargetB];
+                timeline.setReportingTarget(otherTargetB);
+                recordCountAtHandover = addSample(timeline, leaders, targetA, memorySample(11, {javascript: 100})).length;
+                addSample(timeline, leaders, otherTargetB, memorySample(10.9, {images: 700}));
+                addSample(timeline, leaders, otherTargetB, memorySample(11.4, {images: 800}));
+                addSample(timeline, leaders, targetA, memorySample(11.5, {javascript: 100}));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectEqual(recordCountAtHandover, 0, "A's sample at 11 should wait for the new reporter of B.");
+            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 10.7, 10.9, 11.4], "Should keep the new reporter's sample that arrived after A's sample at 11.");
+            let expectedRecords = [
+                {timestamp: 10, javascript: 100, images: 0, layers: 0, page: 0},
+                {timestamp: 10.5, javascript: 100, images: 500, layers: 0, page: 0},
+                {timestamp: 11, javascript: 100, images: 700, layers: 0, page: 0},
+                {timestamp: 11.5, javascript: 100, images: 800, layers: 0, page: 0},
+            ];
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectMemoryRecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.Memory.ExpectedReporterIsLate",
+        description: "A reporter that is expected but has not reported yet should be waited for, so Memory does not omit the process or drop its first sample.",
+        async test() {
+            let timeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+            let leaders = [targetA, otherTargetB];
+
+            let recordCounts = [];
+            await expectNoAssertionFailures(() => {
+                timeline.setReportingTarget(otherTargetB);
+                recordCounts.push(addSample(timeline, leaders, targetA, memorySample(10, {javascript: 100})).length);
+                recordCounts.push(addSample(timeline, leaders, targetA, memorySample(10.5, {javascript: 100})).length);
+                addSample(timeline, leaders, otherTargetB, memorySample(10.2, {images: 500}));
+                addSample(timeline, leaders, otherTargetB, memorySample(10.7, {images: 600}));
+                addSample(timeline, leaders, targetA, memorySample(11, {javascript: 100}));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCounts, [0, 0], "A's samples should wait for the expected reporter of B.");
+            let expectedRecords = [
+                {timestamp: 10, javascript: 100, images: 0, layers: 0, page: 0},
+                {timestamp: 10.5, javascript: 100, images: 500, layers: 0, page: 0},
+                {timestamp: 11, javascript: 100, images: 600, layers: 0, page: 0},
+            ];
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectMemoryRecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
         name: "ProcessSampleTimeline.ReportingTargetRemovedWhileProcessHasAnotherTarget",
         description: "When the target that reports for a process goes away and another target of the process stays, records should keep coming. The process should count 0 for CPU after its last sample, and keep its last Memory value.",
         async test() {
