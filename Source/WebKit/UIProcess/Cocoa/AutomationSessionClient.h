@@ -52,6 +52,8 @@ private:
     void requestMaximizeWindowOfPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, CompletionHandler<void()>&&) override;
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+    bool canLoadWebExtension() const override;
+    bool canUnloadWebExtension() const override;
     void loadWebExtensionWithOptions(WebKit::WebAutomationSession&, API::AutomationSessionWebExtensionResourceOptions, const String& resource, CompletionHandler<void(const String&)>&&) override;
     void unloadWebExtension(WebKit::WebAutomationSession&, const String& identifier, CompletionHandler<void(bool)>&&) override;
     RefPtr<WebExtensionContext> webExtensionContextForIdentifier(WebKit::WebAutomationSession&, const String& identifier) override;

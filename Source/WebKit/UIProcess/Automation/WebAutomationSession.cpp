@@ -3392,6 +3392,36 @@ CommandResult<void> WebAutomationSession::setVirtualAuthenticatorUserVerified(co
 }
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+bool WebAutomationSession::canLoadWebExtension() const
+{
+    return m_client && m_client->canLoadWebExtension();
+}
+
+bool WebAutomationSession::canUnloadWebExtension() const
+{
+    return m_client && m_client->canUnloadWebExtension();
+}
+
+void WebAutomationSession::loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptions options, const String& resource, CompletionHandler<void(const String&)>&& completionHandler)
+{
+    if (!m_client) {
+        completionHandler(nullString());
+        return;
+    }
+
+    m_client->loadWebExtensionWithOptions(*this, options, resource, WTF::move(completionHandler));
+}
+
+void WebAutomationSession::unloadWebExtensionWithIdentifier(const String& identifier, CompletionHandler<void(bool)>&& completionHandler)
+{
+    if (!m_client) {
+        completionHandler(false);
+        return;
+    }
+
+    m_client->unloadWebExtension(*this, identifier, WTF::move(completionHandler));
+}
+
 void WebAutomationSession::loadWebExtension(const Inspector::Protocol::Automation::WebExtensionResourceOptions resourceHint, const String& resource, CommandCallback<String>&& callback)
 {
     ASSERT(m_client);
@@ -3405,7 +3435,7 @@ void WebAutomationSession::loadWebExtension(const Inspector::Protocol::Automatio
     else
         options |= API::AutomationSessionWebExtensionResourceOptionsBase64;
 
-    m_client->loadWebExtensionWithOptions(*this, static_cast<API::AutomationSessionWebExtensionResourceOptions>(options), resource, [protectedThis = Ref { *this }, callback = WTF::move(callback)](const String& extensionId) {
+    loadWebExtensionWithOptions(static_cast<API::AutomationSessionWebExtensionResourceOptions>(options), resource, [protectedThis = Ref { *this }, callback = WTF::move(callback)](const String& extensionId) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!extensionId, UnableToLoadExtension, "Failed to load web extension."_s);
 
         callback(extensionId);
@@ -3418,7 +3448,7 @@ void WebAutomationSession::unloadWebExtension(const String& identifier, CommandC
     if (!m_client)
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(InternalError, "The remote session could not unload the web extension."_s);
 
-    m_client->unloadWebExtension(*this, identifier, [protectedThis = Ref { *this }, callback = WTF::move(callback)](const bool success) {
+    unloadWebExtensionWithIdentifier(identifier, [protectedThis = Ref { *this }, callback = WTF::move(callback)](const bool success) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!success, NoSuchExtension, "Failed to unload web extension because it could not be found."_s);
 
         callback({ });

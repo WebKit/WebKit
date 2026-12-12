@@ -1,0 +1,58 @@
+{
+    "domain": "BidiWebExtension",
+    "exposedAs": "webExtension",
+    "condition": "ENABLE(WEBDRIVER_BIDI)",
+    "description": "The webExtension module contains functionality for managing and interacting with web extensions.",
+    "spec": "https://w3c.github.io/webdriver-bidi/#module-webExtension",
+    "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/web_extension",
+    "types": [
+        {
+            "id": "Extension",
+            "type": "string",
+            "description": "Represents a web extension id within a remote end.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-webExtension-Extension"
+        },
+        {
+            "id": "ExtensionDataType",
+            "type": "string",
+            "description": "The representation type of the web extension data.",
+            "enum": [ "path", "archivePath", "base64" ]
+        },
+        {
+            "id": "ExtensionData",
+            "type": "object",
+            "description": "Describes a web extension to install, as an unpacked directory path, archive path, or base64-encoded archive.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-webExtension-ExtensionData",
+            "properties": [
+                { "name": "type", "$ref": "ExtensionDataType", "description": "The format of the extension data." },
+                { "name": "path", "type": "string", "optional": true, "description": "Filesystem path when type is 'path' or 'archivePath'." },
+                { "name": "value", "type": "string", "optional": true, "description": "Base64-encoded archive data when type is 'base64'." }
+            ]
+        }
+    ],
+    "commands": [
+        {
+            "name": "install",
+            "description": "Installs a web extension in the remote end.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#command-webExtension-install",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/web_extension/install",
+            "parameters": [
+                { "name": "extensionData", "$ref": "ExtensionData", "description": "The web extension data to install." }
+            ],
+            "returns": [
+                { "name": "extension", "$ref": "Extension", "description": "The unique identifier of the installed web extension." }
+            ],
+            "async": true
+        },
+        {
+            "name": "uninstall",
+            "description": "Uninstalls a web extension from the remote end.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#command-webExtension-uninstall",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/web_extension/uninstall",
+            "parameters": [
+                { "name": "extension", "$ref": "Extension", "description": "The identifier of the web extension to uninstall." }
+            ],
+            "async": true
+        }
+    ]
+}
