@@ -25,6 +25,7 @@ from pathlib import Path, PurePosixPath
 
 CACHE_NAMES = (
     "ccache",
+    "preflight",
     "generated-webcore",
     "generated-jsc",
     "generated-llint",

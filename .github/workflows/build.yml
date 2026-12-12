@@ -59,7 +59,7 @@ jobs:
       - name: Validate cache collector and target-aware cache tests
         shell: bash
         run: |
-          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
+          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
           python3 -m unittest discover -s "$GITHUB_WORKSPACE/Tools/wiiu" -p 'test_*.py' -v
 
 
@@ -1039,11 +1039,28 @@ jobs:
             --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
+      # Restore a successful preflight decision from the same consolidated OCI image.
+      # The validator checks source/build/toolchain/dependency fingerprints and
+      # reapplies safe timestamp normalization before the preflight step can skip.
+      - name: Restore and validate preflight result cache
+        id: preflight-cache-result
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Tools/wiiu/persistent_oci_cache.py restore --root .ghcr-cache --name preflight --destination .preflight-cache
+          if [ -s .preflight-cache/plan.json ]; then
+            python3 Tools/wiiu/preflight_cache.py check --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --plan .preflight-cache/plan.json --github-output "$GITHUB_OUTPUT"
+          else
+            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+            echo "No saved successful preflight result is available."
+          fi
+
       # Compile the latest commit's changed C++ files before starting the full
       # target. This catches a local syntax/API regression in seconds instead of
       # discovering it after hundreds of unrelated object files have compiled.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
+        if: steps.preflight-cache-result.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -1670,6 +1687,28 @@ jobs:
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
             --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
+
+      - name: Save successful preflight result cache
+        if: steps.build-full-engine.outcome == 'success' && steps.prepare-full-cache-snapshot.outcome == 'success'
+        shell: bash
+        env:
+          PREFLIGHT_CACHE_HIT: ${{ steps.preflight-cache-result.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          SOURCE_PLAN=""
+          if [ "$PREFLIGHT_CACHE_HIT" = "true" ] && [ -s .preflight-cache/plan.json ]; then
+            SOURCE_PLAN=".preflight-cache/plan.json"
+          elif [ -s .preflight-cache-candidate/plan.json ]; then
+            SOURCE_PLAN=".preflight-cache-candidate/plan.json"
+          fi
+          if [ -z "$SOURCE_PLAN" ]; then
+            echo "No safe preflight result was produced; leaving the prior cache unchanged."
+            exit 0
+          fi
+          python3 Tools/wiiu/preflight_cache.py finalize --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --source-plan "$SOURCE_PLAN" --output-dir .preflight-cache-next
+          if [ -s .preflight-cache-next/plan.json ]; then
+            python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
+          fi
 
       # Publish the successfully built page engine as a public release asset.
       # GitHub Actions artifacts are not a reliable cross-repository download
