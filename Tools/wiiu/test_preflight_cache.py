@@ -66,13 +66,27 @@ class PreflightCacheTests(unittest.TestCase):
         marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
         self.assertEqual(marker.read_text(encoding="utf-8"), "not-approved\n")
 
-    def test_missing_cached_object_rejects_fast_path(self) -> None:
+    def test_partial_object_cache_is_kept_and_requests_incremental_rebuild(self) -> None:
+        plan = self.make_plan()
+        missing_object = self.build / "CMakeFiles" / "WebKitWKC.dir" / "two.obj"
+        plan["object_outputs"].append(missing_object.relative_to(self.build).as_posix())
+        plan["all_cached_objects"].append(missing_object.relative_to(self.build).as_posix())
+        with patch.object(preflight_cache, "compute_signature", return_value={"fixture": "same"}):
+            hit, reason = preflight_cache.check_plan(self.root, self.build, plan)
+        self.assertTrue(hit, reason)
+        self.assertIn("1/2 objects are present", reason)
+        marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
+        self.assertEqual(marker.read_text(encoding="utf-8"), "objects-preflighted\\n")
+
+    def test_empty_object_cache_falls_back_to_normal_preflight(self) -> None:
         plan = self.make_plan()
         self.object_file.unlink()
         with patch.object(preflight_cache, "compute_signature", return_value={"fixture": "same"}):
             hit, reason = preflight_cache.check_plan(self.root, self.build, plan)
         self.assertFalse(hit)
-        self.assertIn("object outputs are missing", reason)
+        self.assertIn("object cache is empty", reason)
+        marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
+        self.assertEqual(marker.read_text(encoding="utf-8"), "not-approved\\n")
 
 
 if __name__ == "__main__":

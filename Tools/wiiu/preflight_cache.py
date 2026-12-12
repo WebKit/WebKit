@@ -154,11 +154,20 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
 
     object_outputs = [safe_build_path(build, name) for name in plan.get("object_outputs", [])]
     all_objects = [safe_build_path(build, name) for name in plan.get("all_cached_objects", [])]
-    if not object_outputs or any(not path.is_file() for path in object_outputs):
-        return False, "One or more approved bootstrap object outputs are missing."
-    if not all_objects or any(not path.is_file() for path in all_objects):
-        return False, "One or more previously cached WebKit object outputs are missing."
-    oldest_object_mtime_ns = min(path.stat().st_mtime_ns for path in all_objects)
+    if not object_outputs or not all_objects:
+        return False, "The saved preflight plan has no usable object inventory."
+
+    # A partially restored object cache is still valuable. Keep every object
+    # that arrived, let Ninja recreate only missing outputs, and reserve the
+    # normal preflight fallback for a completely empty object cache.
+    present_bootstrap_objects = [path for path in object_outputs if path.is_file()]
+    present_all_objects = [path for path in all_objects if path.is_file()]
+    if not present_all_objects:
+        return False, "The restored WebKit object cache is empty; running normal preflight."
+    missing_bootstrap = len(object_outputs) - len(present_bootstrap_objects)
+    missing_all = len(all_objects) - len(present_all_objects)
+    partial_object_cache = bool(missing_bootstrap or missing_all)
+    oldest_object_mtime_ns = min(path.stat().st_mtime_ns for path in present_all_objects)
     input_mtime_ns = max(1, oldest_object_mtime_ns - 1_000_000_000)
     for dependency in workspace_paths + external_paths:
         try:
@@ -168,10 +177,17 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
         except OSError as error:
             return False, f"Could not normalize cached compiler input {dependency}: {error}"
 
-    safe_marker.write_text("unchanged\n", encoding="utf-8")
+    state = "objects-preflighted" if partial_object_cache else "unchanged"
+    safe_marker.write_text(state + "\\n", encoding="utf-8")
+    if partial_object_cache:
+        return True, (
+            f"Partial WebKit cache restored: {len(present_all_objects)}/{len(all_objects)} "
+            f"objects are present ({missing_all} missing; {missing_bootstrap} bootstrap missing). "
+            "Keeping restored outputs; Ninja will rebuild only missing objects."
+        )
     return True, (
         f"Validated {len(workspace_paths)} workspace and {len(external_paths)} external "
-        f"compiler inputs; normalized timestamps and verified {len(all_objects)} cached objects."
+        f"compiler inputs; normalized timestamps and verified all {len(all_objects)} cached objects."
     )
 
 
