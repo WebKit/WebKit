@@ -759,6 +759,24 @@ void WebPushDaemon::handleIncomingPushImpl(const PushSubscriptionSetIdentifier& 
             message.notificationPayload = exceptionOrPayload.returnValue();
     }
 
+#if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
+    // For immutable declarative web pushes the app doesn't need to be woken to display the notification.
+    // FIXME: Currently we cannot display badges using web centers, therefore if there is a badge update
+    // in the payload the app must still be woken up.
+    // FIXME: webpushd can't turn the payload's data JSON into notification data, so pushes with data must still
+    // wake the app.
+    auto& payload = message.notificationPayload;
+    if (m_builtInNotificationsEnabled && identifier.pushPartition.isEmpty() && payload && !payload->isMutable && !payload->appBadge && (!payload->options || payload->options->dataJSONString.isEmpty())) {
+        auto notificationData = message.notificationPayload->toNotificationData();
+        notificationData.originString = SecurityOriginData::fromURL(message.registrationURL).toString();
+        notificationData.serviceWorkerRegistrationURL = message.registrationURL;
+        notificationData.creationTime = WallTime::now();
+        showNotificationOnWebCenter(nullptr, identifier, notificationData, [] { });
+        releaseIncomingPushTransactionIfIdle();
+        return;
+    }
+#endif
+
 #if HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
     if (message.notificationPayload && !message.notificationPayload->isMutable && supportsBuiltinNotifications(identifier)) {
         // This is a declarative push message without the mutable flag set,
@@ -1208,7 +1226,7 @@ void WebPushDaemon::showNotification(PushClientConnection& connection, const Web
 
 #if PLATFORM(MAC)
     if (connection.usesBuiltInWebCenters())
-        return showNotificationOnWebCenter(connection, *maybeIdentifier, notificationData, WTF::move(completionHandler));
+        return showNotificationOnWebCenter(&connection, *maybeIdentifier, notificationData, WTF::move(completionHandler));
 #endif
 
     showNotification(*maybeIdentifier, notificationData, resources, std::nullopt, WTF::move(completionHandler));
@@ -1216,13 +1234,19 @@ void WebPushDaemon::showNotification(PushClientConnection& connection, const Web
 
 #if PLATFORM(MAC)
 
-void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection, const PushSubscriptionSetIdentifier& identifier, const WebCore::NotificationData& notificationData, CompletionHandler<void()>&& completionHandler)
+void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection* connection, const PushSubscriptionSetIdentifier& identifier, const WebCore::NotificationData& notificationData, CompletionHandler<void()>&& completionHandler)
 {
     auto origin = SecurityOriginData::fromURL(URL { notificationData.originString });
+
+    if (connection && connection->subscriptionSetIdentifierForOrigin(origin) != identifier) {
+        RELEASE_LOG_ERROR(Push, "Not showing notification for %{public}s: the subscription set doesn't belong to connection %{public}s", makeUTF8CString(identifier.debugDescription()), makeUTF8CString(connection->debugDescription()));
+        return completionHandler();
+    }
+
     auto host = webCenterDisplayHost(origin);
-    auto centerIdentifier = webCenterIdentifier(connection.hostAppCodeSigningIdentifier(), origin);
+    auto centerIdentifier = webCenterIdentifier(identifier.bundleIdentifier, origin);
     if (centerIdentifier.isEmpty()) {
-        WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "No web center for origin %{sensitive}s", makeUTF8CString(origin.toString()));
+        RELEASE_LOG_ERROR(Push, "No web center for origin %{sensitive}s for %{public}s", makeUTF8CString(origin.toString()), makeUTF8CString(identifier.debugDescription()));
         return completionHandler();
     }
 
@@ -1236,7 +1260,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
 
     if ([center _notificationsDisabled]) {
-        WEBPUSHDAEMON_RELEASE_LOG(Push, "Not showing notification because web center %{sensitive}s is turned off", makeUTF8CString(centerIdentifier));
+        RELEASE_LOG(Push, "Not showing notification because web center %{sensitive}s is turned off", makeUTF8CString(centerIdentifier));
 
         // Mark the notification as shown (don't penalize the site's service worker as if it did a silent push)
         didShowNotification(identifier, notificationData.serviceWorkerRegistrationURL.string());

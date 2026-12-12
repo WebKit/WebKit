@@ -188,7 +188,7 @@ private:
     void didShowNotification(const WebCore::PushSubscriptionSetIdentifier&, const String& scope);
 
 #if PLATFORM(MAC) && HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
-    void showNotificationOnWebCenter(PushClientConnection&, const WebCore::PushSubscriptionSetIdentifier&, const WebCore::NotificationData&, CompletionHandler<void()>&&);
+    void showNotificationOnWebCenter(PushClientConnection*, const WebCore::PushSubscriptionSetIdentifier&, const WebCore::NotificationData&, CompletionHandler<void()>&&);
     String webCenterBundlesDirectory() const;
 #endif
 

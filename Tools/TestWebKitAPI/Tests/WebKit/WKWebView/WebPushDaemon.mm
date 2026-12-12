@@ -3560,6 +3560,78 @@ TEST_F(WebPushDBuiltInWebCentersTest, DeclarativePushNotificationIsShownOnSiteWe
     ASSERT_EQ(notifications.size(), 1u);
     EXPECT_TRUE(notifications[0].startsWith("web.com.apple.WebKit.TestWebKitAPI@example.com|Gotcha!|"_s));
 }
+
+static constexpr ASCIILiteral immutableDeclarativePushJSON = R"JSONRESOURCE(
+{
+    "web_push": 8030,
+    "notification": {
+        "navigate": "https://example.com/",
+        "title": "Shown by webpushd"
+    }
+}
+)JSONRESOURCE"_s;
+
+static constexpr ASCIILiteral immutableDeclarativePushWithAppBadgeJSON = R"JSONRESOURCE(
+{
+    "web_push": 8030,
+    "app_badge": "12",
+    "notification": {
+        "navigate": "https://example.com/",
+        "title": "Shown by the app"
+    }
+}
+)JSONRESOURCE"_s;
+
+static constexpr ASCIILiteral immutableDeclarativePushWithDataJSON = R"JSONRESOURCE(
+{
+    "web_push": 8030,
+    "notification": {
+        "navigate": "https://example.com/",
+        "title": "Shown by the app",
+        "data": { "key": "value" }
+    }
+}
+)JSONRESOURCE"_s;
+
+TEST_F(WebPushDBuiltInWebCentersTest, ImmutableDeclarativePushIsShownOnSiteWebCenterWithoutTheApp)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // webpushd shows an immutable declarative notification itself, so there's nothing queued for the app.
+    view->injectDeclarativePushMessage(immutableDeclarativePushJSON);
+    TestWebKitAPI::Util::waitFor([&] {
+        return !webCenterNotifications().isEmpty();
+    });
+    auto notifications = webCenterNotifications();
+    ASSERT_EQ(notifications.size(), 1u);
+    EXPECT_WK_STREQ(notifications[0], "web.com.apple.WebKit.TestWebKitAPI@example.com|Shown by webpushd|example.com||headTruncateSubtitle|notificationData");
+    EXPECT_EQ([view->fetchPushMessages() count], 0u);
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, ImmutableDeclarativePushWithAppBadgeStillGoesToTheApp)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // The app badge belongs to the app, so webpushd leaves a push that sets one for the app to handle.
+    view->injectDeclarativePushMessage(immutableDeclarativePushWithAppBadgeJSON);
+    RetainPtr message = view->fetchPushMessage();
+    EXPECT_TRUE(message);
+    EXPECT_TRUE(webCenterNotifications().isEmpty());
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, ImmutableDeclarativePushWithDataStillGoesToTheApp)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // webpushd can't produce the notification's data from the payload, so the app has to handle the push.
+    view->injectDeclarativePushMessage(immutableDeclarativePushWithDataJSON);
+    RetainPtr message = view->fetchPushMessage();
+    EXPECT_TRUE(message);
+    EXPECT_TRUE(webCenterNotifications().isEmpty());
+}
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
 
 TEST_F(WebPushDPushNotificationEventTest, Basic)
