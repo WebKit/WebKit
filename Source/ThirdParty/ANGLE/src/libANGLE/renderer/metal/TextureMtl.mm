@@ -1031,6 +1031,14 @@ angle::Result TextureMtl::ensureNativeStorageCreated(const gl::Context *context,
     ANGLE_CHECK(contextMtl, desc.format.valid(), gl::err::kInternalError, GL_INVALID_OPERATION);
     angle::FormatID angleFormatId =
         angle::Format::InternalFormatToID(desc.format.info->sizedInternalFormat);
+    // The storage keeps the format of the defined base level image, so that the image is
+    // transferred below. The format differs from the one of the GL format for an image of the
+    // storage of an EGLImage of a Metal texture, such as B8G8R8X8_UNORM for GL_RGB8.
+    const ImageDefinitionMtl &baseImageDef = mTexImageDefs[0][mState.getEffectiveBaseLevel()];
+    if (baseImageDef.image && baseImageDef.formatID != angle::FormatID::NONE)
+    {
+        angleFormatId = baseImageDef.formatID;
+    }
     const mtl::Format &mtlFormat = contextMtl->getPixelFormat(angleFormatId);
 
     ANGLE_TRY(createNativeStorage(context, mState.getType(), mips, 0, desc.size, mtlFormat));
@@ -1699,12 +1707,8 @@ angle::Result TextureMtl::setEGLImageTarget(const gl::Context *context,
     }
     ANGLE_TRY(imageMtl->onBindAsTarget(context, &mEmulatedAlphaImageSource));
 
-    const angle::FormatID angleFormatId =
-        angle::Format::InternalFormatToID(image->getFormat().info->sizedInternalFormat);
-    mtl::Format imageFormat = contextMtl->getPixelFormat(angleFormatId);
-
     mNativeTextureStorage = std::make_unique<NativeTextureWrapperWithViewSupport>(
-        imageMtl->getTexture(), /*baseGLLevel=*/0, imageFormat);
+        imageMtl->getTexture(), /*baseGLLevel=*/0, imageMtl->getFormatMtl());
 
     mSlices = mNativeTextureStorage->cubeFacesOrArrayLength();
     if (mEmulatedAlphaImageSource)

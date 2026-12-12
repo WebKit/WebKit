@@ -1525,16 +1525,19 @@ TEST_P(ImageTestMetalRobustInit, MetalTextureContents)
 // EGL_TEXTURE_INTERNAL_FORMAT_ANGLE that differs from the layout of the Metal texture, use the
 // image through GL, and check the result through GL and in the bytes of the Metal texture.
 // EGL_ANGLE_metal_texture_client_buffer interprets the Metal texture according to the internal
-// format, so the bytes of the Metal texture are in the order of the Metal pixel format of the
-// internal format: R, G, B, A for GL_RGB, GL_RGBA and GL_RGBX8_ANGLE, and B, G, R, A for
-// GL_BGRA_EXT. Without an internal format, they are in the order of the Metal texture's own pixel
-// format.
+// format, so the bytes of the Metal texture are in the order of the components of the internal
+// format: R, G, B, A for GL_RGBA, R, G, B, X for GL_RGBX8_ANGLE, and B, G, R, A for GL_BGRA_EXT.
+// GL_RGB doesn't define an order: it is R, G, B, X, except on a Metal texture that stores B, G, R,
+// A, where it is B, G, R, X. Without an internal format, they are in the order of the pixel format
+// of the Metal texture. X is a byte that is not a component of the image, which reads alpha as one.
 namespace
 {
 enum class MetalImageTextureFormat
 {
     RGBA8Unorm,
     BGRA8Unorm,
+    RGBA8UnormSRGB,
+    BGRA8UnormSRGB,
 };
 
 // EGL_TEXTURE_INTERNAL_FORMAT_ANGLE of the image. None leaves the attribute out.
@@ -1548,6 +1551,10 @@ enum class MetalImageInternalFormat
     RGBA8,
     BGRA8,
     RGBX8,
+    SRGB,
+    SRGBAlpha,
+    SRGB8,
+    SRGB8Alpha8,
 };
 
 enum class MetalImageUploadFormat
@@ -1591,7 +1598,24 @@ MTLPixelFormat MetalImagePixelFormat(MetalImageTextureFormat format)
             return MTLPixelFormatRGBA8Unorm;
         case MetalImageTextureFormat::BGRA8Unorm:
             return MTLPixelFormatBGRA8Unorm;
+        case MetalImageTextureFormat::RGBA8UnormSRGB:
+            return MTLPixelFormatRGBA8Unorm_sRGB;
+        case MetalImageTextureFormat::BGRA8UnormSRGB:
+            return MTLPixelFormatBGRA8Unorm_sRGB;
     }
+}
+
+// Whether the Metal texture stores B, G, R, A.
+bool IsMetalImageBGRATexture(MetalImageTextureFormat format)
+{
+    return format == MetalImageTextureFormat::BGRA8Unorm ||
+           format == MetalImageTextureFormat::BGRA8UnormSRGB;
+}
+
+bool IsMetalImageSRGBTexture(MetalImageTextureFormat format)
+{
+    return format == MetalImageTextureFormat::RGBA8UnormSRGB ||
+           format == MetalImageTextureFormat::BGRA8UnormSRGB;
 }
 
 GLenum MetalImageInternalFormatEnum(MetalImageInternalFormat format)
@@ -1614,6 +1638,14 @@ GLenum MetalImageInternalFormatEnum(MetalImageInternalFormat format)
             return GL_BGRA8_EXT;
         case MetalImageInternalFormat::RGBX8:
             return GL_RGBX8_ANGLE;
+        case MetalImageInternalFormat::SRGB:
+            return GL_SRGB_EXT;
+        case MetalImageInternalFormat::SRGBAlpha:
+            return GL_SRGB_ALPHA_EXT;
+        case MetalImageInternalFormat::SRGB8:
+            return GL_SRGB8;
+        case MetalImageInternalFormat::SRGB8Alpha8:
+            return GL_SRGB8_ALPHA8;
     }
 }
 
@@ -1624,7 +1656,18 @@ GLenum MetalImageSizedInternalFormat(MetalImageTextureFormat textureFormat,
     switch (internalFormat)
     {
         case MetalImageInternalFormat::None:
-            return textureFormat == MetalImageTextureFormat::BGRA8Unorm ? GL_BGRA8_EXT : GL_RGBA8;
+            switch (textureFormat)
+            {
+                case MetalImageTextureFormat::RGBA8Unorm:
+                    return GL_RGBA8;
+                case MetalImageTextureFormat::BGRA8Unorm:
+                    return GL_BGRA8_EXT;
+                case MetalImageTextureFormat::RGBA8UnormSRGB:
+                    return GL_SRGB8_ALPHA8;
+                case MetalImageTextureFormat::BGRA8UnormSRGB:
+                    return GL_BGRA8_SRGB_ANGLEX;
+            }
+            break;
         case MetalImageInternalFormat::RGB:
         case MetalImageInternalFormat::RGB8:
             return GL_RGB8;
@@ -1636,7 +1679,14 @@ GLenum MetalImageSizedInternalFormat(MetalImageTextureFormat textureFormat,
             return GL_BGRA8_EXT;
         case MetalImageInternalFormat::RGBX8:
             return GL_RGBX8_ANGLE;
+        case MetalImageInternalFormat::SRGB:
+        case MetalImageInternalFormat::SRGB8:
+            return GL_SRGB8;
+        case MetalImageInternalFormat::SRGBAlpha:
+        case MetalImageInternalFormat::SRGB8Alpha8:
+            return GL_SRGB8_ALPHA8;
     }
+    return GL_NONE;
 }
 
 GLenum MetalImageUploadGLFormat(MetalImageUploadFormat format)
@@ -1719,14 +1769,50 @@ bool IsMetalImageUploadValid(GLenum sizedInternalFormat, MetalImageUploadFormat 
 
 bool MetalImageHasAlpha(GLenum sizedInternalFormat)
 {
-    return sizedInternalFormat == GL_RGBA8 || sizedInternalFormat == GL_BGRA8_EXT;
+    return sizedInternalFormat == GL_RGBA8 || sizedInternalFormat == GL_BGRA8_EXT ||
+           sizedInternalFormat == GL_SRGB8_ALPHA8 || sizedInternalFormat == GL_BGRA8_SRGB_ANGLEX;
 }
 
-// The bytes of a pixel of the Metal texture, in the order of the Metal pixel format of the image's
-// internal format.
-std::array<GLubyte, 4> MetalImageBytes(GLenum sizedInternalFormat, const GLColor &color)
+// Whether the image has an sRGB GL format. Such images are tested by ImageTestMetalSRGB, as GL
+// converts their colors.
+bool IsMetalImageSRGB(MetalImageTextureFormat textureFormat,
+                      MetalImageInternalFormat internalFormat)
 {
-    if (sizedInternalFormat == GL_BGRA8_EXT)
+    switch (MetalImageSizedInternalFormat(textureFormat, internalFormat))
+    {
+        case GL_SRGB8:
+        case GL_SRGB8_ALPHA8:
+        case GL_BGRA8_SRGB_ANGLEX:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Whether the bytes of a pixel of the Metal texture are B, G, R, A or B, G, R, X for an image of
+// the Metal texture with the sized internal format.
+bool IsMetalImageBGRALayout(MetalImageTextureFormat textureFormat, GLenum sizedInternalFormat)
+{
+    switch (sizedInternalFormat)
+    {
+        case GL_BGRA8_EXT:
+        case GL_BGRA8_SRGB_ANGLEX:
+            return true;
+        case GL_RGB8:
+        case GL_SRGB8:
+            return IsMetalImageBGRATexture(textureFormat);
+        default:
+            return false;
+    }
+}
+
+// The bytes of a pixel of the Metal texture that holds the color for an image of the Metal texture
+// with the sized internal format.
+std::array<GLubyte, 4> MetalImageBytes(MetalImageTextureFormat textureFormat,
+                                       GLenum sizedInternalFormat,
+                                       const GLColor &color)
+{
+    if (IsMetalImageBGRALayout(textureFormat, sizedInternalFormat))
     {
         return {color.B, color.G, color.R, color.A};
     }
@@ -1800,7 +1886,7 @@ ScopedMetalTextureRef CreateMetalImageTexture(EGLDisplay display,
         return textureMtl;
     }
     const std::array<GLubyte, 4> backgroundBytes =
-        MetalImageBytes(sizedInternalFormat, kMetalImageBackgroundColor);
+        MetalImageBytes(textureFormat, sizedInternalFormat, kMetalImageBackgroundColor);
     std::vector<GLubyte> backgroundData(kMetalImageSize * kMetalImageSize * 4);
     for (size_t i = 0; i < backgroundData.size(); ++i)
     {
@@ -1842,6 +1928,12 @@ void PrintMetalImageFormats(std::ostream &os,
         case MetalImageTextureFormat::BGRA8Unorm:
             os << "__BGRA8UnormMetalTexture";
             break;
+        case MetalImageTextureFormat::RGBA8UnormSRGB:
+            os << "__RGBA8UnormSRGBMetalTexture";
+            break;
+        case MetalImageTextureFormat::BGRA8UnormSRGB:
+            os << "__BGRA8UnormSRGBMetalTexture";
+            break;
     }
     switch (internalFormat)
     {
@@ -1868,6 +1960,18 @@ void PrintMetalImageFormats(std::ostream &os,
             break;
         case MetalImageInternalFormat::RGBX8:
             os << "_RGBX8Image";
+            break;
+        case MetalImageInternalFormat::SRGB:
+            os << "_SRGBImage";
+            break;
+        case MetalImageInternalFormat::SRGBAlpha:
+            os << "_SRGBAlphaImage";
+            break;
+        case MetalImageInternalFormat::SRGB8:
+            os << "_SRGB8Image";
+            break;
+        case MetalImageInternalFormat::SRGB8Alpha8:
+            os << "_SRGB8Alpha8Image";
             break;
     }
 }
@@ -1977,6 +2081,7 @@ TEST_P(ImageTestMetalTexSubImage, TexSubImage)
 
     ANGLE_SKIP_TEST_IF(sizedInternalFormat == GL_RGBX8_ANGLE &&
                        !IsGLExtensionEnabled("GL_ANGLE_rgbx_internal_format"));
+    ANGLE_SKIP_TEST_IF(IsMetalImageSRGB(textureFormat, internalFormat));
     // Pixel unpack buffers need ES 3.0 or GL_NV_pixel_buffer_object.
     ANGLE_SKIP_TEST_IF(uploadSource == MetalImageUploadSource::PixelUnpackBuffer && !isES3 &&
                        !EnsureGLExtensionEnabled("GL_NV_pixel_buffer_object"));
@@ -2156,7 +2261,7 @@ TEST_P(ImageTestMetalTexSubImage, TexSubImage)
         {
             const size_t pixel = y * kMetalImageSize + x;
             const std::array<GLubyte, 4> expectedBytes =
-                MetalImageBytes(sizedInternalFormat, expected[pixel]);
+                MetalImageBytes(textureFormat, sizedInternalFormat, expected[pixel]);
             const std::vector<GLubyte> expectedChecked(expectedBytes.begin(),
                                                        expectedBytes.begin() + checkedBytes);
             const std::vector<GLubyte> actualChecked(bytes.begin() + pixel * 4,
@@ -2174,7 +2279,9 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalTexSubImage);
 ANGLE_INSTANTIATE_TEST_COMBINE_6(ImageTestMetalTexSubImage,
                                  ImageTestMetalTexSubImagePrint,
                                  testing::Values(MetalImageTextureFormat::RGBA8Unorm,
-                                                 MetalImageTextureFormat::BGRA8Unorm),
+                                                 MetalImageTextureFormat::BGRA8Unorm,
+                                                 MetalImageTextureFormat::RGBA8UnormSRGB,
+                                                 MetalImageTextureFormat::BGRA8UnormSRGB),
                                  testing::Values(MetalImageInternalFormat::None,
                                                  MetalImageInternalFormat::RGB,
                                                  MetalImageInternalFormat::RGBA,
@@ -2259,9 +2366,10 @@ std::vector<GLColor> ExpectedMetalImageColorsAfterScissoredWrite(GLenum sizedInt
     return expected;
 }
 
-// Expects the bytes of the Metal texture to hold the colors, in the order of the Metal pixel
-// format of the image's internal format.
+// Expects the bytes of the Metal texture to hold the colors for an image of the Metal texture with
+// the sized internal format.
 void ExpectMetalImageTextureBytes(id<MTLTexture> textureMtl,
+                                  MetalImageTextureFormat textureFormat,
                                   GLenum sizedInternalFormat,
                                   const std::vector<GLColor> &expected,
                                   int tolerance)
@@ -2273,7 +2381,8 @@ void ExpectMetalImageTextureBytes(id<MTLTexture> textureMtl,
     std::vector<GLColor> expectedBytes(kMetalImageSize * kMetalImageSize);
     for (size_t i = 0; i < actual.size(); ++i)
     {
-        const std::array<GLubyte, 4> e = MetalImageBytes(sizedInternalFormat, expected[i]);
+        const std::array<GLubyte, 4> e =
+            MetalImageBytes(textureFormat, sizedInternalFormat, expected[i]);
         expectedBytes[i]               = GLColor(e[0], e[1], e[2], e[3]);
         actual[i] = GLColor(bytes[i * 4 + 0], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]);
     }
@@ -2340,6 +2449,10 @@ class ImageTestMetalTargets : public ANGLETest<ImageTestMetalTargetsParams>
         EGLDisplay display = getEGLWindow()->getDisplay();
         if (!IsGLExtensionEnabled(kOESExt) || !IsEGLDisplayExtensionEnabled(display, kBaseExt) ||
             !HasImageNativeMetalTextureExt(display))
+        {
+            return false;
+        }
+        if (IsMetalImageSRGB(textureFormat(), internalFormat()))
         {
             return false;
         }
@@ -2418,7 +2531,8 @@ class ImageTestMetalTargets : public ANGLETest<ImageTestMetalTargetsParams>
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glFinish();
-        ExpectMetalImageTextureBytes(mTextureMtl.get(), sizedInternalFormat(), expected, tolerance);
+        ExpectMetalImageTextureBytes(mTextureMtl.get(), textureFormat(), sizedInternalFormat(),
+                                     expected, tolerance);
     }
 
     void testTearDown() override
@@ -2663,6 +2777,150 @@ TEST_P(ImageTestMetalBlitTargets, BlitFramebufferInto)
     expectImageColors(expected, 1);
 }
 
+// Tests that glCopyTexSubImage2D from an RGBA8 renderbuffer into a part of the texture target of
+// an image writes the colors of the renderbuffer there, and keeps an alpha of one in an image
+// without alpha: OpenGL ES 3.0 section 3.8.5 converts the read colors to the internal format of the
+// texture.
+TEST_P(ImageTestMetalTextureTargets, CopyTexSubImageInto)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !EnsureGLExtensionEnabled("GL_OES_rgb8_rgba8"));
+    ASSERT_NO_FATAL_FAILURE(bindImageTargets());
+
+    GLRenderbuffer source;
+    glBindRenderbuffer(GL_RENDERBUFFER, source);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kMetalImageSize, kMetalImageSize);
+    GLFramebuffer sourceFramebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, source);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    const Vector4 drawColor = kMetalImageDrawColor.toNormalizedVector();
+    glClearColor(drawColor[0], drawColor[1], drawColor[2], drawColor[3]);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glBindTexture(GL_TEXTURE_2D, mTextures[0]);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, kMetalImageScissorX, kMetalImageScissorY, 0, 0,
+                        kMetalImageScissorWidth, kMetalImageScissorHeight);
+    ASSERT_GL_NO_ERROR();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    expectImageColors(
+        ExpectedMetalImageColorsAfterScissoredWrite(sizedInternalFormat(), kMetalImageDrawColor),
+        1);
+}
+
+// Tests that glCopySubTextureCHROMIUM from the texture targets of an image into an RGBA8 texture
+// copies the colors that sampling the image returns, with an alpha of one for an image without
+// alpha.
+TEST_P(ImageTestMetalTextureTargets, CopySubTextureFrom)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+    ASSERT_NO_FATAL_FAILURE(bindImageTargets());
+
+    const std::vector<GLColor> expected(
+        kMetalImageSize * kMetalImageSize,
+        MetalImageReadColor(sizedInternalFormat(), kMetalImageBackgroundColor));
+
+    for (size_t i = 0; i < mTargetIsTexture.size(); ++i)
+    {
+        if (!mTargetIsTexture[i])
+        {
+            continue;
+        }
+        GLTexture destination;
+        glBindTexture(GL_TEXTURE_2D, destination);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kMetalImageSize, kMetalImageSize, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, nullptr);
+        glCopySubTextureCHROMIUM(mTextures[i], 0, GL_TEXTURE_2D, destination, 0, 0, 0, 0, 0,
+                                 kMetalImageSize, kMetalImageSize, GL_FALSE, GL_FALSE, GL_FALSE);
+        ASSERT_GL_NO_ERROR();
+
+        GLFramebuffer destinationFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, destinationFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, destination, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        const std::vector<GLColor> actual = ReadMetalImageFramebuffer();
+        ASSERT_GL_NO_ERROR();
+        const std::string what = "Copy from target " + std::to_string(i);
+        ExpectMetalImageColorsNear(expected, actual, 0, what.c_str());
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    expectImageColors(expected, 0);
+}
+
+// Tests that glCopySubTextureCHROMIUM from an RGBA8 texture into a part of the texture target of an
+// image writes the colors of the texture there, and keeps an alpha of one in an image without
+// alpha.
+TEST_P(ImageTestMetalTextureTargets, CopySubTextureInto)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+    ASSERT_NO_FATAL_FAILURE(bindImageTargets());
+
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    const std::vector<GLColor> sourceColors(kMetalImageSize * kMetalImageSize,
+                                            kMetalImageDrawColor);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kMetalImageSize, kMetalImageSize, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, sourceColors.data());
+    glCopySubTextureCHROMIUM(source, 0, GL_TEXTURE_2D, mTextures[0], 0, kMetalImageScissorX,
+                             kMetalImageScissorY, 0, 0, kMetalImageScissorWidth,
+                             kMetalImageScissorHeight, GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    expectImageColors(
+        ExpectedMetalImageColorsAfterScissoredWrite(sizedInternalFormat(), kMetalImageDrawColor),
+        1);
+}
+
+// Tests that glGenerateMipmap of a texture target of an image, which makes the texture stop using
+// the image as its levels are not complete (EGL_KHR_image_base), keeps the colors of the image in
+// level 0, generates the smaller levels from them, and leaves the colors of the image, with an
+// alpha of one in an image without alpha.
+TEST_P(ImageTestMetalTextureTargets, GenerateMipmap)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ASSERT_NO_FATAL_FAILURE(bindImageTargets());
+
+    glBindTexture(GL_TEXTURE_2D, mTextures[0]);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    ASSERT_GL_NO_ERROR();
+
+    const GLColor expectedColor =
+        MetalImageReadColor(sizedInternalFormat(), kMetalImageBackgroundColor);
+    // Attaching levels other than 0 needs OpenGL ES 3.0 or GL_OES_fbo_render_mipmap.
+    const bool canAttachLevels =
+        getClientMajorVersion() >= 3 || EnsureGLExtensionEnabled("GL_OES_fbo_render_mipmap");
+    const int levelCount = canAttachLevels ? 3 : 1;
+    for (int level = 0; level < levelCount; ++level)
+    {
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mTextures[0],
+                               level);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        const int levelSize = kMetalImageSize >> level;
+        std::vector<GLColor> actual(levelSize * levelSize);
+        glReadPixels(0, 0, levelSize, levelSize, GL_RGBA, GL_UNSIGNED_BYTE, actual.data());
+        ASSERT_GL_NO_ERROR();
+        for (int i = 0; i < levelSize * levelSize; ++i)
+        {
+            EXPECT_EQ(expectedColor, actual[i])
+                << "GL readback of level " << level << " x: " << i % levelSize
+                << " y: " << i / levelSize;
+        }
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    glFinish();
+    const std::vector<GLColor> expected(kMetalImageSize * kMetalImageSize, expectedColor);
+    ExpectMetalImageTextureBytes(mTextureMtl.get(), textureFormat(), sizedInternalFormat(),
+                                 expected, 0);
+}
+
 // Tests that a clear of all of an image writes the clear color, and an alpha of one in an image
 // without alpha.
 TEST_P(ImageTestMetalTargets, Clear)
@@ -2732,7 +2990,8 @@ TEST_P(ImageTestMetalTargets, DeleteTargetsWithoutUse)
     const std::vector<GLColor> expected(
         kMetalImageSize * kMetalImageSize,
         MetalImageReadColor(sizedInternalFormat(), kMetalImageBackgroundColor));
-    ExpectMetalImageTextureBytes(mTextureMtl.get(), sizedInternalFormat(), expected, 0);
+    ExpectMetalImageTextureBytes(mTextureMtl.get(), textureFormat(), sizedInternalFormat(),
+                                 expected, 0);
 }
 
 // Tests that the next use of a target of an image after an invalidate with nothing written before
@@ -2914,20 +3173,409 @@ TEST_P(ImageTestMetalUnused, KeepsMetalTextureBytes)
 
     const std::vector<GLColor> expected(kMetalImageSize * kMetalImageSize,
                                         kMetalImageBackgroundColor);
-    ExpectMetalImageTextureBytes(textureMtl.get(), sizedInternalFormat, expected, 0);
+    ExpectMetalImageTextureBytes(textureMtl.get(), textureFormat, sizedInternalFormat, expected, 0);
 
     eglDestroyImageKHR(display, image);
     ASSERT_EGL_SUCCESS();
     glFinish();
-    ExpectMetalImageTextureBytes(textureMtl.get(), sizedInternalFormat, expected, 0);
+    ExpectMetalImageTextureBytes(textureMtl.get(), textureFormat, sizedInternalFormat, expected, 0);
+}
+
+namespace
+{
+using ImageTestMetalArraySliceParams =
+    std::tuple<PlatformParameters, MetalImageTextureFormat, MetalImageInternalFormat>;
+
+std::string ImageTestMetalArraySlicePrint(
+    const ::testing::TestParamInfo<ImageTestMetalArraySliceParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    PrintMetalImageFormats(ss, std::get<1>(info.param), std::get<2>(info.param));
+    return ss.str();
+}
+
+class ImageTestMetalArraySlice : public ANGLETest<ImageTestMetalArraySliceParams>
+{
+  protected:
+    ImageTestMetalArraySlice()
+    {
+        setWindowWidth(kMetalImageSize);
+        setWindowHeight(kMetalImageSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+// The contents of the slice of the Metal texture that is not in the image.
+const GLColor kMetalImageOtherSliceColor(0x0A, 0x1B, 0x2C, 0x3D);
+
+// Expects the bytes of a slice of the Metal texture to hold the colors for an image of the Metal
+// texture with the sized internal format.
+void ExpectMetalImageTextureSliceBytes(id<MTLTexture> textureMtl,
+                                       unsigned slice,
+                                       MetalImageTextureFormat textureFormat,
+                                       GLenum sizedInternalFormat,
+                                       const std::vector<GLColor> &expected,
+                                       int tolerance,
+                                       const char *what)
+{
+    std::vector<GLubyte> bytes(kMetalImageSize * kMetalImageSize * 4);
+    GetTextureSliceBytes(textureMtl, kMetalImageSize * 4,
+                         MTLRegionMake2D(0, 0, kMetalImageSize, kMetalImageSize), 0, slice, bytes);
+    std::vector<GLColor> actual(kMetalImageSize * kMetalImageSize);
+    std::vector<GLColor> expectedBytes(kMetalImageSize * kMetalImageSize);
+    for (size_t i = 0; i < actual.size(); ++i)
+    {
+        const std::array<GLubyte, 4> e =
+            MetalImageBytes(textureFormat, sizedInternalFormat, expected[i]);
+        expectedBytes[i] = GLColor(e[0], e[1], e[2], e[3]);
+        actual[i] = GLColor(bytes[i * 4 + 0], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]);
+    }
+    ExpectMetalImageColorsNear(expectedBytes, actual, tolerance, what);
+}
+}  // anonymous namespace
+
+// Tests that an image of a slice of a 2D array Metal texture samples the colors of the slice, that
+// a scissored clear writes the slice in the layout of the image, with an alpha of one in an image
+// without alpha, and that the other slice keeps its bytes.
+TEST_P(ImageTestMetalArraySlice, SampleThenScissoredClear)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled(kOESExt) ||
+                       !IsEGLDisplayExtensionEnabled(display, kBaseExt));
+    ANGLE_SKIP_TEST_IF(!HasImageNativeMetalTextureExt(display));
+
+    const MetalImageTextureFormat textureFormat   = std::get<1>(GetParam());
+    const MetalImageInternalFormat internalFormat = std::get<2>(GetParam());
+    const GLenum sizedInternalFormat = MetalImageSizedInternalFormat(textureFormat, internalFormat);
+    ANGLE_SKIP_TEST_IF(sizedInternalFormat == GL_RGBX8_ANGLE &&
+                       !IsGLExtensionEnabled("GL_ANGLE_rgbx_internal_format"));
+    ANGLE_SKIP_TEST_IF(IsMetalImageSRGB(textureFormat, internalFormat));
+
+    // Slice 0 holds kMetalImageOtherSliceColor, slice 1 holds kMetalImageBackgroundColor, in the
+    // layout of the image.
+    MTLTextureDescriptor *descriptor = [MTLTextureDescriptor
+        texture2DDescriptorWithPixelFormat:MetalImagePixelFormat(textureFormat)
+                                     width:kMetalImageSize
+                                    height:kMetalImageSize
+                                 mipmapped:NO];
+    descriptor.textureType           = MTLTextureType2DArray;
+    descriptor.arrayLength           = 2;
+    descriptor.usage                 = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite |
+                                       MTLTextureUsageRenderTarget | MTLTextureUsagePixelFormatView;
+    ScopedMetalTextureRef textureMtl([GetMtlDevice(display) newTextureWithDescriptor:descriptor]);
+    ASSERT_TRUE(textureMtl.get() != nil);
+    const GLColor sliceColors[] = {kMetalImageOtherSliceColor, kMetalImageBackgroundColor};
+    for (unsigned slice = 0; slice < 2; ++slice)
+    {
+        const std::array<GLubyte, 4> sliceBytes =
+            MetalImageBytes(textureFormat, sizedInternalFormat, sliceColors[slice]);
+        std::vector<GLubyte> data(kMetalImageSize * kMetalImageSize * 4);
+        for (size_t i = 0; i < data.size(); ++i)
+        {
+            data[i] = sliceBytes[i % 4];
+        }
+        [textureMtl.get() replaceRegion:MTLRegionMake2D(0, 0, kMetalImageSize, kMetalImageSize)
+                            mipmapLevel:0
+                                  slice:slice
+                              withBytes:data.data()
+                            bytesPerRow:kMetalImageSize * 4
+                          bytesPerImage:data.size()];
+    }
+
+    std::vector<EGLint> attribs = {EGL_METAL_TEXTURE_ARRAY_SLICE_ANGLE, 1};
+    if (internalFormat != MetalImageInternalFormat::None)
+    {
+        attribs.push_back(EGL_TEXTURE_INTERNAL_FORMAT_ANGLE);
+        attribs.push_back(static_cast<EGLint>(MetalImageInternalFormatEnum(internalFormat)));
+    }
+    attribs.push_back(EGL_NONE);
+    EGLImageKHR image =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_METAL_TEXTURE_ANGLE,
+                          reinterpret_cast<EGLClientBuffer>(textureMtl.get()), attribs.data());
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(EGL_NO_IMAGE_KHR, image);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, essl1_shaders::Texture2DUniform()), 0);
+    glViewport(0, 0, kMetalImageSize, kMetalImageSize);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    const std::vector<GLColor> expectedSample(
+        kMetalImageSize * kMetalImageSize,
+        MetalImageReadColor(sizedInternalFormat, kMetalImageBackgroundColor));
+    ExpectMetalImageColorsNear(expectedSample, ReadMetalImageFramebuffer(), 0, "Sampling");
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    const Vector4 clearColor = kMetalImageDrawColor.toNormalizedVector();
+    glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(kMetalImageScissorX, kMetalImageScissorY, kMetalImageScissorWidth,
+              kMetalImageScissorHeight);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    const std::vector<GLColor> expected =
+        ExpectedMetalImageColorsAfterScissoredWrite(sizedInternalFormat, kMetalImageDrawColor);
+    ExpectMetalImageColorsNear(expected, ReadMetalImageFramebuffer(), 1, "GL readback");
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glFinish();
+    ExpectMetalImageTextureSliceBytes(textureMtl.get(), 1, textureFormat, sizedInternalFormat,
+                                      expected, 1, "Metal texture bytes of the image slice");
+    const std::vector<GLColor> otherSlice(kMetalImageSize * kMetalImageSize,
+                                          kMetalImageOtherSliceColor);
+    ExpectMetalImageTextureSliceBytes(textureMtl.get(), 0, textureFormat, sizedInternalFormat,
+                                      otherSlice, 0, "Metal texture bytes of the other slice");
+
+    framebuffer.reset();
+    texture.reset();
+    eglDestroyImageKHR(display, image);
+}
+
+// The tests below use images whose GL format is an sRGB format, of Metal textures with or without
+// an sRGB pixel format. Sampling converts the colors of such an image from sRGB to linear (OpenGL
+// ES 3.0 section 3.8.16), clears convert them from linear to sRGB (section 4.1.8), and glReadPixels
+// returns them as they are stored.
+namespace
+{
+using ImageTestMetalSRGBParams = std::tuple<PlatformParameters,
+                                            MetalImageTextureFormat,
+                                            MetalImageInternalFormat,
+                                            MetalImageRobustInit>;
+
+std::string ImageTestMetalSRGBPrint(const ::testing::TestParamInfo<ImageTestMetalSRGBParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    PrintMetalImageFormats(ss, std::get<1>(info.param), std::get<2>(info.param));
+    PrintMetalImageRobustInit(ss, std::get<3>(info.param));
+    return ss.str();
+}
+
+GLubyte MetalImageSRGBToLinear(GLubyte value)
+{
+    const float c      = value / 255.0f;
+    const float linear = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    return static_cast<GLubyte>(std::lround(linear * 255.0f));
+}
+
+GLubyte MetalImageLinearToSRGB(GLubyte value)
+{
+    const float c       = value / 255.0f;
+    const float encoded = c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
+    return static_cast<GLubyte>(std::lround(encoded * 255.0f));
+}
+
+class ImageTestMetalSRGB : public ANGLETest<ImageTestMetalSRGBParams>
+{
+  protected:
+    ImageTestMetalSRGB()
+    {
+        setWindowWidth(kMetalImageSize);
+        setWindowHeight(kMetalImageSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+        setRobustResourceInit(std::get<3>(GetParam()) == MetalImageRobustInit::Enabled);
+    }
+
+    MetalImageTextureFormat textureFormat() const { return std::get<1>(GetParam()); }
+    MetalImageInternalFormat internalFormat() const { return std::get<2>(GetParam()); }
+    GLenum sizedInternalFormat() const
+    {
+        return MetalImageSizedInternalFormat(textureFormat(), internalFormat());
+    }
+
+    void createImageTexture()
+    {
+        EGLDisplay display = getEGLWindow()->getDisplay();
+        mTextureMtl = CreateMetalImageTexture(display, textureFormat(), sizedInternalFormat());
+        ASSERT_TRUE(mTextureMtl.get() != nil);
+        mImage = CreateMetalImage(display, mTextureMtl.get(), internalFormat());
+        ASSERT_EGL_SUCCESS();
+        ASSERT_NE(EGL_NO_IMAGE_KHR, mImage);
+        glBindTexture(GL_TEXTURE_2D, mTexture);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, mImage);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Expects sampling the image to return the colors, stored in sRGB, converted to linear.
+    void expectSampledColors(const std::vector<GLColor> &stored)
+    {
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, essl1_shaders::Texture2DUniform()), 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, kMetalImageSize, kMetalImageSize);
+        glBindTexture(GL_TEXTURE_2D, mTexture);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        std::vector<GLColor> expected(stored.size());
+        for (size_t i = 0; i < stored.size(); ++i)
+        {
+            const GLColor color = MetalImageReadColor(sizedInternalFormat(), stored[i]);
+            expected[i] = GLColor(MetalImageSRGBToLinear(color.R), MetalImageSRGBToLinear(color.G),
+                                  MetalImageSRGBToLinear(color.B), color.A);
+        }
+        ExpectMetalImageColorsNear(expected, ReadMetalImageFramebuffer(), 1, "Sampling");
+        ASSERT_GL_NO_ERROR();
+    }
+
+    void expectTextureBytes(const std::vector<GLColor> &stored, int tolerance)
+    {
+        glFinish();
+        std::vector<GLColor> expected(stored.size());
+        for (size_t i = 0; i < stored.size(); ++i)
+        {
+            expected[i] = MetalImageReadColor(sizedInternalFormat(), stored[i]);
+        }
+        ExpectMetalImageTextureBytes(mTextureMtl.get(), textureFormat(), sizedInternalFormat(),
+                                     expected, tolerance);
+    }
+
+    void testTearDown() override
+    {
+        mTexture.reset();
+        if (mImage != EGL_NO_IMAGE_KHR)
+        {
+            eglDestroyImageKHR(getEGLWindow()->getDisplay(), mImage);
+        }
+    }
+
+    bool isSupported() const
+    {
+        EGLDisplay display = getEGLWindow()->getDisplay();
+        // GL_SRGB8 textures need OpenGL ES 3.0. Without an internal format, the image of a Metal
+        // texture without an sRGB pixel format has no sRGB GL format.
+        return IsGLExtensionEnabled(kOESExt) && IsEGLDisplayExtensionEnabled(display, kBaseExt) &&
+               HasImageNativeMetalTextureExt(display) && getClientMajorVersion() >= 3 &&
+               IsMetalImageSRGB(textureFormat(), internalFormat());
+    }
+
+    ScopedMetalTextureRef mTextureMtl;
+    EGLImageKHR mImage = EGL_NO_IMAGE_KHR;
+    GLTexture mTexture;
+};
+}  // anonymous namespace
+
+// Tests that sampling an sRGB image returns the colors of the Metal texture in the layout of the
+// image, converted to linear, with an alpha of one in an image without alpha.
+TEST_P(ImageTestMetalSRGB, Sample)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ASSERT_NO_FATAL_FAILURE(createImageTexture());
+
+    const std::vector<GLColor> stored(kMetalImageSize * kMetalImageSize,
+                                      kMetalImageBackgroundColor);
+    expectSampledColors(stored);
+    expectTextureBytes(stored, 0);
+}
+
+// Tests that glTexSubImage2D into an sRGB image, from client memory and from a pixel unpack buffer,
+// stores the uploaded values in the layout of the image (OpenGL ES 3.0 section 3.8.3 doesn't
+// convert them). The image of a MTLPixelFormatBGRA8Unorm_sRGB texture without an internal format
+// has the GL format GL_BGRA8_SRGB_ANGLEX, for which no format and type are valid (section 3.8.5,
+// table 3.2), so glTexSubImage2D generates GL_INVALID_OPERATION and keeps the image.
+TEST_P(ImageTestMetalSRGB, TexSubImage)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ASSERT_NO_FATAL_FAILURE(createImageTexture());
+
+    const bool hasAlpha     = MetalImageHasAlpha(sizedInternalFormat());
+    const bool isValid      = sizedInternalFormat() != GL_BGRA8_SRGB_ANGLEX;
+    const GLenum format     = hasAlpha ? GL_RGBA : GL_RGB;
+    const size_t pixelBytes = hasAlpha ? 4 : 3;
+    // Rows of 4 pixels of 3 or 4 bytes need no padding for the default GL_UNPACK_ALIGNMENT of 4.
+    std::vector<GLColor> stored(kMetalImageSize * kMetalImageSize);
+    std::vector<GLubyte> data(kMetalImageSize * kMetalImageSize * pixelBytes);
+    for (int i = 0; i < kMetalImageSize * kMetalImageSize; ++i)
+    {
+        stored[i]                = MetalImageUploadColor(i);
+        const GLubyte channels[] = {stored[i].R, stored[i].G, stored[i].B, stored[i].A};
+        for (size_t c = 0; c < pixelBytes; ++c)
+        {
+            data[i * pixelBytes + c] = channels[c];
+        }
+    }
+
+    // The first half of the rows from client memory, the second half from a pixel unpack buffer.
+    const int halfHeight   = kMetalImageSize / 2;
+    const size_t halfBytes = data.size() / 2;
+    glBindTexture(GL_TEXTURE_2D, mTexture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kMetalImageSize, halfHeight, format, GL_UNSIGNED_BYTE,
+                    data.data());
+    EXPECT_GL_ERROR(isValid ? GL_NO_ERROR : GL_INVALID_OPERATION);
+    GLBuffer unpackBuffer;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, halfBytes, data.data() + halfBytes, GL_STATIC_DRAW);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, halfHeight, kMetalImageSize, halfHeight, format,
+                    GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_ERROR(isValid ? GL_NO_ERROR : GL_INVALID_OPERATION);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+    if (!isValid)
+    {
+        stored.assign(stored.size(), kMetalImageBackgroundColor);
+    }
+    expectSampledColors(stored);
+    expectTextureBytes(stored, 0);
+}
+
+// Tests that a clear of an sRGB image writes the clear color converted to sRGB, in the layout of
+// the image, with an alpha of one in an image without alpha, and that glReadPixels returns the
+// stored values. The images of these Metal textures are renderable, so the texture targets of an
+// image with GL_SRGB8, which is not color-renderable as a texture of its own (OpenGL ES 3.0 section
+// 3.8.3, table 3.13), are color-renderable too (OES_EGL_image).
+TEST_P(ImageTestMetalSRGB, Clear)
+{
+    ANGLE_SKIP_TEST_IF(!isSupported());
+    ASSERT_NO_FATAL_FAILURE(createImageTexture());
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    const Vector4 clearColor = kMetalImageDrawColor.toNormalizedVector();
+    glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ASSERT_GL_NO_ERROR();
+
+    const GLColor storedColor(MetalImageLinearToSRGB(kMetalImageDrawColor.R),
+                              MetalImageLinearToSRGB(kMetalImageDrawColor.G),
+                              MetalImageLinearToSRGB(kMetalImageDrawColor.B),
+                              kMetalImageDrawColor.A);
+    const std::vector<GLColor> stored(kMetalImageSize * kMetalImageSize, storedColor);
+    const std::vector<GLColor> expected(kMetalImageSize * kMetalImageSize,
+                                        MetalImageReadColor(sizedInternalFormat(), storedColor));
+    ExpectMetalImageColorsNear(expected, ReadMetalImageFramebuffer(), 1, "GL readback");
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    expectTextureBytes(stored, 1);
 }
 
 namespace
 {
 auto MetalImageTextureFormats()
 {
-    return testing::Values(MetalImageTextureFormat::RGBA8Unorm,
-                           MetalImageTextureFormat::BGRA8Unorm);
+    return testing::Values(MetalImageTextureFormat::RGBA8Unorm, MetalImageTextureFormat::BGRA8Unorm,
+                           MetalImageTextureFormat::RGBA8UnormSRGB,
+                           MetalImageTextureFormat::BGRA8UnormSRGB);
 }
 
 auto MetalImageInternalFormats()
@@ -2936,6 +3584,23 @@ auto MetalImageInternalFormats()
                            MetalImageInternalFormat::RGBA, MetalImageInternalFormat::BGRA,
                            MetalImageInternalFormat::RGB8, MetalImageInternalFormat::RGBA8,
                            MetalImageInternalFormat::BGRA8, MetalImageInternalFormat::RGBX8);
+}
+
+auto MetalImageSRGBInternalFormats()
+{
+    return testing::Values(MetalImageInternalFormat::None, MetalImageInternalFormat::SRGB,
+                           MetalImageInternalFormat::SRGBAlpha, MetalImageInternalFormat::SRGB8,
+                           MetalImageInternalFormat::SRGB8Alpha8);
+}
+
+auto MetalImageAllInternalFormats()
+{
+    return testing::Values(MetalImageInternalFormat::None, MetalImageInternalFormat::RGB,
+                           MetalImageInternalFormat::RGBA, MetalImageInternalFormat::BGRA,
+                           MetalImageInternalFormat::RGB8, MetalImageInternalFormat::RGBA8,
+                           MetalImageInternalFormat::BGRA8, MetalImageInternalFormat::RGBX8,
+                           MetalImageInternalFormat::SRGB, MetalImageInternalFormat::SRGBAlpha,
+                           MetalImageInternalFormat::SRGB8, MetalImageInternalFormat::SRGB8Alpha8);
 }
 }  // anonymous namespace
 
@@ -2993,9 +3658,25 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalUnused);
 ANGLE_INSTANTIATE_TEST_COMBINE_3(ImageTestMetalUnused,
                                  ImageTestMetalUnusedPrint,
                                  MetalImageTextureFormats(),
-                                 MetalImageInternalFormats(),
+                                 MetalImageAllInternalFormats(),
                                  MetalImageRobustInits(),
                                  ES2_METAL(),
+                                 ES3_METAL());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalArraySlice);
+ANGLE_INSTANTIATE_TEST_COMBINE_2(ImageTestMetalArraySlice,
+                                 ImageTestMetalArraySlicePrint,
+                                 MetalImageTextureFormats(),
+                                 MetalImageInternalFormats(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalSRGB);
+ANGLE_INSTANTIATE_TEST_COMBINE_3(ImageTestMetalSRGB,
+                                 ImageTestMetalSRGBPrint,
+                                 MetalImageTextureFormats(),
+                                 MetalImageSRGBInternalFormats(),
+                                 MetalImageRobustInits(),
                                  ES3_METAL());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalNonRenderTarget);
