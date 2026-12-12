@@ -635,7 +635,7 @@ if safe_to_reuse:
     candidate_path = candidate_dir / "plan.json"
     temporary_path = candidate_path.with_name(candidate_path.name + ".tmp")
     temporary_path.write_text(
-        json.dumps(candidate, indent=2, sort_keys=True) + "\\n",
+        json.dumps(candidate, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     os.replace(temporary_path, candidate_path)
