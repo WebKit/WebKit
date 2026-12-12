@@ -82,6 +82,10 @@ class IntRect;
 enum class IsNavigationToCurrentFragment : bool;
 
 struct Cookie;
+class SecurityOriginData;
+
+enum class PermissionName : uint8_t;
+enum class PermissionState : uint8_t;
 }
 
 #if PLATFORM(COCOA)
@@ -442,6 +446,7 @@ public:
     bool isValidUserContext(const String& userContextID) const;
     std::expected<String, AutomationCommandError> nodeHandleForSharedReference(const JSON::Object& sharedReference) const;
     void setFilesForBidi(const String& pageHandle, const String& frameHandle, const String& nodeHandle, Vector<String>&& paths, AutomationCompletionHandler&&);
+    std::optional<WebCore::PermissionState> permissionStateOverride(const WebPageProxy&, WebCore::PermissionName, const WebCore::SecurityOriginData& topOrigin) const;
 #endif
 
 private:

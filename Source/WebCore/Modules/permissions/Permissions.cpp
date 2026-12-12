@@ -76,10 +76,15 @@ static std::optional<PermissionState> determineGeolocationPermissionState(Permis
     switch (permissionState) {
     case PermissionState::Granted:
         return PermissionState::Granted;
-    case PermissionState::Denied:
-        if (!geolocation || !geolocation->hasBeenRequested())
+    case PermissionState::Denied: {
+        // Reporting denied before the page has asked would expose the user's decision. For a page under
+        // automation, WebPageProxy::queryPermission() only answers denied when the automation client set that
+        // state (with WebDriver BiDi's permissions.setPermission), and turns any other denied into prompt itself.
+        RefPtr page = document.page();
+        if ((!geolocation || !geolocation->hasBeenRequested()) && !(page && page->isControlledByAutomation()))
             return PermissionState::Prompt;
         return PermissionState::Denied;
+    }
     case PermissionState::Prompt:
         if (!geolocation || !geolocation->hasBeenRequested())
             return PermissionState::Prompt;
