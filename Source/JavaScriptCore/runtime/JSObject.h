@@ -571,6 +571,7 @@ public:
 
     JS_EXPORT_PRIVATE void convertToDictionary(VM&);
     JS_EXPORT_PRIVATE void convertToUncacheableDictionary(VM&);
+    JS_EXPORT_PRIVATE void replaceWithUncacheableDictionary(VM&, HasBeenFlattenedBefore);
 
     void flattenDictionaryObject(VM& vm)
     {
@@ -646,7 +647,7 @@ public:
 
     JS_EXPORT_PRIVATE JSValue getMethod(JSGlobalObject*, CallData&, const Identifier&, const String& errorMessage);
 
-    bool canPerformFastPutInline(VM&, PropertyName);
+    bool canPerformFastPutInline(JSGlobalObject*, PropertyName);
     bool canPerformFastPutInlineExcludingProto();
 
     bool mayBePrototype() const;

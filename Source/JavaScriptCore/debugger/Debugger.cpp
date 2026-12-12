@@ -22,6 +22,7 @@
 #include "config.h"
 #include "Debugger.h"
 
+#include "BytecodeStructs.h"
 #include "CodeBlock.h"
 #include "DebuggerCallFrame.h"
 #include "DebuggerScope.h"
@@ -34,14 +35,22 @@
 #include "Microtask.h"
 #include "SourceOrigin.h"
 #include "SourceProvider.h"
+#include "StackVisitor.h"
+#include "Strong.h"
 #include "VMEntryScopeInlines.h"
+#include "VMInlines.h"
 #include "VMTrapsInlines.h"
 #include "WasmModuleInformation.h"
+#include "WeakGCSetInlines.h"
+#include "WeakHandleOwner.h"
+#include "WeakInlines.h"
 #include <atomic>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/Lock.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
@@ -157,6 +166,7 @@ Debugger::Debugger(VM& vm)
     , m_reasonForPause(NotPaused)
     , m_lastExecutedLine(UINT_MAX)
     , m_lastExecutedSourceID(noSourceID)
+    , m_watchedObjects(vm)
 {
     m_vm.addDebugger(*this);
 }
@@ -164,6 +174,11 @@ Debugger::Debugger(VM& vm)
 Debugger::~Debugger()
 {
     resetAsyncPauseState();
+
+    if (!m_watchedObjects.isEmpty()) {
+        JSLockHolder locker(m_vm);
+        clearWatchedObjects();
+    }
 
     m_vm.removeDebugger(*this);
 
@@ -287,6 +302,140 @@ void Debugger::registerCodeBlock(CodeBlock* codeBlock)
     applyBreakpoints(codeBlock);
     if (isStepping())
         codeBlock->setSteppingMode(CodeBlock::SteppingModeEnabled);
+}
+
+bool Debugger::isWatchingObject(JSObject& object) const
+{
+    return m_watchedObjects.contains(&object);
+}
+
+bool Debugger::isWatchedObject(VM& vm, JSObject& object)
+{
+    bool result = false;
+    vm.forEachDebugger([&](Debugger& debugger) {
+        if (!result)
+            result = debugger.isWatchingObject(object);
+    });
+    return result;
+}
+
+enum class UnwatchAction : uint8_t {
+    Flatten,
+    KeepUncacheable,
+    ResetFlattenedFlag,
+};
+
+struct WatchedObject {
+    unsigned watchCount;
+    UnwatchAction unwatchAction;
+    Weak<JSObject> weakObject;
+};
+
+static Lock s_watchedObjectsLock;
+NODELETE static HashMap<JSObject*, WatchedObject>& watchedObjects() WTF_REQUIRES_LOCK(s_watchedObjectsLock)
+{
+    ASSERT(s_watchedObjectsLock.isHeld());
+    static NeverDestroyed<HashMap<JSObject*, WatchedObject>> objects;
+    return objects;
+}
+
+class WatchedObjectWeakHandleOwner final : public WeakHandleOwner {
+    FinalizeResult finalize(Handle<Unknown> handle, void*) final
+    {
+        auto* object = static_cast<JSObject*>(handle.get().asCell());
+        Weak<JSObject> weakObject;
+        {
+            Locker locker { s_watchedObjectsLock };
+            auto& objects = watchedObjects();
+            auto it = objects.find(object);
+            if (it == objects.end())
+                return FinalizeResult::KeepImpl;
+            weakObject = WTF::move(it->value.weakObject);
+            objects.remove(it);
+        }
+        weakObject.clearConcurrently();
+        return FinalizeResult::KeepImpl;
+    }
+};
+
+void Debugger::watchObject(JSObject& object)
+{
+    ASSERT(object.type() == FinalObjectType);
+
+    if (!m_watchedObjects.add(&object).isNewEntry)
+        return;
+
+    {
+        Locker locker { s_watchedObjectsLock };
+        auto& objects = watchedObjects();
+        auto it = objects.find(&object);
+        if (it != objects.end()) {
+            ++it->value.watchCount;
+            return;
+        }
+    }
+
+    auto* structure = object.structure();
+    auto unwatchAction = UnwatchAction::Flatten;
+    if (structure->isUncacheableDictionary())
+        unwatchAction = structure->hasBeenFlattenedBefore() ? UnwatchAction::KeepUncacheable : UnwatchAction::ResetFlattenedFlag;
+
+    static NeverDestroyed<WatchedObjectWeakHandleOwner> owner;
+    Weak<JSObject> weakObject { &object, &owner.get() };
+    {
+        Locker locker { s_watchedObjectsLock };
+        auto result = watchedObjects().add(&object, WatchedObject { 1, unwatchAction, WTF::move(weakObject) });
+        ASSERT_UNUSED(result, result.isNewEntry);
+    }
+    if (unwatchAction != UnwatchAction::KeepUncacheable)
+        object.replaceWithUncacheableDictionary(m_vm, HasBeenFlattenedBefore::Yes);
+}
+
+void Debugger::unwatchObject(JSObject& object)
+{
+    if (!m_watchedObjects.remove(&object))
+        return;
+
+    unwatchObjectAfterRemoval(object);
+}
+
+void Debugger::unwatchObjectAfterRemoval(JSObject& object)
+{
+    UnwatchAction unwatchAction;
+    Weak<JSObject> weakObject;
+    {
+        Locker locker { s_watchedObjectsLock };
+        auto& objects = watchedObjects();
+        auto it = objects.find(&object);
+        ASSERT(it != objects.end() && it->value.watchCount);
+        if (--it->value.watchCount)
+            return;
+        unwatchAction = it->value.unwatchAction;
+        weakObject = WTF::move(it->value.weakObject);
+        objects.remove(it);
+    }
+    weakObject.clear();
+
+    ASSERT(object.structure()->isUncacheableDictionary());
+    switch (unwatchAction) {
+    case UnwatchAction::Flatten:
+        object.flattenDictionaryObject(m_vm);
+        break;
+    case UnwatchAction::KeepUncacheable:
+        break;
+    case UnwatchAction::ResetFlattenedFlag:
+        object.replaceWithUncacheableDictionary(m_vm, HasBeenFlattenedBefore::No);
+        break;
+    }
+}
+
+void Debugger::clearWatchedObjects()
+{
+    while (!m_watchedObjects.isEmpty()) {
+        JSObject* object = m_watchedObjects.takeAny();
+        Strong<JSObject> protectedObject(m_vm, object);
+        unwatchObjectAfterRemoval(*object);
+    }
 }
 
 void Debugger::forEachRegisteredCodeBlock(NOESCAPE const Function<void(CodeBlock*)>& callback)
@@ -754,6 +903,8 @@ private:
 void Debugger::clearBreakpoints()
 {
     m_vm.heap.completeAllJITPlans();
+
+    clearWatchedObjects();
 
     m_breakpointsForSourceID.clear();
     m_breakpoints.clear();
@@ -1335,6 +1486,57 @@ void Debugger::atExpression(CallFrame* callFrame)
 
     PauseReasonDeclaration reason(*this, PausedAtExpression);
     updateCallFrame(lexicalGlobalObjectForCallFrame(m_vm, callFrame), callFrame, shouldAttemptPause ? AttemptPause : NoPause);
+}
+
+bool Debugger::needsUncacheableDictionarySetSlow(JSObject& object, PropertyName propertyName)
+{
+    ASSERT(object.structure()->isUncacheableDictionary());
+
+    if (m_isPaused)
+        return false;
+
+    if (!isWatchedObject(m_vm, object))
+        return false;
+
+    bool isNamedWrite = false;
+    StackVisitor::visit(m_vm.topCallFrame, m_vm, [&](StackVisitor& visitor) {
+        auto* codeBlock = visitor->codeBlock();
+        if (!codeBlock || codeBlock->unlinkedCodeBlock()->isBuiltinFunction())
+            return IterationStatus::Done;
+
+        auto bytecodeIndex = visitor->bytecodeIndex();
+        auto& instructions = codeBlock->instructions();
+        if (!bytecodeIndex || bytecodeIndex.offset() >= instructions.size())
+            return IterationStatus::Done;
+
+        auto* instruction = instructions.at(bytecodeIndex).ptr();
+        if (!instruction->is<OpPutById>())
+            return IterationStatus::Done;
+
+        auto bytecode = instruction->as<OpPutById>();
+        isNamedWrite = !bytecode.m_flags.isDirect() && codeBlock->identifier(bytecode.m_property).impl() == propertyName.uid();
+        return IterationStatus::Done;
+    });
+    if (!isNamedWrite)
+        return false;
+
+    if (!isAttached(m_vm.topCallFrame->lexicalGlobalObject(m_vm)))
+        return false;
+
+    unsigned attributes;
+    PropertyOffset offset = object.structure()->get(m_vm, propertyName, attributes);
+    if (isValidOffset(offset)) {
+        if (attributes & PropertyAttribute::ReadOnlyOrAccessorOrCustomAccessor)
+            return false;
+    } else if (!object.isStructureExtensible())
+        return false;
+
+    bool needsSetSlow = false;
+    dispatchFunctionToObservers([&](Observer& observer) {
+        if (observer.needsUncacheableDictionarySetSlow())
+            needsSetSlow = true;
+    });
+    return needsSetSlow;
 }
 
 void Debugger::willAwait(CallFrame* callFrame, JSValue generatorValue)

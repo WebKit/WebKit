@@ -64,6 +64,15 @@ JSGlobalObjectConsoleClient::JSGlobalObjectConsoleClient(InspectorConsoleAgent* 
 {
 }
 
+void JSGlobalObjectConsoleClient::addMessage(std::unique_ptr<ConsoleMessage>&& message)
+{
+    if (logToSystemConsole())
+        ConsoleClient::printConsoleMessage(message->source(), message->type(), message->level(), message->toString(), message->url(), message->line(), message->column());
+
+    if (m_consoleAgent->developerExtrasEnabled())
+        m_consoleAgent->addMessageToConsole(WTF::move(message));
+}
+
 void JSGlobalObjectConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* globalObject, Ref<ScriptArguments>&& arguments)
 {
     if (JSGlobalObjectConsoleClient::logToSystemConsole())
