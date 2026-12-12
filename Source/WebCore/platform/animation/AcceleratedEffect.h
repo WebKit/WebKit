@@ -115,9 +115,9 @@ public:
         // Set if values change continuously, as the offset relative to the provided time of an interval of the
         // provided duration over which values can be sampled to determine how fast they change. That interval
         // lies within the current iteration since values may change discontinuously from one iteration to the next.
-        std::optional<Seconds> samplingIntervalOffset;
+        std::optional<Seconds> samplingIntervalOffset { };
         // Set if values change in discrete steps, as the number of steps per second.
-        std::optional<double> stepsPerSecond;
+        std::optional<double> stepsPerSecond { };
     };
     WEBCORE_EXPORT TransformRelatedValueChanges transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const;
 
