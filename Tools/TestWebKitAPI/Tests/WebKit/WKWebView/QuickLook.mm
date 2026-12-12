@@ -38,6 +38,7 @@
 #import <WebKit/WKNavigationDelegatePrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WebDataSourcePrivate.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebPreferencesPrivate.h>

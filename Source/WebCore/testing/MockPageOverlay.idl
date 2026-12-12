@@ -27,4 +27,5 @@
     LegacyNoInterfaceObject,
 ] interface MockPageOverlay {
     undefined setFrame(double x, double y, double width, double height);
+    undefined setHandlesMousePresses(boolean handlesMousePresses);
 };
