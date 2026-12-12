@@ -52,8 +52,9 @@ extension WKWebViewConfiguration {
         self.showsSystemScreenTimeBlockingView = wrapped.showsSystemScreenTimeBlockingView
         #endif
 
-        #if WTF_PLATFORM_IOS_FAMILY
         self.dataDetectorTypes = wrapped.dataDetectorTypes
+
+        #if WTF_PLATFORM_IOS_FAMILY
         self.ignoresViewportScaleLimits = wrapped.ignoresViewportScaleLimits
 
         if wrapped.mediaPlaybackBehavior != .automatic {

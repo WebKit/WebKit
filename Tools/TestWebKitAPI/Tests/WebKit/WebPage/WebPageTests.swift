@@ -27,6 +27,7 @@ import SwiftUI
 import Observation
 import Security
 import Testing
+import struct Swift.String
 @_spi(CrossImportOverlay) @_spi(Private) @_spi(Testing) import WebKit
 import WebKit_Private.WKWebViewPrivate
 @_spi(Private) import _WebKit_SwiftUI
@@ -299,6 +300,27 @@ struct WebPageTests {
 
         #expect(carriesOverToNewPreferences(configuration))
     }
+
+    #if ENABLE_DATA_DETECTION
+    @Test
+    func dataDetectorTypes() async throws {
+        var configuration = WebPage.Configuration()
+        configuration.dataDetectorTypes = [.phoneNumber, .link]
+        #expect(configuration.dataDetectorTypes == [.phoneNumber, .link])
+
+        let page = WebPage(configuration: configuration)
+        try await page.load(html: "<body><p>Call (555) 867-5309</p><p>Visit webkit.org</p></body>").wait()
+
+        let linkURLsScript = "return [...document.querySelectorAll('a[x-apple-data-detectors=true]')].map(a => a.href)"
+        try await waitForCondition("data detectors to add links") {
+            (try await page.callJavaScript(linkURLsScript) as? [String])?.count == 2
+        }
+        let urls = try await page.callJavaScript(linkURLsScript) as? [String] ?? []
+        #expect(urls.contains("tel:(555)%20867-5309"))
+        // Whether a bare domain becomes an http: or https: link is up to the system data detectors.
+        #expect(urls.contains("https://webkit.org/") || urls.contains("http://webkit.org/"))
+    }
+    #endif // ENABLE_DATA_DETECTION
 }
 
 #endif // ENABLE_SWIFTUI

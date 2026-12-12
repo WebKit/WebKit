@@ -394,6 +394,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKPage/cocoa/XPCEndpoint.mm
 
     Tests/WebKit/WKWebView/AnimationControl.mm
+    Tests/WebKit/WKWebView/DataDetectorsTest.mm
     Tests/WebKit/WKWebView/FullscreenLifecycle.mm
     Tests/WebKit/WKWebView/GetUserMediaNavigation.mm
     Tests/WebKit/WKWebView/InjectedBundleHitTest.mm
@@ -477,7 +478,6 @@ else ()
         Tests/WebKit/WKWebView/ios/BacklightLevelNotification.mm
         Tests/WebKit/WKWebView/ios/CALayerTreeAsText.mm
         Tests/WebKit/WKWebView/ios/CustomContentViewGestures.mm
-        Tests/WebKit/WKWebView/ios/DataDetectorsTestIOS.mm
         Tests/WebKit/WKWebView/ios/DataListTextSuggestionTests.mm
         Tests/WebKit/WKWebView/ios/DragAndDropTestsIOS.mm
         Tests/WebKit/WKWebView/ios/ElementActionTests.mm

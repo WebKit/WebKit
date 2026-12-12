@@ -138,7 +138,6 @@ extension WebPage {
             set { backingShowsSystemScreenTimeBlockingView = newValue }
         }
 
-        #if WTF_PLATFORM_IOS_FAMILY
         /// The types of data detectors to apply to the webpage's content.
         ///
         /// Data detectors add interactivity to web content by creating links for specially formatted text.
@@ -146,8 +145,18 @@ extension WebPage {
         /// become a link to the Apple website.
         ///
         /// The default value of this property is an empty OptionSet.
-        public var dataDetectorTypes: WKDataDetectorTypes = []
+        @available(WK_MAC_TBA, *)
+        public var dataDetectorTypes: WKDataDetectorTypes {
+            get { WKDataDetectorTypes(rawValue: backingDataDetectorTypes) }
+            set { backingDataDetectorTypes = newValue.rawValue }
+        }
 
+        // FIXME: `WKDataDetectorTypes` is only available on macOS starting with a release that might be
+        // newer than the deployment target, and a stored property can't be marked `@available`.
+        // We can switch this to `WKDataDetectorTypes` once we no longer deploy to those earlier releases.
+        private var backingDataDetectorTypes: UInt = 0
+
+        #if WTF_PLATFORM_IOS_FAMILY
         /// Determines whether a webpage allows scaling of the webpage.
         ///
         /// When set to `true`, this property overrides the user-scalable HTML property in a webpage, and lets

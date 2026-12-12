@@ -865,7 +865,7 @@ static void addBrowsingContextControllerMethodStubsIfNeeded()
     preferences->setAttachmentElementEnabled(!![_configuration _attachmentElementEnabled]);
     preferences->setAttachmentWideLayoutEnabled(!![_configuration _attachmentWideLayoutEnabled]);
 
-#if ENABLE(DATA_DETECTION) && PLATFORM(IOS_FAMILY)
+#if ENABLE(DATA_DETECTION)
     preferences->setDataDetectorTypes(fromWKDataDetectorTypes([_configuration dataDetectorTypes]).toRaw());
 #endif
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)

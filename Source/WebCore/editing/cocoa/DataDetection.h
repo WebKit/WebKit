@@ -54,6 +54,7 @@ typedef struct __DDScanner *DDScannerRef;
 namespace WebCore {
 
 class Document;
+class Event;
 class HTMLDivElement;
 class HTMLElement;
 class HitTestResult;
@@ -73,6 +74,7 @@ public:
 #if PLATFORM(MAC)
     WEBCORE_EXPORT static std::optional<DetectedItem> detectItemAroundHitTestResult(const HitTestResult&);
     WEBCORE_EXPORT static IntRect visibleContentRectForHighlights(const LocalFrameView& rootView);
+    static bool handleClickOnDataDetectorLink(Element&, const Event&);
 #endif
     WEBCORE_EXPORT static void detectContentInFrame(LocalFrame*, OptionSet<DataDetectorType>, std::optional<double>, CompletionHandler<void(NSArray *)>&&);
     WEBCORE_EXPORT static NSArray *detectContentInRange(const SimpleRange&, OptionSet<DataDetectorType>, std::optional<double> referenceDate);

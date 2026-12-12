@@ -106,8 +106,9 @@ struct CodingTests {
         a.applicationNameForUserAgent = "Application Name"
         a.allowsAirPlayForMediaPlayback = false
 
-        #if WTF_PLATFORM_IOS_FAMILY
         a.dataDetectorTypes = .all
+
+        #if WTF_PLATFORM_IOS_FAMILY
         a.allowsInlineMediaPlayback = true
         a.requiresUserActionForMediaPlayback = false
         a.selectionGranularity = .character
@@ -120,8 +121,9 @@ struct CodingTests {
         #expect(a.applicationNameForUserAgent == b.applicationNameForUserAgent)
         #expect(a.allowsAirPlayForMediaPlayback == b.allowsAirPlayForMediaPlayback)
 
-        #if WTF_PLATFORM_IOS_FAMILY
         #expect(a.dataDetectorTypes == b.dataDetectorTypes)
+
+        #if WTF_PLATFORM_IOS_FAMILY
         #expect(a.allowsInlineMediaPlayback == b.allowsInlineMediaPlayback)
         let aRequiresUserActionForMediaPlayback = a.requiresUserActionForMediaPlayback
         let bRequiresUserActionForMediaPlayback = b.requiresUserActionForMediaPlayback

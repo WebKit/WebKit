@@ -525,6 +525,11 @@ void HTMLAnchorElement::handleClick(Event& event)
     appendServerMapMousePosition(url, event);
     URL completedURL = document->encodingParseURL(url.toString());
 
+#if ENABLE(DATA_DETECTION) && PLATFORM(MAC)
+    if (DataDetection::handleClickOnDataDetectorLink(*this, event))
+        return;
+#endif
+
 #if ENABLE(DATA_DETECTION) && PLATFORM(IOS_FAMILY)
     if (DataDetection::canPresentDataDetectorsUIForElement(*this)) {
         if (RefPtr page = document->page()) {

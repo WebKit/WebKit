@@ -29,8 +29,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-#if TARGET_OS_IPHONE
-
 /*! @enum WKDataDetectorTypes
  @abstract The type of data detected.
  @constant WKDataDetectorTypeNone No detection is performed.
@@ -38,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
  @constant WKDataDetectorTypeLink URLs in text are detected and turned into links.
  @constant WKDataDetectorTypeAddress Addresses are detected and turned into links.
  @constant WKDataDetectorTypeCalendarEvent Dates and times that are in the future are detected and turned into links.
+ @constant WKDataDetectorTypeTrackingNumber Shipment tracking numbers are detected and turned into links.
+ @constant WKDataDetectorTypeFlightNumber Flight numbers are detected and turned into links.
+ @constant WKDataDetectorTypeLookupSuggestion Information users may want to look up is detected and turned into links.
  @constant WKDataDetectorTypeAll All of the above data types are turned into links when detected. Choosing this value will
  automatically include any new detection type that is added.
  */
@@ -52,9 +53,9 @@ typedef NS_OPTIONS(NSUInteger, WKDataDetectorTypes) {
     WKDataDetectorTypeLookupSuggestion = 1 << 6,
     WKDataDetectorTypeAll = NSUIntegerMax,
 
+#if TARGET_OS_IPHONE
     WKDataDetectorTypeSpotlightSuggestion WK_API_DEPRECATED_WITH_REPLACEMENT("WKDataDetectorTypeLookupSuggestion", ios(10.0, 10.0)) = WKDataDetectorTypeLookupSuggestion,
-} WK_API_AVAILABLE(ios(10.0));
-
 #endif
+} WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(10.0));
 
 NS_ASSUME_NONNULL_END
