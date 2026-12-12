@@ -48,20 +48,9 @@ DL3jk3PIcDUJqx7qNln14YzvyZOT4+UeGK6It205rj2d/9qFA72hQZizPsyyRpZ5cClCIqXFRo1Q
 
 [[legacy]]
 selectors = [
-    { name = "_isAnimatingScroll", class = "UIScrollView" },
-    { name = "_isAnimatingZoom", class = "UIScrollView" },
-    { name = "_stopScrollingAndZoomingAnimations", class = "UIScrollView" },
-]
-requires = [ "!HAVE_UI_SCROLL_VIEW_APIS_ADDED_IN_RADAR_112474145" ]
-
-[[legacy]]
-selectors = [
     { name = "_deviceLanguage", class = "?" },
     { name = "auditToken", class = "RBSProcessHandle" },
     { name = "cancelExtensionRequestWithIdentifier:", class = "?" },
-    { name = "columnFrameAtPoint:", class = "?" },
-    { name = "htmlData", class = "?" },
-    { name = "rtfData", class = "?" },
     { name = "setRecipe:", class = "?" },
 ]
 symbols = [
@@ -85,12 +74,8 @@ classes = [
     "RBSProcessPredicate",
     "RBSProcessStateDescriptor",
     "SecKeyProxy",
-    "UIDocumentPasswordView",
-    "UIPickerContentView",
-    "UIPreviewItemController",
     "UITextSelectionRectCustomHandleInfo",
     "_UIRemoteView",
-    "_UIWebHighlightLongPressGestureRecognizer",
     "LSAppLink",
     "LSBundleProxy",
     "UITextEffectsWindow",
@@ -99,7 +84,6 @@ selectors = [
     { name = "_addActionWithTitle:style:handler:shouldDismissHandler:", class = "?" },
     { name = "_beginPinningInputViews", class = "?" },
     { name = "_cancelAllTouches", class = "?" },
-    { name = "_checkmarkOffset", class = "?" },
     { name = "_classForObjectAtArgumentIndex:", class = "?" },
     { name = "_containsCJScripts", class = "?" },
     { name = "_containsCJScriptsOnly", class = "?" },
@@ -110,32 +94,19 @@ selectors = [
     { name = "_endPinningInputViews", class = "?" },
     { name = "_enhancedWindowingEnabled", class = "?" },
     { name = "_flashScrollIndicatorsForAxes:persistingPreviousFlashes:", class = "?" },
-    { name = "_initWithUIKitTextSuggestion:", class = "?" },
     { name = "_isFirstResponderKeyboardAvoidanceEnabled", class = "?" },
-    { name = "_isPointerTouch", class = "?" },
-    { name = "_legacy_sizeWithFont:minFontSize:actualFontSize:forWidth:lineBreakMode:", class = "?" },
     { name = "_lp_simplifiedDisplayString", class = "?" },
     { name = "_setAllowableSeparation:", class = "?" },
-    { name = "_setAllowsDownscaling:", class = "?" },
-    { name = "_setGlobalFindBuffer:", class = "?" },
     { name = "_setIncomplete:", class = "?" },
-    { name = "_setMagnifierEnabled:", class = "?" },
-    { name = "_setRequiresPickingConfirmation:", class = "?" },
-    { name = "_setSectionContentInsetFollowsLayoutMargins:", class = "?" },
-    { name = "_setShowsFileSizePicker:", class = "?" },
     { name = "_setSuggestedColors:", class = "?" },
-    { name = "_setUsesCheckedSelection:", class = "?" },
     { name = "_signatureForBlockAtArgumentIndex:", class = "?" },
     { name = "_startFetchingMetadataForURL:completionHandler:", class = "?" },
     { name = "_suppressSoftwareKeyboard", class = "?" },
     { name = "_systemImageNamed:", class = "?" },
     { name = "_typeString", class = "?" },
-    { name = "_uikitTextSuggestion", class = "?" },
     { name = "activeLimitations", class = "?" },
     { name = "addFinishBlock:", class = "?" },
     { name = "addSubview:applyingMaterialStyle:tintEffectStyle:", class = "?" },
-    { name = "appLinksWithURL:limit:error:", class = "?" },
-    { name = "areaOfInterestAtPoint:", class = "?" },
     { name = "barcodeActions", class = "?" },
     { name = "checkString:range:types:languages:options:", class = "?" },
     { name = "createBagForSubProfile", class = "AMSUIEngagementTask" },
@@ -144,18 +115,13 @@ selectors = [
     { name = "currentProcess", class = "?" },
     { name = "currentState", class = "?" },
     { name = "defaultWorkspace", class = "?" },
-    { name = "displayConfiguration", class = "?" },
     { name = "endowmentNamespaces", class = "?" },
     { name = "ensureServerConnection", class = "?" },
-    { name = "enumerateRectsAndTransformsForPage:usingBlock:", class = "?" },
-    { name = "firstCharCenter", class = "?" },
     { name = "getSystemContentDatabaseObject4WebKit:", class = "?" },
     { name = "grammarCheckingEnabled", class = "?" },
     { name = "handleForIdentifier:error:", class = "?" },
-    { name = "hideAnimated:allowDelay:", class = "?" },
     { name = "iTunesStoreURL", class = "?" },
     { name = "identifierWithPid:", class = "?" },
-    { name = "initWithDocumentName:", class = "?" },
     { name = "initWithIdentity:", class = "?" },
     { name = "initWithRequest:bag:presentingViewController:", class = "?" },
     { name = "initWithRequestDictionary:", class = "?" },
@@ -164,64 +130,41 @@ selectors = [
     { name = "isSystemFont", class = "?" },
     { name = "isZoomEnabled", class = "?" },
     { name = "monitorWithConfiguration:", class = "?" },
-    { name = "namedDestination:", class = "?" },
     { name = "observeDatabaseChange4WebKit:", class = "?" },
-    { name = "pageLayout", class = "?" },
-    { name = "passwordField", class = "?" },
     { name = "predicateMatchingHandle:", class = "?" },
     { name = "presentEngagement", class = "?" },
-    { name = "presentationSecondaryGestureRecognizer", class = "?" },
     { name = "presentingViewControllerForMrcAction", class = "?" },
-    { name = "previewData", class = "?" },
     { name = "proxyRebuildCache", class = "?" },
     { name = "requestedRenderingQuality", class = "?" },
     { name = "runTime", class = "?" },
     { name = "setAnnotatedText:", class = "?" },
     { name = "setAppearanceActions:", class = "?" },
-    { name = "setChecked:", class = "?" },
     { name = "setCurrentAttributionStringWithFormat:auditToken:", class = "?" },
-    { name = "setDelay:", class = "?" },
     { name = "setDidDismissHandler:", class = "?" },
     { name = "setDiscoveryMode:", class = "?" },
-    { name = "setFractionCompleted:", class = "?" },
     { name = "setHitTestsAsOpaque:", class = "?" },
     { name = "setImageAnalysis:", class = "?" },
     { name = "setOverrideRouteSharingPolicy:routingContextUID:", class = "?" },
     { name = "setPaperRect:", class = "?" },
-    { name = "setPasswordDelegate:", class = "?" },
     { name = "setPredicates:", class = "?" },
     { name = "setPresentingViewControllerForMrcAction:", class = "?" },
     { name = "setPreviewOptions:", class = "?" },
     { name = "setPrintableRect:", class = "?" },
     { name = "setRemotePresentation:", class = "?" },
-    { name = "setSearchableObject:", class = "?" },
     { name = "setSortByIsVideoRoute:", class = "?" },
     { name = "setStateDescriptor:", class = "?" },
     { name = "setUpdateHandler:", class = "?" },
-    { name = "setUserAgent:", class = "?" },
     { name = "sharedDatabaseContext", class = "?" },
-    { name = "showAnimated:allowDelay:", class = "?" },
     { name = "showScrollIndicatorsForContentOffsetChanges:", class = "?" },
-    { name = "tableViewForColumn:", class = "?" },
     { name = "targetApplicationProxy", class = "?" },
     { name = "taskState", class = "?" },
-    { name = "textRectForContentRect:", class = "?" },
-    { name = "traits", class = "?" },
-    { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
-    { name = "initWithText:selectedRange:", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     ]
 symbols = [
     "CGImageSourceDisableHardwareDecoding",
     "CGImageSourceEnableRestrictedDecoding",
-    "CGPDFDocumentIsTaggedPDF",
-    "CGPDFPageLayoutGetAreaOfInterestAtPoint",
     "CGSVGDocumentCreateFromData",
-    "GSEventGetHardwareKeyboardCountry",
-    "GSEventGetHardwareKeyboardType",
-    "GSEventSetHardwareKeyboardAttachedWithCountryCodeAndType",
-    "GSInitialize",
     "GSSystemRootDirectory",
     "MTLSetShaderCachePath",
     "NEHelperTrackerGetDisposition",
@@ -232,7 +175,6 @@ symbols = [
     "SecTaskCopySigningIdentifier",
     "SecTaskGetCodeSignStatus",
     "TCCAccessPreflight",
-    "UIImageDataWriteToSavedPhotosAlbum",
     "UIKeyboardEnabledInputModesAllowChineseTransliterationForText",
     "UIKeyboardEnabledInputModesAllowOneToManyShortcuts",
     "UIKeyboardIsRightToLeftInputModeActive",
@@ -255,16 +197,6 @@ selectors = [
 ]
 requires = ["USE_APPLE_INTERNAL_SDK"]
 
-# FIXME: Public SDK builds bind to the former class instead of the
-# latter. Needs to be cleaned up in rdar://102246762.
-[[legacy]]
-classes = ["PUActivityProgressController"]
-requires = ["!USE_APPLE_INTERNAL_SDK"]
-
-[[legacy]]
-classes = ["PXActivityProgressController"]
-requires = ["USE_APPLE_INTERNAL_SDK"]
-
 [[legacy]]
 classes = [
     "AnalyticsWorkspace",
@@ -284,15 +216,5 @@ selectors = [
 requires = [
     # The code uses HAVE_NW_ACTIVITY, but that condition is not defined in
     # <wtf/PlatformHave.h>.
-    "USE_APPLE_INTERNAL_SDK"
-]
-
-[[legacy]]
-selectors = [
-    { name = "openURL:withCompletionHandler:", class = "?" },
-]
-requires = [
-    # The code checks for DD_CONTEXT_MENU_SPI_VERSION, which comes from an
-    # internal SDK header.
     "USE_APPLE_INTERNAL_SDK"
 ]

@@ -1270,3 +1270,70 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Used to match the native focus ring look. Other browsers can draw their own
+# focus rings.
+[[not-web-essential]]
+request = "rdar://194670854"
+selectors = [
+    { name = "borderThickness", class = "?" },
+]
+
+# Use of CoreGraphics for IOSurface-backed image snapshots and continuous rounded
+# corners in native-looking controls. Other browser engines can provide their own
+# rendering implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+symbols = [
+    "CGIOSurfaceContextCreateImage",
+    "CGIOSurfaceContextCreateImageReference",
+    "CGPathAddContinuousRoundedRect",
+]
+
+# Used for Look Up. Other browsers can use the public BrowserEngineKit text
+# interaction edit menu (BETextInteraction).
+[[equivalent-api]]
+request = "rdar://194565568"
+classes = [
+    "RVItem",
+    "RVSelection",
+]
+selectors = [
+    { name = "highlightRange", class = "?" },
+    { name = "initWithText:selectedRange:", class = "?" },
+    { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
+]
+
+# Used to find a view's view controller and create colors. Other browsers can use
+# the responder chain and public +[UIColor colorWithCGColor:].
+[[equivalent-api]]
+request = "rdar://194865095"
+selectors = [
+    { name = "_disambiguated_due_to_CIImage_colorWithCGColor:", class = "?" },
+    { name = "viewControllerForView:", class = "?" },
+]
+
+# Used to detect when the embedding app's window is hosted in another process
+# (view services). A browser app's own windows are not remotely hosted.
+[[not-web-essential]]
+request = "rdar://194865392"
+selectors = [
+    { name = "_isHostedInAnotherProcess", class = "?" },
+]
+
+# Used for fonts and headers when converting HTML to attributed strings. Other
+# browsers can use public UIFontDescriptor symbolic traits and
+# NSPresentationIntent.
+[[equivalent-api]]
+request = "rdar://194865115"
+selectors = [
+    { name = "fontWithFamilyName:traits:size:", class = "?" },
+    { name = "setHeaderLevel:", class = "?" },
+]
+
+# Used to let Apple Mail's WebMessageDocument supply attachments when converting
+# HTML to attributed strings. Only Mail implements it.
+[[not-web-essential]]
+request = "rdar://194865071"
+selectors = [
+    { name = "document:attachment:forURL:", class = "?" },
+]
