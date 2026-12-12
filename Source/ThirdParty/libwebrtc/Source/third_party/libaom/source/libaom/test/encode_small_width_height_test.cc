@@ -25,8 +25,11 @@
 
 namespace {
 
-// Dummy buffer of zero samples.
-constexpr unsigned char kBuffer[2 * (256 * 512 + 2 * 128 * 256)] = { 0 };
+// Dummy buffer of zero samples. Must be 2-byte aligned because high bit-depth
+// tests wrap it as AOM_IMG_FMT_I42016.
+alignas(2) constexpr unsigned char kBuffer[2 * (256 * 512 + 2 * 128 * 256)] = {
+  0
+};
 #if CONFIG_REALTIME_ONLY
 const int kUsage = 1;
 #else
@@ -200,13 +203,13 @@ void Encode1x1(aom_img_fmt fmt, int bitdepth, aom_codec_flags_t flags) {
   img.x_chroma_shift = 1;
   img.y_chroma_shift = 1;
   img.bps = 12;
-  const int y_stride = kWidth;
-  const int uv_stride = (kWidth + 1) >> 1;
-  int y_height = kHeight;
-  int uv_height = (kHeight + 1) >> 1;
+  int y_stride = kWidth;
+  int uv_stride = (kWidth + 1) >> 1;
+  const int y_height = kHeight;
+  const int uv_height = (kHeight + 1) >> 1;
   if (bitdepth > 8) {
-    y_height <<= 1;
-    uv_height <<= 1;
+    y_stride <<= 1;
+    uv_stride <<= 1;
   }
   img.stride[AOM_PLANE_Y] = y_stride;
   img.stride[AOM_PLANE_U] = img.stride[AOM_PLANE_V] = uv_stride;

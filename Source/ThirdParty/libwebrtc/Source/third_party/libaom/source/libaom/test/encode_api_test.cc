@@ -18,6 +18,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <memory>
+#include <ostream>
 #include <tuple>
 #include <vector>
 
@@ -695,6 +696,87 @@ TEST(EncodeAPI, LowBDEncoderHighBDImage) {
   aom_img_free(image);
   ASSERT_EQ(aom_codec_destroy(&enc), AOM_CODEC_OK);
 }
+
+// Encodes three frames with the realtime encoder. The first frame is random
+// binary noise of 0 and the maximum value, and each following frame is the
+// inverse of the previous one, so the variance of the inter prediction residue
+// of large blocks is close to its maximum.
+void EncodeInvertedBinaryNoise(aom_bit_depth_t bit_depth, unsigned int size,
+                               aom_superblock_size_t sb_size) {
+  aom_codec_iface_t *iface = aom_codec_av1_cx();
+  aom_codec_enc_cfg_t cfg;
+  ASSERT_EQ(aom_codec_enc_config_default(iface, &cfg, AOM_USAGE_REALTIME),
+            AOM_CODEC_OK);
+  cfg.g_w = size;
+  cfg.g_h = size;
+  cfg.g_bit_depth = bit_depth;
+  cfg.g_input_bit_depth = bit_depth;
+  cfg.g_lag_in_frames = 0;
+  cfg.rc_end_usage = AOM_CBR;
+
+  const bool high_bit_depth = bit_depth > AOM_BITS_8;
+  aom_codec_ctx_t enc;
+  ASSERT_EQ(aom_codec_enc_init(&enc, iface, &cfg,
+                               high_bit_depth ? AOM_CODEC_USE_HIGHBITDEPTH : 0),
+            AOM_CODEC_OK);
+  ASSERT_EQ(aom_codec_control(&enc, AOME_SET_CPUUSED, 9), AOM_CODEC_OK);
+  ASSERT_EQ(aom_codec_control(&enc, AV1E_SET_SUPERBLOCK_SIZE, sb_size),
+            AOM_CODEC_OK);
+
+  aom_image_t *image = aom_img_alloc(
+      nullptr, high_bit_depth ? AOM_IMG_FMT_I42016 : AOM_IMG_FMT_I420, size,
+      size, 1);
+  ASSERT_NE(image, nullptr);
+  const int max_value = (1 << bit_depth) - 1;
+  const unsigned int uv_size = (size + 1) / 2;
+  for (int plane = 1; plane < 3; ++plane) {
+    for (unsigned int i = 0; i < uv_size; ++i) {
+      uint8_t *row = image->planes[plane] + i * image->stride[plane];
+      if (high_bit_depth) {
+        Memset16(row, (max_value + 1) / 2, uv_size);
+      } else {
+        memset(row, (max_value + 1) / 2, uv_size);
+      }
+    }
+  }
+
+  ::libaom_test::ACMRandom rnd;
+  rnd.Reset(::libaom_test::ACMRandom::DeterministicSeed());
+  for (int frame = 0; frame < 3; ++frame) {
+    for (unsigned int i = 0; i < size; ++i) {
+      uint8_t *row = image->planes[0] + i * image->stride[0];
+      for (unsigned int j = 0; j < size; ++j) {
+        if (high_bit_depth) {
+          uint16_t *row16 = reinterpret_cast<uint16_t *>(row);
+          row16[j] =
+              frame == 0 ? (rnd.Rand8() & 1) * max_value : max_value - row16[j];
+        } else {
+          row[j] =
+              frame == 0 ? (rnd.Rand8() & 1) * max_value : max_value - row[j];
+        }
+      }
+    }
+    ASSERT_EQ(aom_codec_encode(&enc, image, frame, 1, 0), AOM_CODEC_OK);
+  }
+  ASSERT_EQ(aom_codec_encode(&enc, nullptr, 0, 0, 0), AOM_CODEC_OK);
+
+  aom_img_free(image);
+  ASSERT_EQ(aom_codec_destroy(&enc), AOM_CODEC_OK);
+}
+
+// The 64x64 full pixel motion search variance in combined_motion_search() used
+// to overflow when multiplied by 40.
+TEST(EncodeAPI, NonrdPickModeLargeFullPixelVariance) {
+  EncodeInvertedBinaryNoise(AOM_BITS_8, 64, AOM_SUPERBLOCK_SIZE_64X64);
+}
+
+#if CONFIG_AV1_HIGHBITDEPTH
+// The 128x128 variance in calculate_tx_size() used to overflow when multiplied
+// by the transform size multiplier.
+TEST(EncodeAPI, NonrdPickModeLargeTxSizeVariance) {
+  EncodeInvertedBinaryNoise(AOM_BITS_10, 128, AOM_SUPERBLOCK_SIZE_128X128);
+}
+#endif  // CONFIG_AV1_HIGHBITDEPTH
 
 aom_image_t *CreateGrayImage(aom_img_fmt_t fmt, unsigned int w,
                              unsigned int h) {
@@ -4691,6 +4773,192 @@ TEST(EncodeAPI, Avg16x16IntegerOverflow) {
 
   EXPECT_EQ(AOM_CODEC_OK, aom_codec_destroy(&enc));
 }
+
+// Verifies that validate_img() rejects high bit-depth images whose plane
+// pointers or byte strides are not 2-byte aligned.
+// Bug: 578678096
+TEST(EncodeAPI, HighbdMisalignedPlanesAndStrides) {
+  aom_codec_iface_t *const iface = aom_codec_av1_cx();
+  aom_codec_ctx_t enc;
+  aom_codec_enc_cfg_t cfg;
+
+  ASSERT_EQ(aom_codec_enc_config_default(iface, &cfg, AOM_USAGE_REALTIME),
+            AOM_CODEC_OK);
+
+  const unsigned int kWidth = 64;
+  const unsigned int kHeight = 64;
+  cfg.g_w = kWidth;
+  cfg.g_h = kHeight;
+  cfg.g_bit_depth = AOM_BITS_10;
+  cfg.g_input_bit_depth = 10;
+  cfg.g_lag_in_frames = 0;
+
+  ASSERT_EQ(aom_codec_enc_init(&enc, iface, &cfg, AOM_CODEC_USE_HIGHBITDEPTH),
+            AOM_CODEC_OK);
+  ASSERT_EQ(aom_codec_control(&enc, AOME_SET_CPUUSED, 6), AOM_CODEC_OK);
+
+  std::vector<uint16_t> buf(kWidth * kHeight * 3, 0);
+  uint8_t *const base = reinterpret_cast<uint8_t *>(buf.data());
+
+  aom_image_t img;
+  memset(&img, 0, sizeof(img));
+  ASSERT_EQ(aom_img_wrap(&img, AOM_IMG_FMT_I42016, kWidth, kHeight, 2, base),
+            &img);
+  uint8_t *const orig_planes[3] = { img.planes[AOM_PLANE_Y],
+                                    img.planes[AOM_PLANE_U],
+                                    img.planes[AOM_PLANE_V] };
+  const int orig_strides[3] = { img.stride[AOM_PLANE_Y],
+                                img.stride[AOM_PLANE_U],
+                                img.stride[AOM_PLANE_V] };
+  auto reset_valid_img = [&]() {
+    for (int plane = 0; plane < 3; ++plane) {
+      img.planes[plane] = orig_planes[plane];
+      img.stride[plane] = orig_strides[plane];
+    }
+  };
+
+  // 1. Odd plane pointers on Y, U, or V must be rejected.
+  for (int plane = 0; plane < 3; ++plane) {
+    reset_valid_img();
+    img.planes[plane] += 1;
+    EXPECT_EQ(
+        aom_codec_encode(&enc, &img, /*pts=*/0, /*duration=*/1, /*flags=*/0),
+        AOM_CODEC_INVALID_PARAM);
+  }
+
+  // 2. Odd byte strides on Y or U/V must be rejected.
+  reset_valid_img();
+  img.stride[AOM_PLANE_Y] += 1;
+  EXPECT_EQ(
+      aom_codec_encode(&enc, &img, /*pts=*/0, /*duration=*/1, /*flags=*/0),
+      AOM_CODEC_INVALID_PARAM);
+
+  reset_valid_img();
+  img.stride[AOM_PLANE_U] += 1;
+  img.stride[AOM_PLANE_V] += 1;
+  EXPECT_EQ(
+      aom_codec_encode(&enc, &img, /*pts=*/0, /*duration=*/1, /*flags=*/0),
+      AOM_CODEC_INVALID_PARAM);
+
+  // 3. Valid 2-byte aligned planes and strides succeed.
+  reset_valid_img();
+  EXPECT_EQ(
+      aom_codec_encode(&enc, &img, /*pts=*/0, /*duration=*/1, /*flags=*/0),
+      AOM_CODEC_OK);
+
+  ASSERT_EQ(aom_codec_destroy(&enc), AOM_CODEC_OK);
+}
 #endif  // CONFIG_AV1_HIGHBITDEPTH
+
+// A key frame whose luma is a block of noise repeated over the frame. IntraBC
+// can copy every block from the one above it. The chroma is flat.
+class RepeatedNoiseVideoSource : public ::libaom_test::DummyVideoSource {
+ public:
+  RepeatedNoiseVideoSource(int width, int height) {
+    SetSize(width, height);
+    set_limit(1);
+  }
+
+ protected:
+  void FillFrame() override {
+    constexpr int kBlockSize = 64;
+    ::libaom_test::ACMRandom rnd(::libaom_test::ACMRandom::DeterministicSeed());
+    uint8_t noise[kBlockSize * kBlockSize];
+    for (uint8_t &value : noise) value = rnd.Rand8();
+    for (unsigned int row = 0; row < height_; ++row) {
+      uint8_t *line = img_->planes[0] + row * img_->stride[0];
+      for (unsigned int col = 0; col < width_; ++col) {
+        line[col] = noise[(row % kBlockSize) * kBlockSize + col % kBlockSize];
+      }
+    }
+    for (int plane = 1; plane < 3; ++plane) {
+      memset(img_->planes[plane], 128,
+             img_->stride[plane] * ((height_ + 1) / 2));
+    }
+  }
+};
+
+struct IntraBCTilesParams {
+  int tile_cols_log2;
+  int tile_rows_log2;
+  int threads;
+  int row_mt;
+};
+
+std::ostream &operator<<(std::ostream &os, const IntraBCTilesParams &params) {
+  return os << params.tile_cols_log2 << "x" << params.tile_rows_log2
+            << " log2 tiles, " << params.threads << " threads, row_mt "
+            << params.row_mt;
+}
+
+// Encodes a realtime key frame of repeated noise with IntraBC on and off. The
+// frame has 256x256 pixels per tile. The encoder and the decoder must agree on
+// the frame.
+class IntraBCTilesTest : public ::libaom_test::EncoderTest,
+                         public ::testing::TestWithParam<IntraBCTilesParams> {
+ protected:
+  IntraBCTilesTest() : EncoderTest(&::libaom_test::kAV1) {}
+  ~IntraBCTilesTest() override = default;
+
+  void SetUp() override {
+    InitializeConfig(::libaom_test::kRealTime);
+    cfg_.g_threads = GetParam().threads;
+    cfg_.rc_min_quantizer = 10;
+    cfg_.rc_max_quantizer = 10;
+  }
+
+  void PreEncodeFrameHook(::libaom_test::VideoSource * /*video*/,
+                          ::libaom_test::Encoder *encoder) override {
+    encoder->Control(AOME_SET_CPUUSED, 11);
+    encoder->Control(AV1E_SET_TUNE_CONTENT, AOM_CONTENT_SCREEN);
+    encoder->Control(AV1E_SET_ENABLE_INTRABC, enable_intrabc_);
+    encoder->Control(AV1E_SET_TILE_COLUMNS, GetParam().tile_cols_log2);
+    encoder->Control(AV1E_SET_TILE_ROWS, GetParam().tile_rows_log2);
+    encoder->Control(AV1E_SET_ROW_MT, GetParam().row_mt);
+    // Realtime mode uses 128x128 superblocks when both sides of the frame are
+    // over 720, and with those IntraBC finds far fewer copies in 256x256 tiles.
+    encoder->Control(AV1E_SET_SUPERBLOCK_SIZE, AOM_SUPERBLOCK_SIZE_64X64);
+  }
+
+  void FramePktHook(const aom_codec_cx_pkt_t *pkt) override {
+    frame_size_ = pkt->data.frame.sz;
+  }
+
+  // Returns the size of the encoded key frame.
+  size_t EncodeKeyFrame(int enable_intrabc) {
+    RepeatedNoiseVideoSource video(256 << GetParam().tile_cols_log2,
+                                   256 << GetParam().tile_rows_log2);
+    enable_intrabc_ = enable_intrabc;
+    frame_size_ = 0;
+    EXPECT_NO_FATAL_FAILURE(RunLoop(&video));
+    return frame_size_;
+  }
+
+  int enable_intrabc_ = 0;
+  size_t frame_size_ = 0;
+};
+
+// A block can only copy from its own tile, so every tile has to find the
+// copies of its own blocks. Most of each tile is a copy of the blocks above.
+TEST_P(IntraBCTilesTest, CopiesInsideTiles) {
+  const size_t size_without_intrabc = EncodeKeyFrame(0);
+  const size_t size_with_intrabc = EncodeKeyFrame(1);
+  ASSERT_GT(size_without_intrabc, 0u);
+  EXPECT_LT(size_with_intrabc * 2, size_without_intrabc);
+}
+
+const IntraBCTilesParams kIntraBCTilesParams[] = {
+  { 0, 0, 1, 0 },  // One tile.
+  { 1, 1, 1, 0 },  // Four tiles on one thread.
+  { 1, 0, 2, 1 },  // Two tiles on two threads.
+  { 1, 1, 4, 1 },  // Four tiles on four threads, as in a typical RTC setup.
+  { 1, 1, 4, 0 },  // Tile threads without row mt.
+  { 2, 1, 2, 1 },  // Eight tiles on two threads.
+  { 3, 2, 4, 1 },  // 32 tiles, two per table.
+  { 3, 3, 4, 1 },  // 64 tiles, four per table.
+};
+
+INSTANTIATE_TEST_SUITE_P(AV1, IntraBCTilesTest,
+                         ::testing::ValuesIn(kIntraBCTilesParams));
 
 }  // namespace
