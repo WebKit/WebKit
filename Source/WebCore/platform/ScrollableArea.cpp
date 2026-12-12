@@ -696,15 +696,32 @@ void ScrollableArea::setCurrentVerticalSnapPointIndex(std::optional<unsigned> in
     scrollAnimator().setActiveScrollSnapIndexForAxis(ScrollEventAxis::Vertical, index);
 }
 
+void ScrollableArea::updateScrollSnapEventTargets()
+{
+    if (auto* scrollAnimator = existingScrollAnimator()) {
+        scrollAnimator->updateScrollSnapChangingTargets();
+        scrollAnimator->updateScrollSnapChangeTargets();
+    }
+}
+
 void ScrollableArea::resnapAfterLayout()
 {
     LOG_WITH_STREAM(ScrollSnap, stream << *this << " resnapAfterLayout: isScrollSnapInProgress " << isScrollSnapInProgress() << " isUserScrollInProgress " << isUserScrollInProgress());
 
     auto* scrollAnimator = existingScrollAnimator();
-    if (!scrollAnimator || isScrollSnapInProgress() || isUserScrollInProgress() || !isInStableState())
+    if (!scrollAnimator)
         return;
 
+    if (isScrollSnapInProgress() || isUserScrollInProgress() || !isInStableState()) {
+        // Layout can still change where a scroll in progress will snap.
+        scrollAnimator->updateActiveScrollSnapIndexForOffset();
+        return;
+    }
+
     scrollAnimator->resnapAfterLayout();
+
+    // https://drafts.csswg.org/css-scroll-snap-2/#snap-events-on-layout-changes
+    updateScrollSnapEventTargets();
 
     const auto* info = snapOffsetsInfo();
     if (!info)
@@ -744,11 +761,21 @@ void ScrollableArea::resnapAfterLayout()
     }
 }
 
-void ScrollableArea::doPostThumbMoveSnapping(ScrollbarOrientation orientation)
+bool ScrollableArea::isScrollbarThumbPressed() const
+{
+    auto isThumbPressed = [](Scrollbar* scrollbar) {
+        return scrollbar && scrollbar->pressedPart() == ScrollbarPart::ThumbPart;
+    };
+    return isThumbPressed(horizontalScrollbar()) || isThumbPressed(verticalScrollbar());
+}
+
+void ScrollableArea::scrollbarThumbWasReleased(ScrollbarOrientation orientation)
 {
     auto* scrollAnimator = existingScrollAnimator();
-    if (!scrollAnimator)
+    if (!scrollAnimator) {
+        scrollDidEnd();
         return;
+    }
 
     auto currentOffset = scrollOffset();
     auto newOffset = currentOffset;
@@ -757,15 +784,19 @@ void ScrollableArea::doPostThumbMoveSnapping(ScrollbarOrientation orientation)
     else
         newOffset.setY(scrollAnimator->scrollOffsetAdjustedForSnapping(ScrollEventAxis::Vertical, currentOffset, ScrollSnapPointSelectionMethod::Closest));
 
-    if (newOffset == currentOffset)
+    if (newOffset == currentOffset) {
+        scrollDidEnd();
         return;
+    }
 
-    LOG_WITH_STREAM(ScrollSnap, stream << "ScrollableArea::doPostThumbMoveSnapping - adjusting scroll position from " << currentOffset << " to " << newOffset);
+    LOG_WITH_STREAM(ScrollSnap, stream << "ScrollableArea::scrollbarThumbWasReleased - adjusting scroll position from " << currentOffset << " to " << newOffset);
 
     setCurrentScrollRelativity(scrollRelativityFor(ScrollSnapPointSelectionMethod::Closest));
 
+    // The snap animation ends the scroll.
     auto position = scrollPositionFromOffset(newOffset);
-    scrollAnimator->scrollToPositionWithAnimation(position);
+    if (!scrollAnimator->scrollToPositionWithAnimation(position))
+        scrollDidEnd();
 }
 
 bool ScrollableArea::isPinnedOnSide(BoxSide side) const
