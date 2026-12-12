@@ -3005,6 +3005,7 @@ public:
 
     void didNotifyUserActivation(IPC::Connection&, WebCore::FrameIdentifier, MonotonicTime, std::optional<WebCore::UserGestureTokenIdentifier>);
     void didConsumeUserActivation(IPC::Connection&, WebCore::FrameIdentifier);
+    void didConsumeHistoryActionUserActivation(IPC::Connection&, WebCore::FrameIdentifier);
     void didRevokeForcedUserActivation(IPC::Connection&, WebCore::FrameIdentifier, WebCore::UserGestureTokenIdentifier);
     void revokeForcedUserActivationInOtherProcesses(WebCore::UserGestureTokenIdentifier);
     void revokeOutstandingForcedUserActivationsForFrame(WebCore::FrameIdentifier);

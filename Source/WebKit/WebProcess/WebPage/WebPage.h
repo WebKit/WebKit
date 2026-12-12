@@ -957,6 +957,7 @@ public:
 
     void updateUserActivationState(const Vector<WebCore::FrameIdentifier>&, MonotonicTime, std::optional<WebCore::UserGestureTokenIdentifier>);
     void consumeUserActivations(const Vector<WebCore::FrameIdentifier>&);
+    void consumeHistoryActionUserActivations(const Vector<WebCore::FrameIdentifier>&);
     void revokeForcedUserActivation(WebCore::UserGestureTokenIdentifier);
     void updateLastHandledUserGestureTimestamp(const Vector<WebCore::FrameIdentifier>&, MonotonicTime);
 

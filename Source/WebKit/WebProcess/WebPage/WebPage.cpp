@@ -1755,6 +1755,20 @@ void WebPage::consumeUserActivations(const Vector<FrameIdentifier>& frameIDs)
     }
 }
 
+void WebPage::consumeHistoryActionUserActivations(const Vector<FrameIdentifier>& frameIDs)
+{
+    for (auto frameID : frameIDs) {
+        RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
+        if (!webFrame || webFrame->page() != this)
+            continue;
+        RefPtr localFrame = webFrame->coreLocalFrame();
+        if (!localFrame)
+            continue;
+        if (RefPtr window = localFrame->window())
+            window->consumeHistoryActionActivation();
+    }
+}
+
 void WebPage::revokeForcedUserActivation(UserGestureTokenIdentifier forcedActivationToken)
 {
     RefPtr page = corePage();

@@ -58,6 +58,7 @@ public:
     virtual void setPrinting(bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize) = 0;
     virtual void didNotifyUserActivation(MonotonicTime, std::optional<UserGestureTokenIdentifier>) { }
     virtual void didConsumeUserActivation() { }
+    virtual void didConsumeHistoryActionUserActivation() { }
     virtual void didRevokeForcedUserActivation(UserGestureTokenIdentifier) { }
     virtual void didHandleFirstUserGesture(MonotonicTime) { }
     virtual ~FrameLoaderClient() = default;

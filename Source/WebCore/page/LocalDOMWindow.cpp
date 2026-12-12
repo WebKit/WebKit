@@ -1698,13 +1698,21 @@ bool LocalDOMWindow::consumeHistoryActionUserActivation()
     if (!hasHistoryActionActivation())
         return false;
 
-    for (auto* frame = this->frame() ? &this->frame()->tree().top() : nullptr; frame; frame = frame->tree().traverseNext()) {
+    RefPtr thisFrame = frame();
+    if (!thisFrame)
+        return true;
+
+    for (auto* frame = &thisFrame->tree().top(); frame; frame = frame->tree().traverseNext()) {
         auto* localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
         if (auto* window = localFrame->window())
             window->consumeHistoryActionActivation();
     }
+
+    RefPtr page = thisFrame->page();
+    if (page && page->mainFrame().tree().containsRemoteFrame())
+        thisFrame->loader().client().didConsumeHistoryActionUserActivation();
 
     return true;
 }
