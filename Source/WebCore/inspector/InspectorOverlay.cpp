@@ -452,8 +452,6 @@ static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const Loc
             label.setLocation(mapPoint(label.location()));
     };
 
-    // FIXME: <https://webkit.org/b/329707> buildGridOverlay() already clamped extended grid lines and
-    // gap labels to the iframe's visible rect, so mapping only moves them and they still stop at the iframe edge.
     const auto mapGridOverlay = [&](InspectorOverlay::Highlight::GridHighlightOverlay& gridOverlay) {
         for (auto& gridLine : gridOverlay.gridLines)
             gridLine = { mapPoint(gridLine.start()), mapPoint(gridLine.end()) };
@@ -650,7 +648,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
         drawRulers(context, rulerExclusion);
 }
 
-auto InspectorOverlay::buildNodeInfo(Node& node) -> Highlight::NodeInfo
+auto InspectorOverlay::buildNodeInfo(Node& node, const LocalFrameView& localRootView) -> Highlight::NodeInfo
 {
     Highlight nodeHighlight;
     buildNodeHighlight(node, m_nodeHighlightConfig, nodeHighlight, CoordinateSystem::Document);
@@ -663,8 +661,10 @@ auto InspectorOverlay::buildNodeInfo(Node& node) -> Highlight::NodeInfo
     }
 
     // Kept with the node, since paint() draws them right after it.
-    if (m_nodeGridOverlayConfig)
-        nodeInfo.gridHighlightOverlay = buildGridOverlay({ node, *m_nodeGridOverlayConfig });
+    if (m_nodeGridOverlayConfig) {
+        constexpr bool offsetBoundsByScroll = false;
+        nodeInfo.gridHighlightOverlay = buildGridOverlay({ node, *m_nodeGridOverlayConfig }, offsetBoundsByScroll, &localRootView);
+    }
     if (m_nodeFlexOverlayConfig)
         nodeInfo.flexHighlightOverlay = buildFlexOverlay({ node, *m_nodeFlexOverlayConfig });
 
@@ -697,7 +697,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
     if (m_highlightNode && isMainFrameView) {
         highlight.setDataFromConfig(m_nodeHighlightConfig);
         highlight.type = InspectorOverlay::Highlight::Type::Node;
-        highlight.nodeInfos.append(buildNodeInfo(protect(*m_highlightNode)));
+        highlight.nodeInfos.append(buildNodeInfo(protect(*m_highlightNode), *localRootView));
     } else if (m_highlightNode) {
         buildNodeHighlight(protect(*m_highlightNode), m_nodeHighlightConfig, highlight, coordinateSystem);
 
@@ -716,7 +716,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
             RefPtr node = highlightNodeList->item(i);
 
             if (isMainFrameView) {
-                highlight.nodeInfos.append(buildNodeInfo(*node));
+                highlight.nodeInfos.append(buildNodeInfo(*node, *localRootView));
                 continue;
             }
 
@@ -749,7 +749,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
                 continue;
         }
 
-        if (auto gridHighlightOverlay = buildGridOverlay(gridOverlay, offsetBoundsByScroll))
+        if (auto gridHighlightOverlay = buildGridOverlay(gridOverlay, offsetBoundsByScroll, localRootView.get()))
             highlight.gridHighlightOverlays.append(*gridHighlightOverlay);
     }
 
@@ -2043,7 +2043,7 @@ static Style::GridOrderedNamedLinesMap gridLineNames(const Style::ComputedStyle*
     return combinedGridLineNames;
 }
 
-std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverlay::buildGridOverlay(const InspectorOverlay::Grid& gridOverlay, bool offsetBoundsByScroll)
+std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverlay::buildGridOverlay(const InspectorOverlay::Grid& gridOverlay, bool offsetBoundsByScroll, const LocalFrameView* localRootViewForMainFrameView)
 {
     // If the node WeakPtr has been cleared, then the node is gone and there's nothing to draw.
     if (!gridOverlay.gridNode) {
@@ -2073,7 +2073,28 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
     auto scrollPosition = pageView->scrollPosition();
     if (offsetBoundsByScroll)
         viewportBounds.setLocation(scrollPosition);
-    
+
+    // The area under the window's toolbar is drawable, but not meaningfully visible, so we must account for that space.
+    auto topEdgeInset = pageView->obscuredContentInsets(ScrollView::InsetType::WebCoreOrPlatformInset).top();
+
+    // Against the page's view, as for the page highlight.
+    // FIXME: <https://webkit.org/b/335688> In a transformed iframe, viewportBounds is mapped into the local root's view, but scrollPosition, topEdgeInset
+    // and the label sizes are in the main frame's, so the label flips below happen at a different place than in the page
+    // highlight. Do them in the main frame's view instead. Also, once no frame of this process is in view, the UI process
+    // stops sending it the main frame's viewport info (shouldSendMainFrameViewportInfo()), so scrollPosition can be stale
+    // and extended lines drawn across the view can lag behind a horizontal scroll.
+    if (localRootViewForMainFrameView) {
+        ASSERT(!offsetBoundsByScroll);
+        RefPtr page { this->page() };
+        RefPtr mainFrameView { page ? protect(page->mainFrame())->virtualView() : nullptr };
+        if (!mainFrameView)
+            return { };
+
+        viewportBounds = localRootViewForMainFrameView->convertFromRootViewAcrossIsolatedFrames(FloatRect { { }, FloatSize { mainFrameView->layoutViewportRectIncludingObscuredInsets().size() } });
+        scrollPosition = mainFrameView->scrollPosition();
+        topEdgeInset = page->obscuredContentInsets().top();
+    }
+
     CheckedRef renderGrid = downcast<RenderGrid>(*renderer);
     auto columnPositions = renderGrid->columnPositions();
     auto rowPositions = renderGrid->rowPositions();
@@ -2278,8 +2299,6 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
             auto expectedLabelSize = InspectorOverlayLabel::expectedSize(text, arrowDirection);
             auto gapLabelPosition = gapLabelLine.start();
 
-            // The area under the window's toolbar is drawable, but not meaningfully visible, so we must account for that space.
-            auto topEdgeInset = pageView->obscuredContentInsets(ScrollView::InsetType::WebCoreOrPlatformInset).top();
             if (gapLabelLine.start().y() - expectedLabelSize.height() - topEdgeInset + scrollPosition.y() - viewportBounds.y() < 0) {
                 arrowDirection = correctedArrowDirection(InspectorOverlayLabel::Arrow::Direction::Up, Style::GridTrackSizingDirection::Columns);
 
