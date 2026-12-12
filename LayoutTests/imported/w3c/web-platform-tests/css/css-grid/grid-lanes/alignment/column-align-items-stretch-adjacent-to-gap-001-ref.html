@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Reference: only items adjacent to a gap stretch in the stacking axis</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<style>
+.container {
+  position: relative;
+  width: 170px;
+  height: 100px;
+  background: gray;
+}
+.container > div {
+  position: absolute;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div style="left: 0; top: 0; width: 50px; height: 100px; background: green;"></div>
+  <div style="left: 60px; top: 0; width: 50px; height: 30px; background: blue;"></div>
+  <div style="left: 120px; top: 0; width: 50px; height: 10px; background: orange;"></div>
+  <div style="left: 120px; top: 10px; width: 50px; height: 20px; background: purple;"></div>
+  <div style="left: 60px; top: 40px; width: 110px; height: 20px; background: yellow;"></div>
+</div>
+</body>
+</html>
