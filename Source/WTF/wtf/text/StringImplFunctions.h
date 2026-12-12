@@ -33,6 +33,7 @@
 #include <tuple>
 #include <utility>
 #include <wtf/Forward.h>
+#include <wtf/TypeTraits.h>
 #include <wtf/text/AtomStringImpl.h>
 #include <wtf/text/IntegerToStringConversion.h>
 #include <wtf/text/StringView.h>
@@ -797,11 +798,13 @@ template<StringImplPointerLike T> inline void show(const T& string)
 #endif
 
 // Compares strings by content (atoms by identity), and containers of them element-wise.
+// std::expected is excluded from the operator== overload because MSVC STL's operator== is unconstrained,
+// so checking the constraint is a hard error when the contained types have a deleted operator==.
 
 template<typename T> concept ContentEqualsUsesIdentity = StringImplPointerLike<T> && std::is_convertible_v<StringImplPointeeType<T>*, const UniquedStringImpl*>;
 
 template<StringImplPointerLike T> bool contentEquals(const T&, const T&);
-template<typename T> requires (!StringImplPointerLike<T> && requires(const T& value) { { value == value } -> std::convertible_to<bool>; })
+template<typename T> requires (!StringImplPointerLike<T> && !IsExpected<T>::value && requires(const T& value) { { value == value } -> std::convertible_to<bool>; })
 bool contentEquals(const T&, const T&);
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 bool contentEquals(const Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>&, const Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>&);
@@ -848,7 +851,7 @@ template<StringImplPointerLike T> inline bool contentEquals(const T& a, const T&
         return equal(a, b);
 }
 
-template<typename T> requires (!StringImplPointerLike<T> && requires(const T& value) { { value == value } -> std::convertible_to<bool>; })
+template<typename T> requires (!StringImplPointerLike<T> && !IsExpected<T>::value && requires(const T& value) { { value == value } -> std::convertible_to<bool>; })
 inline bool contentEquals(const T& a, const T& b)
 {
     return a == b;
