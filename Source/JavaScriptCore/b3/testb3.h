@@ -748,6 +748,7 @@ void testMoveConstants();
 void testMoveConstantsWithLargeOffsets();
 void testMoveConstantsSIMD();
 void testPCOriginMapDoesntInsertNops();
+void testPCToOriginMapRanges();
 void testBitOrBitOrArgImmImm32(int, int, int c);
 void testBitOrImmBitOrArgImm32(int, int, int c);
 double bitOrDouble(double, double);
