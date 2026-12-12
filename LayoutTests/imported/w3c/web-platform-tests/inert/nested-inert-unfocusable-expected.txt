@@ -1,0 +1,6 @@
+
+
+PASS Input element in nested inerts is not focusable
+PASS Input element still not focusable after outer inert removed
+PASS Input element focusable with both inerts removed
+

@@ -1,8 +1,7 @@
 Outside of inert container  Inert button
 
 I'm editable
-I'm tabindexed.
- Link
+I'm tabindexed. Link
 
 PASS Button outside of inert container is focusable.
 PASS Button with inert atribute is unfocusable.

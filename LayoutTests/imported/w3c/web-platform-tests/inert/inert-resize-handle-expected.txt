@@ -1,0 +1,3 @@
+
+PASS Resize handle should not be interactive after element becomes inert
+
