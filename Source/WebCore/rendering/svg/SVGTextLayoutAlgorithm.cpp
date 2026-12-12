@@ -44,6 +44,7 @@
 #include "SVGTextPositioningElement.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <unicode/ubrk.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/TextBreakIterator.h>
 
 namespace WebCore {
@@ -842,6 +843,7 @@ static float computeTextPathStartOffset(const RenderSVGTextPath& textPath, float
 // https://w3c.github.io/svgwg/svg2-draft/text.html#TextpathLayoutRules
 void SVGTextLayoutAlgorithm::positionOnPaths()
 {
+    Borrow displayOrder = m_displayOrder;
     for (unsigned textPathIndex = 0; textPathIndex < m_textPaths.size(); ++textPathIndex) {
         auto& textPath = m_textPaths[textPathIndex];
 
@@ -851,8 +853,8 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
 
         auto rangeStart = notFound;
         size_t rangeEnd = 0;
-        for (size_t glyphIndex = 0; glyphIndex < m_displayOrder.size(); ++glyphIndex) {
-            if (!isOnTextPath(m_displayOrder[glyphIndex])) {
+        for (size_t glyphIndex = 0; glyphIndex < displayOrder->size(); ++glyphIndex) {
+            if (!isOnTextPath(displayOrder[glyphIndex])) {
                 if (rangeStart != notFound)
                     break;
                 continue;
@@ -864,7 +866,21 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
         }
         if (rangeStart == notFound)
             continue;
-        auto range = m_displayOrder.subspan(rangeStart, rangeEnd - rangeStart);
+        auto range = displayOrder->subspan(rangeStart, rangeEnd - rangeStart);
+
+        // "The standard text layout rules are applied to the hypothetical straight line segment and the result is mapped back onto
+        // the target path. Vertical and bidirectional text layout rules also apply to text on a path."
+        // The characters of a text box are in logical order, so a right-to-left box is walked backwards.
+        auto visualRange = Vector<unsigned, 16> { range };
+        for (size_t runStart = 0; runStart < visualRange.size();) {
+            auto textBoxIndex = m_characters[visualRange[runStart]].textBoxIndex;
+            auto runEnd = runStart + 1;
+            while (runEnd < visualRange.size() && m_characters[visualRange[runEnd]].textBoxIndex == textBoxIndex)
+                ++runEnd;
+            if (m_displayBoxes[m_textBoxes[textBoxIndex].displayBoxIndex].bidiLevel() % 2)
+                std::ranges::reverse(visualRange.mutableSpan().subspan(runStart, runEnd - runStart));
+            runStart = runEnd;
+        }
 
         CheckedRef textPathRenderer = *svgTextPath(textPath.elementBox);
         auto path = textPathRenderer->layoutPath();
@@ -917,8 +933,16 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
         auto perpendicularShift = 0.f;
         auto textPositionAfterPath = std::optional<FloatPoint> { };
         auto linePositionAfterPath = std::optional<FloatPoint> { };
+        for (auto index : range | std::views::reverse) {
+            auto& character = m_characters[index];
+            if (!character.hasMetrics())
+                continue;
+            auto lineAdvance = character.advance + character.spacing;
+            linePositionAfterPath = FloatPoint { character.x, character.y } + (m_isVertical ? FloatSize { 0, lineAdvance } : FloatSize { lineAdvance, 0 });
+            break;
+        }
 
-        for (auto index : range) {
+        for (auto index : visualRange) {
             auto& character = m_characters[index];
             if (!character.hasMetrics())
                 continue;
@@ -950,9 +974,6 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
 
             auto midpointOffset = currentOffset + scaledAdvance / 2;
             currentOffset += scaledAdvance + pathSpacing + character.spacing * scaling;
-
-            auto lineAdvance = character.advance + character.spacing;
-            linePositionAfterPath = FloatPoint { character.x, character.y } + (m_isVertical ? FloatSize { 0, lineAdvance } : FloatSize { lineAdvance, 0 });
 
             // "If path is not a closed subpath and mid < 0 or mid > length, set the "hidden" flag of result[index] to true."
             // FIXME: Closed subpaths should wrap around.
@@ -987,7 +1008,7 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
         auto delta = *textPositionAfterPath - *linePositionAfterPath;
         auto shiftX = true;
         auto shiftY = true;
-        for (auto index : m_displayOrder.subspan(rangeEnd)) {
+        for (auto index : displayOrder->subspan(rangeEnd)) {
             auto& character = m_characters[index];
             if (character.isOnPath)
                 break;
