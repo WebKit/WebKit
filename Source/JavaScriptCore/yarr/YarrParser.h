@@ -445,12 +445,17 @@ private:
             m_setOp = CharacterClassSetOp::Default;
             m_mayContainStrings = false;
             m_inverted = invert;
+            m_processingEscape = false;
+            m_state = ClassSetConstructionState::Empty;
         }
 
         bool nestedClassEnd()
         {
             flushCachedCharacterIfNeeded();
             m_processingEscape = false;
+
+            if (m_state == ClassSetConstructionState::AfterSetOperator)
+                m_errorCode = ErrorCode::InvalidClassSetCharacter;
 
             if (m_inverted && m_mayContainStrings)
                 m_errorCode = ErrorCode::NegatedClassSetMayContainStrings;
