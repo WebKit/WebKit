@@ -4682,10 +4682,10 @@ bool RenderThemeCocoa::adjustTextControlInnerTextStyleForVectorBasedControls(Sty
 Color RenderThemeCocoa::submitButtonTextColor(const RenderText& textRenderer) const
 {
     auto isEnabled = true;
-    if (CheckedPtr controlRenderer = textRenderer.parent()) {
-        if ((controlRenderer = controlRenderer->parent())) {
-            const auto states = extractControlStyleStatesForRenderer(*controlRenderer.get());
-            isEnabled = states.contains(ControlStyle::State::Enabled);
+    for (CheckedPtr ancestor = textRenderer.parent(); ancestor; ancestor = ancestor->parent()) {
+        if (ancestor->isFormControlElementRenderer()) {
+            isEnabled = extractControlStyleStatesForRenderer(*ancestor).contains(ControlStyle::State::Enabled);
+            break;
         }
     }
 

@@ -37,6 +37,9 @@
 #include "HTMLNames.h"
 #include "NodeDocument.h"
 #include "RenderButton.h"
+#include "ScriptDisallowedScope.h"
+#include "ShadowRoot.h"
+#include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -80,6 +83,31 @@ void BaseButtonInputType::setValue(const String& sanitizedValue, bool, TextField
 bool BaseButtonInputType::dirAutoUsesValue() const
 {
     return true;
+}
+
+void BaseButtonInputType::createShadowSubtree()
+{
+    ASSERT(needsShadowSubtree());
+    ASSERT(element());
+    ASSERT(element()->shadowRoot());
+
+    Ref element = *this->element();
+    Ref shadowRoot = *element->userAgentShadowRoot();
+    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, Text::create(protect(element->document()), element->valueWithDefault()));
+}
+
+void BaseButtonInputType::attributeChanged(const QualifiedName& name)
+{
+    if (name == valueAttr && hasCreatedShadowSubtree()) {
+        RefPtr element = this->element();
+        RefPtr shadowRoot = element ? element->userAgentShadowRoot() : nullptr;
+        if (RefPtr label = shadowRoot ? dynamicDowncast<Text>(shadowRoot->firstChild()) : nullptr) {
+            ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *shadowRoot };
+            label->setData(element->valueWithDefault());
+        }
+    }
+    BaseClickableWithKeyInputType::attributeChanged(name);
 }
 
 } // namespace WebCore

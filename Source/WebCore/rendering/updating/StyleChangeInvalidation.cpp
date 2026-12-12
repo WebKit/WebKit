@@ -505,8 +505,6 @@ void StyleChangeInvalidation::restyleAnonymousChildren(const Style::ComputedStyl
                     newStyle->setColumnSpan(ColumnSpan::All);
             }
 
-            renderer->updateAnonymousChildStyle(newStyle);
-
             elementChild->setStyle(WTF::move(newStyle));
         }
     };

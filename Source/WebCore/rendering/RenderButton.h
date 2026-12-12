@@ -21,19 +21,14 @@
 
 #pragma once
 
-#include "RenderFlexibleBox.h"
-#include "RenderTextFragment.h"
-#include <memory>
+#include "RenderBlockFlow.h"
 
 namespace WebCore {
 
 class HTMLFormControlElement;
-class RenderTextFragment;
 
-// RenderButtons are just like normal flexboxes except that they will generate an anonymous block child.
-// For inputs, they will also generate an anonymous RenderText and keep its style and content up
-// to date as the button changes.
-class RenderButton final : public RenderFlexibleBox {
+// RenderButtons are block containers whose contents are centered in the block axis when align-content is normal.
+class RenderButton final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderButton);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderButton);
 public:
@@ -44,23 +39,9 @@ public:
 
     bool canBeSelectionLeaf() const override;
 
-    bool createsAnonymousWrapper() const override { return true; }
-
-    void updateFromElement() override;
-
     bool canHaveGeneratedChildren() const override;
     bool hasControlClip() const override;
     LayoutRect controlClipRect(const LayoutPoint&) const override;
-
-    void updateAnonymousChildStyle(Style::ComputedStyle&) const override;
-
-    void setText(const String&);
-    NODELETE String text() const;
-
-    RenderTextFragment* textRenderer() const { return m_buttonText.get(); }
-
-    RenderBlock* innerRenderer() const { return m_inner.get(); }
-    void setInnerRenderer(RenderBlock&);
 
 private:
     void element() const = delete;
@@ -68,11 +49,6 @@ private:
     ASCIILiteral renderName() const override { return "RenderButton"_s; }
 
     bool hasLineIfEmpty() const override;
-
-    bool isFlexibleBoxImpl() const override { return true; }
-
-    SingleThreadWeakPtr<RenderTextFragment> m_buttonText;
-    SingleThreadWeakPtr<RenderBlock> m_inner;
 };
 
 } // namespace WebCore

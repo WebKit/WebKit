@@ -71,17 +71,16 @@ static bool canBeLineClampContainer(const RenderBlock& blockContainer)
     // https://html.spec.whatwg.org/multipage/rendering.html#the-fieldset-and-legend-elements
     if (blockContainer.isFieldset())
         return false;
+    // "max-lines applies to block containers" (https://drafts.csswg.org/css-overflow-4/#max-lines), and a flex or grid container is none.
+    // <input type=button> (and submit and reset) gets a RenderButton even when its display is flex or grid.
+    if (is<RenderButton>(blockContainer) && blockContainer.style().display().isFlexibleOrGridFormattingContextBox())
+        return false;
     if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(blockContainer)) {
         // "If the box is a multicol container, the behavior is the same as continue: auto."
         // https://drafts.csswg.org/css-overflow-4/#continue
         return !blockFlow->multiColumnFlow();
     }
-    // "max-lines applies to block containers" (https://drafts.csswg.org/css-overflow-4/#max-lines), and a flex container is none.
-    // A button is, though, unless its display is flex or grid: it is expected to "behave as 'inline-block'" or "'flow-root'"
-    // (https://html.spec.whatwg.org/multipage/rendering.html#button-layout). RenderButton is a flex box that lays out the content
-    // of a button that way. <button> only gets a RenderButton when its display is not flex or grid, but <input type=button> (and
-    // submit and reset) always does, so the display has to be checked.
-    return is<RenderButton>(blockContainer) && !blockContainer.style().display().isFlexibleOrGridFormattingContextBox();
+    return false;
 }
 
 bool LineClampUpdater::shouldDiscardOverflow(const RenderBlock& blockContainer)
@@ -102,7 +101,7 @@ static bool isSkippedOverWhileCountingLineBoxes(const RenderBlock& block)
     // https://drafts.csswg.org/css-display-3/#independent-formatting-context
     if (block.isNonReplacedAtomicInlineLevelBox())
         return true;
-    // So are the contents of flex containers (e.g. a <button>), table cells and table captions. A flex container with its own line-clamp is a line-clamp container, so its flex items still get its line clamp, just not the one of a line-clamp container around it.
+    // So are the contents of flex containers, table cells and table captions. A flex container with its own line-clamp is a line-clamp container, so its flex items still get its line clamp, just not the one of a line-clamp container around it.
     if (block.isRenderFlexibleBox() || block.isRenderTableCell() || block.isRenderTableCaption())
         return true;
     // A ruby annotation belongs to the line of its base: it is clamped with that line, not line by line on its own.

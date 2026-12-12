@@ -83,9 +83,8 @@ layer at (0,0) size 785x765
           RenderText {#text} at (548,16) size 17x17
             text run at (548,16) width 17: " "
           RenderButton {INPUT} at (564,17) size 54x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: none (2px outset #C0C0C0) none (2px outset #C0C0C0)]
-            RenderBlock (anonymous) at (8,2) size 37x13
-              RenderText at (0,0) size 37x13
-                text run at (0,0) width 37: "Submit"
+            RenderText {#text} at (8,2) size 37x13
+              text run at (8,2) width 37: "Submit"
           RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,599) size 769x17
         RenderText {#text} at (0,0) size 160x16

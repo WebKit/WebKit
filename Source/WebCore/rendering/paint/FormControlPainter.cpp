@@ -309,7 +309,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
         // FIXME: Make &control work with transforms.
         auto textLogicalTop = [&] -> float {
             if (CheckedPtr buttonRenderer = downcast<RenderButton>(button->renderer())) {
-                if (CheckedPtr buttonTextRenderer = buttonRenderer->textRenderer()) {
+                if (CheckedPtr buttonTextRenderer = dynamicDowncast<RenderText>(buttonRenderer->firstChild())) {
                     if (auto textBox = InlineIterator::lineLeftmostTextBoxFor(*buttonTextRenderer)) {
                         auto textVisualRect = textBox->blockStartRelativePhysicalRect();
                         textVisualRect.setLocation(buttonTextRenderer->localToContainerPoint(textVisualRect.location(), &control));

@@ -426,7 +426,6 @@ public:
     //////////////////////////////////////////
     virtual bool canHaveChildren() const = 0;
     virtual bool canHaveGeneratedChildren() const;
-    virtual bool createsAnonymousWrapper() const { return false; }
     //////////////////////////////////////////
 
 #if ENABLE(TREE_DEBUGGING)
