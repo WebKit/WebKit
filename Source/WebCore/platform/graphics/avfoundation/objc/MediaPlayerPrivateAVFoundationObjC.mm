@@ -4224,7 +4224,6 @@ void MediaPlayerPrivateAVFoundationObjC::setVideoTarget(const PlatformVideoTarge
 
 void MediaPlayerPrivateAVFoundationObjC::isInFullscreenOrPictureInPictureChanged(bool isInFullscreenOrPictureInPicture)
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
     assertIsMainThread();
 
     if (m_isInFullscreenOrPictureInPicture == isInFullscreenOrPictureInPicture)
@@ -4233,7 +4232,9 @@ void MediaPlayerPrivateAVFoundationObjC::isInFullscreenOrPictureInPictureChanged
     m_isInFullscreenOrPictureInPicture = isInFullscreenOrPictureInPicture;
 
     updateLayerAttachment();
+    setUpVideoRendering();
 
+#if ENABLE(LINEAR_MEDIA_PLAYER)
     if (!m_videoTarget || isInFullscreenOrPictureInPicture)
         return;
 
@@ -4241,8 +4242,6 @@ void MediaPlayerPrivateAVFoundationObjC::isInFullscreenOrPictureInPictureChanged
         INFO_LOG(LOGIDENTIFIER, "Clearing videoTarget");
         videoTarget->detach();
     }
-#else
-    UNUSED_PARAM(isInFullscreenOrPictureInPicture);
 #endif
 }
 
@@ -4313,6 +4312,9 @@ bool MediaPlayerPrivateAVFoundationObjC::shouldAttachLayerToPlayer()
     // element became non-visible. Some clients keep displaying the video layer they host
     // after hiding their web view, so for those keep the layer attached as it was before.
     if (m_disableTeardownOnVisibilityChange)
+        return true;
+
+    if (m_isInFullscreenOrPictureInPicture)
         return true;
 
     if (!pageIsVisible())

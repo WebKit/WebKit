@@ -58,7 +58,12 @@ RetainPtr<CASpatialAudioExperience> createSpatialAudioExperienceWithOptions(cons
     }
 #endif
 
-    if ((options.isVisible && options.hasLayer) || options.sceneIdentifier.isEmpty()) {
+    bool isTethered = false;
+#if HAVE(SPATIAL_TRACKING_LABEL)
+    isTethered = !options.spatialTrackingLabel.isEmpty();
+#endif
+
+    if ((options.isVisible && options.hasLayer && !isTethered) || options.sceneIdentifier.isEmpty()) {
         // If the page is visible, and we have a layer, an automatic anchoring strategy
         // will attach the audio to the location occupied by layer.
         // If the page is not visible, or does not have a layer, and the sceneIdentifier
