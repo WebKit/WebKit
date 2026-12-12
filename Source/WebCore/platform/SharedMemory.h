@@ -30,6 +30,7 @@
 #include <wtf/ArgumentCoder.h>
 #include <wtf/Forward.h>
 #include <wtf/Platform.h>
+#include <wtf/RefPtr.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
 #if USE(UNIX_DOMAIN_SOCKETS)
@@ -53,6 +54,7 @@ namespace WebCore {
 class FragmentedSharedBuffer;
 class ProcessIdentity;
 class SharedBuffer;
+class SharedMemory;
 
 enum class MemoryLedger : uint8_t { None, Default, Network, Media, Graphics, Neural };
 enum class SharedMemoryProtection : bool { ReadOnly, ReadWrite };
@@ -68,6 +70,8 @@ public:
         MachSendRight;
 #elif OS(WINDOWS)
         Win32Handle;
+#elif defined(WTF_PLATFORM_WKC)
+        RefPtr<SharedMemory>;
 #endif
 
     // Note: this function should not be used to share writable arbitrary malloc memory to
