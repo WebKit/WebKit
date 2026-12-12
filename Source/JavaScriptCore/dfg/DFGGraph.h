@@ -624,6 +624,19 @@ public:
             || (node->child2()->shouldSpeculateHeapBigInt() && isHeapBigIntOrOther(node->child1().node()));
     }
 
+    bool binaryArithShouldSpeculateUntyped(Node* node)
+    {
+        Node* left = node->child1().node();
+        Node* right = node->child2().node();
+        if (!Node::shouldSpeculateUntypedForArithmetic(left, right))
+            return false;
+
+        // Operands can be predicted as Other even if this node never sees undefined or null. For example,
+        //     function f(x, y = 2) { return x * y; }
+        // y is predicted as Int32|Other, but it is always a number at x * y.
+        return !Node::shouldSpeculateNumberOrBooleanExpectingDefined(left, right) || hasExitSite(node, BadType);
+    }
+
     bool unaryArithShouldSpeculateHeapBigInt(Node* node)
     {
         if (node->child1()->shouldSpeculateHeapBigInt())
