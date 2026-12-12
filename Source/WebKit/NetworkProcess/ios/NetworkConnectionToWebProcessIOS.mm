@@ -71,6 +71,18 @@ void NetworkConnectionToWebProcess::getPaymentCoordinatorEmbeddingUserAgent(WebP
     protect(NetworkProcess::singleton().parentProcessConnection())->sendWithAsyncReply(Messages::NetworkProcessProxy::GetPaymentCoordinatorEmbeddingUserAgent { webPageProxyIdentifier }, WTF::move(completionHandler));
 }
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+void NetworkConnectionToWebProcess::paymentCoordinatorConsumeUserActivationForReferencePayment(WebPageProxyIdentifier webPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&& completionHandler)
+{
+    protect(NetworkProcess::singleton().parentProcessConnection())->sendWithAsyncReply(Messages::NetworkProcessProxy::ConsumeUserActivationForReferencePayment { webProcessIdentifier(), webPageProxyIdentifier }, WTF::move(completionHandler));
+}
+
+void NetworkConnectionToWebProcess::paymentCoordinatorDidUseUserActivation(WebPageProxyIdentifier webPageProxyIdentifier)
+{
+    protect(NetworkProcess::singleton().parentProcessConnection())->send(Messages::NetworkProcessProxy::DidUseUserActivationForPaymentUI { webProcessIdentifier(), webPageProxyIdentifier }, 0);
+}
+#endif
+
 CocoaWindow *NetworkConnectionToWebProcess::paymentCoordinatorPresentingWindow(const WebPaymentCoordinatorProxy&) const
 {
     return nil;

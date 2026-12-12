@@ -478,8 +478,15 @@ ExceptionOr<Ref<ApplePaySession>> ApplePaySession::create(Document& document, un
     if (canCall.hasException())
         return canCall.releaseException();
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    RefPtr page = document.page();
+    bool isReferencePayment = page && protect(page->paymentCoordinator())->hasPreparedReferenceSession(document);
+    if (!isReferencePayment && !UserGestureIndicator::processingUserGesture())
+        return Exception { ExceptionCode::InvalidAccessError, "Must create a new ApplePaySession from a user gesture handler."_s };
+#else
     if (!UserGestureIndicator::processingUserGesture())
         return Exception { ExceptionCode::InvalidAccessError, "Must create a new ApplePaySession from a user gesture handler."_s };
+#endif
 
     if (!document.page())
         return Exception { ExceptionCode::InvalidAccessError, "Frame is detached"_s };
@@ -488,7 +495,13 @@ ExceptionOr<Ref<ApplePaySession>> ApplePaySession::create(Document& document, un
     if (convertedPaymentRequest.hasException())
         return convertedPaymentRequest.releaseException();
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    auto validatedPaymentRequest = convertedPaymentRequest.releaseReturnValue();
+    validatedPaymentRequest.setIsReferencePayment(isReferencePayment);
+    Ref session = adoptRef(*new ApplePaySession(document, version, WTF::move(validatedPaymentRequest)));
+#else
     auto session = adoptRef(*new ApplePaySession(document, version, convertedPaymentRequest.releaseReturnValue()));
+#endif
     session->suspendIfNeeded();
     return session;
 }
