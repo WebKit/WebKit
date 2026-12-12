@@ -5408,3 +5408,9 @@ imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-
 # GraphicsLayer::contentsLayerIDForCanvas() is only overridden by GraphicsLayerCA, so a canvas has
 # no separate contents layer to identify here.
 compositing/canvas/canvas-contents-layer-id.html [ Skip ]
+
+# These scroll snap events tests time out at their wheel input, or the scroller doesn't snap after a scrollbar drag or a small wheel scroll.
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-root-scroll.tentative.html?include=wheel [ Skip ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-root-scroll.tentative.html?include=scrollbar [ Failure ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-scroll.tentative.html?include=scrollbar [ Pass Failure ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-scroll.tentative.html?include=wheel [ Failure ]

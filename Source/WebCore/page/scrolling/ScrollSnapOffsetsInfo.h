@@ -57,6 +57,14 @@ struct SnapOffset {
     Vector<size_t, 1> snapAreaIndices;
 };
 
+// A snap container's snap targets in the block and inline axes, per https://drafts.csswg.org/css-scroll-snap-2/#snap-events.
+struct ScrollSnapTargets {
+    Markable<NodeIdentifier> blockTarget;
+    Markable<NodeIdentifier> inlineTarget;
+
+    friend bool operator==(const ScrollSnapTargets&, const ScrollSnapTargets&) = default;
+};
+
 template <typename UnitType, typename RectType>
 struct ScrollSnapOffsetsInfo {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ScrollSnapOffsetsInfo);

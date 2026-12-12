@@ -206,6 +206,13 @@ void ScrollSnapAnimatorState::setActiveSnapIndexForAxis(ScrollEventAxis axis, st
     updateCurrentlySnappedBoxes();
 }
 
+ScrollSnapTargets ScrollSnapAnimatorState::currentSnapTargets() const
+{
+    if (m_snapOffsetsInfo.blockAxis() == ScrollEventAxis::Horizontal)
+        return { m_currentSnapTargetForHorizontalAxis, m_currentSnapTargetForVerticalAxis };
+    return { m_currentSnapTargetForVerticalAxis, m_currentSnapTargetForHorizontalAxis };
+}
+
 // Selects this axis's snap target among the boxes aligned at the active offset, per
 // https://drafts.csswg.org/css-scroll-snap/#multiple-aligned-snap-areas: focused, then targeted,
 // then innermost (ancestors removed), then the area aligned in both axes (the block/inline set

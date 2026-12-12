@@ -279,6 +279,31 @@ void ScrollAnimator::setCurrentPosition(const FloatPoint& position, NotifyScroll
 void ScrollAnimator::updateActiveScrollSnapIndexForOffset()
 {
     m_scrollController.updateActiveScrollSnapIndexForClientOffset();
+
+    // The intermediate positions of an animated scroll don't tell where it will snap.
+    if (protect(scrollableArea())->scrollAnimationStatus() == ScrollAnimationStatus::NotAnimating)
+        updateScrollSnapChangingTargets();
+}
+
+// https://drafts.csswg.org/css-scroll-snap-2/#document-update-scrollsnapchanging-targets
+void ScrollAnimator::updateScrollSnapChangingTargets()
+{
+    auto snapTargets = m_scrollController.currentScrollSnapTargets();
+    if (snapTargets == m_scrollSnapChangingTargets)
+        return;
+
+    m_scrollSnapChangingTargets = snapTargets;
+    protect(scrollableArea())->enqueueSnapEvent(ScrollEventType::Scrollsnapchanging, m_scrollSnapChangingTargets);
+}
+
+// https://drafts.csswg.org/css-scroll-snap-2/#document-update-scrollsnapchange-targets
+void ScrollAnimator::updateScrollSnapChangeTargets()
+{
+    if (m_scrollSnapChangeTargets == m_scrollSnapChangingTargets)
+        return;
+
+    m_scrollSnapChangeTargets = m_scrollSnapChangingTargets;
+    protect(scrollableArea())->enqueueSnapEvent(ScrollEventType::Scrollsnapchange, m_scrollSnapChangeTargets);
 }
 
 void ScrollAnimator::notifyPositionChanged(const FloatSize& delta)

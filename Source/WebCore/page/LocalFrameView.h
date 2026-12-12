@@ -811,6 +811,7 @@ public:
     };
 #endif
     void scrollDidEnd() final;
+    void enqueueSnapEvent(ScrollEventType, const ScrollSnapTargets&) final;
     void scrollOriginDidChange() final;
 
     void setLoadedWhileHidden() { m_loadedWhileHidden = true; }
