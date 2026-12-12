@@ -6631,7 +6631,7 @@ class TestReRunAPITestsExcusesKnownFlakes(BuildStepMixinAdditions, unittest.Test
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures suite.flaky 2>&1 | Tools/Scripts/filter-test-logs api'],
                         logfiles={'json': 'api_test_results.json'},
                         timeout=20 * 60,
                         )
@@ -6845,12 +6845,13 @@ class TestReRunAPITestsRunsWithoutResults(BuildStepMixinAdditions, unittest.Test
         self.assertEqual(step.build.text, ['Unable to parse API test results'])
         self.assertIsNone(self.getProperty('build_summary'))
 
-    def passing_re_run(self, first_run: list) -> defer.Deferred:
+    def passing_re_run(self, first_run: list, tests_run_again: Optional[list] = None) -> defer.Deferred:
         self.configureStep(first_run, [], filtered=False)
+        tests = ''.join(f' {test}' for test in (first_run if tests_run_again is None else tests_run_again))
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures{tests} 2>&1 | Tools/Scripts/filter-test-logs api'],
                         logfiles={'json': 'api_test_results.json'},
                         timeout=20 * 60,
                         )
@@ -6869,6 +6870,26 @@ class TestReRunAPITestsRunsWithoutResults(BuildStepMixinAdditions, unittest.Test
         self.passing_re_run([])
         self.expect_outcome(result=SUCCESS, state_string='re-run-api-tests')
         self.expect_property('build_summary', 'Passed API tests on re-run, the first run produced no results')
+        return self.run_step()
+
+    @defer.inlineCallbacks
+    def test_a_re_run_repeats_and_compares_only_the_failures_results_db_did_not_excuse(self) -> Generator[Any, Any, None]:
+        reported = []
+        self.patch(ReRunAPITests, 'report_to_results_db', lambda step, results, flaky_type=None, stage=None: reported.append((flaky_type, sorted(results or []))) or defer.succeed(None))
+        self.passing_re_run(['suite.excused', 'suite.first'], tests_run_again=['suite.first'])
+        self.setProperty('api_first_run_failures_filtered', ['suite.first'])
+        self.setProperty('api_first_run_results', {'suite.first': {'actual': 'FAIL'}, 'suite.excused': {'actual': 'FAIL'}})
+        self.expect_outcome(result=SUCCESS, state_string='re-run-api-tests')
+        self.expect_property('build_summary', 'Found flaky test: suite.first')
+        yield self.run_step()
+
+        self.assertEqual(reported, [('WithinStepDirtyTree', []), ('BetweenStepsDirtyTree', ['suite.first'])])
+
+    def test_a_re_run_runs_every_test_when_the_first_run_exceeded_the_failure_limit(self):
+        self.passing_re_run(['suite.first'], tests_run_again=[])
+        self.setProperty('api_first_run_exceeded_failure_limit', True)
+        self.expect_outcome(result=SUCCESS, state_string='re-run-api-tests')
+        self.expect_property('build_summary', 'Found flaky test: suite.first')
         return self.run_step()
 
 
