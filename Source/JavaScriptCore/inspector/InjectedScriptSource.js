@@ -683,11 +683,6 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
 
         let descriptors = @createArrayWithoutPrototype();
         this._forEachPropertyDescriptor(object, collectionMode, (descriptor) => {
-            if (start > 0) {
-                --start;
-                return InjectedScript.PropertyFetchAction.Continue;
-            }
-
             if ("get" in descriptor)
                 descriptor.get = RemoteObject.create(descriptor.get, objectGroupName);
             if ("set" in descriptor)
@@ -705,6 +700,8 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
         }, @createObjectWithoutPrototype(
             "nativeGettersAsValues", nativeGettersAsValues,
             "includeProto", includeProto,
+            "fetchStart", start,
+            "fetchCount", count,
         ));
         return descriptors;
     }
@@ -729,7 +726,7 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
         return descriptors;
     }
 
-    _forEachPropertyDescriptor(object, collectionMode, callback, {nativeGettersAsValues, includeProto})
+    _forEachPropertyDescriptor(object, collectionMode, callback, {nativeGettersAsValues, includeProto, fetchStart, fetchCount})
     {
         let subtype = RemoteObject.subtype(object);
         if (subtype === "proxy" || subtype === "weakref")
@@ -751,6 +748,19 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
 
         // Handled below when `includeProto`.
         nameProcessed.@add("__proto__");
+
+        // The first `fetchStart` descriptors are skipped instead of being passed to `callback`.
+        let skipCount = fetchStart > 0 ? fetchStart : 0;
+        let skippedOwnIndexesEnd = 0;
+
+        function emit(descriptor)
+        {
+            if (skipCount > 0) {
+                --skipCount;
+                return InjectedScript.PropertyFetchAction.Continue;
+            }
+            return callback(descriptor);
+        }
 
         function createFakeValueDescriptor(name, symbol, descriptor, isOwnProperty, possibleNativeBindingGetter)
         {
@@ -798,16 +808,16 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
         {
             // All properties.
             if (collectionMode & InjectedScript.CollectionMode.AllProperties)
-                return callback(descriptor);
+                return emit(descriptor);
 
             // Own properties.
             if (collectionMode & InjectedScript.CollectionMode.OwnProperties && isOwnProperty)
-                return callback(descriptor);
+                return emit(descriptor);
 
             // Native Getter properties.
             if (collectionMode & InjectedScript.CollectionMode.NativeGetterProperties) {
                 if (possibleNativeBindingGetter)
-                    return callback(descriptor);
+                    return emit(descriptor);
             }
         }
 
@@ -815,6 +825,11 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
         {
             if (nameProcessed.@has(propertyName))
                 return InjectedScript.PropertyFetchAction.Continue;
+
+            if (skippedOwnIndexesEnd && !isOwnProperty && !isPrivate && typeof propertyName === "string" && isUInt32(propertyName) && (propertyName >>> 0) < skippedOwnIndexesEnd && @Object.@hasOwn(object, propertyName)) {
+                nameProcessed.@add(propertyName);
+                return InjectedScript.PropertyFetchAction.Continue;
+            }
 
             nameProcessed.@add(propertyName);
 
@@ -849,11 +864,30 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
             return processDescriptor(descriptor, isOwnProperty, possibleNativeBindingGetter);
         }
 
+        // Checking each index of a large sparse array is slow. After this many holes, list the indexes that are present.
+        const maximumHoleCount = 100000;
+
+        // Present indexes come from the host in chunks, so a fetch that stops early does not
+        // allocate an entry for every index.
+        const maximumPresentIndexesFetchCount = 1000;
+
+        // Every own index property of an array is passed to `callback`, so the ones before `fetchStart` can be
+        // counted without getting their descriptors.
+        let canSkipIndexes = !!(collectionMode & (InjectedScript.CollectionMode.AllProperties | InjectedScript.CollectionMode.OwnProperties));
+
+        function skipIndex(propertyName)
+        {
+            if (!canSkipIndexes || skipCount <= 0)
+                return false;
+
+            nameProcessed.@add(propertyName);
+            --skipCount;
+            return true;
+        }
+
         let isArrayLike = false;
-        let inheritsFromProxy = false;
         try {
             isArrayLike = subtype === "array" && @isFinite(object.length) && object.length > 0;
-            inheritsFromProxy = isArrayLike && isOrInheritsFromProxy(object);
         } catch { }
 
         for (let o = object; isDefined(o); o = @Object.@getPrototypeOf(o)) {
@@ -901,15 +935,70 @@ let InjectedScript = class InjectedScript extends PrototypelessObjectBase
 
             // FIXME: <https://webkit.org/b/201861> Web Inspector: show autocomplete entries for non-index properties on arrays
             if (isArrayLike && isOwnProperty) {
-                for (let i = 0; i < o.length; ++i) {
-                    // Checking for a hole with `in` would run the `has` trap of a Proxy prototype.
-                    if (inheritsFromProxy ? !@Object.@hasOwn(o, i) : !(i in o))
+                let length = o.length;
+                let holeCount = 0;
+                let i = 0;
+                for (; i < length; ++i) {
+                    // `in` would count an index inherited from the prototype, which the host walk does
+                    // not return, and would run the `has` trap of a Proxy prototype.
+                    if (!@Object.@hasOwn(o, i)) {
+                        if (++holeCount > maximumHoleCount)
+                            break;
+                        continue;
+                    }
+
+                    let propertyName = toString(i);
+                    if (skipIndex(propertyName))
                         continue;
 
-                    let result = processProperty(o, toString(i), isOwnProperty);
+                    let result = processProperty(o, propertyName, isOwnProperty);
                     shouldBreak = result === InjectedScript.PropertyFetchAction.Stop;
                     if (shouldBreak)
                         break;
+                }
+
+                if (!shouldBreak && i < length) {
+                    // The host walks the array storage so a page of indexes costs neither one probe
+                    // per index nor a name for every present index.
+                    let nextIndex = i;
+                    let chunkSize = (fetchCount >= 1 && fetchCount < maximumPresentIndexesFetchCount) ? fetchCount : maximumPresentIndexesFetchCount;
+                    while (!shouldBreak) {
+                        let fetchResult = InjectedScriptHost.arrayIndexes(o, nextIndex, canSkipIndexes ? skipCount : 0, chunkSize);
+                        if (!fetchResult) {
+                            // The host can only walk a JSArray, so an arguments object lists the rest by name.
+                            let propertyNames = @Object.@getOwnPropertyNames(o);
+                            for (let j = 0; j < propertyNames.length; ++j) {
+                                let propertyName = propertyNames[j];
+                                let index = propertyName >>> 0;
+                                if (!isUInt32(propertyName) || index < nextIndex || index >= length)
+                                    continue;
+
+                                if (skipIndex(propertyName))
+                                    continue;
+
+                                let result = processProperty(o, propertyName, isOwnProperty);
+                                shouldBreak = result === InjectedScript.PropertyFetchAction.Stop;
+                                if (shouldBreak)
+                                    break;
+                            }
+                            break;
+                        }
+
+                        if (canSkipIndexes && fetchResult[0] > 0) {
+                            skipCount -= fetchResult[0];
+                            skippedOwnIndexesEnd = fetchResult[1].length ? fetchResult[1][0] : length;
+                        }
+                        let presentIndexes = fetchResult[1];
+                        for (let j = 0; j < presentIndexes.length; ++j) {
+                            let result = processProperty(o, toString(presentIndexes[j]), isOwnProperty);
+                            shouldBreak = result === InjectedScript.PropertyFetchAction.Stop;
+                            if (shouldBreak)
+                                break;
+                        }
+                        if (shouldBreak || presentIndexes.length < chunkSize)
+                            break;
+                        nextIndex = presentIndexes[presentIndexes.length - 1] + 1;
+                    }
                 }
             } else {
                 let propertyNames = @Object.@getOwnPropertyNames(o);
