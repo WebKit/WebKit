@@ -1424,6 +1424,96 @@ TEST(WTF_WeakPtr, WeakHashMapRanges)
     EXPECT_TRUE(std::ranges::all_of(std::as_const(weakHashCountedSet), [](unsigned count) { return count > 0; }, projectValue));
 }
 
+TEST(WTF_WeakPtr, WeakHashMapContainerSize)
+{
+    WeakHashMap<Base, int> weakHashMap;
+    EXPECT_EQ(containerSize(weakHashMap), 0u);
+    EXPECT_EQ(containerSize(weakHashMap.keys()), 0u);
+    EXPECT_EQ(containerSize(weakHashMap.values()), 0u);
+    EXPECT_TRUE(weakHashMap.keys().computeIsEmpty());
+    EXPECT_TRUE(weakHashMap.values().computeIsEmpty());
+
+    Base object1;
+    Base object2;
+    weakHashMap.add(object1, 1);
+    weakHashMap.add(object2, 2);
+    {
+        Base object3;
+        weakHashMap.add(object3, 3);
+    }
+
+    EXPECT_EQ(containerSize(weakHashMap), 2u);
+    EXPECT_EQ(containerSize(weakHashMap.keys()), 2u);
+    EXPECT_EQ(containerSize(weakHashMap.values()), 2u);
+    EXPECT_EQ(containerSize(std::as_const(weakHashMap).keys()), 2u);
+    EXPECT_EQ(containerSize(std::as_const(weakHashMap).values()), 2u);
+    EXPECT_FALSE(weakHashMap.keys().computeIsEmpty());
+    EXPECT_FALSE(std::as_const(weakHashMap).values().computeIsEmpty());
+}
+
+TEST(WTF_WeakPtr, WeakHashMapKeys)
+{
+    WeakHashMap<Base, int> weakHashMap;
+    static_assert(std::same_as<decltype(*weakHashMap.keys().begin()), Base&>);
+    static_assert(std::same_as<decltype(*std::as_const(weakHashMap).keys().begin()), const Base&>);
+
+    Base object1;
+    Base object2;
+    weakHashMap.add(object1, 1);
+    weakHashMap.add(object2, 2);
+    {
+        Base object3;
+        weakHashMap.add(object3, 3);
+    }
+
+    auto keys = WTF::map(weakHashMap.keys(), [](auto&& key) { return &key; });
+    EXPECT_EQ(keys.size(), 2u);
+    EXPECT_TRUE(keys.contains(&object1));
+    EXPECT_TRUE(keys.contains(&object2));
+
+    auto constKeys = WTF::map(std::as_const(weakHashMap).keys(), [](const Base& key) { return &key; });
+    EXPECT_EQ(constKeys.size(), 2u);
+    EXPECT_TRUE(constKeys.contains(&object1));
+    EXPECT_TRUE(constKeys.contains(&object2));
+
+    EXPECT_TRUE(std::ranges::any_of(weakHashMap.keys(), [&](Base& key) { return &key == &object2; }));
+    EXPECT_EQ(std::ranges::distance(weakHashMap.keys()), 2);
+}
+
+TEST(WTF_WeakPtr, WeakHashMapValues)
+{
+    WeakHashMap<Base, int> weakHashMap;
+    static_assert(std::same_as<decltype(*weakHashMap.values().begin()), int&>);
+    static_assert(std::same_as<decltype(*std::as_const(weakHashMap).values().begin()), const int&>);
+
+    Base object1;
+    Base object2;
+    weakHashMap.add(object1, 1);
+    weakHashMap.add(object2, 2);
+    {
+        Base object3;
+        weakHashMap.add(object3, 3);
+    }
+
+    auto values = copyToVector(std::as_const(weakHashMap).values());
+    std::ranges::sort(values);
+    EXPECT_EQ(values, Vector<int>({ 1, 2 }));
+
+    for (auto& value : weakHashMap.values())
+        value *= 10;
+    EXPECT_EQ(weakHashMap.get(object1), 10);
+    EXPECT_EQ(weakHashMap.get(object2), 20);
+
+    EXPECT_TRUE(std::ranges::all_of(std::as_const(weakHashMap).values(), [](int value) { return value >= 10; }));
+    EXPECT_EQ(std::ranges::distance(weakHashMap.values()), 2);
+
+    WeakHashMap<Base, Ref<ValueObject>> refValueMap;
+    refValueMap.add(object1, ValueObject::create(5));
+    auto refValues = copyToVectorOf<Ref<ValueObject>>(refValueMap.values());
+    EXPECT_EQ(refValues.size(), 1u);
+    EXPECT_EQ(refValues[0]->value, 5);
+}
+
 TEST(WTF_WeakPtr, WeakHashMapExpansion)
 {
     unsigned initialCapacity;
