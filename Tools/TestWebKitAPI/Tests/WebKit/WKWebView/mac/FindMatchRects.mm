@@ -59,7 +59,10 @@ static constexpr auto overlayFindOptions { static_cast<_WKFindOptions>(_WKFindOp
 static RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(bool enabled = true)
 {
     RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
-    setFeatureEnabled(configuration.get(), @"FindOverlayInUIProcessEnabled", enabled);
+    if (enabled)
+        setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", true);
+    else
+        setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", false);
     return configuration;
 }
 
@@ -297,6 +300,7 @@ TEST(SiteIsolation, FindMatchRectsClearedWhenFrameCommitsInAnotherProcess)
         EXPECT_EQ(frameIdentifier(committedChildFrame.get()), childFrameID);
         EXPECT_NE([committedChildFrame _processIdentifier], childProcessIdentifier);
         EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+        EXPECT_NULL(findMatchRectsEntry(webView, mainFrameID));
     }
 
     [webView waitForNextPresentationUpdate];

@@ -35,7 +35,10 @@
 #import <WebCore/GraphicsLayer.h>
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/Page.h>
+#import <WebCore/PageOverlayController.h>
 #import <WebCore/RenderLayerBacking.h>
+#import <WebCore/RenderLayerCompositor.h>
+#import <WebCore/RenderView.h>
 #import <WebCore/Settings.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -67,7 +70,9 @@ bool RemoteLayerTreeDrawingAreaMac::usesUIProcessFindOverlay() const
 {
     Ref webPage { m_webPage };
     RefPtr page { webPage->corePage() };
-    if (!page || !page->settings().findOverlayInUIProcessEnabled())
+    if (!page)
+        return false;
+    if (!page->settings().findOverlayInUIProcessEnabled() || !(page->settings().siteIsolationEnabled() || page->settings().alwaysUseFindOverlayInUIProcess()))
         return false;
 #if ENABLE(PDF_PLUGIN)
     if (webPage->mainFramePlugIn())
@@ -107,6 +112,8 @@ void RemoteLayerTreeDrawingAreaMac::adjustTransientZoom(double scale, WebCore::F
 
 void RemoteLayerTreeDrawingAreaMac::willCommitMainFrameData(MainFrameData& data)
 {
+    data.usesUIProcessFindOverlay = usesUIProcessFindOverlay();
+
     // FIXME: Probably need something here for PDF.
     RefPtr frameView = protect(m_webPage)->localMainFrameView();
     if (!frameView)
@@ -122,6 +129,18 @@ void RemoteLayerTreeDrawingAreaMac::willCommitMainFrameData(MainFrameData& data)
 
     if (RefPtr mainFrameClipLayerID = frameView->clipLayer())
         data.mainFrameClipLayerID = mainFrameClipLayerID->primaryLayerID();
+
+    if (data.usesUIProcessFindOverlay) {
+        if (CheckedPtr renderView = frameView->frame().contentRenderer()) {
+            if (RefPtr rootContentsLayer = renderView->compositor().rootContentsLayer()) {
+                data.findOverlayRootContentsLayerID = rootContentsLayer->primaryLayerID();
+                RefPtr page { m_webPage->corePage() };
+                RefPtr documentOverlayRootLayer { page ? page->pageOverlayController().documentOverlayRootLayer() : nullptr };
+                if (documentOverlayRootLayer && documentOverlayRootLayer->parent() == rootContentsLayer)
+                    data.documentOverlayRootLayerID = documentOverlayRootLayer->primaryLayerID();
+            }
+        }
+    }
 }
 
 } // namespace WebKit
