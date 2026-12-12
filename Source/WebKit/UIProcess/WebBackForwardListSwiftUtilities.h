@@ -83,6 +83,7 @@ inline WebKit::EnhancedSecurity frameProcessEnhancedSecurity(const WebKit::WebFr
 }
 
 void setFrameStateBackForwardItemIdentifier(WebKit::FrameState&, const WebCore::BackForwardItemIdentifier&);
+void mergeFrameStateForSameDocumentNavigation(WebKit::FrameState& targetTree, WebKit::FrameState& updatedState, WebKit::WebProcessProxy&, WebKit::WebPageProxy&);
 
 // Workarounds for rdar://171011011
 void appendToBackForwardStateItems(Vector<WebKit::BackForwardListItemState>& items, const WebKit::WebBackForwardListItem& entry);

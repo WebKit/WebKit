@@ -45,6 +45,7 @@ namespace WebKit {
 class BrowsingContextGroup;
 class FrameState;
 class WebPageProxy;
+class WebProcessProxy;
 
 struct BackForwardListState;
 struct WebBackForwardListCounts;
@@ -130,7 +131,7 @@ private:
     void didRemoveItem(WebBackForwardListItem&);
     const BackForwardListItemVector& entries() const LIFETIME_BOUND { return m_entries; }
     NODELETE WebBackForwardListCounts rawCounts() const;
-    Ref<FrameState> completeFrameStateForNavigation(Ref<FrameState>&&);
+    Ref<FrameState> completeFrameStateForNavigation(WebProcessProxy&, WebPageProxy&, Ref<FrameState>&&);
 
     // IPC messages
     void backForwardAddItem(IPC::Connection&, Ref<FrameState>&&);

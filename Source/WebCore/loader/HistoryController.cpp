@@ -956,8 +956,14 @@ Ref<HistoryItem> HistoryController::createItemTree(HistoryItemClient& client, Lo
             item->setDocumentSequenceNumber(previousItem->documentSequenceNumber());
         }
 
-        for (RefPtr child = m_frame->tree().firstLocalDescendant(); child; child = child->tree().nextLocalSibling())
-            item->addChildItem(child->loader().history().createItemTree(client, targetFrame, clipAtTarget, itemID));
+        Ref frame = m_frame;
+        for (RefPtr child = frame->tree().firstChild(); child;) {
+            if (RefPtr localChild = dynamicDowncast<LocalFrame>(*child)) {
+                item->addChildItem(localChild->loader().history().createItemTree(client, targetFrame, clipAtTarget, itemID));
+                child = child->tree().traverseNextSkippingChildren(frame.ptr());
+            } else
+                child = child->tree().traverseNext(frame.ptr());
+        }
     }
 
     // FIXME: Eliminate the isTargetItem flag in favor of itemSequenceNumber.
