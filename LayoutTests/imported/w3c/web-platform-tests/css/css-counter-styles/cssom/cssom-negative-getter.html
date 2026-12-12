@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSSCounterStyleRule negative getter serialization</title>
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#counter-style-negative">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="sheet">
+@counter-style one-symbol {
+  system: cyclic;
+  symbols: A;
+  negative: "-";
+}
+@counter-style two-symbols {
+  system: cyclic;
+  symbols: A;
+  negative: "(" ")";
+}
+@counter-style no-negative {
+  system: cyclic;
+  symbols: A;
+}
+@counter-style empty-prefix {
+  system: cyclic;
+  symbols: A;
+  negative: "" ")";
+}
+</style>
+<script>
+const rules = document.getElementById("sheet").sheet.cssRules;
+
+test(() => {
+  assert_equals(rules[0].negative, '"-"');
+}, "negative with a single symbol serializes as one symbol");
+
+test(() => {
+  assert_equals(rules[1].negative, '"(" ")"');
+}, "negative with two symbols serializes as two symbols");
+
+test(() => {
+  assert_equals(rules[2].negative, "");
+}, "unset negative serializes as the empty string");
+
+test(() => {
+  assert_not_equals(rules[0].cssText.indexOf('negative: "-";'), -1, rules[0].cssText);
+}, "cssText with a single negative symbol serializes as one symbol");
+
+test(() => {
+  assert_equals(rules[3].negative, '"" ")"');
+}, "negative with an empty first symbol keeps both symbols");
+
+test(() => {
+  const rule = rules[2];
+  rule.negative = '"~"';
+  assert_equals(rule.negative, '"~"');
+}, "negative set via CSSOM to a single symbol serializes as one symbol");
+</script>
