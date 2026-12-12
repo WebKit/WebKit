@@ -627,7 +627,9 @@ PlatformWheelEvent ScrollingTreeScrollingNode::eventForPropagation(const Platfor
 {
     auto filteredDelta = wheelEvent.delta();
 #if PLATFORM(MAC)
-    auto biasedDelta = ScrollingEffectsController::wheelDeltaBiasingTowardsVertical(wheelEvent.delta());
+    auto biasedDelta =
+        scrollAxisLock() == ScrollAxisLock::Auto ?
+        ScrollingEffectsController::wheelDeltaBiasingTowardsVertical(wheelEvent.delta()) : wheelEvent.delta();
 #else
     auto biasedDelta = wheelEvent.delta();
 #endif
@@ -661,6 +663,11 @@ ScrollPropagationInfo ScrollingTreeScrollingNode::computeScrollPropagation(const
         propagation.isHandled = true;
     }
     return propagation;
+}
+
+ScrollAxisLock ScrollingTreeScrollingNode::scrollAxisLock() const
+{
+    return m_scrollableAreaParameters.scrollAxisLock;
 }
 
 void ScrollingTreeScrollingNode::scrollbarVisibilityDidChange(ScrollbarOrientation orientation, bool isVisible)

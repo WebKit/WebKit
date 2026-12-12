@@ -103,7 +103,7 @@ public:
 
     WEBCORE_EXPORT bool isUserScrollInProgressAtEventLocation(const PlatformWheelEvent&);
     WEBCORE_EXPORT OptionSet<WheelEventProcessingSteps> determineWheelEventProcessing(const PlatformWheelEvent&);
-    WEBCORE_EXPORT virtual WheelEventHandlingResult handleWheelEvent(const PlatformWheelEvent&, OptionSet<WheelEventProcessingSteps> = { });
+    WEBCORE_EXPORT virtual WheelEventHandlingResult handleWheelEvent(const PlatformWheelEvent&, const PlatformWheelEvent& filteredWheelEvent, OptionSet<WheelEventProcessingSteps> = { });
 #if PLATFORM(MAC)
     // Stops spring animations in the scroller under the wheel event and in the scrollers that enclose it. This hit tests the
     // same way as handleWheelEvent(), so call it with the same locks held.
@@ -302,6 +302,7 @@ public:
 
     NODELETE WEBCORE_EXPORT OverscrollBehavior mainFrameHorizontalOverscrollBehavior() const;
     NODELETE WEBCORE_EXPORT OverscrollBehavior mainFrameVerticalOverscrollBehavior() const;
+    NODELETE WEBCORE_EXPORT ScrollAxisLock mainFrameScrollAxisLock() const;
     
     NODELETE WEBCORE_EXPORT IntPoint mainFrameScrollOrigin() const;
     NODELETE WEBCORE_EXPORT int mainFrameHeaderHeight() const;
@@ -335,7 +336,7 @@ public:
 
 protected:
     static bool isUnscrollableRoot(const ScrollingTreeScrollingNode&);
-    WEBCORE_EXPORT WheelEventHandlingResult handleWheelEventWithNode(const PlatformWheelEvent&, OptionSet<WheelEventProcessingSteps>, ScrollingTreeNode*, EventTargeting = EventTargeting::Propagate);
+    WEBCORE_EXPORT WheelEventHandlingResult handleWheelEventWithNode(const PlatformWheelEvent&, const PlatformWheelEvent& filteredWheelEvent, OptionSet<WheelEventProcessingSteps>, ScrollingTreeNode*, EventTargeting = EventTargeting::Propagate);
 
     NODELETE void setMainFrameScrollPosition(FloatPoint);
 
