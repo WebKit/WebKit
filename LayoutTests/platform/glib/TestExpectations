@@ -5408,3 +5408,5 @@ imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-
 # GraphicsLayer::contentsLayerIDForCanvas() is only overridden by GraphicsLayerCA, so a canvas has
 # no separate contents layer to identify here.
 compositing/canvas/canvas-contents-layer-id.html [ Skip ]
+http/tests/navigation/page-setting-change-during-cross-site-provisional-load.html [ Skip ]
+http/tests/navigation/page-setting-change-during-cross-site-provisional-load-site-isolation.html [ Skip ]

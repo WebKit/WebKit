@@ -1,0 +1,27 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true MockScrollbarsEnabled=false ] -->
+<html>
+<body>
+<script>
+// Page settings changed while a cross-site main-frame navigation is waiting for its response have to
+// reach the provisional page, so that the page that eventually commits does not come up with the
+// values the settings had when the navigation started. The scrollbar style override is the setter that
+// used to miss the provisional page; the muted state and custom user agent are covered as well.
+// The scrollbar style override is only implemented on Mac, so this test is skipped elsewhere.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const customUserAgent = "WebKitTestRunnerCustomUserAgentForProvisionalPage";
+
+location = "http://localhost:8000/navigation/resources/load-and-stall.py?stall=2&pid="
+    + internals.processIdentifier + "&expectedUserAgent=" + customUserAgent;
+
+setTimeout(async () => {
+    testRunner.setCustomUserAgent(customUserAgent);
+    await testRunner.setAudioMuted(true);
+    await testRunner.setScrollbarStyleOverride("overlay");
+}, 500);
+</script>
+</body>
+</html>

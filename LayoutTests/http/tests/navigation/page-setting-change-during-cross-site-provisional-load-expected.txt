@@ -1,0 +1,4 @@
+PASS: the cross-site navigation swapped process.
+PASS: the committed page has the custom user agent.
+PASS: the committed page is muted.
+PASS: the committed page has overlay scroll bars.

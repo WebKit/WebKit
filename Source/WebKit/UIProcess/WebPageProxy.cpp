@@ -3691,7 +3691,7 @@ void WebPageProxy::setResourceCachingDisabledByAutomation(bool disabled)
     if (!hasRunningProcess())
         return;
 
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+    forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebPage::SetResourceCachingDisabledByAutomation(disabled), pageID);
     });
 }
@@ -8782,7 +8782,7 @@ void WebPageProxy::setScrollbarStyleOverride(std::optional<WebCore::ScrollbarSty
     if (!hasRunningProcess())
         return;
 
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+    forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebPage::SetScrollbarStyleOverride(styleOverride), pageID);
     });
 }
@@ -15210,7 +15210,7 @@ void WebPageProxy::applyMutedState(WebCore::MediaProducerMutedStateFlags state, 
     UNUSED_PARAM(muteCaptureInOtherPages);
 #endif // ENABLE(MEDIA_STREAM)
 
-    forEachWebContentProcess([&] (auto& process, auto pageID) {
+    forEachWebContentProcessIncludingProvisionalPage([&](auto& process, auto pageID) {
         process.pageMutedStateChanged(pageID, newState);
     });
 

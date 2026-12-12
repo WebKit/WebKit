@@ -1578,6 +1578,7 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
         WKPageClose(auxiliaryWebView->page());
 
     WKPageSetCustomUserAgent(m_mainWebView->page(), nullptr);
+    WKPageSetMuted(m_mainWebView->page(), kWKMediaNoneMuted);
 
     auto resetMessageBody = adoptWK(WKMutableDictionaryCreate());
 
@@ -2580,6 +2581,7 @@ if (window.testRunner) {
     testRunner.setPageScaleFactor = (scaleFactor, x, y) => post(['SetPageScaleFactor', { scaleFactor: scaleFactor, x: x, y: y }]);
     testRunner.setObscuredContentInsets = (top, right, bottom, left) => post(['SetObscuredContentInsets', [top, right, bottom, left]]);
     testRunner.setScrollbarStyleOverride = style => post(['SetScrollbarStyleOverride', style ?? '']);
+    testRunner.setAudioMuted = muted => post(['SetAudioMuted', muted]);
     testRunner.setResourceMonitorList = (rulesText) => post(['SetResourceMonitorList', rulesText]);
     testRunner.findStringMatchesInPage = (target, options) => post(['FindStringMatches', { String: target, FindOptions: options }]);
     testRunner.setAuthenticationUsername = username => post(['SetAuthenticationUsername', username]);
@@ -2768,6 +2770,11 @@ void TestController::didReceiveScriptMessage(WKScriptMessageRef message, Complet
 
     if (WKStringIsEqualToUTF8CString(command, "SetScrollbarStyleOverride"))
         return setScrollbarStyleOverride(toWTFString(stringValue(argument)), WTF::move(completionHandler));
+
+    if (WKStringIsEqualToUTF8CString(command, "SetAudioMuted")) {
+        WKPageSetMuted(mainWebView()->page(), booleanValue(argument) ? kWKMediaAudioMuted : kWKMediaNoneMuted);
+        return completionHandler(nullptr);
+    }
 
     if (WKStringIsEqualToUTF8CString(command, "UpdatePresentation"))
         return updatePresentation(WTF::move(completionHandler));
