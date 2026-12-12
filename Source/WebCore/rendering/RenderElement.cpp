@@ -183,31 +183,10 @@ RenderElement::~RenderElement()
     ASSERT(!m_firstChild);
 }
 
-NODELETE static RefPtr<Style::Image> minimallySupportedContentDataImage(const Style::Content& content)
-{
-    // Minimal support for content properties replacing an entire element.
-    // Works only if we have exactly one piece of content and it's a URL.
-    // Otherwise acts as if we didn't support this feature.
-    auto* data = content.tryData();
-    if (!data)
-        return nullptr;
-    if (data->visible.size() != 1)
-        return nullptr;
-    auto* image = std::get_if<Style::Content::Image>(&data->visible[0]);
-    if (!image)
-        return nullptr;
-    return image->image.value.ptr();
-}
-
-bool RenderElement::isContentDataSupported(const Style::Content& content)
-{
-    return minimallySupportedContentDataImage(content) != nullptr;
-}
-
 RenderPtr<RenderElement> RenderElement::createFor(Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ConstructBlockLevelRendererFor> rendererTypeOverride)
 {
     if (!rendererTypeOverride) {
-        if (RefPtr styleImage = minimallySupportedContentDataImage(style->content()); styleImage && !element.isPseudoElement()) {
+        if (RefPtr styleImage = style->contentReplacementImage(element.document().settings())) {
             Style::loadPendingResources(style, protect(element.document()), &element);
             auto image = createRenderer<RenderImage>(RenderObject::Type::Image, element, WTF::move(style), styleImage.get());
             image->setIsGeneratedContent();
@@ -2516,14 +2495,14 @@ static constexpr size_t pseudoElementRendererIndex(PseudoElementType type)
     }
 }
 
-SingleThreadWeakPtr<RenderBlockFlow> RenderElement::pseudoElementRenderer(PseudoElementType type) const
+SingleThreadWeakPtr<RenderBox> RenderElement::pseudoElementRenderer(PseudoElementType type) const
 {
     if (!hasRareData())
         return nullptr;
     return rareData().pseudoElementRenderers[pseudoElementRendererIndex(type)];
 }
 
-void RenderElement::setPseudoElementRenderer(PseudoElementType type, RenderBlockFlow& renderer)
+void RenderElement::setPseudoElementRenderer(PseudoElementType type, RenderBox& renderer)
 {
     ensureRareData().pseudoElementRenderers[pseudoElementRendererIndex(type)] = renderer;
 }

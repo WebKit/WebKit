@@ -981,7 +981,8 @@ bool RenderReplaced::isHighlighted(HighlightState state, const RenderHighlight& 
     if (state == HighlightState::Start)
         return !selectionStart;
 
-    unsigned end = element()->hasChildNodes() ? element()->countChildNodes() : 1;
+    RefPtr element = this->element();
+    unsigned end = element && element->hasChildNodes() ? element->countChildNodes() : 1;
     if (state == HighlightState::End)
         return selectionEnd == end;
     if (state == HighlightState::Both)

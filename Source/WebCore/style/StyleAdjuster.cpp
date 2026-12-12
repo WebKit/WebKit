@@ -1100,6 +1100,11 @@ void Adjuster::adjustDisplayContentsStyle(Style::ComputedStyle& style) const
         return;
     }
 
+    if (style.contentReplacementImage(m_document->settings())) {
+        style.setDisplayMaintainingOriginalDisplay(DisplayType::None);
+        return;
+    }
+
     if (m_element && hasEffectiveDisplayNoneForDisplayContents(*m_element))
         style.setDisplayMaintainingOriginalDisplay(DisplayType::None);
 }

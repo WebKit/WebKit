@@ -1361,7 +1361,7 @@ private:
 
         // From RenderElement
         std::unique_ptr<ReferencedSVGResources> referencedSVGResources;
-        std::array<SingleThreadWeakPtr<RenderBlockFlow>, 3> pseudoElementRenderers;
+        std::array<SingleThreadWeakPtr<RenderBox>, 3> pseudoElementRenderers;
 
         // From RenderBox
         RefPtr<ControlPart> controlPart;

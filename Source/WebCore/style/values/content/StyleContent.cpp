@@ -42,6 +42,17 @@ WTF::String Content::altText() const
     return { };
 }
 
+RefPtr<Style::Image> Content::tryReplacementImage() const
+{
+    auto* contentData = tryData();
+    if (!contentData || contentData->visible.size() != 1)
+        return nullptr;
+    auto* image = std::get_if<Image>(&contentData->visible[0]);
+    if (!image)
+        return nullptr;
+    return image->image.value.ptr();
+}
+
 // MARK: - Conversion
 
 template<> struct ToCSS<Content::Data> { auto operator()(const Content::Data&, const Style::ComputedStyle&) -> CSS::Content::Data; };

@@ -95,8 +95,6 @@ public:
         Layout::ElementBox::setDidBeginCheckedPtrDeletion();
     }
 
-    static bool isContentDataSupported(const Style::Content&);
-
     enum class ConstructBlockLevelRendererFor {
         Inline              = 1 << 0,
         ListItem            = 1 << 1,
@@ -346,8 +344,8 @@ public:
 
     std::unique_ptr<Style::ComputedStyle> animatedStyle();
 
-    SingleThreadWeakPtr<RenderBlockFlow> pseudoElementRenderer(PseudoElementType) const;
-    void setPseudoElementRenderer(PseudoElementType, RenderBlockFlow&);
+    SingleThreadWeakPtr<RenderBox> pseudoElementRenderer(PseudoElementType) const;
+    void setPseudoElementRenderer(PseudoElementType, RenderBox&);
 
     ReferencedSVGResources& ensureReferencedSVGResources();
     NODELETE ReferencedSVGResources* referencedSVGResources() const;

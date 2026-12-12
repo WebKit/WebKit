@@ -32,6 +32,7 @@
 #include "PlatformRenderTheme.h"
 #include "RenderBlock.h"
 #include "RenderTheme.h"
+#include "Settings.h"
 #include "StyleComputedStyle+ConstructionInlines.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleLineHeight.h"
@@ -139,6 +140,28 @@ UniqueRef<ComputedStyle> ComputedStyle::createStyleInheritingFromPseudoStyle(con
     auto style = create();
     style->inheritFrom(pseudoStyle);
     return style;
+}
+
+RefPtr<Image> ComputedStyle::contentReplacementImage(const Settings& settings) const
+{
+    RefPtr image = content().tryReplacementImage();
+    if (!image)
+        return nullptr;
+
+    auto type = pseudoElementType();
+    if (!type)
+        return image;
+
+    switch (*type) {
+    case PseudoElementType::Before:
+    case PseudoElementType::After:
+        return settings.cssContentReplacementForBeforeAfterEnabled() ? image : nullptr;
+    case PseudoElementType::Checkmark:
+    case PseudoElementType::PickerIcon:
+        return settings.cssContentReplacementForPseudoElementsEnabled() ? image : nullptr;
+    default:
+        return nullptr;
+    }
 }
 
 SUPPRESS_NODELETE UniqueRef<ComputedStyle> ComputedStyle::replace(UniqueRef<ComputedStyle>&& newStyle)
