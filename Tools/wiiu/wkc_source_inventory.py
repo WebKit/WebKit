@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 FORMAT_VERSION = 1
 TARGET = "WebKitWKC"
 _TARGET_MARKER = f"CMakeFiles/{TARGET}.dir/"
-_BUILD_OBJECT = re.compile(r"Building (?:C|CXX) object\\s+(.+?\\.(?:obj|o))(?:\\s|$)")
+_BUILD_OBJECT = re.compile(r"Building (?:C|CXX) object\s+(.+?\.(?:obj|o))(?:\s|$)")
 
 
 def _arguments(entry: dict) -> list[str]:
@@ -156,9 +156,9 @@ def prepare_inventory(
     current_objects = set(read_target_object_inventory(build_dir))
     missing = sorted(set(objects) - current_objects)
     if missing:
-        preview = "\\n".join(f"  - {value}" for value in missing[:30])
+        preview = "\n".join(f"  - {value}" for value in missing[:30])
         raise ValueError(
-            f"{len(missing)} saved WKC object(s) are absent from the active CMake graph:\\n{preview}"
+            f"{len(missing)} saved WKC object(s) are absent from the active CMake graph:\n{preview}"
         )
 
     absolute_inventory = [
@@ -166,7 +166,7 @@ def prepare_inventory(
     ]
     _write_json(progress_inventory, absolute_inventory)
     target_list.parent.mkdir(parents=True, exist_ok=True)
-    target_list.write_text("".join(f"{value}\\n" for value in objects), encoding="utf-8")
+    target_list.write_text("".join(f"{value}\n" for value in objects), encoding="utf-8")
     print(
         f"Validated WKC-only source inventory: {len(objects)} objects "
         f"(full-profile objects excluded)."
@@ -190,9 +190,9 @@ def finalize_inventory(build_dir: Path, inventory_file: Path, manifest: Path) ->
         if not (build_dir / PurePosixPath(value)).is_file()
     ]
     if missing_files:
-        preview = "\\n".join(f"  - {value}" for value in missing_files[:30])
+        preview = "\n".join(f"  - {value}" for value in missing_files[:30])
         raise ValueError(
-            f"{len(missing_files)} WKC object output(s) are missing after the build:\\n{preview}"
+            f"{len(missing_files)} WKC object output(s) are missing after the build:\n{preview}"
         )
 
     command = ["ninja", "-C", str(build_dir), "-n", "-d", "explain", *objects]
@@ -207,7 +207,7 @@ def finalize_inventory(build_dir: Path, inventory_file: Path, manifest: Path) ->
         os.path.abspath(str(build_dir / PurePosixPath(value))) for value in objects
     }
     pending: set[str] = set()
-    for line in (result.stdout + "\\n" + result.stderr).splitlines():
+    for line in (result.stdout + "\n" + result.stderr).splitlines():
         match = _BUILD_OBJECT.search(line)
         if not match:
             continue
@@ -218,16 +218,16 @@ def finalize_inventory(build_dir: Path, inventory_file: Path, manifest: Path) ->
         if normalized in inventory_absolute:
             pending.add(normalized)
     if pending:
-        preview = "\\n".join(
+        preview = "\n".join(
             f"  - {Path(value).relative_to(build_dir).as_posix()}"
             for value in sorted(pending)[:30]
         )
         raise ValueError(
-            f"Ninja still has {len(pending)} WKC object(s) pending after the WKC build:\\n{preview}"
+            f"Ninja still has {len(pending)} WKC object(s) pending after the WKC build:\n{preview}"
         )
 
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text("".join(f"{value}\\n" for value in objects), encoding="utf-8")
+    manifest.write_text("".join(f"{value}\n" for value in objects), encoding="utf-8")
     print(f"Verified and saved complete WKC bootstrap manifest: {len(objects)} objects.")
     return objects
 
