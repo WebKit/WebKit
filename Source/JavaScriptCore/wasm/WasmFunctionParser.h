@@ -219,6 +219,8 @@ public:
     const RTT& signatureRTT() const { return m_signature.rtt(); }
     const Type& typeOfLocal(uint32_t localIndex) const { return m_locals[localIndex]; }
     bool unreachableBlocks() const { return m_unreachableBlocks; }
+    bool usesLegacyExceptions() const { return m_usesLegacyExceptions; }
+    bool usesModernExceptions() const { return m_usesModernExceptions; }
     // Expected number of opcodes executed per iteration of the loop whose end was parsed last.
     double lastLoopCost() const
     {
@@ -442,8 +444,10 @@ private:
     } while (0)
 
 #define WASM_FUNCTION_ALLOCATOR_FAIL_IF(condition, ...) do { \
-        if (condition) [[unlikely]] \
+        if (condition) [[unlikely]] { \
+            m_hasAllocatorFailure = true; \
             return fail(pc __VA_OPT__(, ) __VA_ARGS__); \
+        } \
     } while (0)
 
 #define WASM_TRY_POP_EXPRESSION_STACK_INTO(result, what) do { \
@@ -866,6 +870,8 @@ private:
     unsigned m_unreachableBlocks { 0 };
     unsigned m_loopIndex { 0 };
     unsigned m_callProfileIndex { 0 };
+    bool m_usesLegacyExceptions { false };
+    bool m_usesModernExceptions { false };
     ErrorType m_error;
 
     static ALWAYS_INLINE void chargeExecutionCost(uint32_t& pendingCostOps)
@@ -4490,7 +4496,7 @@ auto FunctionParser<Context>::parseElseBody(std::span<const uint8_t> pc) -> Part
 template<typename Context>
 auto FunctionParser<Context>::parseTryBody(std::span<const uint8_t>& pc) -> PartialResult
 {
-    m_info.m_usesLegacyExceptions.storeRelaxed(true);
+    m_usesLegacyExceptions = true;
     BlockSignature inlineSignature;
     WASM_FUNCTION_PARSER_FAIL_IF(!parseBlockSignatureAndNotifySIMDUseIfNeeded(pc, inlineSignature), "can't get try's signature"_s);
 
@@ -4536,7 +4542,7 @@ auto FunctionParser<Context>::parseCatchBody(std::span<const uint8_t>& pc) -> Pa
     }
     resetLocalInitStackToHeight(controlEntry.localInitStackHeight);
 
-    ASSERT(m_info.m_usesLegacyExceptions.loadRelaxed());
+    ASSERT(m_usesLegacyExceptions);
     return { };
 }
 
@@ -4556,14 +4562,14 @@ auto FunctionParser<Context>::parseCatchAllBody(std::span<const uint8_t> pc) -> 
     m_expressionStack.shrink(m_currentStackBegin);
     resetLocalInitStackToHeight(controlEntry.localInitStackHeight);
 
-    ASSERT(m_info.m_usesLegacyExceptions.loadRelaxed());
+    ASSERT(m_usesLegacyExceptions);
     return { };
 }
 
 template<typename Context>
 auto FunctionParser<Context>::parseTryTableBody(std::span<const uint8_t>& pc) -> PartialResult
 {
-    m_info.m_usesModernExceptions.storeRelaxed(true);
+    m_usesModernExceptions = true;
     BlockSignature inlineSignature;
     WASM_FUNCTION_PARSER_FAIL_IF(!parseBlockSignatureAndNotifySIMDUseIfNeeded(pc, inlineSignature), "can't get try_table's signature"_s);
 

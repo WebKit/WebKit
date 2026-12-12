@@ -514,7 +514,7 @@ bool ExecutionHandler::stepAtBytecode(Locker<Lock>& locker, DebugState* state)
         setStepBreakpoint(currentPC + 1);
         break;
     case End:
-        if (currentPC != stopData.callee->bytecodeEnd()) {
+        if (currentPC != stopData.callee->rawBodyEnd()) {
             setStepBreakpoint(currentPC + 1);
             break;
         }
@@ -612,7 +612,7 @@ void ExecutionHandler::setStepIntoBreakpointForThrow(VM& throwVM)
         RefPtr catchCallee = downcast<IPIntCallee>(wasmCallee.get());
         ASSERT(std::holds_alternative<uintptr_t>(throwVM.targetInterpreterPCForThrow));
         uintptr_t handlerOffset = std::get<uintptr_t>(throwVM.targetInterpreterPCForThrow);
-        const uint8_t* handlerPC = catchCallee->bytecode() + handlerOffset;
+        const uint8_t* handlerPC = catchCallee->rawBody() + handlerOffset;
 
         if (m_breakpointManager->originalOpcodeAt(handlerPC) == Wasm::OpType::TryTable && throwVM.targetInterpreterMetadataPCForThrow) {
             const uint8_t* metadataPtr = catchCallee->metadata() + throwVM.targetInterpreterMetadataPCForThrow;
@@ -632,7 +632,7 @@ void ExecutionHandler::setStepIntoBreakpointForThrow(VM& throwVM)
 template<DebugStopReason reason>
 void ExecutionHandler::setOneTimeBreakpointAtEntry(IPIntCallee* callee, const ModuleInformation& owner)
 {
-    m_breakpointManager->setOneTimeBreakpoint<reason>(owner, const_cast<uint8_t*>(callee->bytecode()));
+    m_breakpointManager->setOneTimeBreakpoint<reason>(owner, const_cast<uint8_t*>(callee->firstOpcode()));
 }
 
 bool ExecutionHandler::requireModuleAddress(VirtualAddress address)

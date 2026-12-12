@@ -7,23 +7,15 @@ const i31refToAnyref = read("type-index-abstract-heap-types-subtype-validation-i
 const structrefToEqref = read("type-index-abstract-heap-types-subtype-validation-structref-to-eqref.wasm", "binary");
 
 function testSubtypeValidation() {
-    new WebAssembly.Module(concreteCast);
+    new WebAssembly.Module(concreteCast, { eagerValidate: true });
 
-    assert.throws(
-        () => new WebAssembly.Module(funcrefToExternref),
-        WebAssembly.CompileError,
-        "ref.cast"
-    );
+    assert.compileError(funcrefToExternref, "ref.cast");
 
-    assert.throws(
-        () => new WebAssembly.Module(externrefToAnyref),
-        WebAssembly.CompileError,
-        "ref.cast"
-    );
+    assert.compileError(externrefToAnyref, "ref.cast");
 
-    new WebAssembly.Module(i31refToAnyref);
+    new WebAssembly.Module(i31refToAnyref, { eagerValidate: true });
 
-    new WebAssembly.Module(structrefToEqref);
+    new WebAssembly.Module(structrefToEqref, { eagerValidate: true });
 }
 
 for (let i = 0; i < wasmTestLoopCount; ++i)

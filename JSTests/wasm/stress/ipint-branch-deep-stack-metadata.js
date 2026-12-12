@@ -98,8 +98,13 @@ const branches = {
 };
 
 for (const [name, spec] of Object.entries(branches)) {
-    assert.throws(() => new WebAssembly.Module(moduleWithBranch(spec, maxToPop + 1)),
-        WebAssembly.CompileError, "Branch target would discard too many stack values");
+    const tooDeep = moduleWithBranch(spec, maxToPop + 1);
+    assert.compileError(tooDeep, "Branch target would discard too many stack values");
+
+    // Without eager validation the body is first parsed when the function is first called.
+    const lazyInstance = new WebAssembly.Instance(new WebAssembly.Module(tooDeep));
+    for (let i = 0; i < 2; ++i)
+        assert.throws(() => lazyInstance.exports.test(), WebAssembly.CompileError, "Branch target would discard too many stack values");
 
     // The largest module IPInt can represent must still compile, and must discard exactly the
     // filler values so that a truncated toPop shows up as a wrong result rather than a crash.

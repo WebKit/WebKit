@@ -38,8 +38,8 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <JavaScriptCore/InstructionStream.h>
 #include <JavaScriptCore/MacroAssemblerCodeRef.h>
 #include <JavaScriptCore/SIMDInfo.h>
+#include <JavaScriptCore/WasmFormat.h>
 #include <JavaScriptCore/WasmHandlerInfo.h>
-#include <JavaScriptCore/WasmIPIntGenerator.h>
 #include <JavaScriptCore/WasmIPIntTierUpCounter.h>
 #include <array>
 #include <limits>
@@ -75,9 +75,14 @@ public:
         : m_functionIndex(functionIndex)
         , m_bytecode(bytecode)
     {
+        if (bytecode.size() > inlineMetadataCapacity)
+            m_metadata.tryReserveInitialCapacity(bytecode.size());
     }
 
     FunctionCodeIndex functionIndex() const { return m_functionIndex; }
+    bool usesSIMD() const { return m_usesSIMD; }
+    bool usesLegacyExceptions() const { return m_usesLegacyExceptions; }
+    bool usesModernExceptions() const { return m_usesModernExceptions; }
 
     const uint8_t* getBytecode() const LIFETIME_BOUND { return m_bytecode.data(); }
     const uint8_t* getMetadata() const LIFETIME_BOUND { return m_metadata.span().data(); }
@@ -87,12 +92,13 @@ public:
     void addCallTarget(unsigned callProfileIndex, FunctionSpaceIndex target)
     {
         if (callProfileIndex >= m_callTargets.size())
-            m_callTargets.insertFill(m_callTargets.size(), FunctionSpaceIndex { }, callProfileIndex - m_callTargets.size() + 1);
+            m_callTargets.grow(callProfileIndex + 1);
         m_callTargets[callProfileIndex] = target;
     }
 
     static constexpr unsigned numTrackedHotLocals = 6;
     using HotLocals = std::array<uint32_t, numTrackedHotLocals>;
+    using LocalInitBytecode = Vector<uint8_t, 8>;
     static constexpr uint32_t noHotLocal = std::numeric_limits<uint32_t>::max();
 
     static constexpr int32_t minimumHotLocalScore = 4;
@@ -127,10 +133,12 @@ public:
     HotLocals hotLocals() const;
 
 private:
+    static constexpr size_t inlineMetadataCapacity = 256;
+
     struct MetadataBufferMalloc final : public FastMalloc {
         static constexpr ALWAYS_INLINE size_t nextCapacity(size_t capacity) { return capacity + capacity; }
     };
-    using MetadataBuffer = Vector<uint8_t, 0, UnsafeVectorOverflow, 16, MetadataBufferMalloc>;
+    using MetadataBuffer = Vector<uint8_t, inlineMetadataCapacity, UnsafeVectorOverflow, 16, MetadataBufferMalloc>;
 
     inline void addBlankSpace(size_t);
     template <typename T> inline void addBlankSpace() { addBlankSpace(sizeof(T)); };
@@ -167,10 +175,12 @@ private:
     unsigned m_numLocals { 0 };
     unsigned m_numAlignedRethrowSlots { 0 };
     unsigned m_numArguments { 0 };
-    unsigned m_numArgumentsOnStack { 0 };
     unsigned m_nonArgLocalOffset { 0 };
+    bool m_usesSIMD { false };
+    bool m_usesLegacyExceptions { false };
+    bool m_usesModernExceptions { false };
     Vector<FunctionSpaceIndex> m_callTargets { };
-    Vector<uint8_t, 8> m_localInitBytecode { };
+    LocalInitBytecode m_localInitBytecode { };
     Vector<int32_t, 8> m_localScores { };
     unsigned m_loopDepth { 0 };
 

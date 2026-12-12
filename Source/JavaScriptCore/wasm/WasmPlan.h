@@ -76,6 +76,9 @@ public:
     virtual bool multiThreaded() const = 0;
 
     JS_EXPORT_PRIVATE void waitForCompletion();
+    JS_EXPORT_PRIVATE void runSynchronously();
+    virtual bool prefersSynchronousExecution() const { return false; }
+
     // Returns true if it cancelled the plan.
     bool tryRemoveContextAndCancelIfLast(VM&);
 

@@ -39,7 +39,6 @@
 #include <JavaScriptCore/WasmFormat.h>
 #include <JavaScriptCore/WasmFunctionIPIntMetadataGenerator.h>
 #include <JavaScriptCore/WasmHandlerInfo.h>
-#include <JavaScriptCore/WasmIPIntGenerator.h>
 #include <JavaScriptCore/WasmIPIntTierUpCounter.h>
 #include <JavaScriptCore/WasmIndexOrName.h>
 #include <JavaScriptCore/WasmTierUpCount.h>
@@ -47,7 +46,9 @@
 #include <wtf/FixedVector.h>
 #include <wtf/RefCountedFixedVector.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeLazyUniquePtr.h>
 #include <wtf/ThreadSafeRefCounted.h>
+#include <wtf/TrailingArray.h>
 
 namespace JSC {
 
@@ -83,7 +84,8 @@ public:
 
     const HandlerInfo* handlerForIndex(JSWebAssemblyInstance&, unsigned, const Tag*);
 
-    bool hasExceptionHandlers() const { return !m_exceptionHandlers.isEmpty(); }
+    const FixedVector<HandlerInfo>& exceptionHandlers() const LIFETIME_BOUND;
+    bool hasExceptionHandlers() const { return !exceptionHandlers().isEmpty(); }
 
     void dump(PrintStream&) const;
     void dumpSimpleName(PrintStream&) const;
@@ -106,6 +108,9 @@ protected:
     JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode);
     JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const Name*, RefPtr<NameSection>>&&);
 
+    static const FixedVector<HandlerInfo>& emptyExceptionHandlers();
+    const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND { return emptyExceptionHandlers(); }
+
     template<typename Func>
     void runWithDowncast(NOESCAPE const Func&);
     template<typename Func>
@@ -117,9 +122,6 @@ private:
     const CompilationMode m_compilationMode;
     const FunctionSpaceIndex m_index;
     IndexOrName m_indexOrName;
-
-protected:
-    FixedVector<HandlerInfo> m_exceptionHandlers;
 };
 
 class JITCallee : public Callee {
@@ -165,9 +167,9 @@ public:
     friend class Callee;
     friend class JSC::LLIntOffsetsExtractor;
 
-    static inline Ref<JSToWasmCallee> create(Ref<const RTT>&& rtt, bool usesSIMD)
+    static inline Ref<JSToWasmCallee> create(Ref<const RTT>&& rtt)
     {
-        return adoptRef(*new JSToWasmCallee(WTF::move(rtt), usesSIMD));
+        return adoptRef(*new JSToWasmCallee(WTF::move(rtt)));
     }
 
     CodePtr<WasmEntryPtrTag> entrypointImpl() const;
@@ -192,7 +194,7 @@ public:
     }
 
 private:
-    JSToWasmCallee(Ref<const RTT>&&, bool);
+    JSToWasmCallee(Ref<const RTT>&&);
 
     unsigned m_frameSize { };
     // This must be initialized after the callee is created unfortunately.
@@ -293,6 +295,7 @@ public:
 
     Box<PCToCodeOriginMap> pcToCodeOriginMapImpl() const { return m_pcToCodeOriginMap; }
     void setPCToCodeOriginMap(Box<PCToCodeOriginMap>&& map) { m_pcToCodeOriginMap = WTF::move(map); }
+    const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND { return m_exceptionHandlers; }
 
     unsigned computeCodeHashImpl() const;
 
@@ -321,6 +324,7 @@ private:
     StackMaps m_stackmaps;
     Vector<WasmCodeOrigin, 0> codeOrigins;
     Vector<Ref<NameSection>, 0> nameSections;
+    FixedVector<HandlerInfo> m_exceptionHandlers;
     Box<PCToCodeOriginMap> m_callSiteIndexMap;
     Box<PCToCodeOriginMap> m_pcToCodeOriginMap;
     const Ref<IPIntCallee> m_profiledCallee;
@@ -474,42 +478,122 @@ class IPIntCallee final : public Callee {
     friend class JSC::LLIntOffsetsExtractor;
     friend class Callee;
 public:
-    // Take ownership of the metadata generator so we can free it when done since we're the last users.
-    static Ref<IPIntCallee> create(std::unique_ptr<FunctionIPIntMetadataGenerator>&& generator, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name)
+    using IPIntMetadata = uint8_t;
+    class IPIntData final : public TrailingArray<IPIntData, IPIntMetadata> {
+        WTF_MAKE_NONMOVABLE(IPIntData);
+        WTF_DEPRECATED_MAKE_FAST_ALLOCATED(IPIntData);
+        using TrailingArrayType = TrailingArray<IPIntData, IPIntMetadata>;
+        friend TrailingArrayType;
+        friend class IPIntCallee;
+        friend class JSC::LLIntOffsetsExtractor;
+    public:
+        static std::unique_ptr<IPIntData> create(std::span<const uint8_t> metadata)
+        {
+            return std::unique_ptr<IPIntData>(new (fastMalloc(allocationSize(metadata.size()))) IPIntData(metadata));
+        }
+
+        FunctionIPIntMetadataGenerator::LocalInitBytecode m_localInitBytecode;
+        Vector<FunctionSpaceIndex> m_callTargets;
+        FunctionIPIntMetadataGenerator::HotLocals m_hotLocals;
+        FixedVector<HandlerInfo> m_exceptionHandlers;
+        FixedVector<float> m_loopCosts;
+        IPIntTierUpCounter m_tierUpCounter;
+
+        const uint8_t* m_firstOpcode { nullptr };
+        // Argument- and result-marshalling bytecode for this function's signature. Owned by the
+        // signature's RTT, which outlives every callee naming it, and copied here so that the
+        // interpreter reaches it through the pointer that publishes this metadata. Reading it off
+        // the RTT instead would be a second, independent load, which on a weakly ordered CPU can
+        // be satisfied from before the RTT's own copy was installed.
+        const uint8_t* m_argumINTBytecode { nullptr };
+        const uint8_t* m_uINTBytecode { nullptr };
+        unsigned m_maxFrameSizeInV128 { 0 };
+        unsigned m_localSizeToAlloc { 0 };
+        unsigned m_numRethrowSlotsToAlloc { 0 };
+        unsigned m_numLocals { 0 };
+        unsigned m_maxCalleeStackSize { 0 };
+        float m_expectedFunctionCost { 0 };
+        int32_t m_tierUpPrologueIncrement { 0 };
+        int32_t m_tierUpEpilogueIncrement { 0 };
+
+        static constexpr ptrdiff_t offsetOfMetadata() { return TrailingArrayType::offsetOfData(); }
+
+    private:
+        explicit IPIntData(std::span<const uint8_t> metadata)
+            : TrailingArrayType(metadata)
+            , m_tierUpCounter(HashMap<IPIntPC, IPIntTierUpCounter::OSREntryData>())
+        {
+        }
+    };
+
+    static Ref<IPIntCallee> create(FunctionCodeIndex functionIndex, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name, const uint8_t* rawBody, const uint8_t* rawBodyEnd)
     {
-        auto ownedGenerator = WTF::move(generator);
-        return adoptRef(*new IPIntCallee(*ownedGenerator, index, signatureRTT, WTF::move(name)));
+        return adoptRef(*new IPIntCallee(functionIndex, index, signatureRTT, WTF::move(name), rawBody, rawBodyEnd));
     }
 
     FunctionCodeIndex functionIndex() const { return m_functionIndex; }
+    bool isLazy() const { return !m_data.getAcquire(); }
+    void initializeMetadata(FunctionIPIntMetadataGenerator&);
+
+    String parseFailure() const
+    {
+        if (const String* failure = m_parseFailure.get())
+            return *failure;
+        return { };
+    }
+    String recordParseFailure(String&& message)
+    {
+        return m_parseFailure.ensure([&] {
+            return makeUnique<const String>(WTF::move(message));
+        });
+    }
     void setEntrypoint(CodePtr<WasmEntryPtrTag>);
     void setEntrypointWithoutRegistration(CodePtr<WasmEntryPtrTag>);
     void setName(std::pair<const Name*, RefPtr<NameSection>>&& name) { setIndexOrName(IndexOrName(index(), WTF::move(name))); }
-    const uint8_t* bytecode() const { return m_bytecode; }
-    const uint8_t* bytecodeEnd() const { return m_bytecodeEnd; }
-    const uint8_t* metadata() const LIFETIME_BOUND { return m_metadata.span().data(); }
+    const uint8_t* rawBody() const { return m_rawBody; }
+    const uint8_t* rawBodyEnd() const { return m_rawBodyEnd; }
+    const uint8_t* firstOpcode() const { return parsedData().m_firstOpcode; }
+    IPIntData* data() const { return m_data.get(); }
+    const uint8_t* metadata() const LIFETIME_BOUND { return data() ? data()->data() : nullptr; }
 
-    unsigned numLocals() const { return m_numLocals; }
-    unsigned localSizeToAlloc() const { return m_localSizeToAlloc; }
+    bool hasExceptionHandlers() const
+    {
+        auto* data = this->data();
+        return data && !data->m_exceptionHandlers.isEmpty();
+    }
+    const FixedVector<HandlerInfo>& exceptionHandlers() const LIFETIME_BOUND { return exceptionHandlersImpl(); }
+
+    IPIntData& parsedData() const LIFETIME_BOUND
+    {
+        ASSERT(!isLazy());
+        return *m_data.get();
+    }
+
+    unsigned numLocals() const { return parsedData().m_numLocals; }
+    unsigned localSizeToAlloc() const { return parsedData().m_localSizeToAlloc; }
 
     using HotLocals = FunctionIPIntMetadataGenerator::HotLocals;
-    const HotLocals& hotLocals() const LIFETIME_BOUND { return m_hotLocals; }
+    const HotLocals& hotLocals() const LIFETIME_BOUND { return parsedData().m_hotLocals; }
 
-    unsigned rethrowSlots() const { return m_numRethrowSlotsToAlloc; }
-    unsigned maxFrameSizeInV128() const { return m_maxFrameSizeInV128; }
-    unsigned maxCalleeStackSize() const { return m_maxCalleeStackSize; }
+    unsigned rethrowSlots() const { return parsedData().m_numRethrowSlotsToAlloc; }
+    unsigned maxFrameSizeInV128() const { return parsedData().m_maxFrameSizeInV128; }
+    unsigned maxCalleeStackSize() const { return parsedData().m_maxCalleeStackSize; }
 
-    const Vector<FunctionSpaceIndex>& callTargets() const LIFETIME_BOUND { return m_callTargets; }
-    unsigned numCallProfiles() const { return m_callTargets.size(); }
+    const Vector<FunctionSpaceIndex>& callTargets() const LIFETIME_BOUND { return parsedData().m_callTargets; }
+    unsigned numCallProfiles() const { return parsedData().m_callTargets.size(); }
 
-    IPIntTierUpCounter& tierUpCounter() LIFETIME_BOUND { return m_tierUpCounter; }
-    const IPIntTierUpCounter& tierUpCounter() const LIFETIME_BOUND { return m_tierUpCounter; }
-    size_t bytecodeSize() const { return m_bytecodeEnd - m_bytecode + 1; }
+    IPIntTierUpCounter& tierUpCounter() LIFETIME_BOUND { return parsedData().m_tierUpCounter; }
+    const IPIntTierUpCounter& tierUpCounter() const LIFETIME_BOUND { return parsedData().m_tierUpCounter; }
+    size_t bytecodeSize() const { return m_rawBodyEnd - m_rawBody + 1; }
     // Expected opcodes executed per call outside of loops, and per iteration of each loop.
-    double expectedFunctionCost() const { return m_expectedFunctionCost; }
-    double expectedLoopIterationCost(unsigned loopIndex) const { return loopIndex < m_loopCosts.size() ? m_loopCosts[loopIndex] : 0; }
+    double expectedFunctionCost() const { return parsedData().m_expectedFunctionCost; }
+    double expectedLoopIterationCost(unsigned loopIndex) const
+    {
+        auto& loopCosts = parsedData().m_loopCosts;
+        return loopIndex < loopCosts.size() ? loopCosts[loopIndex] : 0;
+    }
 
-    FunctionSpaceIndex callTarget(unsigned callProfileIndex) const { return m_callTargets[callProfileIndex]; }
+    FunctionSpaceIndex callTarget(unsigned callProfileIndex) const { return parsedData().m_callTargets[callProfileIndex]; }
 
     const RTT& signatureRTT() const LIFETIME_BOUND { return *m_signatureRTT; }
 
@@ -518,36 +602,22 @@ public:
     unsigned computeCodeHashImpl() const;
 
 private:
-    IPIntCallee(FunctionIPIntMetadataGenerator&, FunctionSpaceIndex, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&&);
+    IPIntCallee(FunctionCodeIndex, FunctionSpaceIndex, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&&, const uint8_t* rawBody, const uint8_t* rawBodyEnd);
 
     CodePtr<WasmEntryPtrTag> entrypointImpl() const { return m_entrypoint; }
     std::tuple<void*, void*> rangeImpl() const { return { nullptr, nullptr }; };
     JS_EXPORT_PRIVATE const RegisterAtOffsetList* calleeSaveRegistersImpl();
+    const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND;
 
     FunctionCodeIndex m_functionIndex;
+    mutable unsigned m_codeHash { 0 };
     CodePtr<WasmEntryPtrTag> m_entrypoint;
 
-    const uint8_t* m_bytecode;
-    const uint8_t* m_bytecodeEnd;
-    Vector<uint8_t> m_metadata;
-    Vector<uint8_t> m_localInitBytecode;
+    const uint8_t* m_rawBody { nullptr };
+    const uint8_t* m_rawBodyEnd { nullptr };
     const RefPtr<const RTT> m_signatureRTT;
-    Vector<FunctionSpaceIndex> m_callTargets;
-    HotLocals m_hotLocals;
-
-    unsigned m_localSizeToAlloc;
-    unsigned m_numRethrowSlotsToAlloc;
-    unsigned m_numLocals;
-    unsigned m_numArgumentsOnStack;
-    unsigned m_maxFrameSizeInV128;
-    unsigned m_maxCalleeStackSize;
-    mutable unsigned m_codeHash { 0 };
-    float m_expectedFunctionCost;
-    FixedVector<float> m_loopCosts;
-    int32_t m_tierUpPrologueIncrement;
-    int32_t m_tierUpEpilogueIncrement;
-
-    IPIntTierUpCounter m_tierUpCounter;
+    ThreadSafeLazyUniquePtr<IPIntData> m_data;
+    ThreadSafeLazyUniquePtr<const String> m_parseFailure;
 };
 
 using IPIntCallees = ThreadSafeRefCountedFixedVector<Ref<IPIntCallee>>;

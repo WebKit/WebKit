@@ -47,11 +47,13 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC::Wasm {
 
-IPIntPlan::IPIntPlan(VM& vm, Vector<uint8_t>&& source, CompilerMode compilerMode, CompletionTask&& task)
+IPIntPlan::IPIntPlan(VM& vm, Vector<uint8_t>&& source, CompilerMode compilerMode, ValidationMode validationMode, CompletionTask&& task)
     : Base(vm, WTF::move(source), compilerMode, WTF::move(task))
+    , m_lazyParsing(validationMode == ValidationMode::Lazy && Options::useWasmIPIntLazyParsing())
 {
-    if (parseAndValidateModule(m_source.span()))
+    if (parseAndValidateModule(m_moduleInformation->retainedBinary()))
         prepare();
+    m_prefersSynchronousExecution = m_lazyParsing && (failed() || isCheapEnoughToRunSynchronously(true));
 }
 
 IPIntPlan::IPIntPlan(VM& vm, Ref<ModuleInformation> info, Ref<IPIntCallees> callees, CompletionTask&& task)
@@ -66,60 +68,74 @@ IPIntPlan::IPIntPlan(VM& vm, Ref<ModuleInformation> info, Ref<IPIntCallees> call
 
 IPIntPlan::IPIntPlan(VM& vm, Ref<ModuleInformation> info, CompilerMode compilerMode, CompletionTask&& task)
     : Base(vm, WTF::move(info), compilerMode, WTF::move(task))
+    , m_lazyParsing(Options::useWasmIPIntLazyParsing())
 {
     prepare();
     m_currentIndex = m_moduleInformation->functions.size();
+    // The start function's body may not have been streamed in yet.
+    m_prefersSynchronousExecution = m_lazyParsing && isCheapEnoughToRunSynchronously(false);
+}
+
+bool IPIntPlan::isCheapEnoughToRunSynchronously(bool startFunctionBodyIsAvailable) const
+{
+    // Lazily parsed callees are too cheap to create to be worth a worklist hop, but import stubs and an
+    // eagerly parsed start function can block the requesting thread for a long time.
+#if ENABLE(JIT)
+    if (Options::useJIT() && m_moduleInformation->importFunctionCount() > Options::maxWasmImportsForSynchronousCompile())
+        return false;
+#endif
+
+    auto startFunctionIndexSpace = m_moduleInformation->startFunctionIndexSpace;
+    if (!startFunctionIndexSpace || *startFunctionIndexSpace < m_moduleInformation->importFunctionCount())
+        return true;
+    if (!startFunctionBodyIsAvailable)
+        return false;
+    auto startFunctionIndex = m_moduleInformation->toCodeIndex(FunctionSpaceIndex(*startFunctionIndexSpace));
+    return m_moduleInformation->functions[startFunctionIndex].data.size() <= Options::wasmSmallPartialCompileLimit();
 }
 
 void IPIntPlan::prepareImpl()
 {
     if (!m_ipintCallees)
         m_ipintCallees = IPIntCallees::create(m_moduleInformation->functions.size());
+
+#if ENABLE(JIT)
+    if (Options::useJIT())
+        m_entrypoint = LLInt::inPlaceInterpreterEntryThunk().retaggedCode<WasmEntryPtrTag>();
+#endif
+    if (!m_entrypoint)
+        m_entrypoint = LLInt::getCodeFunctionPtr<CFunctionPtrTag>(ipint_trampoline);
 }
 
 void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
 {
-    const auto& function = m_moduleInformation->functions[functionIndex];
-    TypeSignatureIndex typeSignatureIndex = m_moduleInformation->internalFunctionTypeSignatureIndices[functionIndex];
-    const RTT& signature = m_moduleInformation->rtt(typeSignatureIndex);
     auto functionIndexSpace = m_moduleInformation->toSpaceIndex(functionIndex);
-    ASSERT_UNUSED(functionIndexSpace, &m_moduleInformation->rtt(functionIndexSpace) == &m_moduleInformation->rtt(typeSignatureIndex));
+    const auto& function = m_moduleInformation->functions[functionIndex];
+    const uint8_t* rawBody = function.data.data();
+    const uint8_t* rawBodyEnd = rawBody + function.data.size() - 1;
+    ASSERT(&m_moduleInformation->rtt(functionIndexSpace) == &m_moduleInformation->rtt(m_moduleInformation->internalFunctionTypeSignatureIndices[functionIndex]));
 
-    beginCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
-    auto parseAndCompileResult = parseAndCompileMetadata(function.data, signature, m_moduleInformation.get(), functionIndex);
-    endCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
+    auto callee = IPIntCallee::create(functionIndex, functionIndexSpace, m_moduleInformation->rtt(functionIndexSpace), { }, rawBody, rawBodyEnd);
+    callee->setEntrypointWithoutRegistration(m_entrypoint);
 
-    if (!parseAndCompileResult) [[unlikely]] {
-        Locker locker { m_lock };
-        failFunctionCompilation(functionIndex, makeString(parseAndCompileResult.error(), ", in function at index "_s, functionIndex.rawIndex()));
+    bool isStartFunction = m_moduleInformation->startFunctionIndexSpace == functionIndexSpace.rawIndex();
+    if (m_lazyParsing && !isStartFunction) {
+        m_ipintCallees->at(functionIndex) = WTF::move(callee);
         return;
     }
 
-    {
-        auto callee = IPIntCallee::create(WTF::move(*parseAndCompileResult), functionIndexSpace, signature, { });
-        ASSERT(!callee->entrypoint());
-        bool usesSIMD = m_moduleInformation->usesSIMD(functionIndex);
-        // IPInt cannot interpret this function, so it must tier up on its first call.
-        if (usesSIMD && !Options::useWasmIPIntSIMD())
-            callee->tierUpCounter().setNewThreshold(0);
+    auto proposalMode = m_lazyParsing ? ExceptionProposalMode::LazyCall : ExceptionProposalMode::EagerModule;
+    beginCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
+    auto entrypointResult = parseAndInitializeIPIntCallee(callee.get(), m_moduleInformation.get(), proposalMode);
+    endCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
 
-        if (usesSIMD && !Options::useBBQJIT() && !Options::useWasmIPIntSIMD()) {
-            Locker locker { m_lock };
-            failFunctionCompilation(functionIndex, makeString("JIT is disabled, but the entrypoint for "_s, functionIndex.rawIndex(), " requires JIT"_s));
-            return;
-        }
-
-        CodePtr<WasmEntryPtrTag> entrypoint { };
-#if ENABLE(JIT)
-        if (Options::useJIT())
-            entrypoint = LLInt::inPlaceInterpreterEntryThunk().retaggedCode<WasmEntryPtrTag>();
-#endif
-        if (!entrypoint)
-            entrypoint = LLInt::getCodeFunctionPtr<CFunctionPtrTag>(ipint_trampoline);
-
-        callee->setEntrypointWithoutRegistration(entrypoint);
-        m_ipintCallees->at(functionIndex) = WTF::move(callee);
+    if (!entrypointResult) [[unlikely]] {
+        Locker locker { m_lock };
+        failFunctionCompilation(functionIndex, WTF::move(entrypointResult.error()));
+        return;
     }
+
+    m_ipintCallees->at(functionIndex) = WTF::move(callee);
 }
 
 void IPIntPlan::didCompleteCompilation()

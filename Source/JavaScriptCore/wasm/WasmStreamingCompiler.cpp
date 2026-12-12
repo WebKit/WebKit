@@ -82,30 +82,38 @@ bool StreamingCompiler::didReceiveFunctionData(FunctionCodeIndex functionIndex, 
     if (!m_plan) {
         m_plan = adoptRef(*new IPIntPlan(m_vm, m_info.copyRef(), m_compilerMode, Plan::dontFinalize()));
 
-        // Plan already failed in preparation. We do not start threaded compilation.
-        // Keep Plan failed, and "finalize" will reject promise with that failure.
         if (!m_plan->failed()) {
             m_remainingCompilationRequests = m_info->functions.size();
-            m_threadedCompilationStarted = true;
+            m_compilationStarted = true;
         }
     }
 
-    if (m_threadedCompilationStarted) {
-        Ref<Plan> plan = adoptRef(*new StreamingPlan(m_vm, m_info.copyRef(), *m_plan, functionIndex, createSharedTask<Plan::CallbackType>([compiler = Ref { *this }](Plan& plan) {
-            compiler->didCompileFunction(static_cast<StreamingPlan&>(plan));
-        })));
-        ensureWorklist().enqueue(WTF::move(plan));
+    if (!m_compilationStarted)
+        return true;
+
+    if (m_plan->prefersSynchronousExecution()) {
+        m_plan->compileFunction(functionIndex);
+        if (!--m_remainingCompilationRequests) {
+            m_plan->didCompileFunctionInStreaming();
+            Locker locker { m_lock };
+            completeIfNecessary();
+        }
+        return true;
     }
 
+    Ref<Plan> plan = adoptRef(*new StreamingPlan(m_vm, m_info.copyRef(), *m_plan, functionIndex, createSharedTask<Plan::CallbackType>([compiler = Ref { *this }](Plan& plan) {
+        Locker locker { compiler->m_lock };
+        if (plan.failed())
+            compiler->m_plan->didFailInStreaming(plan.errorMessage());
+        compiler->didCompileFunction();
+    })));
+    ensureWorklist().enqueue(WTF::move(plan));
     return true;
 }
 
-void StreamingCompiler::didCompileFunction(StreamingPlan& plan)
+void StreamingCompiler::didCompileFunction()
 {
-    Locker locker { m_lock };
-    ASSERT(m_threadedCompilationStarted);
-    if (plan.failed())
-        m_plan->didFailInStreaming(plan.errorMessage());
+    ASSERT(m_compilationStarted);
     m_remainingCompilationRequests--;
     if (!m_remainingCompilationRequests)
         m_plan->didCompileFunctionInStreaming();

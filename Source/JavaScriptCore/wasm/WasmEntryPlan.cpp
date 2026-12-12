@@ -54,11 +54,11 @@ EntryPlan::EntryPlan(VM& vm, Ref<ModuleInformation> info, CompilerMode compilerM
 
 EntryPlan::EntryPlan(VM& vm, Vector<uint8_t>&& source, CompilerMode compilerMode, CompletionTask&& task)
     : Base(vm, WTF::move(task))
-    , m_source(WTF::move(source))
     , m_streamingParser(m_moduleInformation.get(), *this)
     , m_state(State::Initial)
     , m_compilerMode(compilerMode)
 {
+    m_moduleInformation->setRetainedBinary(WTF::move(source));
 }
 
 const char* EntryPlan::stateString(State state)
@@ -176,29 +176,31 @@ void EntryPlan::compileFunctions()
             return;
         }
 
-        size_t compileLimit = Options::wasmSmallPartialCompileLimit();
-        if (Options::useConcurrentJIT()) {
-            // When the size of wasm binary requires 3 loops, use large limit.
-            if (m_moduleInformation->totalFunctionSize() > (3 * compileLimit * Options::numberOfWasmCompilerThreads()))
-                compileLimit = Options::wasmLargePartialCompileLimit();
-        }
-        dataLogLnIf(WasmEntryPlanInternal::verbose, "Compile Size Limit ", compileLimit);
-
         functionIndex = m_currentIndex;
         functionIndexEnd = m_numberOfFunctions;
-        size_t bytesCompiled = 0;
-        for (uint32_t index = functionIndex; index < m_numberOfFunctions; ++index) {
-            size_t byteSize = m_moduleInformation->functions[index].data.size();
-            // If One function's size is larger than the limit itself, we compile it separately from the current sequence,
-            // so that we can distribute compilation tasks more uniformly.
-            if (bytesCompiled && byteSize >= compileLimit) {
-                functionIndexEnd = index;
-                break;
+        if (!prefersSynchronousExecution()) {
+            size_t compileLimit = Options::wasmSmallPartialCompileLimit();
+            if (Options::useConcurrentJIT()) {
+                // When the size of wasm binary requires 3 loops, use large limit.
+                if (m_moduleInformation->totalFunctionSize() > (3 * compileLimit * Options::numberOfWasmCompilerThreads()))
+                    compileLimit = Options::wasmLargePartialCompileLimit();
             }
-            bytesCompiled += byteSize;
-            if (bytesCompiled >= compileLimit) {
-                functionIndexEnd = index + 1;
-                break;
+            dataLogLnIf(WasmEntryPlanInternal::verbose, "Compile Size Limit ", compileLimit);
+
+            size_t bytesCompiled = 0;
+            for (uint32_t index = functionIndex; index < m_numberOfFunctions; ++index) {
+                size_t byteSize = m_moduleInformation->functions[index].data.size();
+                // If One function's size is larger than the limit itself, we compile it separately from the current sequence,
+                // so that we can distribute compilation tasks more uniformly.
+                if (bytesCompiled && byteSize >= compileLimit) {
+                    functionIndexEnd = index;
+                    break;
+                }
+                bytesCompiled += byteSize;
+                if (bytesCompiled >= compileLimit) {
+                    functionIndexEnd = index + 1;
+                    break;
+                }
             }
         }
         m_currentIndex = functionIndexEnd;
@@ -230,6 +232,12 @@ void EntryPlan::compileFunctions()
             return;
         }
     }
+
+    if (prefersSynchronousExecution()) {
+        Locker locker { m_lock };
+        if (hasWork())
+            moveToState(State::Compiled);
+    }
 }
 
 void EntryPlan::complete()
@@ -249,8 +257,7 @@ void EntryPlan::complete()
 
 bool EntryPlan::failIfMixedExceptionHandlingProposals()
 {
-    if (m_moduleInformation->m_usesModernExceptions.loadRelaxed()
-        && m_moduleInformation->m_usesLegacyExceptions.loadRelaxed()) {
+    if (m_moduleInformation->hasMixedExceptionProposals()) {
         fail(makeString("Module uses both legacy exceptions and try_table"_s));
         return true;
     }

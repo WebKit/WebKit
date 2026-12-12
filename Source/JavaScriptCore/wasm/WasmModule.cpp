@@ -73,11 +73,15 @@ static Plan::CompletionTask makeValidationCallback(Name&& sourceURL, Module::Asy
     });
 }
 
-Module::ValidationResult Module::validateSync(VM& vm, Vector<uint8_t>&& source)
+Module::ValidationResult Module::validateSync(VM& vm, Vector<uint8_t>&& source, ValidationMode validationMode)
 {
-    Ref<IPIntPlan> plan = adoptRef(*new IPIntPlan(vm, WTF::move(source), CompilerMode::Validation, Plan::dontFinalize()));
-    Wasm::ensureWorklist().enqueue(plan.get());
-    plan->waitForCompletion();
+    Ref<IPIntPlan> plan = adoptRef(*new IPIntPlan(vm, WTF::move(source), CompilerMode::Validation, validationMode, Plan::dontFinalize()));
+    if (plan->prefersSynchronousExecution())
+        plan->runSynchronously();
+    else {
+        Wasm::ensureWorklist().enqueue(plan.get());
+        plan->waitForCompletion();
+    }
     return makeValidationResult(plan.get());
 }
 
@@ -88,7 +92,11 @@ void Module::validateAsync(VM& vm, Vector<uint8_t>&& source, Module::AsyncValida
 
 void Module::validateAsync(VM& vm, Vector<uint8_t>&& source, Name&& sourceURL, Module::AsyncValidationCallback&& callback)
 {
-    Ref<Plan> plan = adoptRef(*new IPIntPlan(vm, WTF::move(source), CompilerMode::Validation, makeValidationCallback(WTF::move(sourceURL), WTF::move(callback))));
+    Ref<IPIntPlan> plan = adoptRef(*new IPIntPlan(vm, WTF::move(source), CompilerMode::Validation, ValidationMode::Lazy, makeValidationCallback(WTF::move(sourceURL), WTF::move(callback))));
+    if (plan->prefersSynchronousExecution()) {
+        plan->runSynchronously();
+        return;
+    }
     Wasm::ensureWorklist().enqueue(WTF::move(plan));
 }
 
