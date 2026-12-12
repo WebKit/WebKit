@@ -1199,7 +1199,7 @@ WI.Recording = class Recording extends WI.Object
             lines.push(``);
         }
         for (let state of this._actions[0].states) {
-            for (let [name, value] of state) {
+            for (let [name, value] of state.orderedEntries()) {
                 if (name === "getPath" || name === "currentX" || name === "currentY")
                     continue;
 

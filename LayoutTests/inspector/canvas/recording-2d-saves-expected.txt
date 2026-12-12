@@ -21,6 +21,13 @@ PASS: State 0 font value should be 10px sans-serif.
 PASS: State 0 textAlign value should be start.
 PASS: State 0 textBaseline value should be alphabetic.
 PASS: State 0 direction value should be inherit.
+PASS: State 0 letterSpacing value should be 0px.
+PASS: State 0 fontKerning value should be auto.
+PASS: State 0 fontStretch value should be normal.
+PASS: State 0 fontVariantCaps value should be normal.
+PASS: State 0 textRendering value should be auto.
+PASS: State 0 wordSpacing value should be 0px.
+PASS: State 0 lang value should be inherit.
 PASS: State 0 strokeStyle value should be #000000.
 PASS: State 0 fillStyle value should be #000000.
 PASS: State 0 imageSmoothingEnabled value should be true.
@@ -43,6 +50,13 @@ PASS: State 1 font value should be 20px sans-serif.
 PASS: State 1 textAlign value should be left.
 PASS: State 1 textBaseline value should be top.
 PASS: State 1 direction value should be ltr.
+PASS: State 1 letterSpacing value should be 1px.
+PASS: State 1 fontKerning value should be none.
+PASS: State 1 fontStretch value should be condensed.
+PASS: State 1 fontVariantCaps value should be petite-caps.
+PASS: State 1 textRendering value should be optimizeSpeed.
+PASS: State 1 wordSpacing value should be 2px.
+PASS: State 1 lang value should be fr.
 PASS: State 1 strokeStyle value should be [object CanvasPattern].
 PASS: State 1 fillStyle value should be [object CanvasGradient].
 PASS: State 1 imageSmoothingEnabled value should be false.
@@ -65,6 +79,13 @@ PASS: State 2 font value should be 30px cursive.
 PASS: State 2 textAlign value should be right.
 PASS: State 2 textBaseline value should be hanging.
 PASS: State 2 direction value should be inherit.
+PASS: State 2 letterSpacing value should be 3px.
+PASS: State 2 fontKerning value should be normal.
+PASS: State 2 fontStretch value should be expanded.
+PASS: State 2 fontVariantCaps value should be all-small-caps.
+PASS: State 2 textRendering value should be optimizeLegibility.
+PASS: State 2 wordSpacing value should be 4px.
+PASS: State 2 lang value should be de.
 PASS: State 2 strokeStyle value should be [object CanvasGradient].
 PASS: State 2 fillStyle value should be [object CanvasPattern].
 PASS: State 2 imageSmoothingEnabled value should be true.
@@ -87,6 +108,13 @@ PASS: State 3 font value should be 40px fantasy.
 PASS: State 3 textAlign value should be center.
 PASS: State 3 textBaseline value should be ideographic.
 PASS: State 3 direction value should be rtl.
+PASS: State 3 letterSpacing value should be 5px.
+PASS: State 3 fontKerning value should be none.
+PASS: State 3 fontStretch value should be ultra-condensed.
+PASS: State 3 fontVariantCaps value should be unicase.
+PASS: State 3 textRendering value should be geometricPrecision.
+PASS: State 3 wordSpacing value should be 6px.
+PASS: State 3 lang value should be ja.
 PASS: State 3 strokeStyle value should be #200000.
 PASS: State 3 fillStyle value should be #300000.
 PASS: State 3 imageSmoothingEnabled value should be false.

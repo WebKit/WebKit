@@ -1,0 +1,48 @@
+Test that the preview and the reduction of 2D canvas recordings apply font before fontStretch and fontVariantCaps regardless of property order.
+
+
+== Running test suite: Canvas.recording2D.initialFontOrder
+-- Running test case: Canvas.recording2D.initialFontOrder.FontStretchFirst
+PASS: String table index 0 should be "fontStretch".
+PASS: Initial state should iterate "fontStretch" before "font".
+PASS: Initial state should have 2 states.
+PASS: State 0 font should be preserved.
+PASS: State 0 fontStretch should be preserved.
+PASS: State 0 fontVariantCaps should be preserved.
+PASS: State 1 font should be preserved.
+PASS: State 1 fontStretch should be preserved.
+PASS: State 1 fontVariantCaps should be preserved.
+PASS: Reduction state 1 font should be preserved.
+PASS: Reduction state 1 fontStretch should be preserved.
+PASS: Reduction state 1 fontVariantCaps should be preserved.
+PASS: Reduction state 0 font should be preserved.
+PASS: Reduction state 0 fontStretch should be preserved.
+PASS: Reduction state 0 fontVariantCaps should be preserved.
+
+-- Running test case: Canvas.recording2D.initialFontOrder.FontVariantCapsFirst
+PASS: String table index 0 should be "fontVariantCaps".
+PASS: Initial state should iterate "fontVariantCaps" before "font".
+PASS: Initial state should have 2 states.
+PASS: State 0 font should be preserved.
+PASS: State 0 fontStretch should be preserved.
+PASS: State 0 fontVariantCaps should be preserved.
+PASS: State 1 font should be preserved.
+PASS: State 1 fontStretch should be preserved.
+PASS: State 1 fontVariantCaps should be preserved.
+PASS: Reduction state 1 font should be preserved.
+PASS: Reduction state 1 fontStretch should be preserved.
+PASS: Reduction state 1 fontVariantCaps should be preserved.
+PASS: Reduction state 0 font should be preserved.
+PASS: Reduction state 0 fontStretch should be preserved.
+PASS: Reduction state 0 fontVariantCaps should be preserved.
+
+-- Running test case: Canvas.recording2D.initialFontOrder.ApplyDirectOrder
+PASS: font should be applied.
+PASS: fontStretch should not be reset by font.
+PASS: fontVariantCaps should not be reset by font.
+
+-- Running test case: Canvas.recording2D.initialFontOrder.ReductionDirectOrder
+PASS: Reduction font should be applied.
+PASS: Reduction fontStretch should not be reset by font.
+PASS: Reduction fontVariantCaps should not be reset by font.
+

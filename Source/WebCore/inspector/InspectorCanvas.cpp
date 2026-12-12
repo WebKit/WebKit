@@ -60,11 +60,15 @@
 #include "InspectorObjectIdentifier.h"
 #include "JSCanvasDirection.h"
 #include "JSCanvasFillRule.h"
+#include "JSCanvasFontKerning.h"
+#include "JSCanvasFontStretch.h"
+#include "JSCanvasFontVariantCaps.h"
 #include "JSCanvasLineCap.h"
 #include "JSCanvasLineJoin.h"
 #include "JSCanvasRenderingContext2D.h"
 #include "JSCanvasTextAlign.h"
 #include "JSCanvasTextBaseline.h"
+#include "JSCanvasTextRendering.h"
 #include "JSDOMWrapperCache.h"
 #include "JSExecState.h"
 #include "JSGPUDevice.h"
@@ -1075,6 +1079,14 @@ Ref<Inspector::Protocol::Recording::InitialState> InspectorCanvas::buildInitialS
                 statePayload->setInteger(stringIndexForKey("textAlign"_s), indexForData(convertEnumerationToString(state.canvasTextAlign())));
                 statePayload->setInteger(stringIndexForKey("textBaseline"_s), indexForData(convertEnumerationToString(state.canvasTextBaseline())));
                 statePayload->setInteger(stringIndexForKey("direction"_s), indexForData(convertEnumerationToString(state.direction)));
+                statePayload->setInteger(stringIndexForKey("letterSpacing"_s), indexForData(state.letterSpacing));
+                statePayload->setInteger(stringIndexForKey("fontKerning"_s), indexForData(convertEnumerationToString(state.canvasFontKerning())));
+                statePayload->setInteger(stringIndexForKey("fontStretch"_s), indexForData(convertEnumerationToString(state.canvasFontStretch())));
+                statePayload->setInteger(stringIndexForKey("fontVariantCaps"_s), indexForData(convertEnumerationToString(state.canvasFontVariantCaps())));
+                statePayload->setInteger(stringIndexForKey("textRendering"_s), indexForData(convertEnumerationToString(state.canvasTextRendering())));
+                statePayload->setInteger(stringIndexForKey("wordSpacing"_s), indexForData(state.wordSpacing));
+                statePayload->setInteger(stringIndexForKey("lang"_s), indexForData(state.lang));
+                // FIXME: <https://webkit.org/b/333937> Record filter once the inspector page can set it.
 
                 int strokeStyleIndex;
                 if (RefPtr canvasGradient = state.strokeStyle.canvasGradient())

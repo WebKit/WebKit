@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+let canvas = document.createElement("canvas");
+canvas.width = 2;
+canvas.height = 2;
+
+let ctx = canvas.getContext("2d");
+
+function recordWithFirstCallText(text) {
+    ctx.reset();
+    ctx.font = "20px serif";
+    ctx.fontStretch = "condensed";
+    ctx.fontVariantCaps = "petite-caps";
+    ctx.save();
+    ctx.font = "30px cursive";
+    ctx.fontStretch = "expanded";
+    ctx.fontVariantCaps = "all-small-caps";
+
+    console.record(ctx, {name: "TEST"});
+    ctx.fillText(text, 0, 0);
+    console.recordEnd(ctx);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Canvas.recording2D.initialFontOrder");
+
+    function processRecording(recording) {
+        if (recording.ready)
+            return Promise.resolve();
+
+        return new Promise((resolve) => {
+            let listener = recording.addEventListener(WI.Recording.Event.ProcessedAction, () => {
+                if (!recording.ready)
+                    return;
+
+                recording.removeEventListener(WI.Recording.Event.ProcessedAction, listener);
+                resolve();
+            });
+            recording.startProcessing();
+        });
+    }
+
+    async function recordWithFirstCallTextInPage(text) {
+        let recordingStoppedPromise = WI.Canvas.awaitEvent(WI.Canvas.Event.RecordingStopped);
+        await InspectorTest.evaluateInPage(`recordWithFirstCallText(${JSON.stringify(text)})`);
+        return (await recordingStoppedPromise).data.recording;
+    }
+
+    async function checkFirstCallText(text) {
+        let recording = await recordWithFirstCallTextInPage(text);
+
+        InspectorTest.expectEqual(recording.data[0], text, `String table index 0 should be "${text}".`);
+        let firstKey = Object.keys(recording.initialState.states[0])[0];
+        InspectorTest.expectEqual(firstKey, "0", `Initial state should iterate "${text}" before "font".`);
+
+        await processRecording(recording);
+
+        let states = recording.actions[0].states;
+        InspectorTest.expectEqual(states.length, 2, "Initial state should have 2 states.");
+
+        InspectorTest.expectEqual(states[0].get("font"), "20px serif", "State 0 font should be preserved.");
+        InspectorTest.expectEqual(states[0].get("fontStretch"), "condensed", "State 0 fontStretch should be preserved.");
+        InspectorTest.expectEqual(states[0].get("fontVariantCaps"), "petite-caps", "State 0 fontVariantCaps should be preserved.");
+
+        InspectorTest.expectEqual(states[1].get("font"), "30px cursive", "State 1 font should be preserved.");
+        InspectorTest.expectEqual(states[1].get("fontStretch"), "expanded", "State 1 fontStretch should be preserved.");
+        InspectorTest.expectEqual(states[1].get("fontVariantCaps"), "all-small-caps", "State 1 fontVariantCaps should be preserved.");
+
+        let reductionContext = replayReductionFontSettings(recording);
+        InspectorTest.expectEqual(reductionContext.font, "30px cursive", "Reduction state 1 font should be preserved.");
+        InspectorTest.expectEqual(reductionContext.fontStretch, "expanded", "Reduction state 1 fontStretch should be preserved.");
+        InspectorTest.expectEqual(reductionContext.fontVariantCaps, "all-small-caps", "Reduction state 1 fontVariantCaps should be preserved.");
+
+        reductionContext.restore();
+        InspectorTest.expectEqual(reductionContext.font, "20px serif", "Reduction state 0 font should be preserved.");
+        InspectorTest.expectEqual(reductionContext.fontStretch, "condensed", "Reduction state 0 fontStretch should be preserved.");
+        InspectorTest.expectEqual(reductionContext.fontVariantCaps, "petite-caps", "Reduction state 0 fontVariantCaps should be preserved.");
+    }
+
+    // Replays the font settings and save() calls of the reduction's initialState() in the order the reduction writes them.
+    function replayReductionFontSettings(recording) {
+        let html = recording.toHTML();
+        let initialState = html.slice(html.indexOf("function initialState() {"), html.indexOf("function startRecording() {"));
+
+        let context = document.createElement("canvas").getContext("2d");
+        for (let line of initialState.split("\n")) {
+            let match = line.match(/^\s+context\.(font|fontStretch|fontVariantCaps) = (.*);$/);
+            if (match)
+                context[match[1]] = JSON.parse(match[2]);
+            else if (line.trim() === "context.save();")
+                context.save();
+        }
+        return context;
+    }
+
+    suite.addTestCase({
+        name: "Canvas.recording2D.initialFontOrder.FontStretchFirst",
+        description: "Check that font is applied before fontStretch even when fontStretch has a lower string-table index.",
+        async test() {
+            await checkFirstCallText("fontStretch");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Canvas.recording2D.initialFontOrder.FontVariantCapsFirst",
+        description: "Check that font is applied before fontVariantCaps even when fontVariantCaps has a lower string-table index.",
+        async test() {
+            await checkFirstCallText("fontVariantCaps");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Canvas.recording2D.initialFontOrder.ApplyDirectOrder",
+        description: "Check that WI.RecordingState.prototype.apply applies font before fontStretch and fontVariantCaps regardless of key order.",
+        async test() {
+            let state = new WI.RecordingState({
+                fontStretch: "condensed",
+                fontVariantCaps: "petite-caps",
+                font: "20px serif",
+            });
+
+            let replayContext = document.createElement("canvas").getContext("2d");
+            state.apply(WI.Recording.Type.Canvas2D, replayContext);
+
+            InspectorTest.expectEqual(replayContext.font, "20px serif", "font should be applied.");
+            InspectorTest.expectEqual(replayContext.fontStretch, "condensed", "fontStretch should not be reset by font.");
+            InspectorTest.expectEqual(replayContext.fontVariantCaps, "petite-caps", "fontVariantCaps should not be reset by font.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Canvas.recording2D.initialFontOrder.ReductionDirectOrder",
+        description: "Check that the reduction writes font before fontStretch and fontVariantCaps regardless of key order.",
+        async test() {
+            let recording = await recordWithFirstCallTextInPage("fontStretch");
+            await processRecording(recording);
+
+            let states = recording.actions[0].states;
+            states.splice(0, states.length, new WI.RecordingState({
+                fontStretch: "condensed",
+                fontVariantCaps: "petite-caps",
+                font: "20px serif",
+            }));
+
+            let reductionContext = replayReductionFontSettings(recording);
+            InspectorTest.expectEqual(reductionContext.font, "20px serif", "Reduction font should be applied.");
+            InspectorTest.expectEqual(reductionContext.fontStretch, "condensed", "Reduction fontStretch should not be reset by font.");
+            InspectorTest.expectEqual(reductionContext.fontVariantCaps, "petite-caps", "Reduction fontVariantCaps should not be reset by font.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <p>Test that the preview and the reduction of 2D canvas recordings apply font before fontStretch and fontVariantCaps regardless of property order.</p>
+</body>
+</html>
