@@ -321,6 +321,16 @@
     ],
     "events": [
         {
+            "name": "message",
+            "description": "Reports a message sent by a channel function.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-script-message",
+            "parameters": [
+                { "name": "channel", "type": "string" },
+                { "name": "data", "$ref": "BidiScript.RemoteValue" },
+                { "name": "source", "$ref": "BidiScript.Source" }
+            ]
+        },
+        {
             "name": "realmCreated",
             "description": "Event fired when a script realm is created.",
             "spec": "https://w3c.github.io/webdriver-bidi/#event-script-realmCreated",

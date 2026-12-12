@@ -105,18 +105,19 @@ static void handleIncomingHandshake(SoupServer*, SoupServerMessage* message, con
     soup_message_body_append(responseBody, SOUP_MEMORY_COPY, errorResponse.data.data(), errorResponse.data.length());
 }
 
-static void sendTextMessage(SoupWebsocketConnection* connection, std::span<const uint8_t> payload)
+static bool sendTextMessage(SoupWebsocketConnection* connection, std::span<const uint8_t> payload)
 {
     // A reply can complete after session cleanup or the peer started closing the connection, and
     // libsoup rejects sends on a connection that is no longer open.
     if (soup_websocket_connection_get_state(connection) != SOUP_WEBSOCKET_STATE_OPEN) {
         RELEASE_LOG(WebDriverBiDi, "Dropping message for a WebSocket connection that is not open");
-        return;
+        return false;
     }
 
     GRefPtr rawMessage = gBytesNew(payload);
     // Using send_message to avoid dealing with null chars in the middle of the message
     soup_websocket_connection_send_message(connection, SOUP_WEBSOCKET_DATA_TEXT, rawMessage.get());
+    return true;
 }
 
 static void handleWebSocketMessage(SoupWebsocketConnection* connection, SoupWebsocketDataType messageType, GBytes* message, gpointer userData)
@@ -215,11 +216,11 @@ std::optional<String> WebSocketServer::listen(const String& host, unsigned port)
     return getWebSocketURL(m_listener, nullString());
 }
 
-void WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
+bool WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
 {
     ASSERT(connection);
     RELEASE_LOG(WebDriverBiDi, "Sending message: %s", makeUTF8CString(message));
-    sendTextMessage(connection.get(), asBytes(makeUTF8CString(message).span()));
+    return sendTextMessage(connection.get(), asBytes(makeUTF8CString(message).span()));
 }
 
 void WebSocketServer::disconnect()

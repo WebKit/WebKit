@@ -237,6 +237,17 @@ void WebSocketServer::sendMessage(const String& sessionId, const String& message
     sendMessage(*connection, message);
 }
 
+bool WebSocketServer::sendEvent(const String& sessionId, const String& message)
+{
+    // Events go to every connection in the session. A retained handle can be used if any of them accepted the event.
+    bool accepted = false;
+    for (auto& pair : m_connectionToSession) {
+        if (pair.value == sessionId)
+            accepted |= sendMessage(pair.key, message);
+    }
+    return accepted;
+}
+
 void WebSocketServer::sendErrorResponse(const String& sessionId, std::optional<unsigned> commandId, CommandResult::ErrorCode errorCode, const String& errorMessage, std::optional<String> stacktrace)
 {
     auto connection = this->connection(sessionId);

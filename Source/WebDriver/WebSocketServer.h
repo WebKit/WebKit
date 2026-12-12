@@ -144,6 +144,7 @@ public:
     String getWebSocketURL(const RefPtr<WebSocketListener>, const String& sessionId);
     String getSessionID(const String& resource);
     void sendMessage(const String& sessionId, const String& message);
+    bool sendEvent(const String& sessionId, const String& message);
     void sendErrorResponse(const String& sessionId, std::optional<unsigned> commandId, CommandResult::ErrorCode, const String& errorMessage, std::optional<String> stacktrace = std::nullopt);
 
     // Non-spec method
@@ -158,7 +159,7 @@ private:
     // when it's closed.
     void closeSessionConnection(const WebSocketMessageHandler::Connection&);
 
-    void sendMessage(WebSocketMessageHandler::Connection, const String& message);
+    bool sendMessage(WebSocketMessageHandler::Connection, const String& message);
     void sendErrorResponse(WebSocketMessageHandler::Connection, std::optional<unsigned> commandId, CommandResult::ErrorCode, const String& errorMessage, std::optional<String> stacktrace = std::nullopt);
 
 #if PLATFORM(COCOA)

@@ -1059,6 +1059,16 @@
             ]
         },
         {
+            "name": "discardBidiEventHandles",
+            "description": "Release handles for a BiDi event that the client transport rejected.",
+            "condition": "ENABLE(WEBDRIVER_BIDI)",
+            "async": true,
+            "parameters": [
+                { "name": "realm", "type": "string" },
+                { "name": "handles", "type": "array", "items": { "type": "string" } }
+            ]
+        },
+        {
             "name": "sendInspectorMessage",
             "description": "Relay a Web Inspector backend message from the client into the given browsing context's Inspector controller. Available when the session is configured to permit Inspector-protocol testing over the Automation transport.",
             "condition": "ENABLE(REMOTE_INSPECTOR)",
@@ -1095,7 +1105,8 @@
             "description": "Relay a WebDriver Bidi message from the automation session to be processed by the client.",
             "condition": "ENABLE(WEBDRIVER_BIDI)",
             "parameters": [
-                { "name": "message", "type": "string", "description": "A Bidi message sent by WebKit to the client, encoded as a UTF-8 JSON literal." }
+                { "name": "message", "type": "string", "description": "A Bidi message sent by WebKit to the client, encoded as a UTF-8 JSON literal." },
+                { "name": "discardHandlesOnFailure", "type": "object", "optional": true, "description": "The realm and handles to release if the client transport rejects this event." }
             ]
         },
         {
