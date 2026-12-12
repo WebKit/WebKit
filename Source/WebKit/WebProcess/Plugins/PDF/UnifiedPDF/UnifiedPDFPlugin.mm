@@ -4687,7 +4687,7 @@ void UnifiedPDFPlugin::setDisplayModeAndUpdateLayout(PDFPluginDisplayMode mode)
     if (anchoringInfo)
         presentationController->restorePDFPosition(*anchoringInfo);
 
-    bool wantsWheelEvents = presentationController->wantsWheelEvents();
+    bool wantsWheelEvents = protect(m_presentationController)->wantsWheelEvents();
     if (didWantWheelEvents != wantsWheelEvents)
         wantsWheelEventsChanged();
 }

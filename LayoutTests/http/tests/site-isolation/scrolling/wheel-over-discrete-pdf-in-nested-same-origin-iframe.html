@@ -1,0 +1,45 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SiteIsolationEnabled=true UnifiedPDFEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<style>
+body { margin: 0; height: 3000px; }
+iframe { position: absolute; left: 50px; top: 100px; width: 400px; height: 300px; border: none; }
+</style>
+</head>
+<body>
+<script>
+description("Tests that a wheel gesture over a PDF in single page mode in a frame that is same-origin with the main frame, but nested in a cross-origin iframe, reaches the PDF, which handles it to change pages, instead of scrolling the main frame.");
+jsTestIsAsync = true;
+
+async function scrollAt(x, y)
+{
+    await UIHelper.startMonitoringWheelEvents();
+    eventSender.mouseMoveTo(x, y);
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -1, "began", "none");
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -50, "changed", "none");
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -50, "changed", "none");
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, "ended", "none");
+    await UIHelper.waitForScrollCompletion();
+}
+
+addEventListener("message", async (event) => {
+    if (!event.data.pdfInSinglePageMode)
+        return;
+
+    await UIHelper.ensurePresentationUpdate();
+
+    await scrollAt(250, 250);
+    shouldBe("window.scrollY", "0");
+
+    // The same gesture over the main frame scrolls it.
+    await scrollAt(600, 250);
+    shouldBeTrue("window.scrollY > 0");
+
+    finishJSTest();
+});
+</script>
+<iframe src="http://localhost:8000/site-isolation/resources/frame-with-pdf-in-single-page-mode.html"></iframe>
+</body>
+</html>
