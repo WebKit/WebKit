@@ -34,5 +34,9 @@ messages -> WebAutomationSession {
     ScriptRealmDestroyed(WebCore::FrameIdentifier frameID, WebKit::RealmIdentifier realmIdentifier)
     ScriptDedicatedWorkerRealmCreated(String workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, WebKit::RealmIdentifier realmIdentifier, WebKit::RealmIdentifier ownerRealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData> origin)
     ScriptDedicatedWorkerRealmDestroyed(String workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, WebKit::RealmIdentifier realmIdentifier, WebKit::RealmIdentifier ownerRealmIdentifier)
+    NetworkRequestWillBeSent(WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceRequest request, WebCore::ResourceResponse redirectResponse, std::optional<uint64_t> bodySize, WebCore::FetchOptionsDestination destination, String initiatorType, WallTime timestamp)
+    NetworkResponseReceived(WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceResponse response, WallTime timestamp)
+    NetworkLoadFinished(WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::NetworkLoadMetrics metrics, WallTime timestamp)
+    NetworkLoadFailed(WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceError error, WallTime timestamp)
 #endif
 }

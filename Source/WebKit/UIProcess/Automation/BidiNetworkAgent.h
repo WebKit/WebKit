@@ -28,13 +28,30 @@
 #if ENABLE(WEBDRIVER_BIDI)
 
 #include "WebDriverBidiBackendDispatchers.h"
+#include "WebDriverBidiFrontendDispatchers.h"
+#include <WebCore/FetchOptionsDestination.h>
+#include <WebCore/FrameIdentifier.h>
+#include <WebCore/ProcessQualified.h>
+#include <WebCore/ResourceLoaderIdentifier.h>
+#include <WebCore/ResourceRequest.h>
+#include <WebCore/ResourceResponse.h>
+#include <wtf/HashMap.h>
+#include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/UniqueRef.h>
+#include <wtf/WallTime.h>
 #include <wtf/WeakHashMap.h>
 #include <wtf/WeakPtr.h>
+
+namespace WebCore {
+class NetworkLoadMetrics;
+class ResourceError;
+}
 
 namespace WebKit {
 
 class WebAutomationSession;
+class WebFrameProxy;
 class WebPageProxy;
 
 class BidiNetworkAgent final : public Inspector::BidiNetworkBackendDispatcherHandler {
@@ -46,10 +63,54 @@ public:
     void didCreatePage(WebPageProxy&);
     void sessionWillEnd();
 
+    // Loads of frames controlled by automation, as the WebContent process that makes them reports them, while a
+    // subscription includes a network event. A load is identified by the process that started it and its identifier
+    // there, which is also how network interception identifies it.
+    // https://w3c.github.io/webdriver-bidi/#module-network
+    void requestWillBeSent(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier, const WebCore::ResourceRequest&, const WebCore::ResourceResponse& redirectResponse, std::optional<uint64_t> bodySize, WebCore::FetchOptionsDestination, const String& initiatorType, WallTime);
+    void responseReceived(WebCore::ScopedResourceLoaderIdentifier, const WebCore::ResourceResponse&, WallTime);
+    void loadFinished(WebCore::ScopedResourceLoaderIdentifier, const WebCore::NetworkLoadMetrics&, WallTime);
+    void loadFailed(WebCore::ScopedResourceLoaderIdentifier, const WebCore::ResourceError&, WallTime);
+
     // Inspector::BidiNetworkBackendDispatcherHandler methods.
     Inspector::CommandResult<void> setCacheBehavior(Inspector::Protocol::BidiNetwork::CacheBehavior, RefPtr<JSON::Array>&& optionalContexts) override;
 
 private:
+    // What the network events of a request need to know about it, from when it is sent until it completes.
+    // Redirects keep the request, and its BiDi request id.
+    struct RequestState {
+        WTF_MAKE_STRUCT_TZONE_ALLOCATED(RequestState);
+
+        String requestID;
+        unsigned redirectCount { 0 };
+        WebCore::ResourceRequest request;
+        WallTime requestTime;
+        std::optional<uint64_t> bodySize;
+        WebCore::FetchOptionsDestination destination { WebCore::FetchOptionsDestination::EmptyString };
+        String initiatorType;
+        WebCore::FrameIdentifier frameID;
+        WeakPtr<WebPageProxy> page;
+        // The response of the current request, once it is received.
+        std::optional<WebCore::ResourceResponse> response;
+    };
+
+    // Where a request's events go: the browsing context that made the request, if any, and the browsing
+    // contexts whose subscriptions the events match.
+    struct EventTarget {
+        Inspector::Nullable<String> context;
+        HashSet<String> subscriptionScope;
+        String userContext;
+    };
+    EventTarget eventTargetForRequest(const RequestState&) const;
+
+    Ref<Inspector::Protocol::BidiNetwork::RequestData> buildRequestData(const RequestState&) const;
+    void emitBeforeRequestSent(const RequestState&);
+    // Reports the response of a request that is redirected, before the redirected request is reported.
+    void didRedirect(RequestState&, const WebCore::ResourceResponse& redirectResponse, WallTime);
+    static Ref<Inspector::Protocol::BidiNetwork::ResponseData> buildResponseData(const WebCore::ResourceResponse&, const WebCore::NetworkLoadMetrics*);
+    void emitResponseStarted(const RequestState&, const WebCore::ResourceResponse&, WallTime);
+    void emitResponseCompleted(const RequestState&, const WebCore::ResourceResponse&, const WebCore::NetworkLoadMetrics*, WallTime);
+
     Inspector::Protocol::BidiNetwork::CacheBehavior cacheBehaviorForPage(const WebPageProxy&) const;
     void updateCacheBehavior(WebPageProxy&);
 
@@ -59,6 +120,8 @@ private:
     // As in the spec, the map only has the browsing contexts whose cache behavior differs from the default one.
     WeakHashMap<WebPageProxy, Inspector::Protocol::BidiNetwork::CacheBehavior> m_cacheBehaviorsForBrowsingContexts;
     Inspector::Protocol::BidiNetwork::CacheBehavior m_defaultCacheBehavior { Inspector::Protocol::BidiNetwork::CacheBehavior::Default };
+
+    HashMap<WebCore::ScopedResourceLoaderIdentifier, UniqueRef<RequestState>> m_requests;
 };
 
 } // namespace WebKit

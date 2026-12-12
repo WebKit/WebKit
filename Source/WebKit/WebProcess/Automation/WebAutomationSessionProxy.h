@@ -103,6 +103,11 @@ public:
     bool isKnownReference(WebCore::FrameIdentifier, const String& nodeHandle);
     void addKnownReference(WebCore::FrameIdentifier, const String& nodeHandle);
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // Whether a BiDi session is subscribed to a network event, so loads of pages controlled by automation are reported.
+    bool networkEventsEnabled() const { return m_networkEventsEnabled; }
+#endif
+
 private:
     explicit WebAutomationSessionProxy(const String& sessionIdentifier);
     JSObjectRef scriptObject(JSGlobalContextRef);
@@ -163,6 +168,7 @@ private:
     void reloadFrame(WebCore::FrameIdentifier, OptionSet<WebCore::ReloadOption>);
     void rectForBidiScreenshot(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&, WebCore::IntSize&&)>&&);
     void setLogEntriesEnabled(bool enabled) { m_logEntriesEnabled = enabled; }
+    void setNetworkEventsEnabled(bool enabled) { m_networkEventsEnabled = enabled; }
 #endif
 
     String m_sessionIdentifier;
@@ -207,6 +213,7 @@ private:
     // arguments runs page getters, so it only happens when someone listens.
     bool m_logEntriesEnabled { false };
     bool m_isSerializingConsoleArguments { false };
+    bool m_networkEventsEnabled { false };
 #endif
 };
 

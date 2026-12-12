@@ -10,6 +10,154 @@
             "type": "string",
             "description": "Whether network requests use resource caches as usual, or bypass them.",
             "enum": ["default", "bypass"]
+        },
+        {
+            "id": "Request",
+            "type": "string",
+            "description": "Unique string identifying a request. Requests that are redirected keep their identifier.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-Request"
+        },
+        {
+            "id": "BytesValueType",
+            "type": "string",
+            "enum": ["string", "base64"]
+        },
+        {
+            "id": "BytesValue",
+            "type": "object",
+            "description": "Binary data, either as a UTF-8 string or base64 encoded.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-BytesValue",
+            "properties": [
+                { "name": "type", "$ref": "BytesValueType" },
+                { "name": "value", "type": "string" }
+            ]
+        },
+        {
+            "id": "Header",
+            "type": "object",
+            "description": "A single HTTP header.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-Header",
+            "properties": [
+                { "name": "name", "type": "string" },
+                { "name": "value", "$ref": "BytesValue" }
+            ]
+        },
+        {
+            "id": "SameSite",
+            "type": "string",
+            "enum": ["strict", "lax", "none", "default"]
+        },
+        {
+            "id": "Cookie",
+            "type": "object",
+            "description": "A cookie.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-Cookie",
+            "properties": [
+                { "name": "name", "type": "string" },
+                { "name": "value", "$ref": "BytesValue" },
+                { "name": "domain", "type": "string" },
+                { "name": "path", "type": "string" },
+                { "name": "size", "type": "integer" },
+                { "name": "httpOnly", "type": "boolean" },
+                { "name": "secure", "type": "boolean" },
+                { "name": "sameSite", "$ref": "SameSite" },
+                { "name": "expiry", "type": "integer", "optional": true }
+            ]
+        },
+        {
+            "id": "FetchTimingInfo",
+            "type": "object",
+            "description": "Timing information for a request, in milliseconds relative to timeOrigin. A value of 0 means that the time is unknown.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-FetchTimingInfo",
+            "properties": [
+                { "name": "timeOrigin", "type": "number" },
+                { "name": "requestTime", "type": "number" },
+                { "name": "redirectStart", "type": "number" },
+                { "name": "redirectEnd", "type": "number" },
+                { "name": "fetchStart", "type": "number" },
+                { "name": "dnsStart", "type": "number" },
+                { "name": "dnsEnd", "type": "number" },
+                { "name": "connectStart", "type": "number" },
+                { "name": "connectEnd", "type": "number" },
+                { "name": "tlsStart", "type": "number" },
+                { "name": "requestStart", "type": "number" },
+                { "name": "responseStart", "type": "number" },
+                { "name": "responseEnd", "type": "number" }
+            ]
+        },
+        {
+            "id": "RequestData",
+            "type": "object",
+            "description": "Details of a request.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-RequestData",
+            "properties": [
+                { "name": "request", "$ref": "Request" },
+                { "name": "url", "type": "string" },
+                { "name": "method", "type": "string" },
+                { "name": "headers", "type": "array", "items": { "$ref": "Header" } },
+                { "name": "cookies", "type": "array", "items": { "$ref": "Cookie" } },
+                { "name": "headersSize", "type": "integer" },
+                { "name": "bodySize", "type": "integer", "nullable": true },
+                { "name": "destination", "type": "string" },
+                { "name": "initiatorType", "type": "string", "nullable": true },
+                { "name": "timings", "$ref": "FetchTimingInfo" }
+            ]
+        },
+        {
+            "id": "InitiatorType",
+            "type": "string",
+            "enum": ["parser", "script", "preflight", "other"]
+        },
+        {
+            "id": "Initiator",
+            "type": "object",
+            "description": "The source of a request.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-Initiator",
+            "properties": [
+                { "name": "columnNumber", "type": "integer", "optional": true },
+                { "name": "lineNumber", "type": "integer", "optional": true },
+                { "name": "request", "$ref": "Request", "optional": true },
+                { "name": "type", "$ref": "InitiatorType", "optional": true }
+            ]
+        },
+        {
+            "id": "AuthChallenge",
+            "type": "object",
+            "description": "An authentication challenge of a <code>WWW-Authenticate</code> or <code>Proxy-Authenticate</code> response header.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-AuthChallenge",
+            "properties": [
+                { "name": "scheme", "type": "string", "description": "The authentication scheme, such as <code>Basic</code>." },
+                { "name": "realm", "type": "string", "description": "The realm of the challenge." }
+            ]
+        },
+        {
+            "id": "ResponseContent",
+            "type": "object",
+            "description": "Information about the decoded body of a response.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-ResponseContent",
+            "properties": [
+                { "name": "size", "type": "integer", "description": "The size of the decoded response body, in bytes." }
+            ]
+        },
+        {
+            "id": "ResponseData",
+            "type": "object",
+            "description": "The properties of a response.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-network-ResponseData",
+            "properties": [
+                { "name": "url", "type": "string", "description": "The URL of the response." },
+                { "name": "protocol", "type": "string", "description": "The protocol of the response, such as <code>http/1.1</code>." },
+                { "name": "status", "type": "integer", "description": "The HTTP status code." },
+                { "name": "statusText", "type": "string", "description": "The HTTP status message." },
+                { "name": "fromCache", "type": "boolean", "description": "Whether the response came from a cache." },
+                { "name": "headers", "type": "array", "items": { "$ref": "Header" }, "description": "The response headers." },
+                { "name": "mimeType", "type": "string", "description": "The MIME type of the response." },
+                { "name": "bytesReceived", "type": "integer", "description": "The number of bytes received over the network for the response." },
+                { "name": "headersSize", "type": "integer", "nullable": true, "description": "The size of the response headers, in bytes, or null if it isn't known." },
+                { "name": "bodySize", "type": "integer", "nullable": true, "description": "The size of the encoded response body, in bytes, or null if it isn't known." },
+                { "name": "content", "$ref": "ResponseContent", "description": "Information about the decoded response body." },
+                { "name": "authChallenges", "type": "array", "items": { "$ref": "AuthChallenge" }, "optional": true, "description": "The authentication challenges of a 401 or 407 response." }
+            ]
         }
     ],
     "commands": [
@@ -21,6 +169,72 @@
             "parameters": [
                 { "name": "cacheBehavior", "$ref": "CacheBehavior", "description": "The cache behavior to use." },
                 { "name": "contexts", "type": "array", "items": { "$ref": "BidiBrowsingContext.BrowsingContext" }, "optional": true, "description": "Top-level browsing contexts to set the cache behavior for." }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "name": "beforeRequestSent",
+            "description": "Fired before a request is sent.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-network-beforeRequestSent",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/network/before_request_sent",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "nullable": true, "description": "The browsing context that made the request, or null if there isn't one." },
+                { "name": "isBlocked", "type": "boolean", "description": "Whether the request is blocked by a network intercept." },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation the request belongs to, or null if it isn't a navigation request." },
+                { "name": "redirectCount", "type": "integer", "description": "How many times the request was redirected." },
+                { "name": "request", "$ref": "RequestData", "description": "The request." },
+                { "name": "timestamp", "type": "number", "description": "The time of the event, in whole milliseconds since the Unix epoch." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true, "description": "The user context of the browsing context that made the request." },
+                { "name": "initiator", "$ref": "Initiator", "optional": true, "description": "The source of the request." }
+            ]
+        },
+        {
+            "name": "responseStarted",
+            "description": "Fired when the headers of a response have been received.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-network-responseStarted",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/network/response_started",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "nullable": true, "description": "The browsing context that made the request, or null if there isn't one." },
+                { "name": "isBlocked", "type": "boolean", "description": "Whether the request is blocked by a network intercept." },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation the request belongs to, or null if it isn't a navigation request." },
+                { "name": "redirectCount", "type": "integer", "description": "How many times the request was redirected." },
+                { "name": "request", "$ref": "RequestData", "description": "The request." },
+                { "name": "timestamp", "type": "number", "description": "The time of the event, in whole milliseconds since the Unix epoch." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true, "description": "The user context of the browsing context that made the request." },
+                { "name": "response", "$ref": "ResponseData", "description": "The response." }
+            ]
+        },
+        {
+            "name": "responseCompleted",
+            "description": "Fired when a response has been completely received.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-network-responseCompleted",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/network/response_completed",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "nullable": true, "description": "The browsing context that made the request, or null if there isn't one." },
+                { "name": "isBlocked", "type": "boolean", "description": "Whether the request is blocked by a network intercept." },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation the request belongs to, or null if it isn't a navigation request." },
+                { "name": "redirectCount", "type": "integer", "description": "How many times the request was redirected." },
+                { "name": "request", "$ref": "RequestData", "description": "The request." },
+                { "name": "timestamp", "type": "number", "description": "The time of the event, in whole milliseconds since the Unix epoch." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true, "description": "The user context of the browsing context that made the request." },
+                { "name": "response", "$ref": "ResponseData", "description": "The response." }
+            ]
+        },
+        {
+            "name": "fetchError",
+            "description": "Fired when a request fails.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-network-fetchError",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/network/fetch_error",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext", "nullable": true, "description": "The browsing context that made the request, or null if there isn't one." },
+                { "name": "isBlocked", "type": "boolean", "description": "Whether the request is blocked by a network intercept." },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation the request belongs to, or null if it isn't a navigation request." },
+                { "name": "redirectCount", "type": "integer", "description": "How many times the request was redirected." },
+                { "name": "request", "$ref": "RequestData", "description": "The request." },
+                { "name": "timestamp", "type": "number", "description": "The time of the event, in whole milliseconds since the Unix epoch." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true, "description": "The user context of the browsing context that made the request." },
+                { "name": "errorText", "type": "string", "description": "A description of the error." }
             ]
         }
     ]
