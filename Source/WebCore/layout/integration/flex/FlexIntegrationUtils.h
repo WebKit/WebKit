@@ -89,8 +89,8 @@ public:
     NODELETE static std::optional<bool> isFlexBoxBlockSizeDefiniteForFlexItem(const RenderBox&, const FlexLayoutState*);
     template<typename SizeType> static bool flexItemCrossSizeIsDefinite(const RenderBox&, const SizeType&, const FlexLayoutState*);
     static bool flexItemHasComputableAspectRatioAndCrossSizeIsConsideredDefinite(const RenderBox&, const FlexLayoutState*);
-    template<typename SizeType> std::optional<LayoutUnit> computeMainAxisExtentForFlexItem(const FlexLayoutItem&, const SizeType&, LayoutUnit mainAxisSizeForLengthResolution);
-    LayoutUnit resolveCalcSizeMainAxisExtentForFlexItem(const FlexLayoutItem&, const Style::UnevaluatedCalcSize&, LayoutUnit keywordMainAxisExtent, LayoutUnit mainAxisSizeForLengthResolution);
+    template<typename SizeType> std::optional<LayoutUnit> computeMainAxisExtentForFlexItem(const FlexLayoutItem&, const SizeType&);
+    LayoutUnit resolveCalcSizeMainAxisExtentForFlexItem(const FlexLayoutItem&, const Style::UnevaluatedCalcSize&, LayoutUnit keywordMainAxisExtent);
     LayoutUnit maxContentMainAxisExtentForFlexItem(const FlexLayoutItem&);
     LayoutUnit minContentMainAxisExtentForFlexItem(const FlexLayoutItem&);
     LayoutUnit flexItemIntrinsicLogicalHeight(const FlexLayoutItem&, bool needToStretchLogicalHeight) const;
@@ -106,6 +106,7 @@ private:
     RenderFlexibleBox& flexBox() const LIFETIME_BOUND { return m_flexBox; }
     NODELETE FlexLayoutState& flexLayoutState() const LIFETIME_BOUND;
 
+    LayoutUnit mainAxisSizeForLengthResolution();
     void invalidateFlexItemContentLogicalWidthsIfNeeded(const FlexLayoutItem&);
     void resetAutoMarginsAndLogicalTopInCrossAxis(RenderBox& flexItem);
     void dirtyPercentHeightDescendantsWithinFlexItem(RenderBox& flexItem);

@@ -87,7 +87,6 @@ FlexLayoutConstraints FlexLayout::flexLayoutConstraints() const
         .flowAwareBorderAndPaddingEnd = utils.flowAwareBorderAndPaddingEnd(),
         .flowAwareBorderAndPaddingBefore = utils.flowAwareBorderAndPaddingBefore(),
         .mainAxisAvailableSpace = mainAxisAvailableSpace(),
-        .mainAxisSizeForLengthResolution = FlexFormattingUtils::isColumnFlow(flexBox()) ? flexBox().availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding) : flexBox().contentBoxLogicalWidth(),
         .mainAxisBorderBoxExtent = utils.mainAxisExtent(),
         .crossAxisSizeForLengthResolution = flexBox().contentBoxLogicalWidth(),
         .mainAxisScrollbarExtent = utils.mainAxisScrollbarExtent(),

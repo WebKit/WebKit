@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/LayoutUnit.h>
 #include <cstdint>
 #include <optional>
 #include <wtf/WeakHashSet.h>
@@ -66,10 +67,14 @@ public:
 
     bool isFlexBoxBlockSizeDefinite() const { return m_isFlexBoxBlockSizeDefinite; }
 
+    std::optional<LayoutUnit> mainAxisSizeForLengthResolution() const { return m_mainAxisSizeForLengthResolution; }
+    void setMainAxisSizeForLengthResolution(LayoutUnit size) { m_mainAxisSizeForLengthResolution = size; }
+
 private:
     LayoutPhase m_phase { LayoutPhase::PreparingFlexItems };
     bool m_isFlexBoxBlockSizeDefinite { false };
     SingleThreadWeakHashSet<const RenderBox> m_flexItemsWithCompletedLayout;
+    std::optional<LayoutUnit> m_mainAxisSizeForLengthResolution;
 };
 
 } // namespace WebCore

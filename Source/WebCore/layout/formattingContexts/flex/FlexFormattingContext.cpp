@@ -841,8 +841,8 @@ LayoutUnit FlexFormattingContext::flexBaseSizeForFlexItem(const FlexLayoutItem& 
     if (flexLayoutItem.mainAxisIsInlineAxis && flexBasis.isCalcSize() && flexBasis.isAuto()) {
         auto& mainSize = flexFormattingUtils().preferredMainSizeLengthForFlexItem(flexLayoutItem);
         if (mainSize.isFitContent() || mainSize.isStretch() || mainSize.isPercentOrCalculated()) {
-            if (auto extent = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, mainSize, m_constraints.mainAxisSizeForLengthResolution))
-                return integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis.calcSize(), std::max(0_lu, *extent), m_constraints.mainAxisSizeForLengthResolution);
+            if (auto extent = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, mainSize))
+                return integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis.calcSize(), std::max(0_lu, *extent));
         }
     }
 
@@ -851,7 +851,7 @@ LayoutUnit FlexFormattingContext::flexBaseSizeForFlexItem(const FlexLayoutItem& 
     // A `content` basis is not a value the item can be laid out with, so it is measured as max-content
     // and the calculation is applied to that here.
     if (flexBasis.isCalcSize() && flexBasis.isContent())
-        return integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis.calcSize(), flexBaseSize, m_constraints.mainAxisSizeForLengthResolution);
+        return integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis.calcSize(), flexBaseSize);
 
     return flexBaseSize;
 }
@@ -864,7 +864,7 @@ LayoutUnit FlexFormattingContext::computeFlexBaseSize(const FlexLayoutItem& flex
 
     // A. If the item has a definite used flex basis, that's the flex base size.
     if (integrationUtils().flexItemMainSizeIsDefinite(flexLayoutItem, flexBasis))
-        return std::max(0_lu, integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis, m_constraints.mainAxisSizeForLengthResolution).value());
+        return std::max(0_lu, integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, flexBasis).value());
 
     // B. If the flex item has a preferred aspect ratio, a used flex basis of content, and a definite cross size,
     // the flex base size is calculated from its used cross size and the flex item's aspect ratio.
@@ -929,7 +929,7 @@ std::pair<LayoutUnit, LayoutUnit> FlexFormattingContext::minMaxMainSizesForFlexI
         auto contentBasedMinMainSize = computeContentBasedMinMainSize(flexLayoutItem, maxExtent);
         // The automatic minimum is what an auto basis on the minimum size stands for.
         if (minSize.isCalcSize())
-            contentBasedMinMainSize = integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, minSize.calcSize(), contentBasedMinMainSize, m_constraints.mainAxisSizeForLengthResolution);
+            contentBasedMinMainSize = integrationUtils().resolveCalcSizeMainAxisExtentForFlexItem(flexLayoutItem, minSize.calcSize(), contentBasedMinMainSize);
         return { contentBasedMinMainSize, resolvedMax };
     }
 
@@ -944,7 +944,7 @@ std::optional<LayoutUnit> FlexFormattingContext::computeUsedMaxMainSize(const Fl
 {
     auto& max = flexFormattingUtils().maxMainSizeLengthForFlexItem(flexLayoutItem);
     if (max.isSpecified() || max.isIntrinsicOrStretch())
-        return integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, max, m_constraints.mainAxisSizeForLengthResolution);
+        return integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, max);
     return { };
 }
 
@@ -956,7 +956,7 @@ LayoutUnit FlexFormattingContext::computeUsedNonAutoMinMainSize(const FlexLayout
     // keywords (min-content/max-content/fit-content). On the block axis the intrinsic
     // keywords resolve to the content height, which, unlike the content-based minimum
     // size, the max main size does not clamp.
-    auto minExtent = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, min, m_constraints.mainAxisSizeForLengthResolution).value_or(0_lu);
+    auto minExtent = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, min).value_or(0_lu);
 
     // We must never return a min size smaller than the min preferred size for tables.
     if (flexLayoutItem.isTable() && flexLayoutItem.mainAxisIsInlineAxis)
@@ -982,7 +982,7 @@ LayoutUnit FlexFormattingContext::computeContentBasedMinMainSize(const FlexLayou
         contentSize = computeMainSizeFromAspectRatioUsing(flexLayoutItem, flexItemCrossSizeLength);
 
     if (!canComputeSizeThroughAspectRatio || !flexLayoutItem.isReplaced()) {
-        auto minContentSize = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, Style::MinimumSize { CSS::Keyword::MinContent { } }, m_constraints.mainAxisSizeForLengthResolution).value_or(0_lu);
+        auto minContentSize = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, Style::MinimumSize { CSS::Keyword::MinContent { } }).value_or(0_lu);
         contentSize = std::max(contentSize, minContentSize);
     }
 
@@ -996,7 +996,7 @@ LayoutUnit FlexFormattingContext::computeContentBasedMinMainSize(const FlexLayou
     // Specified size suggestion: if the item's preferred main size is definite, cap the result by that size.
     auto& mainSize = flexFormattingUtils().preferredMainSizeLengthForFlexItem(flexLayoutItem);
     if (integrationUtils().flexItemMainSizeIsDefinite(flexLayoutItem, mainSize)) {
-        auto resolvedMainSize = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, mainSize, m_constraints.mainAxisSizeForLengthResolution).value_or(0);
+        auto resolvedMainSize = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, mainSize).value_or(0);
         ASSERT(resolvedMainSize >= 0);
         auto specifiedSize = std::min(resolvedMainSize, maxExtent.value_or(resolvedMainSize));
         return std::min(specifiedSize, contentSize);
