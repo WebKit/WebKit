@@ -186,6 +186,7 @@ public:
     void resnapAfterLayout();
 
     NODELETE std::optional<unsigned> activeScrollSnapIndexForAxis(ScrollEventAxis) const;
+    ScrollSnapTargets currentScrollSnapTargets() const;
     float adjustedScrollDestination(ScrollEventAxis, FloatPoint destinationOffset, float velocity, std::optional<float> originalOffset, ScrollSnapPointSelectionMethod = ScrollSnapPointSelectionMethod::Closest) const;
 
     bool activeScrollSnapIndexDidChange() const { return m_activeScrollSnapIndexDidChange; }

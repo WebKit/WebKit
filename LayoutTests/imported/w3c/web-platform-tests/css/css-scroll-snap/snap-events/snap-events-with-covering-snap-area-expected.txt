@@ -1,0 +1,3 @@
+
+PASS A snap area that covers the snapport is the snap target
+

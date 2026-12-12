@@ -326,6 +326,7 @@ struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
 struct OwnerPermissionsPolicyData;
+struct ScrollSnapTargets;
 struct SecurityPolicyViolationEventInit;
 struct StartViewTransitionOptions;
 struct ViewTransitionParams;
@@ -369,7 +370,7 @@ enum class ReferrerPolicySource : uint8_t;
 enum class RenderingUpdateStep : uint32_t;
 enum class RouteSharingPolicy : uint8_t;
 enum class ScheduleLocationChangeResult : uint8_t;
-enum class ScrollEventType : bool;
+enum class ScrollEventType : uint8_t;
 enum class ShouldOpenExternalURLsPolicy : uint8_t;
 enum class StyleColorOptions : uint8_t;
 enum class ViolationReportType : uint8_t;
@@ -1841,6 +1842,7 @@ public:
     void flushDeferredResizeEvents();
 
     void addPendingScrollEventTarget(ContainerNode&, ScrollEventType);
+    void addPendingSnapEventTarget(ContainerNode& snapContainer, ScrollEventType, const ScrollSnapTargets&);
     void setNeedsVisualViewportScrollEvent();
     void runScrollSteps();
     void flushDeferredScrollEvents();
@@ -2412,6 +2414,8 @@ private:
 
     void wheelEventHandlersChanged(Node* = nullptr);
     void wheelOrTouchEventHandlersChanged(Node* = nullptr);
+
+    void addPendingScrollEvent(ContainerNode&, ScrollEventType, RefPtr<Node>&& snapTargetBlock, RefPtr<Node>&& snapTargetInline);
 
     HttpEquivPolicy httpEquivPolicy() const;
     NODELETE AXObjectCache* existingAXObjectCacheSlow() const;

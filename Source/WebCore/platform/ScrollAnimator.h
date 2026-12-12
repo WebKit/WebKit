@@ -125,6 +125,10 @@ public:
     NODELETE const LayoutScrollSnapOffsetsInfo* snapOffsetsInfo() const;
     void resnapAfterLayout();
 
+    void updateActiveScrollSnapIndexForOffset();
+    void updateScrollSnapChangingTargets();
+    void updateScrollSnapChangeTargets();
+
     ScrollAnimationStatus serviceScrollAnimation(MonotonicTime);
 
 protected:
@@ -135,8 +139,6 @@ protected:
 
 private:
     void notifyPositionChanged(const FloatSize& delta);
-
-    void updateActiveScrollSnapIndexForOffset();
 
     FloatPoint offsetFromPosition(const FloatPoint& position) const;
     FloatPoint positionFromOffset(const FloatPoint& offset) const;
@@ -185,6 +187,10 @@ protected:
     const UniqueRef<KeyboardScrollingAnimator> m_keyboardScrollingAnimator;
 
 private:
+    // https://drafts.csswg.org/css-scroll-snap-2/#snap-events
+    ScrollSnapTargets m_scrollSnapChangingTargets;
+    ScrollSnapTargets m_scrollSnapChangeTargets;
+
     bool m_scrollAnimationScheduled { false };
 };
 

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSS Scroll Snap 2 Test: snap events report a snap area that covers the snapport</title>
+  <link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+  <link rel="help" href="https://drafts.csswg.org/css-scroll-snap-2/#snap-events">
+  <link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#snap-overflow">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/dom/events/scrolling/scroll_support.js"></script>
+  <script src="/css/css-scroll-snap/snap-events/resources/common.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+  <style>
+    #scroller {
+      position: absolute;
+      width: 200px;
+      height: 200px;
+      overflow: scroll;
+      scroll-snap-type: y mandatory;
+    }
+    .area {
+      position: absolute;
+      width: 100px;
+      scroll-snap-align: start none;
+    }
+    #outer {
+      height: 1000px;
+    }
+    #inner {
+      top: 100px;
+      height: 100px;
+    }
+  </style>
+</head>
+<body>
+  <div id="scroller">
+    <div id="outer" class="area"></div>
+    <div id="inner" class="area"></div>
+  </div>
+  <script>
+    promise_test(async (t) => {
+      checkSnapEventSupport("scrollsnapchange");
+      await waitForCompositorCommit();
+      await waitForScrollReset(t, scroller);
+
+      // At 600, only #outer covers the snapport, so it stays the snap target.
+      let snap_event_promise = waitForScrollSnapChangeEvent(scroller, false);
+      scroller.scrollTo(0, 600);
+      assert_equals(await snap_event_promise, null, "no scrollsnapchange while #outer covers the snapport");
+      assert_equals(scroller.scrollTop, 600, "#outer covers the snapport at 600");
+
+      // Once #inner also covers the snapport, it is the snap target, as the innermost area.
+      scroller.scrollTo(0, 210);
+      await waitForAnimationFrames(2);
+      snap_event_promise = waitForScrollSnapChangeEvent(scroller, false);
+      inner.style.height = "500px";
+      const evt = await snap_event_promise;
+      assertSnapEvent(evt, { block: inner, inline: null });
+      assert_equals(scroller.scrollTop, 210, "#inner covers the snapport at 210");
+    }, "A snap area that covers the snapport is the snap target");
+  </script>
+</body>
+</html>
