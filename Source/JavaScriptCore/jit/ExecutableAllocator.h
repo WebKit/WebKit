@@ -282,12 +282,14 @@ ALWAYS_INLINE void* performJITMemcpy(void *dst, const void *src, size_t n)
 #endif
 
         if (g_jscConfig.useFastJITPermissions) {
-            threadSelfRestrict<MemoryRestriction::kRwxToRw>();
+            if constexpr (!(*repatch).contains(RepatchingFlag::Writable))
+                threadSelfRestrict<MemoryRestriction::kRwxToRw>();
             if constexpr ((*repatch).contains(RepatchingFlag::Atomic))
                 memcpyAtomic(dst, src, n);
             else
                 memcpyAtomicIfPossible(dst, src, n);
-            threadSelfRestrict<MemoryRestriction::kRwxToRx>();
+            if constexpr (!(*repatch).contains(RepatchingFlag::Writable))
+                threadSelfRestrict<MemoryRestriction::kRwxToRx>();
             jitMemcpyCheckForZeros(dst, src, n);
             return dst;
         }
@@ -310,6 +312,24 @@ ALWAYS_INLINE void* performJITMemcpy(void *dst, const void *src, size_t n)
 
     return memcpyAtomicIfPossible(dst, src, n);
 }
+
+// Lets a group of performJITMemcpy<RepatchingFlag::Writable> calls share one permission switch.
+// JIT code must not run on this thread while the scope is alive, and scopes do not nest.
+class JITWriteScope {
+    WTF_MAKE_NONCOPYABLE(JITWriteScope);
+public:
+    ALWAYS_INLINE JITWriteScope()
+    {
+        if (g_jscConfig.useFastJITPermissions)
+            threadSelfRestrict<MemoryRestriction::kRwxToRw>();
+    }
+
+    ALWAYS_INLINE ~JITWriteScope()
+    {
+        if (g_jscConfig.useFastJITPermissions)
+            threadSelfRestrict<MemoryRestriction::kRwxToRx>();
+    }
+};
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

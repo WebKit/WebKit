@@ -554,17 +554,40 @@ void DirectCallLinkInfo::setCallTarget(CodeBlock* codeBlock, CodeLocationLabel<J
     m_codeBlock = codeBlock;
     m_target = target;
 
-    if (!isDataIC()) {
-        if (isTailCall()) {
-            RELEASE_ASSERT(fastPathStart());
-            // We reserved this many bytes for the jump at fastPathStart(). Make that
-            // code nops now so we fall through to the jump to the fast path.
-            CCallHelpers::replaceWithNops(fastPathStart(), CCallHelpers::patchableJumpSize());
-        }
+    if (isDataIC())
+        return;
 
-        MacroAssembler::repatchNearCall(m_callLocation, target);
-        MacroAssembler::repatchPointer(m_codeBlockLocation, codeBlock);
+    if (isTailCall())
+        RELEASE_ASSERT(fastPathStart());
+
+#if CPU(ARM64)
+    // A call within direct branch range is patched under one permission switch and one cache flush. Making a
+    // jump island would switch the permissions back, so out-of-range targets take the per-write path.
+    uintptr_t callInstruction = m_callLocation.dataLocation<uintptr_t>() - (isTailCall() ? 0 : sizeof(uint32_t));
+    if (ARM64Assembler::canEmitJump(std::bit_cast<void*>(callInstruction), target.untaggedPtr())) {
+        uintptr_t begin = isTailCall() ? fastPathStart().dataLocation<uintptr_t>() : m_codeBlockLocation.dataLocation<uintptr_t>();
+        uintptr_t end = callInstruction + sizeof(uint32_t);
+        RELEASE_ASSERT(begin < end);
+        {
+            JITWriteScope writeScope;
+            if (isTailCall())
+                ARM64Assembler::fillNops<jitMemcpyRepatchWritable>(fastPathStart().dataLocation(), CCallHelpers::patchableJumpSize());
+            ARM64Assembler::repatchPointer<jitMemcpyRepatchWritable>(m_codeBlockLocation.dataLocation(), codeBlock);
+            MacroAssembler::repatchNearCall<jitMemcpyRepatchWritable>(m_callLocation, target);
+        }
+        MacroAssembler::cacheFlush(std::bit_cast<void*>(begin), end - begin);
+        return;
     }
+#endif
+
+    if (isTailCall()) {
+        // We reserved this many bytes for the jump at fastPathStart(). Make that
+        // code nops now so we fall through to the jump to the fast path.
+        CCallHelpers::replaceWithNops(fastPathStart(), CCallHelpers::patchableJumpSize());
+    }
+
+    MacroAssembler::repatchNearCall(m_callLocation, target);
+    MacroAssembler::repatchPointer(m_codeBlockLocation, codeBlock);
 }
 
 void DirectCallLinkInfo::setMaxArgumentCountIncludingThis(unsigned value)
