@@ -26,6 +26,15 @@ void QueryMtl::onDestroy(const gl::Context *context)
         contextMtl->onOcclusionQueryDestroy(*this);
     }
     mVisibilityResultBuffer = nullptr;
+    if (mTimeElapsedEntry != 0)
+    {
+        if (contextMtl->cmdBuffer().getActiveTimeElapsedEntry() == mTimeElapsedEntry)
+        {
+            contextMtl->cmdBuffer().setActiveTimeElapsedEntry(0);
+        }
+        contextMtl->getDisplay()->cmdQueue().deleteTimeElapsedEntry(mTimeElapsedEntry);
+        mTimeElapsedEntry = 0;
+    }
 }
 
 angle::Result QueryMtl::begin(const gl::Context *context)
@@ -65,7 +74,7 @@ angle::Result QueryMtl::begin(const gl::Context *context)
                 mTimeElapsedEntry = 0;
             }
             mTimeElapsedEntry = queue.allocateTimeElapsedEntry();
-            queue.setActiveTimeElapsedEntry(mTimeElapsedEntry);
+            contextMtl->cmdBuffer().setActiveTimeElapsedEntry(mTimeElapsedEntry);
             break;
         }
         default:
@@ -91,8 +100,7 @@ angle::Result QueryMtl::end(const gl::Context *context)
         {
             // End any command buffer being encoded, to get a clean boundary for ending measurement.
             contextMtl->flushCommandBuffer(mtl::NoWait);
-            mtl::CommandQueue &queue = contextMtl->getDisplay()->cmdQueue();
-            queue.setActiveTimeElapsedEntry(0);
+            contextMtl->cmdBuffer().setActiveTimeElapsedEntry(0);
             break;
         }
         default:
@@ -211,22 +219,6 @@ void QueryMtl::onTransformFeedbackEnd(const gl::Context *context)
     {
         mTransformFeedbackPrimitivesDrawn += transformFeedback->getPrimitivesDrawn();
     }
-}
-
-void QueryMtl::onContextMakeCurrent(const gl::Context *context)
-{
-    // At present this should only be called for time elapsed queries.
-    ASSERT(getType() == gl::QueryType::TimeElapsed);
-    ContextMtl *contextMtl = mtl::GetImpl(context);
-    contextMtl->getDisplay()->cmdQueue().setActiveTimeElapsedEntry(mTimeElapsedEntry);
-}
-
-void QueryMtl::onContextUnMakeCurrent(const gl::Context *context)
-{
-    // At present this should only be called for time elapsed queries.
-    ASSERT(getType() == gl::QueryType::TimeElapsed);
-    ContextMtl *contextMtl = mtl::GetImpl(context);
-    contextMtl->getDisplay()->cmdQueue().setActiveTimeElapsedEntry(0);
 }
 
 }  // namespace rx

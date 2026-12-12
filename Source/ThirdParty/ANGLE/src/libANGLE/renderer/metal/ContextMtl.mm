@@ -1493,11 +1493,6 @@ GLint64 ContextMtl::getTimestamp()
 angle::Result ContextMtl::onMakeCurrent(const gl::Context *context)
 {
     invalidateState(context);
-    gl::Query *query = mState.getActiveQuery(gl::QueryType::TimeElapsed);
-    if (query)
-    {
-        GetImplAs<QueryMtl>(query)->onContextMakeCurrent(context);
-    }
     mBufferManager.incrementNumContextSwitches();
     return checkCommandBufferError();
 }
@@ -1509,11 +1504,6 @@ angle::Result ContextMtl::onUnMakeCurrent(const gl::Context *context)
     // to be flushed. This is a temporary fix and we should probably refactor
     // this later. See TODO(anglebug.com/42265611)
     flushCommandBuffer(mtl::WaitUntilScheduled);
-    gl::Query *query = mState.getActiveQuery(gl::QueryType::TimeElapsed);
-    if (query)
-    {
-        GetImplAs<QueryMtl>(query)->onContextUnMakeCurrent(context);
-    }
     angle::Result result = checkCommandBufferError();
     // A lost context is still released, so that it can be destroyed. It reports the loss through
     // GL_CONTEXT_LOST and its reset status.

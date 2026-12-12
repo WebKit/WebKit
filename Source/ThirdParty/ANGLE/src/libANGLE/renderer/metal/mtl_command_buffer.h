@@ -110,7 +110,8 @@ class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::Non
         return *this;
     }
 
-    angle::ObjCPtr<id<MTLCommandBuffer>> makeMetalCommandBuffer(uint64_t *queueSerialOut);
+    angle::ObjCPtr<id<MTLCommandBuffer>> makeMetalCommandBuffer(uint64_t activeTimeElapsedId,
+                                                                uint64_t *queueSerialOut);
 
     void onCommandBufferCommitted(id<MTLCommandBuffer> buf, uint64_t serial);
 
@@ -118,7 +119,6 @@ class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::Non
 
     uint64_t allocateTimeElapsedEntry();
     bool deleteTimeElapsedEntry(uint64_t id);
-    void setActiveTimeElapsedEntry(uint64_t id);
     bool isTimeElapsedEntryComplete(uint64_t id);
     double getTimeElapsedEntryInSeconds(uint64_t id);
     MTLCommandBufferError popCmdBufferError() { return mCmdBufferError.pop(); }
@@ -168,8 +168,7 @@ class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::Non
         uint64_t id                     = 0;
     };
     angle::HashMap<uint64_t, TimeElapsedEntry> mTimeElapsedEntries;
-    uint64_t mTimeElapsedNextId   = 1;
-    uint64_t mActiveTimeElapsedId = 0;
+    uint64_t mTimeElapsedNextId = 1;
 
     mutable std::mutex mLock;
     mutable std::condition_variable mCompletedBufferSerialCv;
@@ -221,6 +220,9 @@ class CommandBuffer final : public WrappedObject<id<MTLCommandBuffer>>, angle::N
 
     uint64_t getQueueSerial() const;
 
+    void setActiveTimeElapsedEntry(uint64_t id) { mActiveTimeElapsedId = id; }
+    uint64_t getActiveTimeElapsedEntry() const { return mActiveTimeElapsedId; }
+
   private:
     void set(id<MTLCommandBuffer> metalBuffer);
 
@@ -268,6 +270,7 @@ class CommandBuffer final : public WrappedObject<id<MTLCommandBuffer>>, angle::N
 
     angle::HashSet<id> mResourceList;
     size_t mWorkingResourceSize              = 0;
+    uint64_t mActiveTimeElapsedId            = 0;
     bool mCommitted                          = false;
 };
 
