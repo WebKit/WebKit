@@ -1,0 +1,10 @@
+
+PASS Constructing a CSSTranslate with a length squared throws a TypeError
+PASS Constructing a CSSTranslate with an inverse length throws a TypeError
+PASS Updating CSSTranslate.z to a length squared throws a TypeError
+PASS Constructing a CSSRotate with an angle squared throws a TypeError
+PASS Updating CSSRotate.angle to an angle squared throws a TypeError
+PASS Constructing a skew with an angle squared throws a TypeError
+PASS Constructing a CSSPerspective with a length squared throws a TypeError
+PASS Setting width to a length squared throws a TypeError
+
