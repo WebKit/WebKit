@@ -40,21 +40,6 @@ oY6V/ODyNFzbMOIJct2IHbiUf4aaoI6Khm30OcKovDlA+lame0EUE7Zns7XmZOi2JQoglzlV7YOl
 jq3mNhQIq6z+Js/yoLwjxBvSKKROIDHQ4RpOJ+Ryzzyn1Dupiq3Khx2ypYrL6g==
 '''
 
-[[legacy]]
-classes = [
-    "CTEmojiImageAsset",
-    "CTEmojiImageStrike",
-]
-selectors = [
-    { name = "alignmentInset", class = "?" },
-    { name = "cgImage", class = "?" },
-    { name = "initWithContentIdentifier:shortDescription:strikeImages:", class = "?" },
-    { name = "initWithImage:alignmentInset:provenanceInfo:", class = "?" },
-    { name = "provenance", class = "?" },
-    { name = "strikes", class = "?" },
-]
-requires = ["ENABLE_MULTI_REPRESENTATION_HEIC"]
-
 # This is SPI, but it's marked as public on 26.x releases due to rdar://148943382.
 [[legacy]]
 selectors = [
@@ -111,7 +96,6 @@ selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
-    { name = "_standardMarkerAttributesForAttributes:", class = "?" },
     { name = "acquireWithHandler:invalidationHandler:", class = "?" },
     { name = "assertionWithStatusBarStyleOverrides:forPID:exclusive:showsWhenForeground:", class = "?" },
     { name = "attributeKeys", class = "?" },

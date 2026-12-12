@@ -1241,3 +1241,32 @@ symbols = [
     "vk_cgImageRemoveBackground",
     "vk_cgImageRemoveBackgroundWithDownsizing",
 ]
+# Used to convert Genmoji (adaptive image glyphs) to and from images in web
+# content. Other browsers can use public NSAdaptiveImageGlyph imageContent /
+# -initWithImageContent: and ImageIO.
+[[equivalent-api]]
+request = "rdar://194866442"
+classes = [
+    "CTEmojiImageAsset",
+    "CTEmojiImageStrike",
+]
+selectors = [
+    { name = "alignmentInset", class = "?" },
+    { name = "cgImage", class = "?" },
+    { name = "initWithContentIdentifier:shortDescription:strikeImages:", class = "?" },
+    { name = "initWithImage:alignmentInset:provenanceInfo:", class = "?" },
+    { name = "provenance", class = "?" },
+    { name = "strikes", class = "?" },
+]
+requires = ["ENABLE_MULTI_REPRESENTATION_HEIC"]
+
+# Used to compute list marker attributes when converting HTML to an attributed
+# string. Other browsers can build markers with public
+# -[NSTextList markerForItemNumber:] and attributes derived from the paragraph's
+# own attributes.
+[[equivalent-api]]
+request = "rdar://194865115"
+selectors = [
+    { name = "_standardMarkerAttributesForAttributes:", class = "?" },
+]
+
