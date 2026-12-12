@@ -3316,18 +3316,6 @@
 // webkit.org/b/334861
 0 METAL : TextureUploadUnsizedDepthWebGLTest.TexImage2D/* = SKIP
 
-// The GL_NEAREST blits of the Metal backend take the wrong texel at exact edges between source
-// texels, as when a clip edge of the blit falls on a pixel center, from the default framebuffer,
-// whose rows are stored flipped, and for scales that aren't representable as floats, like 37/6.
-// https://bugs.webkit.org/show_bug.cgi?id=329546
-329546 METAL : BlitFramebufferTest.NearestBlitsAtTexelEdges/* = SKIP
-329546 METAL : BlitFramebufferTest.BlitsWithHalfPixelClipEdges/* = SKIP
-
-// The Metal backend maps blits with very large call rectangles to the source in floats, so that
-// they take the wrong texels. https://bugs.webkit.org/show_bug.cgi?id=333761
-333761 METAL : BlitFramebufferTest.NearestBlitsWithLargeCallExtents/* = SKIP
-333761 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimits/* = SKIP
-
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP
 0 METAL : ClipDistanceAPPLETest.ToggleOneClipDistance/* = SKIP

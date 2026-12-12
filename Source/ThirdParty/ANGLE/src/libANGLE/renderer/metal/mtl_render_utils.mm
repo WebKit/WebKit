@@ -56,11 +56,22 @@ struct BlitParamsUniform
 {
     // 0: lower left, 1: upper right
     float srcTexCoords[2][2];
-    int srcLevel         = 0;
-    int srcLayer         = 0;
-    uint8_t dstLuminance = 0;  // dest texture is luminace
-    uint8_t srcSwapXY    = 0;  // swap x and y of the interpolated source texture coordinates
-    uint8_t padding[6];
+    // The exact mapping of BlitAxis, see blit.metal.
+    int32_t nearestQ0[2]           = {};
+    int32_t nearestA[2]            = {};
+    uint32_t nearestR0[2]          = {};
+    uint32_t nearestB[2]           = {};
+    uint32_t nearestDenominator[2] = {};
+    int32_t nearestSrcBase[2]      = {};
+    int32_t nearestSrcSign[2]      = {1, 1};
+    int32_t nearestDstOrigin[2]    = {};
+    int srcLevel                   = 0;
+    int srcLayer                   = 0;
+    uint8_t dstLuminance           = 0;  // dest texture is luminace
+    uint8_t srcSwapXY              = 0;  // swap x and y of the interpolated source texture coords
+    uint8_t readNearestTexel       = 0;  // read the texel of the nearest* mapping
+    uint8_t sampleExactAxes        = 0;  // sample the nearest* texel centers where exact
+    uint8_t padding[4];
     // Row-major YCbCr->RGB matrix used when kSourceIsYUV: rgb[i] = dot(row[i], float4(y,cb,cr,1)).
     float yuvMatrix[3][4] = {};
     // Scale from the luma texture coordinates to the chroma texture coordinates.
@@ -69,9 +80,10 @@ struct BlitParamsUniform
 };
 // The layout must match BlitParams in blit.metal, where float2 and float4 have their size as the
 // alignment.
-static_assert(offsetof(BlitParamsUniform, yuvMatrix) == 32);
-static_assert(offsetof(BlitParamsUniform, chromaTexCoordScale) == 80);
-static_assert(sizeof(BlitParamsUniform) == 96);
+static_assert(offsetof(BlitParamsUniform, srcLevel) == 80);
+static_assert(offsetof(BlitParamsUniform, yuvMatrix) == 96);
+static_assert(offsetof(BlitParamsUniform, chromaTexCoordScale) == 144);
+static_assert(sizeof(BlitParamsUniform) == 160);
 
 struct BlitStencilToBufferParamsUniform
 {
@@ -683,6 +695,40 @@ void SetupBlitWithDrawUniformData(RenderCommandEncoder *cmdEncoder,
     // upper right
     uniformParams.srcTexCoords[1][0] = u1;
     uniformParams.srcTexCoords[1][1] = v1;
+
+    // A color blit of glBlitFramebuffer() takes the source texels of the exact mapping of its
+    // geometry, unlike the interpolated texture coordinates, which can be on either side of an edge
+    // between texels: GL_NEAREST in all the axes that have the exact mapping, and GL_LINEAR in
+    // those in which it doesn't scale, which have it (GetBlitGeometry()). If both axes have it,
+    // GL_LINEAR doesn't filter (OpenGL ES 3.0 specification, section 4.3.3) and reads the texels
+    // as GL_NEAREST does. The fragments are in the viewport of params.dstRect, which starts at the
+    // first destination texel of the geometry. The other users of the blit draw don't set the
+    // geometry, and sample the texture coordinates.
+    if (isColorBlit && params.hasBlitGeometry && params.src)
+    {
+        const BlitAxis *axes[2] = {&params.blitGeometry.x, &params.blitGeometry.y};
+        for (int i = 0; i < 2; ++i)
+        {
+            uniformParams.nearestQ0[i]          = axes[i]->q0;
+            uniformParams.nearestA[i]           = axes[i]->a;
+            uniformParams.nearestR0[i]          = axes[i]->r0;
+            uniformParams.nearestB[i]           = axes[i]->b;
+            uniformParams.nearestDenominator[i] = axes[i]->d;
+            uniformParams.nearestSrcBase[i]     = axes[i]->srcBase;
+            uniformParams.nearestSrcSign[i]     = axes[i]->srcSign;
+            uniformParams.nearestDstOrigin[i]   = axes[i]->dstBegin;
+        }
+        const bool exactX = params.blitGeometry.x.d != 0;
+        const bool exactY = params.blitGeometry.y.d != 0;
+        if (static_cast<const ColorBlitParams &>(params).filter == GL_NEAREST || (exactX && exactY))
+        {
+            uniformParams.readNearestTexel = 1;
+        }
+        else if (exactX || exactY)
+        {
+            uniformParams.sampleExactAxes = 1;
+        }
+    }
 
     cmdEncoder->setVertexData(uniformParams, 0);
     cmdEncoder->setFragmentData(uniformParams, 0);
