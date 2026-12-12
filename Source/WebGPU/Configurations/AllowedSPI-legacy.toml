@@ -6,8 +6,3 @@
 no-new-additions-guard = '''
 AQ0KAAEJIAighA==
 '''
-
-[[legacy]]
-selectors = [
-    { name = "setSampleMask:", class = "?" },
-]

@@ -1175,3 +1175,22 @@ selectors = [
     { name = "reloadValueForKeyPath:", class = "?" },
     { name = "setNeedsLayoutOnGeometryChange:", class = "?" },
 ]
+
+# Used to let deliberate thumbstick movement expose a connected gamepad to the
+# page. Other browsers can apply their own threshold in the public thumbstick
+# valueChangedHandler.
+[[equivalent-api]]
+request = "rdar://194858375"
+selectors = [
+    { name = "setThumbstickUserIntentHandler:", class = "?" },
+]
+
+# Used to allow long, multi-utterance Web Speech recognition sessions. Other
+# browsers can use public SpeechAnalyzer with DictationTranscriber's long
+# dictation presets.
+[[equivalent-api]]
+request = "rdar://194858326"
+selectors = [
+    { name = "_setMaximumRecognitionDuration:", class = "?" },
+    { name = "setDetectMultipleUtterances:", class = "?" },
+]

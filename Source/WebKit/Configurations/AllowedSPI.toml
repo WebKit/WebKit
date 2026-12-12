@@ -854,6 +854,7 @@ selectors = [
     { name = "HTTPServiceEntriesWithFilter:", class = "?" },
     { name = "initPersistentStoreWithURL:", class = "?" },
     { name = "nonPreloadedHosts", class = "?" },
+    { name = "registerForPostingNotificationsWithContext:", class = "?" },
     { name = "removeHTTPAlternativeServiceEntriesCreatedAfterDate:", class = "?" },
     { name = "removeHTTPAlternativeServiceEntriesWithRegistrableDomain:", class = "?" },
     { name = "resetHSTSForHost:", class = "?" },
@@ -1610,3 +1611,20 @@ selectors = [
     { name = "setMaxThumbnailSize:", class = "?" },
     { name = "setThumbnailItem:", class = "?" },
 ]
+
+# Used for user verification by WebKit's own local Web Authentication
+# authenticator. Other browsers get Web Authentication, including passkeys,
+# through public AuthenticationServices API.
+[[not-web-essential]]
+request = "rdar://194457585"
+selectors = [
+    { name = "evaluateAccessControl:operation:options:reply:", class = "?" },
+]
+
+# Same as above; only built with the Apple internal SDK.
+[[not-web-essential]]
+request = "rdar://194457585"
+selectors = [
+    { name = "evaluatePolicy:options:reply:", class = "?" },
+]
+requires = ["USE_APPLE_INTERNAL_SDK"]

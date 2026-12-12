@@ -1,2 +1,10 @@
 # SPI used by WebGPU on iOS.
 # More info: https://github.com/WebKit/WebKit/wiki/Using-SPI-on-Apple-platforms
+
+# Used to implement GPUMultisampleState.mask. Other browsers can write the
+# public Metal Shading Language [[sample_mask]] fragment output instead.
+[[equivalent-api]]
+request = "rdar://194858563"
+selectors = [
+    { name = "setSampleMask:", class = "?" },
+]

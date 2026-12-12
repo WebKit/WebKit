@@ -217,7 +217,6 @@ selectors = [
     { name = "endowmentNamespaces", class = "?" },
     { name = "ensureServerConnection", class = "?" },
     { name = "enumerateRectsAndTransformsForPage:usingBlock:", class = "?" },
-    { name = "evaluateAccessControl:operation:options:reply:", class = "?" },
     { name = "firstCharCenter", class = "?" },
     { name = "gestureRecognizer", class = "?" },
     { name = "getAuthorizationHintsWithURL:responseCode:completion:", class = "?" },
@@ -267,7 +266,6 @@ selectors = [
     { name = "previewData", class = "?" },
     { name = "processRequest:progressHandler:completionHandler:", class = "?" },
     { name = "proxyRebuildCache", class = "?" },
-    { name = "registerForPostingNotificationsWithContext:", class = "?" },
     { name = "remoteContextWithOptions:", class = "?" },
     { name = "replaceText:", class = "?" },
     { name = "requestPoliciesForWebsites:completionHandler:", class = "?" },
@@ -464,12 +462,6 @@ requires = [
     # <wtf/PlatformHave.h>.
     "USE_APPLE_INTERNAL_SDK"
 ]
-
-[[legacy]]
-selectors = [
-    { name = "evaluatePolicy:options:reply:", class = "?" },
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]
 
 [[legacy]]
 selectors = [
