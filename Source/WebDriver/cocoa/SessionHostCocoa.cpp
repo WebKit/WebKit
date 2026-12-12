@@ -164,6 +164,11 @@ void SessionHost::connectToBrowser(Function<void(std::optional<String> error)>&&
     completionHandler(std::nullopt);
 }
 
+void SessionHost::cancelSessionCreation()
+{
+    connectionDidClose();
+}
+
 std::optional<String> SessionHost::launchBrowser()
 {
     auto buildDirectory = WebDriver::buildDirectory();
@@ -483,11 +488,10 @@ void SessionHost::setTargetList(uint64_t connectionID, Vector<Target>&& targetLi
     setupEvent->setInteger("targetID"_s, m_target.id);
     sendEvent(setupEvent);
 
-    auto completionHandler = std::exchange(m_startSessionCompletionHandler, nullptr);
-    completionHandler(m_browserMatchesCapabilities, std::nullopt);
+    completeStartAutomationSession(m_browserMatchesCapabilities, std::nullopt);
 }
 
-void SessionHost::startAutomationSession(Function<void(bool, std::optional<String>)>&& completionHandler)
+void SessionHost::startAutomationSession(StartAutomationSessionCompletionHandler&& completionHandler)
 {
     ASSERT(!m_startSessionCompletionHandler);
     if (!m_channel) {
@@ -511,11 +515,8 @@ void SessionHost::startAutomationSession(Function<void(bool, std::optional<Strin
     sendEvent(startEvent);
 
     RunLoop::mainSingleton().dispatchAfter(startAutomationSessionTimeout, [weakThis = WeakPtr { *this }] {
-        RefPtr protectedThis = weakThis;
-        if (!protectedThis || !protectedThis->m_startSessionCompletionHandler)
-            return;
-        auto completionHandler = std::exchange(protectedThis->m_startSessionCompletionHandler, nullptr);
-        completionHandler(false, "Timed out waiting for the browser to start the automation session."_s);
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->completeStartAutomationSession(false, "Timed out waiting for the browser to start the automation session."_s);
     });
 }
 
@@ -537,9 +538,6 @@ void SessionHost::connectionDidClose()
     dispatch_io_close(m_channel.get(), DISPATCH_IO_STOP);
     m_channel = nullptr;
     m_receiveBuffer.clear();
-
-    if (auto completionHandler = std::exchange(m_startSessionCompletionHandler, nullptr))
-        completionHandler(false, "The browser closed the connection."_s);
 
     inspectorDisconnected();
 }

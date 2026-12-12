@@ -67,7 +67,11 @@ public:
 
 private:
     enum class HTTPMethod { Get, Post, Delete };
+    enum class SessionCreationMode : bool { Classic, BiDi };
+
     typedef void (WebDriverService::*CommandHandler)(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
+    using SessionCreationCompletionHandler = CompletionHandler<void(RefPtr<Session>&&, CommandResult&&)>;
+
     struct Command {
         HTTPMethod method;
         const char* uriTemplate;
@@ -142,8 +146,9 @@ private:
     void takeElementScreenshot(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
-    void bidiSessionStatus(unsigned id, RefPtr<JSON::Object>&&, Function<void (WebSocketMessageHandler::Message&&)>&&);
-    void bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, Function<void (WebSocketMessageHandler::Message&&)>&&);
+    void bidiSessionNew(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void (WebSocketMessageHandler::Message&&)>&&);
+    void bidiSessionStatus(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void (WebSocketMessageHandler::Message&&)>&&);
+    void bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void (WebSocketMessageHandler::Message&&)>&&);
 #endif
 
     static Capabilities platformCapabilities();
@@ -157,8 +162,11 @@ private:
     bool platformSupportBidi() const;
     void parseCapabilities(const JSON::Object& desiredCapabilities, Capabilities&) const;
     void platformParseCapabilities(const JSON::Object& desiredCapabilities, Capabilities&) const;
-    void connectToBrowser(Vector<Capabilities>&&, Function<void (CommandResult&&)>&&);
-    void createSession(Vector<Capabilities>&&, Ref<SessionHost>&&, Function<void (CommandResult&&)>&&);
+    void connectToBrowser(SessionCreationMode, Vector<Capabilities>&&, SessionCreationCompletionHandler&&);
+    void createSession(SessionCreationMode, Vector<Capabilities>&&, Ref<SessionHost>&&, SessionCreationCompletionHandler&&);
+#if ENABLE(WEBDRIVER_BIDI)
+    static void buildBidiSessionResult(RefPtr<Session>&&, SessionCreationCompletionHandler&&);
+#endif
     bool findSessionOrCompleteWithError(JSON::Object&, Function<void (CommandResult&&)>&);
     RefPtr<Session> takeSession();
     void discardSessionIfDisconnected();
@@ -177,7 +185,7 @@ private:
 
     void onBrowserTerminated(const String& sessionId);
 
-    typedef void (WebDriverService::*BidiCommandHandler)(unsigned id, RefPtr<JSON::Object>&&, Function<void (WebSocketMessageHandler::Message&&)>&&);
+    typedef void (WebDriverService::*BidiCommandHandler)(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void (WebSocketMessageHandler::Message&&)>&&);
     struct BidiCommand {
         ASCIILiteral method;
         BidiCommandHandler handler;
@@ -191,8 +199,11 @@ private:
 #if ENABLE(WEBDRIVER_BIDI)
     const Ref<WebSocketServer> m_bidiServer;
     const Ref<SessionHost::BrowserTerminatedObserver> m_browserTerminatedObserver;
+    WebSocketMessageHandler::Connection m_sessionCreationConnection;
 #endif
     RefPtr<Session> m_session;
+    RefPtr<SessionHost> m_sessionHostBeingCreated;
+    bool m_sessionCreationInProgress { false };
 
     Deque<CompletionHandler<void(std::optional<CommandResult>)>> m_pendingRequests;
     bool m_hasRunningRequest { false };
