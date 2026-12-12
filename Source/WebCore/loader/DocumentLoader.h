@@ -856,6 +856,7 @@ private:
 #endif
 
     bool m_canUseServiceWorkers { true };
+    bool m_hasReservedServiceWorkerClient { false };
     bool m_prefetchResponseFailed { false };
 
 #if ASSERT_ENABLED
