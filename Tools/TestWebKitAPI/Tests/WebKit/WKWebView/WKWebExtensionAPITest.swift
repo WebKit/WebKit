@@ -970,6 +970,86 @@ struct WKWebExtensionAPITestTests {
     }
 
     @Test
+    func isUserGestureActiveIsFalseOutsideUserGesture() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(typeof browser.test.isUserGestureActive, 'boolean', 'isUserGestureActive should be a boolean')
+            browser.test.assertEq(browser.test.isUserGestureActive, false, 'isUserGestureActive should be')
+            browser.test.assertEq(browser.test.isProcessingUserGesture(), false, 'isProcessingUserGesture() should be')
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+
+        try await manager.run()
+    }
+
+    @Test
+    func isUserGestureActiveIsTrueInsideRunWithUserGesture() async throws {
+        let backgroundScript = """
+            let valueInsideGesture
+            let functionValueInsideGesture
+
+            browser.test.runWithUserGesture(() => {
+              valueInsideGesture = browser.test.isUserGestureActive
+              functionValueInsideGesture = browser.test.isProcessingUserGesture()
+            })
+
+            browser.test.assertEq(valueInsideGesture, true, 'isUserGestureActive inside runWithUserGesture should be')
+            browser.test.assertEq(functionValueInsideGesture, true, 'isProcessingUserGesture() inside runWithUserGesture should be')
+            browser.test.assertEq(browser.test.isUserGestureActive, false, 'isUserGestureActive after runWithUserGesture should be')
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+
+        try await manager.run()
+    }
+
+    @Test
+    func isUserGestureActiveInContentScript() async throws {
+        let contentScript = """
+            browser.test.assertEq(browser.test.isUserGestureActive, false, 'isUserGestureActive should be')
+
+            let valueInsideGesture
+            browser.test.runWithUserGesture(() => {
+              valueInsideGesture = browser.test.isUserGestureActive
+            })
+
+            browser.test.assertEq(valueInsideGesture, true, 'isUserGestureActive inside runWithUserGesture should be')
+            browser.test.assertEq(browser.test.isUserGestureActive, false, 'isUserGestureActive after runWithUserGesture should be')
+
+            browser.test.notifyPass()
+            """
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let resources: [String: Any] = [
+            "background.js": "// This script is intentionally left blank.",
+            "content.js": contentScript,
+        ]
+
+        try await server.run { configuration in
+            let manager = parseWebExtension(manifest: manifest, resources: resources)
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            manager.load()
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func assertionsThatPass() async throws {
         let testNames = [
             "assertSafe",
