@@ -13,7 +13,6 @@ lwAi2y9wEBzX1oLHIXb1+wb8xshfa5j8L2tPKcn8OEA+z5l0diDydFbSfMJFDQE0
 
 [[legacy]]
 classes = [
-    "LSAppLink",
     "NSCalendarDate",
     "_LSOpenConfiguration",
 ]

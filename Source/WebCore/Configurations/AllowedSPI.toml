@@ -1270,3 +1270,11 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Used to attribute audio sessions to the host app. Other browsers get the same
+# attribution through public BrowserEngineKit API (BEMediaEnvironment).
+[[equivalent-api]]
+request = "rdar://194565370"
+classes = ["LSBundleProxy"]
+selectors = [
+    { name = "bundleProxyWithAuditToken:error:", class = "?" },
+]

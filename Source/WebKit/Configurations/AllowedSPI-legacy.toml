@@ -71,7 +71,6 @@ symbols = [
 classes = [
     "AMSEngagementRequest",
     "AMSUIEngagementTask",
-    "LSApplicationWorkspace",
     "LSDatabaseContext",
     "MPAVRoutingController",
     "MPMediaControlsConfiguration",
@@ -91,8 +90,6 @@ classes = [
     "UITextSelectionRectCustomHandleInfo",
     "_UIRemoteView",
     "_UIWebHighlightLongPressGestureRecognizer",
-    "LSAppLink",
-    "LSBundleProxy",
     "UITextEffectsWindow",
     ]
 selectors = [
@@ -143,7 +140,6 @@ selectors = [
     { name = "crossSiteTrackingPreventionRelaxedDomains", class = "?" },
     { name = "currentProcess", class = "?" },
     { name = "currentState", class = "?" },
-    { name = "defaultWorkspace", class = "?" },
     { name = "displayConfiguration", class = "?" },
     { name = "endowmentNamespaces", class = "?" },
     { name = "ensureServerConnection", class = "?" },
@@ -203,12 +199,10 @@ selectors = [
     { name = "showAnimated:allowDelay:", class = "?" },
     { name = "showScrollIndicatorsForContentOffsetChanges:", class = "?" },
     { name = "tableViewForColumn:", class = "?" },
-    { name = "targetApplicationProxy", class = "?" },
     { name = "taskState", class = "?" },
     { name = "textRectForContentRect:", class = "?" },
     { name = "traits", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
-    { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     ]
@@ -248,12 +242,6 @@ symbols = [
     "SecTrustSerialize",
     "SecTrustSetClientAuditToken",
 ]
-
-[[legacy]]
-selectors = [
-    { name = "openApplicationWithBundleID:", class = "?" },
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]
 
 # FIXME: Public SDK builds bind to the former class instead of the
 # latter. Needs to be cleaned up in rdar://102246762.

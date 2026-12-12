@@ -305,12 +305,27 @@ requires = ["!HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED"]
 request = "rdar://157876115"
 symbols = ["kSecAttrAlias"]
 
-# Used to attribute camera capture in the GPU process to the host app. Other
-# browsers get the same attribution through public BrowserEngineKit API
+# Used to attribute media capture and playback to the host app. Other browsers
+# get the same attribution through public BrowserEngineKit API
 # (BEMediaEnvironment / -makeCaptureSessionWithError:).
 [[equivalent-api]]
 request = "rdar://194565370"
+classes = ["LSBundleProxy"]
+selectors = [
+    { name = "bundleProxyWithAuditToken:error:", class = "?" },
+]
 symbols = ["tcc_identity_create"]
+
+# Used to bring the app to the foreground when the capture status bar shown by
+# the GPU process is tapped (internal SDK only). With BEMediaEnvironment capture,
+# other browsers get the system's standard capture indicators, which return to
+# the capturing app when tapped.
+[[equivalent-api]]
+request = "rdar://194565370"
+selectors = [
+    { name = "openApplicationWithBundleID:", class = "?" },
+]
+requires = ["USE_APPLE_INTERNAL_SDK"]
 
 [[temporary-usage]]
 request = "rdar://147535351"
@@ -352,6 +367,7 @@ selectors = [
     { name = "_setNonWakingTopics:", class = "APSConnection" },
     { name = "_setOpportunisticTopics:", class = "APSConnection" },
     { name = "canSendResponse", class = "BSAction" },
+    { name = "defaultWorkspace", class = "LSApplicationWorkspace" },
     { name = "emptySettings", class = "UNMutableNotificationSettings" },
     { name = "enabledTopics", class = "APSConnection" },
     { name = "hostProcess", class = "RBSProcessHandle" },
@@ -404,6 +420,7 @@ classes = [
     "BSActionResponse",
     "BSMutableSettings",
     "FBSOpenApplicationOptions",
+    "LSApplicationWorkspace",
     "OSLaunchdJob",
     "UISApplicationState",
     "UIWebClip",
@@ -1138,16 +1155,19 @@ selectors = [
     { name = "_setAllowsMultipleSelection:", class = "?" },
 ]
 
-# Used to open universal links in their app. Other browsers can use public
+# Used to open universal links in their app and to name that app in the link
+# action sheet. Other browsers can use public
 # -[UIApplication openURL:options:completionHandler:] with
 # UIApplicationOpenURLOptionUniversalLinksOnly.
 [[equivalent-api]]
 request = "rdar://194565356"
 classes = [
+    "LSAppLink",
     "_LSOpenConfiguration",
 ]
 selectors = [
     { name = "openWithURL:configuration:completionHandler:", class = "?" },
+    { name = "targetApplicationProxy", class = "?" },
 ]
 
 # Used to read accessibility settings. Other browsers can use public
