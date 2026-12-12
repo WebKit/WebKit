@@ -62,6 +62,12 @@ static void addNewClass(StringBuilder& classes, const StringBuilder& newClass)
     classes.append(newClass);
 }
 
+template<typename CharacterType>
+static bool isDataStateDelimiter(CharacterType character)
+{
+    return character == '&' || character == '<';
+}
+
 static bool emitToken(WebVTTToken& resultToken, WebVTTToken&& token)
 {
     resultToken = WTF::move(token);
@@ -122,8 +128,13 @@ DataState:
             return emitToken(token, WebVTTToken::StringToken(result.toString()));
         }
     } else {
-        result.append(character);
-        WEBVTT_ADVANCE_TO(DataState);
+        auto remaining = input.span();
+        size_t runLength = std::ranges::find_if(remaining, isDataStateDelimiter<CharacterType>) - remaining.begin();
+        input.advanceBy(runLength);
+        if (result.isEmpty() && (input.atEnd() || *input == '<'))
+            return emitToken(token, WebVTTToken::StringToken(String { remaining.first(runLength) }));
+        result.append(remaining.first(runLength));
+        WEBVTT_SWITCH_TO(DataState);
     }
 
 TagState:
