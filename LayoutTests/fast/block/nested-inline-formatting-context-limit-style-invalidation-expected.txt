@@ -1,0 +1,20 @@
+Style resolution must not leave elements needing a style recalc behind when they are skipped for being too deep to render or inside a non-rendered subtree. Otherwise later invalidations of those elements are lost.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS tooDeep.getClientRects().length is 0
+PASS lastRendered.getClientRects().length is 1
+Invalidate an element that is too deep to render.
+PASS internals.nodeNeedsStyleRecalc(tooDeep) is false
+Hide its parent, so the subtree stops being rendered.
+PASS internals.nodeNeedsStyleRecalc(tooDeep) is false
+Invalidate an element inside the hidden subtree.
+PASS internals.nodeNeedsStyleRecalc(floats[nestingDepth - 1]) is false
+Show the subtree again and raise the limit; a new invalidation must reach the formerly too deep element.
+PASS internals.nodeNeedsStyleRecalc(tooDeep) is false
+PASS tooDeep.getClientRects().length is 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
