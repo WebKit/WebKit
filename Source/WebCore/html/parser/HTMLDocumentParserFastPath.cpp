@@ -180,7 +180,7 @@ static FragmentReuseResult cloneCachedPrefixAndParseSuffix(std::span<const Chara
     for (RefPtr nodeToClone = cachedContainer->firstChild(); nodeToClone; nodeToClone = nodeToClone->nextSibling()) {
         Ref<Node> clonedChild = nodeToClone->cloneNodeInternal(protect(destinationParent.document()), Node::CloningOperation::SelfWithShadowTree, nullptr);
         if (RefPtr nodeToCloneAsContainer = dynamicDowncast<ContainerNode>(*nodeToClone))
-            nodeToCloneAsContainer->cloneSubtreeForFastParser(protect(destinationParent.document()), nullptr, downcast<ContainerNode>(clonedChild.get()), 0);
+            nodeToCloneAsContainer->cloneSubtreeForFastParser(protect(destinationParent.document()), downcast<ContainerNode>(clonedChild), 0);
         destinationParent.parserAppendChildIntoIsolatedTree(clonedChild.get());
     }
 

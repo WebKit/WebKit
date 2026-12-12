@@ -503,7 +503,7 @@ void SVGUseElement::cloneTarget(ContainerNode& container, SVGElement& target) co
 {
     Ref targetClone = downcast<SVGElement>(target.cloneElementWithoutChildren(protect(document()), nullptr));
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { targetClone };
-    target.cloneChildNodes(protect(document()), nullptr, targetClone, shouldCloneChild);
+    target.cloneChildNodes(protect(document()), targetClone, shouldCloneChild);
     associateClonesWithOriginals(targetClone.get(), target);
     transferSizeAttributesToTargetClone(targetClone.get());
     container.appendChild(targetClone);

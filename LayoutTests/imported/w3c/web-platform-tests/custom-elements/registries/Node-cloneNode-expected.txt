@@ -1,0 +1,4 @@
+
+PASS cloneNode() keeps the null custom element registry of a descendant
+PASS importNode() gives a descendant with a null custom element registry the document's registry
+

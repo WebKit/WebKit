@@ -773,7 +773,7 @@ void Element::cloneShadowTreeIfPossible(Element& newHost, ShouldCloneChild shoul
     }();
     newHost.addShadowRoot(clonedShadowRoot.copyRef());
     if (shouldCloneChild)
-        oldShadowRoot->cloneChildNodes(protect(newHost.document()), nullptr, clonedShadowRoot, shouldCloneChild);
+        oldShadowRoot->cloneChildNodes(protect(newHost.document()), clonedShadowRoot, shouldCloneChild);
     else
         oldShadowRoot->cloneChildNodes(protect(newHost.document()), nullptr, clonedShadowRoot);
 }

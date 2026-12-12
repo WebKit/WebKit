@@ -1,0 +1,4 @@
+
+
+PASS Cloning options into selectedcontent keeps the null custom element registry of a descendant
+

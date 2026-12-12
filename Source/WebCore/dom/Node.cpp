@@ -806,8 +806,7 @@ ExceptionOr<void> Node::normalize()
 Ref<Node> Node::cloneNode(CloneSubtree subtree) const
 {
     ASSERT(!isShadowRoot());
-    RefPtr registry = CustomElementRegistry::registryForNodeOrTreeScope(*this, treeScope());
-    return cloneNodeInternal(protect(document()), subtree == CloneSubtree::Yes ? CloningOperation::Everything : CloningOperation::SelfWithShadowTree, registry.get());
+    return cloneNodeInternal(protect(document()), subtree == CloneSubtree::Yes ? CloningOperation::Everything : CloningOperation::SelfWithShadowTree, nullptr);
 }
 
 Ref<Node> Node::cloneNodeWithSubtree(ShouldCloneChild shouldCloneChild) const
@@ -816,15 +815,14 @@ Ref<Node> Node::cloneNodeWithSubtree(ShouldCloneChild shouldCloneChild) const
     ASSERT(!isDocumentNode());
     ASSERT(shouldCloneChild);
     Ref document = this->document();
-    RefPtr registry = CustomElementRegistry::registryForNodeOrTreeScope(*this, treeScope());
-    Ref clone = cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, registry.get());
+    Ref clone = cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, nullptr);
     if (RefPtr element = dynamicDowncast<Element>(*this)) {
         Ref clonedElement = downcast<Element>(clone);
         ScriptDisallowedScope::EventAllowedScope eventAllowedScope { clonedElement };
         element->cloneShadowTreeIfPossible(clonedElement, shouldCloneChild);
-        element->cloneChildNodes(document, registry.get(), clonedElement, shouldCloneChild);
+        element->cloneChildNodes(document, clonedElement, shouldCloneChild);
     } else if (RefPtr container = dynamicDowncast<ContainerNode>(*this))
-        container->cloneChildNodes(document, registry.get(), downcast<ContainerNode>(clone), shouldCloneChild);
+        container->cloneChildNodes(document, downcast<ContainerNode>(clone), shouldCloneChild);
     return clone;
 }
 

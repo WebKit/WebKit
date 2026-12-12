@@ -1219,13 +1219,13 @@ void ContainerNode::childrenChanged(const ChildChange& change)
 
 static constexpr size_t cloneMaxDepth = 1024;
 
-void ContainerNode::cloneSubtreeForFastParser(Document& document, CustomElementRegistry* fallbackRegistry, ContainerNode& clone, size_t currentDepth) const
+void ContainerNode::cloneSubtreeForFastParser(Document& document, ContainerNode& clone, size_t currentDepth) const
 {
     if (!hasChildNodes() || currentDepth >= cloneMaxDepth)
         return;
 
     for (RefPtr child = firstChild(); child; child = child->nextSibling()) {
-        Ref clonedChild = child->cloneNodeInternal(document, CloningOperation::SelfWithShadowTree, fallbackRegistry);
+        Ref clonedChild = child->cloneNodeInternal(document, CloningOperation::SelfWithShadowTree, nullptr);
         executeParserNodeInsertionIntoIsolatedTreeWithoutNotifyingParent(clone, clonedChild.get(), [&] {
             clone.appendChildCommon(clonedChild);
             clonedChild->setTreeScopeRecursivelyToMatch(clone);
@@ -1233,7 +1233,7 @@ void ContainerNode::cloneSubtreeForFastParser(Document& document, CustomElementR
         });
 
         if (RefPtr childAsContainerNode = dynamicDowncast<ContainerNode>(*child))
-            childAsContainerNode->cloneSubtreeForFastParser(document, fallbackRegistry, downcast<ContainerNode>(clonedChild.get()), currentDepth + 1);
+            childAsContainerNode->cloneSubtreeForFastParser(document, downcast<ContainerNode>(clonedChild), currentDepth + 1);
     }
     clone.parserNotifyChildrenChanged();
 }
@@ -1291,10 +1291,10 @@ void ContainerNode::cloneChildNodes(Document& document, CustomElementRegistry* f
     cloneChildNodesImpl(document, fallbackRegistry, clone, nullptr, 0);
 }
 
-void ContainerNode::cloneChildNodes(Document& document, CustomElementRegistry* fallbackRegistry, ContainerNode& clone, ShouldCloneChild shouldCloneChild) const
+void ContainerNode::cloneChildNodes(Document& document, ContainerNode& clone, ShouldCloneChild shouldCloneChild) const
 {
     ASSERT(shouldCloneChild);
-    cloneChildNodesImpl(document, fallbackRegistry, clone, shouldCloneChild, 0);
+    cloneChildNodesImpl(document, nullptr, clone, shouldCloneChild, 0);
 }
 
 Vector<SerializedNode> ContainerNode::serializeChildNodes(size_t currentDepth) const
