@@ -35,6 +35,7 @@
 #include "StyleGridTrackSizingDirection.h"
 #include "StyleZoomResolvable.h"
 #include <wtf/CheckedPtr.h>
+#include <wtf/Range.h>
 #include <wtf/StdMap.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -257,7 +258,7 @@ private:
     // We also need to keep track of definite items separately, since they do not contribute to every track like indefinite items do.
     void computeDefiniteAndIndefiniteItemsForGridLanes(StdMap<SpanLength, GridLanesMinMaxTrackSize>&, StdMap<SpanLength, Vector<GridLanesMinMaxTrackSizeWithGridSpan>>&, Vector<GridLanesMinMaxTrackSizeWithGridSpan>&, RenderGridLayoutState&);
     bool includesContentSizedTrack(const GridSpan& tracks) const;
-    void addGridLanesItemAtEveryStartLine(RenderBox& gridItem, unsigned spanLength, const GridSpan& placementRange, StdMap<SpanLength, Vector<GridLanesMinMaxTrackSizeWithGridSpan>>& definiteItemSizes, Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizesSpanFlexTrack, RenderGridLayoutState&);
+    void addGridLanesItemAtEveryStartLine(RenderBox& gridItem, unsigned spanLength, WTF::Range<unsigned> placementRange, StdMap<SpanLength, Vector<GridLanesMinMaxTrackSizeWithGridSpan>>& definiteItemSizes, Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizesSpanFlexTrack, RenderGridLayoutState&);
 
     // Track sizing algorithm steps. Note that the "Maximize Tracks" step is done
     // entirely inside the strategies, that's why we don't need an additional
@@ -284,6 +285,7 @@ private:
     void traverseSubgridTreeForIntrinsicSizing(NOESCAPE const LeafItemHandler&);
 
     void aggregateGridItemsForIntrinsicSizing(Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState&);
+    void aggregateGridItemAtPlacementForIntrinsicSizing(RenderBox&, const GridSpan& placement, Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState&);
 
     bool copyUsedTrackSizesForSubgrid();
 
@@ -395,6 +397,7 @@ protected:
     GridTrackSizingAlgorithm::SizingState sizingState() const { return m_algorithm.m_sizingState; }
     SizingOperation sizingOperation() const { return m_algorithm.m_sizingOperation; }
     double findFrUnitSize(const GridSpan& tracksSpan, LayoutUnit leftOverSpace) const { return m_algorithm.findFrUnitSize(tracksSpan, leftOverSpace); }
+    bool spanningItemCrossesFlexibleSizedTracks(const GridSpan& span) const { return m_algorithm.spanningItemCrossesFlexibleSizedTracks(span); }
     void distributeSpaceToTracks(Vector<CheckedRef<GridTrack>>& tracks, LayoutUnit& availableLogicalSpace) const { m_algorithm.distributeSpaceToTracks<TrackSizeComputationVariant::NotCrossingFlexibleTracks, TrackSizeComputationPhase::MaximizeTracks>(tracks, nullptr, availableLogicalSpace); }
     const RenderGrid* renderGrid() const { return m_algorithm.m_renderGrid; }
     std::optional<LayoutUnit> availableSpace() const { return m_algorithm.availableSpace(); }
