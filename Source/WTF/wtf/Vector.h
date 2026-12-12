@@ -2021,6 +2021,7 @@ struct CollectionInspector {
     using RealSourceType = typename std::remove_reference<SourceType>::type;
     using IteratorType = decltype(std::begin(std::declval<RealSourceType>()));
     using SourceItemType = typename std::iterator_traits<IteratorType>::value_type;
+    using IteratedItemType = std::remove_reference_t<decltype(*std::begin(std::declval<RealSourceType&>()))>;
 };
 
 template<typename MapFunction, typename DestinationVectorType, typename SourceType>
@@ -2034,10 +2035,10 @@ struct Mapper {
 };
 
 template<size_t inlineCapacity = 0, typename OverflowHandler = CrashOnOverflow, size_t minCapacity = 16, typename MapFunction, typename SourceType>
-Vector<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::SourceItemType&&>::type, inlineCapacity, OverflowHandler, minCapacity> map(SourceType&& source, NOESCAPE const MapFunction& mapFunction)
+Vector<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::IteratedItemType&&>::type, inlineCapacity, OverflowHandler, minCapacity> map(SourceType&& source, NOESCAPE const MapFunction& mapFunction)
 {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using DestinationItemType = typename std::invoke_result<const MapFunction&, SourceItemType&&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using DestinationItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&&>::type;
     using DestinationVectorType = Vector<DestinationItemType, inlineCapacity, OverflowHandler, minCapacity>;
 
     DestinationVectorType result;
@@ -2046,10 +2047,10 @@ Vector<typename std::invoke_result<const MapFunction&, typename CollectionInspec
 }
 
 template<size_t inlineCapacity = 0, typename OverflowHandler = CrashOnOverflow, size_t minCapacity = 16, typename MapFunction, typename SourceType>
-Vector<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::SourceItemType&>::type, inlineCapacity, OverflowHandler, minCapacity> map(SourceType& source, NOESCAPE const MapFunction& mapFunction)
+Vector<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::IteratedItemType&>::type, inlineCapacity, OverflowHandler, minCapacity> map(SourceType& source, NOESCAPE const MapFunction& mapFunction)
 {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using DestinationItemType = typename std::invoke_result<const MapFunction&, SourceItemType&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using DestinationItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&>::type;
     using DestinationVectorType = Vector<DestinationItemType, inlineCapacity, OverflowHandler, minCapacity>;
 
     DestinationVectorType result;
@@ -2094,8 +2095,8 @@ struct CompactMapTraits<RetainPtr<T>> {
 
 template<typename MapFunction, typename DestinationVectorType, typename SourceType, typename Enable = void>
 struct CompactMapper {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using ResultItemType = typename std::invoke_result<const MapFunction&, SourceItemType&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using ResultItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&>::type;
 
     static void compactMap(DestinationVectorType& result, const SourceType& source, NOESCAPE const MapFunction& mapFunction)
     {
@@ -2111,13 +2112,13 @@ struct CompactMapper {
 template<typename MapFunction, typename DestinationVectorType, typename SourceType>
     requires (std::is_rvalue_reference_v<SourceType&&>)
 struct CompactMapper<MapFunction, DestinationVectorType, SourceType> {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using ResultItemType = typename std::invoke_result<const MapFunction&, SourceItemType&&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using ResultItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&&>::type;
 
     static void compactMap(DestinationVectorType& result, SourceType&& source, NOESCAPE const MapFunction& mapFunction)
     {
         for (auto&& item : source) {
-            auto itemResult = mapFunction(WTF::move(item));
+            auto itemResult = mapFunction(WTF::forward_like_preserving_const<SourceType>(item));
             if (CompactMapTraits<ResultItemType>::hasValue(itemResult))
                 result.unsafeAppendWithoutCapacityCheck(CompactMapTraits<ResultItemType>::extractValue(WTF::move(itemResult)));
         }
@@ -2126,10 +2127,10 @@ struct CompactMapper<MapFunction, DestinationVectorType, SourceType> {
 };
 
 template<size_t inlineCapacity = 0, typename OverflowHandler = CrashOnOverflow, size_t minCapacity = 16, typename MapFunction, typename SourceType>
-Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::SourceItemType&&>::type>::ItemType, inlineCapacity, OverflowHandler, minCapacity> compactMap(SourceType&& source, NOESCAPE const MapFunction& mapFunction)
+Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::IteratedItemType&&>::type>::ItemType, inlineCapacity, OverflowHandler, minCapacity> compactMap(SourceType&& source, NOESCAPE const MapFunction& mapFunction)
 {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using ResultItemType = typename std::invoke_result<const MapFunction&, SourceItemType&&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using ResultItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&&>::type;
     using DestinationItemType = typename CompactMapTraits<ResultItemType>::ItemType;
     using DestinationVectorType = Vector<DestinationItemType, inlineCapacity, OverflowHandler, minCapacity>;
 
@@ -2139,10 +2140,10 @@ Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&,
 }
 
 template<size_t inlineCapacity = 0, typename OverflowHandler = CrashOnOverflow, size_t minCapacity = 16, typename MapFunction, typename SourceType>
-Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::SourceItemType&>::type>::ItemType, inlineCapacity, OverflowHandler, minCapacity> compactMap(SourceType& source, NOESCAPE const MapFunction& mapFunction)
+Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&, typename CollectionInspector<SourceType>::IteratedItemType&>::type>::ItemType, inlineCapacity, OverflowHandler, minCapacity> compactMap(SourceType& source, NOESCAPE const MapFunction& mapFunction)
 {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using ResultItemType = typename std::invoke_result<const MapFunction&, SourceItemType&>::type;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using ResultItemType = typename std::invoke_result<const MapFunction&, IteratedItemType&>::type;
     using DestinationItemType = typename CompactMapTraits<ResultItemType>::ItemType;
     using DestinationVectorType = Vector<DestinationItemType, inlineCapacity, OverflowHandler, minCapacity>;
 
@@ -2153,8 +2154,8 @@ Vector<typename CompactMapTraits<typename std::invoke_result<const MapFunction&,
 
 template<typename MapFunction, typename SourceType>
 struct FlatMapper {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using DestinationItemType = typename CollectionInspector<typename std::invoke_result<const MapFunction&, SourceItemType&>::type>::SourceItemType;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using DestinationItemType = typename CollectionInspector<typename std::invoke_result<const MapFunction&, IteratedItemType&>::type>::SourceItemType;
 
     static Vector<DestinationItemType> flatMap(const SourceType& source, NOESCAPE const MapFunction& mapFunction)
     {
@@ -2169,14 +2170,14 @@ struct FlatMapper {
 template<typename MapFunction, typename SourceType>
     requires (std::is_rvalue_reference_v<SourceType&&>)
 struct FlatMapper<MapFunction, SourceType> {
-    using SourceItemType = typename CollectionInspector<SourceType>::SourceItemType;
-    using DestinationItemType = typename CollectionInspector<typename std::invoke_result<const MapFunction&, SourceItemType&&>::type>::SourceItemType;
+    using IteratedItemType = typename CollectionInspector<SourceType>::IteratedItemType;
+    using DestinationItemType = typename CollectionInspector<typename std::invoke_result<const MapFunction&, IteratedItemType&&>::type>::SourceItemType;
 
     static Vector<DestinationItemType> flatMap(SourceType&& source, NOESCAPE const MapFunction& mapFunction)
     {
         Vector<DestinationItemType> result;
         for (auto&& item : source)
-            result.appendVector(mapFunction(WTF::move(item)));
+            result.appendVector(mapFunction(WTF::forward_like_preserving_const<SourceType>(item)));
         result.shrinkToFit();
         return result;
     }

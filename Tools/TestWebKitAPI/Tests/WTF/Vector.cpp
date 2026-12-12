@@ -1362,6 +1362,77 @@ TEST(WTF_Vector, MapFromHashMap)
 
 }
 
+TEST(WTF_Vector, MapFromConstSource)
+{
+    const Vector<int> vector { 1, 2, 3 };
+    auto pointers = WTF::map(vector, [](auto& item) {
+        return &item;
+    });
+    static_assert(std::same_as<decltype(pointers), Vector<const int*>>);
+    EXPECT_EQ(3U, pointers.size());
+    EXPECT_EQ(&vector[0], pointers[0]);
+    EXPECT_EQ(&vector[1], pointers[1]);
+    EXPECT_EQ(&vector[2], pointers[2]);
+
+    HashMap<int, int> map { { 1, 10 }, { 2, 20 } };
+    auto keyPointers = WTF::map(std::as_const(map).keys(), [](auto&& key) {
+        return &key;
+    });
+    static_assert(std::same_as<decltype(keyPointers), Vector<const int*>>);
+    EXPECT_EQ(2U, keyPointers.size());
+
+    auto valuePointers = WTF::map(map.values(), [](auto&& value) {
+        return &value;
+    });
+    static_assert(std::same_as<decltype(valuePointers), Vector<int*>>);
+    for (auto* value : valuePointers)
+        *value += 1;
+    EXPECT_EQ(11, map.get(1));
+    EXPECT_EQ(21, map.get(2));
+}
+
+TEST(WTF_Vector, CompactMapFromConstSource)
+{
+    const Vector<int> vector { 1, 2, 3, 4 };
+    auto evenPointers = WTF::compactMap(vector, [](auto& item) {
+        return item % 2 ? std::nullopt : std::optional { &item };
+    });
+    static_assert(std::same_as<decltype(evenPointers), Vector<const int*>>);
+    EXPECT_EQ(2U, evenPointers.size());
+    EXPECT_EQ(&vector[1], evenPointers[0]);
+    EXPECT_EQ(&vector[3], evenPointers[1]);
+
+    HashMap<int, int> map { { 1, 10 }, { 2, 21 } };
+    auto evenValues = WTF::compactMap(std::as_const(map).values(), [](auto& value) {
+        return value % 2 ? std::nullopt : std::optional { value };
+    });
+    EXPECT_EQ(Vector<int>({ 10 }), evenValues);
+}
+
+TEST(WTF_Vector, FlatMapFromConstSource)
+{
+    const Vector<Vector<int>> vector {
+        { 1, 2 },
+        { 3 },
+    };
+    auto pointers = WTF::flatMap(vector, [](auto& inner) {
+        return WTF::map(inner, [](auto& item) {
+            return &item;
+        });
+    });
+    static_assert(std::same_as<decltype(pointers), Vector<const int*>>);
+    EXPECT_EQ(3U, pointers.size());
+    EXPECT_EQ(&vector[0][0], pointers[0]);
+    EXPECT_EQ(&vector[0][1], pointers[1]);
+    EXPECT_EQ(&vector[1][0], pointers[2]);
+
+    HashMap<int, Vector<int>> map { { 1, { 1, 2 } } };
+    auto flattened = WTF::flatMap(std::as_const(map).values(), [](auto& inner) {
+        return inner;
+    });
+    EXPECT_EQ(Vector<int>({ 1, 2 }), flattened);
+}
+
 std::optional<int> evenMultipliedByFive(int input)
 {
     if (input % 2)
