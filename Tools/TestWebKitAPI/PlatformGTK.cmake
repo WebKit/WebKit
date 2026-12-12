@@ -50,6 +50,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/glib/CoordinatedPlatformLayerScrollingPosition.cpp
     Tests/WebCore/glib/CoordinatedTileBuffer.cpp
     Tests/WebCore/glib/Damage.cpp
+    Tests/WebCore/glib/GLShaderCache.cpp
     Tests/WebCore/glib/GraphicsContextGLCoordinated.cpp
     Tests/WebCore/glib/RunLoopObserver.cpp
     Tests/WebCore/glib/SkiaBackingStore.cpp

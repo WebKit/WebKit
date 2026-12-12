@@ -180,6 +180,10 @@
 #include "RemoteMediaSessionManagerProxyMessages.h"
 #endif
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+#include "GLShaderCacheStorage.h"
+#endif
+
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, connection())
 #define MESSAGE_CHECK_URL(url) MESSAGE_CHECK_BASE(checkURLReceivedFromWebProcess(url), connection())
 #define MESSAGE_CHECK_COMPLETION(assertion, completion) MESSAGE_CHECK_COMPLETION_BASE(assertion, connection(), completion)
@@ -757,6 +761,10 @@ void WebProcessProxy::setWebsiteDataStore(WebsiteDataStore& dataStore)
     logger().setEnabled(this, isAlwaysOnLoggingAllowed());
     updateRegistrationWithDataStore();
     send(Messages::WebProcess::SetWebsiteDataStoreParameters(protect(processPool())->webProcessDataStoreParameters(*this, dataStore)), 0);
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (RefPtr storage = dataStore.glShaderCacheStorage())
+        storage->sendUnwrittenEntries(*this);
+#endif
 
     // Delay construction of the WebLockRegistryProxy until the WebProcessProxy has a data store since the data store holds the
     // LocalWebLockRegistry.
