@@ -100,3 +100,25 @@ selectors = [
     { name = "webView:updateHistoryTitle:forURL:inFrame:", class = "?" },
     { name = "webViewCanCheckGeolocationAuthorizationStatus:", class = "?" },
 ]
+
+# Only used by WebKitLegacy, the deprecated single-process WebKit. Modern WebKit
+# doesn't use these, and other browser engines don't need them.
+[[not-web-essential]]
+request = "rdar://194851661"
+classes = [
+    "NSCalendarDate",
+    "_LSOpenConfiguration",
+]
+selectors = [
+    { name = "_scrollTo:animate:", class = "?" },
+    { name = "addCommitHandler:forPhase:", class = "?" },
+    { name = "calendarDate", class = "?" },
+    { name = "dateByAddingYears:months:days:hours:minutes:seconds:", class = "?" },
+    { name = "openWithURL:configuration:completionHandler:", class = "?" },
+    { name = "setCanDrawConcurrently:", class = "?" },
+]
+symbols = [
+    "CGContextGetType",
+    "CGContextSetBaseCTM",
+    "MGGetBoolAnswer",
+]

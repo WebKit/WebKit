@@ -123,9 +123,9 @@ request = "rdar://194456490"
 cleanup = "rdar://194456500"
 classes = ["LTUITranslationViewController"]
 
-# PassKit SPI used to implement Apple Pay. Other browsers do not seem to want
-# this level of payments integration (on macOS, Chrome and Firefox require
-# scanning a QR code with an iPhone to use Apple Pay).
+# PassKit SPI used to implement Apple Pay. Other browsers don't offer this level
+# of Apple Pay integration on macOS (Chrome and Firefox require scanning a QR
+# code with an iPhone), and haven't asked for it on any platform.
 [[not-web-essential]]
 request = "rdar://194547465"
 classes = [
@@ -1109,19 +1109,6 @@ selectors = [
     { name = "__openXPC_and_CBApplicationDidBecomeActive__", class = "?" },
 ]
 
-# Used to show documents inline in WebKitLegacy (UIWebView). Modern WebKit does
-# not use these.
-[[not-web-essential]]
-request = "rdar://194668254"
-selectors = [
-    { name = "initWithData:name:uti:options:", class = "?" },
-    { name = "previewRequest", class = "?" },
-]
-symbols = [
-    "QLTypeCopyBestMimeTypeForURLAndMimeType",
-    "QLTypeCopyUTIForURLAndMimeType",
-]
-
 # Used for Apple-specific features (AR Quick Look, USDZ viewing and Visual Look
 # Up) that other browser engines do not implement. Other browsers can build
 # similar features with public QLPreviewController and VisionKit API.
@@ -1270,3 +1257,28 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Use of CoreAnimation for WebKit's compositing (CSS filters such as sepia() and
+# contrast() applied as CoreAnimation color matrix filters). Other browser engines
+# can provide their own compositor implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "valueWithCAColorMatrix:", class = "?" },
+]
+
+# Only used by WebKitLegacy, the deprecated single-process WebKit (the iOS
+# WebThread, the legacy Objective-C WebScriptObject bridge and inline document
+# previews in UIWebView). Modern WebKit doesn't use these, and other browser
+# engines don't need them.
+[[not-web-essential]]
+request = "rdar://194851661"
+selectors = [
+    { name = "attributeKeys", class = "?" },
+    { name = "initWithData:name:uti:options:", class = "?" },
+    { name = "previewRequest", class = "?" },
+]
+symbols = [
+    "QLTypeCopyBestMimeTypeForURLAndMimeType",
+    "QLTypeCopyUTIForURLAndMimeType",
+    "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
+]
