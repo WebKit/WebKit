@@ -113,6 +113,8 @@ public:
     void prepopulateRect(const FloatRect&) final { }
     void setIsInWindow(bool) final { }
     bool isInWindow() const final { return m_isInWindow; }
+    void setPaintsTilesOffMainThread(bool) final { }
+    TilePaintingStatistics tilePaintingStatisticsForTesting() const final { return { }; }
     void setTileCoverage(TileCoverage) final { }
     TileCoverage tileCoverage() const final { return { }; };
     FloatRect adjustTileCoverageRect(const FloatRect& coverageRect, const FloatRect& previousVisibleRect, const FloatRect& currentVisibleRect, bool sizeChanged) final { return { }; };

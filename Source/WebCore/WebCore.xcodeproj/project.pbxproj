@@ -8886,6 +8886,7 @@
 		142B97C813138943008BEF4B /* TextControlInnerElements.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextControlInnerElements.h; sourceTree = "<group>"; };
 		1432E8460C51493800B1500F /* GarbageCollectionController.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = GarbageCollectionController.h; sourceTree = "<group>"; };
 		1432E8480C51493F00B1500F /* GarbageCollectionController.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = GarbageCollectionController.cpp; sourceTree = "<group>"; };
+		143E2480A0F4F3A6743A24B0 /* TilePaintQueue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TilePaintQueue.h; sourceTree = "<group>"; };
 		14476AA715DC4BB100305DB2 /* WritingMode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WritingMode.h; sourceTree = "<group>"; };
 		1449E24A107D4A8400B5793F /* JSCallbackData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCallbackData.h; sourceTree = "<group>"; };
 		1449E286107D4DB400B5793F /* JSCallbackData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCallbackData.cpp; sourceTree = "<group>"; };
@@ -10311,6 +10312,7 @@
 		2A538A2226E3693000965FC8 /* CSSSkewX.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSSkewX.cpp; sourceTree = "<group>"; };
 		2A538A2326E3693000965FC8 /* CSSSkewY.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSSkewY.cpp; sourceTree = "<group>"; };
 		2A538A2426E3693000965FC8 /* CSSSkew.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSSkew.h; sourceTree = "<group>"; };
+		2A588F6339F2CFAB8903C152 /* TilePaintQueue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TilePaintQueue.cpp; sourceTree = "<group>"; };
 		2A66438E26A006AE00C147A1 /* FormDataEvent.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = FormDataEvent.idl; sourceTree = "<group>"; };
 		2A66439026A006AF00C147A1 /* FormDataEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FormDataEvent.h; sourceTree = "<group>"; };
 		2A66439126A006AF00C147A1 /* FormDataEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FormDataEvent.cpp; sourceTree = "<group>"; };
@@ -29100,6 +29102,8 @@
 				7AA3A6A2194B5C22001CBD24 /* TileCoverageMap.h */,
 				7AA3A697194A64E7001CBD24 /* TileGrid.cpp */,
 				7AA3A698194A64E7001CBD24 /* TileGrid.h */,
+				2A588F6339F2CFAB8903C152 /* TilePaintQueue.cpp */,
+				143E2480A0F4F3A6743A24B0 /* TilePaintQueue.h */,
 				494BC40C12AEDD9E00743BD2 /* TransformationMatrixCA.cpp */,
 			);
 			path = ca;
