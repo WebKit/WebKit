@@ -1821,7 +1821,7 @@ static constexpr auto languageClassPrefix = "language-"_s;
 static String languageHintFromClassAttribute(const Element& element)
 {
     // Element::classNames() folds case in quirks mode, so read the attribute to keep the hint as written.
-    for (auto& classToken : SpaceSplitString { element.attributeWithoutSynchronization(classAttr), SpaceSplitString::ShouldFoldCase::No }) {
+    for (auto& classToken : SpaceSplitString { element.attributeWithoutSynchronization(classAttr), SpaceSplitString::FoldsCase::No }) {
         StringView className = classToken;
         if (className.length() > languageClassPrefix.length() && className.startsWith(languageClassPrefix))
             return className.substring(languageClassPrefix.length()).toString();
