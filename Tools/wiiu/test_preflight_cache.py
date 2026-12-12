@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,11 @@ class PreflightCacheTests(unittest.TestCase):
         self.header = self.root / "Source" / "WebCore" / "Header.h"
         self.header.parent.mkdir(parents=True)
         self.header.write_text("#define VALUE 1\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "preflight-test@example.invalid"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Preflight Cache Test"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "Source/WebCore/Header.h"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-qm", "Add tracked test header"], cwd=self.root, check=True)
         self.object_file = self.build / "CMakeFiles" / "WebKitWKC.dir" / "one.obj"
         self.object_file.parent.mkdir(parents=True)
         self.object_file.write_bytes(b"object")
@@ -59,10 +65,11 @@ class PreflightCacheTests(unittest.TestCase):
         relative_object = self.object_file.relative_to(self.build).as_posix()
         manifest_hash, object_hashes = self.write_cache_manifest([relative_object])
         return {
-            "schema_version": 2,
+            "schema_version": 3,
             "state": "unchanged",
             "signature": {"fixture": "same"},
             "cache_manifest_sha256": manifest_hash,
+            "workspace_dependencies": [self.header.relative_to(self.root).as_posix()],
             "workspace_fingerprints": {
                 self.header.relative_to(self.root).as_posix(): digest,
             },
@@ -126,6 +133,17 @@ class PreflightCacheTests(unittest.TestCase):
         self.assertFalse(hit)
         self.assertIn("manifest differs", reason)
 
+    def test_workspace_git_paths_detects_modified_tracked_dependencies(self) -> None:
+        tracked, changed = preflight_cache.workspace_git_paths(self.root)
+        header_name = self.header.relative_to(self.root).as_posix()
+        self.assertIn(header_name, tracked)
+        self.assertNotIn(header_name, changed)
+
+        self.header.write_text("#define VALUE 2\n", encoding="utf-8")
+        tracked, changed = preflight_cache.workspace_git_paths(self.root)
+        self.assertIn(header_name, tracked)
+        self.assertIn(header_name, changed)
+
     def test_finalize_uses_only_objects_in_successful_snapshot_manifest(self) -> None:
         relative = self.object_file.relative_to(self.build).as_posix()
         source = self.root / "Source" / "WebCore" / "Node.cpp"
@@ -182,8 +200,15 @@ class PreflightCacheTests(unittest.TestCase):
         )
         run_result = SimpleNamespace(returncode=0, stdout=ninja_deps, stderr="")
         output_dir = self.root / ".preflight-cache-next"
+        real_run = preflight_cache.subprocess.run
+
+        def run_ninja_only(command, *args, **kwargs):
+            if command and command[0] == "ninja":
+                return run_result
+            return real_run(command, *args, **kwargs)
+
         with (
-            patch.object(preflight_cache.subprocess, "run", return_value=run_result),
+            patch.object(preflight_cache.subprocess, "run", side_effect=run_ninja_only),
             patch.object(preflight_cache, "compute_signature", return_value={"fixture": "same"}),
         ):
             preflight_cache.finalize_plan(
@@ -194,8 +219,15 @@ class PreflightCacheTests(unittest.TestCase):
         self.assertEqual(plan["all_cached_objects"], [relative])
         self.assertNotIn(extra.relative_to(self.build).as_posix(), plan["all_cached_objects"])
         self.assertEqual(
+            plan["workspace_dependencies"],
+            sorted([
+                source.relative_to(self.root).as_posix(),
+                self.header.relative_to(self.root).as_posix(),
+            ]),
+        )
+        self.assertEqual(
             set(plan["workspace_fingerprints"]),
-            {source.relative_to(self.root).as_posix(), self.header.relative_to(self.root).as_posix()},
+            {source.relative_to(self.root).as_posix()},
         )
 
     def test_finalize_rejects_object_bytes_that_do_not_match_snapshot_manifest(self) -> None:
