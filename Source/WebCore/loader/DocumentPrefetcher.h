@@ -27,6 +27,7 @@
 
 #include "CachedRawResourceClient.h"
 #include "CachedResourceHandle.h"
+#include "NoVarySearch.h"
 #include <optional>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
@@ -50,6 +51,7 @@ public:
         // The resource needs to be here in order to be kept alive.
         CachedResourceHandle<CachedRawResource> resource;
         Box<NetworkLoadMetrics> metrics;
+        std::optional<NoVarySearch> noVarySearchHint;
     };
     static Ref<DocumentPrefetcher> create(LocalFrame& frame) { return adoptRef(*new DocumentPrefetcher(frame)); }
     ~DocumentPrefetcher();
@@ -59,13 +61,14 @@ public:
     void deref() const final { RefCounted::deref(); }
 
     void clear();
-    void prefetch(const URL&, const Vector<String>& tags, std::optional<ReferrerPolicy>, bool lowPriority = false);
+    void prefetch(const URL&, const Vector<String>& tags, std::optional<ReferrerPolicy>, bool lowPriority = false, std::optional<NoVarySearch> = std::nullopt);
     void removePrefetch(const URL&);
     bool wasPrefetched(const URL&) const;
     Box<NetworkLoadMetrics> takePrefetchedResourceMetrics(const URL&);
     void clearPrefetchedResourcesExcept(const URL&);
     void clearPrefetchedResourcesForOrigin(const SecurityOrigin&);
     bool canServeNavigations(const ResourceResponse&) const;
+    RefPtr<CachedRawResource> prefetchedDocumentMatchingURL(const URL&);
 
     // CachedRawResourceClient
     void responseReceived(const CachedResource&, const ResourceResponse&, CompletionHandler<void()>&&) override;

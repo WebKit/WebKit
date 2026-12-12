@@ -1646,6 +1646,7 @@
 		4406155C2AEAAC6F009B8F9C /* LegacyRenderSVGResourceMaskerInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 4406155B2AEAAC6C009B8F9C /* LegacyRenderSVGResourceMaskerInlines.h */; };
 		441A6BE32B6C281D002A2B27 /* FragmentDirectiveGenerator.h in Headers */ = {isa = PBXBuildFile; fileRef = 441A6BE22B6A0D17002A2B27 /* FragmentDirectiveGenerator.h */; };
 		4425070925829A2700C09368 /* AppHighlightStorage.h in Headers */ = {isa = PBXBuildFile; fileRef = 4425070725829A1400C09368 /* AppHighlightStorage.h */; settings = {ATTRIBUTES = (Private, ); }; };
+                4427913830C9584300C9EBD8 /* NoVarySearch.h in Headers */ = {isa = PBXBuildFile; fileRef = 4427913730C9584300C9EBD8 /* NoVarySearch.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4430D00B2575A83E0046D401 /* Highlight.h in Headers */ = {isa = PBXBuildFile; fileRef = 44E88E51236A5C8D009B4847 /* Highlight.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4430D00D2575A8A50046D401 /* HighlightRegistry.h in Headers */ = {isa = PBXBuildFile; fileRef = 44E88E50236A56AC009B4847 /* HighlightRegistry.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4431EABA2AB9D54300E92FFA /* LegacyRenderSVGResourceContainer.h in Headers */ = {isa = PBXBuildFile; fileRef = 4431EAB92AB9D54300E92FFA /* LegacyRenderSVGResourceContainer.h */; };
@@ -11814,6 +11815,8 @@
 		441A6BE22B6A0D17002A2B27 /* FragmentDirectiveGenerator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FragmentDirectiveGenerator.h; sourceTree = "<group>"; };
 		4425070625829A1400C09368 /* AppHighlightStorage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AppHighlightStorage.cpp; sourceTree = "<group>"; };
 		4425070725829A1400C09368 /* AppHighlightStorage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppHighlightStorage.h; sourceTree = "<group>"; };
+		4427913630C9583600C9EBD8 /* NoVarySearch.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = NoVarySearch.cpp; sourceTree = "<group>"; };
+		4427913730C9584300C9EBD8 /* NoVarySearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NoVarySearch.h; sourceTree = "<group>"; };
 		442E7BED27BC56EC00C69AC1 /* FragmentDirectiveRangeFinder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FragmentDirectiveRangeFinder.cpp; sourceTree = "<group>"; };
 		442E7BEE27BC56EC00C69AC1 /* FragmentDirectiveRangeFinder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FragmentDirectiveRangeFinder.h; sourceTree = "<group>"; };
 		4431EAB92AB9D54300E92FFA /* LegacyRenderSVGResourceContainer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LegacyRenderSVGResourceContainer.h; sourceTree = "<group>"; };
@@ -39430,6 +39433,8 @@
 				979F43D21075E44A0000F83B /* NavigationScheduler.h */,
 				93E227DD0AF589AD00D48324 /* NetscapePlugInStreamLoader.cpp */,
 				656D372B0ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h */,
+				4427913630C9583600C9EBD8 /* NoVarySearch.cpp */,
+				4427913730C9584300C9EBD8 /* NoVarySearch.h */,
 				0AC17AC10001000100010002 /* OriginAgentClusterPolicy.cpp */,
 				0AC17AC10001000100010001 /* OriginAgentClusterPolicy.h */,
 				5CA126C028DBCE2800B65AD3 /* PCMSites.h */,
@@ -48567,6 +48572,7 @@
 				7A6D3C8028A4053D00C5C6EC /* NotificationResources.h in Headers */,
 				7A6D3C8428A4056400C5C6EC /* NotificationResourcesLoader.h in Headers */,
 				98EB1F951313FE0500D0E1EA /* NotImplemented.h in Headers */,
+				4427913830C9584300C9EBD8 /* NoVarySearch.h in Headers */,
 				416FD25F240FA4E5006661D8 /* NowPlayingInfo.h in Headers */,
 				4178EF172412608400193C74 /* NowPlayingManager.h in Headers */,
 				A1C6C20A2BC3AFE7002CDE6F /* NowPlayingMetadataObserver.h in Headers */,
