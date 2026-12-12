@@ -2280,9 +2280,12 @@ std::pair<LayoutUnit, LayoutUnit> RenderGrid::alignmentStartAndOffsetForGridItem
 {
     auto [start, end] = gridAreaPositionForInFlowGridItem(gridItem, direction);
     if (isStackingAxis(direction)) {
-        auto alignmentContainer = gridLanesResult->get().stackingAxisAlignmentContainerForGridItem(gridItem);
-        start += alignmentContainer.start;
-        end = start + alignmentContainer.size;
+        auto stackingAxisPosition = gridLanesResult->get().stackingAxisPositionForGridItem(gridItem);
+        start += stackingAxisPosition.marginBoxStart;
+        // Self-alignment doesn't apply to an item without an alignment container, so it stays where placement put it.
+        if (!stackingAxisPosition.alignmentContainerSize)
+            return { start, 0_lu };
+        end = start + *stackingAxisPosition.alignmentContainerSize;
     }
     auto overflow = selfAlignmentForGridItem(gridItem, Style::logicalAxis(direction), protect(style())).overflow();
     return { start, computeOverflowAlignmentOffset(overflow, end - start, gridItemSize) };
