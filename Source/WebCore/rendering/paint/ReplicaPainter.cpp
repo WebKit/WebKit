@@ -36,12 +36,10 @@
 namespace WebCore {
 namespace Paint {
 
-void ReplicaPainter::paint(const RenderReplica& replica, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void ReplicaPainter::paint(const RenderReplica& replica, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     if (paintInfo.phase != PaintPhase::Foreground && paintInfo.phase != PaintPhase::Mask)
         return;
-
-    LayoutPoint adjustedPaintOffset = paintOffset + replica.location();
 
     if (paintInfo.phase == PaintPhase::Foreground) {
         // Turn around and paint the parent layer. Use temporary clipRects, so that the layer doesn't end up caching clip rects
@@ -51,7 +49,7 @@ void ReplicaPainter::paint(const RenderReplica& replica, PaintInfo& paintInfo, c
         OptionSet<RenderLayer::PaintLayerFlag> flags { RenderLayer::PaintLayerFlag::HaveTransparency, RenderLayer::PaintLayerFlag::AppliedTransform, RenderLayer::PaintLayerFlag::TemporaryClipRects, RenderLayer::PaintLayerFlag::PaintingReflection };
         protect(replica.layer()->parent())->paintLayer(paintInfo.context(), paintingInfo, flags);
     } else if (paintInfo.phase == PaintPhase::Mask)
-        MaskPainter { replica, paintInfo, adjustedPaintOffset }.paintMask();
+        MaskPainter { replica, paintInfo, origin }.paintMask();
 }
 
 } // namespace Paint

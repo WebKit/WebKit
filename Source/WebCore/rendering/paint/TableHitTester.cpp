@@ -137,14 +137,13 @@ bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestReq
     return false;
 }
 
-bool TableHitTester::hitTest(const RenderTableRow& row, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool TableHitTester::hitTest(const RenderTableRow& row, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     // Table rows cannot ever be hit tested. Effectively they do not exist.
     // Just forward to our children always.
     if (!row.section())
         return false;
 
-    auto adjustedOffset = accumulatedOffset + row.location();
     for (auto child = DisplayIterator::lastChildFor(row); child; child.traversePreviousSibling()) {
         CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
         // FIXME: We have to skip over inline flows, since they can show up inside table rows
@@ -153,9 +152,9 @@ bool TableHitTester::hitTest(const RenderTableRow& row, const HitTestRequest& re
         // then we can remove this check.
         if (!cell || cell->hasSelfPaintingLayer())
             continue;
-        auto origin = adjustedOffset + child->offsetInParent();
-        if (Paint::hitTest(*child, request, result, locationInContainer, origin, action)) {
-            row.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin) + toLayoutSize(cell->location()));
+        auto cellOrigin = origin + child->offsetInParent();
+        if (Paint::hitTest(*child, request, result, locationInContainer, cellOrigin, action)) {
+            row.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + toLayoutSize(cell->location()));
             return true;
         }
     }

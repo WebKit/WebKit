@@ -927,7 +927,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     }
 }
 
-void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
+void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPoint& origin) const
 {
     RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(document().focusedElement());
     if (!areaElement || areaElement->imageElement() != element())
@@ -957,9 +957,7 @@ void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPo
     zoomTransform.scale(style().usedZoom());
     path.transform(zoomTransform);
 
-    auto adjustedOffset = paintOffset;
-    adjustedOffset.moveBy(location());
-    path.translate(toFloatSize(adjustedOffset));
+    path.translate(toFloatSize(origin));
 
     auto styleOptions = styleColorOptions(StyleColorOptionsPurpose::Rendering);
     styleOptions.add(StyleColorOptions::UseSystemAppearance);
