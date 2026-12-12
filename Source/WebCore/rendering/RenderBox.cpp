@@ -209,7 +209,7 @@ void RenderBox::willBeDestroyed()
             protect(view())->unregisterAnchor(*this);
         if (!style().positionTryFallbacks().isNone())
             protect(view())->unregisterPositionTryBox(*this);
-        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with styleDidChange().
+        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with StyleChangeInvalidation::updateRegistrations().
             protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
         if (hasPotentiallyScrollableOverflow()) // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
             protect(layoutContext())->removeScrollerFromAnchorScrollAdjusters(*this);

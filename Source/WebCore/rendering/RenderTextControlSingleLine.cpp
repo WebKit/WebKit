@@ -94,7 +94,7 @@ void RenderTextControlSingleLine::layout()
         return;
 
     // FIXME: We should remove the height-related hacks in layout() and
-    // styleDidChange(). We need them because we want to:
+    // StyleChangeInvalidation::invalidateTextControlInnerRenderers(). We need them because we want to:
     // - Center the inner elements vertically if the input height is taller than
     //   the intrinsic height of the inner elements.
     // - Shrink the heights of the inner elements if the input height is smaller

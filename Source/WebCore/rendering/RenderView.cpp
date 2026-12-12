@@ -122,23 +122,6 @@ void RenderView::willBeDestroyed()
     RenderBlockFlow::willBeDestroyed();
 }
 
-void RenderView::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderBlockFlow::styleDidChange(diff, oldStyle);
-
-    if (!oldStyle)
-        return;
-
-    bool writingModeChanged = writingMode().computedWritingMode() != oldStyle->writingMode().computedWritingMode();
-    bool directionChanged = writingMode().bidiDirection() != oldStyle->writingMode().bidiDirection();
-
-    if ((writingModeChanged || directionChanged) && frameView().pagination().mode != Pagination::Mode::Unpaginated)
-        updateColumnProgressionFromStyle(protect(style()));
-
-    if (directionChanged)
-        frameView().topContentDirectionDidChange();
-}
-
 RenderBox::LogicalExtentComputedValues RenderView::computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit) const
 {
     return { !shouldUsePrintingLayout() ? LayoutUnit(viewLogicalHeight()) : logicalHeight, 0_lu, ComputedMarginValues() };

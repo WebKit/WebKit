@@ -59,8 +59,6 @@ public:
 
     static bool clipsSubtree(const RenderElement&); // Defined in RenderSVGModelObjectInlines.h.
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     static bool checkIntersection(RenderElement*, const FloatRect&);
     static bool checkEnclosure(RenderElement*, const FloatRect&);
 

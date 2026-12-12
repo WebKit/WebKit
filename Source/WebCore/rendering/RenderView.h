@@ -247,8 +247,6 @@ private:
     void setDocumentState(const RenderTreeDocumentState&);
     void setPageSettings(const RenderTreePageSettings&);
 
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-
     void mapLocalToContainer(const RenderLayerModelObject* repaintContainer, TransformState&, OptionSet<MapCoordinatesMode>, bool* wasFixed) const override;
     const RenderElement* pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const override;
     void mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode>, TransformState&) const override;

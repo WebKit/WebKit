@@ -47,24 +47,34 @@ public:
     void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
 
 private:
+    void updateRenderer(const Style::ComputedStyle* oldStyle);
+    void updateChildren(const Style::ComputedStyle* oldStyle);
+    void invalidateDependents(const Style::ComputedStyle* oldStyle);
+
     void initializeLoadedImage(const Style::ComputedStyle* oldStyle);
+    void invalidateLayoutForStyleDifference(const Style::ComputedStyle* oldStyle);
+    void updateLayer(const Style::ComputedStyle* oldStyle);
+    void updateOutlineAuto(const Style::ComputedStyle* oldStyle);
+    void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
+    void updateControlPart();
 #if ENABLE(SMART_IMAGE_RESIZER)
     void invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle);
 #endif
+    void updateShapeOutside(const Style::ComputedStyle* oldStyle);
 #if ENABLE(SPATIAL_PORTAL)
     void updateSpatialPortal(const Style::ComputedStyle* oldStyle);
 #endif
     void updateImageAltTextSize();
-    void updateControlPart();
-    void updateShapeOutside(const Style::ComputedStyle* oldStyle);
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
-    void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
+    void updateViewForWritingModeChange(const Style::ComputedStyle* oldStyle);
 #if ENABLE(MATHML)
     void invalidateMathMLGlyphs(const Style::ComputedStyle* oldStyle);
 #endif
+
     void invalidateTextControlInnerRenderers();
     void restyleAnonymousChildren(const Style::ComputedStyle* oldStyle);
+
     void invalidateLayout(const Style::ComputedStyle* oldStyle);
     void updateRegistrations(const Style::ComputedStyle* oldStyle);
     void invalidateSVGResources(const Style::ComputedStyle* oldStyle);
