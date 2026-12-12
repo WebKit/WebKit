@@ -10170,8 +10170,6 @@ imported/w3c/web-platform-tests/css/css-content/element-replacement-dynamic.html
 
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/image-loading-lazy-data-url-to-https.html [ Pass ImageOnlyFailure ] # rdar://178677088
 
-webkit.org/b/321411 imported/w3c/web-platform-tests/IndexedDB/idb-partitioned-coverage.sub.html [ Pass Failure Timeout ]
-
 imported/w3c/web-platform-tests/fetch/content-length/parsing.window.html [ Pass Timeout Failure ] # rdar://179387887
 
 webkit.org/b/325038 imported/w3c/web-platform-tests/svg/interact/use-instance-hover.html [ Pass ImageOnlyFailure Timeout ]
