@@ -151,7 +151,9 @@ ANGLE_INLINE Context *GetContext(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx)
     ASSERT(context != nullptr);
     ASSERT(!context->isDestroyed());
     ASSERT(context->hasBeenCurrent());
-    ASSERT(!context->isCurrentOnAnyThread() || egl::GetCurrentThread()->getContext() == context);
+    ASSERT((dpyPacked->getExtensions().explicitContextNotCurrentANGLE &&
+            !context->isCurrentOnAnyThread()) ||
+           egl::GetCurrentThread()->getContext() == context);
     return context;
 }
 

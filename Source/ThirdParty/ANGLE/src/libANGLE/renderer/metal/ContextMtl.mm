@@ -205,6 +205,10 @@ ContextMtl::ContextMtl(const gl::State &state,
 
 ContextMtl::~ContextMtl()
 {
+    if (mDisplay->getLastCommandBufferContext() == this)
+    {
+        mDisplay->setLastCommandBufferContext(nullptr);
+    }
     while (!mBufferPools.empty())
     {
         (*mBufferPools.begin())->destroy(this);
@@ -259,6 +263,10 @@ void ContextMtl::onDestroy(const gl::Context *context)
     // made not current, such as the initialization or the multisample resolve of a pbuffer
     // released by the deletion of the texture it is bound to.
     flushCommandBuffer(mtl::NoWait);
+    if (mDisplay->getLastCommandBufferContext() == this)
+    {
+        mDisplay->setLastCommandBufferContext(nullptr);
+    }
 
     mTriFanIndexBuffer.destroy(this);
     mLineLoopIndexBuffer.destroy(this);
@@ -2157,6 +2165,24 @@ void ContextMtl::ensureCommandBufferReady()
 {
     if (!mCmdBuffer.ready())
     {
+        ContextMtl *previousContext = mDisplay->getLastCommandBufferContext();
+        if (previousContext != this)
+        {
+            if (previousContext != nullptr)
+            {
+                if (previousContext->mCmdBuffer.ready())
+                {
+                    previousContext->flushCommandBuffer(mtl::NoWait);
+                    if (previousContext->mCmdBuffer.ready())
+                    {
+                        previousContext->flushCommandBuffer(mtl::NoWait);
+                    }
+                    ASSERT(!previousContext->mCmdBuffer.ready());
+                }
+                mBufferManager.incrementNumContextSwitches();
+            }
+            mDisplay->setLastCommandBufferContext(this);
+        }
         mCmdBuffer.restart();
     }
 
