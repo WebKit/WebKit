@@ -694,11 +694,11 @@ AudioControlsScaleWithPageZoom:
 
 AudioDecodingInContentProcessEnabled:
   type: bool
-  status: preview
+  status: stable
   category: media
   humanReadableName: "Audio decoding in content process"
   humanReadableDescription: "Decode audio in software in the content process and send the decoded samples to the GPU process"
-  defaultValue: false
+  defaultValue: true
   sharedPreferenceForWebProcess: true
 
 AudioDescriptionsEnabled:
@@ -7286,11 +7286,11 @@ VideoRendererUseDecompressionSessionForProtected:
 
 VideoSoftwareDecodingInContentProcessEnabled:
   type: bool
-  status: preview
+  status: stable
   category: media
   humanReadableName: "Video software decoding in content process"
   humanReadableDescription: "Decode the video codecs listed in MediaVideoCodecIDsDecodedInContentProcess in software in the content process and send the decoded frames to the GPU process"
-  defaultValue: false
+  defaultValue: true
   sharedPreferenceForWebProcess: true
 
 ViewGestureDebuggingEnabled:
