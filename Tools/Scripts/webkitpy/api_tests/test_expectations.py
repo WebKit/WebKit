@@ -100,6 +100,12 @@ class APITestExpectations:
             version_order=version_order,
         )
 
+    def flake_budget(self, runner_status, expectation):
+        actual = runner_status_to_expectation(runner_status)
+        if actual is None:
+            return None
+        return self._suite.flake_budget_for(actual, expectation)
+
     def lint(self, all_tests=None):
         return self._manager.lint(all_tests=all_tests)
 
