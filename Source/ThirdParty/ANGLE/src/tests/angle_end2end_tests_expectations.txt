@@ -2985,6 +2985,14 @@
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB8/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB32/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB8/* = SKIP
+// The WGSL translator writes the int constant -2147483648 as -2147483648i, and 2147483648i is
+// not a valid i32 literal, so the shaders fail to compile.
+335130 WGPU : GLSLTest_ES3.IntMinimumInExpression/* = SKIP
+335130 WGPU : GLSLTest_ES3.IntMinimumFunctionArgument/* = SKIP
+335130 WGPU : GLSLTest_ES3.IntMinimumTernary/* = SKIP
+335130 WGPU : GLSLTest_ES3.IntMinimumConstVariable/* = SKIP
+335130 WGPU : GLSLTest_ES3.IntMinimumVectorElement/* = SKIP
+335130 WGPU : GLSLTest_ES3.IntMinimumCaseLabel/* = SKIP
 // The work that the destruction of a context records is never submitted: ContextWgpu::onDestroy()
 // doesn't flush.
 0 WGPU : ImageTestWebGPURobustInit.InvalidateThenClearBufferWithScissorOutsideFramebufferThenLeave/ES3_WebGPU__*_DestroyContext = SKIP

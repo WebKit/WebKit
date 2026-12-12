@@ -584,6 +584,32 @@ void main()
         EXPECT_GL_NO_ERROR();
         EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green) << statements;
     }
+
+    // Draws with a fragment shader that runs |statements|, which set the bool ok, and checks that
+    // it outputs green, which it does if ok is true. The uniform one is 1, so that the expressions
+    // that use it are not constant folded.
+    void testIntMinimumStatements(const char *statements)
+    {
+        std::stringstream fs;
+        fs << R"(#version 300 es
+precision highp float;
+precision highp int;
+uniform int one;
+out vec4 color;
+void main()
+{
+    bool ok = true;
+)" << statements
+           << R"(
+    color = ok ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.str().c_str());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "one"), 1);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green) << statements;
+    }
 };
 
 // Tests that screen-space derivatives are correct along the edge that two triangles of one draw
@@ -27134,6 +27160,87 @@ TEST_P(GLSLTest_ES3, ConstantAmountOutOfRange)
     uvec4 r3 = uv;
     r3 >>= -1;
     ok = ok || (r0 + int(r1) + r2.x + int(r3.x)) == 0;)");
+}
+
+// Test the int constant -2147483648 as an operand. It is a 32-bit int, so the operations that use
+// it wrap.
+TEST_P(GLSLTest_ES3, IntMinimumInExpression)
+{
+    testIntMinimumStatements(R"(
+    ok = ok && (int(0x80000000u) - one) == 2147483647;
+    ok = ok && (-2147483648 - one) > 0;
+    ok = ok && ((-2147483647 - 1) << one) == 0;
+    ok = ok && (int(0x80000000u) * (one + 1)) == 0;
+    ok = ok && ((one - 1 + int(0x80000000u)) >> 31) == -1;
+    ok = ok && uint(one - 1 + int(0x80000000u)) == 0x80000000u;)");
+}
+
+// Test the int constant -2147483648 as a function argument.
+TEST_P(GLSLTest_ES3, IntMinimumFunctionArgument)
+{
+    testIntMinimumStatements(R"(
+    ok = ok && max(one, int(0x80000000u)) == 1;
+    ok = ok && min(one, -2147483648) == int(0x80000000u);
+    ok = ok && clamp(int(0x80000000u), one - 1, one) == 0;)");
+}
+
+// Test the int constant -2147483648 as an operand of the ternary operator.
+TEST_P(GLSLTest_ES3, IntMinimumTernary)
+{
+    testIntMinimumStatements(R"(
+    ok = ok && ((one == 1 ? int(0x80000000u) : one) - one) == 2147483647;
+    ok = ok && ((one != 1 ? one : -2147483648) << one) == 0;)");
+}
+
+// Test a const variable with the value -2147483648.
+TEST_P(GLSLTest_ES3, IntMinimumConstVariable)
+{
+    testIntMinimumStatements(R"(
+    const int kMinimum = int(0x80000000u);
+    ok = ok && (kMinimum - one) == 2147483647;
+    ok = ok && max(one, kMinimum) == 1;)");
+}
+
+// Test vectors with the element -2147483648.
+TEST_P(GLSLTest_ES3, IntMinimumVectorElement)
+{
+    testIntMinimumStatements(R"(
+    const ivec2 kMinimumAndOne = ivec2(int(0x80000000u), 1);
+    ok = ok && (kMinimumAndOne.x - one) == 2147483647;
+    ok = ok && max(one, kMinimumAndOne.x) == 1;
+    ok = ok && (kMinimumAndOne[one - 1] - one) == 2147483647;
+    ok = ok && (ivec2(-2147483648, one).x - one) == 2147483647;
+    ok = ok && max(ivec2(one), kMinimumAndOne) == ivec2(1);)");
+}
+
+// Test -2147483648 as a case label.
+TEST_P(GLSLTest_ES3, IntMinimumCaseLabel)
+{
+    testIntMinimumStatements(R"(
+    int r = 0;
+    switch (one - 1 + int(0x80000000u))
+    {
+        case int(0x80000000u):
+            r = 1;
+            break;
+        case 0:
+            r = 2;
+            break;
+        default:
+            r = 3;
+            break;
+    }
+    ok = ok && r == 1;
+    switch (one + 2147483647)
+    {
+        case -2147483648:
+            r = 4;
+            break;
+        default:
+            r = 5;
+            break;
+    }
+    ok = ok && r == 4;)");
 }
 
 // Test that inactive fragment inout variable compiles fine, with inout locations start from
