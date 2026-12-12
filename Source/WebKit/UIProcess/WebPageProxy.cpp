@@ -9160,11 +9160,19 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
 
 void WebPageProxy::findString(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, CompletionHandler<void(bool)>&& callbackFunction)
 {
-    auto sendAndAggregateFindStringMessage = [&]<typename M>(M&& message, CompletionHandler<void(bool)>&& completionHandler)
+    enum class ShouldShowFindOverlay : bool { No, Yes };
+    auto shouldShowFindOverlay { options.contains(FindOptions::ShowOverlay) ? ShouldShowFindOverlay::Yes : ShouldShowFindOverlay::No };
+    if (shouldShowFindOverlay == ShouldShowFindOverlay::No)
+        hideFindOverlay();
+    auto findOverlayGeneration { internals().findOverlayGeneration };
+
+    auto sendAndAggregateFindStringMessage = [&]<typename M>(M&& message, ShouldShowFindOverlay shouldShowFindOverlayForReplies, CompletionHandler<void(bool)>&& completionHandler)
     {
         Ref callbackAggregator = FindStringCallbackAggregator::create(*this, string, options, maxMatchCount, WTF::move(completionHandler));
         forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-            webProcess.sendWithAsyncReply(std::forward<M>(message), [callbackAggregator](std::optional<FrameIdentifier> frameID, Vector<IntRect>&&, uint32_t matchCount, int32_t, bool didWrap) {
+            webProcess.sendWithAsyncReply(std::forward<M>(message), [callbackAggregator, weakThis = WeakPtr { *this }, shouldShowFindOverlayForReplies, findOverlayGeneration, processIdentifier = webProcess.coreProcessIdentifier()](std::optional<FrameIdentifier> frameID, Vector<IntRect>&&, uint32_t matchCount, int32_t, bool didWrap) {
+                if (RefPtr protectedThis = weakThis; protectedThis && shouldShowFindOverlayForReplies == ShouldShowFindOverlay::Yes && frameID)
+                    protectedThis->showFindOverlayForMatchInFrame(*frameID, processIdentifier, findOverlayGeneration);
                 callbackAggregator->foundString(frameID, matchCount, didWrap);
             }, pageID);
         });
@@ -9180,11 +9188,13 @@ void WebPageProxy::findString(const String& string, OptionSet<FindOptions> optio
 
 #if ENABLE(IMAGE_ANALYSIS)
     if (protect(preferences())->imageAnalysisDuringFindInPageEnabled())
-        sendAndAggregateFindStringMessage(Messages::WebPage::FindStringIncludingImages(string, options | FindOptions::DoNotSetSelection, maxMatchCount), [](bool) { });
+        sendAndAggregateFindStringMessage(Messages::WebPage::FindStringIncludingImages(string, options | FindOptions::DoNotSetSelection, maxMatchCount), ShouldShowFindOverlay::No, [](bool) { });
 #endif
 
     if (!protect(browsingContextGroup())->hasRemotePages(*this)) {
-        auto completionHandler = [protectedThis = Ref { *this }, string, callbackFunction = WTF::move(callbackFunction)](std::optional<FrameIdentifier> frameID, Vector<IntRect>&& matchRects, uint32_t matchCount, int32_t matchIndex, bool didWrap) mutable {
+        auto completionHandler = [protectedThis = Ref { *this }, string, shouldShowFindOverlay, findOverlayGeneration, processIdentifier = legacyMainFrameProcess().coreProcessIdentifier(), callbackFunction = WTF::move(callbackFunction)](std::optional<FrameIdentifier> frameID, Vector<IntRect>&& matchRects, uint32_t matchCount, int32_t matchIndex, bool didWrap) mutable {
+            if (shouldShowFindOverlay == ShouldShowFindOverlay::Yes && frameID)
+                protectedThis->showFindOverlayForMatchInFrame(*frameID, processIdentifier, findOverlayGeneration);
             if (!frameID)
                 protectedThis->findClient().didFailToFindString(protectedThis.ptr(), string);
             else
@@ -9195,7 +9205,7 @@ void WebPageProxy::findString(const String& string, OptionSet<FindOptions> optio
         return;
     }
 
-    sendAndAggregateFindStringMessage(Messages::WebPage::FindString(string, options | FindOptions::DoNotSetSelection, maxMatchCount), WTF::move(callbackFunction));
+    sendAndAggregateFindStringMessage(Messages::WebPage::FindString(string, options | FindOptions::DoNotSetSelection, maxMatchCount), shouldShowFindOverlay, WTF::move(callbackFunction));
 }
 
 void WebPageProxy::findString(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount)
@@ -9327,15 +9337,46 @@ void WebPageProxy::indicateFindMatch(int32_t matchIndex)
 
 void WebPageProxy::hideFindUI()
 {
+    hideFindOverlay();
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::HideFindUI(), pageID);
     });
+}
+
+void WebPageProxy::showFindOverlayForMatchInFrame(FrameIdentifier frameID, WebCore::ProcessIdentifier replyingProcessIdentifier, FindOverlayGeneration findOverlayGenerationWhenRequested)
+{
+    RefPtr frame { WebFrameProxy::webFrame(frameID) };
+    if (!frame || frame->page() != this || frame->process().coreProcessIdentifier() != replyingProcessIdentifier)
+        return;
+
+    showFindOverlay(findOverlayGenerationWhenRequested);
+}
+
+void WebPageProxy::showFindOverlay(FindOverlayGeneration findOverlayGenerationWhenRequested)
+{
+    if (findOverlayGenerationWhenRequested != internals().findOverlayGeneration)
+        return;
+
+    if (RefPtr drawingArea = m_drawingArea)
+        drawingArea->showFindOverlay();
+}
+
+void WebPageProxy::hideFindOverlay()
+{
+    internals().findOverlayGeneration.increment();
+    if (RefPtr drawingArea { m_drawingArea })
+        drawingArea->hideFindOverlay();
 }
 
 void WebPageProxy::countStringMatches(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount)
 {
     if (!hasRunningProcess())
         return;
+
+    bool shouldShowFindOverlay { options.contains(FindOptions::ShowOverlay) };
+    if (!shouldShowFindOverlay)
+        hideFindOverlay();
+    auto findOverlayGeneration { internals().findOverlayGeneration };
 
     static constexpr auto moreThanMaximumMatchCount = static_cast<uint32_t>(kWKMoreThanMaximumMatchCount);
     class CountStringMatchesCallbackAggregator : public RefCounted<CountStringMatchesCallbackAggregator> {
@@ -9376,7 +9417,9 @@ void WebPageProxy::countStringMatches(const String& string, OptionSet<FindOption
     });
 
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.sendWithAsyncReply(Messages::WebPage::CountStringMatches(string, options, maxMatchCount), [callbackAggregator](uint32_t matchCount) {
+        webProcess.sendWithAsyncReply(Messages::WebPage::CountStringMatches(string, options, maxMatchCount), [callbackAggregator, weakThis = WeakPtr { *this }, shouldShowFindOverlay, findOverlayGeneration](uint32_t matchCount) {
+            if (RefPtr protectedThis { weakThis }; protectedThis && shouldShowFindOverlay)
+                protectedThis->showFindOverlay(findOverlayGeneration);
             callbackAggregator->didCountStringMatches(matchCount);
         }, pageID);
     });
@@ -17802,6 +17845,8 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
 #if ENABLE(WRITING_TOOLS)
     m_writingToolsSessionFrame = nullptr;
 #endif
+    // Do not hide the find overlay so that the old layer tree keeps showing the overlay during a process swap.
+    internals().findOverlayGeneration.increment();
 
     if (resetStateReason != ResetStateReason::NavigationSwap) {
         m_pendingAlternateHTMLNavigation = nullptr;
