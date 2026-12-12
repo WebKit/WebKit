@@ -74,6 +74,7 @@ Sampler.mm
 ShaderModule.mm
 Texture.mm
 TextureView.mm
+WGSLModule.mm
 XRBinding.mm
 XRProjectionLayer.mm
 XRSubImage.mm

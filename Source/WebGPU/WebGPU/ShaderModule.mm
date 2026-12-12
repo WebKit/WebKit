@@ -27,15 +27,9 @@
 #import "ShaderModule.h"
 
 #import "APIConversions.h"
-#import "ASTBuiltinAttribute.h"
-#import "ASTFunction.h"
-#import "ASTStructure.h"
-#import "ASTStructureMember.h"
 #import "Device.h"
 #import "Pipeline.h"
 #import "PipelineLayout.h"
-#import "Types.h"
-#import "WGSLShaderModule.h"
 
 #import <WebGPU/WebGPU.h>
 #import <atomic>
@@ -157,47 +151,6 @@ void ShaderModule::createLibraryAsync(id<MTLDevice> device, NSString *msl, NSStr
     }
 }
 
-static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, std::span<const WebGPU::ShaderModuleCompilationHint> suppliedHints, String&& label)
-{
-    HashMap<String, Ref<PipelineLayout>> hints;
-    HashMap<String, WGSL::PipelineLayout*> wgslHints;
-    Vector<WGSL::PipelineLayout> wgslPipelineLayouts;
-    wgslPipelineLayouts.reserveCapacity(suppliedHints.size());
-    for (const auto& hint : suppliedHints) {
-        auto& hintKey = hint.entryPoint;
-        Ref layout = metal(hint.layout.get());
-        hints.add(hintKey, layout);
-        WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
-        if (layout->numberOfBindGroupLayouts()) {
-            wgslPipelineLayouts.append(ShaderModule::convertPipelineLayout(layout));
-            convertedPipelineLayout = &wgslPipelineLayouts.last();
-        }
-        wgslHints.add(hintKey, WTF::move(convertedPipelineLayout));
-    }
-
-    auto& shaderModule = successfulCheck.ast;
-    auto prepareResult = WGSL::prepare(shaderModule, wgslHints);
-    if (std::holds_alternative<WGSL::Error>(prepareResult))
-        return nullptr;
-    auto& result = std::get<WGSL::PrepareResult>(prepareResult);
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
-    auto generationResult = WGSL::generate(shaderModule, result, wgslConstantValues, WGSL::DeviceState {
-        .appleGPUFamily = device.appleGPUFamily(),
-        .shaderValidationEnabled = device.isShaderValidationEnabled()
-    });
-    if (std::holds_alternative<WGSL::Error>(generationResult))
-        return nullptr;
-    auto& msl = std::get<String>(generationResult);
-    NSError *error = nil;
-    auto library = ShaderModule::createLibrary(device.device(), msl, WTF::move(label), &error, WGSL::DeviceState {
-        .appleGPUFamily = device.appleGPUFamily(),
-        .shaderValidationEnabled = device.isShaderValidationEnabled()
-    });
-    if (!library)
-        return nullptr;
-    return ShaderModule::create(WTF::move(successfulCheck), WTF::move(source), WTF::move(configuration), WTF::move(hints), WTF::move(result.entryPoints), library, device);
-}
-
 static OptionSet<WGSL::Extension> buildSupportedExtensions(const Vector<WebGPU::FeatureName>& features)
 {
     OptionSet<WGSL::Extension> result;
@@ -233,7 +186,7 @@ struct ShaderModule::PendingCheck : ThreadSafeRefCounted<PendingCheck> {
 
     String source;
     WGSL::Configuration configuration;
-    std::optional<Variant<WGSL::SuccessfulCheck, WGSL::FailedCheck>> result;
+    std::optional<WGSLCheckResult> result;
     std::atomic<bool> isDone { false };
     BinarySemaphore semaphore;
 
@@ -286,17 +239,10 @@ static String formatFailedCheckMessage(const WGSL::FailedCheck& failedCheck)
     return message.toString();
 }
 
-static Ref<ShaderModule> handleShaderSuccessOrFailure(WebGPU::Metal::Device &object, Variant<WGSL::SuccessfulCheck, WGSL::FailedCheck> &checkResult, const WebGPU::ShaderModuleDescriptor &descriptor, WGSL::Configuration&& configuration)
+static Ref<ShaderModule> handleShaderSuccessOrFailure(WebGPU::Metal::Device &object, WGSLCheckResult &checkResult, const WebGPU::ShaderModuleDescriptor &descriptor, WGSL::Configuration&& configuration)
 {
-    if (auto* successfulCheck = std::get_if<WGSL::SuccessfulCheck>(&checkResult)) {
-        if (!descriptor.hints.empty()) {
-            // FIXME: re-enable early compilation later on once deferred compilation is fully implemented
-            // https://bugs.webkit.org/show_bug.cgi?id=254258
-            UNUSED_PARAM(earlyCompileShaderModule);
-        }
-
+    if (auto* successfulCheck = std::get_if<WGSLSuccessfulCheck>(&checkResult))
         return ShaderModule::create(WTF::move(*successfulCheck), descriptor.code.isolatedCopy(), WTF::move(configuration), { }, { }, nil, object);
-    }
 
     auto& failedCheck = std::get<WGSL::FailedCheck>(checkResult);
     object.generateAValidationError(formatFailedCheckMessage(failedCheck));
@@ -354,7 +300,7 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         @autoreleasepool {
             dispatch_async(wgslCompilationQueue(), makeBlockPtr([pendingCheck = WTF::move(pendingCheck), asyncCompileInstance = AsyncCompileInstance { *inst }, weakDevice = WTF::move(weakDevice), weakShaderModule = WTF::move(weakShaderModule)] mutable {
                 String localSource = WTF::move(pendingCheck->source);
-                auto checkResult = WGSL::staticCheck(localSource, std::nullopt, pendingCheck->configuration);
+                auto checkResult = WGSLModule::staticCheck(localSource, pendingCheck->configuration);
                 localSource = String();
                 pendingCheck->result = WTF::move(checkResult);
                 pendingCheck->isDone.store(true, std::memory_order_release);
@@ -375,72 +321,73 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         return shaderModule;
     }
 
-    auto checkResult = WGSL::staticCheck(descriptor.code.isolatedCopy(), std::nullopt, configuration);
+    auto checkResult = WGSLModule::staticCheck(descriptor.code.isolatedCopy(), configuration);
 
     return handleShaderSuccessOrFailure(*this, checkResult, descriptor, WTF::move(configuration));
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ShaderModule);
 
-NODELETE static MTLDataType metalDataTypeFromPrimitive(const WGSL::Types::Primitive *primitiveType, int vectorSize = 1)
+NODELETE static MTLDataType metalDataTypeFromScalar(WGSLInterop::IOType::Scalar scalar, int vectorSize = 1)
 {
+    using Scalar = WGSLInterop::IOType::Scalar;
     switch (vectorSize) {
     case 1:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return MTLDataTypeInt;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return MTLDataTypeUInt;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return MTLDataTypeHalf;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return MTLDataTypeFloat;
-        case WGSL::Types::Primitive::Bool:
+        case Scalar::Bool:
             return MTLDataTypeBool;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 2:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return MTLDataTypeInt2;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return MTLDataTypeUInt2;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return MTLDataTypeHalf2;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return MTLDataTypeFloat2;
-        case WGSL::Types::Primitive::Bool:
+        case Scalar::Bool:
             return MTLDataTypeBool2;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 3:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return MTLDataTypeInt3;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return MTLDataTypeUInt3;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return MTLDataTypeHalf3;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return MTLDataTypeFloat3;
-        case WGSL::Types::Primitive::Bool:
+        case Scalar::Bool:
             return MTLDataTypeBool3;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 4:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return MTLDataTypeInt4;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return MTLDataTypeUInt4;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return MTLDataTypeHalf4;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return MTLDataTypeFloat4;
-        case WGSL::Types::Primitive::Bool:
+        case Scalar::Bool:
             return MTLDataTypeBool4;
         default:
             RELEASE_ASSERT_NOT_REACHED();
@@ -450,57 +397,58 @@ NODELETE static MTLDataType metalDataTypeFromPrimitive(const WGSL::Types::Primit
     }
 }
 
-NODELETE static WebGPU::VertexFormat vertexFormatTypeFromPrimitive(const WGSL::Types::Primitive *primitiveType, int vectorSize)
+NODELETE static WebGPU::VertexFormat vertexFormatTypeFromScalar(WGSLInterop::IOType::Scalar scalar, int vectorSize)
 {
+    using Scalar = WGSLInterop::IOType::Scalar;
     switch (vectorSize) {
     case 1:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return WebGPU::VertexFormat::Sint32;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return WebGPU::VertexFormat::Uint32;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return WebGPU::VertexFormat::Float32;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return WebGPU::VertexFormat::Float32;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 2:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return WebGPU::VertexFormat::Sint32x2;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return WebGPU::VertexFormat::Uint32x2;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return WebGPU::VertexFormat::Float16x2;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return WebGPU::VertexFormat::Float32x2;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 3:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return WebGPU::VertexFormat::Sint32x3;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return WebGPU::VertexFormat::Uint32x3;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return WebGPU::VertexFormat::Float16x4;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return WebGPU::VertexFormat::Float32x3;
         default:
             RELEASE_ASSERT_NOT_REACHED();
         }
     case 4:
-        switch (primitiveType->kind) {
-        case WGSL::Types::Primitive::I32:
+        switch (scalar) {
+        case Scalar::I32:
             return WebGPU::VertexFormat::Sint32x4;
-        case WGSL::Types::Primitive::U32:
+        case Scalar::U32:
             return WebGPU::VertexFormat::Uint32x4;
-        case WGSL::Types::Primitive::F16:
+        case Scalar::F16:
             return WebGPU::VertexFormat::Float16x4;
-        case WGSL::Types::Primitive::F32:
+        case Scalar::F32:
             return WebGPU::VertexFormat::Float32x4;
         default:
             RELEASE_ASSERT_NOT_REACHED();
@@ -510,138 +458,51 @@ NODELETE static WebGPU::VertexFormat vertexFormatTypeFromPrimitive(const WGSL::T
     }
 }
 
-static MTLDataType metalDataTypeForStructMember(const WGSL::Type* type)
+static MTLDataType metalDataType(const WGSLInterop::IOType& type)
 {
-    if (!type)
+    switch (type.shape) {
+    case WGSLInterop::IOType::Shape::Missing:
+    case WGSLInterop::IOType::Shape::Other:
         return MTLDataTypeNone;
-
-    auto* vectorType = std::get_if<WGSL::Types::Vector>(type);
-    auto* primitiveType = std::get_if<WGSL::Types::Primitive>(vectorType ? vectorType->element : type);
-    if (!primitiveType)
-        return MTLDataTypeNone;
-
-    auto vectorSize = vectorType ? vectorType->size : 1;
-    return metalDataTypeFromPrimitive(primitiveType, vectorSize);
+    case WGSLInterop::IOType::Shape::Scalar:
+    case WGSLInterop::IOType::Shape::Vector:
+        return metalDataTypeFromScalar(type.scalar, type.vectorSize);
+    }
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
-static WebGPU::VertexFormat vertexFormatTypeForStructMember(const WGSL::Type* type)
+static WebGPU::VertexFormat vertexFormat(const WGSLInterop::IOType& type)
 {
-    if (!type)
-        RELEASE_ASSERT_NOT_REACHED();
-
-    auto* vectorType = std::get_if<WGSL::Types::Vector>(type);
-    auto* primitiveType = std::get_if<WGSL::Types::Primitive>(vectorType ? vectorType->element : type);
-    if (!primitiveType)
-        RELEASE_ASSERT_NOT_REACHED();
-
-    auto vectorSize = vectorType ? vectorType->size : 1;
-    return vertexFormatTypeFromPrimitive(primitiveType, vectorSize);
+    RELEASE_ASSERT(type.shape == WGSLInterop::IOType::Shape::Scalar || type.shape == WGSLInterop::IOType::Shape::Vector);
+    return vertexFormatTypeFromScalar(type.scalar, type.vectorSize);
 }
 
-void ShaderModule::populateOutputState(const String& entryPoint, WGSL::Builtin builtIn)
+static ShaderModule::VertexStageIn vertexStageIn(const WGSLInterop::IOLocations& locations)
 {
-    switch (builtIn) {
-    case WGSL::Builtin::SampleMask:
-        populateShaderModuleState(entryPoint).usesSampleMaskInOutput = true;
-        break;
-    case WGSL::Builtin::FragDepth:
-        populateShaderModuleState(entryPoint).usesFragDepth = true;
-        break;
-    default:
-        break;
-    }
+    ShaderModule::VertexStageIn result;
+    for (auto& location : locations)
+        result.add(location.location, vertexFormat(location.type));
+    return result;
 }
 
-ShaderModule::FragmentOutputs ShaderModule::parseFragmentReturnType(const WGSL::Type& type, const WGSL::CallGraph::EntryPoint& entryPoint, const String& entryPointName)
+static ShaderModule::VertexOutputs interStageLocations(const WGSLInterop::IOLocations& locations)
 {
-    ShaderModule::FragmentOutputs fragmentOutputs;
-    if (auto* returnPrimitive = std::get_if<WGSL::Types::Primitive>(&type)) {
-        fragmentOutputs.add(entryPoint.function.returnTypeLocation().value_or(0), metalDataTypeFromPrimitive(returnPrimitive));
-        return fragmentOutputs;
-    }
-    if (std::get_if<WGSL::Types::Vector>(&type)) {
-        fragmentOutputs.add(entryPoint.function.returnTypeLocation().value_or(0), metalDataTypeForStructMember(&type));
-        return fragmentOutputs;
-    }
-    auto* returnStruct = std::get_if<WGSL::Types::Struct>(&type);
-    if (!returnStruct)
-        return fragmentOutputs;
-
-    for (auto& member : returnStruct->structure.members()) {
-        if (member.builtin())
-            populateOutputState(entryPointName, *member.builtin());
-
-        for (auto& attribute : member.attributes()) {
-            auto* builtinAttribute = dynamicDowncast<WGSL::AST::BuiltinAttribute>(attribute);
-            if (!builtinAttribute)
-                continue;
-            populateOutputState(entryPointName, builtinAttribute->builtin());
-        }
-
-        if (!member.location() || member.builtin())
-            continue;
-
-        if (member.blendSrc())
-            populateShaderModuleState(entryPointName).usesDualSourceBlending = true;
-
-        auto location = *member.location();
-        fragmentOutputs.add(location, metalDataTypeForStructMember(member.type().inferredType()));
-    }
-
-    return fragmentOutputs;
-}
-
-static ShaderModule::VertexOutputs parseVertexReturnType(const WGSL::Type& type)
-{
-    ShaderModule::VertexOutputs vertexOutputs;
-    if (auto* returnPrimitive = std::get_if<WGSL::Types::Primitive>(&type)) {
-        vertexOutputs.add(0, ShaderModule::VertexOutputFragmentInput {
-            .dataType = metalDataTypeFromPrimitive(returnPrimitive),
-            .interpolation = std::nullopt
-        });
-        return vertexOutputs;
-    }
-    if (std::get_if<WGSL::Types::Vector>(&type)) {
-        vertexOutputs.add(0, ShaderModule::VertexOutputFragmentInput {
-            .dataType = metalDataTypeForStructMember(&type),
-            .interpolation = std::nullopt
-        });
-        return vertexOutputs;
-    }
-    auto* returnStruct = std::get_if<WGSL::Types::Struct>(&type);
-    if (!returnStruct)
-        return vertexOutputs;
-
-    for (auto& member : returnStruct->structure.members()) {
-        if (!member.location() || member.builtin())
-            continue;
-
-        auto location = *member.location();
-        vertexOutputs.add(location, ShaderModule::VertexOutputFragmentInput {
-            .dataType = metalDataTypeForStructMember(member.type().inferredType()),
-            .interpolation = member.interpolation()
+    ShaderModule::VertexOutputs result;
+    for (auto& location : locations) {
+        result.add(location.location, ShaderModule::VertexOutputFragmentInput {
+            .dataType = metalDataType(location.type),
+            .interpolation = location.interpolation
         });
     }
-
-    return vertexOutputs;
+    return result;
 }
 
-static void populateStageInMap(const WGSL::Type& type, ShaderModule::VertexStageIn& vertexStageIn, const std::optional<unsigned>& optionalLocation)
+static ShaderModule::FragmentOutputs fragmentOutputs(const WGSLInterop::IOLocations& locations)
 {
-    auto* inputStruct = std::get_if<WGSL::Types::Struct>(&type);
-    if (!inputStruct) {
-        if (optionalLocation)
-            vertexStageIn.add(*optionalLocation, vertexFormatTypeForStructMember(&type));
-        return;
-    }
-
-    for (auto& member : inputStruct->structure.members()) {
-        if (!member.location())
-            continue;
-        auto location = *member.location();
-        auto dataType = vertexFormatTypeForStructMember(member.type().inferredType());
-        vertexStageIn.add(location, dataType);
-    }
+    ShaderModule::FragmentOutputs result;
+    for (auto& location : locations)
+        result.add(location.location, metalDataType(location.type));
+    return result;
 }
 
 const ShaderModule::ShaderModuleState* ShaderModule::shaderModuleState(const String& entryPoint) const
@@ -651,14 +512,6 @@ const ShaderModule::ShaderModuleState* ShaderModule::shaderModuleState(const Str
         return &it->value;
 
     return nullptr;
-}
-
-ShaderModule::ShaderModuleState& ShaderModule::populateShaderModuleState(const String& entryPoint)
-{
-    if (auto it = m_usageInformationPerEntryPoint.find(entryPoint); it != m_usageInformationPerEntryPoint.end())
-        return it->value;
-
-    return m_usageInformationPerEntryPoint.add(entryPoint, ShaderModule::ShaderModuleState()).iterator->value;
 }
 
 bool ShaderModule::usesFrontFacingInInput(const String& entryPoint) const
@@ -729,108 +582,11 @@ uint32_t ShaderModule::clipDistancesCount(const String& entryPoint) const
     return 0;
 }
 
-void ShaderModule::populateFragmentInputs(const WGSL::Type& type, ShaderModule::FragmentInputs& fragmentInputs, const String& entryPointName)
-{
-    auto* inputStruct = std::get_if<WGSL::Types::Struct>(&type);
-    if (!inputStruct)
-        return;
-
-    for (auto& member : inputStruct->structure.members()) {
-        if (member.builtin()) {
-            using enum WGSL::Builtin;
-            switch (*member.builtin()) {
-            case ClipDistances:
-                break;
-            case FragDepth:
-                populateShaderModuleState(entryPointName).usesFragDepth = true;
-                break;
-            case FrontFacing:
-                populateShaderModuleState(entryPointName).usesFrontFacingInInput = true;
-                break;
-            case GlobalInvocationId:
-            case GlobalInvocationIndex:
-                break;
-            case InstanceIndex:
-                break;
-            case LocalInvocationId:
-                break;
-            case LocalInvocationIndex:
-                break;
-            case NumWorkgroups:
-                break;
-            case Position:
-                break;
-            case PrimitiveIndex:
-                populateShaderModuleState(entryPointName).usesPrimitiveIndexInInput = true;
-                break;
-            case SampleIndex:
-                populateShaderModuleState(entryPointName).usesSampleIndexInInput = true;
-                break;
-            case SampleMask:
-                populateShaderModuleState(entryPointName).usesSampleMaskInInput = true;
-                break;
-            case SubgroupInvocationId:
-                populateShaderModuleState(entryPointName).usesSubgroupInvocationIdInInput = true;
-                break;
-            case SubgroupSize:
-                populateShaderModuleState(entryPointName).usesSubgroupSizeInInput = true;
-                break;
-            case SubgroupId:
-                break;
-            case NumSubgroups:
-            case ThreadsPerThreadgroup:
-                break;
-            case VertexIndex:
-                break;
-            case WorkgroupId:
-            case WorkgroupIndex:
-                break;
-            }
-        }
-        if (!member.location())
-            continue;
-        auto location = *member.location();
-        auto dataType = metalDataTypeForStructMember(member.type().inferredType());
-        fragmentInputs.add(location, ShaderModule::VertexOutputFragmentInput {
-            .dataType = dataType,
-            .interpolation = member.interpolation()
-        });
-    }
-}
-
-static ShaderModule::VertexStageIn parseStageIn(const WGSL::AST::Function& function)
-{
-    ShaderModule::VertexStageIn result;
-    for (auto& parameter : function.parameters()) {
-        if (parameter.role() != WGSL::AST::ParameterRole::UserDefined)
-            continue;
-
-        if (auto* inferredType = parameter.typeName().inferredType())
-            populateStageInMap(*inferredType, result, parameter.location());
-    }
-
-    return result;
-}
-
-ShaderModule::FragmentInputs ShaderModule::parseFragmentInputs(const WGSL::AST::Function& function, const String& entryPointName)
-{
-    ShaderModule::FragmentInputs result;
-    for (auto& parameter : function.parameters()) {
-        if (parameter.role() != WGSL::AST::ParameterRole::UserDefined)
-            continue;
-
-        if (auto* inferredType = parameter.typeName().inferredType())
-            populateFragmentInputs(*inferredType, result, entryPointName);
-    }
-
-    return result;
-}
-
-ShaderModule::ShaderModule(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
+ShaderModule::ShaderModule(WGSLSuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
     : m_checkResult(ValidCheck { WTF::move(successfulCheck.warnings) })
     , m_source(WTF::move(source))
     , m_configuration(WTF::move(configuration))
-    , m_ast(successfulCheck.ast.moveToUniquePtr())
+    , m_ast(WTF::move(successfulCheck.module))
     , m_astFootprint(m_ast ? m_ast->memoryFootprint() : 0)
     , m_pipelineLayoutHints(WTF::move(pipelineLayoutHints))
     , m_entryPointInformation(WTF::move(entryPointInformation))
@@ -852,30 +608,25 @@ ShaderModule::ShaderModule(String&& source, WGSL::Configuration&& configuration,
 void ShaderModule::populateEntryPointMetadata()
 {
     bool allowVertexDefault = true, allowFragmentDefault = true, allowComputeDefault = true;
-    for (auto& entryPoint : m_ast->callGraph().entrypoints()) {
-        String entryPointName = entryPoint.originalName.isolatedCopy();
+    for (auto& entryPoint : m_ast->entryPoints()) {
+        String entryPointName = WTF::move(entryPoint.name);
+        m_usageInformationPerEntryPoint.add(entryPointName, ShaderModuleState {
+            .usesFrontFacingInInput = entryPoint.usesFrontFacingInInput,
+            .usesSampleIndexInInput = entryPoint.usesSampleIndexInInput,
+            .usesSampleMaskInInput = entryPoint.usesSampleMaskInInput,
+            .usesSampleMaskInOutput = entryPoint.usesSampleMaskInOutput,
+            .usesFragDepth = entryPoint.usesFragDepth,
+            .usesDualSourceBlending = entryPoint.usesDualSourceBlending,
+            .usesPrimitiveIndexInInput = entryPoint.usesPrimitiveIndexInInput,
+            .usesSubgroupInvocationIdInInput = entryPoint.usesSubgroupInvocationIdInInput,
+            .usesSubgroupSizeInInput = entryPoint.usesSubgroupSizeInInput,
+            .clipDistancesCount = entryPoint.clipDistancesCount,
+        });
         switch (entryPoint.stage) {
         case WGSL::ShaderStage::Vertex: {
-            m_stageInTypesForEntryPoint.add(entryPointName, parseStageIn(entryPoint.function));
-            if (auto expression = entryPoint.function.maybeReturnType()) {
-                if (auto* inferredType = expression->inferredType()) {
-                    m_vertexReturnTypeForEntryPoint.add(entryPointName, parseVertexReturnType(*inferredType));
-
-                    // Check for @builtin(clip_distances) in vertex output
-                    if (auto* returnStruct = std::get_if<WGSL::Types::Struct>(inferredType)) {
-                        for (auto& member : returnStruct->structure.members()) {
-                            if (member.builtin() && *member.builtin() == WGSL::Builtin::ClipDistances) {
-                                // Extract the array size from array<f32, N>
-                                if (auto* arrayType = std::get_if<WGSL::Types::Array>(member.type().inferredType())) {
-                                    if (auto* size = std::get_if<unsigned>(&arrayType->size))
-                                        populateShaderModuleState(entryPointName).clipDistancesCount = *size;
-                                }
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
+            m_stageInTypesForEntryPoint.add(entryPointName, vertexStageIn(entryPoint.stageIn));
+            if (entryPoint.vertexOutputs)
+                m_vertexReturnTypeForEntryPoint.add(entryPointName, interStageLocations(*entryPoint.vertexOutputs));
             if (!allowVertexDefault || m_defaultVertexEntryPoint.length()) {
                 allowVertexDefault = false;
                 m_defaultVertexEntryPoint = emptyString();
@@ -884,11 +635,9 @@ void ShaderModule::populateEntryPointMetadata()
             m_defaultVertexEntryPoint = WTF::move(entryPointName);
         } break;
         case WGSL::ShaderStage::Fragment: {
-            m_fragmentInputsForEntryPoint.add(entryPointName, parseFragmentInputs(entryPoint.function, entryPointName));
-            if (auto expression = entryPoint.function.maybeReturnType()) {
-                if (auto* inferredType = expression->inferredType())
-                    m_fragmentReturnTypeForEntryPoint.add(entryPointName, parseFragmentReturnType(*inferredType, entryPoint, entryPointName));
-            }
+            m_fragmentInputsForEntryPoint.add(entryPointName, interStageLocations(entryPoint.fragmentInputs));
+            if (entryPoint.fragmentOutputs)
+                m_fragmentReturnTypeForEntryPoint.add(entryPointName, fragmentOutputs(*entryPoint.fragmentOutputs));
             if (!allowFragmentDefault || m_defaultFragmentEntryPoint.length()) {
                 allowFragmentDefault = false;
                 m_defaultFragmentEntryPoint = emptyString();
@@ -1007,7 +756,7 @@ struct ASTCacheState {
         totalBytes += module.m_astFootprint;
     }
 
-    void evictToBudgetLocked(size_t budgetBytes, Vector<std::unique_ptr<WGSL::ShaderModule>, 8>& toDestroy)
+    void evictToBudgetLocked(size_t budgetBytes, Vector<std::unique_ptr<WGSLModule>, 8>& toDestroy)
     {
         while (totalBytes > budgetBytes) {
             SUPPRESS_UNCOUNTED_LOCAL const ShaderModule* candidate = lruHead;
@@ -1048,7 +797,7 @@ static ASTCacheState& astCacheState()
 ShaderModule::~ShaderModule()
 {
     finalizePendingCheck();
-    std::unique_ptr<WGSL::ShaderModule> deadAST;
+    std::unique_ptr<WGSLModule> deadAST;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1086,9 +835,9 @@ void ShaderModule::finalizePendingCheck()
     auto checkResult = std::exchange(pendingCheck->result, std::nullopt);
     RELEASE_ASSERT(checkResult.has_value());
 
-    if (auto* successfulCheck = std::get_if<WGSL::SuccessfulCheck>(&*checkResult)) {
+    if (auto* successfulCheck = std::get_if<WGSLSuccessfulCheck>(&*checkResult)) {
         m_checkResult = ValidCheck { WTF::move(successfulCheck->warnings) };
-        m_ast = successfulCheck->ast.moveToUniquePtr();
+        m_ast = WTF::move(successfulCheck->module);
         m_astFootprint = m_ast ? m_ast->memoryFootprint() : 0;
         populateEntryPointMetadata();
         retainASTRecently();
@@ -1395,7 +1144,7 @@ WGSL::PipelineLayout ShaderModule::convertPipelineLayout(const PipelineLayout& p
     return { .bindGroupLayouts = bindGroupLayouts };
 }
 
-ShaderModule::ASTHandle::ASTHandle(const ShaderModule& shaderModule, WGSL::ShaderModule& ast, AdoptIncrementedCountTag)
+ShaderModule::ASTHandle::ASTHandle(const ShaderModule& shaderModule, WGSLModule& ast, AdoptIncrementedCountTag)
     : m_shaderModule(&shaderModule)
     , m_ast(&ast)
 {
@@ -1421,7 +1170,7 @@ ShaderModule::ASTHandle::~ASTHandle()
     if (!shaderModule)
         return;
 
-    std::unique_ptr<WGSL::ShaderModule> deadAST;
+    std::unique_ptr<WGSLModule> deadAST;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1436,7 +1185,7 @@ void ShaderModule::retainASTRecently() const
     if (!m_entryPointInformation.isEmpty())
         return;
 
-    Vector<std::unique_ptr<WGSL::ShaderModule>, 8> evictedASTs;
+    Vector<std::unique_ptr<WGSLModule>, 8> evictedASTs;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1450,7 +1199,7 @@ void ShaderModule::retainASTRecently() const
 
 void ShaderModule::evictAST() const
 {
-    std::unique_ptr<WGSL::ShaderModule> deadAST;
+    std::unique_ptr<WGSLModule> deadAST;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1463,7 +1212,7 @@ void ShaderModule::evictAST() const
 
 void ShaderModule::purgeAllCachedASTs()
 {
-    Vector<std::unique_ptr<WGSL::ShaderModule>, 8> evictedASTs;
+    Vector<std::unique_ptr<WGSLModule>, 8> evictedASTs;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1476,7 +1225,7 @@ auto ShaderModule::ast() const -> ASTHandle
     if (!isValid())
         return { };
 
-    Vector<std::unique_ptr<WGSL::ShaderModule>, 8> evictedASTs;
+    Vector<std::unique_ptr<WGSLModule>, 8> evictedASTs;
     {
         auto& cache = astCacheState();
         Locker locker { cache.lock };
@@ -1492,13 +1241,13 @@ auto ShaderModule::ast() const -> ASTHandle
     }
 
     // The source passed this exact check when the module was created, so it passes again.
-    auto checkResult = WGSL::staticCheck(m_source.isolatedCopy(), std::nullopt, *m_configuration);
-    auto* successfulCheck = std::get_if<WGSL::SuccessfulCheck>(&checkResult);
+    auto checkResult = WGSLModule::staticCheck(m_source.isolatedCopy(), *m_configuration);
+    auto* successfulCheck = std::get_if<WGSLSuccessfulCheck>(&checkResult);
     if (!successfulCheck) {
         ASSERT_NOT_REACHED();
         return { };
     }
-    auto rebuiltAST = successfulCheck->ast.moveToUniquePtr();
+    auto rebuiltAST = WTF::move(successfulCheck->module);
     size_t footprint = rebuiltAST->memoryFootprint();
 
     ASTHandle handle;

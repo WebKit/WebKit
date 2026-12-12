@@ -27,7 +27,6 @@
 #import "ComputePipeline.h"
 
 #import "APIConversions.h"
-#import "ASTExpression.h"
 #import "BindGroupLayout.h"
 #import "Device.h"
 #import "Instance.h"
@@ -56,17 +55,6 @@ static MTLComputePipelineDescriptor *createComputePipelineDescriptor(id<MTLFunct
         computePipelineDescriptor.buffers[i].mutability = MTLMutabilityImmutable; // Argument buffers are always immutable in WebGPU.
     computePipelineDescriptor.label = label;
     return computePipelineDescriptor;
-}
-
-static std::optional<MTLSize> metalSize(WGSL::ShaderModule& shaderModule, auto workgroupSize, const HashMap<String, WGSL::ConstantValue>& wgslConstantValues)
-{
-    auto width = WGSL::evaluate(shaderModule, *workgroupSize.width, wgslConstantValues);
-    auto height = workgroupSize.height ? WGSL::evaluate(shaderModule, *workgroupSize.height, wgslConstantValues) : 1;
-    auto depth = workgroupSize.depth ? WGSL::evaluate(shaderModule, *workgroupSize.depth, wgslConstantValues) : 1;
-    if (!width.has_value() || !height.has_value() || !depth.has_value())
-        return std::nullopt;
-
-    return MTLSizeMake(width->integerValue(), height->integerValue(), depth->integerValue());
 }
 
 static std::pair<Ref<ComputePipeline>, NSString*> returnInvalidComputePipeline(WebGPU::Metal::Device &object, bool isAsync, NSString* error = nil)
@@ -98,9 +86,6 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
     if (!shaderModule->isValid() || &shaderModule->device() != this || !pipelineLayout)
         return callback(returnInvalidComputePipeline(*this, isAsync));
-    auto ast = shaderModule->ast();
-    if (!ast)
-        return callback(returnInvalidComputePipeline(*this, isAsync));
 
     if (!isValidToUseWithDevice(*pipelineLayout, *this))
         return callback(returnInvalidComputePipeline(*this, isAsync, @"GPUDevice.createComputePipeline: Pipeline layout is invalid"));
@@ -114,17 +99,15 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     if (!preparedLibrary || &pipelineLayout->device() != this)
         return callback(returnInvalidComputePipeline(*this, isAsync, error.localizedDescription ?: @"Compute library failed creation"));
 
-    const auto& wgslConstantValues = preparedLibrary->wgslConstantValues;
     const auto& entryPointInformation = preparedLibrary->entryPointInformation;
 
     if (!std::holds_alternative<WGSL::Reflection::Compute>(entryPointInformation.typedEntryPoint))
         return callback(returnInvalidComputePipeline(*this, isAsync));
-    WGSL::Reflection::Compute computeInformation = std::get<WGSL::Reflection::Compute>(entryPointInformation.typedEntryPoint);
 
-    if (entryPointInformation.specializationConstants.size() != wgslConstantValues.size())
+    if (entryPointInformation.specializationConstants.size() != preparedLibrary->resolvedConstantCount)
         return callback(returnInvalidComputePipeline(*this, isAsync));
 
-    auto evaluatedSize = metalSize(*ast, computeInformation.workgroupSize, wgslConstantValues);
+    auto evaluatedSize = preparedLibrary->workgroupSize;
     if (!evaluatedSize)
         return callback(returnInvalidComputePipeline(*this, isAsync, @"Failed to evaluate overrides"));
     auto size = *evaluatedSize;
