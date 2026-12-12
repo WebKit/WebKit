@@ -166,7 +166,7 @@ private:
             TextStream stream;
             stream << "localMaxValue=" << localMaxValue << "and data =" << node->data();
             LOG_ERROR("PODIntervalTree verification failed at node 0x%p: %s",
-                node, makeUTF8CString(stream.release()));
+                node, stream.release());
             return false;
         }
         if (currentMaxValue)

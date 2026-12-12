@@ -338,6 +338,7 @@ WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const Latin1Character>)
 WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
 
 WTF_EXPORT_PRIVATE ASCIICString makeASCIICString(StringView);
+
 WTF_EXPORT_PRIVATE Latin1CString makeLatin1CString(StringView);
 
 template<typename Func>
@@ -1689,6 +1690,11 @@ inline UTF8CString makeUTF8CString(const String& string, ConversionMode mode = C
     return makeUTF8CString(StringView { string }, mode);
 }
 #endif
+
+// The conversions that printf-style logging and formatting macros apply to strings. See wtf/Assertions.h.
+inline UTF8CString printfStorage(StringView string) { return makeUTF8CString(string); }
+inline UTF8CString printfStorage(const String& string) { return makeUTF8CString(StringView { string }); }
+inline UTF8CString printfStorage(const AtomString& string) { return makeUTF8CString(StringView { string }); }
 
 template<> struct VectorTraits<StringView> : VectorTraitsBase<false, void> {
     static constexpr bool canMoveWithMemcpy = true;

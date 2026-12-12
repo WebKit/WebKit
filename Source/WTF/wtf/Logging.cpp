@@ -46,7 +46,7 @@ void logPreformatted([[maybe_unused]] WTFLogChannel& channel, [[maybe_unused]] S
 {
 #if !LOG_DISABLED
     if (channel.state != WTFLogChannelState::Off)
-        SAFE_WTFLOG(&channel, "%s", makeUTF8CString(message));
+        SAFE_WTFLOG(&channel, "%s", message);
 #endif
 }
 

@@ -321,7 +321,7 @@ String RemoteScrollingCoordinatorTransaction::description() const
 
 void RemoteScrollingCoordinatorTransaction::dump() const
 {
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(description()));
+    SAFE_WTFLOGALWAYS("%s", description());
 }
 #endif // !defined(NDEBUG) || !LOG_DISABLED
 

@@ -1046,7 +1046,7 @@ String Internals::description(JSC::JSValue value)
 
 void Internals::log(const String& value)
 {
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(value));
+    SAFE_WTFLOGALWAYS("%s", value);
 }
 
 bool Internals::isPreloaded(const String& url)

@@ -71,7 +71,7 @@ static void handleIncomingHandshake(SoupServer*, SoupServerMessage* message, con
     auto originHeader = String::fromLatin1(soup_message_headers_get_one(requestHeaders, "Origin"));
     auto result = webSocketServer->messageHandler().validateHandshakeHeaders(hostHeader, originHeader);
     if (!result) {
-        RELEASE_LOG_ERROR(WebDriverBiDi, "Rejected WebSocket handshake: %s", makeUTF8CString(result.error()));
+        RELEASE_LOG_ERROR(WebDriverBiDi, "Rejected WebSocket handshake: %s", result.error());
         auto response = HTTPRequestHandler::rejectedRequestResponse(result.error());
         auto responseCharacters = byteCast<char>(response.data.span());
         soup_server_message_set_status(message, response.statusCode, nullptr);
@@ -218,7 +218,7 @@ std::optional<String> WebSocketServer::listen(const String& host, unsigned port)
 void WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
 {
     ASSERT(connection);
-    RELEASE_LOG(WebDriverBiDi, "Sending message: %s", makeUTF8CString(message));
+    RELEASE_LOG(WebDriverBiDi, "Sending message: %s", message);
     sendTextMessage(connection.get(), asBytes(makeUTF8CString(message).span()));
 }
 

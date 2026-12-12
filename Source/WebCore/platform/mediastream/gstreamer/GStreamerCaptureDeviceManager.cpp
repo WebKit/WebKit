@@ -142,13 +142,13 @@ void GStreamerCaptureDeviceManager::deviceWillBeRemoved(const String& persistent
 
 void GStreamerCaptureDeviceManager::registerCapturer(RefPtr<GStreamerCapturer>&& capturer)
 {
-    GST_DEBUG("Registering capturer for device %s", makeUTF8CString(capturer->devicePersistentId()));
+    GST_DEBUG("Registering capturer for device %s", capturer->devicePersistentId());
     m_capturers.append(WTF::move(capturer));
 }
 
 void GStreamerCaptureDeviceManager::unregisterCapturer(const GStreamerCapturer& capturer)
 {
-    GST_DEBUG("Un-registering capturer for device %s", makeUTF8CString(capturer.devicePersistentId()));
+    GST_DEBUG("Un-registering capturer for device %s", capturer.devicePersistentId());
     m_capturers.removeAllMatching([&](auto& item) -> bool {
         return item.get() == &capturer;
     });
@@ -156,9 +156,9 @@ void GStreamerCaptureDeviceManager::unregisterCapturer(const GStreamerCapturer& 
 
 void GStreamerCaptureDeviceManager::stopCapturing(const String& persistentId)
 {
-    GST_DEBUG("Stopping capturer for device with persistent ID: %s", makeUTF8CString(persistentId));
+    GST_DEBUG("Stopping capturer for device with persistent ID: %s", persistentId);
     for (auto& capturer : m_capturers) {
-        GST_DEBUG("Checking capturer with device persistent ID: %s", makeUTF8CString(capturer->devicePersistentId()));
+        GST_DEBUG("Checking capturer with device persistent ID: %s", capturer->devicePersistentId());
         if (capturer->devicePersistentId() != persistentId)
             continue;
         capturer->stopDevice(false);
@@ -170,9 +170,9 @@ std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::gstreamerDe
 {
     captureDevices();
 
-    GST_DEBUG("Looking for device with UID %s", makeUTF8CString(deviceID));
+    GST_DEBUG("Looking for device with UID %s", deviceID);
     for (auto& device : m_gstreamerDevices) {
-        GST_LOG("Checking device with persistent ID: %s", makeUTF8CString(device.persistentId()));
+        GST_LOG("Checking device with persistent ID: %s", device.persistentId());
         if (device.persistentId() == deviceID)
             return device;
     }
@@ -250,7 +250,7 @@ void GStreamerCaptureDeviceManager::addDevice(GRefPtr<GstDevice>&& device)
     if (!gstCaptureDevice)
         return;
 
-    GST_INFO_OBJECT(gstCaptureDevice->device(), "Registering %sdefault device %s", gstCaptureDevice->isDefault() ? "" : "non-", makeUTF8CString(gstCaptureDevice->label()));
+    GST_INFO_OBJECT(gstCaptureDevice->device(), "Registering %sdefault device %s", gstCaptureDevice->isDefault() ? "" : "non-", gstCaptureDevice->label());
     const auto type = gstCaptureDevice->type();
     m_gstreamerDevices.append(WTF::move(*gstCaptureDevice));
     if (type == CaptureDevice::DeviceType::Speaker)

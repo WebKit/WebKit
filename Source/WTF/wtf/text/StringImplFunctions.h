@@ -192,6 +192,12 @@ template<StringImplPointerLike T> inline UTF8CString makeUTF8CString(const T& st
     return makeUTF8CString(StringView { toStringImplPointer(string) }, mode);
 }
 
+// The conversions that printf-style logging and formatting macros apply to a StringImpl and to pointers and smart
+// pointers to one. See wtf/Assertions.h.
+template<PrintfStorageObject T> requires std::is_convertible_v<T*, const StringImpl*> inline UTF8CString printfStorage(const T& string) { return makeUTF8CString(StringView { string }); }
+template<PrintfStorageObject T> requires StringImplPointerLike<T> inline UTF8CString printfStorage(const T& string) { return makeUTF8CString(string); }
+template<PrintfStorageScalar T> requires StringImplPointerLike<T> inline UTF8CString printfStorage(T string) { return makeUTF8CString(string); }
+
 template<StringImplPointerLike T> inline std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(const T& string, ConversionMode mode = ConversionMode::Lenient)
 {
     return tryMakeUTF8CString(StringView { toStringImplPointer(string) }, mode);

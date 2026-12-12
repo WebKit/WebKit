@@ -231,7 +231,7 @@ void WebSocketServer::sendMessage(const String& sessionId, const String& message
 {
     auto connection = this->connection(sessionId);
     if (!connection) {
-        RELEASE_LOG_ERROR(WebDriverBiDi, "No connection found for session %s when trying to send message: %s", makeUTF8CString(sessionId), makeUTF8CString(message));
+        RELEASE_LOG_ERROR(WebDriverBiDi, "No connection found for session %s when trying to send message: %s", sessionId, message);
         return;
     }
     sendMessage(*connection, message);
@@ -241,7 +241,7 @@ void WebSocketServer::sendErrorResponse(const String& sessionId, std::optional<u
 {
     auto connection = this->connection(sessionId);
     if (!connection) {
-        RELEASE_LOG_ERROR(WebDriverBiDi, "No connection found for session %s when trying to send error response", makeUTF8CString(sessionId));
+        RELEASE_LOG_ERROR(WebDriverBiDi, "No connection found for session %s when trying to send error response", sessionId);
         return;
     }
     sendErrorResponse(*connection, commandId, errorCode, errorMessage, stacktrace);

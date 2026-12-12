@@ -239,8 +239,8 @@ TEST(RegionTests, FuzzOperationsIsValidShape)
                 ASSERT_TRUE(Shape::isValidShape(segments.span(), spans.span())) << commands.toString() << r.dataForTesting();
         }
         if (printPassed) {
-            SAFE_WTFLOGALWAYS("%s", makeUTF8CString(commands.toString()));
-            SAFE_WTFLOGALWAYS("Shape: %s", makeUTF8CString(convertToString(r.dataForTesting())));
+            SAFE_WTFLOGALWAYS("%s", commands.toString());
+            SAFE_WTFLOGALWAYS("Shape: %s", convertToString(r.dataForTesting()));
         }
     }
 }

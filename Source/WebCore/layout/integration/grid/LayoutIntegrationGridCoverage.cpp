@@ -743,7 +743,7 @@ static void printLegacyGridReasons()
         stream << "\n";
     }
     stream << "---------------------------------------------------\n";
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(stream.release()));
+    SAFE_WTFLOGALWAYS("%s", stream.release());
 }
 #endif
 

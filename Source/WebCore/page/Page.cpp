@@ -3577,7 +3577,7 @@ static constexpr Seconds mediaUserInteractionCarryForwardWindow = 10_s;
 
 void Page::noteMediaUserInteractionToCarryForwardAcrossNavigation(const SecurityOriginData& origin)
 {
-    RELEASE_LOG(Media, "%p - Page::noteMediaUserInteractionToCarryForwardAcrossNavigation: arming for %" PUBLIC_LOG_STRING, this, makeUTF8CString(origin.toString()));
+    RELEASE_LOG(Media, "%p - Page::noteMediaUserInteractionToCarryForwardAcrossNavigation: arming for %" PUBLIC_LOG_STRING, this, origin.toString());
     m_mediaUserInteractionOriginToCarryForward = origin;
     m_lastPlaybackTimeOfMediaUserInteractedWith = MonotonicTime::now();
 }

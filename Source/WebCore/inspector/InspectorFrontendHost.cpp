@@ -651,7 +651,7 @@ bool InspectorFrontendHost::isUnderTest()
 void InspectorFrontendHost::unbufferedLog(const String& message)
 {
     // This is used only for debugging inspector tests.
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(message));
+    SAFE_WTFLOGALWAYS("%s", message);
 }
 
 void InspectorFrontendHost::beep()

@@ -602,7 +602,7 @@ bool videoEncoderSetCodec(WebKitVideoEncoder* self, const CodecConfig& config, c
     GST_DEBUG_OBJECT(self, "Output caps: %" GST_PTR_FORMAT, outputCaps.get());
     auto encoderId = videoEncoderFindForFormat(self, outputCaps);
     if (encoderId == None) {
-        GST_ERROR_OBJECT(self, "No encoder found for codec %s", makeUTF8CString(config.name));
+        GST_ERROR_OBJECT(self, "No encoder found for codec %s", config.name);
         return false;
     }
 

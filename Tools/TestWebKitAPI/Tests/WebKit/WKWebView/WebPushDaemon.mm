@@ -1278,7 +1278,7 @@ public:
         __block bool webPushDaemonDone = false;
         sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::InjectPushMessageForTesting(message), ^(const String& error) {
             if (!error.isEmpty())
-                SAFE_WTFLOGALWAYS("ERROR: %s", makeUTF8CString(error));
+                SAFE_WTFLOGALWAYS("ERROR: %s", error);
             webPushDaemonDone = true;
         });
         TestWebKitAPI::Util::run(&webPushDaemonDone);
@@ -2127,7 +2127,7 @@ TEST_F(WebPushDBuiltInTest, ShowAndGetNotifications)
     webPushDaemonDone = false;
     sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::InjectPushMessageForTesting(message), ^(const String& error) {
         if (!error.isEmpty())
-            SAFE_WTFLOGALWAYS("ERROR: %s", makeUTF8CString(error));
+            SAFE_WTFLOGALWAYS("ERROR: %s", error);
         webPushDaemonDone = true;
     });
     TestWebKitAPI::Util::run(&webPushDaemonDone);

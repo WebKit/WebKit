@@ -414,7 +414,7 @@ void SessionHost::didReceiveEvent(const JSON::Object& event)
         return;
     }
 
-    RELEASE_LOG_ERROR(SessionHost, "Received an unknown event from the browser: %s", makeUTF8CString(name));
+    RELEASE_LOG_ERROR(SessionHost, "Received an unknown event from the browser: %s", name);
 }
 
 void SessionHost::didReceiveStartAutomationSessionReturn(const String& message)

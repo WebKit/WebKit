@@ -278,7 +278,7 @@ void UIScriptControllerGtk::sendEventStream(JSStringRef eventsJSON, JSValueRef c
 
         auto eventTypeString = eventObject->getString("type"_s);
         if (!eventTypeString) {
-            SAFE_WTFLOGALWAYS("Failed to find type key in %s", makeUTF8CString(eventTypeString));
+            SAFE_WTFLOGALWAYS("Failed to find type key in %s", eventTypeString);
             break;
         }
 
@@ -294,7 +294,7 @@ void UIScriptControllerGtk::sendEventStream(JSStringRef eventsJSON, JSValueRef c
             if (!momentumPhaseString.isNull()) {
                 momentumPhase = wheelEventPhaseFromString(momentumPhaseString);
                 if (momentumPhase == WheelEventPhase::Cancelled || momentumPhase == WheelEventPhase::MayBegin) {
-                    SAFE_WTFLOGALWAYS("Invalid value %s for momentumPhase", makeUTF8CString(momentumPhaseString));
+                    SAFE_WTFLOGALWAYS("Invalid value %s for momentumPhase", momentumPhaseString);
                     break;
                 }
             }
