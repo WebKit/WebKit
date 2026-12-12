@@ -126,7 +126,12 @@ public:
 
 #if ENABLE(JIT)
 protected:
-    static void emitFastPathImpl(CallLinkInfo*, CCallHelpers&, bool isTailCall, NOESCAPE const ScopedLambda<void()>& prepareForTailCall);
+    enum class DefaultCallSource : bool { Immediate, BaselineJITData };
+    static DefaultCallSource defaultCallSourceFor(const CompileTimeCallLinkInfo& callLinkInfo)
+    {
+        return std::holds_alternative<BaselineUnlinkedCallLinkInfo*>(callLinkInfo) ? DefaultCallSource::BaselineJITData : DefaultCallSource::Immediate;
+    }
+    static void emitFastPathImpl(CallLinkInfo*, CCallHelpers&, bool isTailCall, NOESCAPE const ScopedLambda<void()>& prepareForTailCall, DefaultCallSource = DefaultCallSource::Immediate);
 public:
     static void emitDataICFastPath(CCallHelpers&);
     static void emitTailCallDataICFastPath(CCallHelpers&, NOESCAPE const ScopedLambda<void()>& prepareForTailCall);
