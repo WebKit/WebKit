@@ -1097,9 +1097,9 @@ angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
     // TODO(anglebug.com/474131922): cache this. Treat like program uniforms and use dynamic offset.
     webgpu::BufferHelper clearParamsUniformBuffer;
 
-    ANGLE_TRY(clearParamsUniformBuffer.initBuffer(
-        wgpu, context->getDevice(), sizeof(ClearParamsUniforms),
-        WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, webgpu::MapAtCreation::Yes));
+    ANGLE_TRY(clearParamsUniformBuffer.initBuffer(context, sizeof(ClearParamsUniforms),
+                                                  WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst,
+                                                  webgpu::MapAtCreation::Yes));
 
     ASSERT(clearParamsUniformBuffer.valid());
 

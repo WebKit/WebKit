@@ -434,8 +434,10 @@ class BufferHelper : public angle::NonCopyable
     bool valid() const { return mBuffer.operator bool(); }
     void reset();
 
-    angle::Result initBuffer(const DawnProcTable *wgpu,
-                             webgpu::DeviceHandle device,
+    // Replaces the buffer with a new one. Stops with GL_OUT_OF_MEMORY, or GL_CONTEXT_LOST when the
+    // device is lost, and keeps the current buffer when WebGPU cannot create the new one or its
+    // mapping at creation.
+    angle::Result initBuffer(ContextWgpu *context,
                              size_t size,
                              WGPUBufferUsage usage,
                              MapAtCreation mappedAtCreation);

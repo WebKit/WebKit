@@ -373,9 +373,9 @@ angle::Result ProgramExecutableWgpu::getUniformBlockBindGroup(ContextWgpu *conte
                 zeroBufferSize = std::max<uint64_t>(
                     zeroBufferSize, rx::roundUpPow2<uint64_t>(block.pod.dataSize, 16));
             }
-            ANGLE_TRY(mZeroUniformBuffer.initBuffer(
-                wgpu, contextWgpu->getDevice(), static_cast<size_t>(zeroBufferSize),
-                WGPUBufferUsage_Uniform, webgpu::MapAtCreation::No));
+            ANGLE_TRY(
+                mZeroUniformBuffer.initBuffer(contextWgpu, static_cast<size_t>(zeroBufferSize),
+                                              WGPUBufferUsage_Uniform, webgpu::MapAtCreation::No));
             mUniformBlocksBindGroup = nullptr;
         }
         entries[blockIndex] = {mZeroUniformBuffer.getBuffer().get(), 0, bindSize};
