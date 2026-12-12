@@ -960,6 +960,7 @@
 				WebCore/FontCascade.cpp,
 				WebCore/FontShadowTests.cpp,
 				WebCore/GradientColorStopsTests.cpp,
+				WebCore/GradientTests.cpp,
 				WebCore/GridPosition.cpp,
 				WebCore/H264UtilitiesTests.cpp,
 				WebCore/HEVCUtilitiesTests.cpp,
