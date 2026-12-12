@@ -86,7 +86,7 @@ class PreflightCacheTests(unittest.TestCase):
         self.assertFalse(hit)
         self.assertIn("object cache is empty", reason)
         marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
-        self.assertEqual(marker.read_text(encoding="utf-8"), "not-approved\\n")
+        self.assertEqual(marker.read_text(encoding="utf-8"), "not-approved\n")
 
 
 if __name__ == "__main__":

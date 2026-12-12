@@ -162,8 +162,6 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     # normal preflight fallback for a completely empty object cache.
     present_bootstrap_objects = [path for path in object_outputs if path.is_file()]
     present_all_objects = [path for path in all_objects if path.is_file()]
-    if not present_all_objects:
-        return False, "The restored WebKit object cache is empty; running normal preflight."
     missing_bootstrap = len(object_outputs) - len(present_bootstrap_objects)
     missing_all = len(all_objects) - len(present_all_objects)
     partial_object_cache = bool(missing_bootstrap or missing_all)
@@ -180,9 +178,8 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
         os.replace(temporary_manifest, bootstrap_manifest)
         partial_object_cache = True
 
-    archive = build / "libWebKitWKC.a"
-    if not archive.is_file() or archive.stat().st_size == 0:
-        partial_object_cache = True
+    if not present_all_objects:
+        return False, "The restored WebKit object cache is empty; running normal preflight."
     oldest_object_mtime_ns = min(path.stat().st_mtime_ns for path in present_all_objects)
     input_mtime_ns = max(1, oldest_object_mtime_ns - 1_000_000_000)
     for dependency in workspace_paths + external_paths:
