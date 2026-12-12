@@ -96,6 +96,8 @@ public:
     unsigned startOffset() const { return m_renderRange.startOffset(); }
     unsigned endOffset() const { return m_renderRange.endOffset(); }
 
+    // The renderer must come from Highlight::highlightRangesFor() for this range. Renderers other than the start and end
+    // are assumed to be inside the range, not checked.
     RenderObject::HighlightState highlightStateForRenderer(const RenderObject&);
     // Calls the function with every renderer highlightStateForRenderer() can return a state other than None for. It does
     // not skip renderers that can't be selection leaves, and it can visit a renderer more than once.
