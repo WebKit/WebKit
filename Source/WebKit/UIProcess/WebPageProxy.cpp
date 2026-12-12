@@ -6843,6 +6843,12 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         policyAction = PolicyAction::Ignore;
     }
 
+    // A back/forward navigation returns to its history item's document or process, matching site isolation.
+    if (policyAction == PolicyAction::Use && processSwapRequestedByClient == ProcessSwapRequestedByClient::Yes && navigation.targetItem()) {
+        WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "receivedNavigationActionPolicyDecision: ignoring the client's request for a new process because this is a back/forward navigation");
+        processSwapRequestedByClient = ProcessSwapRequestedByClient::No;
+    }
+
     // A subframe navigation stays in its group, so it uses the group's data store.
     RefPtr policies = navigation.websitePolicies();
     Ref websiteDataStore = websiteDataStoreForNavigation(policies.get(), processSwapRequestedByClient);
