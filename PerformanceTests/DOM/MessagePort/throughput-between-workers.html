@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/runner.js"></script>
+<script>
+"use strict";
+
+const totalMessages = 10000;
+
+const channel = new MessageChannel();
+const sender = new Worker("resources/worker.js");
+const receiver = new Worker("resources/worker.js");
+sender.postMessage({ name: "port" }, [channel.port1]);
+receiver.postMessage({ name: "receive", count: totalMessages }, [channel.port2]);
+
+let iterationStart = 0;
+
+receiver.onmessage = () => {
+    const elapsed = PerfTestRunner.now() - iterationStart;
+    if (!PerfTestRunner.measureValueAsync(elapsed)) {
+        sender.terminate();
+        receiver.terminate();
+        return;
+    }
+
+    setTimeout(runIteration, 0);
+};
+
+function runIteration()
+{
+    iterationStart = PerfTestRunner.now();
+    sender.postMessage({ name: "send", count: totalMessages });
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    description: 'Time to deliver a batch of ' + totalMessages + ' messages '
+    + 'from a MessagePort in one worker to the other port of its MessageChannel in another worker.',
+    unit: 'ms',
+});
+
+setTimeout(runIteration, 0);
+</script>
+</body>
+</html>
