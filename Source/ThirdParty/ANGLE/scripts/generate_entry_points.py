@@ -1853,6 +1853,7 @@ def is_egl_threadsafe_display_entry_point(cmd_name):
             # EGLSync entry points
             "eglClientWaitSync",
             "eglCreateSync",
+            "eglCreateSyncContextANGLE",
             "eglDestroySync",
             "eglGetSyncAttrib",
             "eglWaitSync",
@@ -1866,10 +1867,12 @@ def is_egl_threadsafe_display_entry_point(cmd_name):
             "eglWaitSyncKHR",
             # EGLSurface entry points
             "eglBindTexImage",
+            "eglBindTexImageContextANGLE",
             "eglCopyBuffers",
             "eglDestroySurface",
             "eglQuerySurface",
             "eglReleaseTexImage",
+            "eglReleaseTexImageContextANGLE",
             "eglSurfaceAttrib",
             "eglSwapBuffers",
             "eglSwapInterval",

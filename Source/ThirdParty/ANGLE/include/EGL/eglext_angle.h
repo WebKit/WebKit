@@ -486,6 +486,18 @@ EGLAPI EGLBoolean EGLAPIENTRY eglLoseDeviceANGLE(EGLDisplay dpy);
 #endif
 #endif /* EGL_ANGLE_lose_device */
 
+#ifndef EGL_ANGLE_explicit_context
+#define EGL_ANGLE_explicit_context 1
+typedef EGLBoolean (EGLAPIENTRYP PFNEGLBINDTEXIMAGECONTEXTANGLEPROC) (EGLDisplay dpy, EGLContext ctx, EGLSurface surface, EGLint buffer);
+typedef EGLBoolean (EGLAPIENTRYP PFNEGLRELEASETEXIMAGECONTEXTANGLEPROC) (EGLDisplay dpy, EGLContext ctx, EGLSurface surface, EGLint buffer);
+typedef EGLSync (EGLAPIENTRYP PFNEGLCREATESYNCCONTEXTANGLEPROC) (EGLDisplay dpy, EGLContext ctx, EGLenum type, const EGLAttrib *attrib_list);
+#ifdef EGL_EGLEXT_PROTOTYPES
+EGLAPI EGLBoolean EGLAPIENTRY eglBindTexImageContextANGLE(EGLDisplay dpy, EGLContext ctx, EGLSurface surface, EGLint buffer);
+EGLAPI EGLBoolean EGLAPIENTRY eglReleaseTexImageContextANGLE(EGLDisplay dpy, EGLContext ctx, EGLSurface surface, EGLint buffer);
+EGLAPI EGLSync EGLAPIENTRY eglCreateSyncContextANGLE(EGLDisplay dpy, EGLContext ctx, EGLenum type, const EGLAttrib *attrib_list);
+#endif
+#endif /* EGL_ANGLE_explicit_context */
+
 #ifndef EGL_ANGLE_explicit_context_not_current
 #define EGL_ANGLE_explicit_context_not_current 1
 #endif /* EGL_ANGLE_explicit_context_not_current */

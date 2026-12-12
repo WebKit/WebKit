@@ -2633,6 +2633,9 @@ void Display::initDisplayExtensions()
     // EGL_ANGLE_query_renderer_strings is implemented on front end.
     mDisplayExtensions.queryRendererStringsANGLE = true;
 
+    // EGL_ANGLE_explicit_context is implemented on front end.
+    mDisplayExtensions.explicitContextANGLE = true;
+
     mDisplayExtensionString = GenerateExtensionsString(mDisplayExtensions);
 }
 
