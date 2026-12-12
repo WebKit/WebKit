@@ -250,7 +250,6 @@ void JITCompiler::link(LinkBuffer& linkBuffer)
         }
 
         case SwitchCell:
-            RELEASE_ASSERT_NOT_REACHED();
             break;
         }
     }

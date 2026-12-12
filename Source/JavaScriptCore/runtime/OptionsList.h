@@ -272,6 +272,8 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, usePolyvariantDevirtualization, true, Normal, nullptr) \
     v(Bool, usePolymorphicAccessInlining, true, Normal, nullptr) \
     v(Unsigned, maxPolymorphicAccessInliningListSize, 8, Normal, nullptr) \
+    v(Bool, useDFGPolymorphicDirectCalls, true, Normal, nullptr) \
+    v(Unsigned, maxDFGPolymorphicDirectCallVariants, 4, Normal, nullptr) \
     v(Bool, usePolymorphicCallInlining, true, Normal, nullptr) \
     v(Bool, usePolymorphicCallInliningForNonStubStatus, false, Normal, nullptr) \
     v(Unsigned, maxPolymorphicCallVariantListSize, 8, Normal, nullptr) \
