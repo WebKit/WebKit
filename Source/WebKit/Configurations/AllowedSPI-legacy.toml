@@ -161,7 +161,6 @@ selectors = [
     { name = "initWithRequestDictionary:", class = "?" },
     { name = "isErrorStatusCode:", class = "?" },
     { name = "isLiveCameraOnlyAction", class = "?" },
-    { name = "isSystemFont", class = "?" },
     { name = "isZoomEnabled", class = "?" },
     { name = "monitorWithConfiguration:", class = "?" },
     { name = "namedDestination:", class = "?" },

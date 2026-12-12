@@ -1953,3 +1953,12 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# Used to identify system UI fonts when sending autocorrection fonts over IPC.
+# Public API can replace it: system UI font names begin with ".".
+[[temporary-usage]]
+request = "rdar://194460435"
+cleanup = "rdar://194460440"
+selectors = [
+    { name = "isSystemFont", class = "?" },
+]
