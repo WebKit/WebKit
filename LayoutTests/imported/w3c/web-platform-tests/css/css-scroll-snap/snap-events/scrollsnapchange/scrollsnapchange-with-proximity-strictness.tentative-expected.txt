@@ -1,0 +1,3 @@
+
+FAIL Scrollsnapchange fires when scrolling outside proximity range. assert_equals: expected 0 but got 190
+

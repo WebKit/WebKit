@@ -2816,3 +2816,7 @@ webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pa
 webkit.org/b/335732 [ Debug ] webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]
 webkit.org/b/335732 [ Debug ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Pass Crash Timeout ]
 webkit.org/b/335732 [ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Pass Crash Failure ]
+
+# The scroller doesn't snap after a scrollbar drag.
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-root-scroll.tentative.html?include=scrollbar [ Failure ]
+imported/w3c/web-platform-tests/css/css-scroll-snap/snap-events/scrollsnapchanging/scrollsnapchanging-on-user-scroll.tentative.html?include=scrollbar [ Failure ]

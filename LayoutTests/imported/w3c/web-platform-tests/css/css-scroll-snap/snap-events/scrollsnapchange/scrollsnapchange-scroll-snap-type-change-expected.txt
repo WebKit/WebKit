@@ -1,0 +1,3 @@
+
+PASS Trigger scrollsnapchange event on scroll-snap-type change
+

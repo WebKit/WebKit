@@ -1,0 +1,3 @@
+
+PASS scrollsnapchange doesn't fire if interrupting scroll cancels snap
+

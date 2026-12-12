@@ -306,6 +306,7 @@ private:
 
     float deviceScaleFactor() const final;
     void scrollDidEnd() final;
+    void enqueueSnapEvent(ScrollEventType, const ScrollSnapTargets&) final;
 
 private:
     bool m_scrollDimensionsDirty { true };

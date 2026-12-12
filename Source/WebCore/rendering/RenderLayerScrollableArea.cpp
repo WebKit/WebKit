@@ -89,6 +89,7 @@
 #include "ScrollbarUpdateScope.h"
 #include "ScrollbarsController.h"
 #include "ScrollingCoordinator.h"
+#include "Settings.h"
 #include "ShadowRoot.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/SetForScope.h>
@@ -467,11 +468,24 @@ void RenderLayerScrollableArea::scrollTo(const ScrollPosition& position)
 
 void RenderLayerScrollableArea::scrollDidEnd()
 {
+    updateScrollSnapEventTargets();
+
     if (!isAwaitingScrollend())
         return;
     setIsAwaitingScrollend(false);
     if (RefPtr element = m_layer.renderer().element())
         protect(element->document())->addPendingScrollEventTarget(*element, ScrollEventType::Scrollend);
+}
+
+void RenderLayerScrollableArea::enqueueSnapEvent(ScrollEventType eventType, const ScrollSnapTargets& snapTargets)
+{
+    RefPtr element = m_layer.renderer().element();
+    if (!element)
+        return;
+
+    Ref document = element->document();
+    if (document->settings().scrollSnapEventsEnabled())
+        document->addPendingSnapEventTarget(*element, eventType, snapTargets);
 }
 
 void RenderLayerScrollableArea::updateCompositingLayersAfterScroll()

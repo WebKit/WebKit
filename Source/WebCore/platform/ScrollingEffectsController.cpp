@@ -324,6 +324,14 @@ void ScrollingEffectsController::setActiveScrollSnapIndexForAxis(ScrollEventAxis
     m_scrollSnapState->setActiveSnapIndexForAxis(axis, index);
 }
 
+ScrollSnapTargets ScrollingEffectsController::currentScrollSnapTargets() const
+{
+    if (!usesScrollSnap())
+        return { };
+
+    return m_scrollSnapState->currentSnapTargets();
+}
+
 float ScrollingEffectsController::adjustedScrollDestination(ScrollEventAxis axis, FloatPoint destinationOffset, float velocity, std::optional<float> originalOffset, ScrollSnapPointSelectionMethod selectionMethod) const
 {
     if (!usesScrollSnap())

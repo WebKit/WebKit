@@ -116,6 +116,7 @@ public:
     WEBCORE_EXPORT void setCurrentVerticalSnapPointIndex(std::optional<unsigned>);
 
     WEBCORE_EXPORT void resnapAfterLayout();
+    void updateScrollSnapEventTargets();
     void doPostThumbMoveSnapping(ScrollbarOrientation);
 
     void stopKeyboardScrollAnimation();
@@ -484,6 +485,8 @@ public:
 #endif
     virtual void scrollDidEnd() { }
     virtual void scrollOriginDidChange() { }
+
+    virtual void enqueueSnapEvent(ScrollEventType, const ScrollSnapTargets&) { }
 
 protected:
     WEBCORE_EXPORT ScrollableArea();
