@@ -106,11 +106,11 @@ struct PortalHostedLayer {
 
 struct PortalHostedLayerSelection {
     NodeIdentifier nodeID;
-    Vector<FloatRect> highlightRects;
-    std::optional<FloatRect> caretRect;
-    std::optional<FloatRect> startGrabberCaretRect;
-    std::optional<FloatRect> endGrabberCaretRect;
-    Color tintColor;
+    Vector<FloatRect> highlightRects { };
+    std::optional<FloatRect> caretRect { };
+    std::optional<FloatRect> startGrabberCaretRect { };
+    std::optional<FloatRect> endGrabberCaretRect { };
+    Color tintColor { };
 
     bool isEmpty() const { return highlightRects.isEmpty() && !caretRect; }
     bool operator==(const PortalHostedLayerSelection&) const = default;
