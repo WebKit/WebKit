@@ -202,7 +202,7 @@ private:
     // Update the size of the image to be rendered. Object-fit may cause this to be different from the CSS box's content rect.
     IntSize imageContainerSize() const;
 
-    void paintAreaElementFocusRing(PaintInfo&, const LayoutPoint& paintOffset) const;
+    void paintAreaElementFocusRing(PaintInfo&, const LayoutPoint& origin) const;
 
     bool hasShadowContent() const { return m_hasShadowControls || m_hasImageOverlay; }
 

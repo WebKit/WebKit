@@ -55,22 +55,22 @@
 namespace WebCore {
 namespace Paint {
 
-bool ReplacedHitTester::hitTest(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTest(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     if (CheckedPtr embeddedObject = dynamicDowncast<RenderEmbeddedObject>(replaced))
-        return hitTestEmbeddedObject(*embeddedObject, request, result, locationInContainer, accumulatedOffset, action);
+        return hitTestEmbeddedObject(*embeddedObject, request, result, locationInContainer, origin, action);
     if (CheckedPtr widget = dynamicDowncast<RenderWidget>(replaced))
-        return hitTestWidget(*widget, request, result, locationInContainer, accumulatedOffset, action);
+        return hitTestWidget(*widget, request, result, locationInContainer, origin, action);
     if (CheckedPtr image = dynamicDowncast<RenderImage>(replaced))
-        return hitTestImage(*image, request, result, locationInContainer, accumulatedOffset, action);
+        return hitTestImage(*image, request, result, locationInContainer, origin, action);
     if (CheckedPtr canvas = dynamicDowncast<RenderHTMLCanvas>(replaced))
-        return hitTestCanvas(*canvas, request, result, locationInContainer, accumulatedOffset, action);
-    return hitTestBox(replaced, request, result, locationInContainer, accumulatedOffset, action);
+        return hitTestCanvas(*canvas, request, result, locationInContainer, origin, action);
+    return hitTestBox(replaced, request, result, locationInContainer, origin, action);
 }
 
-bool ReplacedHitTester::hitTestBox(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTestBox(const RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
-    return BoxHitTester::hitTest(replaced, request, result, locationInContainer, accumulatedOffset, action);
+    return BoxHitTester::hitTest(replaced, request, result, locationInContainer, origin, action);
 }
 
 #if ASSERT_ENABLED
@@ -89,17 +89,17 @@ static bool imageMapIsCurrent(const RenderImage& image)
 }
 #endif
 
-bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
     HitTestResult tempResult(result.hitTestLocation());
-    bool inside = hitTestBox(image, request, tempResult, locationInContainer, accumulatedOffset, hitTestAction);
+    bool inside = hitTestBox(image, request, tempResult, locationInContainer, origin, hitTestAction);
 
     if (tempResult.innerNode() && image.element()) {
         ASSERT(imageMapIsCurrent(image));
         if (RefPtr imageMap = image.imageMap()) {
             LayoutRect contentBox = image.contentBoxRect();
             float scaleFactor = 1 / image.style().usedZoom();
-            LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(accumulatedOffset) - image.locationOffset() - toLayoutSize(contentBox.location());
+            LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(origin) - toLayoutSize(contentBox.location());
             mapLocation.scale(scaleFactor);
 
             if (RefPtr area = imageMap->areaAt(mapLocation)) {
@@ -117,23 +117,23 @@ bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequ
     return inside;
 }
 
-bool ReplacedHitTester::hitTestCanvas(const RenderHTMLCanvas& canvas, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestCanvas(const RenderHTMLCanvas& canvas, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
     if (CheckedPtr innerRenderer = canvas.innerRenderer()) {
         ASSERT(canvas.canHaveChildren());
 
         for (CheckedRef child : childrenOfType<RenderBox>(*innerRenderer)) {
-            if (Paint::hitTest(child.get(), request, result, locationInContainer, accumulatedOffset, hitTestAction))
+            if (Paint::hitTest(child.get(), request, result, locationInContainer, origin - toLayoutSize(canvas.location()), hitTestAction))
                 return true;
         }
     }
 
-    return hitTestBox(canvas, request, result, locationInContainer, accumulatedOffset, hitTestAction);
+    return hitTestBox(canvas, request, result, locationInContainer, origin, hitTestAction);
 }
 
-bool ReplacedHitTester::hitTestEmbeddedObject(const RenderEmbeddedObject& embeddedObject, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool ReplacedHitTester::hitTestEmbeddedObject(const RenderEmbeddedObject& embeddedObject, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!hitTestWidget(embeddedObject, request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!hitTestWidget(embeddedObject, request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     if (!is<PluginViewBase>(embeddedObject.widget()))
@@ -159,7 +159,7 @@ bool ReplacedHitTester::hitTestEmbeddedObject(const RenderEmbeddedObject& embedd
     return true;
 }
 
-bool ReplacedHitTester::hitTestWidget(const RenderWidget& renderWidget, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool ReplacedHitTester::hitTestWidget(const RenderWidget& renderWidget, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     auto shouldHitTestChildFrameContent = request.allowsChildFrameContent() || (request.allowsVisibleChildFrameContent() && renderWidget.visibleToHitTesting(request));
     RefPtr childFrameView = dynamicDowncast<LocalFrameView>(renderWidget.widget());
@@ -168,13 +168,12 @@ bool ReplacedHitTester::hitTestWidget(const RenderWidget& renderWidget, const Hi
         if (request.ignoreClipping())
             return true;
         auto rect = visibleWidgetRect;
-        rect.moveBy(accumulatedOffset + renderWidget.location());
+        rect.moveBy(origin);
         return locationInContainer.intersects(rect);
     };
     if (shouldHitTestChildFrameContent && childFrameView && childFrameView->renderView() && childFrameContentIsVisibleAtLocation()) {
-        LayoutPoint adjustedLocation = accumulatedOffset + renderWidget.location();
         LayoutPoint contentOffset = renderWidget.widgetContentLocation() - toIntSize(childFrameView->scrollPosition());
-        HitTestLocation newHitTestLocation(locationInContainer, -adjustedLocation - contentOffset);
+        HitTestLocation newHitTestLocation(locationInContainer, -origin - contentOffset);
         HitTestRequest newHitTestRequest(request.type() | HitTestRequest::Type::ChildFrameHitTest);
         HitTestResult childFrameResult(newHitTestLocation);
 
@@ -193,7 +192,7 @@ bool ReplacedHitTester::hitTestWidget(const RenderWidget& renderWidget, const Hi
     }
 
     bool hadResult = result.innerNode();
-    bool inside = hitTestBox(renderWidget, request, result, locationInContainer, accumulatedOffset, action);
+    bool inside = hitTestBox(renderWidget, request, result, locationInContainer, origin, action);
 
     // Check to see if we are really over the widget itself (and not just in the border/padding area or the part of
     // the content box that 'object-fit' and 'object-position' leave uncovered).
