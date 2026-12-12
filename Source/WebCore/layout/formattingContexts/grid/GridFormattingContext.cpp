@@ -359,19 +359,6 @@ static LayoutUnit usedGapValue(const Style::GapGutter& gap, const Style::Compute
     return { };
 }
 
-static std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridItemBox, const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
-    Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference, const IntegrationUtils& integrationUtils)
-{
-    // An item orthogonal to the grid has no baseline set in the grid's block axis.
-    // https://drafts.csswg.org/css-align-3/#baseline-export
-    if (gridItemWritingMode.isOrthogonal(gridWritingMode))
-        return { };
-
-    if (baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First)
-        return integrationUtils.firstLineBaselineForGridItem(gridItemBox);
-    return integrationUtils.lastLineBaselineForGridItem(gridItemBox);
-}
-
 static GridItemRects computeGridItemRects(const PlacedGridItems& placedGridItems, const BorderBoxPositions& inlineAxisPositions,
     const BorderBoxPositions& blockAxisPositions, const UsedInlineSizes& usedInlineSizes, const UsedBlockSizes& usedBlockSizes,
     const Vector<UsedMargins>& usedInlineMargins, const Vector<UsedMargins>& usedBlockMargins)
@@ -604,7 +591,7 @@ GridContainerBaselines GridFormattingContext::computeGridContainerBaselines(cons
 
     return GridContainerBaselineResolver::resolve(gridItems.span(), [&](size_t gridItemIndex, Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference) {
         auto& gridItem = placedGridItems[gridItemIndex];
-        return blockAxisBaselineForGridItem(gridItem.layoutBox(), gridItem.writingMode(), writingMode(), baselineAlignmentPreference, integrationUtils());
+        return GridLayoutUtils::blockAxisBaselineForGridItem(gridItem.layoutBox(), gridItem.writingMode(), writingMode(), baselineAlignmentPreference, integrationUtils());
     });
 }
 

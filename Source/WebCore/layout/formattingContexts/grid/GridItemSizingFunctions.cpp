@@ -27,9 +27,12 @@
 #include "GridItemSizingFunctions.h"
 
 #include "AxisConstraint.h"
+#include "BaselineSharingGroups.h"
+#include "GridFormattingContext.h"
 #include "GridLayoutUtils.h"
 #include "GridSizeTypes.h"
 #include "PlacedGridItem.h"
+#include "StyleBaselineAlignmentPreference.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TrackSizingAlgorithm.h"
 #include "TrackSizingFunctions.h"
@@ -48,6 +51,12 @@ GridItemSizingFunctions::UsedMinimumSizeItem::UsedMinimumSizeItem(const TrackSiz
     , usedMargins(trackSizingItem.usedMargins)
     , oppositeAxisConstraint(trackSizingItem.oppositeAxisConstraint)
     , oppositeAxisGridAreaMaximumSize(trackSizingItem.oppositeAxisGridAreaMaximumSize)
+{
+}
+
+GridItemSizingFunctions::BaselinesItem::BaselinesItem(const TrackSizingItem& trackSizingItem)
+    : gridItem(trackSizingItem.gridItem)
+    , oppositeAxisGridAreaSize(trackSizingItem.oppositeAxisConstraint)
 {
 }
 
@@ -79,6 +88,10 @@ GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUti
             // "its minimum contribution is the outer size that would result from assuming the item's
             // used minimum size as its preferred size"
             return MarginBoxSize { borderBoxSize, usedMinimumSizeItem.usedMargins.marginStart + usedMinimumSizeItem.usedMargins.marginEnd };
+        },
+        [](const BaselinesItem&) -> GridItemBaselineMeasurement {
+            ASSERT_NOT_IMPLEMENTED_YET();
+            return { { { GridItemBaseline::SynthesizedEdge::Start }, { GridItemBaseline::SynthesizedEdge::Start } }, BorderBoxSize::zeroSized() };
         }
     };
 }
@@ -117,6 +130,19 @@ GridItemSizingFunctions GridItemSizingFunctions::blockAxis(const GridFormattingC
             // "its minimum contribution is the outer size that would result from assuming the item's
             // used minimum size as its preferred size"
             return MarginBoxSize { borderBoxSize, usedMinimumSizeItem.usedMargins.marginStart + usedMinimumSizeItem.usedMargins.marginEnd };
+        },
+        // Lays the grid item out at its grid area inline size, which is the same layout as its block-axis
+        // contributions, and then reads the baselines that layout exports.
+        [&formattingContext](const BaselinesItem& baselinesItem) -> GridItemBaselineMeasurement {
+            auto gridAreaInlineSize = baselinesItem.oppositeAxisGridAreaSize;
+            ASSERT(gridAreaInlineSize);
+            auto& integrationUtils = formattingContext.integrationUtils();
+            auto& gridItem = baselinesItem.gridItem;
+            auto& layoutBox = gridItem.layoutBox();
+            auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.layoutGridItemAtGridAreaInlineSize(layoutBox, *gridAreaInlineSize));
+            auto firstBaseline = GridItemBaseline::blockAxis(GridLayoutUtils::blockAxisBaselineForGridItem(layoutBox, gridItem.writingMode(), formattingContext.writingMode(), Style::BaselineAlignmentPreferenceKind::First, integrationUtils));
+            auto lastBaseline = GridItemBaseline::blockAxis(GridLayoutUtils::blockAxisBaselineForGridItem(layoutBox, gridItem.writingMode(), formattingContext.writingMode(), Style::BaselineAlignmentPreferenceKind::Last, integrationUtils));
+            return { { firstBaseline, lastBaseline }, borderBoxSize };
         }
     };
 }
