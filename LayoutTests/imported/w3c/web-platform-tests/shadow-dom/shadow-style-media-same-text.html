@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Shadow DOM: media of a style element is honored when another style has the same text</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics.html#the-style-element">
+<link rel="help" href="https://drafts.csswg.org/css-scoping/#shadow-dom">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+let counter = 0;
+
+function uniqueCSS() {
+    return `.t { --v${++counter}: 7px; }`;
+}
+
+function createShadowTree(t) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    t.add_cleanup(() => host.remove());
+    const root = host.attachShadow({ mode: "open" });
+    const target = document.createElement("div");
+    target.className = "t";
+    root.append(target);
+    return { root, target };
+}
+
+function createStyle(css, media) {
+    const style = document.createElement("style");
+    if (media)
+        style.media = media;
+    style.textContent = css;
+    return style;
+}
+
+function value(target) {
+    return getComputedStyle(target).getPropertyValue(`--v${counter}`);
+}
+
+test(t => {
+    const css = uniqueCSS();
+    const { root, target } = createShadowTree(t);
+    const style = createStyle(css);
+    root.prepend(style);
+    assert_equals(value(target), "7px", "unconditional style applies");
+    style.remove();
+    root.prepend(createStyle(css, "print"));
+    assert_equals(value(target), "");
+}, "A new style with media=print and the same text as a removed style does not apply");
+
+test(t => {
+    const css = uniqueCSS();
+    const { root, target } = createShadowTree(t);
+    const primer = createStyle(css);
+    root.prepend(primer);
+    assert_equals(value(target), "7px", "unconditional style applies");
+    primer.remove();
+    const all = createStyle(css, "all");
+    root.prepend(all, createStyle(css, "print"));
+    assert_equals(value(target), "7px", "media=all style applies");
+    all.remove();
+    assert_equals(value(target), "");
+}, "Removing a media=all style leaves a same-text media=print style that does not apply");
+
+test(t => {
+    const css = uniqueCSS();
+    const first = createShadowTree(t);
+    first.root.prepend(createStyle(css));
+    assert_equals(value(first.target), "7px", "unconditional style applies");
+    const second = createShadowTree(t);
+    second.root.prepend(createStyle(css, "print"));
+    assert_equals(value(second.target), "");
+    assert_equals(value(first.target), "7px", "first shadow tree is unaffected");
+}, "Two shadow trees with same-text styles but different media resolve independently");
+
+test(t => {
+    const css = uniqueCSS();
+    const first = createShadowTree(t);
+    first.root.prepend(createStyle(css, "print"));
+    assert_equals(value(first.target), "", "media=print style does not apply");
+    const second = createShadowTree(t);
+    second.root.prepend(createStyle(css));
+    assert_equals(value(second.target), "7px");
+    assert_equals(value(first.target), "", "first shadow tree is unaffected");
+}, "A shadow tree with an unconditional style is not affected by a same-text media=print style in another shadow tree");
+</script>
+</body>

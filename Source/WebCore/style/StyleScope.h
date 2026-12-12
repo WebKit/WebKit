@@ -199,7 +199,7 @@ private:
     void createOrFindSharedShadowTreeResolver();
     void unshareShadowTreeResolverBeforeMutation();
 
-    using ResolverSharingKey = std::tuple<Vector<RefPtr<StyleSheetContents>>, bool, bool>;
+    using ResolverSharingKey = std::tuple<Vector<RefPtr<StyleSheetContents>>, Vector<WTF::String>, bool, bool>;
     ResolverSharingKey makeResolverSharingKey();
 
     void pendingUpdateTimerFired();
