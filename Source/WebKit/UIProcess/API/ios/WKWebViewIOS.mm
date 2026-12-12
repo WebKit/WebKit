@@ -1030,6 +1030,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
 
     _perProcessState.hasCommittedLoadForMainFrame = YES;
     _perProcessState.zoomToRevealFocusedElementState = std::nullopt;
+    _perProcessState.lastTransactionPageScaleFactor = std::nullopt;
 
     if (![self _scrollViewIsRubberBandingForRefreshControl])
         [_scrollView _wk_stopScrollingAndZooming];
@@ -1091,6 +1092,7 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
         return;
 
     double pageScale = mainFrameData.pageScaleFactor;
+    _perProcessState.lastTransactionPageScaleFactor = pageScale;
     auto scrollOffset = WebCore::ScrollableArea::scrollOffsetFromPosition(layerTreeTransaction.scrollPosition(), layerTreeTransaction.scrollOrigin());
 
     CGFloat animatingScaleTarget = [[_resizeAnimationView layer] transform].m11;
@@ -1174,7 +1176,10 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
     WebKit::ScrollingTreeScrollingNodeDelegateIOS::updateScrollViewForOverscrollBehavior(_scrollView.get(), horizontalOverscrollBehavior, verticalOverscrollBehavior, WebKit::ScrollingTreeScrollingNodeDelegateIOS::AllowOverscrollToPreventScrollPropagation::No);
 
     bool hasDockedInputView = !CGRectIsEmpty(_inputViewBoundsInWindow);
-    bool isZoomed = !WebKit::scalesAreEssentiallyEqual(pageScaleFactor, mainFrameData.initialScaleFactor) && (pageScaleFactor > mainFrameData.initialScaleFactor);
+    auto previousPageScaleFactor = std::exchange(_perProcessState.lastTransactionPageScaleFactor, pageScaleFactor);
+    bool pageScaleFactorChanged = !previousPageScaleFactor || !WebKit::scalesAreEssentiallyEqual(*previousPageScaleFactor, pageScaleFactor);
+    CGFloat currentScaleFactor = pageScaleFactorChanged ? pageScaleFactor : [_scrollView zoomScale];
+    bool isZoomed = !WebKit::scalesAreEssentiallyEqual(currentScaleFactor, mainFrameData.initialScaleFactor) && (currentScaleFactor > mainFrameData.initialScaleFactor);
 
     bool scrollingNeededToRevealUI = false;
     if (_overriddenLayoutParameters && protect(_page->preferences())->automaticallyForceEnableScrollingIfNeededToRevealUI()) {
@@ -1190,7 +1195,7 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
     [_scrollView panGestureRecognizer].allowedTouchTypes = scrollingEnabled ? _scrollViewDefaultAllowedTouchTypes.get() : @[ ];
     [_scrollView _setScrollEnabledInternal:YES];
 
-    BOOL shouldUpdateZoomScale = !mainFrameData.scaleWasSetByUIProcess && ![_scrollView isZooming] && ![_scrollView isZoomBouncing] && ![_scrollView _wk_isZoomAnimating] && !WebKit::scalesAreEssentiallyEqual([_scrollView zoomScale], pageScaleFactor);
+    BOOL shouldUpdateZoomScale = pageScaleFactorChanged && !mainFrameData.scaleWasSetByUIProcess && ![_scrollView isZooming] && ![_scrollView isZoomBouncing] && ![_scrollView _wk_isZoomAnimating] && !WebKit::scalesAreEssentiallyEqual([_scrollView zoomScale], pageScaleFactor);
     BOOL shouldUpdateContentOffsetForFittingScale = !shouldUpdateZoomScale && !CGSizeEqualToSize(oldContentSize, newContentSize) && (oldContentSize.height > 0) && self._isDisplayingPDF;
 
     if (shouldUpdateZoomScale || shouldUpdateContentOffsetForFittingScale) {
