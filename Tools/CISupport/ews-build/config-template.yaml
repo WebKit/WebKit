@@ -689,7 +689,7 @@ builders:
     factory: APITestsFactory
     platform: '*'
     triggered_by: [ios-27-sim-build-ews]
-    additionalArguments: [--child-processes=5]
+    additionalArguments: [--child-processes=6]
     workernames:
       $flatten:
         - {$map: {$eval: "range(0, 11)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}

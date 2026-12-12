@@ -6631,7 +6631,7 @@ class TestReRunAPITestsExcusesKnownFlakes(BuildStepMixinAdditions, unittest.Test
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures suite.flaky 2>&1 | Tools/Scripts/filter-test-logs api'],
                         logfiles={'json': 'api_test_results.json'},
                         timeout=20 * 60,
                         )
@@ -6845,8 +6845,50 @@ class TestReRunAPITestsRunsWithoutResults(BuildStepMixinAdditions, unittest.Test
         self.assertEqual(step.build.text, ['Unable to parse API test results'])
         self.assertIsNone(self.getProperty('build_summary'))
 
-    def passing_re_run(self, first_run: list) -> defer.Deferred:
+    def passing_re_run(self, first_run: list, filtered: list = None) -> defer.Deferred:
         self.configureStep(first_run, [], filtered=False)
+        if filtered is not None:
+            self.setProperty('api_first_run_failures_filtered', filtered)
+        tests = ''.join(f' {t}' for t in (first_run if filtered is None else filtered))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures{tests} 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        logfiles={'json': 'api_test_results.json'},
+                        timeout=20 * 60,
+                        )
+            .log('json', stdout='{"Failed":[],"Timedout":[],"Crashed":[]}')
+            .log('stdio', stdout='Ran 2 tests of 2 with 2 successful')
+            .exit(0),
+        )
+
+    def test_the_re_run_only_runs_the_tests_that_failed_in_the_first_run(self):
+        step = self.configureStep(['suite.b', 'suite.a'], [], filtered=False)
+        self.assertEqual(step.tests_to_run(), ['suite.a', 'suite.b'])
+
+    def test_the_re_run_skips_the_failures_results_db_excused(self):
+        step = self.configureStep(['suite.b', 'suite.a', 'suite.excused'], [], filtered=False)
+        self.setProperty('api_first_run_failures_filtered', ['suite.b', 'suite.a'])
+        self.assertEqual(step.tests_to_run(), ['suite.a', 'suite.b'])
+
+    def test_a_re_run_only_executes_and_summarizes_the_unexcused_failures(self):
+        self.passing_re_run(['suite.first', 'suite.excused'], filtered=['suite.first'])
+        self.expect_outcome(result=SUCCESS, state_string='re-run-api-tests')
+        self.expect_property('build_summary', 'Found flaky test: suite.first')
+        return self.run_step()
+
+    def test_the_re_run_without_first_run_failures_runs_the_whole_suite(self):
+        step = self.configureStep([], [], filtered=False)
+        self.assertEqual(step.tests_to_run(), [])
+
+    def test_the_re_run_after_hitting_the_failure_limit_runs_the_whole_suite(self):
+        step = self.configureStep(['suite.b', 'suite.a'], [], filtered=False)
+        self.setProperty('api_first_run_exceeded_failure_limit', True)
+        self.assertEqual(step.tests_to_run(), [])
+
+    def test_a_re_run_after_hitting_the_failure_limit_executes_the_whole_suite(self):
+        self.configureStep(['suite.first'], [], filtered=False)
+        self.setProperty('api_first_run_exceeded_failure_limit', True)
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
@@ -6858,6 +6900,20 @@ class TestReRunAPITestsRunsWithoutResults(BuildStepMixinAdditions, unittest.Test
             .log('stdio', stdout='Ran 2 tests of 2 with 2 successful')
             .exit(0),
         )
+        self.expect_outcome(result=SUCCESS, state_string='re-run-api-tests')
+        self.expect_property('build_summary', 'Found flaky test: suite.first')
+        return self.run_step()
+
+    def test_the_first_run_runs_the_whole_suite(self):
+        self.setup_step(RunAPITests())
+        self.setProperty('api_first_run_failures', ['suite.a'])
+        self.assertEqual(self.get_nth_step(0).tests_to_run(), [])
+
+    def test_the_run_without_the_change_runs_the_failures_of_both_runs(self):
+        self.setup_step(RunAPITestsWithoutChange())
+        self.setProperty('api_first_run_failures', ['suite.b'])
+        self.setProperty('api_second_run_failures', ['suite.a', 'suite.b'])
+        self.assertEqual(self.get_nth_step(0).tests_to_run(), ['suite.a', 'suite.b'])
 
     def test_a_re_run_passing_after_a_first_run_with_failures_reports_them_as_flaky(self):
         self.passing_re_run(['suite.first'])
@@ -6926,6 +6982,19 @@ class TestAPITestStepsReportAsTheyRun(BuildStepMixinAdditions, unittest.TestCase
         yield step.parse_and_set_failures()
 
         # suite.both failed both runs, so it is a consistent failure rather than flakiness.
+        self.assertEqual(self.reported(), [('BetweenStepsDirtyTree', ['suite.a', 'suite.b'], 'api-tests')])
+
+    @defer.inlineCallbacks
+    def test_the_rerun_does_not_report_excused_first_run_failures_as_flaky(self):
+        step = self.configureStep(ReRunAPITests)
+        step.log_observer_json = TestLayoutTestStepsReportAsTheyRun.FakeLogObserver(self.SECOND_RUN_JSON)
+        self.setProperty('api_first_run_failures', ['suite.a', 'suite.both', 'suite.excused'])
+        self.setProperty('api_first_run_failures_filtered', ['suite.a', 'suite.both'])
+        self.setProperty('api_first_run_results', {'suite.a': dict(actual='FAIL'), 'suite.both': dict(actual='FAIL'), 'suite.excused': dict(actual='FAIL')})
+
+        yield step.parse_and_set_failures()
+
+        # suite.excused was not re-run, so its absence from the second run says nothing about flakiness.
         self.assertEqual(self.reported(), [('BetweenStepsDirtyTree', ['suite.a', 'suite.b'], 'api-tests')])
 
     @defer.inlineCallbacks
