@@ -194,9 +194,7 @@ void TypingCommand::deleteSelection(Ref<Document>&& document, OptionSet<Option> 
 
     ScrollAnchoringSuppressionForTyping scrollAnchoringSuppression { document->selection().selection() };
     if (RefPtr<TypingCommand> lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
-        lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-        lastTypingCommand->setCompositionType(compositionType);
-        lastTypingCommand->setShouldPreventSpellChecking(options.contains(Option::PreventSpellChecking));
+        lastTypingCommand->setOptionsForAddedTyping(options, compositionType);
         lastTypingCommand->deleteSelection(options.contains(Option::SmartDelete));
         return;
     }
@@ -210,9 +208,7 @@ void TypingCommand::deleteKeyPressed(Ref<Document>&& document, OptionSet<Option>
     if (granularity == TextGranularity::CharacterGranularity) {
         if (RefPtr<TypingCommand> lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
             updateSelectionIfDifferentFromCurrentSelection(lastTypingCommand.get(), document);
-            lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-            lastTypingCommand->setCompositionType(TextCompositionType::None);
-            lastTypingCommand->setShouldPreventSpellChecking(options.contains(Option::PreventSpellChecking));
+            lastTypingCommand->setOptionsForAddedTyping(options, TextCompositionType::None);
             lastTypingCommand->deleteKeyPressed(granularity, options.contains(Option::AddsToKillRing));
             return;
         }
@@ -228,15 +224,21 @@ void TypingCommand::forwardDeleteKeyPressed(Ref<Document>&& document, OptionSet<
     if (granularity == TextGranularity::CharacterGranularity) {
         if (RefPtr<TypingCommand> lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
             updateSelectionIfDifferentFromCurrentSelection(lastTypingCommand.get(), document);
-            lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-            lastTypingCommand->setCompositionType(TextCompositionType::None);
-            lastTypingCommand->setShouldPreventSpellChecking(options.contains(Option::PreventSpellChecking));
+            lastTypingCommand->setOptionsForAddedTyping(options, TextCompositionType::None);
             lastTypingCommand->forwardDeleteKeyPressed(granularity, options.contains(Option::AddsToKillRing));
             return;
         }
     }
 
     TypingCommand::create(WTF::move(document), Type::ForwardDeleteKey, emptyString(), options, granularity)->apply();
+}
+
+void TypingCommand::setOptionsForAddedTyping(OptionSet<Option> options, TextCompositionType compositionType, bool triggeringEventIsUntrusted)
+{
+    m_isAutocompletion = options.contains(Option::IsAutocompletion);
+    m_compositionType = compositionType;
+    m_shouldPreventSpellChecking = options.contains(Option::PreventSpellChecking);
+    m_triggeringEventIsUntrusted = triggeringEventIsUntrusted;
 }
 
 void TypingCommand::updateSelectionIfDifferentFromCurrentSelection(TypingCommand* typingCommand, Document& document)
@@ -280,11 +282,8 @@ void TypingCommand::insertText(Ref<Document>&& document, const String& text, Eve
             lastTypingCommand->setEndingSelection(selectionForInsertion);
         }
 
-        lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-        lastTypingCommand->setCompositionType(compositionType);
+        lastTypingCommand->setOptionsForAddedTyping(options, compositionType, triggeringEventIsUntrusted);
         lastTypingCommand->setShouldRetainAutocorrectionIndicator(options.contains(Option::RetainAutocorrectionIndicator));
-        lastTypingCommand->setShouldPreventSpellChecking(options.contains(Option::PreventSpellChecking));
-        lastTypingCommand->setTriggeringEventIsUntrusted(triggeringEventIsUntrusted);
 #if HAVE(INLINE_PREDICTIONS)
         if (compositionType != TextCompositionType::None)
             lastTypingCommand->insertText(newText, options.contains(Option::SelectInsertedText));
@@ -304,8 +303,7 @@ void TypingCommand::insertLineBreak(Ref<Document>&& document, OptionSet<Option> 
 {
     ScrollAnchoringSuppressionForTyping scrollAnchoringSuppression { document->selection().selection() };
     if (RefPtr lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
-        lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-        lastTypingCommand->setCompositionType(TextCompositionType::None);
+        lastTypingCommand->setOptionsForAddedTyping(options, TextCompositionType::None);
         lastTypingCommand->setShouldRetainAutocorrectionIndicator(options.contains(Option::RetainAutocorrectionIndicator));
         lastTypingCommand->insertLineBreakAndNotifyAccessibility();
         return;
@@ -318,8 +316,7 @@ void TypingCommand::insertParagraphSeparatorInQuotedContent(Ref<Document>&& docu
 {
     ScrollAnchoringSuppressionForTyping scrollAnchoringSuppression { document->selection().selection() };
     if (RefPtr lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
-        lastTypingCommand->setIsAutocompletion(false);
-        lastTypingCommand->setCompositionType(TextCompositionType::None);
+        lastTypingCommand->setOptionsForAddedTyping({ }, TextCompositionType::None);
         lastTypingCommand->insertParagraphSeparatorInQuotedContentAndNotifyAccessibility();
         return;
     }
@@ -331,8 +328,7 @@ void TypingCommand::insertParagraphSeparator(Ref<Document>&& document, OptionSet
 {
     ScrollAnchoringSuppressionForTyping scrollAnchoringSuppression { document->selection().selection() };
     if (RefPtr lastTypingCommand = lastTypingCommandIfStillOpenForTyping(document)) {
-        lastTypingCommand->setIsAutocompletion(options.contains(Option::IsAutocompletion));
-        lastTypingCommand->setCompositionType(TextCompositionType::None);
+        lastTypingCommand->setOptionsForAddedTyping(options, TextCompositionType::None);
         lastTypingCommand->setShouldRetainAutocorrectionIndicator(options.contains(Option::RetainAutocorrectionIndicator));
         lastTypingCommand->insertParagraphSeparatorAndNotifyAccessibility();
         return;

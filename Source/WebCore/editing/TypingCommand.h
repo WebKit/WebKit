@@ -80,8 +80,6 @@ public:
     void deleteKeyPressed(TextGranularity, bool shouldAddToKillRing);
     void forwardDeleteKeyPressed(TextGranularity, bool shouldAddToKillRing);
     void deleteSelection(bool smartDelete);
-    void setCompositionType(TextCompositionType type) { m_compositionType = type; }
-    void setIsAutocompletion(bool isAutocompletion) { m_isAutocompletion = isAutocompletion; }
     bool triggeringEventIsUntrusted() const { return m_triggeringEventIsUntrusted; }
     void setTriggeringEventIsUntrusted(bool value) { m_triggeringEventIsUntrusted = value; }
 
@@ -107,6 +105,7 @@ private:
     void closeTyping() { m_openForMoreTyping = false; }
 
     static RefPtr<TypingCommand> lastTypingCommandIfStillOpenForTyping(Document&);
+    void setOptionsForAddedTyping(OptionSet<Option>, TextCompositionType, bool triggeringEventIsUntrusted = false);
 
     void doApply() final;
     bool isTypingCommand() const final;
@@ -118,7 +117,6 @@ private:
     }
     void setShouldRetainAutocorrectionIndicator(bool retain) final { m_shouldRetainAutocorrectionIndicator = retain; }
     bool shouldStopCaretBlinking() const final { return true; }
-    void setShouldPreventSpellChecking(bool prevent) { m_shouldPreventSpellChecking = prevent; }
 
     AtomString inputEventTypeName() const final;
     bool isInputMethodComposing() const final;
