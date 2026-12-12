@@ -87,6 +87,7 @@ Shared/glib/CoreIPCGByteArray.cpp
 Shared/glib/CoreIPCGTlsCertificate.cpp
 Shared/glib/CoreIPCGUnixFDList.cpp
 Shared/glib/CoreIPCGVariant.cpp
+Shared/glib/DefaultsFile.cpp
 Shared/glib/InputMethodState.cpp
 Shared/glib/JavaScriptEvaluationResultGLib.cpp
 Shared/glib/ProcessExecutablePathGLib.cpp

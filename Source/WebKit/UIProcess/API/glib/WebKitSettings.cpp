@@ -56,7 +56,7 @@
 #include <WebCore/PlatformDisplay.h>
 #endif
 
-#define FEATURE_DEFAULT(featureName) ((DEFAULT_VALUE_FOR_ ## featureName) ? TRUE : FALSE)
+#define FEATURE_DEFAULT(featureName) WebPreferencesStore::defaultBoolValueForKey(#featureName ""_s, DEFAULT_VALUE_FOR_ ## featureName)
 
 using namespace WebKit;
 
@@ -1103,7 +1103,7 @@ static void webkit_settings_class_init(WebKitSettingsClass* klass)
             "enable-caret-browsing",
             _("Enable Caret Browsing"),
             _("Whether to enable accessibility enhanced keyboard navigation"),
-            FALSE,
+            FEATURE_DEFAULT(CaretBrowsingEnabled),
             readWriteConstructParamFlags);
 
     /**

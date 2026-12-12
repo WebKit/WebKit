@@ -50,6 +50,8 @@
 #include "WebKitServiceNames.h"
 #include "WebNotificationManagerProxy.h"
 #include "WebPageProxy.h"
+#include "WebPreferencesKeys.h"
+#include "WebPreferencesStore.h"
 #include "WebProcessCache.h"
 #include "WebProcessMessages.h"
 #include "WebProcessPool.h"
@@ -3271,7 +3273,7 @@ bool WebsiteDataStore::builtInNotificationsEnabled() const
         return true;
 
     if (!m_pages.computeSize())
-        return DEFAULT_VALUE_FOR_BuiltInNotificationsEnabled;
+        return WebPreferencesStore::defaultBoolValueForKey(WebPreferencesKey::builtInNotificationsEnabledKey(), DEFAULT_VALUE_FOR_BuiltInNotificationsEnabled);
 
     for (Ref page : m_pages) {
         if (protect(page->preferences())->builtInNotificationsEnabled())

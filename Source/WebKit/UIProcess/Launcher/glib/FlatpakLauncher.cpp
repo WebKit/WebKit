@@ -28,6 +28,7 @@
 
 #if OS(LINUX)
 
+#include "DefaultsFile.h"
 #include "Logging.h"
 #include <fcntl.h>
 #include <gio/gio.h>
@@ -189,10 +190,21 @@ void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions& launchOptions, V
     // We pass our full environment to the subprocess, but D-Bus strings must be UTF-8.
     GVariantBuilder envsBuilder;
     g_variant_builder_init(&envsBuilder, G_VARIANT_TYPE("a{ss}"));
+
+    // Pass the real path, as symbolic links may not resolve in the sandbox, or disable the file.
+    auto defaultsFile = defaultsFileRealPath();
+    if (defaultsFile && !g_utf8_validate(defaultsFile.get(), -1, nullptr)) {
+        static bool warned;
+        if (!std::exchange(warned, true))
+            g_warning("Not passing the WebKit defaults file %s to a sandboxed process, it is not valid UTF-8", defaultsFile.get());
+        defaultsFile = nullptr;
+    }
+    g_variant_builder_add(&envsBuilder, "{ss}", "WEBKIT_DEFAULTS_FILE", defaultsFile ? defaultsFile.get() : "");
+
     GUniquePtr<char*> names(g_listenv());
     for (auto* name : span(names)) {
         const char* value = g_getenv(name);
-        if (!value)
+        if (!value || !g_strcmp0(name, "WEBKIT_DEFAULTS_FILE"))
             continue;
         if (!g_utf8_validate(name, -1, nullptr) || !g_utf8_validate(value, -1, nullptr)) {
             g_warning("Not passing %s=%s to a sandboxed process, it is not valid UTF-8", name, value);
@@ -239,6 +251,9 @@ void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions& launchOptions, V
                 expose(parentDirectory.get(), SandboxPermission::ReadWrite);
             }
         }
+
+        if (defaultsFile)
+            expose(defaultsFile.get(), SandboxPermission::ReadOnly);
 
         for (const auto& pathAndPermission : launchOptions.extraSandboxPaths)
             expose(pathAndPermission.key.legacyCStringPointer(), pathAndPermission.value);

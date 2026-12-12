@@ -20,6 +20,7 @@
 
 #if ENABLE(BUBBLEWRAP_SANDBOX)
 
+#include "DefaultsFile.h"
 #include "XDGDBusProxy.h"
 #include <fcntl.h>
 #include <glib.h>
@@ -850,6 +851,12 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
     }
 
     addExtraPaths(launchOptions.extraSandboxPaths, sandboxArgs);
+
+    // Pass the real path, as symbolic links may not resolve in the sandbox.
+    if (auto defaultsFile = defaultsFileRealPath()) {
+        bindIfExists(sandboxArgs, defaultsFile.get());
+        sandboxArgs.appendList<UTF8CString>({ "--setenv"_s, "WEBKIT_DEFAULTS_FILE"_s, UTF8CString::unsafeFromUTF8(defaultsFile.get()) });
+    }
 
     if (launchOptions.processType == ProcessLauncher::ProcessType::DBusProxy) {
         sandboxArgs.appendList<UTF8CString>({

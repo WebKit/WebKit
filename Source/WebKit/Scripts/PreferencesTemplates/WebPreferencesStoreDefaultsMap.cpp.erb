@@ -40,6 +40,10 @@
 #include <WebCore/Settings.h>
 #include <pal/text/TextEncodingRegistry.h>
 
+#if USE(GLIB)
+#include "DefaultsFile.h"
+#endif
+
 namespace WebKit {
 using namespace WebCore;
 
@@ -62,6 +66,9 @@ WebPreferencesStore::ValueMap& WebPreferencesStore::defaults()
 #endif
 <%- end -%>
 <%- end -%>
+#if USE(GLIB)
+        applyDefaultsFileFeatures(defaults.get());
+#endif
     }
 
     return defaults;

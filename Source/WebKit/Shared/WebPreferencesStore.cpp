@@ -248,4 +248,11 @@ void WebPreferencesStore::logNonDefaultValues() const
 #endif
 }
 
+bool WebPreferencesStore::defaultBoolValueForKey(const String& key, bool fallback)
+{
+    auto value = defaults().get(key);
+    auto* boolValue = std::get_if<bool>(&value);
+    return boolValue ? *boolValue : fallback;
+}
+
 } // namespace WebKit

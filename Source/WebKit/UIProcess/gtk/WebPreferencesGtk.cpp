@@ -27,12 +27,15 @@
 #include "config.h"
 #include "WebPreferences.h"
 
+#include "DefaultsFile.h"
 #include "HardwareAccelerationManager.h"
 
 namespace WebKit {
 
 void WebPreferences::platformInitializeStore()
 {
+    addDefaultsFileOverrides(m_store);
+
     const bool canUseHardwareAcceleration = HardwareAccelerationManager::singleton().canUseHardwareAcceleration();
     const bool acceleratedCompositingEnabled = HardwareAccelerationManager::singleton().acceleratedCompositingModeEnabled();
 
