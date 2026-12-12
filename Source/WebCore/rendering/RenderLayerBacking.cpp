@@ -2567,8 +2567,7 @@ void RenderLayerBacking::updateMaskingLayerGeometry()
             CheckedRef owningLayer = m_owningLayer;
             LayoutRect boundingBox = owningLayer->boundingBox(owningLayer.ptr());
             LayoutRect referenceBoxForClippedInline = LayoutRect(snapRectToDevicePixelsIfNeeded(boundingBox, renderer));
-            LayoutSize offset = LayoutSize(snapSizeToDevicePixel(-m_subpixelOffsetFromRenderer, LayoutPoint(), pixelSnappingScaleFactor()));
-            auto [clipPath, windRule] = Paint::ClipPathScope::computeClipPath(renderer, offset, referenceBoxForClippedInline);
+            auto [clipPath, windRule] = Paint::ClipPathScope::computeClipPath(renderer, -m_subpixelOffsetFromRenderer, referenceBoxForClippedInline);
 
             FloatSize pathOffset = maskLayer->offsetFromRenderer();
             if (!pathOffset.isZero())
