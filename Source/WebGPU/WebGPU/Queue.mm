@@ -36,14 +36,18 @@
 #import "MetalSPI.h"
 #import "Texture.h"
 #import "TextureView.h"
+#import <mutex>
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/HashSet.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/NumberOfCores.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/ThreadSafeWeakHashSet.h>
 #import <wtf/darwin/DispatchExtras.h>
+#import <wtf/spi/darwin/DispatchSPI.h>
 
 #if ENABLE(WEBGPU_SWIFT)
 #import "CxxBridging.h"
@@ -56,6 +60,104 @@ namespace WebGPU::Metal {
 constexpr bool skipMemoryAttribution = true;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Queue);
+
+#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
+static constexpr size_t maxExternalImageStagingTotalBytes = 8 * MB;
+static constexpr size_t maxExternalImageStagingTextureBytes = 2 * MB;
+#else
+static constexpr size_t maxExternalImageStagingTotalBytes = 4 * MB;
+static constexpr size_t maxExternalImageStagingTextureBytes = 1 * MB;
+#endif
+static constexpr size_t maxExternalImageStagingTextureCount = 32;
+
+Ref<Queue::ExternalImageStagingTextureCache> Queue::ExternalImageStagingTextureCache::create()
+{
+    static LazyNeverDestroyed<ThreadSafeWeakHashSet<ExternalImageStagingTextureCache>> caches;
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [] {
+        caches.construct();
+        constexpr uintptr_t memoryPressureFlags = DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL | DISPATCH_MEMORYPRESSURE_PROC_LIMIT_WARN | DISPATCH_MEMORYPRESSURE_PROC_LIMIT_CRITICAL;
+        static LazyNeverDestroyed<OSObjectPtr<dispatch_source_t>> memoryPressureSource;
+        memoryPressureSource.construct(dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0, memoryPressureFlags, globalDispatchQueueSingleton(QOS_CLASS_UTILITY, 0)));
+        if (memoryPressureSource.get()) {
+            dispatch_source_set_event_handler(memoryPressureSource.get().get(), ^{
+                caches.get().forEach([](auto& cache) {
+                    cache.clear();
+                });
+            });
+            dispatch_resume(memoryPressureSource.get().get());
+        }
+    });
+
+    Ref cache = adoptRef(*new ExternalImageStagingTextureCache());
+    caches.get().add(cache.get());
+    return cache;
+}
+
+RefPtr<Queue::ExternalImageStagingTexture> Queue::ExternalImageStagingTextureCache::takeOrReuse(MTLPixelFormat pixelFormat, uint32_t width, uint32_t height)
+{
+    Locker locker { m_lock };
+    for (size_t i = m_entries.size(); i-- > 0; ) {
+        auto& entry = m_entries[i];
+        if (entry->pixelFormat == pixelFormat && entry->width == width && entry->height == height && !entry->inUse.load(std::memory_order_acquire)) {
+            entry->inUse.store(true, std::memory_order_relaxed);
+            Ref matched = entry.copyRef();
+            if (i + 1 < m_entries.size()) {
+                Ref moved = WTF::move(m_entries[i]);
+                m_entries.removeAt(i);
+                m_entries.append(WTF::move(moved));
+            }
+            return matched;
+        }
+    }
+    return nullptr;
+}
+
+void Queue::ExternalImageStagingTextureCache::insert(Ref<ExternalImageStagingTexture>&& entry)
+{
+    if (entry->byteSize > maxExternalImageStagingTextureBytes)
+        return;
+
+    Vector<Ref<ExternalImageStagingTexture>> evicted;
+    {
+        Locker locker { m_lock };
+        auto exceedsBudget = [&]() WTF_REQUIRES_LOCK(m_lock) {
+            return m_entries.size() >= maxExternalImageStagingTextureCount || m_totalBytes + entry->byteSize > maxExternalImageStagingTotalBytes;
+        };
+        // Prefer evicting idle least-recently-used textures first.
+        for (size_t i = 0; i < m_entries.size() && exceedsBudget(); ) {
+            if (!m_entries[i]->inUse.load(std::memory_order_acquire)) {
+                Ref evictedEntry = WTF::move(m_entries[i]);
+                m_entries.removeAt(i);
+                ASSERT(m_totalBytes >= evictedEntry->byteSize);
+                m_totalBytes -= evictedEntry->byteSize;
+                evicted.append(WTF::move(evictedEntry));
+            } else
+                ++i;
+        }
+        // If every remaining entry is still in flight on the GPU, drop the oldest ones from the
+        // cache anyway; their completion handlers retain them until the GPU finishes.
+        while (!m_entries.isEmpty() && exceedsBudget()) {
+            Ref evictedEntry = WTF::move(m_entries.first());
+            m_entries.removeAt(0);
+            ASSERT(m_totalBytes >= evictedEntry->byteSize);
+            m_totalBytes -= evictedEntry->byteSize;
+            evicted.append(WTF::move(evictedEntry));
+        }
+        m_totalBytes += entry->byteSize;
+        m_entries.append(WTF::move(entry));
+    }
+}
+
+void Queue::ExternalImageStagingTextureCache::clear()
+{
+    Vector<Ref<ExternalImageStagingTexture>> evicted;
+    {
+        Locker locker { m_lock };
+        evicted = std::exchange(m_entries, { });
+        m_totalBytes = 0;
+    }
+}
 
 // Nothing is valid to use with a queue whose device is gone.
 template<typename T>
@@ -318,6 +420,8 @@ void Queue::makeInvalid()
     m_stagedCopyEncoder = nil;
     m_commandBuffer = nil;
     m_temporaryBuffer = nil;
+    if (RefPtr stagingCache = std::exchange(m_externalImageStagingTextureCache, nullptr))
+        stagingCache->clear();
 }
 
 void Queue::onSubmittedWorkDone(CompletionHandler<void(bool)>&& callback)
@@ -2153,7 +2257,7 @@ void Queue::copyExternalImageToTexture(const WebGPU::ImageCopyExternalImage& sou
         return;
     }
 
-    if (!source.source && !source.pixelBuffer) {
+    if (!source.source && !source.pixelBuffer && source.pixelData.empty()) {
         device->generateAValidationError("GPUQueue.copyExternalImageToTexture: source image is not valid"_s);
         return;
     }
@@ -2181,16 +2285,120 @@ void Queue::copyExternalImageToTexture(const WebGPU::ImageCopyExternalImage& sou
     uint32_t flags = 0;
     uint32_t sourceWidth = 0;
     uint32_t sourceHeight = 0;
+    uint32_t sourceOriginX = source.origin.x;
+    uint32_t sourceOriginY = source.origin.y;
     id<MTLTexture> sourceTexture = nil;
     // The chroma plane of a decoded video frame, or a swizzled view of a single-plane frame's own
     // texture. Bound by the IOSurface path below too, which never reads it, because Metal validates
     // every texture the fragment function declares.
     id<MTLTexture> sourceSecondPlaneTexture = nil;
+    RefPtr<ExternalImageStagingTexture> stagingTextureToRelease;
+    auto releaseStagingOnEarlyReturn = makeScopeExit([&] {
+        if (stagingTextureToRelease)
+            stagingTextureToRelease->inUse.store(false, std::memory_order_release);
+    });
     auto uvRemapMatrix = identityUVRemapMatrix;
     std::array<float, 12> ycbcrMatrix { };
     auto sourcePrimaries = isDisplayP3(source.colorSpace) ? CopyExternalImageSourcePrimaries::DisplayP3 : CopyExternalImageSourcePrimaries::Srgb;
 
-    if (RetainPtr pixelBuffer = source.pixelBuffer) {
+    if (!source.pixelData.empty()) {
+        sourceWidth = source.sourceSize.width;
+        sourceHeight = source.sourceSize.height;
+        if (!sourceWidth || !sourceHeight || !source.sourceFormat || !source.pixelDataBytesPerRow)
+            return;
+
+        MTLPixelFormat sourcePixelFormat = MTLPixelFormatInvalid;
+        uint32_t bytesPerTexel = 0;
+        switch (*source.sourceFormat) {
+        case WebGPU::TextureFormat::Rgba8unorm:
+            sourcePixelFormat = MTLPixelFormatRGBA8Unorm;
+            bytesPerTexel = 4;
+            break;
+        case WebGPU::TextureFormat::Bgra8unorm:
+            sourcePixelFormat = MTLPixelFormatBGRA8Unorm;
+            bytesPerTexel = 4;
+            break;
+        case WebGPU::TextureFormat::Rgba16float:
+            sourcePixelFormat = MTLPixelFormatRGBA16Float;
+            bytesPerTexel = 8;
+            break;
+        case WebGPU::TextureFormat::Rgba16unorm:
+            sourcePixelFormat = MTLPixelFormatRGBA16Unorm;
+            bytesPerTexel = 8;
+            break;
+        default:
+            return;
+        }
+
+        if (source.pixelDataBytesPerRow % bytesPerTexel)
+            return;
+
+        CheckedUint64 minimumBytesPerRow = CheckedUint64 { sourceWidth } * bytesPerTexel;
+        if (minimumBytesPerRow.hasOverflowed() || source.pixelDataBytesPerRow < minimumBytesPerRow.value())
+            return;
+
+        CheckedUint64 requiredBytes = CheckedUint64 { sourceHeight - 1 } * source.pixelDataBytesPerRow + minimumBytesPerRow;
+        if (requiredBytes.hasOverflowed() || source.pixelData.size() < requiredBytes.value())
+            return;
+
+        // Upload only the copied subrect rather than the full source image. This keeps the staging
+        // texture within the destination's validated dimensions (so sources larger than the device's
+        // requested maxTextureDimension2D still work) and avoids uploading untouched pixels.
+        uint32_t subrectOriginX = std::min(source.origin.x, sourceWidth - 1);
+        uint32_t subrectOriginY = std::min(source.origin.y, sourceHeight - 1);
+        uint32_t subrectWidth = std::min(widthForMetal, sourceWidth - subrectOriginX);
+        uint32_t subrectHeight = std::min(heightForMetal, sourceHeight - subrectOriginY);
+
+        constexpr uint64_t maxMetalReplaceRegionRowPixels = 32767;
+        uint32_t uploadBytesPerRow = subrectHeight == 1 ? subrectWidth * bytesPerTexel : source.pixelDataBytesPerRow;
+        if (subrectHeight > 1 && source.pixelDataBytesPerRow >= maxMetalReplaceRegionRowPixels * bytesPerTexel)
+            return;
+
+        CheckedUint64 subrectByteOffset = CheckedUint64 { subrectOriginY } * source.pixelDataBytesPerRow + CheckedUint64 { subrectOriginX } * bytesPerTexel;
+        if (subrectByteOffset.hasOverflowed() || subrectByteOffset.value() >= source.pixelData.size())
+            return;
+
+        if (!m_externalImageStagingTextureCache)
+            m_externalImageStagingTextureCache = ExternalImageStagingTextureCache::create();
+        Ref stagingCache = *m_externalImageStagingTextureCache;
+        if (RefPtr cached = stagingCache->takeOrReuse(sourcePixelFormat, subrectWidth, subrectHeight)) {
+            sourceTexture = cached->texture.get();
+            stagingTextureToRelease = WTF::move(cached);
+        }
+
+        if (!sourceTexture) {
+            auto *sourceTextureDescriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:sourcePixelFormat width:subrectWidth height:subrectHeight mipmapped:NO];
+            sourceTextureDescriptor.usage = MTLTextureUsageShaderRead;
+#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+#if ENABLE(WEBGPU_BY_DEFAULT)
+            sourceTextureDescriptor.storageMode = device->hasUnifiedMemory() ? MTLStorageModeShared : MTLStorageModeManaged;
+#else
+            sourceTextureDescriptor.storageMode = MTLStorageModeManaged;
+#endif
+ALLOW_DEPRECATED_DECLARATIONS_END
+#else
+            sourceTextureDescriptor.storageMode = MTLStorageModeShared;
+#endif
+            sourceTexture = device->newTextureWithDescriptor(sourceTextureDescriptor);
+            if (!sourceTexture)
+                return;
+            CheckedSize textureByteSize = CheckedSize { subrectWidth } * subrectHeight * bytesPerTexel;
+            if (!textureByteSize.hasOverflowed() && textureByteSize.value() <= maxExternalImageStagingTextureBytes) {
+                Ref newEntry = ExternalImageStagingTexture::create(sourcePixelFormat, subrectWidth, subrectHeight, textureByteSize.value(), sourceTexture);
+                stagingTextureToRelease = newEntry.ptr();
+                stagingCache->insert(WTF::move(newEntry));
+            }
+        }
+
+        [sourceTexture replaceRegion:MTLRegionMake2D(0, 0, subrectWidth, subrectHeight) mipmapLevel:0 withBytes:source.pixelData.subspan(subrectByteOffset.value()).data() bytesPerRow:uploadBytesPerRow];
+        sourceWidth = subrectWidth;
+        sourceHeight = subrectHeight;
+        sourceOriginX = 0;
+        sourceOriginY = 0;
+        sourceSecondPlaneTexture = sourceTexture;
+    } else if (RetainPtr pixelBuffer = source.pixelBuffer) {
+
         // The frame's planes are wrapped in MTLTextures exactly the way importExternalTexture() wraps
         // them, so a video reaches the destination without its pixels ever leaving the GPU.
         auto frame = device->createExternalTextureFromPixelBuffer(pixelBuffer.get(), std::nullopt, unspecifiedLinearHDRHeadroom, Device::PremultiplyAlpha::No);
@@ -2350,8 +2558,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     setEncoderForBuffer(commandBuffer, renderCommandEncoder);
 
     CopyExternalImageArguments arguments {
-        .sourceOriginX = std::min(source.origin.x, sourceWidth - 1),
-        .sourceOriginY = std::min(source.origin.y, sourceHeight - 1),
+        .sourceOriginX = std::min(sourceOriginX, sourceWidth - 1),
+        .sourceOriginY = std::min(sourceOriginY, sourceHeight - 1),
         .destinationOriginX = destination.origin.x,
         .destinationOriginY = destination.origin.y,
         .copyWidth = widthForMetal,
@@ -2384,6 +2592,12 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [renderCommandEncoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
 
     endEncoding(renderCommandEncoder, commandBuffer);
+    if (stagingTextureToRelease) {
+        Ref entry = stagingTextureToRelease.releaseNonNull();
+        [commandBuffer addCompletedHandler:makeBlockPtr([entry = WTF::move(entry)](id<MTLCommandBuffer>) {
+            entry->inUse.store(false, std::memory_order_release);
+        }).get()];
+    }
     // ensureBlitCommandEncoder() would otherwise mint a fresh staging buffer over this one, because it
     // keys off the blit and staged-copy encoders, both of which are nil now. Commit while it can.
     finalizeBlitCommandEncoder();

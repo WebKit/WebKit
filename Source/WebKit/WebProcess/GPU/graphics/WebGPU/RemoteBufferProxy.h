@@ -29,12 +29,12 @@
 
 #include "RemoteDeviceProxy.h"
 #include "WebGPUIdentifier.h"
-#include <WebCore/WebGPUCppAPI.h>
+#include <WebCore/WebGPUImageCopyExternalImage.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit::WebGPU {
 
-static constexpr size_t maxCrossProcessResourceCopySize = 16 * MB;
+static constexpr size_t maxCrossProcessResourceCopySize = WebCore::maxWebGPUCrossProcessResourceCopySize;
 
 class RemoteBufferProxy final : public ::WebGPU::Buffer {
     WTF_MAKE_TZONE_ALLOCATED(RemoteBufferProxy);

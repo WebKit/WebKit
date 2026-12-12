@@ -1,0 +1,13 @@
+PASS ImageData direct copy (unpremultiplied, flipY=false)
+PASS ImageData direct copy (premultiplied, flipY=false)
+PASS ImageData direct copy (unpremultiplied, flipY=true)
+PASS ImageData direct subrect copy
+PASS ImageData Display P3 direct copy
+PASS ImageData staging texture reuse across sequential copies
+PASS 2D canvas putImageData then draw
+PASS WebGL canvas readPixels then draw
+PASS ImageData wider than default maxTextureDimension2D (9000x8)
+PASS ImageData taller than default maxTextureDimension2D (8x9000)
+PASS ImageData wider than 16384 falls back cleanly (16400x1)
+PASS ImageData staging texture cache byte-budget eviction
+

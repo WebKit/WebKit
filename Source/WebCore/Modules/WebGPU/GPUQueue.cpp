@@ -806,11 +806,72 @@ struct GPUResidentSource {
     // it is a CVPixelBuffer the GPU process already holds.
     std::optional<WebGPUVideoSourceIdentifier> videoSource { };
     IntSize videoSourceSize { };
+    // Set when CPU-resident pixels can be shipped directly on the WebGPU stream without round-tripping
+    // through RemoteRenderingBackend / CA::CG::Queue.
+    RefPtr<JSC::ArrayBufferView> retainedPixelDataView { };
+    std::span<const uint8_t> pixelData { };
+    uint32_t pixelDataBytesPerRow { 0 };
+    ::WebGPU::Extent2D pixelDataSize { };
+    std::optional<::WebGPU::TextureFormat> pixelDataFormat { };
+    bool pixelDataHasAlpha { true };
+    ::WebGPU::PredefinedColorSpace pixelDataColorSpace { ::WebGPU::PredefinedColorSpace::SRGB };
 
-    NODELETE bool isGPUResident() const { return imageBuffer || videoSource; }
+    NODELETE bool hasDirectSource() const { return imageBuffer || videoSource || !pixelData.empty(); }
 };
 
 #if HAVE(IOSURFACE) && ENABLE(VIDEO) && ENABLE(WEB_CODECS)
+static std::optional<::WebGPU::TextureFormat> directPixelDataTextureFormat(PixelFormat pixelFormat)
+{
+    switch (pixelFormat) {
+    case PixelFormat::RGBA8:
+    case PixelFormat::RGBX8:
+        return ::WebGPU::TextureFormat::Rgba8unorm;
+    case PixelFormat::BGRA8:
+    case PixelFormat::BGRX8:
+        return ::WebGPU::TextureFormat::Bgra8unorm;
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    case PixelFormat::RGBA16F:
+        return ::WebGPU::TextureFormat::Rgba16float;
+#endif
+#if ENABLE(PIXEL_FORMAT_RGBA16)
+    case PixelFormat::RGBA16:
+        return ::WebGPU::TextureFormat::Rgba16unorm;
+#endif
+    default:
+        return std::nullopt;
+    }
+}
+
+static GPUResidentSource gpuResidentSourceForPixelData(RefPtr<JSC::ArrayBufferView>&& retainedView, std::span<const uint8_t> bytes, IntSize size, PixelFormat pixelFormat, const ColorSpace& colorSpace, bool premultipliedAlpha, bool hasAlpha)
+{
+    if (size.width() <= 0 || size.height() <= 0 || bytes.empty() || bytes.size() > maxWebGPUCrossProcessResourceCopySize)
+        return { };
+    if (!isSupportedGPUSourceColorSpace(colorSpace))
+        return { };
+    auto textureFormat = directPixelDataTextureFormat(pixelFormat);
+    if (!textureFormat)
+        return { };
+    uint32_t width = static_cast<uint32_t>(size.width());
+    uint32_t height = static_cast<uint32_t>(size.height());
+    if (width > maxWebGPUExternalImageDataDimension || height > maxWebGPUExternalImageDataDimension)
+        return { };
+    uint32_t bytesPerRow = width * PixelBuffer::bytesPerPixel(pixelFormat);
+    CheckedSize requiredBytes = CheckedSize { bytesPerRow } * height;
+    if (requiredBytes.hasOverflowed() || requiredBytes.value() > bytes.size() || (requiredBytes.value() % sizeof(uint32_t)))
+        return { };
+
+    GPUResidentSource result;
+    result.premultipliedAlpha = premultipliedAlpha;
+    result.retainedPixelDataView = WTF::move(retainedView);
+    result.pixelData = bytes.first(requiredBytes.value());
+    result.pixelDataBytesPerRow = bytesPerRow;
+    result.pixelDataSize = { width, height };
+    result.pixelDataFormat = *textureFormat;
+    result.pixelDataHasAlpha = hasAlpha;
+    result.pixelDataColorSpace = (colorSpace == ColorSpace::DisplayP3()) ? ::WebGPU::PredefinedColorSpace::DisplayP3 : ::WebGPU::PredefinedColorSpace::SRGB;
+    return result;
+}
+
 // A video's current frame is decoded in the GPU process, so the copy only has to name it: either by
 // the media player which owns it, or - for a WebCodecs frame, which has no player - by the frame
 // itself, which reaches the GPU process through shared memory rather than being read back here. This
@@ -834,13 +895,20 @@ static GPUResidentSource gpuResidentSourceForVideo(const GPUVideoSource& source)
     return { nullptr, true, WTF::move(videoSource), GPUExternalTextureDescriptor::visibleSizeForSource(source) };
 }
 
-// An ImageData is a plain byte array, so it has to be moved into an accelerated buffer before Metal
-// can read it. Its channels go in unpremultiplied, exactly as the caller supplied them: 8-bit
-// channels do not survive being premultiplied here and unpremultiplied again in the shader.
+// An ImageData is a plain byte array. Its channels go in unpremultiplied, exactly as the caller
+// supplied them: 8-bit channels do not survive being premultiplied here and unpremultiplied again
+// in the shader. When possible, ship the bytes directly over the WebGPU stream instead of creating
+// an intermediate accelerated ImageBuffer.
 static GPUResidentSource gpuResidentSourceForImageData(ScriptExecutionContext& context, const ImageData& imageData)
 {
     IntSize size { imageData.width(), imageData.height() };
-    RefPtr imageBuffer = ImageBitmap::createImageBuffer(context, size, toColorSpace(imageData.colorSpace()));
+    auto colorSpace = toColorSpace(imageData.colorSpace());
+    auto pixelFormat = toPixelFormat(imageData.pixelFormat());
+    Ref view = imageData.data().arrayBufferView();
+    if (auto direct = gpuResidentSourceForPixelData(view.ptr(), view->span(), size, pixelFormat, colorSpace, false, true); direct.hasDirectSource())
+        return direct;
+
+    RefPtr imageBuffer = ImageBitmap::createImageBuffer(context, size, colorSpace);
     if (!imageBuffer)
         return { };
 
@@ -928,10 +996,7 @@ static GPUResidentSource imageBufferForSource([[maybe_unused]] ScriptExecutionCo
 #endif
     );
 
-    // A video source is a CVPixelBuffer rather than an ImageBuffer, so none of the checks below apply
-    // to it: it is not resampled, it has no unpremultiplied channels to preserve, and the backing
-    // queue converts out of its own color space using the matrices the frame itself carries.
-    if (result.videoSource)
+    if (result.videoSource || !result.pixelData.empty())
         return result;
 
     RefPtr imageBuffer = result.imageBuffer;
@@ -1483,11 +1548,10 @@ ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& c
 
     auto backingCopySize = convertToBacking(copySize);
 
-    // When the source is already GPU-resident, hand it to the backing queue: the copy is performed by
-    // wrapping the source's IOSurface, or the planes of a decoded video frame, in MTLTextures and
-    // rendering into the destination texture, so no pixels are read back and no format conversion
-    // happens on the CPU.
-    if (auto gpuResidentSource = imageBufferForSource(context, source.source); gpuResidentSource.isGPUResident()) {
+    // When the source can be handed directly to the backing queue (an IOSurface-backed ImageBuffer,
+    // a GPU-process video frame, or CPU-resident pixel data shipped on the WebGPU stream), let Metal
+    // render it into the destination texture so no format conversion happens on the CPU.
+    if (auto directSource = imageBufferForSource(context, source.source); directSource.hasDirectSource()) {
         // Drawing into a canvas source is still outstanding here: a 2D context hands back the buffer
         // it is drawing into untouched, and WebGLRenderingContextBase::surfaceBufferToImageBuffer
         // paints the drawing buffer into it *after* flushing it. The backing queue wraps the buffer's
@@ -1495,9 +1559,18 @@ ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& c
         // those commands out. RemoteQueueProxy flushes again for the same reason, because there the
         // source travels by identifier on a stream unordered against the rendering backend's; this
         // call is what covers the in-process backing, which has no proxy to do it.
-        if (RefPtr sourceImageBuffer = gpuResidentSource.imageBuffer)
+        if (RefPtr sourceImageBuffer = directSource.imageBuffer)
             sourceImageBuffer->flushDrawingContext();
-        m_gpu->copyExternalImageToTexture(m_backing, source.convertToBacking(WTF::move(gpuResidentSource.imageBuffer), gpuResidentSource.premultipliedAlpha, WTF::move(gpuResidentSource.videoSource), gpuResidentSource.videoSourceSize), destination.convertToBacking(), backingCopySize);
+        auto backingSource = source.convertToBacking(WTF::move(directSource.imageBuffer), directSource.premultipliedAlpha, WTF::move(directSource.videoSource), directSource.videoSourceSize);
+        if (!directSource.pixelData.empty()) {
+            backingSource.pixelData = directSource.pixelData;
+            backingSource.pixelDataBytesPerRow = directSource.pixelDataBytesPerRow;
+            backingSource.pixelDataSize = directSource.pixelDataSize;
+            backingSource.pixelDataFormat = directSource.pixelDataFormat;
+            backingSource.pixelDataHasAlpha = directSource.pixelDataHasAlpha;
+            backingSource.pixelDataColorSpace = directSource.pixelDataColorSpace;
+        }
+        m_gpu->copyExternalImageToTexture(m_backing, backingSource, destination.convertToBacking(), backingCopySize);
         return { };
     }
 

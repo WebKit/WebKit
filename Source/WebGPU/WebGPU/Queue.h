@@ -223,9 +223,50 @@ private:
     // existing m_temporaryBuffer because unsubmitted encoders and completion handlers hold slices.
     id<MTLBuffer> _Nullable m_temporaryBuffer;
     uint64_t m_temporaryBufferOffset { 0 };
+    struct ExternalImageStagingTexture : ThreadSafeRefCounted<ExternalImageStagingTexture> {
+        static Ref<ExternalImageStagingTexture> create(MTLPixelFormat pixelFormat, uint32_t width, uint32_t height, size_t byteSize, id<MTLTexture> texture)
+        {
+            return adoptRef(*new ExternalImageStagingTexture(pixelFormat, width, height, byteSize, texture));
+        }
+
+        MTLPixelFormat pixelFormat { MTLPixelFormatInvalid };
+        uint32_t width { 0 };
+        uint32_t height { 0 };
+        size_t byteSize { 0 };
+        std::atomic<bool> inUse { true };
+        RetainPtr<id<MTLTexture>> texture;
+
+    private:
+        ExternalImageStagingTexture(MTLPixelFormat format, uint32_t w, uint32_t h, size_t sizeInBytes, id<MTLTexture> tex)
+            : pixelFormat(format)
+            , width(w)
+            , height(h)
+            , byteSize(sizeInBytes)
+            , texture(tex)
+        {
+        }
+    };
+
+    class ExternalImageStagingTextureCache final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<ExternalImageStagingTextureCache> {
+    public:
+        static Ref<ExternalImageStagingTextureCache> create();
+
+        RefPtr<ExternalImageStagingTexture> takeOrReuse(MTLPixelFormat, uint32_t width, uint32_t height);
+        void insert(Ref<ExternalImageStagingTexture>&&);
+        void clear();
+
+    private:
+        ExternalImageStagingTextureCache() = default;
+
+        Lock m_lock;
+        Vector<Ref<ExternalImageStagingTexture>> m_entries WTF_GUARDED_BY_LOCK(m_lock);
+        size_t m_totalBytes WTF_GUARDED_BY_LOCK(m_lock) { 0 };
+    };
+
     // Kept in recording order; Queue::resolveProvisionalTextureClears relies on earlier entries
     // from unsubmitted or dropped encoders appearing before later entries from the committing encoder.
     Vector<ProvisionalTextureClear> m_provisionalTextureClears;
+    RefPtr<ExternalImageStagingTextureCache> m_externalImageStagingTextureCache;
     OSObjectPtr<dispatch_queue_t> m_deferredCommitQueue;
     std::shared_ptr<std::atomic<uint32_t>> m_inFlightDeferredCommits { std::make_shared<std::atomic<uint32_t>>(0) };
     HashMap<const void*, Function<void(id<MTLCommandBuffer>)>> m_deferredPassReplays;

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.getElementById('result').textContent += message + '\n';
+}
+
+async function readTexture(device, texture, width, height)
+{
+    const bytesPerRow = Math.ceil(width * 4 / 256) * 256;
+    const buffer = device.createBuffer({
+        size: bytesPerRow * height,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const bytes = new Uint8Array(buffer.getMappedRange()).slice();
+    buffer.unmap();
+    buffer.destroy();
+    return { bytes, bytesPerRow };
+}
+
+function pixelAt({ bytes, bytesPerRow }, x, y)
+{
+    const offset = y * bytesPerRow + x * 4;
+    return [bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]];
+}
+
+function pixelsMatch(actual, expected, tolerance = 1)
+{
+    return expected.every((v, i) => Math.abs(actual[i] - v) <= tolerance);
+}
+
+async function checkCase(label, fn)
+{
+    try {
+        const failure = await fn();
+        log(failure ? `FAIL ${label}: ${failure}` : `PASS ${label}`);
+    } catch (e) {
+        log(`FAIL ${label}: threw ${e}`);
+    }
+}
+
+function makeQuadrantImageData(size, colorSpace = 'srgb')
+{
+    const data = new Uint8ClampedArray(size * size * 4);
+    const half = size / 2;
+    for (let y = 0; y < size; ++y) {
+        for (let x = 0; x < size; ++x) {
+            let color;
+            if (y < half && x < half)
+                color = [255, 0, 0, 255]; // top-left: opaque red
+            else if (y < half && x >= half)
+                color = [0, 255, 0, 128]; // top-right: semi-transparent green
+            else if (y >= half && x < half)
+                color = [0, 0, 255, 255]; // bottom-left: opaque blue
+            else
+                color = [200, 100, 50, 128]; // bottom-right: semi-transparent orange
+            const offset = (y * size + x) * 4;
+            data[offset] = color[0];
+            data[offset + 1] = color[1];
+            data[offset + 2] = color[2];
+            data[offset + 3] = color[3];
+        }
+    }
+    return new ImageData(data, size, size, { colorSpace });
+}
+
+function createTargetTexture(device, width, height)
+{
+    return device.createTexture({
+        size: [width, height],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+}
+
+onload = async () => {
+    try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            log('FAIL: No WebGPU adapter available');
+            if (window.testRunner)
+                testRunner.notifyDone();
+            return;
+        }
+        const device = await adapter.requestDevice();
+
+        const size = 32;
+        const imageData = makeQuadrantImageData(size, 'srgb');
+
+        // 1. ImageData direct path: unpremultiplied alpha, no flipY, compared against ImageBitmap reference.
+        await checkCase('ImageData direct copy (unpremultiplied, flipY=false)', async () => {
+            const directTex = createTargetTexture(device, size, size);
+            device.queue.copyExternalImageToTexture(
+                { source: imageData, origin: [0, 0], flipY: false },
+                { texture: directTex, premultipliedAlpha: false, colorSpace: 'srgb' },
+                [size, size]
+            );
+            const direct = await readTexture(device, directTex, size, size);
+
+            const bitmap = await createImageBitmap(imageData, { premultiplyAlpha: 'none' });
+            const refTex = createTargetTexture(device, size, size);
+            device.queue.copyExternalImageToTexture(
+                { source: bitmap, origin: [0, 0], flipY: false },
+                { texture: refTex, premultipliedAlpha: false, colorSpace: 'srgb' },
+                [size, size]
+            );
+            bitmap.close();
+            const ref = await readTexture(device, refTex, size, size);
+
+            const samples = [
+                [4, 4, [255, 0, 0, 255]],
+                [24, 4, [0, 255, 0, 128]],
+                [4, 24, [0, 0, 255, 255]],
+                [24, 24, [200, 100, 50, 128]],
+            ];
+            for (const [x, y, expected] of samples) {
+                const got = pixelAt(direct, x, y);
+                const refGot = pixelAt(ref, x, y);
+                if (!pixelsMatch(got, expected, 1) || !pixelsMatch(got, refGot, 1))
+                    return `at (${x},${y}) got ${got}, ref ${refGot}, expected ${expected}`;
+            }
+        });
+
+        // 2. ImageData direct path: premultiplied alpha, no flipY.
+        await checkCase('ImageData direct copy (premultiplied, flipY=false)', async () => {
+            const tex = createTargetTexture(device, size, size);
+            device.queue.copyExternalImageToTexture(
+                { source: imageData, origin: [0, 0], flipY: false },
+                { texture: tex, premultipliedAlpha: true, colorSpace: 'srgb' },
+                [size, size]
+            );
+            const readback = await readTexture(device, tex, size, size);
+            const tr = pixelAt(readback, 24, 4);
+            const br = pixelAt(readback, 24, 24);
+            if (!pixelsMatch(tr, [0, 128, 0, 128], 1) || !pixelsMatch(br, [100, 50, 25, 128], 1))
+                return `tr=${tr} br=${br}`;
+        });
+
+        // 3. ImageData direct path: flipY=true.
+        await checkCase('ImageData direct copy (unpremultiplied, flipY=true)', async () => {
+            const tex = createTargetTexture(device, size, size);
+            device.queue.copyExternalImageToTexture(
+                { source: imageData, origin: [0, 0], flipY: true },
+                { texture: tex, premultipliedAlpha: false, colorSpace: 'srgb' },
+                [size, size]
+            );
+            const readback = await readTexture(device, tex, size, size);
+            const tl = pixelAt(readback, 4, 4);
+            const bl = pixelAt(readback, 4, 24);
+            if (!pixelsMatch(tl, [0, 0, 255, 255], 1) || !pixelsMatch(bl, [255, 0, 0, 255], 1))
+                return `tl=${tl} bl=${bl}`;
+        });
+
+        // 4. ImageData direct path: non-zero source origin subrect copy.
+        await checkCase('ImageData direct subrect copy', async () => {
+            const tex = createTargetTexture(device, 16, 16);
+            device.queue.copyExternalImageToTexture(
+                { source: imageData, origin: [16, 16], flipY: false },
+                { texture: tex, premultipliedAlpha: false, colorSpace: 'srgb' },
+                [16, 16]
+            );
+            const readback = await readTexture(device, tex, 16, 16);
+            const px = pixelAt(readback, 8, 8);
+            if (!pixelsMatch(px, [200, 100, 50, 128], 1))
+                return `got ${px}`;
+        });
+
+        // 5. ImageData Display P3 color space handling.
+        await checkCase('ImageData Display P3 direct copy', async () => {
+            const p3Data = new Uint8ClampedArray(4 * 4 * 4);
+            for (let i = 0; i < p3Data.length; i += 4) {
+                p3Data[i] = 0;
+                p3Data[i + 1] = 255;
+                p3Data[i + 2] = 0;
+                p3Data[i + 3] = 255;
+            }
+            const p3ImageData = new ImageData(p3Data, 4, 4, { colorSpace: 'display-p3' });
+
+            const p3Tex = createTargetTexture(device, 4, 4);
+            device.queue.copyExternalImageToTexture(
+                { source: p3ImageData },
+                { texture: p3Tex, colorSpace: 'display-p3' },
+                [4, 4]
+            );
+            const p3Got = pixelAt(await readTexture(device, p3Tex, 4, 4), 1, 1);
+            if (!pixelsMatch(p3Got, [0, 255, 0, 255], 1))
+                return `p3->p3 got ${p3Got}`;
+
+            const srgbTex = createTargetTexture(device, 4, 4);
+            device.queue.copyExternalImageToTexture(
+                { source: p3ImageData },
+                { texture: srgbTex, colorSpace: 'srgb' },
+                [4, 4]
+            );
+            const srgbGot = pixelAt(await readTexture(device, srgbTex, 4, 4), 1, 1);
+
+            const bitmap = await createImageBitmap(p3ImageData);
+            const refTex = createTargetTexture(device, 4, 4);
+            device.queue.copyExternalImageToTexture(
+                { source: bitmap },
+                { texture: refTex, colorSpace: 'srgb' },
+                [4, 4]
+            );
+            bitmap.close();
+            const refGot = pixelAt(await readTexture(device, refTex, 4, 4), 1, 1);
+            if (!pixelsMatch(srgbGot, refGot, 2))
+                return `p3->srgb got ${srgbGot}, ref ${refGot}`;
+        });
+
+        // 6. Staging texture reuse across >32 sequential ImageData copies.
+        await checkCase('ImageData staging texture reuse across sequential copies', async () => {
+            const tex = createTargetTexture(device, 16, 16);
+            for (let iter = 1; iter <= 36; ++iter) {
+                const value = (iter * 7) % 256;
+                const pixels = new Uint8ClampedArray(16 * 16 * 4);
+                for (let i = 0; i < pixels.length; i += 4) {
+                    pixels[i] = value;
+                    pixels[i + 1] = 255 - value;
+                    pixels[i + 2] = (value * 3) % 256;
+                    pixels[i + 3] = 255;
+                }
+                const data = new ImageData(pixels, 16, 16);
+                device.queue.copyExternalImageToTexture(
+                    { source: data },
+                    { texture: tex, premultipliedAlpha: false },
+                    [16, 16]
+                );
+                if (iter === 1 || iter === 18 || iter === 36) {
+                    const got = pixelAt(await readTexture(device, tex, 16, 16), 8, 8);
+                    const expected = [value, 255 - value, (value * 3) % 256, 255];
+                    if (!pixelsMatch(got, expected, 1))
+                        return `iter ${iter}: got ${got}, expected ${expected}`;
+                }
+            }
+        });
+
+        // 7. 2D canvas putImageData followed by a draw reflects the draw.
+        await checkCase('2D canvas putImageData then draw', async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const redPixels = new Uint8ClampedArray(16 * 16 * 4);
+            for (let i = 0; i < redPixels.length; i += 4) {
+                redPixels[i] = 255;
+                redPixels[i + 3] = 255;
+            }
+            ctx.putImageData(new ImageData(redPixels, 16, 16), 0, 0);
+
+            const tex = createTargetTexture(device, 16, 16);
+            device.queue.copyExternalImageToTexture({ source: canvas }, { texture: tex }, [16, 16]);
+            const before = pixelAt(await readTexture(device, tex, 16, 16), 8, 8);
+            if (!pixelsMatch(before, [255, 0, 0, 255], 1))
+                return `before draw got ${before}`;
+
+            ctx.fillStyle = 'rgb(0, 255, 0)';
+            ctx.fillRect(0, 0, 16, 16);
+            device.queue.copyExternalImageToTexture({ source: canvas }, { texture: tex }, [16, 16]);
+            const after = pixelAt(await readTexture(device, tex, 16, 16), 8, 8);
+            if (!pixelsMatch(after, [0, 255, 0, 255], 1))
+                return `after draw got ${after}`;
+        });
+
+        // 8. WebGL canvas readPixels followed by a draw reflects the draw.
+        await checkCase('WebGL canvas readPixels then draw', async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true });
+            gl.clearColor(1, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            const buf = new Uint8Array(16 * 16 * 4);
+            gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+
+            const tex = createTargetTexture(device, 16, 16);
+            device.queue.copyExternalImageToTexture({ source: canvas }, { texture: tex }, [16, 16]);
+            const before = pixelAt(await readTexture(device, tex, 16, 16), 8, 8);
+            if (!pixelsMatch(before, [255, 0, 0, 255], 1))
+                return `before draw got ${before}`;
+
+            gl.clearColor(0, 0, 1, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            device.queue.copyExternalImageToTexture({ source: canvas }, { texture: tex }, [16, 16]);
+            const after = pixelAt(await readTexture(device, tex, 16, 16), 8, 8);
+            if (!pixelsMatch(after, [0, 0, 255, 255], 1))
+                return `after draw got ${after}`;
+        });
+
+        // 9. ImageData wider than the default device maxTextureDimension2D (8192), <= 16384.
+        await checkCase('ImageData wider than default maxTextureDimension2D (9000x8)', async () => {
+            const width = 9000;
+            const height = 8;
+            const pixels = new Uint8ClampedArray(width * height * 4);
+            // Mark row 2 in [8500, 8516) as magenta and row 5 in [8500, 8516) as cyan.
+            for (let x = 8500; x < 8516; ++x) {
+                const topOffset = (2 * width + x) * 4;
+                pixels[topOffset] = 255;
+                pixels[topOffset + 1] = 0;
+                pixels[topOffset + 2] = 255;
+                pixels[topOffset + 3] = 255;
+
+                const bottomOffset = (5 * width + x) * 4;
+                pixels[bottomOffset] = 0;
+                pixels[bottomOffset + 1] = 255;
+                pixels[bottomOffset + 2] = 255;
+                pixels[bottomOffset + 3] = 255;
+            }
+            const wideImageData = new ImageData(pixels, width, height);
+
+            const tex = createTargetTexture(device, 16, 4);
+            device.pushErrorScope('validation');
+            device.queue.copyExternalImageToTexture(
+                { source: wideImageData, origin: [8500, 2], flipY: false },
+                { texture: tex, premultipliedAlpha: false },
+                [16, 4]
+            );
+            const err1 = await device.popErrorScope();
+            if (err1)
+                return `unexpected validation error (flipY=false): ${err1.message}`;
+            const readback = await readTexture(device, tex, 16, 4);
+            const top = pixelAt(readback, 8, 0);
+            const bottom = pixelAt(readback, 8, 3);
+            if (!pixelsMatch(top, [255, 0, 255, 255], 1) || !pixelsMatch(bottom, [0, 255, 255, 255], 1))
+                return `flipY=false top=${top} bottom=${bottom}`;
+
+            device.pushErrorScope('validation');
+            device.queue.copyExternalImageToTexture(
+                { source: wideImageData, origin: [8500, 2], flipY: true },
+                { texture: tex, premultipliedAlpha: false },
+                [16, 4]
+            );
+            const err2 = await device.popErrorScope();
+            if (err2)
+                return `unexpected validation error (flipY=true): ${err2.message}`;
+            const flipped = await readTexture(device, tex, 16, 4);
+            const flippedTop = pixelAt(flipped, 8, 0);
+            const flippedBottom = pixelAt(flipped, 8, 3);
+            if (!pixelsMatch(flippedTop, [0, 255, 255, 255], 1) || !pixelsMatch(flippedBottom, [255, 0, 255, 255], 1))
+                return `flipY=true top=${flippedTop} bottom=${flippedBottom}`;
+        });
+
+        // 10. ImageData taller than the default device maxTextureDimension2D (8192), <= 16384.
+        await checkCase('ImageData taller than default maxTextureDimension2D (8x9000)', async () => {
+            const width = 8;
+            const height = 9000;
+            const pixels = new Uint8ClampedArray(width * height * 4);
+            for (let x = 2; x < 6; ++x) {
+                const topOffset = (8500 * width + x) * 4;
+                pixels[topOffset] = 10;
+                pixels[topOffset + 1] = 200;
+                pixels[topOffset + 2] = 30;
+                pixels[topOffset + 3] = 255;
+
+                const bottomOffset = (8515 * width + x) * 4;
+                pixels[bottomOffset] = 240;
+                pixels[bottomOffset + 1] = 40;
+                pixels[bottomOffset + 2] = 120;
+                pixels[bottomOffset + 3] = 255;
+            }
+            const tallImageData = new ImageData(pixels, width, height);
+
+            const tex = createTargetTexture(device, 4, 16);
+            device.queue.copyExternalImageToTexture(
+                { source: tallImageData, origin: [2, 8500], flipY: true },
+                { texture: tex, premultipliedAlpha: false },
+                [4, 16]
+            );
+            const flipped = await readTexture(device, tex, 4, 16);
+            const top = pixelAt(flipped, 1, 0);
+            const bottom = pixelAt(flipped, 1, 15);
+            if (!pixelsMatch(top, [240, 40, 120, 255], 1) || !pixelsMatch(bottom, [10, 200, 30, 255], 1))
+                return `top=${top} bottom=${bottom}`;
+        });
+
+        // 11. ImageData exceeding the 16384 direct-path dimension limit falls back cleanly.
+        await checkCase('ImageData wider than 16384 falls back cleanly (16400x1)', async () => {
+            const width = 16400;
+            const pixels = new Uint8ClampedArray(width * 4);
+            for (let x = 16300; x < 16316; ++x) {
+                const offset = x * 4;
+                pixels[offset] = 77;
+                pixels[offset + 1] = 155;
+                pixels[offset + 2] = 233;
+                pixels[offset + 3] = 255;
+            }
+            const hugeImageData = new ImageData(pixels, width, 1);
+            const tex = createTargetTexture(device, 16, 1);
+            device.queue.copyExternalImageToTexture(
+                { source: hugeImageData, origin: [16300, 0], flipY: false },
+                { texture: tex, premultipliedAlpha: false },
+                [16, 1]
+            );
+            const got = pixelAt(await readTexture(device, tex, 16, 1), 8, 0);
+            if (!pixelsMatch(got, [77, 155, 233, 255], 1))
+                return `got ${got}`;
+        });
+
+        // 12. Staging cache LRU / byte-budget eviction across distinct large cacheable sizes.
+        await checkCase('ImageData staging texture cache byte-budget eviction', async () => {
+            for (let i = 0; i < 10; ++i) {
+                const w = 512;
+                const h = 500 + i;
+                const pixels = new Uint8ClampedArray(w * h * 4);
+                const r = (i * 23 + 17) % 256;
+                const g = (i * 41 + 53) % 256;
+                const b = (i * 67 + 89) % 256;
+                const sampleOffset = ((h >> 1) * w + (w >> 1)) * 4;
+                pixels[sampleOffset] = r;
+                pixels[sampleOffset + 1] = g;
+                pixels[sampleOffset + 2] = b;
+                pixels[sampleOffset + 3] = 255;
+                const data = new ImageData(pixels, w, h);
+                const tex = createTargetTexture(device, w, h);
+                device.queue.copyExternalImageToTexture(
+                    { source: data },
+                    { texture: tex, premultipliedAlpha: false },
+                    [w, h]
+                );
+                if (i === 0 || i === 5 || i === 9) {
+                    const got = pixelAt(await readTexture(device, tex, w, h), w >> 1, h >> 1);
+                    if (!pixelsMatch(got, [r, g, b, 255], 1))
+                        return `size ${w}x${h}: got ${got}, expected [${r}, ${g}, ${b}, 255]`;
+                }
+                tex.destroy();
+            }
+        });
+
+        await device.queue.onSubmittedWorkDone();
+    } catch (e) {
+        log('FAIL: ' + e);
+    }
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
