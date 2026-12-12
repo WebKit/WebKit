@@ -625,6 +625,16 @@ FrameProcess* ProvisionalPageProxy::previousMainFrameProcess() const
     return m_previousMainFrameProcess.get();
 }
 
+WebBackForwardListItem* ProvisionalPageProxy::reattachedHistoryItem() const
+{
+    return m_reattachedHistoryItem.get();
+}
+
+void ProvisionalPageProxy::setReattachedHistoryItem(WebBackForwardListItem& item)
+{
+    m_reattachedHistoryItem = item;
+}
+
 void ProvisionalPageProxy::didNavigateWithNavigationData(const WebNavigationDataStore& store, FrameIdentifier frameID)
 {
     if (!validateInput(frameID))

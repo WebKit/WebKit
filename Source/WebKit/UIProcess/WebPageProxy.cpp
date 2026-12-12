@@ -1743,9 +1743,12 @@ bool WebPageProxy::shouldUseBackForwardCache() const
     return true;
 }
 
-void WebPageProxy::setBrowsingContextGroup(BrowsingContextGroup& browsingContextGroup)
+void WebPageProxy::setBrowsingContextGroup(BrowsingContextGroup& browsingContextGroup, WebBackForwardListItem* historyItemToUpdate)
 {
     Ref protectedBrowsingContextGroup = m_browsingContextGroup;
+    if (historyItemToUpdate)
+        historyItemToUpdate->setBrowsingContextGroup(browsingContextGroup);
+
     if (protectedBrowsingContextGroup.ptr() == &browsingContextGroup)
         return;
 
@@ -1791,7 +1794,7 @@ void WebPageProxy::hideCaptionDisplaySettingsPreview(WebProcessProxy& process, W
 
 #endif
 
-void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisionalPage, bool isBrowsingContextGroupSwitch)
+void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisionalPage, bool isBrowsingContextGroupSwitch, WebBackForwardListItem* historyItemToUpdate)
 {
     ASSERT(!m_isClosed);
     WEBPAGEPROXY_RELEASE_LOG(Loading, "swapToProvisionalPage: newWebPageID=%" PRIu64, provisionalPage->webPageID().toUInt64());
@@ -1820,7 +1823,7 @@ void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisional
     setDrawingArea(provisionalPage->takeDrawingArea());
 
     // The group was chosen in browsingContextGroupForNavigation(); adopt whatever the provisional page carries.
-    setBrowsingContextGroup(provisionalPage->browsingContextGroup());
+    setBrowsingContextGroup(provisionalPage->browsingContextGroup(), historyItemToUpdate);
     ASSERT(m_legacyMainFrameProcess->websiteDataStore() == &websiteDataStore());
 
     if (isBrowsingContextGroupSwitch) {
@@ -7686,6 +7689,16 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
     completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, { }, { }, { }, SafeBrowsingCheckOngoing::No, nullptr, agentClusterAssignment });
 }
 
+// A hidden SubstituteData load, such as loadHTMLString() or loadData(), and a loadAlternateHTML() error page leave the
+// history item they commit over in the group of the document it was created for.
+static bool leavesHistoryItemGroupAlone(const API::Navigation& navigation)
+{
+    if (navigation.isAlternateHTMLLoad())
+        return true;
+    auto& substituteData = navigation.substituteData();
+    return substituteData && substituteData->sessionHistoryVisibility != SubstituteData::SessionHistoryVisibility::Visible;
+}
+
 void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedReportedOrigin, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, String&& mimeType, bool frameHasCustomContentProvider, FrameLoadType frameLoadType, bool hasCertificateInfo, bool usedLegacyTLS, bool privateRelayed, String&& proxyName, WebCore::ResourceResponseSource source, bool containsPluginDocument, HasInsecureContent hasInsecureContent, MouseEventPolicy mouseEventPolicy, DocumentSecurityPolicy&& documentSecurityPolicy, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, const UserData& userData, RestoredFromBackForwardCache restoredFromBackForwardCache, RefPtr<FrameState>&& redirectReplaceFrameState)
 {
     ASSERT(m_provisionalPage);
@@ -7787,7 +7800,20 @@ void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdent
     // processes the two can't share yet.
     if (preferences->siteIsolationEnabled())
         protect(backForwardCache())->removeEntriesForPageAndBrowsingContextGroup(*this, protect(provisionalPage->browsingContextGroup()));
-    swapToProvisionalPage(provisionalPage.releaseNonNull(), isBrowsingContextGroupSwitch);
+
+    // The committed document takes over the history item it goes back or forward to, and the item it replaces, such as
+    // through location.replace(), which continueNavigationInNewProcess() recorded on the provisional page. Other loads add
+    // their own item in backForwardAddItem(). The new process only reports the load type, so it can't pick another item.
+    RefPtr historyItemToUpdate = [&] -> RefPtr<WebBackForwardListItem> {
+        if (!navigation || leavesHistoryItemGroupAlone(*navigation))
+            return nullptr;
+        if (RefPtr targetItem = navigation->targetItem())
+            return isBackForwardLoadType(frameLoadType) && targetItem == backForwardList().currentItem() ? targetItem : nullptr;
+        if (RefPtr reattachedItem = provisionalPage->reattachedHistoryItem())
+            return frameLoadType != FrameLoadType::Standard ? reattachedItem : nullptr;
+        return nullptr;
+    }();
+    swapToProvisionalPage(provisionalPage.releaseNonNull(), isBrowsingContextGroupSwitch, historyItemToUpdate.get());
 
     if (deferredTopDocumentSyncData)
         applyDeferredTopDocumentSyncDataFromCommittedProcess(deferredTopDocumentSyncData.releaseNonNull());
@@ -8024,11 +8050,18 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
             // If WebCore is supposed to lock the history for this load, then the new process needs to know about the current history item so it can update
             // it instead of creating a new one. If the load doesn't replace the entry, the new process saves state to the item and sends it back, so it
             // needs the item's own state.
+            bool replacesCurrentItem = navigation->lockBackForwardList() == LockBackForwardList::Yes;
             Ref mainFrameItem = currentItem->mainFrameItem();
-            Ref frameState = navigation->lockBackForwardList() == LockBackForwardList::Yes
+            Ref frameState = replacesCurrentItem
                 ? mainFrameItem->copyFrameStateForReplacingDocument(navigation->currentRequest().url())
                 : mainFrameItem->copyFrameStateWithChildrenForProcess(*this, protect(provisionalPage->process()));
             provisionalPage->send(Messages::WebPage::SetCurrentHistoryItemForReattach(WTF::move(frameState)));
+
+            // commitProvisionalPage() moves the item the new document replaces into the provisional page's group. This is
+            // the item handed to the new process, not whichever item is current at commit, which the outgoing document can
+            // still change, such as through history.pushState().
+            if (replacesCurrentItem && !leavesHistoryItemGroupAlone(navigation))
+                provisionalPage->setReattachedHistoryItem(*currentItem);
         }
 
         // FIXME: Work out timing of responding with the last policy delegate, etc
@@ -11021,6 +11054,11 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
         }
         if (RefPtr websitePolicies = navigation->websitePolicies(); websitePolicies && !m_provisionalPage)
             m_mainFrameWebsitePolicies = websitePolicies->copy();
+
+        // A reload commits a document of the page's group over the item it reloads, which a loadAlternateHTML() error page
+        // can have left in another group.
+        if (RefPtr reloadItem = navigation->reloadItem(); reloadItem && isReload(frameLoadType) && !leavesHistoryItemGroupAlone(*navigation) && reloadItem == backForwardList().currentItem())
+            reloadItem->setBrowsingContextGroup(protect(browsingContextGroup()));
     }
 
     if (frame->isMainFrame()) {

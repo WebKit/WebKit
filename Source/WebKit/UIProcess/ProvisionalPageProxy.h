@@ -124,6 +124,10 @@ public:
     FrameProcess* previousMainFrameProcess() const;
     bool hasActiveLoadForNavigation(const API::Navigation&) const;
 
+    // The history item this page's document replaces, which continueNavigationInNewProcess() handed to the web process.
+    WebBackForwardListItem* reattachedHistoryItem() const;
+    void setReattachedHistoryItem(WebBackForwardListItem&);
+
     void setDeferredTopDocumentSyncData(Ref<WebCore::DocumentSyncData>&&);
     void updateDeferredTopDocumentSyncData(const WebCore::DocumentSyncSerializationData&);
     RefPtr<WebCore::DocumentSyncData> takeDeferredTopDocumentSyncData();
@@ -251,6 +255,7 @@ private:
     bool m_didTearDown { false };
     std::optional<WebCore::Site> m_deferredRemoteTransitionSite;
     RefPtr<FrameProcess> m_previousMainFrameProcess;
+    WeakPtr<WebBackForwardListItem> m_reattachedHistoryItem;
     RefPtr<WebCore::DocumentSyncData> m_deferredTopDocumentSyncData;
     URL m_provisionalLoadURL;
     WebPageProxyMessageReceiverRegistration m_messageReceiverRegistration;

@@ -3691,7 +3691,7 @@ private:
     };
 
     void launchProcess(const WebCore::Site&, ProcessLaunchReason);
-    void swapToProvisionalPage(Ref<ProvisionalPageProxy>&&, bool isBrowsingContextGroupSwitch);
+    void swapToProvisionalPage(Ref<ProvisionalPageProxy>&&, bool isBrowsingContextGroupSwitch, WebBackForwardListItem* historyItemToUpdate);
     void finishAttachingToWebProcess(const WebCore::Site&, ProcessLaunchReason);
 
     RefPtr<API::Navigation> launchProcessForReload();
@@ -4153,7 +4153,7 @@ private:
     bool shouldUseOverrideHardwareConcurrency(const URL&) const;
 
     void setAllowsLayoutViewportHeightExpansion(bool);
-    void setBrowsingContextGroup(BrowsingContextGroup&);
+    void setBrowsingContextGroup(BrowsingContextGroup&, WebBackForwardListItem* historyItemToUpdate);
 
 #if ENABLE(VIDEO)
     void showCaptionDisplaySettings(WebCore::HTMLMediaElementIdentifier, const WebCore::ResolvedCaptionDisplaySettingsOptions&, CompletionHandler<void(std::expected<void, WebCore::ExceptionData>&&)>&&);
