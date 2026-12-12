@@ -804,8 +804,10 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
             }
         }
 
+        let samplesOffset = (this._statisticsData.millisecondStartTime - Math.round(graphStartTime * 1000)) / 1000;
+
         function xScaleIndicatorRange(sampleIndex) {
-            return (sampleIndex / 1000) / secondsPerPixel;
+            return (samplesOffset + sampleIndex / 1000) / secondsPerPixel;
         }
 
         let graphWidth = (graphEndTime - graphStartTime) / secondsPerPixel;
@@ -1221,11 +1223,12 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
     _computeStatisticsData(startTime, endTime)
     {
         // Compute per-millisecond samples of what the main thread was doing.
-        // We construct an array for every millisecond between the start and end time
-        // and mark each millisecond with the best representation of the work that
-        // was being done at that time. We start by populating the samples with
-        // all of the script periods and then override with layout and rendering
-        // samples. This means a forced layout would be counted as a layout:
+        // We construct an array for every millisecond of the span the script and
+        // layout records cover between the start and end time, and mark each
+        // millisecond with the best representation of the work that was being
+        // done at that time. We start by populating the samples with all of the
+        // script periods and then override with layout and rendering samples.
+        // This means a forced layout would be counted as a layout:
         //
         // Initial:        [ ------, ------, ------, ------, ------ ]
         // Script Samples: [ ------, Script, Script, Script, ------ ]
@@ -1235,7 +1238,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         // may have been doing some work (such as hit testing / inspector protocol)
         // that is not included it in generic Timeline data. This just works with
         // with the data available to the frontend and is quite accurate for most
-        // Main Thread activity.
+        // Main Thread activity. Idle time before the first record and after the
+        // last one is not sampled, so samplesIdle only counts the records' span.
 
         function incrementTypeCount(map, key) {
             let entry = map.get(key);
@@ -1352,8 +1356,26 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         let networkRecords = networkTimeline ? networkTimeline.recordsInTimeRange(startTime, endTime) : [];
         let networkRequests = networkRecords.length;
 
+        // Sample only the span the records cover, so the cost follows the records and not the range.
+        let recordsStartTime = Infinity;
+        let recordsEndTime = -Infinity;
+        for (let record of scriptRecords) {
+            if (record.startTime < recordsStartTime)
+                recordsStartTime = record.startTime;
+            if (record.endTime > recordsEndTime)
+                recordsEndTime = record.endTime;
+        }
+        for (let record of layoutRecords) {
+            if (record.startTime < recordsStartTime)
+                recordsStartTime = record.startTime;
+            if (record.endTime > recordsEndTime)
+                recordsEndTime = record.endTime;
+        }
+
         let millisecondStartTime = Math.round(startTime * 1000);
         let millisecondEndTime = Math.round(endTime * 1000);
+        millisecondStartTime = Number.constrain(Math.round(recordsStartTime * 1000), millisecondStartTime, millisecondEndTime);
+        millisecondEndTime = Number.constrain(Math.round(recordsEndTime * 1000), millisecondStartTime, millisecondEndTime);
         let millisecondDuration = millisecondEndTime - millisecondStartTime;
 
         let samples = new Array(millisecondDuration);
@@ -1420,6 +1442,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
 
         return {
             samples,
+            millisecondStartTime,
             samplesIdle,
             samplesScript,
             samplesLayout,

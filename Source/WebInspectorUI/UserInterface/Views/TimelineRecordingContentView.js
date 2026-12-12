@@ -866,7 +866,12 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
     {
         let timelineRuler = this._timelineOverview.timelineRuler;
         let entireRangeSelected = timelineRuler.entireRangeSelected;
-        let endTime = this._timelineOverview.selectionStartTime + this._timelineOverview.selectionDuration;
+        let startTime = this._timelineOverview.selectionStartTime;
+        let endTime = startTime + this._timelineOverview.selectionDuration;
+
+        // The ruler's zero time lags the overview's start time until the overview lays out.
+        if (entireRangeSelected && !(timelineView instanceof WI.RenderingFrameTimelineView))
+            startTime = this._timelineOverview.startTime;
 
         if (entireRangeSelected) {
             if (timelineView instanceof WI.RenderingFrameTimelineView)
@@ -885,7 +890,7 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
             }
         }
 
-        timelineView.startTime = this._timelineOverview.selectionStartTime;
+        timelineView.startTime = startTime;
         timelineView.currentTime = this._currentTime;
         timelineView.endTime = endTime;
     }

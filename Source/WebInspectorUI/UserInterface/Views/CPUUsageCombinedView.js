@@ -198,6 +198,9 @@ WI.CPUUsageCombinedView = class CPUUsageCombinedView extends WI.View
             currentSampleType = type;
         }
 
+        if (currentRange)
+            ranges.push(currentRange);
+
         for (let {type, startIndex, endIndex} of ranges) {
             let startX = xScale(startIndex);
             let endX = xScale(endIndex + 1);
