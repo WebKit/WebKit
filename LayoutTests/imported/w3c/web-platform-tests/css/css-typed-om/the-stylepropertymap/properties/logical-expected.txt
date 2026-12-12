@@ -127,7 +127,7 @@ FAIL Can set 'margin-block' to CSS-wide keywords: initial assert_equals: expecte
 FAIL Can set 'margin-block' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'margin-block' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'margin-block' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'margin-block' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'margin-block' to var() references:  var(--A)
 FAIL Can set 'margin-block' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'margin-block' to a percent: -3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'margin-block' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -158,7 +158,7 @@ FAIL Can set 'margin-inline' to CSS-wide keywords: initial assert_equals: expect
 FAIL Can set 'margin-inline' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'margin-inline' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'margin-inline' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'margin-inline' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'margin-inline' to var() references:  var(--A)
 FAIL Can set 'margin-inline' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'margin-inline' to a percent: -3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'margin-inline' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -313,7 +313,7 @@ FAIL Can set 'padding-block' to CSS-wide keywords: initial assert_equals: expect
 FAIL Can set 'padding-block' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'padding-block' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'padding-block' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'padding-block' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'padding-block' to var() references:  var(--A)
 FAIL Can set 'padding-block' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'padding-block' to a percent: -3.14% Bad value for shorthand CSS property
 FAIL Can set 'padding-block' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -344,7 +344,7 @@ FAIL Can set 'padding-inline' to CSS-wide keywords: initial assert_equals: expec
 FAIL Can set 'padding-inline' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'padding-inline' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'padding-inline' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'padding-inline' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'padding-inline' to var() references:  var(--A)
 FAIL Can set 'padding-inline' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'padding-inline' to a percent: -3.14% Bad value for shorthand CSS property
 FAIL Can set 'padding-inline' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -499,7 +499,7 @@ FAIL Can set 'inset-block' to CSS-wide keywords: initial assert_equals: expected
 FAIL Can set 'inset-block' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'inset-block' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'inset-block' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'inset-block' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'inset-block' to var() references:  var(--A)
 FAIL Can set 'inset-block' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'inset-block' to a percent: -3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'inset-block' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -530,7 +530,7 @@ FAIL Can set 'inset-inline' to CSS-wide keywords: initial assert_equals: expecte
 FAIL Can set 'inset-inline' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'inset-inline' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'inset-inline' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'inset-inline' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'inset-inline' to var() references:  var(--A)
 FAIL Can set 'inset-inline' to a percent: 0% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'inset-inline' to a percent: -3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
 FAIL Can set 'inset-inline' to a percent: 3.14% assert_equals: expected "CSSUnitValue" but got "CSSStyleValue"
@@ -561,7 +561,7 @@ FAIL Can set 'border-block-start' to CSS-wide keywords: initial assert_equals: e
 FAIL Can set 'border-block-start' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-start' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-start' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block-start' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block-start' to var() references:  var(--A)
 FAIL Can set 'border-block-start' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-block-start' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-block-start' to a length: -3.14em throws TypeError
@@ -594,9 +594,9 @@ PASS Can set 'border-block-start-width' to CSS-wide keywords: inherit
 PASS Can set 'border-block-start-width' to CSS-wide keywords: unset
 PASS Can set 'border-block-start-width' to CSS-wide keywords: revert
 PASS Can set 'border-block-start-width' to var() references:  var(--A)
-FAIL Can set 'border-block-start-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-block-start-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-block-start-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
+FAIL Can set 'border-block-start-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-block-start-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-block-start-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-block-start-width' to a length: 0px
 PASS Can set 'border-block-start-width' to a length: -3.14em
 PASS Can set 'border-block-start-width' to a length: 3.14cm
@@ -692,7 +692,7 @@ FAIL Can set 'border-block-end' to CSS-wide keywords: initial assert_equals: exp
 FAIL Can set 'border-block-end' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-end' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-end' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block-end' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block-end' to var() references:  var(--A)
 FAIL Can set 'border-block-end' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-block-end' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-block-end' to a length: -3.14em throws TypeError
@@ -725,9 +725,9 @@ PASS Can set 'border-block-end-width' to CSS-wide keywords: inherit
 PASS Can set 'border-block-end-width' to CSS-wide keywords: unset
 PASS Can set 'border-block-end-width' to CSS-wide keywords: revert
 PASS Can set 'border-block-end-width' to var() references:  var(--A)
-FAIL Can set 'border-block-end-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-block-end-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-block-end-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
+FAIL Can set 'border-block-end-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-block-end-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-block-end-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-block-end-width' to a length: 0px
 PASS Can set 'border-block-end-width' to a length: -3.14em
 PASS Can set 'border-block-end-width' to a length: 3.14cm
@@ -823,7 +823,7 @@ FAIL Can set 'border-inline-start' to CSS-wide keywords: initial assert_equals: 
 FAIL Can set 'border-inline-start' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-start' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-start' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline-start' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline-start' to var() references:  var(--A)
 FAIL Can set 'border-inline-start' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-inline-start' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-inline-start' to a length: -3.14em throws TypeError
@@ -856,9 +856,9 @@ PASS Can set 'border-inline-start-width' to CSS-wide keywords: inherit
 PASS Can set 'border-inline-start-width' to CSS-wide keywords: unset
 PASS Can set 'border-inline-start-width' to CSS-wide keywords: revert
 PASS Can set 'border-inline-start-width' to var() references:  var(--A)
-FAIL Can set 'border-inline-start-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-inline-start-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-inline-start-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
+FAIL Can set 'border-inline-start-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-inline-start-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-inline-start-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-inline-start-width' to a length: 0px
 PASS Can set 'border-inline-start-width' to a length: -3.14em
 PASS Can set 'border-inline-start-width' to a length: 3.14cm
@@ -954,7 +954,7 @@ FAIL Can set 'border-inline-end' to CSS-wide keywords: initial assert_equals: ex
 FAIL Can set 'border-inline-end' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-end' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-end' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline-end' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline-end' to var() references:  var(--A)
 FAIL Can set 'border-inline-end' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-inline-end' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-inline-end' to a length: -3.14em throws TypeError
@@ -987,9 +987,9 @@ PASS Can set 'border-inline-end-width' to CSS-wide keywords: inherit
 PASS Can set 'border-inline-end-width' to CSS-wide keywords: unset
 PASS Can set 'border-inline-end-width' to CSS-wide keywords: revert
 PASS Can set 'border-inline-end-width' to var() references:  var(--A)
-FAIL Can set 'border-inline-end-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-inline-end-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
-FAIL Can set 'border-inline-end-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
+FAIL Can set 'border-inline-end-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-inline-end-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-inline-end-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-inline-end-width' to a length: 0px
 PASS Can set 'border-inline-end-width' to a length: -3.14em
 PASS Can set 'border-inline-end-width' to a length: 3.14cm
@@ -1085,7 +1085,7 @@ FAIL Can set 'border-block' to CSS-wide keywords: initial assert_equals: expecte
 FAIL Can set 'border-block' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block' to var() references:  var(--A)
 FAIL Can set 'border-block' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-block' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-block' to a length: -3.14em throws TypeError
@@ -1117,7 +1117,7 @@ FAIL Can set 'border-block-width' to CSS-wide keywords: initial assert_equals: e
 FAIL Can set 'border-block-width' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-width' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-width' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block-width' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block-width' to var() references:  var(--A)
 FAIL Can set 'border-block-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
@@ -1151,7 +1151,7 @@ FAIL Can set 'border-block-color' to CSS-wide keywords: initial assert_equals: e
 FAIL Can set 'border-block-color' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-color' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-color' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block-color' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block-color' to var() references:  var(--A)
 FAIL Can set 'border-block-color' to the 'currentcolor' keyword: currentcolor assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 PASS Setting 'border-block-color' to a length: 0px throws TypeError
 PASS Setting 'border-block-color' to a length: -3.14em throws TypeError
@@ -1183,7 +1183,7 @@ FAIL Can set 'border-block-style' to CSS-wide keywords: initial assert_equals: e
 FAIL Can set 'border-block-style' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-style' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-style' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-block-style' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-block-style' to var() references:  var(--A)
 FAIL Can set 'border-block-style' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-block-style' to the 'solid' keyword: solid assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 PASS Setting 'border-block-style' to a length: 0px throws TypeError
@@ -1216,7 +1216,7 @@ FAIL Can set 'border-inline' to CSS-wide keywords: initial assert_equals: expect
 FAIL Can set 'border-inline' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline' to var() references:  var(--A)
 FAIL Can set 'border-inline' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Setting 'border-inline' to a length: 0px throws TypeError assert_throws_js: function "() => styleMap.set(propertyName, example.input)" did not throw
 PASS Setting 'border-inline' to a length: -3.14em throws TypeError
@@ -1248,7 +1248,7 @@ FAIL Can set 'border-inline-width' to CSS-wide keywords: initial assert_equals: 
 FAIL Can set 'border-inline-width' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-width' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-width' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline-width' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline-width' to var() references:  var(--A)
 FAIL Can set 'border-inline-width' to the 'thin' keyword: thin assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-width' to the 'medium' keyword: medium assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-width' to the 'thick' keyword: thick assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
@@ -1282,7 +1282,7 @@ FAIL Can set 'border-inline-color' to CSS-wide keywords: initial assert_equals: 
 FAIL Can set 'border-inline-color' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-color' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-color' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline-color' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline-color' to var() references:  var(--A)
 FAIL Can set 'border-inline-color' to the 'currentcolor' keyword: currentcolor assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 PASS Setting 'border-inline-color' to a length: 0px throws TypeError
 PASS Setting 'border-inline-color' to a length: -3.14em throws TypeError
@@ -1314,7 +1314,7 @@ FAIL Can set 'border-inline-style' to CSS-wide keywords: initial assert_equals: 
 FAIL Can set 'border-inline-style' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-style' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-style' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'border-inline-style' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'border-inline-style' to var() references:  var(--A)
 FAIL Can set 'border-inline-style' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'border-inline-style' to the 'solid' keyword: solid assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 PASS Setting 'border-inline-style' to a length: 0px throws TypeError

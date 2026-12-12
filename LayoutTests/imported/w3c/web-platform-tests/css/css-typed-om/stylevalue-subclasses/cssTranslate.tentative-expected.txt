@@ -2,16 +2,17 @@
 PASS Constructing a CSSTranslate with a CSSUnitValue with type other than length or percent for the coordinates throws a TypeError
 PASS Constructing a CSSTranslate with a CSSMathValue that doesn't match <length-percentage> for the coordinates throws a TypeError
 PASS Constructing a CSSTranslate with a percent for the Z coordinate throws a TypeError
-PASS Updating CSSTranslate.x to a CSSUnitValue with type other than length or percent throws a TypeError
-PASS Updating CSSTranslate.x to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
-PASS Updating CSSTranslate.y to a CSSUnitValue with type other than length or percent throws a TypeError
-PASS Updating CSSTranslate.y to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
+FAIL Updating CSSTranslate.x to a CSSUnitValue with type other than length or percent throws a TypeError assert_throws_js: function "() => result[attr] = coord" did not throw
+FAIL Updating CSSTranslate.x to a CSSMathValue that doesn't match <length-percentage> throws a TypeError assert_throws_js: function "() => result[attr] = coord" did not throw
+FAIL Updating CSSTranslate.y to a CSSUnitValue with type other than length or percent throws a TypeError assert_throws_js: function "() => result[attr] = coord" did not throw
+FAIL Updating CSSTranslate.y to a CSSMathValue that doesn't match <length-percentage> throws a TypeError assert_throws_js: function "() => result[attr] = coord" did not throw
 PASS Updating CSSTranslate.z to a CSSUnitValue with type other than length or percent throws a TypeError
 PASS Updating CSSTranslate.z to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
 PASS Updating CSSTranslate.z to a percent throws a TypeError
 PASS CSSTranslate can be constructed from two length or percent coordinates
 PASS CSSTranslate can be constructed from three length or percent coordinates
 PASS CSSTranslate can be constructed from CSSMathValues
+FAIL CSSTranslate can be constructed from mixed length-percentage CSSMathValues Type error
 PASS CSSTranslate.x can be updated to a length
 PASS CSSTranslate.x can be updated to a percent
 PASS CSSTranslate.x can be updated to a CSSMathValue

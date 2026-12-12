@@ -4,6 +4,9 @@ PASS Can set 'baseline-shift' to CSS-wide keywords: inherit
 PASS Can set 'baseline-shift' to CSS-wide keywords: unset
 PASS Can set 'baseline-shift' to CSS-wide keywords: revert
 PASS Can set 'baseline-shift' to var() references:  var(--A)
+FAIL Can set 'baseline-shift' to the 'bottom' keyword: bottom Invalid values
+FAIL Can set 'baseline-shift' to the 'center' keyword: center Invalid values
+FAIL Can set 'baseline-shift' to the 'top' keyword: top Invalid values
 PASS Can set 'baseline-shift' to the 'sub' keyword: sub
 PASS Can set 'baseline-shift' to the 'super' keyword: super
 PASS Can set 'baseline-shift' to a percent: 0%

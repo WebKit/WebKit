@@ -4,5 +4,6 @@ PASS Normalizing a <percentage> returns a percent CSSUnitValue
 PASS Normalizing a <dimension> returns a CSSUnitValue with the correct unit
 PASS Normalizing a <number> with a unitless zero returns 0
 PASS Normalizing a <calc> returns simplified expression
+PASS Normalizing a <calc> subtracting a min() whose arguments can't be simplified
 PASS Normalizing a <dimension> with a unitless zero returns 0px
 

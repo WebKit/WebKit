@@ -1,0 +1,79 @@
+
+FAIL Calling CSSUnitValue.add with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.add with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.add with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.add with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.add with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.add can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathSum.add with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.add with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.sub with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.sub with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.sub with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.sub with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.sub with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.sub can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathSum.sub with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.sub with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.mul with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.mul with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.mul with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.mul with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.mul with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.mul can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathProduct.mul with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.mul with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.div with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.div with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.div with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.div with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.div with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.div can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathProduct.div with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.div with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.min with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.min with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.min with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.min with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.min with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.min can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathMin.min with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.min with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.max with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSMathValue.max with no arguments returns itself Can't find variable: CSS
+FAIL Calling CSSNumericValue.max with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSMathValue.max with a single CSSNumericValue returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.max with more than one number CSSNumericValues returns correct type Can't find variable: CSS
+FAIL Calling CSSNumericValue.max can take numberish values Can't find variable: CSS
+FAIL Calling CSSMathMax.max with number CSSUnitValues simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.max with incompatible types throws TypeError Can't find variable: CSS
+FAIL Calling CSSUnitValue.add with CSSUnitValues with same unit simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.sub with CSSUnitValues with same unit simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.mul with all numbers simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.mul with only one non-number simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.mul with more than one non-number does not simplify to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.div with all numbers simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.div on a non-number value simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.div with a non-number value in the arguments does not simplify to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.min with CSSUnitValues with same unit simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSUnitValue.max with CSSUnitValues with same unit simplifies to a CSSUnitValue Can't find variable: CSS
+FAIL Calling CSSNumericValue.sub negates all argument values Can't find variable: CSS
+FAIL Calling CSSNumericValue.div inverts all argument values Can't find variable: CSS
+FAIL Can not divide with CSSUnitValue which has zero value and number type assert_throws_js: function "() => CSS.number(2).div(CSS.number(0))" threw object "ReferenceError: Can't find variable: CSS" ("ReferenceError") expected instance of function "function RangeError() {
+    [native code]
+}" ("RangeError")
+FAIL CSSNumericValue.add should throw TypeError when the types are different. assert_throws_js: function "() => CSS.number(3)[methodName](CSS.px(10) ,CSS.number(0))" threw object "ReferenceError: Can't find variable: CSS" ("ReferenceError") expected instance of function "function TypeError() {
+    [native code]
+}" ("TypeError")
+FAIL CSSNumericValue.sub should throw TypeError when the types are different. assert_throws_js: function "() => CSS.number(3)[methodName](CSS.px(10) ,CSS.number(0))" threw object "ReferenceError: Can't find variable: CSS" ("ReferenceError") expected instance of function "function TypeError() {
+    [native code]
+}" ("TypeError")
+FAIL CSSNumericValue.max should throw TypeError when the types are different. assert_throws_js: function "() => CSS.number(3)[methodName](CSS.px(10) ,CSS.number(0))" threw object "ReferenceError: Can't find variable: CSS" ("ReferenceError") expected instance of function "function TypeError() {
+    [native code]
+}" ("TypeError")
+FAIL CSSNumericValue.min should throw TypeError when the types are different. assert_throws_js: function "() => CSS.number(3)[methodName](CSS.px(10) ,CSS.number(0))" threw object "ReferenceError: Can't find variable: CSS" ("ReferenceError") expected instance of function "function TypeError() {
+    [native code]
+}" ("TypeError")
+FAIL CSSNumericValue.mul should throw TypeError when the types are different. Can't find variable: CSS
+FAIL CSSNumericValue.div should throw TypeError when the types are different. Can't find variable: CSS
+

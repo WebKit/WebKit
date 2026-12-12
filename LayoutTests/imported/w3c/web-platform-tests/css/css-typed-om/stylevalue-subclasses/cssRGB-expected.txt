@@ -50,6 +50,4 @@ PASS CSSRGB.alpha can be updated with CSS math sum.
 PASS CSSRGB.alpha can be updated with CSS math product.
 PASS CSSRGB.alpha can be updated with CSS math max.
 PASS CSSRGB.alpha can be updated with CSS math min.
-FAIL toRGB function evaluates sum, product and max objects. color.toRGB is not a function. (In 'color.toRGB()', 'color.toRGB' is undefined)
-FAIL toRGB() function works as expected and values can be updated. color.toRGB is not a function. (In 'color.toRGB()', 'color.toRGB' is undefined)
 

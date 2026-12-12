@@ -55,4 +55,8 @@ FAIL 'display' does not support setting 'inline math' assert_in_array: value "[o
 FAIL 'display' does not support setting 'math inline' assert_in_array: value "[object Undefined]" not in array ["[object CSSStyleValue]", "[object CSSKeywordValue]"]
 FAIL 'display' does not support 'block math' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
 FAIL 'display' does not support 'math block' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
+FAIL 'display' does not support 'block ruby' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
+FAIL 'display' does not support 'inline list-item' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
+FAIL 'display' does not support 'flow-root list-item' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
+FAIL 'display' does not support 'inline flow-root list-item' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
 

@@ -1,0 +1,13 @@
+
+PASS attributeStyleMap.set() triggers attributeChangedCallback
+PASS attributeStyleMap.set() triggers attributeChangedCallback with correct old/new values
+PASS attributeStyleMap.delete() triggers attributeChangedCallback
+PASS attributeStyleMap.clear() triggers attributeChangedCallback
+PASS attributeStyleMap.append() triggers attributeChangedCallback
+PASS attributeStyleMap.append() with no values does not trigger attributeChangedCallback
+PASS attributeStyleMap.set() with custom property triggers attributeChangedCallback
+PASS attributeStyleMap.delete() with custom property triggers attributeChangedCallback
+PASS attributeStyleMap.set() with shorthand property triggers attributeChangedCallback
+PASS attributeStyleMap and style interleave correctly with attributeChangedCallback
+PASS attributeStyleMap.set() triggers MutationObserver without duplicates
+

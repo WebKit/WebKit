@@ -5,5 +5,5 @@ FAIL Can set 'background-position' to CSS-wide keywords: initial assert_equals: 
 FAIL Can set 'background-position' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'background-position' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'background-position' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'background-position' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'background-position' to var() references:  var(--A)
 

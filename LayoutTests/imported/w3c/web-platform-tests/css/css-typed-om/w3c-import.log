@@ -10,12 +10,16 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/CSSMatrixComponent-DOMMatrix-mutable.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/META.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/background-image-gradient-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/background-image-gradient-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/background-image-gradient.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/container-length-units-type.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/cycle-in-unparsed-value-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/declared-styleMap-accepts-inherit.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/factory-absolute-length.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/factory-duration.html
@@ -29,6 +33,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/rotate-by-added-angle-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/rotate-by-added-angle.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/set-css-wide-in-custom-property-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/set-invalid-untyped-value-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/set-var-reference-thcrash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/width-by-clamp-px-em-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/width-by-clamp-px-em.html

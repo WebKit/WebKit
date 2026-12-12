@@ -5,9 +5,21 @@ PASS Parsing a string with left over numeric tokens throws SyntaxError
 PASS Parsing a calc with incompatible units throws a SyntaxError
 PASS Parsing a <dimension-token> with invalid units throws a SyntaxError
 PASS Parsing ignores surrounding spaces
+PASS Parsing a number is successful
+PASS Parsing a percentage is successful
+PASS Parsing an angle unit is successful
+PASS Parsing a time unit is successful
+FAIL Parsing calc() with a length unit is successful assert_equals: expected "CSSMathSum" but got "CSSUnitValue"
+FAIL Parsing calc() with compatible length units simplifies the expression assert_equals: expected "CSSMathSum" but got "CSSUnitValue"
+PASS Parsing calc() with incompatible length units does not simplify the expression
+FAIL Parsing calc() with subtraction is successful assert_true: expected true got false
+FAIL Parsing calc() with numbers is successful Failed to parse CSS text
+PASS Parsing calc() with multiplication is successful
+FAIL Parsing calc() with complex expression is successful assert_true: expected true got false
 PASS Parsing min() is successful
 PASS Parsing max() is successful
 PASS Parsing clamp() is successful
 PASS Parsing sum of multiple min() is successful
 PASS Parsing product of multiple min() is successful
+PASS Parsing division with unsupported sign() function throws a SyntaxError instead of crashing
 

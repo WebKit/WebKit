@@ -7,7 +7,7 @@ PASS Can set 'animation-duration' to var() references:  var(--A)
 PASS Can set 'animation-duration' to a time: 0s
 PASS Can set 'animation-duration' to a time: -3.14ms
 PASS Can set 'animation-duration' to a time: 3.14s
-FAIL Can set 'animation-duration' to a time: calc(0s + 0ms) assert_equals: expected "s" but got "ms"
+FAIL Can set 'animation-duration' to a time: calc(0s + 0ms) assert_equals: expected 1 but got 2
 PASS Setting 'animation-duration' to a length: 0px throws TypeError
 PASS Setting 'animation-duration' to a length: -3.14em throws TypeError
 PASS Setting 'animation-duration' to a length: 3.14cm throws TypeError

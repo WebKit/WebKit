@@ -4,6 +4,10 @@ PASS Can set 'text-align' to CSS-wide keywords: inherit
 PASS Can set 'text-align' to CSS-wide keywords: unset
 PASS Can set 'text-align' to CSS-wide keywords: revert
 PASS Can set 'text-align' to var() references:  var(--A)
+PASS Can set 'text-align' to the 'start' keyword: start
+PASS Can set 'text-align' to the 'end' keyword: end
+PASS Can set 'text-align' to the 'left' keyword: left
+PASS Can set 'text-align' to the 'right' keyword: right
 PASS Can set 'text-align' to the 'center' keyword: center
 PASS Can set 'text-align' to the 'justify' keyword: justify
 PASS Setting 'text-align' to a length: 0px throws TypeError

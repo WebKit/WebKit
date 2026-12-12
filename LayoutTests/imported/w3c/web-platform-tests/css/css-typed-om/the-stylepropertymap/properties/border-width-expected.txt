@@ -4,9 +4,9 @@ PASS Can set 'border-top-width' to CSS-wide keywords: inherit
 PASS Can set 'border-top-width' to CSS-wide keywords: unset
 PASS Can set 'border-top-width' to CSS-wide keywords: revert
 PASS Can set 'border-top-width' to var() references:  var(--A)
-PASS Can set 'border-top-width' to the 'thin' keyword: thin
-PASS Can set 'border-top-width' to the 'medium' keyword: medium
-PASS Can set 'border-top-width' to the 'thick' keyword: thick
+FAIL Can set 'border-top-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-top-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-top-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-top-width' to a length: 0px
 PASS Can set 'border-top-width' to a length: -3.14em
 PASS Can set 'border-top-width' to a length: 3.14cm
@@ -38,9 +38,9 @@ PASS Can set 'border-left-width' to CSS-wide keywords: inherit
 PASS Can set 'border-left-width' to CSS-wide keywords: unset
 PASS Can set 'border-left-width' to CSS-wide keywords: revert
 PASS Can set 'border-left-width' to var() references:  var(--A)
-PASS Can set 'border-left-width' to the 'thin' keyword: thin
-PASS Can set 'border-left-width' to the 'medium' keyword: medium
-PASS Can set 'border-left-width' to the 'thick' keyword: thick
+FAIL Can set 'border-left-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-left-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-left-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-left-width' to a length: 0px
 PASS Can set 'border-left-width' to a length: -3.14em
 PASS Can set 'border-left-width' to a length: 3.14cm
@@ -72,9 +72,9 @@ PASS Can set 'border-right-width' to CSS-wide keywords: inherit
 PASS Can set 'border-right-width' to CSS-wide keywords: unset
 PASS Can set 'border-right-width' to CSS-wide keywords: revert
 PASS Can set 'border-right-width' to var() references:  var(--A)
-PASS Can set 'border-right-width' to the 'thin' keyword: thin
-PASS Can set 'border-right-width' to the 'medium' keyword: medium
-PASS Can set 'border-right-width' to the 'thick' keyword: thick
+FAIL Can set 'border-right-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-right-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-right-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-right-width' to a length: 0px
 PASS Can set 'border-right-width' to a length: -3.14em
 PASS Can set 'border-right-width' to a length: 3.14cm
@@ -106,9 +106,9 @@ PASS Can set 'border-bottom-width' to CSS-wide keywords: inherit
 PASS Can set 'border-bottom-width' to CSS-wide keywords: unset
 PASS Can set 'border-bottom-width' to CSS-wide keywords: revert
 PASS Can set 'border-bottom-width' to var() references:  var(--A)
-PASS Can set 'border-bottom-width' to the 'thin' keyword: thin
-PASS Can set 'border-bottom-width' to the 'medium' keyword: medium
-PASS Can set 'border-bottom-width' to the 'thick' keyword: thick
+FAIL Can set 'border-bottom-width' to the 'thin' keyword: thin assert_approx_equals: expected 1 +/- 0.00001 but got 0
+FAIL Can set 'border-bottom-width' to the 'medium' keyword: medium assert_approx_equals: expected 3 +/- 0.00001 but got 0
+FAIL Can set 'border-bottom-width' to the 'thick' keyword: thick assert_approx_equals: expected 5 +/- 0.00001 but got 0
 PASS Can set 'border-bottom-width' to a length: 0px
 PASS Can set 'border-bottom-width' to a length: -3.14em
 PASS Can set 'border-bottom-width' to a length: 3.14cm

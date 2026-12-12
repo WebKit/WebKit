@@ -31,4 +31,5 @@ PASS Setting 'transform' to a number: 0 throws TypeError
 PASS Setting 'transform' to a number: -3.14 throws TypeError
 PASS Setting 'transform' to a number: 3.14 throws TypeError
 PASS Setting 'transform' to a number: calc(2 + 3) throws TypeError
+FAIL 'transform' does not support 'matrix(sibling-index(), 2, 3, 4, 5 ,6)' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object Undefined]"
 

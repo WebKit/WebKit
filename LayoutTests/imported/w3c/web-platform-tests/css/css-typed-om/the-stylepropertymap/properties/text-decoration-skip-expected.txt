@@ -3,7 +3,7 @@ FAIL Can set 'text-decoration-skip' to CSS-wide keywords: initial assert_equals:
 FAIL Can set 'text-decoration-skip' to CSS-wide keywords: inherit assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'text-decoration-skip' to CSS-wide keywords: unset assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'text-decoration-skip' to CSS-wide keywords: revert assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
-FAIL Can set 'text-decoration-skip' to var() references:  var(--A) assert_equals: expected 2 but got 1
+PASS Can set 'text-decoration-skip' to var() references:  var(--A)
 FAIL Can set 'text-decoration-skip' to the 'none' keyword: none assert_equals: expected "CSSKeywordValue" but got "CSSStyleValue"
 FAIL Can set 'text-decoration-skip' to the 'objects' keyword: objects Bad value for shorthand CSS property
 FAIL Can set 'text-decoration-skip' to the 'edges' keyword: edges Bad value for shorthand CSS property

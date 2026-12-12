@@ -3542,6 +3542,10 @@ imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/
 webkit.org/b/168066 performance-api/performance-now-api.html [ Pass Failure ]
 webkit.org/b/168005 performance-api/performance-now-time-origin-in-worker.html [ Pass Failure ]
 
+imported/w3c/web-platform-tests/css/css-typed-om/cycle-in-unparsed-value-crash.html [ Crash ]
+imported/w3c/web-platform-tests/css/css-typed-om/background-image-gradient.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-typed-om/the-stylepropertymap/invalidation.html [ Skip ]
+
 # text-spacing: These tests generate a bunch of render tree dumps
 imported/w3c/web-platform-tests/css/css-text/text-spacing-trim [ Skip ]
 

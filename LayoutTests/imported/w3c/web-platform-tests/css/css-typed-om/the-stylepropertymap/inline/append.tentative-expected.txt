@@ -3,14 +3,25 @@ PASS Calling StylePropertyMap.append with an unsupported property name throws Ty
 PASS Calling StylePropertyMap.append with an null property name throws TypeError
 PASS Calling StylePropertyMap.append with a property that is not list valued throws TypeError
 PASS Calling StylePropertyMap.append with a shorthand property throws TypeError
+FAIL Calling StylePropertyMap.append with no values and an unsupported property name throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
+FAIL Calling StylePropertyMap.append with no values and a property that is not list valued throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
+FAIL Calling StylePropertyMap.append with no values and a shorthand property throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
+FAIL Calling StylePropertyMap.append with no values and a custom property throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
 PASS Calling StylePropertyMap.append with an invalid CSSStyleValue throws TypeError
 PASS Calling StylePropertyMap.append with an invalid String value throws TypeError
 PASS Calling StylePropertyMap.append with a mix of valid and invalid values throws TypeError
 PASS Calling StylePropertyMap.append with a CSSUnparsedValue throws TypeError
+PASS Calling StylePropertyMap.append with a non-empty CSSUnparsedValue throws TypeError
 PASS Calling StylePropertyMap.append with a var ref throws TypeError
+FAIL Calling StylePropertyMap.append with a CSS-wide keyword string throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
+FAIL Calling StylePropertyMap.append with a CSS-wide keyword CSSKeywordValue throws TypeError assert_throws_js: function "() => styleMap.append(property, ...values)" did not throw
+PASS Calling StylePropertyMap.append with a valid value and a CSS-wide keyword throws TypeError
+PASS Calling StylePropertyMap.append with values that are only valid once joined throws TypeError
 PASS Calling StylePropertyMap.append with a CSSVariableReferenceValue property throws TypeError
 PASS Appending a list-valued property with CSSStyleValue or String updates its values
 PASS Appending a list-valued property with list-valued string updates its values
 PASS StylePropertyMap.append is case-insensitive
 PASS StylePropertyMap.append rejects appending to CSS-wide keywords
+PASS Calling StylePropertyMap.append with no values does nothing
+PASS Appending to another list-valued property updates its values
 

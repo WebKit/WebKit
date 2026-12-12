@@ -1,0 +1,4 @@
+
+FAIL Parsing opacity auto produces a keyword auto cannot be parsed.
+FAIL A specified auto keyword computes to numeric one Invalid values
+

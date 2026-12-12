@@ -4,7 +4,7 @@ PASS Can set 'word-spacing' to CSS-wide keywords: inherit
 PASS Can set 'word-spacing' to CSS-wide keywords: unset
 PASS Can set 'word-spacing' to CSS-wide keywords: revert
 PASS Can set 'word-spacing' to var() references:  var(--A)
-FAIL Can set 'word-spacing' to the 'normal' keyword: normal assert_equals: expected "CSSKeywordValue" but got "CSSUnitValue"
+PASS Can set 'word-spacing' to the 'normal' keyword: normal
 PASS Can set 'word-spacing' to a length: 0px
 PASS Can set 'word-spacing' to a length: -3.14em
 PASS Can set 'word-spacing' to a length: 3.14cm

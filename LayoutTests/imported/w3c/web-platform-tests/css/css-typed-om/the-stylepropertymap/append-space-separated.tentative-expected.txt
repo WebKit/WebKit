@@ -1,0 +1,10 @@
+
+FAIL Appending to filter joins values with spaces (inline) filter does not support multiple values
+FAIL Appending to an existing filter list (inline) filter does not support multiple values
+PASS Appending a comma-separated string to filter throws TypeError (inline)
+PASS Appending to filter: none throws TypeError (inline)
+FAIL Appending to filter joins values with spaces (declared) filter does not support multiple values
+FAIL Appending to an existing filter list (declared) filter does not support multiple values
+PASS Appending a comma-separated string to filter throws TypeError (declared)
+PASS Appending to filter: none throws TypeError (declared)
+

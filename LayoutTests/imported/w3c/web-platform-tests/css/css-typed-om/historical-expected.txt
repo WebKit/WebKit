@@ -1,3 +1,13 @@
 
 PASS Support for CSSPositionValue
+PASS toRGB should not exist on CSSColorValue
+PASS toHSL should not exist on CSSColorValue
+PASS toHWB should not exist on CSSColorValue
+PASS toGray should not exist on CSSColorValue
+PASS toLCH should not exist on CSSColorValue
+PASS toLab should not exist on CSSColorValue
+PASS toColor should not exist on CSSColorValue
+PASS toDeviceCMYK should not exist on CSSColorValue
+FAIL to should not exist on CSSColorValue assert_false: expected false got true
+FAIL colorSpace should not exist on CSSColorValue assert_false: expected false got true
 

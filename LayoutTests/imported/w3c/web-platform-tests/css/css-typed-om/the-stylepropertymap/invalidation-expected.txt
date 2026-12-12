@@ -1,0 +1,4 @@
+This text should be green.
+
+FAIL CSS Typed OM: Invalidation on modifying PropertyMap assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+
