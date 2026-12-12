@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+#touchTarget { position: absolute; left: 0; top: 0; width: 200px; height: 100px; background: lightblue; }
+#button { position: absolute; left: 0; top: 150px; width: 200px; height: 50px; }
+</style>
+</head>
+<body>
+<div id="touchTarget"></div>
+<button id="button"></button>
+<div id="console"></div>
+<script>
+description("Tests that after touch contacts are cancelled (pointercancel), implicit touch pointer capture is released and a subsequent click is still dispatched.");
+window.jsTestIsAsync = true;
+
+var log = [];
+var cancelledPointerIds = [];
+var touchTarget = document.getElementById("touchTarget");
+var button = document.getElementById("button");
+
+touchTarget.addEventListener("touchstart", () => { }, { passive: true });
+touchTarget.addEventListener("pointercancel", (e) => cancelledPointerIds.push(e.pointerId));
+for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click"])
+    button.addEventListener(type, (e) => log.push(e.type));
+
+window.onload = async () => {
+    if (!window.eventSender) {
+        debug("This test requires eventSender.");
+        finishJSTest();
+        return;
+    }
+    await UIHelper.renderingComplete();
+
+    eventSender.addTouchPoint(50, 50);
+    eventSender.addTouchPoint(150, 50);
+    await eventSender.asyncTouchStart();
+    eventSender.cancelTouchPoint(0);
+    eventSender.cancelTouchPoint(1);
+    await eventSender.asyncTouchCancel();
+    await UIHelper.renderingComplete();
+
+    shouldBe("cancelledPointerIds.length", "2");
+    for (const id of cancelledPointerIds)
+        shouldBeFalse(`touchTarget.hasPointerCapture(${id})`);
+
+    eventSender.mouseMoveTo(100, 175);
+    eventSender.mouseDown();
+    eventSender.mouseUp();
+    await UIHelper.renderingComplete();
+
+    shouldBeEqualToString("log.join(' ')", "pointerdown mousedown pointerup mouseup click");
+    finishJSTest();
+};
+</script>
+</body>
+</html>
