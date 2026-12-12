@@ -238,6 +238,75 @@ TEST_F(WebGPUUncapturedErrorCallback, IsOptional)
     wgpuDeviceRelease(device);
 }
 
+TEST_F(WebGPUUncapturedErrorCallback, CreateBufferOutOfMemoryAndRecovery)
+{
+    UncapturedErrors errors;
+    WGPUDevice device = requestDevice(m_instance, m_adapter, &errors);
+    ASSERT_TRUE(device);
+
+    WGPULimits limits = WGPU_LIMITS_INIT;
+    EXPECT_EQ(wgpuDeviceGetLimits(device, &limits), WGPUStatus_Success);
+    ASSERT_GT(limits.maxBufferSize, 0u);
+
+    std::vector<WGPUBuffer> buffers;
+    bool sawOutOfMemory = false;
+    constexpr size_t maxIterations = 256;
+    for (size_t i = 0; i < maxIterations; ++i) {
+        wgpuDevicePushErrorScope(device, WGPUErrorFilter_OutOfMemory);
+        WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
+        descriptor.usage = WGPUBufferUsage_Storage;
+        descriptor.size = limits.maxBufferSize;
+        WGPUBuffer buffer = wgpuDeviceCreateBuffer(device, &descriptor);
+        WGPUErrorType error = popErrorScope(m_instance, device);
+        if (error == WGPUErrorType_OutOfMemory) {
+            sawOutOfMemory = true;
+            if (buffer)
+                wgpuBufferRelease(buffer);
+            break;
+        }
+        EXPECT_EQ(error, WGPUErrorType_NoError);
+        ASSERT_TRUE(buffer);
+        buffers.push_back(buffer);
+    }
+
+    EXPECT_TRUE(sawOutOfMemory);
+    EXPECT_FALSE(buffers.empty());
+    EXPECT_TRUE(errors.empty());
+
+    // A second device on the same instance shares the same buffer memory budget.
+    WGPUAdapter secondAdapter = requestAdapter(m_instance);
+    ASSERT_TRUE(secondAdapter);
+    WGPUDevice secondDevice = requestDevice(m_instance, secondAdapter, &errors);
+    ASSERT_TRUE(secondDevice);
+
+    wgpuDevicePushErrorScope(secondDevice, WGPUErrorFilter_OutOfMemory);
+    WGPUBufferDescriptor secondDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
+    secondDescriptor.usage = WGPUBufferUsage_Storage;
+    secondDescriptor.size = limits.maxBufferSize;
+    WGPUBuffer secondBuffer = wgpuDeviceCreateBuffer(secondDevice, &secondDescriptor);
+    EXPECT_EQ(popErrorScope(m_instance, secondDevice), WGPUErrorType_OutOfMemory);
+    if (secondBuffer)
+        wgpuBufferRelease(secondBuffer);
+
+    for (WGPUBuffer buffer : buffers) {
+        wgpuBufferDestroy(buffer);
+        wgpuBufferRelease(buffer);
+    }
+    buffers.clear();
+
+    // After destroying the buffers on the first device, allocating on the second device succeeds.
+    wgpuDevicePushErrorScope(secondDevice, WGPUErrorFilter_OutOfMemory);
+    WGPUBuffer recovered = wgpuDeviceCreateBuffer(secondDevice, &secondDescriptor);
+    EXPECT_EQ(popErrorScope(m_instance, secondDevice), WGPUErrorType_NoError);
+    ASSERT_TRUE(recovered);
+    wgpuBufferDestroy(recovered);
+    wgpuBufferRelease(recovered);
+
+    wgpuDeviceRelease(secondDevice);
+    wgpuAdapterRelease(secondAdapter);
+    wgpuDeviceRelease(device);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // !PLATFORM(IOS_FAMILY_SIMULATOR) || CPU(ARM64)

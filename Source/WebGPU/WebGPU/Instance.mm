@@ -35,13 +35,104 @@
 #import <dlfcn.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
+#import <wtf/CheckedArithmetic.h>
 #import <wtf/MachSendRight.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
 
 namespace WebGPU::Metal {
 
+WTF_MAKE_TZONE_ALLOCATED_IMPL(BufferMemoryTracker);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Instance);
+
+static Lock s_bufferMemoryTrackersLock;
+struct BufferMemoryTrackerEntry {
+    uint64_t id { 0 };
+    ThreadSafeWeakPtr<BufferMemoryTracker> weakTracker;
+};
+static HashMap<mach_port_t, BufferMemoryTrackerEntry>& bufferMemoryTrackers() WTF_REQUIRES_LOCK(s_bufferMemoryTrackersLock)
+{
+    static NeverDestroyed<HashMap<mach_port_t, BufferMemoryTrackerEntry>> trackers;
+    return trackers.get();
+}
+
+static uint64_t nextBufferMemoryTrackerID()
+{
+    static std::atomic<uint64_t> nextID { 1 };
+    return nextID.fetch_add(1, std::memory_order_relaxed);
+}
+
+Ref<BufferMemoryTracker> BufferMemoryTracker::create()
+{
+    return adoptRef(*new BufferMemoryTracker());
+}
+
+Ref<BufferMemoryTracker> BufferMemoryTracker::forWebProcess(const std::optional<const MachSendRight>& webProcessID)
+{
+    if (!webProcessID)
+        return create();
+
+    mach_port_t port = webProcessID->sendRight();
+    if (port == MACH_PORT_NULL || port == MACH_PORT_DEAD)
+        return create();
+
+    Locker locker { s_bufferMemoryTrackersLock };
+    auto& trackers = bufferMemoryTrackers();
+    if (auto it = trackers.find(port); it != trackers.end()) {
+        if (RefPtr existing = it->value.weakTracker)
+            return existing.releaseNonNull();
+    }
+
+    uint64_t id = nextBufferMemoryTrackerID();
+    Ref tracker = adoptRef(*new BufferMemoryTracker(MachSendRight { *webProcessID }, id));
+    trackers.set(port, BufferMemoryTrackerEntry { id, ThreadSafeWeakPtr<BufferMemoryTracker> { tracker } });
+    return tracker;
+}
+
+BufferMemoryTracker::~BufferMemoryTracker()
+{
+    mach_port_t port = m_webProcessID.sendRight();
+    if (port == MACH_PORT_NULL)
+        return;
+
+    Locker locker { s_bufferMemoryTrackersLock };
+    auto& trackers = bufferMemoryTrackers();
+    auto it = trackers.find(port);
+    if (it != trackers.end() && it->value.id == m_id)
+        trackers.remove(it);
+}
+
+bool BufferMemoryTracker::tryAllocate(uint64_t size, uint64_t limit)
+{
+    uint64_t current = m_allocatedSize.load(std::memory_order_relaxed);
+    while (true) {
+        auto next = checkedSum<uint64_t>(current, size);
+        if (next.hasOverflowed() || next.value() > limit)
+            return false;
+        if (m_allocatedSize.compare_exchange_weak(current, next.value(), std::memory_order_relaxed))
+            return true;
+    }
+}
+
+void BufferMemoryTracker::didAllocate(uint64_t size)
+{
+    m_allocatedSize.fetch_add(size, std::memory_order_relaxed);
+}
+
+void BufferMemoryTracker::didFree(uint64_t size)
+{
+    if (!size)
+        return;
+
+    uint64_t current = m_allocatedSize.load(std::memory_order_relaxed);
+    while (true) {
+        ASSERT(current >= size);
+        uint64_t next = current >= size ? current - size : 0;
+        if (m_allocatedSize.compare_exchange_weak(current, next, std::memory_order_relaxed))
+            return;
+    }
+}
 
 static NSArray<id<MTLDevice>>* getDevices()
 {
@@ -62,12 +153,14 @@ Ref<Instance> Instance::create(WebGPU::InstanceDescriptor&& descriptor)
 
 Instance::Instance(Function<void(WorkItem&&)>&& scheduleWork, const MachSendRight* webProcessResourceOwner)
     : m_webProcessID(webProcessResourceOwner ? std::optional<MachSendRight>(*webProcessResourceOwner) : std::nullopt)
+    , m_bufferMemoryTracker(BufferMemoryTracker::forWebProcess(m_webProcessID))
     , m_scheduleWork(WTF::move(scheduleWork))
 {
 }
 
 Instance::Instance()
-    : m_isValid(false)
+    : m_bufferMemoryTracker(BufferMemoryTracker::create())
+    , m_isValid(false)
 {
 }
 

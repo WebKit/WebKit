@@ -1,0 +1,112 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Repeated GPUDevice.createBuffer calls must raise GPUOutOfMemoryError instead of terminating the WebContent process (https://bugs.webkit.org/show_bug.cgi?id=333438).");
+
+function tryAllocateInWorker(worker, size) {
+    return new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => {
+            if (data.exception)
+                reject(new Error(data.exception));
+            else
+                resolve(data);
+        };
+        worker.onerror = event => reject(new Error(event.message || "worker error"));
+        worker.postMessage({ size });
+    });
+}
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    const chunkSize = device.limits.maxBufferSize;
+    const buffers = [];
+    let sawOutOfMemory = false;
+
+    for (let i = 0; i < 256; ++i) {
+        device.pushErrorScope("out-of-memory");
+        const buffer = device.createBuffer({
+            size: chunkSize,
+            usage: GPUBufferUsage.STORAGE,
+        });
+        const error = await device.popErrorScope();
+        if (error) {
+            if (error instanceof GPUOutOfMemoryError)
+                sawOutOfMemory = true;
+            else
+                testFailed(`Unexpected error type: ${error.constructor.name}: ${error.message}`);
+            break;
+        }
+        buffers.push(buffer);
+    }
+
+    if (sawOutOfMemory)
+        testPassed("createBuffer raised GPUOutOfMemoryError before terminating the process");
+    else
+        testFailed("createBuffer never raised GPUOutOfMemoryError");
+
+    if (buffers.length > 0)
+        testPassed("at least one buffer allocation succeeded before OOM");
+    else
+        testFailed("no buffer allocations succeeded before OOM");
+
+    const secondAdapter = await navigator.gpu.requestAdapter();
+    const secondDevice = await secondAdapter.requestDevice();
+    secondDevice.pushErrorScope("out-of-memory");
+    secondDevice.createBuffer({
+        size: chunkSize,
+        usage: GPUBufferUsage.STORAGE,
+    });
+    const secondDeviceError = await secondDevice.popErrorScope();
+    if (secondDeviceError instanceof GPUOutOfMemoryError)
+        testPassed("second GPUDevice shares the process buffer memory budget and raised GPUOutOfMemoryError");
+    else
+        testFailed(`second GPUDevice did not raise GPUOutOfMemoryError: ${secondDeviceError}`);
+
+    const worker = new Worker("resources/create-buffer-out-of-memory-worker.js");
+    try {
+        const workerOOM = await tryAllocateInWorker(worker, chunkSize);
+        if (workerOOM.errorType === "GPUOutOfMemoryError")
+            testPassed("worker GPUDevice shares the WebContent process buffer memory budget across Instances and raised GPUOutOfMemoryError");
+        else
+            testFailed(`worker GPUDevice did not raise GPUOutOfMemoryError: ${workerOOM.errorType}: ${workerOOM.errorMessage}`);
+
+        for (const buffer of buffers)
+            buffer.destroy();
+        buffers.length = 0;
+
+        secondDevice.pushErrorScope("out-of-memory");
+        const recovered = secondDevice.createBuffer({
+            size: chunkSize,
+            usage: GPUBufferUsage.STORAGE,
+        });
+        const recoveryError = await secondDevice.popErrorScope();
+        if (!recoveryError)
+            testPassed("createBuffer succeeded after destroying previously allocated buffers");
+        else
+            testFailed(`createBuffer still failed after destroy: ${recoveryError.message}`);
+        recovered.destroy();
+
+        // Flush recovered.destroy() on the main-thread stream before allocating from the worker's stream.
+        secondDevice.pushErrorScope("out-of-memory");
+        await secondDevice.popErrorScope();
+
+        const workerRecovery = await tryAllocateInWorker(worker, chunkSize);
+        if (!workerRecovery.errorType)
+            testPassed("worker createBuffer succeeded after destroying main-thread buffers");
+        else
+            testFailed(`worker createBuffer still failed after destroy: ${workerRecovery.errorType}: ${workerRecovery.errorMessage}`);
+    } finally {
+        worker.terminate();
+    }
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>

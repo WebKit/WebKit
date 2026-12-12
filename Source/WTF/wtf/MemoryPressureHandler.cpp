@@ -108,7 +108,7 @@ static ASCIILiteral toString(MemoryUsagePolicy policy)
 }
 #endif
 
-static size_t thresholdForMemoryKillOfActiveProcess(unsigned tabCount)
+size_t MemoryPressureHandler::thresholdForMemoryKillOfActiveProcess(unsigned tabCount)
 {
 #if CPU(ADDRESS64)
     size_t baseThreshold = ramSize() > 16 * GB ? 15 * GB : 7 * GB;

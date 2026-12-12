@@ -326,6 +326,8 @@ public:
         return nullptr;
     }
     void removeBufferFromCache(uint64_t address) { m_bufferMap.remove(address); }
+    uint64_t maxTotalBufferSize() const;
+    void didFreeBuffer(uint64_t size) { Ref { m_bufferMemoryTracker }->didFree(size); }
     void addTexture(const Texture&);
     uint32_t appleGPUFamily() const { return m_appleGPUFamily; }
     void setRasterizationMapsForTexture(MTLResourceID, id<MTLRasterizationRateMap> left, id<MTLRasterizationRateMap> right);
@@ -467,6 +469,7 @@ private:
 
     const Ref<Adapter> m_adapter;
     const ThreadSafeWeakPtr<Instance> m_instance;
+    const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
 #if HAVE(COREVIDEO_METAL_SUPPORT)
     RetainPtr<CVMetalTextureCacheRef> m_coreVideoTextureCache;
     mutable RetainPtr<CFTypeRef> m_pixelTransferSession;

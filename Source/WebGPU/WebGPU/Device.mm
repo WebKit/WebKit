@@ -288,6 +288,13 @@ static uint32_t computeAppleGPUFamily(id<MTLDevice> device)
     return 0xFF;
 }
 
+static Ref<BufferMemoryTracker> bufferMemoryTrackerForAdapter(const Adapter& adapter)
+{
+    if (RefPtr instance = adapter.weakInstance())
+        return instance->bufferMemoryTracker();
+    return BufferMemoryTracker::create();
+}
+
 Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareCapabilities&& capabilities, Adapter& adapter)
     : m_device(device)
     , m_defaultQueue(Queue::create(defaultQueue, adapter, *this))
@@ -295,6 +302,7 @@ Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareC
     , m_capabilities(WTF::move(capabilities))
     , m_adapter(adapter)
     , m_instance(adapter.weakInstance())
+    , m_bufferMemoryTracker(bufferMemoryTrackerForAdapter(adapter))
     , m_appleGPUFamily(computeAppleGPUFamily(device))
     , m_maxVerticesPerDrawCall(computeMaxCountForDevice(device))
 {
@@ -367,6 +375,7 @@ Device::Device(Adapter& adapter)
     : m_defaultQueue(Queue::createInvalid(adapter, *this))
     , m_adapter(adapter)
     , m_instance(adapter.weakInstance())
+    , m_bufferMemoryTracker(bufferMemoryTrackerForAdapter(adapter))
 {
     if (!m_adapter->isValid())
         makeInvalid();

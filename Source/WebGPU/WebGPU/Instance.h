@@ -31,6 +31,7 @@
 
 #import <WebGPU/WebGPU.h>
 #import <WebGPU/WebGPUCpp.h>
+#import <atomic>
 #import <wtf/Box.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/Condition.h>
@@ -60,6 +61,32 @@ class CommandBuffer;
 class Device;
 class PresentationContext;
 class Texture;
+
+// Tracks live Metal buffer bytes allocated on behalf of a single WebContent process (keyed by
+// webProcessID()), or a single Instance when there is no web process owner (e.g. C API callers).
+class BufferMemoryTracker final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<BufferMemoryTracker> {
+    WTF_MAKE_TZONE_ALLOCATED(BufferMemoryTracker);
+public:
+    static Ref<BufferMemoryTracker> forWebProcess(const std::optional<const MachSendRight>&);
+    static Ref<BufferMemoryTracker> create();
+    ~BufferMemoryTracker();
+
+    bool tryAllocate(uint64_t size, uint64_t limit);
+    void didAllocate(uint64_t size);
+    void didFree(uint64_t size);
+
+private:
+    BufferMemoryTracker() = default;
+    BufferMemoryTracker(MachSendRight&& webProcessID, uint64_t id)
+        : m_webProcessID(WTF::move(webProcessID))
+        , m_id(id)
+    {
+    }
+
+    const MachSendRight m_webProcessID;
+    const uint64_t m_id { 0 };
+    std::atomic<uint64_t> m_allocatedSize { 0 };
+};
 
 // https://gpuweb.github.io/gpuweb/#gpu
 class Instance final : public WebGPU::Instance {
@@ -92,6 +119,7 @@ public:
     bool hasExternalWorkScheduler() const { return !!m_scheduleWork; }
     NODELETE const std::optional<const MachSendRight>& webProcessID() const;
     id<MTLDevice> device() const;
+    Ref<BufferMemoryTracker> bufferMemoryTracker() const { return m_bufferMemoryTracker; }
 
     // Every asynchronous compile signals the semaphore once its Metal completion handler no longer
     // holds the instance. See callOnWebGPUThread().
@@ -109,6 +137,7 @@ private:
     HashMap<Ref<Device>, CommandBufferContainer> retainedDeviceInstances;
     Vector<std::pair<Ref<CommandBuffer>, WeakObjCPtr<id<MTLCommandBuffer>>>> m_retainedCommandBufferInstances;
     const std::optional<const MachSendRight> m_webProcessID;
+    const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
     // Null when the work runs on the thread that schedules it.
     const Function<void(WorkItem&&)> m_scheduleWork;
     const Box<Semaphore> m_asyncCompileCompletions { Box<Semaphore>::create(0) };

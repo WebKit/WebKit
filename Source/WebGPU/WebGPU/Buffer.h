@@ -72,9 +72,9 @@ public:
         size_t endOffset; // Exclusive
     };
 
-    static Ref<Buffer> create(id<MTLBuffer> buffer, uint64_t initialSize, OptionSet<WebGPU::BufferUsage> usage, State initialState, MappingRange initialMappingRange, Device& device)
+    static Ref<Buffer> create(id<MTLBuffer> buffer, uint64_t initialSize, uint64_t allocatedSize, OptionSet<WebGPU::BufferUsage> usage, State initialState, MappingRange initialMappingRange, Device& device)
     {
-        return adoptRef(*new Buffer(buffer, initialSize, usage, initialState, initialMappingRange, device));
+        return adoptRef(*new Buffer(buffer, initialSize, allocatedSize, usage, initialState, initialMappingRange, device));
     }
     static Ref<Buffer> createInvalid(Device& device)
     {
@@ -158,7 +158,7 @@ public:
     void markMayBeInUseByGPU() const { m_mayBeInUseByGPU = true; }
 
 private:
-    Buffer(id<MTLBuffer>, uint64_t initialSize, OptionSet<WebGPU::BufferUsage>, State initialState, MappingRange initialMappingRange, Device&);
+    Buffer(id<MTLBuffer>, uint64_t initialSize, uint64_t allocatedSize, OptionSet<WebGPU::BufferUsage>, State initialState, MappingRange initialMappingRange, Device&);
     Buffer(Device&);
 
     bool validateGetMappedRange(size_t offset, size_t rangeSize) const;
@@ -181,6 +181,7 @@ private:
     // https://gpuweb.github.io/gpuweb/#buffer-interface
 
     const uint64_t m_initialSize { 0 };
+    uint64_t m_allocatedSize { 0 };
     const OptionSet<WebGPU::BufferUsage> m_usage;
     State m_state { State::Unmapped };
     // [[mapping]] is unnecessary; we can just use m_device.contents.
