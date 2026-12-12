@@ -113,16 +113,6 @@ inline bool ComputedStyleBase::isLink() const
     return m_nonInheritedFlags.isLink;
 }
 
-inline bool ComputedStyleBase::firstChildState() const
-{
-    return m_nonInheritedFlags.firstChildState;
-}
-
-inline bool ComputedStyleBase::lastChildState() const
-{
-    return m_nonInheritedFlags.lastChildState;
-}
-
 inline bool ComputedStyleBase::hasAuthorHighlightColors() const
 {
     return m_nonInheritedFlags.hasAuthorHighlightColors;

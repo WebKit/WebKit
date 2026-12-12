@@ -1007,10 +1007,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             bool isFirstChild = isFirstChildElement(element);
             if (CheckedPtr parentElement = dynamicDowncast<Element>(element->parentNode()))
                 addStyleRelation(checkingContext, *parentElement, Style::Relation::ChildrenAffectedByFirstChildRules);
-            if (!isFirstChild)
-                break;
-            addStyleRelation(checkingContext, element, Style::Relation::FirstChild);
-            return true;
+            return isFirstChild;
         }
         case CSSSelector::PseudoClass::FirstOfType: {
             // first-of-type matches the first element of its type
@@ -1028,10 +1025,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                     isLastChild = false;
                 addStyleRelation(checkingContext, *parentElement, Style::Relation::ChildrenAffectedByLastChildRules);
             }
-            if (!isLastChild)
-                break;
-            addStyleRelation(checkingContext, element, Style::Relation::LastChild);
-            return true;
+            return isLastChild;
         }
         case CSSSelector::PseudoClass::LastOfType: {
             // last-of-type matches the last element of its type
@@ -1052,10 +1046,6 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                 if (doesNotMatchDuringParsing(checkingContext, *parentElement))
                     onlyChild = false;
             }
-            if (firstChild)
-                addStyleRelation(checkingContext, element, Style::Relation::FirstChild);
-            if (onlyChild)
-                addStyleRelation(checkingContext, element, Style::Relation::LastChild);
             return onlyChild;
         }
         case CSSSelector::PseudoClass::OnlyOfType: {
@@ -1852,8 +1842,6 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
         case Style::Relation::DescendantsAffectedByBackwardPositionalRules:
             checkingContext.styleRelations.append(Style::Relation { *relation.element, Style::Relation::AffectedByHasWithBackwardSiblingRelationship });
             return;
-        case Style::Relation::FirstChild:
-        case Style::Relation::LastChild:
         case Style::Relation::NthChildIndex:
             return;
         case Style::Relation::AffectedByHasWithBackwardSiblingRelationship:

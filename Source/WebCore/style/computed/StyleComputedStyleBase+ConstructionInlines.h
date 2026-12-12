@@ -78,8 +78,6 @@ inline ComputedStyleBase::ComputedStyleBase(CreateDefaultStyleTag)
     m_nonInheritedFlags.hasZeroEffectiveBorderWidths = true;
     m_nonInheritedFlags.hasZeroPadding = true;
     m_nonInheritedFlags.borderRadiusPercentageBasis = static_cast<unsigned>(ComputedStyle::initialBorderRadiusPercentageBasis());
-    m_nonInheritedFlags.firstChildState = false;
-    m_nonInheritedFlags.lastChildState = false;
     m_nonInheritedFlags.isLink = false;
     m_nonInheritedFlags.pseudoElementType = 0;
     m_nonInheritedFlags.pseudoBits = 0;
