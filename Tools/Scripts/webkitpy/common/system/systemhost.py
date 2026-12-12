@@ -48,8 +48,8 @@ class SystemHost(object):
     def copy_current_environment(self):
         return environment.Environment(os.environ.copy())
 
-    def make_file_lock(self, path):
-        return FileLock(path)
+    def make_file_lock(self, path, timeout=20):
+        return FileLock(path, timeout=timeout)
 
     def symbolicate_crash_log_if_needed(self, path):
         return self.filesystem.read_text_file(path)
