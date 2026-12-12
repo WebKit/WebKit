@@ -511,10 +511,7 @@ public:
         return conversion() != Array::AsIs;
     }
 
-    bool structureWouldPassArrayModeFiltering(Structure* structure)
-    {
-        return arrayModesAlreadyChecked(arrayModesFromStructure(structure), arrayModesThatPassFiltering());
-    }
+    bool structureWouldPassArrayModeFiltering(Structure*) const;
     
     ArrayModes arrayModesThatPassFiltering() const
     {

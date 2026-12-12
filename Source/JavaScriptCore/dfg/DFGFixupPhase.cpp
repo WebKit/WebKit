@@ -1277,6 +1277,7 @@ private:
                         if (!info)
                             break;
 
+                        ArrayModes observedArrayModes = arrayModes;
                         NodeFlags flags = 0;
                         std::tie(arrayModes, flags) = info.value();
 
@@ -1284,6 +1285,7 @@ private:
                         fixEdge<Int32Use>(m_graph.child(node, 1));
                         auto* data = m_graph.m_multiGetByValData.add(MultiGetByValData {
                             arrayModes,
+                            observedArrayModes,
                             arrayMode,
                         });
                         node->convertToMultiGetByVal(data);

@@ -112,6 +112,7 @@ struct MultiDeleteByOffsetData {
 
 struct MultiGetByValData {
     ArrayModes m_arrayModes { };
+    ArrayModes m_observedArrayModes { };
     DFG::ArrayMode m_arrayMode { };
 };
 
@@ -2791,6 +2792,20 @@ public:
         switch (op()) {
         case MultiGetByVal:
             return multiGetByValData().m_arrayModes;
+        case MultiPutByVal:
+            return multiPutByValData().m_arrayModes;
+        default:
+            return { };
+        }
+    }
+
+    // Unlike arrayModes(), copy-on-write array modes are kept distinct from their writable counterparts.
+    ArrayModes observedArrayModes()
+    {
+        ASSERT(hasArrayModes());
+        switch (op()) {
+        case MultiGetByVal:
+            return multiGetByValData().m_observedArrayModes;
         case MultiPutByVal:
             return multiPutByValData().m_arrayModes;
         default:

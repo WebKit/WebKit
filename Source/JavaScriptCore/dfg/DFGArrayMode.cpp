@@ -33,6 +33,7 @@
 #include "DFGAbstractValue.h"
 #include "DFGGraph.h"
 #include "JSCInlines.h"
+#include "JSTypedArrays.h"
 
 namespace JSC::DFG {
 
@@ -690,6 +691,21 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
     
     CRASH();
     return false;
+}
+
+bool ArrayMode::structureWouldPassArrayModeFiltering(Structure* structure) const
+{
+    if (isSomeTypedArrayView() && !mayBeResizableOrGrowableSharedTypedArray()
+        && isResizableOrGrowableSharedTypedArrayIncludingDataView(structure->classInfoForCells()))
+        return false;
+    switch (type()) {
+    case Array::DirectArguments:
+        return structure->typeInfo().type() == DirectArgumentsType;
+    case Array::ScopedArguments:
+        return structure->typeInfo().type() == ScopedArgumentsType;
+    default:
+        return arrayModesAlreadyChecked(arrayModesFromStructure(structure), arrayModesThatPassFiltering());
+    }
 }
 
 IndexingType toIndexingShape(Array::Type type)
