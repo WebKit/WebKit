@@ -475,4 +475,194 @@ TEST(WTF_LayeredHashMap, WellDistributedHash)
     EXPECT_EQ(map.layerCount(), 0U);
 }
 
+TEST(WTF_LayeredHashMap, ShrinkOnDropAndClear)
+{
+    LayeredHashMap<unsigned, unsigned> map;
+    unsigned initialSize = map.tableSize();
+    map.startLayer();
+    for (unsigned i = 1; i <= 10; ++i)
+        EXPECT_TRUE(map.add(i, i));
+
+    map.startLayer();
+    for (unsigned i = 11; i <= 1000; ++i)
+        EXPECT_TRUE(map.add(i, i * 2));
+    unsigned peakSize = map.tableSize();
+    EXPECT_GT(peakSize, initialSize);
+    EXPECT_EQ(map.keyCount(), 1000U);
+
+    map.dropLastLayer();
+    EXPECT_EQ(map.keyCount(), 10U);
+    EXPECT_LT(map.tableSize(), peakSize);
+    for (unsigned i = 1; i <= 10; ++i)
+        EXPECT_EQ(map.find(i).value_or(0), i);
+    for (unsigned i = 11; i <= 1000; ++i)
+        EXPECT_FALSE(map.find(i));
+
+    map.dropLastLayer();
+    EXPECT_EQ(map.keyCount(), 0U);
+    EXPECT_EQ(map.tableSize(), initialSize);
+
+    // Also verify clearEntries() and clear() shrink back to initial size.
+    map.startLayer();
+    for (unsigned i = 1; i <= 600; ++i)
+        EXPECT_TRUE(map.add(i, i));
+    EXPECT_GT(map.tableSize(), initialSize);
+    map.clearEntries();
+    EXPECT_EQ(map.tableSize(), initialSize);
+    EXPECT_EQ(map.layerCount(), 1U);
+
+    for (unsigned i = 1; i <= 600; ++i)
+        EXPECT_TRUE(map.add(i, i));
+    EXPECT_GT(map.tableSize(), initialSize);
+    map.clear();
+    EXPECT_EQ(map.tableSize(), initialSize);
+    EXPECT_EQ(map.layerCount(), 0U);
+}
+
+TEST(WTF_LayeredHashMap, MergeLastLayerAndPopFiltering)
+{
+    LayeredHashMap<TestKey, unsigned, DefaultHash<TestKey>, TestKeyTraits, HashTraits<unsigned>, 16, 16, 8> map;
+    map.startLayer();
+    for (unsigned i = 0; i < 12; ++i) {
+        map.addOrUpdateInCurrentLayer(TestKey { i }, 1, [](unsigned& v) {
+            v |= 1;
+        });
+    }
+
+    // Merge child layer with mix of overlapping and fresh keys into parent.
+    map.startLayer();
+    for (unsigned i = 6; i < 20; ++i) {
+        map.addOrUpdateInCurrentLayer(TestKey { i }, 2, [](unsigned& v) {
+            v |= 2;
+        });
+    }
+    map.mergeLastLayer([](unsigned& parent, unsigned child) {
+        parent |= child;
+    });
+    EXPECT_EQ(map.layerCount(), 1U);
+
+    for (unsigned i = 0; i < 6; ++i)
+        EXPECT_EQ(map.findInCurrentLayer(TestKey { i }).value_or(0), 1U);
+    for (unsigned i = 6; i < 12; ++i)
+        EXPECT_EQ(map.findInCurrentLayer(TestKey { i }).value_or(0), 3U);
+    for (unsigned i = 12; i < 20; ++i)
+        EXPECT_EQ(map.findInCurrentLayer(TestKey { i }).value_or(0), 2U);
+
+    // Pop filtering: promote only odd keys, drop even keys.
+    map.startLayer();
+    for (unsigned i = 0; i < 40; ++i) {
+        map.addOrUpdateInCurrentLayer(TestKey { i }, 4, [](unsigned& v) {
+            v |= 4;
+        });
+    }
+    map.popLastLayerFiltering(4, [](const TestKey& key, unsigned) {
+        return !!(key.value & 1);
+    }, [](unsigned& parent, unsigned child) {
+        parent |= child;
+    });
+    EXPECT_EQ(map.layerCount(), 1U);
+
+    for (unsigned i = 0; i < 40; ++i) {
+        unsigned expected = 0;
+        if (i < 6)
+            expected = 1;
+        else if (i < 12)
+            expected = 3;
+        else if (i < 20)
+            expected = 2;
+        if (i & 1)
+            expected |= 4;
+        if (expected)
+            EXPECT_EQ(map.findInCurrentLayer(TestKey { i }).value_or(0), expected);
+        else
+            EXPECT_FALSE(map.findInCurrentLayer(TestKey { i }));
+    }
+
+    map.dropLastLayer();
+    EXPECT_EQ(map.layerCount(), 0U);
+    EXPECT_EQ(map.keyCount(), 0U);
+}
+
+TEST(WTF_LayeredHashMap, FindInLayerAndRandomizedMergeFilter)
+{
+    constexpr unsigned keyCount = 48;
+    LayeredHashMap<TestKey, unsigned, DefaultHash<TestKey>, TestKeyTraits, HashTraits<unsigned>, 16, 16, 8> map;
+    Vector<Vector<std::pair<unsigned, unsigned>>> model;
+    uint32_t randomState = 20261209;
+    auto nextRandom = [&] {
+        randomState = randomState * 1664525 + 1013904223;
+        return randomState >> 8;
+    };
+
+    auto modelFindInLayer = [&](unsigned layerIndex, unsigned key) -> std::optional<unsigned> {
+        for (const auto& [k, v] : model[layerIndex]) {
+            if (k == key)
+                return v;
+        }
+        return std::nullopt;
+    };
+
+    auto modelAddOrOr = [&](unsigned layerIndex, unsigned key, unsigned bits) {
+        for (auto& [k, v] : model[layerIndex]) {
+            if (k == key) {
+                v |= bits;
+                return;
+            }
+        }
+        model[layerIndex].append({ key, bits });
+    };
+
+    auto checkModel = [&] {
+        EXPECT_EQ(map.layerCount(), model.size());
+        for (unsigned layer = 0; layer < model.size(); ++layer) {
+            for (unsigned key = 0; key < keyCount; ++key)
+                EXPECT_EQ(map.findInLayer(TestKey { key }, layer + 1), modelFindInLayer(layer, key));
+        }
+    };
+
+    for (unsigned step = 0; step < 1500; ++step) {
+        unsigned action = nextRandom() % 16;
+        if (model.isEmpty() || action < 2) {
+            model.constructAndAppend();
+            map.startLayer();
+        } else if (action == 2) {
+            model.removeLast();
+            map.dropLastLayer();
+        } else if (action == 3 && model.size() >= 2) {
+            auto child = model.takeLast();
+            for (auto [k, v] : child)
+                modelAddOrOr(model.size() - 1, k, v);
+            map.mergeLastLayer([](unsigned& parent, unsigned childVal) {
+                parent |= childVal;
+            });
+        } else if (action == 4 && model.size() >= 2) {
+            auto child = model.takeLast();
+            for (auto [k, v] : child) {
+                if ((v & 1) && !(v & 2))
+                    modelAddOrOr(model.size() - 1, k, 1);
+            }
+            map.popLastLayerFiltering(1, [](const TestKey&, unsigned v) {
+                return (v & 1) && !(v & 2);
+            }, [](unsigned& parent, unsigned) {
+                parent |= 1;
+            });
+        } else {
+            unsigned key = nextRandom() % keyCount;
+            unsigned bits = 1U << (nextRandom() % 3);
+            map.addOrUpdateInCurrentLayer(TestKey { key }, bits, [&](unsigned& v) {
+                v |= bits;
+            });
+            modelAddOrOr(model.size() - 1, key, bits);
+        }
+        checkModel();
+    }
+
+    while (!model.isEmpty()) {
+        model.removeLast();
+        map.dropLastLayer();
+        checkModel();
+    }
+    EXPECT_EQ(map.keyCount(), 0U);
+}
+
 } // namespace TestWebKitAPI
