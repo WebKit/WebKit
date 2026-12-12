@@ -257,7 +257,7 @@ bool CanvasNoiseInjection::postProcessPixelBufferResults(PixelBuffer& pixelBuffe
 
     // Salt value 0 is used for testing.
     if (!salt)
-        return true;
+        return false;
 
     for (size_t i = 0; i < bytes.size_bytes(); i += bytesPerPixel) {
         auto& redChannel = bytes[i];
@@ -299,17 +299,23 @@ bool CanvasNoiseInjection::postProcessPixelBufferResults(PixelBuffer& pixelBuffe
         const uint64_t pixelHash = computeHash(salt, redChannel, greenChannel, blueChannel, alphaChannel);
         auto noiseValue = static_cast<int8_t>(((pixelHash * 2 * maxNoiseValue) / std::numeric_limits<uint32_t>::max()) - maxNoiseValue);
 
+        const auto applyOffset = [&](uint8_t& channel, int lowerBound, int upperBound) {
+            if (auto offset = clampedColorComponentOffset(noiseValue, channel, lowerBound, upperBound)) {
+                channel += offset;
+                wasPixelBufferModified = true;
+            }
+        };
+
         // If alpha is non-zero and the color channels are zero, then only tweak the alpha channel's value;
         if (isBlack)
-            alphaChannel += clampedColorComponentOffset(noiseValue, alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
+            applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
         else {
             // If alpha and any of the color channels are non-zero, then tweak all of the channels;
-            redChannel += clampedColorComponentOffset(noiseValue, redChannel, lowerBoundColor[0], upperBoundColor[0]);
-            greenChannel += clampedColorComponentOffset(noiseValue, greenChannel, lowerBoundColor[1], upperBoundColor[1]);
-            blueChannel += clampedColorComponentOffset(noiseValue, blueChannel, lowerBoundColor[2], upperBoundColor[2]);
-            alphaChannel += clampedColorComponentOffset(noiseValue, alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
+            applyOffset(redChannel, lowerBoundColor[0], upperBoundColor[0]);
+            applyOffset(greenChannel, lowerBoundColor[1], upperBoundColor[1]);
+            applyOffset(blueChannel, lowerBoundColor[2], upperBoundColor[2]);
+            applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
         }
-        wasPixelBufferModified = true;
     }
     return wasPixelBufferModified;
 }
