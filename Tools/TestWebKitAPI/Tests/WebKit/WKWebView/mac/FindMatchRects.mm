@@ -31,6 +31,7 @@
 #import "Helpers/Test.h"
 #import "Helpers/Utilities.h"
 #import "Helpers/cocoa/FindCAPITester.h"
+#import "Helpers/cocoa/FindStateSnapshot.h"
 #import "Helpers/cocoa/FindTestFixtures.h"
 #import "Helpers/cocoa/PrivateFindSPITester.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -39,7 +40,6 @@
 #import <WebKit/WKNavigationResponse.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
-#import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <signal.h>
 #import <wtf/BlockPtr.h>
@@ -53,20 +53,6 @@ class FindMatchRects : public ::testing::TestWithParam<SiteIsolation> {
 INSTANTIATE_TEST_SUITE_P(FindInPage, FindMatchRects, testing::Values(SiteIsolation::Off, SiteIsolation::On), [](auto& info) {
     return std::string { info.param == SiteIsolation::On ? "SiteIsolation" : "NoSiteIsolation" };
 });
-
-static constexpr auto overlayFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowOverlay) };
-
-static RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(bool enabled = true)
-{
-    RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
-    setFeatureEnabled(configuration.get(), @"FindOverlayInUIProcessEnabled", enabled);
-    return configuration;
-}
-
-static uint64_t frameIdentifier(WKFrameInfo *frame)
-{
-    return [frame _handle].frameID;
-}
 
 static bool hasOwnProcess(TestWKWebView *webView, WKFrameInfo *frame)
 {
@@ -86,86 +72,9 @@ static ChildFrameLayout firstChildFrameLayout(TestWKWebView *webView)
     return { childFrame, frameIdentifier([webView mainFrame].info), frameIdentifier(childFrame.get()), hasOwnProcess(webView, childFrame.get()) };
 }
 
-static NSDictionary<NSString *, id> *findMatchRectsEntry(TestWKWebView *webView, uint64_t frameID)
-{
-    return [webView _findMatchRectsByFrameForTesting][@(frameID)];
-}
-
-static Vector<CGRect> findMatchRectsInPayloadOrder(TestWKWebView *webView, uint64_t frameID)
-{
-    Vector<CGRect> rects;
-    for (NSValue *rect in findMatchRectsEntry(webView, frameID)[@"rects"])
-        rects.append(rect.rectValue);
-    return rects;
-}
-
-static Vector<CGRect> findMatchRects(TestWKWebView *webView, uint64_t frameID)
-{
-    auto rects { findMatchRectsInPayloadOrder(webView, frameID) };
-    std::ranges::sort(rects, [](const CGRect& a, const CGRect& b) {
-        return std::pair { CGRectGetMinY(a), CGRectGetMinX(a) } < std::pair { CGRectGetMinY(b), CGRectGetMinX(b) };
-    });
-    return rects;
-}
-
-static CGRect firstFindMatchRect(TestWKWebView *webView, uint64_t frameID)
-{
-    auto rects { findMatchRects(webView, frameID) };
-    return rects.isEmpty() ? CGRectNull : rects.first();
-}
-
-static uint64_t findMatchRectsGeneration(TestWKWebView *webView, uint64_t frameID)
-{
-    return [findMatchRectsEntry(webView, frameID)[@"generation"] unsignedLongLongValue];
-}
-
-static unsigned receivedFindOverlayDataCount(TestWKWebView *webView, uint64_t frameID)
-{
-    return [[webView _receivedFindOverlayDataCountsByFrameForTesting][@(frameID)] unsignedIntValue];
-}
-
-static unsigned long long findMatchRectsLayerID(TestWKWebView *webView, uint64_t frameID)
-{
-    return [findMatchRectsEntry(webView, frameID)[@"layerID"] unsignedLongLongValue];
-}
-
-static bool waitForFindMatchRectCount(TestWKWebView *webView, uint64_t frameID, size_t count)
-{
-    return Util::waitFor([&] {
-        return findMatchRects(webView, frameID).size() == count;
-    });
-}
-
-static bool rectsAreNearlyEqual(CGRect a, CGRect b)
-{
-    auto nearlyEqual { [](CGFloat x, CGFloat y) {
-        return std::abs(x - y) <= 1;
-    } };
-    return nearlyEqual(CGRectGetMinX(a), CGRectGetMinX(b)) && nearlyEqual(CGRectGetMinY(a), CGRectGetMinY(b)) && nearlyEqual(CGRectGetWidth(a), CGRectGetWidth(b)) && nearlyEqual(CGRectGetHeight(a), CGRectGetHeight(b));
-}
-
-// For a page with one match in the main frame and one in its first child.
-static void expectRectsInEachRoot(TestWKWebView *webView)
-{
-    auto [childFrame, mainFrameID, childFrameID, childHasOwnProcess] { firstChildFrameLayout(webView) };
-    if (childHasOwnProcess) {
-        EXPECT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
-        EXPECT_TRUE(waitForFindMatchRectCount(webView, childFrameID, 1));
-    } else
-        EXPECT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 2));
-}
-
 TEST_P(FindMatchRects, AreRootContentsLayerRelative)
 {
-    FrameSpec root {
-        .body = "<body style='margin: 0'><p style='position: absolute; left: 20px; top: 40px; margin: 0'>hello</p><div id='tail' style='position: absolute; top: 3000px'>tail</div>"_s,
-        .children = { {
-            .host = "b.com"_s,
-            .body = "<body style='margin: 0'><p style='position: absolute; left: 10px; top: 30px; margin: 0'>hello</p><div id='tail' style='position: absolute; top: 2000px'>tail</div>"_s,
-            .iframeAttributes = "style='position: absolute; left: 100px; top: 200px; width: 400px; height: 300px; border: none'"_s,
-        } },
-    };
-    FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess() };
+    FindTestPage page { FindTestFixtures::positionedMatchInEachFrameWithTail(), GetParam(), configurationWithFindOverlayInUIProcess() };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
     auto [childFrame, mainFrameID, childFrameID, childHasOwnProcess] { firstChildFrameLayout(webView) };
@@ -260,7 +169,7 @@ TEST_P(FindMatchRects, ClearedOnHideFindUI)
     EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 0u);
 
     find.findString(@"hello", overlayFindOptions);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
     EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, GetParam() == SiteIsolation::On ? 2u : 1u);
 
     find.hideFindUI();
@@ -282,7 +191,7 @@ TEST(SiteIsolation, FindMatchRectsClearedWhenFrameCommitsInAnotherProcess)
     ASSERT_TRUE(childHasOwnProcess);
 
     find.findString(@"hello", overlayFindOptions);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
 
     RetainPtr navigationDelegate { adoptNS([TestNavigationDelegate new]) };
     [navigationDelegate allowAnyTLSCertificate];
@@ -297,6 +206,7 @@ TEST(SiteIsolation, FindMatchRectsClearedWhenFrameCommitsInAnotherProcess)
         EXPECT_EQ(frameIdentifier(committedChildFrame.get()), childFrameID);
         EXPECT_NE([committedChildFrame _processIdentifier], childProcessIdentifier);
         EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+        EXPECT_NULL(findMatchRectsEntry(webView, mainFrameID));
     }
 
     [webView waitForNextPresentationUpdate];
@@ -331,7 +241,7 @@ TEST_P(FindMatchRects, ClearedWhenFrameCommitsNewDocument)
     }));
 
     find.findString(@"hello", overlayFindOptions);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
 
     decideResponsePolicy(WKNavigationResponsePolicyAllow);
     [navigationDelegate waitForDidFinishLoadInSubframe];
@@ -410,12 +320,14 @@ TEST_P(FindMatchRects, NoPayloadWithoutShowOverlay)
     EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 0u);
 
     find.findString(@"hello", overlayFindOptions);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
 }
 
 TEST_P(FindMatchRects, NoPayloadWithPreferenceOff)
 {
-    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess(false) };
+    RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+    setFindOverlayInUIProcessEnabled(configuration, false);
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configuration };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
 
@@ -471,7 +383,7 @@ TEST_P(FindMatchRects, FromFindStringMatchesReplaceOlderQueryRects)
     EXPECT_EQ(childHasOwnProcess, GetParam() == SiteIsolation::On);
 
     find.findString(@"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsWrapAround | kWKFindOptionsShowOverlay);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
 
     find.findStringMatches(@"hello t", kWKFindOptionsCaseInsensitive | kWKFindOptionsShowOverlay | kWKFindOptionsShowFindIndicator);
     EXPECT_TRUE(Util::waitFor([&] {
@@ -554,7 +466,7 @@ TEST(SiteIsolation, FindMatchRectsClearedOnProcessExit)
     ASSERT_TRUE(childHasOwnProcess);
 
     find.findString(@"hello", overlayFindOptions);
-    expectRectsInEachRoot(webView);
+    EXPECT_TRUE(waitForRectsInEachRootFrame(webView));
 
     kill(childProcessIdentifier, SIGKILL);
     while (!kill(childProcessIdentifier, 0))
@@ -702,16 +614,7 @@ TEST_P(FindMatchRects, SentOnlyWhenChanged)
 
 TEST_P(FindMatchRects, NotResentWhenMarkedAgain)
 {
-    static constexpr auto paragraphsScript { "<body style='margin: 0'><script>function addParagraphs(count) { for (let i = 0; i < count; ++i) document.body.appendChild(document.createElement('p')).textContent = 'hello'; } "_s };
-    FrameSpec root {
-        .body = "<p>nothing here</p>"_s,
-        .children = {
-            { .host = "b.com"_s, .body = makeString(paragraphsScript, "addParagraphs(3);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
-            { .host = "c.com"_s, .body = makeString(paragraphsScript, "addParagraphs(4);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
-            { .host = "d.com"_s, .body = makeString(paragraphsScript, "addParagraphs(5);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
-        },
-    };
-    FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess() };
+    FindTestPage page { FindTestFixtures::paragraphsInThreeCrossSiteFrames(), GetParam(), configurationWithFindOverlayInUIProcess() };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
 
@@ -751,39 +654,6 @@ TEST_P(FindMatchRects, NotResentWhenMarkedAgain)
 
 static constexpr auto addMatchesScript { "function addMatches(element, count) { for (let i = 0; i < count; i += 4) element.appendChild(document.createElement('span')).textContent = 'qq '.repeat(4); }"_s };
 
-static NSArray<NSArray<NSNumber *> *> *visibleMatchCenters(TestWKWebView *webView, WKFrameInfo *frame, NSString *elementID)
-{
-    return [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"(() => {"
-        "    const walker = document.createTreeWalker(document.getElementById('%@'), NodeFilter.SHOW_TEXT);"
-        "    const root = document.documentElement;"
-        "    const centers = [];"
-        "    for (let text = walker.nextNode(); text; text = walker.nextNode()) {"
-        "        for (let offset = text.data.indexOf('qq'); offset >= 0; offset = text.data.indexOf('qq', offset + 2)) {"
-        "            const range = document.createRange();"
-        "            range.setStart(text, offset);"
-        "            range.setEnd(text, offset + 2);"
-        "            const rect = range.getBoundingClientRect();"
-        "            const x = rect.left + rect.width / 2;"
-        "            const y = rect.top + rect.height / 2;"
-        "            if (x >= 0 && x < root.clientWidth && y >= 0 && y < root.clientHeight)"
-        "                centers.push([x + scrollX, y + scrollY]);"
-        "        }"
-        "    }"
-        "    return centers;"
-        "})()", elementID] inFrame:frame];
-}
-
-static size_t visibleMatchCountWithoutRect(NSArray<NSArray<NSNumber *> *> *centers, const Vector<CGRect>& rects)
-{
-    size_t count { 0 };
-    for (NSArray<NSNumber *> *center in centers) {
-        CGPoint point { center[0].doubleValue, center[1].doubleValue };
-        if (!std::ranges::any_of(rects, [&](const CGRect& rect) { return CGRectContainsPoint(rect, point); }))
-            ++count;
-    }
-    return count;
-}
-
 TEST(SiteIsolation, FindMatchRectsTruncationKeepsVisibleMatches)
 {
     FrameSpec root {
@@ -813,7 +683,7 @@ TEST(SiteIsolation, FindMatchRectsTruncationKeepsVisibleMatches)
     EXPECT_FALSE(kill(childProcessIdentifier, 0));
 
     // The visible matches come after the first 8192 in document order.
-    RetainPtr centersAtBottom { visibleMatchCenters(webView, childFrame.get(), @"more") };
+    RetainPtr centersAtBottom { visibleMatchCenters(webView, childFrame, @"more", @"qq") };
     EXPECT_GT([centersAtBottom count], 0u);
     EXPECT_EQ(visibleMatchCountWithoutRect(centersAtBottom.get(), findMatchRects(webView, childFrameID)), 0u);
 
@@ -826,7 +696,7 @@ TEST(SiteIsolation, FindMatchRectsTruncationKeepsVisibleMatches)
         [webView waitForNextPresentationUpdate];
         auto rects { findMatchRects(webView, childFrameID) };
         EXPECT_EQ(rects.size(), 8192u);
-        RetainPtr centers { visibleMatchCenters(webView, childFrame.get(), @"text") };
+        RetainPtr centers { visibleMatchCenters(webView, childFrame, @"text", @"qq") };
         EXPECT_GT([centers count], 0u);
         EXPECT_EQ(visibleMatchCountWithoutRect(centers.get(), rects), 0u);
         if (!scrollY) {
@@ -914,14 +784,7 @@ TEST_P(FindMatchRects, FollowMovedSameSiteIframe)
 TEST_P(FindMatchRects, FollowSameSiteIframeScrolledIntoView)
 {
     // The main frame has no match, so its scroll invalidates no marker rects.
-    FrameSpec root {
-        .body = "<body style='margin: 0; height: 3000px'><p style='position: absolute; left: 20px; top: 40px; margin: 0'>world</p>"_s,
-        .children = { {
-            .body = "<body style='margin: 0'><p style='position: absolute; left: 10px; top: 250px; margin: 0'>hello</p>"_s,
-            .iframeAttributes = "style='position: absolute; left: 100px; top: 400px; width: 400px; height: 300px; border: none'"_s,
-        } },
-    };
-    FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess() };
+    FindTestPage page { FindTestFixtures::sameSiteChildFrameInScrollablePage(), GetParam(), configurationWithFindOverlayInUIProcess() };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
 
@@ -929,7 +792,7 @@ TEST_P(FindMatchRects, FollowSameSiteIframeScrolledIntoView)
     uint64_t mainFrameID { frameIdentifier([mainFrame info]) };
     EXPECT_FALSE(hasOwnProcess(webView, [mainFrame childFrames].firstObject.info));
 
-    EXPECT_EQ(find.countStringMatches(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay)), 1u);
+    EXPECT_EQ(find.countStringMatches(@"hello", countFindOptions), 1u);
     [webView waitForNextPresentationUpdate];
     EXPECT_TRUE(findMatchRects(webView, mainFrameID).isEmpty());
 
@@ -963,7 +826,7 @@ TEST_P(FindMatchRects, FollowSameSiteChildScrollWithOppositeRootScroll)
     EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 500); document.querySelector('iframe').contentWindow.scrollTo(0, 500); scrollY + document.querySelector('iframe').contentWindow.scrollY"] intValue], 1000);
     [webView waitForNextPresentationUpdate];
 
-    EXPECT_EQ(find.countStringMatches(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay)), 1u);
+    EXPECT_EQ(find.countStringMatches(@"hello", countFindOptions), 1u);
     EXPECT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
     CGRect rectBefore { firstFindMatchRect(webView, mainFrameID) };
     EXPECT_NEAR(CGRectGetMinX(rectBefore), 110, 1);

@@ -25,17 +25,24 @@
 
 #pragma once
 
+#include <WebCore/ColorTypes.h>
+#include <WebCore/GraphicsTypes.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {
 class FloatRect;
 class GraphicsContext;
 class IntRect;
+class NativeImage;
 }
 
 namespace WebKit {
 
+constexpr WebCore::SRGBA<uint8_t> findOverlayBackgroundColor { 26, 26, 26, 64 };
+
 WebCore::IntRect findOverlayMatchSearchRect(WebCore::IntRect paintRect);
-void paintFindOverlay(WebCore::GraphicsContext&, const WebCore::FloatRect& paintRect, const Vector<WebCore::FloatRect>& matchRects);
+WebCore::FloatRect findOverlayMatchDecorationRect(WebCore::FloatRect matchRect);
+void paintFindOverlay(WebCore::GraphicsContext&, const WebCore::FloatRect& paintRect, const Vector<WebCore::FloatRect>& matchRects, WebCore::CompositeOperator backgroundCompositeOperator = WebCore::CompositeOperator::SourceOver);
+void paintFindOverlayTextIndicator(WebCore::GraphicsContext&, const WebCore::FloatRect& textBoundingRect, const Vector<WebCore::FloatRect>& textRectsInBoundingRectCoordinates, const WebCore::NativeImage& contentImage);
 
 } // namespace WebKit

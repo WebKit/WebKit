@@ -29,6 +29,7 @@
 #import "DrawingArea.h"
 #import "EditorState.h"
 #import "FindController.h"
+#import "FindMatchRectsCollector.h"
 #import "GPUProcessConnection.h"
 #import "InsertTextOptions.h"
 #import "InteractionInformationAtPosition.h"
@@ -53,6 +54,7 @@
 #import "VisibleContentRectUpdateInfo.h"
 #import "WKAccessibilityWebPageObjectBase.h"
 #import "WebEventConversion.h"
+#import "WebFoundTextRangeController.h"
 #import "WebFrame.h"
 #import "WebImage.h"
 #import "WebMouseEvent.h"
@@ -2690,13 +2692,25 @@ void WebPage::willCommitLayerTree(RemoteLayerTreeTransaction& layerTransaction, 
     layerTransaction.setScrollOrigin(frameView->scrollOrigin());
     layerTransaction.setScrollPosition(frameView->scrollPosition());
 
-#if PLATFORM(MAC)
-    findController().willCommitLayerTree(layerTransaction, *localRootFrame);
+    findMatchRectsCollector().willCommitLayerTree(layerTransaction, *localRootFrame);
+#if PLATFORM(IOS_FAMILY)
+    findMatchRectsCollector().sendTextIndicatorIfChanged(FindOverlayOwnerType::WebFoundTextRangeController, layerTransaction, *localRootFrame, foundTextRangeController().textIndicatorForFindOverlay(*localRootFrame));
+    findMatchRectsCollector().sendTextIndicatorIfChanged(FindOverlayOwnerType::FindController, layerTransaction, *localRootFrame, findController().textIndicatorForFindOverlay(*localRootFrame));
 #endif
 
     m_pendingThemeColorChange = false;
     m_pendingPageExtendedBackgroundColorChange = false;
     m_pendingSampledPageTopColorChange = false;
+}
+
+void WebPage::setFindMatchRectsAreRequested(FindOverlayOwnerType ownerType, bool matchRectsAreRequested)
+{
+    m_findMatchRectsCollector->setMatchRectsAreRequested(ownerType, matchRectsAreRequested);
+}
+
+void WebPage::setFindMatchRectsNeedUpdate()
+{
+    m_findMatchRectsCollector->setMatchRectsNeedUpdate();
 }
 
 void WebPage::willCommitMainFrameData(MainFrameData& data, const TransactionID& transactionID)

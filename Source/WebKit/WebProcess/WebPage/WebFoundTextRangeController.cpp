@@ -26,6 +26,8 @@
 #include "config.h"
 #include "WebFoundTextRangeController.h"
 
+#include "DrawingArea.h"
+#include "FindOverlayPainter.h"
 #include "PluginView.h"
 #include "WebFrame.h"
 #include "WebPage.h"
@@ -53,7 +55,6 @@
 #include <WebCore/LocalFrameView.h>
 #include <WebCore/Page.h>
 #include <WebCore/PageOverlayController.h>
-#include <WebCore/PathUtilities.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/RenderLayer.h>
 #include <WebCore/RenderObject.h>
@@ -260,6 +261,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
         switch (style) {
         case FindDecorationStyle::Normal:
             protect(protect(simpleRange->start.document())->markers())->removeMarkers(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
+            textMatchMarkersDidChange();
             break;
         case FindDecorationStyle::Found: {
             auto addedMarker = protect(protect(simpleRange->start.document())->markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
@@ -274,9 +276,9 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
 
             auto ancestorsRevealed = revealClosedDetailsAndHiddenUntilFoundAncestors(protect(simpleRange->startContainer()));
 
-            if (m_findPageOverlay)
+            if (m_findPageOverlay || shouldSendTextIndicator())
                 setTextIndicatorWithRange(*simpleRange);
-            else
+            else if (!m_textSearchOperationIsActive)
                 flashTextIndicatorAndUpdateSelectionWithRange(*simpleRange);
 
             if (ancestorsRevealed) {
@@ -297,7 +299,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
         m_highlightedRange = range;
         if (m_findPageOverlay)
             setTextIndicatorWithPDFRange(m_highlightedRange);
-        else
+        else if (!m_textSearchOperationIsActive)
             flashTextIndicatorAndUpdateSelectionWithPDFRange(m_highlightedRange);
     }
 #endif
@@ -312,8 +314,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
     }
 #endif
 
-    if (RefPtr findPageOverlay = m_findPageOverlay)
-        findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
 void WebFoundTextRangeController::scrollTextRangeToVisible(const WebFoundTextRange& range)
@@ -378,21 +379,13 @@ void WebFoundTextRangeController::clearAllDecoratedFoundText()
     m_highlightedRange = { };
     m_textIndicator = nullptr;
 
-    if (RefPtr findPageOverlay = m_findPageOverlay)
-        findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
-void WebFoundTextRangeController::didBeginTextSearchOperation()
+void WebFoundTextRangeController::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
 {
-    if (RefPtr existingFindPageOverlay = m_findPageOverlay)
-        existingFindPageOverlay->stopFadeOutAnimation();
-    else {
-        Ref findPageOverlay = WebCore::PageOverlay::create(*this, WebCore::PageOverlay::OverlayType::Document);
-        m_webPage->corePage()->pageOverlayController().installPageOverlay(findPageOverlay, WebCore::PageOverlay::FadeMode::Fade);
-        m_findPageOverlay = WTF::move(findPageOverlay);
-    }
-
-    protect(m_findPageOverlay)->setNeedsDisplay();
+    m_textSearchOperationIsActive = textSearchOperationIsActive;
+    updateMatchRectsRequest();
 }
 
 void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&& completionHandler)
@@ -402,13 +395,14 @@ void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(
         m_webPage->corePage()->pageOverlayController().installPageOverlay(findPageOverlay, WebCore::PageOverlay::FadeMode::DoNotFade);
         protect(findPageOverlay->layer())->setOpacity(0);
         m_findPageOverlay = WTF::move(findPageOverlay);
+        updateMatchRectsRequest();
     }
 
     RefPtr findPageOverlay = m_findPageOverlay;
 
     completionHandler(protect(findPageOverlay->layer())->primaryLayerID());
 
-    findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
 void WebFoundTextRangeController::removeLayerForFindOverlay()
@@ -439,11 +433,11 @@ void WebFoundTextRangeController::requestRectForFoundTextRange(const WebFoundTex
 
 void WebFoundTextRangeController::redraw()
 {
-    if (!m_findPageOverlay)
+    if (!m_findPageOverlay && !shouldSendTextIndicator())
         return;
 
-    auto setNeedsDisplay = makeScopeExit([findPageOverlay = protect(m_findPageOverlay)] {
-        findPageOverlay->setNeedsDisplay();
+    auto setNeedsDisplay = makeScopeExit([this] {
+        setFindOverlayNeedsDisplay();
     });
 
     WTF::switchOn(m_highlightedRange.data,
@@ -463,6 +457,19 @@ void WebFoundTextRangeController::redraw()
     );
 }
 
+// A tiled PageOverlay keeps tile pixels that drawRect() does not repaint, so tiles with content are cleared first.
+void WebFoundTextRangeController::setFindOverlayNeedsDisplay()
+{
+    RefPtr findPageOverlay { m_findPageOverlay };
+    if (!findPageOverlay)
+        return;
+
+    if (!usesUIProcessFindOverlay() || m_findOverlayTilesHaveContent)
+        findPageOverlay->setNeedsDisplay();
+    else
+        findPageOverlay->clear();
+}
+
 void WebFoundTextRangeController::clearCachedRanges()
 {
     m_cachedFoundRanges.clear();
@@ -475,6 +482,8 @@ void WebFoundTextRangeController::willMoveToPage(WebCore::PageOverlay&, WebCore:
 
     ASSERT(m_findPageOverlay);
     m_findPageOverlay = nullptr;
+    m_findOverlayTilesHaveContent = false;
+    updateMatchRectsRequest();
 }
 
 void WebFoundTextRangeController::didMoveToPage(WebCore::PageOverlay&, WebCore::Page*)
@@ -488,61 +497,18 @@ bool WebFoundTextRangeController::mouseEvent(WebCore::PageOverlay&, const WebCor
 
 void WebFoundTextRangeController::drawRect(WebCore::PageOverlay&, WebCore::GraphicsContext& graphicsContext, const WebCore::IntRect& dirtyRect)
 {
-    constexpr int indicatorRadius = 3;
-    constexpr int indicatorBorderWidth = 1;
+    m_findOverlayTilesHaveContent = !usesUIProcessFindOverlay();
+    if (!m_findOverlayTilesHaveContent)
+        return;
 
-    constexpr auto highlightColor = WebCore::SRGBA<uint8_t> { 255, 228, 56 };
-    constexpr auto foundColor = WebCore::Color::white;
-    constexpr auto overlayBackgroundColor = WebCore::SRGBA<uint8_t> { 26, 26, 26, 64 };
-    constexpr auto shadowColor = WebCore::Color::black.colorWithAlphaByte(128);
-
-    constexpr float shadowOffsetX = 0;
-    constexpr float shadowOffsetY = 0;
-    constexpr float shadowBlurRadius = 1;
-
-    WebCore::IntRect borderInflatedDirtyRect = dirtyRect;
-    borderInflatedDirtyRect.inflate(indicatorBorderWidth);
-    Vector<WebCore::FloatRect> rects = rectsForTextMatchesInRect(borderInflatedDirtyRect);
-
-    graphicsContext.fillRect(dirtyRect, overlayBackgroundColor);
-
-    const Vector foundFramePaths = WebCore::PathUtilities::pathsWithShrinkWrappedRects(rects, indicatorRadius);
-
-    WebCore::GraphicsContextStateSaver stateSaver(graphicsContext);
-
-    graphicsContext.setDropShadow({ { shadowOffsetX, shadowOffsetY }, shadowBlurRadius, shadowColor, ShadowRadiusMode::Default });
-    graphicsContext.setStrokeColor(foundColor);
-    graphicsContext.setStrokeThickness(indicatorBorderWidth * 2);
-    for (auto& path : foundFramePaths)
-        graphicsContext.strokePath(path);
-
-    graphicsContext.clearDropShadow();
-
-    graphicsContext.setCompositeOperation(WebCore::CompositeOperator::Clear);
-    for (auto& path : foundFramePaths)
-        graphicsContext.fillPath(path);
+    paintFindOverlay(graphicsContext, dirtyRect, rectsForTextMatchesInRect(findOverlayMatchSearchRect(dirtyRect)));
 
     if (m_textIndicator) {
         RefPtr indicatorImage = m_textIndicator->contentImage();
         if (!indicatorImage)
             return;
 
-        auto textBoundingRectInRootViewCoordinates = m_textIndicator->textBoundingRectInRootViewCoordinates();
-        auto textRectsInBoundingRectCoordinates = m_textIndicator->textRectsInBoundingRectCoordinates();
-
-        auto textRectsInRootViewCoordinates = textRectsInBoundingRectCoordinates.map([&](auto rect) {
-            rect.moveBy(textBoundingRectInRootViewCoordinates.location());
-            return rect;
-        });
-
-        const Vector paths = WebCore::PathUtilities::pathsWithShrinkWrappedRects(textRectsInRootViewCoordinates, indicatorRadius);
-
-        graphicsContext.setCompositeOperation(WebCore::CompositeOperator::SourceOver);
-        graphicsContext.setFillColor(highlightColor);
-        for (const auto& path : paths)
-            graphicsContext.fillPath(path);
-
-        graphicsContext.drawNativeImage(*indicatorImage, textBoundingRectInRootViewCoordinates);
+        paintFindOverlayTextIndicator(graphicsContext, m_textIndicator->textBoundingRectInRootViewCoordinates(), m_textIndicator->textRectsInBoundingRectCoordinates(), *indicatorImage);
     }
 }
 
@@ -672,6 +638,38 @@ WebCore::Document* WebFoundTextRangeController::documentForFoundTextRange(const 
         return frame->document();
 
     return nullptr;
+}
+
+void WebFoundTextRangeController::updateMatchRectsRequest()
+{
+    if (RefPtr webPage { m_webPage })
+        webPage->setFindMatchRectsAreRequested(FindOverlayOwnerType::WebFoundTextRangeController, isFindOverlayRequested());
+}
+
+// Removing markers does not invalidate marker rects.
+void WebFoundTextRangeController::textMatchMarkersDidChange()
+{
+    if (RefPtr webPage { m_webPage })
+        webPage->setFindMatchRectsNeedUpdate();
+}
+
+bool WebFoundTextRangeController::usesUIProcessFindOverlay() const
+{
+    RefPtr webPage { m_webPage };
+    RefPtr drawingArea { webPage ? webPage->drawingArea() : nullptr };
+    return drawingArea && drawingArea->usesUIProcessFindOverlay();
+}
+
+RefPtr<WebCore::TextIndicator> WebFoundTextRangeController::textIndicatorForFindOverlay(WebCore::LocalFrame& rootFrame) const
+{
+    if (!shouldSendTextIndicator() || !m_textIndicator || !std::holds_alternative<WebFoundTextRange::DOMData>(m_highlightedRange.data))
+        return nullptr;
+
+    RefPtr frame { frameForFoundTextRange(m_highlightedRange) };
+    if (!frame || &frame->rootFrame() != &rootFrame)
+        return nullptr;
+
+    return m_textIndicator;
 }
 
 std::optional<WebCore::SimpleRange> WebFoundTextRangeController::simpleRangeFromFoundTextRange(WebFoundTextRange range)

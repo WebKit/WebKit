@@ -59,9 +59,12 @@ void FindInteractionTester::didBeginTextSearchOperation()
     [m_webView waitForNextPresentationUpdate];
 }
 
-void FindInteractionTester::didEndTextSearchOperation()
+void FindInteractionTester::didEndTextSearchOperation(WaitForFindOverlayRemoval waitForFindOverlayRemoval)
 {
     [m_webView didEndTextSearchOperation];
+    if (waitForFindOverlayRemoval == WaitForFindOverlayRemoval::No)
+        return;
+
     // The overlay fades out before its layer is removed.
     Util::waitFor([&] {
         return ![m_webView _layerForFindOverlay];

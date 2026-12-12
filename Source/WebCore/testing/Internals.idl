@@ -1259,6 +1259,7 @@ enum LayerType {
 
     MockPageOverlay installMockPageOverlay(PageOverlayType type, optional MockPageOverlayOptions options = {});
     DOMString pageOverlayLayerTreeAsText(optional unsigned short flags = 0);
+    unsigned long pageOverlayCount();
 
     undefined setPageMuted(DOMString mutedState);
     DOMString pageMediaState();
