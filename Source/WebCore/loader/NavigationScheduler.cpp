@@ -643,6 +643,35 @@ private:
     WeakRef<Document, WeakPtrImplWithEventTargetData> m_originDocument;
 };
 
+// Only the outermost change reports to the client, so that a queued navigation that gets replaced, or that fires and
+// queues another one, doesn't look like one that went away.
+class NavigationScheduler::NavigationBeforePolicyCheckChange {
+public:
+    explicit NavigationBeforePolicyCheckChange(NavigationScheduler& scheduler)
+        : m_scheduler(scheduler)
+        , m_hadNavigationBeforePolicyCheck(scheduler.hasNavigationBeforePolicyCheck())
+    {
+        ++scheduler.m_navigationBeforePolicyCheckChangeDepth;
+    }
+
+    ~NavigationBeforePolicyCheckChange()
+    {
+        if (--m_scheduler->m_navigationBeforePolicyCheckChangeDepth)
+            return;
+        bool hasNavigationBeforePolicyCheck = m_scheduler->hasNavigationBeforePolicyCheck();
+        if (hasNavigationBeforePolicyCheck == m_hadNavigationBeforePolicyCheck)
+            return;
+        // A frame without a page can be in ~Frame(), where it can't reach its client.
+        if (!m_scheduler->m_frame->page())
+            return;
+        protect(m_scheduler->m_frame)->loaderClient().didChangeNavigationBeforePolicyCheck(hasNavigationBeforePolicyCheck);
+    }
+
+private:
+    const Ref<NavigationScheduler> m_scheduler;
+    bool m_hadNavigationBeforePolicyCheck;
+};
+
 NavigationScheduler::NavigationScheduler(Frame& frame)
     : m_frame(frame)
     , m_timer(*this, &NavigationScheduler::timerFired)
@@ -663,6 +692,7 @@ bool NavigationScheduler::locationChangePending()
 
 void NavigationScheduler::clear()
 {
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
     m_timer.stop();
     m_redirect = nullptr;
 }
@@ -943,6 +973,7 @@ void NavigationScheduler::timerFired()
     if (frame->page()->defersLoading())
         return;
 
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
     std::unique_ptr<ScheduledNavigation> redirect = std::exchange(m_redirect, nullptr);
     LOG(History, "NavigationScheduler %p timerFired - firing redirect %p", this, redirect.get());
 
@@ -954,6 +985,7 @@ void NavigationScheduler::schedule(std::unique_ptr<ScheduledNavigation> redirect
     ASSERT(m_frame->page());
 
     Ref frame = m_frame.get();
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
     RefPtr localFrame = dynamicDowncast<LocalFrame>(frame.get());
 
     // If a redirect was scheduled during a load, then stop the current load.
@@ -1019,6 +1051,7 @@ void NavigationScheduler::cancel(NewLoadInProgress newLoadInProgress)
 {
     LOG(History, "NavigationScheduler %p cancel(newLoadInProgress=%d)", this, newLoadInProgress == NewLoadInProgress::Yes);
 
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
     m_timer.stop();
 
     if (auto redirect = std::exchange(m_redirect, nullptr))
@@ -1028,6 +1061,24 @@ void NavigationScheduler::cancel(NewLoadInProgress newLoadInProgress)
 bool NavigationScheduler::hasQueuedNavigation() const
 {
     return m_redirect && !m_redirect->delay();
+}
+
+bool NavigationScheduler::hasNavigationBeforePolicyCheck() const
+{
+    return hasQueuedNavigation() || m_historyTraversalsAwaitingDecision;
+}
+
+void NavigationScheduler::historyTraversalWillAwaitDecision()
+{
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
+    ++m_historyTraversalsAwaitingDecision;
+}
+
+void NavigationScheduler::historyTraversalDidReceiveDecision()
+{
+    NavigationBeforePolicyCheckChange navigationBeforePolicyCheckChange { *this };
+    ASSERT(m_historyTraversalsAwaitingDecision);
+    --m_historyTraversalsAwaitingDecision;
 }
 
 } // namespace WebCore

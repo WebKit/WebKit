@@ -63,6 +63,8 @@ public:
     void mainFrameLoadDidFinish(std::optional<WebCore::NavigationIdentifier>);
     void navigationWasDestroyed(WebCore::NavigationIdentifier);
 
+    bool hasTraversalWaitingForFrames() const { return !m_pendingTraversals.isEmpty() || (m_inFlightTraversal && m_inFlightTraversal->isWaitingForFrames); }
+
     // -1 for a back traversal, +1 for forward, and 0 when no traversal is in flight.
     int32_t inFlightDirection() const { return m_inFlightTraversal ? m_inFlightTraversal->direction : 0; }
 

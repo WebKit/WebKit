@@ -3696,6 +3696,11 @@ void WebPageProxy::setResourceCachingDisabledByAutomation(bool disabled)
     });
 }
 
+bool WebPageProxy::hasSessionHistoryTraversalWaitingForFrames() const
+{
+    return m_sessionHistoryTraversalQueue->hasTraversalWaitingForFrames();
+}
+
 RefPtr<WebAutomationSession> WebPageProxy::activeAutomationSession() const
 {
     if (!m_controlledByAutomation)
@@ -10391,6 +10396,20 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
     m_sessionHistoryTraversalQueue->navigationWasDestroyed(navigationID);
 }
 
+void WebPageProxy::didChangeNavigationBeforePolicyCheck(IPC::Connection& connection, FrameIdentifier frameID, bool hasNavigationBeforePolicyCheck)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame)
+        return;
+
+    // With Site Isolation, the frame can be in another process.
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK(process, frame->page() == this);
+
+    if (RefPtr automationSession = activeAutomationSession())
+        automationSession->navigationBeforePolicyCheckChangedForFrame(*frame, process->coreProcessIdentifier(), hasNavigationBeforePolicyCheck);
+}
+
 void WebPageProxy::didStartProvisionalLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, IPC::Untrusted<URL>&& untrustedURL, IPC::Untrusted<URL>&& untrustedUnreachableURL, const UserData& userData, WallTime timestamp)
 {
     auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
@@ -12797,6 +12816,9 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
 #endif
 
     transaction = std::nullopt;
+
+    if (RefPtr automationSession = activeAutomationSession(); automationSession && navigation)
+        automationSession->navigationPolicyCheckStartedForFrame(frame, *navigation);
 
     Ref listener = frame.setUpPolicyListenerProxy([
         this,
