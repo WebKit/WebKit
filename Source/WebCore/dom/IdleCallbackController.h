@@ -64,6 +64,7 @@ private:
     Deque<IdleRequest> m_idleRequestCallbacks;
     size_t m_runnableRequestCount { 0 };
     std::optional<IdleRequest> takeFirstRunnableNonStaleRequest();
+    IdleRequest* findRequest(unsigned identifier);
     // Stale requests were either cancelled or have already been serviced by invokeIdleCallbackTimeout():
     size_t m_staleRequestCount { 0 };
 

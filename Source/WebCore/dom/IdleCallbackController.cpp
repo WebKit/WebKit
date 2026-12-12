@@ -75,15 +75,12 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
 
 void IdleCallbackController::removeIdleCallback(unsigned identifier)
 {
-    auto it = m_idleRequestCallbacks.findIf([identifier](auto& request) {
-        return request.identifier == identifier;
-    });
-
-    if (it == m_idleRequestCallbacks.end())
+    auto* request = findRequest(identifier);
+    if (!request)
         return;
 
-    if (it->callback) {
-        it->callback = nullptr;
+    if (request->callback) {
+        request->callback = nullptr;
         ++m_staleRequestCount;
     }
 }
@@ -138,21 +135,32 @@ std::optional<IdleCallbackController::IdleRequest> IdleCallbackController::takeF
     return std::nullopt;
 }
 
+IdleCallbackController::IdleRequest* IdleCallbackController::findRequest(unsigned identifier)
+{
+    if (m_idleRequestCallbacks.isEmpty())
+        return nullptr;
+
+    auto index = identifier - m_idleRequestCallbacks.first().identifier;
+    if (index >= m_idleRequestCallbacks.size())
+        return nullptr;
+
+    auto& request = *(m_idleRequestCallbacks.begin() + index);
+    ASSERT(request.identifier == identifier);
+    return &request;
+}
+
 // https://w3c.github.io/requestidlecallback/#dfn-invoke-idle-callback-timeout-algorithm
 void IdleCallbackController::invokeIdleCallbackTimeout(unsigned identifier)
 {
     if (!m_document)
         return;
 
-    auto it = m_idleRequestCallbacks.findIf([identifier](auto& request) {
-        return request.identifier == identifier;
-    });
-
-    if (it == m_idleRequestCallbacks.end() || !it->callback)
+    auto* request = findRequest(identifier);
+    if (!request || !request->callback)
         return;
 
     auto idleDeadline = IdleDeadline::create(IdleDeadline::DidTimeout::Yes);
-    auto callback = std::exchange(it->callback, nullptr);
+    auto callback = std::exchange(request->callback, nullptr);
     ++m_staleRequestCount;
 
     callback->invoke(idleDeadline.get());
