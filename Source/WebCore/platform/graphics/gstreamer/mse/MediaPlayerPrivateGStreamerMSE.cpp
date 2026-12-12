@@ -165,6 +165,9 @@ void MediaPlayerPrivateGStreamerMSE::play()
     if (!m_playbackRate && m_playbackRatePausedState == PlaybackRatePausedState::ManuallyPaused)
         m_playbackRatePausedState = PlaybackRatePausedState::RatePaused;
     updateStates();
+
+    if (m_isPaused)
+        suspendAfterPausedAndNoSeekIfNeeded(true);
 }
 
 void MediaPlayerPrivateGStreamerMSE::pause()
@@ -257,14 +260,20 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamerMSE::seekToTarget(const SeekTar
     if (!m_pipeline)
         rebuildPipeline();
 
+    if (m_dataFlowSuspended)
+        resumeDataFlow(false);
+
     GST_INFO_OBJECT(pipeline(), "Requested seek to %s", makeUTF8CString(target.time.toString()));
     if (!doSeek(target, m_playbackRate))
         m_seekPromise->reject(PlatformMediaError::Cancelled);
     return *m_seekPromise;
 }
 
-bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment)
+bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment, bool isResumingDataFlow)
 {
+#pragma message "!!! Do something with isResumingDataFlow, it must be useful for something"
+    UNUSED_PARAM(isResumingDataFlow);
+
     UNUSED_PARAM(isAsync);
     RefPtr player = m_player.get();
     if (!player || !m_source)
@@ -462,6 +471,8 @@ void MediaPlayerPrivateGStreamerMSE::didPreroll()
         GST_DEBUG("Seek complete because of preroll. currentMediaTime = %s", makeUTF8CString(currentTime().toString()));
         if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))
             seekPromise->resolve(currentTime());
+
+        suspendAfterPausedAndNoSeekIfNeeded(true);
     }
 
     propagateReadyStateToPlayer();
@@ -571,6 +582,34 @@ void MediaPlayerPrivateGStreamerMSE::setInitialVideoSize(const FloatSize& videoS
 
     GST_DEBUG("Setting initial video size: %gx%g", videoSize.width(), videoSize.height());
     m_videoSize = videoSize;
+}
+
+void MediaPlayerPrivateGStreamerMSE::suspendDataFlow()
+{
+    ASSERT(pipeline() && webKitMediaSrc());
+    if (m_dataFlowSuspended)
+        return;
+
+    m_dataFlowSuspendedCurrentTime = currentTime();
+    GST_INFO_OBJECT(pipeline(), "Suspending and flushing all WebKitMediaSrc streams");
+    webKitMediaSrcFlushAndSuspend(webKitMediaSrc());
+}
+
+void MediaPlayerPrivateGStreamerMSE::resumeDataFlow(bool restorePosition)
+{
+    ASSERT(pipeline() && webKitMediaSrc());
+    if (!m_dataFlowSuspended)
+        return;
+
+    MediaTime dataFlowSuspendedCurrentTime = MediaTime::invalidTime();
+    std::swap(dataFlowSuspendedCurrentTime, m_dataFlowSuspendedCurrentTime);
+
+    if (restorePosition)
+        doSeek(SeekTarget { dataFlowSuspendedCurrentTime }, rate(), false, true, true);
+
+    GST_INFO_OBJECT(pipeline(), "Resuming all WebKitMediaSrc streams");
+    webKitMediaSrcResume(webKitMediaSrc());
+    m_dataFlowSuspended = false;
 }
 
 void MediaPlayerPrivateGStreamerMSE::startSource(const Vector<RefPtr<MediaSourceTrackGStreamer>>& tracks)

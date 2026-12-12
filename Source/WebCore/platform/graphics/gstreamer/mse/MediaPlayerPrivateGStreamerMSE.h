@@ -58,7 +58,7 @@ public:
     void pause() override;
     void willSeekToTarget(const MediaTime&) override;
     Ref<MediaTimePromise> seekToTarget(const SeekTarget&) override;
-    bool doSeek(const SeekTarget&, float rate, bool isAsync = false, bool isSegment = false) override;
+    bool doSeek(const SeekTarget&, float rate, bool isAsync = false, bool isSegment = false, bool isResumingDataFlow = false) override;
 
     void updatePipelineState(GstState);
 
@@ -69,6 +69,9 @@ public:
     MediaTime maxTimeSeekable() const override;
     bool timeIsProgressing() const override;
     void notifyActiveSourceBuffersChanged() final;
+
+    void suspendDataFlow() final;
+    void resumeDataFlow(bool restorePosition) final;
 
     void sourceSetup(GstElement*) override;
 

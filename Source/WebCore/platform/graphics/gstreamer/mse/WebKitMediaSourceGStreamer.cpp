@@ -87,6 +87,7 @@ struct WebKitMediaSrcPrivate {
     // Changed on seeks.
     GstClockTime startTime { 0 };
     double rate { 1.0 };
+    bool suspended { false };
 
     // Only used by URI Handler API implementation.
     GMallocString uri;
@@ -101,7 +102,7 @@ static gboolean webKitMediaSrcActivateMode(GstPad*, GstObject*, GstPadMode, gboo
 static void webKitMediaSrcLoop(void*);
 static void webKitMediaSrcTearDownStream(WebKitMediaSrc* source, TrackID);
 static void webKitMediaSrcGetProperty(GObject*, unsigned propId, GValue*, GParamSpec*);
-static void webKitMediaSrcStreamFlush(Stream*, bool isSeekingFlush);
+static void webKitMediaSrcStreamFlush(Stream*, bool isSeekingFlush, bool suspend = false);
 static gboolean webKitMediaSrcSendEvent(GstElement*, GstEvent*);
 static RefPtr<MediaPlayerPrivateGStreamerMSE> webKitMediaSrcPlayer(WebKitMediaSrc*);
 
@@ -685,17 +686,23 @@ static void webKitMediaSrcLoop(void* userData)
         ASSERT_NOT_REACHED();
 }
 
-static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
+static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush, bool suspend)
 {
     ASSERT(isMainThread());
+
+    // Suspend flushes are always non-seeking.
+    ASSERT(suspend && !isSeekingFlush || !suspend);
+
     bool skipFlush = false;
-    GST_DEBUG_OBJECT(stream->source, "Flush requested for stream '%" PRIu64 "'. isSeekingFlush = %s",
-        stream->track->id(), boolForPrinting(isSeekingFlush));
+    bool resetTime = isSeekingFlush || suspend;
+
+    GST_DEBUG_OBJECT(stream->source, "Flush requested for stream '%" PRIu64 "'. isSeekingFlush = %s, suspend = %s, resetTime = %s",
+        stream->track->id(), boolForPrinting(isSeekingFlush), boolForPrinting(suspend), boolForPrinting(resetTime));
 
     {
         DataMutexLocker streamingMembers { stream->streamingMembersDataMutex };
 
-        if (!streamingMembers->hasPoppedFirstObject) {
+        if (!streamingMembers->hasPoppedFirstObject && !suspend) {
             GST_DEBUG_OBJECT(stream->source, "Flush request for stream '%" PRIu64 "' occurred before hasPoppedFirstObject, just clearing the queue and readjusting the segment.", stream->track->id());
             DataMutexLocker queue { stream->track->queueDataMutex() };
             // We use clear() instead of flush() because the WebKitMediaSrc streaming thread could be waiting
@@ -732,17 +739,18 @@ static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
     }
 
     // Adjust segment. This is different for seeks and non-seeking flushes.
-    if (isSeekingFlush) {
-        // In the case of seeking flush we are resetting the timeline (see the flush stop later).
-        // The resulting segment is brand new, but with a different start time.
+    if (resetTime) {
+        // In the case of seeking flush or "non-seeking flush with suspend" we are resetting the timeline
+        // (see the flush stop later). The resulting segment is brand new, but with a different start time.
         WebKitMediaSrcPrivate* priv = stream->source->priv;
         DataMutexLocker streamingMembers { stream->streamingMembersDataMutex };
         streamingMembers->segment.base = 0;
         streamingMembers->segment.rate = priv->rate;
         streamingMembers->segment.start = streamingMembers->segment.time = priv->startTime;
+        resetTime = true;
     } else {
-        // In the case of non-seeking flushes we don't reset the timeline, so instead we need to increase the `base` field
-        // by however running time we're starting after the flush.
+        // In the case of regular non-seeking flushes we don't reset the timeline, so instead we need to
+        // increase the `base` field by whatever running time we're starting after the flush.
         auto player = webKitMediaSrcPlayer(stream->source);
         if (player) {
             MediaTime streamTime = player->currentTime();
@@ -759,6 +767,7 @@ static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
                 streamingMembers->segment.start = streamingMembers->segment.time = static_cast<GstClockTime>(pipelineStreamTime);
             }
         }
+        resetTime = false;
     }
 
     if (!skipFlush) {
@@ -785,10 +794,10 @@ static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
             }
         }
 
-        GST_DEBUG_OBJECT(stream->pad.get(), "Sending FLUSH_STOP downstream (resetTime = %s).", boolForPrinting(isSeekingFlush));
+        GST_DEBUG_OBJECT(stream->pad.get(), "Sending FLUSH_STOP downstream (resetTime = %s).", boolForPrinting(resetTime));
         dumpPipeline("flush-stop-before"_s, stream);
         // Since FLUSH_STOP is a synchronized event, we send it while we still hold the stream lock of the pad.
-        gst_pad_push_event(stream->pad.get(), gst_event_new_flush_stop(isSeekingFlush));
+        gst_pad_push_event(stream->pad.get(), gst_event_new_flush_stop(resetTime));
         GST_DEBUG_OBJECT(stream->pad.get(), "FLUSH_STOP sent.");
         dumpPipeline("flush-stop-after"_s, stream);
 
@@ -797,12 +806,16 @@ static void webKitMediaSrcStreamFlush(Stream* stream, bool isSeekingFlush)
             streamingMembers->hasPoppedFirstObject = false;
         }
 
-        GST_DEBUG_OBJECT(stream->pad.get(), "Starting webKitMediaSrcLoop task and releasing the STREAM_LOCK.");
-        gst_pad_start_task(stream->pad.get(), webKitMediaSrcLoop, stream->pad.ref(), gst_object_unref);
+        if (suspend)
+            GST_INFO_OBJECT(stream->pad.get(), "Data flow is suspended, not starting webKitMediaSrcLoop task.");
+        else {
+            GST_DEBUG_OBJECT(stream->pad.get(), "Starting webKitMediaSrcLoop task and releasing the STREAM_LOCK.");
+            gst_pad_start_task(stream->pad.get(), webKitMediaSrcLoop, stream->pad.ref(), gst_object_unref);
+        }
     }
 
-    GST_DEBUG_OBJECT(stream->source, "Flush request for stream '%" PRIu64 "' (isSeekingFlush = %s) satisfied.",
-        stream->track->id(), boolForPrinting(isSeekingFlush));
+    GST_DEBUG_OBJECT(stream->source, "Flush request for stream '%" PRIu64 "' (isSeekingFlush = %s, suspend = %s, resetTime = %s) satisfied.",
+        stream->track->id(), boolForPrinting(isSeekingFlush), boolForPrinting(suspend), boolForPrinting(resetTime));
 }
 
 void webKitMediaSrcFlush(WebKitMediaSrc* source, TrackID streamId)
@@ -819,6 +832,34 @@ void webKitMediaSrcFlush(WebKitMediaSrc* source, TrackID streamId)
     webKitMediaSrcStreamFlush(stream, false);
 }
 
+void webKitMediaSrcFlushAndSuspend(WebKitMediaSrc* source)
+{
+    ASSERT(isMainThread());
+    GST_INFO_OBJECT(source, "Flushing all streams and suspending data flow.");
+
+    // Flush all streams and pause streaming threads.
+    // The streaming threads will remain paused until webKitMediaSrcResume is called,
+    // hasPoppedFirstObject will prevent the streaming threads from resuming until explicitly requested.
+    for (const RefPtr<Stream>& stream : source->priv->streams.values())
+        webKitMediaSrcStreamFlush(stream.get(), false, true);
+    source->priv->suspended = true;
+}
+
+void webKitMediaSrcResume(WebKitMediaSrc* source)
+{
+    ASSERT(isMainThread());
+    GST_INFO_OBJECT(source, "Resuming data flow for all streams.");
+
+    for (const RefPtr<Stream>& stream : source->priv->streams.values()) {
+        ASSERT(stream->pad);
+
+        // We start the task exactly in the same way that webKitMediaSrcStreamFlush() would have done.
+        GST_DEBUG_OBJECT(stream->pad.get(), "Starting webKitMediaSrcLoop task and releasing the STREAM_LOCK after resume.");
+        gst_pad_start_task(stream->pad.get(), webKitMediaSrcLoop, stream->pad.ref(), gst_object_unref);
+    }
+    source->priv->suspended = false;
+}
+
 static void webKitMediaSrcSeek(WebKitMediaSrc* source, uint64_t startTime, double rate)
 {
     ASSERT(isMainThread());
@@ -826,8 +867,12 @@ static void webKitMediaSrcSeek(WebKitMediaSrc* source, uint64_t startTime, doubl
     source->priv->rate = rate;
     GST_DEBUG_OBJECT(source, "Seek requested to time %" GST_TIME_FORMAT " with rate %f.", GST_TIME_ARGS(startTime), rate);
 
-    for (const RefPtr<Stream>& stream : source->priv->streams.values())
-        webKitMediaSrcStreamFlush(stream.get(), true);
+    // Suspended WebKitMediaSrc have all their Streams already flushed.
+    // A seek to the relevant time will happen after unsuspension.
+    if (!source->priv->suspended) {
+        for (const RefPtr<Stream>& stream : source->priv->streams.values())
+            webKitMediaSrcStreamFlush(stream.get(), true);
+    }
 }
 
 static int countStreamsOfType(WebKitMediaSrc* source, WebCore::GStreamerTrackType type)
