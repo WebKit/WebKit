@@ -1960,6 +1960,14 @@ void WebProcessPool::sendMemoryPressureEventToWebProcessesForTesting(bool isCrit
     // Rely on m_processes to include cached, prewarmed, and suspended-page processes until they terminate.
     sendToAllProcesses(Messages::WebProcess::SimulateMemoryPressureForTesting(isCritical));
 }
+
+#if ENABLE(GPU_PROCESS)
+void WebProcessPool::setGPUProcessSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure)
+{
+    if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
+        gpuProcess->setSimulatedMemoryPressureForTesting(isUnderMemoryPressure);
+}
+#endif
 #endif
 
 void WebProcessPool::setDisableFontSubpixelAntialiasingForTesting(bool disable)

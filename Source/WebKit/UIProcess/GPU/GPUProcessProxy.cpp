@@ -172,6 +172,10 @@ static String gpuProcessCachesDirectory()
 
 GPUProcessProxy::GPUProcessProxy()
     : AuxiliaryProcessProxy("GPUProcess"_s, WebProcessPool::anyProcessPoolNeedsUIBackgroundAssertion() ? ShouldTakeUIBackgroundAssertion::Yes : ShouldTakeUIBackgroundAssertion::No)
+    , m_shutdownPreventingScopeCounter([weakThis = WeakPtr { *this }](RefCounterEvent event) {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->shutdownPreventingScopeCountDidChange(event);
+    })
 #if ENABLE(MEDIA_STREAM)
     , m_useMockCaptureDevices(MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled())
 #endif
@@ -591,9 +595,12 @@ void GPUProcessProxy::createGPUProcessConnection(WebProcessProxy& webProcessProx
 
     RELEASE_LOG(ProcessSuspension, "%p - GPUProcessProxy is taking a background assertion because a web process is requesting a connection", this);
     startResponsivenessTimer(UseLazyStop::No);
-    sendWithAsyncReply(Messages::GPUProcess::CreateGPUConnectionToWebProcess { webProcessProxy.coreProcessIdentifier(), webProcessProxy.sessionID(), WTF::move(connectionIdentifier), WTF::move(parameters) }, [weakThis = WeakPtr { *this }]() mutable {
-        if (RefPtr protectedThis = weakThis.get())
+    sendWithAsyncReply(Messages::GPUProcess::CreateGPUConnectionToWebProcess { webProcessProxy.coreProcessIdentifier(), webProcessProxy.sessionID(), WTF::move(connectionIdentifier), WTF::move(parameters) }, [weakThis = WeakPtr { *this }, weakWebProcess = WeakPtr { webProcessProxy }, scope = shutdownPreventingScope()] mutable {
+        if (RefPtr protectedThis = weakThis)
             protectedThis->stopResponsivenessTimer();
+        if (RefPtr webProcess = weakWebProcess)
+            webProcess->didCreateGPUProcessConnection();
+        scope = nullptr;
     }, 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 }
 
@@ -610,6 +617,9 @@ void GPUProcessProxy::securityFlagsDidChange(const SecurityFlags::Storage& secur
 void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
 {
     Ref protectedThis { *this };
+
+    protect(throttler())->didDisconnectFromProcess();
+    m_needsIdleExitCheck = false;
 
     switch (reason) {
     case ProcessTerminationReason::ExceededMemoryLimit:
@@ -659,7 +669,29 @@ void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
 
 void GPUProcessProxy::processIsReadyToExit()
 {
-    RELEASE_LOG(Process, "%p - GPUProcessProxy::processIsReadyToExit:", this);
+    RELEASE_LOG(Process, "%p - GPUProcessProxy::processIsReadyToExit: shutdownPreventingScopeCount=%zu", this, m_shutdownPreventingScopeCounter.value());
+    if (m_shutdownPreventingScopeCounter.value()) {
+        RELEASE_LOG(Process, "%p - GPUProcessProxy::processIsReadyToExit: deferring exit while shutdown-preventing scope is active", this);
+        m_needsIdleExitCheck = true;
+        return;
+    }
+    terminateIdleProcess();
+}
+
+void GPUProcessProxy::shutdownPreventingScopeCountDidChange(RefCounterEvent event)
+{
+    if (event != RefCounterEvent::Decrement || m_shutdownPreventingScopeCounter.value() || !m_needsIdleExitCheck)
+        return;
+
+    RELEASE_LOG(Process, "%p - GPUProcessProxy::shutdownPreventingScopeCountDidChange: re-checking if GPUProcess can idle-exit", this);
+    m_needsIdleExitCheck = false;
+    if (canSendMessage())
+        send(Messages::GPUProcess::TryExitIfUnusedAndUnderMemoryPressure(), 0);
+}
+
+void GPUProcessProxy::terminateIdleProcess()
+{
+    m_needsIdleExitCheck = false;
     terminate();
     gpuProcessExited(ProcessTerminationReason::IdleExit); // May cause |this| to get deleted.
 }
@@ -672,7 +704,7 @@ void GPUProcessProxy::childConnectionDidBecomeUnresponsive()
 
 void GPUProcessProxy::terminateForTesting()
 {
-    processIsReadyToExit();
+    terminateIdleProcess();
 }
 
 void GPUProcessProxy::webProcessConnectionCountForTesting(CompletionHandler<void(uint64_t)>&& completionHandler)

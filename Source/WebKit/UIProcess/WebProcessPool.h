@@ -282,6 +282,9 @@ public:
     void countWebPagesInAllProcessesForTesting(CompletionHandler<void(unsigned)>&&);
 #if PLATFORM(COCOA)
     void sendMemoryPressureEventToWebProcessesForTesting(bool isCritical);
+#if ENABLE(GPU_PROCESS)
+    void setGPUProcessSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure);
+#endif
 #endif
     void setWebProcessTerminationHandlerForTesting(Function<void(ProcessID, ProcessTerminationReason)>&& handler) { m_webProcessTerminationHandlerForTesting = WTF::move(handler); }
     const Function<void(ProcessID, ProcessTerminationReason)>& webProcessTerminationHandlerForTesting() const LIFETIME_BOUND { return m_webProcessTerminationHandlerForTesting; }

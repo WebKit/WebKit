@@ -560,6 +560,11 @@ void AuxiliaryProcessProxy::setProcessSuppressionEnabled(bool processSuppression
 #endif
 }
 
+void AuxiliaryProcessProxy::setSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure)
+{
+    send(Messages::AuxiliaryProcess::SetSimulatedMemoryPressureForTesting(isUnderMemoryPressure), 0);
+}
+
 void AuxiliaryProcessProxy::connectionWillOpen(IPC::Connection&)
 {
 }
