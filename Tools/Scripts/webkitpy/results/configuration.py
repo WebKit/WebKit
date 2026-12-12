@@ -45,7 +45,8 @@ FLAVOR_OPTIONS = {
         'wk1': {'driver_names': ('DumpRenderTree',)},
         'wk2': {},
         'accessibility-isolated-tree': {'accessibility_isolated_tree': True, 'result_report_flavor': 'accessibility-isolated-tree'},
-        'site-isolation': {'site_isolation_enabled_by_default': True},
+        # Results from before Site Isolation became the default; --site-isolation-enabled-by-default no longer sets this flavor.
+        'site-isolation': {'site_isolation_enabled_by_default': True, 'result_report_flavor': 'site-isolation'},
         'no-site-isolation': {'site_isolation_disabled_by_default': True},
     },
     API_TESTS: {
