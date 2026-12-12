@@ -239,8 +239,10 @@ class RealtimeMediaSource;
 template<typename> class RectEdges;
 class Region;
 class RenderBlockFlow;
+class RenderLayerModelObject;
 class RenderTreeBuilder;
 class RenderView;
+class RenderViewTransitionCapture;
 class DeferredFetchRegistry;
 class ReportingScope;
 class RequestAnimationFrameCallback;
@@ -1934,9 +1936,19 @@ public:
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
     using StartViewTransitionCallbackOptions = Variant<RefPtr<JSViewTransitionUpdateCallback>, StartViewTransitionOptions>;
-    RefPtr<ViewTransition> startViewTransition(StartViewTransitionCallbackOptions&&);
+    RefPtr<ViewTransition> startViewTransition(StartViewTransitionCallbackOptions&&, Element* scopeElement = nullptr);
 #endif
     NODELETE WEBCORE_EXPORT ViewTransition* activeViewTransition() const;
+    NODELETE ViewTransition* activeViewTransitionForScope(const Element&) const;
+    RenderViewTransitionCapture* viewTransitionNewPseudoForCapturedElement(RenderLayerModelObject&);
+    void addActiveScopedViewTransition(ViewTransition&);
+    void removeActiveScopedViewTransition(ViewTransition&);
+    void invalidateRenderingForScopedViewTransition(Element&);
+    NODELETE ViewTransition* viewTransitionHostedOn(const Element&) const;
+    void registerViewTransitionPseudoTreeHost(Element&);
+    void unregisterViewTransitionPseudoTreeHost(Element&);
+    bool elementMayHostViewTransitionPseudoTree(const Element&) const;
+    void reinstallActiveViewTransitionStyles();
     bool activeViewTransitionCapturedDocumentElement() const;
     void setActiveViewTransition(RefPtr<ViewTransition>&&);
 
@@ -2678,6 +2690,8 @@ private:
     Vector<WeakPtr<ResizeObserver>> m_resizeObservers;
 
     RefPtr<ViewTransition> m_activeViewTransition;
+    Vector<Ref<ViewTransition>> m_activeScopedViewTransitions;
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_viewTransitionPseudoTreeHosts;
     Vector<Ref<ViewTransition>> m_viewTransitionUpdateCallbackQueue;
 
     std::optional<std::pair<QualifiedName, WeakPtr<Element, WeakPtrImplWithEventTargetData>>> m_cachedFirstElementWithAttribute;
