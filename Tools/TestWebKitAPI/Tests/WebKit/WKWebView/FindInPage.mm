@@ -26,6 +26,7 @@
 #import "config.h"
 
 #import "Helpers/cocoa/FindInPageUtilities.h"
+#import "Helpers/cocoa/FindStateSnapshot.h"
 #import "InstanceMethodSwizzler.h"
 #import "Helpers/cocoa/PDFTestHelpers.h"
 #import "Helpers/PlatformUtilities.h"
@@ -1200,9 +1201,9 @@ TEST(WebKit, CannotHaveMultipleFindOverlays)
     EXPECT_EQ(overlayCount(webView.get()), 1U);
 }
 
-TEST(WebKit, FindOverlayCloseWebViewCrash)
+static void runFindOverlayCloseWebViewCrashTest(WKWebViewConfiguration *configuration)
 {
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)]);
+    RetainPtr webView { adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) configuration:configuration]) };
     [webView setFindInteractionEnabled:YES];
 
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSBundle.test_resourcesBundle URLForResource:@"lots-of-text" withExtension:@"html"]];
@@ -1223,11 +1224,21 @@ TEST(WebKit, FindOverlayCloseWebViewCrash)
     [webView removeFromSuperview];
 }
 
-TEST(WebKit, FindOverlaySPI)
+TEST(WebKit, FindOverlayCloseWebViewCrash)
+{
+    runFindOverlayCloseWebViewCrashTest(adoptNS([[WKWebViewConfiguration alloc] init]));
+}
+
+TEST(WebKit, FindOverlayCloseWebViewCrashWithFindOverlayInUIProcess)
+{
+    runFindOverlayCloseWebViewCrashTest(TestWebKitAPI::configurationWithFindOverlayInUIProcess());
+}
+
+static void runFindOverlaySPITest(WKWebViewConfiguration *configuration)
 {
     RetainPtr findDelegate = adoptNS([[TestFindDelegate alloc] init]);
 
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)]);
+    RetainPtr webView { adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) configuration:configuration]) };
     [webView _setFindDelegate:findDelegate.get()];
 
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSBundle.test_resourcesBundle URLForResource:@"lots-of-text" withExtension:@"html"]];
@@ -1263,6 +1274,38 @@ TEST(WebKit, FindOverlaySPI)
     TestWebKitAPI::Util::run(&done);
     EXPECT_NOT_NULL([webView _layerForFindOverlay]);
     EXPECT_EQ(overlayCount(webView.get()), 1U);
+}
+
+TEST(WebKit, FindOverlaySPI)
+{
+    runFindOverlaySPITest(adoptNS([[WKWebViewConfiguration alloc] init]));
+}
+
+TEST(WebKit, FindOverlaySPIWithFindOverlayInUIProcess)
+{
+    runFindOverlaySPITest(TestWebKitAPI::configurationWithFindOverlayInUIProcess());
+}
+
+TEST(WebKit, FindDelegateRemovesLayerForFindOverlayWhenAddedWithFindOverlayInUIProcess)
+{
+    RetainPtr findDelegate { adoptNS([[TestFindDelegate alloc] init]) };
+    RetainPtr webView { adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) configuration:TestWebKitAPI::configurationWithFindOverlayInUIProcess()]) };
+    [webView _setFindDelegate:findDelegate];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSBundle.test_resourcesBundle URLForResource:@"lots-of-text" withExtension:@"html"]]];
+    [webView _test_waitForDidFinishNavigation];
+
+    bool didRemoveLayer { false };
+    [findDelegate setDidAddLayerForFindOverlayHandler:[webView] {
+        [webView _removeLayerForFindOverlay];
+    }];
+    [findDelegate setDidRemoveLayerForFindOverlayHandler:[&didRemoveLayer] {
+        didRemoveLayer = true;
+    }];
+    [webView _addLayerForFindOverlay];
+    TestWebKitAPI::Util::run(&didRemoveLayer);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_NULL([webView _layerForFindOverlay]);
+    EXPECT_TRUE(TestWebKitAPI::findOverlayLayerStates(webView).isEmpty());
 }
 
 static bool hasPerformedTextSearchWithQueryString = false;

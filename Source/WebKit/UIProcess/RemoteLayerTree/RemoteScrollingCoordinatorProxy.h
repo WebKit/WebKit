@@ -145,6 +145,7 @@ public:
 
     virtual void scrollingTreeNodeWillStartPanGesture(WebCore::ScrollingNodeID) { }
     virtual void scrollingTreeNodeWillStartScroll(WebCore::ScrollingNodeID) { }
+    virtual void scrollingTreeNodeDidScroll(WebCore::ScrollingNodeID) { }
     virtual void scrollingTreeNodeDidEndScroll(WebCore::ScrollingNodeID) { }
     virtual void clearNodesWithUserScrollInProgress() { }
     virtual void hasNodeWithAnimatedScrollChanged(bool) { }
@@ -235,6 +236,8 @@ public:
     NODELETE bool isMonitoringWheelEvents();
 
     void establishLayerTreeScrollingRelations(IPC::Connection&);
+
+    Lock& scrollingTreeLock() const LIFETIME_BOUND WTF_RETURNS_LOCK(m_scrollingTree->treeLock());
 
 protected:
     explicit RemoteScrollingCoordinatorProxy(WebPageProxy&);

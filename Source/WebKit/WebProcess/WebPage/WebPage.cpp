@@ -408,6 +408,7 @@
 
 #if PLATFORM(COCOA)
 #include "DefaultWebBrowserChecks.h"
+#include "FindMatchRectsCollector.h"
 #include "InsertTextOptions.h"
 #include "PlaybackSessionManager.h"
 #include "RemoteLayerTreeDrawingArea.h"
@@ -697,6 +698,9 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     , m_loaderClient(makeUnique<API::InjectedBundle::PageLoaderClient>())
     , m_resourceLoadClient(makeUnique<API::InjectedBundle::ResourceLoadClient>())
     , m_uiClient(makeUnique<API::InjectedBundle::PageUIClient>())
+#if PLATFORM(COCOA)
+    , m_findMatchRectsCollector { makeUniqueRef<FindMatchRectsCollector>(*this) }
+#endif
     , m_findController(makeUniqueRef<FindController>(this))
     , m_foundTextRangeController(makeUniqueRef<WebFoundTextRangeController>(*this))
     , m_userContentController(WebUserContentController::getOrCreate(WTF::move(parameters.userContentControllerParameters)))
@@ -1238,6 +1242,9 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     if (parameters.remotePageParameters && parameters.remotePageParameters->pageScaleFactor != 1)
         didScalePage(parameters.remotePageParameters->pageScaleFactor, { });
 
+    if (parameters.remotePageParameters)
+        foundTextRangeController().setTextSearchOperationIsActive(parameters.remotePageParameters->textSearchOperationIsActive);
+
     page->addLayoutMilestones(parameters.observedLayoutMilestones);
 
 #if PLATFORM(COCOA)
@@ -1486,6 +1493,7 @@ void WebPage::frameGeometryChangedInAnotherProcess(Vector<FrameGeometryUpdate>&&
 #endif
 #if PLATFORM(MAC)
     frameInspectorHighlightsNeedUpdate();
+    findController().frameGeometryChangedInAnotherProcess();
 #endif
 }
 
@@ -2726,6 +2734,8 @@ bool WebPage::suspendForProcessSwap()
     if (!page)
         return false;
 
+    findController().hideFindUI();
+
     // FIXME: Make this work if the main frame is not a LocalFrame.
     RefPtr currentHistoryItem = m_mainFrame->coreLocalFrame()->loader().history().currentItem();
     if (!currentHistoryItem)
@@ -2823,6 +2833,9 @@ void WebPage::loadDidCommitInAnotherProcess(WebCore::FrameIdentifier frameID, We
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
     if (!frame || frame->page() != this)
         return completionHandler(DidCacheOutgoingDocument::No);
+
+    if (frame->isMainFrame())
+        foundTextRangeController().removeLayerForFindOverlay();
 
     auto didCache = frame->loadDidCommitInAnotherProcess(hostingProcessID, layerHostingContextIdentifier, WTF::move(cacheIdentifiers));
 
@@ -6042,8 +6055,11 @@ void WebPage::updateRendering()
 {
     protect(corePage())->updateRendering();
 
+#if PLATFORM(COCOA)
+    findMatchRectsCollector().updateMatchRectsIfNeeded();
+#endif
 #if PLATFORM(MAC)
-    findController().updateMatchRectsIfNeeded();
+    findController().hideFindIndicatorIfStale();
 #endif
 
 #if PLATFORM(IOS_FAMILY)
@@ -6902,9 +6918,9 @@ void WebPage::clearAllDecoratedFoundText()
     foundTextRangeController().clearAllDecoratedFoundText();
 }
 
-void WebPage::didBeginTextSearchOperation()
+void WebPage::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
 {
-    foundTextRangeController().didBeginTextSearchOperation();
+    foundTextRangeController().setTextSearchOperationIsActive(textSearchOperationIsActive);
 }
 
 void WebPage::requestRectForFoundTextRange(const WebFoundTextRange& range, CompletionHandler<void(WebCore::FloatRect)>&& completionHandler)
@@ -6942,6 +6958,13 @@ void WebPage::hideFindUI()
 {
     findController().hideFindUI();
 }
+
+#if PLATFORM(IOS_FAMILY)
+void WebPage::hideFindIndicator()
+{
+    findController().hideFindIndicator();
+}
+#endif
 
 void WebPage::updateFindUIAfterFindingAllMatches(bool found, const String& string, OptionSet<FindOptions> options, uint32_t maxMatchCount, bool shouldUpdateFindIndicator)
 {

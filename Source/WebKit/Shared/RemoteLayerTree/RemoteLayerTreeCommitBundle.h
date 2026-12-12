@@ -77,6 +77,9 @@ struct MainFrameData {
     Markable<WebCore::PlatformLayerIdentifier> scrolledContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> mainFrameClipLayerID;
 #endif
+    Markable<WebCore::PlatformLayerIdentifier> findOverlayRootContentsLayerID;
+    Markable<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID;
+    bool usesUIProcessFindOverlay { false };
 
     double pageScaleFactor { 1 };
     double minimumScaleFactor { 1 };

@@ -35,7 +35,10 @@
 #import <WebCore/GraphicsLayer.h>
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/Page.h>
+#import <WebCore/PageOverlayController.h>
 #import <WebCore/RenderLayerBacking.h>
+#import <WebCore/RenderLayerCompositor.h>
+#import <WebCore/RenderView.h>
 #import <WebCore/Settings.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -61,19 +64,6 @@ bool RemoteLayerTreeDrawingAreaMac::usesDelegatedPageScaling() const
 {
     RefPtr page = protect(m_webPage)->corePage();
     return page && page->settings().unifiedMacZoomEnabled();
-}
-
-bool RemoteLayerTreeDrawingAreaMac::usesUIProcessFindOverlay() const
-{
-    Ref webPage { m_webPage };
-    RefPtr page { webPage->corePage() };
-    if (!page || !page->settings().findOverlayInUIProcessEnabled())
-        return false;
-#if ENABLE(PDF_PLUGIN)
-    if (webPage->mainFramePlugIn())
-        return false;
-#endif
-    return true;
 }
 
 void RemoteLayerTreeDrawingAreaMac::setColorSpace(std::optional<WebCore::ColorSpace> colorSpace)

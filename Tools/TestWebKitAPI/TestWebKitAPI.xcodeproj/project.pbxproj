@@ -921,6 +921,8 @@
 				WebCore/cocoa/TestGraphicsContextGLCocoa.mm,
 				WebCore/cocoa/TestUTIRegistry.cpp,
 				WebCore/cocoa/TestUTIUtilities.cpp,
+				WebCore/cocoa/TileControllerOffMainThreadPainting.mm,
+				WebCore/cocoa/TileGridDefaultTileColor.mm,
 				WebCore/cocoa/VideoFrameLibWebRTCTests.mm,
 				WebCore/cocoa/VideoMediaSampleRendererTests.mm,
 				WebCore/cocoa/WebCoreDecompressionSessionTests.mm,

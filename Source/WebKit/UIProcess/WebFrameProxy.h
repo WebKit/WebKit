@@ -55,7 +55,7 @@
 #include <WebCore/ContentFilterUnblockHandler.h>
 #endif
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 #include <WebCore/FloatRect.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <wtf/MonotonicObjectIdentifier.h>
@@ -147,7 +147,7 @@ struct JSHandleInfo;
 struct SharedPreferencesForWebProcess;
 struct WebsitePoliciesData;
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 struct FindOverlayDataGenerationType;
 using FindOverlayDataGeneration = MonotonicObjectIdentifier<FindOverlayDataGenerationType>;
 #endif
@@ -359,7 +359,7 @@ public:
     const WebCore::FrameViewportInfo& frameViewportInfo() const LIFETIME_BOUND { return m_frameViewportInfo; }
     void setFrameViewportInfo(const WebCore::FrameViewportInfo& viewportInfo) { m_frameViewportInfo = viewportInfo; }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     struct FindOverlayData {
         WebCore::PlatformLayerIdentifier rootContentsLayerID;
         Vector<WebCore::FloatRect> matchRects;
@@ -448,7 +448,7 @@ private:
     WebCore::FrameGeometrySyncData m_frameGeometry;
     WebCore::FrameViewportInfo m_frameViewportInfo;
     WebCore::CachePolicy m_subresourceCachePolicy { WebCore::CachePolicy::Verify };
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     std::optional<FindOverlayData> m_findOverlayData;
     FindOverlayDataGeneration m_findOverlayDataGeneration;
     unsigned m_receivedFindOverlayDataCount { 0 };
