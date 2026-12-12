@@ -93,7 +93,8 @@
 #include "JSDOMWindowCustom.h"
 #include "JSEventListener.h"
 #include "JSMediaControlsHost.h"
-#include "JSNode.h"
+// Use WebCore's generated DOM wrapper; JavaScriptCore has a JSNode.h too.
+#include "../../WebCore/JSNode.h"
 #include "JSVideoColorPrimaries.h"
 #include "JSVideoMatrixCoefficients.h"
 #include "JSVideoTransferCharacteristics.h"
