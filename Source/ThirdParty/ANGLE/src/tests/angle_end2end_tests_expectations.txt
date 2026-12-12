@@ -2907,6 +2907,23 @@
 42266907 AST WGPU : WebGLGLSLTest.MaxPlusOneVaryingVec3Array/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec3ArrayAndMaxPlusOneFloatArray/* = SKIP
 42266907 AST WGPU : WebGLCompatibilityTest.BuiltInInvariant/* = SKIP
+// The WebGPU backend doesn't support transform feedback.
+42266907 WGPU : WebGL2CompatibilityTest.TransformFeedbackBufferModification/* = SKIP
+42266907 WGPU : WebGL2CompatibilityTest.TransformFeedbackBufferModificationWhileNotCurrent/* = SKIP
+42266907 WGPU : WebGL2CompatibilityTest.TransformFeedbackDoubleBinding/* = SKIP
+42266907 WGPU : WebGLCompatibilityTest.BufferBindingTypeRules/ES3_WebGPU = SKIP
+// The WebGPU backend doesn't support compressed textures.
+42266907 WGPU : WebGL2CompatibilityTest.UnpackStateValidation/* = SKIP
+// WebGPU can't copy into depth24plus-stencil8 textures, and the WebGPU backend uploads into them
+// with copies.
+42266907 WGPU : WebGL2CompatibilityTest.RenderingFeedbackLoopWithDepthStencil/* = SKIP
+// The WebGPU backend reads per-instance vertex attributes once per vertex.
+42266907 WGPU : WebGL2CompatibilityTest.DrawWithInstancedAndNonInstancedAttributes/* = SKIP
+// The WebGPU backend loses the contents of the other levels of a texture when a level is redefined.
+42266907 WGPU : WebGL2CompatibilityTest.CopyMip0ToMip1/* = SKIP
+// glCopyTexSubImage3D() between the slices of one level of a 3D texture fails, as WebGPU doesn't
+// copy within one subresource.
+42266907 WGPU : WebGL2CompatibilityTest.NoTextureCopyingFeedbackLoopBetween3DLayers/* = SKIP
 
 360083331 LINUX INTEL WGPU : RendererTest.BufferData/* = SKIP
 360083331 LINUX INTEL WGPU : RendererTest.RequestedRendererCreated/* = SKIP
@@ -2927,11 +2944,14 @@
 
 // WebGPU/Dawn default buffer allocation limit (256MB) is smaller than the 512MB required for this test.
 522063116 WGPU : VertexAttributeTest.VertexBufferConversionOverflow/* = SKIP
+// The test needs a 16 GiB vertex buffer, which is larger than the maxBufferSize of the device.
+522063116 WGPU : WebGL2CompatibilityTest.DrawLargeIndex/* = SKIP
 
 // The WGSL translator translates texture() of integer samplers to textureSample(), which WGSL allows
 // only for float textures.
 42267100 WGPU : IncompleteTextureSamplingTestES3.Signed*/* = SKIP
 42267100 WGPU : IncompleteTextureSamplingTestES3.Unsigned*/* = SKIP
+42267100 WGPU : WebGL2CompatibilityTest.CopyTextureImage/* = SKIP
 // The WebGPU backend binds float textures as filterable, which rgba32float isn't without the
 // float32-filterable feature. The tests skip themselves where the device has it.
 389145696 WGPU : IncompleteTextureSamplingTestES3.NonFilterableFloat*/* = SKIP
