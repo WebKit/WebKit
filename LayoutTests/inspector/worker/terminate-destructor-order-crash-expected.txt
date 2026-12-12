@@ -1,0 +1,24 @@
+Test that tearing down workers with active WebGL programs, OffscreenCanvas contexts, timers, event listeners, and nested workers does not crash when Web Inspector is attached.
+
+
+== Running test suite: Worker.TerminateDestructorOrder
+-- Running test case: Worker.TerminateDestructorOrder.WebGLProgram.Terminate
+Creating and tearing down worker...
+PASS: Should not crash.
+
+-- Running test case: Worker.TerminateDestructorOrder.WebGLProgram.Close
+Creating and tearing down worker...
+PASS: Should not crash.
+
+-- Running test case: Worker.TerminateDestructorOrder.WebGL2Program.Terminate
+Creating and tearing down worker...
+PASS: Should not crash.
+
+-- Running test case: Worker.TerminateDestructorOrder.Canvas2DAndTimers.Terminate
+Creating and tearing down worker...
+PASS: Should not crash.
+
+-- Running test case: Worker.TerminateDestructorOrder.NestedWorker.Terminate
+Creating and tearing down worker...
+PASS: Should not crash.
+

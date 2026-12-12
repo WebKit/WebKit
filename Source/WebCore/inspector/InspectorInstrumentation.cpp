@@ -2048,6 +2048,9 @@ InstrumentingAgents& InspectorInstrumentation::instrumentingAgents(const LocalFr
 
 InstrumentingAgents* InspectorInstrumentation::instrumentingAgents(Document& document)
 {
+    if (document.isInDestructor())
+        return nullptr;
+
     Page* page = document.page();
     if (!page && document.templateDocumentHost())
         page = document.templateDocumentHost()->page();

@@ -956,6 +956,8 @@ Document::~Document()
     WTFEndSignpost(this, NavigationAndPaintTiming);
 
     RELEASE_ASSERT(!m_referencingNodeCount);
+
+    markInDestructor();
 }
 
 void Document::removedLastRef()
