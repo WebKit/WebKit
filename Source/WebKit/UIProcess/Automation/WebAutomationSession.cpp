@@ -534,15 +534,22 @@ String WebAutomationSession::effectiveHandleForWebFrameProxy(const WebFrameProxy
     return handleForWebFrameID(webFrameProxy.frameID());
 }
 
+// WebDriver reports the URL of the active document (https://w3c.github.io/webdriver/#get-current-url), which a load
+// replaces only when it commits. PageLoadState::activeURL() names a load as soon as it's requested, so a client
+// polling for a URL could go on to act on the previous document. An error page reports the URL that failed to load, as
+// activeURL() does, because its own URL is the embedder's internal one.
+//
 // WebDriver allows running commands in a browsing context which has not done any loads yet, and
 // which is therefore displaying the initial empty document. FrameLoader::init() creates that
-// document with an empty URL, so PageLoadState::activeURL() is empty for it. WebDriver clients
+// document with an empty URL, so PageLoadState::url() is empty for it. WebDriver clients
 // need to see "about:blank" instead, which is also what Document::urlForBindings() reports to
 // script for the same state.
-static const URL& activeOrInitialURL(WebPageProxy& page)
+static URL activeOrInitialURL(WebPageProxy& page)
 {
-    auto& activeURL = page.pageLoadState().activeURL();
-    return activeURL.isEmpty() ? aboutBlankURL() : activeURL;
+    if (auto& unreachableURL = page.pageLoadState().committedUnreachableURL(); !unreachableURL.isEmpty())
+        return unreachableURL;
+    auto& url = page.pageLoadState().url();
+    return url.isEmpty() ? aboutBlankURL() : url;
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
@@ -3186,7 +3193,7 @@ void WebAutomationSession::addSingleCookie(const Inspector::Protocol::Automation
     auto page = webPageProxyForHandle(browsingContextHandle);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
 
-    auto& activeURL = activeOrInitialURL(*page);
+    auto documentURL = activeOrInitialURL(*page);
 
     WebCore::Cookie cookie;
 
@@ -3200,7 +3207,7 @@ void WebAutomationSession::addSingleCookie(const Inspector::Protocol::Automation
 
     // Inherit the domain/host from the main frame's URL if it is not explicitly set.
     if (domain.isEmpty())
-        cookie.domain = activeURL.host().toString();
+        cookie.domain = documentURL.host().toString();
     else
         cookie.domain = domainByAddingDotPrefixIfNeeded(domain);
 
@@ -3242,9 +3249,9 @@ void WebAutomationSession::deleteAllCookies(const Inspector::Protocol::Automatio
     RefPtr page = webPageProxyForHandle(browsingContextHandle);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
 
-    auto& activeURL = activeOrInitialURL(*page);
+    auto documentURL = activeOrInitialURL(*page);
 
-    String host = activeURL.host().toString();
+    String host = documentURL.host().toString();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(host.isNull(), WindowNotFound);
 
     // Wait for the cookies to actually be deleted before replying. Returning early

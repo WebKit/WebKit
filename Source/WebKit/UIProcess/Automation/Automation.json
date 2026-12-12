@@ -122,7 +122,7 @@
             "properties": [
                 { "name": "handle", "$ref": "BrowsingContextHandle", "description": "Opaque handle for a browsing context (window or tab). Used as a key for window-related commands." },
                 { "name": "active", "type": "boolean", "description": "Whether the browsing context has focus at the time the command is handled." },
-                { "name": "url", "type": "string", "description": "The URL loaded by the browsing context at the time the command is handled." },
+                { "name": "url", "type": "string", "description": "The URL of the browsing context's active document at the time the command is handled, which a load in progress changes only when it commits. For an error page, the URL that failed to load." },
                 { "name": "windowSize", "$ref": "Size", "description": "The current size of the browsing context's window." },
                 { "name": "windowOrigin", "$ref": "Point", "description": "The current (x, y) position of the browsing context's window relative to the top-left of the screen." }
             ]
@@ -439,7 +439,7 @@
             "properties": [
                 { "name": "handle", "$ref": "BrowsingContextHandle", "description": "Opaque handle for the page. Accepted wherever a browsing context handle is, such as evaluateJavaScriptFunction and sendInspectorMessage." },
                 { "name": "type", "$ref": "WebExtensionPageType", "description": "What the page is used for." },
-                { "name": "url", "type": "string", "description": "The URL loaded by the page at the time the command is handled." }
+                { "name": "url", "type": "string", "description": "The URL of the page's active document at the time the command is handled." }
             ]
         },
         {

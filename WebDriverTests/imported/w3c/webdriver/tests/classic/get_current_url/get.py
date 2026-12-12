@@ -1,6 +1,7 @@
 import pytest
 
 from tests.support.classic.asserts import assert_error, assert_success
+from tests.support.sync import Poll
 
 
 @pytest.fixture
@@ -69,3 +70,18 @@ def test_get_current_url_after_modified_location(session, doc):
 
     response = get_current_url(session)
     assert_success(response, hash_doc)
+
+
+@pytest.mark.capabilities({"pageLoadStrategy": "none"})
+def test_get_current_url_while_navigating(session, url, doc):
+    session.url = doc
+    Poll(session, message="The first page did not load").until(
+        lambda s: s.execute_script(
+            "return location.href == arguments[0] && document.readyState == 'complete';", args=[doc]))
+
+    # The new page holds back its body, so the navigation is still in progress when Get Current URL runs. Browsers
+    # replace the document at different points of a load, but the URL has to be that of the document scripts run in.
+    session.url = url("/webdriver/tests/support/html/default.html", query="pipe=trickle(d2)")
+
+    response = get_current_url(session)
+    assert_success(response, session.execute_script("return location.href;"))
