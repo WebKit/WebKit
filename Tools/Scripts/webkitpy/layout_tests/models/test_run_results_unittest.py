@@ -119,6 +119,17 @@ def summarized_results(port, expected, passing, flaky, include_passes=False):
         enabled_pixel_tests_in_retry=False, include_passes=include_passes)
 
 
+def summarized_crash_results(port, retry_result_type):
+    """Summarizes a run in which passes/text.html crashed and, unless retry_result_type is None, was retried."""
+    initial_results = run_results(port)
+    initial_results.add(get_result('passes/text.html', test_expectations.CRASH), False)
+    retry_results = None
+    if retry_result_type is not None:
+        retry_results = run_results(port)
+        retry_results.add(get_result('passes/text.html', retry_result_type), retry_result_type == test_expectations.PASS)
+    return test_run_results.summarize_results(port, {None: initial_results.expectations}, initial_results, retry_results, enabled_pixel_tests_in_retry=False)
+
+
 class InterpretTestFailuresTest(unittest.TestCase):
     def setUp(self):
         host = MockHost()
@@ -195,3 +206,37 @@ class SummarizedResultsTest(unittest.TestCase):
                 summary['baseline_search_path'],
                 ['platform/test-mac-leopard', 'platform/test-mac-snowleopard'],
             )
+
+    def _summarize_crash(self, retry_result_type, report_crashes_passing_on_retry_as_flaky):
+        self.port.should_report_crashes_passing_on_retry_as_flaky = lambda: report_crashes_passing_on_retry_as_flaky
+        return summarized_crash_results(self.port, retry_result_type)
+
+    def test_crash_passing_on_retry_is_regression_by_default(self):
+        summary = self._summarize_crash(test_expectations.PASS, report_crashes_passing_on_retry_as_flaky=False)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'CRASH'})
+        self.assertEqual(summary['num_regressions'], 1)
+        self.assertEqual(summary['num_flaky'], 0)
+
+    def test_crash_passing_on_retry_reported_as_flaky(self):
+        summary = self._summarize_crash(test_expectations.PASS, report_crashes_passing_on_retry_as_flaky=True)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'FLAKY', 'expected': 'PASS', 'actual': 'CRASH PASS'})
+        self.assertEqual(summary['num_regressions'], 0)
+        self.assertEqual(summary['num_flaky'], 1)
+
+    def test_crash_crashing_on_retry_is_regression(self):
+        summary = self._summarize_crash(test_expectations.CRASH, report_crashes_passing_on_retry_as_flaky=True)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'CRASH'})
+        self.assertEqual(summary['num_regressions'], 1)
+        self.assertEqual(summary['num_flaky'], 0)
+
+    def test_crash_failing_differently_on_retry_is_regression(self):
+        summary = self._summarize_crash(test_expectations.TIMEOUT, report_crashes_passing_on_retry_as_flaky=True)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'CRASH'})
+        self.assertEqual(summary['num_regressions'], 1)
+        self.assertEqual(summary['num_flaky'], 0)
+
+    def test_crash_not_retried_is_regression(self):
+        summary = self._summarize_crash(None, report_crashes_passing_on_retry_as_flaky=True)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'CRASH'})
+        self.assertEqual(summary['num_regressions'], 1)
+        self.assertEqual(summary['num_flaky'], 0)

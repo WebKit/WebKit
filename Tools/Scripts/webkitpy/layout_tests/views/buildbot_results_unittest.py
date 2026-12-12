@@ -32,6 +32,7 @@ from webkitcorepy import StringIO
 
 from webkitpy.common.host_mock import MockHost
 from webkitpy.tool.mocktool import MockOptions
+from webkitpy.layout_tests.models import test_expectations
 from webkitpy.layout_tests.models import test_run_results
 from webkitpy.layout_tests.models import test_run_results_unittest
 from webkitpy.layout_tests.views import buildbot_results
@@ -85,6 +86,25 @@ class BuildBotPrinterTests(unittest.TestCase):
         summary = test_run_results_unittest.summarized_results(port, expected=False, passing=True, flaky=False)
         printer.print_unexpected_results(summary)
         self.assertNotEmpty(out)
+
+    def test_print_unexpected_crashes(self):
+        port = MockHost().port_factory.get('test', options=MockOptions(pixel_tests=False, world_leaks=False))
+
+        printer, out = self.get_printer()
+        printer.print_unexpected_results(test_run_results_unittest.summarized_crash_results(port, test_expectations.PASS))
+        self.assertIn('Regressions: Unexpected crashes (1)', out.getvalue())
+        self.assertNotIn('Unexpected flakiness', out.getvalue())
+
+        port.should_report_crashes_passing_on_retry_as_flaky = lambda: True
+        printer, out = self.get_printer()
+        printer.print_unexpected_results(test_run_results_unittest.summarized_crash_results(port, test_expectations.PASS))
+        self.assertIn('Unexpected flakiness: crashes (1)', out.getvalue())
+        self.assertNotIn('Regressions', out.getvalue())
+
+        printer, out = self.get_printer()
+        printer.print_unexpected_results(test_run_results_unittest.summarized_crash_results(port, test_expectations.CRASH))
+        self.assertIn('Regressions: Unexpected crashes (1)', out.getvalue())
+        self.assertNotIn('Unexpected flakiness', out.getvalue())
 
     def test_print_unexpected_results_with_options(self):
         port = MockHost().port_factory.get('test', options=MockOptions(pixel_tests=False, world_leaks=False))
