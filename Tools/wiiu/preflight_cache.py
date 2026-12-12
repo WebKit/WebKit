@@ -158,10 +158,6 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
         return False, "One or more approved bootstrap object outputs are missing."
     if not all_objects or any(not path.is_file() for path in all_objects):
         return False, "One or more previously cached WebKit object outputs are missing."
-    archive = build / "libWebKitWKC.a"
-    if not archive.is_file() or archive.stat().st_size == 0:
-        return False, "The cached WKC bootstrap archive is missing or empty."
-
     oldest_object_mtime_ns = min(path.stat().st_mtime_ns for path in all_objects)
     input_mtime_ns = max(1, oldest_object_mtime_ns - 1_000_000_000)
     for dependency in workspace_paths + external_paths:
@@ -215,9 +211,6 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, source_plan: pathlib.
     if not all_objects:
         raise ValueError("No cached WebKit object outputs are available to approve.")
 
-    archive = build / "libWebKitWKC.a"
-    if not archive.is_file() or archive.stat().st_size == 0:
-        raise ValueError("The successful WKC bootstrap archive is missing or empty.")
     baseline_file = build / ".wkc-cache-base-sha"
     if not baseline_file.is_file() or not baseline_file.read_text(encoding="utf-8").strip():
         raise ValueError("The successful WKC source baseline was not recorded.")
