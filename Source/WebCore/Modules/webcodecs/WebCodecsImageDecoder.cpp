@@ -158,7 +158,8 @@ void WebCodecsImageDecoder::establishTrackList()
     // FIXME: Can images can have more than one track?
     auto frameCount = protect(m_internalDecoder)->frameCount();
     auto repetitionCount = protect(m_internalDecoder)->repetitionCount();
-    Ref track = WebCodecsImageTrack::create(repetitionCount, frameCount, frameCount > 1, true);
+    auto trackRepetitionCount = repetitionCount == RepetitionCountInfinite ? std::numeric_limits<float>::infinity() : static_cast<float>(repetitionCount);
+    Ref track = WebCodecsImageTrack::create(trackRepetitionCount, frameCount, frameCount > 1, true);
 
     protect(m_tracks)->setTrackList({ WTF::move(track) });
 }
