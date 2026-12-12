@@ -172,7 +172,7 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     if full_profile and not bootstrap_manifest.is_file():
         # The preflight plan already records the validated bootstrap object list.
         # Recreate only this small manifest; do not discard the restored objects.
-        manifest_text = "".join(path.relative_to(build).as_posix() + "\\n" for path in object_outputs)
+        manifest_text = "".join(path.relative_to(build).as_posix() + "\n" for path in object_outputs)
         temporary_manifest = bootstrap_manifest.with_name(bootstrap_manifest.name + ".tmp")
         temporary_manifest.write_text(manifest_text, encoding="utf-8")
         os.replace(temporary_manifest, bootstrap_manifest)
