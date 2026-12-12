@@ -1,0 +1,58 @@
+<!doctype html>
+<title>SVGPathElement.setPathData(): module-only commands, arc radii, segments after closepath</title>
+<link rel="help" href="https://w3c.github.io/svgwg/specs/paths/#__svg__SVGPathData__setPathData">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#ArcOutOfRangeParameters">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/getPathData-helpers.js"></script>
+<svg></svg>
+<script>
+// The bearing (B, b) and Catmull-Rom (R, r) commands of the SVG Paths module
+// grammar are not accepted: like an unknown letter, they drop the rest.
+for (const [type, values] of [["B", [45]], ["b", [45]], ["R", [10, 10, 20, 0, 30, 10]], ["r", [10, 10, 20, 0, 30, 10]]]) {
+  test(() => {
+    assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+    const path = createPath();
+    path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values },
+      { type: "L", values: [40, 40] }
+    ]);
+    assert_path_data_equals(path.getPathData(), [{ type: "M", values: [0, 0] }]);
+  }, `setPathData() does not accept the ${type} command`);
+}
+
+// Out-of-range arc radii are handled when the path is drawn (SVG 2), so the
+// segment is kept as written.
+for (const [name, radii] of [["a negative radius", [-10, 10]], ["zero radii", [0, 0]]]) {
+  test(() => {
+    assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+    const path = createPath();
+    path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type: "A", values: [...radii, 0, 0, 1, 20, 20] }
+    ]);
+    assert_path_data_equals(path.getPathData(), [
+      { type: "M", values: [0, 0] },
+      { type: "A", values: [...radii, 0, 0, 1, 20, 20] }
+    ]);
+  }, `setPathData() keeps an arc with ${name}`);
+}
+
+test(() => {
+  assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+  const path = createPath();
+  path.setPathData([
+    { type: "M", values: [0, 0] },
+    { type: "L", values: [10, 10] },
+    { type: "Z", values: [] },
+    { type: "L", values: [20, 20] }
+  ]);
+  assert_path_data_equals(path.getPathData(), [
+    { type: "M", values: [0, 0] },
+    { type: "L", values: [10, 10] },
+    { type: "Z", values: [] },
+    { type: "L", values: [20, 20] }
+  ]);
+}, "setPathData() keeps segments after a closepath");
+</script>

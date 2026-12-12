@@ -1,0 +1,51 @@
+<!doctype html>
+<title>SVGPathElement.setPathData(): Web IDL conversion of the argument</title>
+<link rel="help" href="https://w3c.github.io/svgwg/specs/paths/#__svg__SVGPathData__setPathData">
+<link rel="help" href="https://webidl.spec.whatwg.org/#es-dictionary">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/getPathData-helpers.js"></script>
+<svg></svg>
+<script>
+// A value that cannot be converted to the IDL types throws a TypeError before
+// anything is set, so 'd' keeps its old value.
+const typeErrorCases = [
+  ["a segment without values", () => [{ type: "M", values: [0, 0] }, { type: "L" }]],
+  ["a segment without type", () => [{ values: [0, 0] }]],
+  ["values that is a number", () => [{ type: "M", values: 5 }]],
+  ["a Symbol in values", () => [{ type: "M", values: [Symbol(), 0] }]],
+  ["null", () => null],
+  ["a plain object instead of a sequence", () => ({})],
+];
+for (const [name, argument] of typeErrorCases) {
+  test(() => {
+    assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+    const path = createPath("M 99 99");
+    assert_throws_js(TypeError, () => path.setPathData(argument()));
+    assert_equals(path.getAttribute("d"), "M 99 99", "d is unchanged");
+  }, `setPathData() with ${name} throws a TypeError and leaves d unchanged`);
+}
+
+test(() => {
+  assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+  const path = createPath();
+  path.setPathData([{ type: "M", values: ["10", "20"] }]);
+  assert_path_data_equals(path.getPathData(), [{ type: "M", values: [10, 20] }]);
+}, "setPathData() converts numeric strings in values to numbers");
+
+test(() => {
+  assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+  const path = createPath("M 99 99");
+  // "a" converts to NaN, which makes the segment invalid; nothing is left.
+  path.setPathData([{ type: "M", values: ["a", 0] }]);
+  assert_equals(path.getAttribute("d"), null, "d is removed");
+}, "setPathData() with a value that converts to NaN removes d");
+
+test(() => {
+  assert_equals(typeof SVGPathElement.prototype.setPathData, "function", "setPathData() exists");
+  const path = createPath("M 99 99");
+  // 1e39 is outside the float range and converts to Infinity.
+  path.setPathData([{ type: "M", values: [1e39, 0] }]);
+  assert_equals(path.getAttribute("d"), null, "d is removed");
+}, "setPathData() with a value too large for a float removes d");
+</script>
