@@ -59,8 +59,8 @@ dictionary WebExtensionSendMessageOptions {
     [URL, ConvertNullStringTo=Null, RaisesStringException] DOMString getURL(DOMString resourcePath);
     [JSONValue] any getManifest();
     DOMString getVersion();
-    [NeedsScriptContext] double getFrameId(any target);
-    [RaisesStringException, NeedsScriptContext] DOMString getDocumentId(any target);
+    [Dynamic, NeedsScriptContext] double getFrameId(any target);
+    [Dynamic, RaisesStringException, NeedsScriptContext] DOMString getDocumentId(any target);
 
     [MainWorldOnly] void getPlatformInfo([Optional, CallbackHandler] function callback);
     [MainWorldOnly] void getBackgroundPage([Optional, CallbackHandler] function callback);

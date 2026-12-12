@@ -711,6 +711,51 @@ struct WKWebExtensionAPIRuntimeTests {
         }
     }
 
+    @Test
+    func frameAndDocumentIdUndefinedInServiceWorker() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(typeof browser.runtime.getFrameId, 'undefined', 'runtime.getFrameId() should not be defined in a service worker')
+            browser.test.assertEq(typeof browser.runtime.getDocumentId, 'undefined', 'runtime.getDocumentId() should not be defined in a service worker')
+            browser.test.assertEq(typeof browser.runtime.getURL, 'function', 'Other runtime functions should still be defined in a service worker')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(manifest: runtimeServiceWorkerManifest, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func frameAndDocumentIdDefinedInBackgroundPageAndExtensionPage() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(typeof browser.runtime.getFrameId, 'function', 'runtime.getFrameId() should be defined in a background page')
+            browser.test.assertEq(typeof browser.runtime.getDocumentId, 'function', 'runtime.getDocumentId() should be defined in a background page')
+
+            browser.tabs.create({ url: 'test.html' })
+            """
+
+        let testScript = """
+            browser.test.assertEq(typeof browser.runtime.getFrameId, 'function', 'runtime.getFrameId() should be defined in an extension page')
+            browser.test.assertEq(typeof browser.runtime.getDocumentId, 'function', 'runtime.getDocumentId() should be defined in an extension page')
+
+            browser.test.assertEq(browser.runtime.getFrameId(window), 0, 'The extension page should be the main frame')
+            browser.test.assertEq(typeof browser.runtime.getDocumentId(window), 'string', 'The extension page should have a document identifier')
+
+            browser.test.notifyPass()
+            """
+
+        let testHTML = "<script type='module' src='test.js'></script>"
+
+        let manager = try loadWebExtension(
+            manifest: runtimeManifest,
+            resources: [
+                "background.js": backgroundScript,
+                "test.html": testHTML,
+                "test.js": testScript,
+            ]
+        )
+        try await manager.run()
+    }
+
     // MARK: - Last Error
 
     @Test

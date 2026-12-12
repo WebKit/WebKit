@@ -156,7 +156,7 @@ bool WebExtensionAPIRuntime::parseMessageSerialization(RefPtr<JSON::Value> optio
     return parseMessageSerializationOption(runtimeObject->getString(serializationKey), makeString(sourceKey, ".serialization"_s), usesStructuredClone, outExceptionString);
 }
 
-bool WebExtensionAPIRuntime::isPropertyAllowed(const ASCIILiteral& name, WebPage*)
+bool WebExtensionAPIRuntime::isPropertyAllowed(const ASCIILiteral& name, WebPage* page)
 {
     Ref extensionContext = this->extensionContext();
     if (extensionContext->isUnsupportedAPI(propertyPath(), name)) [[unlikely]]
@@ -164,6 +164,12 @@ bool WebExtensionAPIRuntime::isPropertyAllowed(const ASCIILiteral& name, WebPage
 
     if (name == "connectNative"_s || name == "sendNativeMessage"_s)
         return extensionContext->hasPermission("nativeMessaging"_s);
+
+    // A service worker has no window or frame element to pass as the target.
+    if (name == "getFrameId"_s || name == "getDocumentId"_s) {
+        RefPtr corePage = page ? page->corePage() : nullptr;
+        return !corePage || !corePage->isServiceWorkerPage();
+    }
 
     ASSERT_NOT_REACHED();
     return false;
