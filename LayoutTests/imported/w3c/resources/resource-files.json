@@ -5661,6 +5661,7 @@
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-align-self-002-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-align-self-003-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-align-self-004-ref.html",
+        "web-platform-tests/css/css-grid/grid-lanes/alignment/column-align-self-not-adjacent-to-gap-001-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-dense-packing-align-items-001-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-dense-packing-align-items-002-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/alignment/column-dense-packing-align-items-multi-span-001-ref.html",
