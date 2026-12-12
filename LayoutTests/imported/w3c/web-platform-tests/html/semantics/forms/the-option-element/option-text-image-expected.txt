@@ -1,0 +1,15 @@
+
+PASS option.text excludes image alternative text and skips image descendants
+PASS option.text skips nested image descendants
+PASS option.text collapses whitespace around an image
+PASS option.text recurses into non-HTML img elements
+PASS option.label excludes image alternative text and skips image descendants
+PASS option.label skips nested image descendants
+PASS option.label collapses whitespace around an image
+PASS option.label recurses into non-HTML img elements
+PASS option.value excludes image alternative text and skips image descendants
+PASS option.value skips nested image descendants
+PASS option.value collapses whitespace around an image
+PASS option.value recurses into non-HTML img elements
+PASS option.label returns an empty label attribute rather than text content
+
