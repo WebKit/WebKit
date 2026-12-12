@@ -89,15 +89,16 @@ PLAYSTATION_STACK = 'playstation'
 # The stacks each port may build. When a port adopts or drops a library, edit its row here.
 #
 # Apple ports never build non-Apple code, and non-Apple ports never build Apple code, since each side's code
-# depends on libraries the other side doesn't have. Non-Apple ports get every non-Apple stack rather than only
-# the libraries they use today, because they adopt each other's libraries from time to time. For the same
-# reason, the GTK and WPE ports share one stack, so changes for one of them still run the other's queues.
+# depends on libraries the other side doesn't have. Unix ports get every non-Apple stack rather than only the
+# libraries they use today, because they adopt each other's libraries from time to time. For the same reason,
+# the GTK and WPE ports share one stack, so changes for one of them still run the other's queues. Windows only
+# builds the shared libraries.
 PORT_STACKS = {
     MAC: frozenset({APPLE_STACK}),
     IOS: frozenset({APPLE_STACK}),
     GTK: frozenset({UNIX_STACK, SHARED_STACK}),
     WPE: frozenset({UNIX_STACK, SHARED_STACK}),
-    WIN: frozenset({UNIX_STACK, SHARED_STACK, WIN_STACK}),
+    WIN: frozenset({SHARED_STACK, WIN_STACK}),
     PLAYSTATION: frozenset({UNIX_STACK, SHARED_STACK, PLAYSTATION_STACK}),
 }
 
@@ -134,7 +135,7 @@ DIRECTORY_STACKS = {
     ), APPLE_STACK),
     **dict.fromkeys((
         b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm', b'drm',
-        b'manette', b'x11', b'coordinated', b'nicosia', b'libwpe', b'gcrypt', b'tasn1', b'vulkan', b'holepunch',
+        b'manette', b'x11', b'coordinated', b'libwpe', b'gcrypt', b'tasn1', b'vulkan', b'holepunch',
         b'hyphen', b'enchant', b'spiel', b'xdg', b'geoclue', b'openxr', b'libsysprof-capture', b'jhbuild',
     ), UNIX_STACK),
     **dict.fromkeys((
