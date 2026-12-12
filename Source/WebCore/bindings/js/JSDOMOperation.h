@@ -60,7 +60,7 @@ public:
         ASSERT_GC_OBJECT_INHERITS(thisObject, JSClass::info());
         
         // FIXME: We should refactor the binding generated code to use references for lexicalGlobalObject and thisObject.
-        RELEASE_AND_RETURN(throwScope, (operation(&lexicalGlobalObject, &callFrame, thisObject)));
+        RELEASE_AND_RETURN(throwScope, (JSC::JSValue::encode(sanitizeBindingReturnValue(throwScope, JSC::JSValue::decode(operation(&lexicalGlobalObject, &callFrame, thisObject))))));
     }
 
     template<StaticOperation operation, CastedThisErrorBehavior shouldThrow = CastedThisErrorBehavior::Throw>

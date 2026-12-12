@@ -101,4 +101,16 @@ template<typename Functor> void invokeFunctorPropagatingExceptionIfNecessary(JSC
         functor();
 }
 
+// The empty JSValue is JSC's engine-internal sentinel for a pending exception and must never be
+// handed to script. A binding return value may legitimately be empty only when an exception is
+// pending; empty with no pending exception is a bindings bug (e.g. a converter forwarding a cleared
+// DOMGuardedObject weak as JSValue(static_cast<JSCell*>(nullptr))), which would corrupt script
+// (storing it into an ArrayStorage array desyncs its length from its holes). Substitute undefined.
+inline JSC::JSValue sanitizeBindingReturnValue(JSC::ThrowScope& throwScope, JSC::JSValue value)
+{
+    if (value.isEmpty() && !throwScope.exception()) [[unlikely]]
+        return JSC::jsUndefined();
+    return value;
+}
+
 } // namespace WebCore
