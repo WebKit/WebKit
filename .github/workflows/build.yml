@@ -1156,9 +1156,12 @@ jobs:
             # manifest-listed bootstrap objects here. Both this step and the
             # full-engine step report the same source-file counter against their
             # current compile-database inventory; no Ninja task-count offset is used.
-            if [ ! -s build/.wkc-bootstrap-objects ] || [ ! -s build/libWebKitWKC.a ]; then
-              echo "::error::The restored full-profile cache is missing its bootstrap object manifest or archive."
+            if [ ! -s build/.wkc-bootstrap-objects ]; then
+              echo "::error::The restored full-profile cache has no bootstrap object manifest, and no valid preflight manifest was available to reconstruct it."
               exit 1
+            fi
+            if [ ! -s build/libWebKitWKC.a ]; then
+              echo "::notice::The cached bootstrap archive is missing; retaining restored objects and allowing the full-profile build to recreate required outputs."
             fi
             mapfile -t BOOTSTRAP_TARGETS < build/.wkc-bootstrap-objects
             if [ "${#BOOTSTRAP_TARGETS[@]}" -eq 0 ]; then
