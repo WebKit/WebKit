@@ -157,50 +157,45 @@ static InlineLevelBox::AscentAndDescent layoutBoundsWithEdgeAdjustmentForInlineB
     if (inlineBox.isRootInlineBox())
         return { fontMetrics.ascent(fontBaseline), fontMetrics.descent(fontBaseline) };
 
+    // LineFitEdge is a compact wrapper, not a WTF::Variant. A missing text
+    // edge pair represents the "leading" keyword.
+    auto lineFitEdge = inlineBox.lineFitEdge().tryTextEdgePair();
     auto ascent = [&] -> InlineLayoutUnit {
-        return WTF::switchOn(inlineBox.lineFitEdge(),
-            [&](CSS::Keyword::Leading) -> InlineLayoutUnit {
-                return fontMetrics.ascent(fontBaseline);
-            },
-            [&](Style::TextEdgePair edgePair) -> InlineLayoutUnit {
-                switch (edgePair.over) {
-                case TextEdgeOver::Text:
-                    return fontMetrics.ascent(fontBaseline);
-                case TextEdgeOver::Cap:
-                    return fontMetrics.capHeight().value_or(0.f);
-                case TextEdgeOver::Ex:
-                    return fontMetrics.xHeight().value_or(0.f);
-                case TextEdgeOver::Ideographic:
-                    return fontMetrics.ascent(FontBaseline::Ideographic);
-                case TextEdgeOver::IdeographicInk:
-                    ASSERT_NOT_IMPLEMENTED_YET();
-                    return fontMetrics.ascent(FontBaseline::Ideographic);
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            }
-        );
+        if (!lineFitEdge)
+            return fontMetrics.ascent(fontBaseline);
+
+        switch (static_cast<TextEdgeOver>(lineFitEdge->over)) {
+        case TextEdgeOver::Text:
+            return fontMetrics.ascent(fontBaseline);
+        case TextEdgeOver::Cap:
+            return fontMetrics.capHeight().value_or(0.f);
+        case TextEdgeOver::Ex:
+            return fontMetrics.xHeight().value_or(0.f);
+        case TextEdgeOver::Ideographic:
+            return fontMetrics.ascent(FontBaseline::Ideographic);
+        case TextEdgeOver::IdeographicInk:
+            ASSERT_NOT_IMPLEMENTED_YET();
+            return fontMetrics.ascent(FontBaseline::Ideographic);
+        }
+        RELEASE_ASSERT_NOT_REACHED();
     };
 
     auto descent = [&] -> InlineLayoutUnit {
-        return WTF::switchOn(inlineBox.lineFitEdge(),
-            [&](CSS::Keyword::Leading) -> InlineLayoutUnit {
-                return fontMetrics.descent(fontBaseline);
-            },
-            [&](Style::TextEdgePair edgePair) -> InlineLayoutUnit {
-                switch (edgePair.under) {
-                case TextEdgeUnder::Text:
-                    return fontMetrics.descent(fontBaseline);
-                case TextEdgeUnder::Alphabetic:
-                    return 0.f;
-                case TextEdgeUnder::Ideographic:
-                    return fontMetrics.descent(FontBaseline::Ideographic);
-                case TextEdgeUnder::IdeographicInk:
-                    ASSERT_NOT_IMPLEMENTED_YET();
-                    return fontMetrics.descent(FontBaseline::Ideographic);
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            }
-        );
+        if (!lineFitEdge)
+            return fontMetrics.descent(fontBaseline);
+
+        switch (static_cast<TextEdgeUnder>(lineFitEdge->under)) {
+        case TextEdgeUnder::Text:
+            return fontMetrics.descent(fontBaseline);
+        case TextEdgeUnder::Alphabetic:
+            return 0.f;
+        case TextEdgeUnder::Ideographic:
+            return fontMetrics.descent(FontBaseline::Ideographic);
+        case TextEdgeUnder::IdeographicInk:
+            ASSERT_NOT_IMPLEMENTED_YET();
+            return fontMetrics.descent(FontBaseline::Ideographic);
+        }
+        RELEASE_ASSERT_NOT_REACHED();
     };
     return { ascent(), descent() };
 }
@@ -218,7 +213,7 @@ static InlineLevelBox::AscentAndDescent textBoxAdjustedInlineBoxHeight(const Inl
         if (!textBoxEdge)
             return fontMetrics.ascent(fontBaseline);
 
-        switch (textBoxEdge->over) {
+        switch (static_cast<TextEdgeOver>(textBoxEdge->over)) {
         case TextEdgeOver::Text:
             return fontMetrics.ascent(fontBaseline);
         case TextEdgeOver::Cap:
@@ -239,7 +234,7 @@ static InlineLevelBox::AscentAndDescent textBoxAdjustedInlineBoxHeight(const Inl
         if (!textBoxEdge)
             return fontMetrics.descent(fontBaseline);
 
-        switch (textBoxEdge->under) {
+        switch (static_cast<TextEdgeUnder>(textBoxEdge->under)) {
         case TextEdgeUnder::Text:
             return fontMetrics.descent(fontBaseline);
         case TextEdgeUnder::Alphabetic:
@@ -763,21 +758,17 @@ static Style::TextEdgePair effectiveTextBoxEdge(const InlineLevelBox& rootInline
     // the auto keyword uses the value of line-fit-edge on the root inline of the the affected line box,
     // interpreting leading (the initial value) as text.
     // https://drafts.csswg.org/css-inline-3/#text-box-edge
-    return WTF::switchOn(blockLayoutState.textBoxEdge(),
-        [&](Style::TextEdgePair edgePair) {
-            return edgePair;
-        },
-        [&](CSS::Keyword::Auto) {
-            return WTF::switchOn(rootInlineBox.lineFitEdge(),
-                [&](Style::TextEdgePair edgePair) {
-                    return edgePair;
-                },
-                [&](CSS::Keyword::Leading) {
-                    return Style::TextEdgePair { TextEdgeOver::Text, TextEdgeUnder::Text };
-                }
-            );
-        }
-    );
+    if (auto edgePair = blockLayoutState.textBoxEdge().tryTextEdgePair())
+        return *edgePair;
+
+    if (auto edgePair = rootInlineBox.lineFitEdge().tryTextEdgePair())
+        return *edgePair;
+
+    // The initial "leading" value is interpreted as "text" for text-box-edge.
+    return Style::TextEdgePair {
+        static_cast<uint8_t>(TextEdgeOver::Text),
+        static_cast<uint8_t>(TextEdgeUnder::Text)
+    };
 }
 
 InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutUnit lineBoxLogicalHeight, LineBox& lineBox) const
@@ -793,7 +784,7 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
     auto& primaryFontMetrics = rootInlineBox.primarymetricsOfPrimaryFont();
     if (shouldTrimBlockEndOfLineBox) {
         auto textBoxEdgeUnderForRootInlineBox = [&] -> InlineLayoutUnit {
-            switch (textBoxEdge.under) {
+            switch (static_cast<TextEdgeUnder>(textBoxEdge.under)) {
             case TextEdgeUnder::Text:
                 return 0.f;
             case TextEdgeUnder::Alphabetic:
@@ -810,7 +801,7 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
     }
     if (shouldTrimBlockStartOfLineBox) {
         auto textBoxEdgeOverForRootInlineBox = [&] -> InlineLayoutUnit {
-            switch (textBoxEdge.over) {
+            switch (static_cast<TextEdgeOver>(textBoxEdge.over)) {
             case TextEdgeOver::Text:
                 return 0.f;
             case TextEdgeOver::Cap:
