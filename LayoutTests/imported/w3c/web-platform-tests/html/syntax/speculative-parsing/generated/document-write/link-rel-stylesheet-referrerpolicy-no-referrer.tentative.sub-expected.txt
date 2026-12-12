@@ -1,8 +1,4 @@
 
-    <!-- speculative case in document.write -->
-    <link rel=stylesheet href="/html/syntax/speculative-parsing/resources/stash.py?action=put&amp;uuid=59e1596f-e618-45cd-ac27-91f903da5e7b&amp;encodingcheck=&Gbreve;" referrerpolicy=no-referrer>
-
-
 
 PASS Speculative parsing, document.write(): link-rel-stylesheet-referrerpolicy-no-referrer
 
