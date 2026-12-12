@@ -2687,11 +2687,13 @@ FileSystemWritableStreamEnabled:
 
 FilterLinkDecorationByDefaultEnabled:
   type: bool
-  status: preview
+  status: Linktrackingprotection_feature_status
   category: networking
   humanReadableName: "Filter Link Decoration"
   humanReadableDescription: "Enable Filtering Link Decoration"
-  defaultValue: false
+  defaultValue:
+    "ENABLE(LINK_TRACKING_PROTECTION)": true
+    default: false
 
 FindInVideoEnabled:
   type: bool
@@ -3134,7 +3136,9 @@ HideLinkComponentByDefaultEnabled:
   humanReadableName: "Hide Link Component"
   humanReadableDescription: "Hide matching path, subdomain, fragment, and query components of the document URL from specific scripts"
   excludeFrom: [ WebKitLegacy, WebCore ]
-  defaultValue: false
+  defaultValue:
+    "ENABLE(LINK_TRACKING_PROTECTION)": true
+    default: false
 
 HighlightsFromPointEnabled:
   type: bool

@@ -86,6 +86,12 @@
 #define Backdropfilter_feature_status Testable
 #endif
 
+#if defined(ENABLE_LINK_TRACKING_PROTECTION) && ENABLE_LINK_TRACKING_PROTECTION
+#define Linktrackingprotection_feature_status Stable
+#else
+#define Linktrackingprotection_feature_status Preview
+#endif
+
 #if defined(ENABLE_MODEL_ELEMENT) && ENABLE_MODEL_ELEMENT && (PLATFORM(VISION) || ENABLE(GPU_PROCESS_MODEL))
 #define Modelelement_feature_status Stable
 #else
