@@ -45,6 +45,7 @@
 #import <WebCore/MouseEvent.h>
 #import <WebCore/NodeDocument.h>
 #import <WebCore/NotImplemented.h>
+#import <WebCore/Page.h>
 #import <WebCore/PlatformMouseEvent.h>
 #import <wtf/RefPtr.h>
 
@@ -55,13 +56,16 @@ using namespace WebCore;
 
 void WebChromeClient::didPreventDefaultForEvent()
 {
-    if (!m_page)
+    RefPtr page = m_page;
+    if (!page)
         return;
 
-    RefPtr localMainFrame = m_page->localMainFrame();
-    if (!localMainFrame)
+    RefPtr corePage = page->corePage();
+    if (!corePage)
         return;
-    ContentChangeObserver::didPreventDefaultForEvent(*localMainFrame);
+
+    for (Ref rootFrame : copyToVectorOf<Ref<LocalFrame>>(corePage->rootFrames()))
+        ContentChangeObserver::didPreventDefaultForEvent(rootFrame);
 }
 
 #endif
