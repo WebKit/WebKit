@@ -261,9 +261,9 @@ public:
     void lowMemoryHandler(WTF::Critical);
 
     void removeSoftUpdateLoader(ServiceWorkerSoftUpdateLoader* loader) { m_softUpdateLoaders.remove(loader); }
-    void addNavigationPreloaderTask(ServiceWorkerFetchTask&);
-    NODELETE ServiceWorkerFetchTask* navigationPreloaderTaskFromFetchIdentifier(WebCore::FetchIdentifier);
-    void removeNavigationPreloaderTask(ServiceWorkerFetchTask&);
+    void addInterceptedNavigationTask(ServiceWorkerFetchTask&);
+    NODELETE ServiceWorkerFetchTask* interceptedNavigationTask(WebCore::FetchIdentifier);
+    void removeInterceptedNavigationTask(ServiceWorkerFetchTask&);
 
     WebCore::SWServer* swServer() LIFETIME_BOUND { return m_swServer.get(); }
     WebCore::SWServer& ensureSWServer() LIFETIME_BOUND;
@@ -455,7 +455,7 @@ protected:
     const bool m_qualifiedServerTrustDebugEnabledForTesting { false };
     std::optional<unsigned> m_overrideServiceWorkerRegistrationCountTestingValue;
     HashSet<Ref<ServiceWorkerSoftUpdateLoader>> m_softUpdateLoaders;
-    HashMap<WebCore::FetchIdentifier, WeakRef<ServiceWorkerFetchTask>> m_navigationPreloaders;
+    HashMap<WebCore::FetchIdentifier, WeakRef<ServiceWorkerFetchTask>> m_interceptedNavigationTasks;
 
     struct ServiceWorkerInfo {
         String databasePath;

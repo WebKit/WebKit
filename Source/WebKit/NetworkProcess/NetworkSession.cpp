@@ -1013,19 +1013,19 @@ void NetworkSession::lowMemoryHandler(Critical)
     m_storageManager->handleLowMemoryWarning();
 }
 
-void NetworkSession::addNavigationPreloaderTask(ServiceWorkerFetchTask& task)
+void NetworkSession::addInterceptedNavigationTask(ServiceWorkerFetchTask& task)
 {
-    m_navigationPreloaders.add(task.fetchIdentifier(), task);
+    m_interceptedNavigationTasks.add(task.fetchIdentifier(), task);
 }
 
-void NetworkSession::removeNavigationPreloaderTask(ServiceWorkerFetchTask& task)
+void NetworkSession::removeInterceptedNavigationTask(ServiceWorkerFetchTask& task)
 {
-    m_navigationPreloaders.remove(task.fetchIdentifier());
+    m_interceptedNavigationTasks.remove(task.fetchIdentifier());
 }
 
-ServiceWorkerFetchTask* NetworkSession::navigationPreloaderTaskFromFetchIdentifier(FetchIdentifier identifier)
+ServiceWorkerFetchTask* NetworkSession::interceptedNavigationTask(FetchIdentifier identifier)
 {
-    return m_navigationPreloaders.get(identifier);
+    return m_interceptedNavigationTasks.get(identifier);
 }
 
 WebSWOriginStore* NetworkSession::swOriginStore() const

@@ -626,7 +626,7 @@ Vector<Ref<WebCore::BlobDataFileReference>> NetworkConnectionToWebProcess::resol
     return files;
 }
 
-RefPtr<ServiceWorkerFetchTask> NetworkConnectionToWebProcess::createFetchTask(NetworkResourceLoader& loader, const ResourceRequest& request)
+RefPtr<ServiceWorkerFetchTask> NetworkConnectionToWebProcess::createFetchTask(NetworkResourceLoader& loader, ResourceRequest& request)
 {
     RefPtr swConnection = this->swConnection();
     return swConnection ? swConnection->createFetchTask(loader, request) : nullptr;

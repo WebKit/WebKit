@@ -240,13 +240,22 @@ void WebSWServerConnection::controlClient(const NetworkResourceLoadParameters& p
     registerServiceWorkerClientInternal(ClientOrigin { registration.key().topOrigin(), SecurityOriginData::fromURLWithoutStrictOpaqueness(request.url()) }, WTF::move(data), registration.identifier(), request.httpUserAgent(), WebCore::SWServer::IsBeingCreatedClient::Yes);
 }
 
-RefPtr<ServiceWorkerFetchTask> WebSWServerConnection::createFetchTask(NetworkResourceLoader& loader, const ResourceRequest& request)
+RefPtr<ServiceWorkerFetchTask> WebSWServerConnection::createFetchTask(NetworkResourceLoader& loader, ResourceRequest& request)
 {
     if (loader.parameters().serviceWorkersMode == ServiceWorkersMode::None) {
-        if (loader.parameters().request.requester() == ResourceRequestRequester::Fetch && isNavigationRequest(loader.parameters().options.destination)) {
-            if (auto task = ServiceWorkerFetchTask::fromNavigationPreloader(*this, loader, request, protect(session()).get()))
-                return task;
-        }
+        auto interceptedNavigationIdentifier = loader.parameters().interceptedNavigationIdentifier;
+        if (!interceptedNavigationIdentifier || loader.parameters().request.requester() != ResourceRequestRequester::Fetch || !isNavigationRequest(loader.parameters().options.destination))
+            return nullptr;
+
+        CheckedPtr session = this->session();
+        RefPtr navigationTask = session ? session->interceptedNavigationTask(*interceptedNavigationIdentifier) : nullptr;
+        if (!navigationTask || !navigationTask->wasDispatchedToWorkerOf(loader))
+            return nullptr;
+
+        if (RefPtr task = ServiceWorkerFetchTask::fromNavigationPreloader(*this, loader, *navigationTask))
+            return task;
+
+        navigationTask->applyNavigationRequestHeaders(loader, request);
         return nullptr;
     }
 

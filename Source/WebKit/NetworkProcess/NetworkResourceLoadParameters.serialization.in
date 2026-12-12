@@ -93,7 +93,8 @@ enum class WebKit::NavigatingToAppBoundDomain : bool;
     WebCore::ServiceWorkersMode serviceWorkersMode;
     std::optional<WebCore::ServiceWorkerRegistrationIdentifier> serviceWorkerRegistrationIdentifier;
     OptionSet<WebCore::HTTPHeadersToKeepFromCleaning> httpHeadersToKeep;
-    std::optional<WebCore::FetchIdentifier> navigationPreloadIdentifier;
+    std::optional<WebCore::FetchIdentifier> interceptedNavigationIdentifier;
+    bool isNavigationPreload;
     WebCore::FetchingWorkerIdentifier workerIdentifier;
 
 #if ENABLE(CONTENT_EXTENSIONS)

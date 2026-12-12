@@ -285,7 +285,7 @@ public:
     void serviceWorkerServerToContextConnectionNoLongerNeeded();
     void terminateSWContextConnectionDueToUnresponsiveness();
     WebSWServerConnection* swConnection();
-    RefPtr<ServiceWorkerFetchTask> createFetchTask(NetworkResourceLoader&, const WebCore::ResourceRequest&);
+    RefPtr<ServiceWorkerFetchTask> createFetchTask(NetworkResourceLoader&, WebCore::ResourceRequest&);
     void sharedWorkerServerToContextConnectionIsNoLongerNeeded();
 
     WebSharedWorkerServerConnection* sharedWorkerConnection();
