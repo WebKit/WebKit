@@ -25,6 +25,8 @@
  */
 
 #include "config.h"
+#include <WebCore/StyleLineFitEdge.h>
+#include <WebCore/StyleTextBoxEdge.h>
 #include "InlineLineBoxBuilder.h"
 
 #include "InlineLevelBoxInlines.h"
