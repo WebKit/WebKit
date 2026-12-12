@@ -53,6 +53,7 @@ public:
     NODELETE void effectTimingWasUpdatedUsingBindings(const OptionalEffectTiming&);
     NODELETE void effectKeyframesWereSetUsingBindings();
     NODELETE void effectCompositeOperationWasSetUsingBindings();
+    NODELETE void triggerWasSetUsingBindings();
     void keyframesRuleDidChange();
     void updateKeyframesIfNeeded(const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle, const Style::ResolutionContext&);
 
@@ -67,6 +68,7 @@ public:
     void scopedTriggerWasResolved(RefPtr<AnimationTrigger>&&);
 
     void syncTrigger();
+    bool hasStyleOriginatedTrigger() const;
     bool isAwaitingTrigger() const final;
 
 private:
@@ -104,6 +106,7 @@ private:
         Timeline = 1 << 10,
         RangeStart = 1 << 11,
         RangeEnd = 1 << 12,
+        Trigger = 1 << 13,
     };
 
     Style::ScopedName m_animationName;

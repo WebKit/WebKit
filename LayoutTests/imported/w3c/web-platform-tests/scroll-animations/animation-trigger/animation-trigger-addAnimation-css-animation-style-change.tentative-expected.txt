@@ -1,0 +1,4 @@
+
+PASS Changing the style of a CSS animation attached to a trigger using addAnimation() does not detach it from that trigger.
+PASS Setting animation-trigger on a CSS animation attached to a trigger using addAnimation() does not attach it to the trigger declared in style.
+

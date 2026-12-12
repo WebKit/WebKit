@@ -26,6 +26,7 @@
 #include "config.h"
 #include "AnimationTrigger.h"
 
+#include "CSSAnimation.h"
 #include "WebAnimation.h"
 #include "WebAnimationUtilities.h"
 
@@ -48,6 +49,9 @@ ExceptionOr<void> AnimationTrigger::addAnimation(WebAnimation& animation, Animat
 
     auto currentActivationAction = currentTrigger ? animation.triggerActions().first : AnimationTriggerAction::None;
 
+    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+        cssAnimation->triggerWasSetUsingBindings();
+
     animation.setTriggerActions(activateAction, deactivateAction);
     animation.setTrigger(this);
 
@@ -63,6 +67,9 @@ void AnimationTrigger::removeAnimation(WebAnimation& animation)
 {
     if (animation.trigger() != this)
         return;
+
+    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+        cssAnimation->triggerWasSetUsingBindings();
 
     animation.setTrigger(nullptr);
 }

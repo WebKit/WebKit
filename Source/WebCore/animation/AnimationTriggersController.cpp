@@ -111,9 +111,9 @@ void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(Ti
 std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNameForAnimation(const CSSAnimation& animation) const
 {
     Ref protectedAnimation = animation;
-    auto& trigger = protectedAnimation->backingStyleAnimation().trigger();
-    if (trigger.isNone())
+    if (!protectedAnimation->hasStyleOriginatedTrigger())
         return std::nullopt;
+    auto& trigger = protectedAnimation->backingStyleAnimation().trigger();
     ASSERT(trigger.size());
     return Style::ScopedName { trigger[0].name.value };
 }
@@ -192,7 +192,7 @@ Vector<Ref<WebAnimation>> AnimationTriggersController::animationsAssociatedWithT
 
 bool AnimationTriggersController::isAwaitingScopedTimelineResolution(const CSSAnimation& animation) const
 {
-    return !animation.trigger() && !animation.isTriggerDisarmed() && !animation.backingStyleAnimation().trigger().isNone();
+    return !animation.trigger() && !animation.isTriggerDisarmed() && animation.hasStyleOriginatedTrigger();
 }
 
 } // namespace WebCore

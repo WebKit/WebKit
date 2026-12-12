@@ -198,23 +198,25 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
     unsuspendEffectInvalidation();
 }
 
+bool CSSAnimation::hasStyleOriginatedTrigger() const
+{
+    return !m_overriddenProperties.contains(Property::Trigger) && !m_backingStyleAnimation.trigger().isNone();
+}
+
 bool CSSAnimation::isAwaitingTrigger() const
 {
-    if (isTriggerDisarmed())
-        return false;
-    if (!m_backingStyleAnimation.trigger().isNone())
-        return !hasBeenTriggered();
-    return StyleOriginatedAnimation::isAwaitingTrigger();
+    if (!hasStyleOriginatedTrigger())
+        return StyleOriginatedAnimation::isAwaitingTrigger();
+    return !isTriggerDisarmed() && !hasBeenTriggered();
 }
 
 std::pair<AnimationTriggerAction, AnimationTriggerAction> CSSAnimation::triggerActions() const
 {
-    auto& trigger = m_backingStyleAnimation.trigger();
-    if (trigger.isNone())
+    if (!hasStyleOriginatedTrigger())
         return StyleOriginatedAnimation::triggerActions();
 
     // FIXME: support multiple named triggers.
-    auto& actions = trigger[0].actions;
+    auto& actions = m_backingStyleAnimation.trigger()[0].actions;
     if (actions.isEmpty() || actions.size() > 2)
         return { AnimationTriggerAction::None, AnimationTriggerAction::None };
 
@@ -235,8 +237,7 @@ std::pair<AnimationTriggerAction, AnimationTriggerAction> CSSAnimation::triggerA
 
 AnimationPlayState CSSAnimation::backingAnimationPlayState() const
 {
-    auto& trigger = m_backingStyleAnimation.trigger();
-    if (trigger.isNone())
+    if (!hasStyleOriginatedTrigger())
         return m_backingStyleAnimation.playState();
     return AnimationPlayState::Paused;
 }
@@ -299,8 +300,10 @@ void CSSAnimation::syncStyleOriginatedTimeline()
 
 void CSSAnimation::syncTrigger()
 {
-    auto& trigger = m_backingStyleAnimation.trigger();
-    if (trigger.isNone() || isTriggerDisarmed()) {
+    if (m_overriddenProperties.contains(Property::Trigger))
+        return;
+
+    if (m_backingStyleAnimation.trigger().isNone() || isTriggerDisarmed()) {
         setTrigger(nullptr);
         return;
     }
@@ -319,7 +322,7 @@ void CSSAnimation::scopedTimelineWasResolved(RefPtr<ScrollTimeline>&& timeline)
 
 void CSSAnimation::scopedTriggerWasResolved(RefPtr<AnimationTrigger>&& trigger)
 {
-    if (!isTriggerDisarmed())
+    if (hasStyleOriginatedTrigger() && !isTriggerDisarmed())
         setTrigger(WTF::move(trigger));
 }
 
@@ -478,6 +481,11 @@ void CSSAnimation::effectKeyframesWereSetUsingBindings()
 void CSSAnimation::effectCompositeOperationWasSetUsingBindings()
 {
     m_overriddenProperties.add(Property::CompositeOperation);
+}
+
+void CSSAnimation::triggerWasSetUsingBindings()
+{
+    m_overriddenProperties.add(Property::Trigger);
 }
 
 void CSSAnimation::keyframesRuleDidChange()
