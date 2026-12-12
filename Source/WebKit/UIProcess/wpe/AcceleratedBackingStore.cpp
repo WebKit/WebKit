@@ -78,6 +78,10 @@ AcceleratedBackingStore::AcceleratedBackingStore(WebPageProxy& webPage, WPEView*
         auto& backingStore = *static_cast<AcceleratedBackingStore*>(userData);
         backingStore.bufferReleased(buffer);
     }), this);
+    g_signal_connect(m_wpeView.get(), "buffer-discarded", G_CALLBACK(+[](WPEView*, WPEBuffer* buffer, gpointer userData) {
+        auto& backingStore = *static_cast<AcceleratedBackingStore*>(userData);
+        backingStore.bufferDiscarded(buffer);
+    }), this);
     g_signal_connect(m_wpeView.get(), "notify::toplevel", G_CALLBACK(+[](WPEView* view, GParamSpec*, gpointer userData) {
         auto& backingStore = *static_cast<AcceleratedBackingStore*>(userData);
         backingStore.toplevelChanged();

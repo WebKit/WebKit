@@ -122,6 +122,7 @@ enum {
     BUFFERS_CHANGED,
     BUFFER_RENDERED,
     BUFFER_RELEASED,
+    BUFFER_DISCARDED,
     EVENT,
     TOPLEVEL_STATE_CHANGED,
     PREFERRED_BUFFER_FORMATS_CHANGED,
@@ -444,6 +445,24 @@ static void wpe_view_class_init(WPEViewClass* viewClass)
      */
     signals[BUFFER_RELEASED] = g_signal_new(
         "buffer-released",
+        G_TYPE_FROM_CLASS(viewClass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 1,
+        WPE_TYPE_BUFFER);
+
+    /**
+     * WPEView::buffer-discarded:
+     * @view: a #WPEView
+     * @buffer: a #WPEBuffer
+     *
+     * Emitted to notify that the buffer has been discarded before being rendered.
+     *
+     * Since: 2.56
+     */
+    signals[BUFFER_DISCARDED] = g_signal_new(
+        "buffer-discarded",
         G_TYPE_FROM_CLASS(viewClass),
         G_SIGNAL_RUN_LAST,
         0, nullptr, nullptr,
@@ -1027,6 +1046,25 @@ void wpe_view_buffer_released(WPEView* view, WPEBuffer* buffer)
     g_return_if_fail(WPE_IS_BUFFER(buffer));
 
     g_signal_emit(view, signals[BUFFER_RELEASED], 0, buffer);
+}
+
+/**
+ * wpe_view_buffer_discarded:
+ * @view: a #WPEView
+ * @buffer: a #WPEBuffer
+ *
+ * Emit #WPEView::buffer-discarded signal to notify that @buffer has been discarded before
+ * being rendered. This is equivalent to call wpe_view_buffer_released() and then
+ * wpe_view_buffer_rendered().
+ *
+ * Since: 2.56
+ */
+void wpe_view_buffer_discarded(WPEView* view, WPEBuffer* buffer)
+{
+    g_return_if_fail(WPE_IS_VIEW(view));
+    g_return_if_fail(WPE_IS_BUFFER(buffer));
+
+    g_signal_emit(view, signals[BUFFER_DISCARDED], 0, buffer);
 }
 
 /**
