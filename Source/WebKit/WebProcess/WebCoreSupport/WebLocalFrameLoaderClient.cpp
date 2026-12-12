@@ -48,6 +48,7 @@
 #include "SessionStateConversion.h"
 #include "UserData.h"
 #include "WKBundleAPICast.h"
+#include "WebAutomationSessionMessages.h"
 #include "WebAutomationSessionProxy.h"
 #include "WebBackForwardListProxy.h"
 #include "WebChromeClient.h"
@@ -66,11 +67,13 @@
 #include "WebPageProxyMessages.h"
 #include "WebProcess.h"
 #include "WebProcessPoolMessages.h"
+#include "WebResourceLoader.h"
 #include "WebsitePoliciesData.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/JSObject.h>
 #include <WebCore/BackForwardCache.h>
 #include <WebCore/CachedFrame.h>
+#include <WebCore/CachedResource.h>
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/Chrome.h>
 #include <WebCore/ContentSecurityPolicy.h>
@@ -80,6 +83,7 @@
 #include <WebCore/DocumentQuirks.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/EventHandler.h>
+#include <WebCore/FormData.h>
 #include <WebCore/FormState.h>
 #include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameLoadRequest.h>
@@ -95,6 +99,7 @@
 #include <WebCore/MediaDocument.h>
 #include <WebCore/MouseEvent.h>
 #include <WebCore/NavigationAction.h>
+#include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/NodeDocument.h>
 #include <WebCore/NotImplemented.h>
 #include <WebCore/PluginData.h>
@@ -103,6 +108,7 @@
 #include <WebCore/ProgressTracker.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceError.h>
+#include <WebCore/ResourceLoader.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceTiming.h>
 #include <WebCore/ScriptController.h>
@@ -256,6 +262,15 @@ void WebLocalFrameLoaderClient::assignIdentifierToInitialRequest(ResourceLoaderI
     webPage->addResourceRequest(identifier, request, loader, frameLoader ? protect(frameLoader->frame()).ptr() : nullptr);
 }
 
+#if ENABLE(WEBDRIVER_BIDI)
+// WebDriver BiDi network events report the loads of pages controlled by automation while a session is subscribed to them.
+static bool shouldReportLoadsToAutomation(WebPage& webPage)
+{
+    RefPtr automationSessionProxy = WebProcess::singleton().automationSessionProxy();
+    return automationSessionProxy && automationSessionProxy->networkEventsEnabled() && webPage.isControlledByAutomation();
+}
+#endif
+
 void WebLocalFrameLoaderClient::dispatchWillSendRequest(DocumentLoader*, ResourceLoaderIdentifier identifier, ResourceRequest& request, const ResourceResponse& redirectResponse)
 {
     RefPtr webPage = m_frame->page();
@@ -273,6 +288,28 @@ void WebLocalFrameLoaderClient::dispatchWillSendRequest(DocumentLoader*, Resourc
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
         webPage->send(Messages::WebPageProxy::DidSendRequestForResource(identifier, m_frame->frameID(), request, redirectResponse));
+#endif
+
+#if ENABLE(WEBDRIVER_BIDI)
+        if (shouldReportLoadsToAutomation(*webPage)) {
+            // FIXME: The first request of a load is sent before its WebResourceLoader exists, so it has no destination or
+            // initiator type, and neither do loads without one, such as those of data: URLs and memory cache hits.
+            auto destination = FetchOptionsDestination::EmptyString;
+            String initiatorType;
+            if (RefPtr webResourceLoader = WebProcess::singleton().webLoaderStrategy().webResourceLoaderForIdentifier(identifier)) {
+                if (RefPtr coreLoader = webResourceLoader->resourceLoader()) {
+                    destination = coreLoader->options().destination;
+                    if (RefPtr cachedResource = coreLoader->cachedResource())
+                        initiatorType = cachedResource->initiatorType();
+                }
+            }
+            std::optional<uint64_t> bodySize;
+            if (RefPtr body = request.httpBody())
+                bodySize = body->lengthInBytes();
+            else
+                bodySize = 0;
+            protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkRequestWillBeSent(m_frame->frameID(), identifier, request, redirectResponse, bodySize, destination, initiatorType, WallTime::now()), 0);
+        }
 #endif
     }
 }
@@ -311,6 +348,11 @@ void WebLocalFrameLoaderClient::dispatchDidReceiveResponse(DocumentLoader*, Reso
 #if PLATFORM(GTK) || PLATFORM(WPE)
     webPage->send(Messages::WebPageProxy::DidReceiveResponseForResource(identifier, m_frame->frameID(), response));
 #endif
+
+#if ENABLE(WEBDRIVER_BIDI)
+    if (shouldReportLoadsToAutomation(*webPage))
+        protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkResponseReceived(m_frame->frameID(), identifier, response, WallTime::now()), 0);
+#endif
 }
 
 void WebLocalFrameLoaderClient::dispatchDidReceiveContentLength(DocumentLoader*, ResourceLoaderIdentifier identifier, int dataLength)
@@ -344,6 +386,20 @@ void WebLocalFrameLoaderClient::dispatchDidFinishLoading(DocumentLoader* loader,
     webPage->send(Messages::WebPageProxy::DidFinishLoadForResource(identifier, m_frame->frameID(), { }));
 #endif
 
+#if ENABLE(WEBDRIVER_BIDI)
+    if (shouldReportLoadsToAutomation(*webPage)) {
+        // FIXME: Loads without a WebResourceLoader, such as those of data: URLs and memory cache hits, have no metrics.
+        NetworkLoadMetrics metrics;
+        if (RefPtr webResourceLoader = WebProcess::singleton().webLoaderStrategy().webResourceLoaderForIdentifier(identifier)) {
+            if (RefPtr coreLoader = webResourceLoader->resourceLoader()) {
+                if (auto* responseMetrics = coreLoader->response().deprecatedNetworkLoadMetricsOrNull())
+                    metrics = *responseMetrics;
+            }
+        }
+        protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkLoadFinished(m_frame->frameID(), identifier, metrics, WallTime::now()), 0);
+    }
+#endif
+
     webPage->removeResourceRequest(identifier, loader && loader->frameLoader() ? protect(protect(loader->frameLoader())->frame()).ptr() : nullptr);
 }
 
@@ -357,6 +413,11 @@ void WebLocalFrameLoaderClient::dispatchDidFailLoading(DocumentLoader* loader, R
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     webPage->send(Messages::WebPageProxy::DidFinishLoadForResource(identifier, m_frame->frameID(), error));
+#endif
+
+#if ENABLE(WEBDRIVER_BIDI)
+    if (shouldReportLoadsToAutomation(*webPage))
+        protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkLoadFailed(m_frame->frameID(), identifier, error, WallTime::now()), 0);
 #endif
 
     webPage->removeResourceRequest(identifier, loader && loader->frameLoader() ? protect(protect(loader->frameLoader())->frame()).ptr() : nullptr);

@@ -3978,13 +3978,13 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288096"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/before_request_sent.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288097"}}
+        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/before_request_sent_cached.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288097"}}
+        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/unique_request_ids.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288097"}}
+        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/combined/network_events.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281936"}}
@@ -5863,7 +5863,7 @@
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/user_context_tentative.py": {
         "subtests": {
             "test_user_context[default]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288097"}}
+                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}}
             },
             "test_user_context[new]": {
                 "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288097"}}
