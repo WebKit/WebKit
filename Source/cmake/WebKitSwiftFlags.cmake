@@ -150,6 +150,7 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror UnavailableOverride"
+    "-Werror UnavailableSendableConformance"
     "-Werror UnnecessaryEffectMarker"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}
 )
