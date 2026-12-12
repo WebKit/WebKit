@@ -43,6 +43,7 @@ public:
     ~WebOpenPanelResultListener();
 
     void disconnectFromPage() { m_page = 0; }
+    WebCore::FileChooser& fileChooser() const { return m_fileChooser; }
     void didChooseFiles(const Vector<String>& files, const Vector<String>& replacementFiles);
     void didCancelFileChoosing();
 #if PLATFORM(IOS_FAMILY)

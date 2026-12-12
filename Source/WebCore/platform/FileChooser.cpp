@@ -29,6 +29,8 @@
 #include "config.h"
 #include "FileChooser.h"
 
+#include "Element.h"
+
 namespace WebCore {
 
 FileChooser::FileChooser(FileChooserClient& client, const FileChooserSettings& settings)
@@ -94,6 +96,11 @@ void FileChooser::chooseFiles(const Vector<FileChooserFileInfo>& files)
 {
     if (m_client)
         m_client->filesChosen(files);
+}
+
+RefPtr<Element> FileChooser::element() const
+{
+    return m_client ? m_client->fileChooserElement() : nullptr;
 }
 
 } // namespace WebCore
