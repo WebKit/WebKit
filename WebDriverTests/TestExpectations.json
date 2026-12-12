@@ -2215,10 +2215,10 @@
         "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/323423", "webkit.org/b/288058"]}},
         "subtests": {
             "test_clip_box": {
-                "expected": {"glib": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Fails at a device pixel ratio of 2: the test passes the element's size in device pixels as the clip's size, which is in CSS pixels"}, "all": {"status": ["PASS"]}}
             },
             "test_clip_box_outside_of_window_viewport[viewport]": {
-                "expected": {"glib": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
             }
         }
     },
@@ -3096,7 +3096,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_url": {
-                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "browsingContext.getTree lists top-level contexts by web process, not in creation order"}, "wpe": {"status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}, "gtk": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["PASS"]}, "wpe": {"status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}, "gtk": {"status": ["PASS"]}}
             },
             "test_document_write[None]": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
@@ -3645,7 +3645,7 @@
         "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}},
         "subtests": {
             "test_key_down_closes_browsing_context": {
-                "expected": {"mac-site-isolation": {"status": ["FAIL"], "bug": "webkit.org/b/331698"}, "mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
+                "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
             }
         }
     },
@@ -3847,18 +3847,7 @@
         "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
     },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/wheel.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}},
-        "subtests": {
-            "test_scroll_position_for_scaled_layout_viewport[0.5]": {
-                "expected": {"mac": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/333067"}}
-            },
-            "test_scroll_position_for_scaled_layout_viewport[1.0]": {
-                "expected": {"mac": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/333067"}}
-            },
-            "test_scroll_position_for_scaled_layout_viewport[1.5]": {
-                "expected": {"mac": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/333067"}}
-            }
-        }
+        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
     },
     "imported/w3c/webdriver/tests/bidi/input/release_actions/context.py": {
         "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}}
@@ -5268,17 +5257,6 @@
         }
     },
 
-    "imported/w3c/webdriver/tests/classic/delete_cookie/delete.py": {
-        "subtests": {
-            "test_null_response_value": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Fails on Mac, not investigated yet"}}
-            },
-            "test_unknown_cookie": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Fails on Mac, not investigated yet"}}
-            }
-        }
-    },
-
     "imported/w3c/webdriver/tests/classic/element_click/center_point.py": {
         "subtests": {
             "test_css_pixel_rounding[1]": {
@@ -5295,6 +5273,9 @@
             },
             "test_css_pixel_rounding[5]": {
                 "expected": {"mac": {"status": ["TIMEOUT"], "note": "Simulated input fails on Mac"}}
+            },
+            "test_css_pixel_rounding[6]": {
+                "expected": {"mac": {"status": ["PASS", "FAIL", "TIMEOUT"], "note": "At a device pixel ratio of 2, the click lands at (2, 2) instead of (3, 3), or the test times out"}}
             }
         }
     },
@@ -5318,14 +5299,6 @@
             },
             "test_ignore[beforeunload]": {
                 "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/335394"}}
-            }
-        }
-    },
-
-    "imported/w3c/webdriver/tests/classic/find_element/find.py": {
-        "subtests": {
-            "test_no_browsing_context": {
-                "expected": {"mac@Debug": {"status": ["FAIL", "PASS"], "note": "Fails on Mac, not investigated yet"}}
             }
         }
     },
@@ -6167,7 +6140,7 @@
     "imported/w3c/webdriver/tests/classic/perform_actions/wheel_frame.py": {
         "subtests": {
             "test_scroll_on_not_scrollable_element_in_iframe[cross-origin]": {
-                "expected": {"mac-site-isolation": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331458"}}
+                "expected": {"mac-site-isolation": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331458"}}
             },
             "test_scroll_on_not_scrollable_element_in_iframe[same-origin]": {
                 "expected": {"mac-site-isolation": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331460"}}
