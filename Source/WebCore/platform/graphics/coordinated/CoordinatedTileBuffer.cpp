@@ -112,9 +112,13 @@ std::optional<uint64_t> CoordinatedTileBuffer::completePainting()
     return std::exchange(m_painting.renderingUpdateID, std::nullopt);
 }
 
-std::optional<uint64_t> CoordinatedTileBuffer::cancelPainting()
+std::optional<uint64_t> CoordinatedTileBuffer::cancelPainting(std::optional<uint64_t> renderingUpdateID)
 {
     Locker locker { m_painting.lock };
+    // If renderingUpdateID is given, a buffer required by a previous rendering update that hasn't been composited yet is not cancelled.
+    if (renderingUpdateID && m_painting.renderingUpdateID && *m_painting.renderingUpdateID < *renderingUpdateID)
+        return std::nullopt;
+
     if (m_painting.state == PaintingState::Pending) {
         m_painting.state = PaintingState::Cancelled;
         m_painting.condition.notifyAll();
@@ -132,17 +136,24 @@ std::optional<uint64_t> CoordinatedTileBuffer::updatePriority(unsigned distance,
     if (m_painting.state == PaintingState::Complete || m_painting.state == PaintingState::Cancelled)
         return std::nullopt;
 
-    // When the tile becomes hidden we reset the renderingUpdateID and return the previous one to be passed to didPaintTile().
     if (distance) {
-        // Passed renderingUpdateID is ignored for hidden tiles.
+        // A tile that becomes hidden is still required by a previous rendering update that showed it visible
+        // and hasn't been composited yet, so only drop the requirement if it was added by the current one.
+        if (m_painting.renderingUpdateID && *m_painting.renderingUpdateID < renderingUpdateID)
+            return std::nullopt;
+
+        // When the tile becomes hidden we reset the renderingUpdateID and return the previous one to be passed to didPaintTile().
         return std::exchange(m_painting.renderingUpdateID, std::nullopt);
     }
 
-    // When the tile becomes visible we return the new renderingUpdateID to be passed to willPaintTile().
-    if (!std::exchange(m_painting.renderingUpdateID, renderingUpdateID))
-        return m_painting.renderingUpdateID;
+    // A tile that is already required by a previous rendering update keeps its renderingUpdateID, since it's
+    // the one counted as pending. Otherwise the tile becomes visible and we return the new renderingUpdateID
+    // to be passed to willPaintTile().
+    if (m_painting.renderingUpdateID)
+        return std::nullopt;
 
-    return std::nullopt;
+    m_painting.renderingUpdateID = renderingUpdateID;
+    return renderingUpdateID;
 }
 
 CoordinatedTileBuffer::PaintingState CoordinatedTileBuffer::paintingState() const
@@ -160,7 +171,7 @@ unsigned CoordinatedTileBuffer::distance() const
 CoordinatedTileBuffer::Priority CoordinatedTileBuffer::priority() const
 {
     Locker locker { m_painting.lock };
-    return { m_painting.distance, m_painting.isInScrollDirection };
+    return { m_painting.renderingUpdateID, m_painting.distance, m_painting.isInScrollDirection };
 }
 
 void CoordinatedTileBuffer::waitUntilPaintingFinished()
