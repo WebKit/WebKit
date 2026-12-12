@@ -345,6 +345,27 @@ bool RemoteImageBufferSet::makeBuffersVolatile(OptionSet<BufferInSetType> reques
     return allSucceeded;
 }
 
+bool RemoteImageBufferSet::releaseBackBuffers()
+{
+    assertIsCurrent(workQueue());
+
+    if (isPreparingForDisplay())
+        return false;
+
+    bool released = false;
+    if (m_backBuffer) {
+        m_backBuffer = nullptr;
+        released = true;
+    }
+    if (m_secondaryBackBuffer) {
+        m_secondaryBackBuffer = nullptr;
+        released = true;
+    }
+    if (released)
+        m_previouslyPaintedRect = std::nullopt;
+    return released;
+}
+
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
 void RemoteImageBufferSet::dynamicContentScalingDisplayList(CompletionHandler<void(std::optional<WebCore::DynamicContentScalingDisplayList>&&)>&& completionHandler)
 {
