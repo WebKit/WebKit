@@ -342,6 +342,7 @@
 #include "SubresourceLoader.h"
 #include "SystemPreviewInfo.h"
 #include "TextAutoSizing.h"
+#include "TextEffectController.h"
 #include "TextEvent.h"
 #include "TextIterator.h"
 #include "TextManipulationController.h"
@@ -3729,6 +3730,9 @@ void Document::willBeRemovedFromFrame()
             imageOverlayController->documentDetached(*this);
         if (auto* validationMessageClient = page->validationMessageClient())
             validationMessageClient->documentDetached(*this);
+#if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
+        page->textEffectController().documentDetached(*this);
+#endif
     }
 
     InspectorInstrumentation::documentDetached(*this);

@@ -1,0 +1,125 @@
+<!DOCTYPE html><!-- webkit-test-runner [ spellCheckingDots=true TextEffectsEnabled=true ] -->
+<html lang="en">
+<meta charset="UTF-8">
+<style>
+div[contenteditable], iframe {
+    font-family: monospace;
+    font-size: 32px;
+    width: 100%;
+}
+</style>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+
+<script>
+jsTestIsAsync = true;
+
+description(`This test verifies that the UI process releases the text indicators it stores for
+    grammar text effects once the grammar marker goes away, or once the document containing it is detached.
+    This test requires WebKitTestRunner to run.`);
+
+if (window.internals)
+    internals.setContinuousSpellCheckingEnabled(true);
+
+function textAnimationIndicatorCount()
+{
+    return new Promise(resolve => {
+        testRunner.runUIScript(`uiController.textAnimationIndicatorCount`, result => resolve(parseInt(result)));
+    });
+}
+
+async function waitForIndicatorCount(predicate)
+{
+    for (let i = 0; i < 200; ++i) {
+        await UIHelper.ensurePresentationUpdate();
+        indicatorCount = await textAnimationIndicatorCount();
+        if (predicate(indicatorCount))
+            return;
+    }
+}
+
+async function runTest()
+{
+    const selection = window.getSelection();
+
+    debug("Grammar marker in the main document:");
+    const editor = document.getElementById("editor");
+    await UIHelper.activateElementAndWaitForInputSession(editor);
+    document.execCommand("insertText", false, "She have a dog");
+    document.execCommand("insertParagraph");
+    selection.collapse(editor.firstChild, 0);
+    await shouldBecomeEqual('internals.hasGrammarMarker(4, 4)', 'true');
+
+    await waitForIndicatorCount(count => count > 0);
+    shouldBeGreaterThanOrEqual('indicatorCount', '1');
+
+    debug("");
+    debug("After correcting the grammar error:");
+    selection.setBaseAndExtent(editor.firstChild, 4, editor.firstChild, 8);
+    document.execCommand("insertText", false, "has");
+    document.execCommand("insertParagraph");
+    selection.collapse(editor.firstChild, 0);
+    await shouldBecomeEqual('internals.hasGrammarMarker(4, 3)', 'false');
+
+    await waitForIndicatorCount(count => !count);
+    shouldBe('indicatorCount', '0');
+
+    editor.blur();
+
+    debug("");
+    debug("Grammar marker in a subframe:");
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = `<body><div contenteditable="true" id="editor" style="font-family: monospace; font-size: 32px;"></div></body>`;
+    await new Promise(resolve => {
+        iframe.onload = resolve;
+        document.body.appendChild(iframe);
+    });
+
+    const frameDocument = iframe.contentDocument;
+    const frameEditor = frameDocument.getElementById("editor");
+    frameEditor.focus();
+    frameDocument.execCommand("insertText", false, "She have a dog");
+    frameDocument.execCommand("insertParagraph");
+    iframe.contentWindow.getSelection().collapse(frameEditor.firstChild, 0);
+
+    await waitForIndicatorCount(count => count > 0);
+    shouldBeGreaterThanOrEqual('indicatorCount', '1');
+
+    debug("");
+    debug("After removing the subframe:");
+    iframe.remove();
+    await waitForIndicatorCount(count => !count);
+    shouldBe('indicatorCount', '0');
+
+    editor.textContent = "";
+    finishJSTest();
+}
+</script>
+<body>
+<div contenteditable="true" id="editor"></div>
+<script>
+UIHelper.setSpellCheckerResults({
+    "She have a dog" : [
+        {
+            type: "grammar",
+            from: 4,
+            to: 8,
+            details: [{ from: 0, to: 4, corrections: ["has"], uuid: "96878B1F-76DC-15F6-CD95-651E9447A4DF" }]
+        }
+    ],
+    "She have a dog\n" : [
+        {
+            type: "grammar",
+            from: 4,
+            to: 8,
+            details: [{ from: 0, to: 4, corrections: ["has"], uuid: "96878B1F-76DC-15F6-CD95-651E9447A4DF" }]
+        }
+    ],
+    "She has a dog" : [],
+    "She has a dog\n" : [],
+}).then(runTest);
+</script>
+<pre id="description"></pre>
+<pre id="console"></pre>
+</body>
+</html>

@@ -321,6 +321,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 
 @property (nonatomic, readonly) CGRect _textIndicatorBoundingRectForTesting;
 
+@property (nonatomic, readonly) NSUInteger _textAnimationIndicatorCountForTesting;
+
 @property (nonatomic, readonly) _WKRectEdge _fixedContainerEdges;
 #if TARGET_OS_IPHONE
 @property (nonatomic, readonly) UIColor *_sampledLeftFixedPositionContentColor;
