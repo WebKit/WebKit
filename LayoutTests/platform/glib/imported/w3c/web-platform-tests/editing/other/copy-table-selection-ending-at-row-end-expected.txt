@@ -1,0 +1,8 @@
+A	B
+C	D
+A	B
+
+
+PASS Selection ending after a table row does not copy the next row.
+FAIL Test for copying a table with the selection ending at the end of a row assert_array_equals: lengths differ, expected array ["A,B"] length 1, got ["", "A,B", ""] length 3
+

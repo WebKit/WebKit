@@ -1,0 +1,19 @@
+abc
+p
+
+
+FAIL Inserting text into empty paragraph should remove the padding <br> assert_equals: expected "<p>x</p>" but got "<p><br></p>"
+FAIL Inserting text before unnecessary line break shouldn't cause removing the <br> assert_equals: expected "<p>abcx<br></p>" but got "<p>abc<br></p>"
+FAIL Replacing all text before unnecessary line break shouldn't cause removing the <br> assert_equals: expected "<p>x<br></p>" but got "<p>abc<br></p>"
+FAIL Inserting text before a line break for making an empty line should delete delete the <br> assert_equals: expected "<p>abc<br>x</p>" but got "<p>abc<br><br></p>"
+FAIL Inserting text into empty paragraph should remove the padding linefeed assert_equals: expected "<p>x</p>" but got "<p>\n</p>"
+FAIL Inserting text before unnecessary linefeed shouldn't cause removing the linefeed assert_equals: expected "<p>abcx\n</p>" but got "<p>abc\n</p>"
+FAIL Replacing all text before unnecessary linefeed shouldn't cause removing the linefeed assert_equals: expected "<p>x\n</p>" but got "<p>abc\n</p>"
+FAIL Inserting text before a linefeed for making an empty line should remove the linefeed assert_equals: expected "<p>abc\nx</p>" but got "<p>abc\n\n</p>"
+FAIL Inserting text into empty line before a child block should remove the <br> made an empty line assert_equals: expected "<div>x<p>p</p></div>" but got "<div><br><p>p</p></div>"
+FAIL Inserting text before unnecessary line break before a child block shouldn't cause removing the <br> assert_equals: expected "<div>abcx<br><p>p</p></div>" but got "<div>abc<br><p>p</p></div>"
+FAIL Replacing all text before unnecessary line break before a child block shouldn't cause removing the <br> assert_equals: expected "<div>x<br><p>p</p></div>" but got "<div>abc<br><p>p</p></div>"
+FAIL Inserting text into empty line before a child block should remove the linefeed made an empty line assert_equals: expected "<div>x<p>p</p></div>" but got "<div>\n<p>p</p></div>"
+FAIL Inserting text before unnecessary linefeed before a child block shouldn't cause removing the linefeed assert_equals: expected "<div>abcx\n<p>p</p></div>" but got "<div>abc\n<p>p</p></div>"
+FAIL Replacing all text before unnecessary linefeed before a child block shouldn't cause removing the linefeed assert_equals: expected "<div>x\n<p>p</p></div>" but got "<div>abc\n<p>p</p></div>"
+

@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/WEB_FEATURES.yml
@@ -22,15 +20,19 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-elements-with-css-vars.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-paste-before-non-editable.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-paste-in-styled-inline-editing-host.https.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-table-selection-ending-at-row-end-in-contenteditable.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-table-selection-ending-at-row-end.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/data_transfer_on_input_event_with_insertfrompaste_type.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-at-end-boundary-of-div-followed-by-inline-element-containing-hidden-select-element-with-non-editable-node.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-at-start-boundary-of-div-containing-hidden-select-element-with-non-editable-node.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-editing-host.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-child-of-head.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-child-of-html.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-inline-editing-host-under-shadow-root.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-last-definition-list-item-when-parent-list-is-editing-host.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-last-list-item-when-parent-list-is-editing-host.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-in-shadow-hosted-in-body.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-object-fallback.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-without-unwrapping-first-line-of-child-block.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/double-click-range-selection-in-floating-list-item.html
@@ -40,8 +42,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/editable-state-and-focus-in-shadow-dom-in-designMode.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/editing-around-select-element.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/editing-div-outside-body.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/editing-host-with-only-out-of-flow-child.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/editing-style-of-range-around-void-element-child.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/empty-elements-insertion-padding.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/empty-elements-insertion.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/end-key-with-wbr.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/exec-command-never-throw-exceptions.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/exec-command-with-text-editor.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/exec-command-without-editable-element.tentative.html
@@ -58,6 +63,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-paragraph-in-void-element.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-space-at-beginning-of-wrapped-line.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-text-in-void-element.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-text-with-surrogate-pairs.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/inserthtml-do-not-preserve-inline-styles.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insertlinebreak-with-white-space-style.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insertparagraph-in-child-of-head.tentative.html
@@ -67,6 +73,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insertparagraph-in-non-splittable-element.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insertparagraph-with-white-space-style.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/inserttext-after-bold-in-font-face-monospace.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/inserttext-before-unnecessary-linebreak.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/inserttext-last-mutation.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-line-and-right-paragraph.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-paragraph-and-right-line.html
@@ -84,6 +91,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/non-html-document.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/outdent-preserving-selection.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/password-bidi-dblclick.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/paste-as-plaintext-data.tentative.https.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/paste-clipboard-change.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/paste-in-list-with-inline-style.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/paste-multiline-text-as-plaintext.tentative.https.html
@@ -102,6 +110,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/selection-change-not-fired-if-selection-set-to-root.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/setting-value-of-textcontrol-immediately-after-hidden.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/shadow_root_iteration_in_block_style.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/trailing-linebreak-of-inline-editing-host.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/typing-around-link-element-after-joining-paragraphs.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/typing-around-link-element-at-collapsed-selection.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/typing-around-link-element-at-non-collapsed-selection.tentative.html

@@ -1,6 +1,6 @@
 Original text
 
-New text
 
-PASS clipboard change during paste event handler
+FAIL clipboard change during paste event handler assert_equals: clipboard content written during the paste handler must not be pasted expected "" but got "New text"
+FAIL clipboard change during beforeinput event handler assert_true: expected true got false
 

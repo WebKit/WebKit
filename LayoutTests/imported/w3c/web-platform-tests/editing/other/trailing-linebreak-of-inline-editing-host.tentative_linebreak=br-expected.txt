@@ -1,0 +1,230 @@
+child block
+
+
+child block
+
+PASS "insertText" should work (<span contenteditable></span>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<span contenteditable></span>)
+FAIL "delete" shouldn't delete the following linebreak (<span contenteditable></span>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the parent block (<span contenteditable></span>)
+PASS "delete" should make a line break to preserve the parent block (<span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the parent block (<span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the parent block (<span contenteditable></span>)
+PASS "forwarddelete" should make a line break to preserve the parent block (<span contenteditable></span>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<span contenteditable></span>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<span contenteditable></span><br>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<span contenteditable></span><br>)
+FAIL "delete" shouldn't delete the following linebreak (<span contenteditable></span><br>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "delete" shouldn't make a line break (<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the linebreak (<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" shouldn't make a line break (<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<span contenteditable></span><br>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<span contenteditable></span>XYZ)
+PASS "insertText", "\n" should make the editing host has 2 lines (<span contenteditable></span>XYZ)
+FAIL "delete" shouldn't delete the following linebreak (<span contenteditable></span>XYZ) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (<span contenteditable></span>XYZ)
+FAIL "forwarddelete" should delete the linebreak (<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (<span contenteditable></span>XYZ)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<span contenteditable></span>XYZ)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<span contenteditable></span><div>child block</div>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<span contenteditable></span><div>child block</div>)
+FAIL "delete" shouldn't delete the following linebreak (<span contenteditable></span><div>child block</div>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the empty line (<span contenteditable></span><div>child block</div>)
+PASS "delete" should make a linebreak to preserve the empty line (<span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the empty line (<span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the empty line (<span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" should make a linebreak to preserve the empty line (<span contenteditable></span><div>child block</div>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<span contenteditable></span><div>child block</div>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<br><span contenteditable></span>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<br><span contenteditable></span>)
+FAIL "delete" shouldn't delete the following linebreak (<br><span contenteditable></span>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the empty line (<br><span contenteditable></span>)
+PASS "delete" should make a linebreak to preserve the empty line (<br><span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the empty line (<br><span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the empty line (<br><span contenteditable></span>)
+PASS "forwarddelete" should make a linebreak to preserve the empty line (<br><span contenteditable></span>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<br><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<br><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<br><span contenteditable></span>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<br><span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<br><span contenteditable></span><br>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<br><span contenteditable></span><br>)
+FAIL "delete" shouldn't delete the following linebreak (<br><span contenteditable></span><br>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<br><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "delete" shouldn't make a line break (<br><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the linebreak (<br><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<br><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" shouldn't make a line break (<br><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<br><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<br><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<br><span contenteditable></span><br>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<br><span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<br><span contenteditable></span>XYZ)
+PASS "insertText", "\n" should make the editing host has 2 lines (<br><span contenteditable></span>XYZ)
+FAIL "delete" shouldn't delete the following linebreak (<br><span contenteditable></span>XYZ) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<br><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (<br><span contenteditable></span>XYZ)
+FAIL "forwarddelete" should delete the linebreak (<br><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<br><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (<br><span contenteditable></span>XYZ)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<br><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<br><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<br><span contenteditable></span>XYZ)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<br><span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<br><span contenteditable></span><div>child block</div>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<br><span contenteditable></span><div>child block</div>)
+FAIL "delete" shouldn't delete the following linebreak (<br><span contenteditable></span><div>child block</div>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the empty line (<br><span contenteditable></span><div>child block</div>)
+PASS "delete" should make a linebreak to preserve the empty line (<br><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the empty line (<br><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the empty line (<br><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" should make a linebreak to preserve the empty line (<br><span contenteditable></span><div>child block</div>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<br><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<br><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<br><span contenteditable></span><div>child block</div>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<br><span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<br><span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (XYZ<span contenteditable></span>)
+PASS "insertText", "\n" should make the editing host has 2 lines (XYZ<span contenteditable></span>)
+FAIL "delete" shouldn't delete the following linebreak (XYZ<span contenteditable></span>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (XYZ<span contenteditable></span>) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (XYZ<span contenteditable></span>)
+FAIL "forwarddelete" should delete the linebreak (XYZ<span contenteditable></span>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (XYZ<span contenteditable></span>) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (XYZ<span contenteditable></span>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (XYZ<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (XYZ<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (XYZ<span contenteditable></span>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (XYZ<span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (XYZ<span contenteditable></span><br>)
+PASS "insertText", "\n" should make the editing host has 2 lines (XYZ<span contenteditable></span><br>)
+FAIL "delete" shouldn't delete the following linebreak (XYZ<span contenteditable></span><br>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (XYZ<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (XYZ<span contenteditable></span><br>)
+FAIL "forwarddelete" should delete the linebreak (XYZ<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (XYZ<span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (XYZ<span contenteditable></span><br>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (XYZ<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (XYZ<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (XYZ<span contenteditable></span><br>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (XYZ<span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (XYZ<span contenteditable></span>XYZ)
+PASS "insertText", "\n" should make the editing host has 2 lines (XYZ<span contenteditable></span>XYZ)
+FAIL "delete" shouldn't delete the following linebreak (XYZ<span contenteditable></span>XYZ) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (XYZ<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (XYZ<span contenteditable></span>XYZ)
+FAIL "forwarddelete" should delete the linebreak (XYZ<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (XYZ<span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (XYZ<span contenteditable></span>XYZ)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (XYZ<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (XYZ<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (XYZ<span contenteditable></span>XYZ)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (XYZ<span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (XYZ<span contenteditable></span><div>child block</div>)
+PASS "insertText", "\n" should make the editing host has 2 lines (XYZ<span contenteditable></span><div>child block</div>)
+FAIL "delete" shouldn't delete the following linebreak (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (XYZ<span contenteditable></span><div>child block</div>)
+FAIL "forwarddelete" should delete the linebreak (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (XYZ<span contenteditable></span><div>child block</div>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (XYZ<span contenteditable></span><div>child block</div>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (XYZ<span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (XYZ<span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<div>child block</div><span contenteditable></span>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>)
+FAIL "delete" shouldn't delete the following linebreak (<div>child block</div><span contenteditable></span>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the empty line (<div>child block</div><span contenteditable></span>)
+PASS "delete" should make a linebreak to preserve the empty line (<div>child block</div><span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the empty line (<div>child block</div><span contenteditable></span>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the empty line (<div>child block</div><span contenteditable></span>)
+PASS "forwarddelete" should make a linebreak to preserve the empty line (<div>child block</div><span contenteditable></span>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<div>child block</div><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<div>child block</div><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<div>child block</div><span contenteditable></span>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<div>child block</div><span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<div>child block</div><span contenteditable></span><br>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><br>)
+FAIL "delete" shouldn't delete the following linebreak (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "delete" shouldn't make a line break (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the linebreak (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" shouldn't make a line break (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "" but got "<br>"
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<div>child block</div><span contenteditable></span><br>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><br>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<div>child block</div><span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><br>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<div>child block</div><span contenteditable></span>XYZ)
+PASS "insertText", "\n" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>XYZ)
+FAIL "delete" shouldn't delete the following linebreak (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "<br>" but got ""
+FAIL "delete" should delete the selected linebreak (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "delete" shouldn't make a line break (<div>child block</div><span contenteditable></span>XYZ)
+FAIL "forwarddelete" should delete the linebreak (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+FAIL "forwarddelete" should delete the selected linebreak (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "" but got "<br>"
+PASS "forwarddelete" shouldn't make a line break (<div>child block</div><span contenteditable></span>XYZ)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<div>child block</div><span contenteditable></span>XYZ)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>XYZ) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<div>child block</div><span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span>XYZ) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+PASS "insertText" should work (<div>child block</div><span contenteditable></span><div>child block</div>)
+PASS "insertText", "\n" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><div>child block</div>)
+FAIL "delete" shouldn't delete the following linebreak (<div>child block</div><span contenteditable></span><div>child block</div>) assert_equals: expected "<br>" but got ""
+PASS "delete" shouldn't delete the selected linebreak to preserve the empty line (<div>child block</div><span contenteditable></span><div>child block</div>)
+PASS "delete" should make a linebreak to preserve the empty line (<div>child block</div><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the linebreak to preserve the empty line (<div>child block</div><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" shouldn't delete the selected linebreak to preserve the empty line (<div>child block</div><span contenteditable></span><div>child block</div>)
+PASS "forwarddelete" should make a linebreak to preserve the empty line (<div>child block</div><span contenteditable></span><div>child block</div>)
+FAIL "bold" shouldn't delete the linebreaks (one linebreak selected) (<div>child block</div><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+FAIL "bold" shouldn't delete the linebreaks (both linebreaks selected) (<div>child block</div><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<b><br></b><br>"
+PASS "insertHTML", "abc" should work (<div>child block</div><span contenteditable></span><div>child block</div>)
+FAIL "insertHTML", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><div>child block</div>) assert_equals: expected "<br><br>" but got "<br>"
+FAIL "paste", "abc" should work (<div>child block</div><span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+FAIL "paste", "<br>" should make the editing host has 2 lines (<div>child block</div><span contenteditable></span><div>child block</div>) promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: sendCopyShortcutKey"
+

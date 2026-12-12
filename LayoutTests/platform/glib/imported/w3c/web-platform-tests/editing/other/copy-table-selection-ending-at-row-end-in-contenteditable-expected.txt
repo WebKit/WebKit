@@ -1,0 +1,8 @@
+A	B	C
+d	e	f
+A	B	C
+
+
+PASS Selection ending after a table row in a contenteditable does not copy the next row.
+FAIL Test for copying a table in a contenteditable with the selection ending at the end of a row assert_array_equals: lengths differ, expected array ["A,B,C"] length 1, got ["", "A,B,C", ""] length 3
+

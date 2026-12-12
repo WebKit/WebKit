@@ -1,15 +1,8 @@
-x
-+
-1
-a
-2
-b
-1
-1
-2
-x
-text	string
-x+1a2b112xtextstring
+ab
+ab
 
 FAIL MathML elements should preserve structure and content during copy-paste assert_not_equals: MathML element should be pasted got disallowed value null
+FAIL Copy-pasting collapsible spaces in MathML should not break out of MathML namespace assert_not_equals: iframe element should be pasted got disallowed value null
+FAIL Copy-pasting from end of block into MathML should not inject br inside MathML assert_equals: Pasted iframe inside MathML should remain in MathML namespace expected "http://www.w3.org/1998/Math/MathML" but got "http://www.w3.org/1999/xhtml"
+FAIL Copy-pasting inside mtd with ancestor inline styles should preserve MathML namespace assert_not_equals: MathML element should be pasted got disallowed value null
 
