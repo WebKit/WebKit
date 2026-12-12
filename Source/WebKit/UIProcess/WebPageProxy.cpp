@@ -1974,6 +1974,7 @@ RefPtr<API::Navigation> WebPageProxy::launchProcessForReload()
     }
 
     Ref navigation = m_navigationState->createReloadNavigation(legacyMainFrameProcess().coreProcessIdentifier(), backForwardList().currentItem());
+    m_navigationState->markNavigationsAsReplaced(navigation);
 
     String url = currentURL();
     if (!url.isEmpty()) {
@@ -2585,8 +2586,11 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
     }
 #endif
 
-    if (shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::No)
+    // A new load, unlike one that continues in another process, replaces the page's other navigations.
+    if (shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::No) {
         pageLoadState->setPendingAPIRequest(transaction, { navigation.navigationID(), url });
+        m_navigationState->markNavigationsAsReplaced(navigation);
+    }
 
     pageLoadState->setHTTPFallbackInProgress(transaction, navigationUpgradeToHTTPSBehavior == NavigationUpgradeToHTTPSBehavior::HTTPFallback);
 
@@ -2700,6 +2704,7 @@ RefPtr<API::Navigation> WebPageProxy::loadFile(const String& fileURLString, cons
     }
 
     Ref navigation = m_navigationState->createLoadRequestNavigation(legacyMainFrameProcess().coreProcessIdentifier(), ResourceRequest(URL { fileURL }), backForwardList().currentItem());
+    m_navigationState->markNavigationsAsReplaced(navigation);
 
     navigation->markRequestAsFromClientInput();
 
@@ -2771,6 +2776,7 @@ RefPtr<API::Navigation> WebPageProxy::loadData(Ref<WebCore::SharedBuffer>&& data
         launchProcess(Site(URL(baseURL)), ProcessLaunchReason::InitialProcess);
 
     Ref navigation = m_navigationState->createLoadDataNavigation(legacyMainFrameProcess().coreProcessIdentifier(), makeUnique<API::SubstituteData>(Vector(data->span()), type, encoding, baseURL, userData));
+    m_navigationState->markNavigationsAsReplaced(navigation);
     navigation->markAsFromLoadData();
 
     if (shouldForceForegroundPriorityForClientNavigation())
@@ -2851,6 +2857,7 @@ RefPtr<API::Navigation> WebPageProxy::loadSimulatedRequest(WebCore::ResourceRequ
         launchProcess(Site { simulatedRequest.url() }, ProcessLaunchReason::InitialProcess);
 
     Ref navigation = m_navigationState->createSimulatedLoadWithDataNavigation(legacyMainFrameProcess().coreProcessIdentifier(), ResourceRequest(simulatedRequest), makeUnique<API::SubstituteData>(Vector(data->span()), ResourceResponse(simulatedResponse), WebCore::SubstituteData::SessionHistoryVisibility::Visible), backForwardList().currentItem());
+    m_navigationState->markNavigationsAsReplaced(navigation);
 
     if (shouldForceForegroundPriorityForClientNavigation())
         setClientNavigationActivity(navigation);
@@ -2925,6 +2932,7 @@ void WebPageProxy::loadAlternateHTML(Ref<WebCore::DataSegment>&& htmlData, const
         launchProcess(Site { baseURL }, ProcessLaunchReason::InitialProcess);
 
     Ref navigation = API::Navigation::create(legacyMainFrameProcess().coreProcessIdentifier(), makeUnique<API::SubstituteData>(Vector(htmlData->span()), "text/html"_s, encoding, baseURL.string(), nullptr));
+    m_navigationState->markNavigationsAsReplaced(navigation);
     navigation->setCurrentRequest(ResourceRequest { URL { baseURL.isEmpty() ? aboutBlankURL() : baseURL } });
     navigation->markAsAlternateHTMLLoad(unreachableURL, m_failingProvisionalLoadURL);
     navigation->setWebsitePolicies(WTF::move(policies));
@@ -3045,6 +3053,7 @@ void WebPageProxy::stopLoading()
     drainDeferredModalsForNewNavigation();
 #endif
 
+    m_navigationState->markAllNavigationsAsStopped();
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::StopLoading(), pageID);
         process.startResponsivenessTimer();
@@ -3083,6 +3092,7 @@ RefPtr<API::Navigation> WebPageProxy::reload(OptionSet<WebCore::ReloadOption> op
 
     String url = currentURL();
     if (!url.isEmpty()) {
+        m_navigationState->markNavigationsAsReplaced(navigation);
         Ref pageLoadState = internals().pageLoadState;
         auto transaction = pageLoadState->transaction();
         pageLoadState->setPendingAPIRequest(transaction, { navigation->navigationID(), URL { url } });
@@ -3258,6 +3268,10 @@ RefPtr<API::Navigation> WebPageProxy::goToBackForwardItem(WebBackForwardListFram
         process->startResponsivenessTimer();
         navigation->setBackForwardTraversalWasDispatched(true);
     }
+
+    // A traversal that isn't sent to any frame doesn't replace the page's other navigations.
+    if (navigation->backForwardTraversalWasDispatched())
+        m_navigationState->markNavigationsAsReplaced(navigation);
 
     return RefPtr<API::Navigation> { WTF::move(navigation) };
 }
@@ -6993,6 +7007,21 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     if (frame.isMainFrame() && !isFragmentOnlyMainFrameNavigation) {
         m_shouldReloadDueToCrashWhenVisible = false;
         internals().subframeTerminationEvent = std::nullopt;
+
+        // A navigation that another process starts in the main frame, such as a link with target=_top in a cross-site
+        // iframe, replaces the main frame's other navigations once allowed, like a client load. The main frame's process
+        // only learns of it from the load sent after this decision. A redirect doesn't start a new navigation, and a
+        // navigation that was stopped, replaced or dropped while the client decided it must not replace the others.
+        auto currentMainFrameID = m_mainFrame ? std::optional<WebCore::FrameIdentifier> { m_mainFrame->frameID() } : std::nullopt;
+        auto mainFrameIDBeforeDecision = navigationAction->mainFrameIDBeforeNavigationActionDecision();
+        if (&processInitiatingNavigation != &frame.process()
+            && !navigationAction->isRedirect()
+            && !isClosed()
+            && m_navigationState->hasNavigation(navigation.navigationID())
+            && (!mainFrameIDBeforeDecision || mainFrameIDBeforeDecision == currentMainFrameID)
+            && !navigation.wasStopped()
+            && !navigation.wasReplaced())
+            m_navigationState->markNavigationsAsReplaced(navigation);
     }
 
     if (frame.isMainFrame() && shouldUseEnhancedSecurityHeuristics(preferences) && !isFragmentOnlyMainFrameNavigation)
@@ -13341,6 +13370,11 @@ static Ref<WebsiteDataStore> websiteDataStoreOfLoad(WebProcessProxy& processLoad
 
 RefPtr<WebProcessProxy> WebPageProxy::processLoadingNavigation(const API::Navigation& navigation, WebFrameProxy& frame, WebCore::ProcessIdentifier loadingWebProcess)
 {
+    if (navigation.wasStopped() || (frame.isMainFrame() && navigation.wasReplaced())) {
+        WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "processLoadingNavigation: navigation %" PRIu64 " was stopped or replaced", navigation.navigationID().object().toUInt64());
+        return nullptr;
+    }
+
     RefPtr<WebProcessProxy> process;
     if (frame.isMainFrame()) {
         RefPtr provisionalPage = m_provisionalPage;
