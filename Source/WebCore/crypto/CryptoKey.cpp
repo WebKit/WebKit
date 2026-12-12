@@ -55,7 +55,7 @@ CryptoKey::~CryptoKey() = default;
 
 auto CryptoKey::usages() const -> Vector<CryptoKeyUsage>
 {
-    // The result is ordered alphabetically.
+    // The result is in the specification's order of key usages.
     Vector<CryptoKeyUsage> result;
     if (m_usages & CryptoKeyUsageEncrypt)
         result.append(CryptoKeyUsage::Encrypt);
