@@ -6,4 +6,11 @@ PASS e.style['font-family'] = "Ahem!, sans-serif" should not set the property va
 PASS e.style['font-family'] = "test@foo, sans-serif" should not set the property value
 PASS e.style['font-family'] = "#POUND, sans-serif" should not set the property value
 PASS e.style['font-family'] = "Hawaii 5-0, sans-serif" should not set the property value
+PASS e.style['font-family'] = "FirstName, Initial, LastName" should not set the property value
+PASS e.style['font-family'] = "FirstName, inherit, LastName" should not set the property value
+PASS e.style['font-family'] = "FirstName, LastName, unset" should not set the property value
+PASS e.style['font-family'] = "default, FirstName, LastName" should not set the property value
+PASS e.style['font-family'] = "FirstName, LastName, revert" should not set the property value
+PASS e.style['font-family'] = "FirstName, LastName, revert-layer" should not set the property value
+PASS e.style['font-family'] = "FirstName, LastName, revert-rule" should not set the property value
 

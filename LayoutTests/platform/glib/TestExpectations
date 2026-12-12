@@ -595,7 +595,6 @@ webkit.org/b/298476 gamepad/gamepad-visibility-1.html [ Skip ]
 webkit.org/b/225916 imported/w3c/web-platform-tests/css/css-images/conic-gradient-angle.html [ Pass ]
 
 # Passing since 314128@main.
-imported/w3c/web-platform-tests/css/css-fonts/variations/at-font-face-font-matching.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-images/color-stop-color-mix-currentcolor-invalidation.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-images/color-stop-currentcolor-invalidation.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-images/color-stop-light-dark-currentcolor-invalidation.html [ Pass ]
@@ -1512,6 +1511,8 @@ webkit.org/b/230926 imported/w3c/web-platform-tests/css/css-fonts/font-palette-r
 webkit.org/b/254359 imported/w3c/web-platform-tests/css/css-fonts/font-size-adjust-010.html [ ImageOnlyFailure ]
 webkit.org/b/230926 imported/w3c/web-platform-tests/css/css-fonts/palette-values-rule-add.html [ ImageOnlyFailure ]
 webkit.org/b/230926 imported/w3c/web-platform-tests/css/css-fonts/palette-values-rule-delete.html [ ImageOnlyFailure ]
+webkit.org/b/333683 imported/w3c/web-platform-tests/css/css-fonts/colr-foreground-color-alpha-001.html [ ImageOnlyFailure ]
+webkit.org/b/333683 imported/w3c/web-platform-tests/css/css-fonts/colr-foreground-color-alpha-002.html [ ImageOnlyFailure ]
 
 webkit.org/b/230080 imported/w3c/web-platform-tests/css/css-transforms/individual-transform/animation/individual-transform-ordering.html [ ImageOnlyFailure ]
 

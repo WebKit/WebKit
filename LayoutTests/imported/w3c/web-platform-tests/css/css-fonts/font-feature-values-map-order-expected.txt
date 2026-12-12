@@ -1,0 +1,8 @@
+
+FAIL All map iteration APIs preserve first name positions with the final parsed values undefined is not an object (evaluating 'map.keys')
+FAIL Repeated feature blocks merge without moving existing map entries undefined is not an object (evaluating 'rule.swash.keys')
+FAIL Invalid parsed declarations neither reserve positions nor overwrite map entries undefined is not an object (evaluating 'map.keys')
+FAIL Parsed names are case-sensitive and escaped spellings update the same map entry undefined is not an object (evaluating 'map.keys')
+FAIL Updating a parsed map entry preserves its position while deletion and reinsertion append it undefined is not an object (evaluating 'map.set')
+FAIL Character-variant blocks populate the characterVariant map in first name order undefined is not an object (evaluating 'map.keys')
+
