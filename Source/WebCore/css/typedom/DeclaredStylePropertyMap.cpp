@@ -103,11 +103,11 @@ RefPtr<CSSValue> DeclaredStylePropertyMap::customPropertyValue(const AtomString&
 
 bool DeclaredStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, const String& value)
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return false;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     bool didFailParsing = false;
     protect(styleRule->mutableProperties())->setProperty(propertyID, value, IsImportant::No, &didFailParsing);
     return !didFailParsing;
@@ -115,11 +115,11 @@ bool DeclaredStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, co
 
 bool DeclaredStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& value)
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return false;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     bool didFailParsing = false;
     protect(styleRule->mutableProperties())->setProperty(propertyID, value->cssText(CSS::defaultSerializationContext()), IsImportant::No, &didFailParsing);
     return !didFailParsing;
@@ -127,11 +127,11 @@ bool DeclaredStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValu
 
 bool DeclaredStylePropertyMap::setCustomProperty(Document&, const AtomString& property, Ref<CSSSubstitutionValue>&& value)
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return false;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     Ref customPropertyValue = CSSCustomPropertyValue::createUnresolved(property, WTF::move(value));
     protect(styleRule->mutableProperties())->addParsedProperty(CSSProperty(CSSPropertyID::Custom, WTF::move(customPropertyValue)));
     return true;
@@ -139,21 +139,21 @@ bool DeclaredStylePropertyMap::setCustomProperty(Document&, const AtomString& pr
 
 void DeclaredStylePropertyMap::removeProperty(CSSPropertyID propertyID)
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     protect(styleRule->mutableProperties())->removeProperty(propertyID);
 }
 
 void DeclaredStylePropertyMap::removeCustomProperty(const AtomString& property)
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     protect(styleRule->mutableProperties())->removeCustomProperty(property.string());
 }
 
@@ -164,11 +164,11 @@ StyleRule* DeclaredStylePropertyMap::styleRule() const
 
 void DeclaredStylePropertyMap::clear()
 {
+    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return;
 
-    CSSStyleSheet::RuleMutationScope mutationScope(protect(m_ownerRule));
     protect(styleRule->mutableProperties())->clear();
 }
 

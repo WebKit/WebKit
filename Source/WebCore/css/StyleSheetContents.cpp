@@ -96,7 +96,7 @@ StyleSheetContents::StyleSheetContents(const StyleSheetContents& o)
     , m_loadCompleted(true)
     , m_hasSyntacticallyValidCSSHeader(o.m_hasSyntacticallyValidCSSHeader)
     , m_usesStyleBasedEditability(o.m_usesStyleBasedEditability)
-    , m_hasNestingRulesCache(o.m_hasNestingRulesCache)
+    , m_hasImplicitScopeRulesCache(o.m_hasImplicitScopeRulesCache)
     , m_parserContext(o.m_parserContext)
 {
     ASSERT(o.isCacheable());
@@ -159,7 +159,8 @@ bool StyleSheetContents::isCacheable() const
     // FIXME: Valid mime type avoids the check too.
     if (!m_hasSyntacticallyValidCSSHeader)
         return false;
-    if (hasNestingRules())
+    // FIXME: The implicit scoping root is found through all clients of the contents, not just the stylesheet the rule came from.
+    if (hasImplicitScopeRules())
         return false;
     return true;
 }
@@ -540,20 +541,17 @@ bool StyleSheetContents::traverseRules(NOESCAPE const Function<bool(const StyleR
     return traverseRulesInVector(m_childRules, handler);
 }
 
-bool StyleSheetContents::hasNestingRules() const
+bool StyleSheetContents::hasImplicitScopeRules() const
 {
-    if (m_hasNestingRulesCache)
-        return *m_hasNestingRulesCache;
+    if (m_hasImplicitScopeRulesCache)
+        return *m_hasImplicitScopeRulesCache;
 
-    m_hasNestingRulesCache = traverseRulesInVector(m_childRules, [&] (const auto& rule) {
-        if (rule.isStyleRuleWithNesting())
-            return true;
-        if (rule.isNestedDeclarationsRule())
-            return true;
-        return false;
+    m_hasImplicitScopeRulesCache = traverseRulesInVector(m_childRules, [&](const auto& rule) {
+        RefPtr scopeRule = dynamicDowncast<StyleRuleScope>(rule);
+        return scopeRule && scopeRule->originalScopeStart().isEmpty();
     });
 
-    return *m_hasNestingRulesCache;
+    return *m_hasImplicitScopeRulesCache;
 }
 
 bool StyleSheetContents::traverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>& handler) const

@@ -37,6 +37,7 @@
 #include "StylePropertiesInlines.h"
 #include "StyleRule.h"
 #include "StyleSheetContents.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/text/StringBuilder.h>
 
@@ -233,6 +234,16 @@ void CSSStyleRule::reattach(StyleRuleBase& rule)
         
     if (m_propertiesCSSOMWrapper)
         m_propertiesCSSOMWrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
+
+    RefPtr styleRuleWithNesting = dynamicDowncast<StyleRuleWithNesting>(m_styleRule);
+    if (!styleRuleWithNesting)
+        return;
+    Borrow nestedRules = styleRuleWithNesting->nestedRules();
+    ASSERT(m_childRuleCSSOMWrappers.size() == nestedRules->size());
+    for (unsigned i = 0; i < m_childRuleCSSOMWrappers.size(); ++i) {
+        if (RefPtr childRuleWrapper = m_childRuleCSSOMWrappers[i])
+            childRuleWrapper->reattach(nestedRules[i]);
+    }
 }
 
 ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigned index)
@@ -286,10 +297,8 @@ ExceptionOr<void> CSSStyleRule::deleteRule(unsigned index)
         return Exception { ExceptionCode::IndexSizeError };
     }
 
-    auto& rules = downcast<StyleRuleWithNesting>(m_styleRule.get()).nestedRules();
-    
     CSSStyleSheet::RuleMutationScope mutationScope(this);
-    rules.removeAt(index);
+    downcast<StyleRuleWithNesting>(m_styleRule).nestedRules().removeAt(index);
 
     if (m_childRuleCSSOMWrappers[index])
         m_childRuleCSSOMWrappers[index]->setParentRule(nullptr);
