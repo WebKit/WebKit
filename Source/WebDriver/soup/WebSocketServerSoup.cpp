@@ -36,8 +36,11 @@
 #include <optional>
 #include <span>
 #include <tuple>
+#include <wtf/ASCIICType.h>
+#include <wtf/URL.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GUniquePtr.h>
+#include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebDriver {
@@ -61,28 +64,94 @@ static bool soupServerListen(SoupServer* server, const String& host, unsigned po
     return soup_server_listen(server, address.get(), options, error);
 }
 
+static bool isForbiddenHostHeaderCharacter(char16_t character)
+{
+    // Reject characters that URL parsing could reinterpret as syntax.
+    if (!WTF::isASCIIGraphic(character))
+        return true;
+
+    switch (character) {
+    case '/':
+    case '\\':
+    case '@':
+    case '?':
+    case '#':
+    case '%':
+        return true;
+    default:
+        return false;
+    }
+}
+
+static std::optional<String> parseHostHeader(const String& hostHeader)
+{
+    if (hostHeader.isEmpty() || hostHeader.endsWith(':') || hostHeader.contains(isForbiddenHostHeaderCharacter))
+        return std::nullopt;
+
+    URL url { makeString("http://"_s, hostHeader) };
+    if (!url.isValid() || url.host().isEmpty() || url.hasCredentials() || url.path() != "/"_s || url.hasQuery() || url.hasFragmentIdentifier())
+        return std::nullopt;
+    return url.host().toString();
+}
+
+static bool matchesEffectiveRequestHost(const String& host, GUri* uri)
+{
+    if (!uri)
+        return false;
+
+    GUniquePtr<char> effectiveRequestURI(g_uri_to_string(uri));
+    URL url { String::fromUTF8(effectiveRequestURI.get()) };
+    return url.isValid() && url.protocolIsInHTTPFamily() && !url.hasCredentials() && url.host() == host;
+}
+
+static bool isValidHandshakeOrigin(const String& originHeader)
+{
+    if (!originHeader.containsOnlyASCII())
+        return false;
+
+    URL origin { originHeader };
+    return origin.isValid() && origin.protocolIsInHTTPFamily() && !origin.host().isEmpty() && !origin.hasCredentials()
+        && origin.path() == "/"_s && !origin.hasQuery() && !origin.hasFragmentIdentifier();
+}
+
+static void sendHandshakeErrorResponse(SoupServerMessage* message, unsigned statusCode, ASCIILiteral body)
+{
+    // Setting a status here prevents libsoup from upgrading the connection.
+    soup_server_message_set_status(message, statusCode, nullptr);
+    soup_message_headers_append(soup_server_message_get_response_headers(message), "Cache-Control", "no-cache");
+    soup_server_message_set_response(message, "text/plain", SOUP_MEMORY_COPY, body.characters(), body.length());
+}
+
 static void handleIncomingHandshake(SoupServer*, SoupServerMessage* message, const char* path, GHashTable*, gpointer userData)
 {
-    auto* webSocketServer = static_cast<WebSocketServer*>(userData);
+    if (!soup_websocket_server_check_handshake(message, nullptr, nullptr, nullptr, nullptr)) {
+        sendHandshakeErrorResponse(message, SOUP_STATUS_BAD_REQUEST, "Bad Request"_s);
+        return;
+    }
 
-    // Setting a status here prevents libsoup from upgrading the connection.
     auto* requestHeaders = soup_server_message_get_request_headers(message);
-    auto hostHeader = String::fromLatin1(soup_message_headers_get_one(requestHeaders, "Host"));
+    auto host = parseHostHeader(String::fromLatin1(soup_message_headers_get_one(requestHeaders, "Host")));
+    if (!host || !matchesEffectiveRequestHost(*host, soup_server_message_get_uri(message))) {
+        RELEASE_LOG_ERROR(WebDriverBiDi, "Rejected WebSocket handshake: Host header is invalid or does not match the request URI");
+        sendHandshakeErrorResponse(message, SOUP_STATUS_FORBIDDEN, "Forbidden"_s);
+        return;
+    }
+
     auto originHeader = String::fromLatin1(soup_message_headers_get_one(requestHeaders, "Origin"));
-    auto result = webSocketServer->messageHandler().validateHandshakeHeaders(hostHeader, originHeader);
+    if (!originHeader.isNull() && !isValidHandshakeOrigin(originHeader)) {
+        RELEASE_LOG_ERROR(WebDriverBiDi, "Rejected WebSocket handshake: invalid Origin header");
+        sendHandshakeErrorResponse(message, SOUP_STATUS_FORBIDDEN, "Forbidden"_s);
+        return;
+    }
+
+    auto& messageHandler = static_cast<WebSocketServer*>(userData)->messageHandler();
+    auto result = messageHandler.validateHandshakeHeaders(*host, originHeader);
     if (!result) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Rejected WebSocket handshake: %s", makeUTF8CString(result.error()));
-        auto response = HTTPRequestHandler::rejectedRequestResponse(result.error());
-        auto responseCharacters = byteCast<char>(response.data.span());
-        soup_server_message_set_status(message, response.statusCode, nullptr);
-        soup_server_message_set_response(message, makeUTF8CString(response.contentType).legacyCStringPointer(), SOUP_MEMORY_COPY, responseCharacters.data(), responseCharacters.size());
+        sendHandshakeErrorResponse(message, SOUP_STATUS_FORBIDDEN, "Forbidden"_s);
         return;
     }
 
-    if (!soup_websocket_server_check_handshake(message, nullptr, nullptr, nullptr, nullptr)) {
-        soup_server_message_set_status(message, 500, "Invalid request");
-        return;
-    }
     GRefPtr<SoupServerMessage> protectedMessage = message;
     auto* requestBody = soup_server_message_get_request_body(message);
     HTTPRequestHandler::Request handshakeMessage = {
@@ -92,17 +161,8 @@ static void handleIncomingHandshake(SoupServer*, SoupServerMessage* message, con
         static_cast<size_t>(requestBody->length)
     };
 
-    if (webSocketServer->messageHandler().acceptHandshake(WTF::move(handshakeMessage))) // Follow with handshake procedure
-        return;
-
-    HTTPRequestHandler::Response errorResponse = { 503, "Service Unavailable"_s, "text/plain"_s };
-    RELEASE_LOG(WebDriverBiDi, "Error during handshake, sending error response: %s", errorResponse.data);
-    soup_server_message_set_status(message, errorResponse.statusCode, nullptr);
-    auto* responseHeaders = soup_server_message_get_response_headers(message);
-    soup_message_headers_append(responseHeaders, "Content-Type", makeUTF8CString(errorResponse.contentType).legacyCStringPointer());
-    soup_message_headers_append(responseHeaders, "Cache-Control", "no-cache");
-    auto* responseBody = soup_server_message_get_response_body(message);
-    soup_message_body_append(responseBody, SOUP_MEMORY_COPY, errorResponse.data.data(), errorResponse.data.length());
+    if (!messageHandler.acceptHandshake(WTF::move(handshakeMessage)))
+        sendHandshakeErrorResponse(message, SOUP_STATUS_SERVICE_UNAVAILABLE, "Service Unavailable"_s);
 }
 
 static void sendTextMessage(SoupWebsocketConnection* connection, std::span<const uint8_t> payload)
