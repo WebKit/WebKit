@@ -160,13 +160,14 @@ public:
     const WTF::URL& unreachableURL() const LIFETIME_BOUND { return m_unreachableURL; }
     const WTF::String& provisionalLoadErrorURL() const LIFETIME_BOUND { return m_provisionalLoadErrorURL; }
 
-    void setFailedBackForwardLoad(WebKit::WebBackForwardListItem& item, WebCore::FrameLoadType loadType)
+    void setFailedBackForwardNavigation(Navigation& navigation) { m_failedBackForwardNavigation = &navigation; }
+    Navigation* failedBackForwardNavigation() const LIFETIME_BOUND { return m_failedBackForwardNavigation.get(); }
+    WebKit::WebBackForwardListItem* failedBackForwardItem() const LIFETIME_BOUND
     {
-        m_failedBackForwardItem = &item;
-        m_failedBackForwardLoadType = loadType;
+        RefPtr navigation = m_failedBackForwardNavigation;
+        return navigation ? navigation->targetItem() : nullptr;
     }
-    WebKit::WebBackForwardListItem* failedBackForwardItem() const LIFETIME_BOUND { return m_failedBackForwardItem.get(); }
-    std::optional<WebCore::FrameLoadType> failedBackForwardLoadType() const { return m_failedBackForwardLoadType; }
+    std::optional<WebCore::FrameLoadType> failedBackForwardLoadType() const { return m_failedBackForwardNavigation ? m_failedBackForwardNavigation->backForwardFrameLoadType() : std::nullopt; }
 
     bool shouldPerformDownload() const { return m_lastNavigationAction && !m_lastNavigationAction->downloadAttribute.isNull(); }
 
@@ -322,8 +323,7 @@ private:
     bool m_hasCrossOriginRedirect : 1 { false };
     WTF::URL m_unreachableURL;
     WTF::String m_provisionalLoadErrorURL;
-    RefPtr<WebKit::WebBackForwardListItem> m_failedBackForwardItem;
-    std::optional<WebCore::FrameLoadType> m_failedBackForwardLoadType;
+    RefPtr<Navigation> m_failedBackForwardNavigation;
     RefPtr<API::WebsitePolicies> m_websitePolicies;
     std::optional<OptionSet<WebCore::AdvancedPrivacyProtections>> m_originatorAdvancedPrivacyProtections;
     std::optional<WebCore::RegistrableDomain> m_unpartitionedStorageSite;

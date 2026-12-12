@@ -3234,6 +3234,256 @@ TEST(SiteIsolation, LoadRequestReplacesPendingAlternateHTMLString)
     EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"`${origin} ${document.body.textContent}`"], "https://example.com second");
 }
 
+TEST(SiteIsolation, StopLoadingCancelsPendingAlternateHTMLStringForFailedBackForwardNavigation)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/webkit"_s, { { { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "webkit"_s } },
+        { "/apple"_s, { "apple"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setProcessPool:processPoolWithBackForwardCacheDisabled().get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    for (NSString *url in @[ @"https://example.com/example", @"https://webkit.org/webkit", @"https://apple.com/apple" ]) {
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:url]]];
+        [navigationDelegate waitForDidFinishNavigation];
+    }
+
+    [webView goToBackForwardListItem:[webView backForwardList].backList.firstObject];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView URL].absoluteString, "https://example.com/example");
+
+    server.setResponse("/webkit"_s, { HTTPResponse::Behavior::TerminateConnectionAfterReceivingRequest });
+    __block bool didFailAndStop = false;
+    __block bool didCommitAlternateHTMLString = false;
+    navigationDelegate.get().didCommitNavigation = ^(WKWebView *, WKNavigation *navigation) {
+        if (!navigation)
+            didCommitAlternateHTMLString = true;
+    };
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *view, WKNavigation *, NSError *error) {
+        NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
+        [view _loadAlternateHTMLString:@"error-page" baseURL:[NSURL URLWithString:@"https://other.example/"] forUnreachableURL:failingURL];
+        EXPECT_WK_STREQ(view.URL.absoluteString, "https://webkit.org/webkit");
+        EXPECT_TRUE(view.isLoading);
+        [view stopLoading];
+        // Cancelling the pending alternate load restores URL, _unreachableURL, and the back/forward list immediately.
+        EXPECT_FALSE(view.isLoading);
+        EXPECT_WK_STREQ(view.URL.absoluteString, "https://example.com/example");
+        EXPECT_NULL(view._unreachableURL);
+        EXPECT_WK_STREQ(view.backForwardList.currentItem.URL.absoluteString, "https://example.com/example");
+        EXPECT_EQ(view.backForwardList.forwardList.count, 2u);
+        didFailAndStop = true;
+    };
+
+    [webView goForward];
+    Util::run(&didFailAndStop);
+    navigationDelegate.get().didFailProvisionalNavigation = nil;
+
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ([webView URL].absoluteString, "https://example.com/example");
+    EXPECT_NULL([webView _unreachableURL]);
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"`${origin} ${document.body.textContent}`"], "https://example.com example");
+    RetainPtr backForwardList = [webView backForwardList];
+    EXPECT_WK_STREQ([backForwardList currentItem].URL.absoluteString, "https://example.com/example");
+    EXPECT_EQ([backForwardList backList].count, 0u);
+    EXPECT_EQ([backForwardList forwardList].count, 2u);
+    EXPECT_WK_STREQ([backForwardList forwardItem].URL.absoluteString, "https://webkit.org/webkit");
+    EXPECT_FALSE([webView canGoBack]);
+    EXPECT_TRUE([webView canGoForward]);
+
+    server.setResponse("/webkit"_s, { { { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "webkit"_s });
+    [webView goForward];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_FALSE(didCommitAlternateHTMLString);
+    EXPECT_WK_STREQ([webView URL].absoluteString, "https://webkit.org/webkit");
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"document.body.textContent"], "webkit");
+    EXPECT_EQ([backForwardList backList].count, 1u);
+    EXPECT_EQ([backForwardList forwardList].count, 1u);
+}
+
+TEST(SiteIsolation, GoBackCancelsPendingAlternateHTMLStringForFailedForwardNavigation)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/webkit"_s, { { { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "webkit"_s } },
+        { "/apple"_s, { "apple"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setProcessPool:processPoolWithBackForwardCacheDisabled().get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    for (NSString *url in @[ @"https://example.com/example", @"https://webkit.org/webkit", @"https://apple.com/apple" ]) {
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:url]]];
+        [navigationDelegate waitForDidFinishNavigation];
+    }
+
+    [webView goToBackForwardListItem:[webView backForwardList].backList.firstObject];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView URL].absoluteString, "https://example.com/example");
+
+    server.setResponse("/webkit"_s, { HTTPResponse::Behavior::TerminateConnectionAfterReceivingRequest });
+    __block bool didCommitAlternateHTMLString = false;
+    navigationDelegate.get().didCommitNavigation = ^(WKWebView *, WKNavigation *navigation) {
+        if (!navigation)
+            didCommitAlternateHTMLString = true;
+    };
+
+    for (bool useGoToItem : { false, true }) {
+        __block bool didFailAndReturnToPreviousItem = false;
+        navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *view, WKNavigation *, NSError *error) {
+            NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
+            [view _loadAlternateHTMLString:@"error-page" baseURL:[NSURL URLWithString:@"https://other.example/"] forUnreachableURL:failingURL];
+            EXPECT_TRUE(view.isLoading);
+            EXPECT_WK_STREQ(view.URL.absoluteString, "https://webkit.org/webkit");
+            EXPECT_WK_STREQ(view.backForwardList.currentItem.URL.absoluteString, "https://webkit.org/webkit");
+            EXPECT_TRUE(view.canGoBack);
+
+            WKNavigation *navigation = useGoToItem ? [view goToBackForwardListItem:view.backForwardList.backItem] : [view goBack];
+            EXPECT_NULL(navigation);
+            EXPECT_FALSE(view.isLoading);
+            EXPECT_WK_STREQ(view.URL.absoluteString, "https://example.com/example");
+            EXPECT_NULL(view._unreachableURL);
+            EXPECT_WK_STREQ(view.backForwardList.currentItem.URL.absoluteString, "https://example.com/example");
+            EXPECT_EQ(view.backForwardList.backList.count, 0u);
+            EXPECT_EQ(view.backForwardList.forwardList.count, 2u);
+            EXPECT_FALSE(view.canGoBack);
+            EXPECT_TRUE(view.canGoForward);
+            didFailAndReturnToPreviousItem = true;
+        };
+
+        [webView goForward];
+        Util::run(&didFailAndReturnToPreviousItem);
+        navigationDelegate.get().didFailProvisionalNavigation = nil;
+
+        EXPECT_FALSE([webView isLoading]);
+        EXPECT_WK_STREQ([webView URL].absoluteString, "https://example.com/example");
+        EXPECT_NULL([webView _unreachableURL]);
+        EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"`${origin} ${document.body.textContent}`"], "https://example.com example");
+    }
+
+    server.setResponse("/webkit"_s, { { { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "webkit"_s });
+    [webView goForward];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_FALSE(didCommitAlternateHTMLString);
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ([webView URL].absoluteString, "https://webkit.org/webkit");
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"document.body.textContent"], "webkit");
+    RetainPtr backForwardList = [webView backForwardList];
+    EXPECT_EQ([backForwardList backList].count, 1u);
+    EXPECT_EQ([backForwardList forwardList].count, 1u);
+}
+
+TEST(SiteIsolation, SubframeFinishLoadDoesNotClearAlternateHTMLFlag)
+{
+    bool fastSubframeDidFinishLoad = false;
+    bool readyForSecondAlternateLoad = false;
+    std::optional<Connection> heldSlowSubframeConnection;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        auto request = co_await connection.awaitableReceiveHTTPRequest();
+        auto path = HTTPServer::parsePath(request);
+        if (path == "/failing"_s) {
+            connection.terminate();
+            co_return;
+        }
+        if (path == "/fast-subframe"_s) {
+            co_await connection.awaitableSend(HTTPResponse { { { "Content-Type"_s, "text/html"_s }, { "Connection"_s, "close"_s } }, "fast"_s }.serialize());
+            co_return;
+        }
+        if (path == "/slow-subframe"_s) {
+            heldSlowSubframeConnection = connection;
+            if (fastSubframeDidFinishLoad)
+                readyForSecondAlternateLoad = true;
+            co_return;
+        }
+        EXPECT_FALSE(true);
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+
+    navigationDelegate.get().didFinishLoadWithRequestInFrame = makeBlockPtr([&](WKWebView *, NSURLRequest *, WKFrameInfo *frameInfo) {
+        if (!frameInfo.isMainFrame && [frameInfo.request.URL.path isEqualToString:@"/fast-subframe"]) {
+            fastSubframeDidFinishLoad = true;
+            if (heldSlowSubframeConnection)
+                readyForSecondAlternateLoad = true;
+        }
+    }).get();
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *view, WKNavigation *, NSError *error) {
+        NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
+        [view _loadAlternateHTMLString:@"<iframe src='https://example.com/fast-subframe'></iframe><iframe src='https://example.com/slow-subframe'></iframe>first-error" baseURL:[NSURL URLWithString:@"https://example.com/"] forUnreachableURL:failingURL];
+    };
+
+    NSURL *failingURL = [NSURL URLWithString:@"https://webkit.org/failing"];
+    [webView loadRequest:[NSURLRequest requestWithURL:failingURL]];
+    Util::run(&readyForSecondAlternateLoad);
+    navigationDelegate.get().didFinishLoadWithRequestInFrame = nil;
+    navigationDelegate.get().didFailProvisionalNavigation = nil;
+
+    // The fast subframe finished while the alternate HTML main frame is still loading, so a second alternate load must be ignored.
+    [webView _loadAlternateHTMLString:@"second-error" baseURL:[NSURL URLWithString:@"https://example.com/"] forUnreachableURL:failingURL];
+    heldSlowSubframeConnection->send(HTTPResponse { { { "Content-Type"_s, "text/html"_s }, { "Connection"_s, "close"_s } }, "slow"_s }.serialize());
+    heldSlowSubframeConnection = std::nullopt;
+    [navigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"document.body.textContent"], "first-error");
+
+    // Once the main frame finishes, the flag is cleared and subsequent alternate HTML loads succeed.
+    [webView _loadAlternateHTMLString:@"after-finish" baseURL:[NSURL URLWithString:@"https://example.com/"] forUnreachableURL:failingURL];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"document.body.textContent"], "after-finish");
+}
+
+TEST(SiteIsolation, CancelledProvisionalAlternateHTMLStringAllowsSubsequentAlternateHTMLString)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/failing"_s, { HTTPResponse::Behavior::TerminateConnectionAfterReceivingRequest } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    __block bool didStartAlternateHTML = false;
+    __block bool didCancelAlternateHTML = false;
+    __block unsigned failingProvisionalCount = 0;
+    navigationDelegate.get().didStartProvisionalNavigation = ^(WKWebView *view, WKNavigation *navigation) {
+        if (!navigation && !didStartAlternateHTML) {
+            didStartAlternateHTML = true;
+            [view stopLoading];
+        }
+    };
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *view, WKNavigation *navigation, NSError *error) {
+        if (!navigation) {
+            didCancelAlternateHTML = true;
+            return;
+        }
+        NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
+        ++failingProvisionalCount;
+        if (failingProvisionalCount == 1)
+            [view _loadAlternateHTMLString:@"first-error" baseURL:[NSURL URLWithString:@"https://apple.com/"] forUnreachableURL:failingURL];
+        else
+            [view _loadAlternateHTMLString:@"recovered-error" baseURL:[NSURL URLWithString:@"https://apple.com/"] forUnreachableURL:failingURL];
+    };
+
+    NSURL *failingURL = [NSURL URLWithString:@"https://webkit.org/failing"];
+    [webView loadRequest:[NSURLRequest requestWithURL:failingURL]];
+    Util::run(&didCancelAlternateHTML);
+    navigationDelegate.get().didStartProvisionalNavigation = nil;
+
+    EXPECT_TRUE(didStartAlternateHTML);
+    EXPECT_FALSE([webView isLoading]);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:failingURL]];
+    [navigationDelegate waitForDidFinishNavigation];
+    navigationDelegate.get().didFailProvisionalNavigation = nil;
+
+    EXPECT_EQ(failingProvisionalCount, 2u);
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"`${origin} ${document.body.textContent}`"], "https://apple.com recovered-error");
+}
+
 TEST(SiteIsolation, NavigationStartedByNavigateEventFromAnotherProcessGetsPolicyDecision)
 {
     HTTPServer server({

@@ -717,7 +717,7 @@ void ViewGestureController::willEndSwipeGesture(WebBackForwardListItem& targetIt
     RefPtr currentItem = page->backForwardList().currentItem();
 #endif
     // The main frame will not be navigated so hide the snapshot right away.
-    if (currentItem && currentItem->itemIsClone(targetItem)) {
+    if (!m_pendingNavigation || (currentItem && currentItem->itemIsClone(targetItem))) {
         removeSwipeSnapshot();
         return;
     }

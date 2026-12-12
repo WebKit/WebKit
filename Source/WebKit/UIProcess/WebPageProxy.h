@@ -4218,6 +4218,7 @@ private:
     void updateFrameProcessForSite(WebFrameProxy&, const API::Navigation&, const WebCore::Site&, const WebCore::Site& mainFrameSite);
     void loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFrame, API::Navigation&);
     void cancelPendingAlternateHTMLLoad();
+    bool isAlternateHTMLNavigationForFailingProvisionalLoad(std::optional<WebCore::NavigationIdentifier>, const WebProcessProxy&) const;
 
     Ref<WebProcessProxy> processForTheFrameItem(WebBackForwardListFrameItem&) const;
     Ref<FrameState> copyFrameStateForBackForwardNavigation(WebBackForwardListFrameItem&) const;
@@ -4261,7 +4262,7 @@ private:
     RefPtr<API::Navigation> m_failingProvisionalLoadNavigation;
     RefPtr<API::Navigation> m_pendingAlternateHTMLNavigation;
     bool m_allowsLoadingAlternateHTMLForFailingProvisionalLoadURL { true };
-    bool m_isLoadingAlternateHTMLStringForFailingProvisionalLoad { false };
+    std::optional<WebCore::NavigationIdentifier> m_alternateHTMLNavigationIDForFailingProvisionalLoad;
 
     bool m_isCallingCreateNewPage { false };
 
