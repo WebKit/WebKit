@@ -265,6 +265,7 @@ public:
 #if PLATFORM(MAC)
     const WebCore::ScreenProperties& cachedScreenProperties() LIFETIME_BOUND;
     void displayPropertiesChanged(WebCore::PlatformDisplayID, CGDisplayChangeSummaryFlags);
+    void setDisplayNominalFramesPerSecondForTesting(WebCore::PlatformDisplayID, std::optional<WebCore::FramesPerSecond>);
 #endif
 
 #if HAVE(DISPLAY_LINK)
@@ -782,6 +783,8 @@ private:
     static void registerHighDynamicRangeChangeCallback();
 
 #if PLATFORM(MAC)
+    void displayNominalFramesPerSecondDidChange(WebCore::PlatformDisplayID);
+
     // PAL::SystemSleepListener
     void systemWillSleep() final;
     void systemDidWake() final;

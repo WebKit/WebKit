@@ -1795,6 +1795,9 @@ public:
 #endif
 
     void windowScreenDidChange(WebCore::PlatformDisplayID);
+#if PLATFORM(MAC)
+    void displayNominalFramesPerSecondDidChange();
+#endif
     std::optional<WebCore::PlatformDisplayID> displayID() const { return m_displayID; }
 
     void setUseFixedLayout(bool);
@@ -3465,6 +3468,8 @@ private:
     enum class ShouldTakeBackgroundActivities : bool { No, Yes };
     void updateThrottleState(ShouldTakeBackgroundActivities = ShouldTakeBackgroundActivities::Yes);
     void updateHiddenPageThrottlingAutoIncreases();
+
+    void sendDisplayToWebProcesses();
 
     bool suspendCurrentPageIfPossible(API::Navigation&, const ProvisionalPageProxy&, RefPtr<WebFrameProxy>&& mainFrame);
     RefPtr<WebBackForwardListItem> backForwardItemForCachingOutgoingDocument(API::Navigation&);

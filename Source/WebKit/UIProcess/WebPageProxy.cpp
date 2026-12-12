@@ -8502,21 +8502,41 @@ void WebPageProxy::windowScreenDidChange(PlatformDisplayID displayID)
     if (!hasRunningProcess())
         return;
 
-    std::optional<FramesPerSecond> nominalFramesPerSecond;
-    if (RefPtr pageForTesting = m_pageForTesting)
-        nominalFramesPerSecond = pageForTesting->displayNominalFramesPerSecondOverride();
-    if (!nominalFramesPerSecond && drawingArea)
-        nominalFramesPerSecond = drawingArea->displayNominalFramesPerSecond();
-
-    // FIXME (rdar://185159815): should we broadcast this to remote frame processes?
-    send(Messages::EventDispatcher::PageScreenDidChange(m_webPageID, displayID, nominalFramesPerSecond));
-
-    forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::WindowScreenDidChange(displayID, nominalFramesPerSecond), pageID);
-    });
+    sendDisplayToWebProcesses();
 #if HAVE(DISPLAY_LINK)
     updateDisplayLinkFrequency();
 #endif
+}
+
+#if PLATFORM(MAC)
+void WebPageProxy::displayNominalFramesPerSecondDidChange()
+{
+    if (RefPtr drawingArea = m_drawingArea)
+        drawingArea->displayNominalFramesPerSecondDidChange();
+
+    if (hasRunningProcess())
+        sendDisplayToWebProcesses();
+}
+#endif
+
+void WebPageProxy::sendDisplayToWebProcesses()
+{
+    ASSERT(m_displayID);
+
+    std::optional<FramesPerSecond> nominalFramesPerSecond;
+    if (RefPtr pageForTesting = m_pageForTesting)
+        nominalFramesPerSecond = pageForTesting->displayNominalFramesPerSecondOverride();
+    if (!nominalFramesPerSecond) {
+        if (RefPtr drawingArea = m_drawingArea)
+            nominalFramesPerSecond = drawingArea->displayNominalFramesPerSecond();
+    }
+
+    // FIXME (rdar://185159815): should we broadcast this to remote frame processes?
+    send(Messages::EventDispatcher::PageScreenDidChange(m_webPageID, *m_displayID, nominalFramesPerSecond));
+
+    forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
+        webProcess.send(Messages::WebPage::WindowScreenDidChange(*m_displayID, nominalFramesPerSecond), pageID);
+    });
 }
 
 float WebPageProxy::deviceScaleFactor() const

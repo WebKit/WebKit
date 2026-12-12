@@ -1460,6 +1460,14 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         pageForTesting->setDisplayForTesting(displayID, nominalFramesPerSecond);
 }
 
+#if PLATFORM(MAC)
+- (void)_simulateDisplayRefreshRateChangeForTesting:(unsigned)nominalFramesPerSecond
+{
+    if (auto displayID = _page->displayID())
+        protect(_page->configuration().processPool())->setDisplayNominalFramesPerSecondForTesting(*displayID, nominalFramesPerSecond ? std::optional { nominalFramesPerSecond } : std::nullopt);
+}
+#endif
+
 - (void)_preferredRenderingUpdateIntervalsForTesting:(void (^)(NSArray<NSNumber *> *))completionHandler
 {
     RefPtr pageForTesting = _page->pageForTesting();

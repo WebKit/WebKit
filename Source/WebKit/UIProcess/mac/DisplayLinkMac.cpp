@@ -30,6 +30,7 @@
 
 #include "Logging.h"
 #include <wtf/ProcessPrivilege.h>
+#include <wtf/RunLoop.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebKit {
@@ -92,6 +93,34 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     FramesPerSecond result = round((double)refreshPeriod.timeScale / (double)refreshPeriod.timeValue);
     return result ?: FullSpeedFramesPerSecond;
+}
+
+bool DisplayLink::displayPropertiesChanged()
+{
+    if (!m_displayLink)
+        return false;
+
+    return setNominalFramesPerSecond(nominalFramesPerSecondFromDisplayLink(m_displayLink.get()));
+}
+
+bool DisplayLink::setNominalFramesPerSecondForTesting(FramesPerSecond framesPerSecond)
+{
+    return setNominalFramesPerSecond(framesPerSecond);
+}
+
+bool DisplayLink::setNominalFramesPerSecond(FramesPerSecond framesPerSecond)
+{
+    ASSERT(RunLoop::isMain());
+
+    if (framesPerSecond == m_displayNominalFramesPerSecond)
+        return false;
+
+    RELEASE_LOG(DisplayLink, "DisplayLink %p for display %u: nominal refresh rate changed from %u to %u fps", this, m_displayID, m_displayNominalFramesPerSecond, framesPerSecond);
+
+    Locker locker { m_clientsLock };
+    m_displayNominalFramesPerSecond = framesPerSecond;
+    m_currentUpdate = { 0, framesPerSecond };
+    return true;
 }
 
 bool DisplayLink::platformIsRunning() const

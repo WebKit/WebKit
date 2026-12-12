@@ -1590,6 +1590,22 @@ void RemoteLayerTreeDrawingAreaProxyMac::windowScreenDidChange(PlatformDisplayID
     }
 }
 
+void RemoteLayerTreeDrawingAreaProxyMac::displayNominalFramesPerSecondDidChange()
+{
+    if (!m_displayID)
+        return;
+
+    auto nominalFramesPerSecond = displayNominalFramesPerSecond();
+    if (nominalFramesPerSecond == m_displayNominalFramesPerSecond)
+        return;
+
+    m_displayNominalFramesPerSecond = nominalFramesPerSecond;
+
+    RefPtr page = this->page();
+    if (RefPtr scrollingCoordinatorProxy = page ? page->scrollingCoordinatorProxy() : nullptr)
+        scrollingCoordinatorProxy->windowScreenDidChange(*m_displayID, m_displayNominalFramesPerSecond);
+}
+
 void RemoteLayerTreeDrawingAreaProxyMac::viewIsBecomingVisible()
 {
     m_shouldLogNextObserverChange = true;

@@ -135,6 +135,7 @@ Tests/WebKit/WKWebView/DeviceManagementRestrictions.mm @nonARC
 Tests/WebKit/WKWebView/DeviceOrientation.mm @nonARC
 Tests/WebKit/WKWebView/DictationStreamingOpacity.mm @nonARC
 Tests/WebKit/WKWebView/DisplayName.mm @nonARC
+Tests/WebKit/WKWebView/DisplayRefreshRate.mm @nonARC
 Tests/WebKit/WKWebView/DoAfterNextPresentationUpdateAfterCrash.mm @nonARC
 Tests/WebKit/WKWebView/DoAfterNextPresentationUpdateOffscreen.mm @nonARC
 Tests/WebKit/WKWebView/DocumentEditingContext.mm @nonARC

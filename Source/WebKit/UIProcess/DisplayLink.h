@@ -70,7 +70,10 @@ public:
     WebCore::PlatformDisplayID displayID() const { return m_displayID; }
     WebCore::FramesPerSecond nominalFramesPerSecond() const { return m_displayNominalFramesPerSecond; }
 
-    NODELETE void displayPropertiesChanged();
+#if PLATFORM(MAC)
+    bool displayPropertiesChanged();
+    bool setNominalFramesPerSecondForTesting(WebCore::FramesPerSecond);
+#endif
 
     void addObserver(Client&, DisplayLinkObserverID, WebCore::FramesPerSecond);
     void removeObserver(Client&, DisplayLinkObserverID);
@@ -91,6 +94,7 @@ private:
 #if PLATFORM(MAC)
     static CVReturn displayLinkCallback(CVDisplayLinkRef, const CVTimeStamp*, const CVTimeStamp*, CVOptionFlags, CVOptionFlags*, void* data);
     static WebCore::FramesPerSecond nominalFramesPerSecondFromDisplayLink(CVDisplayLinkRef);
+    bool setNominalFramesPerSecond(WebCore::FramesPerSecond);
 #endif
     void notifyObserversDisplayDidRefresh();
 

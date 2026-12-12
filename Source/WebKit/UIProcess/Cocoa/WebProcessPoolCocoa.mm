@@ -1624,10 +1624,30 @@ void WebProcessPool::screenPropertiesChanged()
 #if PLATFORM(MAC)
 void WebProcessPool::displayPropertiesChanged(WebCore::PlatformDisplayID displayID, CGDisplayChangeSummaryFlags flags)
 {
-    if (auto* displayLink = displayLinks().existingDisplayLinkForDisplay(displayID))
-        displayLink->displayPropertiesChanged();
+    if (auto* displayLink = displayLinks().existingDisplayLinkForDisplay(displayID)) {
+        if (displayLink->displayPropertiesChanged())
+            displayNominalFramesPerSecondDidChange(displayID);
+    }
 
     screenPropertiesChanged();
+}
+
+void WebProcessPool::setDisplayNominalFramesPerSecondForTesting(WebCore::PlatformDisplayID displayID, std::optional<WebCore::FramesPerSecond> framesPerSecond)
+{
+    auto& displayLink = displayLinks().displayLinkForDisplay(displayID);
+    bool nominalFramesPerSecondChanged = framesPerSecond ? displayLink.setNominalFramesPerSecondForTesting(*framesPerSecond) : displayLink.displayPropertiesChanged();
+    if (nominalFramesPerSecondChanged)
+        displayNominalFramesPerSecondDidChange(displayID);
+}
+
+void WebProcessPool::displayNominalFramesPerSecondDidChange(WebCore::PlatformDisplayID displayID)
+{
+    for (Ref process : borrow(m_processes)) {
+        for (Ref page : process->mainPages()) {
+            if (page->displayID() == displayID)
+                page->displayNominalFramesPerSecondDidChange();
+        }
+    }
 }
 
 static void displayReconfigurationCallBack(CGDirectDisplayID displayID, CGDisplayChangeSummaryFlags flags, void *userInfo)

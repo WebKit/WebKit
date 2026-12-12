@@ -1024,8 +1024,8 @@ void RemoteLayerTreeEventDispatcher::windowScreenDidChange(PlatformDisplayID dis
 #endif
     if (auto scrollingTree = this->scrollingTree())
         scrollingTree->windowScreenDidChange(displayID, nominalFramesPerSecond);
-    
-    // FIXME: Restart the displayLink if necessary.
+
+    startOrStopDisplayLink();
 }
 
 void RemoteLayerTreeEventDispatcher::startFingerDownSignpostInterval()
