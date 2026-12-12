@@ -1206,17 +1206,17 @@ FloatSize RenderImage::preferredAspectRatioAsSize() const
     if (shouldApplySizeOrInlineSizeContainment())
         return RenderReplaced::preferredAspectRatioAsSize();
 
+    auto ratioFromStyle = [&] {
+        return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
+    };
+
+    if (isShowingAltText()) {
+        if (style().aspectRatio().isRatio() && style().display() != Style::DisplayType::InlineFlow)
+            return ratioFromStyle();
+        return { };
+    }
+
     if (shouldDisplayBrokenImageIcon() && !imageRepresentsNothing()) {
-        auto ratioFromStyle = [&] {
-            return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-        };
-
-        if (isShowingAltText()) {
-            if (style().aspectRatio().isRatio() && style().display() != Style::DisplayType::InlineFlow)
-                return ratioFromStyle();
-            return { };
-        }
-
         if (style().aspectRatio().hasRatio())
             return ratioFromStyle();
 

@@ -780,8 +780,9 @@ std::pair<LayoutUnit, LayoutUnit> RenderReplaced::computeIntrinsicLogicalWidths(
 std::pair<LayoutUnit, LayoutUnit> RenderReplaced::computeIntrinsicKeywordLogicalWidths() const
 {
     if (hasIntrinsicAspectRatio() && !style().logicalHeight().isAuto()) {
-        if (auto fixedHeight = style().logicalHeight().tryFixed()) {
-            auto heightDerivedWidth = LayoutUnit { fixedHeight->resolveZoom(style().usedZoomForLength()) * preferredAspectRatioAsSize().aspectRatioDouble() };
+        auto fixedHeight = style().logicalHeight().tryFixed();
+        if (auto aspectRatio = preferredAspectRatio(); fixedHeight && aspectRatio) {
+            auto heightDerivedWidth = LayoutUnit { fixedHeight->resolveZoom(style().usedZoomForLength()) * *aspectRatio };
             return { heightDerivedWidth, heightDerivedWidth };
         }
     }
@@ -792,11 +793,12 @@ std::pair<LayoutUnit, LayoutUnit> RenderReplaced::computeAspectRatioAdjustedIntr
 {
     auto [minLogicalWidth, maxLogicalWidth] = computeIntrinsicLogicalWidths();
 
-    if (!hasIntrinsicAspectRatio())
+    auto aspectRatio = hasIntrinsicAspectRatio() ? preferredAspectRatio() : std::nullopt;
+    if (!aspectRatio)
         return { minLogicalWidth, maxLogicalWidth };
 
     CheckedRef style = this->style();
-    auto computedAspectRatio = preferredAspectRatioAsSize().aspectRatioDouble();
+    auto computedAspectRatio = *aspectRatio;
     auto computedIntrinsicLogicalWidth = minLogicalWidth;
 
     if (hasReplacedLogicalHeight())
