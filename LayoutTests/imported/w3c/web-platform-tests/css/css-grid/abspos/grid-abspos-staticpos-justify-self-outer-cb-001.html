@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid: justify-self aligns an abspos child of a grid container within the grid's content box when the containing block is an ancestor of the grid</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid/#static-position">
+<link rel="help" href="https://drafts.csswg.org/css-align/#justify-abspos">
+<link rel="match" href="grid-abspos-staticpos-justify-self-outer-cb-001-ref.html">
+<meta name="assert" content="When the containing block of an absolutely-positioned child of a grid container is an ancestor of the grid container, the child's static position is determined as if it were the sole grid item in an area matching the grid's content box, and justify-self (including 'auto' resolved from justify-items, without its legacy keyword) aligns it within that area, overflowing on both sides for 'center'.">
+<style>
+.cb {
+    position: relative;
+    width: 200px;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid black;
+    margin-bottom: 10px;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 20px;
+    margin: 0 10px;
+    padding: 0 5px;
+    border: 1px solid black;
+}
+.test .grid {
+    justify-items: center;
+}
+.grid > div {
+    position: absolute;
+    height: 10px;
+    background: teal;
+}
+.fits {
+    width: 100px;
+}
+.overflows {
+    width: 220px;
+}
+.rtl {
+    direction: rtl;
+}
+</style>
+<body class="test">
+<!--
+    The grid's content box spans 168px (180px border box minus 1px borders and 5px padding)
+    and starts 26px from the containing block's padding edge (10px padding + 10px margin
+    + 1px border + 5px padding).
+-->
+<div class="cb"><div class="grid"><div class="fits"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="justify-self: center"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="justify-self: start"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="justify-self: end"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="justify-self: normal"></div></div></div>
+<div class="cb"><div class="grid" style="justify-items: legacy center"><div class="fits"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="justify-self: center"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="justify-self: start"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="justify-self: end"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits" style="justify-self: start"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits" style="justify-self: end"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows" style="justify-self: start"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows" style="justify-self: end"></div></div></div>
+</body>
