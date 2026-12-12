@@ -39,5 +39,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/size-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/size-shorthand.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/size-valid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/stretch-function.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/width-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/parsing/width-valid.html

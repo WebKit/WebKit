@@ -36,3 +36,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/replaced-min-max-8.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/replaced-min-max-9.png
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/replaced-min-max.png
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-0-height-0-viewBox-1-1.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-0-height-100-viewBox-1-1.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-0-height-100.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-100-height-0-viewBox-1-1.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-100-height-0-viewBox-2-1.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/support/svg-width-100-height-0.svg

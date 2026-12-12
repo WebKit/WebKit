@@ -1,0 +1,13 @@
+
+PASS height: 100px
+PASS height: calc(75% + 25px)
+PASS height: stretch
+PASS align-self: normal
+PASS align-self: stretch
+PASS aspect-ratio: 1; width: 100px; height: fit-content
+PASS aspect-ratio: 1; width: 100px; align-self: start
+PASS height: min-content
+PASS height: max-content
+PASS height: fit-content
+PASS align-self: start
+
