@@ -1508,8 +1508,8 @@ jobs:
               file.write("\n")
           PY
 
-          # Verify that the compiler's actual include search resolves the generated
-          # JSNodeList wrapper header and that both declarations survive preprocessing.
+          # Verify that the compiler resolves WebCore's generated DOM wrapper headers,
+          # not JavaScriptCore headers with the same basenames.
           python3 - <<'PY'
           import json
           import pathlib
@@ -1519,55 +1519,72 @@ jobs:
 
           workspace = pathlib.Path.cwd()
           commands = json.loads(pathlib.Path("build/compile_commands.json").read_text(encoding="utf-8"))
-          entry = next((item for item in commands
-                        if item["file"].endswith("/Source/WebCore/bindings/js/JSNodeListCustom.cpp")),
-                       None)
-          if entry is None:
-              raise SystemExit("No compile command found for JSNodeListCustom.cpp")
+          checks = {
+              "/Source/WebCore/bindings/js/JSNodeListCustom.cpp": (
+                  {"JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h"},
+                  (r"\\bclass\\s+JSNodeList\\b", r"\\bclass\\s+JSNodeListOwner\\b"),
+              ),
+              "/Source/WebCore/inspector/WebInjectedScriptHost.cpp": (
+                  {
+                      "JSNode.h": workspace / "Source/WebCore/WebCore/JSNode.h",
+                      "JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h",
+                  },
+                  (r"\\bclass\\s+JSNode\\b", r"\\bclass\\s+JSNodeList\\b"),
+              ),
+          }
 
-          command = shlex.split(entry["command"])
-          compiler = command[1] if len(command) > 1 and command[0] == "ccache" else command[0]
-          arguments = [compiler]
-          skip_next = False
-          command_args = command[2:] if command[0] == "ccache" else command[1:]
-          for token in command_args:
-              if skip_next:
-                  skip_next = False
-                  continue
-              if token in ("-o", "-MT", "-MF"):
-                  skip_next = True
-                  continue
-              if token in ("-MD", "-MMD", "-c"):
-                  continue
-              arguments.append(token)
-          arguments.extend(["-H", "-E"])
-          result = subprocess.run(arguments, cwd=entry["directory"], text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-          if result.returncode:
-              print(result.stderr)
-              raise SystemExit(f"JSNodeListCustom.cpp preprocessing failed with exit {result.returncode}")
+          for source_suffix, (expected_headers, declarations) in checks.items():
+              entry = next((item for item in commands if item["file"].endswith(source_suffix)), None)
+              if entry is None:
+                  raise SystemExit(f"No compile command found for {source_suffix}")
 
-          expected_header = (workspace / "Source/WebCore/WebCore/JSNodeList.h").resolve()
-          header_lines = [line for line in result.stderr.splitlines() if "JSNodeList.h" in line]
-          resolved_header_paths = []
-          for line in header_lines:
-              # GCC -H reports paths exactly as encountered. Includes such as
-              # bindings/js/../../WebCore/JSNodeList.h are valid, but the
-              # textual path is not equal to the canonical generated path.
-              match = re.match(r"^\.+\s+(.+)$", line.strip())
-              if match:
-                  try:
-                      resolved_header_paths.append(pathlib.Path(match.group(1)).resolve())
-                  except (OSError, RuntimeError):
+              command = shlex.split(entry["command"])
+              compiler = command[1] if len(command) > 1 and command[0] == "ccache" else command[0]
+              arguments = [compiler]
+              skip_next = False
+              command_args = command[2:] if command[0] == "ccache" else command[1:]
+              for token in command_args:
+                  if skip_next:
+                      skip_next = False
                       continue
-          if expected_header not in resolved_header_paths:
-              raise SystemExit(
-                  "Compiler did not include the generated Source/WebCore/WebCore/JSNodeList.h; "
-                  f"resolved header trace: {[str(path) for path in resolved_header_paths]}"
-              )
-          for declaration in (r"\bclass\s+JSNodeList\b", r"\bclass\s+JSNodeListOwner\b"):
-              if not re.search(declaration, result.stdout):
-                  raise SystemExit(f"Preprocessed JSNodeListCustom.cpp is missing {declaration}")
+                  if token in ("-o", "-MT", "-MF"):
+                      skip_next = True
+                      continue
+                  if token in ("-MD", "-MMD", "-c"):
+                      continue
+                  arguments.append(token)
+              arguments.extend(["-H", "-E"])
+              result = subprocess.run(arguments, cwd=entry["directory"], text=True,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              source_name = source_suffix.rsplit("/", 1)[-1]
+              if result.returncode:
+                  print(result.stderr)
+                  raise SystemExit(f"{source_name} preprocessing failed with exit {result.returncode}")
+
+              resolved_header_paths = []
+              for line in result.stderr.splitlines():
+                  match = re.match(r"^\\.+\\s+(.+)$", line.strip())
+                  if match:
+                      try:
+                          resolved_header_paths.append(pathlib.Path(match.group(1)).resolve())
+                      except (OSError, RuntimeError):
+                          continue
+
+              for header_name, expected_header in expected_headers.items():
+                  expected_header = expected_header.resolve()
+                  header_lines = [line for line in result.stderr.splitlines() if header_name in line]
+                  if expected_header not in resolved_header_paths:
+                      raise SystemExit(
+                          f"{source_name} did not include generated {expected_header.relative_to(workspace)}; "
+                          f"matching include trace: {header_lines}, "
+                          f"resolved headers: {[str(path) for path in resolved_header_paths if path.name == header_name]}"
+                      )
+
+              for declaration in declarations:
+                  if not re.search(declaration, result.stdout):
+                      raise SystemExit(f"Preprocessed {source_name} is missing {declaration}")
+
+              print(f"Generated WebCore wrapper header resolution passed: {source_name}")
           PY
 
           CACHED_SOURCE_FILE_COUNT="$(cat build/.wkc-full-progress-cache-count)"
