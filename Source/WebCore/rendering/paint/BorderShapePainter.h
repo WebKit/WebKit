@@ -231,6 +231,9 @@ private:
     // The edges of the border-shape, before any offsetting.
     Path pathForBorderShapeOuterEdge(float deviceScaleFactor) const;
     Path pathForBorderShapeInnerEdge(float deviceScaleFactor) const;
+    // The outer edge of the border-shape, offset outwards by `distance` (inwards if negative).
+    Path pathForBorderShapeOuterEdgeOffsetBy(float distance, float deviceScaleFactor) const;
+    std::optional<Path> offsetBorderShapeAnalytically(float distance, float deviceScaleFactor) const;
     FloatRect borderShapeReferenceRect(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     Path pathForBorderShape(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     // For a single border-shape, the area covered by the stroke. Null if the platform can't compute it.

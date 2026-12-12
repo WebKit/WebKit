@@ -808,6 +808,14 @@ static std::optional<Path> offsetPath(const Path& path, float distance)
     return path.combinedWith(*outline, distance > 0 ? PathBooleanOperation::Union : PathBooleanOperation::Difference);
 }
 
+// FIXME: On platforms which can't offset paths, this is the unoffset path.
+static Path offsetPathOrUnchanged(const Path& path, float distance)
+{
+    if (auto offset = offsetPath(path, distance))
+        return *offset;
+    return path;
+}
+
 Path BorderShapePainter::pathForBorderShapeOuterEdge(float deviceScaleFactor) const
 {
     auto outerPath = pathForBorderShape(protect(*m_outerPathOperation), false, deviceScaleFactor);
@@ -821,6 +829,67 @@ Path BorderShapePainter::pathForBorderShapeOuterEdge(float deviceScaleFactor) co
         // FIXME: This is the center of the stroke on platforms which can't combine paths.
     }
     return outerPath;
+}
+
+static std::optional<Path> offsetEllipseRect(FloatRect rect, float distance)
+{
+    rect.inflate(distance);
+    if (rect.isEmpty())
+        return std::nullopt;
+
+    Path path;
+    path.addEllipseInRect(rect);
+    return path;
+}
+
+static std::optional<Path> offsetInsetByExpandingRadii(const Style::Inset& inset, const FloatRect& referenceRect, Style::ZoomFactor zoom, float distance)
+{
+    auto roundedRect = Style::roundedRect(inset, referenceRect, zoom);
+    roundedRect.inflate(distance);
+    if (roundedRect.isEmpty())
+        return std::nullopt;
+
+    auto radii = roundedRect.radii();
+    radii.expand(distance);
+    radii.scale(calcBorderRadiiConstraintScaleFor(roundedRect.rect(), radii));
+    roundedRect.setRadii(radii);
+
+    Path path;
+    path.addRoundedRect(roundedRect, PathRoundedRect::Strategy::PreferBezier);
+    return path;
+}
+
+std::optional<Path> BorderShapePainter::offsetBorderShapeAnalytically(float distance, float deviceScaleFactor) const
+{
+    RefPtr shapeOperation = dynamicDowncast<ShapePathOperation>(*m_outerPathOperation);
+    if (!shapeOperation)
+        return std::nullopt;
+
+    auto referenceRect = borderShapeReferenceRect(*shapeOperation, false, deviceScaleFactor);
+
+    return WTF::switchOn(shapeOperation->shape(),
+        [&](const Style::CircleFunction& circle) { return offsetEllipseRect(Style::boundingRect(*circle, referenceRect, m_zoom), distance); },
+        [&](const Style::EllipseFunction& ellipse) { return offsetEllipseRect(Style::boundingRect(*ellipse, referenceRect, m_zoom), distance); },
+        [&](const Style::InsetFunction& inset) { return offsetInsetByExpandingRadii(*inset, referenceRect, m_zoom, distance); },
+        [](const auto&) -> std::optional<Path> { return std::nullopt; }
+    );
+}
+
+Path BorderShapePainter::pathForBorderShapeOuterEdgeOffsetBy(float distance, float deviceScaleFactor) const
+{
+    if (!distance)
+        return pathForBorderShapeOuterEdge(deviceScaleFactor);
+
+    // With a single shape, the outer edge is the outer edge of the stroke, which is the shape offset by half the stroke width
+    // (with miter joins, square corners stay square).
+    auto distanceFromShape = distance;
+    if (hasSingleBorderShape())
+        distanceFromShape += borderShapeReference().borderWidths[m_relevantSideForBorderShape].toFloat() / 2;
+
+    if (auto offset = offsetBorderShapeAnalytically(distanceFromShape, deviceScaleFactor))
+        return *offset;
+
+    return offsetPathOrUnchanged(pathForBorderShapeOuterEdge(deviceScaleFactor), distance);
 }
 
 Path BorderShapePainter::pathForBorderShapeInnerEdge(float deviceScaleFactor) const
@@ -841,13 +910,9 @@ Path BorderShapePainter::pathForBorderShapeInnerEdge(float deviceScaleFactor) co
 Path BorderShapePainter::pathForOuterShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation) {
-        auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
-        if (m_offsetFromBorderShape) {
-            // FIXME: On platforms which can't offset paths, this is the unoffset edge.
-            if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->outerEdgeOffset))
-                return *offset;
-        }
-        return outerPath;
+        if (m_offsetFromBorderShape)
+            return pathForBorderShapeOuterEdgeOffsetBy(m_offsetFromBorderShape->outerEdgeOffset, deviceScaleFactor);
+        return pathForBorderShapeOuterEdge(deviceScaleFactor);
     }
 
     auto outerSnapped = m_borderRect.pixelSnappedRoundedRectForPainting(deviceScaleFactor);
@@ -909,12 +974,8 @@ Path BorderShapePainter::pathForInnerShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation) {
         // The inner edge of an offset shape is also derived from the outer edge of the border-shape.
-        if (m_offsetFromBorderShape) {
-            auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
-            if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->innerEdgeOffset))
-                return *offset;
-            return outerPath;
-        }
+        if (m_offsetFromBorderShape)
+            return pathForBorderShapeOuterEdgeOffsetBy(m_offsetFromBorderShape->innerEdgeOffset, deviceScaleFactor);
 
         auto innerPath = pathForBorderShapeInnerEdge(deviceScaleFactor);
         if (m_innerEdgeOffset) {
@@ -968,14 +1029,7 @@ void BorderShapePainter::addOuterEdgeInsetToPath(Path& path, float inset, float 
 {
     ASSERT(isOffsetBorderShape());
 
-    auto outerPath = pathForBorderShapeOuterEdge(deviceScaleFactor);
-    if (auto offset = offsetPath(outerPath, m_offsetFromBorderShape->outerEdgeOffset - inset)) {
-        path.addPath(*offset, AffineTransform());
-        return;
-    }
-
-    // FIXME: On platforms which can't offset paths, this is the unoffset edge.
-    path.addPath(outerPath, AffineTransform());
+    path.addPath(pathForBorderShapeOuterEdgeOffsetBy(m_offsetFromBorderShape->outerEdgeOffset - inset, deviceScaleFactor), AffineTransform());
 }
 
 std::optional<Path> BorderShapePainter::pathForBorderArea(float deviceScaleFactor) const
