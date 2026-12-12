@@ -286,6 +286,12 @@ class ThreadSafeDisplay : public LabeledObject, public angle::NonCopyable
         mZeroFilledBuffers.returnScratchBuffer(std::move(zeroFilledBuffer));
     }
 
+    void tickScratchBuffers()
+    {
+        mScratchBuffers.tick();
+        mZeroFilledBuffers.tick();
+    }
+
     // Locks the ContextMutexes of |previousContext| and |context|, and calls makeCurrentLocked().
     Error makeCurrent(Thread *thread,
                       gl::Context *previousContext,
@@ -573,6 +579,9 @@ class Display final : public angle::ObserverInterface, public ThreadSafeDisplay
 
     // EGL_ANGLE_lose_device
     egl::Error loseDevice();
+
+    // EGL_ANGLE_explicit_context
+    void *getGLContext(gl::Context *context);
 
     void lockVulkanQueue();
     void unlockVulkanQueue();

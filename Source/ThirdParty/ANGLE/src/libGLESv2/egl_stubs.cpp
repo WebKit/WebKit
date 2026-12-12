@@ -50,23 +50,33 @@ EGLBoolean BindAPI(Thread *thread, EGLenum api)
     return EGL_TRUE;
 }
 
-EGLBoolean BindTexImage(Thread *thread,
-                        ThreadSafeDisplay *display,
-                        Surface *eglSurface,
-                        EGLint buffer)
+EGLBoolean BindTexImageImpl(Thread *thread,
+                            ThreadSafeDisplay *display,
+                            gl::Context *context,
+                            Surface *eglSurface,
+                            EGLint buffer,
+                            const char *entryPointName)
 {
-    gl::Context *context = thread->getContext();
     if (context && !context->isContextLost())
     {
         gl::TextureType type =
             egl_gl::EGLTextureTargetToTextureType(eglSurface->getTextureTarget());
         gl::Texture *textureObject = context->getTextureByType(type);
         ANGLE_EGL_TRY_RETURN(thread, eglSurface->bindTexImage(context, textureObject, buffer),
-                             "eglBindTexImage", eglSurface, EGL_FALSE);
+                             entryPointName, eglSurface, EGL_FALSE);
     }
 
     thread->setSuccess();
     return EGL_TRUE;
+}
+
+EGLBoolean BindTexImage(Thread *thread,
+                        ThreadSafeDisplay *display,
+                        Surface *eglSurface,
+                        EGLint buffer)
+{
+    return BindTexImageImpl(thread, display, thread->getContext(), eglSurface, buffer,
+                            "eglBindTexImage");
 }
 
 EGLBoolean ChooseConfig(Thread *thread,
@@ -239,19 +249,27 @@ EGLSurface CreatePlatformWindowSurface(Thread *thread,
     return reinterpret_cast<EGLSurface>(static_cast<uintptr_t>(surface->id().value));
 }
 
+EGLSync CreateSyncImpl(Thread *thread,
+                       ThreadSafeDisplay *display,
+                       gl::Context *context,
+                       EGLenum type,
+                       const AttributeMap &attributes,
+                       const char *entryPointName)
+{
+    Sync *syncObject = nullptr;
+    ANGLE_EGL_TRY_RETURN(thread, display->createSync(context, type, attributes, &syncObject),
+                         entryPointName, display, EGL_NO_SYNC);
+
+    thread->setSuccess();
+    return reinterpret_cast<EGLSync>(static_cast<uintptr_t>(syncObject->id().value));
+}
+
 EGLSync CreateSync(Thread *thread,
                    ThreadSafeDisplay *display,
                    EGLenum type,
                    const AttributeMap &attributes)
 {
-    gl::Context *currentContext = thread->getContext();
-
-    Sync *syncObject = nullptr;
-    ANGLE_EGL_TRY_RETURN(thread, display->createSync(currentContext, type, attributes, &syncObject),
-                         "eglCreateSync", display, EGL_NO_SYNC);
-
-    thread->setSuccess();
-    return reinterpret_cast<EGLSync>(static_cast<uintptr_t>(syncObject->id().value));
+    return CreateSyncImpl(thread, display, thread->getContext(), type, attributes, "eglCreateSync");
 }
 
 EGLSurface CreateWindowSurface(Thread *thread,
@@ -587,24 +605,34 @@ EGLBoolean QuerySurface(Thread *thread,
     return EGL_TRUE;
 }
 
-EGLBoolean ReleaseTexImage(Thread *thread,
-                           ThreadSafeDisplay *display,
-                           Surface *eglSurface,
-                           EGLint buffer)
+EGLBoolean ReleaseTexImageImpl(Thread *thread,
+                               ThreadSafeDisplay *display,
+                               gl::Context *context,
+                               Surface *eglSurface,
+                               EGLint buffer,
+                               const char *entryPointName)
 {
-    gl::Context *context = thread->getContext();
     if (context && !context->isContextLost())
     {
         gl::Texture *texture = eglSurface->getBoundTexture();
 
         if (texture)
         {
-            ANGLE_EGL_TRY_RETURN(thread, eglSurface->releaseTexImage(thread->getContext(), buffer),
-                                 "eglReleaseTexImage", eglSurface, EGL_FALSE);
+            ANGLE_EGL_TRY_RETURN(thread, eglSurface->releaseTexImage(context, buffer),
+                                 entryPointName, eglSurface, EGL_FALSE);
         }
     }
     thread->setSuccess();
     return EGL_TRUE;
+}
+
+EGLBoolean ReleaseTexImage(Thread *thread,
+                           ThreadSafeDisplay *display,
+                           Surface *eglSurface,
+                           EGLint buffer)
+{
+    return ReleaseTexImageImpl(thread, display, thread->getContext(), eglSurface, buffer,
+                               "eglReleaseTexImage");
 }
 
 EGLBoolean ReleaseThread(Thread *thread)

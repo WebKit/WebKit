@@ -738,6 +738,12 @@ struct DisplayExtensions
 
     // EGL_ANGLE_lose_device
     bool loseDeviceANGLE = false;
+
+    // EGL_ANGLE_explicit_context
+    bool explicitContextANGLE = false;
+
+    // EGL_ANGLE_explicit_context_not_current
+    bool explicitContextNotCurrentANGLE = false;
 };
 
 struct DeviceExtensions

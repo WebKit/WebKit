@@ -259,6 +259,10 @@ void ContextMtl::onDestroy(const gl::Context *context)
     // made not current, such as the initialization or the multisample resolve of a pbuffer
     // released by the deletion of the texture it is bound to.
     flushCommandBuffer(mtl::NoWait);
+    if (mDisplay->getLastCommandBufferContext() == this)
+    {
+        mDisplay->setLastCommandBufferContext(nullptr);
+    }
 
     mTriFanIndexBuffer.destroy(this);
     mLineLoopIndexBuffer.destroy(this);
@@ -1493,11 +1497,6 @@ GLint64 ContextMtl::getTimestamp()
 angle::Result ContextMtl::onMakeCurrent(const gl::Context *context)
 {
     invalidateState(context);
-    gl::Query *query = mState.getActiveQuery(gl::QueryType::TimeElapsed);
-    if (query)
-    {
-        GetImplAs<QueryMtl>(query)->onContextMakeCurrent(context);
-    }
     mBufferManager.incrementNumContextSwitches();
     return checkCommandBufferError();
 }
@@ -1509,11 +1508,6 @@ angle::Result ContextMtl::onUnMakeCurrent(const gl::Context *context)
     // to be flushed. This is a temporary fix and we should probably refactor
     // this later. See TODO(anglebug.com/42265611)
     flushCommandBuffer(mtl::WaitUntilScheduled);
-    gl::Query *query = mState.getActiveQuery(gl::QueryType::TimeElapsed);
-    if (query)
-    {
-        GetImplAs<QueryMtl>(query)->onContextUnMakeCurrent(context);
-    }
     angle::Result result = checkCommandBufferError();
     // A lost context is still released, so that it can be destroyed. It reports the loss through
     // GL_CONTEXT_LOST and its reset status.
@@ -2167,6 +2161,24 @@ void ContextMtl::ensureCommandBufferReady()
 {
     if (!mCmdBuffer.ready())
     {
+        if (mDisplay->hasExplicitContext())
+        {
+            ContextMtl *previousContext = mDisplay->getLastCommandBufferContext();
+            if (previousContext != this)
+            {
+                if (previousContext != nullptr)
+                {
+                    previousContext->flushCommandBuffer(mtl::NoWait);
+                    if (previousContext->mCmdBuffer.ready())
+                    {
+                        previousContext->flushCommandBuffer(mtl::NoWait);
+                    }
+                    ASSERT(!previousContext->mCmdBuffer.ready());
+                }
+                mBufferManager.incrementNumContextSwitches();
+                mDisplay->setLastCommandBufferContext(this);
+            }
+        }
         mCmdBuffer.restart();
     }
 

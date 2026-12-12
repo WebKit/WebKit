@@ -268,6 +268,8 @@ const char *GetEntryPointName(EntryPoint ep)
             return "eglBindAPI";
         case EntryPoint::EGLBindTexImage:
             return "eglBindTexImage";
+        case EntryPoint::EGLBindTexImageContextANGLE:
+            return "eglBindTexImageContextANGLE";
         case EntryPoint::EGLChooseConfig:
             return "eglChooseConfig";
         case EntryPoint::EGLClientWaitSync:
@@ -308,6 +310,8 @@ const char *GetEntryPointName(EntryPoint ep)
             return "eglCreateStreamProducerD3DTextureANGLE";
         case EntryPoint::EGLCreateSync:
             return "eglCreateSync";
+        case EntryPoint::EGLCreateSyncContextANGLE:
+            return "eglCreateSyncContextANGLE";
         case EntryPoint::EGLCreateSyncKHR:
             return "eglCreateSyncKHR";
         case EntryPoint::EGLCreateWindowSurface:
@@ -356,6 +360,8 @@ const char *GetEntryPointName(EntryPoint ep)
             return "eglGetFrameTimestampSupportedANDROID";
         case EntryPoint::EGLGetFrameTimestampsANDROID:
             return "eglGetFrameTimestampsANDROID";
+        case EntryPoint::EGLGetGLContextANGLE:
+            return "eglGetGLContextANGLE";
         case EntryPoint::EGLGetMscRateANGLE:
             return "eglGetMscRateANGLE";
         case EntryPoint::EGLGetNativeClientBufferANDROID:
@@ -446,6 +452,8 @@ const char *GetEntryPointName(EntryPoint ep)
             return "eglReleaseHighPowerGPUANGLE";
         case EntryPoint::EGLReleaseTexImage:
             return "eglReleaseTexImage";
+        case EntryPoint::EGLReleaseTexImageContextANGLE:
+            return "eglReleaseTexImageContextANGLE";
         case EntryPoint::EGLReleaseThread:
             return "eglReleaseThread";
         case EntryPoint::EGLSetBlobCacheFuncsANDROID:

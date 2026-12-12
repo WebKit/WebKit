@@ -38,6 +38,13 @@ CallCapture ParseCallCapture(const Token &nameToken,
             paramTokens, strings);
         return CallCapture(EntryPoint::EGLBindTexImage, std::move(params));
     }
+    if (strcmp(nameToken, "eglBindTexImageContextANGLE") == 0)
+    {
+        ParamBuffer params =
+            ParseParameters<std::remove_pointer<PFNEGLBINDTEXIMAGECONTEXTANGLEPROC>::type>(
+                paramTokens, strings);
+        return CallCapture(EntryPoint::EGLBindTexImageContextANGLE, std::move(params));
+    }
     if (strcmp(nameToken, "eglChooseConfig") == 0)
     {
         ParamBuffer params = ParseParameters<std::remove_pointer<PFNEGLCHOOSECONFIGPROC>::type>(
@@ -169,6 +176,13 @@ CallCapture ParseCallCapture(const Token &nameToken,
         ParamBuffer params =
             ParseParameters<std::remove_pointer<PFNEGLCREATESYNCPROC>::type>(paramTokens, strings);
         return CallCapture(EntryPoint::EGLCreateSync, std::move(params));
+    }
+    if (strcmp(nameToken, "eglCreateSyncContextANGLE") == 0)
+    {
+        ParamBuffer params =
+            ParseParameters<std::remove_pointer<PFNEGLCREATESYNCCONTEXTANGLEPROC>::type>(
+                paramTokens, strings);
+        return CallCapture(EntryPoint::EGLCreateSyncContextANGLE, std::move(params));
     }
     if (strcmp(nameToken, "eglCreateSyncKHR") == 0)
     {
@@ -325,6 +339,13 @@ CallCapture ParseCallCapture(const Token &nameToken,
             ParseParameters<std::remove_pointer<PFNEGLGETFRAMETIMESTAMPSANDROIDPROC>::type>(
                 paramTokens, strings);
         return CallCapture(EntryPoint::EGLGetFrameTimestampsANDROID, std::move(params));
+    }
+    if (strcmp(nameToken, "eglGetGLContextANGLE") == 0)
+    {
+        ParamBuffer params =
+            ParseParameters<std::remove_pointer<PFNEGLGETGLCONTEXTANGLEPROC>::type>(paramTokens,
+                                                                                    strings);
+        return CallCapture(EntryPoint::EGLGetGLContextANGLE, std::move(params));
     }
     if (strcmp(nameToken, "eglGetMscRateANGLE") == 0)
     {
@@ -623,6 +644,13 @@ CallCapture ParseCallCapture(const Token &nameToken,
         ParamBuffer params = ParseParameters<std::remove_pointer<PFNEGLRELEASETEXIMAGEPROC>::type>(
             paramTokens, strings);
         return CallCapture(EntryPoint::EGLReleaseTexImage, std::move(params));
+    }
+    if (strcmp(nameToken, "eglReleaseTexImageContextANGLE") == 0)
+    {
+        ParamBuffer params =
+            ParseParameters<std::remove_pointer<PFNEGLRELEASETEXIMAGECONTEXTANGLEPROC>::type>(
+                paramTokens, strings);
+        return CallCapture(EntryPoint::EGLReleaseTexImageContextANGLE, std::move(params));
     }
     if (strcmp(nameToken, "eglReleaseThread") == 0)
     {

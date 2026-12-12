@@ -22,8 +22,11 @@
 #include <sstream>
 #include <vector>
 
+#include "anglebase/no_destructor.h"
 #include "common/PackedEnums.h"
+#include "common/SimpleMutex.h"
 #include "common/angle_version_info.h"
+#include "common/hash_containers.h"
 #include "common/hash_utils.h"
 #include "common/matrix_utils.h"
 #include "common/platform.h"
@@ -663,6 +666,22 @@ thread_local Context *gCurrentValidContext = nullptr;
 #endif
 
 // Handle setting the current context in TLS on different platforms
+Context *GetCurrentValidContext()
+{
+#if defined(ANGLE_USE_ANDROID_TLS_SLOT)
+    if (angle::gUseAndroidOpenGLTlsSlot)
+    {
+        return static_cast<Context *>(ANGLE_ANDROID_GET_GL_TLS()[angle::kAndroidOpenGLTlsSlot]);
+    }
+#endif
+
+#if defined(ANGLE_PLATFORM_APPLE) || defined(ANGLE_USE_STATIC_THREAD_LOCAL_VARIABLES)
+    return GetCurrentValidContextTLS();
+#else
+    return gCurrentValidContext;
+#endif
+}
+
 extern void SetCurrentValidContext(Context *context)
 {
 #if defined(ANGLE_USE_ANDROID_TLS_SLOT)
@@ -679,6 +698,50 @@ extern void SetCurrentValidContext(Context *context)
     gCurrentValidContext = context;
 #endif
 }
+
+#if defined(ANGLE_ENABLE_ASSERTS)
+namespace
+{
+struct LiveContexts
+{
+    angle::SimpleMutex mutex;
+    angle::HashSet<const Context *> contexts;
+};
+
+LiveContexts &GetLiveContexts()
+{
+    static angle::base::NoDestructor<LiveContexts> sLiveContexts;
+    return *sLiveContexts;
+}
+
+void RegisterLiveContext(const Context *context)
+{
+    ANGLE_SCOPED_DISABLE_LSAN();
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    live.contexts.insert(context);
+}
+
+void UnregisterLiveContext(const Context *context)
+{
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    live.contexts.erase(context);
+}
+}  // namespace
+
+// static
+bool Context::IsLiveContext(const Context *context)
+{
+    if (context == nullptr)
+    {
+        return false;
+    }
+    LiveContexts &live = GetLiveContexts();
+    std::lock_guard<angle::SimpleMutex> lock(live.mutex);
+    return live.contexts.find(context) != live.contexts.end();
+}
+#endif
 
 Context::Context(egl::Display *display,
                  const egl::Config *config,
@@ -711,7 +774,7 @@ Context::Context(egl::Display *display,
       mSharedContext(shareContext != nullptr),
       mDisplayTextureShareGroup(shareTextures != nullptr),
       mDisplaySemaphoreShareGroup(shareSemaphores != nullptr),
-      mErrors(&mState.getDebug(), display->getFrontendFeatures(), attribs),
+      mErrors(this, &mState.getDebug(), display->getFrontendFeatures(), attribs),
       mImplementation(display->getImplementation()
                           ->createContext(mState, &mErrors, config, shareContext, attribs)),
       mLabel(nullptr),
@@ -775,6 +838,10 @@ Context::Context(egl::Display *display,
 
     // Implementations now require the display to be set at context creation.
     ASSERT(mDisplay);
+
+#if defined(ANGLE_ENABLE_ASSERTS)
+    RegisterLiveContext(this);
+#endif
 }
 
 egl::Error Context::initialize()
@@ -965,6 +1032,7 @@ egl::Error Context::onDestroy(const egl::ThreadSafeDisplay *display)
         mGLES1Renderer->onDestroy(this, &mState);
     }
 
+    ANGLE_TRY(unsetDefaultFramebuffer());
     mDefaultFramebuffer->onDestroy(this);
     mDefaultFramebuffer.reset();
 
@@ -1064,7 +1132,12 @@ void Context::releaseSharedObjects()
     mState.mSemaphoreManager = nullptr;
 }
 
-Context::~Context() {}
+Context::~Context()
+{
+#if defined(ANGLE_ENABLE_ASSERTS)
+    UnregisterLiveContext(this);
+#endif
+}
 
 void Context::setLabel(EGLLabelKHR label)
 {
@@ -1125,30 +1198,36 @@ egl::Error Context::makeCurrent(egl::ThreadSafeDisplay *display,
     if (implResult != angle::Result::Continue)
     {
         ANGLE_TRY(unsetDefaultFramebuffer());
+        ANGLE_TRY(setDefaultFramebuffer(nullptr, nullptr));
         return angle::ResultToEGL(implResult);
     }
 
     return egl::NoError();
 }
 
-// Make sure this function only uses ThreadSafeDisplay since caller will not take display lock.
-egl::Error Context::unMakeCurrent()
+void Context::returnScratchBuffers()
 {
-    egl::ThreadSafeDisplay *display = mDisplay;
-    ANGLE_TRY(angle::ResultToEGL(mImplementation->onUnMakeCurrent(this)));
-
-    ANGLE_TRY(unsetDefaultFramebuffer());
-
-    // Return the scratch buffers to the display so they can be shared with other contexts while
-    // this one is not current.
     if (mScratchBuffer.valid())
     {
-        display->returnScratchBuffer(mScratchBuffer.release());
+        mDisplay->returnScratchBuffer(mScratchBuffer.release());
     }
     if (mZeroFilledBuffer.valid())
     {
-        display->returnZeroFilledBuffer(mZeroFilledBuffer.release());
+        mDisplay->returnZeroFilledBuffer(mZeroFilledBuffer.release());
     }
+}
+
+// Make sure this function only uses ThreadSafeDisplay since caller will not take display lock.
+egl::Error Context::unMakeCurrent()
+{
+    ANGLE_TRY(angle::ResultToEGL(mImplementation->onUnMakeCurrent(this)));
+
+    ANGLE_TRY(unsetDefaultFramebuffer());
+    ANGLE_TRY(setDefaultFramebuffer(nullptr, nullptr));
+
+    // Return the scratch buffers to the display so they can be shared with other contexts while
+    // this one is not current.
+    returnScratchBuffers();
 
     return egl::NoError();
 }
@@ -3215,11 +3294,21 @@ void Context::drawElementsIndirect(PrimitiveMode mode, DrawElementsType type, co
 void Context::flush()
 {
     ANGLE_CONTEXT_TRY(mImplementation->flush(this));
+    if (!isCurrentOnAnyThread())
+    {
+        returnScratchBuffers();
+        mDisplay->tickScratchBuffers();
+    }
 }
 
 void Context::finish()
 {
     ANGLE_CONTEXT_TRY(mImplementation->finish(this));
+    if (!isCurrentOnAnyThread())
+    {
+        returnScratchBuffers();
+        mDisplay->tickScratchBuffers();
+    }
 }
 
 void Context::insertEventMarker(GLsizei length, const char *marker)
@@ -10390,10 +10479,12 @@ void Context::invalidateTransformFeedbackCapacities(const Buffer *buffer) const
 }
 
 // ErrorSet implementation.
-ErrorSet::ErrorSet(Debug *debug,
+ErrorSet::ErrorSet(const Context *context,
+                   Debug *debug,
                    const angle::FrontendFeatures &frontendFeatures,
                    const egl::AttributeMap &attribs)
-    : mDebug(debug),
+    : mContext(context),
+      mDebug(debug),
       mResetStrategy(GetResetStrategy(attribs)),
       mLoseContextOnOutOfMemory(frontendFeatures.loseContextOnOutOfMemory.enabled),
       mLoseContextOnInternalError(frontendFeatures.loseHardenedContextOnBackendError.enabled &&
@@ -10564,8 +10655,11 @@ void ErrorSet::setContextLost()
     // be called when lost, or with null object arguments, etc.
     mSkipValidation = 0;
 
-    // Make sure we update TLS.
-    SetCurrentValidContext(nullptr);
+    // Make sure we update TLS if this context is current on the calling thread.
+    if (GetCurrentValidContext() == mContext)
+    {
+        SetCurrentValidContext(nullptr);
+    }
 }
 
 GLenum ErrorSet::getGraphicsResetStatus(rx::ContextImpl *contextImpl)

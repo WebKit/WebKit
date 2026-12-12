@@ -1,0 +1,141 @@
+Name
+
+   ANGLE_explicit_context
+
+Name Strings
+
+   EGL_ANGLE_explicit_context
+   EGL_ANGLE_explicit_context_not_current
+
+Contributors
+
+   Kimmo Kinnunen, Apple
+
+Contact
+
+   Kimmo Kinnunen, Apple (kkinnunen 'at' apple.com)
+
+Status
+
+   Draft.
+
+Version
+
+   Version 1, 2026-12-09
+
+Number
+
+   EGL Extension XXX
+
+Extension Type
+
+   EGL display extension
+
+Dependencies
+
+   This extension is written against the EGL 1.5 Specification.
+
+Overview
+
+   An embedder that drives several OpenGL ES contexts from one thread has to
+   call eglMakeCurrent before each switch, and every GL command reads the
+   current context from thread-local storage.
+
+   EGL_ANGLE_explicit_context lets the embedder obtain an opaque pointer for
+   an EGLContext and pass it directly to ANGLE's GL_Context* entry points
+   (cast to GLcontextANGLE), avoiding both thread-local storage lookups and
+   display table lookups.
+
+   When EGL_ANGLE_explicit_context_not_current is also supported by the
+   display, a context that has been made current at least once may be used
+   through these explicit-context entry points even while another context, or
+   no context, is current on the calling thread.
+
+New Types
+
+   None (GLcontextANGLE is defined in GLES2/gl2ext_angle.h for GL_Context*
+   entry points).
+
+New Procedures and Functions
+
+   void *eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+   EGLBoolean eglBindTexImageContextANGLE(EGLDisplay dpy,
+                                          EGLContext ctx,
+                                          EGLSurface surface,
+                                          EGLint buffer);
+   EGLBoolean eglReleaseTexImageContextANGLE(EGLDisplay dpy,
+                                             EGLContext ctx,
+                                             EGLSurface surface,
+                                             EGLint buffer);
+   EGLSync eglCreateSyncContextANGLE(EGLDisplay dpy,
+                                     EGLContext ctx,
+                                     EGLenum type,
+                                     const EGLAttrib *attrib_list);
+
+New Tokens
+
+   None
+
+Additions to the EGL 1.5 Specification
+
+   Add to section 3.7 "Rendering Contexts":
+
+   "The call
+
+       void *eglGetGLContextANGLE(EGLDisplay dpy, EGLContext ctx);
+
+   returns an opaque pointer representing <ctx> for use with ANGLE's
+   explicit-context OpenGL ES entry points (cast to GLcontextANGLE).
+
+   The returned pointer is stable for the lifetime of <ctx>: repeated calls
+   for the same <ctx> return the same non-NULL pointer, and the pointer
+   remains valid until <ctx> is destroyed with eglDestroyContext or <dpy> is
+   terminated with eglTerminate.
+
+   <ctx> must have been made current at least once before eglGetGLContextANGLE
+   is called.
+
+   A context must not be used concurrently from two threads at the same time,
+   nor used through an explicit-context entry point while it is current to
+   another thread.
+
+   Unless <dpy> also advertises EGL_ANGLE_explicit_context_not_current, <ctx>
+   must be current to the calling thread when used through an explicit-context
+   entry point. When <dpy> advertises EGL_ANGLE_explicit_context_not_current,
+   <ctx> may be used through explicit-context entry points while another
+   context, or EGL_NO_CONTEXT, is current to the calling thread, provided <ctx>
+   is not current to any other thread.
+
+   On failure, NULL is returned and an error is generated:
+    * If <dpy> is not a valid display, an EGL_BAD_DISPLAY error is generated.
+    * If <dpy> is not initialized, an EGL_NOT_INITIALIZED error is generated.
+    * If <dpy> does not support EGL_ANGLE_explicit_context, an EGL_BAD_ACCESS
+      error is generated.
+    * If <ctx> is not a valid context on <dpy>, or has been marked for
+      destruction, an EGL_BAD_CONTEXT error is generated.
+    * If <ctx> has never been made current, or is current to another thread,
+      an EGL_BAD_ACCESS error is generated."
+
+   Add to section 3.6 "Rendering Surfaces" and section 3.8 "Synchronization
+   Primitives":
+
+   "The calls eglBindTexImageContextANGLE, eglReleaseTexImageContextANGLE, and
+   eglCreateSyncContextANGLE behave identically to eglBindTexImage,
+   eglReleaseTexImage, and eglCreateSync respectively, except that they act on
+   the explicitly passed <ctx> on <dpy> rather than the calling thread's
+   current context.
+
+   <ctx> must belong to <dpy>, must not be destroyed (EGL_BAD_CONTEXT), must
+   have been made current at least once, must not be current to another thread,
+   and if <ctx> is not current to the calling thread then <dpy> must support
+   EGL_ANGLE_explicit_context_not_current (otherwise EGL_BAD_ACCESS is
+   generated)."
+
+Issues
+
+   None.
+
+Revision History
+
+    Version 1, 2026-12-09
+      - Initial draft

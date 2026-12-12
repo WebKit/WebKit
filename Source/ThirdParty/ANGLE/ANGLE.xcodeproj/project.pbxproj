@@ -387,6 +387,7 @@
 		31CD00B52491850000486F27 /* resource.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CB300B81DE39E6300D2C405 /* resource.h */; };
 		31CD00B82491852200486F27 /* entry_points_gles_2_0_autogen.h in Headers */ = {isa = PBXBuildFile; fileRef = A30B5815238DF4BA0079FDDC /* entry_points_gles_2_0_autogen.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		31CD00B92491852800486F27 /* entry_points_gles_3_0_autogen.h in Headers */ = {isa = PBXBuildFile; fileRef = A30B5818238DF4BA0079FDDC /* entry_points_gles_3_0_autogen.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4C5E7A092FE1000100D1E7A1 /* entry_points_gles_context_autogen.h in Headers */ = {isa = PBXBuildFile; fileRef = 4C5E7A072FE1000100D1E7A1 /* entry_points_gles_context_autogen.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		31CD00BA2491853000486F27 /* entry_points_gles_ext_autogen.h in Headers */ = {isa = PBXBuildFile; fileRef = A30B581F238DF74F0079FDDC /* entry_points_gles_ext_autogen.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		31CD00BB2491854500486F27 /* resource.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CB300CC1DE39E7500D2C405 /* resource.h */; };
 		31CD00BD2491854500486F27 /* entry_points_gles_1_0_autogen.h in Headers */ = {isa = PBXBuildFile; fileRef = A30B581D238DF74F0079FDDC /* entry_points_gles_1_0_autogen.h */; };
@@ -979,6 +980,7 @@
 		7BB9723D2DE4827800455D13 /* libEGL_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BB9723C2DE4827800455D13 /* libEGL_autogen.cpp */; };
 		7BB972FE2DE4866A00455D13 /* libANGLE.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7BB972002DE47B8A00455D13 /* libANGLE.a */; };
 		7BB973042DE486B800455D13 /* entry_points_gles_ext_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B5820238DF74F0079FDDC /* entry_points_gles_ext_autogen.cpp */; };
+		4C5E7A0B2FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A082FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp */; };
 		7BB973052DE486B800455D13 /* entry_points_gles_3_2_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B582A238DF8260079FDDC /* entry_points_gles_3_2_autogen.cpp */; };
 		7BB973062DE486B800455D13 /* egl_stubs_getprocaddress_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B9BB44A2D563C9300E39E4C /* egl_stubs_getprocaddress_autogen.cpp */; };
 		7BB973072DE486B800455D13 /* entry_points_gles_1_0_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B581E238DF74F0079FDDC /* entry_points_gles_1_0_autogen.cpp */; };
@@ -1204,6 +1206,8 @@
 		4C5E7A022FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */; };
 		7BD3D2432FCDB8A300C386DC /* EGLDisplaySelectionTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp */; };
 		7BD3D2442FCDB8A300C386DC /* EGLDisplayTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62C2DE5A13800327F7F /* EGLDisplayTest.cpp */; };
+		4C5E7A102FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */; };
+		4C5E7A0D2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */; };
 		7BD3D2452FCDB8A300C386DC /* EGLFeatureControlTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62D2DE5A13800327F7F /* EGLFeatureControlTest.cpp */; };
 		7BD3D2462FCDB8A300C386DC /* EGLIOSurfaceClientBufferTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62E2DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp */; };
 		7BD3D2472FCDB8A300C386DC /* EGLLockSurface3Test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62F2DE5A13800327F7F /* EGLLockSurface3Test.cpp */; };
@@ -1694,6 +1698,8 @@
 		7BFAF6482DE5A13800327F7F /* EGLSyncTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6402DE5A13800327F7F /* EGLSyncTest.cpp */; };
 		7BFAF6492DE5A13800327F7F /* EGLDebugTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6292DE5A13800327F7F /* EGLDebugTest.cpp */; };
 		4C5E7A062FE1000100D1E7A1 /* EGLDeviceLossTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A042FE1000100D1E7A1 /* EGLDeviceLossTest.cpp */; };
+		4C5E7A112FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */; };
+		4C5E7A0E2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */; };
 		4C5E7A032FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */; };
 		7BFAF64A2DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF6422DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp */; };
 		7BFAF64B2DE5A13800327F7F /* EGLLockSurface3Test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF62F2DE5A13800327F7F /* EGLLockSurface3Test.cpp */; };
@@ -2285,6 +2291,7 @@
 		DF83E3362639FE18000825EF /* ProgramPipeline.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 315EBDCE1FCE452700AC7A89 /* ProgramPipeline.cpp */; };
 		DF83E3372639FE18000825EF /* FramebufferAttachment.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C1DBC6C1B0438D200235552 /* FramebufferAttachment.cpp */; };
 		DF83E33A2639FE2A000825EF /* entry_points_gles_ext_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B5820238DF74F0079FDDC /* entry_points_gles_ext_autogen.cpp */; };
+		4C5E7A0A2FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4C5E7A082FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp */; };
 		DF83E33B2639FE2A000825EF /* entry_points_gles_3_1_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B5821238DF74F0079FDDC /* entry_points_gles_3_1_autogen.cpp */; };
 		DF83E33D2639FE2A000825EF /* entry_points_gles_1_0_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B581E238DF74F0079FDDC /* entry_points_gles_1_0_autogen.cpp */; };
 		DF83E33F2639FE2A000825EF /* entry_points_gles_2_0_autogen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A30B5816238DF4BA0079FDDC /* entry_points_gles_2_0_autogen.cpp */; };
@@ -4241,6 +4248,8 @@
 		7BFAF6412DE5A13800327F7F /* EGLSyncTestMetalSharedEvent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = EGLSyncTestMetalSharedEvent.mm; sourceTree = "<group>"; };
 		7BFAF6422DE5A13800327F7F /* EGLWaitUntilWorkScheduledTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLWaitUntilWorkScheduledTest.cpp; sourceTree = "<group>"; };
 		4C5E7A042FE1000100D1E7A1 /* EGLDeviceLossTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLDeviceLossTest.cpp; sourceTree = "<group>"; };
+		4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = EGLExplicitContextIOSurfaceTest.mm; sourceTree = "<group>"; };
+		4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EGLExplicitContextTest.cpp; sourceTree = "<group>"; };
 		7BFAF6652DE5A7A200327F7F /* system_info_util.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = system_info_util.h; sourceTree = "<group>"; };
 		7BFAF6662DE5A7A200327F7F /* system_info_util.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = system_info_util.cpp; sourceTree = "<group>"; };
 		7BFAF6682DE5A8F100327F7F /* gl_raii.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = gl_raii.h; sourceTree = "<group>"; };
@@ -4502,6 +4511,8 @@
 		A30B5818238DF4BA0079FDDC /* entry_points_gles_3_0_autogen.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = entry_points_gles_3_0_autogen.h; sourceTree = "<group>"; };
 		A30B581D238DF74F0079FDDC /* entry_points_gles_1_0_autogen.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = entry_points_gles_1_0_autogen.h; sourceTree = "<group>"; };
 		A30B581E238DF74F0079FDDC /* entry_points_gles_1_0_autogen.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = entry_points_gles_1_0_autogen.cpp; sourceTree = "<group>"; };
+		4C5E7A072FE1000100D1E7A1 /* entry_points_gles_context_autogen.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = entry_points_gles_context_autogen.h; sourceTree = "<group>"; };
+		4C5E7A082FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = entry_points_gles_context_autogen.cpp; sourceTree = "<group>"; };
 		A30B581F238DF74F0079FDDC /* entry_points_gles_ext_autogen.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = entry_points_gles_ext_autogen.h; sourceTree = "<group>"; };
 		A30B5820238DF74F0079FDDC /* entry_points_gles_ext_autogen.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = entry_points_gles_ext_autogen.cpp; sourceTree = "<group>"; };
 		A30B5821238DF74F0079FDDC /* entry_points_gles_3_1_autogen.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = entry_points_gles_3_1_autogen.cpp; sourceTree = "<group>"; };
@@ -5909,6 +5920,8 @@
 				FFD002AB2746E55F002BE3BC /* entry_points_gles_3_1_autogen.h */,
 				A30B582A238DF8260079FDDC /* entry_points_gles_3_2_autogen.cpp */,
 				A30B5829238DF8260079FDDC /* entry_points_gles_3_2_autogen.h */,
+				4C5E7A082FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp */,
+				4C5E7A072FE1000100D1E7A1 /* entry_points_gles_context_autogen.h */,
 				A30B5820238DF74F0079FDDC /* entry_points_gles_ext_autogen.cpp */,
 				A30B581F238DF74F0079FDDC /* entry_points_gles_ext_autogen.h */,
 				5CB300C71DE39E7500D2C405 /* global_state.cpp */,
@@ -6919,6 +6932,8 @@
 				4C5E7A012FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp */,
 				7BFAF62B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp */,
 				7BFAF62C2DE5A13800327F7F /* EGLDisplayTest.cpp */,
+				4C5E7A0F2FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm */,
+				4C5E7A0C2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp */,
 				7BFAF62D2DE5A13800327F7F /* EGLFeatureControlTest.cpp */,
 				7BFAF62E2DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp */,
 				7BFAF62F2DE5A13800327F7F /* EGLLockSurface3Test.cpp */,
@@ -8238,6 +8253,7 @@
 				31CD00B92491852800486F27 /* entry_points_gles_3_0_autogen.h in Headers */,
 				FFD002B02746E560002BE3BC /* entry_points_gles_3_1_autogen.h in Headers */,
 				31CD00BE2491854500486F27 /* entry_points_gles_3_2_autogen.h in Headers */,
+				4C5E7A092FE1000100D1E7A1 /* entry_points_gles_context_autogen.h in Headers */,
 				31CD00BA2491853000486F27 /* entry_points_gles_ext_autogen.h in Headers */,
 				31CD0074249184FD00486F27 /* entry_points_utils.h in Headers */,
 				31CD0093249184FD00486F27 /* Error.h in Headers */,
@@ -9447,6 +9463,7 @@
 				DF83E3422639FE2A000825EF /* entry_points_gles_3_0_autogen.cpp in Sources */,
 				DF83E33B2639FE2A000825EF /* entry_points_gles_3_1_autogen.cpp in Sources */,
 				DF83E3402639FE2A000825EF /* entry_points_gles_3_2_autogen.cpp in Sources */,
+				4C5E7A0A2FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp in Sources */,
 				DF83E33A2639FE2A000825EF /* entry_points_gles_ext_autogen.cpp in Sources */,
 				DF83E2E72639FE17000825EF /* Error.cpp in Sources */,
 				DF83E3142639FE17000825EF /* es3_copy_conversion_table_autogen.cpp in Sources */,
@@ -10489,6 +10506,7 @@
 				7BB973092DE486B800455D13 /* entry_points_gles_3_0_autogen.cpp in Sources */,
 				7BB9730F2DE486B800455D13 /* entry_points_gles_3_1_autogen.cpp in Sources */,
 				7BB973052DE486B800455D13 /* entry_points_gles_3_2_autogen.cpp in Sources */,
+				4C5E7A0B2FE1000100D1E7A1 /* entry_points_gles_context_autogen.cpp in Sources */,
 				7BB973042DE486B800455D13 /* entry_points_gles_ext_autogen.cpp in Sources */,
 				7BB973222DE4873000455D13 /* Error.cpp in Sources */,
 				7BB9732D2DE4873000455D13 /* es3_copy_conversion_table_autogen.cpp in Sources */,
@@ -10703,6 +10721,8 @@
 				4C5E7A022FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */,
 				7BD3D2432FCDB8A300C386DC /* EGLDisplaySelectionTest.cpp in Sources */,
 				7BD3D2442FCDB8A300C386DC /* EGLDisplayTest.cpp in Sources */,
+				4C5E7A102FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */,
+				4C5E7A0D2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */,
 				7BD3D2452FCDB8A300C386DC /* EGLFeatureControlTest.cpp in Sources */,
 				7BD3D2462FCDB8A300C386DC /* EGLIOSurfaceClientBufferTest.cpp in Sources */,
 				7BD3D2472FCDB8A300C386DC /* EGLLockSurface3Test.cpp in Sources */,
@@ -10914,6 +10934,8 @@
 				4C5E7A032FE1000100D1E7A1 /* EGLDeviceWebGPUTest.cpp in Sources */,
 				7BFAF65B2DE5A13800327F7F /* EGLDisplaySelectionTest.cpp in Sources */,
 				7BFAF65F2DE5A13800327F7F /* EGLDisplayTest.cpp in Sources */,
+				4C5E7A112FE1000100D1E7A1 /* EGLExplicitContextIOSurfaceTest.mm in Sources */,
+				4C5E7A0E2FE1000100D1E7A1 /* EGLExplicitContextTest.cpp in Sources */,
 				7BFAF6582DE5A13800327F7F /* EGLFeatureControlTest.cpp in Sources */,
 				7BFAF6522DE5A13800327F7F /* EGLIOSurfaceClientBufferTest.cpp in Sources */,
 				7BFAF64B2DE5A13800327F7F /* EGLLockSurface3Test.cpp in Sources */,

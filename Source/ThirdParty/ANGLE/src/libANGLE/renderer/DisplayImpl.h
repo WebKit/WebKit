@@ -142,6 +142,9 @@ class DisplayImpl : public EGLImplFactory, public angle::Subject
     // advertises the extension.
     virtual egl::Error loseDevice();
 
+    // EGL_ANGLE_explicit_context. Notifies the backend that explicit context pointers are in use.
+    virtual void onGetGLContext() {}
+
     virtual void lockVulkanQueue() { UNREACHABLE(); }
     virtual void unlockVulkanQueue() { UNREACHABLE(); }
 

@@ -154,6 +154,32 @@
             <proto><ptype>EGLBoolean</ptype> <name>eglLoseDeviceANGLE</name></proto>
             <param><ptype>EGLDisplay</ptype> <name>dpy</name></param>
         </command>
+        <command>
+            <proto>void *<name>eglGetGLContextANGLE</name></proto>
+            <param><ptype>EGLDisplay</ptype> <name>dpy</name></param>
+            <param><ptype>EGLContext</ptype> <name>ctx</name></param>
+        </command>
+        <command>
+            <proto><ptype>EGLBoolean</ptype> <name>eglBindTexImageContextANGLE</name></proto>
+            <param><ptype>EGLDisplay</ptype> <name>dpy</name></param>
+            <param><ptype>EGLContext</ptype> <name>ctx</name></param>
+            <param><ptype>EGLSurface</ptype> <name>surface</name></param>
+            <param><ptype>EGLint</ptype> <name>buffer</name></param>
+        </command>
+        <command>
+            <proto><ptype>EGLBoolean</ptype> <name>eglReleaseTexImageContextANGLE</name></proto>
+            <param><ptype>EGLDisplay</ptype> <name>dpy</name></param>
+            <param><ptype>EGLContext</ptype> <name>ctx</name></param>
+            <param><ptype>EGLSurface</ptype> <name>surface</name></param>
+            <param><ptype>EGLint</ptype> <name>buffer</name></param>
+        </command>
+        <command>
+            <proto><ptype>EGLSync</ptype> <name>eglCreateSyncContextANGLE</name></proto>
+            <param><ptype>EGLDisplay</ptype> <name>dpy</name></param>
+            <param><ptype>EGLContext</ptype> <name>ctx</name></param>
+            <param><ptype>EGLenum</ptype> <name>type</name></param>
+            <param>const <ptype>EGLAttrib</ptype> *<name>attrib_list</name></param>
+        </command>
     </commands>
     <!-- SECTION: ANGLE extension interface definitions -->
     <extensions>
@@ -217,6 +243,14 @@
         <extension name="EGL_ANGLE_lose_device" supported="egl">
             <require>
                 <command name="eglLoseDeviceANGLE"/>
+            </require>
+        </extension>
+        <extension name="EGL_ANGLE_explicit_context" supported="egl">
+            <require>
+                <command name="eglGetGLContextANGLE"/>
+                <command name="eglBindTexImageContextANGLE"/>
+                <command name="eglReleaseTexImageContextANGLE"/>
+                <command name="eglCreateSyncContextANGLE"/>
             </require>
         </extension>
         <extension name="EGL_ANGLE_prepare_swap_buffers" supported="egl">

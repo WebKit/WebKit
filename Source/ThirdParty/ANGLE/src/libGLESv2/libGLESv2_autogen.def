@@ -1380,6 +1380,12 @@ EXPORTS
     EGL_LockVulkanQueueANGLE
     EGL_UnlockVulkanQueueANGLE
 
+    ; EGL_ANGLE_explicit_context
+    EGL_BindTexImageContextANGLE
+    EGL_CreateSyncContextANGLE
+    EGL_GetGLContextANGLE
+    EGL_ReleaseTexImageContextANGLE
+
     ; EGL_ANGLE_external_context_and_surface
     EGL_AcquireExternalContextANGLE
     EGL_ReleaseExternalContextANGLE

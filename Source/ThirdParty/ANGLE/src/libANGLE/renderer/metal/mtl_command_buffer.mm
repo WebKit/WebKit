@@ -642,7 +642,9 @@ void CommandQueue::addCommandBufferScheduledCallback(uint64_t serial,
     }
 }
 
-angle::ObjCPtr<id<MTLCommandBuffer>> CommandQueue::makeMetalCommandBuffer(uint64_t *queueSerialOut)
+angle::ObjCPtr<id<MTLCommandBuffer>> CommandQueue::makeMetalCommandBuffer(
+    uint64_t activeTimeElapsedId,
+    uint64_t *queueSerialOut)
 {
     ANGLE_MTL_OBJC_SCOPE
     {
@@ -651,7 +653,7 @@ angle::ObjCPtr<id<MTLCommandBuffer>> CommandQueue::makeMetalCommandBuffer(uint64
         std::lock_guard<std::mutex> lg(mLock);
 
         uint64_t serial           = mQueueSerialCounter++;
-        uint64_t timeElapsedEntry = mActiveTimeElapsedId;
+        uint64_t timeElapsedEntry = activeTimeElapsedId;
 
         mMetalCmdBuffers.push_back({metalCmdBuffer, serial});
 
@@ -789,16 +791,6 @@ bool CommandQueue::deleteTimeElapsedEntry(uint64_t id)
     }
     mTimeElapsedEntries.erase(result);
     return true;
-}
-
-void CommandQueue::setActiveTimeElapsedEntry(uint64_t id)
-{
-    std::lock_guard<std::mutex> lg(mLock);
-
-    // If multithreading support is added to the Metal backend and
-    // involves accessing the same CommandQueue from multiple threads,
-    // the time elapsed query implementation will need to be rethought.
-    mActiveTimeElapsedId = id;
 }
 
 bool CommandQueue::isTimeElapsedEntryComplete(uint64_t id)
@@ -1014,8 +1006,9 @@ uint64_t CommandBuffer::getQueueSerial() const
 
 void CommandBuffer::restart()
 {
-    uint64_t serial                                  = 0;
-    angle::ObjCPtr<id<MTLCommandBuffer>> metalCmdBuffer = mCmdQueue.makeMetalCommandBuffer(&serial);
+    uint64_t serial                                     = 0;
+    angle::ObjCPtr<id<MTLCommandBuffer>> metalCmdBuffer =
+        mCmdQueue.makeMetalCommandBuffer(mActiveTimeElapsedId, &serial);
 
     std::lock_guard<std::mutex> lg(mLock);
 
