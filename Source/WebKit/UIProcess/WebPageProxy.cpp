@@ -7015,7 +7015,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     } else
         enhancedSecurity = enhancedSecurityForSiteInBrowsingContextGroup(enhancedSecurity, isEnhancedSecurityExplicitlySet, browsingContextGroup, site, frame);
 
-    if (shouldUseEnhancedSecurityHeuristics(preferences) && enhancedSecurity != EnhancedSecurity::EnabledPolicy)
+    if (frame.isMainFrame() && shouldUseEnhancedSecurityHeuristics(preferences) && enhancedSecurity != EnhancedSecurity::EnabledPolicy)
         websiteDataStore->trackEnhancedSecurityForDomain(RegistrableDomain { navigation.currentRequest().url() }, enhancedSecurity);
 
     // A subframe belongs to the committed main frame document, not to a pending main frame load. The decision for a

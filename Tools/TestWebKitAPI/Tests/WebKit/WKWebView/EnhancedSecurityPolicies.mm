@@ -35,6 +35,7 @@
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import "TestURLSchemeHandler.h"
 #import <WebCore/SQLiteDatabase.h>
 #import <WebCore/SQLiteStatement.h>
 #import <WebKit/WKFoundation.h>
@@ -2951,6 +2952,49 @@ TEST(EnhancedSecurityPolicies, OpenDatabaseDoesNotCrashWhenMigrationFails)
 
     auto webView = enhancedSecurityTestConfiguration(nullptr, nullptr, /* useSiteIsolation */ false, /* useNonPersistentStore */ false);
     waitForEnhancedSecurityDatabaseOpen(webView.get());
+
+    cleanUpEnhancedSecuritySites();
+}
+
+TEST(EnhancedSecurityPolicies, SubframeNavigationIsNotTrackedInEnhancedSecuritySitesDatabase)
+{
+    emptyEnhancedSecuritySitesPath();
+
+    RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
+    [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        if ([task.request.URL.host isEqualToString:@"main.example"])
+            respond(task, "<iframe src='test://subframe.example/ad'></iframe>");
+        else
+            respond(task, "<body>subframe</body>");
+    }];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"test"];
+    auto preferences = [configuration preferences];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"SiteIsolationEnabled"]
+            || [feature.key isEqualToString:@"EnhancedSecurityHeuristicsEnabled"])
+            [preferences _setEnabled:YES forFeature:feature];
+        if ([feature.key isEqualToString:@"EnhancedSecurityEnabledByDefault"])
+            [preferences _setEnabled:NO forFeature:feature];
+    }
+
+    RetainPtr storeConfiguration = adoptNS([_WKWebsiteDataStoreConfiguration new]);
+    [configuration setWebsiteDataStore:adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]).get()];
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400) configuration:configuration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://main.example/page"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    waitForEnhancedSecurityDatabaseOpen(webView.get());
+
+    auto verifyDB = makeUniqueRef<WebCore::SQLiteDatabase>();
+    EXPECT_TRUE(verifyDB->open(enhancedSecuritySitesPath().path));
+    EXPECT_EQ(countSitesInDatabase(verifyDB.get(), "main.example"_s), 1);
+    EXPECT_EQ(countSitesInDatabase(verifyDB.get(), "subframe.example"_s), 0);
+    verifyDB->close();
 
     cleanUpEnhancedSecuritySites();
 }
