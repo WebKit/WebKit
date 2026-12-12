@@ -1697,7 +1697,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 Tools/wiiu/preflight_cache.py finalize --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --object-manifest .cache-manifests/wkc-bootstrap-objects --output-dir .preflight-cache-next
-          python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
+          if [ -s .preflight-cache-next/plan.json ]; then
+            python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
+          else
+            echo "::notice::The completed build is valid, but its dependency inventory was incomplete; the preflight result cache will be seeded on a later complete run."
+          fi
 
       # Publish the successfully built page engine as a public release asset.
       # GitHub Actions artifacts are not a reliable cross-repository download

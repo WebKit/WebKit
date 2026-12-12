@@ -306,6 +306,7 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
     # SDK/system header changes between workflow runs.
     for output in all_objects:
         dependencies: set[pathlib.Path] = set()
+        has_dependency_record = False
         entry = entries_by_output.get(output)
         if entry is not None:
             source = source_path(entry)
@@ -323,13 +324,14 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
                         if not dependency.is_absolute():
                             dependency = pathlib.Path(entry["directory"]) / dependency
                         dependencies.add(dependency.resolve())
+                    has_dependency_record = bool(prerequisites.strip())
 
-        if not dependencies:
-            dependencies.update(ninja_dependencies.get(output, set()))
-        elif output in ninja_dependencies:
-            dependencies.update(ninja_dependencies[output])
+        recorded_dependencies = ninja_dependencies.get(output, set())
+        if recorded_dependencies:
+            dependencies.update(recorded_dependencies)
+            has_dependency_record = True
 
-        if not dependencies:
+        if not has_dependency_record:
             missing_dependency_records.append(output)
             continue
 
