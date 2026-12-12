@@ -1694,24 +1694,10 @@ jobs:
       - name: Save successful preflight result cache
         if: steps.build-full-engine.outcome == 'success' && steps.prepare-full-cache-snapshot.outcome == 'success'
         shell: bash
-        env:
-          PREFLIGHT_CACHE_HIT: ${{ steps.preflight-cache-result.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          SOURCE_PLAN=""
-          if [ "$PREFLIGHT_CACHE_HIT" = "true" ] && [ -s .preflight-cache/plan.json ]; then
-            SOURCE_PLAN=".preflight-cache/plan.json"
-          elif [ -s .preflight-cache-candidate/plan.json ]; then
-            SOURCE_PLAN=".preflight-cache-candidate/plan.json"
-          fi
-          if [ -z "$SOURCE_PLAN" ]; then
-            echo "No safe preflight result was produced; leaving the prior cache unchanged."
-            exit 0
-          fi
-          python3 Tools/wiiu/preflight_cache.py finalize --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --source-plan "$SOURCE_PLAN" --output-dir .preflight-cache-next
-          if [ -s .preflight-cache-next/plan.json ]; then
-            python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
-          fi
+          python3 Tools/wiiu/preflight_cache.py finalize --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --object-manifest .cache-manifests/wkc-bootstrap-objects --output-dir .preflight-cache-next
+          python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
 
       # Publish the successfully built page engine as a public release asset.
       # GitHub Actions artifacts are not a reliable cross-repository download

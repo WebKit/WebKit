@@ -425,7 +425,6 @@ if failed:
     raise SystemExit(1)
 
 safe_to_reuse = has_successful_baseline and dependency_inventory_complete and not unsafe_inputs
-cache_workspace_dependencies = set()
 outputs = []
 all_cached_objects = []
 external_hashes = {}
@@ -484,7 +483,6 @@ if safe_to_reuse:
             for output, dependencies in object_dependencies.items():
                 if output.is_file():
                     workspace_dependencies.update(dependencies)
-            cache_workspace_dependencies = set(workspace_dependencies)
             # Changed source/header files must remain newer than cached
             # full-engine objects that depend on them. Ninja will then rebuild
             # those objects after full CMake configuration. Never hide these
@@ -615,31 +613,6 @@ else:
         print("Incremental cache reuse not approved; Ninja will validate restored objects normally.")
     else:
         print("Incremental cache reuse not approved because build inputs or dependency records are incomplete.")
-
-if safe_to_reuse:
-    candidate_dir = root / ".preflight-cache-candidate"
-    candidate_dir.mkdir(parents=True, exist_ok=True)
-    candidate = {
-        "schema_version": 1,
-        "workspace_dependencies": sorted(
-            dependency.relative_to(root).as_posix()
-            for dependency in cache_workspace_dependencies
-            if dependency.is_relative_to(root) and dependency.is_file()
-        ),
-        "external_fingerprints": external_hashes,
-        "object_outputs": sorted(
-            output.relative_to(build_dir).as_posix()
-            for output in outputs
-        ),
-    }
-    candidate_path = candidate_dir / "plan.json"
-    temporary_path = candidate_path.with_name(candidate_path.name + ".tmp")
-    temporary_path.write_text(
-        json.dumps(candidate, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(temporary_path, candidate_path)
-    print("Prepared a successful preflight candidate; it will be persisted only after the full engine build succeeds.")
 
 if affected_sources:
     print(f"Preflight passed for {len(affected_sources)} affected WKC translation unit(s).")

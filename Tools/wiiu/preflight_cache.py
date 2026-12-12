@@ -204,49 +204,161 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     )
 
 
-def finalize_plan(root: pathlib.Path, build: pathlib.Path, source_plan: pathlib.Path, output_dir: pathlib.Path) -> bool:
-    candidate = json.loads(source_plan.read_text(encoding="utf-8"))
-    if candidate.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError("Preflight candidate schema is unsupported.")
+def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: pathlib.Path, output_dir: pathlib.Path) -> bool:
+    """Build a fresh preflight plan from the completed, successfully built cache."""
+    if not object_manifest.is_file():
+        raise ValueError(f"Successful WKC object manifest is missing: {object_manifest}")
 
-    workspace_dependencies = candidate.get("workspace_dependencies")
-    if not isinstance(workspace_dependencies, list) or not workspace_dependencies:
-        workspace_dependencies = list(candidate.get("workspace_fingerprints", {}).keys())
-    if not workspace_dependencies:
-        raise ValueError("Preflight candidate has no workspace dependency inventory.")
-    workspace_paths = [safe_relative_path(root, name) for name in workspace_dependencies]
-    if any(not path.is_file() for path in workspace_paths):
-        raise ValueError("A workspace compiler input disappeared before cache finalization.")
+    object_outputs = []
+    for line_number, raw_line in enumerate(object_manifest.read_text(encoding="utf-8").splitlines(), 1):
+        value = raw_line.strip()
+        if not value:
+            continue
+        output = safe_build_path(build, value)
+        if not output.is_file():
+            raise ValueError(f"Successful WKC object output is missing at manifest line {line_number}: {value}")
+        object_outputs.append(output)
+    if not object_outputs:
+        raise ValueError("Successful WKC object manifest is empty.")
 
-    external_fingerprints = candidate.get("external_fingerprints", {})
-    if not isinstance(external_fingerprints, dict):
-        raise ValueError("Candidate external compiler fingerprints are malformed.")
-    external_paths = [pathlib.Path(name) for name in external_fingerprints]
-    if any(not path.is_absolute() or not path.is_file() for path in external_paths):
-        raise ValueError("An external compiler input disappeared before cache finalization.")
-    current_external = fingerprint_paths(external_paths)
-    if current_external != external_fingerprints:
-        raise ValueError("External compiler inputs changed after the successful preflight.")
+    compile_commands_path = build / "compile_commands.json"
+    try:
+        commands = json.loads(compile_commands_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Cannot read completed build compile_commands.json: {error}") from error
 
-    object_outputs = candidate.get("object_outputs", [])
-    for name in object_outputs:
-        if not safe_build_path(build, name).is_file():
-            raise ValueError(f"Approved WKC object output is missing after the build: {name}")
+    def command_arguments(entry: dict) -> list[str]:
+        import shlex
+        if "arguments" in entry:
+            return entry["arguments"]
+        return shlex.split(entry["command"])
+
+    def argument_path(entry: dict, flag: str) -> pathlib.Path | None:
+        arguments = command_arguments(entry)
+        for index, argument in enumerate(arguments):
+            if argument == flag and index + 1 < len(arguments):
+                value = pathlib.Path(arguments[index + 1])
+                if not value.is_absolute():
+                    value = pathlib.Path(entry["directory"]) / value
+                return value.resolve()
+        return None
+
+    def source_path(entry: dict) -> pathlib.Path:
+        source = pathlib.Path(entry["file"])
+        if not source.is_absolute():
+            source = pathlib.Path(entry["directory"]) / source
+        return source.resolve()
+
+    entries_by_output = {}
+    for entry in commands:
+        output = argument_path(entry, "-o")
+        if output is not None:
+            entries_by_output[output] = entry
+
+    missing_commands = [output for output in object_outputs if output not in entries_by_output]
+    if missing_commands:
+        raise ValueError(
+            f"{len(missing_commands)} bootstrap manifest object(s) have no compile command."
+        )
+
+    ninja_result = subprocess.run(
+        ["ninja", "-C", str(build), "-t", "deps"],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    ninja_dependencies: dict[pathlib.Path, set[pathlib.Path]] = {}
+    if ninja_result.returncode == 0:
+        active_output = None
+        for line in ninja_result.stdout.splitlines():
+            if not line[:1].isspace():
+                target, separator, _ = line.partition(": #deps ")
+                if not separator:
+                    active_output = None
+                    continue
+                target_path = pathlib.Path(target)
+                if not target_path.is_absolute():
+                    target_path = build / target_path
+                active_output = target_path.resolve()
+                ninja_dependencies.setdefault(active_output, set())
+                continue
+
+            if active_output is None:
+                continue
+            dependency = pathlib.Path(line.strip())
+            if not dependency.is_absolute():
+                dependency = build / dependency
+            ninja_dependencies.setdefault(active_output, set()).add(dependency.resolve())
 
     object_root = build / OBJECT_DIRECTORY
     all_objects = sorted(
-        path for path in object_root.rglob("*.obj") if path.is_file()
+        path.resolve() for path in object_root.rglob("*.obj") if path.is_file()
     ) if object_root.is_dir() else []
     if not all_objects:
-        raise ValueError("No cached WebKit object outputs are available to approve.")
+        raise ValueError("No completed WebKit object outputs are present in the successful cache.")
+
+    workspace_dependencies: set[pathlib.Path] = set()
+    external_dependencies: set[pathlib.Path] = set()
+    missing_dependency_records = []
+
+    # Fingerprint dependencies for every cached WebKit object, not only the
+    # bootstrap subset. This keeps full-engine objects safe when an external
+    # SDK/system header changes between workflow runs.
+    for output in all_objects:
+        dependencies: set[pathlib.Path] = set()
+        entry = entries_by_output.get(output)
+        if entry is not None:
+            source = source_path(entry)
+            dependencies.add(source)
+            depfile = argument_path(entry, "-MF")
+            if depfile is not None and depfile.is_file():
+                import re
+                import shlex
+                contents = depfile.read_text(encoding="utf-8", errors="replace")
+                contents = re.sub(r"\\\r?\n", " ", contents)
+                _, separator, prerequisites = contents.partition(":")
+                if separator:
+                    for value in shlex.split(prerequisites):
+                        dependency = pathlib.Path(value)
+                        if not dependency.is_absolute():
+                            dependency = pathlib.Path(entry["directory"]) / dependency
+                        dependencies.add(dependency.resolve())
+
+        if not dependencies:
+            dependencies.update(ninja_dependencies.get(output, set()))
+        elif output in ninja_dependencies:
+            dependencies.update(ninja_dependencies[output])
+
+        if not dependencies:
+            missing_dependency_records.append(output)
+            continue
+
+        for dependency in dependencies:
+            if not dependency.is_file():
+                missing_dependency_records.append(output)
+                break
+            if dependency.is_relative_to(root):
+                workspace_dependencies.add(dependency.resolve())
+            else:
+                external_dependencies.add(dependency.resolve())
+
+    if missing_dependency_records:
+        raise ValueError(
+            f"{len(set(missing_dependency_records))} cached object(s) have no complete readable dependency inventory."
+        )
+    if not workspace_dependencies:
+        raise ValueError("Completed WebKit build has no workspace compiler dependencies.")
+
+    workspace_hashes = fingerprint_paths(workspace_dependencies)
+    external_hashes = fingerprint_paths(external_dependencies)
+    if len(workspace_hashes) != len(workspace_dependencies):
+        raise ValueError("One or more workspace compiler dependencies could not be fingerprinted.")
+    if len(external_hashes) != len(external_dependencies):
+        raise ValueError("One or more external compiler dependencies could not be fingerprinted.")
 
     baseline_file = build / ".wkc-cache-base-sha"
     if not baseline_file.is_file() or not baseline_file.read_text(encoding="utf-8").strip():
         raise ValueError("The successful WKC source baseline was not recorded.")
-
-    workspace_hashes = fingerprint_paths(workspace_paths)
-    if len(workspace_hashes) != len(workspace_paths):
-        raise ValueError("A workspace compiler input could not be fingerprinted.")
 
     plan = {
         "schema_version": SCHEMA_VERSION,
@@ -256,8 +368,8 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, source_plan: pathlib.
             pathlib.Path(name).relative_to(root).as_posix(): digest
             for name, digest in workspace_hashes.items()
         },
-        "external_fingerprints": current_external,
-        "object_outputs": object_outputs,
+        "external_fingerprints": external_hashes,
+        "object_outputs": [path.relative_to(build).as_posix() for path in object_outputs],
         "all_cached_objects": [path.relative_to(build).as_posix() for path in all_objects],
     }
 
@@ -267,7 +379,6 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, source_plan: pathlib.
     temporary.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(temporary, destination)
     return True
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -282,7 +393,7 @@ def main() -> int:
     finalize_parser = subparsers.add_parser("finalize")
     finalize_parser.add_argument("--workspace", required=True)
     finalize_parser.add_argument("--build-dir", required=True)
-    finalize_parser.add_argument("--source-plan", required=True)
+    finalize_parser.add_argument("--object-manifest", required=True)
     finalize_parser.add_argument("--output-dir", required=True)
 
     args = parser.parse_args()
@@ -304,8 +415,8 @@ def main() -> int:
         return 0
 
     try:
-        finalize_plan(root, build, pathlib.Path(args.source_plan), pathlib.Path(args.output_dir))
-        print("Saved a reusable successful preflight result candidate.")
+        finalize_plan(root, build, pathlib.Path(args.object_manifest), pathlib.Path(args.output_dir))
+        print("Saved a reusable preflight result from the completed successful build.")
     except Exception as error:
         print(f"::warning::Could not save a reusable preflight result: {error}")
         return 0
