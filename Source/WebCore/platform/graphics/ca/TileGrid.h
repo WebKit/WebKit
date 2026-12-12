@@ -29,6 +29,7 @@
 #include "IntRect.h"
 #include "PlatformCALayerClient.h"
 #include "TileGridIdentifier.h"
+#include "TilePaintQueue.h"
 #include "Timer.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/Deque.h>
@@ -53,6 +54,8 @@ class TileController;
 
 using TileIndex = IntPoint;
 
+enum class IsInLayerTree : bool { No, Yes };
+
 class TileGrid final : public PlatformCALayerClient, public CanMakeCheckedPtr<TileGrid> {
     WTF_MAKE_TZONE_ALLOCATED(TileGrid);
     WTF_MAKE_NONCOPYABLE(TileGrid);
@@ -71,6 +74,7 @@ public:
 
     void setScale(float);
     float scale() const { return m_scale; }
+    float deviceScaleFactor() const { return m_deviceScaleFactor; }
 
     void setNeedsDisplay();
     void setNeedsDisplayInRect(const IntRect&);
@@ -81,6 +85,15 @@ public:
 #endif
 
     void updateTileLayerProperties();
+    void defaultTileColorDidChange();
+
+    Vector<TilePaintRequest> startTilePaints(unsigned maximumCount);
+    TilePaintOutcome didPaintTile(TilePaintResult&&);
+    void didNotPaintTile(const TilePaintRequest&);
+    void swapTileContents();
+    bool hasVisibleTilesWaitingForPaint() const;
+    bool hasPaintedContents() const;
+    void addTilePaintingStatistics(TilePaintingStatistics&, IsInLayerTree) const;
 
     bool prepopulateRect(const FloatRect&);
 
@@ -117,10 +130,28 @@ public:
         RefPtr<PlatformCALayer> layer;
         TileCohort cohort { visibleTileCohort };
         bool hasStaleContent { false };
+        // Used only when the tiles are painted off the main thread.
+        std::unique_ptr<IOSurface> contents;
+        std::unique_ptr<IOSurface> readyContents;
+        TileContentsGeneration contentsGeneration;
+        std::optional<TileContentsGeneration> shownGeneration;
+        std::optional<TileContentsGeneration> readyGeneration;
+        std::optional<TileContentsGeneration> paintingGeneration;
+
+        std::optional<TileContentsGeneration> paintedGeneration() const { return readyGeneration ? readyGeneration : shownGeneration; }
+        bool isWaitingForPaint() const { return paintedGeneration() != contentsGeneration; }
     };
 
 private:
     void setTileNeedsDisplayInRect(const TileIndex&, TileInfo&, const IntRect& repaintRectInTileCoords, const IntRect& coverageRectInTileCoords);
+    void setTileNeedsPaint(TileInfo&);
+    void invalidateTileContents(TileInfo&, const IntRect& tileRect, const IntRect& coverageRectInTileCoords);
+    void updateTileContents(TileInfo&);
+    void releaseTileContents(TileInfo&);
+    void didUnparentTile(TileInfo&);
+    void didReparentTile(TileInfo&);
+    bool tileRectIntersectsVisibleRect(const IntRect& tileRect) const;
+    bool tileNeedsPaint(const TileInfo&, const IntRect& tileRect) const;
 
     IntRect rectForTileIndex(const TileIndex&) const;
     bool getTileIndexRangeForRect(const IntRect&, TileIndex& topLeft, TileIndex& bottomRight) const;
@@ -161,6 +192,8 @@ private:
     int platformCALayerIncrementRepaintCount(PlatformCALayer*) override;
     bool platformCALayerContentsOpaque() const override;
     bool platformCALayerDrawsContent() const override { return true; }
+    bool platformCALayerDelegatesDisplay(PlatformCALayer*) const override;
+    void platformCALayerLayerDisplay(PlatformCALayer*) override { }
     float platformCALayerDeviceScaleFactor() const override;
     bool isUsingDisplayListDrawing(PlatformCALayer*) const override;
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
@@ -188,6 +221,7 @@ private:
     IntSize m_tileSize;
 
     float m_scale { 1 };
+    float m_deviceScaleFactor { 1 };
     std::optional<float> m_scaleAtLastRevalidation;
 };
 
