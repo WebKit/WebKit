@@ -194,6 +194,8 @@ void RemoteVideoCodecFactory::createEncoder(const String& codec, const WebCore::
             for (auto flag : borrow(hevcParameters->generalConstraintIndicatorFlags))
                 interopConstraints.append(hex(flag, 2));
             parameters["interop-constraints"] = makeUTF8CString(interopConstraints.toString()).toStdString();
+            parameters["level-id"] = std::to_string(hevcParameters->generalLevelIDC);
+            parameters["tier-flag"] = std::to_string(hevcParameters->generalTierFlag);
         }
     }
 

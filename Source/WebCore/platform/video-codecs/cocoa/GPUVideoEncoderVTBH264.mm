@@ -229,7 +229,7 @@ static CFStringRef extractVTProfileLevel(const H264ProfileLevelId& profileLevelI
     return PAL::kVTProfileLevel_H264_Baseline_AutoLevel;
 }
 
-static RetainPtr<CFStringRef> computeH264VTProfileLevel(const Vector<std::pair<String, String>>& parameters)
+static H264ProfileLevelId computeH264ProfileLevelId(const Vector<std::pair<String, String>>& parameters)
 {
     // https://datatracker.ietf.org/doc/html/rfc6184#section-8.1: default to Constrained Baseline Level 3.1 when profile-level-id is absent.
     H264ProfileLevelId profileLevelId { H264Profile::ConstrainedBaseline, H264Level::Level3_1 };
@@ -240,12 +240,51 @@ static RetainPtr<CFStringRef> computeH264VTProfileLevel(const Vector<std::pair<S
             break;
         }
     }
-    return extractVTProfileLevel(profileLevelId);
+    return profileLevelId;
+}
+
+// Table A-1 of the H.264 spec: MaxBR for a given level, in kbit/s.
+static uint32_t maxBitrateKbps(H264Level level)
+{
+    switch (level) {
+    case H264Level::Level1:
+        return 64;
+    case H264Level::Level1_b:
+        return 128;
+    case H264Level::Level1_1:
+        return 192;
+    case H264Level::Level1_2:
+        return 384;
+    case H264Level::Level1_3:
+        return 768;
+    case H264Level::Level2:
+    case H264Level::Level2_1:
+    case H264Level::Level2_2:
+        return 4000;
+    case H264Level::Level3:
+        return 10000;
+    case H264Level::Level3_1:
+        return 14000;
+    case H264Level::Level3_2:
+    case H264Level::Level4:
+        return 20000;
+    case H264Level::Level4_1:
+    case H264Level::Level4_2:
+        return 50000;
+    case H264Level::Level5:
+        return 135000;
+    case H264Level::Level5_1:
+    case H264Level::Level5_2:
+        return 240000;
+    }
+    ASSERT_NOT_REACHED();
+    return 0;
 }
 
 GPUVideoEncoderVTBH264::GPUVideoEncoderVTBH264(CreationInfo&& creationInfo, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&& callback, GPUVideoEncoderDescriptionCallback&& descriptionCallback, GPUVideoEncoderErrorCallback&& errorCallback)
     : GPUVideoEncoderVTB(WTF::move(creationInfo), WTF::move(callback), WTF::move(descriptionCallback), WTF::move(errorCallback))
-    , m_profileLevel(computeH264VTProfileLevel(parameters))
+    , m_profileLevel(extractVTProfileLevel(computeH264ProfileLevelId(parameters)))
+    , m_defaultBitrateBps(maxBitrateKbps(computeH264ProfileLevelId(parameters).level) * 1000)
 {
 }
 
