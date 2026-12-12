@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Reversed range (&lt;input type=range&gt; with max &lt; min)</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<style>
+  body {
+    height: 3000px;
+  }
+</style>
+</head>
+<body>
+<input id="aboveMin" type="range" min="200" value="250">
+<input id="stepRound" type="range" max="-1" step="2" value="0.5">
+<input id="arrowTarget" type="range" min="200">
+<script>
+test(() => {
+  const input = document.getElementById("aboveMin");
+  assert_equals(input.value, "250");
+  assert_true(input.validity.rangeOverflow);
+  assert_false(input.validity.rangeUnderflow);
+  assert_false(input.validity.stepMismatch);
+  assert_false(input.validity.valid);
+}, "Reversed range keeps value above min without clamping to max");
+
+test(() => {
+  const input = document.getElementById("stepRound");
+  input.value = "0";
+  assert_equals(input.value, "0.5");
+  assert_false(input.validity.stepMismatch);
+  assert_true(input.validity.rangeOverflow);
+  assert_false(input.validity.valid);
+}, "Reversed range rounds value to nearest valid step >= min");
+
+test(() => {
+  const input = document.getElementById("arrowTarget");
+  assert_equals(input.value, "200");
+  window.scrollTo(0, 0);
+  input.focus();
+  if (window.eventSender) {
+    eventSender.keyDown("downArrow");
+    assert_equals(window.scrollY, 0, "Down arrow on reversed range must not scroll the document");
+    assert_equals(input.value, "200");
+    eventSender.keyDown("upArrow");
+    assert_equals(window.scrollY, 0, "Up arrow on reversed range must not scroll the document");
+    assert_equals(input.value, "200");
+  }
+}, "Arrow keys on a focused reversed range are consumed and do not scroll the page");
+</script>
+</body>
+</html>

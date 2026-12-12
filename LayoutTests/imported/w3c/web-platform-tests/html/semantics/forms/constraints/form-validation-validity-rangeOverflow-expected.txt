@@ -48,4 +48,13 @@ PASS [INPUT in NUMBER status] The value is greater than max(integer)
 PASS [INPUT in NUMBER status] The value is greater than max(floating number)
 PASS [INPUT in NUMBER status] The value is greater than max(special floating number)
 PASS [INPUT in NUMBER status] The value is greater than max(scientific notation)
+PASS [INPUT in RANGE status] The default max is greater than value
+PASS [INPUT in RANGE status] The max is greater than the default value
+PASS [INPUT in RANGE status] The max is greater than value(integer)
+PASS [INPUT in RANGE status] The max is greater than value(floating number)
+PASS [INPUT in RANGE status] The max is equal to value
+PASS [INPUT in RANGE status] The value is greater than max and equal to the default min
+PASS [INPUT in RANGE status] The value is greater than the default max and equal to min
+PASS [INPUT in RANGE status] The value is greater than both the default max and min
+PASS [INPUT in RANGE status] The value is greater than max and equal to min
 

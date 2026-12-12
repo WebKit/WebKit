@@ -86,13 +86,13 @@ public:
     // Clamp the middle value according to the step
     Decimal defaultValue() const
     {
-        return clampValue((m_minimum + m_maximum) / 2);
+        return clampValue(m_maximum < m_minimum ? m_minimum : (m_minimum + m_maximum) / 2);
     }
 
     // Map value into 0-1 range
     Decimal proportionFromValue(const Decimal& value) const
     {
-        if (m_minimum == m_maximum)
+        if (m_minimum >= m_maximum)
             return 0;
 
         return (value - m_minimum) / (m_maximum - m_minimum);
@@ -108,7 +108,9 @@ private:
     StepRange& operator =(const StepRange&);
     NODELETE Decimal roundByStep(const Decimal& value, const Decimal& base) const;
 
-    const Decimal m_maximum; // maximum must be >= minimum.
+    // maximum < minimum means the range is reversed: valid for a reversible
+    // (periodic) type, and an always-overflowing range otherwise.
+    const Decimal m_maximum;
     const Decimal m_minimum;
     const Decimal m_step;
     const Decimal m_stepBase;
