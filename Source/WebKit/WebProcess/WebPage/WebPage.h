@@ -275,6 +275,7 @@ enum class CaretAnimatorType : uint8_t;
 enum class ContentChange : uint8_t;
 enum class CreateNewGroupForHighlight : bool;
 enum class DidFilterLinkDecoration : bool;
+enum class DispatchCompositionEnd : bool;
 enum class DOMPasteAccessCategory : uint8_t;
 enum class DOMPasteAccessResponse : uint8_t;
 enum class DataDetectorType : uint8_t;
@@ -1440,6 +1441,10 @@ public:
     void didChangeContents();
     void discardedComposition(const WebCore::Document&);
     void canceledComposition();
+#if PLATFORM(IOS_FAMILY)
+    bool discardCompositionIfNodeIsDisconnected(WebCore::DispatchCompositionEnd);
+    void discardDisconnectedCompositionBeforeRenderingUpdate();
+#endif
     void didUpdateComposition();
     void didEndUserTriggeredSelectionChanges();
 
