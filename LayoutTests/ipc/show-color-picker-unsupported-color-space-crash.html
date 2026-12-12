@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<script>
+ window.testRunner?.dumpAsText();
+ window.testRunner?.waitUntilDone();
+ if (window.IPC) {
+     import('./coreipc.js').then(({ CoreIPC }) => {
+         // WebCore::ColorSpaceName::XYZ_D50 and XYZ_D65 have no NSColorSpace equivalent, so
+         // +[NSColor colorWithCGColor:] returns nil for them, even for in-gamut components. The UI
+         // process used to hand that nil NSColor straight to AppKit, which raised an exception.
+         // Look the values up by name, since the enum's numbering changes as color spaces are added.
+         const colorSpaceNamed = name => IPC.serializedEnumInfo['WebCore::ColorSpaceName'].valueMap.find(entry => entry.name.endsWith(name)).value;
+         const xyzD50 = colorSpaceNamed('XYZ_D50');
+         const xyzD65 = colorSpaceNamed('XYZ_D65');
+         const xyzColor = colorSpace => ({ data : { optionalValue : { isSemantic : false, usesFunctionSerialization : true, data : {
+             variantType : 'WebCore::OutOfLineColorDataForIPC',
+             variant : { colorSpace : colorSpace, c1 : 0.2, c2 : 0.3, c3 : 0.4, alpha : 1 }
+         } } } });
+         const invalidColor = { data : { } };
+         CoreIPC.UI.WebPageProxy.ShowColorPicker(IPC.webPageProxyID, {
+             initialColor : xyzColor(xyzD50),
+             elementRect : { location : { x : 64, y : 10 }, size : { width : 120, height : 10 } },
+             supportsAlpha : 1,
+             suggestions : [ invalidColor, xyzColor(xyzD50), xyzColor(xyzD65), invalidColor ],
+             rootFrameID : { }
+         });
+         CoreIPC.UI.WebPageProxy.SetColorPickerColor(IPC.webPageProxyID, { color : xyzColor(xyzD50) });
+         CoreIPC.UI.WebPageProxy.EndColorPicker(IPC.webPageProxyID);
+     });
+ }
+ function callDone() {
+     window.testRunner?.notifyDone();
+ }
+</script>
+<body onload="setTimeout(callDone, 200)">
+    <p>This test passes if it doesn't crash.</p>
+</body>
