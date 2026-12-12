@@ -51,11 +51,16 @@ extension WKWebViewConfiguration {
     /// A test that also loads `http` URLs can send them to a second server, which uses the `.http` protocol and
     /// routes requests by their whole URL, such as `http://example.com/page`.
     ///
+    /// Fraudulent website warnings are off, because a pending Safe Browsing check holds back the page's JavaScript
+    /// dialogs.
+    ///
     /// - Parameters:
     ///   - server: The configuration of the server.
     ///   - plaintextServer: The configuration of a server to send HTTP loads to, if any.
     public convenience init(httpsProxyFor server: HTTPServer.Configuration, httpProxyFor plaintextServer: HTTPServer.Configuration? = nil) {
         self.init()
+
+        preferences.isFraudulentWebsiteWarningEnabled = false
 
         let storeConfiguration = _WKWebsiteDataStoreConfiguration(nonPersistentConfiguration: ())
         storeConfiguration.httpsProxy = server.httpsProxy
