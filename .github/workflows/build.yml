@@ -1551,7 +1551,6 @@ jobs:
           header_lines = [line for line in result.stderr.splitlines() if "JSNodeList.h" in line]
           resolved_header_paths = []
           for line in header_lines:
-              print(line)
               # GCC -H reports paths exactly as encountered. Includes such as
               # bindings/js/../../WebCore/JSNodeList.h are valid, but the
               # textual path is not equal to the canonical generated path.
@@ -1569,7 +1568,6 @@ jobs:
           for declaration in (r"\bclass\s+JSNodeList\b", r"\bclass\s+JSNodeListOwner\b"):
               if not re.search(declaration, result.stdout):
                   raise SystemExit(f"Preprocessed JSNodeListCustom.cpp is missing {declaration}")
-          print("Verified the compiled translation unit sees JSNodeList and JSNodeListOwner.")
           PY
 
           CACHED_SOURCE_FILE_COUNT="$(cat build/.wkc-full-progress-cache-count)"
