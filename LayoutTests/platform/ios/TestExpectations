@@ -6985,6 +6985,9 @@ imported/w3c/web-platform-tests/pointerevents [ Skip ]
 webkit.org/b/237348 pointerevents/mouse [ Skip ]
 
 webkit.org/b/275768 imported/w3c/web-platform-tests/inert/inert-iframe-hittest.html [ Skip ]
+# These tests time out on iOS.
+webkit.org/b/335750 imported/w3c/web-platform-tests/inert/inert-resize-handle.html [ Skip ]
+webkit.org/b/335750 imported/w3c/web-platform-tests/inert/inert-scrollbar-hittest.html [ Skip ]
 
 # webkit.org/b/234410 Multiple semantics web-platform-tests have become flaky after r286944
 http/wpt/html/semantics/text-level-semantics/the-a-element/a-download-click-404.html [ Pass Failure ]
