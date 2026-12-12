@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Content of a composited layer inside a layer with a software-painted pixel moving filter must repaint</title>
+<link rel="match" href="filter-repaint-software-filter-composited-descendant-expected.html">
+<script src="../../resources/ui-helper.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+
+    .filtered {
+        position: absolute;
+        left: 50px;
+        top: 50px;
+        width: 300px;
+        height: 300px;
+        filter: drop-shadow(5px 5px 0 blue) drop-shadow(5px 5px 0 black);
+    }
+
+    .composited {
+        width: 250px;
+        height: 250px;
+        will-change: transform;
+    }
+
+    .box {
+        width: 100px;
+        height: 100px;
+        background-color: red;
+    }
+
+    .label {
+        font: 20px/1 monospace;
+    }
+</style>
+<script>
+window.testRunner?.waitUntilDone();
+window.testRunner?.dontForceRepaint();
+
+async function runTest()
+{
+    await UIHelper.renderingUpdate();
+    document.querySelector(".box").style.backgroundColor = "green";
+    document.querySelector(".label").textContent = "After";
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+    window.testRunner?.notifyDone();
+}
+
+window.addEventListener("load", runTest);
+</script>
+</head>
+<body>
+    <div class="filtered">
+        <div class="composited">
+            <div class="box"></div>
+            <div class="label">Before</div>
+        </div>
+    </div>
+</body>
+</html>

@@ -951,7 +951,9 @@ RenderObject::RepaintContainerStatus RenderObject::containerForRepaint() const
                 }
             }
             if (hasRenderersWithPixelMovingFilter) {
-                if (CheckedPtr pixelMovingFilterLayer = enclosingLayer->enclosingPixelMovingFilterLayer()) {
+                // A filter painted into an ancestor backing is not applied to the content of a composited descendant.
+                CheckedPtr pixelMovingFilterLayer = enclosingLayer->enclosingPixelMovingFilterLayer();
+                if (pixelMovingFilterLayer && (!repaintContainer || pixelMovingFilterLayer->enclosingRepaintTargetLayer() == repaintContainer->layer())) {
                     fullRepaintAlreadyScheduled = enclosingLayer->scheduledFullRepaintCoversContentPaintedBy(*enclosingLayer);
                     return { fullRepaintAlreadyScheduled, &pixelMovingFilterLayer->renderer() };
                 }
