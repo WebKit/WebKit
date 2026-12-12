@@ -171,7 +171,7 @@ void ComputedStyle::inheritFrom(const ComputedStyle& inheritParent)
     m_inheritedFlags = inheritParent.m_inheritedFlags;
 
     if (m_svgData != inheritParent.m_svgData)
-        m_svgData.access().inheritFrom(inheritParent.m_svgData.get());
+        protect(m_svgData.access())->inheritFrom(protect(inheritParent.m_svgData.get()));
 }
 
 bool ComputedStyle::isListItemType() const
@@ -199,11 +199,11 @@ void ComputedStyle::fastPathInheritFrom(const ComputedStyle& inheritParent)
     m_inheritedFlags.hasExplicitlySetColor = inheritParent.m_inheritedFlags.hasExplicitlySetColor;
 
     if (m_inheritedData.ptr() != inheritParent.m_inheritedData.ptr()) {
-        if (m_inheritedData->nonFastPathInheritedEqual(*inheritParent.m_inheritedData)) {
+        if (protect(m_inheritedData.get())->nonFastPathInheritedEqual(protect(inheritParent.m_inheritedData.get()))) {
             m_inheritedData = inheritParent.m_inheritedData;
             return;
         }
-        m_inheritedData.access().fastPathInheritFrom(*inheritParent.m_inheritedData);
+        protect(m_inheritedData.access())->fastPathInheritFrom(protect(*inheritParent.m_inheritedData));
     }
 }
 
@@ -213,7 +213,7 @@ void ComputedStyle::copyNonInheritedFrom(const ComputedStyle& other)
     m_nonInheritedFlags.copyNonInheritedFrom(other.m_nonInheritedFlags);
 
     if (m_svgData != other.m_svgData)
-        m_svgData.access().copyNonInheritedFrom(other.m_svgData.get());
+        protect(m_svgData.access())->copyNonInheritedFrom(protect(other.m_svgData.get()));
 
     ASSERT(zoom() == initialZoom());
 }
@@ -246,7 +246,7 @@ bool ComputedStyle::inheritedEqual(const ComputedStyle& other) const
 {
     return m_inheritedFlags == other.m_inheritedFlags
         && m_inheritedData == other.m_inheritedData
-        && (m_svgData.ptr() == other.m_svgData.ptr() || m_svgData->inheritedEqual(other.m_svgData))
+        && (m_svgData.ptr() == other.m_svgData.ptr() || protect(m_svgData.get())->inheritedEqual(protect(other.m_svgData.get())))
         && m_inheritedRareData == other.m_inheritedRareData;
 }
 
@@ -254,7 +254,7 @@ bool ComputedStyle::nonInheritedEqual(const ComputedStyle& other) const
 {
     return m_nonInheritedFlags == other.m_nonInheritedFlags
         && m_nonInheritedData == other.m_nonInheritedData
-        && (m_svgData.ptr() == other.m_svgData.ptr() || m_svgData->nonInheritedEqual(other.m_svgData));
+        && (m_svgData.ptr() == other.m_svgData.ptr() || protect(m_svgData.get())->nonInheritedEqual(protect(other.m_svgData.get())));
 }
 
 bool ComputedStyle::fastPathInheritedEqual(const ComputedStyle& other) const
@@ -277,11 +277,11 @@ bool ComputedStyle::nonFastPathInheritedEqual(const ComputedStyle& other) const
     };
     if (withoutFastPathFlags(m_inheritedFlags) != withoutFastPathFlags(other.m_inheritedFlags))
         return false;
-    if (m_inheritedData.ptr() != other.m_inheritedData.ptr() && !m_inheritedData->nonFastPathInheritedEqual(*other.m_inheritedData))
+    if (m_inheritedData.ptr() != other.m_inheritedData.ptr() && !protect(m_inheritedData.get())->nonFastPathInheritedEqual(protect(other.m_inheritedData.get())))
         return false;
     if (m_inheritedRareData != other.m_inheritedRareData)
         return false;
-    if (m_svgData.ptr() != other.m_svgData.ptr() && !m_svgData->inheritedEqual(other.m_svgData))
+    if (m_svgData.ptr() != other.m_svgData.ptr() && !protect(m_svgData.get())->inheritedEqual(protect(other.m_svgData.get())))
         return false;
     return true;
 }

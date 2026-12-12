@@ -5,5 +5,3 @@ rendering/RenderLayerBacking.h
 rendering/RenderLayerModelObject.cpp
 rendering/RenderObject.cpp
 rendering/paint/BackgroundPainter.cpp
-style/computed/StyleComputedStyle.cpp
-style/values/transforms/StyleTransformList.cpp

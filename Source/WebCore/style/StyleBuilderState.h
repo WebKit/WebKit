@@ -94,11 +94,11 @@ struct RegisteredSubstitutionAttribute {
 
 struct BuilderContext {
     const Ref<const Document> document;
-    const Style::ComputedStyle* parentStyle { };
+    CheckedPtr<const Style::ComputedStyle> parentStyle { };
     // For highlight pseudo-elements: the corresponding highlight pseudo-element style of the
     // originating element's parent, if any. https://drafts.csswg.org/css-pseudo-4/#highlight-cascade
-    const Style::ComputedStyle* parentHighlightStyle { };
-    const Style::ComputedStyle* rootElementStyle { };
+    CheckedPtr<const Style::ComputedStyle> parentHighlightStyle { };
+    CheckedPtr<const Style::ComputedStyle> rootElementStyle { };
     RefPtr<const Element> element { };
     CheckedPtr<TreeResolutionState> treeResolutionState { };
     std::optional<BuilderPositionTryFallback> positionTryFallback { };
@@ -123,20 +123,20 @@ public:
     ComputedStyle& style() LIFETIME_BOUND { return m_style; }
     const ComputedStyle& style() const LIFETIME_BOUND { return m_style; }
 
-    const ComputedStyle& parentStyle() const LIFETIME_BOUND { return *m_context.parentStyle; }
-    const ComputedStyle* parentStyleIfExists() const LIFETIME_BOUND { return m_context.parentStyle; }
+    const ComputedStyle& parentStyle() const LIFETIME_BOUND { return *m_context.parentStyle.get(); }
+    const ComputedStyle* parentStyleIfExists() const LIFETIME_BOUND { return m_context.parentStyle.get(); }
 
     // The highlight pseudo-element style this one inherits from. Null for the highlight
     // pseudo-element of the root element, and for anything that isn't a highlight pseudo-element.
     // https://drafts.csswg.org/css-pseudo-4/#highlight-cascade
-    const ComputedStyle* parentHighlightStyle() const LIFETIME_BOUND { return m_context.parentHighlightStyle; }
+    const ComputedStyle* parentHighlightStyle() const LIFETIME_BOUND { return m_context.parentHighlightStyle.get(); }
 
     // True for any highlight pseudo-element style, including one with nothing to inherit from.
     inline bool isBuildingHighlightStyle() const;
 
     Builder* callingContextBuilder() const { return m_context.callingContextBuilder; }
 
-    const Style::ComputedStyle* rootElementStyle() const LIFETIME_BOUND { return m_context.rootElementStyle; }
+    const Style::ComputedStyle* rootElementStyle() const LIFETIME_BOUND { return m_context.rootElementStyle.get(); }
 
     const Document& document() const { return m_context.document; }
     const Element* element() const { return m_context.element.get(); }
