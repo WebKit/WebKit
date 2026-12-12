@@ -1207,6 +1207,9 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
     if (RefPtr button = dynamicDowncast<HTMLButtonElement>(element))
         return { ItemData { ContainerType::Button } };
 
+    if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(element); anchor && !anchor->isLink() && looksVisuallyClickable(*renderer))
+        return { ItemData { LinkItemData { } } };
+
     if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isTextButton())
             return { ItemData { ContainerType::Button } };
@@ -1458,6 +1461,9 @@ static bool looksVisuallyClickable(const RenderObject& renderer)
 
     if (style->cursorType() != CursorType::Pointer)
         return looksLikeButton(renderer);
+
+    if (is<HTMLAnchorElement>(renderer.node()))
+        return true;
 
     if (!hasVisuallyDistinctStyling(protect(style)) && !renderer.isRenderReplaced())
         return false;

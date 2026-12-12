@@ -1,0 +1,54 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<head>
+<style>
+body {
+    white-space: pre-wrap;
+}
+
+.tabs > li {
+    display: inline-block;
+    cursor: pointer;
+}
+
+.tabs a {
+    display: block;
+    padding: 8px;
+}
+</style>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<ul class="tabs">
+    <li><a>Account</a></li>
+    <li><a>Password</a></li>
+</ul>
+<a style="cursor: pointer;">Pointer anchor</a>
+<a>Plain anchor</a>
+<a style="cursor: pointer; pointer-events: none;">Anchor without pointer events</a>
+<a href="https://example.com/help">Contact support</a>
+
+<script>
+addEventListener("load", async () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    document.body.textContent = await UIHelper.requestDebugText({
+        normalize: true,
+        includeURLs: true,
+        shortenURLs: true,
+        nodeIdentifierInclusion: "interactive",
+        includeAccessibilityAttributes: true,
+    });
+
+    testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

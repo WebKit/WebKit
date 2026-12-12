@@ -1,0 +1,6 @@
+root
+    link uid=… 'Account'
+    link uid=… 'Password'
+    link uid=… 'Pointer anchor'
+    'Plain anchor\nAnchor without pointer events'
+    link uid=… url=example.com/help 'Contact support'
