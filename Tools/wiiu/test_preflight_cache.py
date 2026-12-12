@@ -76,7 +76,7 @@ class PreflightCacheTests(unittest.TestCase):
         self.assertTrue(hit, reason)
         self.assertIn("1/2 objects are present", reason)
         marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
-        self.assertEqual(marker.read_text(encoding="utf-8"), "objects-preflighted\\n")
+        self.assertEqual(marker.read_text(encoding="utf-8"), "objects-preflighted\n")
 
     def test_empty_object_cache_falls_back_to_normal_preflight(self) -> None:
         plan = self.make_plan()

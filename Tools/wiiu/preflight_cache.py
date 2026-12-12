@@ -194,7 +194,7 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
             return False, f"Could not normalize cached compiler input {dependency}: {error}"
 
     state = "objects-preflighted" if partial_object_cache else "unchanged"
-    safe_marker.write_text(state + "\\n", encoding="utf-8")
+    safe_marker.write_text(state + "\n", encoding="utf-8")
     if partial_object_cache:
         return True, (
             f"Partial WebKit cache restored: {len(present_all_objects)}/{len(all_objects)} "
