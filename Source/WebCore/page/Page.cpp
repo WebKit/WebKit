@@ -785,7 +785,7 @@ Ref<DOMRectList> Page::nonFastScrollableRectsForTesting()
     Vector<IntRect> rects;
     if (RefPtr scrollingCoordinator = this->scrollingCoordinator()) {
         const EventTrackingRegions& eventTrackingRegions = scrollingCoordinator->absoluteEventTrackingRegions();
-        for (const auto& synchronousEventRegion : eventTrackingRegions.eventSpecificSynchronousDispatchRegions)
+        for (const auto& synchronousEventRegion : borrow(eventTrackingRegions.eventSpecificSynchronousDispatchRegions))
             rects.appendVector(synchronousEventRegion.value.rects());
     }
 

@@ -52,6 +52,7 @@
 #include "StorageConnection.h"
 #include "WebRTCProvider.h"
 #include "WorkerGlobalScope.h"
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
@@ -99,7 +100,7 @@ ServiceWorkerThreadProxy::~ServiceWorkerThreadProxy()
     allServiceWorkerThreadProxies().remove(*this);
 
     auto functionalEventTasks = WTF::move(m_ongoingFunctionalEventTasks);
-    for (auto& callback : functionalEventTasks.values())
+    for (auto& callback : borrow(functionalEventTasks).values())
         callback(false);
 
     m_serviceWorkerThread->clearProxies();

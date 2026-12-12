@@ -71,14 +71,12 @@ void FrameRateAligner::beginUpdate(ReducedResolutionSeconds timestamp, std::opti
 
 auto FrameRateAligner::updateFrameRate(FramesPerSecond frameRate) -> ShouldUpdate
 {
-    auto it = m_frameRates.find(frameRate);
-
-    if (it != m_frameRates.end()) {
+    if (auto data = m_frameRates.getOptional(frameRate)) {
         // We're dealing with a frame rate for which we've sampled animations before.
         // If the last update time for this frame rate is the current timestamp, this
         // means we've established in beginUpdate() that animations for this frame rate
         // should be sampled.
-        return it->value.lastUpdateTime == m_timestamp ? ShouldUpdate::Yes : ShouldUpdate::No;
+        return data->lastUpdateTime == m_timestamp ? ShouldUpdate::Yes : ShouldUpdate::No;
     }
 
     // We're dealing with a frame rate we didn't see in the previous update. In this case,

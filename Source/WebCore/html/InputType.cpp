@@ -84,6 +84,7 @@
 #include "WindowProxy.h"
 #include <limits>
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringHash.h>
@@ -162,11 +163,11 @@ static InputTypeFactoryMap createInputTypeFactoryMap()
 static inline std::pair<const AtomString&, InputTypeFactory*> findFactory(const AtomString& typeName)
 {
     static NeverDestroyed factoryMap = createInputTypeFactoryMap();
-    auto& map = factoryMap.get();
-    auto it = map.find(typeName);
-    if (it == map.end()) [[unlikely]] {
-        it = map.find(typeName.convertToASCIILowercase());
-        if (it == map.end())
+    Borrow map { factoryMap.get() };
+    auto it = map->find(typeName);
+    if (it == map->end()) [[unlikely]] {
+        it = map->find(typeName.convertToASCIILowercase());
+        if (it == map->end())
             return { nullAtom(), nullptr };
     }
     return { it->key, &it->value };

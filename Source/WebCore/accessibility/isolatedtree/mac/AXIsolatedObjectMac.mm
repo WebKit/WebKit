@@ -237,9 +237,8 @@ std::optional<NSRange> AXIsolatedObject::visibleCharacterRange() const
     NSRange finalRange = NSMakeRange(0, 0);
 
     while (currentRuns) {
-        auto iterator = mostRecentlyPaintedText.find(current->objectID());
-        if (iterator != mostRecentlyPaintedText.end()) {
-            const LineRange& range = iterator->value;
+        if (auto paintedRange = mostRecentlyPaintedText.getOptional(current->objectID())) {
+            const LineRange& range = *paintedRange;
 
             if (!markerPriorToPaintedText) {
                 // This specifically only counts rendered characters (and collapsed whitespace), excluding "emitted"

@@ -51,6 +51,7 @@
 #include "LocalFrameView.h"
 #include "Logging.h"
 #include "Settings.h"
+#include <wtf/Borrow.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SetForScope.h>
@@ -235,7 +236,7 @@ RefPtr<AXIsolatedTree> AXIsolatedTree::create(AXObjectCache& axObjectCache)
     };
 
     // relations.keys() gives us all objects that are the origin of a relation.
-    for (auto& relatedObjectID : relations.keys())
+    for (auto& relatedObjectID : borrow(relations).keys())
         addUnconnectedNodeIfNeeded(relatedObjectID);
 
     // relationTargetIDs() gives us all objects that are the target of a relation.
@@ -362,16 +363,13 @@ std::optional<AXIsolatedTree::NodeChange> AXIsolatedTree::nodeChangeForObject(Re
     AX_ASSERT(axObject->wrapper());
     auto data = createIsolatedObjectData(axObject, *this);
     Markable parentID = data.parentID;
-    auto iterator = m_nodeMap.find(axObject->objectID());
-    if (iterator == m_nodeMap.end())
-        m_nodeMap.set(axObject->objectID(), ParentChildrenIDs { parentID, data.childrenIDs });
-    else {
-        // We don't want to update the childrenIDs for an existing object, as |updateChildren| relies on
-        // knowing what children have changed (which are new, which are old) to decide what objects to create
-        // and destroy. If we were to update childrenIDs here, |updateChildren| would either fail to create
-        // objects for new children, and / or leak old ones. |collectNodeChangesForSubtree| has the same behavior.
-        iterator->value.parentID = parentID;
-    }
+    // We don't want to update the childrenIDs for an existing object, as |updateChildren| relies on
+    // knowing what children have changed (which are new, which are old) to decide what objects to create
+    // and destroy. If we were to update childrenIDs here, |updateChildren| would either fail to create
+    // objects for new children, and / or leak old ones. |collectNodeChangesForSubtree| has the same behavior.
+    m_nodeMap.ensure(axObject->objectID(), [&] {
+        return ParentChildrenIDs { parentID, data.childrenIDs };
+    }).iterator->value.parentID = parentID;
 
     SUPPRESS_FORWARD_DECL_ARG NodeChange nodeChange { WTF::move(data), axObject->wrapper(), sequence.value_or(nextChangeSequence()) };
 
@@ -499,7 +497,7 @@ Vector<AXIsolatedTree::NodeChange> AXIsolatedTree::resolveAppends()
     // iterate over an exchanged map instead. Any late-appended IDs will get picked up in the next cycle.
     auto unresolvedPendingAppends = std::exchange(m_unresolvedPendingAppends, { });
     RefPtr replacingTree = m_replacingTree;
-    for (const auto& [axID, sequence] : unresolvedPendingAppends) {
+    for (const auto& [axID, sequence] : borrow(unresolvedPendingAppends)) {
         if (replacingTree) {
             ++counter;
             if (MonotonicTime::now() - lastFeedbackTime > CreationFeedbackInterval) {
@@ -557,8 +555,30 @@ void AXIsolatedTree::collectNodeChangesForSubtree(AccessibilityObject& axObject)
     auto parentID = axParent ? std::optional { axParent->objectID() } : std::nullopt;
     auto axChildrenCopy = axObject.children();
 
-    auto iterator = m_nodeMap.find(axObject.objectID());
-    if (iterator == m_nodeMap.end()) {
+    bool isNewNode;
+    {
+        Borrow nodeMap { m_nodeMap };
+        auto iterator = nodeMap->find(axObject.objectID());
+        isNewNode = iterator == nodeMap->end();
+        if (!isNewNode) {
+            // This object is already in the isolated tree, so there's no need to create full node change for it (doing so is expensive).
+            // Protect this object from being deleted. This is important when |axObject| was a child of some other object,
+            // but no longer is, and thus the other object will try to queue it for removal. But the fact that we're here
+            // indicates this object isn't ready to be removed, just a child of a different parent, so prevent this removal.
+            m_protectedFromDeletionIDs.add(axObject.objectID());
+            // Update the object's parent if it has changed (but only if we aren't going to create a node change for it,
+            // as the act of creating a new node change will correct this as part of creating the new AXIsolatedObject).
+            if (parentID && iterator->value.parentID != *parentID && !m_unresolvedPendingAppends.contains(axObject.objectID()))
+                m_needsParentUpdate.add(axObject.objectID());
+
+            // Only update the parentID so that we have the right one set for when we process m_needsParentUpdate. We explicitly
+            // don't want to update the children IDs in this case, as we need to keep the "old" children around in order for
+            // `AXIsolatedTree::updateChildren` to behave correctly.
+            iterator->value.parentID = parentID;
+        }
+    }
+
+    if (isNewNode) {
         m_unresolvedPendingAppends.set(axObject.objectID(), nextChangeSequence());
 
         Vector<AXID> axChildrenIDs(ReserveCapacityTag { }, axChildrenCopy.size());
@@ -575,21 +595,6 @@ void AXIsolatedTree::collectNodeChangesForSubtree(AccessibilityObject& axObject)
 
         m_nodeMap.set(axObject.objectID(), ParentChildrenIDs { parentID, WTF::move(axChildrenIDs) });
     } else {
-        // This object is already in the isolated tree, so there's no need to create full node change for it (doing so is expensive).
-        // Protect this object from being deleted. This is important when |axObject| was a child of some other object,
-        // but no longer is, and thus the other object will try to queue it for removal. But the fact that we're here
-        // indicates this object isn't ready to be removed, just a child of a different parent, so prevent this removal.
-        m_protectedFromDeletionIDs.add(axObject.objectID());
-        // Update the object's parent if it has changed (but only if we aren't going to create a node change for it,
-        // as the act of creating a new node change will correct this as part of creating the new AXIsolatedObject).
-        if (parentID && iterator->value.parentID != *parentID && !m_unresolvedPendingAppends.contains(axObject.objectID()))
-            m_needsParentUpdate.add(axObject.objectID());
-
-        // Only update the parentID so that we have the right one set for when we process m_needsParentUpdate. We explicitly
-        // don't want to update the children IDs in this case, as we need to keep the "old" children around in order for
-        // `AXIsolatedTree::updateChildren` to behave correctly.
-        iterator->value.parentID = parentID;
-
         for (const auto& axChild : axChildrenCopy) {
             if (axChild.ptr() == &axObject) {
                 AX_ASSERT_NOT_REACHED();
@@ -1449,11 +1454,8 @@ void AXIsolatedTree::removeSubtreeFromNodeMap(std::optional<AXID> objectID, std:
         if (!axID || m_unresolvedPendingAppends.contains(*axID) || m_protectedFromDeletionIDs.contains(*axID))
             continue;
 
-        auto it = m_nodeMap.find(*axID);
-        if (it != m_nodeMap.end()) {
-            removals.appendVector(it->value.childrenIDs);
-            m_nodeMap.remove(*axID);
-        }
+        if (auto parentChildrenIDs = m_nodeMap.takeOptional(*axID))
+            removals.appendVector(parentChildrenIDs->childrenIDs);
     }
 }
 
@@ -1461,14 +1463,12 @@ std::optional<OrderedHashSet<AXID>> AXIsolatedTree::relatedObjectIDsFor(const AX
 {
     AX_ASSERT(!isMainThread());
 
-    auto relationsIterator = m_relations.find(object.objectID());
-    if (relationsIterator == m_relations.end())
+    Borrow relations { m_relations };
+    auto relationsIterator = relations->find(object.objectID());
+    if (relationsIterator == relations->end())
         return std::nullopt;
 
-    auto targetsIterator = relationsIterator->value.find(static_cast<uint8_t>(relation));
-    if (targetsIterator == relationsIterator->value.end())
-        return std::nullopt;
-    return targetsIterator->value;
+    return relationsIterator->value.getOptional(static_cast<uint8_t>(relation));
 }
 
 void AXIsolatedTree::applyPendingChanges()
@@ -1538,7 +1538,7 @@ void AXIsolatedTree::clearTreeContentsLocked()
     AX_ASSERT(!isMainThread());
     AX_ASSERT(m_changeLogLock.isLocked());
 
-    for (const auto& object : m_readerThreadNodeMap.values())
+    for (const auto& object : borrow(m_readerThreadNodeMap).values())
         object->detach(AccessibilityDetachmentType::CacheDestroyed);
 
     // Because each AXIsolatedObject holds a RefPtr to this tree, clear out any member variable
@@ -1649,16 +1649,15 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
     HashMap<AXID, std::optional<uint64_t>> invalidatingRemovalSequence;
     HashSet<AXID> idsToRemove;
 
-    for (const auto& appendedID : appendedParentIDs.keys()) {
+    for (const auto& appendedID : borrow(appendedParentIDs).keys()) {
         Vector<AXID> unresolvedAncestors;
         AXID currentID = appendedID;
         bool resolved = false;
         std::optional<uint64_t> invalidatingSequence;
 
         while (!resolved) {
-            auto cachedIterator = invalidatingRemovalSequence.find(currentID);
-            if (cachedIterator != invalidatingRemovalSequence.end()) {
-                invalidatingSequence = cachedIterator->value;
+            if (auto cachedSequence = invalidatingRemovalSequence.getOptional(currentID)) {
+                invalidatingSequence = *cachedSequence;
                 break;
             }
 
@@ -1667,11 +1666,9 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
             // Check if this node was removed. A removal doesn't invalidate the append when the
             // parents are known and differ, since that's a reparent rather than a deletion.
             // Otherwise it invalidates any append decided before it.
-            auto removedIterator = removedNodeToParentMap.find(currentID);
-            if (removedIterator != removedNodeToParentMap.end()) {
-                auto currentAppendIterator = appendedParentIDs.find(currentID);
-                Markable<AXID> appendedParentID = (currentAppendIterator != appendedParentIDs.end()) ? currentAppendIterator->value : Markable<AXID> { };
-                Markable<AXID> removedParentID = removedIterator->value;
+            if (auto removedEntry = removedNodeToParentMap.getOptional(currentID)) {
+                Markable<AXID> appendedParentID = appendedParentIDs.get(currentID);
+                Markable<AXID> removedParentID = *removedEntry;
                 bool isReparent = appendedParentID && removedParentID && *appendedParentID != *removedParentID;
                 if (!isReparent)
                     invalidatingSequence = removedSequences.get(currentID);
@@ -1681,9 +1678,8 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
 
             // Find this node's parent, first in pending appends, then in
             // the existing tree.
-            auto appendedIterator = appendedParentIDs.find(currentID);
-            if (appendedIterator != appendedParentIDs.end() && appendedIterator->value) {
-                currentID = *appendedIterator->value;
+            if (auto appendedParentID = appendedParentIDs.get(currentID)) {
+                currentID = *appendedParentID;
                 continue;
             }
 
@@ -1775,7 +1771,7 @@ void AXIsolatedTree::PendingChanges::merge(PendingChanges&& source)
     if (parentUpdates.isEmpty())
         parentUpdates = WTF::move(source.parentUpdates);
     else {
-        for (auto& parentUpdate : source.parentUpdates)
+        for (auto& parentUpdate : borrow(source.parentUpdates))
             parentUpdates.set(parentUpdate.key, parentUpdate.value);
     }
 
@@ -1933,12 +1929,13 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
         if (!wrapper)
             continue;
 
-        auto addResult = m_readerThreadNodeMap.ensure(axID, [&] {
+        bool isNewEntry = false;
+        Ref object = m_readerThreadNodeMap.ensure(axID, [&] {
+            isNewEntry = true;
             return AXIsolatedObject::create(WTF::move(item.data));
-        });
+        }).iterator->value;
 
-        Ref<AXIsolatedObject>& object = addResult.iterator->value;
-        if (!addResult.isNewEntry)
+        if (!isNewEntry)
             object->updateFromData(WTF::move(item.data));
 
         // If the new object hasn't been attached to a wrapper yet, or if it was detached from
@@ -2088,7 +2085,7 @@ AXTreePtr findAXTree(NOESCAPE const Function<bool(AXTreePtr)>& match)
     Vector<RefPtr<AXIsolatedTree>> trees;
     {
         Locker locker { AXTreeStore<AXIsolatedTree>::s_storeLock };
-        for (auto& entry : AXTreeStore<AXIsolatedTree>::isolatedTreeMap()) {
+        for (auto& entry : borrow(AXTreeStore<AXIsolatedTree>::isolatedTreeMap())) {
             if (RefPtr tree = entry.value.get())
                 trees.append(WTF::move(tree));
         }
@@ -2167,7 +2164,7 @@ void AXIsolatedTree::processQueuedNodeUpdates()
     if (AXObjectCache::isAppleInternalInstall()) [[unlikely]]
         WTFBeginSignpostAlways(this, UpdateAccessibilityIsolatedTree, "updating isolated tree for AXObjectCache: %" PRIVATE_LOG_STRING "", cache ? makeUTF8CString(CheckedPtr { cache }->debugDescription()) : "null"_s);
 
-    for (const auto& nodeIDs : m_needsNodeRemoval)
+    for (const auto& nodeIDs : borrow(m_needsNodeRemoval))
         removeNode(nodeIDs.key, nodeIDs.value);
     m_needsNodeRemoval.clear();
 
@@ -2189,7 +2186,7 @@ void AXIsolatedTree::processQueuedNodeUpdates()
     // m_needsPropertyUpdates. Exchange the map so we iterate a snapshot; any
     // newly-queued updates are picked up in the next timer cycle.
     auto propertyUpdates = std::exchange(m_needsPropertyUpdates, { });
-    for (const auto& propertyUpdate : propertyUpdates) {
+    for (const auto& propertyUpdate : borrow(propertyUpdates)) {
         if (m_unresolvedPendingAppends.contains(propertyUpdate.key))
             continue;
 

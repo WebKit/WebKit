@@ -1096,16 +1096,19 @@ IDBError SQLiteIDBBackingStore::beginTransaction(const IDBTransactionInfo& info)
     ASSERT(m_sqliteDB->isOpen());
     ASSERT(m_databaseInfo);
 
-    auto addResult = m_transactions.add(info.identifier(), nullptr);
-    if (!addResult.isNewEntry) {
+    CheckedPtr<SQLiteIDBTransaction> transaction;
+    m_transactions.ensure(info.identifier(), [&] {
+        auto newTransaction = makeUnique<SQLiteIDBTransaction>(*this, info);
+        transaction = newTransaction.get();
+        return newTransaction;
+    });
+    if (!transaction) {
         LOG_ERROR("Attempt to establish transaction identifier that already exists");
         return IDBError { ExceptionCode::UnknownError, "Attempt to establish transaction identifier that already exists"_s };
     }
 
-    addResult.iterator->value = makeUnique<SQLiteIDBTransaction>(*this, info);
-
     CheckedRef sqliteDB = *m_sqliteDB;
-    auto error = CheckedRef { *addResult.iterator->value }->begin(sqliteDB);
+    auto error = transaction->begin(sqliteDB);
     if (error.isNull() && info.mode() == IDBTransactionMode::Versionchange) {
         m_originalDatabaseInfoBeforeVersionChange = makeUnique<IDBDatabaseInfo>(*m_databaseInfo);
 
@@ -1483,11 +1486,11 @@ IDBError SQLiteIDBBackingStore::checkIndexConstraintsForPut(const IDBResourceIde
     if (!transaction || !transaction->inProgress())
         return IDBError { ExceptionCode::UnknownError, "Attempt to check index constraints without an in-progress transaction"_s };
 
-    const auto& indexMap = objectStoreInfo.indexMap();
-    for (const auto& [indexID, indexKey] : indexKeys) {
-        auto indexIterator = indexMap.find(indexID);
-        ASSERT(indexIterator != indexMap.end());
-        if (indexIterator == indexMap.end())
+    Borrow indexMap { objectStoreInfo.indexMap() };
+    for (const auto& [indexID, indexKey] : borrow(indexKeys)) {
+        auto indexIterator = indexMap->find(indexID);
+        ASSERT(indexIterator != indexMap->end());
+        if (indexIterator == indexMap->end())
             return IDBError { ExceptionCode::InvalidStateError, "Missing index metadata"_s };
 
         const auto& indexInfo = indexIterator->value;
@@ -1938,14 +1941,14 @@ IDBError SQLiteIDBBackingStore::deleteRange(const IDBResourceIdentifier& transac
 IDBError SQLiteIDBBackingStore::updateAllIndexesForAddRecord(const IDBObjectStoreInfo& info, const IDBKeyData& key, const IndexIDToIndexKeyMap& indexKeys, int64_t recordID)
 {
     IDBError error;
-    const auto& indexMap = info.indexMap();
+    Borrow indexMap { info.indexMap() };
     bool anyRecordsSucceeded = false;
 
-    for (const auto& [indexID, indexKey] : indexKeys) {
-        auto indexIterator = indexMap.find(indexID);
-        ASSERT(indexIterator != indexMap.end());
+    for (const auto& [indexID, indexKey] : borrow(indexKeys)) {
+        auto indexIterator = indexMap->find(indexID);
+        ASSERT(indexIterator != indexMap->end());
 
-        if (indexIterator == indexMap.end()) {
+        if (indexIterator == indexMap->end()) {
             error = IDBError { ExceptionCode::InvalidStateError, "Missing index metadata"_s };
             break;
         }

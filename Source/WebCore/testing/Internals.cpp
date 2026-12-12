@@ -9351,7 +9351,7 @@ JSC::JSValue Internals::dumpJSNodeStatistics()
         return obj;
     };
     result->putDirect(vm, JSC::Identifiers::nodesAtom(), makeEntry(totals));
-    for (auto& [key, entry] : stats)
+    for (auto& [key, entry] : borrow(stats))
         result->putDirect(vm, JSC::Identifier::fromString(vm, key), makeEntry(entry));
 
     return result;

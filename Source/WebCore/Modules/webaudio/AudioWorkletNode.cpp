@@ -272,7 +272,8 @@ void AudioWorkletNode::process(size_t framesToProcess)
     }
 
     for (auto& audioParam : m_parameters->map().values()) {
-        auto* paramValues = m_paramValuesMap.get(audioParam->name());
+        Borrow paramValuesMap { m_paramValuesMap };
+        auto* paramValues = paramValuesMap->get(audioParam->name());
         ASSERT(paramValues);
         RELEASE_ASSERT(paramValues->size() >= framesToProcess);
         if (audioParam->hasSampleAccurateValues() && audioParam->automationRate() == AutomationRate::ARate)

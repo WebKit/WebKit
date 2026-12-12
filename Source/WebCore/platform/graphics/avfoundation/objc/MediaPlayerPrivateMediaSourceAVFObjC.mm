@@ -1281,8 +1281,7 @@ void MediaPlayerPrivateMediaSourceAVFObjC::removeAudioTrack(TrackIdentifier audi
 ALLOW_NEW_API_WITHOUT_GUARDS_END
 {
     assertIsMainThread();
-    if (auto iter = m_audioTracksMap.find(audioTrack); iter != m_audioTracksMap.end())
-        m_audioTracksMap.remove(iter);
+    m_audioTracksMap.remove(audioTrack);
 }
 
 void MediaPlayerPrivateMediaSourceAVFObjC::removeAudioTrack(AudioTrackPrivate& track)

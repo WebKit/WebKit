@@ -2728,23 +2728,22 @@ EventTimingInteractionID LocalDOMWindow::computeInteractionID(Event& event, Even
         if (keyboardEvent->isComposing())
             return { };
 
-        auto it = m_pendingKeyDowns.find(keyboardEvent->keyCode());
-        if (it == m_pendingKeyDowns.end())
+        auto pendingKeyDown = m_pendingKeyDowns.takeOptional(keyboardEvent->keyCode());
+        if (!pendingKeyDown)
             return { };
 
-        auto interactionID = it->value.keyDown.interactionID.isUnassigned() ? generateInteractionID() : it->value.keyDown.interactionID;
-        it->value.keyDown.interactionID = interactionID;
-        queueEventTimingCandidateForDispatch(it->value.keyDown);
-        if (it->value.keyPress) {
-            it->value.keyPress->interactionID = interactionID;
-            queueEventTimingCandidateForDispatch(*it->value.keyPress);
+        auto interactionID = pendingKeyDown->keyDown.interactionID.isUnassigned() ? generateInteractionID() : pendingKeyDown->keyDown.interactionID;
+        pendingKeyDown->keyDown.interactionID = interactionID;
+        queueEventTimingCandidateForDispatch(pendingKeyDown->keyDown);
+        if (pendingKeyDown->keyPress) {
+            pendingKeyDown->keyPress->interactionID = interactionID;
+            queueEventTimingCandidateForDispatch(*pendingKeyDown->keyPress);
         }
-        m_pendingKeyDowns.remove(it);
         keyboardEvent->setInteractionID(interactionID);
         return interactionID;
     }
     case EventType::compositionstart: {
-        for (auto& pendingEntry : m_pendingKeyDowns) {
+        for (auto& pendingEntry : borrow(m_pendingKeyDowns)) {
             queueEventTimingCandidateForDispatch(pendingEntry.value.keyDown);
             if (pendingEntry.value.keyPress)
                 queueEventTimingCandidateForDispatch(*pendingEntry.value.keyPress);
@@ -2924,16 +2923,18 @@ void LocalDOMWindow::markEndOfProcessingForEventTiming(PerformanceEventTimingCan
             queueEventTimingCandidateForDispatch(entry);
             return;
         }
-        auto it = m_pendingKeyDowns.find(keyCode);
-        if (it != m_pendingKeyDowns.end()) {
-            it->value.keyDown.interactionID = generateInteractionIDWithoutIncreasingInteractionCount();
-            queueEventTimingCandidateForDispatch(it->value.keyDown);
-            if (it->value.keyPress) {
-                it->value.keyPress->interactionID = it->value.keyDown.interactionID;
-                queueEventTimingCandidateForDispatch(*it->value.keyPress);
+        {
+            Borrow pendingKeyDowns { m_pendingKeyDowns };
+            if (auto it = pendingKeyDowns->find(keyCode); it != pendingKeyDowns->end()) {
+                it->value.keyDown.interactionID = generateInteractionIDWithoutIncreasingInteractionCount();
+                queueEventTimingCandidateForDispatch(it->value.keyDown);
+                if (it->value.keyPress) {
+                    it->value.keyPress->interactionID = it->value.keyDown.interactionID;
+                    queueEventTimingCandidateForDispatch(*it->value.keyPress);
+                }
+                it->value = { .keyDown = entry };
+                return;
             }
-            it->value = { .keyDown = entry };
-            return;
         }
         m_pendingKeyDowns.set(keyCode, PendingKeyDownState { .keyDown = entry });
         return;
@@ -2945,8 +2946,9 @@ void LocalDOMWindow::markEndOfProcessingForEventTiming(PerformanceEventTimingCan
             return;
         }
         auto keyCode = keyboardEvent->keyCodeForKeyDown();
-        auto it = m_pendingKeyDowns.find(keyCode);
-        if (it == m_pendingKeyDowns.end()) {
+        Borrow pendingKeyDowns { m_pendingKeyDowns };
+        auto it = pendingKeyDowns->find(keyCode);
+        if (it == pendingKeyDowns->end()) {
             queueEventTimingCandidateForDispatch(entry);
             return;
         }

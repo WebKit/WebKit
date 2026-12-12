@@ -44,6 +44,7 @@
 #include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/WeakGCMapInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/MemoryPressureHandler.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -101,9 +102,14 @@ void WindowProxy::detachFromFrame()
     // It's likely that destroying proxies will create a lot of garbage.
     if (!m_jsWindowProxies.isEmpty()) {
         do {
-            auto it = m_jsWindowProxies.begin();
-            it->value->window()->setConsoleClient(nullptr);
-            destroyJSWindowProxy(it->key, frameBeingDetached.get());
+            RefPtr<DOMWrapperWorld> world;
+            {
+                Borrow jsWindowProxies { m_jsWindowProxies };
+                auto it = jsWindowProxies->begin();
+                it->value->window()->setConsoleClient(nullptr);
+                world = it->key.ptr();
+            }
+            destroyJSWindowProxy(*world, frameBeingDetached.get());
         } while (!m_jsWindowProxies.isEmpty());
         collectGarbageAfterWindowProxyDestruction();
     }
@@ -279,7 +285,7 @@ void WindowProxy::setDOMWindow(DOMWindow* newDOMWindow)
 
 void WindowProxy::attachDebugger(JSC::Debugger* debugger)
 {
-    for (auto& windowProxy : m_jsWindowProxies.values())
+    for (auto& windowProxy : borrow(m_jsWindowProxies).values())
         windowProxy->attachDebugger(debugger);
 }
 

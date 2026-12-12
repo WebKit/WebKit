@@ -76,6 +76,7 @@
 #include "StyleResolver.h"
 #include "StyleUpdate.h"
 #include "XMLNames.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RobinHoodHashMap.h>
@@ -598,7 +599,7 @@ void SVGElement::synchronizeAllAttributes()
     // SVGPropertyRegistry::synchronizeAllAttributes() returns the new values of
     // the properties which have changed but not committed yet.
     auto map = propertyRegistry().synchronizeAllAttributes(*this);
-    for (const auto& entry : map)
+    for (const auto& entry : borrow(map))
         setSynchronizedLazyAttribute(entry.key, AtomString { entry.value });
 }
 
@@ -850,8 +851,8 @@ QualifiedName SVGElement::animatableAttributeForName(const AtomString& localName
         };
         MemoryCompactLookupOnlyRobinHoodHashMap<AtomString, QualifiedName> map;
         for (auto& name : names) {
-            auto addResult = map.add(name->get().localName(), *name);
-            ASSERT_UNUSED(addResult, addResult.isNewEntry);
+            bool isNewEntry = map.add(name->get().localName(), *name).isNewEntry;
+            ASSERT_UNUSED(isNewEntry, isNewEntry);
         }
         return map;
     }();

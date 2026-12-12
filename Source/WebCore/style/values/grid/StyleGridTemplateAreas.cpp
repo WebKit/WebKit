@@ -30,6 +30,7 @@
 #include "StyleBuilderChecking.h"
 #include "StyleGridTrackSizingDirection.h"
 #include <algorithm>
+#include <wtf/Borrow.h>
 
 namespace WebCore::Style {
 
@@ -37,7 +38,7 @@ static GridNamedLinesMap initializeImplicitNamedGridLines(const GridNamedAreaMap
 {
     GridNamedLinesMap namedGridLines;
 
-    for (auto& area : namedGridAreas.map) {
+    for (auto& area : borrow(namedGridAreas.map)) {
         auto areaSpan = direction == GridTrackSizingDirection::Rows ? area.value.rows : area.value.columns;
         {
             auto& startVector = namedGridLines.map.add(CustomIdent { makeAtomString(area.key, "-start"_s) }, Vector<unsigned>()).iterator->value;

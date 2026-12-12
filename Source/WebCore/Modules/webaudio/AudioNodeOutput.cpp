@@ -34,6 +34,7 @@
 #include "AudioNodeInput.h"
 #include "AudioParam.h"
 #include "AudioUtilities.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Threading.h>
 
@@ -102,7 +103,7 @@ void AudioNodeOutput::propagateChannelCount()
     
     if (isChannelCountKnown()) {
         // Announce to any nodes we're connected to that we changed our channel count for its input.
-        for (auto& input : m_inputs.keys())
+        for (auto& input : borrow(m_inputs).keys())
             protect(input->node())->checkNumberOfChannelsForInput(input);
     }
 }
@@ -168,7 +169,7 @@ void AudioNodeOutput::removeInput(AudioNodeInput* input)
 
 void AudioNodeOutput::forEachInputNode(NOESCAPE const Function<void(AudioNode&)>& callback) const
 {
-    for (auto& node : m_inputs.values()) {
+    for (auto& node : borrow(m_inputs).values()) {
         if (node)
             callback(*node);
     }
@@ -226,7 +227,7 @@ void AudioNodeOutput::disable()
 
     if (m_isEnabled) {
         m_isEnabled = false;
-        for (auto& input : m_inputs.keys())
+        for (auto& input : borrow(m_inputs).keys())
             input->disable(this);
     }
 }
@@ -237,7 +238,7 @@ void AudioNodeOutput::enable()
 
     if (!m_isEnabled) {
         m_isEnabled = true;
-        for (auto& input : m_inputs.keys())
+        for (auto& input : borrow(m_inputs).keys())
             input->enable(this);
     }
 }

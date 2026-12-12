@@ -305,9 +305,8 @@ SQLiteStatementAutoResetScope PushDatabase::Storage::cachedStatement(ASCIILitera
 {
     releaseAssertIsCurrent(m_queue.get());
 
-    auto it = m_statements.find(query);
-    if (it != m_statements.end())
-        return SQLiteStatementAutoResetScope(it->value.ptr());
+    if (CheckedPtr statement = m_statements.get(query))
+        return SQLiteStatementAutoResetScope(WTF::move(statement));
 
     auto statement = m_db->prepareStatement(query);
     if (!statement) {

@@ -286,9 +286,12 @@ void SVGResourcesCache::resourceDestroyed(LegacyRenderSVGResourceContainer& reso
         if (!client)
             continue;
 
-        auto* resources = cache.m_cache.get(*client);
-        if (!resources || !resources->resourceDestroyed(resource))
-            continue;
+        {
+            Borrow clientResources { cache.m_cache };
+            auto* resources = clientResources->get(*client);
+            if (!resources || !resources->resourceDestroyed(resource))
+                continue;
+        }
 
         // Mark users of destroyed resources as pending resolution based on the id of the old resource.
         Ref clientElement = *client->element();

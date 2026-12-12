@@ -36,6 +36,7 @@
 #include "LocalFrame.h"
 #include "Node.h"
 #include "NodeDocument.h"
+#include <wtf/Borrow.h>
 
 #include <wtf/TZoneMallocInlines.h>
 
@@ -186,7 +187,7 @@ void PageDOMDebuggerAgent::willInsertDOMNode(Node& parent)
     RefPtr<JSC::Breakpoint> closestBreakpoint;
     RefPtr<Node> closestBreakpointOwner;
 
-    for (auto& entry : m_domSubtreeModifiedBreakpoints) {
+    for (auto& entry : borrow(m_domSubtreeModifiedBreakpoints)) {
         Ref breakpointOwner = *entry.key;
         auto distance = calculateDistance(parent, breakpointOwner);
         if (!distance)
@@ -228,7 +229,7 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
     std::optional<Inspector::Protocol::DOMDebugger::DOMBreakpointType> closestBreakpointType;
     CheckedPtr<Node> closestBreakpointOwner = nullptr;
 
-    for (auto& entry : m_domNodeRemovedBreakpoints) {
+    for (auto& entry : borrow(m_domNodeRemovedBreakpoints)) {
         Ref breakpointOwner = *entry.key;
         auto distance = calculateDistance(breakpointOwner, node);
         if (!distance)
@@ -243,7 +244,7 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
     }
 
     if (!closestBreakpoint) {
-        for (auto& entry : m_domSubtreeModifiedBreakpoints) {
+        for (auto& entry : borrow(m_domSubtreeModifiedBreakpoints)) {
             Ref breakpointOwner = *entry.key;
             auto distance = calculateDistance(node, breakpointOwner);
             if (!distance)
@@ -305,12 +306,12 @@ void PageDOMDebuggerAgent::willModifyDOMAttr(Element& element)
     if (!debuggerAgent->breakpointsActive())
         return;
 
-    auto it = m_domAttributeModifiedBreakpoints.find(&element);
-    if (it == m_domAttributeModifiedBreakpoints.end())
+    RefPtr breakpoint = m_domAttributeModifiedBreakpoints.get(&element);
+    if (!breakpoint)
         return;
 
     auto pauseData = buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified, element);
-    debuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), it->value.copyRef());
+    debuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), WTF::move(breakpoint));
 }
 
 Ref<JSON::Object> PageDOMDebuggerAgent::buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType breakpointType, Node& breakpointOwner)

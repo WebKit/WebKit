@@ -33,6 +33,7 @@
 #include "RetrieveRecordsOptions.h"
 #include "SWServerRegistration.h"
 #include "SWServerToContextConnection.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -48,8 +49,24 @@ BackgroundFetchEngine::BackgroundFetchEngine(SWServer& server)
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchmanager-fetch starting from step 8.3
 void BackgroundFetchEngine::startBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, Vector<BackgroundFetchRequest>&& requests, BackgroundFetchOptions&& options, ExceptionOrBackgroundFetchInformationCallback&& callback)
 {
-    auto iterator = m_fetches.find(registration.key());
-    if (iterator == m_fetches.end()) {
+    bool hasFetchesForRegistration = false;
+    RefPtr<BackgroundFetch> newFetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(registration.key());
+        if (iterator != fetches->end()) {
+            hasFetchesForRegistration = true;
+            iterator->value.ensure(backgroundFetchIdentifier, [&] {
+                Ref newBackgroundFetch = BackgroundFetch::create(registration, backgroundFetchIdentifier, WTF::move(requests), WTF::move(options), Ref { m_store }, [weakThis = WeakPtr { *this }](auto& fetch) {
+                    if (RefPtr protectedThis = weakThis)
+                        protectedThis->notifyBackgroundFetchUpdate(fetch);
+                });
+                newFetch = newBackgroundFetch.ptr();
+                return newBackgroundFetch;
+            });
+        }
+    }
+    if (!hasFetchesForRegistration) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, requests = WTF::move(requests), options = WTF::move(options), callback = WTF::move(callback)]() mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !registration) {
@@ -64,18 +81,12 @@ void BackgroundFetchEngine::startBackgroundFetch(SWServerRegistration& registrat
         return;
     }
 
-    auto result = iterator->value.ensure(backgroundFetchIdentifier, [&]() {
-        return BackgroundFetch::create(registration, backgroundFetchIdentifier, WTF::move(requests), WTF::move(options), Ref { m_store }, [weakThis = WeakPtr { *this }](auto& fetch) {
-            if (RefPtr protectedThis = weakThis)
-                protectedThis->notifyBackgroundFetchUpdate(fetch);
-        });
-    });
-    if (!result.isNewEntry) {
+    if (!newFetch) {
         callback(makeUnexpected(ExceptionData { ExceptionCode::TypeError, "A background fetch registration already exists"_s }));
         return;
     }
 
-    auto fetch = result.iterator->value;
+    Ref fetch = newFetch.releaseNonNull();
     fetch->doStore([server = m_server, fetch = WeakPtr { fetch }, callback = WTF::move(callback)](auto result) mutable {
         if (!fetch || !server) {
             callback(makeUnexpected(ExceptionData { ExceptionCode::TypeError, "Background fetch is gone"_s }));
@@ -126,8 +137,17 @@ void BackgroundFetchEngine::notifyBackgroundFetchUpdate(BackgroundFetch& fetch)
 
 void BackgroundFetchEngine::backgroundFetchInformation(SWServerRegistration& registration, const String& backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallback&& callback)
 {
-    auto iterator = m_fetches.find(registration.key());
-    if (iterator == m_fetches.end()) {
+    bool hasFetchesForRegistration = false;
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(registration.key());
+        if (iterator != fetches->end()) {
+            hasFetchesForRegistration = true;
+            fetch = iterator->value.getOptional(backgroundFetchIdentifier);
+        }
+    }
+    if (!hasFetchesForRegistration) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, callback = WTF::move(callback)]() mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !registration) {
@@ -142,20 +162,29 @@ void BackgroundFetchEngine::backgroundFetchInformation(SWServerRegistration& reg
         return;
     }
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(backgroundFetchIdentifier);
-    if (fetchIterator == map.end()) {
+    if (!fetch) {
         callback(std::optional<BackgroundFetchInformation> { });
         return;
     }
-    callback(std::optional { fetchIterator->value->information() });
+    callback(std::optional { (*fetch)->information() });
 }
 
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchmanager-getids
 void BackgroundFetchEngine::backgroundFetchIdentifiers(SWServerRegistration& registration, BackgroundFetchIdentifiersCallback&& callback)
 {
-    auto iterator = m_fetches.find(registration.key());
-    if (iterator == m_fetches.end()) {
+    std::optional<Vector<String>> identifiers;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(registration.key());
+        if (iterator != fetches->end()) {
+            identifiers = WTF::compactMap(iterator->value, [](auto& keyValue) -> std::optional<String> {
+                if (keyValue.value->isActive())
+                    return keyValue.key;
+                return std::nullopt;
+            });
+        }
+    }
+    if (!identifiers) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, callback = WTF::move(callback)]() mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !registration) {
@@ -170,19 +199,23 @@ void BackgroundFetchEngine::backgroundFetchIdentifiers(SWServerRegistration& reg
         return;
     }
 
-    Vector<String> identifiers = WTF::compactMap(iterator->value, [](auto& keyValue) -> std::optional<String> {
-        if (keyValue.value->isActive())
-            return keyValue.key;
-        return std::nullopt;
-    });
-    callback(WTF::move(identifiers));
+    callback(WTF::move(*identifiers));
 }
 
 // https://wicg.github.io/background-fetch/#background-fetch-registration-abort starting from step 3
 void BackgroundFetchEngine::abortBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, AbortBackgroundFetchCallback&& callback)
 {
-    auto iterator = m_fetches.find(registration.key());
-    if (iterator == m_fetches.end()) {
+    bool hasFetchesForRegistration = false;
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(registration.key());
+        if (iterator != fetches->end()) {
+            hasFetchesForRegistration = true;
+            fetch = iterator->value.getOptional(backgroundFetchIdentifier);
+        }
+    }
+    if (!hasFetchesForRegistration) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, callback = WTF::move(callback)]() mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !registration) {
@@ -197,20 +230,28 @@ void BackgroundFetchEngine::abortBackgroundFetch(SWServerRegistration& registrat
         return;
     }
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(backgroundFetchIdentifier);
-    if (fetchIterator == map.end()) {
+    if (!fetch) {
         callback(false);
         return;
     }
-    callback(Ref { fetchIterator->value }->abort());
+    Ref protectedFetch = WTF::move(*fetch);
+    callback(protectedFetch->abort());
 }
 
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchregistration-matchall starting from step 3
 void BackgroundFetchEngine::matchBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, RetrieveRecordsOptions&& options, MatchBackgroundFetchCallback&& callback)
 {
-    auto iterator = m_fetches.find(registration.key());
-    if (iterator == m_fetches.end()) {
+    bool hasFetchesForRegistration = false;
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(registration.key());
+        if (iterator != fetches->end()) {
+            hasFetchesForRegistration = true;
+            fetch = iterator->value.getOptional(backgroundFetchIdentifier);
+        }
+    }
+    if (!hasFetchesForRegistration) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, options = WTF::move(options), callback = WTF::move(callback)]() mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || !registration) {
@@ -225,13 +266,12 @@ void BackgroundFetchEngine::matchBackgroundFetch(SWServerRegistration& registrat
         return;
     }
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(backgroundFetchIdentifier);
-    if (fetchIterator == map.end()) {
+    if (!fetch) {
         callback({ });
         return;
     }
-    Ref { fetchIterator->value }->match(options, [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](auto&& records) mutable {
+    Ref protectedFetch = WTF::move(*fetch);
+    protectedFetch->match(options, [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](auto&& records) mutable {
         if (!weakThis) {
             callback({ });
             return;
@@ -250,7 +290,7 @@ void BackgroundFetchEngine::remove(SWServerRegistration& registration)
 {
     // FIXME: We skip the initialization step, which might invalidate some results, maybe we should have a specific handling here.
     auto fetches = m_fetches.take(registration.key());
-    for (auto& fetch : fetches.values())
+    for (auto& fetch : borrow(fetches).values())
         fetch->abort();
     m_store->clearAllFetches(registration.key());
 }
@@ -310,16 +350,19 @@ void BackgroundFetchEngine::pauseBackgroundFetch(const ServiceWorkerRegistration
     if (!registration)
         return;
 
-    auto iterator = m_fetches.find(key);
-    if (iterator == m_fetches.end())
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(key);
+        if (iterator == fetches->end())
+            return;
+        fetch = iterator->value.getOptional(identifier);
+    }
+    if (!fetch)
         return;
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(identifier);
-    if (fetchIterator == map.end())
-        return;
-
-    Ref { fetchIterator->value }->pause();
+    Ref protectedFetch = WTF::move(*fetch);
+    protectedFetch->pause();
 }
 
 void BackgroundFetchEngine::resumeBackgroundFetch(const ServiceWorkerRegistrationKey& key, const String& identifier)
@@ -328,16 +371,19 @@ void BackgroundFetchEngine::resumeBackgroundFetch(const ServiceWorkerRegistratio
     if (!registration)
         return;
 
-    auto iterator = m_fetches.find(key);
-    if (iterator == m_fetches.end())
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(key);
+        if (iterator == fetches->end())
+            return;
+        fetch = iterator->value.getOptional(identifier);
+    }
+    if (!fetch)
         return;
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(identifier);
-    if (fetchIterator == map.end())
-        return;
-
-    Ref { fetchIterator->value }->resume([server = m_server](auto& client, auto& request, auto responseDataSize, auto& origin) mutable {
+    Ref protectedFetch = WTF::move(*fetch);
+    protectedFetch->resume([server = m_server](auto& client, auto& request, auto responseDataSize, auto& origin) mutable {
         return server ? RefPtr { protect(server)->createBackgroundFetchRecordLoader(client, request, responseDataSize, origin) } : nullptr;
     });
 }
@@ -349,22 +395,25 @@ void BackgroundFetchEngine::clickBackgroundFetch(const ServiceWorkerRegistration
     if (!registration)
         return;
 
-    auto iterator = m_fetches.find(key);
-    if (iterator == m_fetches.end())
+    std::optional<Ref<BackgroundFetch>> fetch;
+    {
+        Borrow fetches { m_fetches };
+        auto iterator = fetches->find(key);
+        if (iterator == fetches->end())
+            return;
+        fetch = iterator->value.getOptional(backgroundFetchIdentifier);
+    }
+    if (!fetch)
         return;
 
-    auto& map = iterator->value;
-    auto fetchIterator = map.find(backgroundFetchIdentifier);
-    if (fetchIterator == map.end())
-        return;
-
-    server->fireBackgroundFetchClickEvent(*registration, fetchIterator->value->information());
+    server->fireBackgroundFetchClickEvent(*registration, (*fetch)->information());
 }
 
 WeakPtr<BackgroundFetch> BackgroundFetchEngine::backgroundFetch(const ServiceWorkerRegistrationKey& key, const String& identifier) const
 {
-    auto iterator = m_fetches.find(key);
-    if (iterator == m_fetches.end())
+    Borrow fetches { m_fetches };
+    auto iterator = fetches->find(key);
+    if (iterator == fetches->end())
         return { };
 
     return iterator->value.get(identifier);

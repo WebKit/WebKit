@@ -40,6 +40,7 @@
 #include "PlatformMediaSessionManager.h"
 #include "RenderTheme.h"
 #include "Supplementable.h"
+#include <wtf/Borrow.h>
 #include <wtf/Language.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -76,31 +77,31 @@ InternalSettings::Backup::Backup(Settings& settings)
 
 void InternalSettings::Backup::restoreTo(Settings& settings)
 {
-    for (const auto& standardFont : m_standardFontFamilies)
+    for (const auto& standardFont : borrow(m_standardFontFamilies))
         settings.setStandardFontFamily(standardFont.value, static_cast<UScriptCode>(standardFont.key));
     m_standardFontFamilies.clear();
 
-    for (const auto& fixedFont : m_fixedFontFamilies)
+    for (const auto& fixedFont : borrow(m_fixedFontFamilies))
         settings.setFixedFontFamily(fixedFont.value, static_cast<UScriptCode>(fixedFont.key));
     m_fixedFontFamilies.clear();
 
-    for (const auto& serifFont : m_serifFontFamilies)
+    for (const auto& serifFont : borrow(m_serifFontFamilies))
         settings.setSerifFontFamily(serifFont.value, static_cast<UScriptCode>(serifFont.key));
     m_serifFontFamilies.clear();
 
-    for (const auto& sansSerifFont : m_sansSerifFontFamilies)
+    for (const auto& sansSerifFont : borrow(m_sansSerifFontFamilies))
         settings.setSansSerifFontFamily(sansSerifFont.value, static_cast<UScriptCode>(sansSerifFont.key));
     m_sansSerifFontFamilies.clear();
 
-    for (const auto& cursiveFont : m_cursiveFontFamilies)
+    for (const auto& cursiveFont : borrow(m_cursiveFontFamilies))
         settings.setCursiveFontFamily(cursiveFont.value, static_cast<UScriptCode>(cursiveFont.key));
     m_cursiveFontFamilies.clear();
 
-    for (const auto& fantasyFont : m_fantasyFontFamilies)
+    for (const auto& fantasyFont : borrow(m_fantasyFontFamilies))
         settings.setFantasyFontFamily(fantasyFont.value, static_cast<UScriptCode>(fantasyFont.key));
     m_fantasyFontFamilies.clear();
 
-    for (const auto& pictographFont : m_pictographFontFamilies)
+    for (const auto& pictographFont : borrow(m_pictographFontFamilies))
         settings.setPictographFontFamily(pictographFont.value, static_cast<UScriptCode>(pictographFont.key));
     m_pictographFontFamilies.clear();
 

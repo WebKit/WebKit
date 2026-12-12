@@ -36,6 +36,7 @@
 #include "SQLTransaction.h"
 #include "SecurityOrigin.h"
 #include "SecurityOriginData.h"
+#include <wtf/Borrow.h>
 #include <wtf/Deque.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -79,13 +80,9 @@ void SQLTransactionCoordinator::acquireLock(SQLTransaction& transaction)
 
     String dbIdentifier = getDatabaseIdentifier(transaction);
 
-    CoordinationInfoMap::iterator coordinationInfoIterator = m_coordinationInfoMap.find(dbIdentifier);
-    if (coordinationInfoIterator == m_coordinationInfoMap.end()) {
-        // No pending transactions for this DB
-        coordinationInfoIterator = m_coordinationInfoMap.add(dbIdentifier, CoordinationInfo()).iterator;
-    }
-
-    CoordinationInfo& info = coordinationInfoIterator->value;
+    CoordinationInfo& info = m_coordinationInfoMap.ensure(dbIdentifier, [] {
+        return CoordinationInfo();
+    }).iterator->value;
     info.pendingTransactions.append(transaction);
     processPendingTransactions(info);
 }
@@ -97,8 +94,9 @@ void SQLTransactionCoordinator::releaseLock(SQLTransaction& transaction)
 
     String dbIdentifier = getDatabaseIdentifier(transaction);
 
-    CoordinationInfoMap::iterator coordinationInfoIterator = m_coordinationInfoMap.find(dbIdentifier);
-    ASSERT(coordinationInfoIterator != m_coordinationInfoMap.end());
+    Borrow coordinationInfoMap { m_coordinationInfoMap };
+    CoordinationInfoMap::iterator coordinationInfoIterator = coordinationInfoMap->find(dbIdentifier);
+    ASSERT(coordinationInfoIterator != coordinationInfoMap->end());
     CoordinationInfo& info = coordinationInfoIterator->value;
 
     if (transaction.isReadOnly()) {
@@ -119,7 +117,7 @@ void SQLTransactionCoordinator::shutdown()
     m_isShuttingDown = true;
 
     // Notify all transactions in progress that the database thread is shutting down
-    for (auto& info : m_coordinationInfoMap.values()) {
+    for (auto& info : borrow(m_coordinationInfoMap).values()) {
         // Clean up transactions that have reached "lockAcquired":
         // Transaction phase 4 cleanup. See comment on "What happens if a
         // transaction is interrupted?" at the top of SQLTransactionBackend.cpp.

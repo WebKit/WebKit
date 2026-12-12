@@ -121,22 +121,20 @@ Vector<Ref<SharedBuffer>> MockCDMFactory::removeKeysFromSessionWithID(const Stri
     if (id.isEmpty())
         return { };
 
-    auto it = m_sessions.find(id);
-    if (it == m_sessions.end())
+    Borrow sessions { m_sessions };
+    auto it = sessions->find(id);
+    if (it == sessions->end())
         return { };
 
     return WTF::move(it->value);
 }
 
-const Vector<Ref<SharedBuffer>>* MockCDMFactory::keysForSessionWithID(const String& id) const
+std::optional<Vector<Ref<SharedBuffer>>> MockCDMFactory::keysForSessionWithID(const String& id) const
 {
     if (id.isEmpty())
-        return { };
+        return std::nullopt;
 
-    auto it = m_sessions.find(id);
-    if (it == m_sessions.end())
-        return nullptr;
-    return &it->value;
+    return m_sessions.getOptional(id);
 }
 
 size_t MockCDMFactory::keyCountForSession(const String& id) const
@@ -144,8 +142,9 @@ size_t MockCDMFactory::keyCountForSession(const String& id) const
     if (id.isEmpty())
         return 0;
 
-    auto it = m_sessions.find(id);
-    if (it == m_sessions.end())
+    Borrow sessions { m_sessions };
+    auto it = sessions->find(id);
+    if (it == sessions->end())
         return 0;
     return it->value.size();
 }
@@ -155,10 +154,7 @@ std::optional<CDMSessionType> MockCDMFactory::sessionType(const String& id) cons
     if (id.isEmpty())
         return std::nullopt;
 
-    auto it = m_sessionTypes.find(id);
-    if (it == m_sessionTypes.end())
-        return std::nullopt;
-    return it->value;
+    return m_sessionTypes.getOptional(id);
 }
 
 void MockCDMFactory::setSupportedDataTypes(Vector<String>&& typesMoveIn)
@@ -455,8 +451,7 @@ void MockCDMInstanceSession::updateLicense(const String& sessionID, LicenseType,
 
     std::optional<KeyStatusVector> changedKeys;
     if (responseVector.contains(String("keys-changed"_s))) {
-        const auto* keys = factory->keysForSessionWithID(sessionID);
-        if (keys) {
+        if (auto keys = factory->keysForSessionWithID(sessionID)) {
             changedKeys = keys->map([](auto& key) {
                 return std::pair { key.copyRef(), KeyStatus::Usable };
             });
@@ -483,7 +478,7 @@ void MockCDMInstanceSession::loadSession(LicenseType, const String& sessionID, c
     // the loaded session sees its stored keys. Otherwise fall back to a minimal
     // "session loaded" stub for tests that call load() with the sentinel ID.
     std::optional<KeyStatusVector> knownKeys;
-    if (const auto* keys = factory->keysForSessionWithID(sessionID)) {
+    if (auto keys = factory->keysForSessionWithID(sessionID)) {
         knownKeys = keys->map([](auto& key) {
             return std::pair { key.copyRef(), KeyStatus::Usable };
         });

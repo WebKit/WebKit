@@ -29,6 +29,7 @@
 #include "IDLTypes.h"
 #include "JSDOMMapLike.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -40,7 +41,7 @@ InternalsMapLike::InternalsMapLike()
 
 void InternalsMapLike::initializeMapLike(DOMMapAdapter& map)
 {
-    for (auto& keyValue : m_values)
+    for (auto& keyValue : borrow(m_values))
         map.set<IDLDOMString, IDLUnsignedLong>(keyValue.key, keyValue.value);
 }
 

@@ -34,6 +34,7 @@
 #import "SharedBuffer.h"
 #import "WebCoreNSURLSession.h"
 #import <pal/spi/cf/CFNetworkSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/CheckedPtr.h>
 #import <wtf/FastMalloc.h>
 #import <wtf/FunctionDispatcher.h>
@@ -129,7 +130,8 @@ void RangeResponseGenerator::removeTask(WebCoreNSURLSessionDataTask *task)
     // HashMap::get() crashes if a null String is passed.
     if (!url)
         return;
-    auto* data = map().get(url.get().absoluteString);
+    Borrow dataMap { map() };
+    auto* data = dataMap->get(url.get().absoluteString);
     if (!data)
         return;
     data->taskData.remove(task);
@@ -215,7 +217,7 @@ void RangeResponseGenerator::giveResponseToTasksWithFinishedRanges(Data& data)
     assertIsCurrent(m_targetDispatcher);
     auto expectedContentLength = expectedContentLengthFromData(data);
 
-    for (auto& pair : data.taskData)
+    for (auto& pair : borrow(data.taskData))
         giveResponseToTaskIfBytesInRangeReceived(pair.key.get(), expectedContentLength, data);
 }
 
@@ -225,7 +227,8 @@ bool RangeResponseGenerator::willHandleRequest(WebCoreNSURLSessionDataTask *task
 
     if (!request.URL)
         return false;
-    auto* data = map().get(request.URL.absoluteString);
+    Borrow dataMap { map() };
+    auto* data = dataMap->get(request.URL.absoluteString);
     if (!data)
         return false;
 
@@ -278,7 +281,8 @@ private:
         RefPtr generator = m_generator.get();
         if (!generator)
             return;
-        auto* data = generator->map().get(m_urlString);
+        Borrow dataMap { generator->map() };
+        auto* data = dataMap->get(m_urlString);
         if (!data)
             return;
         data->buffer.append(buffer);
@@ -293,7 +297,7 @@ private:
         auto data = generator->map().take(m_urlString);
         if (!data)
             return;
-        for (auto& task : data->taskData.keys())
+        for (auto& task : borrow(data->taskData).keys())
             [task resource:nullptr loadFailedWithError:error];
     }
 
@@ -302,7 +306,8 @@ private:
         RefPtr generator = m_generator.get();
         if (!generator)
             return;
-        auto* data = generator->map().get(m_urlString);
+        Borrow dataMap { generator->map() };
+        auto* data = dataMap->get(m_urlString);
         if (!data)
             return;
         data->successfullyFinishedLoading = Data::SuccessfullyFinishedLoading::Yes;

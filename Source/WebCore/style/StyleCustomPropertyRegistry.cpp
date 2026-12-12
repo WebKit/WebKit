@@ -38,6 +38,7 @@
 #include "StyleDocumentScope.h"
 #include "StyleResolver.h"
 #include "WebAnimation.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::Style {
@@ -151,7 +152,8 @@ const Style::ComputedStyle& CustomPropertyRegistry::initialValuePrototypeStyle()
         CheckedRef prototypeStyle = *m_initialValuePrototypeStyle;
 
         auto initializeToStyle = [&](auto& map) {
-            for (auto& property : map.values()) {
+            Borrow borrowedMap { map };
+            for (auto& property : borrowedMap.values()) {
                 if (property->initialValue && !property->initialValue->isGuaranteedInvalid())
                     prototypeStyle->setCustomPropertyValue(*property->initialValue, property->inherits);
             }
@@ -213,7 +215,8 @@ bool CustomPropertyRegistry::invalidatePropertiesWithViewportUnits(Document& doc
     bool invalidatedAny = false;
 
     auto invalidatePropertiesWithViewportUnits = [&](auto& map) {
-        for (auto& property : map.values()) {
+        Borrow borrowedMap { map };
+        for (auto& property : borrowedMap.values()) {
             if (!property->initialValueTokensForViewportUnits)
                 continue;
 

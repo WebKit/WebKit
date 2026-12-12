@@ -408,14 +408,14 @@ bool MediaSession::callActionHandler(const MediaSessionActionDetails& actionDeta
     MediaSessionActionDetails effectiveActionDetails = actionDetails;
     {
         Locker lock { m_actionHandlersLock };
-        handler = m_actionHandlers.get(actionDetails.action);
+        handler = copy(m_actionHandlers.get(actionDetails.action));
         if (!handler) {
             if (actionDetails.action == MediaSessionAction::Nexttrack) {
-                handler = m_actionHandlers.get(MediaSessionAction::Nextslide);
+                handler = copy(m_actionHandlers.get(MediaSessionAction::Nextslide));
                 if (handler)
                     effectiveActionDetails.action = MediaSessionAction::Nextslide;
             } else if (actionDetails.action == MediaSessionAction::Previoustrack) {
-                handler = m_actionHandlers.get(MediaSessionAction::Previousslide);
+                handler = copy(m_actionHandlers.get(MediaSessionAction::Previousslide));
                 if (handler)
                     effectiveActionDetails.action = MediaSessionAction::Previousslide;
             }

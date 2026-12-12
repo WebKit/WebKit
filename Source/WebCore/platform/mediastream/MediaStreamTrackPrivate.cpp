@@ -27,6 +27,7 @@
 
 #include "config.h"
 #include "MediaStreamTrackPrivate.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(MEDIA_STREAM)
 
@@ -273,7 +274,7 @@ void MediaStreamTrackPrivateSourceObserver::setMuted(bool muted)
 void MediaStreamTrackPrivateSourceObserver::close()
 {
     auto callbacks = std::exchange(m_applyConstraintsCallbacks, { });
-    for (auto& callback : callbacks.values())
+    for (auto& callback : borrow(callbacks).values())
         callback(RealtimeMediaSource::ApplyConstraintsError { MediaConstraintType::Unknown, "applyConstraint cancelled"_s }, { }, { });
 }
 

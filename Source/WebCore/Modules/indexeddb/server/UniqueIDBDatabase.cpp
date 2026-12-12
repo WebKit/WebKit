@@ -89,7 +89,7 @@ static inline uint64_t estimateSize(const IDBObjectStoreInfo& info, const IndexI
     static constexpr uint64_t baseIndexRowSize = 12;
     uint64_t size = 0;
 
-    for (const auto& entry : indexKeys) {
+    for (const auto& entry : borrow(indexKeys)) {
         auto indexIterator = info.indexMap().find(entry.key);
         ASSERT(indexIterator != info.indexMap().end());
 
@@ -537,7 +537,7 @@ void UniqueIDBDatabase::clearTransactionsOnConnection(UniqueIDBDatabaseConnectio
         m_pendingTransactions.swap(pendingTransactions);
 
     Deque<Ref<UniqueIDBDatabaseTransaction>> transactionsToAbort;
-    for (auto& transaction : m_inProgressTransactions.values()) {
+    for (auto& transaction : borrow(m_inProgressTransactions).values()) {
         if (transaction->databaseConnection() == &connection)
             transactionsToAbort.append(transaction);
     }
@@ -972,7 +972,7 @@ void UniqueIDBDatabase::putOrAdd(const IDBRequestData& requestData, const IDBKey
     auto usedIndexKeys = indexKeys;
     if (usedKeyIsGenerated) {
         // If key is generated on server, client does not know about that and uses placeholder in index keys.
-        for (auto& indexKey : usedIndexKeys.values())
+        for (auto& indexKey : borrow(usedIndexKeys).values())
             indexKey.updatePlaceholderKeys(usedKey);
     }
 
@@ -1663,7 +1663,7 @@ UniqueIDBDatabase::DidAbortAnyTransaction UniqueIDBDatabase::abortInProgressTran
         return DidAbortAnyTransaction::No;
 
     Vector<Ref<UniqueIDBDatabaseTransaction>> transactionsToAbort;
-    for (auto& transaction : m_inProgressTransactions.values()) {
+    for (auto& transaction : borrow(m_inProgressTransactions).values()) {
         if (!isTransactionOfSuspendedClient(transaction))
             continue;
 

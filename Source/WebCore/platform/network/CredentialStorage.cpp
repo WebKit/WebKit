@@ -26,6 +26,7 @@
 #include "config.h"
 #include "CredentialStorage.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/URL.h>
 #include <wtf/text/MakeString.h>
 
@@ -101,7 +102,7 @@ void CredentialStorage::removeCredentialsWithOrigin(const SecurityOriginData& or
 HashSet<SecurityOriginData> CredentialStorage::originsWithCredentials() const
 {
     HashSet<SecurityOriginData> origins;
-    for (auto& keyValuePair : m_protectionSpaceToCredentialMap) {
+    for (auto& keyValuePair : borrow(m_protectionSpaceToCredentialMap)) {
         auto& protectionSpace = keyValuePair.key.second;
         if (protectionSpace.isProxy())
             continue;
@@ -130,24 +131,23 @@ HashSet<SecurityOriginData> CredentialStorage::originsWithCredentials() const
     return origins;
 }
 
-HashMap<String, ProtectionSpace>::iterator CredentialStorage::findDefaultProtectionSpaceForURL(const URL& url)
+std::optional<ProtectionSpace> CredentialStorage::findDefaultProtectionSpaceForURL(const URL& url)
 {
     ASSERT(url.protocolIsInHTTPFamily());
     ASSERT(url.isValid());
 
     // Don't spend time iterating the path for origins that don't have any credentials.
     if (!m_originsWithCredentials.contains(originStringFromURL(url)))
-        return m_pathToDefaultProtectionSpaceMap.end();
+        return std::nullopt;
 
     String directoryURL = protectionSpaceMapKeyFromURL(url);
     unsigned directoryURLPathStart = url.pathStart();
     while (true) {
-        PathToDefaultProtectionSpaceMap::iterator iter = m_pathToDefaultProtectionSpaceMap.find(directoryURL);
-        if (iter != m_pathToDefaultProtectionSpaceMap.end())
-            return iter;
+        if (auto protectionSpace = m_pathToDefaultProtectionSpaceMap.getOptional(directoryURL))
+            return protectionSpace;
 
         if (directoryURL.length() == directoryURLPathStart + 1)  // path is "/" already, cannot shorten it any more
-            return m_pathToDefaultProtectionSpaceMap.end();
+            return std::nullopt;
 
         size_t index = directoryURL.reverseFind('/', directoryURL.length() - 2);
         ASSERT(index != notFound);
@@ -160,20 +160,20 @@ bool CredentialStorage::set(const String& partitionName, const Credential& crede
 {
     ASSERT(url.protocolIsInHTTPFamily());
     ASSERT(url.isValid());
-    PathToDefaultProtectionSpaceMap::iterator iter = findDefaultProtectionSpaceForURL(url);
-    if (iter == m_pathToDefaultProtectionSpaceMap.end())
+    auto protectionSpace = findDefaultProtectionSpaceForURL(url);
+    if (!protectionSpace)
         return false;
     ASSERT(m_originsWithCredentials.contains(originStringFromURL(url)));
-    m_protectionSpaceToCredentialMap.set(std::make_pair(partitionName, iter->value), credential);
+    m_protectionSpaceToCredentialMap.set(std::make_pair(partitionName, WTF::move(*protectionSpace)), credential);
     return true;
 }
 
 Credential CredentialStorage::get(const String& partitionName, const URL& url)
 {
-    PathToDefaultProtectionSpaceMap::iterator iter = findDefaultProtectionSpaceForURL(url);
-    if (iter == m_pathToDefaultProtectionSpaceMap.end())
+    auto protectionSpace = findDefaultProtectionSpaceForURL(url);
+    if (!protectionSpace)
         return Credential();
-    return m_protectionSpaceToCredentialMap.get(std::make_pair(partitionName, iter->value));
+    return m_protectionSpaceToCredentialMap.get(std::make_pair(partitionName, WTF::move(*protectionSpace)));
 }
 
 void CredentialStorage::clearCredentials()

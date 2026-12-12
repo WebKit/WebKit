@@ -45,6 +45,7 @@
 #import "TextCheckingHelper.h"
 #import "TextDecorationPainter.h"
 #import "TextIterator.h"
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -426,8 +427,8 @@ static void attributedStringSetCompositionAttributes(NSMutableAttributedString *
     auto scope = makeRangeSelectingNodeContents(node);
     auto textRange = characterRange(scope, textSimpleRange);
 
-    auto& annotations = editor->customCompositionAnnotations();
-    if (auto it = annotations.find(NSTextCompletionAttributeName); it != annotations.end()) {
+    Borrow annotations { editor->customCompositionAnnotations() };
+    if (auto it = annotations->find(NSTextCompletionAttributeName); it != annotations->end()) {
         for (auto& annotationRange : it->value) {
             auto intersectionRange = NSIntersectionRange(textRange, annotationRange);
             if (intersectionRange.length) {

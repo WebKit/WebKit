@@ -86,7 +86,7 @@ std::unique_ptr<IntegrityPolicy> processIntegrityPolicy(const ResourceResponse& 
     // 1. Let integrityPolicy be a new integrity policy struct.
     std::unique_ptr<IntegrityPolicy> policy = makeUnique<IntegrityPolicy>();
     bool sourcesExists = false;
-    for (auto& [name, valueAndParameters] : *parsedHeader) {
+    for (auto& [name, valueAndParameters] : borrow(*parsedHeader)) {
         RFC8941::InnerList* innerList = std::get_if<RFC8941::InnerList>(&valueAndParameters.first);
         if (!innerList)
             continue;

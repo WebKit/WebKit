@@ -154,7 +154,7 @@ void PointerCaptureController::pointerLockWasApplied()
 
     // When a pointer lock is successfully applied on an element, a user agent MUST run the steps as if the releasePointerCapture()
     // method has been called if any element is set to be captured or pending to be captured.
-    for (auto& capturingData : m_activePointerIdsToCapturingData.values()) {
+    for (auto& capturingData : borrow(m_activePointerIdsToCapturingData).values()) {
         capturingData->pendingTargetOverride = nullptr;
         capturingData->targetOverride = nullptr;
     }
@@ -535,7 +535,7 @@ RefPtr<PointerEvent> PointerCaptureController::pointerEventForMouseEvent(const M
 {
     // If we already have known touches then we cannot dispatch a mouse event,
     // for instance in the case of a long press to initiate a system drag.
-    for (auto& capturingData : m_activePointerIdsToCapturingData.values()) {
+    for (auto& capturingData : borrow(m_activePointerIdsToCapturingData).values()) {
         if (capturingData->pointerType == touchPointerEventType() && capturingData->state == CapturingData::State::Ready)
             return nullptr;
     }

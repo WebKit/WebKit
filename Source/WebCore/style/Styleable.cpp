@@ -62,6 +62,7 @@
 #include "WebAnimation.h"
 #include "WebAnimationUtilities.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
 #include "ContentChangeObserver.h"
@@ -790,7 +791,7 @@ void Styleable::updateCSSTransitions(const Style::ComputedStyle& currentStyle, c
     if (!currentStyle.transitions().isInitial() && currentStyle.display() != Style::DisplayType::None && newStyle.display() == Style::DisplayType::None && !styleHasDisplayTransition(newStyle, protect(element))) {
         if (hasRunningTransitions()) {
             auto runningTransitions = ensureRunningTransitionsByProperty();
-            for (const auto& cssTransitionsByAnimatableCSSPropertyMapItem : runningTransitions)
+            for (const auto& cssTransitionsByAnimatableCSSPropertyMapItem : borrow(runningTransitions))
                 protect(cssTransitionsByAnimatableCSSPropertyMapItem.value)->cancelFromStyle();
         }
         return;
@@ -846,11 +847,11 @@ void Styleable::updateCSSTransitions(const Style::ComputedStyle& currentStyle, c
         }
 
         if (auto* properties = element->runningTransitionsByProperty(pseudoElementIdentifier)) {
-            for (const auto& [property, transition] : *properties)
+            for (const auto& [property, transition] : borrow(*properties))
                 addProperty(property);
         }
         if (auto* properties = element->completedTransitionsByProperty(pseudoElementIdentifier)) {
-            for (const auto& [property, transition] : *properties)
+            for (const auto& [property, transition] : borrow(*properties))
                 addProperty(property);
         }
 

@@ -37,6 +37,7 @@
 #include "ResourceResponse.h"
 #include "TextResourceDecoder.h"
 #include <WebCore/HTTPStatusCodes.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/Base64.h>
 
@@ -329,7 +330,7 @@ NetworkResourcesData::ResourceData const* NetworkResourcesData::dataForURL(Strin
 Vector<RefPtr<StringImpl>> NetworkResourcesData::removeCachedResource(CachedResource* cachedResource)
 {
     Vector<RefPtr<StringImpl>> result;
-    for (auto& entry : m_requestIdToResourceDataMap) {
+    for (auto& entry : borrow(m_requestIdToResourceDataMap)) {
         ResourceData* resourceData = entry.value.get();
         if (resourceData->cachedResource() == cachedResource) {
             resourceData->setCachedResource(nullptr);
@@ -372,7 +373,9 @@ void NetworkResourcesData::clear(std::optional<RefPtr<StringImpl>> preservedLoad
 
 Vector<NetworkResourcesData::ResourceData*> NetworkResourcesData::resources()
 {
-    return WTF::map(m_requestIdToResourceDataMap.values(), [] (const auto& v) { return v.get(); });
+    return WTF::map(borrow(m_requestIdToResourceDataMap).values(), [](const auto& v) {
+        return v.get();
+    });
 }
 
 NetworkResourcesData::ResourceData* NetworkResourcesData::resourceDataForRequestId(StringImpl* requestId)

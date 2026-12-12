@@ -280,8 +280,7 @@ void IDBDatabase::connectionToServerLost(const IDBError& error)
     for (auto& transaction : borrow(activeTransactions))
         transaction->connectionClosedFromServer(error);
     
-    auto committingTransactions = copyToVector(m_committingTransactions.values());
-    for (auto& transaction : borrow(committingTransactions))
+    for (auto& transaction : copyToVector(m_committingTransactions.values()))
         transaction->connectionClosedFromServer(error);
 
     auto errorEvent = Event::create(m_eventNames.errorEvent, Event::CanBubble::Yes, Event::IsCancelable::No);

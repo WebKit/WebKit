@@ -189,11 +189,11 @@ Vector<WebKitNamespace::ResolvedFont> WebKitNamespace::resolvedFontsForNode(Node
             continue;
         auto glyphData = fontCascade.glyphDataForCharacter(codePoint, false);
         if (RefPtr font = glyphData.font; glyphData.isValid() && font && !font->isInterstitial()) {
-            auto addResult = fontIndices.add(*font, usages.size());
-            if (addResult.isNewEntry)
+            size_t index = fontIndices.add(*font, usages.size()).iterator->value;
+            if (index == usages.size())
                 usages.append({ font.releaseNonNull(), 1, static_cast<unsigned>(usages.size()) });
             else
-                ++usages[addResult.iterator->value].count;
+                ++usages[index].count;
         }
     }
 

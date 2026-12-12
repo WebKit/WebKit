@@ -281,7 +281,7 @@ void Quirks::updateStorageAccessUserAgentStringQuirks(HashMap<RegistrableDomain,
 {
     auto& quirks = updatableStorageAccessUserAgentStringQuirks();
     quirks.clear();
-    for (auto&& [domain, userAgent] : userAgentStringQuirks)
+    for (auto&& [domain, userAgent] : borrow(userAgentStringQuirks))
         quirks.add(WTF::move(domain), WTF::move(userAgent));
 }
 
@@ -291,12 +291,9 @@ String Quirks::storageAccessUserAgentStringQuirkForDomain(const URL& url)
 
     const auto& quirks = updatableStorageAccessUserAgentStringQuirks();
     RegistrableDomain domain { url };
-    auto iterator = quirks.find(domain);
-    if (iterator == quirks.end())
-        return { };
     if (domain == "live.com"_s && url.host() != "teams.live.com"_s)
         return { };
-    return iterator->value;
+    return quirks.get(domain);
 }
 
 #if ENABLE(TOUCH_EVENTS) || ENABLE(TOUCH_EVENT_REGIONS)

@@ -47,6 +47,7 @@
 #include "NodeDocument.h"
 #include "Page.h"
 #include "Settings.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -169,7 +170,7 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
     }
 
     Vector<InspectorCanvas*> inspectorCanvases;
-    for (auto& inspectorCanvas : m_identifierToInspectorCanvas.values()) {
+    for (auto& inspectorCanvas : borrow(m_identifierToInspectorCanvas).values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
         for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {

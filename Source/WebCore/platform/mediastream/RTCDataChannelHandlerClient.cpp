@@ -47,17 +47,16 @@ void RTCDataChannelHandlerClient::peerConnectionIsClosing(RTCDataChannelIdentifi
     RefPtr<RTCDataChannelHandlerClient> mainThreadClient;
     {
         Locker locker { s_rtcDataChannelHandlerClientsLock };
-        auto iterator = rtcDataChannelHandlerClients().find(identifier.object());
-        if (iterator != rtcDataChannelHandlerClients().end()) {
-            if (iterator->value.first) {
-                ScriptExecutionContext::postTaskTo(*iterator->value.first, [weakClient = iterator->value.second](auto&) {
+        if (auto entry = rtcDataChannelHandlerClients().getOptional(identifier.object())) {
+            if (entry->first) {
+                ScriptExecutionContext::postTaskTo(*entry->first, [weakClient = WTF::move(entry->second)](auto&) {
                     if (RefPtr client = weakClient.get())
                         client->peerConnectionIsClosing();
                 });
                 return;
             }
 
-            mainThreadClient = iterator->value.second.get();
+            mainThreadClient = entry->second.get();
         }
     }
     if (mainThreadClient) {

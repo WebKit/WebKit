@@ -49,6 +49,7 @@
 #include "ServiceWorkerWindowClient.h"
 #include "WebCoreJSClientData.h"
 #include "WorkerNavigator.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -180,7 +181,7 @@ void ServiceWorkerGlobalScope::prepareForDestruction()
     m_extendedEvents.clear();
 
     auto ongoingFetchTasks = std::exchange(m_ongoingFetchTasks, { });
-    for (auto& task : ongoingFetchTasks.values())
+    for (auto& task : borrow(ongoingFetchTasks).values())
         protect(task.client)->contextIsStopping();
 
     WorkerGlobalScope::prepareForDestruction();
@@ -217,10 +218,9 @@ void ServiceWorkerGlobalScope::updateExtendedEventsSet(ExtendableEvent* newEvent
     });
 }
 
-const ServiceWorkerContextData::ImportedScript* ServiceWorkerGlobalScope::scriptResource(const URL& url) const
+std::optional<ServiceWorkerContextData::ImportedScript> ServiceWorkerGlobalScope::scriptResource(const URL& url) const
 {
-    auto iterator = m_contextData.scriptResourceMap.find(url);
-    return iterator == m_contextData.scriptResourceMap.end() ? nullptr : &iterator->value;
+    return m_contextData.scriptResourceMap.getOptional(url);
 }
 
 void ServiceWorkerGlobalScope::setScriptResource(const URL& url, ServiceWorkerContextData::ImportedScript&& script)
@@ -242,9 +242,10 @@ void ServiceWorkerGlobalScope::didSaveScriptsToDisk(ScriptBuffer&& script, HashM
         ASSERT(m_contextData.script == script);
         m_contextData.script = WTF::move(script);
     }
-    for (auto& pair : importedScripts) {
-        auto it = m_contextData.scriptResourceMap.find(pair.key);
-        if (it == m_contextData.scriptResourceMap.end())
+    Borrow scriptResourceMap { m_contextData.scriptResourceMap };
+    for (auto& pair : borrow(importedScripts)) {
+        auto it = scriptResourceMap->find(pair.key);
+        if (it == scriptResourceMap->end())
             continue;
         ASSERT(it->value.script == pair.value); // Do a memcmp to make sure the scripts are identical.
         it->value.script = WTF::move(pair.value);
@@ -289,7 +290,8 @@ void ServiceWorkerGlobalScope::addFetchTask(FetchKey key, Ref<ServiceWorkerFetch
 void ServiceWorkerGlobalScope::addFetchEvent(FetchKey key, FetchEvent& event)
 {
     ASSERT(m_ongoingFetchTasks.contains(key));
-    auto iterator = m_ongoingFetchTasks.find(key);
+    Borrow ongoingFetchTasks { m_ongoingFetchTasks };
+    auto iterator = ongoingFetchTasks->find(key);
 
     bool isHandled = WTF::switchOn(iterator->value.navigationPreload, [] (std::nullptr_t) {
         return false;
@@ -333,32 +335,42 @@ bool ServiceWorkerGlobalScope::hasFetchTask() const
 
 void ServiceWorkerGlobalScope::navigationPreloadFailed(FetchKey key, ResourceError&& error)
 {
-    auto iterator = m_ongoingFetchTasks.find(key);
-    if (iterator == m_ongoingFetchTasks.end())
-        return;
+    RefPtr<FetchEvent> event;
+    {
+        Borrow ongoingFetchTasks { m_ongoingFetchTasks };
+        auto iterator = ongoingFetchTasks->find(key);
+        if (iterator == ongoingFetchTasks->end())
+            return;
 
-    if (std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
-        Ref { std::get<Ref<FetchEvent>>(iterator->value.navigationPreload) }->navigationPreloadFailed(WTF::move(error));
+        if (!std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
+            iterator->value.navigationPreload = makeUniqueRef<ResourceError>(WTF::move(error));
+            return;
+        }
+
+        event = WTF::move(std::get<Ref<FetchEvent>>(iterator->value.navigationPreload));
         iterator->value.navigationPreload = nullptr;
-        return;
     }
-
-    iterator->value.navigationPreload = makeUniqueRef<ResourceError>(WTF::move(error));
+    event->navigationPreloadFailed(WTF::move(error));
 }
 
 void ServiceWorkerGlobalScope::navigationPreloadIsReady(FetchKey key, ResourceResponse&& response)
 {
-    auto iterator = m_ongoingFetchTasks.find(key);
-    if (iterator == m_ongoingFetchTasks.end())
-        return;
+    RefPtr<FetchEvent> event;
+    {
+        Borrow ongoingFetchTasks { m_ongoingFetchTasks };
+        auto iterator = ongoingFetchTasks->find(key);
+        if (iterator == ongoingFetchTasks->end())
+            return;
 
-    if (std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
-        Ref { std::get<Ref<FetchEvent>>(iterator->value.navigationPreload) }->navigationPreloadIsReady(WTF::move(response));
+        if (!std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
+            iterator->value.navigationPreload = makeUniqueRef<ResourceResponse>(WTF::move(response));
+            return;
+        }
+
+        event = WTF::move(std::get<Ref<FetchEvent>>(iterator->value.navigationPreload));
         iterator->value.navigationPreload = nullptr;
-        return;
     }
-
-    iterator->value.navigationPreload = makeUniqueRef<ResourceResponse>(WTF::move(response));
+    event->navigationPreloadIsReady(WTF::move(response));
 }
 
 void ServiceWorkerGlobalScope::storeEventTypesToHandle()

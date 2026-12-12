@@ -34,6 +34,7 @@
 #include "HTMLNameCollection.h"
 #include "TreeScopeInlines.h"
 #include "TypedElementDescendantIteratorInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -151,8 +152,9 @@ inline Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrdere
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
     m_map.checkConsistency();
 
-    auto mapIterator = m_map.find(key);
-    if (mapIterator == m_map.end())
+    Borrow map { m_map };
+    auto mapIterator = map->find(key);
+    if (mapIterator == map->end())
         return nullptr;
 
     auto& entry = mapIterator->value;

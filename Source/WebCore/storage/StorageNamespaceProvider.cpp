@@ -32,6 +32,7 @@
 #include "SecurityOriginData.h"
 #include "StorageArea.h"
 #include "StorageNamespace.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -90,7 +91,7 @@ void StorageNamespaceProvider::setSessionIDForTesting(PAL::SessionID newSessionI
     if (m_localStorageNamespace && newSessionID != m_localStorageNamespace->sessionID())
         m_localStorageNamespace->setSessionIDForTesting(newSessionID);
     
-    for (auto& transientLocalStorageNamespace : m_transientLocalStorageNamespaces.values()) {
+    for (auto& transientLocalStorageNamespace : borrow(m_transientLocalStorageNamespaces).values()) {
         if (newSessionID != transientLocalStorageNamespace->sessionID())
             m_localStorageNamespace->setSessionIDForTesting(newSessionID);
     }

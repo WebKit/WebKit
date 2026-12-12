@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "PlatformScreen.h"
+#import <wtf/Borrow.h>
 
 #if PLATFORM(MAC)
 
@@ -161,7 +162,7 @@ static bool collectHDRStateForDisplay(PlatformDisplayID displayID, DynamicRangeM
 
 static void collectHDRState(ScreenProperties& screenProperties)
 {
-    for (auto& [displayID, screenData] : screenProperties.screenDataMap)
+    for (auto& [displayID, screenData] : borrow(screenProperties.screenDataMap))
         screenData.screenSupportsHighDynamicRange = collectHDRStateForDisplay(displayID, screenData.preferredDynamicRangeMode);
 }
 

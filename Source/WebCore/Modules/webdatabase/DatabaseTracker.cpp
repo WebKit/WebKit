@@ -527,8 +527,8 @@ Vector<Ref<Database>> DatabaseTracker::openDatabases()
     {
         Locker openDatabaseMapLock { m_openDatabaseMapGuard };
 
-        for (auto& nameMap : m_openDatabaseMap.values()) {
-            for (auto& set : nameMap.values()) {
+        for (auto& nameMap : borrow(m_openDatabaseMap).values()) {
+            for (auto& set : borrow(nameMap).values()) {
                 for (Ref database : set)
                     openDatabases.append(database);
             }
@@ -946,8 +946,9 @@ bool DatabaseTracker::creatingDatabase(const SecurityOriginData& origin, const S
 {
     RELEASE_ASSERT(m_databaseGuard.isHeld());
 
-    auto iterator = m_beingCreated.find(origin);
-    return iterator != m_beingCreated.end() && iterator->value.contains(name);
+    Borrow beingCreated { m_beingCreated };
+    auto iterator = beingCreated->find(origin);
+    return iterator != beingCreated->end() && iterator->value.contains(name);
 }
 
 bool DatabaseTracker::canDeleteDatabase(const SecurityOriginData& origin, const String& name)
@@ -987,8 +988,9 @@ void DatabaseTracker::doneDeletingDatabase(const SecurityOriginData& origin, con
 bool DatabaseTracker::isDeletingDatabase(const SecurityOriginData& origin, const String& name)
 {
     RELEASE_ASSERT(m_databaseGuard.isHeld());
-    auto it = m_beingDeleted.find(origin);
-    return it != m_beingDeleted.end() && it->value.contains(name);
+    Borrow beingDeleted { m_beingDeleted };
+    auto it = beingDeleted->find(origin);
+    return it != beingDeleted->end() && it->value.contains(name);
 }
 
 bool DatabaseTracker::canDeleteOrigin(const SecurityOriginData& origin)
@@ -1090,8 +1092,10 @@ bool DatabaseTracker::deleteDatabaseFile(const SecurityOriginData& origin, const
     // during the synchronous DatabaseThread call it triggers.
     {
         Locker openDatabaseMapLock { m_openDatabaseMapGuard };
-        if (auto iterator = m_openDatabaseMap.find(origin); iterator != m_openDatabaseMap.end()) {
-            if (auto innerIterator = iterator->value.find(name); innerIterator != iterator->value.end()) {
+        Borrow openDatabaseMap { m_openDatabaseMap };
+        if (auto iterator = openDatabaseMap->find(origin); iterator != openDatabaseMap->end()) {
+            Borrow nameMap { iterator->value };
+            if (auto innerIterator = nameMap->find(name); innerIterator != nameMap->end()) {
                 for (Ref database : innerIterator->value)
                     deletedDatabases.append(database);
             }

@@ -97,7 +97,7 @@ public:
     const IDBObjectStoreInfo& info() const LIFETIME_BOUND { return m_info; }
     IDBObjectStoreInfo& info() LIFETIME_BOUND { return m_info; }
 
-    MemoryObjectStoreCursor* maybeOpenCursor(const IDBCursorInfo&, MemoryBackingStoreTransaction&);
+    RefPtr<MemoryObjectStoreCursor> maybeOpenCursor(const IDBCursorInfo&, MemoryBackingStoreTransaction&);
 
     IDBKeyDataSet* orderedKeys() LIFETIME_BOUND { return m_orderedKeys.get(); }
 
