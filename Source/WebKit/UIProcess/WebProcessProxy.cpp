@@ -3040,6 +3040,13 @@ void WebProcessProxy::getNotifyStateForTesting(const String& name, CompletionHan
 }
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+void WebProcessProxy::flushScriptSourceProfilerForTesting(CompletionHandler<void()>&& completionHandler)
+{
+    sendWithAsyncReply(Messages::WebProcess::FlushScriptSourceProfilerForTesting(), WTF::move(completionHandler));
+}
+#endif
+
 void WebProcessProxy::didStartProvisionalLoadForMainFrame(const URL& url)
 {
     RELEASE_ASSERT(!isInProcessCache());

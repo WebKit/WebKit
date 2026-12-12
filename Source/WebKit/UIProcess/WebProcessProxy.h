@@ -348,6 +348,10 @@ public:
     void getNotifyStateForTesting(const String&, CompletionHandler<void(std::optional<uint64_t>)>&&);
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    void flushScriptSourceProfilerForTesting(CompletionHandler<void()>&&);
+#endif
+
     bool isRunningServiceWorkers() const { return !!m_serviceWorkerInformation; }
     bool isStandaloneServiceWorkerProcess() const { return isRunningServiceWorkers() && !pageCount(); }
     bool isRunningSharedWorkers() const { return !!m_sharedWorkerInformation; }

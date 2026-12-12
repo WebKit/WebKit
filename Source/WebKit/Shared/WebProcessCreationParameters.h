@@ -320,6 +320,10 @@ struct WebProcessCreationParameters {
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
     bool shouldEnableWebAssemblyDebugger { false };
 #endif
+
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    bool isScriptSourceProfilingEnabled { false };
+#endif
 };
 
 } // namespace WebKit

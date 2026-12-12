@@ -73,6 +73,7 @@
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/Borrow.h>
 #import <wtf/Box.h>
+#import <wtf/CallbackAggregator.h>
 #import <wtf/HexNumber.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/RuntimeApplicationChecks.h>
@@ -1817,6 +1818,20 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     RefPtr networkProcess = store ? store->networkProcessIfExists() : nullptr;
     if (networkProcess)
         networkProcess->terminateIdleServiceWorkers(protectedProcessProxy->coreProcessIdentifier(), [] { });
+}
+
+- (void)_flushScriptSourceProfilerForTesting:(void(^)(void))completionHandler
+{
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    Ref aggregator = CallbackAggregator::create(makeBlockPtr(completionHandler));
+    if (!_page)
+        return;
+    _page->forEachWebContentProcess([&](auto& process, auto) {
+        process.flushScriptSourceProfilerForTesting([aggregator] { });
+    });
+#else
+    completionHandler();
+#endif
 }
 
 - (void)_getNotifyStateForTesting:(NSString *)notificationName completionHandler:(void(^)(NSNumber *))completionHandler

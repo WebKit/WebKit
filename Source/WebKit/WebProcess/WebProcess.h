@@ -263,6 +263,7 @@ public:
     InjectedBundle* injectedBundle() const LIFETIME_BOUND { return m_injectedBundle.get(); }
     
     PAL::SessionID sessionID() const { ASSERT(m_sessionID); return *m_sessionID; }
+    std::optional<PAL::SessionID> sessionIDIfExists() const { return m_sessionID; }
 
     WebCore::ThirdPartyCookieBlockingMode thirdPartyCookieBlockingMode() const { return m_thirdPartyCookieBlockingMode; }
 
@@ -465,6 +466,10 @@ public:
     void postObserverNotification(const String& message);
     void getNotifyStateForTesting(const String&, CompletionHandler<void(std::optional<uint64_t>)>&&);
     void setNotifyState(const String&, uint64_t state);
+#endif
+
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    void flushScriptSourceProfilerForTesting(CompletionHandler<void()>&&);
 #endif
 
 #if ENABLE(CONTENT_EXTENSIONS)

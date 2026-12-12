@@ -305,6 +305,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 
 - (void)_getNotifyStateForTesting:(NSString *)notificationName completionHandler:(void(^)(NSNumber * _Nullable))completionHandler WK_API_AVAILABLE(macos(15.4), ios(18.4), visionos(2.4));
 
+- (void)_flushScriptSourceProfilerForTesting:(void(^)(void))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 @property (nonatomic, readonly) BOOL _hasAccessibilityActivityForTesting;
 
 + (NSUInteger)_suspendedRemotePageNetworkActivityCountForTesting;

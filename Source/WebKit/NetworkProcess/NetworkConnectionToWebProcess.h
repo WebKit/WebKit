@@ -142,6 +142,7 @@ struct MessageBatchIdentifierType;
 struct NetworkProcessConnectionParameters;
 struct NetworkResourceLoadParameters;
 struct PreconnectRequest;
+struct ProfiledScriptSource;
 struct WebTransportSessionIdentifierType;
 
 using WebTransportSessionIdentifier = AtomicObjectIdentifier<WebTransportSessionIdentifierType>;
@@ -197,6 +198,10 @@ public:
     // std::nullopt means the process may host documents from any site.
     void setHostedDomains(std::optional<HashSet<WebCore::RegistrableDomain>>&& domains) { m_hostedDomains = WTF::move(domains); }
     bool hostsDomain(const WebCore::RegistrableDomain&) const;
+#if ENABLE(IPC_TESTING_API) && ENABLE(SCRIPT_SOURCE_PROFILING)
+    bool isKeepingProfiledScriptsForTesting() const { return m_isKeepingProfiledScriptsForTesting; }
+    void keepProfiledScriptForTesting(String&& json);
+#endif
     bool mayHostAnyDomain() const { return !m_hostedDomains; }
 
     PAL::SessionID sessionID() const { return m_sessionID; }
@@ -354,6 +359,9 @@ private:
     void isResourceLoadFinished(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(bool)>&&);
 #if ENABLE(IPC_TESTING_API)
     void takeInvalidMessageStringForTesting(CompletionHandler<void(String&&)>&&);
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    void profiledScriptSourcesForTesting(CompletionHandler<void(String&&)>&&);
+#endif
 #if PLATFORM(COCOA)
     void webProcessAuditTokenForTesting(CompletionHandler<void(Vector<uint32_t>&&)>&&);
 #endif
@@ -579,6 +587,10 @@ private:
     void shouldOffloadIFrameForHost(const String& host, CompletionHandler<void(bool)>&&);
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    void profileScriptSources(Vector<ProfiledScriptSource>&&);
+#endif
+
     const Ref<IPC::Connection> m_connection;
     const PAL::SessionID m_sessionID;
 
@@ -633,6 +645,10 @@ private:
     HashCountedSet<BlobURLKey> m_blobURLHandles;
     SharedPreferencesForWebProcess m_sharedPreferencesForWebProcess;
     std::optional<HashSet<WebCore::RegistrableDomain>> m_hostedDomains;
+#if ENABLE(IPC_TESTING_API) && ENABLE(SCRIPT_SOURCE_PROFILING)
+    bool m_isKeepingProfiledScriptsForTesting { false };
+    Vector<String> m_profiledScriptsForTesting;
+#endif
     const ProcessCrossOriginIsolation m_crossOriginIsolation;
 #if PLATFORM(COCOA)
     const std::optional<audit_token_t> m_webProcessAuditToken;

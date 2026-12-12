@@ -174,12 +174,19 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     ShouldOffloadIFrameForHost(String host) -> (bool wasGranted)
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    ProfileScriptSources(Vector<WebKit::ProfiledScriptSource> sources)
+#endif
+
 #if ENABLE(IPC_TESTING_API)
     TakeInvalidMessageStringForTesting() -> (String error) Synchronous
     AddSyntheticParkedLoaderForTesting(WebKit::NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier destination) -> (bool added) Synchronous
     RemoveSyntheticParkedLoaderForTesting(WebKit::NetworkResourceLoadIdentifier identifier) -> () Synchronous
 #if PLATFORM(COCOA)
     WebProcessAuditTokenForTesting() -> (Vector<uint32_t> auditTokenValues) Synchronous
+#endif
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    ProfiledScriptSourcesForTesting() -> (String recordsJSON) Synchronous
 #endif
 #endif
 }

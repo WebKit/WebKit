@@ -549,6 +549,7 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/PolicyDecision.serialization.in
     Shared/PrintInfo.serialization.in
     Shared/ProcessQualified.serialization.in
+    Shared/ProfiledScriptSource.serialization.in
     Shared/ProvisionalFrameCreationParameters.serialization.in
     Shared/RTCNetwork.serialization.in
     Shared/RTCPacketOptions.serialization.in

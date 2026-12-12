@@ -263,6 +263,10 @@ messages -> WebProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     GetNotifyStateForTesting(String notificationName) -> (std::optional<uint64_t> state)
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    FlushScriptSourceProfilerForTesting() -> ()
+#endif
+
 #if ENABLE(CONTENT_EXTENSIONS)
     [DeferSendingIfSuspended] SetResourceMonitorContentRuleList(WebKit::WebCompiledContentRuleListData ruleListData)
     SetResourceMonitorContentRuleListAsync(WebKit::WebCompiledContentRuleListData ruleListData) -> ()

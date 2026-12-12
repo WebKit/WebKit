@@ -124,6 +124,7 @@ NetworkProcess/NetworkResourceLoadParameters.cpp @cost:3
 NetworkProcess/NetworkResourceLoadMap.cpp @cost:4
 NetworkProcess/NetworkResourceLoader.cpp @cost:9
 NetworkProcess/NetworkSchemeRegistry.cpp
+NetworkProcess/NetworkScriptSourceProfiler.cpp
 NetworkProcess/NetworkSession.cpp @cost:9
 NetworkProcess/NetworkSocketChannel.cpp
 NetworkProcess/PreconnectTask.cpp @cost:3
@@ -820,6 +821,7 @@ WebProcess/Network/WebLoaderStrategy.cpp @cost:4
 WebProcess/Network/NetworkInterceptionSink.cpp
 WebProcess/Network/WebResourceInterceptController.cpp
 WebProcess/Network/WebResourceLoader.cpp
+WebProcess/Network/WebScriptSourceProfiler.cpp
 WebProcess/Network/WebSocketChannel.cpp @no-unify-when(bundle<=8)
 WebProcess/Network/WebSocketChannelManager.cpp
 WebProcess/Network/WebSocketProvider.cpp

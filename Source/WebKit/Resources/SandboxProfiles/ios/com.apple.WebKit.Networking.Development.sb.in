@@ -194,4 +194,8 @@
         (global-name "com.apple.securityoverrides")))
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+(allow mach-lookup (global-name "com.apple.securityanalyticsd"))
+#endif
+
 #endif // !ENABLE(DEVELOPMENT_SANDBOX_FALLBACK)

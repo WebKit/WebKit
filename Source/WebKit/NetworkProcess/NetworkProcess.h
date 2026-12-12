@@ -547,6 +547,13 @@ public:
     void isEnhancedSecurityLink(const URL&, CompletionHandler<void(bool)>&&);
 #endif
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    void shouldEnableScriptSourceProfiling(CompletionHandler<void(std::optional<bool>)>&&);
+#if ENABLE(IPC_TESTING_API)
+    void setScriptSourceProfilingAlwaysProfileForTesting(bool, CompletionHandler<void(bool)>&&);
+#endif
+#endif
+
 private:
     NetworkProcess();
 

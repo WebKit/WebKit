@@ -102,6 +102,7 @@
 #import <wtf/darwin/DispatchOSObject.h>
 #import <wtf/spi/cocoa/NSObjCRuntimeSPI.h>
 #import <wtf/spi/cocoa/XTSPI.h>
+#import <wtf/spi/darwin/OSVariantSPI.h>
 #import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/spi/darwin/dyldSPI.h>
 #import <wtf/text/TextStream.h>
@@ -441,10 +442,83 @@ void WebProcessPool::cacheMediaSourceTypeSupported(const String& type, bool isSu
     m_mediaSourceTypesSupported.add(type, isSupported);
 }
 
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+static bool& networkProcessWantsScriptSourceProfiling()
+{
+    static bool answer = [] {
+#if defined(ENGINEERING_BUILD) && ENGINEERING_BUILD
+        if (os_variant_allows_internal_security_policies("com.apple.WebKit"))
+            return [[NSUserDefaults standardUserDefaults] boolForKey:@"WebKitDebugAlwaysProfileScriptSources"];
+#endif
+        return false;
+    }();
+    return answer;
+}
+
+#if ENABLE(IPC_TESTING_API)
+void WebProcessPool::setScriptSourceProfilingAnswerForTesting(bool answer)
+{
+    networkProcessWantsScriptSourceProfiling() = answer;
+}
+#endif
+
+static bool scriptSourceProfilingPreferenceForNewProcess(WebPreferences& defaultPageGroupPreferences)
+{
+    RetainPtr object = [[NSUserDefaults standardUserDefaults] objectForKey:retainPtr([@"WebKitDebug" stringByAppendingString:WebPreferencesKey::scriptSourceProfilingEnabledKey().createNSString().get()]).get()];
+    if ([object respondsToSelector:@selector(boolValue)])
+        return [object boolValue];
+    return defaultPageGroupPreferences.scriptSourceProfilingEnabled();
+}
+
+void WebProcessPool::requestScriptSourceProfilingAnswerIfNeeded(WebsiteDataStore* dataStore)
+{
+    if (!scriptSourceProfilingPreferenceForNewProcess(protect(m_defaultPageGroup->preferences())))
+        return;
+    if (dataStore && !dataStore->isPersistent())
+        return;
+
+    static MonotonicTime lastRequestTime;
+    auto now = MonotonicTime::now();
+    if (lastRequestTime && now - lastRequestTime < 30_min)
+        return;
+    RefPtr networkProcess = dataStore ? &dataStore->networkProcess() : NetworkProcessProxy::defaultNetworkProcess().get();
+    if (!networkProcess)
+        return;
+    lastRequestTime = now;
+    networkProcess->sendWithAsyncReply(Messages::NetworkProcess::ShouldEnableScriptSourceProfiling(), [](std::optional<bool> answer) {
+        if (!answer) {
+            lastRequestTime = { };
+            RELEASE_LOG(Process, "WebProcessPool: script source profiling: the Network process's answer was cancelled");
+            return;
+        }
+        bool previousAnswer = std::exchange(networkProcessWantsScriptSourceProfiling(), *answer);
+        RELEASE_LOG(Process, "WebProcessPool: script source profiling: the Network process answered %d (was %d)", *answer, previousAnswer);
+    });
+}
+
+bool WebProcessPool::shouldEnableScriptSourceProfiling(const WebProcessProxy& process)
+{
+    bool preference = scriptSourceProfilingPreferenceForNewProcess(protect(m_defaultPageGroup->preferences()));
+    if (!preference)
+        return false;
+
+    RefPtr dataStore = process.hasWebsiteDataStore() ? process.websiteDataStore() : nullptr;
+    if (dataStore && !dataStore->isPersistent())
+        return false;
+
+    requestScriptSourceProfilingAnswerIfNeeded(dataStore.get());
+    return networkProcessWantsScriptSourceProfiling();
+}
+#endif // ENABLE(SCRIPT_SOURCE_PROFILING)
+
 void WebProcessPool::platformInitializeWebProcess(const WebProcessProxy& process, WebProcessCreationParameters& parameters)
 {
     parameters.mediaMIMETypes = process.mediaMIMETypes();
     parameters.mediaSourceTypesSupported = m_mediaSourceTypesSupported;
+
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    parameters.isScriptSourceProfilingEnabled = shouldEnableScriptSourceProfiling(process);
+#endif
 
 #if PLATFORM(MAC)
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN

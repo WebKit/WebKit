@@ -1181,6 +1181,16 @@ struct WKWebsiteData {
     protect(*_websiteDataStore)->setResolvedCNAMEChainForTesting(host, makeVector<String>(cnameChain), makeBlockPtr(completionHandler));
 }
 
+- (void)_setScriptSourceProfilingAlwaysProfileForTesting:(BOOL)alwaysProfile completionHandler:(void (^)(void))completionHandler
+{
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    protect(*_websiteDataStore)->setScriptSourceProfilingAlwaysProfileForTesting(alwaysProfile, makeBlockPtr(completionHandler));
+#else
+    UNUSED_PARAM(alwaysProfile);
+    completionHandler();
+#endif
+}
+
 - (void)_setPrivateTokenIPCForTesting:(bool)enabled
 {
     protect(*_websiteDataStore)->setPrivateTokenIPCForTesting(enabled);

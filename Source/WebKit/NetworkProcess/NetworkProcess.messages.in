@@ -328,4 +328,11 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 #if HAVE(ENHANCED_SECURITY_LINKS)
     IsEnhancedSecurityLink(URL url) -> (bool isEnhancedSecurityLink)
 #endif
+
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    ShouldEnableScriptSourceProfiling() -> (std::optional<bool> shouldEnable)
+#if ENABLE(IPC_TESTING_API)
+    SetScriptSourceProfilingAlwaysProfileForTesting(bool alwaysProfile) -> (bool wantsScripts)
+#endif
+#endif
 }

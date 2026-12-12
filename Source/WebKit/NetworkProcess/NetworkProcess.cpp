@@ -52,6 +52,7 @@
 #include "NetworkProcessPlatformStrategies.h"
 #include "NetworkProcessProxyMessages.h"
 #include "NetworkResourceLoader.h"
+#include "NetworkScriptSourceProfiler.h"
 #include "NetworkSession.h"
 #include "NetworkSessionCreationParameters.h"
 #include "NetworkStorageManager.h"
@@ -4029,6 +4030,20 @@ void NetworkProcess::isEnhancedSecurityLink(const URL& url, CompletionHandler<vo
 
     isEnhancedSecurityEnabledForURL(url, WTF::move(completionHandler));
 }
+#endif
+
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+void NetworkProcess::shouldEnableScriptSourceProfiling(CompletionHandler<void(std::optional<bool>)>&& completionHandler)
+{
+    NetworkScriptSourceProfiler::shouldEnableInNewWebProcesses(WTF::move(completionHandler));
+}
+
+#if ENABLE(IPC_TESTING_API)
+void NetworkProcess::setScriptSourceProfilingAlwaysProfileForTesting(bool alwaysProfile, CompletionHandler<void(bool)>&& completionHandler)
+{
+    NetworkScriptSourceProfiler::setAlwaysProfileForTesting(alwaysProfile, WTF::move(completionHandler));
+}
+#endif
 #endif
 
 } // namespace WebKit
