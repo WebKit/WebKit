@@ -182,6 +182,10 @@ def parse_args(args):
             help="Ignore image differences less than this percentage (some "
                 "ports may ignore this option)", type="float"),
         optparse.make_option("--results-directory", help="Location of test results"),
+        optparse.make_option(
+            "--stats-cache", default=None,
+            help="Path to a persistent stats.json file used to read and save per-test durations across runs",
+        ),
         optparse.make_option("--build-directory",
             help="Path to the directory under which build files are kept (should not include configuration)"),
         optparse.make_option("--add-platform-exceptions", action="store_true", default=False,
@@ -553,6 +557,9 @@ def _set_up_derived_options(port, options):
 
     if not options.child_processes:
         options.child_processes = os.environ.get('WEBKIT_TEST_CHILD_PROCESSES')
+
+    if not options.stats_cache:
+        options.stats_cache = os.environ.get('WEBKIT_TEST_STATS_CACHE') or None
 
     if not options.configuration:
         options.configuration = port.default_configuration()

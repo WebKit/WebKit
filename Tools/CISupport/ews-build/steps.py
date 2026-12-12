@@ -4480,6 +4480,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
     description = ['layout-tests running']
     descriptionDone = ['layout-tests']
     resultDirectory = 'layout-test-results'
+    statsCachePath = '../layout-test-stats.json'
     jsonFileName = 'layout-test-results/full_results.json'
     logfiles = {'json': jsonFileName}
     wk1JsonFileName = 'layout-test-results/wk1/full_results.json'
@@ -4589,6 +4590,11 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
         # ReRunWebKitTests, so a wk1 queue would relabel itself wk2 halfway through.
         if self.results_db_flavor:
             self.setProperty('flavor', self.results_db_flavor)
+
+        if self.statsCachePath:
+            # Passed via the environment rather than a CLI flag so branches predating
+            # --stats-cache ignore it harmlessly instead of failing option parsing.
+            self.env = {**(self.env or {}), 'WEBKIT_TEST_STATS_CACHE': self.statsCachePath}
 
         if SHOULD_FILTER_LOGS is True:
             self.command = self.shell_command(' '.join(quote(str(c)) for c in self.command) + ' 2>&1 | Tools/Scripts/filter-test-logs layout')
@@ -4836,6 +4842,7 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
 class RunWebKitTestsInStressMode(RunWebKitTests):
     reports_to_results_db = False
     results_db_flavor = None
+    statsCachePath = None
     name = 'run-layout-tests-in-stress-mode'
     suffix = 'stress-mode'
     EXIT_AFTER_FAILURES = '10'
@@ -5681,6 +5688,7 @@ class RunWebKitTestsRedTree(RunWebKitTests):
 
 class RunWebKitTestsRepeatFailuresRedTree(RunWebKitTestsRedTree):
     name = 'layout-tests-repeat-failures'
+    statsCachePath = None
     NUM_REPEATS_PER_TEST = 10
     EXIT_AFTER_FAILURES = None
     MAX_SECONDS_STEP_RUN = 18000  # 5h
@@ -5774,6 +5782,7 @@ class RunWebKitTestsRepeatFailuresRedTree(RunWebKitTestsRedTree):
 
 class RunWebKitTestsRepeatFailuresWithoutChangeRedTree(RunWebKitTestsRedTree):
     name = 'layout-tests-repeat-failures-without-change'
+    statsCachePath = None
     NUM_REPEATS_PER_TEST = 10
     EXIT_AFTER_FAILURES = None
     MAX_SECONDS_STEP_RUN = 10800  # 3h

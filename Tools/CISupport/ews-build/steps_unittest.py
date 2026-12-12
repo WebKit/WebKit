@@ -2997,6 +2997,25 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
+        return self.run_step()
+
+    def test_success_win_sets_stats_cache(self):
+        self.configureStep()
+        self.setProperty('platform', 'win')
+        self.setProperty('fullPlatform', 'win')
+        self.setProperty('configuration', 'release')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        logfiles={'json': self.jsonFileName},
+                        log_environ=False,
+                        timeout=19800,
+                        command=['bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3017,6 +3036,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3039,6 +3059,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0)
             .log('stdio', stdout='''Unexpected flakiness: timeouts (2)
@@ -3059,6 +3080,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --exclude-tests imported/w3c/web-platform-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3120,6 +3142,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3140,6 +3163,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3156,6 +3180,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
             .log('json', stdout=self.results_json_regressions),
@@ -3186,6 +3211,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0)
             .log('json', stdout=self.results_json_flakes),
@@ -3206,6 +3232,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
             .log('json', stdout=self.results_json_mix_flakes_and_regression),
@@ -3226,6 +3253,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
             .log('json', stdout=self.results_json_with_newlines),
@@ -3247,6 +3275,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
             .log('json', stdout=self.results_json_with_newlines + " non-JSON nonsense\n"),
@@ -3267,6 +3296,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
             .log('json', stdout=self.results_with_missing_results),
@@ -3289,6 +3319,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --debug --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='Unexpected error.')
             .exit(254),
@@ -3306,6 +3337,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='9 failures found.')
             .exit(2),
@@ -3324,6 +3356,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='''=> Results: 2/5 tests passed (40.0%)
 
@@ -3359,6 +3392,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                         max_time=60 * 90,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --no-retry 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='9 failures found.')
             .exit(2),
@@ -3379,6 +3413,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
                         max_time=60 * 90,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --no-retry 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3432,6 +3467,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3451,6 +3487,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3470,6 +3507,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3490,6 +3528,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2),
         )
@@ -3852,7 +3891,7 @@ class TestRunWebKitTestsWithoutChange(BuildStepMixinAdditions, unittest.TestCase
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3870,7 +3909,7 @@ class TestRunWebKitTestsWithoutChange(BuildStepMixinAdditions, unittest.TestCase
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='''=> Results: 2/2 tests passed (100.0%)
 
@@ -3899,7 +3938,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always test1.html test2.html test3.html test4.html test5.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3922,7 +3961,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always test2.html test3.html test4.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3943,7 +3982,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --child-processes=4 --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/test1.html imported/w3c/web-platform-tests/test2.html imported/w3c/web-platform-tests/test3.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3964,7 +4003,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always imported/w3c/web-platform-tests/test1.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -3984,7 +4023,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always test-was-skipped-change-removed-expectation-but-still-fails.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4004,7 +4043,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ --skipped=always test-fails-withchange1.html test-fails-withchange2.html test-pre-existent-failure1.html test-pre-existent-failure2.html 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='2 failures found.')
             .exit(2),
@@ -4026,7 +4065,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'},
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4044,7 +4083,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
                         )
             .log('stdio', stdout='9 failures found.')
             .exit(2),
@@ -4065,7 +4104,7 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests --builder-name iOS-13-Simulator-WK2-Tests-EWS --build-number 123 --buildbot-worker ews126 --buildbot-master {EWS_BUILD_HOSTNAMES[0]} --report https://results.webkit.org/ 2>&1 | Tools/Scripts/filter-test-logs layout'],
-                        env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+                        env={'RESULTS_SERVER_API_KEY': 'test-api-key', 'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'}
                         )
             .log('stdio', stdout='1 failures found.')
             .log('json', stdout=results_json)
@@ -4110,6 +4149,7 @@ class TestRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestC
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests imported/w3c/web-platform-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4128,6 +4168,7 @@ class TestRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestC
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests imported/w3c/web-platform-tests --site-isolation-enabled-by-default --exclude-tests imported/w3c/web-platform-tests/css 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='9 failures found.')
             .exit(2),
@@ -4149,6 +4190,7 @@ class TestRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.TestC
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4202,6 +4244,7 @@ class TestReRunWebKitTestsEWSSiteIsolation(BuildStepMixinAdditions, unittest.Tes
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4244,6 +4287,7 @@ class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --debug -1 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4265,6 +4309,7 @@ class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --debug -1 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -4287,6 +4332,7 @@ class TestRunWebKit1Tests(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=19800,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -1 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .log('stdio', stdout='9 failures found.')
             .exit(2),
@@ -5379,12 +5425,14 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.next_steps.extend(steps))
 
     def expect_layout_tests(self, wk2_failures=(), wk1_failures=(), wk1_interrupted=False, wk2_interrupted=False, arguments='-2 -1', command=None, **kwargs):
+        env = {'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json', **kwargs.pop('env', {})}
         expected = ExpectShell(
             workdir='wkdir',
             logfiles={'json': self.JSON, 'json-wk1': self.WK1_JSON},
             log_environ=False,
             timeout=19800,
             command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', command or self.RUN_COMMAND.format(arguments)],
+            env=env,
             **kwargs,
         )
         expected.log('json', stdout=self.results_json(wk2_failures, interrupted=wk2_interrupted))
@@ -5593,7 +5641,8 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
                         logfiles={'json': self.JSON},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', self.RUN_COMMAND.format('-2')])
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', self.RUN_COMMAND.format('-2')],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'})
             .log('json', stdout=self.results_json([self.WK2_TEST]))
             .exit(1),
         )
@@ -5651,6 +5700,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
             log_environ=False,
             timeout=19800,
             command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', self.RUN_COMMAND.format('-2 -1')],
+            env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
         )
         expected.log('json', stdout=self.results_json([self.WK2_TEST], interrupted=True))
         expected.log('stdio', stdout='Regressions: Unexpected text-only failures (1)\n')
@@ -5906,7 +5956,8 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --wpe --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 500 --skip-failing-tests --enable-core-dumps-nolimit 2>&1 | Tools/Scripts/filter-test-logs layout']
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --wpe --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 500 --skip-failing-tests --enable-core-dumps-nolimit 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(0),
         )
@@ -5922,7 +5973,8 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --wpe --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 500 --skip-failing-tests --enable-core-dumps-nolimit 2>&1 | Tools/Scripts/filter-test-logs layout']
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release --wpe --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 500 --skip-failing-tests --enable-core-dumps-nolimit 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        env={'WEBKIT_TEST_STATS_CACHE': '../layout-test-stats.json'},
                         )
             .exit(2)
         )

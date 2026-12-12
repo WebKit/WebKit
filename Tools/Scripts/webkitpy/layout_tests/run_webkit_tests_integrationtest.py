@@ -1116,6 +1116,60 @@ class RunTest(unittest.TestCase, StreamTestingMixin):
         _, err, _ = logging_run(['--no-retry-failures', '--clobber-old-results', 'passes/text.html'], tests_included=True, host=host)
         self.assertIn('Could not read test times', err.getvalue())
 
+    def test_stats_cache_persists_across_deleted_results_directory(self):
+        host = MockHost()
+        cache_path = '/tmp/layout-test-stats.json'
+        logging_run(['--no-retry-failures', '--stats-cache', cache_path, 'passes/text.html', 'passes/image.html'], tests_included=True, host=host)
+        self.assertTrue(host.filesystem.exists(cache_path))
+
+        # Simulate test-result-archive / git clean deleting layout-test-results between runs.
+        host.filesystem.rmtree('/tmp/layout-test-results')
+        self.assertFalse(host.filesystem.exists('/tmp/layout-test-results/stats.json'))
+
+        # A subsequent subset run reads the cache and merges its results without dropping unrun tests.
+        captured_test_times = []
+        original_sort = Manager._previous_test_times
+
+        def spy_previous_test_times(manager_self, subdirectory=None):
+            times = original_sort(manager_self, subdirectory)
+            captured_test_times.append(times)
+            return times
+
+        with patch.object(Manager, '_previous_test_times', spy_previous_test_times):
+            logging_run(['--no-retry-failures', '--clobber-old-results', '--stats-cache', cache_path, 'passes/text.html'], tests_included=True, host=host)
+
+        self.assertEqual(len(captured_test_times), 1)
+        self.assertEqual(sorted(captured_test_times[0].keys()), ['passes/image.html', 'passes/text.html'])
+
+        cached = json.loads(host.filesystem.read_text_file(cache_path))
+        self.assertEqual(sorted(cached['passes'].keys()), ['image.html', 'text.html'])
+
+    def test_stats_cache_from_environment_variable_and_cli_precedence(self):
+        host = MockHost()
+        env_cache = '/tmp/env-layout-test-stats.json'
+        cli_cache = '/tmp/cli-layout-test-stats.json'
+        with patch.dict('os.environ', {'WEBKIT_TEST_STATS_CACHE': env_cache}):
+            logging_run(['--no-retry-failures', 'passes/text.html'], tests_included=True, host=host)
+            self.assertTrue(host.filesystem.exists(env_cache))
+            self.assertFalse(host.filesystem.exists(cli_cache))
+
+            logging_run(['--no-retry-failures', '--stats-cache', cli_cache, 'passes/image.html'], tests_included=True, host=host)
+            self.assertTrue(host.filesystem.exists(cli_cache))
+            cli_cached = json.loads(host.filesystem.read_text_file(cli_cache))
+            self.assertEqual(list(cli_cached['passes'].keys()), ['image.html'])
+
+    def test_stats_cache_not_overwritten_on_exit_after_n_failures(self):
+        host = MockHost()
+        cache_path = '/tmp/layout-test-stats.json'
+        logging_run(['--no-retry-failures', '--stats-cache', cache_path, 'passes/text.html'], tests_included=True, host=host)
+        before = host.filesystem.read_text_file(cache_path)
+
+        logging_run(
+            ['--no-retry-failures', '--stats-cache', cache_path, '--exit-after-n-failures', '1',
+             'failures/unexpected/text-image-checksum.html', 'passes/text.html'],
+            tests_included=True, host=host)
+        self.assertEqual(host.filesystem.read_text_file(cache_path), before)
+
     def test_exit_after_n_failures_upload(self):
         host = MockHost()
         details, regular_output, user = logging_run(

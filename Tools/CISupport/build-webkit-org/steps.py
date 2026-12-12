@@ -942,6 +942,7 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
     description = ["layout-tests running"]
     descriptionDone = ["layout-tests"]
     resultDirectory = "layout-test-results"
+    statsCachePath = "../layout-test-stats.json"
     command = ["python3", "Tools/Scripts/run-webkit-tests",
                "--no-build",
                "--no-show-results",
@@ -973,7 +974,12 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
         super().__init__(*args, **kwargs)
 
     def run(self):
-        self.env[RESULTS_SERVER_API_KEY] = os.getenv(RESULTS_SERVER_API_KEY)
+        env = {**(self.env or {}), RESULTS_SERVER_API_KEY: os.getenv(RESULTS_SERVER_API_KEY)}
+        if self.statsCachePath:
+            # Passed via the environment rather than a CLI flag so branches predating
+            # --stats-cache ignore it harmlessly instead of failing option parsing.
+            env['WEBKIT_TEST_STATS_CACHE'] = self.statsCachePath
+        self.env = env
         self.log_observer = ParseByLineLogObserver(self.parseOutputLine)
         self.addLogObserver('stdio', self.log_observer)
         self.incorrectLayoutLines = []
@@ -1093,6 +1099,7 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
 
 class RunDashboardTests(RunWebKitTests):
     DO_REPORT = False
+    statsCachePath = None
     name = "dashboard-tests"
     description = ["dashboard-tests running"]
     descriptionDone = ["dashboard-tests"]
