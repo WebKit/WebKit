@@ -2511,6 +2511,9 @@ public:
     void didLayoutForCustomContentProvider();
 
     void callAfterNextPresentationUpdate(CompletionHandler<void()>&&);
+#if PLATFORM(IOS_FAMILY)
+    void callAfterRemoteFrameProcessesPresentForAnimatedResize(CompletionHandler<void()>&&);
+#endif
     Awaitable<void> nextPresentationUpdate();
 
     void didReachLayoutMilestone(OptionSet<WebCore::LayoutMilestone>, WallTime timestamp);
