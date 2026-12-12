@@ -108,9 +108,9 @@ Ref<JSON::Object> FloatPoint::toJSONObject() const
     return object;
 }
 
-String FloatPoint::toJSONString() const
+RefPtr<StringImpl> FloatPoint::toJSONString() const
 {
-    return toJSONObject()->toJSONString();
+    return toJSONObject()->toJSONString().releaseImpl();
 }
 
 }

@@ -165,7 +165,7 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::PlatformTimeRanges> {
-    static String toString(const WebCore::PlatformTimeRanges& platformTimeRanges) { return platformTimeRanges.toString(); }
+    static RefPtr<StringImpl> toString(const WebCore::PlatformTimeRanges& platformTimeRanges) { return platformTimeRanges.toString().releaseImpl(); }
 };
 
 } // namespace WTF

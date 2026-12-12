@@ -2931,7 +2931,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCodeBlockFor, (JSGlobalObject* globalObject, Ca
     WTF::StringPrintStream stream;
     if (codeBlock) {
         stream.print(*codeBlock);
-        return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
+        return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
     }
     return JSValue::encode(jsUndefined());
 }
@@ -3077,7 +3077,7 @@ JSC_DEFINE_HOST_FUNCTION(functionIndexingMode, (JSGlobalObject* globalObject, Ca
 
     WTF::StringPrintStream stream;
     stream.print(IndexingTypeDump(callFrame->uncheckedArgument(0).getObject()->indexingMode()));
-    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
+    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionInlineCapacity, (JSGlobalObject*, CallFrame* callFrame))
@@ -3108,7 +3108,7 @@ JSC_DEFINE_HOST_FUNCTION(functionLinkBufferStats, (JSGlobalObject* globalObject,
 #if ENABLE(ASSEMBLER)
     WTF::StringPrintStream stream;
     LinkBuffer::dumpProfileStatistics(&stream);
-    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
+    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
 #else
     UNUSED_PARAM(globalObject);
     return JSValue::encode(jsUndefined());
@@ -3127,7 +3127,7 @@ JSC_DEFINE_HOST_FUNCTION(functionValue, (JSGlobalObject* globalObject, CallFrame
         stream.print(callFrame->uncheckedArgument(i));
     }
     
-    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
+    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
 }
 
 // Gets the pid of the current process.
@@ -4694,7 +4694,7 @@ JSC_DEFINE_HOST_FUNCTION(functionJITSizeStatistics, (JSGlobalObject* globalObjec
 
     WTF::StringPrintStream stream;
     stream.print(*vm.jitSizeStatistics);
-    return JSValue::encode(jsString(vm, stream.toString()));
+    return JSValue::encode(jsString(vm, String { stream.toString() }));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionDumpJITSizeStatistics, (JSGlobalObject* globalObject, CallFrame*))

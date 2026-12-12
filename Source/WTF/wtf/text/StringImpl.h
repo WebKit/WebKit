@@ -38,6 +38,7 @@
 #include <wtf/NoVirtualDestructorBase.h>
 #include <wtf/Packed.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Vector.h>
 #include <wtf/text/ASCIIFastPath.h>
 #include <wtf/text/ASCIILiteral.h>
@@ -720,7 +721,7 @@ private:
 
 public:
     void assertHashIsCorrect() const;
-};
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 using StaticStringImpl = StringImpl::StaticStringImpl;
 
@@ -1763,6 +1764,51 @@ inline bool operator==(const Ref<T, PtrTraits, RefDerefTraits>& a, Literal b)
 {
     return equal(static_cast<const StringImpl*>(a.ptr()), b);
 }
+
+// Comparing string pointers where one side is a plain StringImpl compares identity, which is almost always a mistake. Use
+// equal() for contents and isSameImpl() for identity. Comparisons between atoms, and with nullptr, stay legal.
+template<typename A, typename B> concept StringImplPointerComparisonIsForbidden = StringImplPointerLike<A> && StringImplPointerLike<B>
+    && (PlainStringImplPointerLike<A> || PlainStringImplPointerLike<B>);
+
+template<typename T, typename U, typename V, typename X, typename Y, typename Z>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, RefPtr<X, Y, Z>>
+bool operator==(const RefPtr<T, U, V>&, const RefPtr<X, Y, Z>&) = delete;
+
+template<typename T, typename U, typename V, typename X>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, X*>
+bool operator==(const RefPtr<T, U, V>&, X*) = delete;
+
+template<typename X, typename APtrTraits, typename ARefDerefTraits, typename Y, typename BPtrTraits, typename BRefDerefTraits>
+    requires StringImplPointerComparisonIsForbidden<Ref<X, APtrTraits, ARefDerefTraits>, Ref<Y, BPtrTraits, BRefDerefTraits>>
+bool operator==(const Ref<X, APtrTraits, ARefDerefTraits>&, const Ref<Y, BPtrTraits, BRefDerefTraits>&) = delete;
+
+template<typename X, typename PtrTraits, typename RefDerefTraits, typename Y>
+    requires StringImplPointerComparisonIsForbidden<Ref<X, PtrTraits, RefDerefTraits>, Y*>
+bool operator==(const Ref<X, PtrTraits, RefDerefTraits>&, Y*) = delete;
+
+template<typename T, typename U, typename V, typename X, typename PtrTraits, typename RefDerefTraits>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, Ref<X, PtrTraits, RefDerefTraits>>
+bool operator==(const RefPtr<T, U, V>&, const Ref<X, PtrTraits, RefDerefTraits>&) = delete;
+
+template<typename T, typename U, typename V, typename X, typename Y, typename Z>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, RefPtr<X, Y, Z>>
+bool operator<(const RefPtr<T, U, V>&, const RefPtr<X, Y, Z>&) = delete;
+
+template<typename T, typename U, typename V, typename X>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, X*>
+bool operator<(const RefPtr<T, U, V>&, X*) = delete;
+
+template<typename T, typename U, typename V, typename X>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, X*>
+bool operator<(X*, const RefPtr<T, U, V>&) = delete;
+
+template<typename T, typename U, typename V, typename X, typename Y, typename Z>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, RefPtr<X, Y, Z>>
+std::strong_ordering operator<=>(const RefPtr<T, U, V>&, const RefPtr<X, Y, Z>&) = delete;
+
+template<typename T, typename U, typename V, typename X>
+    requires StringImplPointerComparisonIsForbidden<RefPtr<T, U, V>, X*>
+std::strong_ordering operator<=>(const RefPtr<T, U, V>&, X*) = delete;
 
 namespace Detail {
 

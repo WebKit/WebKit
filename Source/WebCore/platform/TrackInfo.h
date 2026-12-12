@@ -313,9 +313,9 @@ namespace WTF {
 
 template <>
 struct LogArgument<WebCore::TrackInfoTrackType> {
-    static String toString(const WebCore::TrackInfoTrackType type)
+    static RefPtr<StringImpl> toString(const WebCore::TrackInfoTrackType type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

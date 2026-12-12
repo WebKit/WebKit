@@ -994,7 +994,7 @@ namespace WTF {
 
 template<typename> struct LogArgument;
 template<> struct LogArgument<WebCore::SeekTarget> {
-    static String toString(const WebCore::SeekTarget& target) { return target.toString(); }
+    static RefPtr<StringImpl> toString(const WebCore::SeekTarget& target) { return target.toString().releaseImpl(); }
 };
 
 } // namespace WTF

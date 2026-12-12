@@ -50,9 +50,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::RTCSignalingState> {
-    static String toString(const WebCore::RTCSignalingState state)
+    static RefPtr<StringImpl> toString(const WebCore::RTCSignalingState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 

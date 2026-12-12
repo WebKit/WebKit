@@ -551,13 +551,13 @@ TEST(WTF_RobinHoodHashSet, AddAndIdentity)
         auto string = String::number(index);
         auto result = set.add(string.impl());
         EXPECT_TRUE(result.isNewEntry);
-        EXPECT_EQ(*result.iterator, string.impl());
+        EXPECT_EQ(result.iterator->get(), string.impl());
     }
     for (unsigned index = 0; index < 1e3; ++index) {
         auto string = String::number(index);
         auto result = set.add(string.impl());
         EXPECT_FALSE(result.isNewEntry);
-        EXPECT_NE(*result.iterator, string.impl());
+        EXPECT_NE(result.iterator->get(), string.impl());
     }
 }
 

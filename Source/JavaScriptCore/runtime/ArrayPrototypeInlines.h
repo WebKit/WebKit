@@ -78,7 +78,7 @@ ALWAYS_INLINE int32_t arrayIndexOfAtomString(JSGlobalObject* globalObject, VM& v
             continue;
         JSString* string = asString(value);
         if (string->isDefinitelyAtom()) {
-            if (string->getValueImpl() == impl)
+            if (isSameImpl(string->getValueImpl(), impl))
                 return index;
             continue;
         }

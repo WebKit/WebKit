@@ -524,7 +524,7 @@ TEST(WTF, CStringPrintStream)
     auto print = [](const auto& string) {
         StringPrintStream out;
         out.print(string);
-        return out.toString();
+        return String { out.toString() };
     };
 
     UTF8CString utf8String { u8"Water🍉Melon"_span };

@@ -363,7 +363,7 @@ Ref<SourceBufferPrivate::SamplesPromise> SourceBufferPrivate::bufferedSamplesFor
             return SamplesPromise::createAndResolve(Vector<String> { });
 
         return SamplesPromise::createAndResolve(WTF::map(trackBuffer->second->samples().decodeOrder(), [](auto& entry) {
-            return toString(entry.second.get());
+            return String { toString(entry.second.get()) };
         }));
     });
 }

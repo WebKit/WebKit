@@ -255,17 +255,17 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::MediaSource::EndOfStreamError> {
-    static String toString(const WebCore::MediaSource::EndOfStreamError error)
+    static RefPtr<StringImpl> toString(const WebCore::MediaSource::EndOfStreamError error)
     {
-        return convertEnumerationToString(error);
+        return convertEnumerationToString(error).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::MediaSource::ReadyState> {
-    static String toString(const WebCore::MediaSource::ReadyState state)
+    static RefPtr<StringImpl> toString(const WebCore::MediaSource::ReadyState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 

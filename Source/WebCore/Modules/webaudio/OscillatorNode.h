@@ -100,7 +100,7 @@ String convertEnumerationToString(OscillatorType); // In JSOscillatorNode.cpp
 namespace WTF {
 
 template<> struct LogArgument<WebCore::OscillatorType> {
-    static String toString(WebCore::OscillatorType type) { return convertEnumerationToString(type); }
+    static RefPtr<StringImpl> toString(WebCore::OscillatorType type) { return convertEnumerationToString(type).releaseImpl(); }
 };
 
 } // namespace WTF

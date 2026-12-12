@@ -126,7 +126,7 @@ bool ISOWebVTTCue::parse(const ByteView& view, unsigned& offset)
     return true;
 }
 
-String ISOWebVTTCue::toJSONString() const
+RefPtr<StringImpl> ISOWebVTTCue::toJSONString() const
 {
     auto object = JSON::Object::create();
 
@@ -140,7 +140,7 @@ String ISOWebVTTCue::toJSONString() const
     object->setDouble("presentationTime"_s, m_presentationTime.toDouble());
     object->setDouble("duration"_s, m_duration.toDouble());
 
-    return object->toJSONString();
+    return object->toJSONString().releaseImpl();
 }
 
 ISOWebVTTCue ISOWebVTTCue::isolatedCopy() const &

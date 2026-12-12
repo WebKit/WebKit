@@ -47,7 +47,7 @@ TEST(WTF, MemoryDumpNullPointer)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     EXPECT_EQ(output, "\n00000000: (not dumping 42 bytes)"_s);
 }
 
@@ -65,7 +65,7 @@ TEST(WTF, MemoryDumpEmptySize)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     EXPECT_TRUE(output.startsWith('\n'));
     EXPECT_TRUE(output.contains(": (span is empty)"_s));
 }
@@ -80,7 +80,7 @@ TEST(WTF, MemoryDumpSingleByte)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     EXPECT_TRUE(output.startsWith('\n'));
 
     // Should contain the address, hex representation, and ASCII
@@ -101,7 +101,7 @@ TEST(WTF, MemoryDumpExactly16Bytes)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     EXPECT_TRUE(output.startsWith('\n'));
 
     // Verify hex formatting: should have space after 8th byte
@@ -131,7 +131,7 @@ TEST(WTF, MemoryDumpMultipleLines)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     auto lines = output.split('\n');
     EXPECT_EQ(lines.size(), 3u);
 
@@ -164,7 +164,7 @@ TEST(WTF, MemoryDumpASCIIRepresentation)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     Vector<String> parts = output.split("  "_s);
     EXPECT_EQ(parts.size(), 2u);
 
@@ -190,7 +190,7 @@ TEST(WTF, MemoryDumpSizeLimitTruncation)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
 
     auto lines = output.split("\n"_s);
     EXPECT_EQ(lines.size(), 3u); // two output lines and the truncation message
@@ -211,7 +211,7 @@ TEST(WTF, MemoryDumpAddressFormatting)
     auto result = stream.tryToString();
     EXPECT_TRUE(result.has_value());
 
-    String output = result.value();
+    String output = result.value().get();
     auto lines = output.split('\n');
     EXPECT_EQ(lines.size(), 1u);
     String dataLine = lines[0];
@@ -225,7 +225,7 @@ TEST(WTF, MemoryDumpAddressFormatting)
     expectedStream.print(hex(reinterpret_cast<uintptr_t>(data), Lowercase));
     auto expectedResult = expectedStream.tryToString();
     EXPECT_TRUE(expectedResult.has_value());
-    String expected = expectedResult.value();
+    String expected = expectedResult.value().get();
 
     EXPECT_EQ(addressStr, expected);
 }
@@ -270,7 +270,7 @@ TEST(WTF, MemoryDumpBasic)
     limitedStream.print(spanDump);
     auto limitedResult = limitedStream.tryToString();
     EXPECT_TRUE(limitedResult.has_value());
-    EXPECT_FALSE(limitedResult.value().isEmpty());
+    EXPECT_FALSE(isEmpty(limitedResult.value()));
 }
 
 TEST(WTF, MemoryDumpRange)
@@ -295,7 +295,7 @@ TEST(WTF, MemoryDumpRange)
     stream1.print(dump1);
     auto result1 = stream1.tryToString();
     EXPECT_TRUE(result1.has_value());
-    EXPECT_TRUE(result1.value().contains("ABCDE"_s));
+    EXPECT_TRUE(contains(result1.value(), "ABCDE"_s));
 }
 
 } // namespace TestWebKitAPI

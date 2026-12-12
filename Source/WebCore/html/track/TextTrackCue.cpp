@@ -472,11 +472,11 @@ void TextTrackCue::toJSON(JSON::Object& value) const
     value.setDouble("endTime"_s, endTime());
 }
 
-String TextTrackCue::toJSONString() const
+RefPtr<StringImpl> TextTrackCue::toJSONString() const
 {
     auto object = JSON::Object::create();
     toJSON(object.get());
-    return object->toJSONString();
+    return object->toJSONString().releaseImpl();
 }
 
 #ifndef NDEBUG

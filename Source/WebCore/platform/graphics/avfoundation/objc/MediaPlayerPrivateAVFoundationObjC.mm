@@ -227,9 +227,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<AVPlayerTimeControlStatus> {
-    static String toString(const AVPlayerTimeControlStatus status)
+    static RefPtr<StringImpl> toString(const AVPlayerTimeControlStatus status)
     {
-        return convertEnumerationToString(status);
+        return convertEnumerationToString(status).releaseImpl();
     }
 };
 }; // namespace WTF

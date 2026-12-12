@@ -334,6 +334,10 @@ inline bool operator==(const String& a, const String& b) { return equal(a.impl()
 inline bool operator==(const String& a, ASCIILiteral b) { return equal(a.impl(), b); }
 template<size_t inlineCapacity> inline bool operator==(const String& a, const Vector<char, inlineCapacity>& b) { return b == a; }
 
+// Compare string pointers with String through equal() or String { }, so that null and empty stay distinct.
+template<typename T, typename U, typename V, std::same_as<String> S> requires StringImplClass<T> bool operator==(const RefPtr<T, U, V>&, const S&) = delete;
+template<typename T, typename U, typename V, std::same_as<String> S> requires StringImplClass<T> bool operator==(const Ref<T, U, V>&, const S&) = delete;
+
 NODELETE bool equalIgnoringASCIICase(const String&, const String&);
 NODELETE bool equalIgnoringASCIICase(const String&, ASCIILiteral);
 

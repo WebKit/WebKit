@@ -204,9 +204,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebKit::UserMediaPermissionRequestProxy::UserMediaAccessDenialReason> {
-    static String toString(const WebKit::UserMediaPermissionRequestProxy::UserMediaAccessDenialReason type)
+    static RefPtr<StringImpl> toString(const WebKit::UserMediaPermissionRequestProxy::UserMediaAccessDenialReason type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

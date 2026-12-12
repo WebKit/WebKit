@@ -221,7 +221,7 @@ void PeerConnectionBackend::handleLogMessage(const WTFLogChannel& channel, WTFLo
         return;
 
     // Parse "foo::bar(hexidentifier) "
-    auto& callSite = values[0].value;
+    StringView callSite { values[0].value };
     auto leftParenthesisIndex = callSite.reverseFind('(');
     if (leftParenthesisIndex == notFound)
         return;
@@ -240,8 +240,8 @@ void PeerConnectionBackend::handleLogMessage(const WTFLogChannel& channel, WTFLo
     String event;
 
     // Check if the third message is a multi-lines string, concatenating such message would look ugly in log events.
-    if (values.size() >= 3 && values[2].value.find("\r\n"_s) != notFound)
-        event = generateJSONLogEvent(MessageLogEvent { values[1].value, { byteCast<uint8_t>(values[2].value.span8()) } }, false);
+    if (values.size() >= 3 && find(values[2].value, "\r\n"_s) != notFound)
+        event = generateJSONLogEvent(MessageLogEvent { values[1].value.get(), { byteCast<uint8_t>(span8(values[2].value)) } }, false);
     else {
         StringBuilder builder;
         for (auto& value : values.subvector(1))
@@ -867,14 +867,14 @@ void PeerConnectionBackend::emitJSONLogEvent(String&& event)
 
 namespace WTF {
 
-String LogArgument<WebCore::PeerConnectionBackend::TransceiverState>::toString(const WebCore::PeerConnectionBackend::TransceiverState& transceiverState)
+RefPtr<StringImpl> LogArgument<WebCore::PeerConnectionBackend::TransceiverState>::toString(const WebCore::PeerConnectionBackend::TransceiverState& transceiverState)
 {
-    return toJSONString(transceiverState);
+    return toJSONString(transceiverState).releaseImpl();
 }
 
-String LogArgument<WebCore::PeerConnectionBackend::TransceiverStates>::toString(const WebCore::PeerConnectionBackend::TransceiverStates& transceiverStates)
+RefPtr<StringImpl> LogArgument<WebCore::PeerConnectionBackend::TransceiverStates>::toString(const WebCore::PeerConnectionBackend::TransceiverStates& transceiverStates)
 {
-    return toJSONString(transceiverStates);
+    return toJSONString(transceiverStates).releaseImpl();
 }
 
 }

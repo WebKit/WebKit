@@ -205,33 +205,33 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::MediaPlayerEnums::ReadyState> {
-    static String toString(const WebCore::MediaPlayerEnums::ReadyState state)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlayerEnums::ReadyState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::MediaPlayerEnums::NetworkState> {
-    static String toString(const WebCore::MediaPlayerEnums::NetworkState state)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlayerEnums::NetworkState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::MediaPlayerEnums::BufferingPolicy> {
-    static String toString(const WebCore::MediaPlayerEnums::BufferingPolicy policy)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlayerEnums::BufferingPolicy policy)
     {
-        return convertEnumerationToString(policy);
+        return convertEnumerationToString(policy).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::MediaPlayerEnums::ViewportVisibility> {
-    static String toString(const WebCore::MediaPlayerEnums::ViewportVisibility visibility)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlayerEnums::ViewportVisibility visibility)
     {
-        return convertEnumerationToString(visibility);
+        return convertEnumerationToString(visibility).releaseImpl();
     }
 };
 

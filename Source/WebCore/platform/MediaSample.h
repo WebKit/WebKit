@@ -151,7 +151,7 @@ public:
         out.print("{PTS(", presentationTime(), "), DTS(", decodeTime(), "), duration(", duration(), "), flags(", (int)flags(), "), presentationSize(", presentationSize().width(), "x", presentationSize().height(), ")}");
     }
 
-    String toJSONString() const
+    RefPtr<StringImpl> toJSONString() const
     {
         auto object = JSON::Object::create();
 
@@ -163,7 +163,7 @@ public:
         object->setInteger("flags"_s, static_cast<unsigned>(flags()));
         object->setObject("presentationSize"_s, presentationSize().toJSONObject());
 
-        return object->toJSONString();
+        return object->toJSONString().releaseImpl();
     }
 };
 
@@ -174,7 +174,7 @@ namespace WTF {
 template<typename Type> struct LogArgument;
 template <>
 struct LogArgument<WebCore::MediaSample> {
-    static String toString(const WebCore::MediaSample& sample)
+    static RefPtr<StringImpl> toString(const WebCore::MediaSample& sample)
     {
         return sample.toJSONString();
     }

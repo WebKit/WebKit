@@ -223,17 +223,17 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::VideoFacingMode> {
-    static String toString(const WebCore::VideoFacingMode mode)
+    static RefPtr<StringImpl> toString(const WebCore::VideoFacingMode mode)
     {
-        return convertEnumerationToString(mode);
+        return convertEnumerationToString(mode).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<OptionSet<WebCore::RealtimeMediaSourceSettings::Flag>> {
-    static String toString(const OptionSet<WebCore::RealtimeMediaSourceSettings::Flag> flags)
+    static RefPtr<StringImpl> toString(const OptionSet<WebCore::RealtimeMediaSourceSettings::Flag> flags)
     {
-        return WebCore::RealtimeMediaSourceSettings::convertFlagsToString(flags);
+        return WebCore::RealtimeMediaSourceSettings::convertFlagsToString(flags).releaseImpl();
     }
 };
 

@@ -1006,11 +1006,11 @@ TEST(WTF_StringImplFunctions, Printing)
     auto printStreamString = [](auto&& value) {
         StringPrintStream stream;
         stream.print(value);
-        return stream.toString().releaseImpl();
+        return stream.toString();
     };
     expectString(u"Pr\x00EFnt"sv, printStreamString(string));
     expectString(u"Pr\x00EFnt"sv, printStreamString(string.get()));
-    expectString(u"(null)"sv, printStreamString(null));
+    expectString(u""sv, printStreamString(null));
     expectString(u"(null StringImpl*)"sv, printStreamString(null.get()));
     expectString(u"ref"sv, printStreamString(ref.ptr()));
     expectString(u"atom"sv, printStreamString(atom));

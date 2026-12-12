@@ -244,17 +244,17 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::TextTrack::Kind> {
-    static String toString(const WebCore::TextTrack::Kind kind)
+    static RefPtr<StringImpl> toString(const WebCore::TextTrack::Kind kind)
     {
-        return convertEnumerationToString(kind);
+        return convertEnumerationToString(kind).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::TextTrack::Mode> {
-    static String toString(const WebCore::TextTrack::Mode mode)
+    static RefPtr<StringImpl> toString(const WebCore::TextTrack::Mode mode)
     {
-        return convertEnumerationToString(mode);
+        return convertEnumerationToString(mode).releaseImpl();
     }
 };
 

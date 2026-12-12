@@ -677,7 +677,7 @@ TEST(WTF, StringSharedAcrossThreads)
                 if (string.hash() != expectedHashes[j])
                     ++failureCount;
                 RefPtr existingAtom = AtomStringImpl::lookUp(string.impl());
-                if (existingAtom && existingAtom != string.impl())
+                if (existingAtom && !isSameImpl(existingAtom, string.impl()))
                     ++failureCount;
                 AtomString atom { string };
                 if (atom.impl() != string.impl())

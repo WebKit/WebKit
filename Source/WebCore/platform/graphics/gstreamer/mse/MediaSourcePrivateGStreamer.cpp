@@ -106,7 +106,7 @@ void MediaSourcePrivateGStreamer::handleLogMessage(const WTFLogChannel& channel,
         return;
 
     // Parse "foo::bar(hexidentifier) "
-    auto& signature = values[0].value;
+    StringView signature { values[0].value };
     auto leftParenthesisIndex = signature.reverseFind('(');
     if (leftParenthesisIndex == notFound)
         return;
@@ -135,7 +135,7 @@ void MediaSourcePrivateGStreamer::handleLogMessage(const WTFLogChannel& channel,
     else {
         auto methodNameSeparatorIndex = signature.reverseFind(':');
         if (methodNameSeparatorIndex != notFound)
-            methodName = signature.substring(methodNameSeparatorIndex + 1, leftParenthesisIndex - methodNameSeparatorIndex - 1);
+            methodName = signature.substring(methodNameSeparatorIndex + 1, leftParenthesisIndex - methodNameSeparatorIndex - 1).toString();
     }
 
     auto message = builder.toString();

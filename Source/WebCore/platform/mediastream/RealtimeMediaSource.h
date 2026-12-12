@@ -521,9 +521,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::RealtimeMediaSource::Type> {
-    static String toString(const WebCore::RealtimeMediaSource::Type type)
+    static RefPtr<StringImpl> toString(const WebCore::RealtimeMediaSource::Type type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

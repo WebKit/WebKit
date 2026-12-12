@@ -68,9 +68,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::PlatformMediaError> {
-    static String toString(const WebCore::PlatformMediaError error)
+    static RefPtr<StringImpl> toString(const WebCore::PlatformMediaError error)
     {
-        return convertEnumerationToString(error);
+        return convertEnumerationToString(error).releaseImpl();
     }
 };
 

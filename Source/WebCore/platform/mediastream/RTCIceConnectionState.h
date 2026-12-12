@@ -49,9 +49,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::RTCIceConnectionState> {
-    static String toString(const WebCore::RTCIceConnectionState state)
+    static RefPtr<StringImpl> toString(const WebCore::RTCIceConnectionState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 

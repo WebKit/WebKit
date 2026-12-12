@@ -2165,7 +2165,7 @@ RefPtr<WebCore::Icon> WebExtension::bestIconForManifestKey(const JSON::Object& o
     } else
         cacheLocation.set("scales"_s, IconCacheEntry(currentScales));
 
-    auto cacheKey = idealSize.toJSONString();
+    String cacheKey = idealSize.toJSONString();
     if (auto cacheResult = cacheLocation.getOptional(cacheKey))
         return *std::get_if<RefPtr<WebCore::Icon>>(&*cacheResult);
 
@@ -2297,7 +2297,7 @@ RefPtr<WebCore::Icon> WebExtension::bestIconVariantForManifestKey(const JSON::Ob
     } else
         cacheLocation.set("scales"_s, IconCacheEntry(currentScales));
 
-    auto cacheKey = idealSize.toJSONString();
+    String cacheKey = idealSize.toJSONString();
     if (auto cacheResult = cacheLocation.getOptional(cacheKey))
         return *std::get_if<RefPtr<WebCore::Icon>>(&*cacheResult);
 

@@ -853,11 +853,11 @@ public:
     {
     }
 
-    String toJSONString() const
+    RefPtr<StringImpl> toJSONString() const
     {
         if (m_jsonString.isNull())
             m_jsonString = String::fromLatin1(m_stats.ToJson().c_str());
-        return m_jsonString;
+        return m_jsonString.impl();
     }
 
 private:
@@ -962,9 +962,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::RTCStatsLogger> {
-    static String toString(const WebCore::RTCStatsLogger& logger)
+    static RefPtr<StringImpl> toString(const WebCore::RTCStatsLogger& logger)
     {
-        return String(logger.toJSONString());
+        return logger.toJSONString();
     }
 };
 

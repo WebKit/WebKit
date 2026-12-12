@@ -138,7 +138,7 @@ public:
     virtual RefPtr<DocumentFragment> getCueAsHTML();
     virtual const String& text() const { return emptyString(); }
 
-    String toJSONString() const;
+    RefPtr<StringImpl> toJSONString() const;
 
     virtual void recalculateStyles() { m_displayTreeNeedsUpdate = true; }
     NODELETE virtual void setFontSize(int fontSize, bool important);
@@ -206,7 +206,7 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::TextTrackCue> {
-    static String toString(const WebCore::TextTrackCue& cue) { return cue.toJSONString(); }
+    static RefPtr<StringImpl> toString(const WebCore::TextTrackCue& cue) { return cue.toJSONString(); }
 };
 
 } // namespace WTF

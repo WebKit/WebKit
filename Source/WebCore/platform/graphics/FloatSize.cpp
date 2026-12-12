@@ -71,9 +71,9 @@ Ref<JSON::Object> FloatSize::toJSONObject() const
     return object;
 }
 
-String FloatSize::toJSONString() const
+RefPtr<StringImpl> FloatSize::toJSONString() const
 {
-    return toJSONObject()->toJSONString();
+    return toJSONObject()->toJSONString().releaseImpl();
 }
 
 }

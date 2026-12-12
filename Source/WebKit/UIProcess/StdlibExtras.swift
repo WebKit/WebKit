@@ -68,6 +68,13 @@ extension WTF.String {
     }
 }
 
+extension WTF.StringImpl {
+    /// Creates a `StringImpl` with the contents of `string`; `nil` only if allocation fails.
+    static func create(from string: Swift.String) -> WTF.StringImpl? {
+        WTF.String(string).impl()
+    }
+}
+
 // FIXME (rdar://164119356): Move parts of StdLibExtras.swift into WTF
 // (those parts which are not specific to WebKit-level types) - and enable
 // irrespective of BACK_FORWARD_LIST_SWIFT

@@ -80,6 +80,18 @@ public:
     StringView(const ValueOrReference<String>& string LIFETIME_BOUND);
     StringView(const StringImpl& string LIFETIME_BOUND);
     StringView(const StringImpl* string LIFETIME_BOUND);
+    // Only for the default pointer traits, so that calls with e.g. PackedRefPtr arguments to functions overloaded on
+    // StringView and raw pointers don't become ambiguous.
+    template<typename X> requires std::is_convertible_v<X*, const StringImpl*>
+    StringView(const RefPtr<X>& string LIFETIME_BOUND)
+        : StringView(static_cast<const StringImpl*>(string.get()))
+    {
+    }
+    template<typename X> requires std::is_convertible_v<X*, const StringImpl*>
+    StringView(const Ref<X>& string LIFETIME_BOUND)
+        : StringView(static_cast<const StringImpl&>(string.get()))
+    {
+    }
     StringView(std::span<const Latin1Character> span LIFETIME_BOUND);
     StringView(std::span<const char16_t> span LIFETIME_BOUND);
     StringView(std::span<const char> span LIFETIME_BOUND); // FIXME: Consider dropping this overload. Callers should pass Latin1Character/char16_t instead.

@@ -296,17 +296,17 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::MediaPlaybackDenialReason> {
-    static String toString(const WebCore::MediaPlaybackDenialReason reason)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlaybackDenialReason reason)
     {
-        return convertEnumerationToString(reason);
+        return convertEnumerationToString(reason).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::MediaPlaybackDenialExplanation> {
-    static String toString(const WebCore::MediaPlaybackDenialExplanation explanation)
+    static RefPtr<StringImpl> toString(const WebCore::MediaPlaybackDenialExplanation explanation)
     {
-        return makeString(convertEnumerationToString(explanation.reason), ": "_s, explanation.description);
+        return makeString(convertEnumerationToString(explanation.reason), ": "_s, explanation.description).releaseImpl();
     }
 };
 

@@ -117,56 +117,56 @@ static String toJSONString(const CDMRestrictions& restrictions)
 
 namespace WTF {
 
-String LogArgument<WebCore::CDMKeySystemConfiguration>::toString(const WebCore::CDMKeySystemConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::CDMKeySystemConfiguration>::toString(const WebCore::CDMKeySystemConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMMediaCapability>::toString(const WebCore::CDMMediaCapability& capability)
+RefPtr<StringImpl> LogArgument<WebCore::CDMMediaCapability>::toString(const WebCore::CDMMediaCapability& capability)
 {
-    return toJSONString(capability);
+    return toJSONString(capability).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMRestrictions>::toString(const WebCore::CDMRestrictions& restrictions)
+RefPtr<StringImpl> LogArgument<WebCore::CDMRestrictions>::toString(const WebCore::CDMRestrictions& restrictions)
 {
-    return toJSONString(restrictions);
+    return toJSONString(restrictions).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMEncryptionScheme>::toString(const WebCore::CDMEncryptionScheme& type)
+RefPtr<StringImpl> LogArgument<WebCore::CDMEncryptionScheme>::toString(const WebCore::CDMEncryptionScheme& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMKeyStatus>::toString(const WebCore::CDMKeyStatus& type)
+RefPtr<StringImpl> LogArgument<WebCore::CDMKeyStatus>::toString(const WebCore::CDMKeyStatus& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMMessageType>::toString(const WebCore::CDMMessageType& type)
+RefPtr<StringImpl> LogArgument<WebCore::CDMMessageType>::toString(const WebCore::CDMMessageType& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMRequirement>::toString(const WebCore::CDMRequirement& type)
+RefPtr<StringImpl> LogArgument<WebCore::CDMRequirement>::toString(const WebCore::CDMRequirement& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMSessionType>::toString(const WebCore::CDMSessionType& type)
+RefPtr<StringImpl> LogArgument<WebCore::CDMSessionType>::toString(const WebCore::CDMSessionType& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::CDMKeyID>::toString(const WebCore::CDMKeyID& keyID)
+RefPtr<StringImpl> LogArgument<WebCore::CDMKeyID>::toString(const WebCore::CDMKeyID& keyID)
 {
-    return keyID->toHexString();
+    return keyID->toHexString().releaseImpl();
 }
 
-String LogArgument<WebCore::CDMKeyIDs>::toString(const WebCore::CDMKeyIDs& keys)
+RefPtr<StringImpl> LogArgument<WebCore::CDMKeyIDs>::toString(const WebCore::CDMKeyIDs& keys)
 {
     StringBuilder builder;
     builder.append('[', interleave(borrow(keys), LogArgument<WebCore::CDMKeyID>::toString, ", "_s), ']');
-    return builder.toString();
+    return builder.releaseStringImpl();
 }
 
 }

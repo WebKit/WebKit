@@ -146,9 +146,9 @@ template<typename> struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::ImmersiveVideoMetadata> {
-    static String toString(const WebCore::ImmersiveVideoMetadata& metadata)
+    static RefPtr<StringImpl> toString(const WebCore::ImmersiveVideoMetadata& metadata)
     {
-        return convertImmersiveVideoMetadataToString(metadata);
+        return convertImmersiveVideoMetadataToString(metadata).releaseImpl();
     }
 };
 

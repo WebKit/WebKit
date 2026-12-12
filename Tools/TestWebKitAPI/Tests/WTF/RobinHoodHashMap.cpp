@@ -1226,14 +1226,14 @@ TEST(WTF_RobinHoodHashMap, AddAndIdentity)
         auto string = String::number(index);
         auto result = map.set(string.impl(), index);
         EXPECT_TRUE(result.isNewEntry);
-        EXPECT_EQ(result.iterator->key, string.impl());
+        EXPECT_EQ(result.iterator->key.get(), string.impl());
     }
     for (unsigned index = 0; index < 1e3; ++index) {
         auto string = String::number(index);
         auto result = map.add(string.impl(), index + 1);
         EXPECT_FALSE(result.isNewEntry);
         EXPECT_EQ(result.iterator->value, index);
-        EXPECT_NE(result.iterator->key, string.impl());
+        EXPECT_NE(result.iterator->key.get(), string.impl());
     }
 }
 

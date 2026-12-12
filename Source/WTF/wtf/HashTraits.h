@@ -227,6 +227,7 @@ template<> struct HashTraits<ASCIILiteral> : SimpleClassHashTraits<ASCIILiteral>
 
 template<typename P, typename Q, typename R> struct RefPtrHashTraits : SimpleClassHashTraits<RefPtr<P, Q, R>> {
     static P* emptyValue() { return nullptr; }
+    static constexpr bool hasIsEmptyValueFunction = true;
     static bool isEmptyValue(const RefPtr<P, Q, R>& value) { return !value; }
 
     using PeekType = P*;

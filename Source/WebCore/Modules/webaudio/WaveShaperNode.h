@@ -66,7 +66,7 @@ String convertEnumerationToString(WebCore::OverSampleType); // in JSOverSampleTy
 namespace WTF {
     
 template<> struct LogArgument<WebCore::OverSampleType> {
-    static String toString(WebCore::OverSampleType type) { return convertEnumerationToString(type); }
+    static RefPtr<StringImpl> toString(WebCore::OverSampleType type) { return convertEnumerationToString(type).releaseImpl(); }
 };
     
 } // namespace WTF

@@ -68,25 +68,25 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::HTMLMediaElementEnums::ReadyState> {
-    static String toString(const WebCore::HTMLMediaElementEnums::ReadyState state)
+    static RefPtr<StringImpl> toString(const WebCore::HTMLMediaElementEnums::ReadyState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::HTMLMediaElementEnums::NetworkState> {
-    static String toString(const WebCore::HTMLMediaElementEnums::NetworkState state)
+    static RefPtr<StringImpl> toString(const WebCore::HTMLMediaElementEnums::NetworkState state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 
 template <>
 struct LogArgument<WebCore::HTMLMediaElementEnums::TextTrackVisibilityCheckType> {
-    static String toString(const WebCore::HTMLMediaElementEnums::TextTrackVisibilityCheckType type)
+    static RefPtr<StringImpl> toString(const WebCore::HTMLMediaElementEnums::TextTrackVisibilityCheckType type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

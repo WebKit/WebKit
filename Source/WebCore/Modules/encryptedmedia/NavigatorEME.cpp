@@ -50,14 +50,14 @@ struct LogArgument;
 
 template<typename T>
 struct LogArgument<Vector<T>> {
-    static String toString(const Vector<T>& value)
+    static RefPtr<StringImpl> toString(const Vector<T>& value)
     {
         StringBuilder builder;
         builder.append('[');
         for (auto item : value)
             builder.append(LogArgument<T>::toString(item));
         builder.append(']');
-        return builder.toString();
+        return builder.releaseStringImpl();
     }
 };
 

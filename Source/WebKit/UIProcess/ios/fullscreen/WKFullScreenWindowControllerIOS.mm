@@ -363,7 +363,7 @@ struct LogArgument;
 
 template<>
 struct LogArgument<WebKit::FullScreenState> {
-    static String toString(WebKit::FullScreenState state)
+    static RefPtr<StringImpl> toString(WebKit::FullScreenState state)
     {
         switch (state) {
         case WebKit::NotInFullScreen: return "NotInFullScreen"_s;

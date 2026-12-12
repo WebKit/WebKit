@@ -316,12 +316,12 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::PeerConnectionBackend::TransceiverState> {
-    static String toString(const WebCore::PeerConnectionBackend::TransceiverState&);
+    static RefPtr<StringImpl> toString(const WebCore::PeerConnectionBackend::TransceiverState&);
 };
 
 template <>
 struct LogArgument<WebCore::PeerConnectionBackend::TransceiverStates> {
-    static String toString(const WebCore::PeerConnectionBackend::TransceiverStates&);
+    static RefPtr<StringImpl> toString(const WebCore::PeerConnectionBackend::TransceiverStates&);
 };
 
 }

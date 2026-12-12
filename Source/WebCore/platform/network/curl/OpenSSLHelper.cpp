@@ -305,7 +305,7 @@ static void getSubjectAltName(const X509* x509, Vector<String>& dnsNames, Vector
             continue;
 
         if (value->type == GEN_DNS) {
-            auto dnsName = toString(value->d.dNSName);
+            String dnsName = toString(value->d.dNSName);
             if (!dnsName.isNull())
                 dnsNames.append(WTF::move(dnsName));
         } else if (value->type == GEN_IPADD) {

@@ -130,7 +130,7 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::MediaProducerMediaStateFlags> {
-    static String toString(WebCore::MediaProducerMediaStateFlags flags) { return WebCore::mediaProducerStateString(flags); }
+    static RefPtr<StringImpl> toString(WebCore::MediaProducerMediaStateFlags flags) { return WebCore::mediaProducerStateString(flags).releaseImpl(); }
 };
 
 template<> struct EnumTraits<WebCore::WebMediaSessionManager::ConfigurationTaskFlags> {

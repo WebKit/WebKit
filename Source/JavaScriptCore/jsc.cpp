@@ -1750,7 +1750,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDisassembleBase64, (JSGlobalObject* globalObjec
     // prefix with "\n" so the first line has the same whitespace as the rest when displayed from jsc.
     out.print("\n");
     if (tryToDisassemble(code, decodedVector->sizeInBytes(), "", out))
-        return JSValue::encode(jsString(vm, out.toString()));
+        return JSValue::encode(jsString(vm, String { out.toString() }));
 
     return JSValue::encode(throwException(globalObject, scope, createError(globalObject, "Couldn't disassemble."_s)));
 }
@@ -3530,9 +3530,9 @@ JSC_DEFINE_HOST_FUNCTION(functionWebAssemblyMemoryMode, (JSGlobalObject* globalO
 
     if (JSObject* object = callFrame->argument(0).getObject()) {
         if (auto* memory = dynamicDowncast<JSWebAssemblyMemory>(object))
-            return JSValue::encode(jsString(vm, createString(memory->memory().mode())));
+            return JSValue::encode(jsString(vm, String { createString(memory->memory().mode()) }));
         if (auto* instance = dynamicDowncast<JSWebAssemblyInstance>(object))
-            return JSValue::encode(jsString(vm, createString(instance->memory0Mode())));
+            return JSValue::encode(jsString(vm, String { createString(instance->memory0Mode()) }));
     }
 
     return throwVMTypeError(globalObject, scope, "WebAssemblyMemoryMode expects either a WebAssembly.Memory or WebAssembly.Instance"_s);

@@ -710,7 +710,7 @@ void MediaSession::notifyReadyStateObservers()
 }
 #endif
 
-String MediaPositionState::toJSONString() const
+RefPtr<StringImpl> MediaPositionState::toJSONString() const
 {
     auto object = JSON::Object::create();
 
@@ -718,7 +718,7 @@ String MediaPositionState::toJSONString() const
     object->setDouble("playbackRate"_s, playbackRate);
     object->setDouble("position"_s, position);
 
-    return object->toJSONString();
+    return object->toJSONString().releaseImpl();
 }
 
 void MediaSession::mayResumePlayback(bool shouldResume)

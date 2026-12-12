@@ -87,9 +87,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebCore::MediaSessionGLib::MprisRegistrationEligiblilty> {
-    static String toString(const WebCore::MediaSessionGLib::MprisRegistrationEligiblilty state)
+    static RefPtr<StringImpl> toString(const WebCore::MediaSessionGLib::MprisRegistrationEligiblilty state)
     {
-        return convertEnumerationToString(state);
+        return convertEnumerationToString(state).releaseImpl();
     }
 };
 

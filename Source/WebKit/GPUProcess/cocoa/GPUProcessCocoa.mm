@@ -82,7 +82,7 @@ RetainPtr<NSDictionary> GPUProcess::additionalStateForDiagnosticReport() const
 
             auto stateInfo = adoptNS([[NSMutableDictionary alloc] initWithCapacity:backendMap.size()]);
             // FIXME: Log some additional diagnostic state on RemoteRenderingBackend.
-            [webProcessConnectionInfo setObject:stateInfo.get() forKey:webProcessIdentifier.loggingString().createNSString().get()];
+            [webProcessConnectionInfo setObject:stateInfo.get() forKey:createNSString(webProcessIdentifier.loggingString()).get()];
         }
 
         if ([webProcessConnectionInfo count])

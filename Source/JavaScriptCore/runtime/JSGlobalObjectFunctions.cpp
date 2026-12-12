@@ -868,7 +868,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinLog, (JSGlobalObject* globalObject, Ca
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinDescribe, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
-    return JSValue::encode(jsString(globalObject->vm(), toString(callFrame->argument(0))));
+    return JSValue::encode(jsString(globalObject->vm(), String { toString(callFrame->argument(0)) }));
 }
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncImportModule, (JSGlobalObject* globalObject, CallFrame* callFrame))

@@ -146,7 +146,7 @@ public:
 
     bool doesExtendCueData(const InbandGenericCue& other) const { return m_cueData.equalNotConsideringTimesOrId(other.m_cueData); }
 
-    String toJSONString() const;
+    RefPtr<StringImpl> toJSONString() const;
 
     const GenericCueData& cueData() const LIFETIME_BOUND { return m_cueData; }
 
@@ -168,7 +168,7 @@ namespace WTF {
 template<typename Type> struct LogArgument;
 template <>
 struct LogArgument<WebCore::InbandGenericCue> {
-    static String toString(const WebCore::InbandGenericCue& cue)
+    static RefPtr<StringImpl> toString(const WebCore::InbandGenericCue& cue)
     {
         return cue.toJSONString();
     }

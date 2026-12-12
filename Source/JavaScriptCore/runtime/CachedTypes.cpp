@@ -2519,7 +2519,7 @@ protected:
     {
         if (m_cacheVersion != computeJSCBytecodeCacheVersion())
             return false;
-        if (m_bootSessionUUID.decode(decoder) != bootSessionUUIDString())
+        if (!equal(m_bootSessionUUID.decode(decoder).impl(), bootSessionUUIDString().get()))
             return false;
         return true;
     }

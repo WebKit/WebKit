@@ -272,11 +272,11 @@ void MediaSession::visitActionHandlersInGCThread(Visitor& visitor) const
 namespace WTF {
 
 template<> struct LogArgument<WebCore::MediaSessionPlaybackState> {
-    static String toString(WebCore::MediaSessionPlaybackState state) { return convertEnumerationToString(state); }
+    static RefPtr<StringImpl> toString(WebCore::MediaSessionPlaybackState state) { return convertEnumerationToString(state).releaseImpl(); }
 };
 
 template<> struct LogArgument<WebCore::MediaSessionAction> {
-    static String toString(WebCore::MediaSessionAction action) { return convertEnumerationToString(action); }
+    static RefPtr<StringImpl> toString(WebCore::MediaSessionAction action) { return convertEnumerationToString(action).releaseImpl(); }
 };
 
 }

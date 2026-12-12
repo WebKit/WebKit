@@ -76,39 +76,39 @@ TEST(WTF_Logger, NSError)
 {
     @autoreleasepool {
         NSError *error = [NSError errorWithDomain:@"TestWTFDomain" code:1 userInfo:@{ NSLocalizedDescriptionKey : @"TestWTF Error" }];
-        EXPECT_EQ(WTF::LogArgument<NSError *>::toString(error), String(error.localizedDescription));
+        EXPECT_EQ(String(WTF::LogArgument<NSError *>::toString(error)), String(error.localizedDescription));
     }
 }
 
 TEST(WTF_Logger, NSObject)
 {
     RetainPtr logger = adoptNS([[TestWTFLogger alloc] init]);
-    EXPECT_EQ(WTF::LogArgument<TestWTFLogger *>::toString(logger.get()), String([logger description]));
+    EXPECT_EQ(String(WTF::LogArgument<TestWTFLogger *>::toString(logger.get())), String([logger description]));
 }
 
 TEST(WTF_Logger, NSProxy)
 {
     RetainPtr logger = adoptNS([[TestWTFLogger alloc] init]);
     RetainPtr loggerProxy = adoptNS([[TestWTFLoggerProxy alloc] initWithTarget:logger.get()]);
-    EXPECT_EQ(WTF::LogArgument<TestWTFLoggerProxy *>::toString(loggerProxy.get()), String([loggerProxy description]));
+    EXPECT_EQ(String(WTF::LogArgument<TestWTFLoggerProxy *>::toString(loggerProxy.get())), String([loggerProxy description]));
 }
 
 TEST(WTF_Logger, NSString)
 {
     @autoreleasepool {
         NSString *string = @"TestWTF String";
-        EXPECT_EQ(WTF::LogArgument<NSString *>::toString(string), String(string));
+        EXPECT_EQ(String(WTF::LogArgument<NSString *>::toString(string)), String(string));
     }
 }
 
 TEST(WTF_Logger, ObjCIDType)
 {
     RetainPtr logger = adoptNS([[TestWTFLogger alloc] init]);
-    EXPECT_EQ(WTF::LogArgument<id>::toString(logger.get()), String([logger description]));
+    EXPECT_EQ(String(WTF::LogArgument<id>::toString(logger.get())), String([logger description]));
 }
 
 TEST(WTF_Logger, ObjCRootClass)
 {
     TestWTFLoggerRootClass *rootObject = nil;
-    EXPECT_EQ(WTF::LogArgument<id>::toString(rootObject), WTF::LogArgument<const void*>::toString(rootObject));
+    EXPECT_EQ(String(WTF::LogArgument<id>::toString(rootObject)), String(WTF::LogArgument<const void*>::toString(rootObject)));
 }

@@ -264,14 +264,14 @@ do { \
 namespace WTF {
 template <>
 struct LogArgument<URL> {
-    static String toString(const URL& url)
+    static RefPtr<StringImpl> toString(const URL& url)
     {
 #if !LOG_DISABLED
         static const unsigned maximumURLLengthForLogging = 512;
 
         if (url.string().length() < maximumURLLengthForLogging)
-            return url.string();
-        return makeString(StringView(url.string()).left(maximumURLLengthForLogging), "..."_s);
+            return url.string().impl();
+        return makeString(StringView(url.string()).left(maximumURLLengthForLogging), "..."_s).releaseImpl();
 #else
         UNUSED_PARAM(url);
         return "[url]"_s;

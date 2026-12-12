@@ -324,7 +324,7 @@ String convertEnumerationToString(AudioNode::NodeType);
 namespace WTF {
     
 template<> struct LogArgument<WebCore::AudioNode::NodeType> {
-    static String toString(WebCore::AudioNode::NodeType type) { return convertEnumerationToString(type); }
+    static RefPtr<StringImpl> toString(WebCore::AudioNode::NodeType type) { return convertEnumerationToString(type).releaseImpl(); }
 };
 
 } // namespace WTF

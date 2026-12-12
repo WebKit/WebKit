@@ -1630,11 +1630,11 @@ inline HTMLMediaElement* MediaElementSession::element() const
 namespace WTF {
 
 template<> struct LogArgument<WebCore::HTMLMediaElement::AutoplayEventPlaybackState> {
-    static String toString(WebCore::HTMLMediaElement::AutoplayEventPlaybackState reason) { return convertEnumerationToString(reason); }
+    static RefPtr<StringImpl> toString(WebCore::HTMLMediaElement::AutoplayEventPlaybackState reason) { return convertEnumerationToString(reason).releaseImpl(); }
 };
 
 template<> struct LogArgument<WebCore::HTMLMediaElement::SpeechSynthesisState> {
-    static String toString(WebCore::HTMLMediaElement::SpeechSynthesisState state) { return convertEnumerationToString(state); }
+    static RefPtr<StringImpl> toString(WebCore::HTMLMediaElement::SpeechSynthesisState state) { return convertEnumerationToString(state).releaseImpl(); }
 };
 
 } // namespace WTF

@@ -77,6 +77,8 @@ public:
 
     const String& toString() & LIFETIME_BOUND;
     String toString() && { toString(); auto string = WTF::move(m_string); clear(); return string; }
+    // Moves the built string out, leaving the builder empty.
+    RefPtr<StringImpl> releaseStringImpl() { toString(); auto impl = m_string.releaseImpl(); clear(); return impl; }
     const String& toStringPreserveCapacity() const LIFETIME_BOUND;
     AtomString toAtomString() const;
 

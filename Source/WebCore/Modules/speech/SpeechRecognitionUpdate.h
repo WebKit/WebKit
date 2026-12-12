@@ -77,9 +77,9 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::SpeechRecognitionUpdateType> {
-    static String toString(const WebCore::SpeechRecognitionUpdateType type)
+    static RefPtr<StringImpl> toString(const WebCore::SpeechRecognitionUpdateType type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

@@ -627,9 +627,9 @@ Ref<JSON::Object> SizeFrameRateAndZoom::toJSONObject() const
     return object;
 }
 
-String SizeFrameRateAndZoom::toJSONString() const
+RefPtr<StringImpl> SizeFrameRateAndZoom::toJSONString() const
 {
-    return toJSONObject()->toJSONString();
+    return toJSONObject()->toJSONString().releaseImpl();
 }
 #endif
 

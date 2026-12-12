@@ -39,7 +39,7 @@ InbandGenericCue::InbandGenericCue()
     m_cueData.m_uniqueId = InbandGenericCueIdentifier::generate();
 }
 
-String InbandGenericCue::toJSONString() const
+RefPtr<StringImpl> InbandGenericCue::toJSONString() const
 {
     auto object = JSON::Object::create();
 
@@ -132,7 +132,7 @@ String InbandGenericCue::toJSONString() const
 
     object->setString("preventLineWrapping"_s, m_cueData.m_preventLineWrapping ? "true"_s : "false"_s);
 
-    return object->toJSONString();
+    return object->toJSONString().releaseImpl();
 }
 
 bool GenericCueData::equalNotConsideringTimesOrId(const GenericCueData& other) const

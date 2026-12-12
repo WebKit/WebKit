@@ -145,7 +145,7 @@ RefPtr<StringImpl> StackTrace::toString() const
 {
     StringPrintStream stream;
     dump(stream);
-    return stream.toString().releaseImpl();
+    return stream.toString();
 }
 
 auto StackTraceSymbolResolver::demangle(void* pc) -> std::optional<DemangleEntry>

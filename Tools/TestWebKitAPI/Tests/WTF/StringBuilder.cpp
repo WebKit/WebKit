@@ -357,6 +357,41 @@ TEST(StringBuilderTest, ToStringOnRvalue)
     EXPECT_EQ(0U, builder.capacity());
 }
 
+TEST(StringBuilderTest, ReleaseStringImpl)
+{
+    StringBuilder builder;
+    EXPECT_EQ(StringImpl::empty(), builder.releaseStringImpl().get());
+
+    builder.append("0123456789"_s);
+    RefPtr impl = builder.releaseStringImpl();
+    EXPECT_TRUE(equal(impl, "0123456789"_s));
+    EXPECT_TRUE(impl->hasOneRef());
+    expectEmpty(builder);
+
+    builder.append("abcdefghijklmno"_s);
+    impl = builder.releaseStringImpl();
+    EXPECT_TRUE(equal(impl, "abcdefghijklmno"_s));
+    EXPECT_TRUE(impl->hasOneRef());
+    EXPECT_FALSE(impl->isSubString());
+    expectEmpty(builder);
+
+    String string = "abcd"_s;
+    builder.append(string);
+    EXPECT_EQ(string.impl(), builder.releaseStringImpl().get());
+    expectEmpty(builder);
+
+    builder.reserveCapacity(32);
+    builder.append("0123456789abcdefghij"_s);
+    String preserved = builder.toStringPreserveCapacity();
+    builder.append("klmnopqrst"_s);
+    impl = builder.releaseStringImpl();
+    EXPECT_TRUE(equal(impl, "0123456789abcdefghijklmnopqrst"_s));
+    EXPECT_TRUE(impl->hasOneRef());
+    EXPECT_EQ(String("0123456789abcdefghij"_s), preserved);
+    expectEmpty(builder);
+    EXPECT_EQ(0U, builder.capacity());
+}
+
 TEST(StringBuilderTest, ToStringHandsOverBuffer)
 {
     StringBuilder builder;

@@ -213,69 +213,69 @@ static String toJSONString(const PlatformMediaCapabilitiesEncodingInfo& info)
 
 namespace WTF {
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesVideoConfiguration>::toString(const WebCore::PlatformMediaCapabilitiesVideoConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesVideoConfiguration>::toString(const WebCore::PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesAudioConfiguration>::toString(const WebCore::PlatformMediaCapabilitiesAudioConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesAudioConfiguration>::toString(const WebCore::PlatformMediaCapabilitiesAudioConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaConfiguration>::toString(const WebCore::PlatformMediaConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaConfiguration>::toString(const WebCore::PlatformMediaConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaDecodingConfiguration>::toString(const WebCore::PlatformMediaDecodingConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaDecodingConfiguration>::toString(const WebCore::PlatformMediaDecodingConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaEncodingConfiguration>::toString(const WebCore::PlatformMediaEncodingConfiguration& configuration)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaEncodingConfiguration>::toString(const WebCore::PlatformMediaEncodingConfiguration& configuration)
 {
-    return toJSONString(configuration);
+    return toJSONString(configuration).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesInfo>::toString(const WebCore::PlatformMediaCapabilitiesInfo& info)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesInfo>::toString(const WebCore::PlatformMediaCapabilitiesInfo& info)
 {
-    return toJSONString(info);
+    return toJSONString(info).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesDecodingInfo>::toString(const WebCore::PlatformMediaCapabilitiesDecodingInfo& info)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesDecodingInfo>::toString(const WebCore::PlatformMediaCapabilitiesDecodingInfo& info)
 {
-    return toJSONString(info);
+    return toJSONString(info).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesEncodingInfo>::toString(const WebCore::PlatformMediaCapabilitiesEncodingInfo& info)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesEncodingInfo>::toString(const WebCore::PlatformMediaCapabilitiesEncodingInfo& info)
 {
-    return toJSONString(info);
+    return toJSONString(info).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesColorGamut>::toString(const WebCore::PlatformMediaCapabilitiesColorGamut& type)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesColorGamut>::toString(const WebCore::PlatformMediaCapabilitiesColorGamut& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesHdrMetadataType>::toString(const WebCore::PlatformMediaCapabilitiesHdrMetadataType& type)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesHdrMetadataType>::toString(const WebCore::PlatformMediaCapabilitiesHdrMetadataType& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaCapabilitiesTransferFunction>::toString(const WebCore::PlatformMediaCapabilitiesTransferFunction& type)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaCapabilitiesTransferFunction>::toString(const WebCore::PlatformMediaCapabilitiesTransferFunction& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaDecodingType>::toString(const WebCore::PlatformMediaDecodingType& type)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaDecodingType>::toString(const WebCore::PlatformMediaDecodingType& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
-String LogArgument<WebCore::PlatformMediaEncodingType>::toString(const WebCore::PlatformMediaEncodingType& type)
+RefPtr<StringImpl> LogArgument<WebCore::PlatformMediaEncodingType>::toString(const WebCore::PlatformMediaEncodingType& type)
 {
-    return convertEnumerationToString(type);
+    return convertEnumerationToString(type).releaseImpl();
 }
 
 }

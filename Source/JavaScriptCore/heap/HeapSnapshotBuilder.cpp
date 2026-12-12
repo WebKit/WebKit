@@ -361,7 +361,7 @@ String HeapSnapshotBuilder::json(KeepEdges keepEdges)
     dumpToStream(string, keepEdges);
     if (m_hasOverflowed)
         return { };
-    return string.tryToString().value_or(String());
+    return string.tryToString().value_or(nullptr);
 }
 
 void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)

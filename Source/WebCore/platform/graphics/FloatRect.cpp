@@ -244,9 +244,9 @@ Ref<JSON::Object> FloatRect::toJSONObject() const
     return object;
 }
 
-String FloatRect::toJSONString() const
+RefPtr<StringImpl> FloatRect::toJSONString() const
 {
-    return toJSONObject()->toJSONString();
+    return toJSONObject()->toJSONString().releaseImpl();
 }
 
 }

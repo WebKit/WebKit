@@ -61,9 +61,9 @@ Ref<JSON::Object> IntSize::toJSONObject() const
     return object;
 }
 
-String IntSize::toJSONString() const
+RefPtr<StringImpl> IntSize::toJSONString() const
 {
-    return toJSONObject()->toJSONString();
+    return toJSONObject()->toJSONString().releaseImpl();
 }
 
 }

@@ -275,9 +275,9 @@ struct LogArgument;
 
 template <>
 struct LogArgument<WebKit::UserMediaPermissionRequestManagerProxy::RequestAction> {
-    static String toString(const WebKit::UserMediaPermissionRequestManagerProxy::RequestAction type)
+    static RefPtr<StringImpl> toString(const WebKit::UserMediaPermissionRequestManagerProxy::RequestAction type)
     {
-        return convertEnumerationToString(type);
+        return convertEnumerationToString(type).releaseImpl();
     }
 };
 

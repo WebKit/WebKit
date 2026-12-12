@@ -67,8 +67,24 @@ template<typename A, typename B> concept HasLess = requires(const A& a, const B&
 {
     a < b;
 };
+template<typename A, typename B> concept HasGreater = requires(const A& a, const B& b)
+{
+    a > b;
+};
+template<typename A, typename B> concept HasLessOrEqual = requires(const A& a, const B& b)
+{
+    a <= b;
+};
+template<typename A, typename B> concept HasThreeWay = requires(const A& a, const B& b)
+{
+    a <=> b;
+};
 
 template<typename A, typename B> constexpr bool hasEqualityEitherWay = HasEqual<A, B> && HasNotEqual<A, B> && HasEqual<B, A> && HasNotEqual<B, A>;
+template<typename A, typename B> constexpr bool hasNoEqualityEitherWay = !HasEqual<A, B> && !HasNotEqual<A, B> && !HasEqual<B, A> && !HasNotEqual<B, A>;
+template<typename A, typename B> constexpr bool hasNoComparisons = !HasEqual<A, B> && !HasNotEqual<A, B> && !HasLess<A, B>
+    && !HasGreater<A, B> && !HasLessOrEqual<A, B> && !HasThreeWay<A, B>;
+template<typename A, typename B> constexpr bool hasNoComparisonsEitherWay = hasNoComparisons<A, B> && hasNoComparisons<B, A>;
 
 template<typename Map, typename Key> concept CanGet = requires(Map& map, const Key& key)
 {
@@ -93,6 +109,36 @@ static RefPtr<StringImpl> create(ASCIILiteral literal)
 }
 
 } // namespace
+
+TEST(WTF_StringImplPointerSemantics, IdentityComparisonsAreUnavailable)
+{
+    // A smart pointer to a plain StringImpl can't be compared with another string pointer, since that would compare identity.
+    // Use equal() for contents and isSameImpl() for identity.
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, StringRefPtr>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, StringPointer>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, const StringImpl*>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, StringRef>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, AtomPointer>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, AtomRefPtr>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, AtomRef>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, RefPtr<UniquedStringImpl>>);
+    static_assert(hasNoComparisonsEitherWay<StringRefPtr, RefPtr<SymbolImpl>>);
+    static_assert(hasNoComparisonsEitherWay<StringRef, StringRef>);
+    static_assert(hasNoComparisonsEitherWay<StringRef, StringPointer>);
+    static_assert(hasNoComparisonsEitherWay<StringRef, AtomPointer>);
+    static_assert(hasNoComparisonsEitherWay<StringRef, AtomRefPtr>);
+    static_assert(hasNoComparisonsEitherWay<StringRef, AtomRef>);
+    static_assert(hasNoComparisonsEitherWay<StringPointer, AtomRefPtr>);
+    static_assert(hasNoComparisonsEitherWay<StringPointer, AtomRef>);
+
+    // Comparing with String or AtomString would compare through StringView, where null equals empty.
+    static_assert(hasNoEqualityEitherWay<StringRefPtr, String>);
+    static_assert(hasNoEqualityEitherWay<StringRef, String>);
+    static_assert(hasNoEqualityEitherWay<AtomRefPtr, String>);
+    static_assert(hasNoEqualityEitherWay<StringRefPtr, AtomString>);
+    static_assert(hasNoEqualityEitherWay<AtomRefPtr, AtomString>);
+    static_assert(hasNoEqualityEitherWay<AtomRef, AtomString>);
+}
 
 TEST(WTF_StringImplPointerSemantics, AllowedPointerComparisons)
 {
@@ -423,7 +469,7 @@ TEST(WTF_StringImplPointerSemantics, PrintingShowsContents)
 
     StringPrintStream printStream;
     printStream.print(string, "|"_s, string.get(), "|"_s, null, "|"_s, ref.ptr(), "|"_s, atom);
-    EXPECT_TRUE(equal(printStream.toString().releaseImpl(), "contents|contents|(null)|ref|atom"_s));
+    EXPECT_TRUE(equal(printStream.toString(), "contents|contents||ref|atom"_s));
 
     EXPECT_TRUE(equal(makeString(string, '|', string.get(), '|', null, '|', null.get(), '|', ref, '|', atom.get()).releaseImpl(), "contents|contents|||ref|atom"_s));
     StringBuilder builder;

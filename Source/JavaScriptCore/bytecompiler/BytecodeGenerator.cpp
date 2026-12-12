@@ -157,7 +157,7 @@ void Label::setLocation(BytecodeGenerator& generator, unsigned location)
 void Variable::dump(PrintStream& out) const
 {
     out.print(
-        "{ident = ", m_ident,
+        "{ident = ", pointerDump(m_ident.get()),
         ", offset = ", m_offset,
         ", local = ", RawPointer(m_local),
         ", attributes = ", m_attributes,

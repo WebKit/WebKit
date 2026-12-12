@@ -78,7 +78,7 @@ namespace WTF {
 template<typename> struct LogArgument;
 
 template<> struct LogArgument<WebCore::MIMEType> {
-    static String toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize(); }
+    static RefPtr<StringImpl> toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize().releaseImpl(); }
 };
 
 } // namespace WTF

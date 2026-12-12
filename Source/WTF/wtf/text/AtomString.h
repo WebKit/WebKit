@@ -145,6 +145,8 @@ inline bool operator==(const AtomString& a, const AtomString& b) { return a.impl
 inline bool operator==(const AtomString& a, ASCIILiteral b) { return WTF::equal(a.impl(), b); }
 inline bool operator==(const AtomString& a, const Vector<char16_t>& b) { return a.impl() && equal(a.impl(), b.span()); }
 inline bool operator==(const AtomString& a, const String& b) { return equal(a.impl(), b.impl()); }
+template<typename T, typename U, typename V, std::same_as<AtomString> S> requires StringImplClass<T> bool operator==(const RefPtr<T, U, V>&, const S&) = delete;
+template<typename T, typename U, typename V, std::same_as<AtomString> S> requires StringImplClass<T> bool operator==(const Ref<T, U, V>&, const S&) = delete;
 
 NODELETE bool equalIgnoringASCIICase(const AtomString&, const AtomString&);
 NODELETE bool equalIgnoringASCIICase(const AtomString&, const String&);
