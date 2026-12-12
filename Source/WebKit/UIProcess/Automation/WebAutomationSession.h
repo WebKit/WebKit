@@ -67,6 +67,9 @@
 namespace API {
 class AutomationSessionClient;
 class Navigation;
+#if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+enum AutomationSessionWebExtensionResourceOptions : uint16_t;
+#endif
 }
 
 namespace Inspector {
@@ -361,6 +364,11 @@ public:
     void loadWebExtension(const Inspector::Protocol::Automation::WebExtensionResourceOptions, const String& resource, Inspector::CommandCallback<String>&&) override;
     void unloadWebExtension(const String& identifier, Inspector::CommandCallback<void>&&) override;
     void getWebExtensionPages(const String& identifier, Inspector::CommandCallbackOf<String, Ref<JSON::ArrayOf<Inspector::Protocol::Automation::WebExtensionPage>>>&&) override;
+
+    bool canLoadWebExtension() const;
+    bool canUnloadWebExtension() const;
+    void loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptions, const String& resource, CompletionHandler<void(const String&)>&&);
+    void unloadWebExtensionWithIdentifier(const String& identifier, CompletionHandler<void(bool)>&&);
 #endif
     void setStorageAccessPermissionState(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::Protocol::Automation::PermissionState, Inspector::CommandCallback<void>&&) override;
     void setStorageAccessPolicy(const Inspector::Protocol::Automation::BrowsingContextHandle&, bool blocked, Inspector::CommandCallback<void>&&) override;

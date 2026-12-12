@@ -226,6 +226,8 @@ enum {
     AutomationConnection *_automationConnection;
     _WKAutomationSession *_automationSession;
     id<NSObject> _automationActivity;
+    WKWebExtensionController *_automationWebExtensionController API_AVAILABLE(macos(15.4));
+    NSMutableDictionary<NSString *, WKWebExtensionContext *> *_automationWebExtensionContexts API_AVAILABLE(macos(15.4));
 }
 @end
 
@@ -523,6 +525,17 @@ static NSNumber *_currentBadge;
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
                 configuration.preferences._siteIsolationEnabled = NO;
 #pragma clang diagnostic pop
+            }
+        }
+
+        if (self.isControlledByAutomation) {
+            if (@available(macOS 15.4, *)) {
+                WKWebExtensionControllerConfiguration *extensionControllerConfiguration = [WKWebExtensionControllerConfiguration nonPersistentConfiguration];
+                extensionControllerConfiguration.defaultWebsiteDataStore = configuration.websiteDataStore;
+                extensionControllerConfiguration.webViewConfiguration = configuration;
+                _automationWebExtensionController = [[WKWebExtensionController alloc] initWithConfiguration:extensionControllerConfiguration];
+                _automationWebExtensionContexts = [[NSMutableDictionary alloc] init];
+                configuration.webExtensionController = _automationWebExtensionController;
             }
         }
     }
@@ -932,6 +945,12 @@ static NSNumber *_currentBadge;
 
 - (void)_automationSessionDidDisconnectFromRemote:(_WKAutomationSession *)automationSession
 {
+    if (@available(macOS 15.4, *)) {
+        for (WKWebExtensionContext *context in _automationWebExtensionContexts.allValues)
+            [_automationWebExtensionController unloadExtensionContext:context error:nil];
+        [_automationWebExtensionContexts removeAllObjects];
+    }
+
     // The session ended, for example on Delete Session. minidriver launches a MiniBrowser for each
     // session, and learns that the session ended when the connection closes.
     [NSApp terminate:nil];
@@ -1112,6 +1131,106 @@ static NSNumber *_currentBadge;
     if (!window.isZoomed)
         [window zoom:nil];
     [self _waitForFrameOfWindowToSettle:window completionHandler:completionHandler];
+}
+
+- (void)_automationSession:(_WKAutomationSession *)automationSession loadWebExtensionWithOptions:(_WKAutomationSessionWebExtensionResourceOptions)options resource:(NSString *)resource completionHandler:(void (^)(NSString *))completionHandler API_AVAILABLE(macos(15.4))
+{
+    if (!resource.length) {
+        completionHandler((NSString * _Nonnull)nil);
+        return;
+    }
+
+    // Ensure _automationWebExtensionController is initialized even before any WebView is opened.
+    (void)self.defaultConfiguration;
+    if (!_automationWebExtensionController) {
+        completionHandler((NSString * _Nonnull)nil);
+        return;
+    }
+
+    NSURL *resourceURL = nil;
+    NSURL *temporaryArchiveURL = nil;
+
+    switch (options) {
+    case _WKAutomationSessionWebExtensionResourceOptionsPath: {
+        BOOL isDirectory = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:resource isDirectory:&isDirectory] || !isDirectory) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+        resourceURL = [NSURL fileURLWithPath:resource isDirectory:YES];
+        break;
+    }
+    case _WKAutomationSessionWebExtensionResourceOptionsArchivePath: {
+        BOOL isDirectory = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:resource isDirectory:&isDirectory] || isDirectory) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+        resourceURL = [NSURL fileURLWithPath:resource isDirectory:NO];
+        break;
+    }
+    case _WKAutomationSessionWebExtensionResourceOptionsBase64: {
+        NSData *archiveData = [[NSData alloc] initWithBase64EncodedString:resource options:NSDataBase64DecodingIgnoreUnknownCharacters];
+        if (!archiveData.length) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+        NSString *temporaryFileName = [NSString stringWithFormat:@"MiniBrowserWebExtension-%@.zip", NSUUID.UUID.UUIDString];
+        temporaryArchiveURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:temporaryFileName] isDirectory:NO];
+        if (![archiveData writeToURL:temporaryArchiveURL options:NSDataWritingAtomic error:nil]) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+        resourceURL = temporaryArchiveURL;
+        break;
+    }
+    }
+
+    [WKWebExtension extensionWithResourceBaseURL:resourceURL completionHandler:^(WKWebExtension *extension, NSError *error) {
+        if (temporaryArchiveURL)
+            [NSFileManager.defaultManager removeItemAtURL:temporaryArchiveURL error:nil];
+
+        if (!extension || error || extension.manifestVersion < 2) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+
+        WKWebExtensionContext *context = [WKWebExtensionContext contextForExtension:extension];
+        context.hasAccessToPrivateData = YES;
+        for (WKWebExtensionPermission permission in extension.requestedPermissions)
+            [context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forPermission:permission];
+        for (WKWebExtensionMatchPattern *pattern in extension.allRequestedMatchPatterns)
+            [context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forMatchPattern:pattern];
+
+        NSError *loadError = nil;
+        if (![self->_automationWebExtensionController loadExtensionContext:context error:&loadError] || loadError) {
+            completionHandler((NSString * _Nonnull)nil);
+            return;
+        }
+
+        self->_automationWebExtensionContexts[context.uniqueIdentifier] = context;
+        completionHandler(context.uniqueIdentifier);
+    }];
+}
+
+- (void)_automationSession:(_WKAutomationSession *)automationSession unloadWebExtensionWithIdentifier:(NSString *)identifier completionHandler:(void (^)(BOOL))completionHandler API_AVAILABLE(macos(15.4))
+{
+    WKWebExtensionContext *context = _automationWebExtensionContexts[identifier];
+    if (!context) {
+        completionHandler(NO);
+        return;
+    }
+
+    NSError *unloadError = nil;
+    BOOL unloaded = [_automationWebExtensionController unloadExtensionContext:context error:&unloadError];
+    if (unloaded)
+        [_automationWebExtensionContexts removeObjectForKey:identifier];
+    completionHandler(unloaded);
+}
+
+- (nullable WKWebExtensionContext *)_automationSession:(_WKAutomationSession *)automationSession webExtensionContextForIdentifier:(NSString *)identifier API_AVAILABLE(macos(15.4))
+{
+    return _automationWebExtensionContexts[identifier];
 }
 
 - (void)_waitForFrameOfWindowToSettle:(NSWindow *)window completionHandler:(void (^)(void))completionHandler

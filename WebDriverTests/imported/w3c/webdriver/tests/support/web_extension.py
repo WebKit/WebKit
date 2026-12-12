@@ -18,5 +18,12 @@ EXTENSION_DATA = {
         "archivePath": get_extension_path("chrome/packed.crx"),
         "archivePathInvalid": get_extension_path("chrome/invalid"),
         "base64": get_base64_for_extension_file("chrome/packed.crx"),
+    },
+    "MiniBrowser": {
+        "id": None,
+        "path": get_extension_path("chrome/unpacked/"),
+        "archivePath": get_extension_path("chrome/packed.crx"),
+        "archivePathInvalid": get_extension_path("firefox/invalid.xpi"),
+        "base64": get_base64_for_extension_file("chrome/packed.crx"),
     }
 }
