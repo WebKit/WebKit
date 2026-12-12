@@ -2029,9 +2029,10 @@ public:
     };
 
     NODELETE [[nodiscard]] BranchFoldResult tryFoldFusedBranchCompare(OpType, ExpressionType);
-    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location);
+    enum class FusedBranchSense : bool { IfFalse, IfTrue };
+    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
     [[nodiscard]] BranchFoldResult tryFoldFusedBranchCompare(OpType, ExpressionType, ExpressionType);
-    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location, ExpressionType, Location);
+    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
 
     [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType& target, ExpressionType, std::span<TypedExpression>);
     [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType& target, ExpressionType, ExpressionType, std::span<TypedExpression>);
