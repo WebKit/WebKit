@@ -263,6 +263,8 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNavigationAction);
 - (WKHitTestResult *)hitTestResult
 {
 #if PLATFORM(MAC) || HAVE(UIKIT_WITH_MOUSE_SUPPORT)
+    if (!_navigationAction->hitTestJSHandle())
+        return nil;
     return self._hitTestResult;
 #else
     return nil;

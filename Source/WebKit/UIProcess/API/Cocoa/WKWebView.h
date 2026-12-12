@@ -384,13 +384,13 @@ typedef NS_ENUM(NSInteger, WKFullscreenState) {
  The completionHandler is passed a WKHitTestResult describing the content at the point, or an error if the hit test could not be performed.
  The result's domNodeHandle refers to the DOM node that was hit and can be used as an argument to JavaScript run via
  `callAsyncJavaScript:arguments:inFrame:inContentWorld:completionHandler:` in the handle's sourceFrame and the given contentWorld.
- If no DOM node is at the point, the result's domNodeHandle is nil.
+ If no DOM node is at the point, the completionHandler is passed neither a result nor an error.
 
  If the frame argument does not represent a valid frame in this web view, the completionHandler is passed a WKErrorJavaScriptInvalidFrameTarget error.
  If the web view is closed or its web content process terminates before the hit test completes, the completionHandler is passed a
  WKErrorWebViewInvalidated or WKErrorWebContentProcessTerminated error.
 */
-- (void)hitTestAtPoint:(CGPoint)point inCoordinateSpaceOfFrame:(nullable WKFrameInfo *)frame inContentWorld:(nullable WKContentWorld *)contentWorld completionHandler:(NS_SWIFT_UI_ACTOR void (^)(WKHitTestResult * _Nullable result, NSError * _Nullable error))completionHandler NS_SWIFT_NAME(hitTest(at:inCoordinateSpaceOf:contentWorld:completionHandler:)) WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+- (void)hitTestAtPoint:(CGPoint)point inCoordinateSpaceOfFrame:(nullable WKFrameInfo *)frame inContentWorld:(nullable WKContentWorld *)contentWorld completionHandler:(NS_SWIFT_UI_ACTOR void (^)(WKHitTestResult * _Nullable_result result, NSError * _Nullable error))completionHandler NS_SWIFT_NAME(hitTest(at:inCoordinateSpaceOf:contentWorld:completionHandler:)) WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
 /*! @abstract Closes all out-of-window media presentations in a WKWebView.
  @discussion Includes picture-in-picture and fullscreen.

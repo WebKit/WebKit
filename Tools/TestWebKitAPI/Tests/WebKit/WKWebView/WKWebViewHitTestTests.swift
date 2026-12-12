@@ -104,19 +104,18 @@ struct WKWebViewHitTestTests {
             webView.load(URLRequest(url: try #require(URL(string: "https://example.com/example"))))
             try await navigationDelegate.waitForDidFinishNavigation()
 
-            let result = try await webView.hitTest(at: CGPoint(x: 50, y: 50), inCoordinateSpaceOf: nil, contentWorld: nil)
+            let result = try #require(await webView.hitTest(at: CGPoint(x: 50, y: 50), inCoordinateSpaceOf: nil, contentWorld: nil))
             #expect(result.absoluteLinkURL == URL(string: "https://example.com/destination"))
             #expect(result.linkTitle == "Main frame title")
             #expect(result.linkLabel == "Main frame link")
 
-            let handle = try #require(result.domNodeHandle)
+            let handle = result.domNodeHandle
             #expect(handle.contentWorld === WKContentWorld.page)
             #expect(handle.sourceFrame.isMainFrame)
             #expect(try await webView.elementID(for: handle, contentWorld: .page) == "mainframelink")
 
             // A point that isn't over a link has a handle, but no link information.
-            let nonLinkResult = try await webView.hitTest(at: CGPoint(x: 350, y: 50), inCoordinateSpaceOf: nil, contentWorld: nil)
-            #expect(nonLinkResult.domNodeHandle != nil)
+            let nonLinkResult = try #require(await webView.hitTest(at: CGPoint(x: 350, y: 50), inCoordinateSpaceOf: nil, contentWorld: nil))
             #expect(nonLinkResult.absoluteLinkURL == nil)
             #expect(nonLinkResult.linkTitle == nil)
             #expect(nonLinkResult.linkLabel == nil)
@@ -135,12 +134,14 @@ struct WKWebViewHitTestTests {
             let world = WKContentWorld.world(name: "WKWebViewHitTestTests")
 
             // The iframe link, with the point in the iframe's coordinate space.
-            let result = try await webView.hitTest(at: CGPoint(x: 50, y: 50), inCoordinateSpaceOf: childFrame, contentWorld: world)
+            let result = try #require(
+                await webView.hitTest(at: CGPoint(x: 50, y: 50), inCoordinateSpaceOf: childFrame, contentWorld: world)
+            )
             #expect(result.absoluteLinkURL == URL(string: "https://webkit.org/iframedestination"))
             #expect(result.linkTitle == nil)
             #expect(result.linkLabel == "Iframe link")
 
-            let handle = try #require(result.domNodeHandle)
+            let handle = result.domNodeHandle
             #expect(handle.contentWorld === world)
             #expect(!handle.sourceFrame.isMainFrame)
             #expect(handle.sourceFrame.securityOrigin.host == "webkit.org")
@@ -149,7 +150,7 @@ struct WKWebViewHitTestTests {
     }
 
     @Test
-    func noNodeHitReturnsResultWithoutHandle() async throws {
+    func noNodeHitReturnsNilResult() async throws {
         let webView = TestWKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
         try await webView.load(html: "<body>text</body>")
 
@@ -157,10 +158,7 @@ struct WKWebViewHitTestTests {
         try await webView.callJavaScript { "document.documentElement.remove()" }
 
         let result = try await webView.hitTest(at: CGPoint(x: 10, y: 10), inCoordinateSpaceOf: nil, contentWorld: nil)
-        #expect(result.domNodeHandle == nil)
-        #expect(result.absoluteLinkURL == nil)
-        #expect(result.linkTitle == nil)
-        #expect(result.linkLabel == nil)
+        #expect(result == nil)
     }
 
     @Test
@@ -183,16 +181,14 @@ struct WKWebViewHitTestTests {
         let webView = TestWKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
         try await webView.load(html: "<body>text</body>")
 
-        let hitTest = Task {
-            try await webView.hitTest(at: CGPoint(x: 10, y: 10), inCoordinateSpaceOf: nil, contentWorld: nil)
+        // Close in the same synchronous block that starts the hit test, so its reply can't be handled first.
+        let error = await withCheckedContinuation { continuation in
+            webView.hitTest(at: CGPoint(x: 10, y: 10), inCoordinateSpaceOf: nil, contentWorld: nil) { _, error in
+                continuation.resume(returning: error)
+            }
+            webView._close()
         }
-
-        // Let the hit test start before closing the web view.
-        await Task.yield()
-        webView._close()
-
-        let error = await #expect(throws: WKError.self) { try await hitTest.value }
-        #expect(error?.code == .webViewInvalidated)
+        #expect((error as? WKError)?.code == .webViewInvalidated)
     }
 
     @Test

@@ -50,9 +50,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA))
  in the handle's `sourceFrame` and `contentWorld`.
  For results from `[WKWebView hitTestAtPoint:...]` the handle is in the content world which was hit tested.
  For results from a `WKNavigationAction` the handle is in `WKContentWorld.pageWorld`.
- Can be nil if no DOM node was hit.
  */
-@property (nonatomic, readonly, nullable) WKJSHandle *domNodeHandle;
+@property (nonatomic, readonly) WKJSHandle *domNodeHandle;
 
 /*! @abstract The absolute URL of the link that contains the hit DOM node, or nil if the hit node is not inside a link.
  */

@@ -1334,11 +1334,10 @@ static void addBrowsingContextControllerMethodStubsIfNeeded()
     _page->hitTestAtPoint(frame ? frame->_frameInfo->frameInfoData().frameID : mainFrame->frameID(), point, protect(contentWorld ? *contentWorld->_contentWorld : API::ContentWorld::pageContentWorldSingleton()), [completionHandler = makeBlockPtr(completionHandler), page = WeakPtr { _page.get() }](auto&& jsHandleInfo, auto&& hitTestResultData) mutable {
         if (!jsHandleInfo)
             return completionHandler(nil, nsErrorFromHitTestAtPointError(jsHandleInfo.error()).get());
-        RefPtr<API::JSHandle> jsHandle;
-        if (*jsHandleInfo)
-            jsHandle = API::JSHandle::create(WTF::move(**jsHandleInfo));
+        if (!*jsHandleInfo)
+            return completionHandler(nil, nil);
         RefPtr protectedPage = page.get();
-        completionHandler(wrapper(API::HitTestResult::create(hitTestResultData, protectedPage.get(), WTF::move(jsHandle))).get(), nil);
+        completionHandler(wrapper(API::HitTestResult::create(hitTestResultData, protectedPage.get(), API::JSHandle::create(WTF::move(**jsHandleInfo)))).get(), nil);
     });
 #else
     UNUSED_PARAM(point);

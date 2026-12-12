@@ -94,7 +94,8 @@ WK_CLASS_AVAILABLE(macos(10.10), ios(8.0))
 
 /*! @abstract Information about the content at the location of the mouse event that caused this navigation action.
  @discussion When the user clicks a link or form submission button, this describes that link or button.
- This is nil if the navigation action was not caused by a mouse event, for example if it was caused by `window.open()`.
+ This is nil if the navigation action was not caused by a mouse event, for example if it was caused by `window.open()`,
+ or if there was no DOM node at the location of the mouse event.
  If the mouse event was synthesized, for example by JavaScript calling `click()` on an element, its location might not be over the element that was activated.
  The domNodeHandle of the result can be used in WKContentWorld.pageWorld.
  */

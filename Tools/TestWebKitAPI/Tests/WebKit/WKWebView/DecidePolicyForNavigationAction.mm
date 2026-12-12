@@ -728,6 +728,37 @@ TEST(WebKit, DecidePolicyForNavigationActionHitTestResult)
     TestWebKitAPI::Util::run(&done);
 }
 
+TEST(WebKit, DecidePolicyForNavigationActionHitTestResultWithoutNode)
+{
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+
+    RetainPtr window = adoptNS([[NSWindow alloc] initWithContentRect:[webView frame] styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES]);
+    [[window contentView] addSubview:webView.get()];
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadHTMLString:@"<a style='display: block; height: 100%' href='https://webkit.org/destination.html' onclick='document.documentElement.remove()'>Link</a>" baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    __block RetainPtr<WKNavigationAction> linkAction;
+    __block bool decidedLinkPolicy = false;
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *navigationAction, void (^decisionHandler)(WKNavigationActionPolicy)) {
+        linkAction = navigationAction;
+        decidedLinkPolicy = true;
+        decisionHandler(WKNavigationActionPolicyCancel);
+    };
+
+    NSPoint clickPoint = NSMakePoint(100, 100);
+    [[webView hitTest:clickPoint] mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:clickPoint modifierFlags:0 timestamp:0 windowNumber:[window windowNumber] context:nil eventNumber:0 clickCount:1 pressure:1]];
+    [[webView hitTest:clickPoint] mouseUp:[NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:clickPoint modifierFlags:0 timestamp:0 windowNumber:[window windowNumber] context:nil eventNumber:0 clickCount:1 pressure:1]];
+    TestWebKitAPI::Util::run(&decidedLinkPolicy);
+
+    EXPECT_EQ(WKNavigationTypeLinkActivated, [linkAction navigationType]);
+    EXPECT_NULL([linkAction hitTestResult]);
+    EXPECT_NOT_NULL([linkAction _hitTestResult]);
+    EXPECT_NULL([linkAction _hitTestResult].domNodeHandle);
+}
+
 TEST(WebKit, DecidePolicyForNavigationActionForHyperlinkThatRedirectsWithoutPSON)
 {
     runDecidePolicyForNavigationActionForHyperlinkThatRedirects(ShouldEnableProcessSwap::No);
