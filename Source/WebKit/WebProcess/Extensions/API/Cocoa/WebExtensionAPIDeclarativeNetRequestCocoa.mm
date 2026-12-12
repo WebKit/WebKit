@@ -52,6 +52,13 @@
 
 namespace WebKit {
 
+static NSArray *ruleIDsToWebAPI(const Vector<double>& ruleIDs)
+{
+    return createNSArray(ruleIDs, [](double ruleID) {
+        return @(ruleID);
+    }).autorelease();
+}
+
 #if ENABLE(DNR_ON_RULE_MATCHED_DEBUG)
 
 static inline NSDictionary *toWebAPI(const WebCore::ContentRuleListMatchedRule& matchedRuleInfo)
@@ -228,6 +235,13 @@ void WebExtensionAPIDeclarativeNetRequest::getDynamicRules(NSDictionary *filter,
     }, extensionContext().identifier());
 }
 
+void WebExtensionAPIDeclarativeNetRequest::getDynamicRuleIds(Ref<WebExtensionCallbackHandler>&& callback)
+{
+    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::DeclarativeNetRequestGetDynamicRuleIDs(), [protectedThis = Ref { *this }, callback = WTF::move(callback)](Vector<double>&& ruleIDs) {
+        callback->call(toJSValueRef(callback->globalContext(), ruleIDsToWebAPI(ruleIDs)));
+    }, extensionContext().identifier());
+}
+
 void WebExtensionAPIDeclarativeNetRequest::updateSessionRules(NSDictionary *options, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
 {
     static NSDictionary<NSString *, id> *keyTypes = @{
@@ -296,6 +310,13 @@ void WebExtensionAPIDeclarativeNetRequest::getSessionRules(NSDictionary *filter,
         }
 
         callback->call(fromJSON(callback->globalContext(), JSON::Value::parseJSON(result.value())));
+    }, extensionContext().identifier());
+}
+
+void WebExtensionAPIDeclarativeNetRequest::getSessionRuleIds(Ref<WebExtensionCallbackHandler>&& callback)
+{
+    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::DeclarativeNetRequestGetSessionRuleIDs(), [protectedThis = Ref { *this }, callback = WTF::move(callback)](Vector<double>&& ruleIDs) {
+        callback->call(toJSValueRef(callback->globalContext(), ruleIDsToWebAPI(ruleIDs)));
     }, extensionContext().identifier());
 }
 
