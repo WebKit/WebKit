@@ -1692,6 +1692,39 @@ void LocalDOMWindow::revokeForcedActivation(UserGestureTokenIdentifier grantingT
     });
 }
 
+void LocalDOMWindow::carryOverStickyActivationFromPreviousWindow(const LocalDOMWindow& previousWindow, const SecurityOrigin& previousOrigin, const StickyActivationCarryOverTarget& target)
+{
+    if (&previousWindow == this || !previousWindow.hasStickyActivation())
+        return;
+
+    RefPtr frame = this->frame();
+    if (!frame || !frame->settings().stickyUserActivationAcrossSameOriginNavigationsEnabled())
+        return;
+
+    RefPtr document = this->document();
+    if (!document)
+        return;
+
+    Ref targetOrigin = document->securityOrigin();
+    if (!previousOrigin.isSameOriginAs(targetOrigin))
+        return;
+
+    if (target.documentWasCreatedViaCrossOriginRedirects)
+        return;
+
+    if (!target.isReload) {
+        RefPtr documentLoader = document->loader();
+        auto* entryState = documentLoader ? documentLoader->historyEntryDocumentState() : nullptr;
+        if (!entryState || entryState->wasEverPopulatedViaCrossOriginRedirects)
+            return;
+        auto& initiatorOrigin = entryState->initiatorOrigin;
+        if (!initiatorOrigin || !initiatorOrigin->securityOrigin()->isSameOriginAs(targetOrigin))
+            return;
+    }
+
+    m_hasStickyActivation = true;
+}
+
 // https://html.spec.whatwg.org/multipage/interaction.html#consume-history-action-user-activation
 bool LocalDOMWindow::consumeHistoryActionUserActivation()
 {
