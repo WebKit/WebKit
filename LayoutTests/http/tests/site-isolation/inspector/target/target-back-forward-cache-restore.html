@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/back-forward-cache-test-utilities.js"></script>
+
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.Target.BackForwardCacheRestore");
+
+        addBackForwardCacheFrameTargetsTestCase(suite, {
+            name: "SiteIsolation.Target.BackForwardCacheRestore.FrameTargets",
+            navigationLabel: "Navigating cross-origin",
+            navigationExpression: `navigateCrossOrigin();`,
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that frame targets are restored when going back, across sites, to a page from the back/forward cache.</p>
+    <iframe src="resources/middle-iframe.html"></iframe>
+</body>

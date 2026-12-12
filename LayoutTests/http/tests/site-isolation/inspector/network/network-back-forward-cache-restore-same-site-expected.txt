@@ -1,0 +1,28 @@
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore-same-site.html
+Test that the frame tree and the subframes' resources are restored when going back, within the site, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.Network.BackForwardCacheRestoreSameSite
+-- Running test case: SiteIsolation.Network.BackForwardCacheRestoreSameSite.FrameTree
+Frame tree before navigation:
+Frame: http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore-same-site.html
+  Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://localhost:8000/site-isolation/inspector/network/resources/iframe-script.js
+Navigating within the site...
+PASS: The new page's leaf frame should have a frame target.
+Frame tree after navigation:
+Frame: http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore-same-site.html?navigated
+  Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://localhost:8000/site-isolation/inspector/network/resources/iframe-script.js
+Going back...
+Frame tree after going back:
+Frame: http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore-same-site.html
+  Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://localhost:8000/site-isolation/inspector/network/resources/iframe-script.js
+PASS: The frame tree after going back should match the one before navigation.
+PASS: The main frame should not list its own document as a subresource.
+

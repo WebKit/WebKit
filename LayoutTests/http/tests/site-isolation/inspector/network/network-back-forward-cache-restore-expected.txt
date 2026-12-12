@@ -1,0 +1,28 @@
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore.html
+Test that the frame tree and the subframes' resources are restored when going back, across sites, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.Network.BackForwardCacheRestore
+-- Running test case: SiteIsolation.Network.BackForwardCacheRestore.FrameTree
+Frame tree before navigation:
+Frame: http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore.html
+  Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://localhost:8000/site-isolation/inspector/network/resources/iframe-script.js
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+Frame tree after navigation:
+Frame: http://localhost:8000/site-isolation/inspector/network/network-back-forward-cache-restore.html
+  Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://127.0.0.1:8000/site-isolation/inspector/network/resources/iframe-script.js
+Going back...
+Frame tree after going back:
+Frame: http://127.0.0.1:8000/site-isolation/inspector/network/network-back-forward-cache-restore.html
+  Frame: http://127.0.0.1:8000/site-isolation/inspector/network/resources/back-forward-cache-middle-iframe.html
+    Frame: http://localhost:8000/site-isolation/inspector/network/resources/back-forward-cache-leaf-iframe.html
+      Resource: http://localhost:8000/site-isolation/inspector/network/resources/iframe-script.js
+PASS: The frame tree after going back should match the one before navigation.
+PASS: The main frame should not list its own document as a subresource.
+

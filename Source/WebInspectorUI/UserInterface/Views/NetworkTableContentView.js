@@ -1964,7 +1964,9 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
                 }
             }
 
-            if (this._transitioningPageTarget) {
+            // Only the main frame's change completes the transition: the frames of the new frame tree also report one when
+            // they are created, before the main frame has its child frames.
+            if (this._transitioningPageTarget && frame.isMainFrame()) {
                 this._transitioningPageTarget = false;
                 this._needsInitialPopulate = true;
                 this._populateWithInitialResourcesIfNeeded(frame, collection);
@@ -2126,17 +2128,25 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         if (this._needsInitialPopulate)
             return;
 
-        this._runForMainCollection((collection, wasMain) => {
-            let frame = event.data.childFrame;
+        // The frame is not always new: a frame restored from the back/forward cache is attached again with the resources
+        // and child frames it already has, and no other event reports them.
+        let insertResourcesForFrame = (frame) => {
             let mainResource = frame.provisionalMainResource || frame.mainResource;
             console.assert(mainResource, "Frame should have a main resource.");
             this._insertResourceAndReloadTable(mainResource);
 
+            for (let resource of frame.resourceCollection)
+                this._insertResourceAndReloadTable(resource);
+
+            for (let childFrame of frame.childFrameCollection)
+                insertResourcesForFrame(childFrame);
+        };
+
+        this._runForMainCollection((collection, wasMain) => {
+            insertResourcesForFrame(event.data.childFrame);
+
             if (wasMain)
                 this._updateStatisticsSoon();
-
-            console.assert(!frame.resourceCollection.size, "New frame should be empty.");
-            console.assert(!frame.childFrameCollection.size, "New frame should be empty.");
         });
     }
 

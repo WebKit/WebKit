@@ -769,7 +769,7 @@ void WebFrameProxy::commitProvisionalFrame(IPC::Connection& connection, FrameIde
         }
 
         if (RefPtr page = m_page.get())
-            page->inspectorController().didCommitProvisionalFrame(*this, oldProcessID, oldPageID, newProcessID);
+            page->inspectorController().didCommitProvisionalFrame(*this, oldProcessID, newProcessID);
 
 #if PLATFORM(COCOA)
         protect(page())->resendFixedContainerEdgeSamplingSides(frameID);
@@ -902,6 +902,11 @@ Vector<Ref<WebFrameProxy>> WebFrameProxy::takeChildFrames()
     Vector<Ref<WebFrameProxy>> frames(ReserveCapacityTag { }, m_childFrames.size());
     for (auto& child : m_childFrames)
         frames.append(child.copyRef());
+
+    // The back/forward cache is the only caller. The frames leave the page's frame tree without being destroyed.
+    if (RefPtr page = m_page)
+        page->inspectorController().framesWillDetachForBackForwardCache(frames);
+
     m_childFrames.clear();
     for (auto& frame : frames)
         frame->m_parentFrame = nullptr;
@@ -912,8 +917,11 @@ void WebFrameProxy::adoptChildFrames(Vector<Ref<WebFrameProxy>>&& frames)
 {
     for (auto& frame : borrow(frames)) {
         frame->m_parentFrame = *this;
-        m_childFrames.add(WTF::move(frame));
+        m_childFrames.add(frame.copyRef());
     }
+
+    if (RefPtr page = m_page)
+        page->inspectorController().framesDidAttachFromBackForwardCache(frames);
 }
 
 bool WebFrameProxy::isFocused() const
