@@ -104,6 +104,15 @@
 		072F53502E3C0F3300389E15 /* JITSubGenerator.h in Headers */ = {isa = PBXBuildFile; fileRef = FE98B5B61BB9AE110073E7A6 /* JITSubGenerator.h */; };
 		072F53522E3C3FDA00389E15 /* ProfileTypeBytecodeFlag.h in Headers */ = {isa = PBXBuildFile; fileRef = 14BA7752211A8E5F008D0B05 /* ProfileTypeBytecodeFlag.h */; };
 		077B97302FD2BBE10042BC77 /* JavaScriptCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077B972F2FD2BBE10042BC77 /* JavaScriptCore.swift */; };
+		4A5C7E322FE1A00100C0FFEE /* JSCValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E222FE1A00100C0FFEE /* JSCValue.swift */; };
+		4A5C7E452FE1A00100C0FFEE /* JSStringInterop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E442FE1A00100C0FFEE /* JSStringInterop.swift */; };
+		4A5C7E342FE1A00100C0FFEE /* Completion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E242FE1A00100C0FFEE /* Completion.swift */; };
+		4A5C7E352FE1A00100C0FFEE /* Exception.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E252FE1A00100C0FFEE /* Exception.swift */; };
+		4A5C7E362FE1A00100C0FFEE /* VirtualMachineExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E262FE1A00100C0FFEE /* VirtualMachineExecutor.swift */; };
+		4A5C7E372FE1A00100C0FFEE /* VirtualMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E272FE1A00100C0FFEE /* VirtualMachine.swift */; };
+		4A5C7E382FE1A00100C0FFEE /* Context.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E282FE1A00100C0FFEE /* Context.swift */; };
+		4A5C7E392FE1A00100C0FFEE /* HostFunction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E292FE1A00100C0FFEE /* HostFunction.swift */; };
+		4A5C7E3E2FE1A00100C0FFEE /* UniqueDeque.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7E3D2FE1A00100C0FFEE /* UniqueDeque.swift */; };
 		077BB36E2FD3AD620042BC77 /* SwiftTestingHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077BB36D2FD3AD620042BC77 /* SwiftTestingHarness.swift */; };
 		07CEB6A22EF90E4B008DCDEC /* TargetAssemblerDefinitions.h in Headers */ = {isa = PBXBuildFile; fileRef = 07CEB6A12EF90E37008DCDEC /* TargetAssemblerDefinitions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F0123331944EA1B00843A0C /* DFGValueStrength.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F0123311944EA1B00843A0C /* DFGValueStrength.h */; };
@@ -1275,6 +1284,7 @@
 		53D35499240D88BD008950DD /* BytecodeOperandsForCheckpoint.h in Headers */ = {isa = PBXBuildFile; fileRef = 53D35497240D88AD008950DD /* BytecodeOperandsForCheckpoint.h */; };
 		53D41EC923C0081A00AE984B /* IterationModeMetadata.h in Headers */ = {isa = PBXBuildFile; fileRef = 53D41EC823C0081000AE984B /* IterationModeMetadata.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		53D444DC1DAF08AB00B92784 /* B3WasmAddressValue.h in Headers */ = {isa = PBXBuildFile; fileRef = 53D444DB1DAF08AB00B92784 /* B3WasmAddressValue.h */; };
+		4A5C7E402FE1A00100C0FFEE /* JSValueKeepAlive.h in Headers */ = {isa = PBXBuildFile; fileRef = 4A5C7E3F2FE1A00100C0FFEE /* JSValueKeepAlive.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		53E1F8F82154715A0001DDBC /* JSValuePrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 53E1F8F7215471490001DDBC /* JSValuePrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		53E777E41E92E265007CBEC4 /* WasmModuleInformation.h in Headers */ = {isa = PBXBuildFile; fileRef = 53E777E21E92E265007CBEC4 /* WasmModuleInformation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		53E9E0AC1EAE83DF00FEE251 /* WasmMachineThreads.h in Headers */ = {isa = PBXBuildFile; fileRef = 53E9E0AA1EAE83DE00FEE251 /* WasmMachineThreads.h */; };
@@ -3014,6 +3024,17 @@
 		071D163A2FD2909D00249B59 /* SwiftTestingHarness.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SwiftTestingHarness.h; path = API/tests/SwiftTestingHarness.h; sourceTree = "<group>"; };
 		071D163B2FD290A800249B59 /* testapi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = testapi.swift; path = API/tests/testapi.swift; sourceTree = "<group>"; };
 		077B972F2FD2BBE10042BC77 /* JavaScriptCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaScriptCore.swift; sourceTree = "<group>"; };
+		4A5C7E222FE1A00100C0FFEE /* JSCValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSCValue.swift; sourceTree = "<group>"; };
+		4A5C7E442FE1A00100C0FFEE /* JSStringInterop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSStringInterop.swift; sourceTree = "<group>"; };
+		4A5C7E242FE1A00100C0FFEE /* Completion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Completion.swift; sourceTree = "<group>"; };
+		4A5C7E252FE1A00100C0FFEE /* Exception.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exception.swift; sourceTree = "<group>"; };
+		4A5C7E262FE1A00100C0FFEE /* VirtualMachineExecutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineExecutor.swift; sourceTree = "<group>"; };
+		4A5C7E272FE1A00100C0FFEE /* VirtualMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachine.swift; sourceTree = "<group>"; };
+		4A5C7E282FE1A00100C0FFEE /* Context.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Context.swift; sourceTree = "<group>"; };
+		4A5C7E292FE1A00100C0FFEE /* HostFunction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostFunction.swift; sourceTree = "<group>"; };
+		4A5C7E3D2FE1A00100C0FFEE /* UniqueDeque.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UniqueDeque.swift; sourceTree = "<group>"; };
+		4A5C7E3B2FE1A00100C0FFEE /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		4A5C7E3F2FE1A00100C0FFEE /* JSValueKeepAlive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSValueKeepAlive.h; sourceTree = "<group>"; };
 		077BB36D2FD3AD620042BC77 /* SwiftTestingHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwiftTestingHarness.swift; path = API/tests/SwiftTestingHarness.swift; sourceTree = "<group>"; };
 		07A564652E6250D900DEC7C4 /* JavaScriptCore_Private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = JavaScriptCore_Private.modulemap; sourceTree = "<group>"; };
 		07CEB6A12EF90E37008DCDEC /* TargetAssemblerDefinitions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TargetAssemblerDefinitions.h; sourceTree = "<group>"; };
@@ -8161,6 +8182,7 @@
 		1432EBD70A34CAD400717B9F /* API */ = {
 			isa = PBXGroup;
 			children = (
+				4A5C7E3A2FE1A00100C0FFEE /* swift */,
 				C211B574176A224D000E2A23 /* APICallbackFunction.h */,
 				1482B78A0A4305AB00517CFC /* APICast.h */,
 				FEF90A8E28AC187A00C14B84 /* APIIntegrity.cpp */,
@@ -8235,6 +8257,7 @@
 				86E3C606167BAB87006D760A /* JSValue.h */,
 				86E3C60D167BAB87006D760A /* JSValue.mm */,
 				86E3C60E167BAB87006D760A /* JSValueInternal.h */,
+				4A5C7E3F2FE1A00100C0FFEE /* JSValueKeepAlive.h */,
 				53E1F8F7215471490001DDBC /* JSValuePrivate.h */,
 				14BD5A2B0A3E91F600BAF59C /* JSValueRef.cpp */,
 				1482B6EA0A4300B300517CFC /* JSValueRef.h */,
@@ -8267,6 +8290,31 @@
 			sourceTree = "<group>";
 			tabWidth = 4;
 			usesTabs = 0;
+		};
+		4A5C7E3A2FE1A00100C0FFEE /* swift */ = {
+			isa = PBXGroup;
+			children = (
+				4A5C7E3C2FE1A00100C0FFEE /* Modules */,
+				4A5C7E242FE1A00100C0FFEE /* Completion.swift */,
+				4A5C7E282FE1A00100C0FFEE /* Context.swift */,
+				4A5C7E252FE1A00100C0FFEE /* Exception.swift */,
+				4A5C7E292FE1A00100C0FFEE /* HostFunction.swift */,
+				4A5C7E222FE1A00100C0FFEE /* JSCValue.swift */,
+				4A5C7E442FE1A00100C0FFEE /* JSStringInterop.swift */,
+				4A5C7E3D2FE1A00100C0FFEE /* UniqueDeque.swift */,
+				4A5C7E272FE1A00100C0FFEE /* VirtualMachine.swift */,
+				4A5C7E262FE1A00100C0FFEE /* VirtualMachineExecutor.swift */,
+			);
+			path = swift;
+			sourceTree = "<group>";
+		};
+		4A5C7E3C2FE1A00100C0FFEE /* Modules */ = {
+			isa = PBXGroup;
+			children = (
+				4A5C7E3B2FE1A00100C0FFEE /* module.modulemap */,
+			);
+			path = Modules;
+			sourceTree = "<group>";
 		};
 		144005170A531CB50005F061 /* minidom */ = {
 			isa = PBXGroup;
@@ -12662,6 +12710,7 @@
 				0F2B670117B6B5AB00A7AE3F /* JSUint8ClampedArray.h in Headers */,
 				86E3C612167BABD7006D760A /* JSValue.h in Headers */,
 				86E3C61B167BABEE006D760A /* JSValueInternal.h in Headers */,
+				4A5C7E402FE1A00100C0FFEE /* JSValueKeepAlive.h in Headers */,
 				53E1F8F82154715A0001DDBC /* JSValuePrivate.h in Headers */,
 				BC18C42C0E16F5CD00B34460 /* JSValueRef.h in Headers */,
 				86E3C615167BABD7006D760A /* JSVirtualMachine.h in Headers */,
@@ -14883,8 +14932,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4A5C7E342FE1A00100C0FFEE /* Completion.swift in Sources */,
+				4A5C7E382FE1A00100C0FFEE /* Context.swift in Sources */,
+				4A5C7E352FE1A00100C0FFEE /* Exception.swift in Sources */,
+				4A5C7E392FE1A00100C0FFEE /* HostFunction.swift in Sources */,
 				077B97302FD2BBE10042BC77 /* JavaScriptCore.swift in Sources */,
 				44F93E0E2AE71FBD00FFA37C /* JavaScriptCoreFramework.cpp in Sources */,
+				4A5C7E322FE1A00100C0FFEE /* JSCValue.swift in Sources */,
+				4A5C7E452FE1A00100C0FFEE /* JSStringInterop.swift in Sources */,
+				4A5C7E3E2FE1A00100C0FFEE /* UniqueDeque.swift in Sources */,
+				4A5C7E372FE1A00100C0FFEE /* VirtualMachine.swift in Sources */,
+				4A5C7E362FE1A00100C0FFEE /* VirtualMachineExecutor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

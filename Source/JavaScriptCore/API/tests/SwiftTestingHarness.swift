@@ -21,8 +21,6 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-#if JSC_SUPPORTS_SWIFT
-
 import Foundation
 
 // MARK: Test harness types
@@ -58,6 +56,14 @@ struct ExpectationError: Error, CustomStringConvertible {
         """
         \(fileID):\(line):\(column): "\(message)"
         """
+    }
+}
+
+struct TestSkipped: Error, CustomStringConvertible {
+    let description: String
+
+    init(_ reason: String) {
+        self.description = reason
     }
 }
 
@@ -131,6 +137,8 @@ func testSwiftAPI(_ filter: UnsafePointer<CChar>?) -> CInt {
             do {
                 try test.run(on: instance)
                 print("PASS: \(test.name)")
+            } catch let skipped as TestSkipped {
+                print("SKIP: \(test.name) (\(skipped))")
             } catch {
                 print("FAIL: \(test.name) (\(error))")
                 failed += 1
@@ -139,8 +147,9 @@ func testSwiftAPI(_ filter: UnsafePointer<CChar>?) -> CInt {
     }
 
     runSuite(BasicFunctionality.self)
+    #if compiler(>=6.4)
+    runSuite(SwiftAPI.self)
+    #endif
 
     return failed
 }
-
-#endif // JSC_SUPPORTS_SWIFT
