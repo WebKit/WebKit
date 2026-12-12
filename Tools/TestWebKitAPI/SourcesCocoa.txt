@@ -244,6 +244,7 @@ Tests/WebKit/WKWebView/NetworkProcess.mm @nonARC
 Tests/WebKit/WKWebView/NetworkProcessCrashNonPersistentDataStore.mm @nonARC
 Tests/WebKit/WKWebView/NoPauseWhenSwitchingTabs.mm @nonARC
 Tests/WebKit/WKWebView/NoResumeSoundPlayedToTheEndAfterThePageBecomesVisible.mm @nonARC
+Tests/WebKit/WKWebView/NodeHTMLConverter.mm @nonARC
 Tests/WebKit/WKWebView/NotificationAPI.mm @nonARC
 Tests/WebKit/WKWebView/NowPlaying.mm @nonARC
 Tests/WebKit/WKWebView/NowPlayingControlsTests.mm @nonARC

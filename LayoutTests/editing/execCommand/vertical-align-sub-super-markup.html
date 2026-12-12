@@ -1,0 +1,50 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSBaselineSourceEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<div id="host" contenteditable></div>
+<script>
+description("Applying and removing subscript and superscript writes and removes <code>vertical-align</code>, which is a shorthand of baseline-source, alignment-baseline and baseline-shift.");
+
+const host = document.getElementById("host");
+
+function run(label, html, command, styleWithCSS)
+{
+    host.innerHTML = html;
+    document.execCommand("styleWithCSS", false, styleWithCSS);
+    getSelection().selectAllChildren(host);
+    const sub = document.queryCommandState("subscript"), sup = document.queryCommandState("superscript");
+    document.execCommand(command);
+    getSelection().selectAllChildren(host);
+    debug(`${label.replace(/</g, "&lt;")}, styleWithCSS ${styleWithCSS}, ${command}:`);
+    debug(`    before: subscript ${sub}, superscript ${sup}`);
+    debug(`    after: subscript ${document.queryCommandState("subscript")}, superscript ${document.queryCommandState("superscript")}, ${host.innerHTML.replace(/</g, "&lt;")}`);
+}
+
+const contents = [
+    ["plain text", "hello"],
+    ["vertical-align: sub", '<span style="vertical-align: sub">hello</span>'],
+    ["vertical-align: super", '<span style="vertical-align: super">hello</span>'],
+    ["<sub>", "<sub>hello</sub>"],
+    ["<sup>", "<sup>hello</sup>"],
+    ["alignment-baseline: middle", '<span style="alignment-baseline: middle">hello</span>'],
+    ["baseline-source: last", '<span style="baseline-source: last">hello</span>'],
+    ["vertical-align: 10px", '<span style="vertical-align: 10px">hello</span>'],
+    ["alignment-baseline: middle with baseline-shift: sub", '<span style="alignment-baseline: middle; baseline-shift: sub">hello</span>'],
+    ["vertical-align: first sub", '<span style="vertical-align: first sub">hello</span>'],
+    ["<sub> with alignment-baseline: central", '<sub style="alignment-baseline: central">hello</sub>'],
+];
+
+for (const [label, html] of contents) {
+    for (const styleWithCSS of [true, false]) {
+        for (const command of ["subscript", "superscript"])
+            run(label, html, command, styleWithCSS);
+    }
+}
+
+host.remove();
+</script>
+</body>
+</html>

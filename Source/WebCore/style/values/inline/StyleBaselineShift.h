@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025 Samuel Weinig <sam@webkit.org>
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -28,33 +29,49 @@
 
 namespace WebCore::Style {
 
-// <'baseline-shift'> = baseline | sub | super | <length-percentage>
-struct SVGBaselineShift {
+// <'baseline-shift'> = <length-percentage> | sub | super | top | bottom
+// https://drafts.csswg.org/css-inline-3/#baseline-shift-property
+// NOTE: `center` is not yet supported.
+// NOTE: The legacy SVG keyword `baseline` is still accepted by the property, but computes to `0`, which is also the initial value.
+struct BaselineShift {
     using LengthPercentage = Style::LengthPercentage<>;
 
-    SVGBaselineShift(CSS::Keyword::Baseline keyword)
+    BaselineShift(CSS::Keyword::Sub keyword)
         : m_value { keyword }
     {
     }
 
-    SVGBaselineShift(CSS::Keyword::Sub keyword)
+    BaselineShift(CSS::Keyword::Super keyword)
         : m_value { keyword }
     {
     }
 
-    SVGBaselineShift(CSS::Keyword::Super keyword)
+    BaselineShift(CSS::Keyword::Top keyword)
         : m_value { keyword }
     {
     }
 
-    SVGBaselineShift(LengthPercentage&& value)
+    BaselineShift(CSS::Keyword::Bottom keyword)
+        : m_value { keyword }
+    {
+    }
+
+    BaselineShift(CSS::ValueLiteral<CSS::LengthUnit::Px> literal)
+        : m_value { LengthPercentage { literal } }
+    {
+    }
+
+    BaselineShift(LengthPercentage&& value)
         : m_value { WTF::move(value) }
     {
     }
 
-    bool isBaseline() const { return WTF::holdsAlternative<CSS::Keyword::Baseline>(m_value); }
+    // Whether the shift is known to be zero. calc() isn't, even if it ends up being zero.
+    bool isZero() const { return isLengthPercentage() && std::get<LengthPercentage>(m_value).isKnownZero(); }
     bool isSub() const { return WTF::holdsAlternative<CSS::Keyword::Sub>(m_value); }
     bool isSuper() const { return WTF::holdsAlternative<CSS::Keyword::Super>(m_value); }
+    bool isTop() const { return WTF::holdsAlternative<CSS::Keyword::Top>(m_value); }
+    bool isBottom() const { return WTF::holdsAlternative<CSS::Keyword::Bottom>(m_value); }
     bool isLengthPercentage() const { return WTF::holdsAlternative<LengthPercentage>(m_value); }
     std::optional<LengthPercentage> tryLengthPercentage() const { return isLengthPercentage() ? std::make_optional(std::get<LengthPercentage>(m_value)) : std::nullopt; }
 
@@ -63,26 +80,28 @@ struct SVGBaselineShift {
         return WTF::switchOn(m_value, std::forward<F>(f)...);
     }
 
-    bool operator==(const SVGBaselineShift&) const = default;
+    bool operator==(const BaselineShift&) const = default;
 
 private:
-    friend struct Blending<SVGBaselineShift>;
+    friend struct Blending<BaselineShift>;
 
-    Variant<CSS::Keyword::Baseline, CSS::Keyword::Sub, CSS::Keyword::Super, LengthPercentage> m_value;
+    Variant<CSS::Keyword::Sub, CSS::Keyword::Super, CSS::Keyword::Top, CSS::Keyword::Bottom, LengthPercentage> m_value;
 };
 
 // MARK: - Conversion
 
-template<> struct CSSValueConversion<SVGBaselineShift> { auto operator()(BuilderState&, const CSSValue&) -> SVGBaselineShift; };
+template<> struct CSSValueConversion<BaselineShift> {
+    auto operator()(BuilderState&, const CSSValue&) -> BaselineShift;
+};
 
 // MARK: - Blending
 
-template<> struct Blending<SVGBaselineShift> {
-    NODELETE bool canBlend(const SVGBaselineShift&, const SVGBaselineShift&);
-    auto requiresInterpolationForAccumulativeIteration(const SVGBaselineShift&, const SVGBaselineShift&) -> bool;
-    auto blend(const SVGBaselineShift&, const SVGBaselineShift&, const BlendingContext&) -> SVGBaselineShift;
+template<> struct Blending<BaselineShift> {
+    NODELETE bool canBlend(const BaselineShift&, const BaselineShift&);
+    auto requiresInterpolationForAccumulativeIteration(const BaselineShift&, const BaselineShift&) -> bool;
+    auto blend(const BaselineShift&, const BaselineShift&, const BlendingContext&) -> BaselineShift;
 };
 
 } // namespace WebCore::Style
 
-DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::SVGBaselineShift)
+DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::BaselineShift)

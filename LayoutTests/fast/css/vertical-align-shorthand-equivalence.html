@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { margin: 0; font: 16px/1.5 Ahem; }
+.line { height: 80px; border-bottom: 1px solid gray; }
+.box { display: inline-block; width: 30px; height: 30px; background: green; }
+.text { background: lightblue; font-size: 24px; line-height: 2; }
+table { border-collapse: collapse; }
+td { height: 100px; width: 60px; padding: 0; border: 1px solid black; }
+</style>
+</head>
+<body>
+<div class="line">xx<span class="box" style="alignment-baseline: middle"></span>xx<span class="text" style="alignment-baseline: middle">xx</span>xx</div>
+<div class="line">xx<span class="box" style="alignment-baseline: text-top"></span>xx<span class="text" style="alignment-baseline: text-top">xx</span>xx</div>
+<div class="line">xx<span class="box" style="alignment-baseline: text-bottom"></span>xx<span class="text" style="alignment-baseline: text-bottom">xx</span>xx</div>
+<div class="line">xx<span class="box" style="alignment-baseline: -webkit-baseline-middle"></span>xx<span class="text" style="alignment-baseline: -webkit-baseline-middle">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: top"></span>xx<span class="text" style="baseline-shift: top">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: bottom"></span>xx<span class="text" style="baseline-shift: bottom">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: sub"></span>xx<span class="text" style="baseline-shift: sub">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: super"></span>xx<span class="text" style="baseline-shift: super">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: 10px"></span>xx<span class="text" style="baseline-shift: 10px">xx</span>xx</div>
+<div class="line">xx<span class="box" style="baseline-shift: 50%"></span>xx<span class="text" style="baseline-shift: 50%">xx</span>xx</div>
+<table><tr>
+<td style="baseline-shift: top"><div class="box"></div></td>
+<td style="alignment-baseline: middle"><div class="box"></div></td>
+<td style="baseline-shift: bottom"><div class="box"></div></td>
+<td style="alignment-baseline: -webkit-baseline-middle"><div class="box"></div></td>
+</tr></table>
+</body>
+</html>

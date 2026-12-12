@@ -1,0 +1,23 @@
+
+PASS vertical-align: baseline sets the longhands and serializes as it was specified
+PASS vertical-align: sub sets the longhands and serializes as it was specified
+PASS vertical-align: super sets the longhands and serializes as it was specified
+PASS vertical-align: top sets the longhands and serializes as it was specified
+PASS vertical-align: bottom sets the longhands and serializes as it was specified
+PASS vertical-align: middle sets the longhands and serializes as it was specified
+PASS vertical-align: text-top sets the longhands and serializes as it was specified
+PASS vertical-align: text-bottom sets the longhands and serializes as it was specified
+PASS vertical-align: -webkit-baseline-middle sets the longhands and serializes as it was specified
+PASS vertical-align: 10px sets the longhands and serializes as it was specified
+PASS vertical-align resets the longhands it doesn't set
+PASS vertical-align sets both longhands in any order
+PASS vertical-align serializes a zero baseline-shift as the initial value
+PASS vertical-align doesn't accept baseline for baseline-shift
+PASS baseline-shift: baseline computes to the initial value, zero
+PASS vertical-align accepts the other values of alignment-baseline
+PASS vertical-align doesn't serialize unless all of its longhands are set
+PASS vertical-align rejects invalid values
+PASS alignment-baseline accepts -webkit-baseline-middle
+PASS baseline-shift accepts top and bottom
+PASS vertical-align can be removed and made important as a shorthand
+

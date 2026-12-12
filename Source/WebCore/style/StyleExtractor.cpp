@@ -473,6 +473,12 @@ CheckedPtr<const Style::ComputedStyle> Extractor::computeStyle(CSSPropertyID pro
     return style;
 }
 
+bool Extractor::isDisabledBySettings(CSSPropertyID propertyID) const
+{
+    RefPtr element = m_element;
+    return element && !isInternal(propertyID) && !isExposed(propertyID, protect(element->document().settings()));
+}
+
 RefPtr<CSSValue> Extractor::propertyValue(CSSPropertyID propertyID, UpdateLayout updateLayout, ExtractorState::PropertyValueType valueType) const
 {
     std::unique_ptr<Style::ComputedStyle> ownedStyle;

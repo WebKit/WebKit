@@ -13,4 +13,5 @@ span {
      lining up the two x-middle baselines (https://github.com/w3c/csswg-drafts/issues/13951). With Ahem, that's
      80px / 2 - (40px - 10px) / 2 = 25px above the parent's baseline instead of 40px - 20px = 20px. -->
 <div>X<span style="alignment-baseline: middle">X</span></div>
-<div>X<span style="alignment-baseline: middle; vertical-align: 10px">X</span></div>
+<!-- vertical-align is a shorthand that resets alignment-baseline, so it has to come first. -->
+<div>X<span style="vertical-align: 10px; alignment-baseline: middle">X</span></div>

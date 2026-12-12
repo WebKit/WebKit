@@ -29,6 +29,42 @@ test_invalid_value("vertical-align", "text-top, bottom");
 
 // Cannot specify `baseline-source: auto` value in shorthand
 test_invalid_value("vertical-align", "auto");
+
+// Cannot specify `baseline-source: auto` value in shorthand, in any position
+test_invalid_value("vertical-align", "first auto");
+test_invalid_value("vertical-align", "last auto");
+
+// Repeated baseline-source value
+test_invalid_value("vertical-align", "first first");
+
+// More baseline-shift values
+test_invalid_value("vertical-align", "10px 20px");
+test_invalid_value("vertical-align", "0 0");
+test_invalid_value("vertical-align", "top bottom");
+test_invalid_value("vertical-align", "sub sub");
+
+// More alignment-baseline values
+test_invalid_value("vertical-align", "middle central");
+test_invalid_value("vertical-align", "alphabetic ideographic");
+
+// `baseline` is an `alignment-baseline` value, not a `baseline-shift` value, so it can't appear a second time or after another alignment-baseline value
+test_invalid_value("vertical-align", "baseline baseline");
+test_invalid_value("vertical-align", "central baseline");
+test_invalid_value("vertical-align", "baseline central");
+test_invalid_value("vertical-align", "middle baseline");
+test_invalid_value("vertical-align", "baseline text-top");
+test_invalid_value("vertical-align", "sub baseline baseline");
+test_invalid_value("vertical-align", "baseline sub baseline");
+test_invalid_value("vertical-align", "10px baseline baseline");
+test_invalid_value("vertical-align", "first central baseline");
+test_invalid_value("vertical-align", "central first baseline");
+test_invalid_value("vertical-align", "first baseline baseline");
+test_invalid_value("vertical-align", "baseline first baseline");
+
+// Not part of the grammar
+test_invalid_value("vertical-align", "10");
+test_invalid_value("vertical-align", "10px, sub");
+test_invalid_value("vertical-align", "sub / super");
 </script>
 </body>
 </html>

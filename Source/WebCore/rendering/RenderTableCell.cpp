@@ -234,65 +234,30 @@ bool RenderTableCell::computeIntrinsicPadding(LayoutUnit heightConstraint)
     auto borderBoxLogicalHeightWithoutIntrinsicPadding = borderBoxLogicalHeight - (oldIntrinsicPaddingBefore + oldIntrinsicPaddingAfter);
 
     auto intrinsicPaddingBefore = oldIntrinsicPaddingBefore;
-    auto alignment = style().verticalAlign();
-    if (auto alignContent = style().alignContent(); !alignContent.isNormal()) {
-        auto resolveAlignedContent = alignContent.resolve();
-        // align-content overrides vertical-align
-        if (resolveAlignedContent.position() == ContentPosition::Baseline)
-            alignment = CSS::Keyword::Baseline { };
-        else if (resolveAlignedContent.isCentered())
-            alignment = CSS::Keyword::Middle { };
-        else if (resolveAlignedContent.isStartward())
-            alignment = CSS::Keyword::Top { };
-        else if (resolveAlignedContent.isEndward())
-            alignment = CSS::Keyword::Bottom { };
-    }
-
-    auto applyStandard = [&] {
+    switch (verticalAlignment()) {
+    case VerticalAlignment::Baseline: {
         auto baseline = cellBaselinePosition();
         if (!firstInFlowChild() && baseline == borderAndPaddingBefore()) {
             // If baseline equals borderAndPaddingBefore(), there is no real content.
             intrinsicPaddingBefore = 0;
-            return;
+            break;
         }
 
         auto needsIntrinsicPadding = baseline > borderAndPaddingBefore() || !borderBoxLogicalHeight;
         if (needsIntrinsicPadding)
             intrinsicPaddingBefore = protect(section())->rowBaseline(rowIndex()) - (baseline - oldIntrinsicPaddingBefore);
-    };
-
-    WTF::switchOn(alignment,
-        [&](const CSS::Keyword::Sub&) {
-            applyStandard();
-        },
-        [&](const CSS::Keyword::Super&) {
-            applyStandard();
-        },
-        [&](const CSS::Keyword::TextTop&) {
-            applyStandard();
-        },
-        [&](const CSS::Keyword::TextBottom&) {
-            applyStandard();
-        },
-        [&](const CSS::Keyword::Baseline&) {
-            applyStandard();
-        },
-        [&](const CSS::Keyword::Top&) {
-            // Do nothing.
-        },
-        [&](const CSS::Keyword::Middle&) {
-            intrinsicPaddingBefore = (heightConstraint - borderBoxLogicalHeightWithoutIntrinsicPadding) / 2;
-        },
-        [&](const CSS::Keyword::Bottom&) {
-            intrinsicPaddingBefore = heightConstraint - borderBoxLogicalHeightWithoutIntrinsicPadding;
-        },
-        [&](const CSS::Keyword::WebkitBaselineMiddle&) {
-            // Do nothing.
-        },
-        [&](const Style::VerticalAlign::LengthPercentage&) {
-            applyStandard();
-        }
-    );
+        break;
+    }
+    case VerticalAlignment::Top:
+        // Do nothing.
+        break;
+    case VerticalAlignment::Middle:
+        intrinsicPaddingBefore = (heightConstraint - borderBoxLogicalHeightWithoutIntrinsicPadding) / 2;
+        break;
+    case VerticalAlignment::Bottom:
+        intrinsicPaddingBefore = heightConstraint - borderBoxLogicalHeightWithoutIntrinsicPadding;
+        break;
+    }
 
     LayoutUnit intrinsicPaddingAfter = heightConstraint - borderBoxLogicalHeightWithoutIntrinsicPadding - intrinsicPaddingBefore;
     setIntrinsicPaddingBefore(intrinsicPaddingBefore);
@@ -1318,8 +1283,7 @@ void RenderTableCell::scrollbarsChanged(bool horizontalScrollbarChanged, bool ve
         return;
 
     // Shrink our intrinsic padding as much as possible to accommodate the scrollbar.
-    if ((WTF::holdsAlternative<CSS::Keyword::Middle>(style().verticalAlign()) && style().alignContent().isNormal())
-        || style().alignContent().resolve().isCentered()) {
+    if (verticalAlignment() == VerticalAlignment::Middle) {
         LayoutUnit totalHeight = logicalHeight();
         LayoutUnit heightWithoutIntrinsicPadding = totalHeight - intrinsicPaddingBefore() - intrinsicPaddingAfter();
         totalHeight -= scrollbarHeight;

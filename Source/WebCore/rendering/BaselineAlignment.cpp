@@ -106,6 +106,7 @@ float BaselineAlignment::baselineOffsetFromAlphabeticBaseline(AlignmentBaseline 
     case AlignmentBaseline::Middle:
         return fontMetrics.xHeight().value_or(0.f) / 2;
     case AlignmentBaseline::Central:
+    case AlignmentBaseline::WebkitBaselineMiddle:
         return (ascent - descent) / 2;
     case AlignmentBaseline::AfterEdge:
     case AlignmentBaseline::TextAfterEdge:
