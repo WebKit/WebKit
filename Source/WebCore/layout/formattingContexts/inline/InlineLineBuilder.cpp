@@ -1540,6 +1540,13 @@ LineBuilder::Result LineBuilder::handleInlineContent(const InlineItemRange& layo
         else if (continuousInlineContent.logicalWidth() > availableWidthForCandidateContent)
             lineBreakingResult = inlineContentBreaker().processInlineContent(continuousInlineContent, lineStatus);
     }
+    if (m_lineClamp.blockEllipsis && lineBreakingResult.action == InlineContentBreaker::Result::Action::Wrap && m_wrapOpportunityList.isEmpty()) {
+        // The block ellipsis displaces content back to the last soft wrap opportunity on the line that leaves room for it. With none,
+        // characters are removed off the end "as with overflow-wrap: anywhere", also where wrapping is not allowed and with no hyphenation.
+        // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
+        if (auto partialTrailingContent = inlineContentBreaker().breakAtArbitraryPosition(continuousInlineContent, m_line.contentLogicalRight(), availableWidthForCandidateContent))
+            lineBreakingResult = InlineContentBreaker::Result { InlineContentBreaker::Result::Action::Break, InlineContentBreaker::IsEndOfLine::Yes, partialTrailingContent, { } };
+    }
     result = processLineBreakingResult(lineCandidate, layoutRange, lineBreakingResult);
     auto lineGainsNewContent = lineBreakingResult.action == InlineContentBreaker::Result::Action::Keep || lineBreakingResult.action == InlineContentBreaker::Result::Action::Break;
     if (lineGainsNewContent || !lineHasContent) {
@@ -1839,6 +1846,12 @@ NODELETE static size_t inlineItemIndex(const InlineItem& inlineItem, const Inlin
 LineBuilder::Result LineBuilder::processLineBreakingResult(LineCandidate& lineCandidate, const InlineItemRange& layoutRange, const InlineContentBreaker::Result& lineBreakingResult)
 {
     auto& candidateRuns = lineCandidate.inlineContent.continuousContent().runs();
+    // Room for the block ellipsis may have pushed the last piece of content (or part of it) off this line, while it would fit without the ellipsis.
+    auto updateIsLastLineWithoutBlockEllipsis = [&] {
+        auto& continuousContent = lineCandidate.inlineContent.continuousContent();
+        auto isLastContent = !lineCandidate.inlineContent.trailingLineBreak() && !nextContentfulInlineItem(inlineItemIndex(candidateRuns.last().inlineItem, layoutRange, m_inlineItemList, m_partialLeadingTextItem) + 1, layoutRange.endIndex());
+        m_lineClamp.isLastLineWithoutBlockEllipsis = isLastContent && continuousContent.logicalWidth() - continuousContent.trailingTrimmableWidth() <= availableWidth(m_line, m_lineLogicalRect.width(), intrinsicWidthMode());
+    };
 
     switch (lineBreakingResult.action) {
     case InlineContentBreaker::Result::Action::Keep: {
@@ -1876,13 +1889,11 @@ LineBuilder::Result LineBuilder::processLineBreakingResult(LineCandidate& lineCa
         // on the first line ('X <span>' and 'X</span>' first and second line respectively).
         // In such cases we need to revert the content on the line to a previous wrapping opportunity to keep such content together.
         if (m_lineClamp.blockEllipsis) {
-            // Room for the block ellipsis may have pushed the last piece of content off this line, while it would fit without the ellipsis.
-            auto& continuousContent = lineCandidate.inlineContent.continuousContent();
-            auto isLastContent = !lineCandidate.inlineContent.trailingLineBreak() && !nextContentfulInlineItem(inlineItemIndex(candidateRuns.last().inlineItem, layoutRange, m_inlineItemList, m_partialLeadingTextItem) + 1, layoutRange.endIndex());
-            m_lineClamp.isLastLineWithoutBlockEllipsis = isLastContent && continuousContent.logicalWidth() - continuousContent.trailingTrimmableWidth() <= availableWidth(m_line, m_lineLogicalRect.width(), intrinsicWidthMode());
+            updateIsLastLineWithoutBlockEllipsis();
 
-            // The block ellipsis displaces content back to the last soft wrap opportunity on the line. With none (an empty line, or
-            // e.g. text-wrap-mode: nowrap, where <wbr> is not one), that is the start of the line and all of the line's content moves.
+            // The block ellipsis displaces content back to the last soft wrap opportunity on the line. With none, content is broken
+            // anywhere (see handleInlineContent), so this is content that doesn't fit even from its first character, e.g. an atomic
+            // inline that doesn't fit next to the ellipsis. That is the start of the line and all of the line's content moves.
             // A line that floats leave no room for the block ellipsis on is "too small to contain any content": it is no line box,
             // and its content wraps below the floats as usual.
             // https://drafts.csswg.org/css2/#floats
@@ -1923,6 +1934,9 @@ LineBuilder::Result LineBuilder::processLineBreakingResult(LineCandidate& lineCa
         return { InlineContentBreaker::IsEndOfLine::Yes };
     case InlineContentBreaker::Result::Action::Break: {
         ASSERT(lineBreakingResult.isEndOfLine == InlineContentBreaker::IsEndOfLine::Yes);
+        // With the block ellipsis, characters may be removed off the end to make room for it (see handleInlineContent).
+        if (m_lineClamp.blockEllipsis)
+            updateIsLastLineWithoutBlockEllipsis();
         // Commit the combination of full and partial content on the current line.
         ASSERT(lineBreakingResult.partialTrailingContent);
         commitCandidateContent(lineCandidate, lineBreakingResult.partialTrailingContent);
