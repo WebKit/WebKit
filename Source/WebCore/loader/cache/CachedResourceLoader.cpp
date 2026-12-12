@@ -272,6 +272,14 @@ CachedResource* CachedResourceLoader::cachedResource(const URL& url) const
     return m_documentResources.get(url.string()).get();
 }
 
+void CachedResourceLoader::setCachePartitionFields(ResourceRequest& request) const
+{
+    if (RefPtr document = m_document) {
+        request.setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
+        request.setFirstPartyForCookies(document->firstPartyForCookies());
+    }
+}
+
 URL CachedResourceLoader::urlWithRequestedFragmentIdentifier(const CachedResource& resource) const
 {
     URL url = resource.url();
@@ -1485,11 +1493,9 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
     // See if we can use an existing resource from the cache.
     RefPtr<CachedResource> resource;
     CheckedPtr<ContentSecurityPolicy> contentSecurityPolicy;
-    if (document) {
-        request.resourceRequest().setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
-        request.resourceRequest().setFirstPartyForCookies(document->firstPartyForCookies());
+    setCachePartitionFields(request.resourceRequest());
+    if (document)
         contentSecurityPolicy = document->contentSecurityPolicy();
-    }
 
     if (request.allowsCaching())
         resource = memoryCache->resourceForRequest(request.resourceRequest(), page->sessionID());

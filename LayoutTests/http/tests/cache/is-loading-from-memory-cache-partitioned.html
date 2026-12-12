@@ -1,0 +1,14 @@
+<!-- webkit-test-runner [ blockThirdPartyStorage=true ] -->
+<!DOCTYPE html>
+<title>internals.isLoadingFromMemoryCache() finds resources stored in a partitioned memory cache</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<img id="image" src="/resources/square100.png">
+<script>
+promise_test(async () => {
+    const image = document.getElementById("image");
+    if (!image.complete)
+        await new Promise(resolve => image.onload = resolve);
+    assert_true(internals.isLoadingFromMemoryCache(image.src));
+}, "A loaded image is found in the memory cache when third-party storage is blocked");
+</script>

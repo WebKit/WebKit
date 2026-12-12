@@ -51,6 +51,7 @@
 #include "CacheStorageProvider.h"
 #include "CachedImage.h"
 #include "CachedMatchFinder.h"
+#include "CachedResourceLoader.h"
 #include "CanvasBase.h"
 #include "CanvasRenderingContext.h"
 #include "CertificateInfo.h"
@@ -1081,7 +1082,7 @@ CachedResource* Internals::resourceFromMemoryCache(const String& url)
         return nullptr;
 
     ResourceRequest request(contextDocument->encodingParseURL(url));
-    request.setShouldBlockThirdPartyStorage(contextDocument->shouldBlockThirdPartyStorage());
+    protect(contextDocument->cachedResourceLoader())->setCachePartitionFields(request);
 
     return MemoryCache::singleton().resourceForRequest(request, contextDocument->page()->sessionID());
 }

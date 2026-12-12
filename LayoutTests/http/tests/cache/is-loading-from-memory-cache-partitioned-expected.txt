@@ -1,0 +1,4 @@
+
+
+PASS A loaded image is found in the memory cache when third-party storage is blocked
+
