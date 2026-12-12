@@ -210,7 +210,6 @@ webkit.org/b/330962 [ ios ] TestWebKitAPI.NetworkActivityTracker.NavigationCance
 webkit.org/b/330017 [ release ] TestWebKitAPI.NetworkProcess.SameStoredCredentialsPolicyReusesConnections [ Pass Failure ]
 webkit.org/b/175204 [ ios ] TestWebKitAPI.NowPlayingControlsTests.NowPlayingControlsIOS [ Skip ]
 webkit.org/b/305493 TestWebKitAPI.NowPlayingControlsTests.NowPlayingUpdatesThrottled [ Skip ]
-webkit.org/b/330976 [ ios ] TestWebKitAPI.NowPlayingMetadataObserver.VideoTitleUpdatedByMediaSession [ Pass Timeout ]
 webkit.org/b/228589 [ mac ] TestWebKitAPI.NowPlayingTest.AudioElement [ Skip ]
 webkit.org/b/228589 [ mac ] TestWebKitAPI.NowPlayingTest.VideoElementWithAudio [ Skip ]
 webkit.org/b/228589 [ mac ] TestWebKitAPI.NowPlayingTest.VideoElementWithMutedAudioUnmutedWithUserGesture [ Skip ]
