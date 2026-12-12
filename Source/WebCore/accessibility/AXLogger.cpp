@@ -898,8 +898,8 @@ TextStream& operator<<(WTF::TextStream& stream, AXProperty property)
     case AXProperty::IncrementButton:
         stream << "IncrementButton";
         break;
-    case AXProperty::InitialLocalRect:
-        stream << "InitialLocalRect";
+    case AXProperty::InitialRelativeFrame:
+        stream << "InitialRelativeFrame";
         break;
     case AXProperty::InnerHTML:
         stream << "InnerHTML";

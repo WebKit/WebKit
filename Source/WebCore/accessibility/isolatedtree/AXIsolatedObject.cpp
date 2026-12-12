@@ -1747,25 +1747,20 @@ FloatRect AXIsolatedObject::relativeFrame() const
         if (rectFromLabels && !rectFromLabels->isEmpty())
             relativeFrame = *rectFromLabels;
         else {
-            // InitialLocalRect stores the correct size, but not position, of the element before it is painted.
-            // We find the position of the nearest painted ancestor to use as the position until the object's frame
-            // is cached during painting.
-            relativeFrame = rectAttributeValue<FloatRect>(AXProperty::InitialLocalRect);
+            // InitialRelativeFrame is the element's frame at the time its isolated object was created, which we
+            // use until the object's frame is cached during painting.
+            relativeFrame = rectAttributeValue<FloatRect>(AXProperty::InitialRelativeFrame);
 
-            std::optional<IntRect> ancestorRelativeFrame;
-            Accessibility::findAncestor<AXIsolatedObject>(*this, false, [&] (const auto& object) {
-                ancestorRelativeFrame = object.cachedRelativeFrame();
-                return ancestorRelativeFrame;
-            });
-
-            if (ancestorRelativeFrame) {
-                if (relativeFrame.isEmpty() && !isIgnored()) {
-                    // It's possible our initial frame rect was empty too. For things exposed in the accessibility
-                    // tree (i.e. they aren't ignored), it's important to expose a non-empty frame, as some ATs
-                    // like VoiceOver will ignore elements with empty frames.
+            if (relativeFrame.isEmpty() && !isIgnored()) {
+                // For things exposed in the accessibility tree (i.e. they aren't ignored), it's important to expose
+                // a non-empty frame, as some ATs like VoiceOver will ignore elements with empty frames.
+                std::optional<IntRect> ancestorRelativeFrame;
+                Accessibility::findAncestor<AXIsolatedObject>(*this, false, [&](const auto& object) {
+                    ancestorRelativeFrame = object.cachedRelativeFrame();
+                    return ancestorRelativeFrame;
+                });
+                if (ancestorRelativeFrame)
                     relativeFrame = *ancestorRelativeFrame;
-                } else
-                    relativeFrame.setLocation(ancestorRelativeFrame->location());
             }
         }
 

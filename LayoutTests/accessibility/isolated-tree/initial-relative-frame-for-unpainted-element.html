@@ -1,0 +1,48 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN"><!-- webkit-test-runner [ runSingly=true IsAccessibilityIsolatedTreeEnabled=true ] -->
+<!-- runSingly because of the usage of accessibilityController.setForceInitialFrameCaching, which sets a process-global static. -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+body { margin: 0; }
+#spacer { height: 3000px; }
+#container { padding-left: 200px; }
+#button { width: 250px; height: 44px; }
+</style>
+</head>
+<body>
+
+<div id="spacer" role="group" aria-label="spacer"></div>
+<div id="container" hidden>
+    <button id="button">Continue</button>
+</div>
+
+<script>
+var output = "This test ensures an element that appears offscreen, and so hasn't been painted, is exposed at its real position.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.setForceInitialFrameCaching(true);
+
+    var spacer = accessibilityController.accessibleElementById("spacer");
+    setTimeout(async function() {
+        // Wait for the initial paint to cache geometry for what's onscreen.
+        await waitFor(() => spacer.width > 0 && spacer.height > 0);
+
+        document.getElementById("container").hidden = false;
+        var button = await waitForElementById("button");
+
+        output += `button x: ${button.pageX}\n`;
+        output += `button y: ${button.pageY}\n`;
+        output += `button width: ${button.width}\n`;
+        output += `button height: ${button.height}\n`;
+
+        accessibilityController.setForceInitialFrameCaching(false);
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
