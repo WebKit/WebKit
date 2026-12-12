@@ -157,7 +157,7 @@ bool PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(
     if (!parent || !style->hasStaticInlinePosition(parent->isHorizontalWritingMode()))
         return false;
     auto justifySelf = style->justifySelf().resolve(protect(parent->style()).ptr());
-    if (justifySelf.positionType() == ItemPositionType::Legacy)
+    if (justifySelf.positionType() == ItemPositionType::Legacy && !is<RenderGrid>(*parent))
         return false;
     auto alignment = StyleSelfAlignmentData::resolvePositionalAlignment(justifySelf.position(), LogicalBoxAxis::Inline, parent->writingMode(), outOfFlowBox.writingMode());
     return alignment == ItemPosition::Center || alignment == ItemPosition::End;
@@ -407,17 +407,31 @@ bool PositionedLayoutConstraints::shouldAlignStaticPositionInInlineAxis() const
         return false;
 
     // The static position must be established by a non-replaced block container, matching where
-    // justify-self applies to in-flow block-level boxes. Flex and grid containers position their
-    // abspos children with their own rules, and inline boxes don't align their out-of-flow
-    // children -- none of those are block containers.
+    // justify-self applies to in-flow block-level boxes, or by a grid container that is not the
+    // containing block, whose content box is the static-position rectangle.
+    // https://drafts.csswg.org/css-grid/#static-position
+    // A grid container that is the containing block is handled in computeStaticPosition(), flex
+    // containers position their abspos children with their own rules, and inline boxes don't align
+    // their out-of-flow children.
     CheckedPtr parent = m_renderer->parent();
-    if (!parent || !parent->isBlockContainer())
+    if (!parent)
+        return false;
+    if (is<RenderGrid>(*parent)) {
+        // FIXME: Align within the content box of a grid container orthogonal to the box.
+        if (parent.get() == m_container.get() || m_parentWritingMode.isOrthogonal(m_writingMode))
+            return false;
+    } else if (!parent->isBlockContainer())
         return false;
 
     // normal / stretch / legacy keeps the box at its static position, which the existing path
     // already computes correctly for every writing-mode / direction combination. Note that auto
     // resolves against the parent's justify-items, so it may still resolve to a real alignment here.
-    return !m_style->justifySelf().resolve(protect(m_renderer->parentStyle()).get()).isNormalStretchOrLegacy();
+    auto justifySelf = m_style->justifySelf().resolve(protect(m_renderer->parentStyle()).get());
+    // https://drafts.csswg.org/css-align-3/#valdef-justify-self-auto
+    // "the computed justify-items value of the parent box (minus any legacy keywords)"
+    if (is<RenderGrid>(*parent))
+        return !justifySelf.isNormal() && !justifySelf.isStretch();
+    return !justifySelf.isNormalStretchOrLegacy();
 }
 
 static bool usesInitialContainingBlockAsStaticPositionRectangle(const RenderBox& renderer)
@@ -439,7 +453,7 @@ WritingMode PositionedLayoutConstraints::staticPositionContainingBlockWritingMod
     // FIXME: The inline axis of a parent orthogonal to the box is the box's block axis, so its writing mode can't resolve justify-self here.
     if (m_parentWritingMode.isOrthogonal(m_writingMode))
         return m_containingWritingMode;
-    // shouldAlignStaticPositionInInlineAxis() requires the parent to be a block container, which makes it the static-position containing block.
+    // shouldAlignStaticPositionInInlineAxis() requires the parent to be a block container or a grid container, which makes it the static-position containing block.
     return m_parentWritingMode;
 }
 
@@ -526,7 +540,10 @@ void PositionedLayoutConstraints::resolvePosition(RenderBox::LogicalExtentComput
     } else {
         if (auto staticRemainingSpace = remainingSpaceForStaticAlignment(outerSize))
             alignmentShift = resolveAlignmentShift(*staticRemainingSpace, outerSize, m_containingWritingMode);
-        else if (shouldAlignStaticPositionInInlineAxis()) {
+        else if (m_useSafeStaticAlignment && remainingSpace < 0_lu) {
+            // FIXME: How safe alignment applies at the static position is open: https://github.com/w3c/csswg-drafts/issues/11934
+            alignmentShift = m_parentWritingMode.isLogicalLeftInlineStart() ? 0_lu : remainingSpace;
+        } else if (shouldAlignStaticPositionInInlineAxis()) {
             // Both insets were auto (static position) and an explicit justify-self was specified:
             // align the box's margin box within its static-position rectangle.
             // https://drafts.csswg.org/css-align-3/#justify-abspos
@@ -771,10 +788,20 @@ void PositionedLayoutConstraints::computeStaticPosition()
         m_insetBefore = 0_lu;
         return;
     }
-    if (shouldAlignStaticPositionInInlineAxis() && !m_style->originalDisplay().isInlineType() && !m_parentWritingMode.isOrthogonal(m_writingMode)) {
+    if (shouldAlignStaticPositionInInlineAxis() && !m_parentWritingMode.isOrthogonal(m_writingMode)) {
+        if (is<RenderGrid>(*m_renderer->parent())) {
+            // https://drafts.csswg.org/css-grid/#static-position
+            // "The static position of an absolutely-positioned child of a grid container is determined as if it were the sole grid item in a grid area whose edges coincide with the content edges of the grid container."
+            m_useSafeStaticAlignment = m_style->justifySelf().resolve(protect(m_renderer->parentStyle()).get()).overflow() == OverflowAlignment::Safe;
+            m_alignment.setOverflow(OverflowAlignment::Unsafe);
+            resolveAutoInsetsFromAlignment(staticDistance);
+            return;
+        }
         // FIXME: Implement the static-position rectangle for originally inline-level boxes and for boxes orthogonal to their parent.
-        resolveAutoInsetsFromAlignment(staticDistance);
-        return;
+        if (!m_style->originalDisplay().isInlineType()) {
+            resolveAutoInsetsFromAlignment(staticDistance);
+            return;
+        }
     }
     if (shouldUseInsetBefore())
         m_insetBefore = staticDistance;

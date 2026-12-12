@@ -136,6 +136,7 @@ private:
     UsedInsetEdge m_insetBefore;
     UsedInsetEdge m_insetAfter;
     bool m_useStaticPosition { false };
+    bool m_useSafeStaticAlignment { false };
 #if ASSERT_ENABLED
     mutable bool m_isEligibleForStaticRangeAlignment { false };
 #endif

@@ -37,6 +37,7 @@
 #include "LayoutIntegrationGridLayout.h"
 #include "LayoutRange.h"
 #include "LayoutRepainter.h"
+#include "PositionedLayoutConstraints.h"
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -433,7 +434,8 @@ void RenderGrid::layoutGrid(RelayoutChildren relayoutChildren)
 
         auto aspectRatioBlockSizeDependentGridItems = computeAspectRatioDependentAndBaselineItems(gridLayoutState);
 
-        updateLogicalWidth();
+        auto previousLogicalWidth = logicalWidth();
+        bool logicalWidthChanged = recomputeLogicalWidth();
 
         resetLogicalHeightBeforeLayoutIfNeeded();
 
@@ -517,6 +519,8 @@ void RenderGrid::layoutGrid(RelayoutChildren relayoutChildren)
             setLogicalHeight(std::max(logicalHeight(), minHeightForEmptyLine));
         }
 
+        if (relayoutChildren == RelayoutChildren::Yes || logicalWidthChanged || logicalWidth() != previousLogicalWidth)
+            setNeedsLayoutForOutOfFlowChildrenAlignedInContentBox();
         layoutGridItems(gridLayoutState, { });
 
         updateResolvedTrackListsAfterLayout();
@@ -633,7 +637,8 @@ void RenderGrid::layoutGridLanes(RelayoutChildren relayoutChildren)
 
         auto aspectRatioBlockSizeDependentGridItems = computeAspectRatioDependentAndBaselineItems(gridLayoutState);
 
-        updateLogicalWidth();
+        auto previousLogicalWidth = logicalWidth();
+        bool logicalWidthChanged = recomputeLogicalWidth();
 
         resetLogicalHeightBeforeLayoutIfNeeded();
 
@@ -728,6 +733,8 @@ void RenderGrid::layoutGridLanes(RelayoutChildren relayoutChildren)
             setLogicalHeight(std::max(logicalHeight(), minHeightForEmptyLine));
         }
 
+        if (relayoutChildren == RelayoutChildren::Yes || logicalWidthChanged || logicalWidth() != previousLogicalWidth)
+            setNeedsLayoutForOutOfFlowChildrenAlignedInContentBox();
         layoutGridLanesItems(gridLayoutState, gridLanesResult);
 
         updateResolvedTrackListsAfterLayout();
@@ -1725,6 +1732,14 @@ void RenderGrid::layoutGridItems(RenderGridLayoutState& gridLayoutState, GridLan
 void RenderGrid::layoutGridLanesItems(RenderGridLayoutState& gridLayoutState, const GridLanesResult& gridLanesResult)
 {
     layoutGridItems(gridLayoutState, gridLanesResult);
+}
+
+void RenderGrid::setNeedsLayoutForOutOfFlowChildrenAlignedInContentBox()
+{
+    for (CheckedRef child : childrenOfType<RenderBox>(*this)) {
+        if (child->isOutOfFlowPositioned() && PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(child))
+            child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+    }
 }
 
 void RenderGrid::prepareGridItemForPositionedLayout(RenderBox& gridItem)
