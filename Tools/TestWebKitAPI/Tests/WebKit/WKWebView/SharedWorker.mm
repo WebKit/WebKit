@@ -621,4 +621,135 @@ TEST(SharedWorkerProcessPlacement, WorkerWithoutSiteIsolationRunsInSiteIsolatedP
     EXPECT_EQ(webProcessBeforeWorker, [webView _webProcessIdentifier]);
 }
 
+TEST(SharedWorker, NoReplacementProcessWhenHostingClientProcessCloses)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setProcessPool:processPoolWithBackForwardCacheDisabled().get()];
+    RetainPtr schemeHandler = adoptNS([SharedWorkerHostSchemeHandler new]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"shared-worker-host"];
+    RetainPtr processPool = [configuration processPool];
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    __block bool webContentProcessTerminated = false;
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webContentProcessTerminated = true;
+    }];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"shared-worker-host://site.example/main.html"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto webProcessPID = [webView _webProcessIdentifier];
+    ASSERT_NE(0, webProcessPID);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView stringByEvaluatingJavaScript:@"window.workerResult || ''"] isEqualToString:@"connected"];
+    }, 100));
+    EXPECT_EQ(1u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
+
+    // Terminate the hosting process before closing the view so it cannot send
+    // SharedWorkerObjectIsGoingAway beforehand, and wait for the UIProcess to observe the exit.
+    kill(webProcessPID, SIGKILL);
+    Util::run(&webContentProcessTerminated);
+    [webView _close];
+    webView = nil;
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![processPool _webProcessCountIgnoringPrewarmedAndCached];
+    }));
+
+    // Round-trip through the NetworkProcess so any replacement-process request triggered by
+    // NetworkConnectionToWebProcess::didClose() is delivered to the UIProcess before we check.
+    __block bool syncedWithNetworkProcess = false;
+    [[configuration websiteDataStore].httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *) {
+        syncedWithNetworkProcess = true;
+    }];
+    Util::run(&syncedWithNetworkProcess);
+    EXPECT_EQ(0u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
+}
+
+TEST(SharedWorker, ReplacementProcessExitsWhenClientsDisappearDuringLaunch)
+{
+    RetainPtr processPool = processPoolWithBackForwardCacheDisabled();
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]).get()]);
+    RetainPtr schemeHandler = adoptNS([SharedWorkerHostSchemeHandler new]);
+
+    RetainPtr siteIsolatedConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [siteIsolatedConfiguration setProcessPool:processPool.get()];
+    [siteIsolatedConfiguration setWebsiteDataStore:dataStore.get()];
+    [siteIsolatedConfiguration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"shared-worker-host"];
+    enableSiteIsolation(siteIsolatedConfiguration.get());
+
+    // Create the first view with Site Isolation enabled so remote workers in this pool use
+    // Site Isolation and cannot share a process with a non-site-isolated client page.
+    RetainPtr siteIsolatedWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:siteIsolatedConfiguration.get()]);
+    [siteIsolatedWebView synchronouslyLoadHTMLString:@"<p>Site Isolation on</p>"];
+    EXPECT_TRUE(isSiteIsolationEnabled(siteIsolatedWebView.get()));
+
+    RetainPtr clientConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [clientConfiguration setProcessPool:processPool.get()];
+    [clientConfiguration setWebsiteDataStore:dataStore.get()];
+    [clientConfiguration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"shared-worker-host"];
+    setFeatureEnabled(clientConfiguration.get(), @"SiteIsolationEnabled", false);
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    __block bool clientProcessTerminated = false;
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        clientProcessTerminated = true;
+    }];
+    RetainPtr clientWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:clientConfiguration.get() addToWindow:YES]);
+    [clientWebView setNavigationDelegate:navigationDelegate.get()];
+    EXPECT_FALSE(isSiteIsolationEnabled(clientWebView.get()));
+
+    [clientWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"shared-worker-host://site.example/main.html"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto clientPID = [clientWebView _webProcessIdentifier];
+    ASSERT_NE(0, clientPID);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[clientWebView stringByEvaluatingJavaScript:@"window.workerResult || ''"] isEqualToString:@"connected"];
+    }, 100));
+
+    pid_t workerPID = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        for (_WKWebContentProcessInfo *info in [WKProcessPool _webContentProcessInfoForTesting]) {
+            if (info.runningSharedWorkers && info.pid != clientPID) {
+                workerPID = info.pid;
+                return true;
+            }
+        }
+        return false;
+    }));
+    ASSERT_NE(0, workerPID);
+    ASSERT_NE(clientPID, workerPID);
+
+    // Crash the separate SharedWorker process and wait until the UIProcess starts launching a
+    // replacement process, then crash its sole client process before the replacement finishes
+    // connecting.
+    kill(workerPID, SIGKILL);
+    EXPECT_TRUE(Util::waitFor([&] {
+        bool workerStillPresent = false;
+        for (_WKWebContentProcessInfo *info in [WKProcessPool _webContentProcessInfoForTesting]) {
+            if (info.pid == workerPID)
+                workerStillPresent = true;
+            else if (info.runningSharedWorkers && info.pid != clientPID)
+                return true;
+        }
+        return !workerStillPresent && [processPool _webProcessCountIgnoringPrewarmedAndCached] >= 3;
+    }));
+    kill(clientPID, SIGKILL);
+    Util::run(&clientProcessTerminated);
+    [clientWebView _close];
+    clientWebView = nil;
+
+    // Wait past idleTerminationDelay (5s) for the replacement SharedWorker process to exit.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [processPool _webProcessCountIgnoringPrewarmedAndCached] == 1;
+    }));
+    [siteIsolatedWebView _close];
+    siteIsolatedWebView = nil;
+}
+
 } // namespace TestWebKitAPI
