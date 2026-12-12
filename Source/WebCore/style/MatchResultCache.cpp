@@ -94,7 +94,7 @@ MatchResultCache::~MatchResultCache() = default;
 
 inline UnadjustedStyle copy(const UnadjustedStyle& other)
 {
-    // Relations hold raw Element pointers valid only for a single style resolution. They should not be cached.
+    // Relations hold raw node pointers valid only for a single style resolution. They should not be cached.
     return {
         .style = ComputedStyle::clonePtr(protect(*other.style)),
         .relations = { },
