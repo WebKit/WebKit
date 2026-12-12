@@ -150,11 +150,12 @@ public:
 
     bool supportsInternalLinks() const final;
 
-private:
+protected:
     // The child contexts are kept in sync lazily, before any operation that needs them to
     // observe the current state. They apply the state to their platform contexts in turn.
     void updatePlatformContextStateIfNeeded();
 
+private:
     void verifyStateSynchronization();
 
     bool m_hasLoggedAboutDesynchronizedState { false };

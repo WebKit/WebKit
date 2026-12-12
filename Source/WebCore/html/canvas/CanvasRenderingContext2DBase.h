@@ -66,6 +66,7 @@ namespace WebCore {
 
 class CanvasLayerContextSwitcher;
 class CanvasGradient;
+class CanvasPrintRecorder;
 class ConcreteObjectSize;
 class DOMMatrix;
 class FloatRect;
@@ -356,6 +357,7 @@ public:
         TextBaseline textBaseline;
         Direction direction;
         bool imageSmoothingEnabled;
+        bool hasClip { false };
 
         String filterString;
         Style::Filter filter;
@@ -578,6 +580,12 @@ private:
     bool hasDeferredOperations() const final;
     void flushDeferredOperations() final;
 
+    bool drawRecordingForPrinting(GraphicsContext&, const FloatRect&) final;
+    void stopRecordingForPrinting() final;
+    bool shouldRecordForPrinting() const;
+    // Call only right after the whole canvas is cleared.
+    void startRecordingForPrinting();
+
     // The relationship between FontCascade and CanvasRenderingContext2D::FontProxy must hold certain invariants.
     // Therefore, all font operations must pass through the proxy.
     virtual const FontProxy* fontProxy() { return nullptr; }
@@ -592,6 +600,7 @@ private:
     static constexpr unsigned MaxSaveCount = 1024 * 16;
     mutable RefPtr<ImageBuffer> m_buffer;
     RefPtr<NativeImage> m_bufferNativeImage;
+    std::unique_ptr<CanvasPrintRecorder> m_printRecorder;
 
     // When layers are opened, m_stateStack contains target switchers where the top
     // targetSwitcher on the stack draws to the targetSwitcher under it, ... until

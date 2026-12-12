@@ -260,6 +260,7 @@ https://docs.google.com/
     InputMethodUsesCorrectKeyEventOrder
     MayNeedToIgnoreContentObservation
         elementSelector: .navigation-item-list, .navigation-item-list *
+    NeedsCanvasPrintDisplayListQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk

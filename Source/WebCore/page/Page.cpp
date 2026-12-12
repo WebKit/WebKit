@@ -241,6 +241,7 @@
 #include <ranges>
 #include <wtf/Borrow.h>
 #include <wtf/FileSystem.h>
+#include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -5260,12 +5261,20 @@ static void dispatchPrintEvent(Frame& mainFrame, const AtomString& eventType, Di
 
 void Page::dispatchBeforePrintEvent()
 {
+    SetForScope isDispatchingBeforePrintEvent { m_isDispatchingBeforePrintEvent, true };
     dispatchPrintEvent(m_mainFrame, eventNames().beforeprintEvent, DispatchedOnDocumentEventLoop::No);
 }
 
 void Page::dispatchAfterPrintEvent()
 {
+    for (Ref canvas : std::exchange(m_canvasesRecordingForPrinting, { }))
+        canvas->stopRecordingForPrinting();
     dispatchPrintEvent(m_mainFrame, eventNames().afterprintEvent, DispatchedOnDocumentEventLoop::Yes);
+}
+
+void Page::addCanvasRecordingForPrinting(CanvasRenderingContext& canvas)
+{
+    m_canvasesRecordingForPrinting.add(canvas);
 }
 
 #if ENABLE(APPLE_PAY)
