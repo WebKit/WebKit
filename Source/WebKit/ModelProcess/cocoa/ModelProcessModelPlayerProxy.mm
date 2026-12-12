@@ -1420,6 +1420,7 @@ void ModelProcessModelPlayerProxy::setEntityTransform(WebCore::NodeIdentifier no
         if (RetainPtr entity = tracked.entity) {
             RESRT childSRT = childEntityTransformSRT(tracked);
             [entity setTransform:WKEntityTransform({ childSRT.scale, childSRT.rotation, childSRT.translation })];
+            updateAnchoredPortalChildTransforms();
         }
         return;
     }
