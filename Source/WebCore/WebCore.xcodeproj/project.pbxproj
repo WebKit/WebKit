@@ -7209,7 +7209,6 @@
 		EBC470792D076CCF0026A5C3 /* ResourceMonitorChecker.h in Headers */ = {isa = PBXBuildFile; fileRef = EBC470752D076C9D0026A5C3 /* ResourceMonitorChecker.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EBDEDDFF2D6456AB00F27038 /* ResourceMonitorThrottlerHolder.h in Headers */ = {isa = PBXBuildFile; fileRef = EBDEDDFD2D64569A00F27038 /* ResourceMonitorThrottlerHolder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EBE095E5277D14DA00804D61 /* PushSubscriptionIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = EBE095E3277D14C700804D61 /* PushSubscriptionIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		EBE5B226245A26EF003A5A88 /* SQLiteStatementAutoResetScope.h in Headers */ = {isa = PBXBuildFile; fileRef = EBE5B224245A26EE003A5A88 /* SQLiteStatementAutoResetScope.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EBF5121C1696496C0056BD25 /* JSTypeConversions.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EBF5121A1696496C0056BD25 /* JSTypeConversions.cpp */; };
 		EBF5121D1696496C0056BD25 /* JSTypeConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = EBF5121B1696496C0056BD25 /* JSTypeConversions.h */; };
 		ECA680C71E67724500731D20 /* StringUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = ECA680C61E67724500731D20 /* StringUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -23577,8 +23576,6 @@
 		EBDEDDFD2D64569A00F27038 /* ResourceMonitorThrottlerHolder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceMonitorThrottlerHolder.h; sourceTree = "<group>"; };
 		EBDEDDFE2D64569A00F27038 /* ResourceMonitorThrottlerHolder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ResourceMonitorThrottlerHolder.cpp; sourceTree = "<group>"; };
 		EBE095E3277D14C700804D61 /* PushSubscriptionIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushSubscriptionIdentifier.h; sourceTree = "<group>"; };
-		EBE5B224245A26EE003A5A88 /* SQLiteStatementAutoResetScope.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SQLiteStatementAutoResetScope.h; sourceTree = "<group>"; };
-		EBE5B227245A29CF003A5A88 /* SQLiteStatementAutoResetScope.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SQLiteStatementAutoResetScope.cpp; sourceTree = "<group>"; };
 		EBF5121A1696496C0056BD25 /* JSTypeConversions.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSTypeConversions.cpp; sourceTree = "<group>"; };
 		EBF5121B1696496C0056BD25 /* JSTypeConversions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSTypeConversions.h; sourceTree = "<group>"; };
 		EC0F6A5F4EBD4BD4F5C47D0C /* CSSSymbolsFunctionValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSSymbolsFunctionValue.cpp; sourceTree = "<group>"; };
@@ -25664,8 +25661,6 @@
 				B5A684210FFABE9800D24689 /* SQLiteFileSystem.h */,
 				1A2246450CC98DDB00C05240 /* SQLiteStatement.cpp */,
 				1A2246460CC98DDB00C05240 /* SQLiteStatement.h */,
-				EBE5B227245A29CF003A5A88 /* SQLiteStatementAutoResetScope.cpp */,
-				EBE5B224245A26EE003A5A88 /* SQLiteStatementAutoResetScope.h */,
 				1A2246470CC98DDB00C05240 /* SQLiteTransaction.cpp */,
 				1A2246480CC98DDB00C05240 /* SQLiteTransaction.h */,
 				1A2E6E580CC55213004A2062 /* SQLValue.h */,
@@ -49757,7 +49752,6 @@
 				511EC12C1C50ABBF0032F983 /* SQLiteIDBTransaction.h in Headers */,
 				2B1A35462EBF5FBC00F83EA2 /* SQLiteMemoryIDBBackingStore.h in Headers */,
 				1A22464C0CC98DDB00C05240 /* SQLiteStatement.h in Headers */,
-				EBE5B226245A26EF003A5A88 /* SQLiteStatementAutoResetScope.h in Headers */,
 				1A22464E0CC98DDB00C05240 /* SQLiteTransaction.h in Headers */,
 				97BC6A421505F081001B74AC /* SQLResultSet.h in Headers */,
 				97BC6A451505F081001B74AC /* SQLResultSetRowList.h in Headers */,

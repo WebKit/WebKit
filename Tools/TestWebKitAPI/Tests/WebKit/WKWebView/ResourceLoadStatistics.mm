@@ -1373,7 +1373,7 @@ TEST(ResourceLoadStatistics, DatabaseSchemeUpdate)
         "timesAccessedAsFirstPartyDueToUserInteraction INTEGER NOT NULL, timesAccessedAsFirstPartyDueToStorageAccessAPI INTEGER NOT NULL,"
         "isScheduledForAllButCookieDataRemoval INTEGER NOT NULL)"_s;
 
-    EXPECT_TRUE(database->executeCommand(createObservedDomain));
+    EXPECT_EQ(database->execute(WebCore::CacheStatement::No, createObservedDomain), SQLITE_DONE);
     database->close();
 
     RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);

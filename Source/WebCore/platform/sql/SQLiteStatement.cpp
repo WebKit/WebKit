@@ -54,13 +54,6 @@ SQLiteStatement::SQLiteStatement(SQLiteDatabase& db, sqlite3_stmt* statement)
     m_database->incrementStatementCount();
 }
 
-SQLiteStatement::SQLiteStatement(SQLiteStatement&& other)
-    : m_database(other.database())
-    , m_statement(std::exchange(other.m_statement, nullptr))
-{
-    m_database->incrementStatementCount();
-}
-
 SQLiteStatement::~SQLiteStatement()
 {
     sqlite3_finalize(m_statement);
@@ -84,11 +77,14 @@ int SQLiteStatement::step()
     return error;
 }
 
-int SQLiteStatement::reset() 
+int SQLiteStatement::reset()
 {
-    int status = sqlite3_reset(m_statement);
+    return sqlite3_reset(m_statement);
+}
+
+void SQLiteStatement::clearBindings()
+{
     sqlite3_clear_bindings(m_statement);
-    return status;
 }
 
 bool SQLiteStatement::executeCommand()
@@ -298,7 +294,7 @@ std::span<const uint8_t> SQLiteStatement::columnBlobAsSpan(int col) LIFETIME_BOU
     return sqliteColumnBlob(m_statement, col);
 }
 
-bool SQLiteStatement::hasStartedStepping()
+bool SQLiteStatement::hasStartedStepping() const
 {
     return sqlite3_stmt_busy(m_statement);
 }
@@ -306,6 +302,91 @@ bool SQLiteStatement::hasStartedStepping()
 bool SQLiteStatement::isReadOnly()
 {
     return sqlite3_stmt_readonly(m_statement);
+}
+
+SQLiteBoundStatement::SQLiteBoundStatement(SQLiteDatabase& database, CacheStatement cacheStatement, ASCIILiteral query)
+    : m_database(database)
+{
+    if (cacheStatement == CacheStatement::Yes)
+        m_statement = m_database->beginCachedStatement(query, m_ownedStatement);
+    else {
+        m_ownedStatement = m_database->prepareStatementInternal(query);
+        m_statement = m_ownedStatement.get();
+    }
+
+    if (!m_statement)
+        m_error = m_database->lastNonOKError();
+}
+
+SQLiteBoundStatement::~SQLiteBoundStatement()
+{
+    if (m_ownedStatement) {
+        m_statement = nullptr;
+        m_ownedStatement = nullptr;
+        return;
+    }
+    if (m_statement)
+        m_database->endCachedStatement(WTF::move(m_statement));
+}
+
+int SQLiteBoundStatement::execute()
+{
+    if (m_error != SQLITE_OK)
+        return m_error;
+
+    ASSERT(m_statement);
+    CheckedRef statement = *m_statement;
+    auto resetOnExit = makeScopeExit([statement] {
+        statement->reset();
+    });
+    return statement->step();
+}
+
+template<typename Accessor>
+static auto executeSingleRow(SQLiteBoundStatement& bound, unsigned colIndex, NOESCAPE Accessor&& accessor)
+{
+    using ResultType = std::invoke_result_t<Accessor, SQLiteStatement&, int>;
+    return bound.with([colIndex, &accessor](SQLiteStatement& statement) -> std::expected<ResultType, int> {
+        int result = statement.step();
+        if (result != SQLITE_ROW)
+            return makeUnexpected(result);
+        return accessor(statement, static_cast<int>(colIndex));
+    });
+}
+
+template<> std::expected<int, int> SQLiteBoundStatement::executeWithResult<int>(unsigned colIndex)
+{
+    return executeSingleRow(*this, colIndex, [](SQLiteStatement& statement, int column) {
+        return statement.columnInt(column);
+    });
+}
+
+template<> std::expected<int64_t, int> SQLiteBoundStatement::executeWithResult<int64_t>(unsigned colIndex)
+{
+    return executeSingleRow(*this, colIndex, [](SQLiteStatement& statement, int column) {
+        return statement.columnInt64(column);
+    });
+}
+
+template<> std::expected<double, int> SQLiteBoundStatement::executeWithResult<double>(unsigned colIndex)
+{
+    return executeSingleRow(*this, colIndex, [](SQLiteStatement& statement, int column) {
+        return statement.columnDouble(column);
+    });
+}
+
+template<> std::expected<String, int> SQLiteBoundStatement::executeWithResult<String>(unsigned colIndex)
+{
+    return executeSingleRow(*this, colIndex, [](SQLiteStatement& statement, int column) {
+        return statement.columnText(column);
+    });
+}
+
+template<> std::expected<Vector<uint8_t>, int> SQLiteBoundStatement::executeWithResult<Vector<uint8_t>>(unsigned colIndex)
+{
+    return executeSingleRow(*this, colIndex, [](SQLiteStatement& statement, int column) {
+        return statement.columnBlob(column);
+    });
 }
 
 } // namespace WebCore

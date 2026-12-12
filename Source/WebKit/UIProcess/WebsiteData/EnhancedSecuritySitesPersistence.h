@@ -27,7 +27,6 @@
 
 #include "EnhancedSecurity.h"
 #include <WebCore/SQLiteDatabase.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <wtf/ContinuousApproximateTime.h>
 #include <wtf/ThreadAssertions.h>
 #include <wtf/text/WTFString.h>
@@ -52,22 +51,12 @@ public:
     void trackEnhancedSecurityForDomain(WebCore::RegistrableDomain&&, EnhancedSecurity);
 
 private:
-    enum class StatementType : uint8_t {
-        SelectSite,
-        InsertSite,
-        DeleteSite
-    };
-    WebCore::SQLiteStatementAutoResetScope cachedStatement(StatementType);
-
     void deleteSite(const WebCore::RegistrableDomain&);
 
     void closeDatabase();
     void reportSQLError(ASCIILiteral method, ASCIILiteral action);
 
     std::unique_ptr<WebCore::SQLiteDatabase> m_sqliteDB;
-    std::unique_ptr<WebCore::SQLiteStatement> m_selectSpecificSiteSQLStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_insertSiteSQLStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_deleteSQLStatement;
     NO_UNIQUE_ADDRESS ThreadLikeAssertion m_ownerQueue;
 };
 

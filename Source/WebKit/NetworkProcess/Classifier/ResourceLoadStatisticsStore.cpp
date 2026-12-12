@@ -45,7 +45,6 @@
 #include <WebCore/ResourceLoadStatistics.h>
 #include <WebCore/SQLiteDatabase.h>
 #include <WebCore/SQLiteStatement.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <WebCore/StorageAccessQuirks.h>
 #include <WebCore/UserGestureIndicator.h>
 #include <ranges>
@@ -487,15 +486,16 @@ std::optional<HashMap<RegistrableDomain, WallTime>> ResourceLoadStatisticsStore:
 {
     assertIsCurrent(m_workQueue);
 
-    HashMap<RegistrableDomain, WallTime> results;
-    auto statement = m_database->prepareStatement(domainWithUserInteractionQuery);
-    if (!statement)
+    auto results = m_database->statement(WebCore::CacheStatement::No, domainWithUserInteractionQuery).with([](WebCore::SQLiteStatement& statement) {
+        HashMap<RegistrableDomain, WallTime> results;
+        while (statement.step() == SQLITE_ROW)
+            results.set(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)), WallTime::fromRawSeconds(statement.columnDouble(1)));
+        return results;
+    });
+    if (!results)
         return std::nullopt;
 
-    while (statement->step() == SQLITE_ROW)
-        results.set(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(0)), WallTime::fromRawSeconds(statement->columnDouble(1)));
-
-    return results;
+    return WTF::move(*results);
 }
 
 void ResourceLoadStatisticsStore::grandfatherExistingWebsiteData(CompletionHandler<void()>&& callback)
@@ -888,16 +888,14 @@ std::optional<Vector<String>> ResourceLoadStatisticsStore::checkForMissingTables
 bool ResourceLoadStatisticsStore::tableExists(StringView tableName)
 {
     constexpr auto checkIfTableExistsQuery = "SELECT 1 from sqlite_master WHERE type='table' and tbl_name=?"_s;
-    auto scopedStatement = this->scopedStatement(m_checkIfTableExistsStatement, checkIfTableExistsQuery, "tableExists"_s);
-    if (!scopedStatement) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("tableExists: failed to prepare statement");
+    auto exists = m_database->statement(WebCore::CacheStatement::No, checkIfTableExistsQuery, tableName).with([](WebCore::SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW;
+    });
+    if (!exists) {
+        ITP_RELEASE_LOG_DATABASE_ERROR("tableExists: failed to prepare or bind statement");
         return false;
     }
-    if (scopedStatement->bindText(1, tableName) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("tableExists: failed to bind parameter");
-        return false;
-    }
-    return scopedStatement->step() == SQLITE_ROW;
+    return *exists;
 }
 
 void ResourceLoadStatisticsStore::deleteTable(StringView tableName)
@@ -911,18 +909,13 @@ void ResourceLoadStatisticsStore::deleteTable(StringView tableName)
 
 bool ResourceLoadStatisticsStore::missingUniqueIndices()
 {
-    auto statement = m_database->prepareStatement("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index'"_s);
-    if (!statement) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("missingUniqueIndices: failed to prepare statement");
-        return false;
-    }
-
-    if (statement->step() != SQLITE_ROW) {
+    auto count = m_database->statement(WebCore::CacheStatement::No, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index'"_s).executeWithResult<int>();
+    if (!count) {
         ITP_RELEASE_LOG_DATABASE_ERROR("missingUniqueIndices: failed to step statement");
         return false;
     }
 
-    return statement->columnInt(0) < expectedIndexCount;
+    return *count < expectedIndexCount;
 }
 
 bool ResourceLoadStatisticsStore::missingReferenceToObservedDomains()
@@ -956,25 +949,27 @@ void ResourceLoadStatisticsStore::migrateDataToPCMDatabaseIfNecessary()
     Vector<WebCore::PrivateClickMeasurement> unattributed;
     {
         constexpr auto allUnattributedPrivateClickMeasurementAttributionsQuery = "SELECT * FROM UnattributedPrivateClickMeasurement"_s;
-        auto unattributedScopedStatement = m_database->prepareStatement(allUnattributedPrivateClickMeasurementAttributionsQuery);
-        if (!unattributedScopedStatement) {
+        auto result = m_database->statement(WebCore::CacheStatement::No, allUnattributedPrivateClickMeasurementAttributionsQuery).with([&](WebCore::SQLiteStatement& statement) {
+            while (statement.step() == SQLITE_ROW)
+                unattributed.append(buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Unattributed));
+        });
+        if (!result) {
             ITP_RELEASE_LOG_DATABASE_ERROR("migrateDataToPCMDatabaseIfNecessary: failed to prepare unattributedScopedStatement");
             return;
         }
-        while (unattributedScopedStatement->step() == SQLITE_ROW)
-            unattributed.append(buildPrivateClickMeasurementFromDatabase(*unattributedScopedStatement, PrivateClickMeasurementAttributionType::Unattributed));
     }
 
     Vector<WebCore::PrivateClickMeasurement> attributed;
     {
         constexpr auto allAttributedPrivateClickMeasurementQuery = "SELECT * FROM AttributedPrivateClickMeasurement"_s;
-        auto attributedScopedStatement = m_database->prepareStatement(allAttributedPrivateClickMeasurementQuery);
-        if (!attributedScopedStatement) {
+        auto result = m_database->statement(WebCore::CacheStatement::No, allAttributedPrivateClickMeasurementQuery).with([&](WebCore::SQLiteStatement& statement) {
+            while (statement.step() == SQLITE_ROW)
+                attributed.append(buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Attributed));
+        });
+        if (!result) {
             ITP_RELEASE_LOG_DATABASE_ERROR("migrateDataToPCMDatabaseIfNecessary: failed to prepare attributedScopedStatement");
             return;
         }
-        while (attributedScopedStatement->step() == SQLITE_ROW)
-            attributed.append(buildPrivateClickMeasurementFromDatabase(*attributedScopedStatement, PrivateClickMeasurementAttributionType::Attributed));
     }
 
     if (!unattributed.isEmpty() || !attributed.isEmpty()) {
@@ -1091,29 +1086,33 @@ bool ResourceLoadStatisticsStore::isEmpty() const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_observedDomainCountStatement, observedDomainCountQuery, "isEmpty"_s);
-    if (!scopedStatement
-        || scopedStatement->step() != SQLITE_ROW) {
+    auto result = m_database->statement(observedDomainCountQuery).with([](WebCore::SQLiteStatement& statement) -> std::expected<bool, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return !statement.columnInt(0);
+    });
+    if (!result) {
         ITP_RELEASE_LOG_DATABASE_ERROR("isEmpty: failed to step statement");
         return false;
     }
-    return !scopedStatement->columnInt(0);
+    return *result;
 }
 
 bool ResourceLoadStatisticsStore::createUniqueIndices()
 {
-    if (!m_database->executeCommand(createUniqueIndexStorageAccessUnderTopFrameDomains)
-        || !m_database->executeCommand(createUniqueIndexTopFrameUniqueRedirectsTo)
-        || !m_database->executeCommand(createUniqueIndexTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement)
-        || !m_database->executeCommand(createUniqueIndexTopFrameUniqueRedirectsFrom)
-        || !m_database->executeCommand(createUniqueIndexTopFrameLinkDecorationsFrom)
-        || !m_database->executeCommand(createUniqueIndexTopFrameLoadedThirdPartyScripts)
-        || !m_database->executeCommand(createUniqueIndexSubframeUnderTopFrameDomains)
-        || !m_database->executeCommand(createUniqueIndexSubresourceUnderTopFrameDomains)
-        || !m_database->executeCommand(createUniqueIndexSubresourceUniqueRedirectsTo)
-        || !m_database->executeCommand(createUniqueIndexSubresourceUniqueRedirectsFrom)
-        || !m_database->executeCommand(createUniqueIndexSubresourceUnderTopFrameDomains)
-        || !m_database->executeCommand(createUniqueIndexOperatingDates)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createUniqueIndexStorageAccessUnderTopFrameDomains) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexTopFrameUniqueRedirectsTo) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexTopFrameUniqueRedirectsFrom) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexTopFrameLinkDecorationsFrom) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexTopFrameLoadedThirdPartyScripts) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexSubframeUnderTopFrameDomains) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexSubresourceUnderTopFrameDomains) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexSubresourceUniqueRedirectsTo) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexSubresourceUniqueRedirectsFrom) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexSubresourceUnderTopFrameDomains) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexOperatingDates) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createUniqueIndices: failed to execute statement");
         return false;
     }
@@ -1124,68 +1123,68 @@ bool ResourceLoadStatisticsStore::createSchema()
 {
     assertIsCurrent(m_workQueue);
 
-    if (!m_database->executeCommand(createObservedDomain)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createObservedDomain) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createObservedDomain");
         return false;
     }
 
     // FIXME: drop TopLevelDomains table as it is not used.
-    if (!m_database->executeCommand(createTopLevelDomains)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopLevelDomains) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopLevelDomains");
         return false;
     }
 
-    if (!m_database->executeCommand(createStorageAccessUnderTopFrameDomains)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createStorageAccessUnderTopFrameDomains) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createStorageAccessUnderTopFrameDomains");
         return false;
     }
 
-    if (!m_database->executeCommand(createTopFrameUniqueRedirectsTo)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopFrameUniqueRedirectsTo) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopFrameUniqueRedirectsTo");
         return false;
     }
 
-    if (!m_database->executeCommand(createTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement");
         return false;
     }
 
-    if (!m_database->executeCommand(createTopFrameUniqueRedirectsFrom)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopFrameUniqueRedirectsFrom) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopFrameUniqueRedirectsFrom");
         return false;
     }
 
-    if (!m_database->executeCommand(createTopFrameLinkDecorationsFrom)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopFrameLinkDecorationsFrom) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopFrameLinkDecorationsFrom");
         return false;
     }
 
-    if (!m_database->executeCommand(createTopFrameLoadedThirdPartyScripts)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createTopFrameLoadedThirdPartyScripts) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createTopFrameLoadedThirdPartyScripts");
         return false;
     }
 
-    if (!m_database->executeCommand(createSubframeUnderTopFrameDomains)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createSubframeUnderTopFrameDomains) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createSubframeUnderTopFrameDomains");
         return false;
     }
 
-    if (!m_database->executeCommand(createSubresourceUnderTopFrameDomains)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createSubresourceUnderTopFrameDomains) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createSubresourceUnderTopFrameDomains");
         return false;
     }
 
-    if (!m_database->executeCommand(createSubresourceUniqueRedirectsTo)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createSubresourceUniqueRedirectsTo) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createSubresourceUniqueRedirectsTo");
         return false;
     }
 
-    if (!m_database->executeCommand(createSubresourceUniqueRedirectsFrom)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createSubresourceUniqueRedirectsFrom) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createSubresourceUniqueRedirectsFrom");
         return false;
     }
 
-    if (!m_database->executeCommand(createOperatingDates)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createOperatingDates) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("createSchema: failed to execute statement createOperatingDates");
         return false;
     }
@@ -1196,51 +1195,6 @@ bool ResourceLoadStatisticsStore::createSchema()
     return true;
 }
 
-void ResourceLoadStatisticsStore::destroyStatements()
-{
-    releaseAssertIsCurrent(m_workQueue);
-
-    m_observedDomainCountStatement = nullptr;
-    m_insertObservedDomainStatement = nullptr;
-    m_domainIDFromStringStatement = nullptr;
-    m_subframeUnderTopFrameDomainExistsStatement = nullptr;
-    m_subresourceUnderTopFrameDomainExistsStatement = nullptr;
-    m_subresourceUniqueRedirectsToExistsStatement = nullptr;
-    m_updateLastSeenStatement = nullptr;
-    m_updateDataRecordsRemovedStatement = nullptr;
-    m_mostRecentUserInteractionStatement = nullptr;
-    m_updatePrevalentResourceStatement = nullptr;
-    m_isPrevalentResourceStatement = nullptr;
-    m_updateVeryPrevalentResourceStatement = nullptr;
-    m_isScheduledForAllButCookieDataRemovalStatement = nullptr;
-    m_isVeryPrevalentResourceStatement = nullptr;
-    m_clearPrevalentResourceStatement = nullptr;
-    m_hadUserInteractionStatement = nullptr;
-    m_updateGrandfatheredStatement = nullptr;
-    m_updateIsScheduledForAllButCookieDataRemovalStatement = nullptr;
-    m_isGrandfatheredStatement = nullptr;
-    m_topFrameLinkDecorationsFromExistsStatement = nullptr;
-    m_topFrameLoadedThirdPartyScriptsExistsStatement = nullptr;
-    m_countPrevalentResourcesStatement = nullptr;
-    m_countPrevalentResourcesWithUserInteractionStatement = nullptr;
-    m_countPrevalentResourcesWithoutUserInteractionStatement = nullptr;
-    m_getResourceDataByDomainNameStatement = nullptr;
-    m_getAllDomainsStatement = nullptr;
-    m_domainStringFromDomainIDStatement = nullptr;
-    m_getAllSubStatisticsStatement = nullptr;
-    m_storageAccessExistsStatement = nullptr;
-    m_getMostRecentlyUpdatedTimestampStatement = nullptr;
-    m_linkDecorationExistsStatement = nullptr;
-    m_scriptLoadExistsStatement = nullptr;
-    m_subFrameExistsStatement = nullptr;
-    m_subResourceExistsStatement = nullptr;
-    m_uniqueRedirectExistsStatement = nullptr;
-    m_observedDomainsExistsStatement = nullptr;
-    m_removeAllDataStatement = nullptr;
-    m_checkIfTableExistsStatement = nullptr;
-    m_updateMostRecentWebPushInteractionTimeStatement = nullptr;
-}
-
 bool ResourceLoadStatisticsStore::insertObservedDomain(const ResourceLoadStatistics& loadStatistics)
 {
     assertIsCurrent(m_workQueue);
@@ -1249,64 +1203,72 @@ bool ResourceLoadStatisticsStore::insertObservedDomain(const ResourceLoadStatist
         ITP_RELEASE_LOG_ERROR("insertObservedDomain: domain already exists");
         return false;
     }
-    auto scopedStatement = this->scopedStatement(m_insertObservedDomainStatement, insertObservedDomainQuery, "insertObservedDomain"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(RegistrableDomainIndex, loadStatistics.registrableDomain.string()) != SQLITE_OK
-        || scopedStatement->bindDouble(LastSeenIndex, loadStatistics.lastSeen.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->bindInt(HadUserInteractionIndex, loadStatistics.hadUserInteraction) != SQLITE_OK
-        || scopedStatement->bindDouble(MostRecentUserInteractionTimeIndex, loadStatistics.mostRecentUserInteractionTime.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->bindInt(GrandfatheredIndex, loadStatistics.grandfathered) != SQLITE_OK
-        || scopedStatement->bindInt(IsPrevalentIndex, loadStatistics.isPrevalentResource) != SQLITE_OK
-        || scopedStatement->bindInt(IsVeryPrevalentIndex, loadStatistics.isVeryPrevalentResource) != SQLITE_OK
-        || scopedStatement->bindInt(DataRecordsRemovedIndex, loadStatistics.dataRecordsRemoved) != SQLITE_OK
-        || scopedStatement->bindInt(TimesAccessedAsFirstPartyDueToUserInteractionIndex, loadStatistics.timesAccessedAsFirstPartyDueToUserInteraction) != SQLITE_OK
-        || scopedStatement->bindInt(TimesAccessedAsFirstPartyDueToStorageAccessAPIIndex, loadStatistics.timesAccessedAsFirstPartyDueToStorageAccessAPI) != SQLITE_OK
-        || scopedStatement->bindInt(IsScheduledForAllButCookieDataRemovalIndex, loadStatistics.gotLinkDecorationFromPrevalentResource
-        || scopedStatement->bindDouble(MostRecentWebPushInteractionTimeIndex, 0.0)) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("insertObservedDomain: failed to bind parameters");
-        return false;
-    }
+    auto result = m_database->statement(insertObservedDomainQuery).with([&](WebCore::SQLiteStatement& statement) -> bool {
+        if (statement.bindText(RegistrableDomainIndex, loadStatistics.registrableDomain.string()) != SQLITE_OK
+            || statement.bindDouble(LastSeenIndex, loadStatistics.lastSeen.secondsSinceEpoch().value()) != SQLITE_OK
+            || statement.bindInt(HadUserInteractionIndex, loadStatistics.hadUserInteraction) != SQLITE_OK
+            || statement.bindDouble(MostRecentUserInteractionTimeIndex, loadStatistics.mostRecentUserInteractionTime.secondsSinceEpoch().value()) != SQLITE_OK
+            || statement.bindInt(GrandfatheredIndex, loadStatistics.grandfathered) != SQLITE_OK
+            || statement.bindInt(IsPrevalentIndex, loadStatistics.isPrevalentResource) != SQLITE_OK
+            || statement.bindInt(IsVeryPrevalentIndex, loadStatistics.isVeryPrevalentResource) != SQLITE_OK
+            || statement.bindInt(DataRecordsRemovedIndex, loadStatistics.dataRecordsRemoved) != SQLITE_OK
+            || statement.bindInt(TimesAccessedAsFirstPartyDueToUserInteractionIndex, loadStatistics.timesAccessedAsFirstPartyDueToUserInteraction) != SQLITE_OK
+            || statement.bindInt(TimesAccessedAsFirstPartyDueToStorageAccessAPIIndex, loadStatistics.timesAccessedAsFirstPartyDueToStorageAccessAPI) != SQLITE_OK
+            || statement.bindInt(IsScheduledForAllButCookieDataRemovalIndex, loadStatistics.gotLinkDecorationFromPrevalentResource) != SQLITE_OK
+            || statement.bindDouble(MostRecentWebPushInteractionTimeIndex, 0.0) != SQLITE_OK) {
+            ITP_RELEASE_LOG_DATABASE_ERROR("insertObservedDomain: failed to bind parameters");
+            return false;
+        }
 
-    if (scopedStatement->step() != SQLITE_DONE) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("insertObservedDomain: failed to step statement");
+        if (statement.step() != SQLITE_DONE) {
+            ITP_RELEASE_LOG_DATABASE_ERROR("insertObservedDomain: failed to step statement");
+            return false;
+        }
+        return true;
+    });
+    if (!result) {
+        ITP_RELEASE_LOG_DATABASE_ERROR("insertObservedDomain: failed to prepare statement");
         return false;
     }
-    return true;
+    return *result;
 }
 
-bool ResourceLoadStatisticsStore::relationshipExists(SQLiteStatementAutoResetScope& statement, std::optional<unsigned> firstDomainID, const RegistrableDomain& secondDomain) const
+bool ResourceLoadStatisticsStore::relationshipExists(ASCIILiteral query, std::optional<unsigned> firstDomainID, const RegistrableDomain& secondDomain) const
 {
     if (!firstDomainID)
         return false;
 
     assertIsCurrent(m_workQueue);
 
-    if (!statement
-        || statement->bindInt(1, *firstDomainID) != SQLITE_OK
-        || statement->bindText(2, secondDomain.string()) != SQLITE_OK
-        || statement->step() != SQLITE_ROW) {
+    auto exists = m_database->statement(query, *firstDomainID, secondDomain.string()).with([](WebCore::SQLiteStatement& statement) -> std::expected<bool, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return !!statement.columnInt(0);
+    });
+    if (!exists) {
         ITP_RELEASE_LOG_DATABASE_ERROR("relationshipExists: failed to step statement");
         return false;
     }
-    return !!statement->columnInt(0);
+    return *exists;
 }
 
 std::optional<unsigned> ResourceLoadStatisticsStore::domainID(const RegistrableDomain& domain) const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_domainIDFromStringStatement, domainIDFromStringQuery, "domainID"_s);
-    if (!scopedStatement || scopedStatement->bindText(1, domain.string()) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("domainID: failed to bind parameter");
-        return std::nullopt;
-    }
-
-    if (scopedStatement->step() != SQLITE_ROW) {
+    auto result = m_database->statement(domainIDFromStringQuery, domain.string()).with([](WebCore::SQLiteStatement& statement) -> std::expected<unsigned, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return statement.columnInt(0);
+    });
+    if (!result) {
         ITP_RELEASE_LOG_DATABASE_ERROR("domainID: failed to step statement");
         return std::nullopt;
     }
 
-    return scopedStatement->columnInt(0);
+    return *result;
 }
 
 Vector<RegistrableDomain> ResourceLoadStatisticsStore::ensureAndMakeDomainList(const HashSet<RegistrableDomain>& domainList)
@@ -1425,15 +1387,15 @@ void ResourceLoadStatisticsStore::mergeStatistic(const ResourceLoadStatistics& s
     assertIsCurrent(m_workQueue);
 
     auto transactionScope = beginTransactionIfNecessary();
-    auto scopedStatement = this->scopedStatement(m_getResourceDataByDomainNameStatement, getResourceDataByDomainNameQuery, "mergeStatistic"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(1, statistic.registrableDomain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_ROW) {
+    auto result = m_database->statement(getResourceDataByDomainNameQuery, statistic.registrableDomain.string()).with([&](WebCore::SQLiteStatement& statement) -> std::expected<void, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        merge(&statement, statistic);
+        return { };
+    });
+    if (!result)
         ITP_RELEASE_LOG_DATABASE_ERROR("mergeStatistic: failed to step statement");
-        return;
-    }
-
-    merge(scopedStatement.get().get(), statistic);
 }
 
 void ResourceLoadStatisticsStore::mergeStatistics(Vector<ResourceLoadStatistics>&& statistics)
@@ -1483,20 +1445,19 @@ static ASCIILiteral joinSubStatisticsForSorting()
 
 Vector<ITPThirdPartyDataForSpecificFirstParty> ResourceLoadStatisticsStore::getThirdPartyDataForSpecificFirstPartyDomains(unsigned thirdPartyDomainID, const RegistrableDomain& thirdPartyDomain) const
 {
-    auto scopedStatement = this->scopedStatement(m_getAllSubStatisticsStatement, getAllSubStatisticsUnderDomainQuery, "getThirdPartyDataForSpecificFirstPartyDomains"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, thirdPartyDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, thirdPartyDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(3, thirdPartyDomainID) != SQLITE_OK) {
+    auto result = m_database->statement(getAllSubStatisticsUnderDomainQuery, thirdPartyDomainID, thirdPartyDomainID, thirdPartyDomainID).with([&](WebCore::SQLiteStatement& statement) {
+        Vector<ITPThirdPartyDataForSpecificFirstParty> thirdPartyDataForSpecificFirstPartyDomains;
+        while (statement.step() == SQLITE_ROW) {
+            RegistrableDomain firstPartyDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString(getDomainStringFromDomainID(statement.columnInt(0)));
+            thirdPartyDataForSpecificFirstPartyDomains.appendIfNotContains(ITPThirdPartyDataForSpecificFirstParty { firstPartyDomain, hasStorageAccess(firstPartyDomain, thirdPartyDomain), getMostRecentlyUpdatedTimestamp(thirdPartyDomain, firstPartyDomain) });
+        }
+        return thirdPartyDataForSpecificFirstPartyDomains;
+    });
+    if (!result) {
         ITP_RELEASE_LOG_DATABASE_ERROR("getThirdPartyDataForSpecificFirstPartyDomains: failed to bind parameters");
         return { };
     }
-    Vector<ITPThirdPartyDataForSpecificFirstParty> thirdPartyDataForSpecificFirstPartyDomains;
-    while (scopedStatement->step() == SQLITE_ROW) {
-        RegistrableDomain firstPartyDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString(getDomainStringFromDomainID(scopedStatement->columnInt(0)));
-        thirdPartyDataForSpecificFirstPartyDomains.appendIfNotContains(ITPThirdPartyDataForSpecificFirstParty { firstPartyDomain, hasStorageAccess(firstPartyDomain, thirdPartyDomain), getMostRecentlyUpdatedTimestamp(thirdPartyDomain, firstPartyDomain) });
-    }
-    return thirdPartyDataForSpecificFirstPartyDomains;
+    return WTF::move(*result);
 }
 
 NODELETE static bool hasBeenThirdParty(unsigned timesUnderFirstParty)
@@ -1515,19 +1476,18 @@ Vector<ITPThirdPartyData> ResourceLoadStatisticsStore::aggregatedThirdPartyData(
     isBlockAll = isBlockAll || mode == ThirdPartyCookieBlockingMode::AllExceptPartitioned;
 #endif
     const auto prevalentDomainsBindParameter = isBlockAll ? "%"_s : "1"_s;
-    auto sortedStatistics = m_database->prepareStatement(joinSubStatisticsForSorting());
-    if (!sortedStatistics
-        || sortedStatistics->bindText(1, prevalentDomainsBindParameter)
-        || sortedStatistics->bindText(2, "%"_s) != SQLITE_OK) {
+    auto sortedResult = m_database->statement(WebCore::CacheStatement::No, joinSubStatisticsForSorting(), prevalentDomainsBindParameter, "%"_s).with([&](WebCore::SQLiteStatement& sortedStatistics) {
+        while (sortedStatistics.step() == SQLITE_ROW) {
+            if (hasBeenThirdParty(sortedStatistics.columnInt(1))) {
+                auto thirdPartyDomainID = sortedStatistics.columnInt(0);
+                auto thirdPartyDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString(getDomainStringFromDomainID(thirdPartyDomainID));
+                thirdPartyDataList.append(ITPThirdPartyData { thirdPartyDomain, getThirdPartyDataForSpecificFirstPartyDomains(thirdPartyDomainID, thirdPartyDomain) });
+            }
+        }
+    });
+    if (!sortedResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("aggregatedThirdPartyData: failed to bind parameters");
         return thirdPartyDataList;
-    }
-    while (sortedStatistics->step() == SQLITE_ROW) {
-        if (hasBeenThirdParty(sortedStatistics->columnInt(1))) {
-            auto thirdPartyDomainID = sortedStatistics->columnInt(0);
-            auto thirdPartyDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString(getDomainStringFromDomainID(thirdPartyDomainID));
-            thirdPartyDataList.append(ITPThirdPartyData { thirdPartyDomain, getThirdPartyDataForSpecificFirstPartyDomains(thirdPartyDomainID, thirdPartyDomain) });
-        }
     }
     return thirdPartyDataList;
 }
@@ -1580,31 +1540,30 @@ unsigned ResourceLoadStatisticsStore::recursivelyFindNonPrevalentDomainsThatRedi
     ++numberOfRecursiveCalls;
 
     StdSet<unsigned> newlyIdentifiedDomains;
-    auto findSubresources = m_database->prepareStatement("SELECT SubresourceUniqueRedirectsFrom.fromDomainID from SubresourceUniqueRedirectsFrom INNER JOIN ObservedDomains ON ObservedDomains.domainID = SubresourceUniqueRedirectsFrom.fromDomainID WHERE subresourceDomainID = ? AND ObservedDomains.isPrevalent = 0"_s);
-    if (!findSubresources || findSubresources->bindInt(1, primaryDomainID) != SQLITE_OK) {
+    auto subresourcesResult = m_database->statement(WebCore::CacheStatement::No, "SELECT SubresourceUniqueRedirectsFrom.fromDomainID from SubresourceUniqueRedirectsFrom INNER JOIN ObservedDomains ON ObservedDomains.domainID = SubresourceUniqueRedirectsFrom.fromDomainID WHERE subresourceDomainID = ? AND ObservedDomains.isPrevalent = 0"_s, primaryDomainID).with([&](WebCore::SQLiteStatement& findSubresources) {
+        while (findSubresources.step() == SQLITE_ROW) {
+            int newDomainID = findSubresources.columnInt(0);
+            auto insertResult = nonPrevalentRedirectionSources.insert(newDomainID);
+            if (insertResult.second)
+                newlyIdentifiedDomains.insert(newDomainID);
+        }
+    });
+    if (!subresourcesResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("recursivelyFindNonPrevalentDomainsThatRedirectedToThisDomain: failed to bind parameter for findSubresources");
         return 0;
     }
 
-    while (findSubresources->step() == SQLITE_ROW) {
-        int newDomainID = findSubresources->columnInt(0);
-        auto insertResult = nonPrevalentRedirectionSources.insert(newDomainID);
-        if (insertResult.second)
-            newlyIdentifiedDomains.insert(newDomainID);
-    }
-
-    auto findTopFrames = m_database->prepareStatement("SELECT TopFrameUniqueRedirectsFrom.fromDomainID from TopFrameUniqueRedirectsFrom INNER JOIN ObservedDomains ON ObservedDomains.domainID = TopFrameUniqueRedirectsFrom.fromDomainID WHERE targetDomainID = ? AND ObservedDomains.isPrevalent = 0"_s);
-    if (!findTopFrames
-        || findTopFrames->bindInt(1, primaryDomainID) != SQLITE_OK) {
+    auto topFramesResult = m_database->statement(WebCore::CacheStatement::No, "SELECT TopFrameUniqueRedirectsFrom.fromDomainID from TopFrameUniqueRedirectsFrom INNER JOIN ObservedDomains ON ObservedDomains.domainID = TopFrameUniqueRedirectsFrom.fromDomainID WHERE targetDomainID = ? AND ObservedDomains.isPrevalent = 0"_s, primaryDomainID).with([&](WebCore::SQLiteStatement& findTopFrames) {
+        while (findTopFrames.step() == SQLITE_ROW) {
+            int newDomainID = findTopFrames.columnInt(0);
+            auto insertResult = nonPrevalentRedirectionSources.insert(newDomainID);
+            if (insertResult.second)
+                newlyIdentifiedDomains.insert(newDomainID);
+        }
+    });
+    if (!topFramesResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("recursivelyFindNonPrevalentDomainsThatRedirectedToThisDomain: failed to bind parameter for findTopFrames");
         return 0;
-    }
-
-    while (findTopFrames->step() == SQLITE_ROW) {
-        int newDomainID = findTopFrames->columnInt(0);
-        auto insertResult = nonPrevalentRedirectionSources.insert(newDomainID);
-        if (insertResult.second)
-            newlyIdentifiedDomains.insert(newDomainID);
     }
 
     if (newlyIdentifiedDomains.empty())
@@ -1621,17 +1580,15 @@ void ResourceLoadStatisticsStore::markAsPrevalentIfHasRedirectedToPrevalent()
     assertIsCurrent(m_workQueue);
 
     StdSet<unsigned> prevalentDueToRedirect;
-    auto subresourceRedirectStatement = m_database->prepareStatement("SELECT DISTINCT SubresourceUniqueRedirectsTo.subresourceDomainID FROM SubresourceUniqueRedirectsTo JOIN ObservedDomains ON ObservedDomains.domainID = SubresourceUniqueRedirectsTo.toDomainID AND ObservedDomains.isPrevalent = 1"_s);
-    if (subresourceRedirectStatement) {
-        while (subresourceRedirectStatement->step() == SQLITE_ROW)
-            prevalentDueToRedirect.insert(subresourceRedirectStatement->columnInt(0));
-    }
+    m_database->statement(WebCore::CacheStatement::No, "SELECT DISTINCT SubresourceUniqueRedirectsTo.subresourceDomainID FROM SubresourceUniqueRedirectsTo JOIN ObservedDomains ON ObservedDomains.domainID = SubresourceUniqueRedirectsTo.toDomainID AND ObservedDomains.isPrevalent = 1"_s).with([&](WebCore::SQLiteStatement& subresourceRedirectStatement) {
+        while (subresourceRedirectStatement.step() == SQLITE_ROW)
+            prevalentDueToRedirect.insert(subresourceRedirectStatement.columnInt(0));
+    });
 
-    auto topFrameRedirectStatement = m_database->prepareStatement("SELECT DISTINCT TopFrameUniqueRedirectsTo.sourceDomainID FROM TopFrameUniqueRedirectsTo JOIN ObservedDomains ON ObservedDomains.domainID = TopFrameUniqueRedirectsTo.toDomainID AND ObservedDomains.isPrevalent = 1"_s);
-    if (topFrameRedirectStatement) {
-        while (topFrameRedirectStatement->step() == SQLITE_ROW)
-            prevalentDueToRedirect.insert(topFrameRedirectStatement->columnInt(0));
-    }
+    m_database->statement(WebCore::CacheStatement::No, "SELECT DISTINCT TopFrameUniqueRedirectsTo.sourceDomainID FROM TopFrameUniqueRedirectsTo JOIN ObservedDomains ON ObservedDomains.domainID = TopFrameUniqueRedirectsTo.toDomainID AND ObservedDomains.isPrevalent = 1"_s).with([&](WebCore::SQLiteStatement& topFrameRedirectStatement) {
+        while (topFrameRedirectStatement.step() == SQLITE_ROW)
+            prevalentDueToRedirect.insert(topFrameRedirectStatement.columnInt(0));
+    });
 
     auto markPrevalentStatement = m_database->prepareStatementSlow(makeString("UPDATE ObservedDomains SET isPrevalent = 1 WHERE domainID IN ("_s, buildIntegerList(prevalentDueToRedirect), ')'));
     if (!markPrevalentStatement || markPrevalentStatement->step() != SQLITE_DONE)
@@ -1643,18 +1600,17 @@ HashMap<unsigned, ResourceLoadStatisticsStore::NotVeryPrevalentResources> Resour
     assertIsCurrent(m_workQueue);
 
     HashMap<unsigned, NotVeryPrevalentResources> results;
-    auto notVeryPrevalentResourcesStatement = m_database->prepareStatement("SELECT domainID, registrableDomain, isPrevalent FROM ObservedDomains WHERE isVeryPrevalent = 0"_s);
-    if (notVeryPrevalentResourcesStatement) {
-        while (notVeryPrevalentResourcesStatement->step() == SQLITE_ROW) {
-            unsigned key = static_cast<unsigned>(notVeryPrevalentResourcesStatement->columnInt(0));
+    m_database->statement(WebCore::CacheStatement::No, "SELECT domainID, registrableDomain, isPrevalent FROM ObservedDomains WHERE isVeryPrevalent = 0"_s).with([&](WebCore::SQLiteStatement& notVeryPrevalentResourcesStatement) {
+        while (notVeryPrevalentResourcesStatement.step() == SQLITE_ROW) {
+            unsigned key = static_cast<unsigned>(notVeryPrevalentResourcesStatement.columnInt(0));
             ASSERT(key);
             if (!key)
                 continue;
-            NotVeryPrevalentResources value({ RegistrableDomain::uncheckedCreateFromRegistrableDomainString(notVeryPrevalentResourcesStatement->columnText(1))
-                , notVeryPrevalentResourcesStatement->columnInt(2) ? ResourceLoadPrevalence::High : ResourceLoadPrevalence::Low , 0, 0, 0, 0 });
+            NotVeryPrevalentResources value({ RegistrableDomain::uncheckedCreateFromRegistrableDomainString(notVeryPrevalentResourcesStatement.columnText(1))
+                , notVeryPrevalentResourcesStatement.columnInt(2) ? ResourceLoadPrevalence::High : ResourceLoadPrevalence::Low , 0, 0, 0, 0 });
             results.add(key, WTF::move(value));
         }
-    }
+    });
 
     auto domainIDsOfInterest = buildIntegerList(borrow(results).keys());
 
@@ -1753,8 +1709,7 @@ void ResourceLoadStatisticsStore::runIncrementalVacuumCommand()
 
 bool ResourceLoadStatisticsStore::hasStorageAccess(const TopFrameDomain& topFrameDomain, const SubFrameDomain& subFrameDomain) const
 {
-    auto scopedStatement = this->scopedStatement(m_storageAccessExistsStatement, storageAccessExistsQuery, "hasStorageAccess"_s);
-    return relationshipExists(scopedStatement, domainID(subFrameDomain), topFrameDomain);
+    return relationshipExists(storageAccessExistsQuery, domainID(subFrameDomain), topFrameDomain);
 }
 
 void ResourceLoadStatisticsStore::hasStorageAccess(SubFrameDomain&& subFrameDomain, TopFrameDomain&& topFrameDomain, std::optional<FrameIdentifier> frameID, WebPageProxyIdentifier webPageProxyID, CanRequestStorageAccessWithoutUserInteraction canRequestStorageAccessWithoutUserInteraction, CompletionHandler<void(bool)>&& completionHandler)
@@ -1841,10 +1796,7 @@ void ResourceLoadStatisticsStore::requestStorageAccess(SubFrameDomain&& subFrame
 
     auto transactionScope = beginTransactionIfNecessary();
 
-    auto incrementStorageAccess = m_database->prepareStatement("UPDATE ObservedDomains SET timesAccessedAsFirstPartyDueToStorageAccessAPI = timesAccessedAsFirstPartyDueToStorageAccessAPI + 1 WHERE domainID = ?"_s);
-    if (!incrementStorageAccess
-        || incrementStorageAccess->bindInt(1, *subFrameStatus.second) != SQLITE_OK
-        || incrementStorageAccess->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "UPDATE ObservedDomains SET timesAccessedAsFirstPartyDueToStorageAccessAPI = timesAccessedAsFirstPartyDueToStorageAccessAPI + 1 WHERE domainID = ?"_s, *subFrameStatus.second) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("requestStorageAccess: failed to step statement");
         return completionHandler(StorageAccessStatus::CannotRequestAccess);
     }
@@ -1904,12 +1856,8 @@ void ResourceLoadStatisticsStore::revokeStorageAccessPermission(const Registrabl
     if (!targetResult.second)
         return;
 
-    auto removeStorageAccess = m_database->prepareStatement("DELETE FROM StorageAccessUnderTopFrameDomains WHERE domainID = ?"_s);
-    if (!removeStorageAccess
-        || removeStorageAccess->bindInt(1, *targetResult.second) != SQLITE_OK
-        || removeStorageAccess->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "DELETE FROM StorageAccessUnderTopFrameDomains WHERE domainID = ?"_s, *targetResult.second) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("revokeStorageAccessPermission: failed to step statement");
-    }
 }
 
 void ResourceLoadStatisticsStore::grantStorageAccess(SubFrameDomain&& subFrameDomain, TopFrameDomain&& topFrameDomain, FrameIdentifier frameID, WebPageProxyIdentifier webPageProxyID, StorageAccessPromptWasShown promptWasShown, StorageAccessScope scope, CompletionHandler<void(StorageAccessWasGranted)>&& completionHandler)
@@ -2146,10 +2094,7 @@ void ResourceLoadStatisticsStore::clearTopFrameUniqueRedirectsToSinceSameSiteStr
     if (!targetResult.second)
         return completionHandler();
 
-    auto removeRedirectsToSinceSameSite = m_database->prepareStatement("DELETE FROM TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement WHERE sourceDomainID = ?"_s);
-    if (!removeRedirectsToSinceSameSite
-        || removeRedirectsToSinceSameSite->bindInt(1, *targetResult.second) != SQLITE_OK
-        || removeRedirectsToSinceSameSite->step() != SQLITE_DONE)
+    if (m_database->execute(WebCore::CacheStatement::No, "DELETE FROM TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement WHERE sourceDomainID = ?"_s, *targetResult.second) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("clearTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement: failed to step statement");
 
     completionHandler();
@@ -2159,12 +2104,7 @@ void ResourceLoadStatisticsStore::setUserInteraction(const RegistrableDomain& do
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_mostRecentUserInteractionStatement, mostRecentUserInteractionQuery, "setUserInteraction"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, hadUserInteraction) != SQLITE_OK
-        || scopedStatement->bindDouble(2, mostRecentInteraction.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->bindText(3, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(mostRecentUserInteractionQuery, hadUserInteraction, mostRecentInteraction.secondsSinceEpoch().value(), domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("setUserInteraction: failed to step statement");
 }
 
@@ -2208,19 +2148,20 @@ bool ResourceLoadStatisticsStore::hasHadUserInteraction(const RegistrableDomain&
     assertIsCurrent(m_workQueue);
 
     auto transactionScope = beginTransactionIfNecessary();
-    auto scopedStatement = this->scopedStatement(m_hadUserInteractionStatement, hadUserInteractionQuery, "hasHadUserInteraction"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(1, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_ROW) {
+    auto interaction = m_database->statement(hadUserInteractionQuery, domain.string()).with([](WebCore::SQLiteStatement& statement) -> std::expected<std::pair<bool, WallTime>, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return std::make_pair(!!statement.columnInt(0), WallTime::fromRawSeconds(statement.columnDouble(1)));
+    });
+    if (!interaction) {
         ITP_RELEASE_LOG_DATABASE_ERROR("hasHadUserInteraction: failed to step statement");
         return false;
     }
 
-    bool hadUserInteraction = !!scopedStatement->columnInt(0);
+    auto [hadUserInteraction, mostRecentUserInteractionTime] = *interaction;
     if (!hadUserInteraction)
         return false;
-
-    WallTime mostRecentUserInteractionTime = WallTime::fromRawSeconds(scopedStatement->columnDouble(1));
 
     if (hasStatisticsExpired(mostRecentUserInteractionTime, operatingDatesWindow)) {
         // Drop privacy sensitive data because we no longer need it.
@@ -2257,21 +2198,13 @@ void ResourceLoadStatisticsStore::setPrevalentResource(const RegistrableDomain& 
         return;
     }
 
-    auto scopedUpdatePrevalentResourceStatement = this->scopedStatement(m_updatePrevalentResourceStatement, updatePrevalentResourceQuery, "setPrevalentResource"_s);
-    if (!scopedUpdatePrevalentResourceStatement
-        || scopedUpdatePrevalentResourceStatement->bindInt(1, 1) != SQLITE_OK
-        || scopedUpdatePrevalentResourceStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedUpdatePrevalentResourceStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(updatePrevalentResourceQuery, 1, domain.string()) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("setPrevalentResource: failed at to step scopedUpdatePrevalentResourceStatement");
         return;
     }
 
-    auto scopedUpdateVeryPrevalentResourceStatement = this->scopedStatement(m_updateVeryPrevalentResourceStatement, updateVeryPrevalentResourceQuery, "setPrevalentResource updateVeryPrevalentResource"_s);
     if (newPrevalence == ResourceLoadPrevalence::VeryHigh) {
-        if (!scopedUpdateVeryPrevalentResourceStatement
-            || scopedUpdateVeryPrevalentResourceStatement->bindInt(1, 1) != SQLITE_OK
-            || scopedUpdateVeryPrevalentResourceStatement->bindText(2, domain.string()) != SQLITE_OK
-            || scopedUpdateVeryPrevalentResourceStatement->step() != SQLITE_DONE) {
+        if (m_database->execute(updateVeryPrevalentResourceQuery, 1, domain.string()) != SQLITE_DONE) {
             ITP_RELEASE_LOG_DATABASE_ERROR("setPrevalentResource: failed at to step scopedUpdateVeryPrevalentResourceStatement");
             return;
         }
@@ -2305,17 +2238,16 @@ void ResourceLoadStatisticsStore::dumpResourceLoadStatistics(CompletionHandler<v
         return;
     }
 
-    auto scopedStatement = this->scopedStatement(m_getAllDomainsStatement, getAllDomainsQuery, "dumpResourceLoadStatistics"_s);
-    if (!scopedStatement)
-        return completionHandler({ });
-
-    const auto domains = [&] {
+    auto domainsResult = m_database->statement(WebCore::CacheStatement::No, getAllDomainsQuery).with([](WebCore::SQLiteStatement& statement) {
         Vector<String> domains;
-        while (scopedStatement->step() == SQLITE_ROW)
-            domains.append(scopedStatement->columnText(0));
+        while (statement.step() == SQLITE_ROW)
+            domains.append(statement.columnText(0));
         std::ranges::sort(domains, WTF::codePointCompareLessThan);
         return domains;
-    }();
+    });
+    if (!domainsResult)
+        return completionHandler({ });
+    const auto domains = WTF::move(*domainsResult);
 
     StringBuilder result;
     result.append("Resource load statistics:\n\n"_s);
@@ -2331,17 +2263,16 @@ void ResourceLoadStatisticsStore::dumpResourceLoadStatistics(CompletionHandler<v
     completionHandler(result.toString());
 }
 
-int ResourceLoadStatisticsStore::predicateValueForDomain(SQLiteStatementAutoResetScope& predicateStatement, const RegistrableDomain& domain) const
+int ResourceLoadStatisticsStore::predicateValueForDomain(ASCIILiteral query, const RegistrableDomain& domain) const
 {
     assertIsCurrent(m_workQueue);
 
-    if (!predicateStatement
-        || predicateStatement->bindText(1, domain.string()) != SQLITE_OK
-        || predicateStatement->step() != SQLITE_ROW) {
+    auto result = m_database->statement(query, domain.string()).executeWithResult<int>();
+    if (!result) {
         ITP_RELEASE_LOG_DATABASE_ERROR("predicateValueForDomain: failed to step statement");
         return false;
     }
-    return predicateStatement->columnInt(0);
+    return *result;
 }
 
 bool ResourceLoadStatisticsStore::isPrevalentResource(const RegistrableDomain& domain) const
@@ -2351,8 +2282,7 @@ bool ResourceLoadStatisticsStore::isPrevalentResource(const RegistrableDomain& d
     if (shouldSkip(domain))
         return false;
 
-    auto scopedStatement = this->scopedStatement(m_isPrevalentResourceStatement, isPrevalentResourceQuery, "isPrevalentResource"_s);
-    return !!predicateValueForDomain(scopedStatement, domain);
+    return !!predicateValueForDomain(isPrevalentResourceQuery, domain);
 }
 
 bool ResourceLoadStatisticsStore::isVeryPrevalentResource(const RegistrableDomain& domain) const
@@ -2362,8 +2292,7 @@ bool ResourceLoadStatisticsStore::isVeryPrevalentResource(const RegistrableDomai
     if (shouldSkip(domain))
         return false;
 
-    auto scopedStatement = this->scopedStatement(m_isVeryPrevalentResourceStatement, isVeryPrevalentResourceQuery, "isVeryPrevalentResource"_s);
-    return !!predicateValueForDomain(scopedStatement, domain);
+    return !!predicateValueForDomain(isVeryPrevalentResourceQuery, domain);
 }
 
 DataRemovalFrequency ResourceLoadStatisticsStore::dataRemovalFrequency(const RegistrableDomain& domain) const
@@ -2373,33 +2302,28 @@ DataRemovalFrequency ResourceLoadStatisticsStore::dataRemovalFrequency(const Reg
     if (shouldSkip(domain))
         return DataRemovalFrequency::Never;
 
-    auto scopedStatement = this->scopedStatement(m_isScheduledForAllButCookieDataRemovalStatement, isScheduledForAllButCookieDataRemovalQuery, "isScheduledForAllButCookieDataRemoval"_s);
-
-    return toDataRemovalFrequency(predicateValueForDomain(scopedStatement, domain));
+    return toDataRemovalFrequency(predicateValueForDomain(isScheduledForAllButCookieDataRemovalQuery, domain));
 }
 
 bool ResourceLoadStatisticsStore::isRegisteredAsSubresourceUnder(const SubResourceDomain& subresourceDomain, const TopFrameDomain& topFrameDomain) const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_subresourceUnderTopFrameDomainExistsStatement, subresourceUnderTopFrameDomainExistsQuery, "isRegisteredAsSubresourceUnder"_s);
-    return relationshipExists(scopedStatement, domainID(subresourceDomain), topFrameDomain);
+    return relationshipExists(subresourceUnderTopFrameDomainExistsQuery, domainID(subresourceDomain), topFrameDomain);
 }
 
 bool ResourceLoadStatisticsStore::isRegisteredAsSubFrameUnder(const SubFrameDomain& subFrameDomain, const TopFrameDomain& topFrameDomain) const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_subframeUnderTopFrameDomainExistsStatement, subframeUnderTopFrameDomainExistsQuery, "isRegisteredAsSubFrameUnder"_s);
-    return relationshipExists(scopedStatement, domainID(subFrameDomain), topFrameDomain);
+    return relationshipExists(subframeUnderTopFrameDomainExistsQuery, domainID(subFrameDomain), topFrameDomain);
 }
 
 bool ResourceLoadStatisticsStore::isRegisteredAsRedirectingTo(const RedirectedFromDomain& redirectedFromDomain, const RedirectedToDomain& redirectedToDomain) const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_subresourceUniqueRedirectsToExistsStatement, subresourceUniqueRedirectsToExistsQuery, "isRegisteredAsRedirectingTo"_s);
-    return relationshipExists(scopedStatement, domainID(redirectedFromDomain), redirectedToDomain);
+    return relationshipExists(subresourceUniqueRedirectsToExistsQuery, domainID(redirectedFromDomain), redirectedToDomain);
 }
 
 void ResourceLoadStatisticsStore::clearPrevalentResource(const RegistrableDomain& domain)
@@ -2411,10 +2335,7 @@ void ResourceLoadStatisticsStore::clearPrevalentResource(const RegistrableDomain
     if (!ensureResourceStatisticsForRegistrableDomain(domain, "clearPrevalentResource"_s).second)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_clearPrevalentResourceStatement, clearPrevalentResourceQuery, "clearPrevalentResource"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(1, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(clearPrevalentResourceQuery, domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("clearPrevalentResource: failed to step statement");
 }
 
@@ -2427,11 +2348,7 @@ void ResourceLoadStatisticsStore::setGrandfathered(const RegistrableDomain& doma
     if (!ensureResourceStatisticsForRegistrableDomain(domain, "setGrandfathered"_s).second)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_updateGrandfatheredStatement, updateGrandfatheredQuery, "setGrandfathered"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, value) != SQLITE_OK
-        || scopedStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(updateGrandfatheredQuery, value, domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("setGrandfathered: failed to step statement");
 }
 
@@ -2443,13 +2360,8 @@ void ResourceLoadStatisticsStore::setIsScheduledForAllScriptWrittenStorageRemova
     if (!ensureResourceStatisticsForRegistrableDomain(domain, "setIsScheduledForAllScriptWrittenStorageRemoval"_s).second)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_updateIsScheduledForAllButCookieDataRemovalStatement, updateIsScheduledForAllButCookieDataRemovalQuery, "setIsScheduledForAllScriptWrittenStorageRemoval"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, static_cast<int>(dataRemovalFrequency)) != SQLITE_OK
-        || scopedStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(updateIsScheduledForAllButCookieDataRemovalQuery, static_cast<int>(dataRemovalFrequency), domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("setIsScheduledForAllScriptWrittenStorageRemoval: failed to step statement");
-    }
 }
 
 void ResourceLoadStatisticsStore::setMostRecentWebPushInteractionTime(const RegistrableDomain& domain)
@@ -2462,13 +2374,8 @@ void ResourceLoadStatisticsStore::setMostRecentWebPushInteractionTime(const Regi
     if (!ensureResourceStatisticsForRegistrableDomain(domain, "setMostRecentWebPushInteractionTime"_s).second)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_updateMostRecentWebPushInteractionTimeStatement, updateMostRecentWebPushInteractionTimeQuery, "setMostRecentWebPushInteractionTime"_s);
-    if (!scopedStatement
-        || scopedStatement->bindDouble(1, time.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(updateMostRecentWebPushInteractionTimeQuery, time.secondsSinceEpoch().value(), domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("setMostRecentWebPushInteractionTime: failed to step statement");
-    }
 }
 
 Seconds ResourceLoadStatisticsStore::getMostRecentlyUpdatedTimestamp(const RegistrableDomain& subDomain, const TopFrameDomain& topFrameDomain) const
@@ -2481,31 +2388,28 @@ Seconds ResourceLoadStatisticsStore::getMostRecentlyUpdatedTimestamp(const Regis
     if (!subFrameDomainID || !topFrameDomainID)
         return Seconds { ResourceLoadStatistics::NoExistingTimestamp };
 
-    auto scopedStatement = this->scopedStatement(m_getMostRecentlyUpdatedTimestampStatement, getMostRecentlyUpdatedTimestampQuery, "getMostRecentlyUpdatedTimestamp"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, *subFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, *topFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(3, *subFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(4, *topFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(5, *subFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(6, *topFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(7, *subFrameDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(8, *topFrameDomainID) != SQLITE_OK) {
+    auto timestamp = m_database->statement(
+        getMostRecentlyUpdatedTimestampQuery,
+        *subFrameDomainID, *topFrameDomainID,
+        *subFrameDomainID, *topFrameDomainID,
+        *subFrameDomainID, *topFrameDomainID,
+        *subFrameDomainID, *topFrameDomainID).with([](WebCore::SQLiteStatement& statement) -> Seconds {
+            if (statement.step() != SQLITE_ROW)
+                return Seconds { ResourceLoadStatistics::NoExistingTimestamp };
+            return Seconds { statement.columnDouble(0) };
+        });
+    if (!timestamp) {
         ITP_RELEASE_LOG_DATABASE_ERROR("getMostRecentlyUpdatedTimestamp: failed to step statement");
-        return Seconds { ResourceLoadStatistics::NoExistingTimestamp  };
+        return Seconds { ResourceLoadStatistics::NoExistingTimestamp };
     }
-    if (scopedStatement->step() != SQLITE_ROW)
-        return Seconds { ResourceLoadStatistics::NoExistingTimestamp  };
-
-    return Seconds { scopedStatement->columnDouble(0) };
+    return *timestamp;
 }
 
 bool ResourceLoadStatisticsStore::isGrandfathered(const RegistrableDomain& domain) const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_isGrandfatheredStatement, isGrandfatheredQuery, "isGrandfathered"_s);
-    return !!predicateValueForDomain(scopedStatement, domain);
+    return !!predicateValueForDomain(isGrandfatheredQuery, domain);
 }
 
 void ResourceLoadStatisticsStore::setSubframeUnderTopFrameDomain(const SubFrameDomain& subFrameDomain, const TopFrameDomain& topFrameDomain)
@@ -2596,19 +2500,17 @@ std::pair<ResourceLoadStatisticsStore::AddedRecord, std::optional<unsigned>> Res
 {
     assertIsCurrent(m_workQueue);
 
-    {
-        auto scopedStatement = this->scopedStatement(m_domainIDFromStringStatement, domainIDFromStringQuery, "ensureResourceStatisticsForRegistrableDomain"_s);
-        if (!scopedStatement
-            || scopedStatement->bindText(1, domain.string()) != SQLITE_OK) {
-            ITP_RELEASE_LOG_DATABASE_ERROR("ensureResourceStatisticsForRegistrableDomain: reason %" PUBLIC_LOG_STRING ", failed to bind parameter", reason);
-            return { AddedRecord::No, std::nullopt };
-        }
-
-        if (scopedStatement->step() == SQLITE_ROW) {
-            unsigned domainID = scopedStatement->columnInt(0);
-            return { AddedRecord::No, domainID };
-        }
+    auto existingDomainID = m_database->statement(domainIDFromStringQuery, domain.string()).with([](WebCore::SQLiteStatement& statement) -> std::optional<unsigned> {
+        if (statement.step() == SQLITE_ROW)
+            return statement.columnInt(0);
+        return std::nullopt;
+    });
+    if (!existingDomainID) {
+        ITP_RELEASE_LOG_DATABASE_ERROR("ensureResourceStatisticsForRegistrableDomain: reason %" PUBLIC_LOG_STRING ", failed to bind parameter", reason);
+        return { AddedRecord::No, std::nullopt };
     }
+    if (*existingDomainID)
+        return { AddedRecord::No, *existingDomainID };
 
     ResourceLoadStatistics newObservation(domain);
     auto result = insertObservedDomain(newObservation);
@@ -2642,10 +2544,7 @@ void ResourceLoadStatisticsStore::removeDataForDomain(const RegistrableDomain& d
     if (!domainIDToRemove)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_removeAllDataStatement, removeAllDataQuery, "removeDataForDomain"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, *domainIDToRemove) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(removeAllDataQuery, *domainIDToRemove) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("removeDataForDomain: failed to step statement");
 }
 
@@ -2653,14 +2552,13 @@ Vector<RegistrableDomain> ResourceLoadStatisticsStore::allDomains() const
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_getAllDomainsStatement, getAllDomainsQuery, "allDomains"_s);
-    if (!scopedStatement)
-        return { };
-
-    Vector<RegistrableDomain> domains;
-    while (scopedStatement->step() == SQLITE_ROW)
-        domains.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(scopedStatement->columnText(0)));
-    return domains;
+    auto domains = m_database->statement(WebCore::CacheStatement::No, getAllDomainsQuery).with([](WebCore::SQLiteStatement& statement) {
+        Vector<RegistrableDomain> domains;
+        while (statement.step() == SQLITE_ROW)
+            domains.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)));
+        return domains;
+    });
+    return domains ? WTF::move(*domains) : Vector<RegistrableDomain> { };
 }
 
 HashMap<RegistrableDomain, WallTime> ResourceLoadStatisticsStore::allDomainsWithLastAccessedTime() const
@@ -2710,15 +2608,18 @@ CookieAccess ResourceLoadStatisticsStore::cookieAccess(const SubResourceDomain& 
 {
     assertIsCurrent(m_workQueue);
 
-    auto statement = m_database->prepareStatement("SELECT isPrevalent, hadUserInteraction FROM ObservedDomains WHERE registrableDomain = ?"_s);
-    if (!statement || statement->bindText(1, subresourceDomain.string()) != SQLITE_OK) {
+    auto accessInfo = m_database->statement("SELECT isPrevalent, hadUserInteraction FROM ObservedDomains WHERE registrableDomain = ?"_s, subresourceDomain.string()).with([](WebCore::SQLiteStatement& statement) {
+        bool hasNoEntry = statement.step() != SQLITE_ROW;
+        bool isPrevalent = !hasNoEntry && !!statement.columnInt(0);
+        bool hadUserInteraction = !hasNoEntry && statement.columnInt(1);
+        return std::make_pair(isPrevalent, hadUserInteraction);
+    });
+    if (!accessInfo) {
         ITP_RELEASE_LOG_DATABASE_ERROR("cookieAccess: failed to bind parameter");
         return CookieAccess::CannotRequest;
     }
 
-    bool hasNoEntry = statement->step() != SQLITE_ROW;
-    bool isPrevalent = !hasNoEntry && !!statement->columnInt(0);
-    bool hadUserInteraction = !hasNoEntry && statement->columnInt(1);
+    auto [isPrevalent, hadUserInteraction] = *accessInfo;
 
     if (!areAllUnpartitionedThirdPartyCookiesBlockedUnder(topFrameDomain) && !isPrevalent)
         return CookieAccess::BasedOnCookiePolicy;
@@ -2739,74 +2640,57 @@ StorageAccessPromptWasShown ResourceLoadStatisticsStore::hasUserGrantedStorageAc
 
     auto firstPartyPrimaryDomainID = *result.second;
 
-    auto statement = m_database->prepareStatement("SELECT COUNT(*) FROM StorageAccessUnderTopFrameDomains WHERE domainID = ? AND topLevelDomainID = ?"_s);
-    if (!statement
-        || statement->bindInt(1, requestingDomainID) != SQLITE_OK
-        || statement->bindInt(2, firstPartyPrimaryDomainID) != SQLITE_OK
-        || statement->step() != SQLITE_ROW)
-        return StorageAccessPromptWasShown::No;
-
-    return !!statement->columnInt(0) ? StorageAccessPromptWasShown::Yes : StorageAccessPromptWasShown::No;
+    return m_database->statement("SELECT COUNT(*) FROM StorageAccessUnderTopFrameDomains WHERE domainID = ? AND topLevelDomainID = ?"_s, requestingDomainID, firstPartyPrimaryDomainID).executeWithResult<int>().value_or(0)
+        ? StorageAccessPromptWasShown::Yes
+        : StorageAccessPromptWasShown::No;
 }
 
 Vector<RegistrableDomain> ResourceLoadStatisticsStore::domainsToBlockAndDeleteCookiesFor() const
 {
     assertIsCurrent(m_workQueue);
 
-    Vector<RegistrableDomain> results;
-    auto statement = m_database->prepareStatement("SELECT registrableDomain FROM ObservedDomains WHERE isPrevalent = 1 AND hadUserInteraction = 0"_s);
-    if (!statement)
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT registrableDomain FROM ObservedDomains WHERE isPrevalent = 1 AND hadUserInteraction = 0"_s).with([](WebCore::SQLiteStatement& statement) {
+        Vector<RegistrableDomain> results;
+        while (statement.step() == SQLITE_ROW)
+            results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)));
         return results;
-
-    while (statement->step() == SQLITE_ROW)
-        results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(0)));
-
-    return results;
+    }).value_or(Vector<RegistrableDomain> { });
 }
 
 Vector<RegistrableDomain> ResourceLoadStatisticsStore::domainsToBlockButKeepCookiesFor() const
 {
     assertIsCurrent(m_workQueue);
 
-    Vector<RegistrableDomain> results;
-    auto statement = m_database->prepareStatement("SELECT registrableDomain FROM ObservedDomains WHERE isPrevalent = 1 AND hadUserInteraction = 1"_s);
-    if (!statement)
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT registrableDomain FROM ObservedDomains WHERE isPrevalent = 1 AND hadUserInteraction = 1"_s).with([](WebCore::SQLiteStatement& statement) {
+        Vector<RegistrableDomain> results;
+        while (statement.step() == SQLITE_ROW)
+            results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)));
         return results;
-
-    while (statement->step() == SQLITE_ROW)
-        results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(0)));
-
-    return results;
+    }).value_or(Vector<RegistrableDomain> { });
 }
 
 Vector<RegistrableDomain> ResourceLoadStatisticsStore::domainsWithUserInteractionAsFirstParty() const
 {
     assertIsCurrent(m_workQueue);
 
-    Vector<RegistrableDomain> results;
-    auto statement = m_database->prepareStatement("SELECT registrableDomain FROM ObservedDomains WHERE hadUserInteraction = 1"_s);
-    if (!statement)
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT registrableDomain FROM ObservedDomains WHERE hadUserInteraction = 1"_s).with([](WebCore::SQLiteStatement& statement) {
+        Vector<RegistrableDomain> results;
+        while (statement.step() == SQLITE_ROW)
+            results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)));
         return results;
-
-    while (statement->step() == SQLITE_ROW)
-        results.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(0)));
-
-    return results;
+    }).value_or(Vector<RegistrableDomain> { });
 }
 
 HashMap<TopFrameDomain, Vector<SubResourceDomain>> ResourceLoadStatisticsStore::domainsWithStorageAccess() const
 {
     assertIsCurrent(m_workQueue);
 
-    HashMap<WebCore::RegistrableDomain, Vector<WebCore::RegistrableDomain>> results;
-    auto statement = m_database->prepareStatement("SELECT subFrameDomain, registrableDomain FROM (SELECT o.registrableDomain as subFrameDomain, s.topLevelDomainID as topLevelDomainID FROM ObservedDomains as o INNER JOIN StorageAccessUnderTopFrameDomains as s WHERE o.domainID = s.domainID) as z INNER JOIN ObservedDomains ON domainID = z.topLevelDomainID;"_s);
-    if (!statement)
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT subFrameDomain, registrableDomain FROM (SELECT o.registrableDomain as subFrameDomain, s.topLevelDomainID as topLevelDomainID FROM ObservedDomains as o INNER JOIN StorageAccessUnderTopFrameDomains as s WHERE o.domainID = s.domainID) as z INNER JOIN ObservedDomains ON domainID = z.topLevelDomainID;"_s).with([](WebCore::SQLiteStatement& statement) {
+        HashMap<WebCore::RegistrableDomain, Vector<WebCore::RegistrableDomain>> results;
+        while (statement.step() == SQLITE_ROW)
+            results.add(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(1)), Vector<SubResourceDomain> { }).iterator->value.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(0)));
         return results;
-
-    while (statement->step() == SQLITE_ROW)
-        results.add(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(1)), Vector<SubResourceDomain> { }).iterator->value.append(RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(0)));
-
-    return results;
+    }).value_or(HashMap<TopFrameDomain, Vector<SubResourceDomain>> { });
 }
 
 void ResourceLoadStatisticsStore::updateCookieBlocking(CompletionHandler<void()>&& completionHandler)
@@ -2850,24 +2734,21 @@ Vector<ResourceLoadStatisticsStore::DomainData> ResourceLoadStatisticsStore::dom
 {
     assertIsCurrent(m_workQueue);
 
-    Vector<DomainData> results;
-    auto statement = m_database->prepareStatement("SELECT domainID, registrableDomain, mostRecentUserInteractionTime, mostRecentWebPushInteractionTime, hadUserInteraction, grandfathered, isScheduledForAllButCookieDataRemoval, countOfTopFrameRedirects FROM ObservedDomains LEFT JOIN (SELECT sourceDomainID, COUNT(*) as countOfTopFrameRedirects from TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement GROUP BY sourceDomainID) as z ON z.sourceDomainID = domainID"_s);
-    if (!statement)
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT domainID, registrableDomain, mostRecentUserInteractionTime, mostRecentWebPushInteractionTime, hadUserInteraction, grandfathered, isScheduledForAllButCookieDataRemoval, countOfTopFrameRedirects FROM ObservedDomains LEFT JOIN (SELECT sourceDomainID, COUNT(*) as countOfTopFrameRedirects from TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement GROUP BY sourceDomainID) as z ON z.sourceDomainID = domainID"_s).with([](WebCore::SQLiteStatement& statement) {
+        Vector<DomainData> results;
+        while (statement.step() == SQLITE_ROW) {
+            results.append({ static_cast<unsigned>(statement.columnInt(0))
+                , RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement.columnText(1))
+                , WallTime::fromRawSeconds(statement.columnDouble(2))
+                , WallTime::fromRawSeconds(statement.columnDouble(3))
+                , !!statement.columnInt(4)
+                , !!statement.columnInt(5)
+                , toDataRemovalFrequency(statement.columnInt(6))
+                , static_cast<unsigned>(statement.columnInt(7))
+            });
+        }
         return results;
-
-    while (statement->step() == SQLITE_ROW) {
-        results.append({ static_cast<unsigned>(statement->columnInt(0))
-            , RegistrableDomain::uncheckedCreateFromRegistrableDomainString(statement->columnText(1))
-            , WallTime::fromRawSeconds(statement->columnDouble(2))
-            , WallTime::fromRawSeconds(statement->columnDouble(3))
-            , !!statement->columnInt(4)
-            , !!statement->columnInt(5)
-            , toDataRemovalFrequency(statement->columnInt(6))
-            , static_cast<unsigned>(statement->columnInt(7))
-        });
-    }
-
-    return results;
+    }).value_or(Vector<DomainData> { });
 }
 
 void ResourceLoadStatisticsStore::clearGrandfathering(Vector<unsigned>&& domainIDsToClear)
@@ -3030,14 +2911,11 @@ void ResourceLoadStatisticsStore::pruneStatisticsIfNeeded()
 {
     assertIsCurrent(m_workQueue);
 
-    unsigned count = 0;
-    auto scopedStatement = this->scopedStatement(m_observedDomainCountStatement, observedDomainCountQuery, "pruneStatisticsIfNeeded"_s);
-    if (!scopedStatement)
+    auto countResult = m_database->statement(observedDomainCountQuery).executeWithResult<int>();
+    if (!countResult)
         return;
 
-    if (scopedStatement->step() == SQLITE_ROW)
-        count = scopedStatement->columnInt(0);
-
+    unsigned count = *countResult;
     if (count <= parameters().maxStatisticsEntries)
         return;
 
@@ -3046,17 +2924,18 @@ void ResourceLoadStatisticsStore::pruneStatisticsIfNeeded()
     size_t countLeftToPrune = count - parameters().pruneEntriesDownTo;
     ASSERT(countLeftToPrune);
 
-    auto recordsToPrune = m_database->prepareStatement("SELECT domainID FROM ObservedDomains ORDER BY hadUserInteraction, isPrevalent, lastSeen LIMIT ?"_s);
-    if (!recordsToPrune || recordsToPrune->bindInt(1, countLeftToPrune) != SQLITE_OK) {
+    auto entriesToPrune = m_database->statement(WebCore::CacheStatement::No, "SELECT domainID FROM ObservedDomains ORDER BY hadUserInteraction, isPrevalent, lastSeen LIMIT ?"_s, static_cast<int>(countLeftToPrune)).with([](WebCore::SQLiteStatement& recordsToPrune) {
+        Vector<unsigned> entriesToPrune;
+        while (recordsToPrune.step() == SQLITE_ROW)
+            entriesToPrune.append(recordsToPrune.columnInt(0));
+        return entriesToPrune;
+    });
+    if (!entriesToPrune) {
         ITP_RELEASE_LOG_DATABASE_ERROR("pruneStatisticsIfNeeded: failed to bind parameter");
         return;
     }
 
-    Vector<unsigned> entriesToPrune;
-    while (recordsToPrune->step() == SQLITE_ROW)
-        entriesToPrune.append(recordsToPrune->columnInt(0));
-
-    auto listToPrune = buildIntegerList(entriesToPrune);
+    auto listToPrune = buildIntegerList(*entriesToPrune);
 
     auto pruneCommand = m_database->prepareStatementSlow(makeString("DELETE from ObservedDomains WHERE domainID IN ("_s, listToPrune, ')'));
     if (!pruneCommand || pruneCommand->step() != SQLITE_DONE)
@@ -3067,11 +2946,7 @@ void ResourceLoadStatisticsStore::updateLastSeen(const RegistrableDomain& domain
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_updateLastSeenStatement, updateLastSeenQuery, "updateLastSeen"_s);
-    if (!scopedStatement
-        || scopedStatement->bindDouble(1, lastSeen.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(updateLastSeenQuery, lastSeen.secondsSinceEpoch().value(), domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("updateLastSeen: failed to step statement");
 }
 
@@ -3121,43 +2996,26 @@ void ResourceLoadStatisticsStore::updateDataRecordsRemoved(const RegistrableDoma
 {
     assertIsCurrent(m_workQueue);
 
-    auto scopedStatement = this->scopedStatement(m_updateDataRecordsRemovedStatement, updateDataRecordsRemovedQuery, "updateDataRecordsRemoved"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, value) != SQLITE_OK
-        || scopedStatement->bindText(2, domain.string()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE)
+    if (m_database->execute(updateDataRecordsRemovedQuery, value, domain.string()) != SQLITE_DONE)
         ITP_RELEASE_LOG_DATABASE_ERROR("updateDataRecordsRemoved: failed to step statement");
 }
 
 bool ResourceLoadStatisticsStore::isCorrectSubStatisticsCount(const RegistrableDomain& subframeDomain, const TopFrameDomain& topFrameDomain)
 {
-    auto subFrameUnderTopFrameCount = m_database->prepareStatement(countSubframeUnderTopFrameQuery);
-    auto subresourceUnderTopFrameCount = m_database->prepareStatement(countSubresourceUnderTopFrameQuery);
-    auto subresourceUniqueRedirectsTo = m_database->prepareStatement(countSubresourceUniqueRedirectsToQuery);
+    auto subframeID = domainID(subframeDomain).value();
+    auto topFrameID = domainID(topFrameDomain).value();
+    auto countIsOne = [&](ASCIILiteral query) -> bool {
+        auto count = m_database->statement(WebCore::CacheStatement::No, query, subframeID, topFrameID).executeWithResult<int>();
+        if (!count) {
+            ITP_RELEASE_LOG_DATABASE_ERROR("isCorrectSubStatisticsCount: failed to step statement");
+            return false;
+        }
+        return *count == 1;
+    };
 
-    if (!subFrameUnderTopFrameCount || !subresourceUnderTopFrameCount || !subresourceUniqueRedirectsTo) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("isCorrectSubStatisticsCount: failed to prepare statement");
-        return false;
-    }
-
-    if (subFrameUnderTopFrameCount->bindInt(1, domainID(subframeDomain).value()) != SQLITE_OK
-        || subFrameUnderTopFrameCount->bindInt(2, domainID(topFrameDomain).value()) != SQLITE_OK
-        || subresourceUnderTopFrameCount->bindInt(1, domainID(subframeDomain).value()) != SQLITE_OK
-        || subresourceUnderTopFrameCount->bindInt(2, domainID(topFrameDomain).value()) != SQLITE_OK
-        || subresourceUniqueRedirectsTo->bindInt(1, domainID(subframeDomain).value()) != SQLITE_OK
-        || subresourceUniqueRedirectsTo->bindInt(2, domainID(topFrameDomain).value()) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("isCorrectSubStatisticsCount: failed to bind parameters");
-        return false;
-    }
-
-    if (subFrameUnderTopFrameCount->step() != SQLITE_ROW
-        || subresourceUnderTopFrameCount->step() != SQLITE_ROW
-        || subresourceUniqueRedirectsTo->step() != SQLITE_ROW) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("isCorrectSubStatisticsCount: failed to step statement");
-        return false;
-    }
-
-    return (subFrameUnderTopFrameCount->columnInt(0) == 1 && subresourceUnderTopFrameCount->columnInt(0) == 1 && subresourceUniqueRedirectsTo->columnInt(0) == 1);
+    return countIsOne(countSubframeUnderTopFrameQuery)
+        && countIsOne(countSubresourceUnderTopFrameQuery)
+        && countIsOne(countSubresourceUniqueRedirectsToQuery);
 }
 
 static void appendBoolean(StringBuilder& builder, ASCIILiteral label, bool flag)
@@ -3172,19 +3030,14 @@ static void appendNextEntry(StringBuilder& builder, const String& entry)
 
 String ResourceLoadStatisticsStore::getDomainStringFromDomainID(unsigned domainID) const
 {
-    auto result = emptyString();
-
-    auto scopedStatement = this->scopedStatement(m_domainStringFromDomainIDStatement, domainStringFromDomainIDQuery, "getDomainStringFromDomainID"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, domainID) != SQLITE_OK) {
+    auto result = m_database->statement(domainStringFromDomainIDQuery, domainID).with([](WebCore::SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW ? statement.columnText(0) : emptyString();
+    });
+    if (!result) {
         ITP_RELEASE_LOG_DATABASE_ERROR("getDomainStringFromDomainID: failed to bind parameter");
-        return result;
+        return emptyString();
     }
-
-    if (scopedStatement->step() == SQLITE_ROW)
-        result = scopedStatement->columnText(0);
-
-    return result;
+    return *result;
 }
 
 ASCIILiteral ResourceLoadStatisticsStore::getSubStatisticStatement(ASCIILiteral tableName) const
@@ -3218,25 +3071,22 @@ void ResourceLoadStatisticsStore::appendSubStatisticList(StringBuilder& builder,
     if (!query.length())
         return;
 
-    auto data = m_database->prepareStatement(query);
+    auto result = m_database->statement(WebCore::CacheStatement::No, query, domainID(RegistrableDomain::uncheckedCreateFromHost(domain)).value()).with([&](WebCore::SQLiteStatement& data) {
+        if (data.step() != SQLITE_ROW)
+            return;
 
-    if (!data || data->bindInt(1, domainID(RegistrableDomain::uncheckedCreateFromHost(domain)).value()) != SQLITE_OK) {
+        builder.append("    "_s, tableName, ":\n"_s);
+
+        auto entry = getDomainStringFromDomainID(data.columnInt(0));
+        appendNextEntry(builder, entry);
+
+        while (data.step() == SQLITE_ROW) {
+            entry = getDomainStringFromDomainID(data.columnInt(0));
+            appendNextEntry(builder, entry);
+        }
+    });
+    if (!result)
         ITP_RELEASE_LOG_DATABASE_ERROR("appendSubStatisticList: failed to bind parameter");
-        return;
-    }
-
-    if (data->step() != SQLITE_ROW)
-        return;
-
-    builder.append("    "_s, tableName, ":\n"_s);
-
-    auto result = getDomainStringFromDomainID(data->columnInt(0));
-    appendNextEntry(builder, result);
-
-    while (data->step() == SQLITE_ROW) {
-        result = getDomainStringFromDomainID(data->columnInt(0));
-        appendNextEntry(builder, result);
-    }
 }
 
 NODELETE SUPPRESS_NODELETE static bool hasHadRecentUserInteraction(WTF::Seconds interactionTimeSeconds, WallTime now)
@@ -3246,141 +3096,130 @@ NODELETE SUPPRESS_NODELETE static bool hasHadRecentUserInteraction(WTF::Seconds 
 
 void ResourceLoadStatisticsStore::resourceToString(StringBuilder& builder, const String& domain) const
 {
-    auto scopedStatement = this->scopedStatement(m_getResourceDataByDomainNameStatement, getResourceDataByDomainNameQuery, "resourceToString"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(1, domain) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_ROW) {
+    auto result = m_database->statement(getResourceDataByDomainNameQuery, domain).with([&](WebCore::SQLiteStatement& statement) -> std::expected<void, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+
+        builder.append("Registrable domain: "_s, domain, '\n');
+
+        // User interaction
+        appendBoolean(builder, "hadUserInteraction"_s, statement.columnInt(HadUserInteractionIndex));
+        builder.append('\n');
+        builder.append("    mostRecentUserInteraction: "_s);
+        if (hasHadRecentUserInteraction(Seconds(statement.columnDouble(MostRecentUserInteractionTimeIndex)), nowTime(m_timeAdvanceForTesting)))
+            builder.append("within 24 hours"_s);
+        else
+            builder.append("-1"_s);
+        builder.append('\n');
+        appendBoolean(builder, "grandfathered"_s, statement.columnInt(GrandfatheredIndex));
+        builder.append('\n');
+
+        // Storage access
+        appendSubStatisticList(builder, "StorageAccessUnderTopFrameDomains"_s, domain);
+
+        // Top frame stats
+        appendSubStatisticList(builder, "TopFrameUniqueRedirectsTo"_s, domain);
+        appendSubStatisticList(builder, "TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement"_s, domain);
+        appendSubStatisticList(builder, "TopFrameUniqueRedirectsFrom"_s, domain);
+        appendSubStatisticList(builder, "TopFrameLinkDecorationsFrom"_s, domain);
+        appendSubStatisticList(builder, "TopFrameLoadedThirdPartyScripts"_s, domain);
+
+        auto dataRemovalFrequencyValue = statement.columnInt(IsScheduledForAllButCookieDataRemovalIndex);
+        builder.append("    DataRemovalFrequency: "_s, dataRemovalFrequencyToString(toDataRemovalFrequency(dataRemovalFrequencyValue)), '\n');
+
+        // Subframe stats
+        appendSubStatisticList(builder, "SubframeUnderTopFrameDomains"_s, domain);
+
+        // Subresource stats
+        appendSubStatisticList(builder, "SubresourceUnderTopFrameDomains"_s, domain);
+        appendSubStatisticList(builder, "SubresourceUniqueRedirectsTo"_s, domain);
+        appendSubStatisticList(builder, "SubresourceUniqueRedirectsFrom"_s, domain);
+
+        // Prevalent Resource
+        appendBoolean(builder, "isPrevalentResource"_s, statement.columnInt(IsPrevalentIndex));
+        builder.append('\n');
+        appendBoolean(builder, "isVeryPrevalentResource"_s, statement.columnInt(IsVeryPrevalentIndex));
+        builder.append('\n');
+        builder.append("    dataRecordsRemoved: "_s, statement.columnInt(DataRecordsRemovedIndex));
+        builder.append('\n');
+        return { };
+    });
+    if (!result)
         ITP_RELEASE_LOG_DATABASE_ERROR("resourceToString: failed to step statement");
-        return;
-    }
-
-    builder.append("Registrable domain: "_s, domain, '\n');
-
-    // User interaction
-    appendBoolean(builder, "hadUserInteraction"_s, scopedStatement->columnInt(HadUserInteractionIndex));
-    builder.append('\n');
-    builder.append("    mostRecentUserInteraction: "_s);
-    if (hasHadRecentUserInteraction(Seconds(scopedStatement->columnDouble(MostRecentUserInteractionTimeIndex)), nowTime(m_timeAdvanceForTesting)))
-        builder.append("within 24 hours"_s);
-    else
-        builder.append("-1"_s);
-    builder.append('\n');
-    appendBoolean(builder, "grandfathered"_s, scopedStatement->columnInt(GrandfatheredIndex));
-    builder.append('\n');
-
-    // Storage access
-    appendSubStatisticList(builder, "StorageAccessUnderTopFrameDomains"_s, domain);
-
-    // Top frame stats
-    appendSubStatisticList(builder, "TopFrameUniqueRedirectsTo"_s, domain);
-    appendSubStatisticList(builder, "TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement"_s, domain);
-    appendSubStatisticList(builder, "TopFrameUniqueRedirectsFrom"_s, domain);
-    appendSubStatisticList(builder, "TopFrameLinkDecorationsFrom"_s, domain);
-    appendSubStatisticList(builder, "TopFrameLoadedThirdPartyScripts"_s, domain);
-
-    auto dataRemovalFrequencyValue = scopedStatement->columnInt(IsScheduledForAllButCookieDataRemovalIndex);
-    builder.append("    DataRemovalFrequency: "_s, dataRemovalFrequencyToString(toDataRemovalFrequency(dataRemovalFrequencyValue)), '\n');
-
-    // Subframe stats
-    appendSubStatisticList(builder, "SubframeUnderTopFrameDomains"_s, domain);
-
-    // Subresource stats
-    appendSubStatisticList(builder, "SubresourceUnderTopFrameDomains"_s, domain);
-    appendSubStatisticList(builder, "SubresourceUniqueRedirectsTo"_s, domain);
-    appendSubStatisticList(builder, "SubresourceUniqueRedirectsFrom"_s, domain);
-
-    // Prevalent Resource
-    appendBoolean(builder, "isPrevalentResource"_s, scopedStatement->columnInt(IsPrevalentIndex));
-    builder.append('\n');
-    appendBoolean(builder, "isVeryPrevalentResource"_s, scopedStatement->columnInt(IsVeryPrevalentIndex));
-    builder.append('\n');
-    builder.append("    dataRecordsRemoved: "_s, scopedStatement->columnInt(DataRecordsRemovedIndex));
-    builder.append('\n');
 }
 
 bool ResourceLoadStatisticsStore::domainIDExistsInDatabase(int domainID)
 {
-    auto scopedLinkDecorationExistsStatement = this->scopedStatement(m_linkDecorationExistsStatement, linkDecorationExistsQuery, "domainIDExistsInDatabase"_s);
-    auto scopedScriptLoadExistsStatement = this->scopedStatement(m_scriptLoadExistsStatement, scriptLoadExistsQuery, "domainIDExistsInDatabase linkDecorationExistsStatement"_s);
-    auto scopedSubFrameExistsStatement = this->scopedStatement(m_subFrameExistsStatement, subFrameExistsQuery, "domainIDExistsInDatabase subFrameExistsStatement"_s);
-    auto scopedSubResourceExistsStatement = this->scopedStatement(m_subResourceExistsStatement, subResourceExistsQuery, "domainIDExistsInDatabase subResourceExistsStatement"_s);
-    auto scopedUniqueRedirectExistsStatement = this->scopedStatement(m_uniqueRedirectExistsStatement, uniqueRedirectExistsQuery, "domainIDExistsInDatabase uniqueRedirectExistsStatement"_s);
-    auto scopedObservedDomainsExistsStatement = this->scopedStatement(m_observedDomainsExistsStatement, observedDomainsExistsQuery, "domainIDExistsInDatabase observedDomainsExistsStatement"_s);
+    auto checkTwoArgQuery = [&](ASCIILiteral query) -> std::expected<bool, int> {
+        return m_database->statement(WebCore::CacheStatement::No, query, domainID, domainID).with([](WebCore::SQLiteStatement& statement) -> std::expected<bool, int> {
+            int stepResult = statement.step();
+            if (stepResult != SQLITE_ROW)
+                return makeUnexpected(stepResult);
+            return !!statement.columnInt(0);
+        });
+    };
 
-    if (!scopedLinkDecorationExistsStatement
-        || !scopedScriptLoadExistsStatement
-        || !scopedSubFrameExistsStatement
-        || !scopedSubResourceExistsStatement
-        || !scopedUniqueRedirectExistsStatement
-        || !scopedObservedDomainsExistsStatement
-        || scopedLinkDecorationExistsStatement->bindInt(1, domainID) != SQLITE_OK
-        || scopedLinkDecorationExistsStatement->bindInt(2, domainID) != SQLITE_OK
-        || scopedScriptLoadExistsStatement->bindInt(1, domainID) != SQLITE_OK
-        || scopedScriptLoadExistsStatement->bindInt(2, domainID) != SQLITE_OK
-        || scopedSubFrameExistsStatement->bindInt(1, domainID) != SQLITE_OK
-        || scopedSubFrameExistsStatement->bindInt(2, domainID) != SQLITE_OK
-        || scopedSubResourceExistsStatement->bindInt(1, domainID) != SQLITE_OK
-        || scopedSubResourceExistsStatement->bindInt(2, domainID) != SQLITE_OK
-        || scopedUniqueRedirectExistsStatement->bindInt(1, domainID) != SQLITE_OK
-        || scopedUniqueRedirectExistsStatement->bindInt(2, domainID) != SQLITE_OK
-        || scopedObservedDomainsExistsStatement->bindInt(1, domainID) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("domainIDExistsInDatabase: failed to bind parameters");
-        return false;
+    for (auto query : { linkDecorationExistsQuery, scriptLoadExistsQuery, subFrameExistsQuery, subResourceExistsQuery, uniqueRedirectExistsQuery }) {
+        auto result = checkTwoArgQuery(query);
+        if (!result) {
+            ITP_RELEASE_LOG_DATABASE_ERROR("domainIDExistsInDatabase: failed to step statement");
+            return false;
+        }
+        if (*result)
+            return true;
     }
 
-    if (scopedLinkDecorationExistsStatement->step() != SQLITE_ROW
-        || scopedScriptLoadExistsStatement->step() != SQLITE_ROW
-        || scopedSubFrameExistsStatement->step() != SQLITE_ROW
-        || scopedSubResourceExistsStatement->step() != SQLITE_ROW
-        || scopedUniqueRedirectExistsStatement->step() != SQLITE_ROW
-        || scopedObservedDomainsExistsStatement->step() != SQLITE_ROW) {
+    auto observedResult = m_database->statement(WebCore::CacheStatement::No, observedDomainsExistsQuery, domainID).with([](WebCore::SQLiteStatement& statement) -> std::expected<bool, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return !!statement.columnInt(0);
+    });
+    if (!observedResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("domainIDExistsInDatabase: failed to step statement");
         return false;
     }
-
-    return scopedLinkDecorationExistsStatement->columnInt(0)
-        || scopedScriptLoadExistsStatement->columnInt(0)
-        || scopedSubFrameExistsStatement->columnInt(0)
-        || scopedSubResourceExistsStatement->columnInt(0)
-        || scopedUniqueRedirectExistsStatement->columnInt(0)
-        || scopedObservedDomainsExistsStatement->columnInt(0);
+    return *observedResult;
 }
 
 void ResourceLoadStatisticsStore::updateOperatingDatesParameters()
 {
-    auto countOperatingDatesStatement = m_database->prepareStatement("SELECT COUNT(*) FROM OperatingDates;"_s);
-    auto getMostRecentOperatingDateStatement = m_database->prepareStatement("SELECT * FROM OperatingDates ORDER BY year DESC, month DESC, monthDay DESC LIMIT 1;"_s);
-    auto getOperatingDateWindowStatement = m_database->prepareStatement("SELECT * FROM OperatingDates ORDER BY year DESC, month DESC, monthDay DESC LIMIT 1 OFFSET ?;"_s);
-
-    if (!countOperatingDatesStatement || countOperatingDatesStatement->step() != SQLITE_ROW) {
+    auto countResult = m_database->statement(WebCore::CacheStatement::No, "SELECT COUNT(*) FROM OperatingDates;"_s).executeWithResult<int>();
+    if (!countResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("updateOperatingDatesParameters: failed to step countOperatingDatesStatement");
         return;
     }
 
-    m_operatingDatesSize = countOperatingDatesStatement->columnInt(0);
+    m_operatingDatesSize = *countResult;
 
-    if (!getMostRecentOperatingDateStatement || getMostRecentOperatingDateStatement->step() != SQLITE_ROW) {
+    auto mostRecentResult = m_database->statement(WebCore::CacheStatement::No, "SELECT * FROM OperatingDates ORDER BY year DESC, month DESC, monthDay DESC LIMIT 1;"_s).with([](WebCore::SQLiteStatement& statement) -> std::expected<OperatingDate, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return OperatingDate(statement.columnInt(0), statement.columnInt(1), statement.columnInt(2));
+    });
+    if (!mostRecentResult) {
         ITP_RELEASE_LOG_DATABASE_ERROR("updateOperatingDatesParameters: failed to step getMostRecentOperatingDateStatement");
         return;
     }
-    m_mostRecentOperatingDate = OperatingDate(getMostRecentOperatingDateStatement->columnInt(0), getMostRecentOperatingDateStatement->columnInt(1), getMostRecentOperatingDateStatement->columnInt(2));
+    m_mostRecentOperatingDate = *mostRecentResult;
 
-    if (!getOperatingDateWindowStatement) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("updateOperatingDatesParameters: failed to prepare getOperatingDateWindowStatement");
-        return;
-    }
-
-    auto updateWindowOperatingDate = [&] (auto& memberOperatingDate, auto window) {
+    auto updateWindowOperatingDate = [&](auto& memberOperatingDate, auto window) {
         if (m_operatingDatesSize <= window - 1)
             memberOperatingDate = std::nullopt;
         else {
-            getOperatingDateWindowStatement->reset();
-            if (getOperatingDateWindowStatement->bindInt(1, window - 1) != SQLITE_OK
-                || getOperatingDateWindowStatement->step() != SQLITE_ROW) {
+            auto dateResult = m_database->statement("SELECT * FROM OperatingDates ORDER BY year DESC, month DESC, monthDay DESC LIMIT 1 OFFSET ?;"_s, static_cast<int>(window - 1)).with([](WebCore::SQLiteStatement& statement) -> std::expected<OperatingDate, int> {
+                int stepResult = statement.step();
+                if (stepResult != SQLITE_ROW)
+                    return makeUnexpected(stepResult);
+                return OperatingDate(statement.columnInt(0), statement.columnInt(1), statement.columnInt(2));
+            });
+            if (!dateResult) {
                 ITP_RELEASE_LOG_DATABASE_ERROR("updateOperatingDatesParameters: failed to step getOperatingDateWindowStatement");
                 return;
             }
-            memberOperatingDate = OperatingDate(getOperatingDateWindowStatement->columnInt(0), getOperatingDateWindowStatement->columnInt(1), getOperatingDateWindowStatement->columnInt(2));
+            memberOperatingDate = *dateResult;
             RELEASE_LOG(ResourceLoadStatistics, "ResourceLoadStatisticsStore::updateOperatingDatesParameters: sessionID=%" PRIu64 ", memberOperatingDate: %lf", m_sessionID.toUInt64(), memberOperatingDate->secondsSinceEpoch().value());
         }
     };
@@ -3404,21 +3243,13 @@ void ResourceLoadStatisticsStore::includeTodayAsOperatingDateIfNecessary()
 
     int rowsToPrune = m_operatingDatesSize - operatingDatesWindowLong + 1;
     if (rowsToPrune > 0) {
-        auto deleteLeastRecentOperatingDateStatement = m_database->prepareStatement("DELETE FROM OperatingDates ORDER BY year, month, monthDay LIMIT ?;"_s);
-        if (!deleteLeastRecentOperatingDateStatement
-            || deleteLeastRecentOperatingDateStatement->bindInt(1, rowsToPrune) != SQLITE_OK
-            || deleteLeastRecentOperatingDateStatement->step() != SQLITE_DONE) {
+        if (m_database->execute(WebCore::CacheStatement::No, "DELETE FROM OperatingDates ORDER BY year, month, monthDay LIMIT ?;"_s, rowsToPrune) != SQLITE_DONE) {
             ITP_RELEASE_LOG_DATABASE_ERROR("includeTodayAsOperatingDateIfNecessary: failed to step deleteLeastRecentOperatingDateStatement");
             return;
         }
     }
 
-    auto insertOperatingDateStatement = m_database->prepareStatement("INSERT OR IGNORE INTO OperatingDates (year, month, monthDay) SELECT ?, ?, ?;"_s);
-    if (!insertOperatingDateStatement
-        || insertOperatingDateStatement->bindInt(1, today.year()) != SQLITE_OK
-        || insertOperatingDateStatement->bindInt(2, today.month()) != SQLITE_OK
-        || insertOperatingDateStatement->bindInt(3, today.monthDay()) != SQLITE_OK
-        || insertOperatingDateStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "INSERT OR IGNORE INTO OperatingDates (year, month, monthDay) SELECT ?, ?, ?;"_s, today.year(), today.month(), today.monthDay()) != SQLITE_DONE) {
         ITP_RELEASE_LOG_DATABASE_ERROR("includeTodayAsOperatingDateIfNecessary: failed to step insertOperatingDateStatement");
         return;
     }
@@ -3465,41 +3296,38 @@ void ResourceLoadStatisticsStore::insertExpiredStatisticForTesting(const Registr
         daysAgoInSeconds = nowTime(m_timeAdvanceForTesting).secondsSinceEpoch().value() - daysToSubtract;
         auto dateToInsert = OperatingDate::fromWallTime(WallTime::fromRawSeconds(daysAgoInSeconds));
 
-        auto insertOperatingDateStatement = m_database->prepareStatement("INSERT OR IGNORE INTO OperatingDates (year, month, monthDay) SELECT ?, ?, ?;"_s);
-        if (!insertOperatingDateStatement
-            || insertOperatingDateStatement->bindInt(1, dateToInsert.year()) != SQLITE_OK
-            || insertOperatingDateStatement->bindInt(2, dateToInsert.month()) != SQLITE_OK
-            || insertOperatingDateStatement->bindInt(3, dateToInsert.monthDay()) != SQLITE_OK
-            || insertOperatingDateStatement->step() != SQLITE_DONE) {
+        if (m_database->execute(WebCore::CacheStatement::No, "INSERT OR IGNORE INTO OperatingDates (year, month, monthDay) SELECT ?, ?, ?;"_s, dateToInsert.year(), dateToInsert.month(), dateToInsert.monthDay()) != SQLITE_DONE) {
             ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to step insertOperatingDateStatement");
             return;
         }
-        insertOperatingDateStatement->reset();
     }
 
     updateOperatingDatesParameters();
 
     // Make sure mostRecentUserInteractionTime is the least recent of all entries.
     daysAgoInSeconds -= Seconds::fromHours(24).value();
-    auto scopedInsertObservedDomainStatement = this->scopedStatement(m_insertObservedDomainStatement, insertObservedDomainQuery, "insertExpiredStatisticForTesting"_s);
-    if (scopedInsertObservedDomainStatement->bindText(RegistrableDomainIndex, domain.string()) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindDouble(LastSeenIndex, daysAgoInSeconds) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(HadUserInteractionIndex, hasUserInteraction) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindDouble(MostRecentUserInteractionTimeIndex, daysAgoInSeconds) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(GrandfatheredIndex, false) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(IsPrevalentIndex, isPrevalent) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(IsVeryPrevalentIndex, false) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(DataRecordsRemovedIndex, 0) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(TimesAccessedAsFirstPartyDueToUserInteractionIndex, 0) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(TimesAccessedAsFirstPartyDueToStorageAccessAPIIndex, 0) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindInt(IsScheduledForAllButCookieDataRemovalIndex, isScheduledForAllButCookieDataRemoval) != SQLITE_OK
-        || scopedInsertObservedDomainStatement->bindDouble(MostRecentWebPushInteractionTimeIndex, 0.0) != SQLITE_OK) {
-        ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to step scopedInsertObservedDomainStatement");
-        return;
-    }
+    auto insertResult = m_database->statement(insertObservedDomainQuery).with([&](WebCore::SQLiteStatement& statement) {
+        if (statement.bindText(RegistrableDomainIndex, domain.string()) != SQLITE_OK
+            || statement.bindDouble(LastSeenIndex, daysAgoInSeconds) != SQLITE_OK
+            || statement.bindInt(HadUserInteractionIndex, hasUserInteraction) != SQLITE_OK
+            || statement.bindDouble(MostRecentUserInteractionTimeIndex, daysAgoInSeconds) != SQLITE_OK
+            || statement.bindInt(GrandfatheredIndex, false) != SQLITE_OK
+            || statement.bindInt(IsPrevalentIndex, isPrevalent) != SQLITE_OK
+            || statement.bindInt(IsVeryPrevalentIndex, false) != SQLITE_OK
+            || statement.bindInt(DataRecordsRemovedIndex, 0) != SQLITE_OK
+            || statement.bindInt(TimesAccessedAsFirstPartyDueToUserInteractionIndex, 0) != SQLITE_OK
+            || statement.bindInt(TimesAccessedAsFirstPartyDueToStorageAccessAPIIndex, 0) != SQLITE_OK
+            || statement.bindInt(IsScheduledForAllButCookieDataRemovalIndex, isScheduledForAllButCookieDataRemoval) != SQLITE_OK
+            || statement.bindDouble(MostRecentWebPushInteractionTimeIndex, 0.0) != SQLITE_OK) {
+            ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to step scopedInsertObservedDomainStatement");
+            return;
+        }
 
-    if (scopedInsertObservedDomainStatement->step() != SQLITE_DONE)
-        ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to step statement");
+        if (statement.step() != SQLITE_DONE)
+            ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to step statement");
+    });
+    if (!insertResult)
+        ITP_RELEASE_LOG_DATABASE_ERROR("insertExpiredStatisticForTesting: failed to prepare statement");
 }
 } // namespace WebKit
 

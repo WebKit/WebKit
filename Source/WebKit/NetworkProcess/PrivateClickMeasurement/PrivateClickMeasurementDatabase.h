@@ -77,7 +77,6 @@ private:
 
     Database(WorkQueue&, const String& storageDirectory);
     bool createSchema() final;
-    void destroyStatements() final;
     std::pair<std::optional<UnattributedPrivateClickMeasurement>, std::optional<AttributedPrivateClickMeasurement>> findPrivateClickMeasurement(const WebCore::PCM::SourceSite&, const WebCore::PCM::AttributionDestinationSite&, const ApplicationBundleIdentifier&);
     void removeUnattributed(WebCore::PrivateClickMeasurement&);
     String attributionToStringForTesting(const WebCore::PrivateClickMeasurement&) const;
@@ -93,22 +92,6 @@ private:
     bool createUniqueIndices() final;
     const MemoryCompactLookupOnlyRobinHoodHashMap<String, TableAndIndexPair>& expectedTableAndIndexQueries() final;
     std::span<const ASCIILiteral> sortedTables() final;
-
-    using Statement = std::unique_ptr<WebCore::SQLiteStatement>;
-    mutable Statement m_setUnattributedPrivateClickMeasurementAsExpiredStatement;
-    mutable Statement m_findUnattributedStatement;
-    mutable Statement m_findAttributedStatement;
-    mutable Statement m_removeUnattributedStatement;
-    mutable Statement m_allAttributedPrivateClickMeasurementStatement;
-    mutable Statement m_allUnattributedPrivateClickMeasurementAttributionsStatement;
-    mutable Statement m_clearAllPrivateClickMeasurementStatement;
-    mutable Statement m_clearExpiredPrivateClickMeasurementStatement;
-    mutable Statement m_earliestTimesToSendStatement;
-    mutable Statement m_markReportAsSentToSourceStatement;
-    mutable Statement m_markReportAsSentToDestinationStatement;
-    mutable Statement m_domainIDFromStringStatement;
-    mutable Statement m_domainStringFromDomainIDStatement;
-    mutable Statement m_insertObservedDomainStatement;
 };
 
 } // namespace WebKit::PCM

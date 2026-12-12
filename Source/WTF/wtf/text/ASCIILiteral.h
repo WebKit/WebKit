@@ -145,6 +145,12 @@ struct ASCIILiteralHash {
     static constexpr bool safeToCompareToEmptyOrDeleted = false;
 };
 
+template<> struct PtrHash<ASCIILiteral> {
+    static unsigned hash(ASCIILiteral literal) { return PtrHash<const char*>::hash(literal.characters()); }
+    static bool equal(ASCIILiteral a, ASCIILiteral b) { return a.characters() == b.characters(); }
+    static constexpr bool safeToCompareToEmptyOrDeleted = true;
+};
+
 template<typename T> struct DefaultHash;
 template<> struct DefaultHash<ASCIILiteral> : ASCIILiteralHash { };
 

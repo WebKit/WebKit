@@ -364,6 +364,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/RegistrableDomain.cpp
         Tests/WebCore/RenderStyleChange.cpp
         Tests/WebCore/ResourceResponsePersistence.cpp
+        Tests/WebCore/SQLiteDatabase.cpp
         Tests/WebCore/STUNMessageParsingTest.cpp
         Tests/WebCore/SampleMap.cpp
         Tests/WebCore/SecurityOrigin.cpp

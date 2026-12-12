@@ -127,14 +127,14 @@ void DatabaseTracker::openTrackerDatabase(TrackerCreationAction createAction)
     m_database->disableThreadingChecks();
 
     if (!m_database->tableExists("Origins"_s)) {
-        if (!m_database->executeCommand("CREATE TABLE Origins (origin TEXT UNIQUE ON CONFLICT REPLACE, quota INTEGER NOT NULL ON CONFLICT FAIL);"_s)) {
+        if (m_database->execute(CacheStatement::No, "CREATE TABLE Origins (origin TEXT UNIQUE ON CONFLICT REPLACE, quota INTEGER NOT NULL ON CONFLICT FAIL);"_s) != SQLITE_DONE) {
             // FIXME: and here
             LOG_ERROR("Failed to create Origins table");
         }
     }
 
     if (!m_database->tableExists("Databases"_s)) {
-        if (!m_database->executeCommand("CREATE TABLE Databases (guid INTEGER PRIMARY KEY AUTOINCREMENT, origin TEXT, name TEXT, displayName TEXT, estimatedSize INTEGER, path TEXT);"_s)) {
+        if (m_database->execute(CacheStatement::No, "CREATE TABLE Databases (guid INTEGER PRIMARY KEY AUTOINCREMENT, origin TEXT, name TEXT, displayName TEXT, estimatedSize INTEGER, path TEXT);"_s) != SQLITE_DONE) {
             // FIXME: and here
             LOG_ERROR("Failed to create Databases table");
         }
@@ -235,15 +235,14 @@ bool DatabaseTracker::hasEntryForOriginNoLock(const SecurityOriginData& origin)
     if (!m_database->isOpen())
         return false;
 
-    auto statement = m_database->prepareStatement("SELECT origin FROM Origins where origin=?;"_s);
-    if (!statement) {
+    auto exists = m_database->statement("SELECT origin FROM Origins where origin=?;"_s, origin.databaseIdentifier()).with([](SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW;
+    });
+    if (!exists) {
         LOG_ERROR("Failed to prepare statement.");
         return false;
     }
-
-    statement->bindText(1, origin.databaseIdentifier());
-
-    return statement->step() == SQLITE_ROW;
+    return *exists;
 }
 
 bool DatabaseTracker::hasEntryForDatabase(const SecurityOriginData& origin, const String& databaseIdentifier)
@@ -256,15 +255,9 @@ bool DatabaseTracker::hasEntryForDatabase(const SecurityOriginData& origin, cons
     }
 
     // We've got a tracker database. Set up a query to ask for the db of interest:
-    auto statement = m_database->prepareStatement("SELECT guid FROM Databases WHERE origin=? AND name=?;"_s);
-
-    if (!statement)
-        return false;
-
-    statement->bindText(1, origin.databaseIdentifier());
-    statement->bindText(2, databaseIdentifier);
-
-    return statement->step() == SQLITE_ROW;
+    return m_database->statement("SELECT guid FROM Databases WHERE origin=? AND name=?;"_s, origin.databaseIdentifier(), databaseIdentifier).with([](SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW;
+    }).value_or(false);
 }
 
 uint64_t DatabaseTracker::maximumSize(Database& database)
@@ -326,25 +319,22 @@ String DatabaseTracker::fullPathForDatabaseNoLock(const SecurityOriginData& orig
     if (!m_database->isOpen())
         return String();
 
-    {
-        auto statement = m_database->prepareStatement("SELECT path FROM Databases WHERE origin=? AND name=?;"_s);
-        if (!statement)
-            return String();
-
-        statement->bindText(1, originIdentifier);
-        statement->bindText(2, name);
-
-        int result = statement->step();
+    auto existingPath = m_database->statement("SELECT path FROM Databases WHERE origin=? AND name=?;"_s, originIdentifier, name).with([](SQLiteStatement& statement) -> std::expected<std::optional<String>, int> {
+        int result = statement.step();
         if (result == SQLITE_ROW)
-            return SQLiteFileSystem::appendDatabaseFileNameToPath(originPath, statement->columnText(0));
-        if (!createIfNotExists)
-            return String();
-
-        if (result != SQLITE_DONE) {
-            LOG_ERROR("Failed to retrieve filename from Database Tracker for origin %s, name %s", originIdentifier, name);
-            return String();
-        }
+            return std::optional<String> { statement.columnText(0) };
+        if (result == SQLITE_DONE)
+            return std::optional<String> { };
+        return makeUnexpected(result);
+    });
+    if (!existingPath) {
+        LOG_ERROR("Failed to retrieve filename from Database Tracker for origin %s, name %s", originIdentifier, name);
+        return String();
     }
+    if (*existingPath)
+        return SQLiteFileSystem::appendDatabaseFileNameToPath(originPath, **existingPath);
+    if (!createIfNotExists)
+        return String();
 
     String fileName = generateDatabaseFileName();
 
@@ -372,24 +362,26 @@ Vector<SecurityOriginData> DatabaseTracker::origins()
     if (!m_database->isOpen())
         return { };
 
-    auto statement = m_database->prepareStatement("SELECT origin FROM Origins"_s);
-    if (!statement) {
+    auto origins = m_database->statement(CacheStatement::No, "SELECT origin FROM Origins"_s).with([](SQLiteStatement& statement) {
+        Vector<SecurityOriginData> origins;
+        int stepResult;
+        while ((stepResult = statement.step()) == SQLITE_ROW) {
+            if (auto origin = SecurityOriginData::fromDatabaseIdentifier(statement.columnText(0)))
+                origins.append(WTF::move(origin).value().isolatedCopy());
+        }
+        origins.shrinkToFit();
+
+        if (stepResult != SQLITE_DONE)
+            LOG_ERROR("Failed to read in all origins from the database.");
+
+        return origins;
+    });
+    if (!origins) {
         LOG_ERROR("Failed to prepare statement.");
         return { };
     }
 
-    Vector<SecurityOriginData> origins;
-    int stepResult;
-    while ((stepResult = statement->step()) == SQLITE_ROW) {
-        if (auto origin = SecurityOriginData::fromDatabaseIdentifier(statement->columnText(0)))
-            origins.append(WTF::move(origin).value().isolatedCopy());
-    }
-    origins.shrinkToFit();
-
-    if (stepResult != SQLITE_DONE)
-        LOG_ERROR("Failed to read in all origins from the database.");
-
-    return origins;
+    return WTF::move(*origins);
 }
 
 Vector<String> DatabaseTracker::databaseNamesNoLock(const SecurityOriginData& origin)
@@ -399,24 +391,21 @@ Vector<String> DatabaseTracker::databaseNamesNoLock(const SecurityOriginData& or
     if (!m_database->isOpen())
         return { };
 
-    auto statement = m_database->prepareStatement("SELECT name FROM Databases where origin=?;"_s);
-    if (!statement)
-        return { };
+    auto names = m_database->statement("SELECT name FROM Databases where origin=?;"_s, origin.databaseIdentifier()).with([&](SQLiteStatement& statement) {
+        Vector<String> names;
+        int result;
+        while ((result = statement.step()) == SQLITE_ROW)
+            names.append(statement.columnText(0));
+        names.shrinkToFit();
 
-    statement->bindText(1, origin.databaseIdentifier());
+        if (result != SQLITE_DONE) {
+            LOG_ERROR("Failed to retrieve all database names for origin %s", origin.databaseIdentifier());
+            return Vector<String> { };
+        }
 
-    Vector<String> names;
-    int result;
-    while ((result = statement->step()) == SQLITE_ROW)
-        names.append(statement->columnText(0));
-    names.shrinkToFit();
-
-    if (result != SQLITE_DONE) {
-        LOG_ERROR("Failed to retrieve all database names for origin %s", origin.databaseIdentifier());
-        return { };
-    }
-
-    return names;
+        return names;
+    });
+    return names ? WTF::move(*names) : Vector<String> { };
 }
 
 Vector<String> DatabaseTracker::databaseNames(const SecurityOriginData& origin)
@@ -437,23 +426,19 @@ DatabaseDetails DatabaseTracker::detailsForNameAndOrigin(const String& name, con
         openTrackerDatabase(DontCreateIfDoesNotExist);
         if (!m_database->isOpen())
             return DatabaseDetails();
-        auto statement = m_database->prepareStatement("SELECT displayName, estimatedSize FROM Databases WHERE origin=? AND name=?"_s);
-        if (!statement)
+        auto details = m_database->statement("SELECT displayName, estimatedSize FROM Databases WHERE origin=? AND name=?"_s, originIdentifier, name).with([&](SQLiteStatement& statement) -> std::expected<std::pair<String, int64_t>, int> {
+            int result = statement.step();
+            if (result != SQLITE_ROW) {
+                if (result != SQLITE_DONE)
+                    LOG_ERROR("Error retrieving details for database %s in origin %s from tracker database", name, originIdentifier);
+                return makeUnexpected(result);
+            }
+            return std::make_pair(statement.columnText(0), statement.columnInt64(1));
+        });
+        if (!details)
             return DatabaseDetails();
-
-        statement->bindText(1, originIdentifier);
-        statement->bindText(2, name);
-
-        int result = statement->step();
-        if (result == SQLITE_DONE)
-            return DatabaseDetails();
-
-        if (result != SQLITE_ROW) {
-            LOG_ERROR("Error retrieving details for database %s in origin %s from tracker database", name, originIdentifier);
-            return DatabaseDetails();
-        }
-        displayName = statement->columnText(0);
-        expectedUsage = statement->columnInt64(1);
+        displayName = WTF::move(details->first);
+        expectedUsage = details->second;
     }
 
     String path = fullPathForDatabase(origin, name, false);
@@ -473,40 +458,25 @@ void DatabaseTracker::setDatabaseDetails(const SecurityOriginData& origin, const
     if (!m_database->isOpen())
         return;
 
-    {
-        auto statement = m_database->prepareStatement("SELECT guid FROM Databases WHERE origin=? AND name=?"_s);
-        if (!statement)
-            return;
-
-        statement->bindText(1, originIdentifier);
-        statement->bindText(2, name);
-
-        int result = statement->step();
+    auto guidResult = m_database->statement("SELECT guid FROM Databases WHERE origin=? AND name=?"_s, originIdentifier, name).with([&](SQLiteStatement& statement) -> int64_t {
+        int result = statement.step();
         if (result == SQLITE_ROW)
-            guid = statement->columnInt64(0);
-
-        if (!guid) {
-            if (result != SQLITE_DONE)
-                LOG_ERROR("Error to determing existence of database %s in origin %s in tracker database", name, originIdentifier);
-            else {
-                // This case should never occur - we should never be setting database details for a database that doesn't already exist in the tracker
-                // But since the tracker file is an external resource not under complete control of our code, it's somewhat invalid to make this an ASSERT case
-                // So we'll print an error instead
-                LOG_ERROR("Could not retrieve guid for database %s in origin %s from the tracker database - it is invalid to set database details on a database that doesn't already exist in the tracker", name, originIdentifier);
-            }
-            return;
+            return statement.columnInt64(0);
+        if (result != SQLITE_DONE)
+            LOG_ERROR("Error to determing existence of database %s in origin %s in tracker database", name, originIdentifier);
+        else {
+            // This case should never occur - we should never be setting database details for a database that doesn't already exist in the tracker
+            // But since the tracker file is an external resource not under complete control of our code, it's somewhat invalid to make this an ASSERT case
+            // So we'll print an error instead
+            LOG_ERROR("Could not retrieve guid for database %s in origin %s from the tracker database - it is invalid to set database details on a database that doesn't already exist in the tracker", name, originIdentifier);
         }
-    }
-
-    auto updateStatement = m_database->prepareStatement("UPDATE Databases SET displayName=?, estimatedSize=? WHERE guid=?"_s);
-    if (!updateStatement)
+        return 0;
+    });
+    if (!guidResult || !*guidResult)
         return;
+    guid = *guidResult;
 
-    updateStatement->bindText(1, displayName);
-    updateStatement->bindInt64(2, estimatedSize);
-    updateStatement->bindInt64(3, guid);
-
-    if (updateStatement->step() != SQLITE_DONE) {
+    if (m_database->execute("UPDATE Databases SET displayName=?, estimatedSize=? WHERE guid=?"_s, displayName, estimatedSize, guid) != SQLITE_DONE) {
         LOG_ERROR("Failed to update details for database %s in origin %s", name, originIdentifier);
         return;
     }
@@ -637,17 +607,13 @@ uint64_t DatabaseTracker::quotaNoLock(const SecurityOriginData& origin)
     if (!m_database->isOpen())
         return quota;
 
-    auto statement = m_database->prepareStatement("SELECT quota FROM Origins where origin=?;"_s);
+    auto statement = m_database->statement("SELECT quota FROM Origins where origin=?;"_s, origin.databaseIdentifier());
     if (!statement) {
         LOG_ERROR("Failed to prepare statement.");
         return quota;
     }
-    statement->bindText(1, origin.databaseIdentifier());
 
-    if (statement->step() == SQLITE_ROW)
-        quota = statement->columnInt64(0);
-
-    return quota;
+    return statement.executeWithResult<int64_t>().value_or(quota);
 }
 
 uint64_t DatabaseTracker::quota(const SecurityOriginData& origin)
@@ -671,29 +637,12 @@ void DatabaseTracker::setQuota(const SecurityOriginData& origin, uint64_t quota)
 
     bool originEntryExists = hasEntryForOriginNoLock(origin);
     if (!originEntryExists) {
-        auto statement = m_database->prepareStatement("INSERT INTO Origins VALUES (?, ?)"_s);
-        if (!statement) {
+        if (m_database->execute("INSERT INTO Origins VALUES (?, ?)"_s, origin.databaseIdentifier(), quota) != SQLITE_DONE)
             LOG_ERROR("Unable to establish origin %s in the tracker", origin.databaseIdentifier());
-        } else {
-            statement->bindText(1, origin.databaseIdentifier());
-            statement->bindInt64(2, quota);
-
-            if (statement->step() != SQLITE_DONE)
-                LOG_ERROR("Unable to establish origin %s in the tracker", origin.databaseIdentifier());
-            else
-                insertedNewOrigin = true;
-        }
+        else
+            insertedNewOrigin = true;
     } else {
-        auto statement = m_database->prepareStatement("UPDATE Origins SET quota=? WHERE origin=?"_s);
-        bool error = !statement;
-        if (!error) {
-            statement->bindInt64(1, quota);
-            statement->bindText(2, origin.databaseIdentifier());
-
-            error = !statement->executeCommand();
-        }
-
-        if (error)
+        if (m_database->execute("UPDATE Origins SET quota=? WHERE origin=?"_s, quota, origin.databaseIdentifier()) != SQLITE_DONE)
             LOG_ERROR("Failed to set quota %" PRIu64 " in tracker database for origin %s", quota, origin.databaseIdentifier());
     }
 
@@ -714,16 +663,7 @@ bool DatabaseTracker::addDatabase(const SecurityOriginData& origin, const String
     // New database should never be added until the origin has been established
     ASSERT(hasEntryForOriginNoLock(origin));
 
-    auto statement = m_database->prepareStatement("INSERT INTO Databases (origin, name, path) VALUES (?, ?, ?);"_s);
-
-    if (!statement)
-        return false;
-
-    statement->bindText(1, origin.databaseIdentifier());
-    statement->bindText(2, name);
-    statement->bindText(3, path);
-
-    if (!statement->executeCommand()) {
+    if (m_database->execute("INSERT INTO Databases (origin, name, path) VALUES (?, ?, ?);"_s, origin.databaseIdentifier(), name, path) != SQLITE_DONE) {
         LOG_ERROR("Failed to add database %s to origin %s: %s\n", name, origin.databaseIdentifier(), m_database->lastErrorMsg());
         return false;
     }
@@ -846,32 +786,14 @@ bool DatabaseTracker::deleteOrigin(const SecurityOriginData& origin, DeletionMod
         SQLiteTransaction transaction(m_database);
         transaction.begin();
 
-        {
-            auto statement = m_database->prepareStatement("DELETE FROM Databases WHERE origin=?"_s);
-            if (!statement) {
-                LOG_ERROR("Unable to prepare deletion of databases from origin %s from tracker", origin.databaseIdentifier());
-                return false;
-            }
+        if (m_database->execute(CacheStatement::No, "DELETE FROM Databases WHERE origin=?"_s, origin.databaseIdentifier()) != SQLITE_DONE) {
+            LOG_ERROR("Unable to execute deletion of databases from origin %s from tracker", origin.databaseIdentifier());
+            return false;
+        }
 
-            statement->bindText(1, origin.databaseIdentifier());
-
-            if (!statement->executeCommand()) {
-                LOG_ERROR("Unable to execute deletion of databases from origin %s from tracker", origin.databaseIdentifier());
-                return false;
-            }
-
-            auto originStatement = m_database->prepareStatement("DELETE FROM Origins WHERE origin=?"_s);
-            if (!originStatement) {
-                LOG_ERROR("Unable to prepare deletion of origin %s from tracker", origin.databaseIdentifier());
-                return false;
-            }
-
-            originStatement->bindText(1, origin.databaseIdentifier());
-
-            if (!originStatement->executeCommand()) {
-                LOG_ERROR("Unable to execute deletion of databases from origin %s from tracker", origin.databaseIdentifier());
-                return false;
-            }
+        if (m_database->execute(CacheStatement::No, "DELETE FROM Origins WHERE origin=?"_s, origin.databaseIdentifier()) != SQLITE_DONE) {
+            LOG_ERROR("Unable to execute deletion of origin %s from tracker", origin.databaseIdentifier());
+            return false;
         }
 
         transaction.commit();
@@ -882,10 +804,12 @@ bool DatabaseTracker::deleteOrigin(const SecurityOriginData& origin, DeletionMod
 
         openTrackerDatabase(DontCreateIfDoesNotExist);
         if (m_database->isOpen()) {
-            auto statement = m_database->prepareStatement("SELECT origin FROM Origins"_s);
-            if (!statement)
+            auto hasRow = m_database->statement(CacheStatement::No, "SELECT origin FROM Origins"_s).with([](SQLiteStatement& statement) {
+                return statement.step() == SQLITE_ROW;
+            });
+            if (!hasRow)
                 LOG_ERROR("Failed to prepare statement.");
-            else if (statement->step() == SQLITE_ROW)
+            else if (*hasRow)
                 isEmpty = false;
         }
 
@@ -1044,17 +968,7 @@ bool DatabaseTracker::deleteDatabase(const SecurityOriginData& origin, const Str
 
     Locker lockDatabase { m_databaseGuard };
 
-    auto statement = m_database->prepareStatement("DELETE FROM Databases WHERE origin=? AND name=?"_s);
-    if (!statement) {
-        LOG_ERROR("Unable to prepare deletion of database %s from origin %s from tracker", name, origin.databaseIdentifier());
-        doneDeletingDatabase(origin, name);
-        return false;
-    }
-
-    statement->bindText(1, origin.databaseIdentifier());
-    statement->bindText(2, name);
-
-    if (!statement->executeCommand()) {
+    if (m_database->execute(CacheStatement::No, "DELETE FROM Databases WHERE origin=? AND name=?"_s, origin.databaseIdentifier(), name) != SQLITE_DONE) {
         LOG_ERROR("Unable to execute deletion of database %s from origin %s from tracker", name, origin.databaseIdentifier());
         doneDeletingDatabase(origin, name);
         return false;
@@ -1159,13 +1073,7 @@ void DatabaseTracker::removeDeletedOpenedDatabases() WTF_IGNORES_THREAD_SAFETY_A
             // it still matches the path stored in the opened database object.
             for (auto& databases : openDatabase.value) {
                 String databaseName = databases.key;
-                String databaseFileName;
-                if (auto statement = m_database->prepareStatement("SELECT path FROM Databases WHERE origin=? AND name=?;"_s)) {
-                    statement->bindText(1, origin.databaseIdentifier());
-                    statement->bindText(2, databaseName);
-                    if (statement->step() == SQLITE_ROW)
-                        databaseFileName = statement->columnText(0);
-                }
+                String databaseFileName = m_database->statement(CacheStatement::No, "SELECT path FROM Databases WHERE origin=? AND name=?;"_s, origin.databaseIdentifier(), databaseName).executeWithResult<String>().value_or(String());
 
                 bool foundDeletedDatabase = false;
                 for (Ref db : databases.value) {
@@ -1219,24 +1127,19 @@ bool DatabaseTracker::deleteDatabaseFileIfEmpty(const String& path)
     
     // Specify that we want the exclusive locking mode, so after the next write,
     // we'll be holding the lock to this database file.
-    {
-        auto lockStatement = database->prepareStatement("PRAGMA locking_mode=EXCLUSIVE;"_s);
-        if (!lockStatement)
-            return false;
-        int result = lockStatement->step();
-        if (result != SQLITE_ROW && result != SQLITE_DONE)
-            return false;
-    }
+    int lockResult = database->execute(CacheStatement::No, "PRAGMA locking_mode=EXCLUSIVE;"_s);
+    if (lockResult != SQLITE_ROW && lockResult != SQLITE_DONE)
+        return false;
 
-    if (!database->executeCommand("BEGIN EXCLUSIVE TRANSACTION;"_s))
+    if (database->execute(CacheStatement::No, "BEGIN EXCLUSIVE TRANSACTION;"_s) != SQLITE_DONE)
         return false;
 
     // At this point, we hold the exclusive lock to this file.
     // Check that the database doesn't contain any tables.
-    if (!database->executeCommand("SELECT name FROM sqlite_master WHERE type='table';"_s))
+    if (database->execute(CacheStatement::No, "SELECT name FROM sqlite_master WHERE type='table';"_s) != SQLITE_DONE)
         return false;
 
-    database->executeCommand("COMMIT TRANSACTION;"_s);
+    database->execute(CacheStatement::No, "COMMIT TRANSACTION;"_s);
 
     database->close();
 

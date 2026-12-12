@@ -49,15 +49,12 @@ private:
     bool checkDatabaseValidity();
     void deleteAllDatabaseFiles();
     void verifySchemaVersion();
-    int executeSQLStatement(std::unique_ptr<SQLiteStatement>&&);
+    int executeSQLStatement(ASCIILiteral);
+    int executeSQLStatementSlow(StringView);
     void checkSQLiteReturnCode(int actual);
-    std::unique_ptr<SQLiteStatement> createPreparedStatement(ASCIILiteral sql);
 
     String m_databaseFilename;
     SQLiteDatabase m_database;
-    std::unique_ptr<SQLiteStatement> m_loadSearchTermsForNameStatement;
-    std::unique_ptr<SQLiteStatement> m_insertSearchTermStatement;
-    std::unique_ptr<SQLiteStatement> m_removeSearchTermsForNameStatement;
 };
 
 } // namespace WebCore

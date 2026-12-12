@@ -63,12 +63,7 @@ static void addToDatabasesTable(const String& databasePath, const SecurityOrigin
     auto database = makeUniqueRef<SQLiteDatabase>();
     database->open(databasePath);
 
-    if (auto addDatabaseStatement = database->prepareStatement("INSERT INTO Databases (origin, name, path) VALUES (?, ?, ?);"_s)) {
-        addDatabaseStatement->bindText(1, origin.databaseIdentifier());
-        addDatabaseStatement->bindText(2, newDatabaseName);
-        addDatabaseStatement->bindText(3, newDatabasePath);
-        addDatabaseStatement->executeCommand();
-    }
+    database->execute(CacheStatement::No, "INSERT INTO Databases (origin, name, path) VALUES (?, ?, ?);"_s, origin.databaseIdentifier(), newDatabaseName, newDatabasePath);
 
     database->close();
 }

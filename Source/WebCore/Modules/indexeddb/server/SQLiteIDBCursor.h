@@ -140,7 +140,6 @@ private:
 
     const std::unique_ptr<SQLiteStatement> m_preIndexStatement;
     std::unique_ptr<SQLiteStatement> m_statement;
-    std::unique_ptr<SQLiteStatement> m_cachedObjectStoreStatement;
 
     bool m_statementNeedsReset { true };
     Variant<IDBObjectStoreIdentifier, IDBIndexIdentifier> m_boundID;

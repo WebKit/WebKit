@@ -4765,7 +4765,7 @@ TEST(SiteIsolation, StorageAccessUnderOpenerWithRemoteFrameOpener)
     // Mark webkit.org as prevalent so its third-party cookies are blocked by ITP.
     auto database = makeUniqueRef<WebCore::SQLiteDatabase>();
     EXPECT_TRUE(database->open(itpDatabaseFile.path));
-    EXPECT_TRUE(database->executeCommand("UPDATE ObservedDomains SET isPrevalent = 1 WHERE registrableDomain = 'webkit.org'"_s));
+    EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "UPDATE ObservedDomains SET isPrevalent = 1 WHERE registrableDomain = 'webkit.org'"_s), SQLITE_DONE);
     database->close();
 
     RetainPtr dataStoreConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:dataStoreRoot]);

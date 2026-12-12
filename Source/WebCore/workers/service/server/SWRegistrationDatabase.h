@@ -37,7 +37,6 @@ class SecurityOriginData;
 class ServiceWorkerRegistrationKey;
 class SQLiteDatabase;
 class SQLiteStatement;
-class SQLiteStatementAutoResetScope;
 class SWScriptStorage;
 
 struct ClientOrigin;
@@ -63,17 +62,6 @@ public:
 private:
     void close();
     SWScriptStorage& scriptStorage();
-    enum class StatementType : uint8_t {
-        GetAllRecords,
-        GetRecordsByTopOrigin,
-        GetAllTopOrigins,
-        CountAllRecords,
-        InsertRecord,
-        DeleteRecord,
-        Invalid
-    };
-    ASCIILiteral statementString(StatementType) const;
-    SQLiteStatementAutoResetScope cachedStatement(StatementType);
     enum class ShouldCreateIfNotExists : bool { No, Yes };
     bool prepareDatabase(ShouldCreateIfNotExists);
     bool ensureValidRecordsTable();
@@ -86,7 +74,6 @@ private:
 
     String m_directory;
     std::unique_ptr<SQLiteDatabase> m_database;
-    Vector<std::unique_ptr<SQLiteStatement>> m_cachedStatements;
     std::unique_ptr<SWScriptStorage> m_scriptStorage;
     NO_UNIQUE_ADDRESS ThreadLikeAssertion m_ownerQueue;
 }; // namespace WebCore

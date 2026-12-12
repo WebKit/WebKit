@@ -66,21 +66,21 @@ static RetainPtr<WKWebView> webViewWithResourceLoadStatisticsEnabledInNetworkPro
 template<size_t size>
 void addValuesToTable(WebCore::SQLiteDatabase& database, ASCIILiteral query, std::array<Variant<StringView, int, double>, size> values)
 {
-    auto statement = database.prepareStatement(query);
-    EXPECT_TRUE(!!statement);
-    for (size_t i = 0; i < size; i++) {
-        auto visitor = WTF::makeVisitor([&] (StringView string) {
-            return statement->bindText(i + 1, string);
-        }, [&] (int integer) {
-            return statement->bindInt(i + 1, integer);
-        }, [&] (double real) {
-            return statement->bindDouble(i + 1, real);
-        });
-        auto result = WTF::visit(visitor, values[i]);
-        EXPECT_EQ(result, SQLITE_OK);
-    }
-    EXPECT_EQ(statement->step(), SQLITE_DONE);
-    EXPECT_EQ(statement->reset(), SQLITE_OK);
+    auto result = database.statement(query).with([&](WebCore::SQLiteStatement& statement) {
+        for (size_t i = 0; i < size; i++) {
+            auto visitor = WTF::makeVisitor([&](StringView string) {
+                return statement.bindText(i + 1, string);
+            }, [&](int integer) {
+                return statement.bindInt(i + 1, integer);
+            }, [&](double real) {
+                return statement.bindDouble(i + 1, real);
+            });
+            auto result = WTF::visit(visitor, values[i]);
+            EXPECT_EQ(result, SQLITE_OK);
+        }
+        EXPECT_EQ(statement.step(), SQLITE_DONE);
+    });
+    EXPECT_TRUE(result.has_value());
 }
 
 static double earliestTimeToSend()
@@ -97,7 +97,7 @@ static void addAttributedPCMv1(WebCore::SQLiteDatabase& database)
         "earliestTimeToSend REAL NOT NULL, "
         "FOREIGN KEY(sourceSiteDomainID) REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(attributeOnSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createAttributedPrivateClickMeasurementV1));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurementV1), SQLITE_DONE);
 
     constexpr auto insertAttributedPrivateClickMeasurementQueryV1 = "INSERT OR REPLACE INTO AttributedPrivateClickMeasurement (sourceSiteDomainID, attributeOnSiteDomainID, "
         "sourceID, attributionTriggerData, priority, timeOfAdClick, earliestTimeToSend) VALUES (?, ?, ?, ?, ?, ?, ?)"_s;
@@ -111,7 +111,7 @@ static void addUnattributedPCMv1(WebCore::SQLiteDatabase& database)
         "timeOfAdClick REAL NOT NULL, FOREIGN KEY(sourceSiteDomainID) "
         "REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(attributeOnSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createUnattributedPrivateClickMeasurementV1));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createUnattributedPrivateClickMeasurementV1), SQLITE_DONE);
 
     constexpr auto insertUnattributedPrivateClickMeasurementQueryV1 = "INSERT OR REPLACE INTO UnattributedPrivateClickMeasurement (sourceSiteDomainID, attributeOnSiteDomainID, "
         "sourceID, timeOfAdClick) VALUES (?, ?, ?, ?)"_s;
@@ -126,7 +126,7 @@ static void addAttributedPCMv2(WebCore::SQLiteDatabase& database)
         "earliestTimeToSend REAL NOT NULL, token TEXT, signature TEXT, keyID TEXT, "
         "FOREIGN KEY(sourceSiteDomainID) REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(attributeOnSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createAttributedPrivateClickMeasurementV2));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurementV2), SQLITE_DONE);
 
     constexpr auto insertAttributedPrivateClickMeasurementQueryV2 = "INSERT OR REPLACE INTO AttributedPrivateClickMeasurement (sourceSiteDomainID, attributeOnSiteDomainID, "
         "sourceID, attributionTriggerData, priority, timeOfAdClick, earliestTimeToSend, token, signature, keyID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
@@ -140,7 +140,7 @@ static void addUnattributedPCMv2(WebCore::SQLiteDatabase& database)
         "timeOfAdClick REAL NOT NULL, token TEXT, signature TEXT, keyID TEXT, FOREIGN KEY(sourceSiteDomainID) "
         "REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(attributeOnSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createUnattributedPrivateClickMeasurementV2));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createUnattributedPrivateClickMeasurementV2), SQLITE_DONE);
 
     constexpr auto insertUnattributedPrivateClickMeasurementQueryV2 = "INSERT OR REPLACE INTO UnattributedPrivateClickMeasurement (sourceSiteDomainID, attributeOnSiteDomainID, "
         "sourceID, timeOfAdClick, token, signature, keyID) VALUES (?, ?, ?, ?, ?, ?, ?)"_s;
@@ -155,7 +155,7 @@ static void addAttributedPCMv3(WebCore::SQLiteDatabase& database)
         "earliestTimeToSendToSource REAL, token TEXT, signature TEXT, keyID TEXT, earliestTimeToSendToDestination REAL, "
         "FOREIGN KEY(sourceSiteDomainID) REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(destinationSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createAttributedPrivateClickMeasurementV3));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurementV3), SQLITE_DONE);
 
     constexpr auto insertAttributedPrivateClickMeasurementQueryV3 = "INSERT OR REPLACE INTO AttributedPrivateClickMeasurement (sourceSiteDomainID, destinationSiteDomainID, "
         "sourceID, attributionTriggerData, priority, timeOfAdClick, earliestTimeToSendToSource, token, signature, keyID, earliestTimeToSendToDestination) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
@@ -169,7 +169,7 @@ static void addUnattributedPCMv3(WebCore::SQLiteDatabase& database)
         "timeOfAdClick REAL NOT NULL, token TEXT, signature TEXT, keyID TEXT, FOREIGN KEY(sourceSiteDomainID) "
         "REFERENCES ObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(destinationSiteDomainID) REFERENCES "
         "ObservedDomains(domainID) ON DELETE CASCADE)"_s;
-    EXPECT_TRUE(database.executeCommand(createUnattributedPrivateClickMeasurementV3));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createUnattributedPrivateClickMeasurementV3), SQLITE_DONE);
 
     constexpr auto insertUnattributedPrivateClickMeasurementQueryV3 = "INSERT OR REPLACE INTO UnattributedPrivateClickMeasurement (sourceSiteDomainID, destinationSiteDomainID, "
         "sourceID, timeOfAdClick, token, signature, keyID) VALUES (?, ?, ?, ?, ?, ?, ?)"_s;
@@ -184,7 +184,7 @@ static void addUnattributedPCMv4(WebCore::SQLiteDatabase& database)
         "REFERENCES PCMObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(destinationSiteDomainID) REFERENCES "
         "PCMObservedDomains(domainID) ON DELETE CASCADE)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createUnattributedPrivateClickMeasurementV4));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createUnattributedPrivateClickMeasurementV4), SQLITE_DONE);
 
     constexpr auto insertUnattributedPrivateClickMeasurementQueryV4 = "INSERT OR REPLACE INTO UnattributedPrivateClickMeasurement (sourceSiteDomainID, destinationSiteDomainID, "
         "sourceID, timeOfAdClick, token, signature, keyID, sourceApplicationBundleID) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"_s;
@@ -206,7 +206,7 @@ static void addAttributedPCMv4(WebCore::SQLiteDatabase& database)
         "FOREIGN KEY(sourceSiteDomainID) REFERENCES PCMObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(destinationSiteDomainID) REFERENCES "
         "PCMObservedDomains(domainID) ON DELETE CASCADE)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createAttributedPrivateClickMeasurementV4));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurementV4), SQLITE_DONE);
 
     constexpr auto insertAttributedPrivateClickMeasurementQueryV4 = "INSERT OR REPLACE INTO AttributedPrivateClickMeasurement (sourceSiteDomainID, destinationSiteDomainID, "
         "sourceID, attributionTriggerData, priority, timeOfAdClick, earliestTimeToSendToSource, token, signature, keyID, earliestTimeToSendToDestination, sourceApplicationBundleID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
@@ -228,7 +228,7 @@ static void addAttributedPCMv5(WebCore::SQLiteDatabase& database)
         "FOREIGN KEY(sourceSiteDomainID) REFERENCES PCMObservedDomains(domainID) ON DELETE CASCADE, FOREIGN KEY(destinationSiteDomainID) REFERENCES "
         "PCMObservedDomains(domainID) ON DELETE CASCADE)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createAttributedPrivateClickMeasurementV5));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurementV5), SQLITE_DONE);
     constexpr auto insertAttributedPrivateClickMeasurementQueryV5 = "INSERT OR REPLACE INTO AttributedPrivateClickMeasurement (sourceSiteDomainID, destinationSiteDomainID, "
         "sourceID, attributionTriggerData, priority, timeOfAdClick, earliestTimeToSendToSource, token, signature, keyID, earliestTimeToSendToDestination, sourceApplicationBundleID, destinationToken, destinationSignature, destinationKeyID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
 
@@ -351,7 +351,7 @@ static void createAndPopulateObservedDomainTable(WebCore::SQLiteDatabase& databa
     "timesAccessedAsFirstPartyDueToUserInteraction INTEGER NOT NULL, timesAccessedAsFirstPartyDueToStorageAccessAPI INTEGER NOT NULL,"
     "isScheduledForAllButCookieDataRemoval INTEGER NOT NULL)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createObservedDomain));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createObservedDomain), SQLITE_DONE);
     addObservedDomain("example.com"_s);
     addObservedDomain("webkit.org"_s);
     addObservedDomain("www.webkit.org"_s);
@@ -367,7 +367,7 @@ static void createAndPopulatePCMObservedDomainTable(WebCore::SQLiteDatabase& dat
     constexpr auto createPCMObservedDomain = "CREATE TABLE PCMObservedDomains ("
         "domainID INTEGER PRIMARY KEY, registrableDomain TEXT NOT NULL UNIQUE ON CONFLICT FAIL)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createPCMObservedDomain));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createPCMObservedDomain), SQLITE_DONE);
     addObservedDomain("example.com"_s);
     addObservedDomain("webkit.org"_s);
     addObservedDomain("www.webkit.org"_s);

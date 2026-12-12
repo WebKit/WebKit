@@ -32,7 +32,6 @@
 #include "PrivateClickMeasurementPersistentStore.h"
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/SQLiteStatement.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <WebCore/SQLiteTransaction.h>
 #include <wtf/SuspendableWorkQueue.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -140,8 +139,8 @@ void Database::interruptAllDatabases()
 
 bool Database::createUniqueIndices()
 {
-    if (!m_database->executeCommand(createUniqueIndexUnattributedPrivateClickMeasurement)
-        || !m_database->executeCommand(createUniqueIndexAttributedPrivateClickMeasurement)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createUniqueIndexUnattributedPrivateClickMeasurement) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexAttributedPrivateClickMeasurement) != SQLITE_DONE) {
         LOG_ERROR("Error creating indexes");
         return false;
     }
@@ -152,23 +151,23 @@ bool Database::createSchema()
 {
     assertIsCurrent(m_queue);
 
-    if (!m_database->executeCommand(createPCMObservedDomain)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createPCMObservedDomain) != SQLITE_DONE) {
         LOG_ERROR("Could not create PCMObservedDomains table in database (%i) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return false;
     }
 
-    if (!m_database->executeCommand(createUnattributedPrivateClickMeasurement)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createUnattributedPrivateClickMeasurement) != SQLITE_DONE) {
         LOG_ERROR("Could not create UnattributedPrivateClickMeasurement table in database (%i) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return false;
     }
 
-    if (!m_database->executeCommand(createAttributedPrivateClickMeasurement)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createAttributedPrivateClickMeasurement) != SQLITE_DONE) {
         LOG_ERROR("Could not create AttributedPrivateClickMeasurement table in database (%i) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return false;
     }
 
-    if (!m_database->executeCommand(createUniqueIndexUnattributedPrivateClickMeasurement)
-        || !m_database->executeCommand(createUniqueIndexAttributedPrivateClickMeasurement)) {
+    if (m_database->execute(WebCore::CacheStatement::No, createUniqueIndexUnattributedPrivateClickMeasurement) != SQLITE_DONE
+        || m_database->execute(WebCore::CacheStatement::No, createUniqueIndexAttributedPrivateClickMeasurement) != SQLITE_DONE) {
         LOG_ERROR("Error creating indexes");
         return false;
     }
@@ -197,24 +196,24 @@ void Database::insertPrivateClickMeasurement(WebCore::PrivateClickMeasurement&& 
         // We should never be inserting an attributed private click measurement value into the database without valid report times.
         ASSERT(sourceEarliestTimeToSend != -1 || destinationEarliestTimeToSend != -1);
 
-        auto statement = m_database->prepareStatement(insertAttributedPrivateClickMeasurementQuery);
-        if (!statement
-            || statement->bindInt(1, *sourceID) != SQLITE_OK
-            || statement->bindInt(2, *attributionDestinationID) != SQLITE_OK
-            || statement->bindInt(3, attribution.sourceID()) != SQLITE_OK
-            || statement->bindInt(4, attributionTriggerData) != SQLITE_OK
-            || statement->bindInt(5, priority) != SQLITE_OK
-            || statement->bindDouble(6, attribution.timeOfAdClick().secondsSinceEpoch().value()) != SQLITE_OK
-            || statement->bindDouble(7, sourceEarliestTimeToSend) != SQLITE_OK
-            || statement->bindText(8, sourceSecretToken ? sourceSecretToken->tokenBase64URL : emptyString()) != SQLITE_OK
-            || statement->bindText(9, sourceSecretToken ? sourceSecretToken->signatureBase64URL : emptyString()) != SQLITE_OK
-            || statement->bindText(10, sourceSecretToken ? sourceSecretToken->keyIDBase64URL : emptyString()) != SQLITE_OK
-            || statement->bindDouble(11, destinationEarliestTimeToSend) != SQLITE_OK
-            || statement->bindText(12, attribution.sourceApplicationBundleID()) != SQLITE_OK
-            || statement->bindText(13, destinationSecretToken ? destinationSecretToken->tokenBase64URL : emptyString()) != SQLITE_OK
-            || statement->bindText(14, destinationSecretToken ? destinationSecretToken->signatureBase64URL : emptyString()) != SQLITE_OK
-            || statement->bindText(15, destinationSecretToken ? destinationSecretToken->keyIDBase64URL : emptyString()) != SQLITE_OK
-            || statement->step() != SQLITE_DONE) {
+        int insertResult = m_database->execute(
+            insertAttributedPrivateClickMeasurementQuery,
+            *sourceID,
+            *attributionDestinationID,
+            attribution.sourceID(),
+            attributionTriggerData,
+            priority,
+            attribution.timeOfAdClick().secondsSinceEpoch().value(),
+            sourceEarliestTimeToSend,
+            sourceSecretToken ? sourceSecretToken->tokenBase64URL : emptyString(),
+            sourceSecretToken ? sourceSecretToken->signatureBase64URL : emptyString(),
+            sourceSecretToken ? sourceSecretToken->keyIDBase64URL : emptyString(),
+            destinationEarliestTimeToSend,
+            attribution.sourceApplicationBundleID(),
+            destinationSecretToken ? destinationSecretToken->tokenBase64URL : emptyString(),
+            destinationSecretToken ? destinationSecretToken->signatureBase64URL : emptyString(),
+            destinationSecretToken ? destinationSecretToken->keyIDBase64URL : emptyString());
+        if (insertResult != SQLITE_DONE) {
             RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::insertPrivateClickMeasurement insertAttributedPrivateClickMeasurementQuery, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
             ASSERT_NOT_REACHED();
         }
@@ -223,17 +222,17 @@ void Database::insertPrivateClickMeasurement(WebCore::PrivateClickMeasurement&& 
 
     ASSERT(attributionType == PrivateClickMeasurementAttributionType::Unattributed);
 
-    auto statement = m_database->prepareStatement(insertUnattributedPrivateClickMeasurementQuery);
-    if (!statement
-        || statement->bindInt(1, *sourceID) != SQLITE_OK
-        || statement->bindInt(2, *attributionDestinationID) != SQLITE_OK
-        || statement->bindInt(3, attribution.sourceID()) != SQLITE_OK
-        || statement->bindDouble(4, attribution.timeOfAdClick().secondsSinceEpoch().value()) != SQLITE_OK
-        || statement->bindText(5, sourceSecretToken ? sourceSecretToken->tokenBase64URL : emptyString()) != SQLITE_OK
-        || statement->bindText(6, sourceSecretToken ? sourceSecretToken->signatureBase64URL : emptyString()) != SQLITE_OK
-        || statement->bindText(7, sourceSecretToken ? sourceSecretToken->keyIDBase64URL : emptyString()) != SQLITE_OK
-        || statement->bindText(8, attribution.sourceApplicationBundleID()) != SQLITE_OK
-        || statement->step() != SQLITE_DONE) {
+    int insertResult = m_database->execute(
+        insertUnattributedPrivateClickMeasurementQuery,
+        *sourceID,
+        *attributionDestinationID,
+        attribution.sourceID(),
+        attribution.timeOfAdClick().secondsSinceEpoch().value(),
+        sourceSecretToken ? sourceSecretToken->tokenBase64URL : emptyString(),
+        sourceSecretToken ? sourceSecretToken->signatureBase64URL : emptyString(),
+        sourceSecretToken ? sourceSecretToken->keyIDBase64URL : emptyString(),
+        attribution.sourceApplicationBundleID());
+    if (insertResult != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::insertPrivateClickMeasurement insertUnattributedPrivateClickMeasurementQuery, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -242,9 +241,7 @@ void Database::insertPrivateClickMeasurement(WebCore::PrivateClickMeasurement&& 
 void Database::markAllUnattributedPrivateClickMeasurementAsExpiredForTesting()
 {
     assertIsCurrent(m_queue);
-    auto scopedStatement = this->scopedStatement(m_setUnattributedPrivateClickMeasurementAsExpiredStatement, setUnattributedPrivateClickMeasurementAsExpiredQuery, "markAllUnattributedPrivateClickMeasurementAsExpiredForTesting"_s);
-
-    if (!scopedStatement || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, setUnattributedPrivateClickMeasurementAsExpiredQuery) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::markAllUnattributedPrivateClickMeasurementAsExpiredForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -258,33 +255,29 @@ std::pair<std::optional<Database::UnattributedPrivateClickMeasurement>, std::opt
     if (!sourceSiteDomainID || !destinationSiteDomainID)
         return std::make_pair(std::nullopt, std::nullopt);
 
-    auto findUnattributedScopedStatement = this->scopedStatement(m_findUnattributedStatement, findUnattributedQuery, "findPrivateClickMeasurement"_s);
-    if (!findUnattributedScopedStatement
-        || findUnattributedScopedStatement->bindInt(1, *sourceSiteDomainID) != SQLITE_OK
-        || findUnattributedScopedStatement->bindInt(2, *destinationSiteDomainID) != SQLITE_OK
-        || findUnattributedScopedStatement->bindText(3, applicationBundleIdentifier) != SQLITE_OK) {
+    auto unattributedResult = m_database->statement(findUnattributedQuery, *sourceSiteDomainID, *destinationSiteDomainID, applicationBundleIdentifier).with([&](WebCore::SQLiteStatement& statement) -> std::optional<UnattributedPrivateClickMeasurement> {
+        if (statement.step() == SQLITE_ROW)
+            return buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Unattributed);
+        return std::nullopt;
+    });
+    if (!unattributedResult) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::findPrivateClickMeasurement findUnattributedQuery, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
+        return std::make_pair(std::nullopt, std::nullopt);
     }
 
-    auto findAttributedScopedStatement = this->scopedStatement(m_findAttributedStatement, findAttributedQuery, "findPrivateClickMeasurement"_s);
-    if (!findAttributedScopedStatement
-        || findAttributedScopedStatement->bindInt(1, *sourceSiteDomainID) != SQLITE_OK
-        || findAttributedScopedStatement->bindInt(2, *destinationSiteDomainID) != SQLITE_OK
-        || findAttributedScopedStatement->bindText(3, applicationBundleIdentifier) != SQLITE_OK) {
+    auto attributedResult = m_database->statement(findAttributedQuery, *sourceSiteDomainID, *destinationSiteDomainID, applicationBundleIdentifier).with([&](WebCore::SQLiteStatement& statement) -> std::optional<AttributedPrivateClickMeasurement> {
+        if (statement.step() == SQLITE_ROW)
+            return buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Attributed);
+        return std::nullopt;
+    });
+    if (!attributedResult) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::findPrivateClickMeasurement findAttributedQuery, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
+        return std::make_pair(WTF::move(*unattributedResult), std::nullopt);
     }
 
-    std::optional<UnattributedPrivateClickMeasurement> unattributedPrivateClickMeasurement;
-    if (findUnattributedScopedStatement->step() == SQLITE_ROW)
-        unattributedPrivateClickMeasurement = buildPrivateClickMeasurementFromDatabase(*findUnattributedScopedStatement.get(), PrivateClickMeasurementAttributionType::Unattributed);
-
-    std::optional<AttributedPrivateClickMeasurement> attributedPrivateClickMeasurement;
-    if (findAttributedScopedStatement->step() == SQLITE_ROW)
-        attributedPrivateClickMeasurement = buildPrivateClickMeasurementFromDatabase(*findAttributedScopedStatement.get(), PrivateClickMeasurementAttributionType::Attributed);
-
-    return std::make_pair(unattributedPrivateClickMeasurement, attributedPrivateClickMeasurement);
+    return std::make_pair(WTF::move(*unattributedResult), WTF::move(*attributedResult));
 }
 
 std::pair<std::optional<WebCore::PCM::AttributionSecondsUntilSendData>, DebugInfo> Database::attributePrivateClickMeasurement(const WebCore::PCM::SourceSite& sourceSite, const WebCore::PCM::AttributionDestinationSite& destinationSite, const ApplicationBundleIdentifier& applicationBundleIdentifier, WebCore::PCM::AttributionTriggerData&& attributionTriggerData, WebCore::PrivateClickMeasurement::IsRunningLayoutTest isRunningTest)
@@ -360,13 +353,7 @@ void Database::removeUnattributed(WebCore::PrivateClickMeasurement& attribution)
     if (!sourceSiteDomainID || !destinationSiteDomainID)
         return;
 
-    auto scopedStatement = this->scopedStatement(m_removeUnattributedStatement, removeUnattributedQuery, "removeUnattributed"_s);
-
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, *sourceSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, *destinationSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindText(3, attribution.sourceApplicationBundleID()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(removeUnattributedQuery, *sourceSiteDomainID, *destinationSiteDomainID, attribution.sourceApplicationBundleID()) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::removeUnattributed, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -375,65 +362,69 @@ void Database::removeUnattributed(WebCore::PrivateClickMeasurement& attribution)
 Vector<WebCore::PrivateClickMeasurement> Database::allAttributedPrivateClickMeasurement()
 {
     assertIsCurrent(m_queue);
-    auto attributedScopedStatement = this->scopedStatement(m_allAttributedPrivateClickMeasurementStatement, allAttributedPrivateClickMeasurementQuery, "allAttributedPrivateClickMeasurement"_s);
-
-    if (!attributedScopedStatement) {
+    auto result = m_database->statement(WebCore::CacheStatement::No, allAttributedPrivateClickMeasurementQuery).with([&](WebCore::SQLiteStatement& statement) {
+        Vector<WebCore::PrivateClickMeasurement> attributions;
+        while (statement.step() == SQLITE_ROW)
+            attributions.append(buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Attributed));
+        return attributions;
+    });
+    if (!result) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::allAttributedPrivateClickMeasurement, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return { };
     }
 
-    Vector<WebCore::PrivateClickMeasurement> attributions;
-    while (attributedScopedStatement->step() == SQLITE_ROW)
-        attributions.append(buildPrivateClickMeasurementFromDatabase(*attributedScopedStatement.get(), PrivateClickMeasurementAttributionType::Attributed));
-
-    return attributions;
+    return WTF::move(*result);
 }
 
 String Database::privateClickMeasurementToStringForTesting() const
 {
     assertIsCurrent(m_queue);
-    auto privateClickMeasurementDataExists = m_database->prepareStatement("SELECT (SELECT COUNT(*) FROM UnattributedPrivateClickMeasurement) as cnt1, (SELECT COUNT(*) FROM AttributedPrivateClickMeasurement) as cnt2"_s);
-    if (!privateClickMeasurementDataExists || privateClickMeasurementDataExists->step() != SQLITE_ROW) {
+    auto hasData = m_database->statement(WebCore::CacheStatement::No, "SELECT (SELECT COUNT(*) FROM UnattributedPrivateClickMeasurement) as cnt1, (SELECT COUNT(*) FROM AttributedPrivateClickMeasurement) as cnt2"_s).with([](WebCore::SQLiteStatement& statement) -> std::expected<bool, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
+        return statement.columnInt(0) || statement.columnInt(1);
+    });
+    if (!hasData) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::privateClickMeasurementToStringForTesting failed, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return { };
     }
 
-    if (!privateClickMeasurementDataExists->columnInt(0) && !privateClickMeasurementDataExists->columnInt(1))
+    if (!*hasData)
         return "\nNo stored Private Click Measurement data.\n"_s;
-
-    auto unattributedScopedStatement = this->scopedStatement(m_allUnattributedPrivateClickMeasurementAttributionsStatement, allUnattributedPrivateClickMeasurementAttributionsQuery, "privateClickMeasurementToStringForTesting"_s);
-
-    if (!unattributedScopedStatement) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::privateClickMeasurementToStringForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-        ASSERT_NOT_REACHED();
-        return { };
-    }
 
     unsigned unattributedNumber = 0;
     StringBuilder builder;
-    while (unattributedScopedStatement->step() == SQLITE_ROW) {
-        auto prefix = unattributedNumber ? ""_s : "Unattributed Private Click Measurements:"_s;
-        builder.append(prefix, "\nWebCore::PrivateClickMeasurement "_s, ++unattributedNumber, '\n',
-            attributionToStringForTesting(buildPrivateClickMeasurementFromDatabase(*unattributedScopedStatement.get(), PrivateClickMeasurementAttributionType::Unattributed)));
-    }
-
-    auto attributedScopedStatement = this->scopedStatement(m_allAttributedPrivateClickMeasurementStatement, allAttributedPrivateClickMeasurementQuery, "privateClickMeasurementToStringForTesting"_s);
-
-    if (!attributedScopedStatement) {
+    auto unattributedResult = m_database->statement(WebCore::CacheStatement::No, allUnattributedPrivateClickMeasurementAttributionsQuery).with([&](WebCore::SQLiteStatement& statement) {
+        while (statement.step() == SQLITE_ROW) {
+            auto prefix = unattributedNumber ? ""_s : "Unattributed Private Click Measurements:"_s;
+            builder.append(prefix, "\nWebCore::PrivateClickMeasurement "_s, ++unattributedNumber, '\n',
+                attributionToStringForTesting(buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Unattributed)));
+        }
+    });
+    if (!unattributedResult) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::privateClickMeasurementToStringForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return { };
     }
 
-    unsigned attributedNumber = 0;
-    while (attributedScopedStatement->step() == SQLITE_ROW) {
-        if (!attributedNumber)
-            builder.append(unattributedNumber ? "\n"_s : ""_s, "Attributed Private Click Measurements:"_s);
-        builder.append("\nWebCore::PrivateClickMeasurement "_s, ++attributedNumber + unattributedNumber, '\n',
-            attributionToStringForTesting(buildPrivateClickMeasurementFromDatabase(*attributedScopedStatement.get(), PrivateClickMeasurementAttributionType::Attributed)));
+    auto attributedResult = m_database->statement(WebCore::CacheStatement::No, allAttributedPrivateClickMeasurementQuery).with([&](WebCore::SQLiteStatement& statement) {
+        unsigned attributedNumber = 0;
+        while (statement.step() == SQLITE_ROW) {
+            if (!attributedNumber)
+                builder.append(unattributedNumber ? "\n"_s : ""_s, "Attributed Private Click Measurements:"_s);
+            builder.append("\nWebCore::PrivateClickMeasurement "_s, ++attributedNumber + unattributedNumber, '\n',
+                attributionToStringForTesting(buildPrivateClickMeasurementFromDatabase(statement, PrivateClickMeasurementAttributionType::Attributed)));
+        }
+    });
+    if (!attributedResult) {
+        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::privateClickMeasurementToStringForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
+        ASSERT_NOT_REACHED();
+        return { };
     }
+
     return builder.toString();
 }
 
@@ -479,17 +470,12 @@ void Database::markAttributedPrivateClickMeasurementsAsExpiredForTesting()
 
     auto transactionScope = beginTransactionIfNecessary();
 
-    auto earliestTimeToSendToSourceStatement = m_database->prepareStatement("UPDATE AttributedPrivateClickMeasurement SET earliestTimeToSendToSource = ?"_s);
-    auto earliestTimeToSendToDestinationStatement = m_database->prepareStatement("UPDATE AttributedPrivateClickMeasurement SET earliestTimeToSendToDestination = null"_s);
-
-    if (!earliestTimeToSendToSourceStatement
-        || earliestTimeToSendToSourceStatement->bindInt(1, expiredTimeToSend.secondsSinceEpoch().value()) != SQLITE_OK
-        || earliestTimeToSendToSourceStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "UPDATE AttributedPrivateClickMeasurement SET earliestTimeToSendToSource = ?"_s, static_cast<int>(expiredTimeToSend.secondsSinceEpoch().value())) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::markAttributedPrivateClickMeasurementsAsExpiredForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
 
-    if (!earliestTimeToSendToDestinationStatement || earliestTimeToSendToDestinationStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "UPDATE AttributedPrivateClickMeasurement SET earliestTimeToSendToDestination = null"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::markAttributedPrivateClickMeasurementsAsExpiredForTesting, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -499,18 +485,15 @@ Vector<WebCore::RegistrableDomain> Database::fetchRegistrableDomains() const
 {
     assertIsCurrent(m_queue);
 
-    auto statement = m_database->prepareStatement("SELECT registrableDomain FROM PCMObservedDomains;"_s);
-
-    if (!statement)
-        return { };
-
-    Vector<WebCore::RegistrableDomain> domains;
-    while (statement->step() == SQLITE_ROW) {
-        String domainString = statement->columnText(0);
-        if (!domainString.isEmpty())
-            domains.append(WebCore::RegistrableDomain::uncheckedCreateFromHost(domainString));
-    }
-    return domains;
+    return m_database->statement(WebCore::CacheStatement::No, "SELECT registrableDomain FROM PCMObservedDomains;"_s).with([](WebCore::SQLiteStatement& statement) {
+        Vector<WebCore::RegistrableDomain> domains;
+        while (statement.step() == SQLITE_ROW) {
+            String domainString = statement.columnText(0);
+            if (!domainString.isEmpty())
+                domains.append(WebCore::RegistrableDomain::uncheckedCreateFromHost(domainString));
+        }
+        return domains;
+    }).value_or(Vector<WebCore::RegistrableDomain> { });
 }
 
 void Database::clearPrivateClickMeasurement(std::optional<WebCore::RegistrableDomain> domain)
@@ -530,11 +513,7 @@ void Database::clearPrivateClickMeasurement(std::optional<WebCore::RegistrableDo
 
     auto transactionScope = beginTransactionIfNecessary();
 
-    auto clearAllPrivateClickMeasurementScopedStatement = this->scopedStatement(m_clearAllPrivateClickMeasurementStatement, clearAllPrivateClickMeasurementQuery, "clearPrivateClickMeasurement"_s);
-
-    if (!clearAllPrivateClickMeasurementScopedStatement
-        || clearAllPrivateClickMeasurementScopedStatement->bindText(1, bindParameter) != SQLITE_OK
-        || clearAllPrivateClickMeasurementScopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, clearAllPrivateClickMeasurementQuery, bindParameter) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - ResourceLoadStatisticsStore::clearPrivateClickMeasurement clearAllPrivateClickMeasurementScopedStatement, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -544,11 +523,7 @@ void Database::clearExpiredPrivateClickMeasurement()
 {
     assertIsCurrent(m_queue);
     auto expirationTimeFrame = WallTime::now() - WebCore::PrivateClickMeasurement::maxAge();
-    auto scopedStatement = this->scopedStatement(m_clearExpiredPrivateClickMeasurementStatement, clearExpiredPrivateClickMeasurementQuery, "clearExpiredPrivateClickMeasurement"_s);
-
-    if (!scopedStatement
-        || scopedStatement->bindDouble(1, expirationTimeFrame.secondsSinceEpoch().value()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, clearExpiredPrivateClickMeasurementQuery, expirationTimeFrame.secondsSinceEpoch().value()) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::clearExpiredPrivateClickMeasurement, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -590,12 +565,7 @@ void Database::clearSentAttribution(WebCore::PrivateClickMeasurement&& attributi
     if (destinationEarliestTimeToSend || sourceEarliestTimeToSend)
         return;
 
-    auto clearAttributedStatement = m_database->prepareStatement("DELETE FROM AttributedPrivateClickMeasurement WHERE sourceSiteDomainID = ? AND destinationSiteDomainID = ? AND sourceApplicationBundleID = ?"_s);
-    if (!clearAttributedStatement
-        || clearAttributedStatement->bindInt(1, *sourceSiteDomainID) != SQLITE_OK
-        || clearAttributedStatement->bindInt(2, *destinationSiteDomainID) != SQLITE_OK
-        || clearAttributedStatement->bindText(3, sourceApplicationBundleID) != SQLITE_OK
-        || clearAttributedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(WebCore::CacheStatement::No, "DELETE FROM AttributedPrivateClickMeasurement WHERE sourceSiteDomainID = ? AND destinationSiteDomainID = ? AND sourceApplicationBundleID = ?"_s, *sourceSiteDomainID, *destinationSiteDomainID, sourceApplicationBundleID) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::clearSentAttribution failed to step, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -604,13 +574,7 @@ void Database::clearSentAttribution(WebCore::PrivateClickMeasurement&& attributi
 void Database::markReportAsSentToDestination(SourceDomainID sourceSiteDomainID, DestinationDomainID destinationSiteDomainID, const ApplicationBundleIdentifier& sourceApplicationBundleID)
 {
     assertIsCurrent(m_queue);
-    auto scopedStatement = this->scopedStatement(m_markReportAsSentToDestinationStatement, markReportAsSentToDestinationQuery, "markReportAsSentToDestination"_s);
-
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, sourceSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, destinationSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindText(3, sourceApplicationBundleID) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(markReportAsSentToDestinationQuery, sourceSiteDomainID, destinationSiteDomainID, sourceApplicationBundleID) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "Database::markReportAsSentToDestination, error message: %" PUBLIC_LOG_STRING, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -619,13 +583,7 @@ void Database::markReportAsSentToDestination(SourceDomainID sourceSiteDomainID, 
 void Database::markReportAsSentToSource(SourceDomainID sourceSiteDomainID, DestinationDomainID destinationSiteDomainID, const ApplicationBundleIdentifier& sourceApplicationBundleID)
 {
     assertIsCurrent(m_queue);
-    auto scopedStatement = this->scopedStatement(m_markReportAsSentToSourceStatement, markReportAsSentToSourceQuery, "markReportAsSentToSource"_s);
-
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, sourceSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, destinationSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindText(3, sourceApplicationBundleID) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(markReportAsSentToSourceQuery, sourceSiteDomainID, destinationSiteDomainID, sourceApplicationBundleID) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "Database::markReportAsSentToSource, error message: %" PUBLIC_LOG_STRING, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
     }
@@ -640,65 +598,63 @@ std::pair<std::optional<Database::SourceEarliestTimeToSend>, std::optional<Datab
     if (!sourceSiteDomainID || !destinationSiteDomainID)
         return std::make_pair(std::nullopt, std::nullopt);
 
-    auto scopedStatement = this->scopedStatement(m_earliestTimesToSendStatement, earliestTimesToSendQuery, "earliestTimesToSend"_s);
+    auto times = m_database->statement(earliestTimesToSendQuery, *sourceSiteDomainID, *destinationSiteDomainID, attribution.sourceApplicationBundleID()).with([](WebCore::SQLiteStatement& statement) -> std::expected<std::pair<std::optional<SourceEarliestTimeToSend>, std::optional<DestinationEarliestTimeToSend>>, int> {
+        int stepResult = statement.step();
+        if (stepResult != SQLITE_ROW)
+            return makeUnexpected(stepResult);
 
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, *sourceSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindInt(2, *destinationSiteDomainID) != SQLITE_OK
-        || scopedStatement->bindText(3, attribution.sourceApplicationBundleID()) != SQLITE_OK
-        || scopedStatement->step() != SQLITE_ROW) {
+        std::optional<SourceEarliestTimeToSend> earliestTimeToSendToSource;
+        std::optional<DestinationEarliestTimeToSend> earliestTimeToSendToDestination;
+
+        // A value of 0.0 indicates that the report has been sent to the respective site.
+        if (statement.columnDouble(0) > 0.0)
+            earliestTimeToSendToSource = statement.columnDouble(0);
+
+        if (statement.columnDouble(1) > 0.0)
+            earliestTimeToSendToDestination = statement.columnDouble(1);
+
+        return std::make_pair(earliestTimeToSendToSource, earliestTimeToSendToDestination);
+    });
+    if (!times) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "Database::earliestTimesToSend, error message: %" PUBLIC_LOG_STRING, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return { };
     }
 
-    std::optional<SourceEarliestTimeToSend> earliestTimeToSendToSource;
-    std::optional<DestinationEarliestTimeToSend> earliestTimeToSendToDestination;
-    
-    // A value of 0.0 indicates that the report has been sent to the respective site.
-    if (scopedStatement->columnDouble(0) > 0.0)
-        earliestTimeToSendToSource = scopedStatement->columnDouble(0);
-    
-    if (scopedStatement->columnDouble(1) > 0.0)
-        earliestTimeToSendToDestination = scopedStatement->columnDouble(1);
-    
-    return std::make_pair(earliestTimeToSendToSource, earliestTimeToSendToDestination);
+    return *times;
 }
 
 std::optional<Database::DomainID> Database::domainID(const WebCore::RegistrableDomain& domain)
 {
     assertIsCurrent(m_queue);
 
-    auto scopedStatement = this->scopedStatement(m_domainIDFromStringStatement, domainIDFromStringQuery, "domainID"_s);
-    if (!scopedStatement || scopedStatement->bindText(1, domain.string()) != SQLITE_OK) {
+    auto result = m_database->statement(domainIDFromStringQuery, domain.string()).with([](WebCore::SQLiteStatement& statement) -> std::optional<DomainID> {
+        if (statement.step() != SQLITE_ROW)
+            return std::nullopt;
+        return statement.columnInt(0);
+    });
+    if (!result) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::domainIDFromString failed. Error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return std::nullopt;
     }
-    
-    if (scopedStatement->step() != SQLITE_ROW)
-        return std::nullopt;
 
-    return scopedStatement->columnInt(0);
+    return *result;
 }
 
 String Database::getDomainStringFromDomainID(DomainID domainID) const
 {
     assertIsCurrent(m_queue);
-    auto result = emptyString();
-    
-    auto scopedStatement = this->scopedStatement(m_domainStringFromDomainIDStatement, domainStringFromDomainIDQuery, "getDomainStringFromDomainID"_s);
-    if (!scopedStatement
-        || scopedStatement->bindInt(1, domainID) != SQLITE_OK) {
+    auto result = m_database->statement(domainStringFromDomainIDQuery, domainID).with([](WebCore::SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW ? statement.columnText(0) : emptyString();
+    });
+    if (!result) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::getDomainStringFromDomainID. Statement failed to prepare or bind, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
-        return result;
+        return emptyString();
     }
-    
-    if (scopedStatement->step() == SQLITE_ROW)
-        result = scopedStatement->columnText(0);
-    
-    return result;
+
+    return *result;
 }
 
 std::optional<Database::DomainID> Database::ensureDomainID(const WebCore::RegistrableDomain& domain)
@@ -706,38 +662,12 @@ std::optional<Database::DomainID> Database::ensureDomainID(const WebCore::Regist
     if (auto existingID = domainID(domain))
         return existingID;
 
-    auto scopedStatement = this->scopedStatement(m_insertObservedDomainStatement, insertObservedDomainQuery, "insertObservedDomain"_s);
-    if (!scopedStatement
-        || scopedStatement->bindText(1, domain.string()) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::ensureDomainID failed to bind, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-        ASSERT_NOT_REACHED();
-        return std::nullopt;
-    }
-
-    if (scopedStatement->step() != SQLITE_DONE) {
+    if (m_database->execute(insertObservedDomainQuery, domain.string()) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - Database::ensureDomainID failed to commit, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         ASSERT_NOT_REACHED();
         return std::nullopt;
     }
     return domainID(domain);
-}
-
-void Database::destroyStatements()
-{
-    m_setUnattributedPrivateClickMeasurementAsExpiredStatement = nullptr;
-    m_findUnattributedStatement = nullptr;
-    m_findAttributedStatement = nullptr;
-    m_removeUnattributedStatement = nullptr;
-    m_allAttributedPrivateClickMeasurementStatement = nullptr;
-    m_allUnattributedPrivateClickMeasurementAttributionsStatement = nullptr;
-    m_clearAllPrivateClickMeasurementStatement = nullptr;
-    m_clearExpiredPrivateClickMeasurementStatement = nullptr;
-    m_earliestTimesToSendStatement = nullptr;
-    m_markReportAsSentToSourceStatement = nullptr;
-    m_markReportAsSentToDestinationStatement = nullptr;
-    m_domainIDFromStringStatement = nullptr;
-    m_domainStringFromDomainIDStatement = nullptr;
-    m_insertObservedDomainStatement = nullptr;
 }
 
 void Database::addDestinationTokenColumnsIfNecessary()

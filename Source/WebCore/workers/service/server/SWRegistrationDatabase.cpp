@@ -34,7 +34,6 @@
 #include "SQLiteDatabase.h"
 #include "SQLiteFileSystem.h"
 #include "SQLiteStatement.h"
-#include "SQLiteStatementAutoResetScope.h"
 #include "SQLiteTransaction.h"
 #include "SWScriptStorage.h"
 #include "ServiceWorkerClientData.h"
@@ -187,46 +186,15 @@ static HashMap<URL, ImportedScriptAttributes> stripScriptSources(const MemoryCom
     return mapWithoutScripts;
 }
 
-ASCIILiteral SWRegistrationDatabase::statementString(StatementType type) const
-{
-    switch (type) {
-    case StatementType::GetAllRecords:
-        return "SELECT * FROM Records;"_s;
-    case StatementType::GetRecordsByTopOrigin:
-        return "SELECT * FROM Records WHERE topOrigin = ?;"_s;
-    case StatementType::GetAllTopOrigins:
-        return "SELECT DISTINCT topOrigin, origin FROM Records;"_s;
-    case StatementType::CountAllRecords:
-        return "SELECT COUNT(*) FROM Records;"_s;
-    case StatementType::InsertRecord:
-        return "INSERT INTO Records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
-    case StatementType::DeleteRecord:
-        return "DELETE FROM Records WHERE key = ?"_s;
-    case StatementType::Invalid:
-        break;
-    }
-
-    ASSERT_NOT_REACHED();
-    return ""_s;
-}
-
-SQLiteStatementAutoResetScope SWRegistrationDatabase::cachedStatement(StatementType type)
-{
-    ASSERT(m_database);
-    ASSERT(type < StatementType::Invalid);
-
-    auto index = std::to_underlying(type);
-    if (!m_cachedStatements[index]) {
-        if (auto statement = CheckedRef { *m_database }->prepareStatement(statementString(type)))
-            m_cachedStatements[index] = WTF::move(statement);
-    }
-
-    return SQLiteStatementAutoResetScope { m_cachedStatements[index].get() };
-}
+static constexpr auto getAllRecordsQuery = "SELECT * FROM Records;"_s;
+static constexpr auto getRecordsByTopOriginQuery = "SELECT * FROM Records WHERE topOrigin = ?;"_s;
+static constexpr auto getAllTopOriginsQuery = "SELECT DISTINCT topOrigin, origin FROM Records;"_s;
+static constexpr auto countAllRecordsQuery = "SELECT COUNT(*) FROM Records;"_s;
+static constexpr auto insertRecordQuery = "INSERT INTO Records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s;
+static constexpr auto deleteRecordQuery = "DELETE FROM Records WHERE key = ?"_s;
 
 SWRegistrationDatabase::SWRegistrationDatabase(const String& path)
     : m_directory(path)
-    , m_cachedStatements(static_cast<size_t>(StatementType::Invalid))
 {
     ASSERT(!isMainRunLoop());
     ASSERT(!m_directory.isEmpty());
@@ -241,8 +209,6 @@ void SWRegistrationDatabase::close()
 {
     assertIsCurrent(m_ownerQueue);
 
-    for (size_t i = 0; i < static_cast<size_t>(StatementType::Invalid); ++i)
-        m_cachedStatements[i] = nullptr;
     m_database = nullptr;
     m_scriptStorage = nullptr;
 }
@@ -288,12 +254,7 @@ bool SWRegistrationDatabase::prepareDatabase(ShouldCreateIfNotExists shouldCreat
 
     m_database->disableThreadingChecks();
 
-    int version = 1;
-    {
-        auto sql = protect(m_database)->prepareStatement("PRAGMA user_version"_s);
-        if (sql && sql->step() == SQLITE_ROW)
-            version = sql->columnInt(0);
-    }
+    int version = protect(m_database)->statement(CacheStatement::No, "PRAGMA user_version"_s).executeWithResult<int>().value_or(1);
 
     if (version < 0 || version > currentSWRegistrationVersion) {
         RELEASE_LOG_ERROR(ServiceWorker, "Found unexpected SWRegistrationDatabase version: %d (expected: %d) at path: %s", version, currentSWRegistrationVersion, databasePath);
@@ -308,7 +269,7 @@ bool SWRegistrationDatabase::prepareDatabase(ShouldCreateIfNotExists shouldCreat
         if (databaseExists) {
             auto executeUpdates = [&](auto& statements) {
                 for (auto statement : statements) {
-                    if (!protect(m_database)->executeCommand(statement)) {
+                    if (protect(m_database)->execute(CacheStatement::No, statement) != SQLITE_DONE) {
                         RELEASE_LOG_ERROR(ServiceWorker, "Error executing SWRegistrationDatabase statement update: %d", m_database->lastError());
                         return false;
                     }
@@ -347,14 +308,14 @@ bool SWRegistrationDatabase::ensureValidRecordsTable()
 
     // Table exists but statement is wrong; drop it.
     if (!statement.isEmpty()) {
-        if (!database->executeCommand("DROP TABLE Records"_s)) {
+        if (database->execute(CacheStatement::No, "DROP TABLE Records"_s) != SQLITE_DONE) {
             RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::ensureValidRecordsTable failed to drop existing table (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
             return false;
         }
     }
 
     // Table does not exist.
-    if (!database->executeCommand(currentRecordsTableSchema())) {
+    if (database->execute(CacheStatement::No, currentRecordsTableSchema()) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::ensureValidRecordsTable failed to create table (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return false;
     }
@@ -381,13 +342,15 @@ std::optional<Vector<ServiceWorkerContextData>> SWRegistrationDatabase::importRe
         return Vector<ServiceWorkerContextData> { };
     }
 
-    auto sqlStatement = cachedStatement(StatementType::GetAllRecords);
-    if (!sqlStatement) {
+    auto result = protect(m_database)->statement(CacheStatement::No, getAllRecordsQuery).with([&](SQLiteStatement& statement) {
+        return collectRegistrationsFromStatement(statement);
+    });
+    if (!result) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::importRegistrations failed on creating statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return std::nullopt;
     }
 
-    return collectRegistrationsFromStatement(*sqlStatement.get());
+    return WTF::move(*result);
 }
 
 std::optional<Vector<ServiceWorkerContextData>> SWRegistrationDatabase::importRegistrations(const SecurityOriginData& topOrigin)
@@ -412,19 +375,15 @@ std::optional<Vector<ServiceWorkerContextData>> SWRegistrationDatabase::importRe
         return Vector<ServiceWorkerContextData> { };
     }
 
-    auto sqlStatement = cachedStatement(StatementType::GetRecordsByTopOrigin);
-    if (!sqlStatement) {
-        RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::importRegistrations(topOrigin) failed on creating statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
+    auto result = protect(m_database)->statement(getRecordsByTopOriginQuery, topOrigin.databaseIdentifier()).with([&](SQLiteStatement& statement) {
+        return collectRegistrationsFromStatement(statement);
+    });
+    if (!result) {
+        RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::importRegistrations(topOrigin) failed on creating or binding statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return std::nullopt;
     }
 
-    CheckedPtr statement = sqlStatement.get();
-    if (statement->bindText(1, topOrigin.databaseIdentifier()) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::importRegistrations(topOrigin) failed to bind topOrigin");
-        return std::nullopt;
-    }
-
-    return collectRegistrationsFromStatement(*statement);
+    return WTF::move(*result);
 }
 
 Vector<ServiceWorkerContextData> SWRegistrationDatabase::collectRegistrationsFromStatement(SQLiteStatement& statement)
@@ -578,27 +537,28 @@ std::optional<HashSet<ClientOrigin>> SWRegistrationDatabase::importOriginsImpl()
         return HashSet<ClientOrigin> { };
     }
 
-    auto sqlStatement = cachedStatement(StatementType::GetAllTopOrigins);
-    if (!sqlStatement) {
+    auto origins = protect(m_database)->statement(CacheStatement::No, getAllTopOriginsQuery).with([&](SQLiteStatement& statement) {
+        HashSet<ClientOrigin> origins;
+        int result = statement.step();
+        for (; result == SQLITE_ROW; result = statement.step()) {
+            auto topOrigin = SecurityOriginData::fromDatabaseIdentifier(statement.columnText(0));
+            if (!topOrigin)
+                continue;
+            auto clientOrigin = SecurityOriginData::fromURL(URL { statement.columnText(1) });
+            origins.add(ClientOrigin { WTF::move(*topOrigin), WTF::move(clientOrigin) });
+        }
+
+        if (result != SQLITE_DONE)
+            RELEASE_LOG_ERROR(Storage, "SWRegistrationDatabase::importOrigins failed on executing statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
+
+        return origins;
+    });
+    if (!origins) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::importOrigins failed on creating statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return std::nullopt;
     }
-    CheckedPtr statement = sqlStatement.get();
 
-    HashSet<ClientOrigin> origins;
-    int result = statement->step();
-    for (; result == SQLITE_ROW; result = statement->step()) {
-        auto topOrigin = SecurityOriginData::fromDatabaseIdentifier(statement->columnText(0));
-        if (!topOrigin)
-            continue;
-        auto clientOrigin = SecurityOriginData::fromURL(URL { statement->columnText(1) });
-        origins.add(ClientOrigin { WTF::move(*topOrigin), WTF::move(clientOrigin) });
-    }
-
-    if (result != SQLITE_DONE)
-        RELEASE_LOG_ERROR(Storage, "SWRegistrationDatabase::importOrigins failed on executing statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
-
-    return origins;
+    return WTF::move(*origins);
 }
 
 std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegistrations(const Vector<ServiceWorkerContextData>& registrationsToUpdate, const Vector<ServiceWorkerRegistrationKey>& registrationsToDelete)
@@ -621,13 +581,7 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
     transaction.begin();
 
     for (auto& registration : registrationsToDelete) {
-        auto sqlStatement = cachedStatement(StatementType::DeleteRecord);
-        if (!sqlStatement) {
-            RELEASE_LOG_ERROR(Storage, "SWRegistrationDatabase::updateRegistrations failed to delete record (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
-            return std::nullopt;
-        }
-        CheckedPtr statement = sqlStatement.get();
-        if (statement->bindText(1, registration.toDatabaseKey()) != SQLITE_OK || statement->step() != SQLITE_DONE) {
+        if (protect(m_database)->execute(deleteRecordQuery, registration.toDatabaseKey()) != SQLITE_DONE) {
             RELEASE_LOG_ERROR(Storage, "SWRegistrationDatabase::updateRegistrations failed to delete record (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
             return std::nullopt;
         }
@@ -635,13 +589,6 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
     }
 
     for (auto&& data : registrationsToUpdate) {
-        auto sqlStatement = cachedStatement(StatementType::InsertRecord);
-        if (!sqlStatement) {
-            RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::updateRegistrations failed to prepare statement for inserting record (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
-            return std::nullopt;
-        }
-        CheckedPtr statement = sqlStatement.get();
-
         ASSERT_WITH_MESSAGE(!data.serviceWorkerPageIdentifier, "We should not be saving extensions service workers to disk");
 
         WTF::Persistence::Encoder cspEncoder;
@@ -663,23 +610,25 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
         WTF::Persistence::Encoder ipAddressSpaceEncoder;
         ipAddressSpaceEncoder << data.ipAddressSpace;
 
-        if (statement->bindText(1, data.registration.key.toDatabaseKey()) != SQLITE_OK
-            || statement->bindText(2, data.registration.scopeURL.protocolHostAndPort()) != SQLITE_OK
-            || statement->bindText(3, data.registration.scopeURL.path().toString()) != SQLITE_OK
-            || statement->bindText(4, data.registration.key.topOrigin().databaseIdentifier()) != SQLITE_OK
-            || statement->bindDouble(5, data.registration.lastUpdateTime.secondsSinceEpoch().value()) != SQLITE_OK
-            || statement->bindText(6, StringView { convertUpdateViaCacheToString(data.registration.updateViaCache) }) != SQLITE_OK
-            || statement->bindText(7, data.scriptURL.string()) != SQLITE_OK
-            || statement->bindText(8, StringView { convertWorkerTypeToString(data.workerType) }) != SQLITE_OK
-            || statement->bindBlob(9, cspEncoder.span()) != SQLITE_OK
-            || statement->bindBlob(10, coepEncoder.span()) != SQLITE_OK
-            || statement->bindText(11, data.referrerPolicy) != SQLITE_OK
-            || statement->bindBlob(12, scriptResourceMapEncoder.span()) != SQLITE_OK
-            || statement->bindBlob(13, certificateInfoEncoder.span()) != SQLITE_OK
-            || statement->bindBlob(14, navigationPreloadStateEncoder.span()) != SQLITE_OK
-            || statement->bindBlob(15, routesEncoder.span()) != SQLITE_OK
-            || statement->bindBlob(16, ipAddressSpaceEncoder.span()) != SQLITE_OK
-            || statement->step() != SQLITE_DONE) {
+        int insertResult = protect(m_database)->execute(
+            insertRecordQuery,
+            data.registration.key.toDatabaseKey(),
+            data.registration.scopeURL.protocolHostAndPort(),
+            data.registration.scopeURL.path().toString(),
+            data.registration.key.topOrigin().databaseIdentifier(),
+            data.registration.lastUpdateTime.secondsSinceEpoch().value(),
+            StringView { convertUpdateViaCacheToString(data.registration.updateViaCache) },
+            data.scriptURL.string(),
+            StringView { convertWorkerTypeToString(data.workerType) },
+            cspEncoder.span(),
+            coepEncoder.span(),
+            data.referrerPolicy,
+            scriptResourceMapEncoder.span(),
+            certificateInfoEncoder.span(),
+            navigationPreloadStateEncoder.span(),
+            routesEncoder.span(),
+            ipAddressSpaceEncoder.span());
+        if (insertResult != SQLITE_DONE) {
             RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::updateRegistrations failed to insert record (%i) - %s", m_database->lastError(), m_database->lastErrorMsg());
             return std::nullopt;
         }
@@ -714,19 +663,13 @@ std::optional<uint64_t> SWRegistrationDatabase::recordsCount()
     if (!m_database)
         return std::nullopt;
 
-    auto sqlStatement = cachedStatement(StatementType::CountAllRecords);
-    if (!sqlStatement) {
-        RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::recordsCount failed on creating statement (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
-        return std::nullopt;
-    }
-
-    CheckedPtr statement = sqlStatement.get();
-    if (statement->step() != SQLITE_ROW) {
+    auto count = protect(m_database)->statement(CacheStatement::No, countAllRecordsQuery).executeWithResult<int>();
+    if (!count) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::recordsCount failed to count records (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
         return std::nullopt;
     }
 
-    return statement->columnInt(0);
+    return *count;
 }
 
 void SWRegistrationDatabase::deleteAllFiles()

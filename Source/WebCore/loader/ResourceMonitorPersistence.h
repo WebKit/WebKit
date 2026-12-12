@@ -59,7 +59,6 @@ private:
     void reportSQLError(ASCIILiteral method, ASCIILiteral action);
 
     std::unique_ptr<SQLiteDatabase> m_sqliteDB;
-    std::unique_ptr<SQLiteStatement> m_insertSQLStatement;
     NO_UNIQUE_ADDRESS ThreadLikeAssertion m_ownerQueue;
 };
 

@@ -58,7 +58,6 @@ private:
     void addIconURLForPageURL(const String& iconURL, const String& pageURL);
     void pruneTimerFired();
     void startPruneTimer();
-    void clearStatements();
     void clearLoadedIconsTimerFired();
     void startClearLoadedIconsTimer();
     std::optional<int64_t> iconIDForIconURL(const String&, bool& expired);
@@ -75,17 +74,6 @@ private:
     Lock m_pageURLToIconURLMapLock;
     HashMap<String, std::pair<WebCore::PlatformImagePtr, MonotonicTime>> m_loadedIcons WTF_GUARDED_BY_LOCK(m_loadedIconsLock);
     Lock m_loadedIconsLock;
-
-    std::unique_ptr<WebCore::SQLiteStatement> m_iconIDForIconURLStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_setIconIDForPageURLStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_iconDataStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_addIconStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_addIconDataStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_updateIconTimestampStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_deletePageURLsForIconStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_deleteIconDataStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_deleteIconStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_pruneIconsStatement;
 
     std::unique_ptr<RunLoop::Timer> m_pruneTimer;
     RunLoop::Timer m_clearLoadedIconsTimer;

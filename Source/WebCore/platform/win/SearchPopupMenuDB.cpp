@@ -82,21 +82,15 @@ void SearchPopupMenuDB::saveRecentSearches(const String& name, const Vector<Rece
 
     SQLiteTransaction transaction(m_database, false);
 
-    m_removeSearchTermsForNameStatement->bindText(1, name);
-    auto stepRet = m_removeSearchTermsForNameStatement->step();
+    auto stepRet = m_database.execute(removeSearchTermsForNameSQL, name);
     success = stepRet == SQLITE_DONE;
-    m_removeSearchTermsForNameStatement->reset();
 
     int index = 0;
     for (const auto& search : searches) {
-        m_insertSearchTermStatement->bindText(1, name);
-        m_insertSearchTermStatement->bindInt(2, index);
-        m_insertSearchTermStatement->bindText(3, search.string);
         if (success) {
-            stepRet = m_insertSearchTermStatement->step();
+            stepRet = m_database.execute(insertSearchTermSQL, name, index, search.string);
             success = stepRet == SQLITE_DONE;
         }
-        m_insertSearchTermStatement->reset();
         index++;
     }
 
@@ -114,12 +108,12 @@ void SearchPopupMenuDB::loadRecentSearches(const String& name, Vector<RecentSear
 
     searches.clear();
 
-    m_loadSearchTermsForNameStatement->bindText(1, name);
-    while (m_loadSearchTermsForNameStatement->step() == SQLITE_ROW) {
-        // We are choosing not to use or store search times on Windows at this time, so for now it's OK to use a "distant past" time as a placeholder.
-        searches.append({ m_loadSearchTermsForNameStatement->columnText(0), -WallTime::infinity() });
-    }
-    m_loadSearchTermsForNameStatement->reset();
+    m_database.statement(loadSearchTermsForNameSQL, name).with([&](SQLiteStatement& statement) {
+        while (statement.step() == SQLITE_ROW) {
+            // We are choosing not to use or store search times on Windows at this time, so for now it's OK to use a "distant past" time as a placeholder.
+            searches.append({ statement.columnText(0), -WallTime::infinity() });
+        }
+    });
 }
 
 
@@ -130,32 +124,33 @@ bool SearchPopupMenuDB::checkDatabaseValidity()
     if (!m_database.tableExists("Search"_s))
         return false;
 
-    auto integrity = m_database.prepareStatement("PRAGMA quick_check;"_s);
-    if (!integrity) {
+    auto result = m_database.statement(CacheStatement::No, "PRAGMA quick_check;"_s).with([](SQLiteStatement& integrity) -> bool {
+        int resultCode = integrity.step();
+        if (resultCode != SQLITE_ROW) {
+            LOG_ERROR("Integrity quick_check step returned %d", resultCode);
+            return false;
+        }
+
+        int columns = integrity.columnCount();
+        if (columns != 1) {
+            LOG_ERROR("Received %i columns performing integrity check, should be 1", columns);
+            return false;
+        }
+
+        String resultText = integrity.columnText(0);
+        if (resultText != "ok"_s) {
+            LOG_ERROR("Search autosave database integrity check failed - %s", resultText);
+            return false;
+        }
+
+        return true;
+    });
+    if (!result) {
         LOG_ERROR("Failed to execute database integrity check");
         return false;
     }
 
-    int resultCode = integrity->step();
-    if (resultCode != SQLITE_ROW) {
-        LOG_ERROR("Integrity quick_check step returned %d", resultCode);
-        return false;
-    }
-
-    int columns = integrity->columnCount();
-    if (columns != 1) {
-        LOG_ERROR("Received %i columns performing integrity check, should be 1", columns);
-        return false;
-    }
-
-    String resultText = integrity->columnText(0);
-
-    if (resultText != "ok"_s) {
-        LOG_ERROR("Search autosave database integrity check failed - %s", resultText);
-        return false;
-    }
-
-    return true;
+    return *result;
 }
 
 void SearchPopupMenuDB::deleteAllDatabaseFiles()
@@ -204,7 +199,7 @@ bool SearchPopupMenuDB::openDatabase()
 
     bool databaseValidity = true;
     if (!existsDatabaseFile || !m_database.tableExists("Search"_s))
-        databaseValidity = databaseValidity && (executeSQLStatement(m_database.prepareStatement(createSearchTableSQL)) == SQLITE_DONE);
+        databaseValidity = databaseValidity && (executeSQLStatement(createSearchTableSQL) == SQLITE_DONE);
 
     if (!databaseValidity) {
         // give up create database at this time (search terms will not be saved)
@@ -214,10 +209,11 @@ bool SearchPopupMenuDB::openDatabase()
     }
 
     m_database.setSynchronous(SQLiteDatabase::SyncNormal);
-    
-    m_loadSearchTermsForNameStatement = createPreparedStatement(loadSearchTermsForNameSQL);
-    m_insertSearchTermStatement = createPreparedStatement(insertSearchTermSQL);
-    m_removeSearchTermsForNameStatement = createPreparedStatement(removeSearchTermsForNameSQL);
+
+    bool prepared = m_database.prepareCachedStatement(loadSearchTermsForNameSQL)
+        && m_database.prepareCachedStatement(insertSearchTermSQL)
+        && m_database.prepareCachedStatement(removeSearchTermsForNameSQL);
+    ASSERT_UNUSED(prepared, prepared);
 
     return true;
 }
@@ -227,16 +223,12 @@ void SearchPopupMenuDB::closeDatabase()
     if (!m_database.isOpen())
         return;
 
-    m_loadSearchTermsForNameStatement = nullptr;
-    m_insertSearchTermStatement = nullptr;
-    m_removeSearchTermsForNameStatement = nullptr;
     m_database.close();
 }
 
 void SearchPopupMenuDB::verifySchemaVersion()
 {
-    auto statement = m_database.prepareStatement("PRAGMA user_version"_s);
-    int version = statement ? statement->columnInt(0) : 0;
+    int version = m_database.statement(CacheStatement::No, "PRAGMA user_version"_s).executeWithResult<int>().value_or(0);
     if (version == schemaVersion)
         return;
 
@@ -255,7 +247,7 @@ void SearchPopupMenuDB::verifySchemaVersion()
 
     // Update version
 
-    executeSQLStatement(m_database.prepareStatementSlow(makeString("PRAGMA user_version="_s, schemaVersion)));
+    executeSQLStatementSlow(makeString("PRAGMA user_version="_s, schemaVersion));
 }
 
 void SearchPopupMenuDB::checkSQLiteReturnCode(int actual)
@@ -272,24 +264,33 @@ void SearchPopupMenuDB::checkSQLiteReturnCode(int actual)
     }
 }
 
-int SearchPopupMenuDB::executeSQLStatement(std::unique_ptr<SQLiteStatement>&& statement)
+int SearchPopupMenuDB::executeSQLStatement(ASCIILiteral sql)
 {
+    auto statement = m_database.statement(CacheStatement::No, sql);
     if (!statement) {
-        checkSQLiteReturnCode(m_database.lastError());
-        return m_database.lastError();
+        int error = statement.error();
+        checkSQLiteReturnCode(error);
+        return error;
+    }
+    int ret = statement.execute();
+    if (ret != SQLITE_OK && ret != SQLITE_DONE && ret != SQLITE_ROW)
+        LOG_ERROR("Failed to execute SQL error: %s", m_database.lastErrorMsg());
+    return ret;
+}
+
+int SearchPopupMenuDB::executeSQLStatementSlow(StringView sql)
+{
+    auto statement = m_database.prepareStatementSlow(sql);
+    if (!statement) {
+        int error = m_database.lastError();
+        checkSQLiteReturnCode(error);
+        return error;
     }
 
     int ret = statement->step();
     if (ret != SQLITE_OK && ret != SQLITE_DONE && ret != SQLITE_ROW)
         LOG_ERROR("Failed to execute SQL error: %s", m_database.lastErrorMsg());
     return ret;
-}
-
-std::unique_ptr<SQLiteStatement> SearchPopupMenuDB::createPreparedStatement(ASCIILiteral sql)
-{
-    auto statement = m_database.prepareStatement(sql);
-    ASSERT(statement);
-    return statement;
 }
 
 }

@@ -138,13 +138,10 @@ IsolatedSitePersistence::OpenResult IsolatedSitePersistence::openDatabaseAtPath(
     if (!checkedDB->open(path, WebCore::SQLiteDatabase::OpenMode::ReadWriteCreate, WebCore::SQLiteDatabase::OpenOptions::CanSuspendWhileLocked))
         return reportSQLErrorAndClassify(__FUNCTION__, "open database"_s);
 
-    int version = 0;
-    {
-        auto versionStatement = checkedDB->prepareStatement("PRAGMA user_version"_s);
-        if (!versionStatement || versionStatement->step() != SQLITE_ROW)
-            return reportSQLErrorAndClassify(__FUNCTION__, "read schema version"_s);
-        version = versionStatement->columnInt(0);
-    }
+    auto versionResult = checkedDB->statement(WebCore::CacheStatement::No, "PRAGMA user_version"_s).executeWithResult<int>();
+    if (!versionResult)
+        return reportSQLErrorAndClassify(__FUNCTION__, "read schema version"_s);
+    int version = *versionResult;
 
     if (version < 0 || version > currentIsolatedSitesSchemaVersion) {
         RELEASE_LOG_ERROR(SiteIsolation, "IsolatedSitePersistence::%" PUBLIC_LOG_STRING ": Found unexpected schema version %d (expected at most %d).", __FUNCTION__, version, currentIsolatedSitesSchemaVersion);
@@ -157,7 +154,7 @@ IsolatedSitePersistence::OpenResult IsolatedSitePersistence::openDatabaseAtPath(
 
         for (int i = version; i < currentIsolatedSitesSchemaVersion; ++i) {
             for (auto statement : isolatedSitesSchemaStatements[i]) {
-                if (!checkedDB->executeCommand(statement))
+                if (checkedDB->execute(WebCore::CacheStatement::No, statement) != SQLITE_DONE)
                     return reportSQLErrorAndClassify(__FUNCTION__, "execute schema statement"_s);
             }
         }
@@ -168,12 +165,10 @@ IsolatedSitePersistence::OpenResult IsolatedSitePersistence::openDatabaseAtPath(
         transaction.commit();
     }
 
-    m_insertSiteSQLStatement = checkedDB->prepareStatement(insertIsolatedSiteSQL);
-    if (!m_insertSiteSQLStatement)
+    if (!checkedDB->prepareCachedStatement(insertIsolatedSiteSQL))
         return reportSQLErrorAndClassify(__FUNCTION__, "prepare insert statement"_s);
 
-    m_deleteSiteSQLStatement = checkedDB->prepareStatement(deleteIsolatedSiteSQL);
-    if (!m_deleteSiteSQLStatement)
+    if (!checkedDB->prepareCachedStatement(deleteIsolatedSiteSQL))
         return reportSQLErrorAndClassify(__FUNCTION__, "prepare delete statement"_s);
 
     checkedDB->turnOnIncrementalAutoVacuum();
@@ -184,9 +179,6 @@ IsolatedSitePersistence::OpenResult IsolatedSitePersistence::openDatabaseAtPath(
 void IsolatedSitePersistence::closeDatabase()
 {
     assertIsCurrent(m_ownerQueue);
-
-    m_insertSiteSQLStatement = nullptr;
-    m_deleteSiteSQLStatement = nullptr;
 
     if (isDatabaseOpen())
         protect(m_sqliteDB)->close();
@@ -203,24 +195,25 @@ HashMap<WebCore::RegistrableDomain, IsolatedSitePersistence::SiteRecord> Isolate
         return { };
     }
 
-    auto selectStatement = protect(m_sqliteDB)->prepareStatement(selectAllIsolatedSitesSQL);
-    if (!selectStatement) {
+    auto sites = protect(m_sqliteDB)->statement(WebCore::CacheStatement::No, selectAllIsolatedSitesSQL).with([](WebCore::SQLiteStatement& selectStatement) {
+        HashMap<WebCore::RegistrableDomain, SiteRecord> sites;
+        while (selectStatement.step() == SQLITE_ROW) {
+            auto domain = WebCore::RegistrableDomain::fromRawString(selectStatement.columnText(0));
+            if (domain.isEmpty())
+                continue;
+            sites.set(WTF::move(domain), SiteRecord {
+                static_cast<uint64_t>(selectStatement.columnInt64(1)),
+                WallTime::fromRawSeconds(selectStatement.columnDouble(2))
+            });
+        }
+        return sites;
+    });
+    if (!sites) {
         reportSQLError(__FUNCTION__, "prepare select all sites statement"_s);
         return { };
     }
 
-    HashMap<WebCore::RegistrableDomain, SiteRecord> sites;
-    while (selectStatement->step() == SQLITE_ROW) {
-        auto domain = WebCore::RegistrableDomain::fromRawString(selectStatement->columnText(0));
-        if (domain.isEmpty())
-            continue;
-        sites.set(WTF::move(domain), SiteRecord {
-            static_cast<uint64_t>(selectStatement->columnInt64(1)),
-            WallTime::fromRawSeconds(selectStatement->columnDouble(2))
-        });
-    }
-
-    return sites;
+    return WTF::move(*sites);
 }
 
 void IsolatedSitePersistence::setRecordForSite(const WebCore::RegistrableDomain& domain, SiteRecord record)
@@ -232,12 +225,7 @@ void IsolatedSitePersistence::setRecordForSite(const WebCore::RegistrableDomain&
         return;
     }
 
-    auto insertStatement = WebCore::SQLiteStatementAutoResetScope { protect(m_insertSiteSQLStatement).get() };
-    if (!insertStatement
-        || insertStatement->bindText(1, domain.string()) != SQLITE_OK
-        || insertStatement->bindInt64(2, static_cast<int64_t>(record.signals)) != SQLITE_OK
-        || insertStatement->bindDouble(3, record.lastUpdated.secondsSinceEpoch().value()) != SQLITE_OK
-        || !insertStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(insertIsolatedSiteSQL, domain.string(), static_cast<int64_t>(record.signals), record.lastUpdated.secondsSinceEpoch().value()) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "insert or replace site"_s);
 }
 
@@ -250,8 +238,7 @@ void IsolatedSitePersistence::deleteAllSites()
         return;
     }
 
-    auto deleteStatement = protect(m_sqliteDB)->prepareStatement(deleteAllIsolatedSitesSQL);
-    if (!deleteStatement || !deleteStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(WebCore::CacheStatement::No, deleteAllIsolatedSitesSQL) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "delete all sites"_s);
 }
 
@@ -264,10 +251,7 @@ void IsolatedSitePersistence::deleteSitesUpdatedSince(WallTime cutoff)
         return;
     }
 
-    auto deleteStatement = protect(m_sqliteDB)->prepareStatement(deleteSitesUpdatedSinceSQL);
-    if (!deleteStatement
-        || deleteStatement->bindDouble(1, cutoff.secondsSinceEpoch().value()) != SQLITE_OK
-        || !deleteStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(WebCore::CacheStatement::No, deleteSitesUpdatedSinceSQL, cutoff.secondsSinceEpoch().value()) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "delete sites updated since a cutoff"_s);
 }
 
@@ -281,10 +265,7 @@ void IsolatedSitePersistence::deleteSites(const Vector<WebCore::RegistrableDomai
     }
 
     for (auto& domain : borrow(domains)) {
-        auto deleteStatement = WebCore::SQLiteStatementAutoResetScope { protect(m_deleteSiteSQLStatement).get() };
-        if (!deleteStatement
-            || deleteStatement->bindText(1, domain.string()) != SQLITE_OK
-            || !deleteStatement->executeCommand())
+        if (protect(m_sqliteDB)->execute(deleteIsolatedSiteSQL, domain.string()) != SQLITE_DONE)
             reportSQLError(__FUNCTION__, "delete site"_s);
     }
 }
@@ -296,13 +277,15 @@ bool IsolatedSitePersistence::didImportUserInteractions()
     if (!isDatabaseOpen())
         return false;
 
-    auto selectStatement = protect(m_sqliteDB)->prepareStatement(selectMetadataSQL);
-    if (!selectStatement || selectStatement->bindText(1, didImportUserInteractionsKey) != SQLITE_OK) {
+    auto result = protect(m_sqliteDB)->statement(WebCore::CacheStatement::No, selectMetadataSQL, didImportUserInteractionsKey).with([](WebCore::SQLiteStatement& selectStatement) {
+        return selectStatement.step() == SQLITE_ROW && selectStatement.columnInt(0);
+    });
+    if (!result) {
         reportSQLError(__FUNCTION__, "query metadata"_s);
         return false;
     }
 
-    return selectStatement->step() == SQLITE_ROW && selectStatement->columnInt(0);
+    return *result;
 }
 
 void IsolatedSitePersistence::setDidImportUserInteractions()
@@ -314,11 +297,7 @@ void IsolatedSitePersistence::setDidImportUserInteractions()
         return;
     }
 
-    auto insertStatement = protect(m_sqliteDB)->prepareStatement(insertMetadataSQL);
-    if (!insertStatement
-        || insertStatement->bindText(1, didImportUserInteractionsKey) != SQLITE_OK
-        || insertStatement->bindInt(2, 1) != SQLITE_OK
-        || !insertStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(WebCore::CacheStatement::No, insertMetadataSQL, didImportUserInteractionsKey, 1) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "set metadata"_s);
 }
 

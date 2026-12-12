@@ -928,7 +928,7 @@ TEST(PushDatabase, StartsFromScratchOnDowngrade)
     {
         auto db = makeUniqueRef<SQLiteDatabase>();
         db->open(path);
-        ASSERT_TRUE(db->executeCommand("PRAGMA user_version = 100000"_s));
+        ASSERT_EQ(db->execute(CacheStatement::No, "PRAGMA user_version = 100000"_s), SQLITE_DONE);
     }
 
     {
@@ -940,10 +940,7 @@ TEST(PushDatabase, StartsFromScratchOnDowngrade)
         auto db = makeUniqueRef<SQLiteDatabase>();
         db->open(path);
         {
-            int version = 0;
-            auto sql = db->prepareStatement("PRAGMA user_version"_s);
-            if (sql && sql->step() == SQLITE_ROW)
-                version = sql->columnInt(0);
+            int version = db->statement(CacheStatement::No, "PRAGMA user_version"_s).executeWithResult<int>().value_or(0);
             EXPECT_GT(version, 0);
             EXPECT_LT(version, 100000);
         }
@@ -956,7 +953,7 @@ static bool createDatabaseFromStatements(String path, ASCIILiteral* statements, 
     db->open(path);
 
     for (size_t i = 0; i < count; i++) {
-        if (!db->executeCommand(statements[i]))
+        if (db->execute(CacheStatement::No, statements[i]) != SQLITE_DONE)
             return false;
     }
 

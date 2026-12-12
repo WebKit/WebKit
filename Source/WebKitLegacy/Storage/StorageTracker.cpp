@@ -147,7 +147,7 @@ void StorageTracker::openTrackerDatabase(bool createIfDoesNotExist)
     m_database.disableThreadingChecks();
     
     if (!m_database.tableExists("Origins"_s)) {
-        if (!m_database.executeCommand("CREATE TABLE Origins (origin TEXT UNIQUE ON CONFLICT REPLACE, path TEXT);"_s))
+        if (m_database.execute(CacheStatement::No, "CREATE TABLE Origins (origin TEXT UNIQUE ON CONFLICT REPLACE, path TEXT);"_s) != SQLITE_DONE)
             LOG_ERROR("Failed to create Origins table.");
     }
 }
@@ -189,21 +189,18 @@ void StorageTracker::syncImportOriginIdentifiers()
         if (m_database.isOpen()) {
             SQLiteTransactionInProgressAutoCounter transactionCounter;
 
-            auto statement = m_database.prepareStatement("SELECT origin FROM Origins"_s);
-            if (!statement) {
-                LOG_ERROR("Failed to prepare statement.");
-                return;
-            }
-            
-            int result;
-            
-            {
-                Locker lockOrigins { m_originSetMutex };
-                while ((result = statement->step()) == SQLITE_ROW)
-                    m_originSet.add(statement->columnText(0).isolatedCopy());
-            }
-            
-            if (result != SQLITE_DONE) {
+            auto result = m_database.statement(CacheStatement::No, "SELECT origin FROM Origins"_s).with([&](SQLiteStatement& statement) -> std::expected<void, int> {
+                int stepResult;
+                {
+                    Locker lockOrigins { m_originSetMutex };
+                    while ((stepResult = statement.step()) == SQLITE_ROW)
+                        m_originSet.add(statement.columnText(0).isolatedCopy());
+                }
+                if (stepResult != SQLITE_DONE)
+                    return makeUnexpected(stepResult);
+                return { };
+            });
+            if (!result) {
                 LOG_ERROR("Failed to read in all origins from the database.");
                 return;
             }
@@ -316,16 +313,7 @@ void StorageTracker::syncSetOriginDetails(const String& originIdentifier, const 
     if (!m_database.isOpen())
         return;
 
-    auto statement = m_database.prepareStatement("INSERT INTO Origins VALUES (?, ?)"_s);
-    if (!statement) {
-        LOG_ERROR("Unable to establish origin '%s' in the tracker", originIdentifier);
-        return;
-    } 
-    
-    statement->bindText(1, originIdentifier);
-    statement->bindText(2, databaseFile);
-    
-    if (statement->step() != SQLITE_DONE)
+    if (m_database.execute("INSERT INTO Origins VALUES (?, ?)"_s, originIdentifier, databaseFile) != SQLITE_DONE)
         LOG_ERROR("Unable to establish origin '%s' in the tracker", originIdentifier);
 
     {
@@ -402,27 +390,27 @@ void StorageTracker::syncDeleteAllOrigins()
     if (!m_database.isOpen())
         return;
     
-    auto statement = m_database.prepareStatement("SELECT origin, path FROM Origins"_s);
-    if (!statement) {
+    auto selectResult = m_database.statement(CacheStatement::No, "SELECT origin, path FROM Origins"_s).with([&](SQLiteStatement& statement) -> int {
+        int result;
+        while ((result = statement.step()) == SQLITE_ROW) {
+            if (!canDeleteOrigin(statement.columnText(0)))
+                continue;
+
+            FileSystem::deleteFile(statement.columnText(1));
+
+            {
+                Locker locker { m_clientMutex };
+                if (m_client)
+                    m_client->dispatchDidModifyOrigin(statement.columnText(0));
+            }
+        }
+        return result;
+    });
+    if (!selectResult) {
         LOG_ERROR("Failed to prepare statement.");
         return;
     }
-    
-    int result;
-    while ((result = statement->step()) == SQLITE_ROW) {
-        if (!canDeleteOrigin(statement->columnText(0)))
-            continue;
-
-        FileSystem::deleteFile(statement->columnText(1));
-
-        {
-            Locker locker { m_clientMutex };
-            if (m_client)
-                m_client->dispatchDidModifyOrigin(statement->columnText(0));
-        }
-    }
-    
-    if (result != SQLITE_DONE)
+    if (*selectResult != SQLITE_DONE)
         LOG_ERROR("Failed to read in all origins from the database.");
 
     if (m_database.isOpen()) {
@@ -439,12 +427,7 @@ void StorageTracker::syncDeleteAllOrigins()
         openTrackerDatabase(false);
         if (!m_database.isOpen())
             return;
-        auto deleteStatement = m_database.prepareStatement("DELETE FROM Origins"_s);
-        if (!deleteStatement) {
-            LOG_ERROR("Unable to prepare deletion of all origins");
-            return;
-        }
-        if (!deleteStatement->executeCommand()) {
+        if (m_database.execute(CacheStatement::No, "DELETE FROM Origins"_s) != SQLITE_DONE) {
             LOG_ERROR("Unable to execute deletion of all origins");
             return;
         }
@@ -516,17 +499,9 @@ void StorageTracker::syncDeleteOrigin(const String& originIdentifier)
         return;
     }
     
-    {
-        auto deleteStatement = m_database.prepareStatement("DELETE FROM Origins where origin=?"_s);
-        if (!deleteStatement) {
-            LOG_ERROR("Unable to prepare deletion of origin '%s'", originIdentifier);
-            return;
-        }
-        deleteStatement->bindText(1, originIdentifier);
-        if (!deleteStatement->executeCommand()) {
-            LOG_ERROR("Unable to execute deletion of origin '%s'", originIdentifier);
-            return;
-        }
+    if (m_database.execute("DELETE FROM Origins where origin=?"_s, originIdentifier) != SQLITE_DONE) {
+        LOG_ERROR("Unable to execute deletion of origin '%s'", originIdentifier);
+        return;
     }
 
     FileSystem::deleteFile(path);
@@ -604,17 +579,14 @@ String StorageTracker::databasePathForOrigin(const String& originIdentifier)
 
     SQLiteTransactionInProgressAutoCounter transactionCounter;
 
-    auto pathStatement = m_database.prepareStatement("SELECT path FROM Origins WHERE origin=?"_s);
-    if (!pathStatement) {
+    auto path = m_database.statement("SELECT path FROM Origins WHERE origin=?"_s, originIdentifier).with([](SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW ? statement.columnText(0) : String();
+    });
+    if (!path) {
         LOG_ERROR("Unable to prepare selection of path for origin '%s'", originIdentifier);
         return String();
     }
-    pathStatement->bindText(1, originIdentifier);
-    int result = pathStatement->step();
-    if (result != SQLITE_ROW)
-        return String();
-
-    return pathStatement->columnText(0);
+    return *path;
 }
     
 uint64_t StorageTracker::diskUsageForOrigin(SecurityOrigin* origin)

@@ -29,6 +29,7 @@
 #include "Logging.h"
 #include "SQLiteDatabase.h"
 #include "SQLiteDatabaseTracker.h"
+#include "SQLiteStatement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -80,7 +81,7 @@ void SQLiteTransaction::commit()
 {
     if (m_inProgress) {
         ASSERT(m_db->m_transactionInProgress);
-        m_inProgress = !m_db->executeCommand("COMMIT"_s);
+        m_inProgress = m_db->execute("COMMIT"_s) != SQLITE_DONE;
         m_db->m_transactionInProgress = m_inProgress;
         if (!m_inProgress)
             SQLiteDatabaseTracker::decrementTransactionInProgressCount();
@@ -89,13 +90,12 @@ void SQLiteTransaction::commit()
 
 void SQLiteTransaction::rollback()
 {
-    // We do not use the 'm_inProgress = m_db->executeCommand("ROLLBACK")' construct here,
+    // We do not use the 'm_inProgress = m_db->execute("ROLLBACK"_s) != SQLITE_DONE' construct here,
     // because m_inProgress should always be set to false after a ROLLBACK, and
-    // m_db->executeCommand("ROLLBACK") can sometimes harmlessly fail, thus returning
-    // a non-zero/true result (http://www.sqlite.org/lang_transaction.html).
+    // m_db->execute("ROLLBACK"_s) can sometimes harmlessly fail (http://www.sqlite.org/lang_transaction.html).
     if (m_inProgress) {
         ASSERT(m_db->m_transactionInProgress);
-        m_db->executeCommand("ROLLBACK"_s);
+        m_db->execute("ROLLBACK"_s);
         m_inProgress = false;
         m_db->m_transactionInProgress = false;
         SQLiteDatabaseTracker::decrementTransactionInProgressCount();

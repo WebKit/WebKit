@@ -260,7 +260,7 @@ private:
     [[nodiscard]] bool insertObservedDomain(const ResourceLoadStatistics&);
     void insertDomainRelationships(const ResourceLoadStatistics&);
     void insertDomainRelationshipList(const String&, const HashSet<RegistrableDomain>&, unsigned);
-    bool relationshipExists(WebCore::SQLiteStatementAutoResetScope&, std::optional<unsigned> firstDomainID, const RegistrableDomain& secondDomain) const;
+    bool relationshipExists(ASCIILiteral query, std::optional<unsigned> firstDomainID, const RegistrableDomain& secondDomain) const;
     std::optional<unsigned> domainID(const RegistrableDomain&) const;
     bool domainExists(const RegistrableDomain&) const;
     void updateLastSeen(const RegistrableDomain&, WallTime);
@@ -299,8 +299,7 @@ private:
     };
     HashMap<unsigned, NotVeryPrevalentResources> findNotVeryPrevalentResources();
 
-    int predicateValueForDomain(WebCore::SQLiteStatementAutoResetScope&, const RegistrableDomain&) const;
-    bool predicateBoolValueForDomain(WebCore::SQLiteStatementAutoResetScope&, const RegistrableDomain&) const;
+    int predicateValueForDomain(ASCIILiteral query, const RegistrableDomain&) const;
 
     CookieAccess cookieAccess(const SubResourceDomain&, const TopFrameDomain&, CanRequestStorageAccessWithoutUserInteraction);
     void updateCookieBlockingForDomains(RegistrableDomainsToBlockCookiesFor&&, CompletionHandler<void()>&&);
@@ -355,7 +354,6 @@ private:
     void openAndUpdateSchemaIfNecessary();
     bool tableExists(StringView);
     void deleteTable(StringView);
-    void destroyStatements() final;
 
     CheckedRef<WebResourceLoadStatisticsStore> m_store;
     const Ref<SuspendableWorkQueue> m_workQueue;
@@ -375,45 +373,6 @@ private:
     HashSet<RegistrableDomain> m_appBoundDomains;
     HashSet<RegistrableDomain> m_managedDomains;
     HashSet<RegistrableDomain> m_persistedDomains;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_observedDomainCountStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_insertObservedDomainStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_domainIDFromStringStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_topFrameLinkDecorationsFromExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_topFrameLoadedThirdPartyScriptsExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_subframeUnderTopFrameDomainExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_subresourceUnderTopFrameDomainExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_subresourceUniqueRedirectsToExistsStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_mostRecentUserInteractionStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_updateLastSeenStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_updateDataRecordsRemovedStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_updatePrevalentResourceStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_isPrevalentResourceStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_updateVeryPrevalentResourceStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_isVeryPrevalentResourceStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_clearPrevalentResourceStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_hadUserInteractionStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_updateGrandfatheredStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_isScheduledForAllButCookieDataRemovalStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_updateIsScheduledForAllButCookieDataRemovalStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_updateMostRecentWebPushInteractionTimeStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_isGrandfatheredStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_countPrevalentResourcesStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_countPrevalentResourcesWithUserInteractionStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_countPrevalentResourcesWithoutUserInteractionStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_getResourceDataByDomainNameStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_getAllDomainsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_domainStringFromDomainIDStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_getAllSubStatisticsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_storageAccessExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_getMostRecentlyUpdatedTimestampStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_linkDecorationExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_scriptLoadExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_subFrameExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_subResourceExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_uniqueRedirectExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_observedDomainsExistsStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_removeAllDataStatement;
-    mutable std::unique_ptr<WebCore::SQLiteStatement> m_checkIfTableExistsStatement;
 
     Vector<CompletionHandler<void()>> m_dataRecordRemovalCompletionHandlers;
     Seconds m_timeAdvanceForTesting;

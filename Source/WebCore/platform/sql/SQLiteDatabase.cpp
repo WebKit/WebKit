@@ -39,6 +39,7 @@
 #include <sqlite3.h>
 #include <thread>
 #include <wtf/FileSystem.h>
+#include <wtf/HashMap.h>
 #include <wtf/Lock.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -48,6 +49,31 @@
 #define ENABLE_SQLITE_FAST_MALLOC (BENABLE(MALLOC_SIZE) && BENABLE(MALLOC_GOOD_SIZE))
 
 namespace WebCore {
+
+// Active cached statements are marked with SQLiteStatement::m_isInUse:
+// - Nested use of the same query falls back to an uncached statement.
+// - clearCachedStatements() removes only idle statements so active SQLiteBoundStatements stay valid.
+struct SQLiteDatabase::StatementCache {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(StatementCache);
+    HashMap<ASCIILiteral, std::unique_ptr<SQLiteStatement>, PtrHash<ASCIILiteral>> statements;
+#if ASSERT_ENABLED
+    std::atomic<bool> inCacheOperation { false };
+    std::atomic<uint32_t> activeThreadID { 0 };
+    unsigned activeBoundStatements { 0 };
+
+    auto assertSerialAccess()
+    {
+        bool wasInCacheOperation = inCacheOperation.exchange(true, std::memory_order_acquire);
+        ASSERT_WITH_MESSAGE(!wasInCacheOperation, "Concurrent access to SQLiteDatabase statement cache");
+        auto current = currentThreadID();
+        auto active = activeThreadID.load(std::memory_order_relaxed);
+        ASSERT_WITH_MESSAGE(!active || active == current, "SQLiteDatabase statement cache used from multiple threads concurrently");
+        return makeScopeExit([this] {
+            inCacheOperation.store(false, std::memory_order_release);
+        });
+    }
+#endif
+};
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SQLiteDatabase);
 
@@ -184,7 +210,7 @@ bool SQLiteDatabase::open(const String& filename, OpenMode openMode, OptionSet<O
 
     {
         SQLiteTransactionInProgressAutoCounter transactionCounter;
-        if (!executeCommand("PRAGMA temp_store = MEMORY;"_s))
+        if (execute(CacheStatement::No, "PRAGMA temp_store = MEMORY;"_s) != SQLITE_DONE)
             LOG_ERROR("SQLite database could not set temp_store to memory");
     }
 
@@ -268,21 +294,21 @@ bool SQLiteDatabase::useWALJournalMode()
     m_useWAL = true;
     {
         SQLiteTransactionInProgressAutoCounter transactionCounter;
-        auto statement = prepareStatement("PRAGMA journal_mode=WAL;"_s);
-        if (!statement)
-            return false;
-
-        int stepResult = statement->step();
-        if (stepResult != SQLITE_ROW)
-            return false;
+        auto walResult = statement(CacheStatement::No, "PRAGMA journal_mode=WAL;"_s).with([](SQLiteStatement& statement) -> bool {
+            if (statement.step() != SQLITE_ROW)
+                return false;
 
 #ifndef NDEBUG
-        String mode = statement->columnText(0);
-        if (!equalLettersIgnoringASCIICase(mode, "wal"_s)) {
-            LOG_ERROR("SQLite database journal_mode should be 'WAL', but is '%s'", mode);
-            return false;
-        }
+            String mode = statement.columnText(0);
+            if (!equalLettersIgnoringASCIICase(mode, "wal"_s)) {
+                LOG_ERROR("SQLite database journal_mode should be 'WAL', but is '%s'", mode);
+                return false;
+            }
 #endif
+            return true;
+        });
+        if (!walResult || !*walResult)
+            return false;
     }
 
     // The database can be used even if checkpoint fails, e.g. when there are multiple open database connections.
@@ -293,6 +319,8 @@ bool SQLiteDatabase::useWALJournalMode()
 
 void SQLiteDatabase::close()
 {
+    clearCachedStatements();
+
     if (m_db) {
         ASSERT_WITH_MESSAGE(!m_statementCount, "All SQLiteTransaction objects should be destroyed before closing the database");
 
@@ -308,9 +336,9 @@ void SQLiteDatabase::close()
         if (m_useWAL) {
             // Close in the scope of counter as it may acquire lock of database.
             SQLiteTransactionInProgressAutoCounter transactionCounter;
-            closeResult = sqlite3_close(db);
+            closeResult = sqlite3_close_v2(db);
         } else
-            closeResult = sqlite3_close(db);
+            closeResult = sqlite3_close_v2(db);
 
         if (closeResult != SQLITE_OK)
             RELEASE_LOG_ERROR(SQLDatabase, "SQLiteDatabase::close: Failed to close database (%d) - %" PUBLIC_LOG_STRING, closeResult, lastErrorMsg());
@@ -335,10 +363,10 @@ void SQLiteDatabase::overrideUnauthorizedFunctions()
 
 void SQLiteDatabase::setFullsync(bool fsync)
 {
-    if (fsync) 
-        executeCommand("PRAGMA fullfsync = 1;"_s);
+    if (fsync)
+        execute(CacheStatement::No, "PRAGMA fullfsync = 1;"_s);
     else
-        executeCommand("PRAGMA fullfsync = 0;"_s);
+        execute(CacheStatement::No, "PRAGMA fullfsync = 0;"_s);
 }
 
 int64_t SQLiteDatabase::maximumSize()
@@ -348,10 +376,7 @@ int64_t SQLiteDatabase::maximumSize()
     {
         Locker locker { m_authorizerLock };
         enableAuthorizer(false);
-        if (auto statement = prepareStatement("PRAGMA max_page_count"_s))
-            maxPageCount = statement->columnInt64(0);
-        else
-            maxPageCount = 0;
+        maxPageCount = statement(CacheStatement::No, "PRAGMA max_page_count"_s).executeWithResult<int64_t>().value_or(0);
         enableAuthorizer(true);
     }
 
@@ -388,10 +413,7 @@ int SQLiteDatabase::pageSize()
         Locker locker { m_authorizerLock };
         enableAuthorizer(false);
 
-        if (auto statement = prepareStatement("PRAGMA page_size"_s))
-            m_pageSize = statement->columnInt(0);
-        else
-            m_pageSize = 0;
+        m_pageSize = statement(CacheStatement::No, "PRAGMA page_size"_s).executeWithResult<int>().value_or(0);
         
         enableAuthorizer(true);
     }
@@ -407,10 +429,7 @@ int64_t SQLiteDatabase::freeSpaceSize()
         Locker locker { m_authorizerLock };
         enableAuthorizer(false);
         // Note: freelist_count was added in SQLite 3.4.1.
-        if (auto statement = prepareStatement("PRAGMA freelist_count"_s))
-            freelistCount = statement->columnInt64(0);
-        else
-            freelistCount = 0;
+        freelistCount = statement(CacheStatement::No, "PRAGMA freelist_count"_s).executeWithResult<int64_t>().value_or(0);
 
         enableAuthorizer(true);
     }
@@ -425,10 +444,7 @@ int64_t SQLiteDatabase::totalSize()
     {
         Locker locker { m_authorizerLock };
         enableAuthorizer(false);
-        if (auto statement = prepareStatement("PRAGMA page_count"_s))
-            pageCount = statement->columnInt64(0);
-        else
-            pageCount = 0;
+        pageCount = statement(CacheStatement::No, "PRAGMA page_count"_s).executeWithResult<int64_t>().value_or(0);
         enableAuthorizer(true);
     }
 
@@ -460,26 +476,13 @@ int SQLiteDatabase::executeSlow(StringView query)
 {
     auto statement = prepareStatementSlow(query);
     if (!statement)
-        return lastError();
-    return statement->step();
-}
-
-int SQLiteDatabase::execute(ASCIILiteral query)
-{
-    auto statement = prepareStatement(query);
-    if (!statement)
-        return lastError();
+        return lastNonOKError();
     return statement->step();
 }
 
 bool SQLiteDatabase::executeCommandSlow(StringView query)
 {
     return executeSlow(query) == SQLITE_DONE;
-}
-
-bool SQLiteDatabase::executeCommand(ASCIILiteral query)
-{
-    return execute(query) == SQLITE_DONE;
 }
 
 bool SQLiteDatabase::tableExists(StringView tableName)
@@ -497,13 +500,7 @@ String SQLiteDatabase::tableSQL(StringView tableName)
     if (!isOpen())
         return { };
 
-    auto statement = prepareStatement("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?;"_s);
-    if (!statement)
-        return { };
-    if (statement->bindText(1, tableName) != SQLITE_OK || statement->step() != SQLITE_ROW)
-        return { };
-
-    return statement->columnText(0);
+    return statement(CacheStatement::No, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?;"_s, tableName).executeWithResult<String>().value_or(String { });
 }
 
 String SQLiteDatabase::indexSQL(StringView indexName)
@@ -511,25 +508,22 @@ String SQLiteDatabase::indexSQL(StringView indexName)
     if (!isOpen())
         return { };
 
-    auto statement = prepareStatement("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?;"_s);
-    if (!statement)
-        return { };
-    if (statement->bindText(1, indexName) != SQLITE_OK || statement->step() != SQLITE_ROW)
-        return { };
-
-    return statement->columnText(0);
+    return statement(CacheStatement::No, "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?;"_s, indexName).executeWithResult<String>().value_or(String { });
 }
 
 void SQLiteDatabase::clearAllTables()
 {
-    auto statement = prepareStatement("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"_s);
-    if (!statement) {
+    clearCachedStatements();
+
+    Vector<String> tables;
+    auto listResult = statement(CacheStatement::No, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"_s).with([&](SQLiteStatement& statement) {
+        while (statement.step() == SQLITE_ROW)
+            tables.append(statement.columnText(0));
+    });
+    if (!listResult) {
         LOG(SQLDatabase, "Failed to prepare statement to retrieve list of tables from database");
         return;
     }
-    Vector<String> tables;
-    while (statement->step() == SQLITE_ROW)
-        tables.append(statement->columnText(0));
     for (auto& table : tables) {
         if (!executeCommandSlow(makeString("DROP TABLE "_s, table)))
             LOG(SQLDatabase, "Unable to drop table %s", table);
@@ -538,7 +532,7 @@ void SQLiteDatabase::clearAllTables()
 
 int SQLiteDatabase::runVacuumCommand()
 {
-    if (!executeCommand("VACUUM;"_s))
+    if (execute(CacheStatement::No, "VACUUM;"_s) != SQLITE_DONE)
         LOG(SQLDatabase, "Unable to vacuum database - %s", lastErrorMsg());
     return lastError();
 }
@@ -548,14 +542,14 @@ int SQLiteDatabase::runIncrementalVacuumCommand()
     Locker locker { m_authorizerLock };
     enableAuthorizer(false);
 
-    if (auto statement = prepareStatement("PRAGMA incremental_vacuum"_s)) {
-        auto ret = statement->step();
+    statement(CacheStatement::No, "PRAGMA incremental_vacuum"_s).with([&](SQLiteStatement& statement) {
+        auto ret = statement.step();
         while (ret == SQLITE_ROW)
-            ret = statement->step();
+            ret = statement.step();
 
         if (ret != SQLITE_DONE)
             LOG(SQLDatabase, "Unable to run incremental vacuum - %s", lastErrorMsg());
-    }
+    });
 
     enableAuthorizer(true);
     return lastError();
@@ -709,12 +703,8 @@ bool SQLiteDatabase::isAutoCommitOn() const
 
 bool SQLiteDatabase::turnOnIncrementalAutoVacuum()
 {
-    int autoVacuumMode = AutoVacuumNone;
-    {
-        auto statement = prepareStatement("PRAGMA auto_vacuum"_s);
-        if (!statement)
-            return false;
-        autoVacuumMode = statement->columnInt(0);
+    auto autoVacuumModeResult = statement(CacheStatement::No, "PRAGMA auto_vacuum"_s).with([&](SQLiteStatement& statement) -> std::expected<int, int> {
+        int mode = statement.columnInt(0);
 
         // Check if we got an error while trying to get the value of the auto_vacuum flag.
         // If we got a SQLITE_BUSY error, then there's probably another transaction in
@@ -724,21 +714,25 @@ bool SQLiteDatabase::turnOnIncrementalAutoVacuum()
         // serious problem and should return false (to log an error message).
         //
         // The call to lastError() here MUST be made immediately after the call to columnInt
-        // and before the destructor of the PRAGMA auto_vacuum statement. This is because we
+        // and before reset/finalization of the PRAGMA auto_vacuum statement. This is because we
         // want to get the return value of the sqlite3_step issued by columnInt, not the
-        // return value of the sqlite3_finalize issued by the statement destructor.
-        if (lastError() != SQLITE_ROW)
-            return false;
-    }
+        // return value of the sqlite3_reset/sqlite3_finalize issued afterwards.
+        int error = lastError();
+        if (error != SQLITE_ROW)
+            return makeUnexpected(error);
+        return mode;
+    });
+    if (!autoVacuumModeResult)
+        return false;
 
-    switch (autoVacuumMode) {
+    switch (*autoVacuumModeResult) {
     case AutoVacuumIncremental:
         return true;
     case AutoVacuumFull:
-        return executeCommand("PRAGMA auto_vacuum = 2"_s);
+        return execute(CacheStatement::No, "PRAGMA auto_vacuum = 2"_s) == SQLITE_DONE;
     case AutoVacuumNone:
     default:
-        if (!executeCommand("PRAGMA auto_vacuum = 2"_s))
+        if (execute(CacheStatement::No, "PRAGMA auto_vacuum = 2"_s) != SQLITE_DONE)
             return false;
         runVacuumCommand();
         return lastError() == SQLITE_OK;
@@ -768,6 +762,7 @@ void SQLiteDatabase::releaseMemory()
     if (!m_db)
         return;
 
+    clearCachedStatements();
     sqlite3_db_release_memory(m_db);
 }
 
@@ -809,14 +804,124 @@ std::unique_ptr<SQLiteStatement> SQLiteDatabase::prepareStatementSlow(StringView
     return std::unique_ptr<SQLiteStatement>(new SQLiteStatement(*this, sqlStatement.value()));
 }
 
-std::unique_ptr<SQLiteStatement> SQLiteDatabase::prepareStatement(ASCIILiteral query)
+std::unique_ptr<SQLiteStatement> SQLiteDatabase::prepareStatementInternal(ASCIILiteral query)
 {
+    if (!isOpen() || query.isNull())
+        return nullptr;
+
     auto sqlStatement = constructAndPrepareStatement(*this, query.spanIncludingNullTerminator());
     if (!sqlStatement) {
         RELEASE_LOG_ERROR(SQLDatabase, "SQLiteDatabase::prepareStatement: Failed to prepare statement %" PUBLIC_LOG_STRING, query);
         return nullptr;
     }
     return std::unique_ptr<SQLiteStatement>(new SQLiteStatement(*this, sqlStatement.value()));
+}
+
+bool SQLiteDatabase::prepareCachedStatement(ASCIILiteral query)
+{
+    if (!isOpen() || query.isNull())
+        return false;
+
+    if (!m_statementCache)
+        m_statementCache = makeUnique<StatementCache>();
+
+#if ASSERT_ENABLED
+    auto serialAccess = m_statementCache->assertSerialAccess();
+#endif
+
+    if (m_statementCache->statements.contains(query))
+        return true;
+
+    auto statement = prepareStatementInternal(query);
+    if (!statement)
+        return false;
+
+    m_statementCache->statements.add(query, WTF::move(statement));
+    return true;
+}
+
+void SQLiteDatabase::clearCachedStatements()
+{
+    if (!m_statementCache)
+        return;
+
+#if ASSERT_ENABLED
+    auto serialAccess = m_statementCache->assertSerialAccess();
+#endif
+
+    m_statementCache->statements.removeIf([](auto& entry) {
+        return !entry.value->m_isInUse;
+    });
+}
+
+CheckedPtr<SQLiteStatement> SQLiteDatabase::beginCachedStatement(ASCIILiteral query, std::unique_ptr<SQLiteStatement>& ownedFallback)
+{
+    if (!isOpen() || query.isNull())
+        return nullptr;
+
+    if (!m_statementCache)
+        m_statementCache = makeUnique<StatementCache>();
+
+#if ASSERT_ENABLED
+    auto serialAccess = m_statementCache->assertSerialAccess();
+#endif
+
+    CheckedPtr<SQLiteStatement> statement;
+    if (auto it = m_statementCache->statements.find(query); it != m_statementCache->statements.end()) {
+        if (it->value->m_isInUse) {
+            // Nested use of an active cached query: fall back to an uncached statement.
+            ownedFallback = prepareStatementInternal(query);
+            return ownedFallback.get();
+        }
+        statement = it->value.get();
+    } else {
+        auto prepared = prepareStatementInternal(query);
+        if (!prepared)
+            return nullptr;
+        statement = prepared.get();
+        m_statementCache->statements.add(query, WTF::move(prepared));
+    }
+
+    ASSERT(!statement->hasStartedStepping());
+    statement->m_isInUse = true;
+#if ASSERT_ENABLED
+    m_statementCache->activeThreadID.store(currentThreadID(), std::memory_order_relaxed);
+    ++m_statementCache->activeBoundStatements;
+#endif
+    return statement;
+}
+
+void SQLiteDatabase::endCachedStatement(CheckedPtr<SQLiteStatement>&& statement)
+{
+    ASSERT(statement);
+    ASSERT(!statement->hasStartedStepping());
+    ASSERT(statement->m_isInUse);
+    if (!m_statementCache)
+        return;
+
+#if ASSERT_ENABLED
+    auto serialAccess = m_statementCache->assertSerialAccess();
+    ASSERT(m_statementCache->activeBoundStatements);
+    if (!--m_statementCache->activeBoundStatements)
+        m_statementCache->activeThreadID.store(0, std::memory_order_relaxed);
+#endif
+
+    statement->clearBindings();
+    statement->m_isInUse = false;
+
+    if (!isOpen() || sqlite3_db_handle(statement->m_statement) != m_db) {
+        auto* rawStatement = statement->m_statement;
+        statement = nullptr;
+        m_statementCache->statements.removeIf([rawStatement](auto& entry) {
+            return entry.value->m_statement == rawStatement;
+        });
+    }
+}
+
+int SQLiteDatabase::lastNonOKError()
+{
+    int error = lastError();
+    return error == SQLITE_OK ? SQLITE_ERROR : error;
 }
 
 } // namespace WebCore
