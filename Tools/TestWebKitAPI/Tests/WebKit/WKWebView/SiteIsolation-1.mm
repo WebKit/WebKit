@@ -56,6 +56,7 @@
 #import <WebKit/WKNavigationActionPrivate.h>
 #import <WebKit/WKPage.h>
 #import <WebKit/WKPageFindMatchesClient.h>
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKStringCF.h>
 #import <WebKit/WKUIDelegatePrivate.h>
@@ -71,10 +72,12 @@
 #import <WebKit/_WKContentWorldConfiguration.h>
 #import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
+#import <WebKit/_WKJSHandle.h>
 #import <WebKit/_WKOverlayScrollbarStyle.h>
 #import <WebKit/_WKResourceLoadInfo.h>
 #import <WebKit/_WKTargetedElementInfo.h>
 #import <WebKit/_WKTargetedElementRequest.h>
+#import <WebKit/_WKTextExtraction.h>
 #import <WebKit/_WKTextPreview.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #if PLATFORM(MAC)
@@ -1508,7 +1511,7 @@ TEST(SiteIsolation, ToggleSmartInsertDeleteInCrossOriginIframe)
     [webView performSelector:@selector(toggleSmartInsertDelete:) withObject:nil];
 }
 
-TEST(SiteIsolation, KeyboardActivatedClickScreenPositionInCrossOriginIframe)
+TEST(SiteIsolation, SimulatedMouseClickScreenPositionInCrossOriginIframe)
 {
     HTTPServer server({
         { "/mainframe"_s, { "<body>"
@@ -1516,12 +1519,36 @@ TEST(SiteIsolation, KeyboardActivatedClickScreenPositionInCrossOriginIframe)
             "<iframe style='position: absolute; left: 50px; top: 100px; width: 300px; height: 200px; border: none;' src='https://example.com/iframe'></iframe>"
             "</body>"_s } },
         { "/iframe"_s, { "<body style='margin: 0'><button style='position: absolute; left: 10px; top: 10px; width: 50px; height: 20px'>button</button>"
+            "<div style='position: fixed; inset: 0'></div>"
             "<script>var clickScreenOffset; document.querySelector('button').addEventListener('click', event => clickScreenOffset = [event.screenX - event.clientX, event.screenY - event.clientY]);</script></body>"_s } }
     }, HTTPServer::Protocol::HttpsProxy);
 
-    auto activateButtonWithSpaceBar = [](TestWKWebView *webView, WKFrameInfo *frame) {
-        [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('button').focus()" inFrame:frame];
-        [webView typeCharacter:' '];
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [[configuration preferences] _setTextExtractionEnabled:YES];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr worldConfiguration = adoptNS([_WKContentWorldConfiguration new]);
+    [worldConfiguration setAllowJSHandleCreation:YES];
+    RetainPtr world = [WKContentWorld _worldWithConfiguration:worldConfiguration.get()];
+
+    auto clickOccludedButton = [](TestWKWebView *webView, WKFrameInfo *frame, WKContentWorld *world) {
+        RetainPtr<_WKJSHandle> button;
+        EXPECT_TRUE(Util::waitFor([&] {
+            button = [webView querySelector:@"button" frame:frame world:world];
+            return !!button;
+        }));
+
+        RetainPtr interaction = adoptNS([[_WKTextExtractionInteraction alloc] initWithAction:_WKTextExtractionActionClick]);
+        [interaction setElementHandle:button.get()];
+        __block bool done = false;
+        [webView _performInteraction:interaction.get() completionHandler:^(_WKTextExtractionInteractionResult *result) {
+            EXPECT_NULL(result.error);
+            done = true;
+        }];
+        Util::run(&done);
+
         RetainPtr<NSArray<NSNumber *>> offset;
         EXPECT_TRUE(Util::waitFor([&] {
             id result = [webView objectByEvaluatingJavaScript:@"clickScreenOffset ?? null" inFrame:frame];
@@ -1531,16 +1558,13 @@ TEST(SiteIsolation, KeyboardActivatedClickScreenPositionInCrossOriginIframe)
         return offset;
     };
 
-    auto [webView, navigationDelegate, crossOriginFrame] = webViewWithFocusedCrossOriginIframe(server);
-    RetainPtr crossOriginOffset = activateButtonWithSpaceBar(webView.get(), crossOriginFrame.get());
+    RetainPtr crossOriginFrame = [webView firstChildFrame];
+    EXPECT_NE([webView mainFrame].info._processIdentifier, [crossOriginFrame _processIdentifier]);
+    RetainPtr crossOriginOffset = clickOccludedButton(webView.get(), crossOriginFrame.get(), world.get());
     ASSERT_NOT_NULL(crossOriginOffset.get());
 
     RetainPtr<WKFrameInfo> sameOriginFrame = [webView mainFrame].childFrames[1].info;
-    [webView objectByEvaluatingJavaScript:@"document.querySelector('button').focus()" inFrame:sameOriginFrame.get()];
-    EXPECT_TRUE(Util::waitFor([&] {
-        return ![[webView firstChildFrame] _isFocused];
-    }));
-    RetainPtr sameOriginOffset = activateButtonWithSpaceBar(webView.get(), sameOriginFrame.get());
+    RetainPtr sameOriginOffset = clickOccludedButton(webView.get(), sameOriginFrame.get(), world.get());
     ASSERT_NOT_NULL(sameOriginOffset.get());
 
     EXPECT_EQ([crossOriginOffset objectAtIndex:0].intValue - [sameOriginOffset objectAtIndex:0].intValue, 350);

@@ -171,8 +171,10 @@ void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVide
             };
 
             if (RefPtr currentEvent = JSDOMWindowBase->currentEvent()) {
-                if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(currentEvent))
-                    return locationToRect(mouseEvent->locationInMainFrameViewCoordinates());
+                if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(currentEvent)) {
+                    if (!mouseEvent->isSimulated() || is<MouseEvent>(mouseEvent->underlyingEvent()))
+                        return locationToRect(mouseEvent->locationInMainFrameViewCoordinates());
+                }
 
 #if ENABLE(IOS_TOUCH_EVENTS) || ENABLE(TOUCH_EVENTS)
                 if (RefPtr touchEvent = dynamicDowncast<TouchEvent>(currentEvent))

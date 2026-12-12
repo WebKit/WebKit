@@ -9,6 +9,7 @@
 # No Accessibility support yet for WK2
 accessibility [ Skip ]
 http/tests/accessibility [ Skip ]
+fast/events/simulated-click-zoomed.html [ Skip ]
 
 # ACCELERATED_OVERFLOW_SCROLLING is disabled
 fast/repaint/overflow-scroll-touch-repaint.html [ Skip ]
