@@ -25,6 +25,7 @@ import json
 import logging
 import os
 import socket
+import subprocess
 import tempfile
 import time
 
@@ -34,6 +35,8 @@ _log = logging.getLogger(__name__)
 
 
 class WebDriverW3CWebServer(object):
+
+    STOP_TIMEOUT_SECONDS = 10
 
     def __init__(self, port):
         self._port = port
@@ -154,6 +157,12 @@ class WebDriverW3CWebServer(object):
         if self._pid:
             # kill_process will not kill the subprocesses, interrupt does the job.
             self._port._executive.interrupt(self._pid)
+            # Wait for it to exit, so that a server started next can listen on the same ports.
+            if self._process and self._process.pid == self._pid:
+                try:
+                    self._process.wait(timeout=self.STOP_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired:
+                    _log.warning('%s server did not exit within %d seconds' % (self._name, self.STOP_TIMEOUT_SECONDS))
         if self._port.host.filesystem.exists(self._pid_file):
             self._port.host.filesystem.remove(self._pid_file)
         self._pid = None

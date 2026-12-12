@@ -1485,6 +1485,7 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
         self.failuresCount = 0
         self.timeoutCount = 0
         self.newPassesCount = 0
+        self.flakesCount = 0
         foundFailures = re.findall(r"Unexpected failures \((\d+)\)", logText, re.MULTILINE)
         if foundFailures:
             self.failuresCount = int(foundFailures[0])
@@ -1494,6 +1495,9 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
         foundNewPasses = re.findall(r"Expected to .+, but passed \((\d+)\)", logText, re.MULTILINE)
         if foundNewPasses:
             self.newPassesCount = int(foundNewPasses[0])
+        foundFlakes = re.findall(r"Unexpected flakiness \((\d+)\)", logText, re.MULTILINE)
+        if foundFlakes:
+            self.flakesCount = int(foundFlakes[0])
         self.failedResultsUpload = FAILED_RESULTS_UPLOAD_MESSAGE in logText
 
         steps_to_add = [
@@ -1514,7 +1518,7 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
             defer.returnValue(FAILURE)
         elif self.failuresCount:
             defer.returnValue(FAILURE)
-        elif self.newPassesCount:
+        elif self.newPassesCount or self.flakesCount:
             defer.returnValue(WARNINGS)
         else:
             defer.returnValue(SUCCESS)
@@ -1535,6 +1539,9 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
             if self.newPassesCount:
                 suffix = "" if self.newPassesCount == 1 else "es"
                 summaries.append(f"{self.newPassesCount} new pass{suffix}")
+            if self.flakesCount:
+                suffix = "" if self.flakesCount == 1 else "s"
+                summaries.append(f"{self.flakesCount} flake{suffix}")
             if self.failedResultsUpload:
                 summaries.append('results upload failed')
 

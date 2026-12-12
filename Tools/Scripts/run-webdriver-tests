@@ -63,6 +63,10 @@ option_parser.add_option('--force', action='store_true',
                          help='Ignore the expectations file, running all given tests and assuming they should PASS')
 option_parser.add_option('--site-isolation', action='store_true',
                          help='Run the tests with Site Isolation, and use its expectations (Mac only)')
+option_parser.add_option('--retry-failures', action='store_true',
+                         help='Retry each unexpected failure once, reporting the ones that pass as flaky (default for GTK and WPE)')
+option_parser.add_option('--no-retry-failures', action='store_false', dest='retry_failures',
+                         help="Don't retry unexpected failures (default for other ports)")
 option_parser.add_option("--test-list", action="append",
                          help="Read list of tests to run from file", metavar="FILE")
 
