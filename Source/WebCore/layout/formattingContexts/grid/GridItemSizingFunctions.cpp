@@ -60,33 +60,21 @@ GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUti
         [&integrationUtils](const ContentContributionItem& contentContributionItem) {
             return GridLayoutUtils::inlineAxisMaxContentContribution(contentContributionItem.gridItem, contentContributionItem.oppositeAxisConstraint, integrationUtils);
         },
-        // This mirrors GridLayoutUtils::inlineMinimumSize(), but is evaluated while track sizing is in
-        // progress: the available space is not yet known, so it is absent for the automatic minimum size
-        // and percentage/calc() minimum sizes resolve against a zero containing block size.
         [&integrationUtils](const UsedMinimumSizeItem& usedMinimumSizeItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit gapSize, const AxisConstraint& axisConstraint) {
             auto& gridItem = usedMinimumSizeItem.gridItem;
             auto borderAndPadding = usedMinimumSizeItem.borderAndPadding;
             auto gridAreaBlockSize = usedMinimumSizeItem.oppositeAxisConstraint;
             auto gridAreaMaximumBlockSize = usedMinimumSizeItem.oppositeAxisGridAreaMaximumSize;
-            auto& inlineAxisSizes = gridItem.inlineAxisSizes();
-            auto borderBoxSize = WTF::switchOn(inlineAxisSizes.minimumSize,
-                [&](const Style::MinimumSize::Fixed& fixed) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(fixed, gridItem.usedZoom()), borderAndPadding);
-                },
-                [&](const Style::MinimumSize::Percentage& percentage) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, 0_lu), borderAndPadding);
-                },
-                [&](const Style::MinimumSize::Calc& calculated) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, 0_lu, gridItem.usedZoom()), borderAndPadding);
-                },
-                [&](const CSS::Keyword::Auto&) {
-                    auto gridAreaMaximumInlineSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.columnStartLine(), gridItem.columnEndLine(), trackSizingFunctions, gapSize, axisConstraint);
-                    return GridLayoutUtils::automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumInlineSize, integrationUtils, gridAreaBlockSize, gridAreaMaximumBlockSize);
-                },
-                [](const auto&) {
-                    ASSERT_NOT_IMPLEMENTED_YET();
-                    return BorderBoxSize::zeroSized();
-                });
+            // The grid area has no inline size yet while the columns are sized.
+            auto borderBoxSize = [&] {
+                // https://drafts.csswg.org/css-sizing-3/#min-percentage-contribution
+                // "For the min size properties, as well as for margins and paddings (and gutters), a cyclic percentage is resolved
+                // against zero for determining intrinsic size contributions."
+                if (auto minimumSize = GridLayoutUtils::minimumSize(gridItem, LogicalBoxAxis::Inline, borderAndPadding, 0_lu))
+                    return *minimumSize;
+                auto gridAreaMaximumInlineSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.columnStartLine(), gridItem.columnEndLine(), trackSizingFunctions, gapSize, axisConstraint);
+                return GridLayoutUtils::automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumInlineSize, integrationUtils, gridAreaBlockSize, gridAreaMaximumBlockSize);
+            }();
 
             // "its minimum contribution is the outer size that would result from assuming the item's
             // used minimum size as its preferred size"
@@ -109,34 +97,22 @@ GridItemSizingFunctions GridItemSizingFunctions::blockAxis(const GridFormattingC
             ASSERT(gridAreaInlineSize);
             return GridLayoutUtils::blockAxisMaxContentContribution(contentContributionItem.gridItem, *gridAreaInlineSize, formattingContext);
         },
-        // This mirrors GridLayoutUtils::blockMinimumSize(), but is evaluated while track sizing is in
-        // progress: the available space is not yet known, so it is absent for the automatic minimum size
-        // and percentage/calc() minimum sizes resolve against a zero containing block size.
         [&formattingContext](const UsedMinimumSizeItem& usedMinimumSizeItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit gapSize, const AxisConstraint& axisConstraint) {
             auto& gridItem = usedMinimumSizeItem.gridItem;
             auto borderAndPadding = usedMinimumSizeItem.borderAndPadding;
             auto gridAreaInlineSize = usedMinimumSizeItem.oppositeAxisConstraint;
             auto gridAreaMaximumInlineSize = usedMinimumSizeItem.oppositeAxisGridAreaMaximumSize;
             ASSERT(gridAreaInlineSize);
-            auto& blockAxisSizes = gridItem.blockAxisSizes();
-            auto borderBoxSize = WTF::switchOn(blockAxisSizes.minimumSize,
-                [&](const Style::MinimumSize::Fixed& fixed) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(fixed, gridItem.usedZoom()), borderAndPadding);
-                },
-                [&](const Style::MinimumSize::Percentage& percentage) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(percentage, 0_lu), borderAndPadding);
-                },
-                [&](const Style::MinimumSize::Calc& calculated) {
-                    return GridLayoutUtils::borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(calculated, 0_lu, gridItem.usedZoom()), borderAndPadding);
-                },
-                [&](const CSS::Keyword::Auto&) {
-                    auto gridAreaMaximumBlockSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.rowStartLine(), gridItem.rowEndLine(), trackSizingFunctions, gapSize, axisConstraint);
-                    return GridLayoutUtils::automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumBlockSize, formattingContext, *gridAreaInlineSize, gridAreaMaximumInlineSize);
-                },
-                [](const auto&) {
-                    ASSERT_NOT_IMPLEMENTED_YET();
-                    return BorderBoxSize::zeroSized();
-                });
+            // The grid area has no block size yet while the rows are sized.
+            auto borderBoxSize = [&] {
+                // https://drafts.csswg.org/css-sizing-3/#min-percentage-contribution
+                // "For the min size properties, as well as for margins and paddings (and gutters), a cyclic percentage is resolved
+                // against zero for determining intrinsic size contributions."
+                if (auto minimumSize = GridLayoutUtils::minimumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding, 0_lu))
+                    return *minimumSize;
+                auto gridAreaMaximumBlockSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.rowStartLine(), gridItem.rowEndLine(), trackSizingFunctions, gapSize, axisConstraint);
+                return GridLayoutUtils::automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumBlockSize, formattingContext, *gridAreaInlineSize, gridAreaMaximumInlineSize);
+            }();
 
             // "its minimum contribution is the outer size that would result from assuming the item's
             // used minimum size as its preferred size"
