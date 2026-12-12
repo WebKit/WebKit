@@ -250,6 +250,7 @@
 #include "Position.h"
 #include "ProcessingInstruction.h"
 #include "PseudoClassChangeInvalidation.h"
+#include "PseudoElement.h"
 #include "PublicSuffixStore.h"
 #include "Quirks.h"
 #include "RFC8941.h"
@@ -295,6 +296,7 @@
 #include "ScriptTrackingPrivacyCategory.h"
 #include "ScriptedAnimationController.h"
 #include "ScrollAnimator.h"
+#include "ScrollSnapOffsetsInfo.h"
 #include "ScrollbarTheme.h"
 #include "ScrollingCoordinator.h"
 #include "SecurityOrigin.h"
@@ -312,6 +314,7 @@
 #include "ShadowRoot.h"
 #include "Site.h"
 #include "SleepDisabler.h"
+#include "SnapEvent.h"
 #include "SocketProvider.h"
 #if ENABLE(SPATIAL_PORTAL)
 #include "SpatialPortalController.h"
@@ -516,7 +519,13 @@ struct Document::PendingScrollEventTargetList {
     WTF_MAKE_TZONE_ALLOCATED(PendingScrollEventTargetList);
 
 public:
-    Vector<std::pair<GCReachableRef<ContainerNode>, ScrollEventType>> targets;
+    struct Entry {
+        GCReachableRef<ContainerNode> target;
+        ScrollEventType type;
+        RefPtr<Node> snapTargetBlock;
+        RefPtr<Node> snapTargetInline;
+    };
+    Vector<Entry> targets;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Document::PendingScrollEventTargetList);
@@ -6225,6 +6234,30 @@ void Document::flushDeferredResizeEvents()
 
 void Document::addPendingScrollEventTarget(ContainerNode& originalTarget, ScrollEventType eventType)
 {
+    ASSERT(eventType == ScrollEventType::Scroll || eventType == ScrollEventType::Scrollend);
+    addPendingScrollEvent(originalTarget, eventType, nullptr, nullptr);
+}
+
+// Snap targets can be pseudo-elements, which are exposed as their originating element.
+static RefPtr<Node> nodeForSnapTarget(Markable<NodeIdentifier> snapTarget)
+{
+    if (!snapTarget)
+        return nullptr;
+
+    RefPtr node = Node::fromIdentifier(*snapTarget);
+    while (RefPtr pseudoElement = dynamicDowncast<PseudoElement>(node))
+        node = pseudoElement->hostElement();
+    return node;
+}
+
+void Document::addPendingSnapEventTarget(ContainerNode& snapContainer, ScrollEventType eventType, const ScrollSnapTargets& snapTargets)
+{
+    ASSERT(eventType == ScrollEventType::Scrollsnapchange || eventType == ScrollEventType::Scrollsnapchanging);
+    addPendingScrollEvent(snapContainer, eventType, nodeForSnapTarget(snapTargets.blockTarget), nodeForSnapTarget(snapTargets.inlineTarget));
+}
+
+void Document::addPendingScrollEvent(ContainerNode& originalTarget, ScrollEventType eventType, RefPtr<Node>&& snapTargetBlock, RefPtr<Node>&& snapTargetInline)
+{
     if (!m_pendingScrollEventTargetList)
         m_pendingScrollEventTargetList = makeUnique<PendingScrollEventTargetList>();
 
@@ -6237,17 +6270,20 @@ void Document::addPendingScrollEventTarget(ContainerNode& originalTarget, Scroll
     }();
 
     auto& targets = m_pendingScrollEventTargetList->targets;
-    auto it = targets.findIf([&] (auto& pair) {
-        auto& [element, type] = pair;
-        return element.ptr() == target.ptr() && type == eventType;
+    auto it = targets.findIf([&](auto& entry) {
+        return entry.target.ptr() == target.ptr() && entry.type == eventType;
     });
-    if (it != notFound)
+    if (it != notFound) {
+        // A pending snap event reports the snap container's latest snap targets.
+        targets[it].snapTargetBlock = WTF::move(snapTargetBlock);
+        targets[it].snapTargetInline = WTF::move(snapTargetInline);
         return;
+    }
 
     if (targets.isEmpty())
         scheduleRenderingUpdate(RenderingUpdateStep::Scroll);
 
-    targets.append({ target.get(), eventType });
+    targets.append({ target.get(), eventType, WTF::move(snapTargetBlock), WTF::move(snapTargetInline) });
 }
 
 void Document::setNeedsVisualViewportScrollEvent()
@@ -6302,17 +6338,21 @@ void Document::runScrollSteps()
     if (m_pendingScrollEventTargetList && !m_pendingScrollEventTargetList->targets.isEmpty()) {
         LOG_WITH_STREAM(Events, stream << "Document " << this << " sending scroll events to pending scroll event targets");
         auto currentTargets = WTF::move(m_pendingScrollEventTargetList->targets);
-        for (auto& [reachableTarget, type] : currentTargets) {
+        for (auto& [reachableTarget, type, snapTargetBlock, snapTargetInline] : currentTargets) {
             Ref target = reachableTarget.get();
             auto bubbles = target->isDocumentNode() ? Event::CanBubble::Yes : Event::CanBubble::No;
-            auto eventName = [&] {
-                switch (type) {
-                case ScrollEventType::Scroll:
-                    return eventNames().scrollEvent;
-                case ScrollEventType::Scrollend:
-                    return eventNames().scrollendEvent;
-                }
-            }();
+
+            if (type == ScrollEventType::Scrollsnapchange || type == ScrollEventType::Scrollsnapchanging) {
+                SnapEvent::Init init;
+                init.bubbles = bubbles == Event::CanBubble::Yes;
+                init.snapTargetBlock = WTF::move(snapTargetBlock);
+                init.snapTargetInline = WTF::move(snapTargetInline);
+                auto& eventName = type == ScrollEventType::Scrollsnapchange ? eventNames().scrollsnapchangeEvent : eventNames().scrollsnapchangingEvent;
+                target->dispatchEvent(SnapEvent::create(eventName, WTF::move(init), Event::IsTrusted::Yes));
+                continue;
+            }
+
+            auto& eventName = type == ScrollEventType::Scroll ? eventNames().scrollEvent : eventNames().scrollendEvent;
 
             WeakPtr<ScrollableArea> targetScrollableArea = [&]() -> ScrollableArea* {
                 if (type != ScrollEventType::Scroll)
