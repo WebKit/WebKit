@@ -5174,6 +5174,7 @@ header: <WebCore/TextExtractionTypes.h>
     std::optional<WebCore::NodeIdentifier> nodeIdentifier;
     std::optional<WebCore::JSHandleIdentifier> targetNodeHandleIdentifier;
     WebCore::FloatSize scrollDelta;
+    Seconds duration;
     bool replaceAll;
     bool scrollToVisible;
 };

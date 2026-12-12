@@ -380,6 +380,14 @@ NS_REQUIRES_PROPERTY_DEFINITIONS
 @property (nonatomic) BOOL replaceAll;
 @property (nonatomic) BOOL scrollToVisible;
 @property (nonatomic) CGSize scrollDelta;
+
+/*!
+ How long to keep the mouse button down before releasing it, for `_WKTextExtractionActionClick`.
+ Zero, the default, is an ordinary click. Anything greater presses and holds, and must not exceed 60 seconds.
+ Ignored by every other action.
+ */
+@property (nonatomic) NSTimeInterval duration WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 @property (nonatomic, readonly, strong, nullable) _WKTextExtractionResult *extractionContext;
 
 // Must be within the visible bounds of the web view.

@@ -33,6 +33,7 @@
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/WebKitJSHandle.h>
 #include <wtf/Forward.h>
+#include <wtf/Seconds.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
 #include <wtf/UniqueRef.h>
@@ -66,6 +67,7 @@ struct Interaction {
     std::optional<NodeIdentifier> nodeIdentifier;
     std::optional<JSHandleIdentifier> targetNodeHandleIdentifier;
     FloatSize scrollDelta;
+    Seconds duration;
     bool replaceAll { false };
     bool scrollToVisible { false };
 };

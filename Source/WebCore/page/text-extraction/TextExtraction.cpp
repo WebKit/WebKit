@@ -125,6 +125,7 @@
 #include <unicode/uchar.h>
 #include <wtf/Borrow.h>
 #include <wtf/Box.h>
+#include <wtf/RunLoop.h>
 #include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -2801,6 +2802,34 @@ static void dispatchSimulatedHover(LocalFrame& frame, IntPoint location, Complet
     completion(true, { });
 }
 
+static constexpr auto maximumClickDuration = 60_s;
+
+// Presses at `location` and releases after `duration`, which has already been checked to be a valid, nonzero hold.
+static void dispatchSimulatedClickAndHold(LocalFrame& frame, IntPoint location, Seconds duration, CompletionHandler<void(bool, String&&)>&& completion)
+{
+    ASSERT(duration > 0_s && duration <= maximumClickDuration);
+
+    frame.eventHandler().handleMouseMoveEvent({
+        location, location, MouseButton::Left, PlatformEvent::Type::MouseMoved, 0, { }, MonotonicTime::now(), ForceAtClick, SyntheticClickType::NoTap, MouseEventInputSource::Default
+    }, nullptr, false, HitTestRequest::Type::IgnoreClipping);
+
+    frame.eventHandler().handleMousePressEvent({
+        location, location, MouseButton::Left, PlatformEvent::Type::MousePressed, 1, { }, MonotonicTime::now(), ForceAtClick, SyntheticClickType::NoTap, MouseEventInputSource::Default
+    }, HitTestRequest::Type::IgnoreClipping);
+
+    // Release on a timer rather than blocking, so that the page keeps running (and can react to the press) while the button is held.
+    RunLoop::mainSingleton().dispatchAfter(duration, [frame = Ref { frame }, location, completion = WTF::move(completion)] mutable {
+        if (!frame->page() || !frame->view() || !frame->document())
+            return completion(false, String { nullFrameDescription });
+
+        frame->eventHandler().handleMouseReleaseEvent({
+            location, location, MouseButton::Left, PlatformEvent::Type::MouseReleased, 1, { }, MonotonicTime::now(), ForceAtClick, SyntheticClickType::NoTap, MouseEventInputSource::Default
+        }, HitTestRequest::Type::IgnoreClipping);
+
+        completion(true, { });
+    });
+}
+
 static RefPtr<Node> findNodeAtRootViewLocation(const LocalFrameView& view, Document& document, FloatPoint locationInRootView)
 {
     static constexpr OptionSet defaultHitTestOptions {
@@ -2859,6 +2888,10 @@ struct ResolvedMouseTarget {
     Ref<LocalFrame> frame;
     Ref<LocalFrameView> view;
     IntPoint centerInRootView;
+
+    // The deepest element containing the matched search text, or `element` when there was no text to match.
+    // When the target is the whole page, `element` is the body, so this is what a hit test has to land inside.
+    Ref<Element> matchedElement;
 };
 
 enum class ScrollTargetIntoView : bool { No, Yes };
@@ -2906,15 +2939,16 @@ static std::expected<ResolvedMouseTarget, String> resolveMouseTarget(Node& targe
         }
     }
 
-    if (scrollTargetIntoView == ScrollTargetIntoView::Yes) {
-        RefPtr scrollTarget = element;
-        if (foundRange) {
-            if (RefPtr ancestor = commonInclusiveAncestor<ComposedTree>(*foundRange)) {
-                if (RefPtr deeperElement = lineageOfType<Element>(*ancestor).first())
-                    scrollTarget = WTF::move(deeperElement);
-            }
+    RefPtr matchedElement = element;
+    if (foundRange) {
+        if (RefPtr ancestor = commonInclusiveAncestor<ComposedTree>(*foundRange)) {
+            if (RefPtr deeperElement = lineageOfType<Element>(*ancestor).first())
+                matchedElement = WTF::move(deeperElement);
         }
-        scrollTarget->scrollIntoViewIfNeeded(false);
+    }
+
+    if (scrollTargetIntoView == ScrollTargetIntoView::Yes) {
+        matchedElement->scrollIntoViewIfNeeded(false);
         document->updateLayoutIgnorePendingStylesheets();
     }
 
@@ -2927,7 +2961,7 @@ static std::expected<ResolvedMouseTarget, String> resolveMouseTarget(Node& targe
     if (!targetRectInRootView)
         targetRectInRootView = rootViewBounds(*element);
 
-    return ResolvedMouseTarget { element.releaseNonNull(), frame.releaseNonNull(), view.releaseNonNull(), roundedIntPoint(targetRectInRootView->center()) };
+    return ResolvedMouseTarget { element.releaseNonNull(), frame.releaseNonNull(), view.releaseNonNull(), roundedIntPoint(targetRectInRootView->center()), matchedElement.releaseNonNull() };
 }
 
 static void dispatchSimulatedClick(Node& targetNode, const String& searchText, CompletionHandler<void(bool, String&&)>&& completion)
@@ -2936,7 +2970,7 @@ static void dispatchSimulatedClick(Node& targetNode, const String& searchText, C
     if (!resolved)
         return completion(false, WTF::move(resolved.error()));
 
-    auto [element, frame, view, centerInRootView] = WTF::move(*resolved);
+    auto [element, frame, view, centerInRootView, matchedElement] = WTF::move(*resolved);
 
     if (isInDisabledFormControl(element))
         return completion(false, "Click target is disabled"_s);
@@ -2984,6 +3018,36 @@ static void dispatchSimulatedHover(NodeIdentifier identifier, const String& sear
         return completion(false, invalidNodeIdentifierDescription(identifier));
 
     dispatchSimulatedHover(*foundNode, searchText, WTF::move(completion));
+}
+
+static void dispatchSimulatedClickAndHold(Node& targetNode, const String& searchText, Seconds duration, CompletionHandler<void(bool, String&&)>&& completion)
+{
+    auto resolved = resolveMouseTarget(targetNode, searchText, "#34c759"_s, ScrollTargetIntoView::Yes);
+    if (!resolved)
+        return completion(false, WTF::move(resolved.error()));
+
+    auto [element, frame, view, centerInRootView, matchedElement] = WTF::move(*resolved);
+
+    if (isInDisabledFormControl(matchedElement))
+        return completion(false, "Click target is disabled"_s);
+
+    // Unlike an ordinary click, there is no programmatic fallback that holds a button down, so the target must be the frontmost element at its center.
+    // That is checked against the element the text was found in, since `element` is the whole page when the target is only text.
+    Ref document = element->document();
+    RefPtr target = findNodeAtRootViewLocation(view, document, centerInRootView);
+    if (!target || (target != matchedElement.ptr() && !target->isShadowIncludingDescendantOf(matchedElement)))
+        return completion(false, "Click target is covered by another element, so it cannot be pressed and held"_s);
+
+    dispatchSimulatedClickAndHold(frame, centerInRootView, duration, WTF::move(completion));
+}
+
+static void dispatchSimulatedClickAndHold(NodeIdentifier identifier, const String& searchText, Seconds duration, CompletionHandler<void(bool, String&&)>&& completion)
+{
+    RefPtr foundNode = Node::fromIdentifier(identifier);
+    if (!foundNode)
+        return completion(false, invalidNodeIdentifierDescription(identifier));
+
+    dispatchSimulatedClickAndHold(*foundNode, searchText, duration, WTF::move(completion));
 }
 
 struct SelectOptionResult {
@@ -3964,6 +4028,23 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
 {
     switch (interaction.action) {
     case Action::Click: {
+        if (interaction.duration < 0_s || interaction.duration > maximumClickDuration)
+            return completion(false, makeString("Click duration must be between 0 and "_s, maximumClickDuration.seconds(), " seconds"_s));
+
+        // A nonzero duration presses and holds, rather than clicking.
+        if (interaction.duration > 0_s) {
+            if (auto location = interaction.locationInRootView)
+                return dispatchSimulatedClickAndHold(frame, roundedIntPoint(*location), interaction.duration, WTF::move(completion));
+
+            if (auto identifier = interaction.nodeIdentifier)
+                return dispatchSimulatedClickAndHold(*identifier, WTF::move(interaction.text), interaction.duration, WTF::move(completion));
+
+            if (RefPtr body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
+                return dispatchSimulatedClickAndHold(*body, WTF::move(interaction.text), interaction.duration, WTF::move(completion));
+
+            return completion(false, "Missing nodeIdentifier and/or text"_s);
+        }
+
         if (auto location = interaction.locationInRootView)
             return dispatchSimulatedClick(frame, roundedIntPoint(*location), WTF::move(completion));
 
@@ -4170,6 +4251,9 @@ InteractionDescription interactionDescription(const Interaction& interaction, Lo
         appendElementString(frame, interaction.nodeIdentifier, interaction.text, interaction.action, stringsToValidate);
     else
         appendElementString(interaction.nodeIdentifier, stringsToValidate);
+
+    if (action == Action::Click && interaction.duration > 0_s)
+        description.append(makeString(pastTense ? " and held for "_s : " and hold for "_s, interaction.duration.seconds(), " seconds"_s));
 
     bool appendedReplaceTextDescription = false;
     if ((action == Action::KeyPress || action == Action::TextInput) && interaction.replaceAll) {

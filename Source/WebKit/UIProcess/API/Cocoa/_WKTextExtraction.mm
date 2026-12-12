@@ -309,6 +309,7 @@
 @synthesize hasSetLocation = _hasSetLocation;
 @synthesize scrollToVisible = _scrollToVisible;
 @synthesize scrollDelta = _scrollDelta;
+@synthesize duration = _duration;
 
 - (instancetype)initWithAction:(_WKTextExtractionAction)action
 {

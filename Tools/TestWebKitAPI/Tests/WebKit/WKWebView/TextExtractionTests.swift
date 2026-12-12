@@ -3382,6 +3382,133 @@ struct TextExtractionTests {
         #expect(textContent == "none")
     }
 
+    private static let holdTestMarkup = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name='viewport' content='width=device-width, initial-scale=1'>
+        </head>
+        <body>
+            <button id='target' style='width: 200px; height: 50px;'>Press and hold</button>
+            <script>
+                window.events = [];
+                window.pressedAt = 0;
+                window.heldFor = -1;
+                const target = document.getElementById('target');
+                target.addEventListener('mousedown', (event) => {
+                    window.events.push(`mousedown:${event.isTrusted}`);
+                    window.pressedAt = performance.now();
+                });
+                target.addEventListener('mouseup', (event) => {
+                    window.events.push(`mouseup:${event.isTrusted}`);
+                    window.heldFor = performance.now() - window.pressedAt;
+                });
+            </script>
+        </body>
+        </html>
+        """
+
+    private func eventsLog(in webView: TestWKWebView) async throws -> String {
+        try await webView.callJavaScript(returning: String.self) { "return window.events.join(',')" }
+    }
+
+    @Test
+    func clickWithDurationHoldsTheButtonDown() async throws {
+        try await webView.load(html: Self.holdTestMarkup)
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.text = "Press and hold"
+        click.duration = 0.5
+
+        let result = try #require(await webView._performInteraction(click))
+        #expect(result.error == nil)
+        #expect(try await eventsLog(in: webView) == "mousedown:true,mouseup:true")
+
+        let heldFor = try await webView.callJavaScript(returning: Double.self) { "return window.heldFor" }
+        #expect(heldFor >= 450)
+    }
+
+    @Test
+    func clickWithDurationAtLocationHoldsTheButtonDown() async throws {
+        try await webView.load(html: Self.holdTestMarkup)
+
+        let center = try await webView.callJavaScript(returning: [String: Double].self) {
+            """
+            const rect = document.getElementById('target').getBoundingClientRect();
+            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+            """
+        }
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.location = CGPoint(x: try #require(center["x"]), y: try #require(center["y"]))
+        click.duration = 0.5
+
+        let result = try #require(await webView._performInteraction(click))
+        #expect(result.error == nil)
+        #expect(try await eventsLog(in: webView) == "mousedown:true,mouseup:true")
+
+        let heldFor = try await webView.callJavaScript(returning: Double.self) { "return window.heldFor" }
+        #expect(heldFor >= 450)
+    }
+
+    @Test
+    func clickWithoutDurationIsNotHeld() async throws {
+        try await webView.load(html: Self.holdTestMarkup)
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.text = "Press and hold"
+
+        let result = try #require(await webView._performInteraction(click))
+        #expect(result.error == nil)
+        #expect(try await eventsLog(in: webView) == "mousedown:true,mouseup:true")
+
+        let heldFor = try await webView.callJavaScript(returning: Double.self) { "return window.heldFor" }
+        #expect(heldFor < 250)
+    }
+
+    @Test(arguments: [-1.0, 61.0])
+    func clickRejectsOutOfRangeDuration(duration: TimeInterval) async throws {
+        try await webView.load(html: Self.holdTestMarkup)
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.text = "Press and hold"
+        click.duration = duration
+
+        let result = try #require(await webView._performInteraction(click))
+        #expect(result.error != nil)
+        #expect(try await eventsLog(in: webView).isEmpty)
+    }
+
+    @Test
+    func clickWithDurationRefusesATargetCoveredByAnotherElement() async throws {
+        try await webView.load(
+            html: """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta name='viewport' content='width=device-width, initial-scale=1'>
+                </head>
+                <body>
+                    <button id='target' style='position: absolute; left: 0; top: 0; width: 200px; height: 50px;'>Covered</button>
+                    <div style='position: absolute; left: 0; top: 0; width: 200px; height: 50px;'></div>
+                    <script>
+                        window.events = [];
+                        document.getElementById('target').addEventListener('mousedown', () => window.events.push('mousedown'));
+                    </script>
+                </body>
+                </html>
+                """
+        )
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.text = "Covered"
+        click.duration = 0.5
+
+        let result = try #require(await webView._performInteraction(click))
+        #expect(result.error != nil)
+        #expect(try await eventsLog(in: webView).isEmpty)
+    }
+
     @Test
     func interactedElementBounds() async throws {
         try await webView.load(testPageNamed: "debug-text-extraction")

@@ -577,6 +577,7 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
     interaction.replaceAll = wkInteraction.replaceAll;
     interaction.scrollToVisible = wkInteraction.scrollToVisible;
     interaction.scrollDelta = WebCore::FloatSize { wkInteraction.scrollDelta };
+    interaction.duration = Seconds { wkInteraction.duration };
     if (!interaction.nodeIdentifier && !interaction.targetNodeHandleIdentifier) {
         if (RetainPtr context = [wkInteraction extractionContext]) {
             auto result = [context resolveContainerForSearchText:wkInteraction.text];
