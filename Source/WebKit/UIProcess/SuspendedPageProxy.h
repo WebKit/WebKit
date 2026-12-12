@@ -116,7 +116,6 @@ private:
     void maybeCompleteSuspension();
 
     void close();
-    void teardown();
     void didDestroyNavigation(WebCore::NavigationIdentifier);
 
     // IPC::MessageReceiver

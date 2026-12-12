@@ -3559,4 +3559,131 @@ TEST(SiteIsolation, MultiProcessBFCacheIframeRendersAfterBackNavigation)
     expectAnimationFrameCountToIncrease(webView.get(), [webView firstChildFrame]);
 }
 
+TEST(SiteIsolation, MultiProcessBFCacheSubframeFailureDuringMainFrameSuspendDoesNotCrash)
+{
+    RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
+    [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        NSString *path = task.request.URL.path;
+        if ([path isEqualToString:@"/main1"]) {
+            respond(task,
+                "<script>"
+                "window.addEventListener('pagehide', (e) => {"
+                "  window.webkit.messageHandlers.testHandler.postMessage(e.persisted ? 'persisted' : 'not-persisted');"
+                "  const end = performance.now() + 500;"
+                "  while (performance.now() < end) { }"
+                "});"
+                "</script>"
+                "<body>main1<iframe src='test://frame1.com/frame'></iframe><iframe src='test://frame2.com/frame'></iframe></body>");
+        } else
+            respond(task, "<body>page</body>");
+    }];
+
+    RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+    processPoolConfiguration.get().usesWebProcessCache = NO;
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"test"];
+    setFeatureEnabled(configuration.get(), @"MultiProcessBackForwardCacheEnabled", true);
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration.get(), CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://a.com/main1"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [frameTrees(webView.get()) count] == 3;
+    }));
+    pid_t mainFramePID = [webView _webProcessIdentifier];
+    pid_t subframePID = [webView firstChildFrame]._processIdentifier;
+    ASSERT_NE(subframePID, 0);
+    ASSERT_NE(subframePID, mainFramePID);
+
+    // Navigate cross-site so main1 enters SuspendWithFrameItem and signals pagehide before
+    // stalling its reply; immediately terminate the subframe process while the main frame's
+    // SuspendWithFrameItem reply is still in flight, destroying SuspendedPageProxy mid-suspension.
+    __block bool receivedPersistedPageHide = false;
+    [webView performAfterReceivingMessage:@"persisted" action:^{
+        receivedPersistedPageHide = true;
+        kill(subframePID, SIGKILL);
+    }];
+    __block bool didFinishNavigation = false;
+    [navigationDelegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
+        didFinishNavigation = true;
+    }];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://b.com/main2"]]];
+    TestWebKitAPI::Util::run(&receivedPersistedPageHide);
+    TestWebKitAPI::Util::run(&didFinishNavigation);
+    EXPECT_WK_STREQ(@"test://b.com/main2", [webView URL].absoluteString);
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [processPool _webProcessCountIgnoringPrewarmedAndCached] == 1;
+    }));
+}
+
+TEST(SiteIsolation, MultiProcessBFCacheSharedSuspendedPageRestoreAndEviction)
+{
+    RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
+    [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        NSString *path = task.request.URL.path;
+        if ([path isEqualToString:@"/a1"]) {
+            respond(task,
+                "<script>"
+                "window.__lastPageShowPersisted = null;"
+                "window.addEventListener('pageshow', (e) => { window.__lastPageShowPersisted = e.persisted; });"
+                "</script>"
+                "<iframe src='test://frame.com/iframe'></iframe>");
+        } else {
+            respond(task,
+                "<script>"
+                "window.__lastPageShowPersisted = null;"
+                "window.addEventListener('pageshow', (e) => { window.__lastPageShowPersisted = e.persisted; });"
+                "</script>"
+                "<body>page</body>");
+        }
+    }];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"test"];
+    setFeatureEnabled(configuration.get(), @"MultiProcessBackForwardCacheEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration.get(), CGRectMake(0, 0, 800, 600));
+
+    // Same-site a1 -> a2 followed by cross-site b1 shares one SuspendedPageProxy across a1 and a2.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://a.com/a1"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    [webView objectByEvaluatingJavaScript:@"window.__bfcacheMarker = 'a1'"];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://a.com/a2"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView objectByEvaluatingJavaScript:@"window.__bfcacheMarker = 'a2'"];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://b.com/b1"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // Restoring a2 clears the shared proxy from sibling a1 and must still be a BFCache hit.
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"test://a.com/a2", [webView URL].absoluteString);
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.__lastPageShowPersisted === true"] boolValue]);
+    EXPECT_WK_STREQ(@"a2", [webView objectByEvaluatingJavaScript:@"window.__bfcacheMarker"]);
+
+    // Navigate back to b1, then cross-site to c1 so a1 (the oldest entry) is evicted while a2
+    // still holds the shared SuspendedPageProxy.
+    [webView goForward];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://c.com/c1"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // Stepping back through b1 to a2 must still restore a2 from BFCache.
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"test://b.com/b1", [webView URL].absoluteString);
+
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"test://a.com/a2", [webView URL].absoluteString);
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.__lastPageShowPersisted === true"] boolValue]);
+    EXPECT_WK_STREQ(@"a2", [webView objectByEvaluatingJavaScript:@"window.__bfcacheMarker"]);
+}
+
 } // namespace TestWebKitAPI
