@@ -33,6 +33,7 @@
 #include "CSSImportRule.h"
 #include "CSSSerializationContext.h"
 #include "CachedResource.h"
+#include "CachedResourceLoader.h"
 #include "DeprecatedGlobalSettings.h"
 #include "DocumentLoader.h"
 #include "DocumentPage.h"
@@ -795,10 +796,8 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
                 auto resource = documentLoader->subresource(subresourceURL);
                 if (!resource) {
                     ResourceRequest request(URL { subresourceURL });
-                    if (RefPtr document = frame.document()) {
-                        request.setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
-                        request.setFirstPartyForCookies(document->firstPartyForCookies());
-                    }
+                    if (RefPtr document = frame.document())
+                        protect(document->cachedResourceLoader())->setCachePartitionFields(request);
                     if (RefPtr cachedResource = MemoryCache::singleton().resourceForRequest(request, frame.page()->sessionID()))
                         resource = ArchiveResource::create(cachedResource->resourceBuffer(), subresourceURL, cachedResource->response());
                 }
