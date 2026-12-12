@@ -372,6 +372,13 @@ WebProcessPool::WebProcessPool(API::ProcessPoolConfiguration& configuration)
     }));
     storageAccessPromptQuirkController->initializeIfNeeded();
     storageAccessUserAgentStringQuirkController->initializeIfNeeded();
+
+    Ref quirkTableController = QuirkTableController::sharedSingleton();
+    lazyInitialize(m_quirkTableUpdateObserver, quirkTableController->observeUpdates([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->sendToAllProcesses(Messages::WebProcess::UpdateQuirkTable(QuirkTableController::sharedSingleton().cachedListData()));
+    }));
+    quirkTableController->initializeIfNeeded();
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 }
 

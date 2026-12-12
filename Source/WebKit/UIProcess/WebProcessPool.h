@@ -1096,6 +1096,7 @@ private:
     const RefPtr<ListDataObserver> m_storageAccessPromptQuirksDataUpdateObserver;
     const RefPtr<ListDataObserver> m_scriptTrackingPrivacyDataUpdateObserver;
     const RefPtr<ListDataObserver> m_consistentPrivacyQuirkDataUpdateObserver;
+    const RefPtr<ListDataObserver> m_quirkTableUpdateObserver;
 #endif
 
     bool m_webProcessStateUpdatesForPageClientEnabled { false };

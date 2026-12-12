@@ -521,6 +521,61 @@ static bool canRequestHighValueFraudTargetDomainsFromWebPrivacy()
     return canRequest;
 }
 
+unsigned QuirkTableController::resourceTypeValue() const
+{
+    return WPResourceTypeQuirkTable;
+}
+
+void QuirkTableController::updateList(CompletionHandler<void()>&& completionHandler)
+{
+    RELEASE_ASSERT(RunLoop::isMain());
+    if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestQuirkTable:completionHandler:)]) {
+        RunLoop::mainSingleton().dispatch(WTF::move(completionHandler));
+        return;
+    }
+
+    static MainRunLoopNeverDestroyed<Vector<CompletionHandler<void()>, 1>> pendingCompletionHandlers;
+    pendingCompletionHandlers->append(WTF::move(completionHandler));
+    if (pendingCompletionHandlers->size() > 1)
+        return;
+
+    RetainPtr options = adoptNS([PAL::allocWPResourceRequestOptionsInstance() init]);
+    [options setAfterUpdates:NO];
+
+    [[PAL::getWPResourcesClassSingleton() sharedInstance] requestQuirkTable:options.get() completionHandler:^(NSData *data, NSError *error) {
+        auto callCompletionHandlers = makeScopeExit([&] {
+            for (auto& completionHandler : std::exchange(pendingCompletionHandlers.get(), { }))
+                completionHandler();
+        });
+
+        if (error || !data) {
+            RELEASE_LOG_ERROR(Loading, "Failed to request the quirk table from WebPrivacy: %@", error);
+            return;
+        }
+
+        auto result = WebCore::parseQuirkTable(String::fromUTF8(span(data)));
+        for (auto parseError : result.errors) {
+            auto description = makeUTF8CString(parseError.description());
+            RELEASE_LOG_ERROR(Loading, "QuirkTable from WebPrivacy: %{public}s", description);
+        }
+
+        auto errorCount = result.errors.size();
+        auto quirkCount = result.table.quirks.size();
+        if (auto table = WebCore::downloadedQuirkTableToInstall(WTF::move(result))) {
+            if (errorCount)
+                RELEASE_LOG_ERROR(Loading, "Applying %lu quirk(s) from the quirk table from WebPrivacy; skipped rows with %lu parse error(s).", quirkCount, errorCount);
+            setCachedListData(WTF::move(*table));
+        } else
+            RELEASE_LOG_ERROR(Loading, "Ignoring the quirk table from WebPrivacy (%lu parse error(s), no quirks parsed); keeping the current table.", errorCount);
+    }];
+}
+
+void QuirkTableController::didUpdateCachedListData()
+{
+    WebCore::setQuirkTable(WebCore::QuirkTable { m_cachedListData });
+    RELEASE_LOG(Loading, "QuirkTableController::didUpdateCachedListData: Loaded %lu quirk(s) from WebPrivacy.", m_cachedListData.quirks.size());
+}
+
 HighValueFraudTargetDomainsController& HighValueFraudTargetDomainsController::singleton()
 {
     static MainRunLoopNeverDestroyed<HighValueFraudTargetDomainsController> sharedInstance;
