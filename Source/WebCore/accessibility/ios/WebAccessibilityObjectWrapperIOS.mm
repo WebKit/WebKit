@@ -54,6 +54,7 @@
 #import "IntRect.h"
 #import "LocalFrame.h"
 #import "LocalFrameInlines.h"
+#import "LocalFrameView.h"
 #import "LocalizedStrings.h"
 #import "Page.h"
 #import "Range.h"
@@ -73,6 +74,7 @@
 #import "WebCoreThread.h"
 #import <CoreText/CoreText.h>
 #import <wtf/HashFunctions.h>
+#import <wtf/IterationStatus.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/SoftLinking.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
@@ -84,10 +86,10 @@
 
 #if ENABLE(SPATIAL_IMAGE_CONTROLS)
 #import "HTMLImageElement.h"
-#import "LocalFrameView.h"
 #import "SpatialImageControls.h"
-#import <pal/ios/UIKitSoftLink.h>
 #endif
+
+#import <pal/ios/UIKitSoftLink.h>
 
 @interface NSObject (AccessibilityPrivate)
 - (void)_accessibilityUnregister;
@@ -442,29 +444,18 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
         cache->stopCachingComputedObjectAttributes();
 }
 
-enum class AccessibilityElementsCollectionMode : bool {
-    CountOnly,
-    Elements,
-};
-
-struct AccessibilityElementsResult {
-    NSInteger count { 0 };
-    RetainPtr<NSMutableArray> elements;
-};
-
-- (AccessibilityElementsResult)_collectAccessibilityElements:(AccessibilityElementsCollectionMode)mode
+// Visits this object's platform accessibility elements in order, stopping early if the visitor returns IterationStatus::Done.
+// accessibilityElementAtIndex: and indexOfAccessibilityElement: are called once per child when an assistive technology walks
+// a container by index, so they must not materialize the full element array on every call; doing so makes walking a container
+// with thousands of children (e.g. a long list of links) quadratic in allocations and wrapper lookups, hanging the web process.
+- (void)_forEachAccessibilityElement:(const Function<IterationStatus(id)>&)visitor
 {
     RefPtr backingObject = [self axBackingObject];
-    AccessibilityElementsResult result;
-    bool shouldCollectElements = mode == AccessibilityElementsCollectionMode::Elements;
-    if (shouldCollectElements)
-        result.elements = adoptNS([[NSMutableArray alloc] init]);
 
 #if ENABLE(SPATIAL_IMAGE_CONTROLS)
     if ([self hasImageControls]) {
-        if (shouldCollectElements)
-            [result.elements addObject:[self mockImageElement]];
-        result.count++;
+        if (visitor([self mockImageElement]) == IterationStatus::Done)
+            return;
     }
 #endif
 
@@ -489,9 +480,8 @@ struct AccessibilityElementsResult {
         if (!element)
             continue;
 
-        if (shouldCollectElements)
-            [result.elements addObject:element];
-        result.count++;
+        if (visitor(element.get()) == IterationStatus::Done)
+            return;
 
         // After adding a base-select to its parent's children, inject the popover as
         // a sibling based on the reasoning above.
@@ -500,9 +490,8 @@ struct AccessibilityElementsResult {
                 CheckedPtr cache = downcast<AccessibilityObject>(child).axObjectCache();
                 if (RefPtr axPopover = cache ? cache->getOrCreate(*popover) : nullptr) {
                     if (RetainPtr popoverWrapper = axPopover->wrapper()) {
-                        if (shouldCollectElements)
-                            [result.elements addObject:popoverWrapper];
-                        result.count++;
+                        if (visitor(popoverWrapper.get()) == IterationStatus::Done)
+                            return;
                     }
                 }
             }
@@ -512,14 +501,11 @@ struct AccessibilityElementsResult {
 #if ENABLE(MODEL_ELEMENT_ACCESSIBILITY)
     if (self.axBackingObject->isModel()) {
         for (auto child : backingObject->modelElementChildren().children) {
-            if (shouldCollectElements)
-                [result.elements addObject:child.get()];
-            result.count++;
+            if (visitor(child.get()) == IterationStatus::Done)
+                return;
         }
     }
 #endif
-
-    return result;
 }
 
 - (NSArray *)accessibilityElements
@@ -532,7 +518,12 @@ struct AccessibilityElementsResult {
             return [attachmentView accessibilityElements];
     }
 
-    return [self _collectAccessibilityElements:AccessibilityElementsCollectionMode::Elements].elements.autorelease();
+    RetainPtr elements = adoptNS([[NSMutableArray alloc] init]);
+    [self _forEachAccessibilityElement:[&](id element) {
+        [elements addObject:element];
+        return IterationStatus::Continue;
+    }];
+    return elements.autorelease();
 }
 
 - (NSInteger)accessibilityElementCount
@@ -545,7 +536,12 @@ struct AccessibilityElementsResult {
             return [attachmentView accessibilityElementCount];
     }
 
-    return [self _collectAccessibilityElements:AccessibilityElementsCollectionMode::CountOnly].count;
+    NSInteger count = 0;
+    [self _forEachAccessibilityElement:[&](id) {
+        ++count;
+        return IterationStatus::Continue;
+    }];
+    return count;
 }
 
 - (id)accessibilityElementAtIndex:(NSInteger)index
@@ -558,10 +554,18 @@ struct AccessibilityElementsResult {
             return [attachmentView accessibilityElementAtIndex:index];
     }
 
-    auto elements = [self _collectAccessibilityElements:AccessibilityElementsCollectionMode::Elements].elements;
-    if (index < 0 || static_cast<NSUInteger>(index) >= [elements count])
+    if (index < 0)
         return nil;
-    return elements[index];
+
+    NSInteger currentIndex = 0;
+    RetainPtr<id> result;
+    [self _forEachAccessibilityElement:[&](id element) {
+        if (currentIndex++ != index)
+            return IterationStatus::Continue;
+        result = element;
+        return IterationStatus::Done;
+    }];
+    return result.autorelease();
 }
 
 - (NSInteger)indexOfAccessibilityElement:(id)element
@@ -574,7 +578,17 @@ struct AccessibilityElementsResult {
             return [attachmentView indexOfAccessibilityElement:element];
     }
 
-    return [[self _collectAccessibilityElements:AccessibilityElementsCollectionMode::Elements].elements indexOfObject:element];
+    NSInteger currentIndex = 0;
+    NSInteger foundIndex = NSNotFound;
+    [self _forEachAccessibilityElement:[&, element = RetainPtr<id> { element }](id candidate) {
+        if ([candidate isEqual:element.get()]) {
+            foundIndex = currentIndex;
+            return IterationStatus::Done;
+        }
+        ++currentIndex;
+        return IterationStatus::Continue;
+    }];
+    return foundIndex;
 }
 
 - (CGPathRef)_accessibilityPath
@@ -1994,7 +2008,7 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     // VoiceOver can neither advance past the last iframe element nor resolve the view/window needed to draw its cursor.
     // This mirrors the macOS wrapper (handleParentAttribute / scrollViewParent).
     RefPtr parent = object->crossFrameParentObjectUnignored();
-    // A base appearance picker is listed as a sibling of its select, see _collectAccessibilityElements.
+    // A base appearance picker is listed as a sibling of its select, see _forEachAccessibilityElement:.
     if (parent && is<SelectPopoverElement>(object->node()))
         parent = parent->crossFrameParentObjectUnignored();
     if (parent)

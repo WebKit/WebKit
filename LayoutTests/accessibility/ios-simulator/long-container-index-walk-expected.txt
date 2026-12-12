@@ -1,0 +1,11 @@
+This test ensures walking a container with thousands of children by index (as assistive technologies do via accessibilityElementAtIndex:) completes without timing out, and returns the right elements.
+
+PASS: container.childrenCount === 5000
+PASS: container.childAtIndex(0).isEqual(first) === true
+PASS: container.childAtIndex(4999).isEqual(last) === true
+PASS: container.childAtIndex(5000) === null
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

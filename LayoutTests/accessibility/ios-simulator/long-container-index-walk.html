@@ -1,0 +1,44 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container" role="group"></div>
+
+<script>
+var output = "This test ensures walking a container with thousands of children by index (as assistive technologies do via accessibilityElementAtIndex:) completes without timing out, and returns the right elements.\n\n";
+var container, first, last;
+
+if (window.accessibilityController) {
+    const count = 5000;
+    const containerElement = document.getElementById("container");
+    for (let i = 0; i < count; i++) {
+        const link = document.createElement("a");
+        link.href = `#movie${i}`;
+        link.textContent = `Movie ${i}`;
+        if (!i)
+            link.id = "first";
+        else if (i === count - 1)
+            link.id = "last";
+        containerElement.appendChild(link);
+    }
+
+    container = accessibilityController.accessibleElementById("container");
+    first = accessibilityController.accessibleElementById("first");
+    last = accessibilityController.accessibleElementById("last");
+
+    // childrenCount walks every child via accessibilityElementAtIndex:.
+    output += expect("container.childrenCount", "5000");
+    output += expect("container.childAtIndex(0).isEqual(first)", "true");
+    output += expect("container.childAtIndex(4999).isEqual(last)", "true");
+    output += expect("container.childAtIndex(5000)", "null");
+
+    containerElement.style.visibility = "hidden";
+    debug(output);
+}
+</script>
+</body>
+</html>
