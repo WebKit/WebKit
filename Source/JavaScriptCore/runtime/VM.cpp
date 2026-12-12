@@ -576,6 +576,12 @@ void VM::setCrossTaskToken(RefPtr<CrossTaskToken>&& token)
 
 VM::~VM()
 {
+#if ENABLE(WEBASSEMBLY_DEBUGGER)
+    // Before leaving stop-the-world below: no stop covers this VM afterwards, while its heap destroys its instances.
+    if (Options::enableWasmDebugger()) [[unlikely]]
+        Wasm::DebugServer::singleton().notifyVMDestruction(*this);
+#endif
+
     // Remove from VMManager before marking as no longer in service or cancelling traps,
     // so requestStopAllInternal() never iterates a VM with m_isShuttingDown set.
     VMManager::singleton().notifyVMDestruction(*this);
@@ -641,14 +647,6 @@ VM::~VM()
 
 #if ENABLE(JIT)
     m_sharedJITStubs = nullptr;
-#endif
-
-#if ENABLE(WEBASSEMBLY_DEBUGGER)
-    if (Options::enableWasmDebugger()) [[unlikely]] {
-        auto& debugServer = Wasm::DebugServer::singleton();
-        if (debugServer.isConnected())
-            debugServer.execution().notifyVMDestruction(this);
-    }
 #endif
 }
 

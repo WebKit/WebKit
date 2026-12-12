@@ -48,6 +48,7 @@ struct TestScript {
 String multiVMSameModuleDifferentFunction();
 String multiVMSameModuleSameFunction();
 String multiVMMultipleInstancesPerModule();
+String multiVMWorkerDestroyedWithInstance();
 
 // Get all registered test scripts
 NODELETE std::span<const TestScript> getTestScripts();

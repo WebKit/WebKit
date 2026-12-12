@@ -268,6 +268,28 @@ String multiVMMultipleInstancesPerModule()
     return cachedScript;
 }
 
+// A main running func1, and a worker that returns while $.holdDestructionOf() holds its ~VM() on a live instance.
+String multiVMWorkerDestroyedWithInstance()
+{
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
+            const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
+                wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
+            R"script(])), { });
+
+            $.agent.start(`
+                globalThis.instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
+                    wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
+                R"script(])), { });
+                $.holdDestructionOf(globalThis.instance);
+            `);
+
+            while (!$.shouldExit())
+                instance.exports.func1();
+        )script"_s));
+
+    return cachedScript;
+}
+
 // ========== Test Script Registry ==========
 
 static const TestScript allScripts[] = {
@@ -291,6 +313,13 @@ static const TestScript allScripts[] = {
         .scriptGenerator = multiVMMultipleInstancesPerModule,
         .expectedVMs = 5,
         .expectedInstances = 9,
+        .expectedFunctions = 5
+    }, {
+        .name = "WorkerDestroyedWithInstance"_s,
+        .description = "Main + 1 worker whose ~VM() is held while its instance is still registered"_s,
+        .scriptGenerator = multiVMWorkerDestroyedWithInstance,
+        .expectedVMs = 1,
+        .expectedInstances = 2,
         .expectedFunctions = 5
     },
 };
