@@ -76,6 +76,11 @@ public:
     constexpr static const SVGMemberAccessor<OwnerType>& singleton() { return Base::template singleton<SVGAnimatedEnumerationAccessor, property>(); }
 
 private:
+    bool isAttributeValueValid(OwnerType& owner, StringView value) const final
+    {
+        return SVGAnimatedEnumeration::parseEnumeration<EnumType>(owner, value.toString()).has_value();
+    }
+
     RefPtr<SVGAttributeAnimator> createAnimator(OwnerType& owner, const QualifiedName& attributeName, AnimationMode animationMode, CalcMode calcMode, bool isAccumulated, bool isAdditive) const final
     {
         return SVGAnimatedEnumerationAnimator<EnumType>::create(attributeName, property(owner), animationMode, calcMode, isAccumulated, isAdditive);
@@ -136,6 +141,15 @@ private:
     bool isBaseValOutOfRange(const OwnerType& owner) const final
     {
         return m_negativeValuesMode == SVGLengthNegativeValuesMode::Forbid && property(owner)->baseVal()->value().valueInSpecifiedUnits() < 0;
+    }
+
+    bool isAttributeValueValid(OwnerType&, StringView value) const final
+    {
+        if (value.isEmpty())
+            return false;
+        auto parseError = SVGParsingError::None;
+        SVGLengthValue::construct(m_initialValue.lengthMode(), value, parseError, m_negativeValuesMode);
+        return parseError == SVGParsingError::None;
     }
 
     void resetBaseVal(const OwnerType& owner) const final
