@@ -30,6 +30,10 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/ParsingUtilities.h>
 
+#if defined(WTF_PLATFORM_WKC)
+#include <cstdlib>
+#endif
+
 namespace WebCore {
 
 bool isMemoryAttributionDisabled()
@@ -110,5 +114,43 @@ std::optional<SharedMemoryHandle> SharedMemoryHandle::createCopy(std::span<const
     memcpySpan(memory->mutableSpan(), data);
     return handle;
 }
+
+#if defined(WTF_PLATFORM_WKC)
+// WKC is a single-process port. Keep shared-memory handles as ref-counted
+// references to the same allocation instead of requiring an OS IPC handle.
+RefPtr<SharedMemory> SharedMemory::allocate(size_t size)
+{
+    if (!size)
+        return nullptr;
+
+    void* data = std::malloc(size);
+    if (!data)
+        return nullptr;
+
+    RefPtr<SharedMemory> memory = adoptRef(*new SharedMemory());
+    memory->m_data = data;
+    memory->m_size = size;
+    return memory;
+}
+
+RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection, CopyOnWrite)
+{
+    if (!handle.m_handle)
+        return nullptr;
+    return WTFMove(handle.m_handle);
+}
+
+SharedMemory::~SharedMemory()
+{
+    std::free(m_data);
+}
+
+std::optional<SharedMemory::Handle> SharedMemory::createHandle(Protection)
+{
+    if (!m_data || !m_size)
+        return std::nullopt;
+    return Handle { RefPtr<SharedMemory> { this }, m_size };
+}
+#endif
 
 } // namespace WebCore
