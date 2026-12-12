@@ -6,6 +6,7 @@ PASS Partial interface Performance: valid exposure set
 PASS Partial interface Performance: member names are unique
 PASS Partial interface mixin WindowOrWorkerGlobalScope: original interface mixin defined
 PASS Partial interface mixin WindowOrWorkerGlobalScope: member names are unique
+FAIL Partial interface AudioWorkletGlobalScope: original interface defined assert_true: Original interface should be defined expected true got false
 PASS Partial interface Window: member names are unique
 PASS Window includes GlobalEventHandlers: member names are unique
 PASS Window includes WindowEventHandlers: member names are unique
@@ -159,5 +160,6 @@ PASS Performance interface: performance must inherit property "toJSON()" with th
 PASS Performance interface: default toJSON operation on performance
 PASS Performance interface: performance must inherit property "timing" with the proper type
 PASS Performance interface: performance must inherit property "navigation" with the proper type
+PASS WorkletPerformance interface: existence and properties of interface object
 PASS Window interface: attribute performance
 

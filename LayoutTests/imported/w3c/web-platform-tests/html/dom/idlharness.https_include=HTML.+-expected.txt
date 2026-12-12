@@ -961,6 +961,8 @@ PASS HTMLEmbedElement interface: attribute height
 PASS HTMLEmbedElement interface: operation getSVGDocument()
 PASS HTMLEmbedElement interface: attribute align
 PASS HTMLEmbedElement interface: attribute name
+FAIL HTMLEmbedElement interface: attribute hspace assert_true: The prototype object must have a property "hspace" expected true got false
+FAIL HTMLEmbedElement interface: attribute vspace assert_true: The prototype object must have a property "vspace" expected true got false
 PASS HTMLEmbedElement must be primary interface of document.createElement("embed")
 PASS Stringification of document.createElement("embed")
 PASS HTMLEmbedElement interface: document.createElement("embed") must inherit property "src" with the proper type
@@ -970,6 +972,8 @@ PASS HTMLEmbedElement interface: document.createElement("embed") must inherit pr
 PASS HTMLEmbedElement interface: document.createElement("embed") must inherit property "getSVGDocument()" with the proper type
 PASS HTMLEmbedElement interface: document.createElement("embed") must inherit property "align" with the proper type
 PASS HTMLEmbedElement interface: document.createElement("embed") must inherit property "name" with the proper type
+FAIL HTMLEmbedElement interface: document.createElement("embed") must inherit property "hspace" with the proper type assert_inherits: property "hspace" not found in prototype chain
+FAIL HTMLEmbedElement interface: document.createElement("embed") must inherit property "vspace" with the proper type assert_inherits: property "vspace" not found in prototype chain
 PASS HTMLObjectElement interface: existence and properties of interface object
 PASS HTMLObjectElement interface object length
 PASS HTMLObjectElement interface object name
@@ -1694,6 +1698,7 @@ PASS HTMLInputElement interface: attribute required
 PASS HTMLInputElement interface: attribute size
 PASS HTMLInputElement interface: attribute src
 PASS HTMLInputElement interface: attribute step
+PASS HTMLInputElement interface: attribute switch
 PASS HTMLInputElement interface: attribute type
 PASS HTMLInputElement interface: attribute defaultValue
 PASS HTMLInputElement interface: attribute value
@@ -1757,6 +1762,7 @@ PASS HTMLInputElement interface: document.createElement("input") must inherit pr
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: document.createElement("input") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: document.createElement("input") must inherit property "value" with the proper type
@@ -1826,6 +1832,7 @@ PASS HTMLInputElement interface: createInput("text") must inherit property "requ
 PASS HTMLInputElement interface: createInput("text") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("text") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("text") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("text") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("text") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("text") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("text") must inherit property "value" with the proper type
@@ -1895,6 +1902,7 @@ PASS HTMLInputElement interface: createInput("hidden") must inherit property "re
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("hidden") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("hidden") must inherit property "value" with the proper type
@@ -1964,6 +1972,7 @@ PASS HTMLInputElement interface: createInput("search") must inherit property "re
 PASS HTMLInputElement interface: createInput("search") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("search") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("search") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("search") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("search") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("search") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("search") must inherit property "value" with the proper type
@@ -2033,6 +2042,7 @@ PASS HTMLInputElement interface: createInput("tel") must inherit property "requi
 PASS HTMLInputElement interface: createInput("tel") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("tel") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("tel") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("tel") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("tel") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("tel") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("tel") must inherit property "value" with the proper type
@@ -2102,6 +2112,7 @@ PASS HTMLInputElement interface: createInput("url") must inherit property "requi
 PASS HTMLInputElement interface: createInput("url") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("url") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("url") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("url") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("url") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("url") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("url") must inherit property "value" with the proper type
@@ -2171,6 +2182,7 @@ PASS HTMLInputElement interface: createInput("email") must inherit property "req
 PASS HTMLInputElement interface: createInput("email") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("email") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("email") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("email") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("email") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("email") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("email") must inherit property "value" with the proper type
@@ -2240,6 +2252,7 @@ PASS HTMLInputElement interface: createInput("password") must inherit property "
 PASS HTMLInputElement interface: createInput("password") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("password") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("password") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("password") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("password") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("password") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("password") must inherit property "value" with the proper type
@@ -2309,6 +2322,7 @@ PASS HTMLInputElement interface: createInput("date") must inherit property "requ
 PASS HTMLInputElement interface: createInput("date") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("date") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("date") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("date") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("date") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("date") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("date") must inherit property "value" with the proper type
@@ -2378,6 +2392,7 @@ PASS HTMLInputElement interface: createInput("month") must inherit property "req
 PASS HTMLInputElement interface: createInput("month") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("month") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("month") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("month") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("month") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("month") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("month") must inherit property "value" with the proper type
@@ -2447,6 +2462,7 @@ PASS HTMLInputElement interface: createInput("week") must inherit property "requ
 PASS HTMLInputElement interface: createInput("week") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("week") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("week") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("week") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("week") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("week") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("week") must inherit property "value" with the proper type
@@ -2516,6 +2532,7 @@ PASS HTMLInputElement interface: createInput("time") must inherit property "requ
 PASS HTMLInputElement interface: createInput("time") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("time") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("time") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("time") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("time") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("time") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("time") must inherit property "value" with the proper type
@@ -2585,6 +2602,7 @@ PASS HTMLInputElement interface: createInput("datetime-local") must inherit prop
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("datetime-local") must inherit property "value" with the proper type
@@ -2654,6 +2672,7 @@ PASS HTMLInputElement interface: createInput("number") must inherit property "re
 PASS HTMLInputElement interface: createInput("number") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("number") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("number") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("number") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("number") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("number") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("number") must inherit property "value" with the proper type
@@ -2723,6 +2742,7 @@ PASS HTMLInputElement interface: createInput("range") must inherit property "req
 PASS HTMLInputElement interface: createInput("range") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("range") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("range") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("range") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("range") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("range") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("range") must inherit property "value" with the proper type
@@ -2792,6 +2812,7 @@ PASS HTMLInputElement interface: createInput("color") must inherit property "req
 PASS HTMLInputElement interface: createInput("color") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("color") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("color") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("color") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("color") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("color") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("color") must inherit property "value" with the proper type
@@ -2861,6 +2882,7 @@ PASS HTMLInputElement interface: createInput("checkbox") must inherit property "
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("checkbox") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("checkbox") must inherit property "value" with the proper type
@@ -2930,6 +2952,7 @@ PASS HTMLInputElement interface: createInput("radio") must inherit property "req
 PASS HTMLInputElement interface: createInput("radio") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("radio") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("radio") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("radio") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("radio") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("radio") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("radio") must inherit property "value" with the proper type
@@ -2999,6 +3022,7 @@ PASS HTMLInputElement interface: createInput("file") must inherit property "requ
 PASS HTMLInputElement interface: createInput("file") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("file") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("file") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("file") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("file") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("file") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("file") must inherit property "value" with the proper type
@@ -3068,6 +3092,7 @@ PASS HTMLInputElement interface: createInput("submit") must inherit property "re
 PASS HTMLInputElement interface: createInput("submit") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("submit") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("submit") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("submit") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("submit") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("submit") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("submit") must inherit property "value" with the proper type
@@ -3137,6 +3162,7 @@ PASS HTMLInputElement interface: createInput("image") must inherit property "req
 PASS HTMLInputElement interface: createInput("image") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("image") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("image") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("image") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("image") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("image") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("image") must inherit property "value" with the proper type
@@ -3206,6 +3232,7 @@ PASS HTMLInputElement interface: createInput("reset") must inherit property "req
 PASS HTMLInputElement interface: createInput("reset") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("reset") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("reset") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("reset") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("reset") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("reset") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("reset") must inherit property "value" with the proper type
@@ -3275,6 +3302,7 @@ PASS HTMLInputElement interface: createInput("button") must inherit property "re
 PASS HTMLInputElement interface: createInput("button") must inherit property "size" with the proper type
 PASS HTMLInputElement interface: createInput("button") must inherit property "src" with the proper type
 PASS HTMLInputElement interface: createInput("button") must inherit property "step" with the proper type
+PASS HTMLInputElement interface: createInput("button") must inherit property "switch" with the proper type
 PASS HTMLInputElement interface: createInput("button") must inherit property "type" with the proper type
 PASS HTMLInputElement interface: createInput("button") must inherit property "defaultValue" with the proper type
 PASS HTMLInputElement interface: createInput("button") must inherit property "value" with the proper type

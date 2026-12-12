@@ -2,6 +2,7 @@
 PASS idl_test setup
 PASS idl_test validation
 PASS Partial namespace CSS: original namespace defined
+PASS Partial namespace CSS: valid exposure set
 PASS Partial namespace CSS: member names are unique
 PASS CSSPropertyRule interface: existence and properties of interface object
 PASS CSSPropertyRule interface object length
