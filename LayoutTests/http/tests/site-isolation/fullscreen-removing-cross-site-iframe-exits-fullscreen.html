@@ -1,0 +1,32 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("Tests that removing a fullscreen cross-site iframe exits fullscreen, instead of leaving the view in fullscreen with no frame left to exit it.");
+jsTestIsAsync = true;
+
+let isInFullscreen;
+
+addEventListener("message", async event => {
+    if (event.data !== "entered")
+        return;
+    debug("iframe entered fullscreen");
+    isInFullscreen = await testRunner.isInFullscreen();
+    shouldBeTrue("isInFullscreen");
+
+    document.getElementById("frame").remove();
+    for (let i = 0; i < 100 && isInFullscreen; ++i) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        isInFullscreen = await testRunner.isInFullscreen();
+    }
+    shouldBeFalse("isInFullscreen");
+    finishJSTest();
+});
+
+onload = async () => {
+    if (window.testRunner)
+        await testRunner.updatePresentation();
+    document.getElementById("frame").contentWindow.postMessage("enter", "*");
+};
+</script>
+<iframe id="frame" allowfullscreen src="http://localhost:8000/site-isolation/resources/fullscreen-controlled-by-parent.html"></iframe>

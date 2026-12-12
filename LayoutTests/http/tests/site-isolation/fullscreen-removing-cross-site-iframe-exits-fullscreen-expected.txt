@@ -1,0 +1,12 @@
+Tests that removing a fullscreen cross-site iframe exits fullscreen, instead of leaving the view in fullscreen with no frame left to exit it.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+iframe entered fullscreen
+PASS isInFullscreen is true
+PASS isInFullscreen is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
