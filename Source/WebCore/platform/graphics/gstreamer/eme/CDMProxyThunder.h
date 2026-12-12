@@ -58,6 +58,8 @@ public:
     DecryptionResult decrypt(DecryptionContext&, const GRefPtr<GstCaps>& inputCaps);
     const String& keySystem() LIFETIME_BOUND { return m_keySystem; }
 
+    [[nodiscard]] GRefPtr<GstCaps> setDecryptedFormat(const GRefPtr<GstCaps>&);
+
 private:
     BoxPtr<OpenCDMSession> getDecryptionSession(DecryptionContext&) const;
     String m_keySystem;
