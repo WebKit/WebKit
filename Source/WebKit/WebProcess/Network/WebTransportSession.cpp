@@ -134,6 +134,13 @@ void WebTransportSession::didDrain()
         strongClient->didDrain();
 }
 
+void WebTransportSession::didUpdateMaxDatagramSize(uint32_t maxDatagramSize)
+{
+    ASSERT(RunLoop::isMain());
+    if (RefPtr strongClient = m_client)
+        strongClient->didUpdateMaxDatagramSize(maxDatagramSize);
+}
+
 Ref<WebCore::WebTransportSessionInitializationPromise> WebTransportSession::initialize(WebCore::ScriptExecutionContext& context, const URL& url, const WebCore::WebTransportOptions& options, const Vector<KeyValuePair<String, String>>& additionalHeaders, const WebCore::ClientOrigin& origin)
 {
     std::optional<TextPosition> sourcePosition;

@@ -54,6 +54,7 @@ private:
     void streamSendError(WebTransportStreamIdentifier, uint64_t) final;
     void didFail(std::optional<uint32_t>&&, String&&) final;
     void didDrain() final;
+    void didUpdateMaxDatagramSize(uint32_t) final;
 
     Ref<WebTransportSessionInitializationPromise> initialize(ScriptExecutionContext&, const URL&, const WebTransportOptions&, const Vector<KeyValuePair<String, String>>&, const ClientOrigin&) final;
     Ref<WebTransportSendPromise> sendDatagram(std::optional<WebTransportSendGroupIdentifier>, std::span<const uint8_t>) final;

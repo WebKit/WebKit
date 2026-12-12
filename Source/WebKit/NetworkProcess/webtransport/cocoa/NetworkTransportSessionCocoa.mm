@@ -445,8 +445,20 @@ void NetworkTransportSession::setupDatagramConnection(CompletionHandler<void(std
         case nw_connection_state_waiting:
         case nw_connection_state_preparing:
             return; // We will get another callback with another state change.
-        case nw_connection_state_ready:
+        case nw_connection_state_ready: {
+#if HAVE(WEBTRANSPORT_DATAGRAM_MAX_SIZE_HANDLER)
+            SUPPRESS_RETAINPTR_CTOR_ADOPT RetainPtr metadata = adoptNS(nw_connection_copy_protocol_metadata(protectedThis->m_datagramConnection.get(), adoptNS(MAYBE_SOFT_LINK(nw_protocol_copy_webtransport_definition)()).get()));
+            if (metadata) {
+                nw_webtransport_metadata_set_datagram_max_size_handler(metadata.get(), makeBlockPtr([weakThis = WeakPtr { *protectedThis }](uint32_t maxDatagramSize) mutable {
+                    RefPtr protectedThis = weakThis;
+                    if (!protectedThis)
+                        return;
+                    protectedThis->send(Messages::WebTransportSession::DidUpdateMaxDatagramSize(maxDatagramSize));
+                }).get(), mainDispatchQueueSingleton());
+            }
+#endif
             return creationCompletionHandler(true);
+        }
         case nw_connection_state_failed:
         case nw_connection_state_cancelled:
             return creationCompletionHandler(false);

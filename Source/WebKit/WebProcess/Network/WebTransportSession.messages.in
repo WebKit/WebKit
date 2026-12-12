@@ -33,4 +33,5 @@ messages -> WebTransportSession {
     StreamSendError(WebCore::WebTransportStreamIdentifier identifier, uint64_t errorCode)
     DidFail(std::optional<uint32_t> code, String message)
     DidDrain()
+    DidUpdateMaxDatagramSize(uint32_t maxDatagramSize)
 }

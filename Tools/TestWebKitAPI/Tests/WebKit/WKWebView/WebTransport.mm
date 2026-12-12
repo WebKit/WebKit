@@ -228,14 +228,65 @@ TEST(WebTransport, Datagram)
         "    const groupStats = await g.getStats();"
         "    t.close();"
         "    await w.closed;"
-        "    alert('successfully read ' + new TextDecoder().decode(value) + ', group sent ' + groupStats.bytesWritten + ' bytes, maxDatagramSize ' + t.datagrams.maxDatagramSize + ', reliability ' + t.reliability);"
+        "    alert('successfully read ' + new TextDecoder().decode(value) + ', group sent ' + groupStats.bytesWritten + ' bytes, reliability ' + t.reliability);"
         "  } catch (e) { alert('caught ' + e); }"
         "}; test();"
         "</script>",
         port];
     [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
-    EXPECT_WK_STREQ([webView _test_waitForAlert], "successfully read abc, group sent 3 bytes, maxDatagramSize 1024, reliability supports-unreliable");
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "successfully read abc, group sent 3 bytes, reliability supports-unreliable");
     EXPECT_TRUE(challenged);
+}
+
+TEST(WebTransport, MaxDatagramSize)
+{
+    WebTransportServer echoServer([](ConnectionGroup group) -> ConnectionTask {
+        auto datagramConnection = group.createWebTransportConnection(ConnectionGroup::ConnectionType::Datagram);
+        for (size_t i = 0; i < 3; ++i) {
+            auto request = co_await datagramConnection.awaitableReceiveBytes();
+            co_await datagramConnection.awaitableSend(WTF::move(request));
+        }
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    enableWebTransport(configuration.get());
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+    __block uint16_t port = echoServer.port();
+    delegate.get().didReceiveAuthenticationChallenge = ^(WKWebView *, NSURLAuthenticationChallenge *challenge, void (^completionHandler)(NSURLSessionAuthChallengeDisposition, NSURLCredential *)) {
+        validateChallenge(challenge, port);
+        completionHandler(NSURLSessionAuthChallengeUseCredential, [NSURLCredential credentialForTrust:challenge.protectionSpace.serverTrust]);
+    };
+
+    NSString *html = [NSString stringWithFormat:@""
+        "<script>async function test() {"
+        "  try {"
+        "    let t = new WebTransport('https://127.0.0.1:%d/');"
+        "    await t.ready;"
+        "    let w = t.datagrams.createWritable().getWriter();"
+        "    let r = t.datagrams.readable.getReader();"
+        "    await w.write(new TextEncoder().encode('a'));"
+        "    let { value } = await r.read();"
+        "    const maxDatagramSize = t.datagrams.maxDatagramSize;"
+        "    await w.write(new Uint8Array(maxDatagramSize));"
+        "    ({ value } = await r.read());"
+        "    const maxSizeEchoed = value.byteLength == maxDatagramSize;"
+        "    await w.write(new Uint8Array(maxDatagramSize + 1));"
+        "    await w.write(new TextEncoder().encode('z'));"
+        "    ({ value } = await r.read());"
+        "    t.close();"
+        "    alert('updated ' + (maxDatagramSize > 1024) + ', max size echoed ' + maxSizeEchoed + ', after oversize read ' + new TextDecoder().decode(value));"
+        "  } catch (e) { alert('caught ' + e); }"
+        "}; test();"
+        "</script>",
+        port];
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+#if HAVE(WEBTRANSPORT_DATAGRAM_MAX_SIZE_HANDLER)
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "updated true, max size echoed true, after oversize read z");
+#else
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "updated false, max size echoed true, after oversize read z");
+#endif
 }
 
 TEST(WebTransport, Unidirectional)
@@ -554,6 +605,63 @@ TEST(WebTransport, Worker)
     [webView setNavigationDelegate:delegate.get()];
     [webView loadRequest:loadingServer.request()];
     EXPECT_WK_STREQ([webView _test_waitForAlert], "message from worker: successfully read abc");
+}
+
+TEST(WebTransport, WorkerMaxDatagramSize)
+{
+    WebTransportServer transportServer([](ConnectionGroup group) -> ConnectionTask {
+        auto datagramConnection = group.createWebTransportConnection(ConnectionGroup::ConnectionType::Datagram);
+        for (size_t i = 0; i < 3; ++i) {
+            auto request = co_await datagramConnection.awaitableReceiveBytes();
+            co_await datagramConnection.awaitableSend(WTF::move(request));
+        }
+    });
+
+    auto mainHTML = "<script>"
+    "const worker = new Worker('worker.js');"
+    "worker.onmessage = (event) => {"
+    "  alert('message from worker: ' + event.data);"
+    "};"
+    "</script>"_s;
+
+    NSString *workerJS = [NSString stringWithFormat:@""
+        "async function test() {"
+        "  try {"
+        "    let t = new WebTransport('https://127.0.0.1:%d/');"
+        "    await t.ready;"
+        "    let w = t.datagrams.createWritable().getWriter();"
+        "    let r = t.datagrams.readable.getReader();"
+        "    await w.write(new TextEncoder().encode('a'));"
+        "    let { value } = await r.read();"
+        "    const maxDatagramSize = t.datagrams.maxDatagramSize;"
+        "    await w.write(new Uint8Array(maxDatagramSize));"
+        "    ({ value } = await r.read());"
+        "    const maxSizeEchoed = value.byteLength == maxDatagramSize;"
+        "    await w.write(new Uint8Array(maxDatagramSize + 1));"
+        "    await w.write(new TextEncoder().encode('z'));"
+        "    ({ value } = await r.read());"
+        "    t.close();"
+        "    self.postMessage('updated ' + (maxDatagramSize > 1024) + ', max size echoed ' + maxSizeEchoed + ', after oversize read ' + new TextDecoder().decode(value));"
+        "  } catch (e) { self.postMessage('caught ' + e); }"
+        "}; test();", transportServer.port()];
+
+    HTTPServer loadingServer({
+        { "/"_s, { mainHTML } },
+        { "/worker.js"_s, { { { "Content-Type"_s, "text/javascript"_s } }, workerJS } }
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    enableWebTransport(configuration.get());
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+    [webView loadRequest:loadingServer.request()];
+#if HAVE(WEBTRANSPORT_DATAGRAM_MAX_SIZE_HANDLER)
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "message from worker: updated true, max size echoed true, after oversize read z");
+#else
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "message from worker: updated false, max size echoed true, after oversize read z");
+#endif
 }
 
 TEST(WebTransport, WorkerAfterNetworkProcessCrash)
