@@ -147,6 +147,7 @@ private:
     NODELETE bool isSnapAreaVisibleInCrossAxis(size_t areaIndex, ScrollEventAxis) const;
 
     bool setNearestScrollSnapIndexForAxisAndOffsetInternal(ScrollEventAxis, ScrollOffset, const ScrollExtents&, float pageScale);
+    Markable<NodeIdentifier> coveringSnapAreaForAxis(ScrollEventAxis) const;
     void updateCurrentlySnappedBoxes();
 
     void setActiveSnapIndexForAxisInternal(ScrollEventAxis axis, std::optional<unsigned> index)

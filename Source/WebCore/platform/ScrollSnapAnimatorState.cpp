@@ -208,9 +208,50 @@ void ScrollSnapAnimatorState::setActiveSnapIndexForAxis(ScrollEventAxis axis, st
 
 ScrollSnapTargets ScrollSnapAnimatorState::currentSnapTargets() const
 {
-    if (m_snapOffsetsInfo.blockAxis() == ScrollEventAxis::Horizontal)
-        return { m_currentSnapTargetForHorizontalAxis, m_currentSnapTargetForVerticalAxis };
-    return { m_currentSnapTargetForVerticalAxis, m_currentSnapTargetForHorizontalAxis };
+    auto targetForAxis = [&](ScrollEventAxis axis) -> Markable<NodeIdentifier> {
+        if (auto target = axis == ScrollEventAxis::Horizontal ? m_currentSnapTargetForHorizontalAxis : m_currentSnapTargetForVerticalAxis)
+            return target;
+        return coveringSnapAreaForAxis(axis);
+    };
+
+    auto blockAxis = m_snapOffsetsInfo.blockAxis();
+    auto inlineAxis = blockAxis == ScrollEventAxis::Horizontal ? ScrollEventAxis::Vertical : ScrollEventAxis::Horizontal;
+    return { targetForAxis(blockAxis), targetForAxis(inlineAxis) };
+}
+
+// A snap area larger than the snapport is snapped wherever it covers the snapport, per
+// https://drafts.csswg.org/css-scroll-snap-1/#snap-overflow. This is the innermost such area.
+Markable<NodeIdentifier> ScrollSnapAnimatorState::coveringSnapAreaForAxis(ScrollEventAxis axis) const
+{
+    if (m_lastViewportSize.isEmpty())
+        return { };
+
+    auto scrollOffset = axis == ScrollEventAxis::Horizontal ? m_lastLayoutScrollOffset.x() : m_lastLayoutScrollOffset.y();
+    auto viewportLength = axis == ScrollEventAxis::Horizontal ? m_lastViewportSize.width() : m_lastViewportSize.height();
+    const auto& areas = m_snapOffsetsInfo.snapAreas;
+    const auto& areaIDs = m_snapOffsetsInfo.snapAreasIDs;
+
+    std::optional<size_t> coveringAreaIndex;
+    for (const auto& offset : snapOffsetsForAxis(axis)) {
+        for (auto areaIndex : offset.snapAreaIndices) {
+            if (areaIndex >= areas.size() || areaIndex >= areaIDs.size() || !isSnapAreaVisibleInCrossAxis(areaIndex, axis))
+                continue;
+
+            const auto& area = areas[areaIndex];
+            auto areaStart = axis == ScrollEventAxis::Horizontal ? area.x() : area.y();
+            auto areaEnd = axis == ScrollEventAxis::Horizontal ? area.maxX() : area.maxY();
+            if (areaStart > scrollOffset || areaEnd < scrollOffset + viewportLength)
+                continue;
+
+            auto areaLength = areaEnd - areaStart;
+            if (!coveringAreaIndex || areaLength < (axis == ScrollEventAxis::Horizontal ? areas[*coveringAreaIndex].width() : areas[*coveringAreaIndex].height()))
+                coveringAreaIndex = areaIndex;
+        }
+    }
+
+    if (!coveringAreaIndex)
+        return { };
+    return areaIDs[*coveringAreaIndex];
 }
 
 // Selects this axis's snap target among the boxes aligned at the active offset, per
