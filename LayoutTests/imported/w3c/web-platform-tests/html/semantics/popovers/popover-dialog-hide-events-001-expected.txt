@@ -1,0 +1,5 @@
+
+PASS popover.hidePopover() fires beforetoggle, then toggle, on the open popover
+PASS dialog.showModal() fires beforetoggle, then toggle, on the open popover
+PASS dialog.show() fires beforetoggle, then toggle, on the open popover
+
