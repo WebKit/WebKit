@@ -50,7 +50,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTextControl);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTextControlInnerContainer);
 
 RenderTextControl::RenderTextControl(Type type, HTMLTextFormControlElement& element, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderBlockFlow(type, element, WTF::move(style), BlockFlowFlag::IsTextControl)
+    : RenderFlexibleBox(type, element, WTF::move(style))
 {
     ASSERT(isRenderTextControl());
 }
@@ -133,6 +133,16 @@ void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutP
     result.setLocalPoint(localPoint);
 }
 
+PositionWithAffinity RenderTextControl::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment)
+{
+    // Flex containers answer with a position for their own box. A text control's positions are in its inner text.
+    CheckedPtr innerTextBox = innerTextElement() ? innerTextElement()->renderBox() : nullptr;
+    if (!innerTextBox)
+        return RenderFlexibleBox::positionForPoint(point, source, fragment);
+    auto pointInInnerText = innerTextBox->absoluteToLocal(localToAbsolute(point, MapCoordinatesMode::UseTransforms), MapCoordinatesMode::UseTransforms);
+    return innerTextBox->positionForPoint(flooredLayoutPoint(pointInInnerText), source, nullptr);
+}
+
 float RenderTextControl::getAverageCharWidth()
 {
     CheckedRef style = this->style();
@@ -157,12 +167,13 @@ float RenderTextControl::scaleEmToUnits(int x) const
 std::pair<LayoutUnit, LayoutUnit> RenderTextControl::computeIntrinsicLogicalWidths() const
 {
     if (style().fieldSizing() == FieldSizing::Content) {
-        auto [minLogicalWidth, maxLogicalWidth] = RenderBlockFlow::computeIntrinsicLogicalWidths();
+        auto [minLogicalWidth, maxLogicalWidth] = RenderFlexibleBox::computeIntrinsicLogicalWidths();
         Ref formControlElement = textFormControlElement();
         RefPtr placeholder = formControlElement->placeholderElement();
         CheckedPtr placeholderBox = placeholder ? placeholder->renderBox() : nullptr;
-        if (RefPtr input = placeholderBox ? dynamicDowncast<HTMLInputElement>(formControlElement) : nullptr) {
-            auto decoration = LayoutUnit::fromFloatCeil(input->decorationWidth(maxLogicalWidth));
+        if (placeholderBox) {
+            RefPtr input = dynamicDowncast<HTMLInputElement>(formControlElement);
+            auto decoration = input ? LayoutUnit::fromFloatCeil(input->decorationWidth(maxLogicalWidth)) : 0_lu;
             minLogicalWidth = std::max(minLogicalWidth, placeholderBox->minContentLogicalWidthContribution() + decoration);
             maxLogicalWidth = std::max(maxLogicalWidth, placeholderBox->maxContentLogicalWidthContribution() + decoration);
         }
@@ -192,7 +203,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTextControl::computeIntrinsicLogicalWidt
 {
     ASSERT(hasInvalidContentLogicalWidths());
     if (style().fieldSizing() == FieldSizing::Content)
-        return RenderBlockFlow::computeIntrinsicLogicalWidthContributions();
+        return RenderFlexibleBox::computeIntrinsicLogicalWidthContributions();
 
     if (auto fixedLogicalWidth = style().logicalWidth().tryFixed(); fixedLogicalWidth && fixedLogicalWidth->isPositiveOrZero()) {
         auto logicalWidth = adjustContentBoxLogicalWidthForBoxSizing(style().logicalWidth(), LayoutUnit { fixedLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
@@ -203,7 +214,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTextControl::computeIntrinsicLogicalWidt
 
 void RenderTextControl::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 {
-    RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
+    RenderFlexibleBox::layoutExcludedChildren(relayoutChildren);
 
     RefPtr placeholder = protect(textFormControlElement())->placeholderElement();
     if (!placeholder)
@@ -212,8 +223,6 @@ void RenderTextControl::layoutExcludedChildren(RelayoutChildren relayoutChildren
     CheckedPtr placeholderRenderer = placeholder->renderer();
     if (!placeholderRenderer)
         return;
-
-    placeholderRenderer->setIsExcludedFromNormalLayout(true);
 
     if (style().fieldSizing() == FieldSizing::Content) {
         // In order to take placeholder height into account while computing the size of the input box, we need to

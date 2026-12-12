@@ -424,6 +424,13 @@ void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo,
     ASSERT(!is<RenderGrid>(block));
 
     if (is<RenderFlexibleBox>(block)) {
+        // Children excluded from layout, such as a text control's placeholder, are not flex items but still paint. A legend paints with the border.
+        for (CheckedRef excludedChild : childrenOfType<RenderBox>(block)) {
+            if (!excludedChild->isExcludedFromNormalLayout() || excludedChild->isLegend())
+                continue;
+            auto child = DisplayIterator::boxFor(excludedChild);
+            paintChild(block, paintInfo, *child, scrolledOffset + child->offsetInParent(), paintInfoForChild);
+        }
         for (auto child = DisplayIterator::firstChildFor(block); child; child.traverseNextSibling())
             paintChild(block, paintInfo, *child, scrolledOffset + child->offsetInParent(), paintInfoForChild, PaintBlockType::StackingContainer);
         return;

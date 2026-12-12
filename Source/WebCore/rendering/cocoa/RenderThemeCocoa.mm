@@ -2458,8 +2458,12 @@ bool RenderThemeCocoa::adjustInnerSpinButtonStyleForVectorBasedControls(Style::C
     const auto pixelsPerEm = Style::emToPx<float>(logicalWidthEm, style, protect(element->document()));
 
     style.setLogicalWidth(Style::PreferredSize::Fixed { pixelsPerEm });
-    style.setLogicalHeight(CSS::Keyword::Auto { });
-    style.setAlignSelf(CSS::Keyword::Stretch { });
+
+    // As tall as a line of text, and fills the decoration container when it is taller.
+    auto lineHeight = std::max<float>(style.usedLineHeight(), style.metricsOfPrimaryFont().intLineSpacing());
+    style.setLogicalHeight(Style::PreferredSize::Fixed { lineHeight / style.usedZoomForLength().value });
+    style.setLogicalMinHeight(Style::MinimumSize::Percentage { 100 });
+    style.setAlignSelf(CSS::Keyword::Center { });
 
     return true;
 #endif
