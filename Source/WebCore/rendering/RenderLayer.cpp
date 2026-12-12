@@ -6250,15 +6250,22 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
             return infiniteRect;
 
         auto renderableInfiniteRect = LayoutRect::renderableInfiniteRect();
-        if (clipRect.width() > renderableInfiniteRect.width() || clipRect.height() > renderableInfiniteRect.height()) {
-            // Similar to the CSS clip check below, fall back to the descendant union if ancestor clipped
-            // only one axis, leaving the other one unbounded. The clipRect.isInfinte() check doesn't
-            // work here because it checks both axis. Checking either width or height matches
+        bool isUnboundedInX = clipRect.width() > renderableInfiniteRect.width();
+        bool isUnboundedInY = clipRect.height() > renderableInfiniteRect.height();
+        if (isUnboundedInX || isUnboundedInY) {
+            // An ancestor clipped only one axis, leaving the other one unbounded. The caller falls back to
+            // the descendant union and clamps the layer's own box in the clipped axis. The clipRect.isInfinite() check doesn't
+            // work here because it checks both axes. Checking either width or height matches
             // LayoutRect::infiniteRect doesn't work either because clipRectRelativeToAncestor() returns
             // a rectangle that has been moved and intersected, so it's close to infinite but not exactly
             // infinite. Comparing to LayoutRect::renderableInfiniteRect() we make sure that we don't return
             // a rectangle that can't be handled as layer bounds.
-            return infiniteRect;
+            clipRect.move(-offsetFromRoot);
+            if (isUnboundedInX)
+                clipRect.expandToInfiniteX();
+            if (isUnboundedInY)
+                clipRect.expandToInfiniteY();
+            return clipRect;
         }
 
         if (renderer().hasClip()) {
@@ -6276,11 +6283,17 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
 
     auto localClipRect = computeLocalClipBounds();
     if (!localClipRect.isInfinite()) {
-        if ((flags & IncludeSelfTransform) && paintsWithTransform(PaintBehavior::Normal))
-            localClipRect = transform()->mapRect(localClipRect);
+        auto infiniteRect = LayoutRect::infiniteRect();
+        if (localClipRect.width() != infiniteRect.width() && localClipRect.height() != infiniteRect.height()) {
+            if ((flags & IncludeSelfTransform) && paintsWithTransform(PaintBehavior::Normal))
+                localClipRect = transform()->mapRect(localClipRect);
 
-        localClipRect.move(offsetFromAncestor(ancestorLayer));
-        return localClipRect;
+            localClipRect.move(offsetFromAncestor(ancestorLayer));
+            return localClipRect;
+        }
+
+        if (flags.contains(ClampToSingleAxisClip) && !paintsWithTransform(PaintBehavior::Normal))
+            unionBounds.intersect(localClipRect);
     }
 
     // FIXME: should probably just pass 'flags' down to descendants.
