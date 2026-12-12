@@ -41,11 +41,10 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSTransition);
 
-Ref<CSSTransition> CSSTransition::create(const Styleable& owningElement, const AnimatableCSSProperty& property, MonotonicTime generationTime, const Style::Transition& backingStyleTransition, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor)
+Ref<CSSTransition> CSSTransition::create(const Styleable& owningElement, const AnimatableCSSProperty& property, MonotonicTime generationTime, const Style::Transition& backingStyleTransition, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor)
 {
     auto result = adoptRef(*new CSSTransition(owningElement, property, generationTime, backingStyleTransition, newStyle, reversingAdjustedStartStyle, reversingShorteningFactor));
     result->initialize(&oldStyle, newStyle, { nullptr });
-    result->setTimingProperties(delay, duration);
 
     InspectorInstrumentation::didCreateWebAnimation(result.get());
 
@@ -90,22 +89,23 @@ void CSSTransition::cancel(WebAnimation::Silently silently)
 #endif
 }
 
-void CSSTransition::setTimingProperties(Seconds delay, Seconds duration)
+void CSSTransition::syncPropertiesWithBackingAnimation()
 {
-    suspendEffectInvalidation();
+    StyleOriginatedAnimation::syncPropertiesWithBackingAnimation();
 
-    // This method is only called from CSSTransition::create() where we're guaranteed to have an effect.
-    Ref animationEffect = *effect();
+    RefPtr animationEffect = effect();
+    if (!animationEffect)
+        return;
 
     // In order for CSS Transitions to be seeked backwards, they need to have their fill mode set to backwards
     // such that the original CSS value applied prior to the transition is used for a negative current time.
     animationEffect->setFill(FillMode::Backwards);
+    auto delay = Seconds(m_backingStyleTransition.delay().value);
+    if (delay < 0_s)
+        delay *= m_reversingShorteningFactor;
     animationEffect->setDelay(delay);
-    animationEffect->setIterationDuration(duration);
+    animationEffect->setIterationDuration(Seconds(m_backingStyleTransition.duration().value) * m_reversingShorteningFactor);
     animationEffect->setTimingFunction(m_backingStyleTransition.timingFunction().value.ptr());
-    effectTimingDidChange();
-
-    unsuspendEffectInvalidation();
 }
 
 Ref<StyleOriginatedAnimationEvent> CSSTransition::createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)

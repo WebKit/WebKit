@@ -400,6 +400,25 @@ bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origi
     return hasImportantProperties;
 }
 
+bool PropertyCascade::needsAfterAnimationCascade(const HashSet<AnimatableCSSProperty>& animatedProperties, const AnimatableCSSPropertyToTransitionMap* runningTransitions)
+{
+    if (!runningTransitions || runningTransitions->isEmpty())
+        return !animatedProperties.isEmpty();
+
+    for (auto& property : runningTransitions->keys()) {
+        auto* propertyID = std::get_if<CSSPropertyID>(&property);
+        if (!propertyID || *propertyID == CSSPropertyID::FontSize || *propertyID == CSSPropertyID::LineHeight)
+            return true;
+    }
+
+    for (auto& property : animatedProperties) {
+        if (!runningTransitions->contains(property))
+            return true;
+    }
+
+    return false;
+}
+
 bool PropertyCascade::shouldApplyAfterAnimation(const StyleProperties::PropertyReference& property)
 {
     ASSERT(m_animationLayer);
