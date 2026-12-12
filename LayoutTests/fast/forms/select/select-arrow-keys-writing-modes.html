@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Arrow keys in list boxes follow the block axis, and Up and Down always work</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<style>
+.base, .base::picker(select) { appearance: base-select; }
+.vertical-lr { writing-mode: vertical-lr; }
+.vertical-rl { writing-mode: vertical-rl; }
+</style>
+<div id=container></div>
+<script>
+// For each writing mode, the keys that select the next and the previous option, and the ones that do nothing.
+const writingModes = {
+  "horizontal-tb": { next: ["downArrow"], previous: ["upArrow"], ignored: ["rightArrow", "leftArrow"] },
+  "vertical-lr": { next: ["rightArrow", "downArrow"], previous: ["leftArrow", "upArrow"], ignored: [] },
+  "vertical-rl": { next: ["leftArrow", "downArrow"], previous: ["rightArrow", "upArrow"], ignored: [] },
+};
+
+function createListBox(t, writingMode, base) {
+  const select = document.createElement("select");
+  select.size = 3;
+  if (base)
+    select.className = "base";
+  if (writingMode != "horizontal-tb")
+    select.classList.add(writingMode);
+  select.innerHTML = "<option>one</option><option>two</option><option>three</option>";
+  container.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+// A native list box changes its selection; a base list box moves focus between its options.
+function indexAfterKey(select, base, key) {
+  select.focus();
+  select.selectedIndex = 1;
+  if (base)
+    select.options[1].focus();
+  eventSender.keyDown(key);
+  return base ? [...select.options].indexOf(document.activeElement) : select.selectedIndex;
+}
+
+for (const base of [false, true]) {
+  for (const [writingMode, keys] of Object.entries(writingModes)) {
+    test(t => {
+      const select = createListBox(t, writingMode, base);
+      for (const key of keys.next)
+        assert_equals(indexAfterKey(select, base, key), 2, `${key} moves to the next option`);
+      for (const key of keys.previous)
+        assert_equals(indexAfterKey(select, base, key), 0, `${key} moves to the previous option`);
+      for (const key of keys.ignored)
+        assert_equals(indexAfterKey(select, base, key), 1, `${key} does nothing`);
+    }, `${base ? "Base" : "Native"} list box, ${writingMode}`);
+  }
+}
+</script>

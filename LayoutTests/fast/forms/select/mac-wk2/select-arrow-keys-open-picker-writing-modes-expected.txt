@@ -1,0 +1,5 @@
+
+PASS Closed select, horizontal-tb
+PASS Closed select, vertical-lr
+PASS Closed select, vertical-rl
+

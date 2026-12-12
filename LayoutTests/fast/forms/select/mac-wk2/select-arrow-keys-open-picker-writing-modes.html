@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>On macOS, the arrow keys along the block axis, and Up and Down, open a closed select</title>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<style>
+select, ::picker(select) { appearance: base-select; }
+.vertical-lr { writing-mode: vertical-lr; }
+.vertical-rl { writing-mode: vertical-rl; }
+</style>
+<div id=container></div>
+<script>
+const writingModes = {
+  "horizontal-tb": { opens: ["downArrow", "upArrow"], ignored: ["rightArrow", "leftArrow"] },
+  "vertical-lr": { opens: ["rightArrow", "leftArrow", "downArrow", "upArrow"], ignored: [] },
+  "vertical-rl": { opens: ["rightArrow", "leftArrow", "downArrow", "upArrow"], ignored: [] },
+};
+
+for (const [writingMode, keys] of Object.entries(writingModes)) {
+  test(t => {
+    const select = document.createElement("select");
+    if (writingMode != "horizontal-tb")
+      select.className = writingMode;
+    select.innerHTML = "<option>one</option><option>two</option>";
+    container.append(select);
+    t.add_cleanup(() => select.remove());
+
+    for (const key of keys.opens) {
+      select.focus();
+      eventSender.keyDown(key);
+      assert_true(select.matches(":open"), `${key} opens the picker`);
+      assert_equals(select.selectedIndex, 0, `${key} doesn't change the selection`);
+      eventSender.keyDown("escape");
+      assert_false(select.matches(":open"), `Escape closes the picker after ${key}`);
+    }
+    for (const key of keys.ignored) {
+      select.focus();
+      eventSender.keyDown(key);
+      assert_false(select.matches(":open"), `${key} doesn't open the picker`);
+      assert_equals(select.selectedIndex, 0, `${key} doesn't change the selection`);
+    }
+  }, `Closed select, ${writingMode}`);
+}
+</script>

@@ -238,7 +238,12 @@ public:
         ASCIILiteral next;
         ASCIILiteral previous;
         WritingMode writingMode { };
+
+        // Down and Up also navigate in vertical writing modes, where the block axis is Left and Right.
+        bool isNext(const String& keyIdentifier) const { return keyIdentifier == next || (writingMode.isVertical() && keyIdentifier == "Down"_s); }
+        bool isPrevious(const String& keyIdentifier) const { return keyIdentifier == previous || (writingMode.isVertical() && keyIdentifier == "Up"_s); }
     };
+    NavigationKeyIdentifiers navigationKeyIdentifiers() const;
     NavigationKeyIdentifiers optionNavigationKeyIdentifiers() const;
     int computeNavigationIndex(const String& keyIdentifier, int currentListIndex, NavigationKeyIdentifiers) const;
     bool handleNavigationKeydown(KeyboardEvent&, int currentListIndex);

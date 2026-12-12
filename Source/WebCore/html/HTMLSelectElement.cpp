@@ -718,6 +718,12 @@ static inline auto navigationKeyIdentifiersForWritingMode(WritingMode writingMod
     return { next, previous, writingMode };
 }
 
+auto HTMLSelectElement::navigationKeyIdentifiers() const -> NavigationKeyIdentifiers
+{
+    CheckedPtr renderer = this->renderer();
+    return navigationKeyIdentifiersForWritingMode(renderer ? renderer->writingMode() : WritingMode { });
+}
+
 auto HTMLSelectElement::optionNavigationKeyIdentifiers() const -> NavigationKeyIdentifiers
 {
     RefPtr container = optionContainer();
@@ -728,27 +734,10 @@ auto HTMLSelectElement::optionNavigationKeyIdentifiers() const -> NavigationKeyI
 
 int HTMLSelectElement::computeNavigationIndex(const String& keyIdentifier, int currentListIndex, NavigationKeyIdentifiers navigationKeys) const
 {
-    // Primary axis (writing-mode aware block direction).
-    if (keyIdentifier == navigationKeys.next)
+    if (navigationKeys.isNext(keyIdentifier))
         return nextSelectableListIndex(currentListIndex);
-    if (keyIdentifier == navigationKeys.previous)
+    if (navigationKeys.isPrevious(keyIdentifier))
         return previousSelectableListIndex(currentListIndex);
-
-    // Secondary axis (the other pair of arrow keys, for convenience).
-    bool primaryIsVertical = (navigationKeys.next == "Down"_s || navigationKeys.next == "Up"_s);
-    if (primaryIsVertical) {
-        // Primary is Down/Up, secondary is Right/Left.
-        if (keyIdentifier == "Right"_s)
-            return nextSelectableListIndex(currentListIndex);
-        if (keyIdentifier == "Left"_s)
-            return previousSelectableListIndex(currentListIndex);
-    } else {
-        // Primary is Right/Left, secondary is Down/Up.
-        if (keyIdentifier == "Down"_s)
-            return nextSelectableListIndex(currentListIndex);
-        if (keyIdentifier == "Up"_s)
-            return previousSelectableListIndex(currentListIndex);
-    }
 
     if (keyIdentifier == "Home"_s)
         return firstSelectableListIndex();
@@ -1991,7 +1980,8 @@ bool HTMLSelectElement::platformHandleKeydownEvent(KeyboardEvent* event)
         return false;
 
     if (!document().settings().spatialNavigationEnabled()) {
-        if (event->keyIdentifier() == "Down"_s || event->keyIdentifier() == "Up"_s) {
+        auto navigationKeys = navigationKeyIdentifiers();
+        if (navigationKeys.isNext(event->keyIdentifier()) || navigationKeys.isPrevious(event->keyIdentifier())) {
             focus();
             protect(document())->updateStyleIfNeeded();
             // Calling focus() may cause us to lose our renderer. Return true so
@@ -2073,8 +2063,7 @@ void HTMLSelectElement::menuListDefaultEventHandler(Event& event)
                 return;
         }
 
-        // Menulist uses Down/Up for navigation; Right/Left are also accepted.
-        listIndex = computeNavigationIndex(keyIdentifier, listIndex, { "Down"_s, "Up"_s });
+        listIndex = computeNavigationIndex(keyIdentifier, listIndex, navigationKeyIdentifiers());
         if (listIndex < 0)
             return;
 
@@ -2314,10 +2303,7 @@ void HTMLSelectElement::listBoxDefaultEventHandler(Event& event)
         if (!keyboardEvent)
             return;
 
-        auto navigationKeys = navigationKeyIdentifiersForWritingMode([&] {
-            CheckedPtr renderer = this->renderer();
-            return renderer ? renderer->writingMode() : WritingMode { };
-        }());
+        auto navigationKeys = navigationKeyIdentifiers();
 
         const String& keyIdentifier = keyboardEvent->keyIdentifier();
 
@@ -2325,27 +2311,27 @@ void HTMLSelectElement::listBoxDefaultEventHandler(Event& event)
         int endIndex = 0;
         if (m_activeSelectionEndIndex < 0) {
             // Initialize the end index
-            if (keyIdentifier == navigationKeys.next || keyIdentifier == "PageDown"_s) {
+            if (navigationKeys.isNext(keyIdentifier) || keyIdentifier == "PageDown"_s) {
                 int startIndex = lastSelectedListIndex();
                 handled = true;
-                if (keyIdentifier == navigationKeys.next)
+                if (navigationKeys.isNext(keyIdentifier))
                     endIndex = nextSelectableListIndex(startIndex);
                 else
                     endIndex = nextSelectableListIndexPageAway(startIndex, SkipDirection::Forwards);
-            } else if (keyIdentifier == navigationKeys.previous || keyIdentifier == "PageUp"_s) {
+            } else if (navigationKeys.isPrevious(keyIdentifier) || keyIdentifier == "PageUp"_s) {
                 int startIndex = optionToListIndex(selectedIndex());
                 handled = true;
-                if (keyIdentifier == navigationKeys.previous)
+                if (navigationKeys.isPrevious(keyIdentifier))
                     endIndex = previousSelectableListIndex(startIndex);
                 else
                     endIndex = nextSelectableListIndexPageAway(startIndex, SkipDirection::Backwards);
             }
         } else {
             // Set the end index based on the current end index.
-            if (keyIdentifier == navigationKeys.next) {
+            if (navigationKeys.isNext(keyIdentifier)) {
                 endIndex = nextSelectableListIndex(m_activeSelectionEndIndex);
                 handled = true;
-            } else if (keyIdentifier == navigationKeys.previous) {
+            } else if (navigationKeys.isPrevious(keyIdentifier)) {
                 endIndex = previousSelectableListIndex(m_activeSelectionEndIndex);
                 handled = true;
             } else if (keyIdentifier == "PageDown"_s) {

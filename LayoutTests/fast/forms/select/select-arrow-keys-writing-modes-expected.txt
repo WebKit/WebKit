@@ -1,0 +1,8 @@
+
+PASS Native list box, horizontal-tb
+PASS Native list box, vertical-lr
+PASS Native list box, vertical-rl
+PASS Base list box, horizontal-tb
+PASS Base list box, vertical-lr
+PASS Base list box, vertical-rl
+
