@@ -43,6 +43,7 @@
 #include "TaskSource.h"
 #include "UserGestureIndicator.h"
 #include "VoidCallback.h"
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -57,6 +58,8 @@ public:
         : PlatformMouseEvent(src)
     {
         m_movementDelta = src.unadjustedMovementDelta();
+        for (auto& coalescedEvent : borrow(m_coalescedEvents))
+            coalescedEvent = UnadjustedMovementPlatformMouseEvent(coalescedEvent);
     }
 };
 

@@ -5536,6 +5536,20 @@ void WebPageProxy::processNextQueuedMouseEvent()
         // would be a reference cycle.
         internals().coalescedMouseEvents.append(event->copy());
         event->setCoalescedEvents(internals().coalescedMouseEvents);
+        if (internals().coalescedMouseEvents.size() > 1) {
+            float deltaX = 0;
+            float deltaY = 0;
+            float deltaZ = 0;
+            DoublePoint unadjustedMovementDelta;
+            for (Ref coalescedEvent : borrow(internals().coalescedMouseEvents)) {
+                deltaX += coalescedEvent->deltaX();
+                deltaY += coalescedEvent->deltaY();
+                deltaZ += coalescedEvent->deltaZ();
+                unadjustedMovementDelta.moveBy(coalescedEvent->unadjustedMovementDelta());
+            }
+            event->setDelta(deltaX, deltaY, deltaZ);
+            event->setUnadjustedMovementDelta(unadjustedMovementDelta);
+        }
     }
 
     LOG_WITH_STREAM(MouseHandling, stream << "UIProcess: sent mouse event " << eventType << " (queue size " << internals().mouseEventQueue.size() << ", coalesced events size " << internals().coalescedMouseEvents.size() << ")");

@@ -108,6 +108,61 @@ struct WebPageMouseEventsTests {
         let afterResponderChain = try await recordedMoves()
         #expect(afterResponderChain.isEmpty)
     }
+
+    @Test
+    func coalescedMouseMovesAccumulateMovementDelta() async throws {
+        let html = """
+            <body style="margin: 0; width: 100%; height: 100vh;"></body>
+            """
+        try await page.load(html: html, baseURL: try #require(URL(string: "https://webkit.org/"))).wait()
+        await page.waitForNextPresentationUpdate()
+
+        try await page.callJavaScript {
+            """
+            window.totals = { mouseX: 0, mouseY: 0, pointerX: 0, pointerY: 0, coalescedX: 0, coalescedY: 0, maxCoalesced: 0 };
+            document.addEventListener("pointermove", event => {
+                window.totals.pointerX += event.movementX;
+                window.totals.pointerY += event.movementY;
+                const coalesced = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+                window.totals.maxCoalesced = Math.max(window.totals.maxCoalesced, coalesced.length);
+                for (const item of coalesced) {
+                    window.totals.coalescedX += item.movementX;
+                    window.totals.coalescedY += item.movementY;
+                }
+            });
+            document.addEventListener("mousemove", event => {
+                window.totals.mouseX += event.movementX;
+                window.totals.mouseY += event.movementY;
+            });
+            """
+        }
+
+        let steps = 6
+        let stepDeltaX = 10
+        let stepDeltaY = 5
+
+        for step in 1...steps {
+            page.mouseMove(
+                to: NSPoint(x: 100 + CGFloat(step * stepDeltaX), y: 200),
+                delta: CGSize(width: stepDeltaX, height: stepDeltaY)
+            )
+        }
+        await page.waitForPendingMouseEvents()
+
+        let totals = try await page.callJavaScript(returning: [Double].self) {
+            "return [window.totals.mouseX, window.totals.mouseY, window.totals.pointerX, window.totals.pointerY, window.totals.coalescedX, window.totals.coalescedY, window.totals.maxCoalesced];"
+        }
+        let expectedX = Double(steps) * Double(stepDeltaX)
+        let expectedY = Double(steps) * Double(stepDeltaY)
+        #expect(totals.count == 7)
+        #expect(totals[0] == expectedX)
+        #expect(totals[1] == expectedY)
+        #expect(totals[2] == expectedX)
+        #expect(totals[3] == expectedY)
+        #expect(totals[4] == expectedX)
+        #expect(totals[5] == expectedY)
+        #expect(totals[6] > 1)
+    }
 }
 
 extension WebPageMouseEventsTests {
