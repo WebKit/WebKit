@@ -81,6 +81,11 @@ public:
         return WTF::switchOn(m_variant, [](auto& buffer) { return buffer->byteLength(); });
     }
 
+    bool isShared() const
+    {
+        return WTF::switchOn(m_variant, [](auto& buffer) { return buffer->isShared(); });
+    }
+
     std::span<const uint8_t> span() const LIFETIME_BOUND
     {
         return WTF::switchOn(m_variant, [](auto& buffer) { return buffer->span(); });
