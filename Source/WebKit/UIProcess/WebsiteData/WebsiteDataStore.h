@@ -152,6 +152,9 @@ public:
     NODELETE static RefPtr<WebsiteDataStore> existingDataStoreForIdentifier(const WTF::UUID&);
     
     static Ref<WebsiteDataStore> createNonPersistent();
+#if ENABLE(WEB_ARCHIVE)
+    static Ref<WebsiteDataStore> createNonPersistentForWebArchive();
+#endif
     static Ref<WebsiteDataStore> create(Ref<WebsiteDataStoreConfiguration>&&, PAL::SessionID);
 #if PLATFORM(COCOA)
     static Ref<WebsiteDataStore> dataStoreForIdentifier(const WTF::UUID&);
@@ -203,6 +206,10 @@ public:
 
     bool storageSiteValidationEnabled() const { return m_storageSiteValidationEnabled; }
     void setStorageSiteValidationEnabled(bool);
+
+#if ENABLE(WEB_ARCHIVE)
+    bool isForWebArchive() const { return m_isForWebArchive; }
+#endif
 
     TimeBasedEvictionMode timeBasedEvictionMode() const;
 
@@ -745,6 +752,9 @@ private:
     std::optional<Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>> m_proxyConfigData;
 #endif
     bool m_storageSiteValidationEnabled { true };
+#if ENABLE(WEB_ARCHIVE)
+    bool m_isForWebArchive { false };
+#endif
     HashSet<URL> m_persistedSiteURLs;
 
     RemoveDataTaskCounter m_removeDataTaskCounter;

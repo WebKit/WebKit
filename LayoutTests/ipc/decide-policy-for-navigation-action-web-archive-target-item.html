@@ -1,0 +1,164 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<title>A back/forward policy decision for a web archive URL whose history item has another data store</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+const UNVISITED_ORIGIN = "https://never-visited.example/";
+const NULLOPT = { };
+const POLICY_ACTION_NAMES = ["Use", "Download", "Ignore", "LoadWillContinueInAnotherProcess"];
+
+let CoreIPC;
+let ArgumentSerializer;
+let ArgumentParser;
+let frameID;
+
+function takeNetworkMessageCheckFailure()
+{
+    let error = "";
+    CoreIPC.Networking.NetworkConnectionToWebProcess.TakeInvalidMessageStringForTesting(0, { }, reply => { error = reply.error || ""; });
+    return error;
+}
+
+// Asks the network process for the cookies of an origin this page never visited, naming it as the first party.
+// Returns the message check string the network process recorded, which is empty if it served the request.
+function cookiesForDOMMessageCheck(origin)
+{
+    takeNetworkMessageCheckFailure();
+    CoreIPC.Networking.NetworkConnectionToWebProcess.CookiesForDOM(0, {
+        firstParty: { string: origin },
+        sameSiteInfo: { isSameSite: true, isTopSite: true, isSafeHTTPMethod: true },
+        url: { string: origin },
+        frameID: BigInt(frameID),
+        includeSecureCookies: 1,
+        webPageProxyID: BigInt(IPC.webPageProxyIdentifierForMessageArguments),
+    }, () => { });
+    return takeNetworkMessageCheckFailure();
+}
+
+function makeRequest(url)
+{
+    return {
+        getRequestDataToSerialize: {
+            variantType: "WebCore::ResourceRequest::RequestData",
+            variant: {
+                m_url: { string: url }, m_firstPartyForCookies: { string: url },
+                m_timeoutInterval: 60.0, m_httpMethod: "GET",
+                m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
+                m_responseContentDispositionEncodingFallbackArray: [],
+                m_cachePolicy: 0, m_sameSiteDisposition: 1, m_internalPriority: 2, m_requester: 0,
+                m_allowCookies: true, m_isTopSite: true, m_isAppInitiated: true,
+                m_privacyProxyFailClosedForUnreachableNonMainHosts: false,
+                m_useAdvancedPrivacyProtections: false, m_didFilterLinkDecoration: false,
+                m_isPrivateTokenUsageByThirdPartyAllowed: false,
+                m_wasSchemeOptimisticallyUpgraded: false, m_targetAddressSpace: 0, m_latchedThirdPartyCookieBlockingDecision: 0,
+            }
+        },
+        cachePartition: "",
+        shouldBlockThirdPartyStorage: false, hiddenFromInspector: false,
+    };
+}
+
+function makeFrameInfo()
+{
+    return {
+        request: makeRequest(location.href), frameName: "", frameID,
+        documentID: NULLOPT, isFocused: true, errorOccurred: false,
+        frameMetrics: {
+            isScrollable: 0, contentSize: { width: 0, height: 0 },
+            visibleContentSize: { width: 0, height: 0 },
+            visibleContentSizeExcludingScrollbars: { width: 0, height: 0 }
+        }
+    };
+}
+
+function currentBackForwardItemIdentifier()
+{
+    const message = IPC.messages.WebBackForwardList_BackForwardItemAtIndexForWebContent;
+    const reply = IPC.sendSyncMessage("UI", IPC.webPageProxyID, message.name, 5,
+        ArgumentSerializer.serializeArguments(message.arguments, { delta: 0, frameID }));
+    const [parsed] = ArgumentParser.parseReply(reply, message.replyArguments);
+    return parsed.frameState.optionalValue?.itemID;
+}
+
+function decidePolicyForBackForwardNavigation(archiveURL, targetItem)
+{
+    const message = IPC.messages.WebPageProxy_DecidePolicyForNavigationActionAsync;
+    const data = {
+        navigationType: 2 /* BackForward */, modifiers: 0, mouseButton: 254, syntheticClickType: 0,
+        userGestureTokenIdentifier: NULLOPT, userGestureAuthorizationToken: NULLOPT,
+        canHandleRequest: true, shouldOpenExternalURLsPolicy: 0,
+        downloadAttribute: null,
+        clickLocationInRootViewCoordinates: { x: 0.0, y: 0.0 },
+        redirectResponse: { getResponseData: NULLOPT },
+        isRequestFromClientOrUserInput: false,
+        hasOpenedFrames: false, openedByDOMWithOpener: false, hasOpener: false,
+        navigationUpgradeToHTTPSBehavior: 0,
+        isInitialFrameSrcLoad: false, isContentRuleListRedirect: false,
+        openedMainFrameName: "",
+        openedByScriptDomain: { string: "" },
+        targetBackForwardItemIdentifier: { optionalValue: { object: targetItem.object, processIdentifier: targetItem.processIdentifier } },
+        sourceBackForwardItemIdentifier: NULLOPT,
+        lockHistory: 0, lockBackForwardList: 0, navigationHistoryBehavior: 0, replaceIfNotCompletelyLoaded: 0, clientRedirectSourceForHistory: "",
+        effectiveSandboxFlags: { alias: 0 }, effectiveReferrerPolicy: 0,
+        ownerPermissionsPolicy: NULLOPT, privateClickMeasurement: NULLOPT,
+        advancedPrivacyProtections: 0, originatorAdvancedPrivacyProtections: NULLOPT,
+        webHitTestResultData: NULLOPT, hitTestJSHandleInfo: NULLOPT,
+        originatingFrameInfoData: makeFrameInfo(),
+        originatingPageID: NULLOPT,
+        frameInfo: makeFrameInfo(), navigationID: NULLOPT,
+        originalRequest: NULLOPT, request: makeRequest(archiveURL),
+        requestBody: { data: NULLOPT, sandboxExtensionHandles: [] },
+        invalidURLString: "", requester: NULLOPT, pendingNavigateEventID: NULLOPT,
+    };
+    const serialized = ArgumentSerializer.serializeArguments(message.arguments, { data });
+    return new Promise(resolve => {
+        IPC.connectionForProcessTarget("UI").sendWithAsyncReply(IPC.webPageProxyID, message.name, serialized, reply => {
+            const [parsed] = ArgumentParser.parseReply(reply, message.replyArguments);
+            resolve(POLICY_ACTION_NAMES[parsed.PolicyDecision.policyAction]);
+        });
+    });
+}
+
+const resultPromise = (async () => {
+    if (!window.IPC)
+        return null;
+
+    ({ CoreIPC, ArgumentSerializer, ArgumentParser } = await import("./coreipc.js"));
+    CoreIPC.default_timeout = 10;
+    frameID = IPC.frameID[0];
+
+    const before = cookiesForDOMMessageCheck(UNVISITED_ORIGIN);
+    const targetItem = currentBackForwardItemIdentifier();
+    const archiveURL = new URL("does-not-exist.webarchive", location.href).href;
+    const policyAction = await decidePolicyForBackForwardNavigation(archiveURL, targetItem);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const after = cookiesForDOMMessageCheck(UNVISITED_ORIGIN);
+    return { before, after, policyAction, targetItem };
+})();
+
+function archiveTest(name, body)
+{
+    promise_test(async () => {
+        const result = await resultPromise;
+        if (result)
+            body(result);
+    }, name);
+}
+
+archiveTest("First party checks apply before the navigation", result => {
+    assert_not_equals(result.before, "", "the network process recorded a message check failure");
+});
+
+archiveTest("The page has a current back/forward item", result => {
+    assert_true(!!result.targetItem, "there is a current back/forward item");
+});
+
+archiveTest("The navigation continues in another process", result => {
+    assert_equals(result.policyAction, "LoadWillContinueInAnotherProcess");
+});
+
+archiveTest("First party checks apply after the navigation", result => {
+    assert_not_equals(result.after, "", "the network process recorded a message check failure");
+});
+</script>
