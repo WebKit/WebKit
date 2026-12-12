@@ -220,7 +220,7 @@ class GitHubEWS(GitHub):
     STATUS_BUBBLE_END = u'<!--EWS-Status-Bubble-End-->'
     STATUS_BUBBLE_COLUMNS = [['style', 'bindings', 'webkitperl', 'webkitpy', 'jsc-x86-64', 'jsc-debug-arm64', 'services', 'merge', 'unsafe-merge'],
                              ['ios', 'ios-sim-cmake', 'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'api-ios-cmake', 'ios-safer-cpp', 'vision', 'vision-sim', 'vision-wk2', 'tv', 'watch', 'watch-sim'],
-                             ['mac', 'mac-cmake-debug', 'api-mac', 'api-mac-cmake-debug', 'mac-wk2', 'mac-cmake-debug-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'mac-swift', 'mac-swift-wk2'],
+                             ['mac', 'mac-cmake-debug', 'api-mac', 'api-mac-cmake-debug', 'mac-wk2', 'mac-cmake-debug-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-safer-cpp', 'mac-webdriver', 'mac-swift', 'mac-swift-wk2'],
                              ['wpe', 'wpe-wk2', 'api-wpe', 'jsc-wpe', 'gtk3-gcc', 'gtk', 'gtk-wk2', 'api-gtk', 'playstation'],
                              ['win', 'win-tests']]
     approved_user_list_for_apple_internal_builds = []
