@@ -252,7 +252,11 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
             // of the view, which textureDimensions() and the sampling of WGSL count the levels
             // from, is the base level, as in the OpenGL ES 3.0 specification, sections 2.12.9.3
             // and 3.8.10.4. The image can have the levels below the base level when the base level
-            // changes after its creation.
+            // changes after its creation. When the minification filter doesn't use mipmaps, only
+            // the base level is sampled (section 3.8.10.2), and drawing into another level of the
+            // texture is not a rendering feedback loop (section 4.4.3.1). The view then has only
+            // the base level, as WebGPU doesn't allow a draw to use a level of a texture both as a
+            // render attachment and in a sampled texture view.
             webgpu::ImageHelper *image           = textureWgpu->getImage();
             const gl::TextureState &textureState = textureWgpu->getState();
             const gl::LevelIndex baseLevel(textureState.getEffectiveBaseLevel());
@@ -260,10 +264,13 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                 std::min<GLuint>(textureState.getEffectiveMaxLevel(),
                                  static_cast<GLuint>(image->getLastAllocatedLevel().get())));
             ASSERT(image->isTextureLevelInAllocatedImage(baseLevel) && maxLevel >= baseLevel);
+            const uint32_t levelCount =
+                gl::IsMipmapFiltered(samplerState->getMinFilter())
+                    ? static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1)
+                    : 1;
             webgpu::TextureViewHandle textureView;
             ANGLE_TRY(image->getTextureView(
-                baseLevel, static_cast<uint32_t>(maxLevel.get() - baseLevel.get() + 1), 0,
-                image->getTextureDescriptor().size.depthOrArrayLayers,
+                baseLevel, levelCount, 0, image->getTextureDescriptor().size.depthOrArrayLayers,
                 gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
                 WGPUTextureAspect_All, WGPUTextureFormat_Undefined, &textureView));
             textureBindGroupEntry.textureView = textureView.get();

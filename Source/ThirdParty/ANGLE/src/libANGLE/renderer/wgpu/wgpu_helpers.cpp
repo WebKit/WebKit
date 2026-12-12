@@ -1142,9 +1142,9 @@ angle::Result ImageHelper::getTextureView(gl::LevelIndex targetLevel,
                                 viewDimension, aspect, format));
 
     // A texture is sampled through a view of its levels from the base level to the maximum level,
-    // and of all its layers, for each of the dimensions of the samplers that sample it, so it has
-    // few of them. The oldest view is released when it has more. A bind group keeps its views, so a
-    // released view stays valid for the bind groups that use it.
+    // or of only its base level, and of all its layers, for each of the dimensions of the samplers
+    // that sample it, so it has few of them. The oldest view is released when it has more. A bind
+    // group keeps its views, so a released view stays valid for the bind groups that use it.
     constexpr size_t kMaxTextureViews = 16;
     if (mTextureViews.size() >= kMaxTextureViews)
     {

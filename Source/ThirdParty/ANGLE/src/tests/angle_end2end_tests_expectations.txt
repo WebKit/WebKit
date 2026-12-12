@@ -2705,6 +2705,9 @@
 389145696 WGPU : MipmapTestES3.Generate3DMipmapRespecification/* = SKIP
 389145696 WGPU : MipmapTestES3.*TextureArray* = SKIP
 389145696 WGPU : MipmapTestES3.*Texture3D* = SKIP
+// Draws into a slice of a 3D texture fail with "textureDimension is 3D and no depth slice is
+// specified".
+42266907 WGPU : MipmapTestES3.DrawIntoLevelWhileSamplingBaseLevelOnly3D*/* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.

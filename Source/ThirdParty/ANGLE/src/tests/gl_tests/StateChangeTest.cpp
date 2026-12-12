@@ -16724,6 +16724,66 @@ TEST_P(SamplingUpdateOrderTestES3, MaxLevelChangeBetweenDraws)
     expectColumns({GLColor::green, GLColor::red, GLColor::green});
 }
 
+// Tests a change of the minification filter of the bound texture between one that uses mipmaps and
+// one that doesn't, between draws that sample the level of detail 1. The filters that don't use
+// mipmaps sample the base level (OpenGL ES 3.0, section 3.8.10.2). The level 0 is red and the level
+// 1 is green.
+TEST_P(SamplingUpdateOrderTestES3, MipmapMinFilterChangeBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(program, kVS3, kLod1FS);
+    useProgram(program);
+    bindQuad(program);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, 2, 2);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    drawColumn(1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
+    drawColumn(2);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    drawColumn(3);
+    expectColumns({GLColor::green, GLColor::red, GLColor::green, GLColor::red});
+}
+
+// Tests the binding of a sampler object, and a change of its minification filter between one that
+// uses mipmaps and one that doesn't, between draws that sample the level of detail 1. The texture
+// has a filter that doesn't use mipmaps. The level 0 is red and the level 1 is green.
+TEST_P(SamplingUpdateOrderTestES3, SamplerObjectMipmapMinFilterChangeBetweenDraws)
+{
+    ANGLE_GL_PROGRAM(program, kVS3, kLod1FS);
+    useProgram(program);
+    bindQuad(program);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, 2, 2);
+    const std::array<GLColor, 4> redPixels = {GLColor::red, GLColor::red, GLColor::red,
+                                              GLColor::red};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, redPixels.data());
+    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::green);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    GLSampler sampler;
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    drawColumn(0);
+    glBindSampler(0, sampler);
+    drawColumn(1);
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    drawColumn(2);
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    drawColumn(3);
+    expectColumns({GLColor::red, GLColor::green, GLColor::red, GLColor::green});
+}
+
 // Tests glGenerateMipmap of the bound texture between draws that sample the level of detail 1.
 TEST_P(SamplingUpdateOrderTestES3, GenerateMipmapBetweenDraws)
 {
