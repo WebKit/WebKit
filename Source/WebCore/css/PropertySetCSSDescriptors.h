@@ -77,11 +77,11 @@ protected:
 
     enum class MutationType : uint8_t { NoChanges, StyleAttributeChanged, PropertyChanged };
     [[nodiscard]] bool willMutate();
-    void didMutate(MutationType);
+    virtual void didMutate(MutationType);
 
     // CSSPropertyID versions of the CSSOM functions to support bindings.
     String getPropertyValueInternal(CSSPropertyID) const;
-    virtual ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant);
+    ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant);
 
     CSSParserContext cssParserContext() const;
     MutableStyleProperties& propertySet() const LIFETIME_BOUND { return m_propertySet; }
