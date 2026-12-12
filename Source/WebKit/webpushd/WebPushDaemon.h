@@ -171,6 +171,8 @@ private:
 #if PLATFORM(MAC)
     void logBuiltInNotificationsMismatchIfNecessary(const PushClientConnection&) const;
 #endif
+    void removeExpiredNotificationClicks();
+    NODELETE Seconds notificationClickLifetime() const;
 
     void setPushService(RefPtr<PushService>&&);
     void runAfterStartingPushService(Function<void()>&&);
@@ -211,6 +213,7 @@ private:
     struct PendingNotificationClick {
         WebCore::PushSubscriptionSetIdentifier identifier;
         WebCore::NotificationData notificationData;
+        MonotonicTime expirationTime;
     };
     Deque<PendingNotificationClick> m_pendingNotificationClicks;
 

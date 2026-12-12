@@ -3779,6 +3779,43 @@ TEST_F(WebPushDBuiltInTest, WebPushDaemonRunsWithBuiltInNotifications)
     EXPECT_TRUE(webPushDaemonBuiltInNotificationsEnabled());
 }
 
+TEST_F(WebPushDTest, PendingNotificationClickExpiresIfNotProcessedInTime)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    view->injectNotificationClick();
+    Util::runFor(WebKit::WebPushD::pendingNotificationClickLifetimeForTesting + 500_ms);
+
+    // The click expired before the app pulled it, so it's never delivered.
+    view->processPendingWebPushWork();
+    Util::runFor(500_ms);
+    EXPECT_EQ(view->receivedMessageCount(@"Received: notificationclick"), 0u);
+
+    // A click queued afterwards is still delivered.
+    view->injectNotificationClick();
+    EXPECT_TRUE(view->processPendingWebPushWorkExpectingMessages(@[ @"Received: notificationclick" ]));
+    EXPECT_EQ(view->receivedMessageCount(@"Received: notificationclick"), 1u);
+}
+
+TEST_F(WebPushDTest, PendingNotificationClicksAreCappedByDroppingTheOldest)
+{
+    auto& view = webViews().first();
+    view->subscribe();
+
+    // The newest click is always queued; once the queue is full, the oldest is dropped to make room.
+    static constexpr unsigned clickCount = WebKit::WebPushD::maximumPendingNotificationClicks + 1;
+    for (unsigned i = 0; i < clickCount; ++i)
+        EXPECT_TRUE(view->injectNotificationClick(view->persistentNotificationData()));
+
+    view->processPendingWebPushWork();
+    TestWebKitAPI::Util::waitFor([&] {
+        return view->receivedMessageCount(@"Received: notificationclick") >= WebKit::WebPushD::maximumPendingNotificationClicks;
+    });
+    Util::runFor(500_ms);
+    EXPECT_EQ(view->receivedMessageCount(@"Received: notificationclick"), WebKit::WebPushD::maximumPendingNotificationClicks);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // ENABLE(NOTIFICATIONS) && ENABLE(NOTIFICATION_EVENT) && (PLATFORM(MAC)

@@ -27,12 +27,19 @@
 
 #ifdef __cplusplus
 
+#include <wtf/Seconds.h>
 #include <wtf/text/ASCIILiteral.h>
 
 namespace WebKit::WebPushD {
 
 // If an origin processes more than this many silent pushes, then it will be unsubscribed from push.
 constexpr unsigned maxSilentPushCount = 3;
+
+// webpushd notifies the host app about pending notification click events, but if the app doesn't
+// actually process them in a reasonable amount of time they will be dropped.
+constexpr unsigned maximumPendingNotificationClicks = 20;
+constexpr Seconds pendingNotificationClickLifetime { 30 };
+constexpr Seconds pendingNotificationClickLifetimeForTesting { 2 };
 
 constexpr auto protocolVersionKey = "protocol version"_s;
 constexpr uint64_t protocolVersionValue = 7;

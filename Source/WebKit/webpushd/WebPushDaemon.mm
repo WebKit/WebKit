@@ -441,6 +441,7 @@ void WebPushDaemon::releaseIncomingPushTransaction()
 
 void WebPushDaemon::releaseIncomingPushTransactionIfIdle()
 {
+    removeExpiredNotificationClicks();
     if (m_pendingPushMessages.isEmpty() && m_pendingNotificationClicks.isEmpty())
         releaseIncomingPushTransaction();
 }
@@ -462,6 +463,19 @@ void WebPushDaemon::incomingPushTransactionTimerFired()
 {
     RELEASE_LOG_ERROR_IF(m_incomingPushTransaction, Push, "UI process failed to fetch pending push messages or notification clicks before the incoming push transaction timed out.");
     m_incomingPushTransaction = nullptr;
+    removeExpiredNotificationClicks();
+}
+
+Seconds WebPushDaemon::notificationClickLifetime() const
+{
+    return m_usingMockPushService ? WebKit::WebPushD::pendingNotificationClickLifetimeForTesting : WebKit::WebPushD::pendingNotificationClickLifetime;
+}
+
+void WebPushDaemon::removeExpiredNotificationClicks()
+{
+    auto now = MonotonicTime::now();
+    if (size_t removedCount = m_pendingNotificationClicks.removeAllMatching([now](auto& click) { return click.expirationTime <= now; }))
+        RELEASE_LOG(Push, "Dropped %zu notification clicks that the client app didn't fetch in time", removedCount);
 }
 
 static void tryCloseRequestConnection(xpc_object_t request)
@@ -1685,7 +1699,12 @@ bool WebPushDaemon::enqueueNotificationClick(const PushSubscriptionSetIdentifier
 
 #if PLATFORM(MAC)
     ensureIncomingPushTransaction();
-    m_pendingNotificationClicks.append({ identifier, WTF::move(notificationData) });
+    removeExpiredNotificationClicks();
+    if (m_pendingNotificationClicks.size() >= WebKit::WebPushD::maximumPendingNotificationClicks) {
+        RELEASE_LOG_ERROR(Push, "Too many pending notification clicks, dropping the oldest");
+        m_pendingNotificationClicks.removeFirst();
+    }
+    m_pendingNotificationClicks.append({ identifier, WTF::move(notificationData), MonotonicTime::now() + notificationClickLifetime() });
     RELEASE_LOG(Push, "Queued notification click for %{public}s, %zu pending", makeUTF8CString(identifier.debugDescription()), m_pendingNotificationClicks.size());
 
     launchClientToProcessPendingWork(identifier, ShouldActivateClient::Yes);
@@ -1698,6 +1717,8 @@ bool WebPushDaemon::enqueueNotificationClick(const PushSubscriptionSetIdentifier
 
 void WebPushDaemon::getPendingNotificationClicks(PushClientConnection& connection, CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&& replySender)
 {
+    removeExpiredNotificationClicks();
+
     Vector<WebCore::NotificationData> result;
     Deque<PendingNotificationClick> remainingClicks;
 
