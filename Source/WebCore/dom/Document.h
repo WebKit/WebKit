@@ -2087,6 +2087,10 @@ public:
     void unblockRenderingOn(Element&);
     void processInternalResourceLinks(Element* = nullptr);
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    WEBCORE_EXPORT bool isSeparatedImageRequested(const Element&) const;
+#endif
+
 #if ENABLE(VIDEO)
     WEBCORE_EXPORT void forEachMediaElement(NOESCAPE const Function<void(HTMLMediaElement&)>&);
     WEBCORE_EXPORT Vector<CueMatch> findCueMatches(const String&, FindOptions);

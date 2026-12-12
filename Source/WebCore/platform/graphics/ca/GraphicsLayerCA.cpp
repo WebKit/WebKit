@@ -2401,6 +2401,11 @@ void GraphicsLayerCA::commitLayerTypeChangesBeforeSublayers(CommitState&, float 
 
     bool needTiledLayer = requiresTiledLayer(pageScaleFactor);
 
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    if (m_isSeparatedImage && client().separatedImageSelectionEnabled())
+        needTiledLayer = false;
+#endif
+
     PlatformCALayer::LayerType currentLayerType = m_layer->layerType();
     PlatformCALayer::LayerType neededLayerType = currentLayerType;
 
@@ -4708,7 +4713,7 @@ void GraphicsLayerCA::updateRootRelativeScale()
 
 void GraphicsLayerCA::updateContentsScale(float pageScaleFactor)
 {
-    float contentsScale = pageScaleFactor * deviceScaleFactor() * m_contentsScaleLimitingFactor;
+    float contentsScale = effectivePageScaleFactorForContentsScale(pageScaleFactor) * deviceScaleFactor() * m_contentsScaleLimitingFactor;
 
     if (isPageTiledBackingLayer() && tiledBacking()) {
         float zoomedOutScale = client().zoomedOutPageScaleFactor() * deviceScaleFactor();
@@ -5184,6 +5189,16 @@ void GraphicsLayerCA::setCustomAppearance(CustomAppearance customAppearance)
 
     GraphicsLayer::setCustomAppearance(customAppearance);
     noteLayerPropertyChanged(CustomAppearanceChanged);
+}
+
+float GraphicsLayerCA::effectivePageScaleFactorForContentsScale(float pageScaleFactor) const
+{
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    // Zooming in would otherwise rebuild the separated image's layer, and everything the UI process made from it.
+    if (m_isSeparatedImage && client().separatedImageSelectionEnabled())
+        return std::min(pageScaleFactor, 1.0f);
+#endif
+    return pageScaleFactor;
 }
 
 bool GraphicsLayerCA::requiresTiledLayer(float pageScaleFactor) const

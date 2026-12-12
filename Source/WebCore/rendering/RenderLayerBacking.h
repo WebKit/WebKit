@@ -296,6 +296,9 @@ public:
     bool shouldTemporarilyRetainTileCohorts(const GraphicsLayer*) const override;
     bool useGiantTiles() const override;
     bool cssUnprefixedBackdropFilterEnabled() const override;
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+    bool separatedImageSelectionEnabled() const override;
+#endif
     void logFilledVisibleFreshTile(unsigned) override;
     bool needsPixelAligment() const override { return !m_isMainFrameRenderViewLayer; }
 

@@ -647,6 +647,9 @@ static bool canCreateStackingContext(const RenderLayer& layer)
         || renderer.shouldApplyPaintContainment()
         || !renderer.style().usedZIndex().isAuto()
         || renderer.style().willChange().canCreateStackingContext()
+#if ENABLE(SEPARATED_IMAGE_SELECTION)
+        || RenderLayerCompositor::isRequestedSeparatedImage(renderer)
+#endif
         || layer.establishesTopLayer()
         || (renderer.isSVGLayerAwareDescendantRenderer() && renderer.pageSettings().layerBasedSVGEngineEnabled);
 }
