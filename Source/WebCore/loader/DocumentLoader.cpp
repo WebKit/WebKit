@@ -1413,7 +1413,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
                     if (shouldUseActiveServiceWorkerFromParent(document, *parent))
                         document->setActiveServiceWorker(parent->activeServiceWorker());
                 }
-            } else if (m_resultingClientId) {
+            } else if (m_hasReservedServiceWorkerClient) {
                 // In case document has an opaque origin, say due to sandboxing, we should have created a new context, let's create a new identifier instead.
                 if (document->securityOrigin().isOpaque())
                     document->createNewIdentifier();
@@ -1422,12 +1422,13 @@ void DocumentLoader::commitData(const SharedBuffer& data)
             if (m_frame->document()->activeServiceWorker() || document->url().protocolIsInHTTPFamily() || LegacySchemeRegistry::shouldTreatURLSchemeAsAllowingServiceWorkerClients(document->url().protocol()) || (document->page() && document->page()->isServiceWorkerPage()) || (document->parentDocument() && shouldUseActiveServiceWorkerFromParent(document, *protect(document->parentDocument()))))
                 document->setServiceWorkerConnection(ServiceWorkerProvider::singleton().serviceWorkerConnection());
 
-            if (m_resultingClientId) {
-                if (*m_resultingClientId != document->identifier())
-                    unregisterReservedServiceWorkerClient();
-                scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
-                m_resultingClientId = std::nullopt;
-            }
+            if (m_resultingClientId && *m_resultingClientId != document->identifier())
+                unregisterReservedServiceWorkerClient();
+        }
+        if (m_resultingClientId) {
+            scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
+            m_resultingClientId = std::nullopt;
+            m_hasReservedServiceWorkerClient = false;
         }
         // Call receivedFirstData() exactly once per load. We should only reach this point multiple times
         // for multipart loads, and FrameLoader::isMultipartReplacing() will be true after the first time.
@@ -1538,6 +1539,7 @@ void DocumentLoader::setupForMultipartReplace()
     if (m_resultingClientId) {
         scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
         m_resultingClientId = std::nullopt;
+        m_hasReservedServiceWorkerClient = false;
     }
 
     stopLoadingSubresources();
@@ -2336,7 +2338,7 @@ void DocumentLoader::startLoadingMainResource()
 
 void DocumentLoader::unregisterReservedServiceWorkerClient()
 {
-    if (!m_resultingClientId)
+    if (!m_resultingClientId || !m_hasReservedServiceWorkerClient)
         return;
 
     if (RefPtr serviceWorkerConnection = ServiceWorkerProvider::singleton().existingServiceWorkerConnection())
@@ -2364,20 +2366,19 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
     };
 
     RefPtr frame = m_frame.get();
-    if (!m_canUseServiceWorkers || !isSandboxingAllowingServiceWorkerFetchHandling(frame->effectiveSandboxFlags()))
-        mainResourceLoadOptions.serviceWorkersMode = ServiceWorkersMode::None;
-    else {
-        // The main navigation load will trigger the registration of the client.
-        if (m_resultingClientId) {
-            scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
-            unregisterReservedServiceWorkerClient();
-        }
-
-        m_resultingClientId = ScriptExecutionContextIdentifier::generate();
-        ASSERT(!scriptExecutionContextIdentifierToLoaderMap().contains(*m_resultingClientId));
-        scriptExecutionContextIdentifierToLoaderMap().add(*m_resultingClientId, *this);
-        mainResourceLoadOptions.resultingClientIdentifier = m_resultingClientId->object();
+    if (m_resultingClientId) {
+        scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
+        unregisterReservedServiceWorkerClient();
     }
+
+    m_resultingClientId = ScriptExecutionContextIdentifier::generate();
+    ASSERT(!scriptExecutionContextIdentifierToLoaderMap().contains(*m_resultingClientId));
+    scriptExecutionContextIdentifierToLoaderMap().add(*m_resultingClientId, *this);
+    mainResourceLoadOptions.resultingClientIdentifier = m_resultingClientId->object();
+
+    m_hasReservedServiceWorkerClient = m_canUseServiceWorkers && isSandboxingAllowingServiceWorkerFetchHandling(frame->effectiveSandboxFlags());
+    if (!m_hasReservedServiceWorkerClient)
+        mainResourceLoadOptions.serviceWorkersMode = ServiceWorkersMode::None;
 
     CachedResourceRequest mainResourceRequest(WTF::move(request), mainResourceLoadOptions);
     if (!frame->isMainFrame() && frame->document())
