@@ -1298,6 +1298,31 @@ TEST(SiteIsolation, UserInterfaceLayoutDirectionInCrossOriginIframe)
     }));
 }
 
+TEST(SiteIsolation, ConsumingHistoryActionActivationInCrossOriginIframeConsumesItInMainFrame)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><iframe src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body>iframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configurationWithInternals(server));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr childFrame = [webView firstChildFrame];
+
+    NSString *hasHistoryActionActivation = @"internals.hasHistoryActionActivation()";
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:hasHistoryActionActivation] boolValue]);
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"true" inFrame:childFrame.get()];
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:hasHistoryActionActivation inFrame:childFrame.get()] boolValue]);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:hasHistoryActionActivation] boolValue];
+    }));
+
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"internals.consumeHistoryActionUserActivation()" inFrame:childFrame.get()] boolValue]);
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:hasHistoryActionActivation inFrame:childFrame.get()] boolValue]);
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:hasHistoryActionActivation] boolValue]);
+}
+
 TEST(SiteIsolation, FrameAncestorsBlocksServiceWorkerResponseInCrossOriginIframe)
 {
     static constexpr auto serviceWorkerScript = "self.addEventListener('install', () => self.skipWaiting());"

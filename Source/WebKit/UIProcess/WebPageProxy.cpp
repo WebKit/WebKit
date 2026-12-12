@@ -11834,32 +11834,37 @@ void WebPageProxy::didHandleFirstUserGesture(IPC::Connection& connection, FrameI
     }
 }
 
-void WebPageProxy::didConsumeUserActivation(IPC::Connection& connection, FrameIdentifier sourceFrameID)
+static HashMap<Ref<WebProcessProxy>, Vector<FrameIdentifier>> framesInOtherProcessesForUserActivation(WebPageProxy& page, IPC::Connection& connection, FrameIdentifier sourceFrameID)
 {
-    Ref senderProcess = WebProcessProxy::fromConnection(connection);
-
-    RefPtr sourceFrame = WebFrameProxy::webFrame(sourceFrameID);
-    if (!sourceFrame)
-        return;
-
-    if (&sourceFrame->process() != senderProcess.ptr())
-        return;
-
-    RefPtr mainFrame = this->mainFrame();
-    if (!mainFrame)
-        return;
+    RefPtr senderProcess = page.validatedUserActivationSenderProcess(connection, sourceFrameID, std::nullopt);
+    if (!senderProcess)
+        return { };
 
     HashMap<Ref<WebProcessProxy>, Vector<FrameIdentifier>> framesByProcess;
-    for (RefPtr frame = mainFrame; frame; frame = frame->traverseNext(nullptr)) {
+    for (RefPtr frame = page.mainFrame(); frame; frame = frame->traverseNext(nullptr)) {
         Ref process = frame->process();
-        if (process.ptr() == senderProcess.ptr())
+        if (process.ptr() == senderProcess.get())
             continue;
         framesByProcess.add(process, Vector<FrameIdentifier> { }).iterator->value.append(frame->frameID());
     }
+    return framesByProcess;
+}
 
+void WebPageProxy::didConsumeUserActivation(IPC::Connection& connection, FrameIdentifier sourceFrameID)
+{
+    auto framesByProcess = framesInOtherProcessesForUserActivation(*this, connection, sourceFrameID);
     for (auto& [process, frameIDs] : borrow(framesByProcess)) {
         Ref protectedProcess = process;
         protectedProcess->send(Messages::WebPage::ConsumeUserActivations(frameIDs), webPageIDInProcess(protectedProcess));
+    }
+}
+
+void WebPageProxy::didConsumeHistoryActionUserActivation(IPC::Connection& connection, FrameIdentifier sourceFrameID)
+{
+    auto framesByProcess = framesInOtherProcessesForUserActivation(*this, connection, sourceFrameID);
+    for (auto& [process, frameIDs] : borrow(framesByProcess)) {
+        Ref protectedProcess = process;
+        protectedProcess->send(Messages::WebPage::ConsumeHistoryActionUserActivations(frameIDs), webPageIDInProcess(protectedProcess));
     }
 }
 

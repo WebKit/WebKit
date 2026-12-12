@@ -686,6 +686,7 @@ messages -> WebPageProxy {
 
     [EnabledBy=SiteIsolationEnabled] DidNotifyUserActivation(WebCore::FrameIdentifier sourceFrameID, MonotonicTime activationTime, std::optional<WebCore::UserGestureTokenIdentifier> forcedActivationToken)
     [EnabledBy=SiteIsolationEnabled] DidConsumeUserActivation(WebCore::FrameIdentifier sourceFrameID)
+    [EnabledBy=SiteIsolationEnabled] DidConsumeHistoryActionUserActivation(WebCore::FrameIdentifier sourceFrameID)
     [EnabledBy=SiteIsolationEnabled] DidRevokeForcedUserActivation(WebCore::FrameIdentifier sourceFrameID, WebCore::UserGestureTokenIdentifier forcedActivationToken)
     [EnabledBy=SiteIsolationEnabled] DidHandleFirstUserGesture(WebCore::FrameIdentifier sourceFrameID, MonotonicTime gestureTime)
 
