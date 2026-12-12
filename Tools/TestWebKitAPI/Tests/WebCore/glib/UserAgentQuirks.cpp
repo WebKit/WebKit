@@ -126,6 +126,8 @@ TEST(UserAgentTest, Quirks)
 
     assertUserAgentForURLHasChromeBrowserQuirk("http://tv.orange.fr/");
 
+    assertUserAgentForURLHasChromeBrowserQuirk("http://www.rts.ch/");
+
     assertUserAgentForURLHasFirefoxBrowserQuirk("http://bugzilla.redhat.com/");
     assertUserAgentForURLHasFirefoxBrowserQuirk("http://www.bilibili.com/");
     assertUserAgentForURLHasFirefoxBrowserQuirk("http://claude.ai/");
