@@ -3075,7 +3075,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
                 "expected": {"all": {"status": ["PASS"]}}
@@ -3142,7 +3142,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
                 "expected": {"all": {"status": ["PASS"]}}

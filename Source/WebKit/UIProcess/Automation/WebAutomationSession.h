@@ -416,6 +416,8 @@ public:
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
     bool isInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
     bool takeInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
+    bool isInitialDocumentOfOpenedPage(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
+    bool isLoadingInitialDocumentOfOpenedPage(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
@@ -637,6 +639,7 @@ private:
 
     Vector<Ref<BidiPendingNavigation>> m_bidiPendingNavigations;
     HashMap<WebPageProxyIdentifier, WebCore::NavigationIdentifier> m_initialAboutBlankNavigationPerPage;
+    HashSet<WebPageProxyIdentifier> m_pagesLoadingInitialDocument;
     // Loads that a command of this session started, from the call that starts each one until its navigation starts
     // or is destroyed. A navigation to a fragment does neither, so its id stays here for as long as the session does.
     HashSet<WebCore::NavigationIdentifier> m_navigationsStartedBySession;
