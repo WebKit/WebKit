@@ -683,6 +683,8 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
         // Table cell alignment is handled in RenderTableCell::computeIntrinsicPadding.
         if (isRenderTableCell())
             return false;
+        if (protect(layoutContext())->isSkippedContentRootForLayout(*this))
+            return false;
         return elementName() != ElementName::HTML_input;
     };
     if (shouldApplyAlignContent()) {
