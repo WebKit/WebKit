@@ -57,7 +57,7 @@ FrameInfo* NavigationResponse::navigationInitiatingFrame()
         return nullptr;
 
     RefPtr frame = WebKit::WebFrameProxy::webFrame(frameInfo->frameID);
-    m_sourceFrame = FrameInfo::create(WebKit::FrameInfoData { *frameInfo });
+    m_sourceFrame = m_navigation->createOriginatingFrameInfo();
     return m_sourceFrame.get();
 }
 

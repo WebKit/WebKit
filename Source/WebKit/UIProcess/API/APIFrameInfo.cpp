@@ -34,9 +34,24 @@
 
 namespace API {
 
+static WebCore::SecurityOriginData topOriginOfFrame(WebCore::FrameIdentifier frameID)
+{
+    RefPtr frame = WebKit::WebFrameProxy::webFrame(frameID);
+    if (!frame)
+        return { };
+    RefPtr mainFrame = frame->mainFrame();
+    return mainFrame ? mainFrame->documentSecurityOriginData() : WebCore::SecurityOriginData { };
+}
+
 Ref<FrameInfo> FrameInfo::create(WebKit::FrameInfoData&& frameInfoData)
 {
-    return adoptRef(*new FrameInfo(WTF::move(frameInfoData)));
+    auto topOrigin = topOriginOfFrame(frameInfoData.frameID);
+    return create(WTF::move(frameInfoData), WTF::move(topOrigin));
+}
+
+Ref<FrameInfo> FrameInfo::create(WebKit::FrameInfoData&& frameInfoData, WebCore::SecurityOriginData&& topOrigin)
+{
+    return adoptRef(*new FrameInfo(WTF::move(frameInfoData), WTF::move(topOrigin)));
 }
 
 auto FrameInfo::stateSnapshot(WebCore::FrameIdentifier frameID) -> StateSnapshot
@@ -57,9 +72,10 @@ auto FrameInfo::stateSnapshot(WebCore::FrameIdentifier frameID) -> StateSnapshot
     };
 }
 
-FrameInfo::FrameInfo(WebKit::FrameInfoData&& data)
+FrameInfo::FrameInfo(WebKit::FrameInfoData&& data, WebCore::SecurityOriginData&& topOrigin)
     : m_data(WTF::move(data))
-    , m_stateSnapshot(stateSnapshot(m_data.frameID)) { }
+    , m_stateSnapshot(stateSnapshot(m_data.frameID))
+    , m_topOrigin(WTF::move(topOrigin)) { }
 
 FrameInfo::~FrameInfo() = default;
 

@@ -51,6 +51,12 @@ extension WebPage {
         /// The frame’s security origin.
         public var securityOrigin: WKSecurityOrigin { wrapped.securityOrigin }
 
+        /// The security origin of the main frame of the webpage that contains this frame.
+        @available(WK_MAC_TBA, WK_IOS_TBA, WK_XROS_TBA, *)
+        @_spi_available(watchOSAndOpenSourceTBA, *)
+        @_spi_available(tvOSAndOpenSourceTBA, *)
+        public var topOrigin: WKSecurityOrigin { wrapped.topOrigin }
+
         var wrapped: WKFrameInfo
     }
 }
