@@ -1943,3 +1943,13 @@ swift-decls = [
     { name = "UIIntelligenceSupport.UIIntelligenceElementCollector.context" },
 ]
 allow-unused = true
+
+# Used to pass the originating URL when requesting a web-distributed app install.This is MarketplaceKit API,
+# but it is missing from some ManagedAppDistribution SDKDB baselines.
+request = "rdar://194637395"
+cleanup = "rdar://194949153"
+symbols = [
+    "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKF",
+    "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
+]
+allow-unused = true
