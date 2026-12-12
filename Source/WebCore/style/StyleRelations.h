@@ -35,7 +35,6 @@ class Element;
 namespace Style {
 
 class ComputedStyle;
-class Update;
 
 struct Relation {
     enum Type {
@@ -50,8 +49,6 @@ struct Relation {
         DescendantsAffectedByBackwardPositionalRules,
         ChildrenAffectedByFirstChildRules,
         ChildrenAffectedByLastChildRules,
-        FirstChild,
-        LastChild,
         NthChildIndex,
         AffectedByHasWithBackwardSiblingRelationship,
         AffectedByHasWithForwardSiblingRelationship,
@@ -77,9 +74,7 @@ enum class ElementResolutionFlag : uint8_t {
     DisallowsFastPathInheritance = 1 << 2,
 };
 
-std::unique_ptr<Relations> commitRelationsToRenderStyle(Style::ComputedStyle&, const Element&, const Relations&);
-NODELETE void copyRelations(Style::ComputedStyle&, const Style::ComputedStyle&);
-void commitRelations(std::unique_ptr<Relations>, Update*);
+void commitRelations(std::unique_ptr<Relations>);
 void commitElementResolutionFlags(const Element&, const ComputedStyle&, OptionSet<ElementResolutionFlag>);
 
 }

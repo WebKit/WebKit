@@ -29,59 +29,11 @@
 #include "DocumentInlines.h"
 #include "Element.h"
 #include "NodeDocument.h"
-#include "NodeRenderStyle.h"
 #include "StyleComputedStyle+GettersInlines.h"
-#include "StyleComputedStyle+SettersInlines.h"
-#include "StyleUpdate.h"
 
 namespace WebCore::Style {
 
-std::unique_ptr<Relations> commitRelationsToRenderStyle(Style::ComputedStyle& style, const Element& element, const Relations& relations)
-{
-    std::unique_ptr<Relations> remainingRelations;
-
-    auto appendStyleRelation = [&remainingRelations] (const Relation& relation) {
-        if (!remainingRelations)
-            remainingRelations = makeUnique<Relations>();
-        remainingRelations->append(relation);
-    };
-
-    for (auto& relation : relations) {
-        if (relation.element != &element) {
-            appendStyleRelation(relation);
-            continue;
-        }
-        switch (relation.type) {
-        case Relation::AffectedByEmpty:
-            appendStyleRelation(relation);
-            break;
-        case Relation::FirstChild:
-            style.setFirstChildState();
-            break;
-        case Relation::LastChild:
-            style.setLastChildState();
-            break;
-        case Relation::AffectedByPreviousSibling:
-        case Relation::DescendantsAffectedByPreviousSibling:
-        case Relation::AffectsNextSibling:
-        case Relation::ChildrenAffectedByForwardPositionalRules:
-        case Relation::DescendantsAffectedByForwardPositionalRules:
-        case Relation::ChildrenAffectedByBackwardPositionalRules:
-        case Relation::DescendantsAffectedByBackwardPositionalRules:
-        case Relation::ChildrenAffectedByFirstChildRules:
-        case Relation::ChildrenAffectedByLastChildRules:
-        case Relation::NthChildIndex:
-        case Relation::AffectedByHasWithBackwardSiblingRelationship:
-        case Relation::AffectedByHasWithForwardSiblingRelationship:
-        case Relation::AffectedByHasWithAdjacentSiblingRelationship:
-            appendStyleRelation(relation);
-            break;
-        }
-    }
-    return remainingRelations;
-}
-
-void commitRelations(std::unique_ptr<Relations> relations, Update* update)
+void commitRelations(std::unique_ptr<Relations> relations)
 {
     if (!relations)
         return;
@@ -130,14 +82,6 @@ void commitRelations(std::unique_ptr<Relations> relations, Update* update)
         case Relation::AffectedByHasWithAdjacentSiblingRelationship:
             element->setAffectedByHasWithAdjacentSiblingRelationship();
             break;
-        case Relation::FirstChild:
-            if (auto* style = update ? update->elementStyle(element) : nullptr)
-                style->setFirstChildState();
-            break;
-        case Relation::LastChild:
-            if (auto* style = update ? update->elementStyle(element) : nullptr)
-                style->setLastChildState();
-            break;
         case Relation::NthChildIndex:
             element->setChildIndex(relation.value);
             break;
@@ -158,14 +102,6 @@ void commitElementResolutionFlags(const Element& element, const ComputedStyle& s
         element.setStyleHasExplicitlyInheritedProperties();
     if (flags.contains(ElementResolutionFlag::DisallowsFastPathInheritance))
         element.setStyleDisallowsFastPathInheritance();
-}
-
-void copyRelations(Style::ComputedStyle& to, const Style::ComputedStyle& from)
-{
-    if (from.firstChildState())
-        to.setFirstChildState();
-    if (from.lastChildState())
-        to.setLastChildState();
 }
 
 }

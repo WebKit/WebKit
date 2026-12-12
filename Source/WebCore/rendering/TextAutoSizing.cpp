@@ -168,7 +168,7 @@ void TextAutoSizingHashTranslator::translate(TextAutoSizingKey* key, const Style
 
 // MARK: - TextAutoSizingValue
 
-static UniqueRef<Style::ComputedStyle> cloneRenderStyleWithState(const Style::ComputedStyle& currentStyle)
+static UniqueRef<Style::ComputedStyle> cloneRenderStyleWithFirstLetterStyle(const Style::ComputedStyle& currentStyle)
 {
     auto newStyle = Style::ComputedStyle::clone(currentStyle);
 
@@ -176,10 +176,6 @@ static UniqueRef<Style::ComputedStyle> cloneRenderStyleWithState(const Style::Co
     if (CheckedPtr firstLetterStyle = currentStyle.pseudoElementStyle({ PseudoElementType::FirstLetter }))
         newStyle->addPseudoElementStyle(Style::ComputedStyle::clonePtr(*firstLetterStyle));
 
-    if (currentStyle.lastChildState())
-        newStyle->setLastChildState();
-    if (currentStyle.firstChildState())
-        newStyle->setFirstChildState();
     return newStyle;
 }
 
@@ -236,7 +232,7 @@ auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
         // updateAfterDescendants() below may destroy the text renderer.
         renderer = nullptr;
 
-        auto style = cloneRenderStyleWithState(protect(parentRenderer->style()));
+        auto style = cloneRenderStyleWithFirstLetterStyle(protect(parentRenderer->style()));
         auto fontDescription = style->fontDescription();
         fontDescription.setUsedSize(averageSize);
         style->setFontDescription(FontCascadeDescription { fontDescription });
@@ -247,7 +243,7 @@ auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
 
         // If we have a list we should resize ListMarkers separately.
         if (CheckedPtr listMarkerRenderer = dynamicDowncast<RenderElement>(parentRenderer->firstChild()); listMarkerRenderer && listMarkerRenderer->isOutsideListMarker()) {
-            auto style = cloneRenderStyleWithState(protect(listMarkerRenderer->style()));
+            auto style = cloneRenderStyleWithFirstLetterStyle(protect(listMarkerRenderer->style()));
             style->setFontDescription(FontCascadeDescription { fontDescription });
             listMarkerRenderer->setStyle(WTF::move(style));
         }
@@ -273,7 +269,7 @@ auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
         if (auto fixedLineHeight = parentLineHeight.tryLength(); fixedLineHeight && fixedLineHeight->resolveZoom(Style::ZoomFactor::none()) == parentEvaluatedLineHeight)
             continue;
 
-        auto newParentStyle = cloneRenderStyleWithState(parentStyle);
+        auto newParentStyle = cloneRenderStyleWithFirstLetterStyle(parentStyle);
         newParentStyle->setTextAutosizingAdjustedLineHeight(parentLineHeight.isNormal()
             ? Style::LineHeight { parentLineHeight }
             : Style::LineHeight { Style::LineHeight::Length { static_cast<float>(parentEvaluatedLineHeight) } }
@@ -329,7 +325,7 @@ void TextAutoSizingValue::reset()
         float originalSize = fontDescription.computedSize();
         if (fontDescription.usedSize() != originalSize) {
             fontDescription.setUsedSize(originalSize);
-            auto style = cloneRenderStyleWithState(protect(parentRenderer->style()));
+            auto style = cloneRenderStyleWithFirstLetterStyle(protect(parentRenderer->style()));
             style->setFontDescription(FontCascadeDescription { fontDescription });
             parentRenderer->setStyle(WTF::move(style));
         }
@@ -343,7 +339,7 @@ void TextAutoSizingValue::reset()
         if (originalLineHeight == parentStyle->textAutosizingAdjustedLineHeight())
             continue;
 
-        auto newParentStyle = cloneRenderStyleWithState(parentStyle);
+        auto newParentStyle = cloneRenderStyleWithFirstLetterStyle(parentStyle);
         newParentStyle->setTextAutosizingAdjustedLineHeight(Style::LineHeight { originalLineHeight });
         newParentStyle->setFontDescription(WTF::move(fontDescription));
         parentRenderer->setStyle(WTF::move(newParentStyle));

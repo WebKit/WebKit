@@ -74,16 +74,6 @@ inline void ComputedStyleBase::setIsLink(bool isLink)
     m_nonInheritedFlags.isLink = isLink;
 }
 
-inline void ComputedStyleBase::setFirstChildState()
-{
-    m_nonInheritedFlags.firstChildState = true;
-}
-
-inline void ComputedStyleBase::setLastChildState()
-{
-    m_nonInheritedFlags.lastChildState = true;
-}
-
 inline void ComputedStyleBase::setHasAuthorHighlightColors()
 {
     m_nonInheritedFlags.hasAuthorHighlightColors = true;

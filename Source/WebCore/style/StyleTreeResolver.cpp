@@ -229,10 +229,8 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
         return result;
     }();
 
-    if (unadjustedStyle.relations) {
-        CheckedPtr update = m_update;
-        commitRelations(WTF::move(unadjustedStyle.relations), update.get());
-    }
+    if (unadjustedStyle.relations)
+        commitRelations(WTF::move(unadjustedStyle.relations));
 
     auto style = WTF::move(unadjustedStyle.style);
 
