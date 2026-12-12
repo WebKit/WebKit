@@ -256,6 +256,30 @@ static void testBreakpointContinueCycles()
     TEST_LOG("PASS");
 }
 
+// Each interrupt races the breakpoint stop its continue runs into, and may arrive after that stop was served.
+static void testInterruptDuringBreakpointContinueCycles()
+{
+    TEST_LOG("\n=== Interrupt During Breakpoint Continue Cycles ===");
+
+    interrupt();
+
+    setBreakpointsAtAllFunctionEntries();
+    for (unsigned i = 0; i < STRESS_TEST_ITERATIONS; ++i) {
+        VLOG("Continue cycle ", i);
+        unsigned expectedReplyCount = getReplyCount() + 1;
+        executionHandler->resume();
+        executionHandler->interrupt();
+        waitForConditionAndCheck("Should send exactly one stop reply per stop"_s, [&] {
+            return getReplyCount() == expectedReplyCount;
+        });
+        validateStop();
+    }
+
+    clearBreakpointsAndResume();
+
+    TEST_LOG("PASS");
+}
+
 static void testBreakpointSingleStepping()
 {
     TEST_LOG("\n=== Breakpoint Single Stepping ===");
@@ -404,8 +428,10 @@ static void testContinueRunsOnlyContinueThread()
     debugServer->handlePacket("c"_s);
     CHECK(VMManager::info().worldMode == VMManager::Mode::RunOne, "'c' after Hc should run the debuggee alone");
 
+    unsigned replyCountBeforeReset = getReplyCount();
     executionHandler->reset();
     CHECK(VMManager::info().worldMode == VMManager::Mode::RunAll, "reset() should resume every VM, not leave them stopped");
+    CHECK(getReplyCount() == replyCountBeforeReset, "reset() should not send a stop reply to the departing client");
     VMManager::forEachVM([&](VM& vm) {
         CHECK(!vm.debugState()->isStopped, "VM should be running after reset()");
         return IterationStatus::Continue;
@@ -775,6 +801,7 @@ UNUSED_FUNCTION static int runTests()
         testRapidInterruptResumeCycles();
         testVMContextSwitching();
         testBreakpointContinueCycles();
+        testInterruptDuringBreakpointContinueCycles();
         testBreakpointSingleStepping();
         testContinueRunsOnlyContinueThread();
         testInstanceScopedAddressing();

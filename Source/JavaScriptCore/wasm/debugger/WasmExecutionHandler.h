@@ -71,6 +71,7 @@ public:
     enum class DebuggerState : uint8_t {
         Replied, // Sent reply to LLDB, waiting for next command.
         InterruptRequested, // Interrupt all mutators requested.
+        ResetRequested, // Stop all mutators for reset(), without a stop reply.
         ContinueRequested, // Resume all mutators requested.
         StepRequested, // Step debuggee requested.
         SwitchRequested, // Switch to debuggee requested.
@@ -118,7 +119,7 @@ public:
     {
         Locker locker { m_lock };
         if (m_debuggee == vm)
-            m_debuggee = nullptr;
+            takeDebuggee();
     }
 
     JS_EXPORT_PRIVATE bool switchTarget(uint64_t threadId);
@@ -142,7 +143,7 @@ private:
 
     void resumeImpl(Locker<Lock>&) WTF_REQUIRES_LOCK(m_lock);
 
-    void requestStopAllAndWait(Locker<Lock>&) WTF_REQUIRES_LOCK(m_lock);
+    void requestStopAllAndWait(Locker<Lock>&, DebuggerState) WTF_REQUIRES_LOCK(m_lock);
 
     bool stepAtBytecode(Locker<Lock>&, DebugState*) WTF_REQUIRES_LOCK(m_lock);
 
@@ -155,14 +156,28 @@ private:
 
     void selectDebuggeeIfNeeded(VM& fallbackVM) WTF_REQUIRES_LOCK(m_lock);
 
+    VM* takeDebuggee() WTF_REQUIRES_LOCK(m_lock) { return std::exchange(m_debuggee, nullptr); }
+
     bool requireModuleAddress(VirtualAddress);
 
     bool requiresStopConfirmation() const WTF_REQUIRES_LOCK(m_lock)
     {
         switch (m_debuggerState) {
         case DebuggerState::InterruptRequested:
-        case DebuggerState::StepRequested:
+        case DebuggerState::ResetRequested:
         case DebuggerState::SwitchRequested:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    bool requiresStopReply() const WTF_REQUIRES_LOCK(m_lock)
+    {
+        switch (m_debuggerState) {
+        case DebuggerState::InterruptRequested:
+        case DebuggerState::ContinueRequested:
+        case DebuggerState::StepRequested:
             return true;
         default:
             return false;
@@ -179,6 +194,7 @@ private:
     DebuggerState m_debuggerState WTF_GUARDED_BY_LOCK(m_lock) { DebuggerState::Replied };
     bool m_awaitingResumeNotification WTF_GUARDED_BY_LOCK(m_lock) { false };
     bool m_continueDebuggeeOnly WTF_GUARDED_BY_LOCK(m_lock) { false };
+    VM* m_wantedDebuggee WTF_GUARDED_BY_LOCK(m_lock) { nullptr }; // Requested by stopTheWorld(), not yet selected.
     VM* m_debuggee WTF_GUARDED_BY_LOCK(m_lock) { nullptr };
     std::optional<uint64_t> m_debugServerThreadId;
 };
