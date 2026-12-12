@@ -1788,7 +1788,7 @@ static bool layerEscapesCompositedScrollerClip(const RenderLayer& layer, const R
 static Vector<Ref<GraphicsLayer>> updateClipEscapingPortals(const Vector<Ref<GraphicsLayer>>& scrollerChildren, const Vector<RenderLayer*>& clipEscapingLayers)
 {
     HashSet<RefPtr<GraphicsLayer>> escapingChildren;
-    for (auto* layer : clipEscapingLayers) {
+    for (CheckedPtr layer : clipEscapingLayers) {
         if (auto* backing = layer->backing())
             escapingChildren.add(backing->childForSuperlayers());
     }
@@ -1802,7 +1802,7 @@ static Vector<Ref<GraphicsLayer>> updateClipEscapingPortals(const Vector<Ref<Gra
     }
 
     Vector<Ref<GraphicsLayer>> portalLayers;
-    for (auto* layer : clipEscapingLayers) {
+    for (CheckedPtr layer : clipEscapingLayers) {
         auto* backing = layer->backing();
         if (!backing)
             continue;
@@ -1996,7 +1996,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
         if (!skipAddToEnclosing)
             childLayersOfEnclosingLayer.append(Ref { *layerBacking->childForSuperlayers() });
 
-        bool escapesScrollContainer = !skipAddToEnclosing && traversalState.compositingAncestor && layerEscapesCompositedScrollerClip(layer, *traversalState.compositingAncestor);
+        bool escapesScrollContainer = !skipAddToEnclosing && traversalState.compositingAncestor && layerEscapesCompositedScrollerClip(layer, *protect(traversalState.compositingAncestor));
         if (escapesScrollContainer && traversalState.clipEscapingLayers)
             traversalState.clipEscapingLayers->append(&layer);
         else

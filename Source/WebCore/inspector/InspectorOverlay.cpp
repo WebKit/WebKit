@@ -321,7 +321,7 @@ static void drawFragmentHighlight(GraphicsContext& context, Node& node, const In
 }
 
 template<typename MapPoint>
-static Path mapPathPoints(const Path& path, const MapPoint& mapPoint)
+static Path mapPathPoints(const Path& path, NOESCAPE const MapPoint& mapPoint)
 {
     Path newPath;
     path.applyElements([&](const PathElement& pathElement) {

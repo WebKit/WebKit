@@ -308,7 +308,7 @@
     if (!videoFrame)
         return;
 
-    RetainPtr sampleBuffer = WebCore::createVideoSampleBuffer(videoFrame->pixelBuffer(), PAL::CMTimeMakeWithSeconds(presentationTime, 1000000));
+    RetainPtr sampleBuffer = WebCore::createVideoSampleBuffer(protect(videoFrame->pixelBuffer()), PAL::CMTimeMakeWithSeconds(presentationTime, 1000000));
     if (!sampleBuffer)
         return;
 

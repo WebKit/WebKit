@@ -450,7 +450,7 @@ void StyleChangeInvalidation::invalidateTextControlInnerRenderers()
 
     // We may have set the width and the height in the old style in layout().
     // Reset them now to avoid getting a spurious layout hint.
-    auto resetSizeSetByLayout = [](HTMLElement* element) {
+    auto resetSizeSetByLayout = [](const RefPtr<HTMLElement>& element) {
         CheckedPtr renderer = element ? element->renderer() : nullptr;
         if (!renderer)
             return;

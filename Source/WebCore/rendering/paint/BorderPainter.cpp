@@ -561,7 +561,7 @@ bool BorderPainter::paintNinePieceImageImpl(const LayoutRect& rect, const UsedSt
     if (!modelObject)
         return false;
 
-    if (m_paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !image->isOriginClean(protect(m_renderer->document())->securityOrigin()))
+    if (m_paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !image->isOriginClean(protect(protect(m_renderer->document())->securityOrigin())))
         return true;
 
     // FIXME: border-image is broken with full page zooming when tiling has to happen, since the tiling function
