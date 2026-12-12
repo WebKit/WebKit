@@ -312,3 +312,114 @@ TEST(WebKit, SlowBeforeUnloadHandlerSingleClosePageCall)
 }
 
 #endif
+
+@interface BeforeUnloadConfirmPanelUIDelegate : NSObject <WKUIDelegate>
+@property (nonatomic) BOOL shouldLeave;
+@property (nonatomic, readonly) NSUInteger callCount;
+@property (nonatomic, readonly) NSString *message;
+@property (nonatomic, readonly) WKFrameInfo *frame;
+@end
+
+@implementation BeforeUnloadConfirmPanelUIDelegate {
+    RetainPtr<NSString> _message;
+    RetainPtr<WKFrameInfo> _frame;
+}
+
+- (NSString *)message
+{
+    return _message.get();
+}
+
+- (WKFrameInfo *)frame
+{
+    return _frame.get();
+}
+
+- (void)webView:(WKWebView *)webView runBeforeUnloadConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(WKBeforeUnloadConfirmResult result))completionHandler
+{
+    ++_callCount;
+    _message = message;
+    _frame = frame;
+    completionHandler(_shouldLeave ? WKBeforeUnloadConfirmResultLeave : WKBeforeUnloadConfirmResultStay);
+}
+
+@end
+
+@interface BeforeUnloadConfirmPanelAPIAndSPIUIDelegate : BeforeUnloadConfirmPanelUIDelegate
+@property (nonatomic, readonly) NSUInteger spiCallCount;
+@end
+
+@implementation BeforeUnloadConfirmPanelAPIAndSPIUIDelegate
+
+- (void)_webView:(WKWebView *)webView runBeforeUnloadConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL result))completionHandler
+{
+    ++_spiCallCount;
+    completionHandler(self.shouldLeave);
+}
+
+@end
+
+static RetainPtr<TestWKWebView> webViewWithBeforeUnloadPage(id<WKUIDelegate> delegate)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600)]);
+    [webView setUIDelegate:delegate];
+    [webView synchronouslyLoadTestPageNamed:@"beforeunload"];
+    return webView;
+}
+
+// The page can only ask for confirmation if the user has interacted with it. Script the app evaluates runs as a user
+// gesture, so navigate from inside it.
+static void navigateAwayWithUserGesture(TestWKWebView *webView)
+{
+    [webView evaluateJavaScript:@"location.href = 'about:blank'" completionHandler:nil];
+}
+
+TEST(WebKit, BeforeUnloadConfirmPanelAPIStay)
+{
+    RetainPtr delegate = adoptNS([[BeforeUnloadConfirmPanelUIDelegate alloc] init]);
+    RetainPtr webView = webViewWithBeforeUnloadPage(delegate.get());
+    RetainPtr<NSURL> originalURL = [webView URL];
+
+    delegate.get().shouldLeave = NO;
+    navigateAwayWithUserGesture(webView.get());
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return delegate.get().callCount > 0;
+    })) << "The page didn't ask for confirmation before navigating away";
+    EXPECT_WK_STREQ(@"foo", delegate.get().message);
+    EXPECT_TRUE(delegate.get().frame.isMainFrame);
+
+    TestWebKitAPI::Util::runFor(0.1_s);
+    EXPECT_WK_STREQ([originalURL absoluteString], [webView URL].absoluteString);
+    EXPECT_EQ(1U, delegate.get().callCount);
+}
+
+TEST(WebKit, BeforeUnloadConfirmPanelAPILeave)
+{
+    RetainPtr delegate = adoptNS([[BeforeUnloadConfirmPanelUIDelegate alloc] init]);
+    RetainPtr webView = webViewWithBeforeUnloadPage(delegate.get());
+
+    delegate.get().shouldLeave = YES;
+    navigateAwayWithUserGesture(webView.get());
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView URL].absoluteString isEqualToString:@"about:blank"];
+    })) << "The page didn't navigate away";
+    EXPECT_EQ(1U, delegate.get().callCount);
+    EXPECT_WK_STREQ(@"foo", delegate.get().message);
+}
+
+TEST(WebKit, BeforeUnloadConfirmPanelAPIPreferredOverSPI)
+{
+    RetainPtr delegate = adoptNS([[BeforeUnloadConfirmPanelAPIAndSPIUIDelegate alloc] init]);
+    RetainPtr webView = webViewWithBeforeUnloadPage(delegate.get());
+
+    delegate.get().shouldLeave = YES;
+    navigateAwayWithUserGesture(webView.get());
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView URL].absoluteString isEqualToString:@"about:blank"];
+    })) << "The page didn't navigate away";
+    EXPECT_EQ(1U, delegate.get().callCount);
+    EXPECT_EQ(0U, delegate.get().spiCallCount);
+}

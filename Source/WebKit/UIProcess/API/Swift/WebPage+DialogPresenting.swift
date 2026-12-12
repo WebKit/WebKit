@@ -66,6 +66,18 @@ extension WebPage {
         /// Signals a negative action was produced by the invocation.
         case cancel
     }
+
+    /// The result of handling a request from a webpage to confirm that the user wants to leave it.
+    @available(TBA, *)
+    @_spi_available(watchOSAndOpenSourceTBA, *)
+    @_spi_available(tvOSAndOpenSourceTBA, *)
+    public enum BeforeUnloadPromptResult: Hashable, Sendable {
+        /// Signals the user chose to leave the webpage.
+        case leave
+
+        /// Signals the user chose to stay on the webpage.
+        case stay
+    }
 }
 
 // MARK: DialogPresenting protocol
@@ -126,6 +138,18 @@ extension WebPage {
             parameters: WKOpenPanelParameters,
             initiatedBy frame: WebPage.FrameInfo
         ) async -> WebPage.FileInputPromptResult
+
+        /// A webpage the user has interacted with asked for confirmation before it is unloaded, from a JavaScript `beforeunload` event handler.
+        ///
+        /// This happens, for example, because of a navigation, a reload, or the webpage closing.
+        ///
+        /// - Parameters:
+        ///   - message: The text the `beforeunload` event handler provided, or an empty string if it provided none.
+        ///   - frame: Information about the frame whose `beforeunload` event handler asked for confirmation.
+        /// - Returns: The result of handling the request.
+        @available(TBA, *)
+        @MainActor
+        func handleBeforeUnloadPrompt(message: Swift.String, initiatedBy frame: WebPage.FrameInfo) async -> WebPage.BeforeUnloadPromptResult
     }
 }
 
@@ -166,6 +190,18 @@ extension WebPage.DialogPresenting {
         initiatedBy frame: WebPage.FrameInfo
     ) async -> WebPage.FileInputPromptResult {
         .cancel
+    }
+
+    /// By default, this method immediately returns with a result of `.leave`.
+    @available(TBA, *)
+    @_spi_available(watchOSAndOpenSourceTBA, *)
+    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @MainActor
+    public func handleBeforeUnloadPrompt(
+        message: Swift.String,
+        initiatedBy frame: WebPage.FrameInfo
+    ) async -> WebPage.BeforeUnloadPromptResult {
+        .leave
     }
 }
 

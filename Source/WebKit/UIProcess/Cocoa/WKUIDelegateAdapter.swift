@@ -95,6 +95,20 @@ final class WKUIDelegateAdapter: NSObject, WKUIDelegatePrivate {
         }
     }
 
+    @available(TBA, *)
+    func webView(
+        _ webView: WKWebView,
+        runBeforeUnloadConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> WKBeforeUnloadConfirmResult {
+        let result = await dialogPresenter.handleBeforeUnloadPrompt(message: message, initiatedBy: .init(frame))
+
+        return switch result {
+        case .leave: .leave
+        case .stay: .stay
+        }
+    }
+
     // MARK: Permissions
 
     func webView(

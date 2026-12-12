@@ -36,6 +36,8 @@ private import WebKit_Private.WKPreferencesPrivate
 private import WebKit_Private._WKWebsiteDataStoreConfiguration
 private import WebKit_Private.WKWebsiteDataStorePrivate
 
+import struct Swift.String
+
 // MARK: Supporting test types
 
 @MainActor
@@ -77,6 +79,21 @@ extension WebPage.Configuration {
         storeConfiguration.httpsProxy = serverConfiguration.httpsProxy
         storeConfiguration.qualifiedServerTrustDebugEnabledForTesting = qualifiedServerTrustDebugEnabled
         self.websiteDataStore = WKWebsiteDataStore._store(with: storeConfiguration)
+    }
+}
+
+@MainActor
+private final class BeforeUnloadPromptPresenter: WebPage.DialogPresenting {
+    let result: WebPage.BeforeUnloadPromptResult
+    private(set) var messages: [String] = []
+
+    init(result: WebPage.BeforeUnloadPromptResult) {
+        self.result = result
+    }
+
+    func handleBeforeUnloadPrompt(message: String, initiatedBy frame: WebPage.FrameInfo) async -> WebPage.BeforeUnloadPromptResult {
+        messages.append(message)
+        return result
     }
 }
 
@@ -211,6 +228,35 @@ struct WebPageTests {
             """
         }
         #expect(result == enabled)
+    }
+
+    @Test(arguments: [WebPage.BeforeUnloadPromptResult.leave, .stay])
+    func beforeUnloadPrompt(result: WebPage.BeforeUnloadPromptResult) async throws {
+        let presenter = BeforeUnloadPromptPresenter(result: result)
+        let page = WebPage(dialogPresenter: presenter)
+        let originalURL = try #require(URL(string: "https://webkit.org/beforeunload"))
+        try await page.load(html: "<script>onbeforeunload = () => 'foo';</script>", baseURL: originalURL).wait()
+
+        // Script the app evaluates runs as a user gesture, which the page needs before it can ask for confirmation.
+        try await page.callJavaScript("location.href = 'about:blank';")
+
+        try await waitForCondition("the beforeunload prompt") {
+            !presenter.messages.isEmpty
+        }
+        #expect(presenter.messages == ["foo"])
+
+        switch result {
+        case .leave:
+            try await waitForCondition("the navigation away from the page") {
+                page.url?.absoluteString == "about:blank"
+            }
+        case .stay:
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(page.url == originalURL)
+        @unknown default:
+            Issue.record("Unexpected result \(result)")
+        }
+        #expect(presenter.messages.count == 1)
     }
 
     @Test

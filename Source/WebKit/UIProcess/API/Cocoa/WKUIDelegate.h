@@ -74,6 +74,16 @@ typedef NS_ENUM(NSInteger, WKDialogResult) {
     WKDialogResultHandled
 } WK_API_AVAILABLE(ios(16.0));
 
+/*! @enum WKBeforeUnloadConfirmResult
+ @abstract Whether to leave a webpage that asked for confirmation before it's unloaded.
+ @constant WKBeforeUnloadConfirmResultLeave Leave the webpage.
+ @constant WKBeforeUnloadConfirmResultStay Stay on the webpage.
+ */
+typedef NS_ENUM(NSInteger, WKBeforeUnloadConfirmResult) {
+    WKBeforeUnloadConfirmResultLeave,
+    WKBeforeUnloadConfirmResultStay,
+} WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 /*! A class conforming to the WKUIDelegate protocol provides methods for
  presenting native UI on behalf of a webpage.
  */
@@ -152,6 +162,24 @@ WK_SWIFT_UI_ACTOR
  If you do not implement this method, the web view will behave as if the user selected the Cancel button.
  */
 - (void)webView:(WKWebView *)webView runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt defaultText:(nullable NSString *)defaultText initiatedByFrame:(WKFrameInfo *)frame completionHandler:(WK_SWIFT_UI_ACTOR void (^)(NSString * _Nullable result))completionHandler;
+
+/*! @abstract Displays a panel asking the user whether to leave the webpage.
+ @param webView The web view invoking the delegate method.
+ @param message The text the webpage's beforeunload event handler provided, or an empty string if it provided none.
+ @param frame Information about the frame whose `beforeunload` event handler asked for confirmation.
+ @param completionHandler The completion handler to call after the panel has been dismissed. Pass
+ WKBeforeUnloadConfirmResultLeave if the user chose to leave the webpage, or WKBeforeUnloadConfirmResultStay if the
+ user chose to stay.
+ @discussion When a webpage is going to be replaced by a new-document navigation or it is going to be closed,
+ JavaScript on the page is given a `beforeunload` event for final cleanup.
+ If the JavaScript prevents the default event behavior, browser applications usually ask the user for confirmation
+ that they want to leave the page.
+ This delegate method is how a WebKit application can decide whether or not to display that dialog and to tell WebKit
+ to actually allow the navigation or closure to take place.
+ The method will only be called for pages the user has actually interacted with.
+ If you do not implement this method, the web view will behave as if the user chose to leave the webpage.
+ */
+- (void)webView:(WKWebView *)webView runBeforeUnloadConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(NS_SWIFT_UI_ACTOR void (^)(WKBeforeUnloadConfirmResult result))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
 
 /*! @abstract A delegate to request permission for microphone audio and camera video access.
