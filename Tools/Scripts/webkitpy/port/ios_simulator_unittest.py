@@ -50,6 +50,20 @@ class IOSSimulatorTest(ios_testcase.IOSTest):
         port.set_option('child_processes', 1)
         return port
 
+    def test_sharding_groups_api_tests_only_media(self):
+        # Every iOS simulator worker has its own device, so state shared only on macOS must not be serialized here.
+        port = self.make_port()
+        self.assertEqual(['media'], sorted(port.sharding_groups(suite='api-tests').keys()))
+        for group in ('ui-focus', 'webpushd', 'web-inspector', 'keychain-auth'):
+            self.assertNotIn(group, port.sharding_groups(suite='api-tests'))
+        for test in [
+            'TestWebKitAPI.ContextMenuTests.Foo', 'TestWebKitAPI.Fullscreen.Foo', 'TestWebKitAPI.MacTouchSupportTests.Foo',
+            'TestWebKitAPI.WebPushDTest.Foo', 'TestWebKitAPI.WKInspectorAttachment.Foo', 'TestWebKitAPI.WebAuthn.Foo',
+            'TestWebKitAPI.WKWebExtensionAPIMenusTests.macAudioContextMenuItems',
+        ]:
+            self.assertEqual(None, port.group_for_shard(test, suite='api-tests'), test)
+        self.assertEqual('media', port.group_for_shard('TestWebKitAPI.MediaSession.Foo', suite='api-tests'))
+
     def test_setup_environ_for_server(self):
         for leaks in [False, True]:
             for guard_malloc in [False, True]:

@@ -181,6 +181,32 @@ class Runner(object):
         return shards
 
     @staticmethod
+    def _shard_tests_by_group(tests, fully_parallel, group_for_test):
+        """Shard tests like _shard_tests(), but also split shards by mutually exclusive group.
+
+        group_for_test maps a test name to its group (or None). Returns (shards, groups), where groups maps each shard
+        name to its group. A suite whose tests land in more than one group is split, so only the tests that belong to a
+        group are serialized with that group and the rest of the suite stays ungrouped. Shard names are the suite name
+        unless the suite was split, in which case grouped shards are named '<suite>[<group>]'.
+        """
+        by_suite = {}
+        if fully_parallel:
+            for i, test in enumerate(tests):
+                by_suite.setdefault(f'{test}.{i}', {}).setdefault(group_for_test(test), []).append(test)
+        else:
+            for test in tests:
+                by_suite.setdefault(suite_name(test), {}).setdefault(group_for_test(test), []).append(test)
+
+        shards = {}
+        groups = {}
+        for name, by_group in by_suite.items():
+            for group, group_tests in by_group.items():
+                shard_name = name if group is None or len(by_group) == 1 else f'{name}[{group}]'
+                shards[shard_name] = group_tests
+                groups[shard_name] = group
+        return shards, groups
+
+    @staticmethod
     def _chunk_shards(shards, chunk_size):
         return [(name, shard_tests[index:index + chunk_size]) for name, shard_tests in iteritems(shards) for index in range(0, len(shard_tests), chunk_size)]
 
@@ -253,16 +279,23 @@ class Runner(object):
                 return
 
             self.printer.write_update('Sharding tests ...')
-            shards = Runner._shard_tests(parallel_tests, self.port.get_option('fully_parallel'))
+
+            def group_for_test(test):
+                # Tests can be assigned to a group individually or through their suite.
+                return self.port.group_for_shard(test, suite='api-tests') or self.port.group_for_shard(suite_name(test), suite='api-tests')
+
+            shards, shard_groups = Runner._shard_tests_by_group(parallel_tests, self.port.get_option('fully_parallel'), group_for_test)
             self._num_workers = min(workers, max(len(shards), 1))
 
-            pool_groups = [group for group in mutually_exclusive_groups if group != 'system']
+            # Only groups with work in this run get a queue. TaskPool hands several groups to one worker when there
+            # are fewer workers than groups.
+            active_groups = set(shard_groups.values())
+            pool_groups = [group for group in mutually_exclusive_groups if group != 'system' and group in active_groups]
             with TaskPool(
                 workers=self._num_workers,
                 mutually_exclusive_groups=pool_groups,
                 setup=setup_shard, setupkwargs=setupkwargs, teardown=teardown_shard,
             ) as pool:
-                shard_groups = {name: self.port.group_for_shard(name, suite='api-tests') for name in shards}
 
                 # Dispatch shards from groups first, so we start dedicated groups running before all our other shards
                 for name, shard_tests in iteritems(shards):

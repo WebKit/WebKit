@@ -72,6 +72,53 @@ class DarwinTest(port_testcase.PortTestCase):
         self.assertEqual('media', port.group_for_shard('TestWebKitAPI.WebAudio', suite='api-tests'))
         self.assertEqual(None, port.group_for_shard('TestWebKitAPI.SiteIsolation', suite='api-tests'))
 
+    def test_sharding_groups_api_tests_names_groups(self):
+        # Groups for state shared only on macOS are added by MacPort, never by the Darwin base class.
+        port = self.make_port()
+        self.assertIn('media', port.sharding_groups(suite='api-tests'))
+        self.assertEqual(['media'], sorted(port.sharding_groups().keys()))
+
+    def test_sharding_groups_api_tests_media_matches(self):
+        port = self.make_port()
+        for test in [
+            'TestWebKitAPI.WebKit.MSEHasMediaStreamingActivity', 'TestWebKitAPI.WebKit.WebAudioAndGetUserMedia',
+            'TestWebKitAPI.WebKit.ManagedMSEBasic', 'TestWebKitAPI.WebKit.NowPlayingControlsTests',
+            'TestWebKitAPI.WebKit.CrashedAudibleIFrame', 'TestWebKitAPI.WebKit.CaptureMuteState',
+            'TestWebKitAPI.MediaSession.Foo', 'TestWebKitAPI.MediaPlayerPrivate.Foo',
+            'TestWebKitAPI.MediaPlayerPrivateAVFoundationObjCTest.IsAudible', 'TestWebKitAPI.AudioSession.Foo',
+            'TestWebKitAPI.RemoteAudio.Foo', 'TestWebKitAPI.AudioMediaStream.Foo',
+            'TestWebKitAPI.CaptureDevice.Foo', 'TestWebKitAPI.ScreenCapture.Foo', 'TestWebKitAPI.AudioCapture.Foo',
+            'TestWebKitAPI.VideoCapture.Foo', 'TestWebKitAPI.MediaCapture.Foo', 'TestWebKitAPI.CameraCapture.Foo',
+            'TestWebKitAPI.MicrophoneCapture.Foo', 'TestWebKitAPI.MuteCapture.Foo', 'TestWebKitAPI.WebKit.GetUserMedia',
+            'TestWebKitAPI.MediaControls.Foo', 'TestWebKitAPI.MediaPlayback.Foo', 'TestWebKitAPI.MediaRecorder.Foo',
+            'TestWebKitAPI.MediaCapabilities.Foo', 'TestWebKitAPI.MediaSource.Foo', 'TestWebKitAPI.EncryptedMedia.Foo',
+            'TestWebKitAPI.AVFoundationSoftLink.Classes', 'TestWebKitAPI.AudioContext.Foo', 'TestWTF.MediaTime.Foo',
+            'TestWebKitAPI.AirPlay.Foo', 'TestWebKitAPI.PlaybackSession.Foo', 'TestWebKitAPI.MediaElement.Foo',
+            'TestWebKitAPI.WebKit.Capture', 'TestWebKitAPI.WebKit.CaptureWhileHidden', 'TestWebKitAPI.WebKit2.DISABLED_CaptureMute',
+            'TestWebKitAPI.WebKit2.CloseWKWebViewShortlyAfterStartingToCapture', 'TestWebKitAPI.TabCaptureTest.PicksTab',
+            'TestWebKitAPI.TabCapturePicker.ShowsAnOverlayInEachWindow',
+        ]:
+            self.assertEqual('media', port.group_for_shard(test, suite='api-tests'), test)
+
+    def test_sharding_groups_api_tests_media_false_positives(self):
+        port = self.make_port()
+        for test in [
+            'TestIPC.ConnectionRunLoopTest.RunLoopWaitForAndDispatchImmediately',
+            'TestIPC.StreamMessageTest.WaitForAnyAsyncReplyAndDispatchImmediatelyDispatchesOneReply',
+            'TestWTF.WTF_TinyLRUCache.ClearReleasesRefsImmediately', 'TestWGSL.WGSLMetalCompilationTests.ImmediateAddressSpaceStructPacking',
+            'TestWebKitAPI.SiteIsolation.ImmediateActionOverText', 'TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyUserMediatedHTTPFallbackInitialLoad',
+            'TestWebKitAPI.SafeBrowsing.ModalShownImmediatelyWhenNoCheck', 'TestWebKitAPI.SiteIsolation.EditMenuAvoidsControlsInIntermediateCrossOriginFrame',
+            'TestWebKitAPI.CSSParser.ParseMediaAndStyleRulesNestedToRuleListLimitStackUse',
+            'TestWebKitAPI.MediaQueryListCapacity.SingleQueryListIsTightlySized', 'TestWebKitAPI.WKWebViewContentInversion.ControlsInvertedColorsMediaQuery',
+            'TestWebKitAPI.JavaScriptCore_RegularExpression.DuplicateNamedCaptureGroupSimple',
+            'TestWebKitAPI.WebGPUUncapturedErrorCallback.IsOptional', 'TestWebKitAPI.URLPatternTest.ExplicitRegexGroupMatchesAndReturnsCapture',
+            'TestWebKitAPI.ProcessSuspension.TopScrollPocketCaptureViewAfterResuming', 'TestWebKitAPI.WKScrollViewTests.TopScrollPocketCaptureColorAfterSettingHardStyle',
+            'TestWebKitAPI.SiteIsolation.MouseCaptureOutsideSubframeDuringDrag',
+        ]:
+            self.assertEqual(None, port.group_for_shard(test, suite='api-tests'), test)
+        for test in ['TestWebKitAPI.WebKit.OtherTest', 'TestWebKitAPI.WebKit.ItemSelection', 'TestWebKitAPI.WebKit', 'TestWebKitAPI.SiteIsolation.Foo']:
+            self.assertEqual(None, port.group_for_shard(test, suite='api-tests'), test)
+
     def test_default_timeout_ms(self):
         super(DarwinTest, self).test_default_timeout_ms()
         self.assertEqual(self.make_port(options=MockOptions(guard_malloc=True)).default_timeout_ms(), 350000)

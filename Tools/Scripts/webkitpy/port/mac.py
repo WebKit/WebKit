@@ -53,6 +53,31 @@ class MacPort(DarwinPort):
     DEFAULT_ARCHITECTURE = 'x86_64'
     DRIVER_NAMES = ('WebKitTestRunner', 'DumpRenderTree')
 
+    def sharding_groups(self, suite=None):
+        groups = super(MacPort, self).sharding_groups(suite=suite)
+        if suite != 'api-tests':
+            return groups
+
+        # Only macOS workers share one desktop session, test push daemon, keychain and window server. iOS simulator
+        # workers each get their own device, so DarwinPort deliberately leaves these groups out.
+        matches = self.api_test_substring_matcher
+        return {
+            # All of these talk to the same test push daemon service.
+            'webpushd': matches('webpushd'),
+            # Shared attached Web Inspector state.
+            'web-inspector': matches(
+                'wkinspectorattachment', 'wkinspectordelegate', 'wkwebextensionapidevtoolstests', 'processswapwebinspectortests',
+                'webviewinspectorattachmenttests', 'siteisolationelementsfindtests'),
+            # Shared Keychain and WebAuthn state.
+            'keychain-auth': matches('webauthenticationpanel', 'webauthn', 'serializedcryptokeywraptest', 'soauthorization'),
+            # Shared window focus, fullscreen and display state. MacTouchSupportTests wait for app activation.
+            'ui-focus': matches(
+                'contextmenutests', 'wkwebextensionapimenustests', 'draganddroptests', 'focuswebview', 'mouseeventtests',
+                'pointerlocktests', 'imageservicesmenutests', 'fullscreen', 'pictureinpicture', 'exitfullscreenonenterpip',
+                'obscuredcontentinsets', 'screentime', 'writingtools', 'mactouchsupporttests'),
+            **groups,
+        }
+
     def __init__(self, host, port_name, **kwargs):
         super(MacPort, self).__init__(host, port_name, **kwargs)
         version_name_map = VersionNameMap.map(host.platform)
