@@ -150,7 +150,7 @@ WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS = -Werror ForeignReferenceType -Werror Region
 WK_SWIFT_MEMORY_SAFETY_ERROR_FLAGS[sdk=*26.3*] = ;
 
 // Treat these Swift diagnostic groups as errors across all supported SDKs.
-WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImportAccess -Werror NoUsage -Werror NoUseUnstructuredThrowingTask -Werror UnavailableOverride -Werror UnnecessaryEffectMarker;
+WK_SWIFT_FATAL_DIAGNOSTIC_FLAGS = -Werror ExistentialAny -Werror InconsistentImportAccess -Werror NoUsage -Werror NoUseUnstructuredThrowingTask -Werror SPIImportIgnored -Werror UnavailableOverride -Werror UnnecessaryEffectMarker -Werror UnsupportedScopedImport;
 
 // Treat these warnings as errors only with SDKs that ship Swift 6.4 or later. Swift 6.3 lacks the `@diagnose`
 // attribute used to suppress intentional DeprecatedDeclaration and UnusedImportAccess warnings, needs `var`
