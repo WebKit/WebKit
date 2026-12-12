@@ -800,7 +800,7 @@ RenderBlock* RenderObject::containingBlockForPositionType(Style::PositionType po
         return ancestor->nearestNonAnonymousContainingBlockIncludingSelf();
     };
 
-    if (positionType == Style::PositionType::Absolute) {
+    if (isAbsoluteOrSpatialAbsolute(positionType)) {
         CheckedPtr ancestor = renderer.parent();
         while (ancestor && !ancestor->canContainAbsolutelyPositionedObjects())
             ancestor = ancestor->parent();
@@ -1951,7 +1951,7 @@ static inline RenderElement* containerForElement(const RenderObject& renderer, c
     if (position == Style::PositionType::Static || position == Style::PositionType::Relative || position == Style::PositionType::Sticky)
         return renderElement->parent();
     auto* parent = renderElement->parent();
-    if (position == Style::PositionType::Absolute) {
+    if (isAbsoluteOrSpatialAbsolute(position)) {
         for (; parent && !parent->canContainAbsolutelyPositionedObjects(); parent = parent->parent()) {
             if (repaintContainerSkipped && repaintContainer == parent)
                 *repaintContainerSkipped = true;

@@ -60,6 +60,9 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKTargetedElementInfo);
     case WebCore::Style::PositionType::Relative:
         return _WKTargetedElementPositionRelative;
     case WebCore::Style::PositionType::Absolute:
+#if ENABLE(SPATIAL_PORTAL)
+    case WebCore::Style::PositionType::SpatialAbsolute:
+#endif
         return _WKTargetedElementPositionAbsolute;
     case WebCore::Style::PositionType::Sticky:
         return _WKTargetedElementPositionSticky;

@@ -1,0 +1,4 @@
+
+PASS position: spatial-absolute is out of flow and positioned from its insets like absolute
+PASS A spatial-absolute element in the top layer is positioned as absolute
+

@@ -578,7 +578,10 @@ header: <WebCore/RenderStyleConstants.h>
     Relative,
     Absolute,
     Sticky,
-    Fixed
+    Fixed,
+#if ENABLE(SPATIAL_PORTAL)
+    SpatialAbsolute,
+#endif
 };
 
 [CustomHeader] struct WebCore::RawFile {

@@ -2539,6 +2539,9 @@ static inline bool isContainerForPositioned(RenderLayer& layer, Style::PositionT
         return layer.renderer().canContainFixedPositionObjects();
 
     case Style::PositionType::Absolute:
+#if ENABLE(SPATIAL_PORTAL)
+    case Style::PositionType::SpatialAbsolute:
+#endif
         return layer.renderer().canContainAbsolutelyPositionedObjects();
     
     default:
@@ -5856,7 +5859,7 @@ NODELETE static inline ClipRect backgroundClipRectForPosition(const ClipRects& p
     if (position == Style::PositionType::Fixed)
         return parentRects.fixedClipRect();
 
-    if (position == Style::PositionType::Absolute)
+    if (isAbsoluteOrSpatialAbsolute(position))
         return parentRects.posClipRect();
 
     return parentRects.overflowClipRect();

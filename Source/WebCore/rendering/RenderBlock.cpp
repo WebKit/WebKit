@@ -803,9 +803,9 @@ static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, co
         return;
 
     CheckedPtr parent = positionedChild.parent();
-    while (parent && !is<RenderView>(*parent) && parent->style().position() != Style::PositionType::Absolute)
+    while (parent && !is<RenderView>(*parent) && !isAbsoluteOrSpatialAbsolute(parent->style().position()))
         parent = parent->parent();
-    if (!parent || parent->style().position() != Style::PositionType::Absolute)
+    if (!parent || !isAbsoluteOrSpatialAbsolute(parent->style().position()))
         return;
 
     if (hasStaticInlinePosition) {
