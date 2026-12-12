@@ -1494,6 +1494,16 @@
    },
    {
       "emails" : [
+         "brian_goldberg@apple.com"
+      ],
+      "github" : "b-goldberg-apple",
+      "name" : "Brian Goldberg",
+      "nicks" : [
+         "brian_goldberg"
+      ]
+   },
+   {
+      "emails" : [
          "brian.holt@samsung.com"
       ],
       "expertise" : "WebKitGTK, memory leak detection",
