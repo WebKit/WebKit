@@ -1,0 +1,5 @@
+
+PASS subtree with two images using the map inserted and removed
+PASS subtree with a map and an image using it inserted and removed
+PASS image moved with moveBefore while another image uses the map
+

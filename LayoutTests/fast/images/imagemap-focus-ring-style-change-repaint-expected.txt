@@ -1,0 +1,7 @@
+
+
+PASS outline change on a rendered element repaints (control)
+PASS outline change on a focused area repaints the image
+PASS coords change on a focused area repaints the image
+PASS focus ring moves to the next image using the map
+

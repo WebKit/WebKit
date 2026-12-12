@@ -7278,8 +7278,8 @@ void AXObjectCache::onPaint(const RenderObject& renderer, IntRect&& paintRect, c
         bool cachedNewRect = m_geometryManager->cacheRectIfNeeded(*axID, WTF::move(paintRect));
 
         if (cachedNewRect) {
-            auto* renderImage = dynamicDowncast<RenderImage>(renderer);
-            if (RefPtr imageMap = renderImage ? renderImage->imageMap() : nullptr) {
+            RefPtr imageElement = is<RenderImage>(renderer) ? dynamicDowncast<HTMLImageElement>(renderer.node()) : nullptr;
+            if (RefPtr imageMap = imageElement ? imageElement->associatedMapElement() : nullptr) {
                 // <area> elements have no renderers and thus will never be painted themselves.
                 // If the image was repainted in a new location, the associated area elements
                 // probably need new rects and paths cached too.

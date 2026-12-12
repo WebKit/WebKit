@@ -24,14 +24,13 @@
 
 #pragma once
 
+#include <WebCore/ImageMap.h>
 #include <WebCore/RenderReplaced.h>
 #include <WebCore/StyleImage.h>
 #include <wtf/Platform.h>
 
 namespace WebCore {
 
-class HTMLAreaElement;
-class HTMLMapElement;
 class ConcreteObjectSize;
 class GraphicsContext;
 class ImageBuffer;
@@ -83,9 +82,9 @@ public:
 
     ImageSizeChangeType setImageSizeForAltText(CachedImage* newImage = nullptr);
 
-    RefPtr<HTMLMapElement> imageMap() const;
-    void areaElementFocusChanged(HTMLAreaElement*);
-    
+    const ImageMap* imageMap() const { return m_imageMap.get(); }
+    const std::optional<ImageMapFocusRing>& imageMapFocusRing() const LIFETIME_BOUND { return m_imageMapFocusRing; }
+
     void collectSelectionGeometries(Vector<SelectionGeometry>&, unsigned, unsigned) override;
 
     void setIsGeneratedContent(bool generated = true) { m_isGeneratedContent = generated; }
@@ -180,6 +179,7 @@ private:
     // A null element alt text falls back to the alt text in the content property.
     void setAltText(const String& elementAltText, bool hasImageElementAltAttribute);
     void setCurrentPixelDensity(float);
+    void setImageMap(RefPtr<ImageMap>&&, std::optional<ImageMapFocusRing>);
 
     ASCIILiteral renderName() const override { return "RenderImage"_s; }
 
@@ -211,6 +211,8 @@ private:
     // The alt text of the element; 'content'-derived alt lives in style data.
     String m_altText;
     RefPtr<Style::Image> m_styleImage;
+    RefPtr<ImageMap> m_imageMap;
+    std::optional<ImageMapFocusRing> m_imageMapFocusRing;
     bool m_needsToSetSizeForAltText { false };
     bool m_isGeneratedContent { false };
     bool m_hasImageElementAltAttribute { false };

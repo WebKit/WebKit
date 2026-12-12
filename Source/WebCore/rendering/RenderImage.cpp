@@ -45,10 +45,10 @@
 #include "HTMLAreaElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
-#include "HTMLMapElement.h"
 #include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "ImageBuffer.h"
+#include "ImageMap.h"
 #include "ImageOverlay.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorInlineBox.h"
@@ -929,8 +929,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
 void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
-    RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(document().focusedElement());
-    if (!areaElement || areaElement->imageElement() != element())
+    if (!m_imageMap || !m_imageMapFocusRing)
         return;
 
     if (documentState().printing || !frame().selection().isFocusedAndActive())
@@ -939,17 +938,14 @@ void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPo
     if (paintInfo.context().paintingDisabled() && !paintInfo.context().performingPaintInvalidation())
         return;
 
-    CheckedPtr areaElementStyle = areaElement->computedStyle();
-    if (!areaElementStyle)
-        return;
-
-    auto outlineWidth = Style::evaluate<float>(Style::effectiveOutlineWidth(*areaElementStyle), areaElementStyle->usedZoomForLength(), documentState().deviceScaleFactor);
+    auto& focusRing = *m_imageMapFocusRing;
+    auto outlineWidth = Style::evaluate<float>(focusRing.outlineWidth, focusRing.zoom, documentState().deviceScaleFactor);
     if (!outlineWidth)
         return;
 
     // Even if the theme handles focus ring drawing for entire elements, it won't do it for
     // an area within an image, so we don't call RenderTheme::supportsFocusRing here.
-    auto path = areaElement->computePathForFocusRing(borderBoxSize());
+    auto path = m_imageMap->areas()[focusRing.areaIndex].shape.path(borderBoxSize());
     if (path.isEmpty())
         return;
 
@@ -966,14 +962,20 @@ void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPo
     paintInfo.context().drawFocusRing(path, outlineWidth, RenderTheme::singleton().focusRingColor(styleOptions), style().usedZoom());
 }
 
-void RenderImage::areaElementFocusChanged(HTMLAreaElement* element)
+void RenderImage::setImageMap(RefPtr<ImageMap>&& imageMap, std::optional<ImageMapFocusRing> focusRing)
 {
-    ASSERT_UNUSED(element, element->imageElement() == this->element());
+    auto focusRingShape = [](const ImageMap* map, const std::optional<ImageMapFocusRing>& ring) -> const ImageMapAreaShape* {
+        return map && ring ? &map->areas()[ring->areaIndex].shape : nullptr;
+    };
+    auto* oldShape = focusRingShape(m_imageMap.get(), m_imageMapFocusRing);
+    auto* newShape = focusRingShape(imageMap.get(), focusRing);
+    bool focusRingChanged = m_imageMapFocusRing != focusRing || (oldShape && newShape && *oldShape != *newShape);
 
-    // It would be more efficient to only repaint the focus ring rectangle
-    // for the passed-in area element. That would require adding functions
-    // to the area element class.
-    repaint();
+    m_imageMap = WTF::move(imageMap);
+    m_imageMapFocusRing = focusRing;
+    // It would be more efficient to only repaint the focus ring rectangle.
+    if (focusRingChanged && parent())
+        repaint();
 }
 
 RefPtr<NativeImage> RenderImage::createNativeImageAsPainted(float deviceScaleFactor, const FloatSize& maximumSize)
@@ -1125,12 +1127,6 @@ bool RenderImage::computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintO
 LayoutUnit RenderImage::minimumReplacedHeight() const
 {
     return imageErrorOccurred() ? intrinsicSize().height() : 0_lu;
-}
-
-RefPtr<HTMLMapElement> RenderImage::imageMap() const
-{
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
-    return imageElement ? imageElement->associatedMapElement() : nullptr;
 }
 
 void RenderImage::setAltText(const String& elementAltText, bool hasImageElementAltAttribute)

@@ -4982,6 +4982,13 @@ const Style::ComputedStyle* Element::existingComputedStyle() const
     return renderOrDisplayContentsStyle();
 }
 
+const Style::ComputedStyle* Element::renderOrDisplayContentsOrNoneStyle() const
+{
+    if (auto* style = renderStyle())
+        return style;
+    return hasRareData() ? elementRareData()->displayContentsOrNoneStyle() : nullptr;
+}
+
 const Style::ComputedStyle* Element::renderOrDisplayContentsStyle() const
 {
     return renderOrDisplayContentsStyle({ });

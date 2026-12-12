@@ -29,7 +29,6 @@
 #include "ContainerNodeAlgorithms.h"
 #include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
-#include "HTMLImageElement.h"
 #include "HTMLLabelElement.h"
 #include "HTMLMapElement.h"
 #include "HTMLNameCollection.h"
@@ -192,15 +191,6 @@ RefPtr<HTMLMapElement> TreeScopeOrderedMap::getElementByMapName(const AtomString
     return downcast<HTMLMapElement>(get(key, scope, [] (const AtomString& key, const Element& element) {
         auto* mapElement = dynamicDowncast<HTMLMapElement>(element);
         return mapElement && (mapElement->getName() == key || mapElement->getIdAttribute() == key);
-    }));
-}
-
-RefPtr<HTMLImageElement> TreeScopeOrderedMap::getElementByUsemap(const AtomString& key, const TreeScope& scope) const
-{
-    return downcast<HTMLImageElement>(get(key, scope, [] (const AtomString& key, const Element& element) {
-        // FIXME: HTML5 specification says we should match both image and object elements.
-        auto* imageElement = dynamicDowncast<HTMLImageElement>(element);
-        return imageElement && imageElement->matchesUsemap(key);
     }));
 }
 

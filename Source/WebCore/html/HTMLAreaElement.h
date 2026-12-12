@@ -23,13 +23,13 @@
 #pragma once
 
 #include <WebCore/HTMLAnchorElement.h>
+#include <WebCore/ImageMap.h>
 #include <WebCore/LayoutRect.h>
 #include <memory>
 
 namespace WebCore {
 
 class HTMLImageElement;
-class HitTestResult;
 class Path;
 
 class HTMLAreaElement final : public HTMLAnchorElement {
@@ -39,14 +39,12 @@ public:
     static Ref<HTMLAreaElement> create(const QualifiedName&, Document&);
     ~HTMLAreaElement();
 
-    bool isDefault() const { return m_shape == Shape::Default; }
-
-    bool mapMouseEvent(LayoutPoint location, const LayoutSize&, HitTestResult&);
+    const ImageMapAreaShape& shape() const LIFETIME_BOUND { return m_shape; }
+    bool isDefault() const { return m_shape.isDefault(); }
 
     // FIXME: Use RenderElement& instead of RenderObject*.
     WEBCORE_EXPORT LayoutRect computeRect(const RenderObject*) const;
     Path computePath(const RenderElement&) const;
-    Path computePathForFocusRing(const LayoutSize& elementSize) const;
 
     // The parent map's image.
     WEBCORE_EXPORT RefPtr<HTMLImageElement> imageElement() const;
@@ -55,6 +53,9 @@ private:
     HTMLAreaElement(const QualifiedName&, Document&);
 
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
+    Node::NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode& parentOfInsertedTree) final;
+    void removingSteps(RemovalType, ContainerNode& oldParentOfRemovedTree) final;
+    void movingSteps(MovingType, ContainerNode& oldParent) final;
     bool supportsFocus() const final;
     AtomString target() const final;
     bool isKeyboardFocusable(const FocusEventData&) const final;
@@ -63,14 +64,7 @@ private:
     RefPtr<Element> focusAppearanceUpdateTarget() final;
     void setFocus(bool, FocusVisibility = FocusVisibility::Invisible) final;
 
-    enum class Shape : uint8_t { Default, Poly, Rect, Circle };
-    Path getRegion(const LayoutSize&) const;
-    NODELETE void invalidateCachedRegion();
-
-    std::unique_ptr<Path> m_region;
-    Vector<double> m_coords;
-    LayoutSize m_lastSize { -1, -1 };
-    Shape m_shape { Shape::Rect };
+    ImageMapAreaShape m_shape;
 };
 
 } //namespace

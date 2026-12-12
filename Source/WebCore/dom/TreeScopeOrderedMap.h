@@ -35,7 +35,6 @@
 
 namespace WebCore {
 
-class HTMLImageElement;
 class HTMLLabelElement;
 class HTMLMapElement;
 class TreeScope;
@@ -55,7 +54,6 @@ public:
     RefPtr<Element> getElementById(const AtomString&, const TreeScope&) const;
     RefPtr<Element> getElementByName(const AtomString&, const TreeScope&) const;
     RefPtr<HTMLMapElement> getElementByMapName(const AtomString&, const TreeScope&) const;
-    RefPtr<HTMLImageElement> getElementByUsemap(const AtomString&, const TreeScope&) const;
     const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* getElementsByLabelForAttribute(const AtomString&, const TreeScope&) const;
     RefPtr<Element> getElementByWindowNamedItem(const AtomString&, const TreeScope&) const;
     RefPtr<Element> getElementByDocumentNamedItem(const AtomString&, const TreeScope&) const;

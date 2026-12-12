@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+img { display: block; width: 100px; height: 100px; }
+</style>
+<img id="image" usemap="#map" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='green'/></svg>">
+<img id="image2" usemap="#map" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='green'/></svg>">
+<map name="map" id="mapElement">
+    <area id="area" shape="rect" coords="0,0,50,50" href="#a">
+</map>
+<script>
+const image = document.getElementById("image");
+const image2 = document.getElementById("image2");
+const map = document.getElementById("mapElement");
+const area = document.getElementById("area");
+
+function hit(x, y)
+{
+    return document.elementFromPoint(x, y);
+}
+
+test(() => {
+    assert_equals(hit(25, 25), area);
+    assert_equals(hit(75, 75), image);
+}, "initial map");
+
+test(() => {
+    area.coords = "50,50,100,100";
+    assert_equals(hit(75, 75), area);
+    assert_equals(hit(25, 25), image);
+    area.coords = "0,0,50,50";
+}, "coords change");
+
+test(() => {
+    area.shape = "circle";
+    area.coords = "50,50,10";
+    assert_equals(hit(50, 50), area);
+    assert_equals(hit(5, 5), image);
+    area.shape = "rect";
+    area.coords = "0,0,50,50";
+    assert_equals(hit(25, 25), area);
+}, "shape change");
+
+test(() => {
+    const defaultArea = document.createElement("area");
+    defaultArea.shape = "default";
+    defaultArea.href = "#default";
+    map.appendChild(defaultArea);
+    assert_equals(hit(75, 75), defaultArea);
+    assert_equals(hit(25, 25), area);
+    defaultArea.remove();
+    assert_equals(hit(75, 75), image);
+}, "area added and removed");
+
+test(() => {
+    const div = document.createElement("div");
+    const nestedArea = document.createElement("area");
+    nestedArea.coords = "50,50,100,100";
+    nestedArea.href = "#nested";
+    div.appendChild(nestedArea);
+    map.appendChild(div);
+    assert_equals(hit(75, 75), nestedArea);
+    div.remove();
+    assert_equals(hit(75, 75), image);
+}, "area nested inside the map");
+
+test(() => {
+    map.name = "other";
+    assert_equals(hit(25, 25), image);
+    map.name = "map";
+    assert_equals(hit(25, 25), area);
+}, "map renamed");
+
+test(() => {
+    map.remove();
+    assert_equals(hit(25, 25), image);
+    document.body.appendChild(map);
+    assert_equals(hit(25, 25), area);
+}, "map removed and inserted after the image");
+
+test(() => {
+    image.useMap = "#none";
+    assert_equals(hit(25, 25), image);
+    image.useMap = "#map";
+    assert_equals(hit(25, 25), area);
+}, "usemap change");
+
+test(() => {
+    assert_equals(hit(25, 125), area);
+    area.coords = "50,50,100,100";
+    assert_equals(hit(75, 175), area);
+    assert_equals(hit(75, 75), area);
+    area.coords = "0,0,50,50";
+}, "two images share the map");
+
+test(() => {
+    // The focus ring of an area belongs to the first image using the map.
+    area.focus();
+    image.useMap = "#none";
+    assert_equals(hit(25, 25), image);
+    assert_equals(hit(25, 125), area);
+    image.useMap = "#map";
+    assert_equals(hit(25, 25), area);
+
+    const earlierImage = image.cloneNode();
+    earlierImage.id = "";
+    image.before(earlierImage);
+    assert_equals(hit(25, 25), area);
+    assert_equals(hit(25, 125), area);
+    earlierImage.remove();
+    assert_equals(hit(25, 25), area);
+    area.blur();
+}, "focused area with images added and removed");
+
+test(() => {
+    const hiddenMap = document.createElement("map");
+    hiddenMap.name = "hidden";
+    hiddenMap.style.display = "none";
+    const hiddenArea = document.createElement("area");
+    hiddenArea.coords = "0,0,50,50";
+    hiddenArea.href = "#hidden";
+    hiddenMap.appendChild(hiddenArea);
+    document.body.appendChild(hiddenMap);
+    image2.useMap = "#hidden";
+    hiddenArea.focus();
+    assert_equals(hit(25, 125), hiddenArea);
+    getComputedStyle(hiddenArea).outlineWidth;
+    assert_equals(hit(25, 125), hiddenArea);
+    hiddenArea.blur();
+    image2.useMap = "#map";
+    hiddenMap.remove();
+}, "focused area inside a display: none map");
+
+test(() => {
+    const outerMap = document.createElement("map");
+    outerMap.name = "outer";
+    const innerMap = document.createElement("map");
+    innerMap.name = "inner";
+    const nestedArea = document.createElement("area");
+    nestedArea.coords = "0,0,50,50";
+    nestedArea.href = "#nested";
+    innerMap.appendChild(nestedArea);
+    outerMap.appendChild(innerMap);
+    document.body.appendChild(outerMap);
+    image2.useMap = "#outer";
+    assert_equals(hit(25, 125), nestedArea);
+    nestedArea.coords = "50,50,100,100";
+    assert_equals(hit(75, 175), nestedArea);
+    assert_equals(hit(25, 125), image2);
+    image2.useMap = "#map";
+    outerMap.remove();
+}, "area in a map nested inside the map");
+</script>

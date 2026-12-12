@@ -3073,6 +3073,7 @@ rendering/HitTestLocation.cpp
 rendering/HitTestRequest.cpp @header:RenderStyleGetters @cost:4
 rendering/HitTestResult.cpp @header:RenderStyleGetters @cost:7
 rendering/HitTestingTransformState.cpp
+rendering/ImageMap.cpp
 rendering/ImageQualityController.cpp @header:RenderStyleGetters @cost:5
 rendering/LayerAncestorClippingStack.cpp
 rendering/LayerOverlapMap.cpp

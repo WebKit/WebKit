@@ -40,6 +40,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
 #include "HTMLAnchorElement.h"
+#include "HTMLAreaElement.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLLabelElement.h"
@@ -290,6 +291,8 @@ void TreeScope::addImageMap(HTMLMapElement& imageMap, const AtomString& name, co
         m_imageMapsByName->add(name, imageMap, *this);
     if (!id.isNull() && id != name)
         m_imageMapsByName->add(id, imageMap, *this);
+
+    invalidateRendererStateOfImagesUsingMap(name, id);
 }
 
 void TreeScope::removeImageMap(HTMLMapElement& imageMap, const AtomString& name, const AtomString& id)
@@ -301,6 +304,8 @@ void TreeScope::removeImageMap(HTMLMapElement& imageMap, const AtomString& name,
         m_imageMapsByName->remove(name, imageMap);
     if (!id.isNull() && id != name)
         m_imageMapsByName->remove(id, imageMap);
+
+    invalidateRendererStateOfImagesUsingMap(name, id);
 }
 
 RefPtr<HTMLMapElement> TreeScope::getImageMap(const AtomString& name) const
@@ -313,22 +318,71 @@ RefPtr<HTMLMapElement> TreeScope::getImageMap(const AtomString& name) const
 void TreeScope::addImageElementByUsemap(const AtomString& name, HTMLImageElement& element)
 {
     if (!m_imagesByUsemap)
-        m_imagesByUsemap = makeUnique<TreeScopeOrderedMap>();
-    return m_imagesByUsemap->add(name, element, *this);
+        m_imagesByUsemap = makeUnique<HashMap<AtomString, WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>>();
+    m_imagesByUsemap->ensure(name, [] {
+        return WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> { };
+    }).iterator->value.add(element);
+
+    invalidateRendererStateOfImagesForFocusRing(name);
 }
 
 void TreeScope::removeImageElementByUsemap(const AtomString& name, HTMLImageElement& element)
 {
     if (!m_imagesByUsemap)
         return;
-    m_imagesByUsemap->remove(name, element);
+    auto it = m_imagesByUsemap->find(name);
+    if (it == m_imagesByUsemap->end())
+        return;
+    it->value.remove(element);
+    if (it->value.isEmptyIgnoringNullReferences())
+        m_imagesByUsemap->remove(it);
+
+    invalidateRendererStateOfImagesForFocusRing(name);
 }
 
 RefPtr<HTMLImageElement> TreeScope::imageElementByUsemap(const AtomString& name) const
 {
-    if (!m_imagesByUsemap)
+    if (!m_imagesByUsemap || name.isNull())
         return nullptr;
-    return m_imagesByUsemap->getElementByUsemap(name, *this);
+    auto it = m_imagesByUsemap->find(name);
+    if (it == m_imagesByUsemap->end())
+        return nullptr;
+    // FIXME: HTML5 specification says we should match both image and object elements.
+    RefPtr<HTMLImageElement> first;
+    for (Ref image : it->value) {
+        if (!first || is_lt(treeOrder<Tree>(image.get(), *first)))
+            first = WTF::move(image);
+    }
+    return first;
+}
+
+void TreeScope::invalidateRendererStateOfImagesUsingMap(const AtomString& name, const AtomString& id) const
+{
+    invalidateRendererStateOfImagesByUsemap(name);
+    if (id != name)
+        invalidateRendererStateOfImagesByUsemap(id);
+}
+
+void TreeScope::invalidateRendererStateOfImagesForFocusRing(const AtomString& name) const
+{
+    // The focus ring of an area is drawn by the first image using its map, which changes when images are added or removed.
+    if (is<HTMLAreaElement>(documentScope().focusedElement()))
+        invalidateRendererStateOfImagesByUsemap(name);
+}
+
+void TreeScope::invalidateRendererStateOfImagesByUsemap(const AtomString& name) const
+{
+    // Image renderers keep a reference to their image map.
+    if (!m_imagesByUsemap || name.isNull())
+        return;
+    auto it = m_imagesByUsemap->find(name);
+    if (it == m_imagesByUsemap->end())
+        return;
+    Vector<Ref<HTMLImageElement>> images;
+    for (Ref image : it->value)
+        images.append(WTF::move(image));
+    for (auto& image : images)
+        image->invalidateRendererState();
 }
 
 void TreeScope::addLabel(const AtomString& forAttributeValue, HTMLLabelElement& element)

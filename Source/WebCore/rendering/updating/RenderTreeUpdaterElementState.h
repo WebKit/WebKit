@@ -30,6 +30,7 @@
 namespace WebCore {
 
 class Element;
+class HTMLImageElement;
 class RenderElement;
 class RenderImage;
 class RenderMathMLFraction;
@@ -43,11 +44,16 @@ class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
 class RenderTextControlMultiLine;
+class ImageMap;
+struct ImageMapFocusRing;
 
 // Transfers element state that renderers depend on from the DOM to the render tree. Renderers don't read the DOM.
 class RenderTreeUpdater::ElementState {
 public:
     static void update(const Element&, RenderElement&);
+    static std::optional<ImageMapFocusRing> imageMapFocusRing(const HTMLImageElement&, const ImageMap*);
+    // An element, usually earlier in the tree, whose renderer state is built from the style of the given element.
+    static RefPtr<Element> elementWithRendererStateDependingOnStyle(const Element&);
 
 private:
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);

@@ -120,6 +120,7 @@ public:
     void addImageElementByUsemap(const AtomString&, HTMLImageElement&);
     void removeImageElementByUsemap(const AtomString&, HTMLImageElement&);
     RefPtr<HTMLImageElement> imageElementByUsemap(const AtomString&) const;
+    void invalidateRendererStateOfImagesUsingMap(const AtomString& name, const AtomString& id) const;
 
     // For accessibility.
     bool shouldCacheLabelsByForAttribute() const { return !!m_labelsByForAttribute; }
@@ -179,6 +180,9 @@ private:
     IdTargetObserverRegistry& ensureIdTargetObserverRegistry();
     CSSStyleSheetObservableArray& ensureAdoptedStyleSheets();
 
+    void invalidateRendererStateOfImagesForFocusRing(const AtomString&) const;
+    void invalidateRendererStateOfImagesByUsemap(const AtomString&) const;
+
     SVGResourcesMap& svgResourcesMap() const;
     bool isElementWithPendingSVGResources(SVGElement&) const;
 
@@ -191,7 +195,8 @@ private:
     std::unique_ptr<TreeScopeOrderedMap> m_elementsById;
     std::unique_ptr<TreeScopeOrderedMap> m_elementsByName;
     std::unique_ptr<TreeScopeOrderedMap> m_imageMapsByName;
-    std::unique_ptr<TreeScopeOrderedMap> m_imagesByUsemap;
+    // Unlike a TreeScopeOrderedMap, this can be used during tree mutations.
+    std::unique_ptr<HashMap<AtomString, WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>> m_imagesByUsemap;
     std::unique_ptr<TreeScopeOrderedMap> m_labelsByForAttribute;
 
     const std::unique_ptr<IdTargetObserverRegistry> m_idTargetObserverRegistry;

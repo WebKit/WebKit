@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+img { display: block; width: 100px; height: 100px; }
+</style>
+<div id="container"></div>
+<map name="map">
+    <area id="area" shape="rect" coords="0,0,50,50" href="#a">
+</map>
+<script>
+const imageSource = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='green'/></svg>";
+const container = document.getElementById("container");
+const area = document.getElementById("area");
+
+function createImage(usemap)
+{
+    const image = document.createElement("img");
+    image.src = imageSource;
+    image.useMap = usemap;
+    return image;
+}
+
+function hit(x, y)
+{
+    return document.elementFromPoint(x, y);
+}
+
+test(() => {
+    const div = document.createElement("div");
+    div.append(createImage("#map"), createImage("#map"));
+    container.appendChild(div);
+    assert_equals(hit(25, 25), area);
+    assert_equals(hit(25, 125), area);
+    div.remove();
+    assert_not_equals(hit(25, 25), area);
+}, "subtree with two images using the map inserted and removed");
+
+test(() => {
+    const div = document.createElement("div");
+    const map = document.createElement("map");
+    map.name = "other";
+    const otherArea = document.createElement("area");
+    otherArea.coords = "0,0,50,50";
+    otherArea.href = "#other";
+    map.appendChild(otherArea);
+    div.append(map, createImage("#other"));
+    container.appendChild(createImage("#other"));
+    container.appendChild(div);
+    assert_equals(hit(25, 25), otherArea);
+    assert_equals(hit(25, 125), otherArea);
+    div.remove();
+    assert_equals(hit(25, 25).tagName, "IMG");
+    container.replaceChildren();
+}, "subtree with a map and an image using it inserted and removed");
+
+test(() => {
+    if (!container.moveBefore)
+        return;
+    const first = createImage("#map");
+    const second = createImage("#map");
+    container.append(first, second);
+    area.focus();
+    assert_equals(hit(25, 25), area);
+    container.moveBefore(first, null);
+    assert_equals(hit(25, 25), area);
+    assert_equals(hit(25, 125), area);
+    area.blur();
+    container.replaceChildren();
+}, "image moved with moveBefore while another image uses the map");
+</script>

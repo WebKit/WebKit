@@ -27,14 +27,17 @@
 #include "RenderTreeUpdaterElementState.h"
 
 #include "ElementInlines.h"
+#include "HTMLAreaElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
+#include "HTMLMapElement.h"
 #include "HTMLMeterElement.h"
 #include "HTMLNames.h"
 #include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
 #include "HTMLTextAreaElement.h"
+#include "ImageMap.h"
 #include "RenderImage.h"
 #include "RenderMeter.h"
 #include "RenderProgress.h"
@@ -120,6 +123,10 @@ void RenderTreeUpdater::ElementState::updateImage(const Element& element, Render
     if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
         image.setAltText(imageElement->altText(), imageElement->hasAttributeWithoutSynchronization(HTMLNames::altAttr));
         image.setCurrentPixelDensity(imageElement->currentPixelDensity());
+        RefPtr mapElement = imageElement->associatedMapElement();
+        RefPtr imageMap = mapElement ? &mapElement->imageMap() : nullptr;
+        auto focusRing = imageMapFocusRing(*imageElement, imageMap.get());
+        image.setImageMap(WTF::move(imageMap), focusRing);
         return;
     }
     if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element)) {
@@ -127,6 +134,33 @@ void RenderTreeUpdater::ElementState::updateImage(const Element& element, Render
         return;
     }
     image.setAltText({ }, false);
+}
+
+RefPtr<Element> RenderTreeUpdater::ElementState::elementWithRendererStateDependingOnStyle(const Element& element)
+{
+    // The image keeps the outline of its focused area for the focus ring.
+    if (RefPtr area = dynamicDowncast<HTMLAreaElement>(element); area && area->focused())
+        return area->imageElement();
+    return nullptr;
+}
+
+std::optional<ImageMapFocusRing> RenderTreeUpdater::ElementState::imageMapFocusRing(const HTMLImageElement& imageElement, const ImageMap* imageMap)
+{
+    if (!imageMap)
+        return std::nullopt;
+    RefPtr focusedArea = dynamicDowncast<HTMLAreaElement>(imageElement.document().focusedElement());
+    if (!focusedArea || focusedArea->imageElement().get() != &imageElement)
+        return std::nullopt;
+    auto areaIndex = imageMap->areas().findIf([&](auto& area) {
+        return area.element == focusedArea.get();
+    });
+    if (areaIndex == notFound)
+        return std::nullopt;
+    // A style resolved on demand, by getComputedStyle() for example, can change without a render tree update.
+    CheckedPtr style = focusedArea->renderOrDisplayContentsOrNoneStyle();
+    if (!style)
+        return std::nullopt;
+    return ImageMapFocusRing { areaIndex, Style::effectiveOutlineWidth(*style), style->usedZoomForLength() };
 }
 
 static MeterPart::GaugeRegion gaugeRegion(HTMLMeterElement::GaugeRegion gaugeRegion)

@@ -2715,7 +2715,8 @@ void AccessibilityRenderObject::addImageMapChildren()
     if (!renderImage)
         return;
 
-    RefPtr map = renderImage->imageMap();
+    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(renderImage->element());
+    RefPtr map = imageElement ? imageElement->associatedMapElement() : nullptr;
     if (!map)
         return;
 

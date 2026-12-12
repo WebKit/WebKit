@@ -29,11 +29,14 @@
 
 #include "BoxHitTester.h"
 #include "Document.h"
+#include "HTMLAreaElement.h"
 #include "HTMLFrameOwnerElement.h"
+#include "HTMLImageElement.h"
 #include "HTMLMapElement.h"
 #include "HitTestLocation.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
+#include "ImageMap.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
 #include "PaintDispatcher.h"
@@ -45,6 +48,7 @@
 #include "RenderHTMLCanvas.h"
 #include "RenderImage.h"
 #include "RenderReplaced.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "RenderWidgetInlines.h"
 #include "Scrollbar.h"
 
@@ -69,20 +73,40 @@ bool ReplacedHitTester::hitTestBox(const RenderReplaced& replaced, const HitTest
     return BoxHitTester::hitTest(replaced, request, result, locationInContainer, accumulatedOffset, action);
 }
 
+#if ASSERT_ENABLED
+static bool imageMapIsCurrent(const RenderImage& image)
+{
+    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(image.element());
+    if (!imageElement || image.document().needsStyleRecalc())
+        return true;
+    RefPtr mapElement = imageElement->associatedMapElement();
+    RefPtr imageMap = image.imageMap();
+    if (!mapElement != !imageMap)
+        return false;
+    if (mapElement && *imageMap != mapElement->createImageMap().get())
+        return false;
+    return RenderTreeUpdater::ElementState::imageMapFocusRing(*imageElement, imageMap.get()) == image.imageMapFocusRing();
+}
+#endif
+
 bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     HitTestResult tempResult(result.hitTestLocation());
     bool inside = hitTestBox(image, request, tempResult, locationInContainer, accumulatedOffset, hitTestAction);
 
     if (tempResult.innerNode() && image.element()) {
-        if (RefPtr map = image.imageMap()) {
+        ASSERT(imageMapIsCurrent(image));
+        if (RefPtr imageMap = image.imageMap()) {
             LayoutRect contentBox = image.contentBoxRect();
             float scaleFactor = 1 / image.style().usedZoom();
             LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(accumulatedOffset) - image.locationOffset() - toLayoutSize(contentBox.location());
             mapLocation.scale(scaleFactor);
 
-            if (map->mapMouseEvent(mapLocation, contentBox.size(), tempResult))
+            if (RefPtr area = imageMap->areaAt(mapLocation)) {
+                tempResult.setInnerNode(area.get());
+                tempResult.setURLElement(area.get());
                 tempResult.setInnerNonSharedNode(protect(image.element()));
+            }
         }
     }
 

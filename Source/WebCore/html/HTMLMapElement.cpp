@@ -28,7 +28,7 @@
 #include "GenericCachedHTMLCollection.h"
 #include "HTMLAreaElement.h"
 #include "HTMLImageElement.h"
-#include "HitTestResult.h"
+#include "ImageMap.h"
 #include "IntSize.h"
 #include "NodeRareData.h"
 #include "TypedElementDescendantIteratorInlines.h"
@@ -58,23 +58,29 @@ Ref<HTMLMapElement> HTMLMapElement::create(const QualifiedName& tagName, Documen
 
 HTMLMapElement::~HTMLMapElement() = default;
 
-bool HTMLMapElement::mapMouseEvent(LayoutPoint location, const LayoutSize& size, HitTestResult& result)
+void HTMLMapElement::areasChanged()
 {
-    RefPtr<HTMLAreaElement> defaultArea;
+    m_imageMap = nullptr;
 
-    for (Ref area : descendantsOfType<HTMLAreaElement>(*this)) {
-        if (area->isDefault()) {
-            if (!defaultArea)
-                defaultArea = area.ptr();
-        } else if (area->mapMouseEvent(location, size, result))
-            return true;
-    }
-    
-    if (defaultArea) {
-        result.setInnerNode(defaultArea.get());
-        result.setURLElement(defaultArea.get());
-    }
-    return defaultArea;
+    // Image renderers keep a reference to the image map.
+    if (!isInTreeScope())
+        return;
+    protect(treeScope())->invalidateRendererStateOfImagesUsingMap(m_name, m_registeredId);
+}
+
+ImageMap& HTMLMapElement::imageMap()
+{
+    if (!m_imageMap)
+        m_imageMap = createImageMap();
+    return *m_imageMap;
+}
+
+Ref<ImageMap> HTMLMapElement::createImageMap()
+{
+    Vector<ImageMap::Area> areas;
+    for (Ref area : descendantsOfType<HTMLAreaElement>(*this))
+        areas.append({ area.get(), ImageMapAreaShape { area->shape() } });
+    return ImageMap::create(WTF::move(areas));
 }
 
 RefPtr<HTMLImageElement> HTMLMapElement::imageElement()

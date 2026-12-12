@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+img { display: block; width: 100px; height: 100px; }
+area { outline: none; }
+area.ring { outline: auto 3px; }
+#control { width: 50px; height: 50px; margin-top: 50px; outline: none; }
+#control.ring { outline: 3px solid blue; }
+</style>
+<img id="image" usemap="#map" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='green'/></svg>">
+<map name="map">
+    <area id="area" shape="rect" coords="10,10,50,50" href="#a">
+</map>
+<div id="control"></div>
+<script>
+function repaintRectsAfter(mutate)
+{
+    document.body.offsetTop;
+    internals.startTrackingRepaints();
+    mutate();
+    document.body.offsetTop;
+    const rects = internals.repaintRectsAsText();
+    internals.stopTrackingRepaints();
+    return rects;
+}
+
+test(() => {
+    const control = document.getElementById("control");
+    const rects = repaintRectsAfter(() => control.classList.add("ring"));
+    assert_true(rects.includes("(rect "), rects);
+}, "outline change on a rendered element repaints (control)");
+
+test(() => {
+    const area = document.getElementById("area");
+    area.focus();
+    assert_equals(document.activeElement, area);
+    const rects = repaintRectsAfter(() => area.classList.add("ring"));
+    assert_true(rects.includes("(rect 0 0 100 100)"), rects);
+}, "outline change on a focused area repaints the image");
+
+test(() => {
+    const area = document.getElementById("area");
+    area.focus();
+    const rects = repaintRectsAfter(() => area.coords = "20,20,60,60");
+    assert_true(rects.includes("(rect 0 0 100 100)"), rects);
+}, "coords change on a focused area repaints the image");
+
+function rectText(element)
+{
+    const rect = element.getBoundingClientRect();
+    return `(rect ${rect.left} ${rect.top} ${rect.width} ${rect.height})`;
+}
+
+test(() => {
+    const area = document.getElementById("area");
+    const image = document.getElementById("image");
+    const secondImage = image.cloneNode();
+    secondImage.id = "";
+    document.body.appendChild(secondImage);
+    area.focus();
+    const rects = repaintRectsAfter(() => image.useMap = "#none");
+    assert_true(rects.includes(rectText(secondImage)), rects);
+    image.useMap = "#map";
+    secondImage.remove();
+}, "focus ring moves to the next image using the map");
+</script>

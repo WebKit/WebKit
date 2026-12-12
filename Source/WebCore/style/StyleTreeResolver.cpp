@@ -40,6 +40,7 @@
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "EventTarget.h"
+#include "HTMLAreaElement.h"
 #include "HTMLBodyElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLMeterElement.h"
@@ -298,6 +299,16 @@ static bool affectsRenderedSubtree(Element& element, const Style::ComputedStyle&
     return false;
 }
 
+static bool keepsDisplayNoneStyle(const Element& element)
+{
+    if (element.hasDisplayNone())
+        return true;
+    // RenderTreeUpdater transfers the outline of a focused <area> to its image for the focus ring.
+    if (is<HTMLAreaElement>(element))
+        return true;
+    return false;
+}
+
 auto TreeResolver::computeDescendantsToResolve(const ElementUpdate& update, const Style::ComputedStyle* existingStyle, Validity validity) const -> DescendantsToResolve
 {
     if (parent().descendantsToResolve == DescendantsToResolve::All)
@@ -365,7 +376,7 @@ auto TreeResolver::resolveElement(Element& element, const Style::ComputedStyle* 
 
     if (!affectsRenderedSubtree(element, *update.style)) {
         styleable.setLastStyleChangeEventStyle(nullptr);
-        if (update.style->display() == DisplayType::None && element.hasDisplayNone())
+        if (update.style->display() == DisplayType::None && keepsDisplayNoneStyle(element))
             return { WTF::move(update), DescendantsToResolve::None };
         return { };
     }

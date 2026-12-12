@@ -166,9 +166,6 @@ CheckedPtr<RenderImage> toSimpleImage(RenderObject& renderer)
         return nullptr;
 
     // ImageMaps are not simple images.
-    if (renderImage->imageMap())
-        return nullptr;
-
     if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node); imgElement && imgElement->hasAttributeWithoutSynchronization(usemapAttr))
         return nullptr;
 

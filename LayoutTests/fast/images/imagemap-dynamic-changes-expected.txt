@@ -1,0 +1,15 @@
+
+
+PASS initial map
+PASS coords change
+PASS shape change
+PASS area added and removed
+PASS area nested inside the map
+PASS map renamed
+PASS map removed and inserted after the image
+PASS usemap change
+PASS two images share the map
+PASS focused area with images added and removed
+PASS focused area inside a display: none map
+PASS area in a map nested inside the map
+

@@ -471,6 +471,7 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
         m_parsedUsemap = parseHTMLHashNameReference(newValue);
         if (isInTreeScope() && !m_parsedUsemap.isNull())
             treeScope->addImageElementByUsemap(m_parsedUsemap, *this);
+        invalidateRendererState();
         break;
     }
     case AttributeNames::loadingAttr:

@@ -835,6 +835,9 @@ public:
     NODELETE const Style::ComputedStyle* existingComputedStyle() const LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT const Style::ComputedStyle* renderOrDisplayContentsStyle() const LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT const Style::ComputedStyle* renderOrDisplayContentsStyle(const std::optional<Style::PseudoElementIdentifier>&) const LIFETIME_BOUND;
+    // The style RenderTreeUpdater keeps, in the renderer or for display:{contents|none}. Unlike existingComputedStyle(),
+    // never a style resolved on demand.
+    NODELETE const Style::ComputedStyle* renderOrDisplayContentsOrNoneStyle() const LIFETIME_BOUND;
 
     void clearBeforePseudoElement();
     void clearAfterPseudoElement();

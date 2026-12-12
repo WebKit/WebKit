@@ -142,6 +142,11 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
         updateRenderTree(*renderingRoot);
     }
 
+    for (auto& element : std::exchange(m_pendingRendererStateUpdates, { })) {
+        if (CheckedPtr renderer = element->renderer())
+            ElementState::update(element, *renderer);
+    }
+
     generatedContent().updateRemainingQuotes();
     generatedContent().updateCounters();
     generatedContent().updateListMarkers();
@@ -480,6 +485,9 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         element.storeDisplayContentsOrNoneStyle(elementUpdateStyle.moveToUniquePtr());
     else
         element.clearDisplayContentsOrNoneStyle();
+
+    if (RefPtr dependentElement = ElementState::elementWithRendererStateDependingOnStyle(element))
+        m_pendingRendererStateUpdates.append(dependentElement.releaseNonNull());
 
     if (!hasDisplayContentsOrNone) {
         if (!elementUpdateStyle->logicalContainIntrinsicWidth().hasAuto())
