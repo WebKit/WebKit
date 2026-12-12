@@ -136,6 +136,7 @@
 #include "MediaSession.h"
 #include "MemoryCache.h"
 #include "ModelPlayerProvider.h"
+#include "Navigation.h"
 #include "NavigationScheduler.h"
 #include "Navigator.h"
 #include "NavigatorAudioSession.h"
@@ -5137,6 +5138,14 @@ void Page::forEachLocalFrame(NOESCAPE const Function<void(LocalFrame&)>& functor
 
     for (auto& frame : borrow(frames))
         functor(frame);
+}
+
+void Page::disposeOfNavigationEntriesForRemovedItems(const Vector<BackForwardItemIdentifier>& removedItemIDs)
+{
+    forEachLocalFrame([&](LocalFrame& frame) {
+        if (RefPtr window = frame.window())
+            protect(window->navigation())->disposeOfForwardEntriesForRemovedItems(removedItemIDs);
+    });
 }
 
 void Page::forEachRootFrameView(NOESCAPE const Function<void(LocalFrameView&)>& functor)

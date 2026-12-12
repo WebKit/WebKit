@@ -7572,6 +7572,15 @@ void WebPage::didRemoveBackForwardItem(BackForwardFrameItemIdentifier frameItemI
     WebBackForwardListProxy::removeItem(frameItemID);
 }
 
+void WebPage::didRemoveForwardItemsFromBackForwardList(const Vector<BackForwardItemIdentifier>& removedItemIDs)
+{
+    RefPtr page = m_page;
+    if (!page)
+        return;
+
+    page->disposeOfNavigationEntriesForRemovedItems(removedItemIDs);
+}
+
 void WebPage::invalidateBackForwardListCache()
 {
     if (RefPtr page = m_page) {
