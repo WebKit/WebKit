@@ -80,6 +80,10 @@ RefPtr<WebCore::ModelPlayer> WebModelPlayerProvider::createModelPlayer(WebCore::
         return nullptr;
     }
 #endif
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    if (RefPtr corePage = page->corePage(); corePage && corePage->settings().unifiedModelRenderingEnabled())
+        return WebModelPlayer::create(*corePage, client);
+#endif
 #if ENABLE(MODEL_PROCESS)
     if (page->corePage() && page->corePage()->settings().modelProcessEnabled())
         return WebProcess::singleton().modelProcessModelPlayerManager().createModelProcessModelPlayer(page, client);
@@ -96,14 +100,17 @@ RefPtr<WebCore::ModelPlayer> WebModelPlayerProvider::createModelPlayer(WebCore::
 
 void WebModelPlayerProvider::deleteModelPlayer(WebCore::ModelPlayer& modelPlayer)
 {
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (RefPtr webModelPlayer = dynamicDowncast<WebModelPlayer>(modelPlayer)) {
+        webModelPlayer->releaseModelResources();
+        return;
+    }
+#endif
 #if ENABLE(MODEL_PROCESS)
     Ref page = m_page.get();
     if (page->corePage() && page->corePage()->settings().modelProcessEnabled())
         WebProcess::singleton().modelProcessModelPlayerManager().deleteModelProcessModelPlayer(modelPlayer);
-#elif ENABLE(GPU_PROCESS_MODEL)
-    if (RefPtr webModelPlayer = dynamicDowncast<WebModelPlayer>(modelPlayer))
-        webModelPlayer->releaseModelResources();
-#else
+#elif !ENABLE(GPU_PROCESS_MODEL)
     UNUSED_PARAM(modelPlayer);
 #endif
 }

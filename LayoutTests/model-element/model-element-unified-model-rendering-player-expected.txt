@@ -1,0 +1,6 @@
+
+PASS A <model> without a source has no player
+PASS A loaded inline <model> has a player
+PASS Replacing the source of a <model> keeps its player kind
+PASS Removing a <model> deletes its player
+

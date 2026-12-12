@@ -2491,6 +2491,22 @@ String HTMLModelElement::modelElementStateForTesting() const
     return "Unknown"_s;
 }
 
+String HTMLModelElement::modelPlayerKindForTesting() const
+{
+    RefPtr modelPlayer = m_modelPlayer;
+    if (!modelPlayer)
+        return "none"_s;
+    if (modelPlayer->isPlaceholder())
+        return "placeholder"_s;
+    if (modelPlayer->isWebModelPlayerInstance())
+        return "gpu"_s;
+#if ENABLE(MODEL_PROCESS)
+    return "model-process"_s;
+#else
+    return "other"_s;
+#endif
+}
+
 #if ENABLE(MODEL_PROCESS)
 void HTMLModelElement::sceneGraphAsTextForTesting(const ModelSceneGraphAsTextOptions& options, CompletionHandler<void(String&&)>&& completionHandler) const
 {

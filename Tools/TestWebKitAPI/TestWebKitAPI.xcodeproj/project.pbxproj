@@ -1578,6 +1578,7 @@
 				IPC/MessageLogEndToEndTests.cpp,
 				IPC/MessageLogTests.cpp,
 				IPC/MessageSenderTests.cpp,
+				IPC/ModelRenderingStrategyTests.cpp,
 				IPC/StreamConnectionBufferTests.cpp,
 				IPC/StreamConnectionEncoderTests.cpp,
 				IPC/StreamConnectionTests.cpp,

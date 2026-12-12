@@ -1,4 +1,4 @@
-<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=false ] -->
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true UnifiedModelRenderingEnabled=false ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=false ] -->
 <meta charset="utf-8">
 <title>&lt;model> immersive iframe restrictions</title>
 <script src="../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
@@ -9,7 +9,6 @@
 <script src="../resources/model-utils.js"></script>
 <body>
 <script>
-
 promise_test(async t => {
     assert_true('immersiveEnabled' in document, 'document.immersiveEnabled should exist');
     assert_true(document.immersiveEnabled, 'document.immersiveEnabled should be true on top-level document');

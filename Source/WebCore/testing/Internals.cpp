@@ -9812,6 +9812,21 @@ String Internals::modelElementState(HTMLModelElement& element)
     return element.modelElementStateForTesting();
 }
 
+String Internals::modelPlayerKindForTesting(HTMLModelElement& element)
+{
+    return element.modelPlayerKindForTesting();
+}
+
+bool Internals::unifiedModelRenderingEnabledForTesting()
+{
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    RefPtr document = contextDocument();
+    return document && document->settings().unifiedModelRenderingEnabled();
+#else
+    return false;
+#endif
+}
+
 bool Internals::isModelElementIntersectingViewport(HTMLModelElement& element)
 {
     return element.isIntersectingViewport();

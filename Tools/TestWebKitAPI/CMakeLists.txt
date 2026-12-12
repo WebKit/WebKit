@@ -660,6 +660,7 @@ if (ENABLE_WEBKIT)
             Tests/IPC/MessageLogEndToEndTests.cpp
             Tests/IPC/MessageLogTests.cpp
             Tests/IPC/MessageSenderTests.cpp
+            Tests/IPC/ModelRenderingStrategyTests.cpp
             Tests/IPC/StreamConnectionBufferTests.cpp
             Tests/IPC/StreamConnectionEncoderTests.cpp
             Tests/IPC/StreamConnectionTests.cpp

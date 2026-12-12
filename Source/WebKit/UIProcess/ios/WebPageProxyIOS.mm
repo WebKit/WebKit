@@ -2059,7 +2059,7 @@ void WebPageProxy::setPromisedDataForImage(IPC::Connection&, const String&, Ref<
 
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)
 RefPtr<PortalPresentationManagerProxy> WebPageProxy::portalPresentationManagerProxy() const
 {
     return internals().portalPresentationManagerProxy;

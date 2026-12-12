@@ -1,0 +1,55 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true UnifiedModelRenderingEnabled=true allowTestOnlyIPC=true ] -->
+<meta charset="utf-8">
+<title>&lt;model> player lifecycle with unified model rendering on</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="resources/model-element-test-utils.js"></script>
+<body>
+<script>
+'use strict';
+
+internals.disableModelLoadDelaysForTesting();
+
+const settingTakesEffect = internals.unifiedModelRenderingEnabledForTesting();
+
+function assertLoadedPlayerKind(model, message) {
+    const kind = internals.modelPlayerKindForTesting(model);
+    if (settingTakesEffect)
+        assert_equals(kind, "gpu", message);
+    else
+        assert_not_equals(kind, "none", message);
+    return kind;
+}
+
+promise_test(async t => {
+    const [model] = createModelAndSource(t);
+    assert_equals(internals.modelPlayerKindForTesting(model), "none", "A model without a source has no player");
+}, "A <model> without a source has no player");
+
+promise_test(async t => {
+    const [model] = createModelAndSource(t, "resources/cube.usdz");
+    await model.ready;
+    assertLoadedPlayerKind(model, "A loaded inline model has a GPU process player");
+}, "A loaded inline <model> has a player");
+
+promise_test(async t => {
+    const [model, source] = createModelAndSource(t, "resources/cube.usdz");
+    await model.ready;
+    const kind = assertLoadedPlayerKind(model, "A loaded inline model has a GPU process player");
+
+    source.src = "resources/heart.usdz";
+    await model.ready;
+    assert_equals(assertLoadedPlayerKind(model, "The replacement model has a GPU process player"), kind, "The replacement player has the same kind");
+}, "Replacing the source of a <model> keeps its player kind");
+
+promise_test(async t => {
+    const [model] = createModelAndSource(t, "resources/cube.usdz");
+    await model.ready;
+    assertLoadedPlayerKind(model, "A loaded inline model has a GPU process player");
+
+    model.remove();
+    assert_equals(internals.modelPlayerKindForTesting(model), "none", "A removed model has no player");
+}, "Removing a <model> deletes its player");
+
+</script>
+</body>
