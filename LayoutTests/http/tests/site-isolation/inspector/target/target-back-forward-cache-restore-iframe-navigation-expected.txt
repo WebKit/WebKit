@@ -1,0 +1,26 @@
+CONSOLE MESSAGE: Hello from leaf-iframe http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe-navigating-on-pageshow.html
+CONSOLE MESSAGE: Hello from leaf-iframe http://127.0.0.1:8000/site-isolation/inspector/target/resources/leaf-iframe-navigating-on-pageshow.html
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-iframe-navigation.html
+CONSOLE MESSAGE: Hello from leaf-iframe http://127.0.0.1:8000/site-isolation/inspector/target/resources/leaf-iframe.html?navigated-on-pageshow
+Test that a frame restored from the back/forward cache keeps a frame target when it navigates to another site after its pageshow event.
+
+
+
+== Running test suite: SiteIsolation.Target.BackForwardCacheRestoreIframeNavigation
+-- Running test case: SiteIsolation.Target.BackForwardCacheRestoreIframeNavigation.NavigationAfterPageShow
+PASS: Should have main, middle, and leaf frame targets before navigation.
+Frame URLs before navigation:
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/middle-iframe-with-navigating-leaf.html
+http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-iframe-navigation.html
+http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe-navigating-on-pageshow.html
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+Going back...
+PASS: The restored leaf frame should commit its navigation in a frame target.
+PASS: Should have main, middle, and leaf frame targets after going back.
+PASS: No frame target should stay provisional.
+Frame URLs after going back:
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/leaf-iframe.html?navigated-on-pageshow
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/middle-iframe-with-navigating-leaf.html
+http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-iframe-navigation.html
+

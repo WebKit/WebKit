@@ -111,7 +111,10 @@ public:
     void willDestroyFrame(const WebFrameProxy&);
     void didCreateProvisionalFrame(ProvisionalFrameProxy&);
     void willDestroyProvisionalFrame(const ProvisionalFrameProxy&);
-    void didCommitProvisionalFrame(WebFrameProxy&, WebCore::ProcessIdentifier oldProcessID, std::optional<WebCore::PageIdentifier> oldPageID, WebCore::ProcessIdentifier newProcessID);
+    void didCommitProvisionalFrame(WebFrameProxy&, WebCore::ProcessIdentifier oldProcessID, WebCore::ProcessIdentifier newProcessID);
+    // Each Vector holds the roots of the subtrees; the hooks cover every frame in them.
+    void framesWillDetachForBackForwardCache(const Vector<Ref<WebFrameProxy>>&);
+    void framesDidAttachFromBackForwardCache(const Vector<Ref<WebFrameProxy>>&);
 
     NODELETE InspectorBrowserAgent* enabledBrowserAgent() const;
     void setEnabledBrowserAgent(InspectorBrowserAgent*);
@@ -159,6 +162,11 @@ private:
     void removeTarget(const String& targetId);
 
     bool shouldManageFrameTargets() const;
+
+    static Vector<Ref<WebFrameProxy>> framesInSubtrees(const Vector<Ref<WebFrameProxy>>&);
+    bool isInAttachedFrameTree(const WebFrameProxy&) const;
+    void attachFrame(WebFrameProxy&);
+    void detachFrame(WebFrameProxy&);
 
     void finishTimelineScreenshot();
     void sendTimelineScreenshotRecord(double timestamp, const String& imageData);
