@@ -50,23 +50,37 @@
 
 namespace WebCore {
 
-class ScopedGridAreaContentLogicalHeight {
+// The direction is relative to the grid item's containing block: Rows sets the grid area content logical height, Columns
+// the logical width.
+class ScopedGridAreaContentLogicalSize {
 public:
-    ScopedGridAreaContentLogicalHeight(RenderBox& gridItem, RenderBox::GridAreaSize size)
+    ScopedGridAreaContentLogicalSize(RenderBox& gridItem, Style::GridTrackSizingDirection direction, RenderBox::GridAreaSize size)
         : m_gridItem(gridItem)
-        , m_previous(gridItem.gridAreaContentLogicalHeight())
+        , m_direction(direction)
+        , m_previous(GridLayoutFunctions::overridingContainingBlockContentSizeForGridItem(gridItem, direction))
     {
-        m_gridItem->setGridAreaContentLogicalHeight(size);
+        setSize(size);
     }
-    ~ScopedGridAreaContentLogicalHeight()
+    ~ScopedGridAreaContentLogicalSize()
     {
         if (m_previous)
-            m_gridItem->setGridAreaContentLogicalHeight(*m_previous);
+            setSize(*m_previous);
+        else if (m_direction == Style::GridTrackSizingDirection::Columns)
+            m_gridItem->clearGridAreaContentLogicalWidth();
         else
             m_gridItem->clearGridAreaContentLogicalHeight();
     }
 private:
+    void setSize(RenderBox::GridAreaSize size)
+    {
+        if (m_direction == Style::GridTrackSizingDirection::Columns)
+            m_gridItem->setGridAreaContentLogicalWidth(size);
+        else
+            m_gridItem->setGridAreaContentLogicalHeight(size);
+    }
+
     const CheckedRef<RenderBox> m_gridItem;
+    const Style::GridTrackSizingDirection m_direction;
     std::optional<RenderBox::GridAreaSize> m_previous;
 };
 
@@ -1127,7 +1141,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContentContributionForGridItem(R
         auto minContentLogicalWidth = [&] {
             if (isComputingColumnIntrinsicWidthForNonOrthogonalItem) {
                 if (definiteRowsEstimateForColumnIntrinsicWidth) {
-                    ScopedGridAreaContentLogicalHeight scope(gridItem, definiteRowsEstimateForColumnIntrinsicWidth);
+                    ScopedGridAreaContentLogicalSize scope(gridItem, Style::GridTrackSizingDirection::Rows, definiteRowsEstimateForColumnIntrinsicWidth);
                     return gridItem.minContentLogicalWidthContribution();
                 }
             } else if (needsGridItemMinContentContributionForSecondColumnPass) {
@@ -1136,7 +1150,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContentContributionForGridItem(R
                 ScopedOverridingContentSizeForGridItem scope(*renderGrid(), gridItem, stretchedSize, Style::GridTrackSizingDirection::Rows);
                 return gridItem.minContentLogicalWidthContribution();
             } else if (shouldTreatGridAreaBlockSizeAsIndefinite(gridItem)) {
-                ScopedGridAreaContentLogicalHeight scope(gridItem, std::nullopt);
+                ScopedGridAreaContentLogicalSize scope(gridItem, Style::GridTrackSizingDirection::Rows, std::nullopt);
                 return gridItem.minContentLogicalWidthContribution();
             }
             return gridItem.minContentLogicalWidthContribution();
@@ -1190,11 +1204,11 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::maxContentContributionForGridItem(R
         auto maxContentLogicalWidth = [&] {
             if (isComputingColumnIntrinsicWidthForNonOrthogonalItem) {
                 if (definiteRowsEstimateForColumnIntrinsicWidth) {
-                    ScopedGridAreaContentLogicalHeight scope(gridItem, definiteRowsEstimateForColumnIntrinsicWidth);
+                    ScopedGridAreaContentLogicalSize scope(gridItem, Style::GridTrackSizingDirection::Rows, definiteRowsEstimateForColumnIntrinsicWidth);
                     return gridItem.maxContentLogicalWidthContribution();
                 }
             } else if (shouldTreatGridAreaBlockSizeAsIndefinite(gridItem)) {
-                ScopedGridAreaContentLogicalHeight scope(gridItem, std::nullopt);
+                ScopedGridAreaContentLogicalSize scope(gridItem, Style::GridTrackSizingDirection::Rows, std::nullopt);
                 return gridItem.maxContentLogicalWidthContribution();
             }
             return gridItem.maxContentLogicalWidthContribution();
@@ -1463,6 +1477,8 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minLogicalSizeForGridItem(RenderBox
     bool overrideSizeHasChanged = updateOverridingContainingBlockContentSizeForGridItem(gridItem, gridItemInlineDirection, availableSize);
     layoutGridItemForMinSizeComputation(gridItem, overrideSizeHasChanged);
     auto gridItemBlockDirection = GridLayoutFunctions::flowAwareDirection(*renderGrid(), gridItem, Style::GridTrackSizingDirection::Rows);
+    auto containingBlockBlockDirection = GridLayoutFunctions::flowAwareDirection(*renderGrid(), *gridItem.containingBlock(), gridItemBlockDirection);
+    ScopedGridAreaContentLogicalSize scope(gridItem, containingBlockBlockDirection, 0_lu);
     return gridItem.computeLogicalHeightUsing(gridItemMinSize, std::nullopt).value_or(0) + GridLayoutFunctions::marginLogicalSizeForGridItem(*renderGrid(), gridItemBlockDirection, gridItem);
 }
 

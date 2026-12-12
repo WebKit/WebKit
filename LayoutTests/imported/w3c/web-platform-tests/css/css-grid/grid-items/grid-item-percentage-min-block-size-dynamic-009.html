@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: grid item with a calc() percentage min-block-size in an auto-height grid across repeated layouts</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage in the calc() min-block-size of a grid item is a cyclic percentage while the grid area block size is indefinite, so it is resolved against zero and the length part of the calc() alone sizes the minimum contribution of the item, in every layout of the grid.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  background: red;
+}
+.bg {
+  grid-area: 1 / 1;
+  background: green;
+  min-block-size: calc(10% + 50px);
+}
+.content {
+  grid-area: 2 / 1;
+  background: green;
+  block-size: 50px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="bg"></div>
+  <div class="content"></div>
+</div>
+<script>
+grid.offsetHeight;
+grid.style.inlineSize = "101px";
+grid.offsetHeight;
+grid.style.inlineSize = "100px";
+</script>
