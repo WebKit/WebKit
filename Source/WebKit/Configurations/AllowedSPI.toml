@@ -1628,3 +1628,318 @@ selectors = [
     { name = "evaluatePolicy:options:reply:", class = "?" },
 ]
 requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Used to host layers from another process. Other browsers can use public
+# BrowserEngineKit API (BELayerHierarchy and BELayerHierarchyHostingView).
+[[equivalent-api]]
+request = "rdar://194565331"
+classes = [
+    "CAContext",
+    "CALayerHost",
+]
+selectors = [
+    { name = "contextId", class = "?" },
+    { name = "remoteContextWithOptions:", class = "?" },
+]
+
+# Used to let enterprise single sign-on extensions handle navigations. Other
+# browsers can use public ASAuthorizationSingleSignOnProvider.
+[[equivalent-api]]
+request = "rdar://194862311"
+selectors = [
+    { name = "beginAuthorizationWithURL:httpHeaders:httpBody:", class = "?" },
+    { name = "cancelAuthorization", class = "?" },
+    { name = "canPerformAuthorizationWithURL:responseCode:", class = "?" },
+    { name = "canPerformAuthorizationWithURL:responseCode:callerBundleIdentifier:useInternalExtensions:completion:", class = "?" },
+    { name = "getAuthorizationHintsWithURL:responseCode:completion:", class = "?" },
+    { name = "localizedExtensionBundleDisplayName", class = "?" },
+]
+
+# Used to block websites restricted by Screen Time. Other browsers can use public
+# STWebpageController.URLIsBlocked.
+[[equivalent-api]]
+request = "rdar://194862321"
+classes = ["DMFWebsitePolicyMonitor"]
+selectors = [
+    { name = "initWithPolicyChangeHandler:", class = "?" },
+    { name = "requestPoliciesForWebsites:completionHandler:", class = "?" },
+]
+
+# Used for eSIM AutoFill in carrier apps. Skipped for full web browsers.
+[[not-web-essential]]
+request = "rdar://194862563"
+classes = ["CoreTelephonyClient"]
+selectors = [
+    { name = "initWithQueue:", class = "CoreTelephonyClient" },
+    { name = "isAutofilleSIMIdAllowedForDomain:error:", class = "?" },
+]
+
+# Used to show App Highlights while Quick Note is visible, an Apple system feature
+# with no web-visible effect.
+[[not-web-essential]]
+request = "rdar://194862346"
+classes = ["SYNotesActivationObserver"]
+selectors = [
+    { name = "initWithHandler:", class = "?" },
+    { name = "visibleFrame", class = "?" },
+]
+
+# Used for managed web domains (managed pasteboard and open-in restrictions, and
+# hiding Save Image for managed URLs) and MDM restrictions on Look Up.
+# Per-web-domain management is a Safari MDM feature (Managed Safari Web Domains);
+# the system applies managed open-in and pasteboard restrictions to managed
+# browser apps as a whole.
+[[not-web-essential]]
+request = "rdar://194670805"
+selectors = [
+    { name = "_dataOwnerForCopy", class = "?" },
+    { name = "_dataOwnerForPaste", class = "?" },
+    { name = "_performAsDataOwner:block:", class = "?" },
+    { name = "effectiveBoolValueForSetting:", class = "?" },
+    { name = "isURLManaged:", class = "?" },
+    { name = "sharedConnection", class = "?" },
+]
+
+# Used for Live Text, Visual Look Up, image translation and Remove Background in
+# web content. Other browsers can use public VisionKit ImageAnalyzer /
+# ImageAnalysisInteraction, Vision and the Translation framework.
+[[equivalent-api]]
+request = "rdar://194862692"
+selectors = [
+    { name = "allLines", class = "?" },
+    { name = "analysisButton", class = "?" },
+    { name = "cancelAllRequests", class = "?" },
+    { name = "cancelRequestID:", class = "?" },
+    { name = "hasActiveTextSelection", class = "?" },
+    { name = "hasResultsForAnalysisTypes:", class = "?" },
+    { name = "highlightSelectableItems", class = "?" },
+    { name = "initWithCGImage:orientation:requestType:", class = "?" },
+    { name = "interactableItemExistsAtPoint:", class = "?" },
+    { name = "isPassthrough", class = "VKCTranslatedParagraph" },
+    { name = "paragraphs", class = "?" },
+    { name = "processRequest:progressHandler:completionHandler:", class = "?" },
+    { name = "quad", class = "VKCTranslatedParagraph" },
+    { name = "resetSelection", class = "?" },
+    { name = "setActionInfoLiveTextButtonDisabled:", class = "?" },
+    { name = "setActionInfoQuickActionsDisabled:", class = "?" },
+    { name = "setActionInfoViewHidden:animated:", class = "?" },
+    { name = "setActiveInteractionTypes:", class = "?" },
+    { name = "setAnalysis:", class = "?" },
+    { name = "setAnalysisButtonRequiresVisibleContentGating:", class = "?" },
+    { name = "setHighlightSelectableItems:", class = "?" },
+    { name = "setImageSource:", class = "?" },
+    { name = "setImageURL:", class = "?" },
+    { name = "setPageURL:", class = "?" },
+    { name = "setQuickActionConfigurationUpdateHandler:", class = "?" },
+    { name = "setWantsAutomaticContentsRectCalculation:", class = "?" },
+    { name = "shouldWrap", class = "?" },
+    { name = "supportedRecognitionLanguages", class = "?" },
+    { name = "translateFrom:to:withCompletion:", class = "?" },
+    { name = "translateTo:withCompletion:", class = "?" },
+]
+
+# Used for the context menu of machine-readable codes detected in images by Live
+# Text. Other browsers can provide similar functionality with public VisionKit
+# API (ImageAnalyzer / ImageAnalysisInteraction).
+[[not-web-essential]]
+request = "rdar://194851744"
+selectors = [
+    { name = "mrcMenu", class = "?" },
+    { name = "setRectForMrcActionInPresentingViewController:", class = "?" },
+]
+
+# Used for back/forward swipe navigation gestures. Other browsers can implement
+# them with public gesture recognizers and UIViewPropertyAnimator.
+[[not-web-essential]]
+request = "rdar://194862697"
+classes = [
+    "_UINavigationInteractiveTransitionBase",
+    "_UINavigationParallaxTransition",
+    "_UIParallaxTransitionPanGestureRecognizer",
+    "_UIViewControllerOneToOneTransitionContext",
+]
+selectors = [
+    { name = "_setAnimator:", class = "?" },
+    { name = "_setCompletionHandler:", class = "?" },
+    { name = "_setContainerView:", class = "?" },
+    { name = "_setFromEndFrame:", class = "?" },
+    { name = "_setFromStartFrame:", class = "?" },
+    { name = "_setFromViewController:", class = "?" },
+    { name = "_setInteractor:", class = "?" },
+    { name = "_setToEndFrame:", class = "?" },
+    { name = "_setToStartFrame:", class = "?" },
+    { name = "_setToViewController:", class = "?" },
+    { name = "_setTransitionIsInFlight:", class = "?" },
+    { name = "_transitionCoordinator", class = "?" },
+    { name = "gestureRecognizer", class = "?" },
+    { name = "initWithCurrentOperation:", class = "?" },
+    { name = "initWithGestureRecognizerView:animator:delegate:", class = "?" },
+    { name = "setAnimationController:", class = "?" },
+    { name = "setShouldReverseTranslation:", class = "?" },
+]
+
+# Used to show and move the drop caret and to identify drag items. Other browsers
+# can use public UITextCursorDropPositionAnimator and UIDragItem.localObject.
+[[equivalent-api]]
+request = "rdar://194567921"
+classes = ["_UITextDragCaretView"]
+selectors = [
+    { name = "_privateLocalContext", class = "?" },
+    { name = "_setPrivateLocalContext:", class = "?" },
+    { name = "initWithTextInputView:", class = "?" },
+    { name = "insertAtPosition:", class = "?" },
+    { name = "updateToPosition:", class = "?" },
+]
+
+# Used to apply a client-configured drag lift delay. Other browsers can use the
+# default lift delay or public UIDragInteraction.liftBehavior and
+# allowsPointerDragBeforeLiftDelay.
+[[not-web-essential]]
+request = "rdar://194862361"
+selectors = [
+    { name = "_setAllowsPointerDragBeforeLiftDelay:", class = "?" },
+    { name = "_setLiftDelay:", class = "?" },
+]
+symbols = ["_UIDragInteractionDefaultLiftDelay"]
+
+# Used for text input, keyboard events and autocorrection. Other browsers can use
+# public BrowserEngineKit API (BETextInput, BETextInputDelegate, BETextInteraction,
+# BETextDocumentContext / BETextDocumentRequest, BEKeyEntry and
+# BEExtendedTextInputTraits).
+[[equivalent-api]]
+request = "rdar://194565568"
+classes = [
+    "UIKeyboardImpl",
+    "UITextInputTraits",
+    "UIWKAutocorrectionContext",
+    "UIWKAutocorrectionRects",
+    "UIWKDocumentContext",
+    "UIWKDocumentRequest",
+    "UIWKTextInteractionAssistant",
+]
+selectors = [
+    { name = "_hidEvent", class = "?" },
+    { name = "_inputFlags", class = "?" },
+    { name = "_isKeyDown", class = "?" },
+    { name = "_setColorsToMatchTintColor:", class = "?" },
+    { name = "_unmodifiedInput", class = "?" },
+    { name = "activeInstance", class = "?" },
+    { name = "addInputString:withFlags:withInputManagerHint:", class = "?" },
+    { name = "autocorrectSpellingEnabled", class = "?" },
+    { name = "deleteFromInputWithFlags:", class = "?" },
+    { name = "documentRect", class = "?" },
+    { name = "inputElementIdentifier", class = "?" },
+    { name = "replaceText:", class = "?" },
+    { name = "setContextAfter:", class = "?" },
+    { name = "setContextAfterSelection:", class = "?" },
+    { name = "setContextBefore:", class = "?" },
+    { name = "setContextBeforeSelection:", class = "?" },
+    { name = "setInitialDirection", class = "?" },
+    { name = "setRangeInMarkedText:", class = "?" },
+    { name = "setSelectedRangeInMarkedText:", class = "?" },
+    { name = "setSelectedText:", class = "?" },
+    { name = "smartInsertDeleteIsEnabled", class = "?" },
+    { name = "updateForChangedSelection", class = "?" },
+    { name = "willStartScrollingOverflow", class = "?" },
+]
+
+# Used to track keyboard visibility and frame and to detect the out-of-process
+# keyboard. Other browsers can use public keyboard notifications,
+# UIKeyboardLayoutGuide and BrowserEngineKit's asynchronous text input.
+[[equivalent-api]]
+request = "rdar://194568202"
+classes = ["UIKeyboard"]
+selectors = [
+    { name = "activeKeyboard", class = "?" },
+    { name = "isMinimized", class = "?" },
+    { name = "usesInputSystemUI", class = "?" },
+    { name = "visiblePeripheralFrame", class = "?" },
+]
+
+# Used for Writing Tools text animations. UIWritingToolsCoordinator is the public
+# API equivalent.
+[[temporary-usage]]
+request = "rdar://194456431"
+cleanup = "rdar://194456668"
+classes = ["_TtC5UIKit21UITextEffectTextChunk"]
+swift-decls = [
+    { name = "UIKit.UIDirectionalLightEffectView.Configuration", type_kinds = { "Configuration" = "struct" } },
+    { name = "UIKit.UIDirectionalLightEffectView.Configuration.fillColor", type_kinds = { "Configuration" = "struct" } },
+    { name = "UIKit.UIDirectionalLightEffectView.Configuration.pondering", type_kinds = { "Configuration" = "struct" } },
+    { name = "UIKit.UITextEffectTextChunk" },
+    { name = "UIKit.UITextEffectView" },
+    { name = "UIKit.UITextEffectView.EffectID", type_kinds = { "EffectID" = "struct" } },
+    { name = "UIKit.UITextEffectView.PonderingEffect" },
+    { name = "UIKit.UITextEffectView.PonderingEffect.id" },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect" },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate", type_kinds = { "Delegate" = "protocol" } },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.performAnimatedReplacement(for:effect:animation:)", type_kinds = { "Delegate" = "protocol" } },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.performAnimatedReplacement(for:effect:animation:)", type_kinds = { "Delegate" = "protocol" }, extension = "UIKit", extension_base_depth = 3 },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.performReplacement(for:effect:animation:)", type_kinds = { "Delegate" = "protocol" } },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.performReplacement(for:effect:animation:)", type_kinds = { "Delegate" = "protocol" }, extension = "UIKit", extension_base_depth = 3 },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.performReplacementAndGeneratePreview(for:effect:animation:)", type_kinds = { "Delegate" = "protocol" } },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.Delegate.replacementEffectDidComplete(_:)", type_kinds = { "Delegate" = "protocol" } },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.id" },
+    { name = "UIKit.UITextEffectView.addEffect(_:)" },
+    { name = "UIKit.UITextEffectView.removeAllEffects" },
+    { name = "UIKit.UITextEffectView.removeEffect(_:)" },
+]
+
+# Some of the TextEffectView SPI symbols WebKit uses change between Debug and Release builds. This appears to be an
+# implementation detail of Swift's ABI in different optimization modes. Perhaps
+# audit-spi should have a higher level way to declare usage of Swift types that
+# allows use of both kinds of symbols. (rdar://158963645)
+[[temporary-usage]]
+request = "rdar://194456431"
+cleanup = "rdar://194456668"
+swift-decls = [
+    { name = "UIKit.UITextEffectView.PonderingEffect.init(chunk:view:lightConfiguration:)" },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.init(chunk:view:delegate:fromColor:)" },
+    { name = "UIKit.UITextEffectView.init(source:)" },
+]
+requires = ["!NDEBUG"]
+[[temporary-usage]]
+request = "rdar://194456431"
+cleanup = "rdar://194456668"
+swift-decls = [
+    { name = "UIKit.UITextEffectView.EffectID", type_kinds = { "EffectID" = "struct" } },
+    { name = "UIKit.UITextEffectView.PonderingEffect.init(chunk:view:lightConfiguration:)" },
+    { name = "UIKit.UITextEffectView.ReplacementTextEffect.init(chunk:view:delegate:fromColor:)" },
+    { name = "UIKit.UITextEffectView.init(source:)" },
+]
+requires = ["NDEBUG"]
+
+# Used to provide page content to Apple Intelligence, an Apple system feature with
+# no web-visible effect.
+[[not-web-essential]]
+request = "rdar://194862469"
+requires = ["!SDKDB_HAS_164901718", "HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK"]
+swift-decls = [
+    { name = "UIIntelligenceSupport.IntelligenceCollectionContext.createRemoteContext(description:)", type_kinds = { "IntelligenceCollectionContext" = "protocol" } },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionCoordinator" },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionCoordinator.createCollector(remoteContextWrapper:)" },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionCoordinator.finishCollection(_:)" },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionCoordinator.shared" },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionRequest.TextOptions", type_kinds = { "IntelligenceCollectionRequest" = "struct", "TextOptions" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement", type_kinds = { "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Content", type_kinds = { "Content" = "enum", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.ExportableData", type_kinds = { "ExportableData" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Image.init(name:textDescription:image:)", type_kinds = { "Image" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Text.Attributes.SelectedAttribute", type_kinds = { "Attributes" = "struct", "IntelligenceElement" = "struct", "SelectedAttribute" = "struct", "Text" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Text.Editable", type_kinds = { "Editable" = "struct", "IntelligenceElement" = "struct", "Text" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Text.Editable.init(label:prompt:contentType:isSecure:isFocused:)", type_kinds = { "Editable" = "struct", "IntelligenceElement" = "struct", "Text" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.Text.init(attributedText:editable:textOptions:)", type_kinds = { "IntelligenceElement" = "struct", "Text" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.exportableData", type_kinds = { "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.init(boundingBox:content:subelements:)", type_kinds = { "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.subelements", type_kinds = { "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceFragment.RemoteContext", type_kinds = { "IntelligenceFragment" = "struct", "RemoteContext" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceFragment.RemoteContext.ContextMenuInvocation.exportableData", type_kinds = { "ContextMenuInvocation" = "struct", "IntelligenceFragment" = "struct", "RemoteContext" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceFragment.RemoteContext.contextMenuInvocation", type_kinds = { "IntelligenceFragment" = "struct", "RemoteContext" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceFragmentCollector.collect(_:)" },
+    { name = "UIIntelligenceSupport.IntelligenceImage", type_kinds = { "IntelligenceImage" = "struct" } },
+    { name = "UIIntelligenceSupport.UIIntelligenceCollectionRemoteContextWrapper" },
+    { name = "UIIntelligenceSupport.UIIntelligenceCollectionRemoteContextWrapper.remoteContext" },
+    { name = "UIIntelligenceSupport.UIIntelligenceElementCollector.collect(_:)" },
+    { name = "UIIntelligenceSupport.UIIntelligenceElementCollector.context" },
+]
+allow-unused = true

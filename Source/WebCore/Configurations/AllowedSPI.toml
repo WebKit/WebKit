@@ -1194,3 +1194,50 @@ selectors = [
     { name = "_setMaximumRecognitionDuration:", class = "?" },
     { name = "setDetectMultipleUtterances:", class = "?" },
 ]
+
+# Used to host layers from another process. Other browsers can use public
+# BrowserEngineKit API (BELayerHierarchy and BELayerHierarchyHostingView).
+[[equivalent-api]]
+request = "rdar://194565331"
+classes = ["CALayerHost"]
+
+# Used to let enterprise single sign-on extensions handle navigations. Other
+# browsers can use public ASAuthorizationSingleSignOnProvider.
+[[equivalent-api]]
+request = "rdar://194862311"
+classes = [
+    "SOAuthorization",
+    "SOAuthorizationHints",
+]
+
+# Used for managed web domains (managed pasteboard and open-in restrictions, and
+# hiding Save Image for managed URLs) and MDM restrictions on Look Up.
+# Per-web-domain management is a Safari MDM feature (Managed Safari Web Domains);
+# the system applies managed open-in and pasteboard restrictions to managed
+# browser apps as a whole.
+[[not-web-essential]]
+request = "rdar://194670805"
+classes = ["MCProfileConnection"]
+selectors = [
+    { name = "_performAsDataOwner:block:", class = "?" },
+]
+
+# Used for Live Text, Visual Look Up, image translation and Remove Background in
+# web content. Other browsers can use public VisionKit ImageAnalyzer /
+# ImageAnalysisInteraction, Vision and the Translation framework.
+[[equivalent-api]]
+request = "rdar://194862692"
+classes = [
+    "VKCImageAnalysis",
+    "VKCImageAnalysisInteraction",
+    "VKCImageAnalysisOverlayView",
+    "VKCImageAnalyzer",
+    "VKCImageAnalyzerRequest",
+]
+selectors = [
+    { name = "_attributedStringForRange:", class = "?" },
+]
+symbols = [
+    "vk_cgImageRemoveBackground",
+    "vk_cgImageRemoveBackgroundWithDownsizing",
+]
