@@ -1522,14 +1522,14 @@ jobs:
           checks = {
               "/Source/WebCore/bindings/js/JSNodeListCustom.cpp": (
                   {"JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h"},
-                  (r"\\bclass\\s+JSNodeList\\b", r"\\bclass\\s+JSNodeListOwner\\b"),
+                  (r"\bclass\\s+JSNodeList\\b", r"\bclass\\s+JSNodeListOwner\\b"),
               ),
               "/Source/WebCore/inspector/WebInjectedScriptHost.cpp": (
                   {
                       "JSNode.h": workspace / "Source/WebCore/WebCore/JSNode.h",
                       "JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h",
                   },
-                  (r"\\bclass\\s+JSNode\\b", r"\\bclass\\s+JSNodeList\\b"),
+                  (r"\bclass\\s+JSNode\\b", r"\bclass\\s+JSNodeList\\b"),
               ),
           }
 
@@ -1563,7 +1563,7 @@ jobs:
 
               resolved_header_paths = []
               for line in result.stderr.splitlines():
-                  match = re.match(r"^\\.+\\s+(.+)$", line.strip())
+                  match = re.match(r"^\.+\s+(.+)$", line.strip())
                   if match:
                       try:
                           resolved_header_paths.append(pathlib.Path(match.group(1)).resolve())
