@@ -2329,7 +2329,9 @@ NODELETE static IntSize reducePrecision(FloatSize size)
     };
 }
 
-static void extractRenderedTokens(Vector<TokenAndBlockOffset>& tokensAndOffsets, ContainerNode& node, FlowDirection direction, bool shouldTraverseSubframes)
+enum class TraverseFrameScope : bool { CurrentFrameOnly, IncludeSubframes };
+
+static void extractRenderedTokens(Vector<TokenAndBlockOffset>& tokensAndOffsets, ContainerNode& node, FlowDirection direction, TraverseFrameScope traversalScope)
 {
     CheckedPtr renderer = node.renderer();
     if (!renderer)
@@ -2368,8 +2370,8 @@ static void extractRenderedTokens(Vector<TokenAndBlockOffset>& tokensAndOffsets,
     };
 
     if (CheckedPtr frameRenderer = dynamicDowncast<RenderIFrame>(*renderer)) {
-        if (RefPtr contentDocument = frameRenderer->iframeElement().contentDocument(); contentDocument && shouldTraverseSubframes)
-            extractRenderedTokens(tokensAndOffsets, *contentDocument, direction, shouldTraverseSubframes);
+        if (RefPtr contentDocument = frameRenderer->iframeElement().contentDocument(); contentDocument && traversalScope == TraverseFrameScope::IncludeSubframes)
+            extractRenderedTokens(tokensAndOffsets, *contentDocument, direction, traversalScope);
         return;
     }
 
@@ -2413,8 +2415,8 @@ static void extractRenderedTokens(Vector<TokenAndBlockOffset>& tokensAndOffsets,
         }
 
         if (CheckedPtr frameRenderer = dynamicDowncast<RenderIFrame>(descendant)) {
-            if (RefPtr contentDocument = frameRenderer->iframeElement().contentDocument(); contentDocument && shouldTraverseSubframes)
-                extractRenderedTokens(tokensAndOffsets, *contentDocument, direction, shouldTraverseSubframes);
+            if (RefPtr contentDocument = frameRenderer->iframeElement().contentDocument(); contentDocument && traversalScope == TraverseFrameScope::IncludeSubframes)
+                extractRenderedTokens(tokensAndOffsets, *contentDocument, direction, traversalScope);
             continue;
         }
 
@@ -2422,10 +2424,10 @@ static void extractRenderedTokens(Vector<TokenAndBlockOffset>& tokensAndOffsets,
     }
 }
 
-static RenderedText extractRenderedText(ContainerNode& container, FlowDirection direction, FloatSize elementSizeInDocument, bool shouldTraverseSubframes)
+static RenderedText extractRenderedText(ContainerNode& container, FlowDirection direction, FloatSize elementSizeInDocument, TraverseFrameScope traversalScope)
 {
     Vector<TokenAndBlockOffset> allTokensAndOffsets;
-    extractRenderedTokens(allTokensAndOffsets, container, direction, shouldTraverseSubframes);
+    extractRenderedTokens(allTokensAndOffsets, container, direction, traversalScope);
 
     bool ascendingOrder = [&] {
         switch (direction) {
@@ -2478,21 +2480,21 @@ RenderedText extractRenderedText(Element& element)
 
     RefPtr frameView = renderer->view().frameView();
     auto elementSizeInDocument = frameView->absoluteToDocumentRect(renderer->absoluteBoundingBoxRect()).size();
-    bool shouldTraverseSubframes = true;
-    return extractRenderedText(element, renderer->writingMode().blockDirection(), elementSizeInDocument, shouldTraverseSubframes);
+    auto traversalScope = TraverseFrameScope::IncludeSubframes;
+    return extractRenderedText(element, renderer->writingMode().blockDirection(), elementSizeInDocument, traversalScope);
 }
 
 RenderedText extractRenderedTextPerFrame(Document& frameDocument)
 {
-    bool shouldTraverseSubframes = false;
-    return extractRenderedText(frameDocument, FlowDirection::TopToBottom, { }, shouldTraverseSubframes);
+    auto traversalScope = TraverseFrameScope::CurrentFrameOnly;
+    return extractRenderedText(frameDocument, FlowDirection::TopToBottom, { }, traversalScope);
 }
 
 Vector<IntSize> extractLargestReplacedContentSizes(ContainerNode& container)
 {
     Vector<TokenAndBlockOffset> tokensAndOffsets;
-    bool shouldTraverseSubframes = true;
-    extractRenderedTokens(tokensAndOffsets, container, FlowDirection::TopToBottom, shouldTraverseSubframes);
+    auto traversalScope = TraverseFrameScope::IncludeSubframes;
+    extractRenderedTokens(tokensAndOffsets, container, FlowDirection::TopToBottom, traversalScope);
 
     Vector<IntSize> sizes;
     for (auto& [tokens, offset] : borrow(tokensAndOffsets)) {
