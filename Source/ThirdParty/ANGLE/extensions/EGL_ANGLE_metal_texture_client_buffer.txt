@@ -22,7 +22,7 @@ Status
     Draft
 
 Version
-    Version 4, Dec 7, 2026
+    Version 5, Dec 10, 2026
 
 Number
 
@@ -110,6 +110,37 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
     the internal format is incompatible with that of the texture <buffer>, an
     EGL_BAD_PARAMETER error is generated.
 
+    An unsized internal format has the sized internal format that OpenGL
+    ES 3.0 gives to it with the type of the components of <buffer>
+    (OpenGL ES 3.0 section 3.8.3, table 3.3) or the extension that
+    defines it, such as GL_RGB8 for GL_RGB with a
+    MTLPixelFormatBGRA8Unorm texture. Table ccc lists the components of
+    a pixel of <buffer> in memory order for the internal formats with
+    8-bit unsigned normalized components. GL_RGB8 and GL_SRGB8 don't
+    define an order of their components in memory: with a
+    MTLPixelFormatBGRA8Unorm or MTLPixelFormatBGRA8Unorm_sRGB texture,
+    the image uses the B, G, R order of <buffer>, and with other
+    textures the R, G, B order. Other internal formats reinterpret
+    <buffer> in the order of their own components, whatever the pixel
+    format of <buffer> is. X is a byte that is not a component of the
+    image: the image reads alpha as 1.0, as other textures without alpha
+    do (OpenGL ES 3.0 section 3.9.2.1, table 3.24).
+
+    ---------------------------------------------------------------------------
+    Internal Format             Pixel Format of <buffer>        Pixel of
+                                                                <buffer>
+    ---------------------------------------------------------------------------
+    GL_RGB8, GL_SRGB8           MTLPixelFormatBGRA8Unorm,       B, G, R, X
+                                MTLPixelFormatBGRA8Unorm_sRGB
+    GL_RGB8, GL_SRGB8           other                           R, G, B, X
+    GL_RGBX8_ANGLE              any                             R, G, B, X
+    GL_RGBA8, GL_SRGB8_ALPHA8   any                             R, G, B, A
+    GL_BGRA8_EXT                any                             B, G, R, A
+    ---------------------------------------------------------------------------
+    Table ccc - Components of the pixels of <buffer> for the sized internal
+    formats with 8-bit unsigned normalized components.
+    ---------------------------------------------------------------------------
+
     If the EGL_ANGLE_device_metal extension is present, the provided Metal texture
     object must have been created by the same Metal device queried from the
     display. If these requirements are not met, an EGL_BAD_PARAMETER error is
@@ -129,8 +160,8 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
 
     If the internal format of the image has no alpha component but the
     MTLPixelFormat in which the implementation stores it has one, such as for
-    EGL_TEXTURE_INTERNAL_FORMAT_ANGLE GL_RGB with a MTLPixelFormatRGBA8Unorm
-    texture, reading and sampling the image return an alpha of 1, and the
+    the internal formats whose pixels of <buffer> have a byte X in table ccc,
+    reading and sampling the image return an alpha of 1, and the
     implementation sets the alpha channel of <buffer> to 1 no later than the
     first use of the image through a target. Rendering to the image doesn't
     write the alpha channel of <buffer>. The other components of <buffer> are
@@ -144,4 +175,8 @@ Revision History
     Version 4, 2026-12-07 - Require MTLTextureUsageRenderTarget, and describe the
                             alpha channel of images whose internal format has
                             no alpha
+    Version 5, 2026-12-10 - Keep the B, G, R order of MTLPixelFormatBGRA8Unorm
+                            and MTLPixelFormatBGRA8Unorm_sRGB textures for the
+                            RGB internal formats, and list the components of
+                            the pixels of <buffer>
 

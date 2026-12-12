@@ -3343,6 +3343,18 @@ LoadImageFunctionInfo RGB8_to_B8G8R8A8_UNORM(GLenum type)
     }
 }
 
+LoadImageFunctionInfo RGB8_to_B8G8R8A8_UNORM_SRGB(GLenum type)
+{
+    switch (type)
+    {
+        case GL_UNSIGNED_BYTE:
+            return LoadImageFunctionInfo(LoadRGB8ToBGRX8, true);
+        default:
+            UNREACHABLE();
+            return LoadImageFunctionInfo(UnreachableLoadFunction, true);
+    }
+}
+
 LoadImageFunctionInfo RGB8_to_R8G8B8A8_UNORM(GLenum type)
 {
     switch (type)
@@ -5357,6 +5369,8 @@ LoadFunctionMap GetLoadFunctionsMap(GLenum internalFormat, FormatID angleFormat)
             {
                 case FormatID::B8G8R8A8_UNORM:
                     return RGB8_to_B8G8R8A8_UNORM;
+                case FormatID::B8G8R8A8_UNORM_SRGB:
+                    return RGB8_to_B8G8R8A8_UNORM_SRGB;
                 case FormatID::R8G8B8A8_UNORM:
                     return RGB8_to_R8G8B8A8_UNORM;
                 case FormatID::R8G8B8A8_UNORM_SRGB:
