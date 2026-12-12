@@ -14681,6 +14681,14 @@ void WebPageProxy::showShareSheet(IPC::Connection& connection, ShareDataWithPars
     MESSAGE_CHECK_COMPLETION_BASE(!shareData.url || shareData.url->protocolIsInHTTPFamily() || shareData.url->protocolIsData(), connection, completionHandler(false));
     MESSAGE_CHECK_COMPLETION_BASE(shareData.files.isEmpty() || protect(preferences())->webShareFileAPIEnabled(), connection, completionHandler(false));
     MESSAGE_CHECK_COMPLETION_BASE(shareData.originator == ShareDataOriginator::Web, connection, completionHandler(false));
+    for (auto& file : borrow(shareData.files)) {
+        if (RefPtr thumbnailPixels = file.thumbnailPixels) {
+            auto thumbnailSize = file.thumbnailSize;
+            MESSAGE_CHECK_COMPLETION_BASE(!thumbnailSize.isEmpty() && thumbnailSize.width() <= maximumShareThumbnailDimension && thumbnailSize.height() <= maximumShareThumbnailDimension, connection, completionHandler(false));
+            size_t expectedSizeInBytes = ShareableBitmapConfiguration { thumbnailSize }.sizeInBytes();
+            MESSAGE_CHECK_COMPLETION_BASE(thumbnailPixels->size() == expectedSizeInBytes, connection, completionHandler(false));
+        }
+    }
     if (RefPtr pageClient = this->pageClient())
         pageClient->showShareSheet(WTF::move(shareData), WTF::move(completionHandler));
     else

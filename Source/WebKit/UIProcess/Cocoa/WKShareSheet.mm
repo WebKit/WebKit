@@ -34,6 +34,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebCore/NSURLUtilities.h>
 #import <WebCore/ShareData.h>
+#import <WebCore/ShareableBitmap.h>
 #import <pal/spi/mac/QuarantineSPI.h>
 #import <wtf/Borrow.h>
 #import <wtf/MainThread.h>
@@ -84,19 +85,6 @@ static RetainPtr<LPLinkMetadata> placeholderMetadataWithURLAndTitle(NSURL *url, 
     return metadata;
 }
 
-#if PLATFORM(MAC)
-
-static uint64_t sizeForFileURL(NSURL *url)
-{
-    NSNumber *size = 0;
-    [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
-
-    if (size)
-        return [size unsignedLongLongValue];
-
-    return 0;
-}
-
 static RetainPtr<NSString> nameForFileURLWithTypeIdentifier(NSURL *url, NSString *typeIdentifier)
 {
     BOOL isFolder = [typeIdentifier isEqualToString:UTTypeFolder.identifier];
@@ -114,6 +102,19 @@ static RetainPtr<NSString> nameForFileURLWithTypeIdentifier(NSURL *url, NSString
     }
 
     return [[NSFileManager defaultManager] displayNameAtPath:retainPtr(url.path).get()];
+}
+
+#if PLATFORM(MAC)
+
+static uint64_t sizeForFileURL(NSURL *url)
+{
+    NSNumber *size = 0;
+    [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+
+    if (size)
+        return [size unsignedLongLongValue];
+
+    return 0;
 }
 
 static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURL(NSURL *url)
@@ -137,8 +138,25 @@ static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURL(NSURL *url)
 
 #if PLATFORM(IOS_FAMILY)
 
+static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURLAndThumbnail(NSURL *url, CGImageRef thumbnail)
+{
+    // The WebContent process is not trusted to say what the file is, so only a file that the system treats as an image gets a thumbnail.
+    RetainPtr typeIdentifier = typeIdentifierForFileURL(url);
+    RetainPtr type = [UTType typeWithIdentifier:typeIdentifier.get()];
+    if (![type conformsToType:UTTypeImage])
+        return nil;
+
+    RetainPtr title = nameForFileURLWithTypeIdentifier(url, typeIdentifier.get());
+    RetainPtr metadata = placeholderMetadataWithURLAndTitle(url, title.get());
+    RetainPtr image = adoptNS([[UIImage alloc] initWithCGImage:thumbnail]);
+    RetainPtr imageProvider = adoptNS([[NSItemProvider alloc] initWithObject:image.get()]);
+    [metadata setIconProvider:imageProvider.get()];
+    [metadata setImageProvider:imageProvider.get()];
+    return metadata;
+}
+
 @interface WKShareSheetFileItemProvider : UIActivityItemProvider
-- (instancetype)initWithURL:(NSURL *)url;
+- (instancetype)initWithURL:(NSURL *)url thumbnail:(CGImageRef)thumbnail;
 @end
 
 @implementation WKShareSheetFileItemProvider {
@@ -146,7 +164,7 @@ static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURL(NSURL *url)
     RetainPtr<LPLinkMetadata> _headerMetadata;
 }
 
-- (instancetype)initWithURL:(NSURL *)url
+- (instancetype)initWithURL:(NSURL *)url thumbnail:(CGImageRef)thumbnail
 {
     RELEASE_ASSERT(isMainRunLoop());
 
@@ -154,6 +172,12 @@ static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURL(NSURL *url)
         return nil;
 
     _url = url;
+
+    // The WebContent process decoded and downscaled the thumbnail, so showing it does not parse the shared file here.
+    if (thumbnail)
+        _headerMetadata = placeholderMetadataWithFileURLAndThumbnail(url, thumbnail);
+    if (_headerMetadata)
+        return self;
 
     auto provider = adoptNS([PAL::allocLPMetadataProviderInstance() init]);
     [provider setShouldFetchSubresources:NO];
@@ -261,35 +285,55 @@ static RetainPtr<LPLinkMetadata> placeholderMetadataWithFileURL(NSURL *url)
     return self;
 }
 
+static RetainPtr<CGImageRef> createThumbnailImage(const WebCore::RawFile& file)
+{
+    RefPtr thumbnailPixels = file.thumbnailPixels;
+    if (!thumbnailPixels)
+        return nullptr;
+
+    // WebPageProxy::showShareSheet() checked that the pixels have the layout of this bitmap.
+    RefPtr bitmap = WebCore::ShareableBitmap::create({ file.thumbnailSize });
+    if (!bitmap || bitmap->sizeInBytes() != thumbnailPixels->size())
+        return nullptr;
+
+    memcpySpan(bitmap->mutableSpan(), thumbnailPixels->span());
+    return bitmap->createPlatformImage();
+}
+
 static void appendFilesAsShareableURLs(RetainPtr<NSMutableArray>&& shareDataArray, const Vector<WebCore::RawFile>& files, NSURL* temporaryDirectory, bool usePlaceholderFiles, CompletionHandler<void(RetainPtr<NSMutableArray>&&)>&& completionHandler)
 {
     struct FileWriteTask {
         String fileName;
         RetainPtr<NSData> fileData;
+        RetainPtr<CGImageRef> thumbnail;
     };
     auto fileWriteTasks = files.map([](auto& file) {
-        return FileWriteTask { file.fileName.isolatedCopy(), protect(file.fileData)->createNSData() };
+        return FileWriteTask { file.fileName.isolatedCopy(), protect(file.fileData)->createNSData(), createThumbnailImage(file) };
     });
 
     auto queue = WorkQueue::create("com.apple.WebKit.WKShareSheet.ShareableFileWriter"_s);
     queue->dispatch([shareDataArray = WTF::move(shareDataArray), fileWriteTasks = WTF::move(fileWriteTasks), temporaryDirectory = retainPtr(temporaryDirectory), usePlaceholderFiles, completionHandler = WTF::move(completionHandler)]() mutable {
         RetainPtr fileURLs = adoptNS([[NSMutableArray alloc] initWithCapacity:fileWriteTasks.size()]);
+        Vector<RetainPtr<CGImageRef>> thumbnails;
+        thumbnails.reserveInitialCapacity(fileWriteTasks.size());
         for (auto& fileWriteTask : borrow(fileWriteTasks)) {
             RetainPtr fileURL = [WKShareSheet writeFileToShareableURL:WebCore::ResourceResponseBase::sanitizeSuggestedFilename(fileWriteTask.fileName).createNSString().get() data:fileWriteTask.fileData.get() temporaryDirectory:temporaryDirectory.get()];
             if (!fileURL)
                 continue;
 
             [fileURLs addObject:fileURL.get()];
+            thumbnails.append(WTF::move(fileWriteTask.thumbnail));
         }
 
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), shareDataArray = WTF::move(shareDataArray), fileURLs = WTF::move(fileURLs), usePlaceholderFiles] mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), shareDataArray = WTF::move(shareDataArray), fileURLs = WTF::move(fileURLs), thumbnails = WTF::move(thumbnails), usePlaceholderFiles] mutable {
             if (usePlaceholderFiles) {
                 RetainPtr placeholderShareDataArray = adoptNS([[NSMutableArray alloc] initWithCapacity:[fileURLs count]]);
-                for (NSURL *fileURL in fileURLs.get()) {
+                for (NSUInteger index = 0; index < [fileURLs count]; ++index) {
+                    RetainPtr fileURL = checked_objc_cast<NSURL>([fileURLs objectAtIndex:index]);
 #if PLATFORM(IOS_FAMILY)
-                    RetainPtr item = adoptNS([[WKShareSheetFileItemProvider alloc] initWithURL:fileURL]);
+                    RetainPtr item = adoptNS([[WKShareSheetFileItemProvider alloc] initWithURL:fileURL.get() thumbnail:thumbnails[index].get()]);
 #else
-                    RetainPtr item = adoptNS([[NSPreviewRepresentingActivityItem alloc] initWithItem:fileURL linkMetadata:placeholderMetadataWithFileURL(fileURL).get()]);
+                    RetainPtr item = adoptNS([[NSPreviewRepresentingActivityItem alloc] initWithItem:fileURL.get() linkMetadata:placeholderMetadataWithFileURL(fileURL.get()).get()]);
 #endif
 
                     if (!item)

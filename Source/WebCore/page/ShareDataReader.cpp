@@ -26,13 +26,53 @@
 #include "config.h"
 #include "ShareDataReader.h"
 
+#include "BitmapImage.h"
 #include "BlobLoader.h"
 #include "Document.h"
 #include "ExceptionOr.h"
+#include "GraphicsContext.h"
+#include "ImageDrawDescriptor.h"
+#include "MIMETypeRegistry.h"
+#include "ShareableBitmap.h"
 #include "SharedBuffer.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore {
+
+#if HAVE(SHARE_SHEET_UI) && PLATFORM(IOS_FAMILY)
+static RefPtr<ShareableBitmap> createThumbnailForImageFile(const String& fileName, SharedBuffer& fileData)
+{
+    // The UI process derives the type of a shared file from its name, so the type of the blob is not used here.
+    if (!MIMETypeRegistry::isSupportedImageMIMEType(MIMETypeRegistry::mimeTypeForPath(fileName)))
+        return nullptr;
+
+    Ref image = BitmapImage::create();
+    if (image->setData(Ref<FragmentedSharedBuffer> { fileData }, true) == EncodedDataStatus::Error)
+        return nullptr;
+
+    auto imageSize = image->size();
+    if (imageSize.isEmpty())
+        return nullptr;
+
+    auto scale = std::min(1.0f, maximumShareThumbnailDimension / std::max(imageSize.width(), imageSize.height()));
+    auto thumbnailSize = roundedIntSize(imageSize.scaled(scale)).expandedTo({ 1, 1 }).shrunkTo({ maximumShareThumbnailDimension, maximumShareThumbnailDimension });
+
+    RefPtr thumbnail = ShareableBitmap::create({ thumbnailSize });
+    if (!thumbnail)
+        return nullptr;
+
+    auto context = thumbnail->createGraphicsContext();
+    if (!context)
+        return nullptr;
+
+    // Subsampling keeps a large photo from being decoded at its full size.
+    ImageDrawDescriptor descriptor { ConcreteObjectSize::fixed(imageSize), ImageRenditionOptions::withoutURL("A thumbnail of a shared file never uses a URL"_s), InterpolationQuality::High, AllowImageSubsampling::Yes };
+    if (image->draw(*context, descriptor, FloatRect { { }, thumbnailSize }, FloatRect { { }, imageSize }) != ImageDrawResult::DidDraw)
+        return nullptr;
+
+    return thumbnail;
+}
+#endif
 
 ShareDataReader::ShareDataReader(CompletionHandler<void(ExceptionOr<ShareDataWithParsedURL&>)>&& completionHandler)
     : m_completionHandler(WTF::move(completionHandler))
@@ -84,7 +124,14 @@ void ShareDataReader::didFinishLoading(int loadIndex, const String& fileName)
 
     RawFile file;
     file.fileName = fileName;
-    file.fileData = SharedBuffer::create(arrayBuffer->span());
+    Ref fileData = SharedBuffer::create(arrayBuffer->span());
+#if HAVE(SHARE_SHEET_UI) && PLATFORM(IOS_FAMILY)
+    if (RefPtr thumbnail = createThumbnailForImageFile(fileName, fileData)) {
+        file.thumbnailSize = thumbnail->size();
+        file.thumbnailPixels = SharedBuffer::create(thumbnail->span().first(thumbnail->sizeInBytes()));
+    }
+#endif
+    file.fileData = WTF::move(fileData);
     m_shareData.files.append(WTF::move(file));
     m_filesReadSoFar++;
 
