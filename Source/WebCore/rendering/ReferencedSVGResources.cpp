@@ -211,15 +211,19 @@ ReferencedSVGResources::SVGElementIdentifierAndTagPairs ReferencedSVGResources::
         [](const auto&) { }
     );
 
-    for (auto& value : style.filter()) {
-        WTF::switchOn(value,
-            [&](const Style::FilterReference& filterReference) {
-                if (!filterReference.cachedFragment.isEmpty())
-                    referencedResources.append({ filterReference.cachedFragment, { SVGNames::filterTag } });
-            },
-            []<CSSValueID C, typename T>(const FunctionNotation<C, T>&) { }
-        );
-    }
+    auto appendFilterReferences = [&](const Style::Filter& filter) {
+        for (auto& value : filter) {
+            WTF::switchOn(value,
+                [&](const Style::FilterReference& filterReference) {
+                    if (!filterReference.cachedFragment.isEmpty())
+                        referencedResources.append({ filterReference.cachedFragment, { SVGNames::filterTag } });
+                },
+                []<CSSValueID C, typename T>(const FunctionNotation<C, T>&) { }
+            );
+        }
+    };
+    appendFilterReferences(style.filter());
+    appendFilterReferences(style.backdropFilter());
 
     if (style.hasPositionedMask()) {
         // FIXME: We should support all the values in the CSS mask property, but for now just use the first mask-image if it's a reference.

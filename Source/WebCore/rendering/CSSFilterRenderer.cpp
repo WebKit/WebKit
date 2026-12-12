@@ -27,6 +27,7 @@
 #include "config.h"
 #include "CSSFilterRenderer.h"
 
+#include "Document.h"
 #include "Logging.h"
 #include "ReferencedSVGResources.h"
 #include "RenderElement.h"
@@ -139,6 +140,12 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     RefPtr filterElement = referenceFilterElement(filterReference, renderer);
     if (!filterElement)
         return nullptr;
+    if (renderingOptions.contains(FilterRenderingOption::ApplyToBackdrop)) {
+        auto& url = filterReference.url.resolved;
+        String urlString = url.string();
+        if (&filterElement->document() != &renderer.document() || (!urlString.startsWith('#') && !equalIgnoringFragmentIdentifier(url, renderer.document().url())))
+            return nullptr;
+    }
 
     RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
 
@@ -155,6 +162,8 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
         geometry.filterRegion.moveBy(geometry.userSpaceOffset);
     }
     if (geometry.filterRegion.isEmpty())
+        return nullptr;
+    if (renderingOptions.contains(FilterRenderingOption::ApplyToBackdrop) && ImageBuffer::sizeNeedsClamping(geometry.filterRegion.size(), geometry.scale))
         return nullptr;
 
     if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer))
@@ -185,8 +194,13 @@ bool CSSFilterRenderer::buildFilterFunctions(RenderElement& renderer, const Styl
 {
     for (auto& value : filter) {
         auto function = buildFilterFunction(renderer, value, preferredRenderingModes, renderingOptions, destinationContext);
-        if (!function)
+        if (!function) {
+            // https://drafts.csswg.org/filter-effects-1/#FilterProperty
+            // An unresolved reference invalidates the entire backdrop filter list.
+            if (renderingOptions.contains(FilterRenderingOption::ApplyToBackdrop))
+                return false;
             continue;
+        }
 
         if (m_functions.isEmpty())
             m_functions.append(SourceGraphic::create());

@@ -1,0 +1,26 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>Switching to an SVG backdrop filter over an earlier CSS backdrop filter</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#BackdropFilterProperty">
+<link rel="match" href="backdrop-filter-svg-overlap-ref.html">
+<style>
+  .scene { position: relative; width: 120px; height: 80px; background: fuchsia }
+  .first { position: absolute; inset: 0 40px 0 0; backdrop-filter: invert(1) }
+  #second { position: absolute; inset: 0 0 0 40px; backdrop-filter: brightness(0) }
+</style>
+<div class="scene">
+  <div class="first"></div>
+  <div id="second"></div>
+</div>
+<svg width="0" height="0">
+  <filter id="green-to-blue" color-interpolation-filters="sRGB">
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 1 0 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>
+<script>
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("second").style.backdropFilter = "url(#green-to-blue)";
+    document.documentElement.classList.remove("reftest-wait");
+  }));
+</script>

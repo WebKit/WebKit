@@ -1,0 +1,15 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>Reference for valid and invalid mixed backdrop filter lists</title>
+<div style="display: flex; height: 80px">
+  <div style="width: 60px; background: lime"></div>
+  <div style="width: 60px; background: red"></div>
+</div>
+<script>
+  window.addEventListener("load", () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("reftest-wait");
+    }));
+  });
+</script>

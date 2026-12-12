@@ -1,0 +1,27 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>A stationary SVG backdrop filter repaints when the layer behind it changes</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#BackdropFilterProperty">
+<link rel="match" href="backdrop-filter-svg-repaint-ref.html">
+<style>
+  .scene { position: relative; width: 240px; height: 80px }
+  .scene > div { position: absolute; width: 120px; height: 80px }
+  #source { left: 120px; background: fuchsia; will-change: transform }
+  .overlay { left: 0; transform: translateX(120px); backdrop-filter: url(#invert) }
+</style>
+<div class="scene">
+  <div id="source"></div>
+  <div class="overlay"></div>
+</div>
+<svg width="0" height="0">
+  <filter id="invert" color-interpolation-filters="sRGB">
+    <feColorMatrix values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0"/>
+  </filter>
+</svg>
+<script>
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("source").style.backgroundColor = "red";
+    document.documentElement.classList.remove("reftest-wait");
+  }));
+</script>

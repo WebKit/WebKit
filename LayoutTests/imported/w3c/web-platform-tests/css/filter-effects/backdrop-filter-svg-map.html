@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SVG backdrop displacement with an independent map</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#BackdropFilterProperty">
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#feDisplacementMapElement">
+<link rel="match" href="backdrop-filter-svg-map-ref.html">
+<style>
+  .scene { position: relative; width: 120px; height: 120px; background: white }
+  .square { position: absolute; left: 40px; top: 40px; width: 40px; height: 40px; background: lime }
+  .overlay { position: absolute; inset: 0; backdrop-filter: url(#shift) }
+</style>
+<div class="scene">
+  <div class="square"></div>
+  <div class="overlay"></div>
+</div>
+<svg width="0" height="0">
+  <filter id="shift" filterUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+    <feFlood flood-color="white" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" scale="16"/>
+  </filter>
+</svg>

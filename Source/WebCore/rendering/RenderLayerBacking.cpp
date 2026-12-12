@@ -321,7 +321,9 @@ void PaintedContentsInfo::determineContentsType()
     if (isContentsTypeSatisfied())
         return;
 
-    if (m_backing.isSimpleContainerCompositingLayer(*this))
+    if (m_backing.renderer().style().backdropFilter().hasReferenceFilter())
+        m_contentsType = ContentsType::Painted;
+    else if (m_backing.isSimpleContainerCompositingLayer(*this))
         m_contentsType = ContentsType::SimpleContainer;
     else if (m_backing.isDirectlyCompositedImage())
         m_contentsType = ContentsType::DirectlyCompositedImage;
@@ -415,6 +417,7 @@ void RenderLayerBacking::willBeDestroyed(OptionSet<UpdateBackingSharingFlags> fl
     ASSERT(m_owningLayer->backing() == this);
     // The owning layer may be getting destroyed, so it cannot be protected.
     SUPPRESS_UNCHECKED_ARG SUPPRESS_UNCOUNTED_ARG protect(compositor())->removeFromScrollCoordinatedLayers(*m_owningLayer);
+    SUPPRESS_UNCHECKED_ARG SUPPRESS_UNCOUNTED_ARG protect(compositor())->setHasReferenceBackdropFilter(*m_owningLayer, false);
 
     clearBackingSharingLayers(flags);
 }
@@ -1064,7 +1067,9 @@ void RenderLayerBacking::updateFilterAnimationOutsets()
 
 void RenderLayerBacking::updateBackdropFilters(const Style::ComputedStyle& style)
 {
-    m_canCompositeBackdropFilters = !style.backdropFilter().hasReferenceFilter() && protect(m_graphicsLayer)->setBackdropFilters(Style::toPlatform(style.backdropFilter(), style));
+    bool hasReferenceFilter = style.backdropFilter().hasReferenceFilter();
+    protect(compositor())->setHasReferenceBackdropFilter(protect(*m_owningLayer), hasReferenceFilter);
+    m_canCompositeBackdropFilters = protect(m_graphicsLayer)->setBackdropFilters(hasReferenceFilter ? FilterOperations { } : Style::toPlatform(style.backdropFilter(), style)) && !hasReferenceFilter;
 }
 
 void RenderLayerBacking::updateBackdropFiltersGeometry()
@@ -2808,7 +2813,7 @@ void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
         // m_graphicsLayer only needs backing store if the non-scrolling parts (background, outlines, borders, shadows etc) need to paint.
         // m_scrollContainerLayer never has backing store.
         // m_scrolledContentsLayer only needs backing store if the scrolled contents need to paint.
-        bool hasNonScrollingPaintedContent = m_owningLayer->hasVisibleContent() && protect(*m_owningLayer)->hasVisibleBoxDecorationsOrBackground();
+        bool hasNonScrollingPaintedContent = m_owningLayer->hasVisibleContent() && (protect(*m_owningLayer)->hasVisibleBoxDecorationsOrBackground() || renderer().style().backdropFilter().hasReferenceFilter());
         graphicsLayer->setDrawsContent(hasNonScrollingPaintedContent);
 
         bool hasScrollingPaintedContent = hasBackingSharingLayers() || (m_owningLayer->hasVisibleContent() && (protect(renderer())->hasBackground() || contentsInfo.paintsContent()));
@@ -4934,6 +4939,8 @@ void RenderLayerBacking::setContentsNeedDisplay(GraphicsLayer::ShouldClipToLayer
     ASSERT(!paintsIntoCompositedAncestor());
 
     CheckedRef owningLayer = *m_owningLayer;
+    protect(compositor())->repaintBackdropFilters(owningLayer);
+
     // Use the repaint as a trigger to re-evaluate direct compositing (which is never used on the root layer).
     if (!owningLayer->isRenderViewLayer())
         owningLayer->setNeedsCompositingConfigurationUpdate();
@@ -4983,6 +4990,8 @@ void RenderLayerBacking::setContentsNeedDisplay(GraphicsLayer::ShouldClipToLayer
 void RenderLayerBacking::setContentsNeedDisplayInRect(const LayoutRect& r, GraphicsLayer::ShouldClipToLayer shouldClip)
 {
     ASSERT(!paintsIntoCompositedAncestor());
+
+    protect(compositor())->repaintBackdropFilters(protect(*m_owningLayer), r);
 
     // Use the repaint as a trigger to re-evaluate direct compositing (which is never used on the root layer).
     if (!m_owningLayer->isRenderViewLayer())

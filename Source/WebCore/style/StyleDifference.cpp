@@ -606,6 +606,9 @@ public:
             return true;
 
         if (a.backdropFilter != b.backdropFilter) {
+            // Switching to or from a painted backdrop also changes its SVG resource clients.
+            if (a.backdropFilter->backdropFilter.hasReferenceFilter() || b.backdropFilter->backdropFilter.hasReferenceFilter())
+                return true;
             changedContextSensitiveProperties.add(DifferenceContextSensitiveProperty::Filter);
             // Don't return true; keep looking for another change.
         }

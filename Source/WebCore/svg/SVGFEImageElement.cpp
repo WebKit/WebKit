@@ -25,6 +25,7 @@
 
 #include "CachedImage.h"
 #include "CachedResourceRequest.h"
+#include "CanvasImageSource+OriginClean.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentResourceLoader.h"
 #include "FEImage.h"
@@ -48,6 +49,7 @@
 #include "SVGRenderingContext.h"
 #include "SVGTransformComputation.h"
 #include "SVGVisitedRendererTracking.h"
+#include "SecurityOrigin.h"
 #include "Settings.h"
 #include "StyleCachedImage.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -91,6 +93,18 @@ bool SVGFEImageElement::isOriginClean(SecurityOrigin& origin) const
 {
     RefPtr cachedImage = m_cachedImage;
     return !cachedImage || cachedImage->isOriginClean(&origin);
+}
+
+bool SVGFEImageElement::isOriginCleanForBackdrop() const
+{
+    // A reference to an element, or an image that is still loading, cannot supply
+    // an independent displacement map. Re-evaluate the image on the next paint.
+    RefPtr cachedImage = m_cachedImage;
+    if (!cachedImage || !cachedImage->isLoaded() || cachedImage->loadFailedOrCanceled() || !cachedImage->image() || renderingTaintsOrigin())
+        return false;
+
+    Ref document = this->document();
+    return WebCore::isOriginClean(*cachedImage, protect(document->securityOrigin()));
 }
 
 void SVGFEImageElement::clearResourceReferences()

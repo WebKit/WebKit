@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>An empty fixed SVG backdrop overlay clips at the rounded border box</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#backdrop-filter-operation">
+<link rel="match" href="backdrop-filter-svg-rounded-overlay-ref.html">
+<style>
+  .scene, .overlay { position: fixed; top: 40px; left: 60px; width: 100px; height: 100px }
+  .scene { background: black }
+  .sample { position: absolute; width: 10px; height: 10px; background: red }
+  .overlay { border-radius: 50%; backdrop-filter: url(#red-to-green) }
+</style>
+<!-- The filter leaves black unchanged, including the antialiased edge. -->
+<div class="scene">
+  <div class="sample"></div>
+  <div class="sample" style="top: 45px; left: 45px"></div>
+  <div class="sample" style="bottom: 0; right: 0"></div>
+</div>
+<div class="overlay"></div>
+<svg width="0" height="0">
+  <filter id="red-to-green" color-interpolation-filters="sRGB">
+    <feColorMatrix values="0 0 0 0 0  1 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>

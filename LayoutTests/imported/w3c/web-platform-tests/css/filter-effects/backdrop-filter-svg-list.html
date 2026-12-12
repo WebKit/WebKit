@@ -1,0 +1,29 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>A mixed backdrop filter list applies in order and requires every reference to resolve</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#BackdropFilterProperty">
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#FilterProperty">
+<link rel="match" href="backdrop-filter-svg-list-ref.html">
+<style>
+  .scene { display: flex; width: 120px; background: red }
+  .scene > div { width: 60px; height: 80px }
+  .valid { backdrop-filter: url(#image) invert(1) }
+  .invalid { backdrop-filter: url(#image) invert(1) url(#missing) }
+</style>
+<div class="scene">
+  <div class="valid"></div>
+  <div class="invalid"></div>
+</div>
+<svg width="0" height="0">
+  <filter id="image" filterUnits="userSpaceOnUse" x="0" y="0" width="60" height="80">
+    <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='80'%3E%3Crect width='60' height='80' fill='fuchsia'/%3E%3C/svg%3E"/>
+  </filter>
+</svg>
+<script>
+  window.addEventListener("load", () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("reftest-wait");
+    }));
+  });
+</script>

@@ -67,6 +67,7 @@
 #include "EventHandler.h"
 #include "FEColorMatrix.h"
 #include "FEMerge.h"
+#include "FilterResults.h"
 #include "FloatConversion.h"
 #include "FloatPoint3D.h"
 #include "FloatRect.h"
@@ -88,6 +89,7 @@
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
 #include "HitTestingTransformState.h"
+#include "ImageBuffer.h"
 #include "ImageDocument.h"
 #include "InspectorInstrumentation.h"
 #include "LayoutIntegrationLineLayout.h"
@@ -708,6 +710,17 @@ bool RenderLayer::computeCanBeBackdropRoot() const
         || renderer().hasMask()
         || (renderer().requiresRenderingConsolidationForViewTransition() && !renderer().isDocumentElementRenderer())
         || renderer().style().willChange().canBeBackdropRoot();
+}
+
+RenderLayer* RenderLayer::enclosingBackdropRoot() const
+{
+    // https://drafts.csswg.org/filter-effects-2/#BackdropRoot
+    // Root eligibility is independent of whether descendants have been composited.
+    for (auto* ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
+        if (ancestor->canBeBackdropRoot())
+            return ancestor;
+    }
+    return nullptr;
 }
 
 bool RenderLayer::setIsNormalFlowOnly(bool isNormalFlowOnly)
@@ -3025,8 +3038,21 @@ static FloatRect clipRectForTransparencyLayer(const LayoutRect& rect, const Rend
     return rect;
 }
 
+bool RenderLayer::LayerPaintingInfo::reachedBackdrop() const
+{
+    return backdropCapture && backdropCapture->reachedTarget;
+}
+
+bool RenderLayer::LayerPaintingInfo::isBackdropRootForCapture(const RenderLayer& layer) const
+{
+    return backdropCapture && backdropCapture->root.ptr() == &layer;
+}
+
 void RenderLayer::beginTransparencyLayers(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, const LayoutRect& dirtyRect)
 {
+    if (paintingInfo.isBackdropRootForCapture(*this))
+        return;
+
     if (context.paintingDisabled() || (paintsWithTransparency(paintingInfo.paintBehavior) && m_usedTransparency))
         return;
 
@@ -3644,6 +3670,13 @@ static inline RefPtr<DisplayList::RecorderImpl> canvasDrawableRecorder(const Ren
 
 void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags)
 {
+    if (auto* capture = paintingInfo.backdropCapture) {
+        if (capture->target.ptr() == this)
+            capture->reachedTarget = true;
+        if (capture->reachedTarget)
+            return;
+    }
+
     auto shouldContinuePaint = [&] () {
         return backing()->paintsIntoWindow()
             || backing()->paintsIntoCompositedAncestor()
@@ -3918,7 +3951,7 @@ GraphicsContext* RenderLayer::setupFilters(GraphicsContext& destinationContext, 
         m_suppressAncestorClippingInsideFilter = true;
         paintFlags.add(PaintLayerFlag::TemporaryClipRects);
     }
-    paintingInfo.requireSecurityOriginAccessForWidgets = paintingFilters->hasFilterThatShouldBeRestrictedBySecurityOrigin();
+    paintingInfo.requireSecurityOriginAccessForWidgets |= paintingFilters->hasFilterThatShouldBeRestrictedBySecurityOrigin();
 
     return filterContext;
 }
@@ -4052,7 +4085,9 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
         columnAwareOffsetFromRoot = toLayoutSize(convertToLayerCoords(rootLayer.get(), LayoutPoint(), AdjustForColumns));
 
     std::optional<Paint::ClipPathScope> clipPathScope;
-    if (shouldApplyClipPath(paintingInfo.paintBehavior, localPaintFlags))
+    // The backdrop root's group effects apply once, after its descendants have painted.
+    bool paintingBackdropRoot = paintingInfo.isBackdropRootForCapture(*this);
+    if (!paintingBackdropRoot && shouldApplyClipPath(paintingInfo.paintBehavior, localPaintFlags))
         setupClipPath(clipPathScope, context, paintingInfo, localPaintFlags, columnAwareOffsetFromRoot);
 
     // The clip-path set up a path clip (held by clipPathScope) or asked for a mask. The mask request
@@ -4110,7 +4145,7 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
     { // Scope for filter-related state changes.
         ClipRect backgroundRect;
 
-        if (shouldHaveFiltersForPainting(context, paintFlags, paintBehavior)) {
+        if (!paintingBackdropRoot && shouldHaveFiltersForPainting(context, paintFlags, paintBehavior)) {
             // When we called collectFragments() last time, paintDirtyRect was reset to represent the filter bounds.
             // Now we need to compute the backgroundRect uncontaminated by filters, in order to clip the filtered result.
             // Note that we also use paintingInfo here, not localPaintingInfo which filters also contaminated.
@@ -4148,7 +4183,7 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
                 svgFilterOffset = toLayoutSize(svgBlock->nominalSVGLayoutLocation());
         }
 
-        auto* filterContext = setupFilters(context, localPaintingInfo, localPaintFlags, svgFilterOffset, backgroundRect);
+        auto* filterContext = paintingBackdropRoot ? nullptr : setupFilters(context, localPaintingInfo, localPaintFlags, svgFilterOffset, backgroundRect);
 
         auto svgFilterContentOffset = svgFilterOffset;
         if (filterContext && filtersInSVGUserSpace)
@@ -4256,7 +4291,7 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
             }
         }
 
-        if (isPaintingCompositedForeground && shouldPaintContent && !isPaintingOverlaySVGSegment)
+        if (isPaintingCompositedForeground && shouldPaintContent && !isPaintingOverlaySVGSegment && !paintingInfo.reachedBackdrop())
             paintForegroundForFragments(layerFragments, currentContext, context, paintingInfo.paintDirtyRect, haveTransparency, localPaintingInfo, paintBehavior, subtreePaintRootForRenderer);
 
         if (isCollectingEventRegion && !isInsideSkippedSubtree)
@@ -4272,10 +4307,10 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
         }
 #endif
 
-        if (shouldPaintOutline)
+        if (shouldPaintOutline && !paintingInfo.reachedBackdrop())
             paintOutlineForFragments(layerFragments, currentContext, localPaintingInfo, paintBehavior, subtreePaintRootForRenderer);
 
-        if (isPaintingCompositedForeground) {
+        if (isPaintingCompositedForeground && !paintingInfo.reachedBackdrop()) {
             if (m_svgData)
                 paintForegroundChildrenForSVG(currentContext, paintingInfo, localPaintingInfo, localPaintFlags, layerFragments, paintBehavior, subtreePaintRootForRenderer, svgPaintOrderItemRange, svgFilterChildLayerCorrection);
             else {
@@ -4313,7 +4348,7 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
         }
     }
     
-    if (shouldPaintContent && !(selectionOnly || selectionAndBackgroundsOnly)) {
+    if (!paintingBackdropRoot && shouldPaintContent && !(selectionOnly || selectionAndBackgroundsOnly)) {
         if (shouldPaintMask(paintingInfo.paintBehavior, localPaintFlags)) {
             // Paint the mask for the fragments.
             paintMaskForFragments(layerFragments, context, paintingInfo, paintBehavior, subtreePaintRootForRenderer);
@@ -4417,6 +4452,8 @@ void RenderLayer::paintList(LayerList layerIterator, GraphicsContext& context, c
         return;
 
     for (auto& weakChildLayer : snapshotLayerList(layerIterator)) {
+        if (paintingInfo.reachedBackdrop())
+            break;
         CheckedPtr childLayer = weakChildLayer.get();
         if (!childLayer)
             continue;
@@ -4657,6 +4694,123 @@ void RenderLayer::paintRenderer(PaintInfo& paintInfo, const LayerFragment& fragm
     Paint::paintSVG(renderer(), paintInfo, paintOffsetForRenderer(fragment, paintingInfo));
 }
 
+RefPtr<ImageBuffer> RenderLayer::BackdropFilterCapture::captureSource(GraphicsContext& context, OptionSet<PaintBehavior> behavior, const FilterGeometry& geometry)
+{
+    // Map the full border quad, even on a partial repaint. A displacement can sample
+    // a pixel elsewhere in the box. Only the final draw uses the fragment's dirty clip.
+    auto& localRect = geometry.referenceBox;
+    auto quad = target->renderer().localToContainerQuad(localRect, &root->renderer());
+    if (!quad.p1().isFinite() || !quad.p2().isFinite() || !quad.p3().isFinite() || !quad.p4().isFinite())
+        return nullptr;
+    auto xAxis = quad.p2() - quad.p1();
+    auto yAxis = quad.p4() - quad.p1();
+    AffineTransform toRoot { xAxis.width() / localRect.width(), xAxis.height() / localRect.width(),
+        yAxis.width() / localRect.height(), yAxis.height() / localRect.height(), quad.p1().x(), quad.p1().y() };
+    auto inverse = toRoot.inverse();
+    if (!inverse)
+        return nullptr;
+
+    RefPtr source = context.createScaledImageBuffer(localRect, geometry.scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated);
+    if (!source)
+        return nullptr;
+
+    // https://drafts.csswg.org/filter-effects-2/#BackdropRoot
+    // "Paint all content, in painting order, between (and including) the ancestor Backdrop Root element and element E."
+    auto& sourceContext = source->context();
+    GraphicsContextStateSaver sourceState(sourceContext);
+    sourceContext.clip(localRect);
+    sourceContext.concatCTM(*inverse);
+    behavior.add({ PaintBehavior::FlattenCompositingLayers, PaintBehavior::Snapshotting, PaintBehavior::DontShowVisitedLinks });
+    LayerPaintingInfo captureInfo(root.ptr(), quad.enclosingBoundingBox(), behavior, { });
+    captureInfo.backdropCapture = this;
+    captureInfo.requireSecurityOriginAccessForWidgets = true;
+    root->paintLayerContents(sourceContext, captureInfo, paintLayerPaintingCompositingAllPhasesFlags() | PaintLayerFlag::TemporaryClipRects);
+    if (!reachedTarget || cache.failed)
+        return nullptr;
+    return source;
+}
+
+void RenderLayer::paintBackdropFilter(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, const LayerFragment& fragment)
+{
+    if (context.paintingDisabled() || context.performingPaintInvalidation() || context.detectingContentfulPaint() || paintingInfo.regionContext || paintingInfo.subtreePaintRoot)
+        return;
+    if (paintingInfo.paintBehavior.containsAny({ PaintBehavior::SelectionOnly, PaintBehavior::SelectionAndBackgroundsOnly, PaintBehavior::RenderingSVGClipOrMask, PaintBehavior::RootBackgroundOnly, PaintBehavior::RecordCanvasDrawable }))
+        return;
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer());
+    if (!box || isInsideFragmentedFlow() || has3DTransformedAncestor() || (transform() && !transform()->isAffine()))
+        return;
+
+    auto borderBox = box->borderBoxRect();
+    auto offset = fragment.layerBounds().location() + paintingInfo.subpixelOffset;
+    if (borderBox.isEmpty() || !LayoutRect { offset, borderBox.size() }.intersects(fragment.dirtyBackgroundRect().rect()))
+        return;
+
+    CheckedPtr root = enclosingBackdropRoot();
+    if (!root)
+        return;
+
+    FloatRect localRect = borderBox;
+    auto deviceScaleFactor = renderer().documentState().deviceScaleFactor;
+    FloatSize scale { deviceScaleFactor, deviceScaleFactor };
+    if (ImageBuffer::sizeNeedsClamping(localRect.size(), scale))
+        return;
+
+    BackdropFilterCapture::Cache localCache;
+    auto& cache = paintingInfo.backdropCapture ? paintingInfo.backdropCapture->cache : localCache;
+    if (cache.failed)
+        return;
+
+    GraphicsContextStateSaver state(context);
+    context.translate(FloatPoint(offset));
+    Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), borderBox).clipToOuterShape(context, deviceScaleFactor);
+
+    CheckedRef layer { *this };
+    if (auto it = cache.images.find(layer); it != cache.images.end()) {
+        // A null entry is still being painted.
+        if (RefPtr image = it->value)
+            context.drawImageBuffer(*image, localRect);
+        else
+            cache.failed = true;
+        return;
+    }
+
+    FilterGeometry geometry { .referenceBox = localRect, .filterRegion = localRect, .userSpaceOffset = { }, .scale = scale };
+    RefPtr filter = CSSFilterRenderer::create(renderer(), renderer().style().backdropFilter(), geometry, FilterRenderingMode::Software, FilterRenderingOption::ApplyToBackdrop, context);
+    if (!filter)
+        return;
+
+    // Limit both recursion and the area of retained buffers for overlapping backdrops.
+    auto pixels = (localRect.size() * scale).area();
+    if (cache.images.size() >= maximumBackdropFilterCaptures || pixels > cache.remainingPixels) {
+        cache.failed = true;
+        return;
+    }
+    cache.remainingPixels -= pixels;
+    cache.images.add(layer, nullptr);
+    BackdropFilterCapture capture { *root, *this, cache };
+    RefPtr source = capture.captureSource(context, paintingInfo.paintBehavior, geometry);
+    if (!source) {
+        cache.failed = true;
+        return;
+    }
+
+    FilterResults results;
+    if (!paintingInfo.backdropCapture) {
+        context.drawFilteredImageBuffer(source.get(), localRect, *filter, results);
+        return;
+    }
+
+    RefPtr image = context.createScaledImageBuffer(localRect, scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated);
+    if (!image) {
+        cache.failed = true;
+        return;
+    }
+    image->context().drawFilteredImageBuffer(source.get(), localRect, *filter, results);
+    cache.images.set(layer, image);
+    context.drawImageBuffer(*image, localRect);
+}
+
 void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragments, GraphicsContext& context, GraphicsContext& contextForTransparencyLayer,
     const LayoutRect& transparencyPaintDirtyRect, bool haveTransparency, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> paintBehavior,
     RenderObject* subtreePaintRootForRenderer)
@@ -4675,6 +4829,10 @@ void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragmen
         // Paint our background first, before painting any child layers.
         // Establish the clip used to paint our background.
         clipToRect(context, stateSaver, regionContextStateSaver, localPaintingInfo, paintBehavior, fragment.dirtyBackgroundRect(), DoNotIncludeSelfForBorderRadius); // Background painting will handle clipping to self.
+
+        if (hasBackdropFilter() && !localPaintingInfo.isBackdropRootForCapture(*this)
+            && (localPaintingInfo.backdropCapture || renderer().style().backdropFilter().hasReferenceFilter()))
+            paintBackdropFilter(context, localPaintingInfo, fragment);
 
         // Paint the background.
         PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::BlockBackground, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
@@ -7088,11 +7246,8 @@ void RenderLayer::clearLayerScrollableArea()
 
 void RenderLayer::updateFiltersAfterStyleChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    if (renderer().style().filter().hasReferenceFilter())
-        protect(ensureLayerFilters())->updateReferenceFilterClients(renderer().style().filter());
-    else if (!shouldPaintWithFilters())
-        clearLayerFilters();
-    else if (m_filters)
+    // Unregister while the old filters are still attached to this layer.
+    if (m_filters)
         protect(m_filters)->removeReferenceFilterClients();
 
     bool filterValueChanged = oldStyle && oldStyle->filter() != renderer().style().filter();
@@ -7115,6 +7270,13 @@ void RenderLayer::updateFiltersAfterStyleChange(Style::Difference diff, const St
         return false;
     };
     if (filterChanged())
+        clearLayerFilters();
+
+    if (renderer().style().filter().hasReferenceFilter() || renderer().style().backdropFilter().hasReferenceFilter()) {
+        auto& filters = ensureLayerFilters();
+        filters.addReferenceFilterClients(renderer().style().filter());
+        filters.addReferenceFilterClients(renderer().style().backdropFilter());
+    } else if (!shouldPaintWithFilters())
         clearLayerFilters();
 }
 

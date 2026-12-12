@@ -79,10 +79,8 @@ bool RenderLayerFilters::hasSourceImage() const
     return m_targetSwitcher && m_targetSwitcher->hasSourceImage();
 }
 
-void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filter)
+void RenderLayerFilters::addReferenceFilterClients(const Style::Filter& filter)
 {
-    removeReferenceFilterClients();
-
     for (auto& value : filter) {
         WTF::switchOn(value,
             [&](const Style::FilterReference& filterReference) {

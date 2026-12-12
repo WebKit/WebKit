@@ -97,7 +97,15 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
     const auto colorSpace = ColorSpace::SRGB();
 #endif
 
-    SVGFilterEffectGraph graph(SourceGraphic::create(colorSpace), SourceAlpha::create(colorSpace));
+    bool isBackdrop = filter.renderingOptions().contains(FilterRenderingOption::ApplyToBackdrop);
+    auto sourceGraphic = SourceGraphic::create(colorSpace);
+    auto sourceAlpha = SourceAlpha::create(colorSpace);
+    if (isBackdrop) {
+        // https://drafts.csswg.org/filter-effects-1/#tainted-filter-primitives
+        sourceGraphic->setTaintsOrigin(true);
+        sourceAlpha->setTaintsOrigin(true);
+    }
+    SVGFilterEffectGraph graph(WTF::move(sourceGraphic), WTF::move(sourceAlpha));
     FilterEffectGeometryMap effectGeometryMap;
 
     for (Ref effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
@@ -123,7 +131,7 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
             placement = { effectGeometry ? effectGeometry->primitiveSubregion(filter.filterRegion()) : filter.filterRegion(), filter.filterRegion(), filter.filterScale() };
         }
 
-        auto effect = effectElement->filterEffect(*inputs, destinationContext, placement);
+        auto effect = isBackdrop ? effectElement->filterEffectForBackdrop(*inputs, destinationContext, placement) : effectElement->filterEffect(*inputs, destinationContext, placement);
         if (!effect)
             return std::nullopt;
 

@@ -70,6 +70,7 @@ public:
     virtual IntOutsets outsets(const FloatRect&, SVGUnitTypes::SVGUnitType) const { return { }; }
     virtual bool effectDependsOnPlacement() const { return false; }
     RefPtr<FilterEffect> filterEffect(const FilterEffectVector&, const GraphicsContext& destinationContext, const FilterEffectPlacement&);
+    RefPtr<FilterEffect> filterEffectForBackdrop(const FilterEffectVector&, const GraphicsContext& destinationContext, const FilterEffectPlacement&);
 
     void primitiveAttributeChanged(const QualifiedName&);
     void markFilterEffectForRepaint();
