@@ -481,8 +481,9 @@ static inline void verifyVTable(TestNamedAndIndexedSetterNoIdentifier* ptr)
 }
 #endif
 
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestNamedAndIndexedSetterNoIdentifier>&& impl)
+JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestNamedAndIndexedSetterNoIdentifier>&& implMoveIn)
 {
+    auto impl = WTF::move(implMoveIn);
     UNUSED_PARAM(lexicalGlobalObject);
 #if ENABLE(BINDING_INTEGRITY)
     verifyVTable<TestNamedAndIndexedSetterNoIdentifier>(impl.ptr());

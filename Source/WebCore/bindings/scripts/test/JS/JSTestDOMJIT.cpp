@@ -1308,8 +1308,9 @@ static inline void verifyVTable(TestDOMJIT* ptr)
 }
 #endif
 
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestDOMJIT>&& impl)
+JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestDOMJIT>&& implMoveIn)
 {
+    auto impl = WTF::move(implMoveIn);
     UNUSED_PARAM(lexicalGlobalObject);
 #if ENABLE(BINDING_INTEGRITY)
     verifyVTable<TestDOMJIT>(impl.ptr());

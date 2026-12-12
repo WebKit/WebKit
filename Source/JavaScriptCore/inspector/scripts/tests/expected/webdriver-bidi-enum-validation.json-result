@@ -274,9 +274,10 @@ CommandDomainBackendDispatcher::CommandDomainBackendDispatcher(BackendDispatcher
     m_backendDispatcher->registerDispatcherForDomain("CommandDomain"_s, this);
 }
 
-void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message)
+void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<CommandDomainBackendDispatcher> protect(*this);
+    const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
@@ -288,8 +289,9 @@ void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, const Str
     m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'CommandDomain."_s, protocol_method, "' was not found"_s));
 }
 
-void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)
+void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
 {
+    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);
     auto in_enumRequired_json = m_backendDispatcher->getString(protocol_parameters.get(), "enumRequired"_s, true);
     auto in_opt_enumOptional_json = m_backendDispatcher->getString(protocol_parameters.get(), "enumOptional"_s, false);
     auto in_parameterRequired = m_backendDispatcher->getString(protocol_parameters.get(), "parameterRequired"_s, true);

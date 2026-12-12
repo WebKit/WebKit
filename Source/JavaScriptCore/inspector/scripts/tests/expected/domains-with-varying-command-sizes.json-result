@@ -336,9 +336,10 @@ Network1BackendDispatcher::Network1BackendDispatcher(BackendDispatcher& backendD
     m_backendDispatcher->registerDispatcherForDomain("Network1"_s, this);
 }
 
-void Network1BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message)
+void Network1BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<Network1BackendDispatcher> protect(*this);
+    const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
@@ -382,9 +383,10 @@ Network3BackendDispatcher::Network3BackendDispatcher(BackendDispatcher& backendD
     m_backendDispatcher->registerDispatcherForDomain("Network3"_s, this);
 }
 
-void Network3BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message)
+void Network3BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<Network3BackendDispatcher> protect(*this);
+    const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 

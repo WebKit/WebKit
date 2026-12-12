@@ -268,9 +268,10 @@ DomainBackendDispatcher::DomainBackendDispatcher(BackendDispatcher& backendDispa
     m_backendDispatcher->registerDispatcherForDomain("Domain"_s, this);
 }
 
-void DomainBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message)
+void DomainBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<DomainBackendDispatcher> protect(*this);
+    const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
