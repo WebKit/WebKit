@@ -54,6 +54,8 @@ public:
 
     static IntOutsets calculateOutsets(const FloatSize& stdDeviation);
 
+    static FloatSize graphicsStyleRadius(FloatSize stdDeviation);
+
 private:
     FEGaussianBlur(float x, float y, EdgeModeType, ColorSpace);
 

@@ -1,7 +1,7 @@
 (repaint rects
-  (rect 97 97 106 106)
+  (rect 95 95 110 110)
 )
 (repaint rects
-  (rect 97 397 106 106)
+  (rect 95 395 110 110)
 )
 

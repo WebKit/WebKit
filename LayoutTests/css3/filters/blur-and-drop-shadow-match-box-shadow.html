@@ -1,0 +1,37 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ GraphicsContextFiltersEnabled=true ] -->
+<html>
+<head>
+<meta name="fuzzy" content="maxDifference=0-5; totalPixels=0-30000" />
+<style>
+    body {
+        margin: 0;
+    }
+    .box {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        background-color: black;
+    }
+    .offscreen {
+        top: -1000px;
+    }
+</style>
+</head>
+<body>
+    <!-- blur(N) and feDropShadow's stdDeviation N blur with standard deviation N, which box-shadow writes as a 2N blur radius. The software path's box blurs can match these values of N closely. -->
+    <div class="box" style="left: 40px; top: 40px; filter: blur(3.25px)"></div>
+    <div class="box" style="left: 200px; top: 40px; filter: blur(4.25px)"></div>
+
+    <div class="box" style="left: 40px; top: 200px; filter: url(#drop-shadow-3-25)"></div>
+    <div class="box" style="left: 200px; top: 200px; filter: url(#drop-shadow-4-25)"></div>
+
+    <svg width="0" height="0" style="position: absolute">
+        <filter id="drop-shadow-3-25" x="-1" y="-1" width="3" height="4" color-interpolation-filters="sRGB">
+            <feDropShadow dx="0" dy="80" stdDeviation="3.25" flood-color="black"/>
+        </filter>
+        <filter id="drop-shadow-4-25" x="-1" y="-1" width="3" height="4" color-interpolation-filters="sRGB">
+            <feDropShadow dx="0" dy="80" stdDeviation="4.25" flood-color="black"/>
+        </filter>
+    </svg>
+</body>
+</html>

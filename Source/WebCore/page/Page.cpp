@@ -5415,6 +5415,22 @@ void Page::recomputeTextAutoSizingInAllFrames()
     });
 }
 
+#if USE(GRAPHICS_CONTEXT_FILTERS)
+// A CoreGraphics blur or shadow style has one radius, so it can't follow a CTM that scales the axes differently.
+static bool blurStylesCanFollowCTM(const GraphicsContext& context)
+{
+    if (context.shadowsIgnoreTransforms())
+        return true;
+
+    auto ctm = context.getCTM();
+    auto xScaleSquared = ctm.a() * ctm.a() + ctm.b() * ctm.b();
+    auto yScaleSquared = ctm.c() * ctm.c() + ctm.d() * ctm.d();
+    auto axesDotProduct = ctm.a() * ctm.c() + ctm.b() * ctm.d();
+    auto tolerance = std::numeric_limits<float>::epsilon() * xScaleSquared;
+    return std::abs(xScaleSquared - yScaleSquared) <= tolerance && std::abs(axesDotProduct) <= tolerance;
+}
+#endif
+
 OptionSet<FilterRenderingMode> Page::preferredFilterRenderingModes(const GraphicsContext& context, IsRenderingSVGFilter isRenderingSVGFilter) const
 {
     OptionSet<FilterRenderingMode> modes = FilterRenderingMode::Software;
@@ -5437,7 +5453,7 @@ OptionSet<FilterRenderingMode> Page::preferredFilterRenderingModes(const Graphic
 #endif
         // A CGStyle is applied in the color space of the destination context, so SVG filters can only use it for sRGB destinations.
         // FIXME: Remove the RenderingMode::PDFDocument check once CG applies filters correctly on PDF contexts (rdar://176473171).
-        if (!context.hasDropShadow() && context.renderingMode() != RenderingMode::PDFDocument && settings().graphicsContextFiltersEnabled()
+        if (!context.hasDropShadow() && context.renderingMode() != RenderingMode::PDFDocument && blurStylesCanFollowCTM(context) && settings().graphicsContextFiltersEnabled()
             && (isRenderingSVGFilter == IsRenderingSVGFilter::No || context.colorSpace() == ColorSpace::SRGB()))
             modes.add(FilterRenderingMode::GraphicsContext);
 #if !HAVE(FIX_FOR_RADAR_104392017)
