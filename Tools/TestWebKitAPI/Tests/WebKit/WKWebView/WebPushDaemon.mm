@@ -2373,6 +2373,22 @@ public:
         return makeString(String(info.get()[@"CFBundleIdentifier"]), '|', String(info.get()[@"CFBundleDisplayName"]), '|', String(info.get()[@"CFBundleName"]), '|', String(info.get()[@"CFBundlePackageType"]));
     }
 
+    // Activates the most recently delivered notification on the web center activationCount times, the way a click
+    // relayed by usernoted would. Returns how many clicks webpushd queued for it.
+    unsigned activateLatestWebCenterNotification(const String& centerIdentifier, unsigned activationCount = 1)
+    {
+        unsigned queuedClicks = 0;
+        auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
+        auto sender = WebPushXPCConnectionMessageSender { connection.get() };
+        bool webPushDaemonDone = false;
+        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::ActivateLatestWebCenterNotificationForTesting(centerIdentifier, activationCount), [&](unsigned result) {
+            queuedClicks = result;
+            webPushDaemonDone = true;
+        });
+        TestWebKitAPI::Util::run(&webPushDaemonDone);
+        return queuedClicks;
+    }
+
     void setWebCenterNotificationsDisabled(const String& centerIdentifier, bool disabled)
     {
         auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
@@ -2407,6 +2423,59 @@ TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationPostsToSiteWebCenter)
     ASSERT_TRUE(partitionedView->expectDecryptedMessage(@"null data", message.get()));
 
     EXPECT_EQ(webCenterNotifications().size(), 1u);
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, WebCenterNotificationClickIsProcessedByTheDataStoreThatShowedIt)
+{
+    static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI@example.com"_s;
+
+    // The unpartitioned data stores (no identifier, and two identifiers) all post on the same web center, so a click has
+    // to be routed by the notification's own userInfo.
+    Vector<WebPushDTestWebView*> unpartitionedViews;
+    for (auto& view : webViews()) {
+        if (view->dataStore().get()._webPushPartition.length)
+            continue;
+        unpartitionedViews.append(view.ptr());
+    }
+    ASSERT_EQ(unpartitionedViews.size(), 3u);
+
+    for (auto* view : unpartitionedViews) {
+        view->subscribe();
+        view->injectPushMessage(@{ });
+        RetainPtr message = view->fetchPushMessage();
+        ASSERT_TRUE(message);
+        ASSERT_TRUE(view->expectDecryptedMessage(@"null data", message.get()));
+
+        // usernoted can deliver one activation more than once; webpushd queues the click only once.
+        EXPECT_EQ(activateLatestWebCenterNotification(centerIdentifier, 2), 1u);
+
+        for (auto* other : unpartitionedViews) {
+            if (other != view)
+                other->processPendingWebPushWork();
+        }
+        EXPECT_TRUE(view->processPendingWebPushWorkExpectingMessages(@[ @"Received: notificationclick" ]));
+    }
+
+    for (auto* view : unpartitionedViews)
+        EXPECT_EQ(view->receivedMessageCount(@"Received: notificationclick"), 1u);
+}
+
+TEST_F(WebPushDBuiltInWebCentersTest, ClickedWebCenterNotificationIsRemoved)
+{
+    static constexpr auto centerIdentifier = "web.com.apple.WebKit.TestWebKitAPI@example.com"_s;
+
+    auto& webView = webViews().first();
+    ASSERT_FALSE(webView->dataStore().get()._webPushPartition.length);
+
+    webView->subscribe();
+    webView->injectPushMessage(@{ });
+    RetainPtr message = webView->fetchPushMessage();
+    ASSERT_TRUE(message);
+    ASSERT_TRUE(webView->expectDecryptedMessage(@"null data", message.get()));
+    EXPECT_EQ(webCenterNotifications().size(), 1u);
+
+    EXPECT_EQ(activateLatestWebCenterNotification(centerIdentifier), 1u);
+    EXPECT_TRUE(webCenterNotifications().isEmpty());
 }
 
 TEST_F(WebPushDBuiltInWebCentersTest, ShowNotificationDropsOversizedNotificationData)

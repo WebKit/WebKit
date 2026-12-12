@@ -55,6 +55,7 @@ messages -> WebPushD::PushClientConnection NotUsingIPCConnection {
     GetWebCenterBundlesDirectoryForTesting() -> (String path)
     SetBuiltInNotificationsEnabledForTesting(bool enabled) -> ()
     GetBuiltInNotificationsEnabledForTesting() -> (bool enabled)
+    ActivateLatestWebCenterNotificationForTesting(String centerIdentifier, unsigned activationCount) -> (unsigned queuedClicks)
     SetServiceWorkerIsBeingInspected(URL scopeURL, bool isInspected) -> ()
     SetProtocolVersionForTesting(unsigned version) -> ()
     GetPendingNotificationClicks() -> (Vector<WebCore::NotificationData> notifications)

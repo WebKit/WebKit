@@ -132,6 +132,7 @@ private:
     void getWebCenterBundlesDirectoryForTesting(CompletionHandler<void(String&&)>&&);
     void setBuiltInNotificationsEnabledForTesting(bool enabled, CompletionHandler<void()>&&);
     void getBuiltInNotificationsEnabledForTesting(CompletionHandler<void(bool)>&&);
+    void activateLatestWebCenterNotificationForTesting(const String& centerIdentifier, unsigned activationCount, CompletionHandler<void(unsigned)>&&);
     void setProtocolVersionForTesting(unsigned, CompletionHandler<void()>&&);
 
     void getPendingNotificationClicks(CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&&);

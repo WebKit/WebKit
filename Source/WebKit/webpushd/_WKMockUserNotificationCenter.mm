@@ -215,9 +215,25 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
++ (NSUserNotification *)latestDeliveredNotificationForTesting:(NSString *)centerIdentifier
+{
+    RetainPtr<_WKMockWebNotificationCenter> center = [webNotificationCenters() objectForKey:centerIdentifier];
+    if (!center)
+        return nil;
+    return retainPtr([center->m_notifications lastObject]).autorelease();
+}
+
 - (void)deliverNotification:(NSUserNotification *)notification
 {
     [m_notifications addObject:notification];
+}
+
+- (void)removeDeliveredNotification:(NSUserNotification *)notification
+{
+    RetainPtr<NSString> identifier = notification.identifier;
+    [m_notifications filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSUserNotification *deliveredNotification, NSDictionary *) {
+        return ![deliveredNotification.identifier isEqualToString:identifier.get()];
+    }]];
 }
 ALLOW_DEPRECATED_DECLARATIONS_END
 

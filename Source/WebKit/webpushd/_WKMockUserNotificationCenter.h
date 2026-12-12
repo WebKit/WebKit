@@ -48,9 +48,13 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 + (instancetype)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType;
 ALLOW_DEPRECATED_DECLARATIONS_END
 + (NSArray<NSString *> *)deliveredNotificationDescriptionsForTesting;
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
++ (NSUserNotification *)latestDeliveredNotificationForTesting:(NSString *)centerIdentifier;
+ALLOW_DEPRECATED_DECLARATIONS_END
 @property (nonatomic) BOOL _notificationsDisabled;
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 - (void)deliverNotification:(NSUserNotification *)notification;
+- (void)removeDeliveredNotification:(NSUserNotification *)notification;
 ALLOW_DEPRECATED_DECLARATIONS_END
 @end
 

@@ -155,10 +155,13 @@ static bool registerDaemonWithLaunchD(WebPushTool::PreferTestService preferTestS
         xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, serviceName);
         if (builtInNotifications)
             xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--builtInNotifications");
+#if PLATFORM(MAC)
+        xpc_array_set_string(programArguments.get(), XPC_ARRAY_APPEND, "--enableWebCenterClickRelay");
+#endif
         xpc_dictionary_set_value(plist.get(), "ProgramArguments", programArguments.get());
     }
 
-    auto job = adoptNS([[OSLaunchdJob alloc] initWithPlist:plist.get()]);
+    RetainPtr job = adoptNS([[OSLaunchdJob alloc] initWithPlist:plist.get()]);
     NSError *error = nil;
     [job submit:&error];
 
