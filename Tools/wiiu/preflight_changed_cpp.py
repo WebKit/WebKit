@@ -344,6 +344,8 @@ for relative in changed:
         "Tools/wiiu/persistent_oci_cache.py",
         "Tools/wiiu/webkit_source_progress.py",
         "Tools/wiiu/test_webkit_source_progress.py",
+        "Tools/wiiu/wkc_source_inventory.py",
+        "Tools/wiiu/test_wkc_source_inventory.py",
         "Tools/wiiu/test_webcore_forwarding_headers.py",
         "Tools/wiiu/snapshot_successful_ninja_outputs.py",
         "Tools/wiiu/test_snapshot_target_cache.py",
