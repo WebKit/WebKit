@@ -67,6 +67,7 @@
 #import <wtf/Borrow.h>
 #import <wtf/LoggerHelper.h>
 #import <wtf/MachSendRightAnnotated.h>
+#import <wtf/MathExtras.h>
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
@@ -229,6 +230,192 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 @end
+
+#if PLATFORM(IOS_FAMILY)
+static constexpr double projectionDragSpeedRadiansPerPoint = 0.005;
+static constexpr double projectionPitchLimitRadians = piOverTwoDouble - 0.01;
+static constexpr double projectionMinimumFieldOfView = 30;
+static constexpr double projectionMaximumFieldOfView = 110;
+
+static double clampProjectionPitch(double pitchInDegrees)
+{
+    return clampTo<double>(pitchInDegrees, -rad2deg(projectionPitchLimitRadians), rad2deg(projectionPitchLimitRadians));
+}
+
+static double clampProjectionFieldOfView(double fieldOfView)
+{
+    return clampTo<double>(fieldOfView, projectionMinimumFieldOfView, projectionMaximumFieldOfView);
+}
+
+@interface WKProjectionCameraGestureController : NSObject
+- (instancetype)initWithProxy:(WebKit::VideoPresentationManagerProxy&)proxy contextID:(WebKit::PlaybackSessionContextIdentifier)contextID NS_DESIGNATED_INITIALIZER;
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+- (void)attachToView:(UIView *)view;
+- (void)detach;
+- (RetainPtr<NSDictionary>)stateForTesting;
+@end
+
+@implementation WKProjectionCameraGestureController {
+    WeakPtr<WebKit::VideoPresentationManagerProxy> _proxy;
+    std::optional<WebKit::PlaybackSessionContextIdentifier> _contextID;
+    RetainPtr<UIView> _view;
+    RetainPtr<UIView> _hostView;
+    RetainPtr<UIPanGestureRecognizer> _panRecognizer;
+    RetainPtr<UIPinchGestureRecognizer> _pinchRecognizer;
+    WebKit::VideoPresentationManagerProxy::SpatialCamera _gestureCamera;
+    unsigned _activeGestures;
+    double _pinchStartFieldOfView;
+}
+
+- (instancetype)initWithProxy:(WebKit::VideoPresentationManagerProxy&)proxy contextID:(WebKit::PlaybackSessionContextIdentifier)contextID
+{
+    if (!(self = [super init]))
+        return nil;
+
+    _proxy = proxy;
+    _contextID = contextID;
+    return self;
+}
+
+- (void)attachToView:(UIView *)view
+{
+    if (_view == view) {
+        [_hostView setFrame:[view bounds]];
+        return;
+    }
+
+    [self detach];
+
+    _view = view;
+    if (!view)
+        return;
+
+    _hostView = adoptNS([[UIView alloc] initWithFrame:[view bounds]]);
+    [_hostView setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+    [_hostView setUserInteractionEnabled:YES];
+    [view addSubview:_hostView.get()];
+
+    _panRecognizer = adoptNS([[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)]);
+    [_panRecognizer setMaximumNumberOfTouches:1];
+    [_hostView addGestureRecognizer:_panRecognizer.get()];
+
+    _pinchRecognizer = adoptNS([[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinch:)]);
+    [_hostView addGestureRecognizer:_pinchRecognizer.get()];
+}
+
+- (void)detach
+{
+    [_hostView removeFromSuperview];
+
+    _activeGestures = 0;
+    _hostView = nil;
+    _panRecognizer = nil;
+    _pinchRecognizer = nil;
+    _view = nil;
+}
+
+- (RetainPtr<NSDictionary>)stateForTesting
+{
+    return @{
+        @"cameraGestureHostedOnOverlay": @([_hostView superview] == _view.get()),
+        @"cameraGestureHostViewWidth": @([_hostView bounds].size.width),
+        @"cameraGestureHostViewHeight": @([_hostView bounds].size.height),
+        @"cameraGestureHasPan": @(!![_panRecognizer view]),
+        @"cameraGestureHasPinch": @(!![_pinchRecognizer view]),
+    };
+}
+
+- (std::optional<WebKit::VideoPresentationManagerProxy::SpatialCamera>)reportedCamera
+{
+    RefPtr proxy = _proxy;
+    if (!proxy || !_contextID)
+        return std::nullopt;
+    return proxy->projectionCamera(*_contextID);
+}
+
+- (BOOL)beginGesture
+{
+    if (_activeGestures++)
+        return YES;
+
+    auto camera = [self reportedCamera];
+    if (!camera) {
+        _activeGestures = 0;
+        return NO;
+    }
+
+    _gestureCamera = *camera;
+    return YES;
+}
+
+- (void)endGesture
+{
+    if (_activeGestures)
+        --_activeGestures;
+}
+
+- (void)sendGestureCamera
+{
+    RefPtr proxy = _proxy;
+    if (!proxy || !_contextID)
+        return;
+    proxy->setSpatialCamera(*_contextID, _gestureCamera);
+}
+
+- (void)handlePan:(UIPanGestureRecognizer *)recognizer
+{
+    switch ([recognizer state]) {
+    case UIGestureRecognizerStateBegan:
+        if (![self beginGesture])
+            return;
+        break;
+    case UIGestureRecognizerStateChanged:
+        break;
+    default:
+        [self endGesture];
+        return;
+    }
+
+    if (!_activeGestures)
+        return;
+
+    CGPoint delta = [recognizer translationInView:_hostView.get()];
+    [recognizer setTranslation:CGPointZero inView:_hostView.get()];
+
+    constexpr double degreesPerPoint = rad2deg(projectionDragSpeedRadiansPerPoint);
+    _gestureCamera.yaw -= delta.x * degreesPerPoint;
+    _gestureCamera.pitch = clampProjectionPitch(_gestureCamera.pitch - delta.y * degreesPerPoint);
+
+    [self sendGestureCamera];
+}
+
+- (void)handlePinch:(UIPinchGestureRecognizer *)recognizer
+{
+    switch ([recognizer state]) {
+    case UIGestureRecognizerStateBegan:
+        if ([self beginGesture])
+            _pinchStartFieldOfView = _gestureCamera.fieldOfView;
+        return;
+    case UIGestureRecognizerStateChanged:
+        break;
+    default:
+        [self endGesture];
+        return;
+    }
+
+    auto scale = [recognizer scale];
+    if (!_activeGestures || scale <= 0)
+        return;
+
+    _gestureCamera.fieldOfView = clampProjectionFieldOfView(_pinchStartFieldOfView / scale);
+
+    [self sendGestureCamera];
+}
+
+@end
+
+#endif
 
 namespace WebKit {
 using namespace WebCore;
@@ -1307,6 +1494,7 @@ void VideoPresentationManagerProxy::attachProjectionLayer(PlaybackSessionContext
     }
 
     setProjectionVideoViewHidden(*interface, true);
+    attachProjectionCameraGestures(contextId, *interface);
 
     reassertProjectionGravity(contextId);
 
@@ -1384,6 +1572,56 @@ void VideoPresentationManagerProxy::pushProjectionViewportSize(PlaybackSessionCo
     sendToWebProcess(contextId, Messages::VideoPresentationManager::SetProjectionViewportSize(contextId.object(), presentedSize));
 }
 
+std::optional<VideoPresentationManagerProxy::SpatialCamera> VideoPresentationManagerProxy::projectionCamera(PlaybackSessionContextIdentifier contextId) const
+{
+    auto iterator = m_projectionCameras.find(contextId);
+    if (iterator == m_projectionCameras.end())
+        return std::nullopt;
+    return iterator->value;
+}
+
+bool VideoPresentationManagerProxy::setSpatialCamera(PlaybackSessionContextIdentifier contextId, const SpatialCamera& camera)
+{
+    if (!m_projectionLayerTakeovers.contains(contextId))
+        return false;
+
+    if (projectionCamera(contextId) == camera)
+        return false;
+
+    m_projectionCameras.set(contextId, camera);
+    sendToWebProcess(contextId, Messages::VideoPresentationManager::SetSpatialCamera(contextId.object(), camera.yaw, camera.pitch, camera.fieldOfView));
+    return true;
+}
+
+void VideoPresentationManagerProxy::spatialCameraChanged(IPC::Connection& connection, HTMLMediaElementIdentifier identifier, double yaw, double pitch, double fieldOfView)
+{
+    auto contextId = contextIdForConnection(connection, identifier);
+    if (!m_contextMap.contains(contextId))
+        return;
+
+    m_projectionCameras.set(contextId, SpatialCamera { yaw, pitch, fieldOfView });
+}
+
+void VideoPresentationManagerProxy::attachProjectionCameraGestures(PlaybackSessionContextIdentifier contextId, PlatformVideoPresentationInterface& interface)
+{
+#if PLATFORM(IOS_FAMILY)
+    RetainPtr playerViewController = interface.avPlayerViewController();
+    RetainPtr contentOverlayView = [playerViewController contentOverlayView];
+
+    if (!contentOverlayView)
+        return;
+
+    auto& controller = m_projectionCameraGestures.ensure(contextId, [&] {
+        return adoptNS([[WKProjectionCameraGestureController alloc] initWithProxy:*this contextID:contextId]);
+    }).iterator->value;
+
+    [controller attachToView:contentOverlayView.get()];
+#else
+    UNUSED_PARAM(contextId);
+    UNUSED_PARAM(interface);
+#endif
+}
+
 void VideoPresentationManagerProxy::restoreVideoSublayer(PlaybackSessionContextIdentifier contextId, const ProjectionLayerTakeover& takeover)
 {
     RetainPtr playerLayer = takeover.playerLayer;
@@ -1445,6 +1683,11 @@ void VideoPresentationManagerProxy::detachProjectionLayer(PlaybackSessionContext
     if (m_projectionLayerTakeovers.contains(contextId))
         sendToWebProcess(contextId, Messages::VideoPresentationManager::SetProjectionViewportSize(contextId.object(), FloatSize { }));
 
+#if PLATFORM(IOS_FAMILY)
+    if (auto controller = m_projectionCameraGestures.take(contextId))
+        [controller detach];
+#endif
+
     if (auto interfaceIterator = m_contextMap.find(contextId); interfaceIterator != m_contextMap.end())
         setProjectionVideoViewHidden(std::get<1>(interfaceIterator->value), false);
 
@@ -1473,6 +1716,7 @@ void VideoPresentationManagerProxy::clearProjectionStateForContext(PlaybackSessi
     m_projectionLayerIDs.remove(contextId);
     m_projectionAdoptedLayerIDs.remove(contextId);
     m_projectionAwaitingPictureInPictureExit.remove(contextId);
+    m_projectionCameras.remove(contextId);
 }
 
 template<typename T> static id objectOrNull(const RetainPtr<T>& object)
@@ -1482,16 +1726,29 @@ template<typename T> static id objectOrNull(const RetainPtr<T>& object)
     return object.get();
 }
 
+std::optional<PlaybackSessionContextIdentifier> VideoPresentationManagerProxy::projectionContextForTesting() const
+{
+    if (!m_projectionLayerTakeovers.isEmpty())
+        return m_projectionLayerTakeovers.begin()->key;
+    if (!m_projectionActiveContexts.isEmpty())
+        return *m_projectionActiveContexts.begin();
+    if (m_contextMap.size() == 1)
+        return m_contextMap.begin()->key;
+    return std::nullopt;
+}
+
+bool VideoPresentationManagerProxy::setSpatialCameraForTesting(double yaw, double pitch, double fieldOfView)
+{
+    auto contextId = projectionContextForTesting();
+    if (!contextId)
+        return false;
+
+    return setSpatialCamera(*contextId, { yaw, pitch, fieldOfView });
+}
+
 RetainPtr<NSDictionary> VideoPresentationManagerProxy::projectionStateForTesting() const
 {
-    std::optional<PlaybackSessionContextIdentifier> contextId;
-    if (!m_projectionLayerTakeovers.isEmpty())
-        contextId = m_projectionLayerTakeovers.begin()->key;
-    else if (!m_projectionActiveContexts.isEmpty())
-        contextId = *m_projectionActiveContexts.begin();
-    else if (m_contextMap.size() == 1)
-        contextId = m_contextMap.begin()->key;
-
+    auto contextId = projectionContextForTesting();
     if (!contextId)
         return nil;
 
@@ -1529,10 +1786,20 @@ RetainPtr<NSDictionary> VideoPresentationManagerProxy::projectionStateForTesting
 
     RetainPtr projectionLayer = m_ownedProjectionLayers.get(*contextId);
 
+    auto camera = projectionCamera(*contextId);
+
     RetainPtr videoSublayer = [playerLayer videoSublayer];
     RetainPtr playerLayerVideoGravity = [playerLayer videoGravity];
 
-    return @{
+    RetainPtr<NSMutableDictionary> state = adoptNS([[NSMutableDictionary alloc] init]);
+#if PLATFORM(IOS_FAMILY)
+    RetainPtr controller = m_projectionCameraGestures.get(*contextId);
+    [state setObject:@(!!controller) forKey:@"hasCameraGestures"];
+    if (controller)
+        [state addEntriesFromDictionary:[controller stateForTesting].get()];
+#endif
+
+    [state addEntriesFromDictionary:@{
         @"substituting": @(substituting),
         @"hasProjectionLayerID": @(m_projectionLayerIDs.contains(*contextId)),
         @"awaitingPictureInPictureExit": @(m_projectionAwaitingPictureInPictureExit.contains(*contextId)),
@@ -1547,7 +1814,13 @@ RetainPtr<NSDictionary> VideoPresentationManagerProxy::projectionStateForTesting
         @"capturedViewControllerVideoGravity": objectOrNull(capturedViewControllerVideoGravity),
         @"lastSentViewportWidth": @(lastSentViewportSize.width()),
         @"lastSentViewportHeight": @(lastSentViewportSize.height()),
-    };
+        @"hasCamera": @(!!camera),
+        @"cameraYaw": @(camera ? camera->yaw : 0),
+        @"cameraPitch": @(camera ? camera->pitch : 0),
+        @"cameraFieldOfView": @(camera ? camera->fieldOfView : 0),
+    }];
+
+    return state;
 }
 
 void VideoPresentationManagerProxy::setupFullscreenWithID(IPC::Connection& connection, HTMLMediaElementIdentifier identifier, const WebCore::HostingContext& hostingContext, const WebCore::FloatRect& screenRect, const WebCore::FloatSize& initialSize, const WebCore::FloatSize& videoDimensions, float hostingDeviceScaleFactor, HTMLMediaElementEnums::VideoFullscreenMode videoFullscreenMode, bool allowsPictureInPicture, bool standby, bool blocksReturnToFullscreenFromPictureInPicture, bool hasObjectViewBox, std::optional<WebCore::PlatformLayerIdentifier> projectionLayerID)

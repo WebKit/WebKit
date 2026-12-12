@@ -351,6 +351,7 @@ private:
     void enterVideoFullscreenForVideoElement(WebCore::HTMLVideoElement&, WebCore::HTMLMediaElementEnums::VideoFullscreenMode, bool) final;
     void setPlayerIdentifierForVideoElement(WebCore::HTMLVideoElement&) final;
     void videoProjectionLayerChanged(WebCore::HTMLVideoElement&, std::optional<WebCore::PlatformLayerIdentifier>, bool rendererStopped) final;
+    void videoSpatialCameraChanged(WebCore::HTMLVideoElement&, double yaw, double pitch, double fieldOfView) final;
     void exitVideoFullscreenForVideoElement(WebCore::HTMLVideoElement&, WTF::CompletionHandler<void(bool)>&& = [](bool) { }) final;
     void setUpPlaybackControlsManager(WebCore::HTMLMediaElement&) final;
     void clearPlaybackControlsManager() final;

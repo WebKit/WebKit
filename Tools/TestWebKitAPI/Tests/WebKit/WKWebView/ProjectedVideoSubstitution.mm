@@ -136,6 +136,16 @@ static int reportedViewportHeight(TestWKWebView *webView)
     return [[webView objectByEvaluatingJavaScript:@"projectedHost.projectionViewportHeight"] intValue];
 }
 
+static double projectionStateDouble(TestWKWebView *webView, NSString *key)
+{
+    return [(NSNumber *)projectionStateValue(webView, key) doubleValue];
+}
+
+static double liveCameraValue(TestWKWebView *webView, NSString *property)
+{
+    return [[webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"projectedVideo.%@", property]] doubleValue];
+}
+
 TEST(ProjectedVideo, FullscreenSubstitution)
 {
     if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"org.webkit.TestWebKitAPI"])
@@ -172,6 +182,13 @@ TEST(ProjectedVideo, FullscreenSubstitution)
 
     EXPECT_WK_STREQ(AVLayerVideoGravityResize, projectionStateString(webView.get(), @"playerLayerVideoGravity"));
     EXPECT_WK_STREQ(AVLayerVideoGravityResize, projectionStateString(webView.get(), @"playerViewControllerVideoGravity"));
+
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"hasCameraGestures"));
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"cameraGestureHostedOnOverlay"));
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"cameraGestureHasPan"));
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"cameraGestureHasPinch"));
+    EXPECT_GT(projectionStateDouble(webView.get(), @"cameraGestureHostViewWidth"), 0);
+    EXPECT_GT(projectionStateDouble(webView.get(), @"cameraGestureHostViewHeight"), 0);
 
     RetainPtr<NSString> capturedVideoGravity = projectionStateString(webView.get(), @"capturedVideoGravity");
     RetainPtr<NSString> capturedViewControllerVideoGravity = projectionStateString(webView.get(), @"capturedViewControllerVideoGravity");
@@ -226,6 +243,7 @@ TEST(ProjectedVideo, FullscreenSubstitution)
 
     EXPECT_FALSE(projectionStateFlag(webView.get(), @"videoViewHidden"));
     EXPECT_FALSE(projectionStateFlag(webView.get(), @"hasProjectionLayerID"));
+    EXPECT_FALSE(projectionStateFlag(webView.get(), @"hasCameraGestures"));
 
     RetainPtr<NSString> viewControllerVideoGravityAfterExit = projectionStateString(webView.get(), @"playerViewControllerVideoGravity");
     if (viewControllerVideoGravityAfterExit)
@@ -235,6 +253,63 @@ TEST(ProjectedVideo, FullscreenSubstitution)
         return !reportedViewportWidth(webView.get());
     }));
     EXPECT_EQ(0, reportedViewportHeight(webView.get()));
+}
+
+TEST(ProjectedVideo, FullscreenCameraReachesTheElement)
+{
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"org.webkit.TestWebKitAPI"])
+        return;
+
+    RetainPtr delegate = adoptNS([[ProjectedVideoUIDelegate alloc] init]);
+    RetainPtr webView = createProjectedVideoWebView(delegate.get());
+
+    EXPECT_WK_STREQ("ready", (NSString *)[webView objectByCallingAsyncFunction:projectedVideoSetupFunction withArguments:@{ }]);
+
+    [webView objectByEvaluatingJavaScript:@"projectedHost.projectionFrameDidRender(projectedCanvas)"];
+
+    EXPECT_FALSE([webView _setSpatialVideoCameraForTesting:10 pitch:20 fieldOfView:30]);
+
+    projectedVideoDidEnterFullscreen = false;
+    [webView objectByEvaluatingJavaScript:@"projectedVideo.play()"];
+    [webView objectByEvaluatingJavaScript:@"projectedVideo.webkitSetPresentationMode('fullscreen')"];
+    ASSERT_TRUE(Util::runFor(&projectedVideoDidEnterFullscreen, 10_s));
+    ASSERT_TRUE(projectionStateFlag(webView.get(), @"substituting"));
+
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"hasCamera"));
+    EXPECT_EQ(0, projectionStateDouble(webView.get(), @"cameraYaw"));
+    EXPECT_EQ(0, projectionStateDouble(webView.get(), @"cameraPitch"));
+    EXPECT_EQ(80, projectionStateDouble(webView.get(), @"cameraFieldOfView"));
+
+    EXPECT_TRUE([webView _setSpatialVideoCameraForTesting:42 pitch:-10 fieldOfView:70]);
+    ASSERT_TRUE(Util::waitFor([&] {
+        return liveCameraValue(webView.get(), @"yaw") == 42;
+    }));
+
+    EXPECT_EQ(42, liveCameraValue(webView.get(), @"yaw"));
+    EXPECT_EQ(-10, liveCameraValue(webView.get(), @"pitch"));
+    EXPECT_EQ(70, liveCameraValue(webView.get(), @"fieldOfView"));
+
+    EXPECT_TRUE(projectionStateFlag(webView.get(), @"hasCamera"));
+    EXPECT_EQ(42, projectionStateDouble(webView.get(), @"cameraYaw"));
+    EXPECT_EQ(-10, projectionStateDouble(webView.get(), @"cameraPitch"));
+    EXPECT_EQ(70, projectionStateDouble(webView.get(), @"cameraFieldOfView"));
+
+    EXPECT_FALSE([webView _setSpatialVideoCameraForTesting:42 pitch:-10 fieldOfView:70]);
+
+    EXPECT_TRUE([webView _setSpatialVideoCameraForTesting:7 pitch:-10 fieldOfView:70]);
+    ASSERT_TRUE(Util::waitFor([&] {
+        return liveCameraValue(webView.get(), @"yaw") == 7;
+    }));
+
+    projectedVideoDidExitFullscreen = false;
+    [webView objectByEvaluatingJavaScript:@"projectedVideo.webkitSetPresentationMode('inline')"];
+    ASSERT_TRUE(Util::runFor(&projectedVideoDidExitFullscreen, 10_s));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !projectionStateFlag(webView.get(), @"substituting");
+    }));
+
+    EXPECT_FALSE([webView _setSpatialVideoCameraForTesting:1 pitch:2 fieldOfView:3]);
+    EXPECT_EQ(7, liveCameraValue(webView.get(), @"yaw"));
 }
 
 TEST(ProjectedVideo, NoSubstitutionInStandby)

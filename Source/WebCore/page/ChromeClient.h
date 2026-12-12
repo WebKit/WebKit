@@ -584,6 +584,7 @@ public:
     virtual void setPlayerIdentifierForVideoElement(HTMLVideoElement&) { }
     virtual void enterVideoFullscreenForVideoElement(HTMLVideoElement&, HTMLMediaElementEnums::VideoFullscreenMode, bool standby) { UNUSED_PARAM(standby); }
     virtual void videoProjectionLayerChanged(HTMLVideoElement&, std::optional<PlatformLayerIdentifier>, bool rendererStopped) { UNUSED_PARAM(rendererStopped); }
+    virtual void videoSpatialCameraChanged(HTMLVideoElement&, double yaw, double pitch, double fieldOfView) { UNUSED_PARAM(yaw); UNUSED_PARAM(pitch); UNUSED_PARAM(fieldOfView); }
     virtual void setUpPlaybackControlsManager(HTMLMediaElement&) { }
     virtual void clearPlaybackControlsManager() { }
     virtual void mediaEngineChanged(HTMLMediaElement&) { }
