@@ -108,11 +108,6 @@ def main() -> int:
         )
         return 2
 
-    print(
-        f"WebKit source files already processed from cache: "
-        f"{args.initial_count}/{total_count}",
-        flush=True,
-    )
     for line in rewrite_ninja_lines(
         sys.stdin,
         build_dir=build_dir,
