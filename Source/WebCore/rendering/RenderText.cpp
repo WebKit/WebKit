@@ -531,7 +531,7 @@ void RenderText::displayContentsParentStyleDidChange(const Style::ComputedStyle&
     auto diff = Style::difference(oldStyle, protect(style()));
     // Inline layout has simpler paths for text that inherits from its parent box.
     bool needsLineLayoutInvalidation = didChangeStyleSource || diff == Style::DifferenceResult::Layout;
-    if (needsLineLayoutInvalidation && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
+    if (needsLineLayoutInvalidation && LayoutIntegration::LineLayout::containing(*this)) {
         if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(*this))
             container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
     }
@@ -548,7 +548,7 @@ void RenderText::layoutBoxContentDidChange()
 {
     // Content in a live inline formatting context changes only together with its inline items. LineLayout::updateTextContent
     // updates it, or the line layout goes away and its teardown does.
-    if (!parent() || LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
+    if (!parent() || LayoutIntegration::LineLayout::containing(*this)) {
         m_layoutBoxContentNeedsUpdate = true;
         return;
     }
@@ -601,7 +601,7 @@ void RenderText::styleDidChange(Style::Difference diff, const Style::ComputedSty
             layoutBoxContentDidChange();
         auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
             || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
-        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(*this) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
+        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(*this) && LayoutIntegration::LineLayout::containing(*this)) {
             // Combined text is a single inline item.
             if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(*this))
                 container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);

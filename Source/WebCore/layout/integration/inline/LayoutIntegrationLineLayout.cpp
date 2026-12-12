@@ -296,7 +296,7 @@ bool LineLayout::contains(const RenderElement& renderer) const
 
 LineLayout* LineLayout::containing(RenderObject& renderer)
 {
-    if (!isContentRenderer(renderer))
+    if (!isContentRenderer(renderer) || Layout::isExcludedFromLayoutBoxNavigation(renderer))
         return { };
 
     if (!renderer.isInline()) {
