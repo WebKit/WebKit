@@ -104,6 +104,12 @@
 #define Modelelementstl_feature_status Preview
 #endif
 
+#if HAVE(PANORAMA_ENVIRONMENT)
+#define Imageelementimmersive_feature_status Stable
+#else
+#define Imageelementimmersive_feature_status Unstable
+#endif
+
 #if defined(ENABLE_UNIFIED_MODEL_RENDERING) && ENABLE_UNIFIED_MODEL_RENDERING
 #define Unifiedmodelrendering_feature_status Internal
 #else
