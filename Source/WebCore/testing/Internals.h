@@ -1052,6 +1052,7 @@ public:
     };
     ExceptionOr<Ref<MockPageOverlay>> installMockPageOverlay(PageOverlayType, const MockPageOverlayOptions&);
     ExceptionOr<String> pageOverlayLayerTreeAsText(unsigned short flags) const;
+    ExceptionOr<unsigned> pageOverlayCount() const;
 
     void setPageMuted(StringView);
     String pageMediaState();

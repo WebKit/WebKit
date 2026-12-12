@@ -35,12 +35,16 @@ public:
 
     void setFrame(double x, double y, double width, double height);
 
+    bool handlesMousePresses() const { return m_handlesMousePresses; }
+    void setHandlesMousePresses(bool handlesMousePresses) { m_handlesMousePresses = handlesMousePresses; }
+
     PageOverlay* overlay() const LIFETIME_BOUND { return m_overlay.get(); }
 
 private:
     explicit MockPageOverlay(PageOverlay*);
 
     const RefPtr<PageOverlay> m_overlay;
+    bool m_handlesMousePresses { false };
 };
 
 } // namespace WebCore
