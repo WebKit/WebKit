@@ -34,6 +34,7 @@
 #import <WebCoreTestSupport/WebCoreTestSupport.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFullscreenDelegate.h>
 #import <wtf/RetainPtr.h>
 
@@ -57,6 +58,19 @@ public:
         return [webView stringByEvaluatingJavaScript:@"window.internals.preferredAudioBufferSize()"].doubleValue;
     }
 
+    double currentAudioBufferSize() const
+    {
+        return [webView stringByEvaluatingJavaScript:@"window.internals.currentAudioBufferSize()"].doubleValue;
+    }
+
+    double waitForPreferredAudioBufferSize(double expectedAudioBufferSize) const
+    {
+        TestWebKitAPI::Util::waitFor([&] {
+            return preferredAudioBufferSize() == expectedAudioBufferSize;
+        });
+        return preferredAudioBufferSize();
+    }
+
     void runPlayingTestWithPageNamed(NSString* name, double expectedAudioBufferSize)
     {
         createView();
@@ -64,7 +78,7 @@ public:
         [webView performAfterReceivingMessage:@"playing" action:^() { isPlaying = true; }];
         [webView synchronouslyLoadTestPageNamed:name];
         TestWebKitAPI::Util::run(&isPlaying);
-        EXPECT_EQ(expectedAudioBufferSize, preferredAudioBufferSize());
+        EXPECT_EQ(expectedAudioBufferSize, waitForPreferredAudioBufferSize(expectedAudioBufferSize));
     }
 
     RetainPtr<WKWebViewConfiguration> configuration;
@@ -81,7 +95,58 @@ TEST_F(PreferredAudioBufferSize, Empty)
 
 TEST_F(PreferredAudioBufferSize, AudioElement)
 {
-    runPlayingTestWithPageNamed(@"audio-only", 4096);
+    runPlayingTestWithPageNamed(@"audio-only", 512);
+}
+
+TEST_F(PreferredAudioBufferSize, PausedVideoWithoutAudio)
+{
+    runPlayingTestWithPageNamed(@"video-without-audio", 4096);
+    [webView stringByEvaluatingJavaScript:@"document.getElementsByTagName('video')[0].pause()"];
+    TestWebKitAPI::Util::waitFor([&] {
+        return currentAudioBufferSize() == 512;
+    });
+    EXPECT_EQ(512, currentAudioBufferSize());
+}
+
+TEST_F(PreferredAudioBufferSize, VideoWithoutAudioWithPausedVideoInOtherProcess)
+{
+    createView();
+    RetainPtr pausedWebView = webView;
+    __block bool isPlaying = false;
+    [pausedWebView performAfterReceivingMessage:@"playing" action:^() { isPlaying = true; }];
+    [pausedWebView synchronouslyLoadTestPageNamed:@"video-without-audio"];
+    TestWebKitAPI::Util::run(&isPlaying);
+    [pausedWebView stringByEvaluatingJavaScript:@"document.getElementsByTagName('video')[0].pause()"];
+
+    // The GPU process applies the smallest size any web process asks for, so the paused video must not ask for one.
+    configuration.get().userContentController = adoptNS([[WKUserContentController alloc] init]).get();
+    runPlayingTestWithPageNamed(@"video-without-audio", 4096);
+    EXPECT_NE([pausedWebView _webProcessIdentifier], [webView _webProcessIdentifier]);
+    TestWebKitAPI::Util::waitFor([&] {
+        return currentAudioBufferSize() == 4096;
+    });
+    EXPECT_EQ(4096, currentAudioBufferSize());
+}
+
+TEST_F(PreferredAudioBufferSize, VideoWithoutAudioBesideAudioElementInOtherProcess)
+{
+    runPlayingTestWithPageNamed(@"audio-only", 512);
+    RetainPtr audibleWebView = webView;
+
+    // The audio element asks for the default, which the GPU process takes over the video's low power size.
+    configuration.get().userContentController = adoptNS([[WKUserContentController alloc] init]).get();
+    runPlayingTestWithPageNamed(@"video-without-audio", 4096);
+    EXPECT_NE([audibleWebView _webProcessIdentifier], [webView _webProcessIdentifier]);
+    // Give the video's request time to reach the GPU process, which applies it within a few ms when nothing holds the size.
+    TestWebKitAPI::Util::runFor(0.5_s);
+    EXPECT_EQ(512, currentAudioBufferSize());
+
+    // Once the audio pauses, the video's request applies.
+    [audibleWebView stringByEvaluatingJavaScript:@"document.getElementsByTagName('audio')[0].pause()"];
+    TestWebKitAPI::Util::waitFor([&] {
+        return currentAudioBufferSize() == 4096;
+    });
+    EXPECT_EQ(4096, currentAudioBufferSize());
 }
 
 TEST_F(PreferredAudioBufferSize, WebAudio)
@@ -101,7 +166,7 @@ TEST_F(PreferredAudioBufferSize, DISABLED_VideoWithAudio)
 TEST_F(PreferredAudioBufferSize, VideoWithAudio)
 #endif
 {
-    runPlayingTestWithPageNamed(@"video-with-audio", 4096);
+    runPlayingTestWithPageNamed(@"video-with-audio", 512);
 }
 
 TEST_F(PreferredAudioBufferSize, AudioWithWebAudio)

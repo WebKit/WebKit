@@ -83,6 +83,7 @@ private:
     size_t maximumNumberOfOutputChannels() const final;
     String routingContextUID() const final;
     size_t preferredBufferSize() const final;
+    size_t defaultBufferSize() const final;
     void setPreferredBufferSize(size_t) final;
     size_t outputLatency() const final;
     bool isMuted() const final;
@@ -104,6 +105,7 @@ private:
 #endif
     mutable std::optional<double> m_sampleRate;
     mutable std::optional<size_t> m_bufferSize;
+    mutable std::optional<size_t> m_defaultBufferSize;
     mutable std::optional<AudioDeviceID> m_defaultDevice;
 
     mutable BlockPtr<void(unsigned, const struct AudioObjectPropertyAddress*)> m_handleDefaultDeviceChangeBlock;

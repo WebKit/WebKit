@@ -290,6 +290,11 @@ void AudioSession::setPreferredBufferSize(size_t)
     notImplemented();
 }
 
+size_t AudioSession::defaultBufferSize() const
+{
+    return 0;
+}
+
 RouteSharingPolicy AudioSession::routeSharingPolicy() const
 {
     return RouteSharingPolicy::Default;

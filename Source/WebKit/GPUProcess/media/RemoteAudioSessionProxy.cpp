@@ -79,6 +79,7 @@ RemoteAudioSessionConfiguration RemoteAudioSessionProxy::configuration()
         session->numberOfOutputChannels(),
         session->maximumNumberOfOutputChannels(),
         session->preferredBufferSize(),
+        session->defaultBufferSize(),
         session->outputLatency(),
         session->isMuted(),
         m_sceneIdentifier,
