@@ -153,9 +153,11 @@ struct PendingBackForwardIframeRestore {
     WTF_MAKE_STRUCT_TZONE_ALLOCATED(PendingBackForwardIframeRestore);
 
     WebCore::ProcessIdentifier mainFrameProcessIdentifier;
+    WebCore::BackForwardItemIdentifier itemID;
     WebCore::BackForwardFrameItemIdentifier mainFrameItemID;
-    Vector<Ref<WebProcessProxy>> iframeProcesses;
-    Ref<MainRunLoopSuccessCallbackAggregator> aggregator;
+    Vector<std::pair<Ref<WebProcessProxy>, WebCore::PageIdentifier>> iframePages;
+    std::optional<std::pair<URL, WebCore::SecurityOriginData>> mainFrameURLAndOrigin;
+    bool hasMissingRemotePage { false };
 };
 
 #if ENABLE(SPEECH_SYNTHESIS)
