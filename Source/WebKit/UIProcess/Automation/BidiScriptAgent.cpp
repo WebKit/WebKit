@@ -748,6 +748,9 @@ Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolR
     if (activeRealm.context)
         realmInfo->setContext(*activeRealm.context);
 
+    if (!activeRealm.userContext.isNull())
+        realmInfo->setUserContext(activeRealm.userContext);
+
     if (!activeRealm.owners.isEmpty()) {
         auto owners = JSON::ArrayOf<String>::create();
         for (auto owner : borrow(activeRealm.owners))
@@ -812,7 +815,8 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
         { },
         WTF::move(associatedTopLevelContexts),
         emitCreatedEvent,
-        std::nullopt
+        std::nullopt,
+        { }
     };
     realmInfo.owners.append(ownerRealmIdentifier);
     m_activeRealms.set(realmIdentifier, WTF::move(realmInfo));
@@ -983,7 +987,8 @@ void BidiScriptAgent::sendRealmCreatedEvent(RealmIdentifier realmIdentifier, con
             originStringFromSecurityOriginData(realmInfo.origin),
             realmInfo.type,
             realmInfo.context.value_or(nullString()),
-            WTF::move(ownerRealms)
+            WTF::move(ownerRealms),
+            realmInfo.userContext
         );
     });
 }
@@ -999,7 +1004,7 @@ void BidiScriptAgent::sendRealmDestroyedEvent(RealmIdentifier realmIdentifier, c
     });
 }
 
-void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier realmIdentifier, WebCore::FrameIdentifier frameIdentifier, BrowsingContext browsingContext, BrowsingContext topLevelContext, const WebCore::SecurityOriginData& origin)
+void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier realmIdentifier, WebCore::FrameIdentifier frameIdentifier, BrowsingContext browsingContext, BrowsingContext topLevelContext, const String& userContext, const WebCore::SecurityOriginData& origin)
 {
     if (auto previousRealmIdentifier = m_browsingContextToRealmId.getOptional(browsingContext); previousRealmIdentifier && *previousRealmIdentifier != realmIdentifier)
         notifyRealmDestroyedFromBrowsingContext(*previousRealmIdentifier, browsingContext);
@@ -1013,7 +1018,8 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
         { },
         { },
         true,
-        frameIdentifier
+        frameIdentifier,
+        userContext
     };
     realmInfo.associatedTopLevelContexts.add(topLevelContext);
     auto addResult = m_activeRealms.set(realmIdentifier, WTF::move(realmInfo));
