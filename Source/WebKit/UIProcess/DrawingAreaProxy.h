@@ -113,6 +113,9 @@ public:
     virtual void viewIsBecomingVisible() { }
     virtual void viewIsBecomingInvisible() { }
 
+    virtual void showFindOverlay() { }
+    virtual void hideFindOverlay() { }
+
 #if PLATFORM(MAC)
     virtual void didChangeViewExposedRect();
     void viewExposedRectChangedTimerFired();

@@ -819,6 +819,49 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return 0;
 }
 
+- (void)_findOverlayStatisticsForTesting:(void (^)(NSDictionary<NSString *, NSNumber *> *))completionHandler
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        drawingArea->findOverlayStatisticsForTesting([completionHandler = makeBlockPtr(completionHandler)](auto&& statistics) {
+            completionHandler(@{
+                @"tileLayers": @(statistics.tileLayers),
+                @"paintedTiles": @(statistics.paintedTiles),
+                @"dimmingLayers": @(statistics.dimmingLayers),
+                @"backingBytes": @(statistics.backingBytes),
+                @"paintCount": @(statistics.paintCount),
+                @"mappingPasses": @(statistics.mappingPasses),
+                @"skippedUpdates": @(statistics.skippedUpdates),
+                @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
+                @"contentsScale": @(statistics.contentsScale),
+            });
+        });
+        return;
+    }
+#endif
+    completionHandler(@{ });
+}
+
+- (void)_setFindOverlayHoldsTilePaintsForTesting:(BOOL)holdsTilePaints
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea()))
+        drawingArea->setFindOverlayHoldsTilePaintsForTesting(holdsTilePaints);
+#endif
+}
+
+- (NSArray<NSValue *> *)_findOverlayHoleRectsForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableArray alloc] init]) };
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        for (auto& rect : drawingArea->findOverlayHoleRectsForTesting())
+            [result addObject:[NSValue valueWithRect:rect]];
+    }
+#endif
+    return result.autorelease();
+}
+
 - (NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *)_findMatchRectsByFrameForTesting
 {
     RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };

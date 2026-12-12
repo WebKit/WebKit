@@ -28,6 +28,7 @@
 #ifdef __cplusplus
 
 #include <CoreGraphics/CoreGraphics.h>
+#include <span>
 #include <wtf/Forward.h>
 #include <wtf/RetainPtr.h>
 
@@ -47,6 +48,8 @@ public:
     bool isTransparentBlack(unsigned x, unsigned y) const;
     WebCore::Color at(unsigned x, unsigned y) const;
     String cssColorAt(unsigned x, unsigned y) const;
+
+    std::span<const uint8_t> bytes() const;
 
     unsigned width() const { return m_width; }
     unsigned height() const { return m_height; }
