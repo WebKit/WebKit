@@ -10169,19 +10169,19 @@ void WebPage::systemPreviewActionTriggered(WebCore::SystemPreviewInfo previewInf
 #if ENABLE(SPEECH_SYNTHESIS)
 void WebPage::speakingErrorOccurred()
 {
-    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->observer())
+    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->speakingObserver())
         observer->speakingErrorOccurred();
 }
 
 void WebPage::boundaryEventOccurred(bool wordBoundary, unsigned charIndex, unsigned charLength)
 {
-    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->observer())
+    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->speakingObserver())
         observer->boundaryEventOccurred(wordBoundary, charIndex, charLength);
 }
 
 void WebPage::voicesDidChange()
 {
-    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->observer())
+    if (RefPtr observer = protect(corePage()->speechSynthesisClient())->voiceObserver())
         observer->voicesChanged();
 }
 #endif

@@ -51,7 +51,7 @@ public:
     void deref() const final { RefCounted::deref(); }
 
     const Vector<Ref<WebCore::PlatformSpeechSynthesisVoice>>& voiceList() override;
-    void speak(RefPtr<WebCore::PlatformSpeechSynthesisUtterance>) override;
+    void speak(RefPtr<WebCore::PlatformSpeechSynthesisUtterance>, WebCore::SpeechSynthesisClientObserver&) override;
     void cancel() override;
     void pause() override;
     void resume() override;
@@ -59,14 +59,14 @@ public:
 private:
     explicit WebSpeechSynthesisClient(WebPage&);
 
-    void setObserver(WeakPtr<WebCore::SpeechSynthesisClientObserver> observer) override { m_observer = observer; }
-    WeakPtr<WebCore::SpeechSynthesisClientObserver> observer() const override { return m_observer; }
+    void setVoiceObserver(WeakPtr<WebCore::SpeechSynthesisClientObserver> observer) override { m_voiceObserver = observer; }
+    WeakPtr<WebCore::SpeechSynthesisClientObserver> voiceObserver() const override { return m_voiceObserver; }
+    WeakPtr<WebCore::SpeechSynthesisClientObserver> speakingObserver() const override { return m_speakingObserver; }
     void resetState() override;
 
-    WebCore::SpeechSynthesisClientObserver* corePageObserver() const;
-    
     WeakPtr<WebPage> m_page;
-    WeakPtr<WebCore::SpeechSynthesisClientObserver> m_observer;
+    WeakPtr<WebCore::SpeechSynthesisClientObserver> m_voiceObserver;
+    WeakPtr<WebCore::SpeechSynthesisClientObserver> m_speakingObserver;
     Vector<Ref<WebCore::PlatformSpeechSynthesisVoice>> m_voices;
 };
 

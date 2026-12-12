@@ -30,7 +30,6 @@
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
 #include "WebSpeechSynthesisVoice.h"
-#include <WebCore/Page.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(SPEECH_SYNTHESIS)
@@ -64,39 +63,22 @@ const Vector<Ref<WebCore::PlatformSpeechSynthesisVoice>>& WebSpeechSynthesisClie
     return m_voices;
 }
 
-WebCore::SpeechSynthesisClientObserver* WebSpeechSynthesisClient::corePageObserver() const
-{
-    RefPtr page = m_page.get();
-    if (!page)
-        return nullptr;
-
-    RefPtr corePage = page->corePage();
-    if (corePage && corePage->speechSynthesisClient() && corePage->speechSynthesisClient()->observer())
-        return corePage->speechSynthesisClient()->observer().get();
-    return nullptr;
-}
-
 void WebSpeechSynthesisClient::resetState()
 {
     if (RefPtr page = m_page.get())
         page->send(Messages::WebPageProxy::SpeechSynthesisResetState());
 }
 
-void WebSpeechSynthesisClient::speak(RefPtr<WebCore::PlatformSpeechSynthesisUtterance> utterance)
+void WebSpeechSynthesisClient::speak(RefPtr<WebCore::PlatformSpeechSynthesisUtterance> utterance, WebCore::SpeechSynthesisClientObserver& observer)
 {
-    CompletionHandler<void()> startedCompletionHandler = [weakThis = WeakPtr { *this }]() mutable {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-        if (RefPtr observer = protectedThis->corePageObserver())
+    m_speakingObserver = observer;
+    CompletionHandler<void()> startedCompletionHandler = [weakObserver = m_speakingObserver] {
+        if (RefPtr observer = weakObserver)
             observer->didStartSpeaking();
     };
 
-    CompletionHandler<void()> finishedCompletionHandler = [weakThis = WeakPtr { *this }]() mutable {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-        if (RefPtr observer = protectedThis->corePageObserver())
+    CompletionHandler<void()> finishedCompletionHandler = [weakObserver = m_speakingObserver] {
+        if (RefPtr observer = weakObserver)
             observer->didFinishSpeaking();
     };
 
@@ -127,11 +109,8 @@ void WebSpeechSynthesisClient::pause()
     if (!page)
         return;
 
-    CompletionHandler<void()> completionHandler = [weakThis = WeakPtr { *this }]() mutable {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-        if (RefPtr observer = protectedThis->corePageObserver())
+    CompletionHandler<void()> completionHandler = [weakObserver = m_speakingObserver] {
+        if (RefPtr observer = weakObserver)
             observer->didPauseSpeaking();
     };
 
@@ -144,11 +123,8 @@ void WebSpeechSynthesisClient::resume()
     if (!page)
         return;
 
-    CompletionHandler<void()> completionHandler = [weakThis = WeakPtr { *this }]() mutable {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-        if (RefPtr observer = protectedThis->corePageObserver())
+    CompletionHandler<void()> completionHandler = [weakObserver = m_speakingObserver] {
+        if (RefPtr observer = weakObserver)
             observer->didResumeSpeaking();
     };
 
