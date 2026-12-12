@@ -39,7 +39,6 @@
 #include <wtf/text/CString.h>
 #include <wtf/text/AtomString.h>
 
-#include "WebCore/StyleTextEdge.h"
 #include "WebCore/PlatformPattern.h"
 #include "WebCore/PlatformPath.h"
 
