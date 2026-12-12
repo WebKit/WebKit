@@ -35,6 +35,7 @@
 #include "ResourceResponse.h"
 #include "SecurityOrigin.h"
 #include <WebCore/HTTPStatusCodes.h>
+#include <algorithm>
 #include <cstdint>
 #include <wtf/Condition.h>
 #include <wtf/DataMutex.h>
@@ -90,6 +91,7 @@ struct WebKitWebSrcPrivate {
         bool didPassAccessControlCheck { false };
         std::optional<uint64_t> size;
         bool isSeekable { false };
+        uint64_t bytesToSkip { 0 };
         GRefPtr<GstCaps> pendingCaps;
         GRefPtr<GstMessage> pendingHttpHeadersMessage; // Set from MT, sent from create().
         GRefPtr<GstEvent> pendingHttpHeadersEvent; // Set from MT, sent from create().
@@ -279,6 +281,7 @@ static void webkitWebSrcReset([[maybe_unused]] WebKitWebSrc* src, DataMutexLocke
     members->totalDownloadedBytes = 0; // Resetted for each request, used to estimate download speed.
     members->pendingHttpHeadersMessage = nullptr;
     members->pendingHttpHeadersEvent = nullptr;
+    members->bytesToSkip = 0;
 
     // After a flush, we have to emit a segment again.
     members->isDurationSet = false;
@@ -1101,7 +1104,14 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
 
     if (members->requestedPosition) {
         // Seeking ... we expect a 206 == PARTIAL_CONTENT
-        if (response.httpStatusCode() != httpStatus206PartialContent) {
+        if (response.httpStatusCode() == httpStatus206PartialContent)
+            GST_DEBUG_OBJECT(src.get(), "R%u: Range request succeeded", m_requestNumber);
+        else if (response.httpStatusCode() == httpStatus200OK && LegacySchemeRegistry::schemeIsHandledBySchemeHandler(m_request.url().protocol())) {
+            // A URI scheme handler has no way to advertise range request support, so one that lacks it answers
+            // with the whole resource.
+            GST_WARNING_OBJECT(src.get(), "R%u: Scheme handler answered the range request with 200, skipping the first %" G_GUINT64_FORMAT " bytes", m_requestNumber, members->requestedPosition);
+            members->bytesToSkip = members->requestedPosition;
+        } else {
             // Range request completely failed.
             GST_ELEMENT_ERROR(src.get(), RESOURCE, READ, ("R%u: Received unexpected %d HTTP status code for range request", m_requestNumber, response.httpStatusCode()), (nullptr));
             members->doesHaveEOS = true;
@@ -1109,7 +1119,6 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
             completionHandler(ShouldContinuePolicyCheck::No);
             return;
         }
-        GST_DEBUG_OBJECT(src.get(), "R%u: Range request succeeded", m_requestNumber);
     }
 
     members->isSeekable = length > 0 && g_ascii_strcasecmp("none", makeUTF8CString(response.httpHeaderField(HTTPHeaderName::AcceptRanges)).legacyCStringPointer());
@@ -1213,6 +1222,16 @@ void CachedResourceStreamingClient::dataReceived(PlatformMediaResource&, const S
     int length = data.size();
     GST_LOG_OBJECT(src.get(), "R%u: Have %d bytes of data", m_requestNumber, length);
 
+    auto dataSpan = data.span();
+    if (members->bytesToSkip) {
+        uint64_t toSkip = std::min(members->bytesToSkip, static_cast<uint64_t>(dataSpan.size()));
+        members->bytesToSkip -= toSkip;
+        dataSpan = dataSpan.subspan(static_cast<size_t>(toSkip));
+        length -= static_cast<int>(toSkip);
+        if (dataSpan.empty())
+            return;
+    }
+
     members->readPosition += length;
     ASSERT(!members->size || members->readPosition <= *members->size);
 
@@ -1220,7 +1239,6 @@ void CachedResourceStreamingClient::dataReceived(PlatformMediaResource&, const S
         gst_structure_new("webkit-network-statistics", "read-position", G_TYPE_UINT64, members->readPosition, "size", G_TYPE_UINT64, members->size.value_or(0), nullptr)));
 
     checkUpdateBlocksize(length);
-    auto dataSpan = data.span();
     GstBuffer* buffer = gstBufferNewWrappedFast(fastMemDup(dataSpan.data(), dataSpan.size()), length);
     gst_adapter_push(members->adapter.get(), buffer);
 
