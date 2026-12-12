@@ -174,6 +174,7 @@ localizedStrings["All Layers"] = "All Layers";
 localizedStrings["All Microtasks @ JavaScript Breakpoint"] = "All Microtasks";
 /* Property value for `font-variant-capitals: all-petite-caps`. */
 localizedStrings["All Petite Capitals @ Font Details Sidebar Property Value"] = "All Petite Capitals";
+localizedStrings["All Processes"] = "All Processes";
 /* A submenu item of 'Break on' that breaks (pauses) before all network requests */
 localizedStrings["All Requests"] = "All Requests";
 /* Property value for `font-variant-capitals: all-small-caps`. */

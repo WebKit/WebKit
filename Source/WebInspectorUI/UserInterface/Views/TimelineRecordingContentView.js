@@ -393,7 +393,7 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
 
         this.dispatchEventToListeners(WI.ContentView.Event.SelectionPathComponentsDidChange);
 
-        if (this.currentTimelineView === this._overviewTimelineView)
+        if (this.currentTimelineView === this._overviewTimelineView || !this.currentTimelineView.showsSelectedRecordInPathComponents)
             return;
 
         let record = null;

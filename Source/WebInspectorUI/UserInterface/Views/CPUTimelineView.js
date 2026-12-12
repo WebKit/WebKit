@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
+WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
 {
     constructor(timeline, extraArguments)
     {
@@ -160,9 +160,18 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
     get showsFilterBar() { return false; }
 
+    // The Script and Layout records of an imported recording have no process, so they cannot be shown for one process.
+    get canPickProcess() { return !this._recording.imported; }
+
     get scrollableElements()
     {
         return [this.element];
+    }
+
+    selectedProcessDidChange()
+    {
+        this._stickingOverlay = false;
+        this._hideGraphOverlay();
     }
 
     initialLayout()
@@ -439,6 +448,8 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         if (this.layoutReason !== WI.CPUTimelineView.LayoutReason.Internal)
             this._sectionLimit = CPUTimelineView.defaultSectionLimit;
 
+        this.updateProcessPathComponents();
+
         // Always update timeline ruler.
         this._timelineRuler.zeroTime = this.zeroTime;
         this._timelineRuler.startTime = this.startTime;
@@ -458,7 +469,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let discontinuities = this._recording.discontinuitiesInTimeRange(graphStartTime, visibleEndTime);
         let originalDiscontinuities = discontinuities.slice();
 
-        let visibleRecords = this.representedObject.recordsInTimeRange(graphStartTime, visibleEndTime, {
+        let visibleRecords = this.recordsForSelectedProcessInTimeRange(graphStartTime, visibleEndTime, {
             includeRecordBeforeStart: !discontinuities.length || discontinuities[0].startTime > graphStartTime,
             includeRecordAfterEnd: true,
         });
@@ -473,7 +484,6 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
         this._secondsPerPixelInLayout = secondsPerPixel;
         this._visibleRecordsInLayout = visibleRecords;
-        this._discontinuitiesInLayout = discontinuities.slice();
 
         this._statisticsData = this._computeStatisticsData(graphStartTime, visibleEndTime);
         this._layoutBreakdownChart();
@@ -493,6 +503,17 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let mainThreadMin = Infinity;
         let webkitThreadMin = Infinity;
         let unknownThreadMin = Infinity;
+
+        // Like the main-thread row of a process, a picked process has no usage before its first sample.
+        let firstRecord = visibleRecords[0];
+        if (this.selectedProcessKey && firstRecord.startTime > graphStartTime && firstRecord === this.representedObject.processRecords.get(this.selectedProcessKey)[0]) {
+            for (let time of [graphStartTime, firstRecord.timestamp])
+                dataPoints.push({time, mainThreadUsage: 0, workerThreadUsage: 0, webkitThreadUsage: 0, unknownThreadUsage: 0, usage: 0});
+            while (discontinuities.length && discontinuities[0].endTime <= firstRecord.timestamp)
+                discontinuities.shift();
+        }
+
+        this._discontinuitiesInLayout = discontinuities.slice();
 
         for (let record of visibleRecords) {
             let time = record.timestamp;
@@ -625,14 +646,14 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
         // The last data point is extended to `visibleEndTime`, so don't let the graph
         // show data past the end of the last received record, matching the overview graph.
-        let lastRecord = this.representedObject.records.lastValue;
+        let lastRecord = (this.selectedProcessKey ? this.representedObject.processRecords.get(this.selectedProcessKey) : this.representedObject.records).lastValue;
         if (lastRecord && lastRecord.endTime < visibleEndTime)
             visibleEndTime = lastRecord.endTime;
 
         this._visibleEndTimeInLayout = visibleEndTime;
 
         let processesData = [];
-        if (this._threadsDetailsElement.open && this.representedObject.processRecords.size > 1) {
+        if (this._threadsDetailsElement.open && !this.selectedProcessKey && this.representedObject.processRecords.size > 1) {
             for (let processKey of this.representedObject.processKeys)
                 processesData.push(this._mainThreadDataForProcess(processKey, graphStartTime, visibleEndTime, originalDiscontinuities));
         }
@@ -800,7 +821,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
     _layoutBreakdownChart()
     {
-        let hasMultipleProcesses = this.representedObject.processRecords.size > 1;
+        let hasMultipleProcesses = this.representedObject.processRecords.size > 1 && !this.selectedProcessKey;
         this._breakdownSubtitleElement.textContent = hasMultipleProcesses ? WI.UIString("Main Threads") : WI.UIString("Main Thread");
         this._breakdownSubtitleElement.title = hasMultipleProcesses ? WI.UIString("Breakdown of time spent on the main threads") : WI.UIString("Breakdown of time spent on the main thread");
 
@@ -1236,7 +1257,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         let possibleRepeatingTimers = new Set;
 
         let scriptTimeline = this._recording.timelineForRecordType(WI.TimelineRecord.Type.Script);
-        let scriptRecords = scriptTimeline ? scriptTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true}, this._recording) : [];
+        let scriptRecords = scriptTimeline ? scriptTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true, processKey: this.selectedProcessKey}, this._recording) : [];
         scriptRecords = scriptRecords.filter((record) => {
             // Return true for event types that define script entries/exits.
             // Return false for events with no time ranges or if they are contained in other events.
@@ -1302,7 +1323,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         });
 
         let layoutTimeline = this._recording.timelineForRecordType(WI.TimelineRecord.Type.Layout);
-        let layoutRecords = layoutTimeline ? layoutTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true}, this._recording) : [];
+        let layoutRecords = layoutTimeline ? layoutTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true, processKey: this.selectedProcessKey}, this._recording) : [];
         layoutRecords = layoutRecords.filter((record) => {
             switch (record.eventType) {
             case WI.LayoutTimelineRecord.EventType.RecalculateStyles:
@@ -1702,7 +1723,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
     _attemptSelectIndicatatorTimelineRecord(startTime, endTime)
     {
         let layoutTimeline = this._recording.timelineForRecordType(WI.TimelineRecord.Type.Layout);
-        let layoutRecords = layoutTimeline ? layoutTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true}, this._recording) : [];
+        let layoutRecords = layoutTimeline ? layoutTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true, processKey: this.selectedProcessKey}, this._recording) : [];
         layoutRecords = layoutRecords.filter((record) => {
             switch (record.eventType) {
             case WI.LayoutTimelineRecord.EventType.RecalculateStyles:
@@ -1729,7 +1750,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
         }
 
         let scriptTimeline = this._recording.timelineForRecordType(WI.TimelineRecord.Type.Script);
-        let scriptRecords = scriptTimeline ? scriptTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true}, this._recording) : [];
+        let scriptRecords = scriptTimeline ? scriptTimeline.mainThreadRecordsInTimeRange(startTime, endTime, {includeRecordBeforeStart: true, processKey: this.selectedProcessKey}, this._recording) : [];
         scriptRecords = scriptRecords.filter((record) => {
             switch (record.eventType) {
             case WI.ScriptTimelineRecord.EventType.ScriptEvaluated:

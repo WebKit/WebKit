@@ -164,7 +164,11 @@ WI.Timeline = class Timeline extends WI.Object
         return records.filter((record) => {
             if (!record.target || !record.target.processIdentifier)
                 return true;
-            return processRecords.has(WI.TargetManager.processKeyForTarget(record.target));
+
+            let processKey = WI.TargetManager.processKeyForTarget(record.target);
+            if (options?.processKey)
+                return processKey === options.processKey;
+            return processRecords.has(processKey);
         });
     }
 

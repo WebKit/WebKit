@@ -24,6 +24,14 @@ PASS: Without includeRecordBeforeStart, the record before the range should not b
 PASS: The other process' record immediately before the range should be included before process filtering.
 PASS: The record before the range should be excluded when its process does not send CPU samples.
 
+-- Running test case: Timeline.MainThreadProcessRecords.OneProcess
+PASS: The main process should keep its page and frame records, and not its Worker's.
+PASS: The other process should keep only its frame's record.
+PASS: The record before 3.5 should be the main process' frame record.
+PASS: The record before the range should still be filtered by process.
+PASS: The other process should keep only its layout record.
+PASS: A record of a target without a processIdentifier should still count, since its process is not known.
+
 -- Running test case: Timeline.MainThreadProcessRecords.NoProcessDataKeepsEveryRecord
 PASS: Without per-process data, every record but the Worker's should be a main thread record.
 PASS: Without a recording, every record but the Worker's should be a main thread record.

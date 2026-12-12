@@ -144,6 +144,37 @@ function test()
     });
 
     suite.addTestCase({
+        name: "Timeline.MainThreadProcessRecords.OneProcess",
+        description: "Check that `processKey` keeps only the records of that process.",
+        async test() {
+            let recording = new WI.TimelineRecording("timeline-main-thread-process-records-test", "Test");
+            addCPUSample(recording, mainTarget, 10);
+            addCPUSample(recording, frameTargetInOtherProcess, 10.5);
+
+            let script = createScriptTimelineWithRecords();
+            let mainThreadRecords = script.scriptTimeline.mainThreadRecordsInTimeRange(0, 10, {processKey: "A"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [script.records[0], script.records[1]], "The main process should keep its page and frame records, and not its Worker's.");
+
+            mainThreadRecords = script.scriptTimeline.mainThreadRecordsInTimeRange(0, 10, {processKey: "B"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [script.records[2]], "The other process should keep only its frame's record.");
+
+            InspectorTest.expectShallowEqual(script.scriptTimeline.recordsInTimeRange(3.5, 10, {includeRecordBeforeStart: true}), script.records.slice(1), "The record before 3.5 should be the main process' frame record.");
+            mainThreadRecords = script.scriptTimeline.mainThreadRecordsInTimeRange(3.5, 10, {includeRecordBeforeStart: true, processKey: "B"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [script.records[2]], "The record before the range should still be filtered by process.");
+
+            let layout = createLayoutTimelineWithRecords();
+            mainThreadRecords = layout.layoutTimeline.mainThreadRecordsInTimeRange(0, 10, {processKey: "B"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [layout.records[1]], "The other process should keep only its layout record.");
+
+            let oldBackendFrameTarget = createTarget({identifier: "frame-5", type: WI.TargetType.Frame});
+            let recordWithoutProcess = new WI.ScriptTimelineRecord(oldBackendFrameTarget, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, 6, 7);
+            script.scriptTimeline.addRecord(recordWithoutProcess);
+            mainThreadRecords = script.scriptTimeline.mainThreadRecordsInTimeRange(0, 10, {processKey: "B"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [script.records[2], recordWithoutProcess], "A record of a target without a processIdentifier should still count, since its process is not known.");
+        },
+    });
+
+    suite.addTestCase({
         name: "Timeline.MainThreadProcessRecords.NoProcessDataKeepsEveryRecord",
         description: "Check that without per-process CPU data, such as an imported recording, every record but the Worker's counts.",
         async test() {

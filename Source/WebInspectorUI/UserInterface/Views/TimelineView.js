@@ -69,6 +69,12 @@ WI.TimelineView = class TimelineView extends WI.ContentView
         return true;
     }
 
+    get showsSelectedRecordInPathComponents()
+    {
+        // Implemented by sub-classes if needed.
+        return true;
+    }
+
     get navigationItems()
     {
         return this._scopeBar ? [this._scopeBar] : [];
