@@ -1518,7 +1518,11 @@ TEST(_WKDataTask, Blob)
 {
     __block bool done { false };
     RetainPtr webView = adoptNS([WKWebView new]);
-    NSString *html = @"<script>alert(window.URL.createObjectURL(new Blob(['Blob hello'], {type: 'application/octet-stream'})));</script>";
+    NSString *html = @"<script>(async () => {"
+    "    var url = window.URL.createObjectURL(new Blob(['Blob hello'], {type: 'application/octet-stream'}));"
+    "    await fetch(url);"
+    "    alert(url);"
+    "})();</script>";
     [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
     NSString *url = [webView _test_waitForAlert];
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:url]];
