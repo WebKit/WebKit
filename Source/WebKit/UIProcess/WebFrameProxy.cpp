@@ -619,12 +619,6 @@ void WebFrameProxy::collapseSelection()
 void WebFrameProxy::disconnect()
 {
     if (RefPtr parentFrame = m_parentFrame.get()) {
-#if ENABLE(WEBDRIVER_BIDI)
-        if (RefPtr page = m_page.get()) {
-            if (RefPtr session = page->activeAutomationSession())
-                session->willDestroyFrame(*this);
-        }
-#endif
         parentFrame->m_childFrames.remove(*this);
         parentFrame->m_frameGeometry.childrenFrameLayoutInfo.remove(m_frameID);
     }

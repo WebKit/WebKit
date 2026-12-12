@@ -7717,6 +7717,14 @@ void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdent
             automationSession->transferKnownNodeReferences(mainFrameInPreviousProcess->frameID(), frameID);
     }
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // The previous document's process doesn't report its frames when the document is suspended, cached or discarded.
+    if (mainFrameInPreviousProcess) {
+        if (RefPtr automationSession = activeAutomationSession())
+            automationSession->contextDestroyedForChildFrames(*mainFrameInPreviousProcess);
+    }
+#endif
+
     std::optional<WebCore::FrameIdentifier> oldMainFrameID;
     if (mainFrameInPreviousProcess && preferences->siteIsolationEnabled()) {
         oldMainFrameID = mainFrameInPreviousProcess->frameID();
@@ -9993,6 +10001,13 @@ void WebPageProxy::frameWasRemoved(FrameIdentifier frameID, WebFrameProxy* frame
     if (RefPtr phoneNumberPossessionCoordinatorProxy = m_phoneNumberPossessionCoordinatorProxy)
         phoneNumberPossessionCoordinatorProxy->cancelRequestForFrame(frameID);
 #endif
+#if ENABLE(WEBDRIVER_BIDI)
+    // Before the session releases the frame's handle. Most frames were reported just before they were detached.
+    if (frame && frame->page() == this && !frame->isMainFrame()) {
+        if (RefPtr automationSession = activeAutomationSession())
+            automationSession->contextDestroyedForFrame(*frame);
+    }
+#endif
     if (RefPtr automationSession = m_configuration->processPool().automationSession())
         automationSession->didDestroyFrame(frameID);
 
@@ -11173,6 +11188,14 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
         if (auto pendingRestore = internals().pendingBackForwardIframeRestores.take(navigation->navigationID()))
             restoreOrCancelPendingBackForwardIframes(*pendingRestore, restoredFromBackForwardCache);
     }
+
+#if ENABLE(WEBDRIVER_BIDI)
+    // A restored document reports its realms after this, and clients need to know a frame before its realm.
+    if (frame->isMainFrame() && restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes) {
+        if (RefPtr automationSession = activeAutomationSession())
+            automationSession->contextCreatedForRestoredFrames(*frame);
+    }
+#endif
 
     m_hasCommittedAnyProvisionalLoads = true;
 
@@ -17572,8 +17595,14 @@ void WebPageProxy::nonMainFrameProcessDidTerminate(WebProcessProxy& process)
     resetFocusedFrameIfInProcess(process);
     if (RefPtr drawingArea = m_drawingArea)
         drawingArea->remotePageProcessDidTerminate(process.coreProcessIdentifier());
-    if (RefPtr mainFrame = m_mainFrame)
+    if (RefPtr mainFrame = m_mainFrame) {
+#if ENABLE(WEBDRIVER_BIDI)
+        // remoteProcessDidTerminate() removes descendants before their ancestors, so report each removed subtree first.
+        if (RefPtr automationSession = activeAutomationSession())
+            automationSession->contextDestroyedForFramesRemovedByProcessTermination(*mainFrame, process);
+#endif
         mainFrame->remoteProcessDidTerminate(process);
+    }
     clearStateForTerminatedProcess(process);
 
     if (protect(preferences())->siteIsolationEnabled()) {
@@ -24390,6 +24419,13 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
 
 #if PLATFORM(MAC)
     clearFindOverlayDataOfSubframes(*mainFrame);
+#endif
+
+#if ENABLE(WEBDRIVER_BIDI)
+    // HTML doesn't destroy the frames of a cached document, but they leave the frame tree, so clients are told they're
+    // gone, as other browsers do, and told about them again if the document is restored.
+    if (RefPtr automationSession = activeAutomationSession())
+        automationSession->contextDestroyedForChildFrames(*mainFrame);
 #endif
 
     // WebCore detaches the cached page's subframes from the main frame's FrameTree, so do the same here.

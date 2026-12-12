@@ -240,11 +240,15 @@ public:
     bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL, WebCore::IsNavigationToCurrentFragment);
     void contextCreatedForPage(WebPageProxy&);
     void didCreateFrame(const WebFrameProxy&);
-    void willDestroyFrame(const WebFrameProxy&);
     void webProcessDidTerminate(WebCore::ProcessIdentifier);
     void contextCreatedForFrame(const WebFrameProxy&);
     void contextDestroyedForPage(const WebPageProxy&);
     void contextDestroyedForFrame(const WebFrameProxy&);
+    // The UI process removes these frames without being told they were detached.
+    void contextDestroyedForChildFrames(const WebFrameProxy&);
+    void contextDestroyedForFramesRemovedByProcessTermination(const WebFrameProxy&, const WebProcessProxy&);
+    // The frames of a document restored from the back/forward cache, which were reported destroyed when it was cached.
+    void contextCreatedForRestoredFrames(const WebFrameProxy& mainFrame);
     void setViewportForPage(WebPageProxy&, std::optional<int> width, std::optional<int> height, std::optional<double> devicePixelRatio, Inspector::CommandCallback<void>&&);
 #endif
     void willClosePage(const WebPageProxy&);
@@ -497,6 +501,7 @@ private:
 #if ENABLE(WEBDRIVER_BIDI)
     WebPageProxy* getOpenerPage(const WebPageProxy&);
     std::pair<String, String> getClientWindowAndUserContext(const WebPageProxy&);
+    void destroyRealmsForBrowsingContext(const String& contextHandle);
 #endif
 
     // IPC::MessageReceiver (Implemented by generated code in WebAutomationSessionMessageReceiver.cpp).
@@ -512,6 +517,7 @@ private:
     void scriptRealmDestroyed(IPC::Connection&, WebCore::FrameIdentifier, RealmIdentifier);
     void scriptDedicatedWorkerRealmCreated(IPC::Connection&, const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier, RealmIdentifier ownerRealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&&);
     void scriptDedicatedWorkerRealmDestroyed(IPC::Connection&, const String& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier, RealmIdentifier ownerRealmIdentifier);
+    void frameWillDetachFromParent(IPC::Connection&, WebCore::FrameIdentifier, bool isRemoteFrame);
 #endif
 
     // Platform-dependent implementations.
@@ -666,6 +672,12 @@ private:
     HashMap<WebPageProxyIdentifier, String> m_webPageClientWindowHandleMap;
     // The pages reported in browsingContext.contextCreated, with the context of each one's original opener, or a null String.
     HashMap<WebPageProxyIdentifier, String> m_originalOpenerHandlesOfReportedPages;
+#if ENABLE(WEBDRIVER_BIDI)
+    // Frames reported in browsingContext.contextDestroyed, alone or in an ancestor's subtree, until the session forgets
+    // them. WebCore detaches a frame's children before the frame, and each one is reported to the UI process. The frames
+    // of a document in the back/forward cache stay here, so that they're reported again if it's restored.
+    HashSet<WebCore::FrameIdentifier> m_framesReportedDestroyed;
+#endif
     HashMap<String, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
 
     HashMap<WebCore::FrameIdentifier, String> m_webFrameHandleMap;

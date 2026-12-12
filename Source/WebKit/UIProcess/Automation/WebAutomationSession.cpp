@@ -439,6 +439,9 @@ String WebAutomationSession::handleForWebPageProxy(const WebPageProxy& webPagePr
 
 void WebAutomationSession::didDestroyFrame(FrameIdentifier frameID)
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    m_framesReportedDestroyed.remove(frameID);
+#endif
     auto handle = m_webFrameHandleMap.take(frameID);
     if (!handle.isEmpty())
         m_handleWebFrameMap.remove(handle);
@@ -1755,6 +1758,13 @@ void WebAutomationSession::forgetDestroyedFrames()
     forgetFrameHandles([](const WebFrameProxy* frame) {
         return !frame;
     });
+#if ENABLE(WEBDRIVER_BIDI)
+    // A proxy that lost its page when its process shut down gets no further notifications.
+    m_framesReportedDestroyed.removeIf([](auto frameID) {
+        RefPtr frame = WebFrameProxy::webFrame(frameID);
+        return frame && !frame->page();
+    });
+#endif
 }
 
 void WebAutomationSession::navigationOccurredForFrame(const WebFrameProxy& frame, API::Navigation* finishedNavigation, NavigationNotification notification)
@@ -2292,13 +2302,6 @@ void WebAutomationSession::didCreateFrame(const WebFrameProxy& frame)
 #endif
 }
 
-void WebAutomationSession::willDestroyFrame(const WebFrameProxy& frame)
-{
-#if ENABLE(WEBDRIVER_BIDI)
-    contextDestroyedForFrame(frame);
-#endif
-}
-
 void WebAutomationSession::webProcessDidTerminate(WebCore::ProcessIdentifier processIdentifier)
 {
     m_bidiProcessor->scriptAgent().notifyRealmsDestroyedForProcess(processIdentifier);
@@ -2306,6 +2309,14 @@ void WebAutomationSession::webProcessDidTerminate(WebCore::ProcessIdentifier pro
 
 void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
 {
+    // With Site Isolation, a frame's process can still create a child in it after its parent's process removed it.
+    for (RefPtr ancestor = frame.parentFrame(); ancestor; ancestor = ancestor->parentFrame()) {
+        if (m_framesReportedDestroyed.contains(ancestor->frameID())) {
+            m_framesReportedDestroyed.add(frame.frameID());
+            return;
+        }
+    }
+
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
     auto url = currentOrInitialURL(frame).string();
     Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
@@ -2327,6 +2338,38 @@ void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
     });
 }
 
+// https://w3c.github.io/webdriver-bidi/#get-the-navigable-info with a null max depth, which leaves out the parent. The
+// descendants are reported inside the event, and get no events of their own.
+// Also gives the handles of the reported descendants, each one after its own descendants.
+static Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>> childFramesReportedDestroyed(WebAutomationSession& session, HashSet<WebCore::FrameIdentifier>& framesReportedDestroyed, const WebFrameProxy& frame, const String& clientWindow, const String& userContext, Vector<String>& descendantHandles)
+{
+    auto children = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
+    for (Ref childFrame : frame.childFrames()) {
+        if (!framesReportedDestroyed.add(childFrame->frameID()).isNewEntry)
+            continue;
+
+        auto childHandle = session.effectiveHandleForWebFrameProxy(childFrame);
+        children->addItem(Inspector::Protocol::BidiBrowsingContext::Info::create()
+            .setContext(childHandle)
+            .setUrl(currentOrInitialURL(childFrame).string())
+            .setOriginalOpenerIsNull()
+            .setChildren(childFramesReportedDestroyed(session, framesReportedDestroyed, childFrame, clientWindow, userContext, descendantHandles))
+            .setClientWindow(clientWindow)
+            .setUserContext(userContext)
+            .release());
+        descendantHandles.append(WTF::move(childHandle));
+    }
+    return children;
+}
+
+void WebAutomationSession::destroyRealmsForBrowsingContext(const String& contextHandle)
+{
+    // A navigable's documents, and their realms, are destroyed before it, and the web process may report them later.
+    m_bidiProcessor->scriptAgent().removeDedicatedWorkerRealmsForBrowsingContext(contextHandle);
+    if (auto realmID = m_bidiProcessor->scriptAgent().realmIdentifierForBrowsingContext(contextHandle))
+        m_bidiProcessor->scriptAgent().notifyRealmDestroyedFromBrowsingContext(*realmID, contextHandle);
+}
+
 void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 {
     auto contextHandle = handleForWebPageProxy(page);
@@ -2336,14 +2379,17 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
     // The original opener may have closed already.
     auto originalOpener = handleOrNull(m_originalOpenerHandlesOfReportedPages.take(page.identifier()));
     auto [clientWindow, userContext] = getClientWindowAndUserContext(page);
+    auto children = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
+    Vector<String> descendantHandles;
+    if (RefPtr mainFrame = page.mainFrame())
+        children = childFramesReportedDestroyed(*this, m_framesReportedDestroyed, *mainFrame, clientWindow, userContext, descendantHandles);
 
-    // Ensure the active realm is destroyed even if the WebProcess terminates first.
-    m_bidiProcessor->scriptAgent().removeDedicatedWorkerRealmsForBrowsingContext(contextHandle);
-    if (auto realmID = m_bidiProcessor->scriptAgent().realmIdentifierForBrowsingContext(contextHandle))
-        m_bidiProcessor->scriptAgent().notifyRealmDestroyedFromBrowsingContext(*realmID, contextHandle);
+    for (auto& handle : borrow(descendantHandles))
+        destroyRealmsForBrowsingContext(handle);
+    destroyRealmsForBrowsingContext(contextHandle);
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextDestroyed, { handleForWebPageProxy(page) }, [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, WTF::move(originalOpener), Inspector::Nullable<String> { Inspector::NullTag { } }, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
+        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, WTF::move(originalOpener), Inspector::Nullable<String> { Inspector::NullTag { } }, WTF::move(children), clientWindow, userContext);
     });
 
     m_handleWebPageMap.remove(contextHandle);
@@ -2353,26 +2399,88 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 
 void WebAutomationSession::contextDestroyedForFrame(const WebFrameProxy& frame)
 {
+    // A closing page is reported with all its frames.
+    RefPtr page = frame.page();
+    if (!page || page->isClosed())
+        return;
+
+    // A frame out of the tree was reported when it left, with its document or with an ancestor.
+    if (!isInFrameTreeOfItsPage(frame))
+        return;
+
+    if (!m_framesReportedDestroyed.add(frame.frameID()).isNewEntry)
+        return;
+
     auto contextHandle = effectiveHandleForWebFrameProxy(frame);
     auto url = currentOrInitialURL(frame).string();
     Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
     if (RefPtr parentFrame = frame.parentFrame())
         parentHandle = effectiveHandleForWebFrameProxy(*parentFrame);
+    auto [clientWindow, userContext] = getClientWindowAndUserContext(*page);
+    Vector<String> descendantHandles;
+    auto children = childFramesReportedDestroyed(*this, m_framesReportedDestroyed, frame, clientWindow, userContext, descendantHandles);
 
-    String clientWindow = "unknown-window"_s;
-    String userContext = "default"_s;
-
-    if (RefPtr page = frame.page()) {
-        auto [windowId, contextId] = getClientWindowAndUserContext(*page);
-        clientWindow = windowId;
-        userContext = contextId;
-    }
+    for (auto& handle : borrow(descendantHandles))
+        destroyRealmsForBrowsingContext(handle);
+    destroyRealmsForBrowsingContext(contextHandle);
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextDestroyed, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, Inspector::NullTag { }, WTF::move(parentHandle), JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
+        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, Inspector::NullTag { }, WTF::move(parentHandle), WTF::move(children), clientWindow, userContext);
     });
+}
 
-    // Note: Frame handle cleanup is done by didDestroyFrame(), so we don't duplicate that here
+void WebAutomationSession::contextDestroyedForChildFrames(const WebFrameProxy& frame)
+{
+    for (Ref childFrame : frame.childFrames())
+        contextDestroyedForFrame(childFrame);
+}
+
+void WebAutomationSession::contextCreatedForRestoredFrames(const WebFrameProxy& frame)
+{
+    // Parents first, so that clients know a frame's parent when they hear about the frame.
+    for (Ref childFrame : frame.childFrames()) {
+        if (m_framesReportedDestroyed.remove(childFrame->frameID()))
+            contextCreatedForFrame(childFrame);
+        contextCreatedForRestoredFrames(childFrame);
+    }
+}
+
+void WebAutomationSession::contextDestroyedForFramesRemovedByProcessTermination(const WebFrameProxy& frame, const WebProcessProxy& process)
+{
+    // The frames that the process hosts go, with their subtrees. The UI process removes them from the bottom up.
+    bool isFrameInTerminatedProcess = &frame.process() == &process;
+    for (Ref childFrame : frame.childFrames()) {
+        if (isFrameInTerminatedProcess)
+            contextDestroyedForFrame(childFrame);
+        else
+            contextDestroyedForFramesRemovedByProcessTermination(childFrame, process);
+    }
+}
+
+void WebAutomationSession::frameWillDetachFromParent(IPC::Connection& connection, WebCore::FrameIdentifier frameID, bool isRemoteFrame)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame)
+        return;
+    MESSAGE_CHECK_BASE(!frame->isMainFrame(), connection);
+
+    // A local frame is detached in its own process. A frame that moved to another process is also detached in the one
+    // it left, which isn't the frame's process by then, and a provisional frame is detached when its load fails. A
+    // remote frame is detached in its parent's process when the parent's document removes it, before the local frames
+    // under it.
+    Ref process = WebProcessProxy::fromConnection(connection);
+    RefPtr parentFrame = frame->parentFrame();
+    bool isDetachedBySender = isRemoteFrame
+        ? parentFrame && &parentFrame->process() == process.ptr() && &frame->process() != process.ptr()
+        : &frame->process() == process.ptr();
+    if (!isDetachedBySender)
+        return;
+
+    RefPtr page = frame->page();
+    if (!page || page->activeAutomationSession().get() != this)
+        return;
+
+    contextDestroyedForFrame(*frame);
 }
 
 void WebAutomationSession::setViewportForPage(WebPageProxy& page, std::optional<int> width, std::optional<int> height, std::optional<double> devicePixelRatio, CommandCallback<void>&& callback)

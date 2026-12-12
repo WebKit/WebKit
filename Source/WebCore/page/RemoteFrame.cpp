@@ -27,6 +27,7 @@
 #include "RemoteFrame.h"
 
 #include "AXObjectCache.h"
+#include "AutomationInstrumentation.h"
 #include "AutoplayPolicy.h"
 #include "Document.h"
 #include "FrameDestructionObserverInlines.h"
@@ -176,6 +177,9 @@ void RemoteFrame::frameDetached()
     if (std::exchange(m_hasStartedDetaching, true))
         return;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    AutomationInstrumentation::frameWillDetachFromParent(*this);
+#endif
     detachLocalDescendants();
     m_client->frameDetached();
     m_window->frameDetached();

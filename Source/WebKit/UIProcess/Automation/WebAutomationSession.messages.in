@@ -34,5 +34,6 @@ messages -> WebAutomationSession {
     ScriptRealmDestroyed(WebCore::FrameIdentifier frameID, WebKit::RealmIdentifier realmIdentifier)
     ScriptDedicatedWorkerRealmCreated(String workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, WebKit::RealmIdentifier realmIdentifier, WebKit::RealmIdentifier ownerRealmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData> origin)
     ScriptDedicatedWorkerRealmDestroyed(String workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, WebKit::RealmIdentifier realmIdentifier, WebKit::RealmIdentifier ownerRealmIdentifier)
+    FrameWillDetachFromParent(WebCore::FrameIdentifier frameID, bool isRemoteFrame)
 #endif
 }
