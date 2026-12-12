@@ -35,6 +35,7 @@
 
 #include "CommonAtomStrings.h"
 #include "HTTPHeaderField.h"
+#include "HTTPHeaderMap.h"
 #include "HTTPHeaderNames.h"
 #include "MIMEType.h"
 #include "RFC7230.h"
@@ -448,6 +449,67 @@ StringView extractCharsetFromMediaType(StringView mediaType LIFETIME_BOUND)
         break;
     }
     return mediaType.substring(charsetPos, charsetLen);
+}
+
+// https://fetch.spec.whatwg.org/#collect-an-http-quoted-string without extract-value.
+static void skipHTTPQuotedString(StringView input, unsigned& position)
+{
+    ASSERT(input[position] == '"');
+    ++position;
+    while (position < input.length()) {
+        auto character = input[position++];
+        if (character == '"')
+            return;
+        if (character == '\\' && position < input.length())
+            ++position;
+    }
+}
+
+// https://fetch.spec.whatwg.org/#header-value-get-decode-and-split
+static Vector<StringView> getDecodeAndSplitHeaderValue(StringView input LIFETIME_BOUND)
+{
+    Vector<StringView> values;
+    unsigned length = input.length();
+    unsigned position = 0;
+    unsigned valueStart = 0;
+    while (true) {
+        while (position < length && input[position] != '"' && input[position] != ',')
+            ++position;
+        if (position < length && input[position] == '"') {
+            skipHTTPQuotedString(input, position);
+            if (position < length)
+                continue;
+        }
+        values.append(input.substring(valueStart, position - valueStart).trim(isTabOrSpace<char16_t>));
+        if (position >= length)
+            return values;
+        ASSERT(input[position] == ',');
+        valueStart = ++position;
+    }
+}
+
+// https://fetch.spec.whatwg.org/#concept-header-extract-mime-type
+std::optional<MIMEType> extractMIMEType(const HTTPHeaderMap& headers)
+{
+    auto contentType = headers.get(HTTPHeaderName::ContentType);
+    if (contentType.isNull())
+        return std::nullopt;
+
+    String charset;
+    String essence;
+    std::optional<MIMEType> mimeType;
+    for (auto value : getDecodeAndSplitHeaderValue(contentType)) {
+        auto temporaryMIMEType = MIMEType::parse(value);
+        if (!temporaryMIMEType || temporaryMIMEType->essence() == "*/*"_s)
+            continue;
+        mimeType = WTF::move(temporaryMIMEType);
+        if (mimeType->essence() != essence) {
+            charset = mimeType->charset();
+            essence = mimeType->essence();
+        } else if (mimeType->charset().isNull() && !charset.isNull())
+            mimeType->setCharset(String { charset });
+    }
+    return mimeType;
 }
 
 XSSProtectionDisposition parseXSSProtectionHeader(const String& header, String& failureReason, unsigned& failurePosition, String& reportURL)

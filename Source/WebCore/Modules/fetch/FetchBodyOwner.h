@@ -82,6 +82,7 @@ public:
     std::optional<Exception> loadingException() const;
 
     String contentType() const { return m_headers->fastGet(HTTPHeaderName::ContentType); }
+    std::optional<MIMEType> mimeType() const;
 
     FetchBody& body() LIFETIME_BOUND { return *m_body; }
 

@@ -51,9 +51,14 @@
 
 namespace WebCore {
 
-static inline Ref<Blob> blobFromData(ScriptExecutionContext* context, Vector<uint8_t>&& data, const String& contentType)
+static String blobType(const std::optional<MIMEType>& mimeType)
 {
-    return Blob::create(context, WTF::move(data), Blob::normalizedContentType(contentType));
+    return mimeType ? mimeType->serialize() : emptyString();
+}
+
+static inline Ref<Blob> blobFromData(ScriptExecutionContext* context, Vector<uint8_t>&& data, const std::optional<MIMEType>& mimeType)
+{
+    return Blob::create(context, WTF::move(data), blobType(mimeType));
 }
 
 // https://mimesniff.spec.whatwg.org/#http-quoted-string-token-code-point
@@ -118,7 +123,7 @@ FetchBodyConsumer::~FetchBodyConsumer() = default;
 FetchBodyConsumer& FetchBodyConsumer::operator=(FetchBodyConsumer&&) = default;
 
 // https://fetch.spec.whatwg.org/#concept-body-package-data
-RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* context, const String& contentType, std::span<const uint8_t> data)
+RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* context, const std::optional<MIMEType>& mimeType, std::span<const uint8_t> data)
 {
     static constexpr auto oneNewLine = "\r\n"_s;
     auto parseMultipartPart = [context] (std::span<const uint8_t> part, DOMFormData& form) -> bool {
@@ -176,7 +181,6 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
     };
 
     auto form = DOMFormData::create(context, PAL::UTF8Encoding());
-    auto mimeType = MIMEType::parse(contentType);
     if (auto multipartBoundary = parseMultipartBoundary(mimeType)) {
         auto boundaryWithDashes = makeString("--"_s, *multipartBoundary);
         auto boundary = makeUTF8CString(boundaryWithDashes);
@@ -216,7 +220,7 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
     return form;
 }
 
-static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyConsumer::Type type, const String& contentType, std::span<const uint8_t> data)
+static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyConsumer::Type type, const std::optional<MIMEType>& mimeType, std::span<const uint8_t> data)
 {
     RefPtr context = promise->scriptExecutionContext();
 
@@ -225,8 +229,8 @@ static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyCons
         fulfillPromiseWithArrayBufferFromSpan(WTF::move(promise), data);
         return;
     case FetchBodyConsumer::Type::Blob:
-        promise->resolveCallbackValueWithNewlyCreated<IDLInterface<Blob>>([data, &contentType](auto& context) {
-            return blobFromData(&context, { data }, contentType);
+        promise->resolveCallbackValueWithNewlyCreated<IDLInterface<Blob>>([data, &mimeType](auto& context) {
+            return blobFromData(&context, { data }, mimeType);
         });
         return;
     case FetchBodyConsumer::Type::Bytes:
@@ -239,7 +243,7 @@ static void resolveWithTypeAndData(Ref<DeferredPromise>&& promise, FetchBodyCons
         promise->resolve<IDLDOMString>(TextResourceDecoder::textFromUTF8(data));
         return;
     case FetchBodyConsumer::Type::FormData:
-        if (auto formData = FetchBodyConsumer::packageFormData(context.get(), contentType, data))
+        if (auto formData = FetchBodyConsumer::packageFormData(context.get(), mimeType, data))
             promise->resolve<IDLInterface<DOMFormData>>(*formData);
         else
             promise->reject(ExceptionCode::TypeError);
@@ -268,22 +272,22 @@ void FetchBodyConsumer::cancelReadableStream()
         formDataConsumer->cancel();
 }
 
-void FetchBodyConsumer::resolveWithData(Ref<DeferredPromise>&& promise, const String& contentType, std::span<const uint8_t> data)
+void FetchBodyConsumer::resolveWithData(Ref<DeferredPromise>&& promise, const std::optional<MIMEType>& mimeType, std::span<const uint8_t> data)
 {
-    resolveWithTypeAndData(WTF::move(promise), m_type, contentType, data);
+    resolveWithTypeAndData(WTF::move(promise), m_type, mimeType, data);
 }
 
-void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, const String& contentType, const FormData& formData, ScriptExecutionContext* context)
+void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, const std::optional<MIMEType>& mimeType, const FormData& formData, ScriptExecutionContext* context)
 {
     if (auto sharedBuffer = formData.asSharedBuffer()) {
-        resolveWithData(WTF::move(promise), contentType, sharedBuffer->makeContiguous()->span());
+        resolveWithData(WTF::move(promise), mimeType, sharedBuffer->makeContiguous()->span());
         return;
     }
 
     if (!context)
         return;
 
-    m_formDataConsumer = FormDataConsumer::create(formData, *context, [promise = WTF::move(promise), type = m_type, contentType, builder = SharedBufferBuilder { }](auto&& result) mutable {
+    m_formDataConsumer = FormDataConsumer::create(formData, *context, [promise = WTF::move(promise), type = m_type, mimeType, builder = SharedBufferBuilder { }](auto&& result) mutable {
         if (result.hasException()) {
             auto protectedPromise = WTF::move(promise);
             protectedPromise->reject(result.releaseException());
@@ -294,7 +298,7 @@ void FetchBodyConsumer::resolveWithFormData(Ref<DeferredPromise>&& promise, cons
         if (value.empty()) {
             auto protectedPromise = WTF::move(promise);
             Ref buffer = builder.takeBufferAsContiguous();
-            resolveWithTypeAndData(WTF::move(protectedPromise), type, contentType, buffer->span());
+            resolveWithTypeAndData(WTF::move(protectedPromise), type, mimeType, buffer->span());
             return false;
         }
 
@@ -346,15 +350,15 @@ void FetchBodyConsumer::extract(ReadableStream& stream, ReadableStreamToSharedBu
     protect(m_sink)->pipeFrom(stream);
 }
 
-void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const String& contentType, FetchBodyOwner* owner, ReadableStream* stream)
+void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const std::optional<MIMEType>& mimeType, FetchBodyOwner* owner, ReadableStream* stream)
 {
     if (stream) {
         ASSERT(!m_sink);
-        m_sink = ReadableStreamToSharedBufferSink::create([promise = WTF::move(promise), data = SharedBufferBuilder(), type = m_type, contentType](auto&& result) mutable {
+        m_sink = ReadableStreamToSharedBufferSink::create([promise = WTF::move(promise), data = SharedBufferBuilder(), type = m_type, mimeType](auto&& result) mutable {
             WTF::switchOn(WTF::move(result), [&](std::nullptr_t) {
                 auto protectedPromise = WTF::move(promise);
                 Ref buffer = data.takeBufferAsContiguous();
-                resolveWithTypeAndData(WTF::move(protectedPromise), type, contentType, buffer->span());
+                resolveWithTypeAndData(WTF::move(protectedPromise), type, mimeType, buffer->span());
             }, [&](std::span<const uint8_t>&& chunk) {
                 data.append(chunk);
             }, [&](JSC::JSValue reason) {
@@ -384,8 +388,8 @@ void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const String& co
         fulfillPromiseWithArrayBuffer(WTF::move(promise), takeAsArrayBuffer().get());
         return;
     case Type::Blob:
-        promise->resolveCallbackValueWithNewlyCreated<IDLInterface<Blob>>([this, &contentType](auto& context) {
-            return takeAsBlob(&context, contentType);
+        promise->resolveCallbackValueWithNewlyCreated<IDLInterface<Blob>>([this, &mimeType](auto& context) {
+            return takeAsBlob(&context, mimeType);
         });
         return;
     case Type::Bytes: {
@@ -402,7 +406,7 @@ void FetchBodyConsumer::resolve(Ref<DeferredPromise>&& promise, const String& co
         return;
     case FetchBodyConsumer::Type::FormData: {
         auto buffer = takeData();
-        if (auto formData = packageFormData(protect(promise->scriptExecutionContext()).get(), contentType, buffer ? buffer->makeContiguous()->span() : std::span<const uint8_t> { }))
+        if (auto formData = packageFormData(protect(promise->scriptExecutionContext()).get(), mimeType, buffer ? buffer->makeContiguous()->span() : std::span<const uint8_t> { }))
             promise->resolve<IDLInterface<DOMFormData>>(*formData);
         else
             promise->reject(ExceptionCode::TypeError);
@@ -446,12 +450,12 @@ RefPtr<JSC::ArrayBuffer> FetchBodyConsumer::asArrayBuffer()
     return m_buffer.tryCreateArrayBuffer();
 }
 
-Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const String& contentType)
+Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const std::optional<MIMEType>& mimeType)
 {
-    String normalizedContentType = Blob::normalizedContentType(extractMIMETypeFromMediaType(contentType));
+    auto type = blobType(mimeType);
 
     if (!m_buffer)
-        return Blob::create(context, Vector<uint8_t>(), normalizedContentType);
+        return Blob::create(context, Vector<uint8_t>(), type);
 
     // Minimise the number of DataSegments to reduce overall memory allocation.
     // We pack it in 8MiB minimum segment.
@@ -459,7 +463,7 @@ Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const S
 
     RefPtr buffer = m_buffer.takeBuffer();
     if (buffer->size() <= MinimumBlobSize)
-        return Blob::create(context, buffer->extractData(), normalizedContentType);
+        return Blob::create(context, buffer->extractData(), type);
 
     size_t packedBufferSize = std::min(buffer->size(), MinimumBlobSize);
     Vector<uint8_t> packedBuffer(ReserveCapacityTag { }, packedBufferSize);
@@ -495,7 +499,7 @@ Ref<Blob> FetchBodyConsumer::takeAsBlob(ScriptExecutionContext* context, const S
     if (!packedBuffer.isEmpty())
         bufferBuilder.append(WTF::move(packedBuffer));
 
-    return Blob::create(context, bufferBuilder.takeBuffer(), normalizedContentType);
+    return Blob::create(context, bufferBuilder.takeBuffer(), type);
 }
 
 String FetchBodyConsumer::takeAsText()
@@ -542,17 +546,17 @@ void FetchBodyConsumer::loadingFailed(const Exception& exception)
     }
 }
 
-void FetchBodyConsumer::loadingSucceeded(const String& contentType)
+void FetchBodyConsumer::loadingSucceeded(const std::optional<MIMEType>& mimeType)
 {
     m_isLoading = false;
 
     if (m_consumePromise) {
         RefPtr userGestureToken = m_userGestureToken;
         if (!userGestureToken || userGestureToken->hasExpired(UserGestureToken::maximumIntervalForUserGestureForwardingForFetch()) || !userGestureToken->processingUserGesture())
-            resolve(m_consumePromise.releaseNonNull(), contentType, nullptr, nullptr);
+            resolve(m_consumePromise.releaseNonNull(), mimeType, nullptr, nullptr);
         else {
             UserGestureIndicator gestureIndicator(userGestureToken, UserGestureToken::GestureScope::MediaOnly, UserGestureToken::ShouldPropagateToMicroTask::Yes);
-            resolve(m_consumePromise.releaseNonNull(), contentType, nullptr, nullptr);
+            resolve(m_consumePromise.releaseNonNull(), mimeType, nullptr, nullptr);
         }
     }
     if (RefPtr source = m_source) {

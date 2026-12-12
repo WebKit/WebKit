@@ -42,6 +42,7 @@
 #include "JSDOMPromise.h"
 #include "JSDOMPromiseDeferred.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "ResourceError.h"
 #include "ResourceResponse.h"
 #include "Settings.h"
@@ -137,7 +138,8 @@ void FetchBodyOwner::blob(Ref<DeferredPromise>&& promise)
 
     if (isBodyNullOrOpaque()) {
         promise->resolveCallbackValueWithNewlyCreated<IDLInterface<Blob>>([this](auto& context) {
-            return Blob::create(&context, Vector<uint8_t> { }, Blob::normalizedContentType(extractMIMETypeFromMediaType(contentType())));
+            auto mimeType = this->mimeType();
+            return Blob::create(&context, Vector<uint8_t> { }, mimeType ? mimeType->serialize() : emptyString());
         });
         return;
     }
@@ -231,7 +233,7 @@ void FetchBodyOwner::formData(Ref<DeferredPromise>&& promise)
     if (isBodyNullOrOpaque()) {
         if (isBodyNull()) {
             // If the content-type is 'application/x-www-form-urlencoded', a body is not required and we should package an empty byte sequence as per the specification.
-            if (auto formData = FetchBodyConsumer::packageFormData(protect(promise->scriptExecutionContext()).get(), contentType(), { })) {
+            if (auto formData = FetchBodyConsumer::packageFormData(protect(promise->scriptExecutionContext()).get(), mimeType(), { })) {
                 promise->resolve<IDLInterface<DOMFormData>>(*formData);
                 return;
             }
@@ -320,7 +322,7 @@ void FetchBodyOwner::blobLoadingSucceeded()
     if (RefPtr readableStreamSource = std::exchange(m_readableStreamSource, nullptr))
         readableStreamSource->close();
 
-    m_body->loadingSucceeded(contentType());
+    m_body->loadingSucceeded(mimeType());
     if (!m_blobLoader)
         return;
 
@@ -467,6 +469,12 @@ std::optional<Exception> FetchBodyOwner::loadingException() const
     }, [](auto&&) -> std::optional<Exception> {
         return std::nullopt;
     });
+}
+
+// https://fetch.spec.whatwg.org/#concept-body-mime-type
+std::optional<MIMEType> FetchBodyOwner::mimeType() const
+{
+    return extractMIMEType(m_headers->internalHeaders());
 }
 
 bool FetchBodyOwner::virtualHasPendingActivity() const
