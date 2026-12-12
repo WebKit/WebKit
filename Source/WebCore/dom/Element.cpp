@@ -97,6 +97,7 @@
 #include "JSCustomElementRegistry.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSLazyEventListener.h"
+#include "JSNodeCustom.h"
 #include "KeyboardEvent.h"
 #include "KeyframeAnimationOptions.h"
 #include "KeyframeEffect.h"
@@ -219,13 +220,19 @@ static_assert(sizeof(Element) == sizeof(SameSizeAsElement), "Element should stay
 using namespace HTMLNames;
 using namespace XMLNames;
 
-NODELETE static HashMap<WeakRef<Element, WeakPtrImplWithEventTargetData>, Vector<Ref<Attr>>>& attrNodeListMap()
+struct AttrNodeList {
+    Vector<Ref<Attr>> nodes;
+    // Attributes below this index were created in the element's realm, before it was adopted into another realm.
+    unsigned attributeCountInElementRealm { 0 };
+};
+
+NODELETE static HashMap<WeakRef<Element, WeakPtrImplWithEventTargetData>, AttrNodeList>& attrNodeListMap()
 {
-    static NeverDestroyed<HashMap<WeakRef<Element, WeakPtrImplWithEventTargetData>, Vector<Ref<Attr>>>> map;
+    static NeverDestroyed<HashMap<WeakRef<Element, WeakPtrImplWithEventTargetData>, AttrNodeList>> map;
     return map;
 }
 
-NODELETE static Vector<Ref<Attr>>* attrNodeListForElement(Element& element)
+NODELETE static AttrNodeList* attrNodeListForElement(Element& element)
 {
     if (!element.hasSyntheticAttrChildNodes())
         return nullptr;
@@ -233,7 +240,7 @@ NODELETE static Vector<Ref<Attr>>* attrNodeListForElement(Element& element)
     return &attrNodeListMap().find(element)->value;
 }
 
-static Vector<Ref<Attr>>& ensureAttrNodeListForElement(Element& element)
+static AttrNodeList& ensureAttrNodeListForElement(Element& element)
 {
     if (element.hasSyntheticAttrChildNodes()) {
         ASSERT(attrNodeListMap().contains(element));
@@ -241,7 +248,7 @@ static Vector<Ref<Attr>>& ensureAttrNodeListForElement(Element& element)
     }
     ASSERT(!attrNodeListMap().contains(element));
     element.setHasSyntheticAttrChildNodes(true);
-    return attrNodeListMap().add(element, Vector<Ref<Attr>>()).iterator->value;
+    return attrNodeListMap().add(element, AttrNodeList { }).iterator->value;
 }
 
 static void removeAttrNodeListForElement(Element& element)
@@ -252,6 +259,12 @@ static void removeAttrNodeListForElement(Element& element)
     element.setHasSyntheticAttrChildNodes(false);
 }
 
+static void removeAttrNodeListForElementIfEmpty(Element& element, AttrNodeList& attrNodeList)
+{
+    if (attrNodeList.nodes.isEmpty() && !attrNodeList.attributeCountInElementRealm)
+        removeAttrNodeListForElement(element);
+}
+
 NODELETE static Attr* findAttrNodeInList(Vector<Ref<Attr>>& attrNodeList, const QualifiedName& name)
 {
     for (auto& node : attrNodeList) {
@@ -259,6 +272,14 @@ NODELETE static Attr* findAttrNodeInList(Vector<Ref<Attr>>& attrNodeList, const 
             return node.ptr();
     }
     return nullptr;
+}
+
+static Ref<Attr> createDetachedAttr(Element& element, unsigned attributeIndex, const QualifiedName& name, const AtomString& value)
+{
+    Ref attr = Attr::create(protect(element.document()), name, value);
+    if (auto* attrNodeList = attrNodeListForElement(element); attrNodeList && attributeIndex < attrNodeList->attributeCountInElementRealm)
+        createAttrWrapperInElementRealmSlowCase(attr, element);
+    return attr;
 }
 
 // Insertion steps from https://html.spec.whatwg.org/multipage/interaction.html#the-autofocus-attribute
@@ -827,7 +848,7 @@ Ref<Attr> Element::detachAttribute(unsigned index)
     if (attrNode)
         detachAttrNodeFromElementWithValue(attrNode.get(), attribute.value());
     else
-        attrNode = Attr::create(protect(document()), attribute.name(), attribute.value());
+        attrNode = createDetachedAttr(*this, index, attribute.name(), attribute.value());
 
     removeAttributeInternal(index, InSynchronizationOfLazyAttribute::No);
     return attrNode.releaseNonNull();
@@ -4080,7 +4101,7 @@ String Element::debugDescription() const
 const Vector<Ref<Attr>>& Element::attrNodeList()
 {
     ASSERT(hasSyntheticAttrChildNodes());
-    return *attrNodeListForElement(*this);
+    return attrNodeListForElement(*this)->nodes;
 }
 
 void Element::attachAttributeNodeIfNeeded(Attr& attrNode)
@@ -4092,7 +4113,7 @@ void Element::attachAttributeNodeIfNeeded(Attr& attrNode)
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
     attrNode.attachToElement(*this);
-    ensureAttrNodeListForElement(*this).append(attrNode);
+    ensureAttrNodeListForElement(*this).nodes.append(attrNode);
 }
 
 ExceptionOr<RefPtr<Attr>> Element::setAttributeNode(Attr& attrNode)
@@ -4137,7 +4158,7 @@ ExceptionOr<RefPtr<Attr>> Element::setAttributeNode(Attr& attrNode)
         if (oldAttrNode)
             detachAttrNodeFromElementWithValue(oldAttrNode.get(), attribute.value());
         else
-            oldAttrNode = Attr::create(protect(document()), attrNode.qualifiedName(), attribute.value());
+            oldAttrNode = createDetachedAttr(*this, existingAttributeIndex, attrNode.qualifiedName(), attribute.value());
 
         attachAttributeNodeIfNeeded(attrNode);
 
@@ -4193,7 +4214,7 @@ ExceptionOr<RefPtr<Attr>> Element::setAttributeNodeNS(Attr& attrNode)
             if (oldAttrNode)
                 detachAttrNodeFromElementWithValue(oldAttrNode.get(), elementData->attributeAt(index).value());
             else
-                oldAttrNode = Attr::create(protect(document()), attrNode.qualifiedName(), elementData->attributeAt(index).value());
+                oldAttrNode = createDetachedAttr(*this, index, attrNode.qualifiedName(), elementData->attributeAt(index).value());
         }
     }
 
@@ -4268,6 +4289,11 @@ void Element::removeAttributeInternal(unsigned index, InSynchronizationOfLazyAtt
 
     if (RefPtr attrNode = attrIfExists(name))
         detachAttrNodeFromElementWithValue(attrNode.get(), elementData->attributeAt(index).value());
+
+    if (auto* attrNodeList = attrNodeListForElement(*this); attrNodeList && index < attrNodeList->attributeCountInElementRealm) {
+        --attrNodeList->attributeCountInElementRealm;
+        removeAttrNodeListForElementIfEmpty(*this, *attrNodeList);
+    }
 
     if (inSynchronizationOfLazyAttribute == InSynchronizationOfLazyAttribute::Yes) {
         elementData->removeAttributeAt(index);
@@ -5240,7 +5266,7 @@ void Element::normalizeAttributes()
     // Copy the Attr Vector because Node::normalize() can fire synchronous JS
     // events (e.g. DOMSubtreeModified) and a JS listener could add / remove
     // attributes while we are iterating.
-    auto copyOfAttrNodeList = *attrNodeList;
+    auto copyOfAttrNodeList = attrNodeList->nodes;
     for (auto& attrNode : copyOfAttrNodeList)
         attrNode->normalize();
 }
@@ -6191,20 +6217,39 @@ void Element::setSavedLayerScrollPositionSlow(const ScrollPosition& position)
 RefPtr<Attr> Element::attrIfExists(const QualifiedName& name)
 {
     if (auto* attrNodeList = attrNodeListForElement(*this))
-        return findAttrNodeInList(*attrNodeList, name);
+        return findAttrNodeInList(attrNodeList->nodes, name);
     return nullptr;
 }
 
 Ref<Attr> Element::ensureAttr(const QualifiedName& name)
 {
     auto& attrNodeList = ensureAttrNodeListForElement(*this);
-    if (auto* attrNode = findAttrNodeInList(attrNodeList, name))
+    if (auto* attrNode = findAttrNodeInList(attrNodeList.nodes, name))
         return *attrNode;
 
     Ref attrNode = Attr::create(*this, name);
     attrNode->setTreeScopeRecursively(protect(treeScope()));
-    attrNodeList.append(attrNode);
+    attrNodeList.nodes.append(attrNode);
+    if (attrNodeList.attributeCountInElementRealm && elementData()->findAttributeIndexByName(name) < attrNodeList.attributeCountInElementRealm)
+        createAttrWrapperInElementRealmSlowCase(attrNode, *this);
     return attrNode;
+}
+
+void Element::willMoveToAnotherRealm()
+{
+    if (!hasAttributes())
+        return;
+
+    unsigned attributeCount = this->attributeCount();
+    if (isNodeInDocumentRealm(*this, document())) {
+        ensureAttrNodeListForElement(*this).attributeCountInElementRealm = attributeCount;
+        return;
+    }
+
+    // Attributes from this index on were created in this document's realm. Moving the tree wraps their Attr nodes in it.
+    auto* attrNodeList = attrNodeListForElement(*this);
+    for (unsigned index = attrNodeList ? attrNodeList->attributeCountInElementRealm : 0; index < attributeCount; ++index)
+        ensureAttr(attributeAt(index).name());
 }
 
 void Element::detachAttrNodeFromElementWithValue(Attr* attrNode, const AtomString& value)
@@ -6213,12 +6258,11 @@ void Element::detachAttrNodeFromElementWithValue(Attr* attrNode, const AtomStrin
     attrNode->detachFromElementWithValue(value);
 
     auto& attrNodeList = *attrNodeListForElement(*this);
-    bool found = attrNodeList.removeFirstMatching([attrNode](auto& attribute) {
+    bool found = attrNodeList.nodes.removeFirstMatching([attrNode](auto& attribute) {
         return attribute->qualifiedName() == attrNode->qualifiedName();
     });
     ASSERT_UNUSED(found, found);
-    if (attrNodeList.isEmpty())
-        removeAttrNodeListForElement(*this);
+    removeAttrNodeListForElementIfEmpty(*this, attrNodeList);
 }
 
 void Element::detachAllAttrNodesFromElement()
@@ -6227,7 +6271,7 @@ void Element::detachAllAttrNodesFromElement()
     ASSERT(attrNodeList);
 
     for (auto& attribute : attributes()) {
-        if (RefPtr<Attr> attrNode = findAttrNodeInList(*attrNodeList, attribute.name()))
+        if (RefPtr attrNode = findAttrNodeInList(attrNodeList->nodes, attribute.name()))
             attrNode->detachFromElementWithValue(attribute.value());
     }
 

@@ -1,0 +1,15 @@
+
+
+PASS NamedNodeMap item()
+PASS NamedNodeMap removeNamedItem()
+PASS setAttributeNode() return value
+PASS setAttributeNodeNS() return value
+PASS Changing the value after adoption keeps the attribute
+PASS Removing and adding the attribute after adoption creates a new one
+PASS Removing an earlier attribute after adoption
+PASS style attribute added through CSSOM before adoption
+PASS Element without a JavaScript object before adoption
+PASS Element in a shadow tree
+PASS Adoption into a third realm
+PASS Adoption back into the original realm and out again
+

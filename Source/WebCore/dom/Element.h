@@ -385,6 +385,7 @@ public:
 
     NODELETE RefPtr<Attr> attrIfExists(const QualifiedName&);
     Ref<Attr> ensureAttr(const QualifiedName&);
+    void willMoveToAnotherRealm();
 
     NODELETE const Vector<Ref<Attr>>& attrNodeList();
 

@@ -206,4 +206,28 @@ void createNodeWrapperInDocumentRealmSlowCase(Node& node, Document& document)
     createWrapperForGlobalObject(globalObject, globalObject, node);
 }
 
+void createAttrWrapperInElementRealmSlowCase(Attr& attr, Element& element)
+{
+    ASSERT(!attr.wrapper());
+
+    // FIXME: This only preserves the realm for the main world.
+    auto* elementWrapper = element.wrapper();
+    if (!elementWrapper)
+        return;
+
+    auto* globalObject = downcast<JSDOMGlobalObject>(elementWrapper->realm());
+    JSLockHolder lock(globalObject);
+    createWrapperForGlobalObject(globalObject, globalObject, attr);
+}
+
+bool isNodeInDocumentRealm(Node& node, Document& document)
+{
+    // A node without a wrapper gets one in its document's realm.
+    auto* wrapper = node.wrapper();
+    if (!wrapper)
+        return true;
+    auto* globalObject = dynamicDowncast<JSDOMWindowBase>(wrapper->realm());
+    return globalObject && &globalObject->wrapped() == document.contextDocument().window();
+}
+
 } // namespace WebCore
