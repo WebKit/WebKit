@@ -1815,7 +1815,10 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     name = 'find-modified-layout-tests'
     description = 'find-modified-layout tests running'
     descriptionDone = 'Found modified layout tests'
+    TEST_EXTENSIONS = ['html', 'htm', 'svg', 'xhtml', 'xml']
     RE_LAYOUT_TEST = br'^(\+\+\+).*(LayoutTests.*\.html|LayoutTests.*\.svg|LayoutTests.*\.xml)'
+    # Results-only changes (e.g. WPT fixes) should still run their test.
+    RE_EXPECTED_FILE = br'^\+\+\+ (LayoutTests/.+)-expected\.txt$'
     DIRECTORIES_TO_IGNORE = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
     SUFFIXES_TO_IGNORE = ['-expected', '-expected-mismatch', '-ref', '-notref']
     MAX_MODIFIED_TESTS = 100
@@ -1926,21 +1929,25 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
 
         yield self._addToLog('stdio', '\nLooking for layout test changes...\n')
         tests_from_changed_files = self.find_test_names_from_changed_files(changed_files)
-        if tests_from_changed_files:
+        # An -expected.txt doesn't say its test's extension, so offer all and let the filter pick.
+        tests_from_expected_files = self.find_test_names_from_expected_files(changed_files)
+        if tests_from_changed_files or tests_from_expected_files:
             # Changed files can include tests that this queue excludes (e.g. WPT on a non-WPT queue) or
             # skips. GetUpdatedTestExpectations already ran run-webkit-tests --print-expectations with
             # this queue's additionalArguments, so keep only tests it listed under "Tests to run".
-            runnable_tests = yield self._filter_tests_in_expectations(tests_from_changed_files)
+            runnable_tests = yield self._filter_tests_in_expectations(tests_from_changed_files + tests_from_expected_files)
             if runnable_tests is None:
                 yield self._addToLog('stdio', f'\nCould not read runnable tests from {self.EXPECTATIONS_FILE}; keeping all modified layout tests.\n')
+                tests_from_expected_files = []  # Can't tell which extension exists.
             else:
                 runnable_set = set(runnable_tests)
                 tests_not_run = [test for test in tests_from_changed_files if test not in runnable_set]
                 if tests_not_run:
                     yield self._addToLog('stdio', '\nIgnoring {} modified layout test(s) that this queue does not run: {}\n'.format(len(tests_not_run), tests_not_run[:self.MAX_MODIFIED_TESTS]))
-                tests_from_changed_files = runnable_tests
+                tests_from_changed_files = [test for test in tests_from_changed_files if test in runnable_set]
+                tests_from_expected_files = [test for test in tests_from_expected_files if test in runnable_set]
 
-        for test in tests_from_changed_files:
+        for test in tests_from_changed_files + tests_from_expected_files:
             if test not in modified_tests:
                 modified_tests.append(test)
 
@@ -1962,6 +1969,21 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
             self.build.results = SKIPPED
             self.build.buildFinished([f"Pull request {self.getProperty('github.number', '')} doesn't have relevant changes"], SKIPPED)
         return defer.returnValue(self.results)
+
+    def find_test_names_from_expected_files(self, changed_files):
+        tests = set()
+        for line in changed_files.splitlines():
+            match = re.match(self.RE_EXPECTED_FILE, line)
+            if not match:
+                continue
+            base = match.group(1).decode('utf-8', errors='replace')
+            # The test may be under platform/<name>/ or in the shared directory.
+            paths = {base, re.sub(r'^LayoutTests/platform/[^/]+/', 'LayoutTests/', base)}
+            # "foo.html?touch" keeps its results in "foo_touch-expected.txt".
+            paths |= {re.sub(r'_[^_/]+$', '', path) for path in paths if '/web-platform-tests/' in path}
+            for path in paths:
+                tests.update(f'{path}.{extension}' for extension in self.TEST_EXTENSIONS)
+        return sorted(tests)
 
     def find_test_names_from_changed_files(self, changed_files):
         tests = []

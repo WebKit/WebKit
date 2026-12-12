@@ -9017,6 +9017,84 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_property('modified_tests', ['LayoutTests/http/tests/events/device-orientation-motion-insecure-context.html'])
         return rc
 
+    def _expected_file_candidates(self, *bases):
+        return ''.join(f'{test}\n' for test in sorted(f'{base}.{extension}' for base in bases for extension in FindModifiedLayoutTests.TEST_EXTENSIONS))
+
+    def test_expected_file_only_change(self):
+        self.setup_step(FindModifiedLayoutTests())
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.any-expected.txt\n+++ LayoutTests/platform/mac-wk2/fast/bar-expected.txt'
+        self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin=self._expected_file_candidates('fast/bar', 'platform/mac-wk2/fast/bar', 'imported/w3c/web-platform-tests/dom/foo.any'),
+            ).stdout('fast/bar.html\nimported/w3c/web-platform-tests/dom/foo.any.html\n').exit(0),
+        )
+        rc = self.run_step()
+        self.expect_property('modified_tests', ['LayoutTests/fast/bar.html', 'LayoutTests/imported/w3c/web-platform-tests/dom/foo.any.html'])
+        return rc
+
+    def test_expected_file_for_wpt_variant_test(self):
+        # "foo.https.html?touch" has its results in "foo.https_touch-expected.txt".
+        self.setup_step(FindModifiedLayoutTests())
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/imported/w3c/web-platform-tests/pointerevents/foo.https_touch-expected.txt'
+        self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin=(
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https.htm\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https.html\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https.svg\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https.xhtml\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https.xml\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https_touch.htm\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https_touch.html\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https_touch.svg\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https_touch.xhtml\n'
+                    'imported/w3c/web-platform-tests/pointerevents/foo.https_touch.xml\n'
+                ),
+            ).stdout('imported/w3c/web-platform-tests/pointerevents/foo.https.html\n').exit(0),
+        )
+        rc = self.run_step()
+        self.expect_property('modified_tests', ['LayoutTests/imported/w3c/web-platform-tests/pointerevents/foo.https.html'])
+        return rc
+
+    def test_expected_file_for_test_the_queue_does_not_run(self):
+        self.setup_step(FindModifiedLayoutTests())
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.any-expected.txt'
+        self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                command=self.FILTER_COMMAND,
+                initial_stdin=self._expected_file_candidates('imported/w3c/web-platform-tests/dom/foo.any'),
+            ).exit(0),
+        )
+        rc = self.run_step()
+        self.expect_no_property('modified_tests')
+        return rc
+
+    def test_expected_file_without_readable_expectations(self):
+        self.setup_step(FindModifiedLayoutTests())
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/fast/bar-expected.txt'
+        self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.FILTER_COMMAND, initial_stdin=self._expected_file_candidates('fast/bar')).exit(2),
+        )
+        rc = self.run_step()
+        self.expect_no_property('modified_tests')
+        return rc
+
     def test_success_svg(self):
         self.setup_step(FindModifiedLayoutTests())
         self.assertEqual(FindModifiedLayoutTests.haltOnFailure, True)
