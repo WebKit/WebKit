@@ -30,7 +30,7 @@
 
 namespace WebCore::XPath {
 
-class NodeSet {
+class WTF_OWNER_TYPE NodeSet {
 public:
     NodeSet() : m_isSorted(true), m_subtreesAreDisjoint(false) { }
     explicit NodeSet(Ref<Node>&& node)

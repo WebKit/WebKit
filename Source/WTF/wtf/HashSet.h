@@ -31,7 +31,7 @@
 namespace WTF {
 
 template<typename ValueArg, typename HashArg, typename TraitsArg, typename TableTraitsArg>
-class HashSet final {
+class WTF_OWNER_TYPE HashSet final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(HashSet);
 private:
     using HashFunctions = HashArg;

@@ -37,7 +37,7 @@ namespace WebCore {
 
 struct BlendingContext;
 
-class FilterOperations {
+class WTF_OWNER_TYPE FilterOperations {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(FilterOperations, WEBCORE_EXPORT);
 public:
     using const_iterator = Vector<Ref<FilterOperation>>::const_iterator;

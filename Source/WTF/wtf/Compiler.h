@@ -307,6 +307,18 @@
 #define WTF_VIEW_TYPE
 #endif
 
+/* WTF_OWNER_TYPE: marks a class as owning what its accessors return, so Clang's lifetime analysis and the SaferCPP checkers treat it as an owner. */
+
+#if !defined(WTF_OWNER_TYPE) && defined(__cplusplus)
+#if COMPILER_HAS_CPP_ATTRIBUTE(gsl::Owner)
+#define WTF_OWNER_TYPE [[gsl::Owner]]
+#endif
+#endif
+
+#if !defined(WTF_OWNER_TYPE)
+#define WTF_OWNER_TYPE
+#endif
+
 /* NEVER_INLINE */
 
 #if !defined(NEVER_INLINE)

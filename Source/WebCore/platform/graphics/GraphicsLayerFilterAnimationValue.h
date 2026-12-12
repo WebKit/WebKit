@@ -31,7 +31,7 @@
 namespace WebCore {
 
 // Used to store one filter value in a keyframe list.
-class GraphicsLayerFilterAnimationValue : public GraphicsLayerAnimationValue {
+class WTF_OWNER_TYPE GraphicsLayerFilterAnimationValue : public GraphicsLayerAnimationValue {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(GraphicsLayerFilterAnimationValue);
 public:
     GraphicsLayerFilterAnimationValue(double keyTime, const FilterOperations& value, TimingFunction* timingFunction = nullptr)

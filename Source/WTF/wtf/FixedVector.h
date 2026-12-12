@@ -32,7 +32,7 @@
 namespace WTF {
 
 template<typename T, typename Malloc>
-class FixedVector {
+class WTF_OWNER_TYPE FixedVector {
     WTF_MAKE_CONFIGURABLE_ALLOCATED(Malloc);
 public:
     using Storage = EmbeddedFixedVector<T, Malloc>;
@@ -133,7 +133,10 @@ public:
     template<std::invocable<size_t> FailableGenerator>
     static FixedVector createWithSizeFromFailableGenerator(size_t size, NOESCAPE const FailableGenerator& generator)
     {
-        return Self { size ? Storage::createWithSizeFromFailableGenerator(size, generator) : std::unique_ptr<Storage> { nullptr } };
+        Self result;
+        if (size)
+            result.m_storage = Storage::createWithSizeFromFailableGenerator(size, generator);
+        return result;
     }
 
     template<typename SizedRange, typename Mapper>

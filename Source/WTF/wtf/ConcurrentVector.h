@@ -92,7 +92,7 @@ private:
 // works because we guarantee shrinking the vector is impossible and that growing the vector doesn't
 // delete old vector spines.
 template <typename T, size_t SegmentSize>
-class ConcurrentVector final {
+class WTF_OWNER_TYPE ConcurrentVector final {
     friend class ConcurrentVectorIterator<T, SegmentSize>;
     WTF_MAKE_NONCOPYABLE(ConcurrentVector);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ConcurrentVector);
