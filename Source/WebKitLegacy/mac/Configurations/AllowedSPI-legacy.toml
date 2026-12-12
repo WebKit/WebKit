@@ -26,7 +26,6 @@ selectors = [
     { name = "setCanDrawConcurrently:", class = "?" },
     ]
 symbols = [
-    "CFStringGetRangeOfCharacterClusterAtIndex",
     "CGContextGetType",
     "CGContextSetBaseCTM",
     "MGGetBoolAnswer",
