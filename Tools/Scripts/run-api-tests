@@ -220,9 +220,10 @@ def parse_args(args):
         optparse.make_option('--child-processes', default=None,
                              help='Number of processes to run in parallel.'),
 
-        # FIXME: Default should be false, API tests should not be forced to run singly
-        optparse.make_option('--run-singly', action='store_true', default=True,
+        optparse.make_option('--run-singly', dest='run_singly', action='store_true', default=None,
                              help='Run a separate process for each test'),
+        optparse.make_option('--no-run-singly', dest='run_singly', action='store_false',
+                             help='Run multiple tests per process for all test binaries'),
 
         optparse.make_option('--test-list', action='append',
                              help='Read list of tests to run from file', metavar='FILE'),
