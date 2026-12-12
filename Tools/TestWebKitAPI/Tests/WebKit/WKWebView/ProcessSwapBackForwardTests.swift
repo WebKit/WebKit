@@ -699,6 +699,157 @@ struct ProcessSwapBackForwardTests {
         }
     }
 
+    enum ReturnToFirstPage: CaseIterable {
+        case goBack
+        case loadSameSite
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: ReturnToFirstPage.allCases)
+    func evictingCachedPageDoesNotStopLoadsOfCurrentPage(returnToFirstPage: ReturnToFirstPage) async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/first") {
+                "first"
+            }
+
+            Route("/next") {
+                "<iframe src='https://example.com/iframe'></iframe>"
+            }
+
+            Route("/iframe") {
+                "iframe"
+            }
+
+            Route("/same-site") {
+                "same site"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let processPool = WKProcessPool.processSwapping()
+            processPool._registerURLScheme(asSecure: "held")
+            let schemeHandler = HoldingURLSchemeHandler()
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.processPool = processPool
+            configuration.setURLSchemeHandler(schemeHandler, forURLScheme: "held")
+            configuration.setFeature("MultiProcessBackForwardCacheEnabled", enabled: true)
+            configuration.setFeature("SiteIsolationSharedProcessEnabled", enabled: false)
+            let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/first"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://webkit.org/next"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let iframeProcessIdentifier = await webView.frameTreesInProcesses().processIdentifier(hosting: "https://example.com")
+            try #require(iframeProcessIdentifier == firstProcessIdentifier)
+
+            switch returnToFirstPage {
+            case .goBack:
+                webView.goBack()
+            case .loadSameSite:
+                webView.load(URLRequest(url: try #require(URL(string: "https://example.com/same-site"))))
+            }
+            try await navigationDelegate.waitForDidFinishNavigation()
+            try #require(webView._webProcessIdentifier == firstProcessIdentifier)
+            let cachedIndex = returnToFirstPage == .goBack ? 1 : -1
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: cachedIndex).isEmpty)
+
+            try await Self.expectClearingBackForwardCacheDoesNotStopURLSchemeLoad(in: webView, schemeHandler: schemeHandler)
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test
+    func evictingCachedPageInSecondWebViewDoesNotStopLoadsOfCurrentPage() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/first") {
+                "first"
+            }
+
+            Route("/other") {
+                "other"
+            }
+
+            Route("/next") {
+                "<iframe src='https://example.com/iframe'></iframe>"
+            }
+
+            Route("/iframe") {
+                "iframe"
+            }
+
+            Route("/same-site") {
+                "same site"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let processPool = WKProcessPool.processSwapping()
+            processPool._registerURLScheme(asSecure: "held")
+            let schemeHandler = HoldingURLSchemeHandler()
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.processPool = processPool
+            configuration.setURLSchemeHandler(schemeHandler, forURLScheme: "held")
+            configuration.setFeature("MultiProcessBackForwardCacheEnabled", enabled: true)
+            configuration.setFeature("SiteIsolationSharedProcessEnabled", enabled: false)
+
+            let (firstWebView, firstNavigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            defer { extendLifetime((firstWebView, firstNavigationDelegate)) }
+
+            firstWebView.load(URLRequest(url: try #require(URL(string: "https://example.com/first"))))
+            try await firstNavigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = firstWebView._webProcessIdentifier
+
+            firstWebView.load(URLRequest(url: try #require(URL(string: "https://www.b.com/other"))))
+            try await firstNavigationDelegate.waitForDidFinishNavigation()
+            try #require(await !firstWebView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            let (secondWebView, secondNavigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            secondWebView.load(URLRequest(url: try #require(URL(string: "https://webkit.org/next"))))
+            try await secondNavigationDelegate.waitForDidFinishNavigation()
+            let iframeProcessIdentifier = await secondWebView.frameTreesInProcesses().processIdentifier(hosting: "https://example.com")
+            try #require(iframeProcessIdentifier == firstProcessIdentifier)
+
+            secondWebView.load(URLRequest(url: try #require(URL(string: "https://example.com/same-site"))))
+            try await secondNavigationDelegate.waitForDidFinishNavigation()
+            try #require(secondWebView._webProcessIdentifier == firstProcessIdentifier)
+            try #require(await !secondWebView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            try await Self.expectClearingBackForwardCacheDoesNotStopURLSchemeLoad(in: secondWebView, schemeHandler: schemeHandler)
+        }
+    }
+
+    private static func expectClearingBackForwardCacheDoesNotStopURLSchemeLoad(
+        in webView: TestWKWebView,
+        schemeHandler: HoldingURLSchemeHandler
+    ) async throws {
+        try await webView.callJavaScript {
+            """
+            const image = new Image;
+            window.imageLoaded = new Promise(resolve => { image.onload = image.onerror = resolve });
+            image.src = 'held://example.com/image';
+            """
+        }
+        try await waitForCondition("the image load to start") {
+            schemeHandler.task != nil
+        }
+        let task = try #require(schemeHandler.task)
+
+        webView._clearBackForwardCache()
+        try #require(!schemeHandler.taskWasStopped)
+
+        let url = try #require(task.request.url)
+        task.didReceive(URLResponse(url: url, mimeType: "image/png", expectedContentLength: 0, textEncodingName: nil))
+        task.didFinish()
+        try await webView.callJavaScript { "await window.imageLoaded" }
+    }
+
     private static let crossOriginIsolation = [
         "Content-Type": "text/html",
         "Cross-Origin-Opener-Policy": "same-origin",
@@ -846,5 +997,21 @@ struct ProcessSwapBackForwardTests {
     private static func expectCachedPageLoadedAgain(in webView: TestWKWebView) async throws {
         #expect(try await webView.callJavaScript(returning: String.self) { "return typeof window.marker" } == "undefined")
         #expect(try await webView.callJavaScript(returning: String.self) { "return document.body.textContent" } == "cached")
+    }
+}
+
+@MainActor
+private final class HoldingURLSchemeHandler: NSObject, WKURLSchemeHandler {
+    private(set) var task: (any WKURLSchemeTask)?
+    private(set) var taskWasStopped = false
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        task = urlSchemeTask
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
+        if urlSchemeTask === task {
+            taskWasStopped = true
+        }
     }
 }

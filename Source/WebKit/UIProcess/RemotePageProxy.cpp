@@ -45,6 +45,7 @@
 #include "RemotePageVisitedLinkStoreRegistration.h"
 #include "RemotePageWebAuthenticatorCoordinatorProxy.h"
 #include "RemotePageWebDeviceOrientationUpdateProviderProxy.h"
+#include "URLSchemeTaskParameters.h"
 #include "UserMediaProcessManager.h"
 #include "WebAuthenticatorCoordinatorProxy.h"
 #include "WebBackForwardList.h"
@@ -61,6 +62,8 @@
 #include <WebCore/MediaProducer.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/RemoteUserInputEventData.h>
+#include <WebCore/ResourceError.h>
+#include <WebCore/ResourceResponse.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(FULLSCREEN_API)
@@ -141,9 +144,9 @@ void RemotePageProxy::disconnect(ShouldSendCloseMessage shouldSendCloseMessage)
     if (page)
         page->isNoLongerAssociatedWithRemotePage(*this);
     if (m_drawingArea) {
-        // The process's own stop messages would arrive after stopReceivingMessages() below, so stop its tasks here.
+        // The page's own stop messages would arrive after stopReceivingMessages() below, so stop its tasks here.
         if (page)
-            page->stopAllURLSchemeTasks(m_process.ptr());
+            page->stopAllURLSchemeTasks(m_process.ptr(), m_webPageID);
         if (shouldSendCloseMessage == ShouldSendCloseMessage::Yes)
             m_process->sendPageCloseMessage(page ? std::optional { page->identifier() } : std::nullopt, m_webPageID);
     }
@@ -276,6 +279,10 @@ void RemotePageProxy::didReceiveMessage(IPC::Connection& connection, IPC::Decode
         IPC::handleMessage<Messages::WebPageProxy::SetCanShortCircuitHorizontalWheelEvents>(connection, decoder, this, &RemotePageProxy::setCanShortCircuitHorizontalWheelEvents);
         return;
     }
+    if (decoder.messageName() == Messages::WebPageProxy::StartURLSchemeTask::name()) {
+        IPC::handleMessage<Messages::WebPageProxy::StartURLSchemeTask>(connection, decoder, this, &RemotePageProxy::startURLSchemeTask);
+        return;
+    }
 #if ENABLE(MODEL_PROCESS)
     if (decoder.messageName() == Messages::WebPageProxy::SetHasModelElement::name()) {
         IPC::handleMessage<Messages::WebPageProxy::SetHasModelElement>(connection, decoder, this, &RemotePageProxy::setHasModelElement);
@@ -310,6 +317,11 @@ void RemotePageProxy::didReceiveMessage(IPC::Connection& connection, IPC::Decode
 
 void RemotePageProxy::didReceiveSyncMessage(IPC::Connection& connection, IPC::Decoder& decoder, UniqueRef<IPC::Encoder>& encoder)
 {
+    if (decoder.messageName() == Messages::WebPageProxy::LoadSynchronousURLSchemeTask::name()) {
+        IPC::handleMessageSynchronous<Messages::WebPageProxy::LoadSynchronousURLSchemeTask>(connection, decoder, encoder, this, &RemotePageProxy::loadSynchronousURLSchemeTask);
+        return;
+    }
+
     if (RefPtr page = m_page.get()) {
         if (decoder.messageReceiverName() == Messages::WebBackForwardList::messageReceiverName()) {
             Ref backForwardListReceiver = page->backForwardListMessageReceiver();
@@ -329,6 +341,20 @@ void RemotePageProxy::didReceiveSyncMessage(IPC::Connection& connection, IPC::De
 WebPageProxy* RemotePageProxy::page() const
 {
     return m_page.get();
+}
+
+void RemotePageProxy::startURLSchemeTask(IPC::Connection& connection, URLSchemeTaskParameters&& parameters)
+{
+    if (RefPtr page = m_page)
+        page->startURLSchemeTaskShared(connection, m_process.copyRef(), m_webPageID, WTF::move(parameters));
+}
+
+void RemotePageProxy::loadSynchronousURLSchemeTask(IPC::Connection& connection, URLSchemeTaskParameters&& parameters, CompletionHandler<void(const WebCore::ResourceResponse&, const WebCore::ResourceError&, Vector<uint8_t>&&)>&& reply)
+{
+    if (RefPtr page = m_page)
+        page->loadSynchronousURLSchemeTaskShared(connection, m_process.copyRef(), m_webPageID, WTF::move(parameters), WTF::move(reply));
+    else
+        reply({ }, { }, { });
 }
 
 void RemotePageProxy::isPlayingMediaDidChange(WebCore::MediaProducerMediaStateFlags newState)

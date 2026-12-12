@@ -17436,7 +17436,7 @@ void WebPageProxy::resetStateAfterProcessTermination(ProcessTerminationReason re
         WEBPAGEPROXY_RELEASE_LOG_ERROR(Process, "processDidTerminate: (pid %d), reason=%" PUBLIC_LOG_STRING, legacyMainFrameProcessID(), processTerminationReasonToString(reason).characters());
 
     resetStateAfterProcessExited(reason);
-    stopAllURLSchemeTasks(protect(legacyMainFrameProcess()).ptr());
+    stopAllURLSchemeTasks(protect(legacyMainFrameProcess()).ptr(), reason == ProcessTerminationReason::NavigationSwap ? std::optional { m_webPageID } : std::nullopt);
 #if ENABLE(PDF_HUD)
     if (RefPtr pageClient = this->pageClient())
         pageClient->removeAllPDFHUDs();
@@ -17788,11 +17788,11 @@ void WebPageProxy::resetRecentCrashCount()
     m_recentCrashCount = 0;
 }
 
-void WebPageProxy::stopAllURLSchemeTasks(WebProcessProxy* process)
+void WebPageProxy::stopAllURLSchemeTasks(WebProcessProxy* process, std::optional<WebCore::PageIdentifier> webPageID)
 {
     auto handlers = copyToVectorOf<Ref<WebURLSchemeHandler>>(borrow(m_urlSchemeHandlersByScheme).values());
     for (auto& handler : borrow(handlers))
-        handler->stopAllTasksForPage(*this, process);
+        handler->stopAllTasksForPage(*this, process, webPageID);
 }
 
 void WebPageProxy::resetState(ResetStateReason resetStateReason)
@@ -21642,8 +21642,7 @@ WebURLSchemeHandler* WebPageProxy::urlSchemeHandlerForScheme(StringView scheme)
 void WebPageProxy::startURLSchemeTask(IPC::Connection& connection, URLSchemeTaskParameters&& parameters)
 {
     Ref process = WebProcessProxy::fromConnection(connection);
-    auto webPageID = webPageIDInProcess(process);
-    startURLSchemeTaskShared(connection, WTF::move(process), webPageID, WTF::move(parameters));
+    startURLSchemeTaskShared(connection, WTF::move(process), m_webPageID, WTF::move(parameters));
 }
 
 void WebPageProxy::startURLSchemeTaskShared(IPC::Connection& connection, Ref<WebProcessProxy>&& process, PageIdentifier webPageID, URLSchemeTaskParameters&& parameters)
@@ -21664,11 +21663,15 @@ void WebPageProxy::stopURLSchemeTask(IPC::Connection& connection, WebURLSchemeHa
 
 void WebPageProxy::loadSynchronousURLSchemeTask(IPC::Connection& connection, URLSchemeTaskParameters&& parameters, CompletionHandler<void(const WebCore::ResourceResponse&, const WebCore::ResourceError&, Vector<uint8_t>&&)>&& reply)
 {
+    Ref process = WebProcessProxy::fromConnection(connection);
+    loadSynchronousURLSchemeTaskShared(connection, WTF::move(process), m_webPageID, WTF::move(parameters), WTF::move(reply));
+}
+
+void WebPageProxy::loadSynchronousURLSchemeTaskShared(IPC::Connection& connection, Ref<WebProcessProxy>&& process, PageIdentifier webPageID, URLSchemeTaskParameters&& parameters, CompletionHandler<void(const WebCore::ResourceResponse&, const WebCore::ResourceError&, Vector<uint8_t>&&)>&& reply)
+{
     RefPtr handler = internals().urlSchemeHandlersByIdentifier.get(parameters.handlerIdentifier);
     MESSAGE_CHECK_COMPLETION_BASE(handler, connection, reply({ }, { }, { }));
 
-    Ref process = WebProcessProxy::fromConnection(connection);
-    auto webPageID = webPageIDInProcess(process);
     handler->startTask(*this, process, webPageID, WTF::move(parameters), WTF::move(reply));
 }
 

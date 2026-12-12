@@ -56,20 +56,26 @@ void WebURLSchemeHandler::startTask(WebPageProxy& page, WebProcessProxy& process
     platformStartTask(page, task);
 }
 
-void WebURLSchemeHandler::stopAllTasksForPage(WebPageProxy& page, WebProcessProxy* process)
+void WebURLSchemeHandler::stopAllTasksForPage(WebPageProxy& page, WebProcessProxy* process, std::optional<PageIdentifier> webPageID)
 {
     Vector<WebCore::ScopedResourceLoaderIdentifier> taskIdentifiersToStop;
     {
+        auto pageIdentifier = page.identifier();
         Borrow tasksByPageIdentifier { m_tasksByPageIdentifier };
-        auto iterator = tasksByPageIdentifier->find(page.identifier());
+        auto iterator = tasksByPageIdentifier->find(pageIdentifier);
         if (iterator == tasksByPageIdentifier->end())
             return;
 
         auto& tasksByPage = iterator->value;
         taskIdentifiersToStop = WTF::compactMap(tasksByPage, [&](auto& taskIdentifier) -> std::optional<WebCore::ScopedResourceLoaderIdentifier> {
-            if (!process || taskIdentifier.processIdentifier() == process->coreProcessIdentifier())
-                return taskIdentifier;
-            return std::nullopt;
+            if (process && taskIdentifier.processIdentifier() != process->coreProcessIdentifier())
+                return std::nullopt;
+            if (webPageID) {
+                RefPtr task = m_tasks.get({ taskIdentifier, pageIdentifier });
+                if (!task || task->webPageID() != webPageID)
+                    return std::nullopt;
+            }
+            return taskIdentifier;
         });
     }
 

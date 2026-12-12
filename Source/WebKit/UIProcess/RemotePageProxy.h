@@ -55,6 +55,7 @@ enum class MouseEventPolicy : uint8_t;
 enum class ScreenOrientationType : uint8_t;
 
 class CertificateInfo;
+class ResourceError;
 class ResourceResponse;
 class ResourceRequest;
 
@@ -85,6 +86,7 @@ class RemotePageWebDeviceOrientationUpdateProviderProxy;
 struct FrameInfoData;
 struct FrameTreeCreationParameters;
 struct NavigationActionData;
+struct URLSchemeTaskParameters;
 
 using LayerHostingContextID = uint32_t;
 
@@ -147,6 +149,8 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) final;
     void isPlayingMediaDidChange(WebCore::MediaProducerMediaStateFlags);
+    void startURLSchemeTask(IPC::Connection&, URLSchemeTaskParameters&&);
+    void loadSynchronousURLSchemeTask(IPC::Connection&, URLSchemeTaskParameters&&, CompletionHandler<void(const WebCore::ResourceResponse&, const WebCore::ResourceError&, Vector<uint8_t>&&)>&&);
 
     void setNetworkRequestsInProgress(bool);
     void setCanShortCircuitHorizontalWheelEvents(bool);

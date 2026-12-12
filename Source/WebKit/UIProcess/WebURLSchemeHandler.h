@@ -54,7 +54,7 @@ public:
 
     void startTask(WebPageProxy&, WebProcessProxy&, WebCore::PageIdentifier, URLSchemeTaskParameters&&, SyncLoadCompletionHandler&&);
     void stopTask(WebPageProxy&, WebCore::ScopedResourceLoaderIdentifier taskIdentifier);
-    void stopAllTasksForPage(WebPageProxy&, WebProcessProxy*);
+    void stopAllTasksForPage(WebPageProxy&, WebProcessProxy*, std::optional<WebCore::PageIdentifier> = std::nullopt);
     void taskCompleted(WebPageProxyIdentifier, WebURLSchemeTask&);
 
     virtual bool isAPIHandler() { return false; }
