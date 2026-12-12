@@ -1220,7 +1220,7 @@ jobs:
               )
 
           (build_dir / ".wkc-build-progress-cache-count").write_text(
-              f"{len(reusable_objects)}\\n", encoding="utf-8"
+              f"{len(reusable_objects)}\n", encoding="utf-8"
           )
           print(
               "Verified WKC-only source files already processed from WKC cache: "
