@@ -36,6 +36,7 @@
 #include "NetworkResourceLoader.h"
 #include "NetworkSession.h"
 #include "NetworkStorageManager.h"
+#include "NetworkValidationProcedures.h"
 #include "RemoteWorkerType.h"
 #include "SharedBufferReference.h"
 #include "SharedPreferencesForWebProcess.h"
@@ -567,7 +568,36 @@ void WebSWServerConnection::registerServiceWorkerClient(IPC::Untrusted<WebCore::
     auto clientOrigin = WTF::move(untrustedClientOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
     MESSAGE_CHECK(data.identifier.processIdentifier() == identifier());
-    if (!checkTopOrigin(clientOrigin.topOrigin))
+    MESSAGE_CHECK(!clientOrigin.topOrigin.isNull());
+
+    // FIXME: Under site isolation, a third-party iframe's top origin check may fail. We relax the check and add logs for further investigations of rdar://188263590.
+    auto checkOrigin = [&] {
+        auto failure = topOriginValidationFailure(clientOrigin.topOrigin);
+        if (!failure)
+            return true;
+        if (*failure != IPC::ValidationFailure::Terminate)
+            return false;
+
+        RefPtr networkConnectionToWebProcess = m_networkConnectionToWebProcess;
+        auto webProcessIdentifier = networkConnectionToWebProcess->webProcessIdentifier();
+
+        bool isSiteIsolation = processUsesSiteIsolation(NetworkProcess::singleton(), webProcessIdentifier);
+        MESSAGE_CHECK_WITH_RETURN_VALUE(isSiteIsolation, false);
+
+        WebCore::RegistrableDomain clientDomain { clientOrigin.clientOrigin };
+        bool isClientDomainAllowed = !clientDomain.isEmpty() && !networkConnectionToWebProcess->mayHostAnyDomain() && networkConnectionToWebProcess->hostsDomain(clientDomain);
+        MESSAGE_CHECK_WITH_RETURN_VALUE(isClientDomainAllowed, false);
+
+        auto topDomain = WebCore::RegistrableDomain::uncheckedCreateFromHost(clientOrigin.topOrigin.host());
+        bool isThirdPartyIframe = clientDomain != topDomain;
+        MESSAGE_CHECK_WITH_RETURN_VALUE(isThirdPartyIframe, false);
+
+        auto allowedFirstPartyDomainCount = NetworkProcess::singleton().allowedFirstPartyDomainCountForLogging(webProcessIdentifier);
+        RELEASE_LOG_FAULT(ServiceWorker, "%p - WebSWServerConnection::registerServiceWorkerClient: Ignoring third-party client of process %" PRIu64 " whose top origin (scheme %" PUBLIC_LOG_STRING ") is not an allowed first party, hasAllowedFirstPartiesEntry=%d, allowedFirstPartyDomainCount=%zu, topDomainIsHosted=%d", this, identifier().toUInt64(), makeUTF8CString(clientOrigin.topOrigin.protocol()), !!allowedFirstPartyDomainCount, allowedFirstPartyDomainCount.value_or(0), networkConnectionToWebProcess->hostsDomain(topDomain));
+        return false;
+    };
+
+    if (!checkOrigin())
         return;
 
     registerServiceWorkerClientInternal(WTF::move(clientOrigin), WTF::move(data), controllingServiceWorkerRegistrationIdentifier, WTF::move(userAgent), SWServer::IsBeingCreatedClient::No);
