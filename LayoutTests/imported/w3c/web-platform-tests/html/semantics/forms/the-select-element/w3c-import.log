@@ -24,7 +24,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/list-box-important-colors-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/list-box-important-colors.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/multiple-pickers-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/option-fieldset-disabled-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/option-selectedness-script-mutation.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/options-length-too-large.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/reset-algorithm-rendering-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/reset-algorithm-rendering-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/reset-algorithm-rendering.html
@@ -36,6 +38,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-ask-for-reset.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-attribute-change-reset.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-attribute-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-capitalize-sizing-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-capitalize-sizing-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-capitalize-sizing.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-clear-reappend.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-click-does-not-open-picker.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-defineProperty.html
@@ -50,6 +55,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-innerHTML-selected-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-innerHTML-selected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-insertion-inherited-style.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-abspos-child-dynamic-insertion-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-abspos-child-dynamic-insertion-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-abspos-child-dynamic-insertion.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-fixed-abspos-child-dynamic-insertion-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-selected-hscroll-expected-mismatch.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-selected-hscroll.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-listbox-touch.optional.html
@@ -86,6 +95,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-selectedOptions.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-setcustomvalidity.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-setter-dirtiness.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-size-reentrant-blur.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-tab-navigation.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-toggle-multiple-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/select-toggle-multiple-ref.html

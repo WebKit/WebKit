@@ -1,6 +1,7 @@
 button
 SIBLING
 
+PASS Setup
 FAIL UA styles of base appearance <select>. assert_equals: border expected "1px solid rgb(255, 0, 0)" but got "1px solid oklab(0.627955 0.224863 0.125846 / 0.5)"
 FAIL UA styles of base appearance select::picker-icon. assert_equals: content expected "counter(fake-counter-name, disclosure-open)" but got "picker-down / \"\""
 FAIL UA styles of base appearance ::picker(select) assert_equals: margin expected "0px" but got "4px 0px"
@@ -10,4 +11,5 @@ PASS UA styles of base appearance <optgroup>.
 FAIL UA styles of base appearance <legend>. assert_equals: padding-inline expected "12px" but got "11.2px"
 PASS UA styles of base appearance select <button>.
 PASS UA styles of base appearance <option> in <optgroup>.
+PASS UA styles of disabled base appearance <select>.
 
