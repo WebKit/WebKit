@@ -106,6 +106,15 @@ void WebAssemblyModuleRecord::prepareLink(VM& vm, JSWebAssemblyInstance* instanc
     m_instance.set(vm, this, instance);
 }
 
+JSObject* WebAssemblyModuleRecord::moduleSource() const
+{
+    // FIXME: We should not need an instance to get the module source object. The module loader creates the instance as soon
+    // as the module is compiled, which allocates the memories of the module. So a source phase import can fail with an out
+    // of memory error although nothing is instantiated. The module loader should create the instance when the module is linked.
+    RELEASE_ASSERT(m_instance);
+    return m_instance->jsModule();
+}
+
 Synchronousness WebAssemblyModuleRecord::link(JSGlobalObject* globalObject, RefPtr<ScriptFetcher>)
 {
     VM& vm = globalObject->vm();
@@ -224,7 +233,7 @@ void WebAssemblyModuleRecord::initializeImports(JSGlobalObject* globalObject, JS
             }
 
             AbstractModuleRecord* importedRecord = resolution.moduleRecord;
-            JSModuleEnvironment* importedEnvironment = importedRecord->moduleEnvironmentMayBeNull();
+            JSModuleEnvironment* importedEnvironment = importedRecord->environmentForBinding(resolution.localName);
             // It means that target module is not linked yet. In wasm loading, we allow this since we do not solve cyclic resolution as if JS's bindings.
             // At that time, error occurs since |value| is an empty, and later |value| becomes an undefined.
             // https://github.com/WebAssembly/esm-integration/tree/master/proposals/esm-integration#js---wasm-cycle-where-js-is-higher-in-the-module-graph

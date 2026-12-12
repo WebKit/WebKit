@@ -175,6 +175,22 @@ void CyclicModuleRecord::initializeEnvironment(JSGlobalObject* globalObject, Ref
                 bool putResult = false;
                 symbolTablePutTouchWatchpointSet(env, globalObject, in.localName, ns, /* shouldThrowReadOnlyError */ false, /* ignoreReadOnlyErrors */ true, putResult);
                 RETURN_IF_EXCEPTION(scope, void());
+            // https://tc39.es/proposal-source-phase-imports/#sec-source-text-module-record-initialize-environment
+            // Else if in.[[ImportName]] is SOURCE, then
+            } else if (in.type == ImportEntryType::Source) {
+                // Let moduleSourceObject be importedModule.[[ModuleSource]].
+                JSObject* moduleSourceObject = importedModule->moduleSource();
+                // If moduleSourceObject is EMPTY, throw a SyntaxError exception.
+                if (!moduleSourceObject) {
+                    throwSyntaxError(globalObject, scope, makeString("Module '"_s, StringView(in.moduleRequest.impl()), "' does not have a source representation."_s));
+                    return;
+                }
+                importedModule->materializeSourceEnvironment(globalObject);
+                // Perform ! env.CreateImmutableBinding(in.[[LocalName]], true).
+                // Perform ! env.InitializeBinding(in.[[LocalName]], moduleSourceObject).
+                bool putResult = false;
+                symbolTablePutTouchWatchpointSet(env, globalObject, in.localName, moduleSourceObject, /* shouldThrowReadOnlyError */ false, /* ignoreReadOnlyErrors */ true, putResult);
+                RETURN_IF_EXCEPTION(scope, void());
             // 7.c. Else,
             } else {
                 ASSERT(in.type == ImportEntryType::Single);

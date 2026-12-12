@@ -239,6 +239,9 @@
 		0F2D4DDE19832D34007D4B19 /* DebuggerScope.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F2D4DDC19832D34007D4B19 /* DebuggerScope.h */; };
 		0F2D4DE919832DAC007D4B19 /* ToThisStatus.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F2D4DE619832DAC007D4B19 /* ToThisStatus.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F2D4DEA19832DAC007D4B19 /* TypeLocation.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F2D4DE719832DAC007D4B19 /* TypeLocation.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		5A4142C5A0A118276BC496E8 /* ModulePhase.h in Headers */ = {isa = PBXBuildFile; fileRef = 5A405BCEA401E3070E3865C5 /* ModulePhase.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		5AAB8ABD4D894F5AAE10A9E2 /* AbstractModuleSourcePrototype.h in Headers */ = {isa = PBXBuildFile; fileRef = 5AFFBF28A08AD0B70E7ED990 /* AbstractModuleSourcePrototype.h */; };
+		5AFE6E201F03655F572A91E7 /* AbstractModuleSourceConstructor.h in Headers */ = {isa = PBXBuildFile; fileRef = 5AC59B016464B64CC387F679 /* AbstractModuleSourceConstructor.h */; };
 		F99444CCECD7C742B237A688 /* TypeLocationInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = E1F13E40E3EB29A4CB8D8B4F /* TypeLocationInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F2D4DEC19832DC4007D4B19 /* TypeProfilerLog.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F2D4DE019832D91007D4B19 /* TypeProfilerLog.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F2D4DF019832DD6007D4B19 /* TypeSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F2D4DE419832D91007D4B19 /* TypeSet.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3234,6 +3237,11 @@
 		0F2D4DE519832DAC007D4B19 /* ToThisStatus.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ToThisStatus.cpp; sourceTree = "<group>"; };
 		0F2D4DE619832DAC007D4B19 /* ToThisStatus.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ToThisStatus.h; sourceTree = "<group>"; };
 		0F2D4DE719832DAC007D4B19 /* TypeLocation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TypeLocation.h; sourceTree = "<group>"; };
+		5A04E7725F14EBD6F83ACF4F /* AbstractModuleSourceConstructor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AbstractModuleSourceConstructor.cpp; sourceTree = "<group>"; };
+		5A405BCEA401E3070E3865C5 /* ModulePhase.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ModulePhase.h; sourceTree = "<group>"; };
+		5A6E94A5F70DB9B33ADAEC29 /* AbstractModuleSourcePrototype.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AbstractModuleSourcePrototype.cpp; sourceTree = "<group>"; };
+		5AC59B016464B64CC387F679 /* AbstractModuleSourceConstructor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AbstractModuleSourceConstructor.h; sourceTree = "<group>"; };
+		5AFFBF28A08AD0B70E7ED990 /* AbstractModuleSourcePrototype.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AbstractModuleSourcePrototype.h; sourceTree = "<group>"; };
 		E1F13E40E3EB29A4CB8D8B4F /* TypeLocationInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TypeLocationInlines.h; sourceTree = "<group>"; };
 		0F2DD80C1AB3D8BE00BBB8E8 /* DFGArgumentsEliminationPhase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = DFGArgumentsEliminationPhase.cpp; path = dfg/DFGArgumentsEliminationPhase.cpp; sourceTree = "<group>"; };
 		0F2DD80D1AB3D8BE00BBB8E8 /* DFGArgumentsEliminationPhase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = DFGArgumentsEliminationPhase.h; path = dfg/DFGArgumentsEliminationPhase.h; sourceTree = "<group>"; };
@@ -8949,6 +8957,10 @@
 				FF356CF62FA9832600213929 /* temporal */,
 				AD4937C11DDBE60A0077C807 /* AbstractModuleRecord.cpp */,
 				AD4937C21DDBE60A0077C807 /* AbstractModuleRecord.h */,
+				5A04E7725F14EBD6F83ACF4F /* AbstractModuleSourceConstructor.cpp */,
+				5AC59B016464B64CC387F679 /* AbstractModuleSourceConstructor.h */,
+				5A6E94A5F70DB9B33ADAEC29 /* AbstractModuleSourcePrototype.cpp */,
+				5AFFBF28A08AD0B70E7ED990 /* AbstractModuleSourcePrototype.h */,
 				9168BD842447BA4C0080FFB4 /* AggregateError.cpp */,
 				9168BD852447BA4D0080FFB4 /* AggregateError.h */,
 				918E15BC2447B22600447A56 /* AggregateErrorConstructor.cpp */,
@@ -9695,6 +9707,7 @@
 				2A33BB252F75F4D800C2CB9D /* ModuleLoadingContext.h */,
 				2A33BB272F75F4D800C2CB9D /* ModuleLoadingContextInlines.h */,
 				2AFEC1D12F6DC80200C66AD3 /* ModuleMap.h */,
+				5A405BCEA401E3070E3865C5 /* ModulePhase.h */,
 				147341DD1DC2CE9600AA29BA /* ModuleProgramExecutable.cpp */,
 				147341D51DC02EB900AA29BA /* ModuleProgramExecutable.h */,
 				276B39052A71D2B300252F4E /* ModuleProgramExecutableInlines.h */,
@@ -11402,6 +11415,8 @@
 				0F1FE51C1922A3BC006987C5 /* AbortReason.h in Headers */,
 				860161E30F3A83C100F84710 /* AbstractMacroAssembler.h in Headers */,
 				AD4937C41DDBE6140077C807 /* AbstractModuleRecord.h in Headers */,
+				5AFE6E201F03655F572A91E7 /* AbstractModuleSourceConstructor.h in Headers */,
+				5AAB8ABD4D894F5AAE10A9E2 /* AbstractModuleSourcePrototype.h in Headers */,
 				FE912B4F2531193300FABDDF /* AbstractSlotVisitor.h in Headers */,
 				FE912B5125311AD100FABDDF /* AbstractSlotVisitorInlines.h in Headers */,
 				534E034E1E4D4B1600213F64 /* AccessCase.h in Headers */,
@@ -12794,6 +12809,7 @@
 				2A33BB2A2F75F4D800C2CB9D /* ModuleLoadingContext.h in Headers */,
 				2A33BB292F75F4D800C2CB9D /* ModuleLoadingContextInlines.h in Headers */,
 				2AFEC1D22F6DC80200C66AD3 /* ModuleMap.h in Headers */,
+				5A4142C5A0A118276BC496E8 /* ModulePhase.h in Headers */,
 				9F63434577274FAFB9336C38 /* ModuleNamespaceAccessCase.h in Headers */,
 				14AD910F1DCA92940014F9FE /* ModuleProgramCodeBlock.h in Headers */,
 				278D25F72A70CE55007F5BC3 /* ModuleProgramCodeBlockInlines.h in Headers */,

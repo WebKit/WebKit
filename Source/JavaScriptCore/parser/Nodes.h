@@ -29,6 +29,7 @@
 #include "ImplementationVisibility.h"
 #include "JITCode.h"
 #include "Label.h"
+#include "ModulePhase.h"
 #include "ModuleScopeData.h"
 #include "ParserArena.h"
 #include "ParserModes.h"
@@ -593,7 +594,7 @@ namespace JSC {
 
     class ImportNode final : public ExpressionNode, public ThrowableExpressionData {
     public:
-        ImportNode(const JSTokenLocation&, ExpressionNode*, ExpressionNode*, bool deferred);
+        ImportNode(const JSTokenLocation&, ExpressionNode*, ExpressionNode*, ModulePhase);
 
     private:
         bool isImportNode() const final { return true; }
@@ -601,7 +602,7 @@ namespace JSC {
 
         ExpressionNode* m_expr;
         ExpressionNode* m_option;
-        bool m_deferred;
+        ModulePhase m_phase;
     };
 
     class MetaPropertyNode : public ExpressionNode {
@@ -2134,11 +2135,7 @@ namespace JSC {
 
     class ImportDeclarationNode final : public ModuleDeclarationNode {
     public:
-        enum class ImportType : uint8_t {
-            Normal,
-            Deferred
-        };
-        ImportDeclarationNode(const JSTokenLocation&, ImportType, ImportSpecifierListNode*, ModuleNameNode*, ImportAttributesListNode*);
+        ImportDeclarationNode(const JSTokenLocation&, ModulePhase, ImportSpecifierListNode*, ModuleNameNode*, ImportAttributesListNode*);
 
         ImportSpecifierListNode* specifierList() const { return m_specifierList; }
         ModuleNameNode* moduleName() const { return m_moduleName; }
@@ -2151,7 +2148,7 @@ namespace JSC {
         ImportSpecifierListNode* m_specifierList;
         ModuleNameNode* m_moduleName;
         ImportAttributesListNode* m_attributesList;
-        ImportType m_type;
+        ModulePhase m_phase;
     };
 
     class ExportAllDeclarationNode final : public ModuleDeclarationNode {

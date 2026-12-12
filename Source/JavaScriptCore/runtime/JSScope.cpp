@@ -91,7 +91,7 @@ static inline bool abstractAccess(JSGlobalObject* globalObject, JSScope* scope, 
             catchScope.releaseAssertNoException();
             if (resolution.type == AbstractModuleRecord::Resolution::Type::Resolved) {
                 AbstractModuleRecord* importedRecord = resolution.moduleRecord;
-                JSModuleEnvironment* importedEnvironment = importedRecord->moduleEnvironment();
+                JSModuleEnvironment* importedEnvironment = importedRecord->environmentForBinding(resolution.localName);
                 SymbolTable* symbolTable = importedEnvironment->symbolTable();
                 ConcurrentJSLocker locker(symbolTable->m_lock);
                 auto iter = symbolTable->find(locker, resolution.localName.impl());
