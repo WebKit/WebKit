@@ -713,7 +713,7 @@ void TextIterator::handleTextRun()
         auto textRunEnd = textRunStart + m_textRun->length();
 
         auto runStart = std::max(textRunStart, rangeStart);
-        auto runEnd = std::min(textRunEnd, rangeEnd.value_or(textRunEnd));
+        auto runEnd = std::min({ textRunEnd, rangeEnd.value_or(textRunEnd), rendererText.length() });
 
         // Check if we need to emit (previously) collapsed whitespace at the start of this run.
         auto isAfterRangeEnd = rangeEnd ? runStart > *rangeEnd : false;
