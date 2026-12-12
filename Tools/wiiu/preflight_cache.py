@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from typing import Iterable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 WORKSPACE_INPUTS = ("Source", "Tools/wiiu", ".github/workflows/build.yml")
 BUILD_INPUTS = ("CMakeCache.txt", "compile_commands.json", "build.ninja", "rules.ninja")
 OBJECT_DIRECTORY = pathlib.Path("CMakeFiles/WebKitWKC.dir")
@@ -47,6 +47,42 @@ def command_output(command: list[str]) -> str:
     if result.returncode:
         raise RuntimeError(f"{' '.join(command)} failed: {result.stdout.strip()}")
     return result.stdout.strip()
+
+
+def workspace_git_paths(root: pathlib.Path) -> tuple[set[str], set[str]]:
+    """Return tracked and worktree-modified paths covered by the Git tree signature."""
+    common = ["git", "-C", str(root)]
+    tracked_result = subprocess.run(
+        common + ["ls-files", "-z", "--", *WORKSPACE_INPUTS],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if tracked_result.returncode:
+        detail = os.fsdecode(tracked_result.stderr).strip()
+        raise RuntimeError(f"Could not list tracked workspace compiler inputs: {detail}")
+
+    changed_result = subprocess.run(
+        common + ["diff", "--name-only", "-z", "HEAD", "--", *WORKSPACE_INPUTS],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if changed_result.returncode:
+        detail = os.fsdecode(changed_result.stderr).strip()
+        raise RuntimeError(f"Could not identify modified tracked workspace inputs: {detail}")
+
+    tracked = {
+        os.fsdecode(value)
+        for value in tracked_result.stdout.split(b"\0")
+        if value
+    }
+    changed = {
+        os.fsdecode(value)
+        for value in changed_result.stdout.split(b"\0")
+        if value
+    }
+    return tracked, changed
 
 
 def safe_relative_path(root: pathlib.Path, value: str) -> pathlib.Path:
@@ -161,19 +197,56 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
 
     workspace_fingerprints = plan.get("workspace_fingerprints")
     external_fingerprints = plan.get("external_fingerprints")
-    if not isinstance(workspace_fingerprints, dict) or not isinstance(external_fingerprints, dict):
-        return False, "Saved dependency fingerprints are missing or malformed."
+    workspace_dependencies = plan.get("workspace_dependencies")
+    if (
+        not isinstance(workspace_fingerprints, dict)
+        or not isinstance(external_fingerprints, dict)
+        or not isinstance(workspace_dependencies, list)
+        or not workspace_dependencies
+        or any(not isinstance(name, str) for name in workspace_dependencies)
+    ):
+        return False, "Saved workspace dependency inventory or fingerprints are missing or malformed."
 
-    workspace_paths = [safe_relative_path(root, name) for name in workspace_fingerprints]
-    if any(not path.is_file() for path in workspace_paths):
+    workspace_names = set(workspace_dependencies)
+    if len(workspace_names) != len(workspace_dependencies):
+        return False, "Saved workspace dependency inventory contains duplicate paths."
+    if not set(workspace_fingerprints).issubset(workspace_names):
+        return False, "Workspace fingerprints refer to paths outside the saved dependency inventory."
+
+    workspace_paths_by_name = {
+        name: safe_relative_path(root, name) for name in workspace_dependencies
+    }
+    if any(not path.is_file() for path in workspace_paths_by_name.values()):
+        return False, "A previously recorded workspace compiler dependency is missing."
+
+    # Committed, unchanged inputs are already covered by the Source/Tools/workflow
+    # Git tree IDs. Hash only generated/untracked inputs and tracked files that
+    # differ from HEAD. Still recheck every fingerprint saved by the original
+    # plan, even when a workflow-time patch is no longer applied at this step.
+    try:
+        tracked_paths, changed_tracked_paths = workspace_git_paths(root)
+    except (OSError, RuntimeError) as error:
+        return False, f"Could not validate tracked workspace compiler inputs: {error}"
+    must_fingerprint = {
+        name for name in workspace_names
+        if name not in tracked_paths or name in changed_tracked_paths
+    }
+    if not must_fingerprint.issubset(workspace_fingerprints):
+        return False, "A workspace compiler input changed or appeared after the saved preflight."
+
+    fingerprinted_workspace_paths = [
+        safe_relative_path(root, name) for name in workspace_fingerprints
+    ]
+    if any(not path.is_file() for path in fingerprinted_workspace_paths):
         return False, "A previously fingerprinted workspace compiler input is missing."
     current_workspace = {
         pathlib.Path(name).relative_to(root).as_posix(): digest
-        for name, digest in fingerprint_paths(workspace_paths).items()
+        for name, digest in fingerprint_paths(fingerprinted_workspace_paths).items()
     }
     if current_workspace != workspace_fingerprints:
         return False, "A workspace compiler input changed since the successful preflight."
 
+    workspace_paths = list(workspace_paths_by_name.values())
     external_paths = [pathlib.Path(name) for name in external_fingerprints]
     if any(not path.is_absolute() or not path.is_file() for path in external_paths):
         return False, "An external compiler input from the cached preflight is missing."
@@ -227,8 +300,10 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
             "Keeping restored outputs; Ninja will rebuild only missing objects."
         )
     return True, (
-        f"Validated {len(workspace_paths)} workspace and {len(external_paths)} external "
-        f"compiler inputs; normalized timestamps and verified all {len(all_objects)} cached objects."
+        f"Validated {len(workspace_paths)} workspace dependencies "
+        f"({len(workspace_fingerprints)} individually fingerprinted) and "
+        f"{len(external_paths)} external compiler inputs; normalized timestamps and "
+        f"verified all {len(all_objects)} cached objects."
     )
 
 
@@ -473,12 +548,28 @@ def finalize_plan(
     if not workspace_dependencies:
         raise ValueError("The successful-only WebKit snapshot has no workspace compiler dependencies.")
 
-    workspace_hashes = fingerprint_paths(workspace_dependencies)
+    workspace_dependency_names = sorted(
+        path.relative_to(root).as_posix() for path in workspace_dependencies
+    )
+    tracked_paths, changed_tracked_paths = workspace_git_paths(root)
+    workspace_paths_to_fingerprint = [
+        path for path in workspace_dependencies
+        if (
+            path.relative_to(root).as_posix() not in tracked_paths
+            or path.relative_to(root).as_posix() in changed_tracked_paths
+        )
+    ]
+    workspace_hashes = fingerprint_paths(workspace_paths_to_fingerprint)
     external_hashes = fingerprint_paths(external_dependencies)
-    if len(workspace_hashes) != len(workspace_dependencies):
-        raise ValueError("One or more workspace compiler dependencies could not be fingerprinted.")
+    if len(workspace_hashes) != len(workspace_paths_to_fingerprint):
+        raise ValueError("One or more generated/modified workspace compiler dependencies could not be fingerprinted.")
     if len(external_hashes) != len(external_dependencies):
         raise ValueError("One or more external compiler dependencies could not be fingerprinted.")
+    print(
+        "Workspace compiler inputs fingerprinted individually: "
+        f"{len(workspace_hashes)}/{len(workspace_dependencies)} "
+        "(unchanged tracked files are covered by Git tree IDs)."
+    )
 
     baseline_file = build / ".wkc-cache-base-sha"
     if not baseline_file.is_file() or not baseline_file.read_text(encoding="utf-8").strip():
@@ -492,6 +583,7 @@ def finalize_plan(
         "object_outputs": object_outputs,
         "all_cached_objects": object_names,
         "object_artifact_hashes": object_hashes,
+        "workspace_dependencies": workspace_dependency_names,
         "workspace_fingerprints": {
             pathlib.Path(name).relative_to(root).as_posix(): digest
             for name, digest in workspace_hashes.items()
