@@ -1500,10 +1500,6 @@ jobs:
 
           print(f"Verified cached WKC source files reused: {len(cached_wkc_objects)}")
           print(f"Verified cached full-WebKit source files reused: {len(cached_full_objects)}")
-          print(
-              "WebKit source files already processed from cache: "
-              f"{cached_source_file_count}/{len(source_file_inventory)}"
-          )
           with open("build/.wkc-full-progress-cache-count", "w", encoding="utf-8") as file:
               file.write(f"{cached_source_file_count}\n")
           with open("build/.wkc-full-progress-objects.json", "w", encoding="utf-8") as file:
