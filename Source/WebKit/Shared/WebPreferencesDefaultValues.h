@@ -185,6 +185,10 @@ NODELETE bool defaultGamepadVibrationActuatorEnabled();
 NODELETE bool defaultDigitalCredentialsEnabled();
 #endif
 
+#if ENABLE(WEB_AUTHN) && PLATFORM(COCOA)
+bool uiProcessMayPresentDigitalCredentials();
+#endif
+
 #if ENABLE(APPLE_PAY) && PLATFORM(APPLETV)
 bool defaultApplePayEnabled();
 #endif

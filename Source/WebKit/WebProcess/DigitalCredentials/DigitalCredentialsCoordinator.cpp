@@ -37,6 +37,7 @@
 #include "NetworkProcessConnection.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
+#include "WebPreferencesDefaultValues.h"
 #include "WebProcess.h"
 #include <WebCore/DigitalCredentialsProtocols.h>
 #include <WebCore/DigitalCredentialsRequestData.h>
@@ -66,15 +67,6 @@ Ref<DigitalCredentialsCoordinator> DigitalCredentialsCoordinator::create(WebPage
 {
     return adoptRef(*new DigitalCredentialsCoordinator(webPage));
 }
-
-#if PLATFORM(COCOA)
-static bool uiProcessMayPresentDigitalCredentials()
-{
-    static bool mayPresent = WebProcess::singleton().parentProcessHasEntitlement("com.apple.developer.web-browser"_s)
-        || WebProcess::singleton().parentProcessHasEntitlement("com.apple.developer.identity-document-services.web-presentment-controller"_s);
-    return mayPresent;
-}
-#endif
 
 void DigitalCredentialsCoordinator::showDigitalCredentialsChooser(std::optional<WebCore::FrameIdentifier> frameID, WebCore::DigitalCredentialsRawRequests&& rawRequests, const WebCore::DigitalCredentialsRequestData& request, WTF::CompletionHandler<void(std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData>&&)>&& completionHandler)
 {
