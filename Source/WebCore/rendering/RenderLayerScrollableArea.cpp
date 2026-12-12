@@ -468,6 +468,10 @@ void RenderLayerScrollableArea::scrollTo(const ScrollPosition& position)
 
 void RenderLayerScrollableArea::scrollDidEnd()
 {
+    // A scrollbar thumb drag ends when the thumb is released, and an animated scroll when its animation does.
+    if (isScrollbarThumbPressed() || scrollAnimationStatus() == ScrollAnimationStatus::Animating)
+        return;
+
     updateScrollSnapEventTargets();
 
     if (!isAwaitingScrollend())

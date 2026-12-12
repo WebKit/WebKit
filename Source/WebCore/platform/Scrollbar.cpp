@@ -424,7 +424,7 @@ bool Scrollbar::mouseUp(const PlatformMouseEvent& mouseEvent)
         scrollableArea->mouseExitedScrollbar(this);
 
     if (previouslyPressedPart == ThumbPart)
-        scrollableArea->doPostThumbMoveSnapping(m_orientation);
+        scrollableArea->scrollbarThumbWasReleased(m_orientation);
 
     return true;
 }

@@ -117,7 +117,8 @@ public:
 
     WEBCORE_EXPORT void resnapAfterLayout();
     void updateScrollSnapEventTargets();
-    void doPostThumbMoveSnapping(ScrollbarOrientation);
+    void scrollbarThumbWasReleased(ScrollbarOrientation);
+    bool isScrollbarThumbPressed() const;
 
     void stopKeyboardScrollAnimation();
 
