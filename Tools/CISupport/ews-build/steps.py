@@ -4114,7 +4114,6 @@ class RunJavaScriptCoreTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, Sh
             self.descriptionDone = message
             self.build.results = SUCCESS
             self.setProperty('build_summary', message)
-            steps_to_add += [ArchiveTestResults(), UploadTestResults(), ExtractTestResults()]
             return WARNINGS
         else:
             steps_to_add += [
@@ -4783,9 +4782,8 @@ class RunWebKitTests(shell.Test, ResultsDBReportMixin, AddToLogMixin, ShellMixin
             self.setProperty('force_build_success', True)
             if RunWebKitTestsInStressMode.FAILURE_MSG_IN_STRESS_MODE not in previous_build_summary:
                 self.setProperty('build_summary', message)
-            steps_to_add += [ArchiveTestResults(), UploadTestResults(), ExtractTestResults()]
-            self.build.addStepsAfterCurrentStep(steps_to_add)
-            return WARNINGS
+            steps_to_add += [ArchiveTestResults(), UploadTestResults()]
+            rc = WARNINGS
         else:
             steps_to_add += [
                 ArchiveTestResults(),
@@ -5011,7 +5009,7 @@ class ReRunWebKitTests(RunWebKitTests):
             self.setProperty('force_build_success', True)
             if RunWebKitTestsInStressMode.FAILURE_MSG_IN_STRESS_MODE not in previous_build_summary:
                 self.setProperty('build_summary', message)
-            steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='rerun'), ExtractTestResults(identifier='rerun')]
+            steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='rerun')]
             self.build.addStepsAfterCurrentStep(steps_to_add)
             return WARNINGS
         else:
@@ -5152,7 +5150,10 @@ class RunWebKitTestsWithoutChange(RunWebKitTests):
                     content_type='text/plain',
                 )
             ]
-        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='clean-tree'), ExtractTestResults(identifier='clean-tree'), AnalyzeLayoutTestsResults()]
+        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='clean-tree')]
+        if rc not in (SUCCESS, WARNINGS):
+            steps_to_add.append(ExtractTestResults(identifier='clean-tree'))
+        steps_to_add.append(AnalyzeLayoutTestsResults())
         self.build.addStepsAfterCurrentStep(steps_to_add)
         self.setProperty('clean_tree_run_status', rc)
         return rc
@@ -5635,13 +5636,20 @@ class RunWebKitTestsRedTree(RunWebKitTests):
                     content_type='text/plain',
                 )
             ]
-        steps_to_add += [ArchiveTestResults(), UploadTestResults(), ExtractTestResults()]
         if first_results_failing_tests:
-            steps_to_add.extend([ValidateChange(verifyPRClosed=False, addURLs=False), KillOldProcesses(), RunWebKitTestsRepeatFailuresRedTree()])
+            steps_to_add.extend([
+                ArchiveTestResults(),
+                UploadTestResults(),
+                ExtractTestResults(),
+                ValidateChange(verifyPRClosed=False, addURLs=False),
+                KillOldProcesses(),
+                RunWebKitTestsRepeatFailuresRedTree(),
+            ])
         elif first_results_flaky_tests:
-            steps_to_add.append(AnalyzeLayoutTestsResultsRedTree())
+            steps_to_add.extend([ArchiveTestResults(), UploadTestResults(), AnalyzeLayoutTestsResultsRedTree()])
         elif first_run_failures:
             # Every failure is one the results database reports as failing on main.
+            steps_to_add.extend([ArchiveTestResults(), UploadTestResults()])
             rc = WARNINGS
             message = self.results_db_ignore_message()
             self.descriptionDone = message
@@ -5660,6 +5668,7 @@ class RunWebKitTestsRedTree(RunWebKitTests):
             # We have a failure return code but not a list of failed or flaky tests, so we can't run the repeat steps.
             # If we are on the last retry then run the whole layout tests without change.
             # If not, then go to analyze-layout-tests-results where we will retry everything hoping this was a random failure.
+            steps_to_add.extend([ArchiveTestResults(), UploadTestResults(), ExtractTestResults()])
             retry_count = int(self.getProperty('retry_count', 0))
             if retry_count < AnalyzeLayoutTestsResultsRedTree.MAX_RETRY:
                 steps_to_add.append(AnalyzeLayoutTestsResultsRedTree())
@@ -5718,9 +5727,11 @@ class RunWebKitTestsRepeatFailuresRedTree(RunWebKitTestsRedTree):
                     content_type='text/plain',
                 )
             ]
-        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='repeat-failures'), ExtractTestResults(identifier='repeat-failures')]
         if with_change_repeat_failures_results_nonflaky_failures or with_change_repeat_failures_timedout:
             steps_to_add.extend([
+                ArchiveTestResults(),
+                UploadTestResults(identifier='repeat-failures'),
+                ExtractTestResults(identifier='repeat-failures'),
                 ValidateChange(verifyPRClosed=False, addURLs=False),
                 KillOldProcesses(),
                 RevertAppliedChanges(),
@@ -5736,6 +5747,9 @@ class RunWebKitTestsRepeatFailuresRedTree(RunWebKitTestsRedTree):
                 RunWebKitTestsRepeatFailuresWithoutChangeRedTree(),
             ])
         else:
+            steps_to_add.extend([ArchiveTestResults(), UploadTestResults(identifier='repeat-failures')])
+            if rc not in (SUCCESS, WARNINGS):
+                steps_to_add.append(ExtractTestResults(identifier='repeat-failures'))
             steps_to_add.append(AnalyzeLayoutTestsResultsRedTree())
         if steps_to_add:
             self.build.addStepsAfterCurrentStep(steps_to_add)
@@ -5813,7 +5827,10 @@ class RunWebKitTestsRepeatFailuresWithoutChangeRedTree(RunWebKitTestsRedTree):
                     content_type='text/plain',
                 )
             ]
-        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='repeat-failures-without-change'), ExtractTestResults(identifier='repeat-failures-without-change'), AnalyzeLayoutTestsResultsRedTree()]
+        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='repeat-failures-without-change')]
+        if rc not in (SUCCESS, WARNINGS):
+            steps_to_add.append(ExtractTestResults(identifier='repeat-failures-without-change'))
+        steps_to_add.append(AnalyzeLayoutTestsResultsRedTree())
         self.build.addStepsAfterCurrentStep(steps_to_add)
         return rc
 
@@ -5868,7 +5885,10 @@ class RunWebKitTestsWithoutChangeRedTree(RunWebKitTestsWithoutChange):
                 )
             ]
 
-        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='clean-tree'), ExtractTestResults(identifier='clean-tree'), AnalyzeLayoutTestsResultsRedTree()]
+        steps_to_add += [ArchiveTestResults(), UploadTestResults(identifier='clean-tree')]
+        if rc not in (SUCCESS, WARNINGS):
+            steps_to_add.append(ExtractTestResults(identifier='clean-tree'))
+        steps_to_add.append(AnalyzeLayoutTestsResultsRedTree())
         self.build.addStepsAfterCurrentStep(steps_to_add)
         self.setProperty('clean_tree_run_status', rc)
         return rc
@@ -7767,6 +7787,29 @@ class UploadTestResults(transfer.FileUpload):
         kwargs['blocksize'] = 1024 * 256
         super().__init__(**kwargs)
 
+    def resultsDownloadURL(self):
+        path = self.masterdest.replace('public_html/results/', '')
+        return '{}{}'.format(S3_RESULTS_URL, path)
+
+    def getLastBuildStepByName(self, name):
+        for step in reversed(self.build.executedSteps):
+            if name in step.name:
+                return step
+        return None
+
+    def addCustomURLs(self):
+        step = self.getLastBuildStepByName(RunWebKitTests.name)
+        if not step:
+            step = self
+        step.addURL('download layout test results', self.resultsDownloadURL())
+
+    @defer.inlineCallbacks
+    def run(self):
+        rc = yield super().run()
+        if rc == SUCCESS:
+            self.addCustomURLs()
+        defer.returnValue(rc)
+
 
 class ExtractTestResults(master.MasterShellCommand):
     name = 'extract-test-results'
@@ -7804,7 +7847,6 @@ class ExtractTestResults(master.MasterShellCommand):
         if not step:
             step = self
         step.addURL('view layout test results', self.resultDirectoryURL() + 'results.html')
-        step.addURL('download layout test results', self.resultsDownloadURL())
 
     def archiveSizeText(self):
         try:
