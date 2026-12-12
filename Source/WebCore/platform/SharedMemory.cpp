@@ -127,7 +127,7 @@ RefPtr<SharedMemory> SharedMemory::allocate(size_t size)
     if (!data)
         return nullptr;
 
-    RefPtr<SharedMemory> memory = adoptRef(*new SharedMemory());
+    RefPtr<SharedMemory> memory = adoptRef(new SharedMemory());
     memory->m_data = data;
     memory->m_size = size;
     return memory;
