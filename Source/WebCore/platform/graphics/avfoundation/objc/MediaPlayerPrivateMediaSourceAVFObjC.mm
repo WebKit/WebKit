@@ -317,7 +317,7 @@ void MediaPlayerPrivateMediaSourceAVFObjC::load(const URL&, const LoadOptions& o
 #if HAVE(AUDIO_OUTPUT_DEVICE_UNIQUE_ID)
         m_renderer->setOutputDeviceId(player->audioOutputDeviceIdOverride());
 #endif
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
         if (RefPtr videoTarget = player->videoTarget())
             m_renderer->setVideoTarget(videoTarget);
 #endif
@@ -1528,7 +1528,7 @@ void MediaPlayerPrivateMediaSourceAVFObjC::updateSpatialTrackingLabel()
 }
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 void MediaPlayerPrivateMediaSourceAVFObjC::setVideoTarget(const PlatformVideoTarget& videoTarget)
 {
     ALWAYS_LOG(LOGIDENTIFIER, !!videoTarget);

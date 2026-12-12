@@ -270,7 +270,7 @@ private:
     void updateSpatialTrackingLabel();
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     void setVideoTarget(const PlatformVideoTarget&) final;
 #endif
 

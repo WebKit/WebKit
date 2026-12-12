@@ -151,8 +151,10 @@ public:
 
     void needsVideoLayerChanged();
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     void setVideoTarget(const PlatformVideoTarget&) final;
+#endif
+#if ENABLE(LINEAR_MEDIA_PLAYER)
     void maybeUpdateDisplayLayer();
 #endif
 

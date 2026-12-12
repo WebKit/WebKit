@@ -429,7 +429,7 @@ MediaPlayerPrivateAVFoundationObjC::MediaPlayerPrivateAVFoundationObjC(MediaPlay
     m_defaultSpatialTrackingLabel = player.defaultSpatialTrackingLabel();
     m_spatialTrackingLabel = player.spatialTrackingLabel();
 #endif
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     setVideoTarget(player.videoTarget());
 #endif
 }
@@ -528,7 +528,7 @@ void MediaPlayerPrivateAVFoundationObjC::cancelLoad()
             m_videoFrameMetadataGatheringObserver = nil;
         }
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     if (m_videoTarget)
         m_videoTarget->detach();
 #endif
@@ -1157,7 +1157,7 @@ void MediaPlayerPrivateAVFoundationObjC::createAVPlayer()
         });
     }];
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     if (m_videoTarget) {
         INFO_LOG(LOGIDENTIFIER, "Setting videoTarget");
         m_videoTarget->attach(m_avPlayer.get());
@@ -4202,7 +4202,7 @@ void MediaPlayerPrivateAVFoundationObjC::updateSpatialTrackingLabel()
 
 void MediaPlayerPrivateAVFoundationObjC::setVideoTarget(const PlatformVideoTarget& videoTarget)
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     assertIsMainThread();
 
     if (m_videoTarget.get() == videoTarget.get())

@@ -339,7 +339,7 @@ void MediaPlayerPrivateWebM::load(const URL& url, const LoadOptions& options)
 #if HAVE(AUDIO_OUTPUT_DEVICE_UNIQUE_ID)
         m_renderer->setOutputDeviceId(player->audioOutputDeviceIdOverride());
 #endif
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
         m_renderer->setVideoTarget(player->videoTarget());
 #endif
         m_renderer->setPresentationSize(player->presentationSize());
@@ -1919,7 +1919,7 @@ void MediaPlayerPrivateWebM::updateSpatialTrackingLabel()
 }
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 void MediaPlayerPrivateWebM::setVideoTarget(const PlatformVideoTarget& videoTarget)
 {
     assertIsMainThread();

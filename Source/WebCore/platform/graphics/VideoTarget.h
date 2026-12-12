@@ -25,14 +25,14 @@
 
 #pragma once
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET) && PLATFORM(COCOA)
 #include <WebCore/VideoTargetCocoa.h>
 #include <wtf/RefPtr.h>
 #endif
 
 namespace WebCore {
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET) && PLATFORM(COCOA)
 using PlatformVideoTarget = RefPtr<VideoTargetCocoa>;
 #else
 using PlatformVideoTarget = void*;

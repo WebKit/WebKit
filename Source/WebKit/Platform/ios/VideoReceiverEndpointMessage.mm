@@ -26,7 +26,7 @@
 #import "config.h"
 #import "VideoReceiverEndpointMessage.h"
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 
 #import "XPCEndpoint.h"
 #import <wtf/text/ASCIILiteral.h>
@@ -123,4 +123,4 @@ OSObjectPtr<xpc_object_t> VideoReceiverSwapEndpointsMessage::encode() const
 
 } // namespace WebKit
 
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET)

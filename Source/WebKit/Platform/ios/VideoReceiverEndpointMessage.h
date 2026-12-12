@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/MediaPlayerIdentifier.h>
@@ -84,4 +84,4 @@ private:
 
 } // namespace WebKit
 
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET)

@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS) && ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(GPU_PROCESS) && ENABLE(VIDEO_TARGET)
 
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/MediaPlayerIdentifier.h>

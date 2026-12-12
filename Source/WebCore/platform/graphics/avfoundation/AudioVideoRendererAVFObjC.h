@@ -406,7 +406,7 @@ private:
     String m_spatialTrackingLabel;
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     PlatformVideoTarget m_videoTarget;
 #endif
 #if HAVE(AVCONTENTKEYSESSION)
