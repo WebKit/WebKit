@@ -190,7 +190,7 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
     return markedTexts;
 }
 
-Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& renderer, const TextBoxSelectableRange& selectableRange, PaintPhase phase)
+Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& renderer, const TextBoxSelectableRange& selectableRange, PaintPhase phase, OptionSet<PaintBehavior> paintBehavior)
 {
     if (!renderer.textNode())
         return { };
@@ -237,6 +237,8 @@ Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& rende
         switch (marker->type()) {
         case DocumentMarkerType::Grammar:
         case DocumentMarkerType::Spelling:
+            if (paintBehavior.contains(PaintBehavior::RecordCanvasDrawable))
+                continue;
             break;
         case DocumentMarkerType::CorrectionIndicator:
 #if ENABLE(WRITING_TOOLS)
@@ -248,7 +250,7 @@ Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& rende
         // FIXME: Remove the PLATFORM(IOS_FAMILY)-guard.
         case DocumentMarkerType::DictationPhraseWithAlternatives:
 #endif
-            if (phase != MarkedText::PaintPhase::Decoration)
+            if (phase != MarkedText::PaintPhase::Decoration || paintBehavior.contains(PaintBehavior::RecordCanvasDrawable))
                 continue;
             break;
         case DocumentMarkerType::TextMatch:

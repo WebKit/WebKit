@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<meta charset="utf-8">
+<title>Spelling and grammar markers are not shown when drawing canvas drawable elements (reference)</title>
+<style>
+.drawable-text {
+    width: 240px;
+    height: 80px;
+    font: 32px/1.5 sans-serif;
+    color: black;
+    background-color: white;
+}
+</style>
+</head>
+<body>
+<canvas id="canvas" content="drawable" width="240" height="160">
+    <div id="platform" class="drawable-text" drawable>aaaa bbbb</div>
+    <div id="styled" class="drawable-text" drawable>aaaa bbbb</div>
+</canvas>
+<script>
+function waitForCanvasPaint(canvas) {
+    return new Promise(resolve => {
+        canvas.addEventListener('paint', resolve, { once: true });
+        canvas.requestPaint();
+    });
+}
+
+window.addEventListener('load', async () => {
+    await waitForCanvasPaint(canvas);
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawElementImage(platform, 0, 0);
+    ctx.drawElementImage(styled, 0, 80);
+
+    document.documentElement.classList.remove('reftest-wait');
+});
+</script>
+</body>
+</html>

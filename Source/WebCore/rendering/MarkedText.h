@@ -25,9 +25,11 @@
 
 #pragma once
 
+#include <WebCore/PaintPhase.h>
 #include <WebCore/RenderedDocumentMarker.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Hasher.h>
+#include <wtf/OptionSet.h>
 #include <wtf/Platform.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
@@ -92,7 +94,7 @@ struct MarkedText {
 
     WEBCORE_EXPORT static Vector<MarkedText> subdivide(const Vector<MarkedText>&, OverlapStrategy = OverlapStrategy::None);
 
-    static Vector<MarkedText> collectForDocumentMarkers(const RenderText&, const TextBoxSelectableRange&, PaintPhase);
+    static Vector<MarkedText> collectForDocumentMarkers(const RenderText&, const TextBoxSelectableRange&, PaintPhase, OptionSet<PaintBehavior> = { });
     static Vector<MarkedText> collectForHighlights(const RenderText&, const TextBoxSelectableRange&, PaintPhase);
     static Vector<MarkedText> collectForDraggedAndTransparentContent(const DocumentMarkerType, const RenderText& renderer, const TextBoxSelectableRange&);
     static Vector<MarkedText> collectForDictationStreamingOpacity(const RenderText&, const TextBoxSelectableRange&);

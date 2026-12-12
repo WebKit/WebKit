@@ -1,0 +1,78 @@
+<!DOCTYPE html><!-- webkit-test-runner [ spellCheckingDots=true ] -->
+<html class="reftest-wait">
+<head>
+<meta charset="utf-8">
+<title>Spelling and grammar markers are not shown when drawing canvas drawable elements</title>
+<style>
+.drawable-text {
+    width: 240px;
+    height: 80px;
+    font: 32px/1.5 sans-serif;
+    color: black;
+    background-color: white;
+}
+.styled::spelling-error {
+    color: red;
+    background-color: yellow;
+    text-decoration: underline solid red;
+}
+.styled::grammar-error {
+    color: blue;
+    background-color: cyan;
+    text-decoration: underline solid blue;
+}
+</style>
+</head>
+<body>
+<canvas id="canvas" content="drawable" width="240" height="160">
+    <div id="platform" class="drawable-text" drawable>aaaa bbbb</div>
+    <div id="styled" class="drawable-text styled" drawable>aaaa bbbb</div>
+</canvas>
+<script>
+function waitForCanvasPaint(canvas) {
+    return new Promise(resolve => {
+        canvas.addEventListener('paint', resolve, { once: true });
+        canvas.requestPaint();
+    });
+}
+
+function attachSpellingAndGrammarMarkers(element) {
+    const textNode = element.firstChild;
+    const selection = window.getSelection();
+    selection.collapse(textNode, 0);
+    internals.setMarkerFor('spelling', 0, 4, '');
+    internals.setMarkerFor('grammar', 5, 4, '');
+}
+
+function verifyMarkersPresent(element) {
+    const textNode = element.firstChild;
+    if (internals.markerCountForNode(textNode, 'spelling') !== 1
+        || internals.markerCountForNode(textNode, 'grammar') !== 1)
+        document.body.textContent = 'FAIL: markers were not attached';
+}
+
+window.addEventListener('load', async () => {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (window.internals) {
+        internals.setContinuousSpellCheckingEnabled(true);
+        attachSpellingAndGrammarMarkers(platform);
+    }
+    await waitForCanvasPaint(canvas);
+    if (window.internals)
+        verifyMarkersPresent(platform);
+    ctx.drawElementImage(platform, 0, 0);
+
+    if (window.internals)
+        attachSpellingAndGrammarMarkers(styled);
+    await waitForCanvasPaint(canvas);
+    if (window.internals)
+        verifyMarkersPresent(styled);
+    ctx.drawElementImage(styled, 0, 80);
+
+    document.documentElement.classList.remove('reftest-wait');
+});
+</script>
+</body>
+</html>
