@@ -963,6 +963,7 @@ public:
     bool hasInspectorFrontend() const { return m_inspectorFrontendCount > 0; }
 
     bool isControlledByAutomation() const { return m_controlledByAutomation; }
+    bool hasSessionHistoryTraversalWaitingForFrames() const;
     void setControlledByAutomation(bool);
     void setResourceCachingDisabledByAutomation(bool);
 
@@ -3560,6 +3561,7 @@ private:
     void setFramePrinting(IPC::Connection&, WebCore::FrameIdentifier, bool printing, const WebCore::FloatSize& pageSize, const WebCore::FloatSize& originalPageSize, float maximumShrinkRatio, WebCore::AdjustViewSize shouldAdjustViewSize);
 
     void didDestroyNavigation(IPC::Connection&, WebCore::NavigationIdentifier);
+    void didChangeNavigationBeforePolicyCheck(IPC::Connection&, WebCore::FrameIdentifier, bool hasNavigationBeforePolicyCheck);
 
     void decidePolicyForNavigationAction(Ref<WebProcessProxy>&&, WebFrameProxy&, NavigationActionData&&, CompletionHandler<void(PolicyDecision&&)>&&);
     RefPtr<FrameState> frameStateForBackForwardChildFrame(WebFrameProxy&, WebCore::BackForwardItemIdentifier);
