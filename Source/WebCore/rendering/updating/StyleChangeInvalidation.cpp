@@ -581,8 +581,12 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     auto invalidateEnclosingScrollSnapContainer = [&] {
         if (!is<RenderLayerModelObject>(renderer) || oldStyle->scrollSnapDataEquivalent(newStyle))
             return;
-        if (CheckedPtr scrollSnapBox = renderer->enclosingScrollableContainer())
-            scrollSnapBox->setNeedsLayout();
+        // A single-axis scroll container in between makes the snap containers in each axis differ.
+        CheckedPtr horizontalScrollSnapBox = renderer->enclosingScrollableContainer(BoxAxis::Horizontal);
+        if (horizontalScrollSnapBox)
+            horizontalScrollSnapBox->setNeedsLayout();
+        if (CheckedPtr verticalScrollSnapBox = renderer->enclosingScrollableContainer(BoxAxis::Vertical); verticalScrollSnapBox && verticalScrollSnapBox != horizontalScrollSnapBox)
+            verticalScrollSnapBox->setNeedsLayout();
     };
     invalidateEnclosingScrollSnapContainer();
 
