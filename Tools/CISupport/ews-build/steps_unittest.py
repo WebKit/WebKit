@@ -9157,7 +9157,6 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         yield self.run_step()
         self.assertEqual(sorted(self.getProperty('modified_tests')), ['LayoutTests/fast/b.html', 'LayoutTests/fast/c.html'])
 
-    @expectedFailure
     def test_ignore_certain_directories(self):
         self.setup_step(FindModifiedLayoutTests())
         dir_names = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
@@ -9167,10 +9166,9 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
-    @expectedFailure
     def test_ignore_certain_directories_svg(self):
         self.setup_step(FindModifiedLayoutTests())
         dir_names = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
@@ -9180,10 +9178,9 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
-    @expectedFailure
     def test_ignore_certain_directories_xml(self):
         self.setup_step(FindModifiedLayoutTests())
         dir_names = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
@@ -9193,10 +9190,9 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
-    @expectedFailure
     def test_ignore_certain_suffixes(self):
         self.setup_step(FindModifiedLayoutTests())
         FindModifiedLayoutTests._get_changed_files = lambda x: f'+++ LayoutTests/http/tests/events/device-motion-expected-mismatch.html'.encode('utf-8')
@@ -9205,10 +9201,20 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
-    @expectedFailure
+    def test_ignore_certain_suffixes_for_all_extensions(self):
+        self.setup_step(FindModifiedLayoutTests())
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'+++ LayoutTests/svg/foo-ref.svg\n+++ LayoutTests/fast/foo-notref.xml\n+++ LayoutTests/fast/foo-expected-mismatch.svg\n+++ LayoutTests/fast/foo-expected.html'
+        self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
+        )
+        rc = self.run_step()
+        self.expect_no_property('modified_tests')
+        return rc
+
     def test_ignore_non_layout_test_in_html_directory(self):
         self.setup_step(FindModifiedLayoutTests())
         FindModifiedLayoutTests._get_changed_files = lambda x: '+++ LayoutTests/html/test.txt'.encode('utf-8')
@@ -9217,10 +9223,9 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
-    @expectedFailure
     def test_non_relevant_change(self):
         self.setup_step(FindModifiedLayoutTests())
         FindModifiedLayoutTests._get_changed_files = lambda x: b'Sample change which does not modify any layout test'
@@ -9229,7 +9234,7 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
     def test_non_relevant_change_without_skipping_build(self):
@@ -9241,7 +9246,6 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         )
         return self.run_step()
 
-    @expectedFailure
     def test_non_accessible_change(self):
         self.setup_step(FindModifiedLayoutTests())
         FindModifiedLayoutTests._get_changed_files = lambda x: b''
@@ -9250,7 +9254,7 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
         rc = self.run_step()
-        self.expect_property('modified_tests', None)
+        self.expect_no_property('modified_tests')
         return rc
 
 

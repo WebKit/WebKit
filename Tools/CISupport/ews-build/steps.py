@@ -1968,9 +1968,9 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         for line in changed_files.splitlines():
             match = re.search(self.RE_LAYOUT_TEST, line, re.IGNORECASE)
             if match:
-                if any(((suffix + '.html').encode('utf-8') or (suffix + '.svg').encode('utf-8') or (suffix + '.xml').encode('utf-8')) in line for suffix in self.SUFFIXES_TO_IGNORE):
-                    continue
                 test_name = match.group(2).decode('utf-8')
+                if test_name.rsplit('.', 1)[0].endswith(tuple(self.SUFFIXES_TO_IGNORE)):
+                    continue
                 if any(directory in test_name.split('/') for directory in self.DIRECTORIES_TO_IGNORE):
                     continue
                 tests.append(test_name)
