@@ -5994,6 +5994,14 @@ SelectionHonorsOverflowScrolling:
       "ENABLE(SELECTION_HONORS_OVERFLOW_SCROLLING_BY_DEFAULT)" : true
       default: false
 
+SelectionPaintWithoutOverlapEnabled:
+  type: bool
+  status: internal
+  category: dom
+  humanReadableName: "Selection Paint Without Overlap"
+  humanReadableDescription: "Paint each pixel of the selection highlight at most once"
+  defaultValue: false
+
 SerifFontFamily:
   type: String
   status: embedder

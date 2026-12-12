@@ -60,6 +60,7 @@
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
+#include "PaintSelectionFillTracker.h"
 #include "PositionedLayoutConstraints.h"
 #include "RelayoutScopeForScrollbarChange.h"
 #include "RenderBlockFlow.h"
@@ -1362,7 +1363,7 @@ LayoutRect RenderBlock::blockSelectionGap(const RenderBlock& rootBlock, const La
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(logicalLeft, logicalTop, logicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selectionBackgroundColor());
+        Paint::fillSelectionRect(*paintInfo, snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selectionBackgroundColor());
     return gapRect;
 }
 
@@ -1378,7 +1379,7 @@ LayoutRect RenderBlock::logicalLeftSelectionGap(const RenderBlock& rootBlock, co
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(rootBlockLogicalLeft, rootBlockLogicalTop, rootBlockLogicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
+        Paint::fillSelectionRect(*paintInfo, snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
     return gapRect;
 }
 
@@ -1394,7 +1395,7 @@ LayoutRect RenderBlock::logicalRightSelectionGap(const RenderBlock& rootBlock, c
 
     LayoutRect gapRect = rootBlock.logicalRectToPhysicalRect(rootBlockPhysicalPosition, LayoutRect(rootBlockLogicalLeft, rootBlockLogicalTop, rootBlockLogicalWidth, logicalHeight));
     if (paintInfo)
-        paintInfo->context().fillRect(snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
+        Paint::fillSelectionRect(*paintInfo, snapRectToDevicePixels(gapRect, documentState().deviceScaleFactor), selObj->selectionBackgroundColor());
     return gapRect;
 }
 

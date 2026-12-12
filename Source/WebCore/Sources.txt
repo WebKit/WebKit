@@ -3211,6 +3211,7 @@ rendering/paint/PaintClipPathScope.cpp
 rendering/paint/PaintContentsClip.cpp @header:RenderStyleGetters
 rendering/paint/PaintDispatcher.cpp
 rendering/paint/PaintOrderIterator.cpp @header:RenderStyleGetters @cost:3
+rendering/paint/PaintSelectionFillTracker.cpp
 rendering/paint/PaintTextStyle.cpp @header:RenderStyleGetters
 rendering/paint/ReplacedHitTester.cpp
 rendering/paint/ReplacedPainter.cpp @header:RenderStyleGetters @cost:4

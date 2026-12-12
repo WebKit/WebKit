@@ -103,6 +103,7 @@
 #include "Page.h"
 #include "PaintClipPathScope.h"
 #include "PaintDispatcher.h"
+#include "PaintSelectionFillTracker.h"
 #include "PaintTransformScope.h"
 #include "PlatformMouseEvent.h"
 #include "PositionedLayoutConstraints.h"
@@ -3488,8 +3489,11 @@ bool RenderLayer::isPointInResizeControl(IntPoint localPoint) const
 void RenderLayer::paint(GraphicsContext& context, const LayoutRect& damageRect, const LayoutSize& subpixelOffset, OptionSet<PaintBehavior> paintBehavior, RenderObject* subtreePaintRoot, OptionSet<PaintLayerFlag> paintFlags, SecurityOriginPaintPolicy paintPolicy, RegionContext* regionContext)
 {
     OverlapTestRequestMap overlapTestRequests;
+    Paint::SelectionFillTracker selectionFillTracker;
 
     LayerPaintingInfo paintingInfo(this, enclosingIntRect(damageRect), paintBehavior, subpixelOffset, subtreePaintRoot, &overlapTestRequests, paintPolicy == SecurityOriginPaintPolicy::AccessibleOriginOnly);
+    if (renderer().settings().selectionPaintWithoutOverlapEnabled())
+        paintingInfo.selectionFillTracker = &selectionFillTracker;
     if (regionContext) {
         paintingInfo.regionContext = regionContext;
         if (is<EventRegionContext>(regionContext))
@@ -4629,6 +4633,7 @@ void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragmen
 
         // Paint the background.
         PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::BlockBackground, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
+        paintInfo.selectionFillTracker = localPaintingInfo.selectionFillTracker;
         paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
     }
 }
@@ -4716,6 +4721,7 @@ void RenderLayer::paintForegroundForFragmentsWithPhase(PaintPhase phase, const L
             clipToRect(context, stateSaver, regionContextStateSaver, localPaintingInfo, paintBehavior, fragment.dirtyForegroundRect());
 
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(), phase, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this, localPaintingInfo.requireSecurityOriginAccessForWidgets);
+        paintInfo.selectionFillTracker = localPaintingInfo.selectionFillTracker;
         if (phase == PaintPhase::Foreground)
             paintInfo.overlapTestRequests = localPaintingInfo.overlapTestRequests;
         paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
