@@ -2299,10 +2299,7 @@ public:
     
     void load8(const void* address, RegisterID dest)
     {
-        moveToCachedReg(TrustedImmPtr(address), cachedMemoryTempRegister());
-        m_assembler.ldrb(dest, memoryTempRegister, ARM64Registers::zr);
-        if (dest == memoryTempRegister)
-            cachedMemoryTempRegister().invalidate();
+        load<8>(address, dest);
     }
 
     void load8(RegisterID src, PostIndex simm, RegisterID dest)
@@ -2832,8 +2829,7 @@ public:
 
     void store8(RegisterID src, const void* address)
     {
-        move(TrustedImmPtr(address), getCachedMemoryTempRegisterIDAndInvalidate());
-        m_assembler.strb(src, memoryTempRegister, 0);
+        store<8>(src, address);
     }
 
     void store8(RegisterID src, Address address)
@@ -5002,8 +4998,7 @@ public:
 
     Jump branchTest32(ResultCondition cond, AbsoluteAddress address, TrustedImm32 mask = TrustedImm32(-1))
     {
-        move(TrustedImmPtr(address.m_ptr), getCachedMemoryTempRegisterIDAndInvalidate());
-        load32(Address(memoryTempRegister), memoryTempRegister);
+        load32(address.m_ptr, memoryTempRegister);
         return branchTest32(cond, memoryTempRegister, mask);
     }
 
@@ -7865,6 +7860,27 @@ protected:
         }
     }
 
+    // Returns the low halfword of the address when the access can carry it as its immediate and the remaining base takes one instruction fewer to materialize.
+    template<int datasize>
+    static unsigned absoluteAddressFoldableOffset(intptr_t address)
+    {
+        unsigned offset = address & maskHalfWord0;
+        if (!offset || !Assembler::canEncodePImmOffset<datasize>(offset))
+            return 0;
+        if (LogicalImmediate::create64(static_cast<uint64_t>(address)).isValid())
+            return 0;
+        // moveInternal only drops the cleared halfword when it builds the value with movz.
+        int zeroOrNegateVote = 0;
+        for (int i = 1; i < 4; ++i) {
+            uint16_t halfword = getHalfword(address, i);
+            if (!halfword)
+                zeroOrNegateVote++;
+            else if (halfword == 0xffff)
+                zeroOrNegateVote--;
+        }
+        return zeroOrNegateVote >= 0 ? offset : 0;
+    }
+
     template<int datasize>
     ALWAYS_INLINE void load(const void* address, RegisterID dest)
     {
@@ -7892,23 +7908,20 @@ protected:
                 m_assembler.movk<64>(memoryTempRegister, addressAsInt & maskHalfWord0, 0);
                 if (dest != memoryTempRegister)
                     cachedMemoryTempRegister().setValue(reinterpret_cast<intptr_t>(address));
-                if constexpr (datasize == 16)
-                    m_assembler.ldrh(dest, memoryTempRegister, ARM64Registers::zr);
-                else
-                    m_assembler.ldr<datasize>(dest, memoryTempRegister, ARM64Registers::zr);
+                loadUnsignedImmediate<datasize>(dest, memoryTempRegister, 0);
                 return;
             }
         }
 
-        move(TrustedImmPtr(address), memoryTempRegister);
+        intptr_t addressAsInt = reinterpret_cast<intptr_t>(address);
+        unsigned offset = absoluteAddressFoldableOffset<datasize>(addressAsInt);
+        intptr_t base = addressAsInt - offset;
+        move(TrustedImmPtr(reinterpret_cast<void*>(base)), memoryTempRegister);
         if (dest == memoryTempRegister)
             cachedMemoryTempRegister().invalidate();
         else
-            cachedMemoryTempRegister().setValue(reinterpret_cast<intptr_t>(address));
-        if constexpr (datasize == 16)
-            m_assembler.ldrh(dest, memoryTempRegister, ARM64Registers::zr);
-        else
-            m_assembler.ldr<datasize>(dest, memoryTempRegister, ARM64Registers::zr);
+            cachedMemoryTempRegister().setValue(base);
+        loadUnsignedImmediate<datasize>(dest, memoryTempRegister, offset);
     }
 
     template<int datasize>
@@ -7935,20 +7948,17 @@ protected:
             if ((addressAsInt & (~maskHalfWord0)) == (currentRegisterContents & (~maskHalfWord0))) {
                 m_assembler.movk<64>(memoryTempRegister, addressAsInt & maskHalfWord0, 0);
                 cachedMemoryTempRegister().setValue(reinterpret_cast<intptr_t>(address));
-                if constexpr (datasize == 16)
-                    m_assembler.strh(src, memoryTempRegister, ARM64Registers::zr);
-                else
-                    m_assembler.str<datasize>(src, memoryTempRegister, ARM64Registers::zr);
+                storeUnsignedImmediate<datasize>(src, memoryTempRegister, 0);
                 return;
             }
         }
 
-        move(TrustedImmPtr(address), memoryTempRegister);
-        cachedMemoryTempRegister().setValue(reinterpret_cast<intptr_t>(address));
-        if constexpr (datasize == 16)
-            m_assembler.strh(src, memoryTempRegister, ARM64Registers::zr);
-        else
-            m_assembler.str<datasize>(src, memoryTempRegister, ARM64Registers::zr);
+        intptr_t addressAsInt = reinterpret_cast<intptr_t>(address);
+        unsigned offset = absoluteAddressFoldableOffset<datasize>(addressAsInt);
+        intptr_t base = addressAsInt - offset;
+        move(TrustedImmPtr(reinterpret_cast<void*>(base)), memoryTempRegister);
+        cachedMemoryTempRegister().setValue(base);
+        storeUnsignedImmediate<datasize>(src, memoryTempRegister, offset);
     }
 
     template <int dataSize>
