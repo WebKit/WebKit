@@ -14,5 +14,4 @@ rendering/RenderLayerModelObject.cpp
 rendering/RenderLayoutState.cpp
 rendering/RenderObject.cpp
 rendering/paint/InlineBoxPainter.cpp
-style/MatchResultCache.cpp
 style/StyleTreeResolver.cpp

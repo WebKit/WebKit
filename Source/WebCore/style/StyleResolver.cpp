@@ -136,7 +136,7 @@ public:
             m_rootElementStyle = document.initialContainingBlockStyle();
     }
 
-    NODELETE const Element* element() const { return m_element; }
+    NODELETE const Element* element() const { return m_element.get(); }
 
     void setStyle(std::unique_ptr<Style::ComputedStyle> style) { m_style = WTF::move(style); }
     NODELETE Style::ComputedStyle* style() const { return m_style.get(); }
@@ -144,22 +144,22 @@ public:
 
     void setParentStyle(std::unique_ptr<Style::ComputedStyle> parentStyle)
     {
+        m_parentStyle = parentStyle.get();
         m_ownedParentStyle = WTF::move(parentStyle);
-        m_parentStyle = m_ownedParentStyle.get();
     }
-    NODELETE const Style::ComputedStyle* parentStyle() const { return m_parentStyle; }
-    NODELETE const Style::ComputedStyle* parentHighlightStyle() const { return m_parentHighlightStyle; }
-    NODELETE const Style::ComputedStyle* rootElementStyle() const { return m_rootElementStyle; }
+    NODELETE const Style::ComputedStyle* parentStyle() const { return m_parentStyle.get(); }
+    NODELETE const Style::ComputedStyle* parentHighlightStyle() const { return m_parentHighlightStyle.get(); }
+    NODELETE const Style::ComputedStyle* rootElementStyle() const { return m_rootElementStyle.get(); }
 
     NODELETE CheckedPtr<TreeResolutionState> treeResolutionState() { return m_treeResolutionState; }
 
 private:
-    const Element* m_element { };
+    RefPtr<const Element> m_element;
     std::unique_ptr<Style::ComputedStyle> m_style;
-    const Style::ComputedStyle* m_parentStyle { };
-    const Style::ComputedStyle* m_parentHighlightStyle { };
     std::unique_ptr<const Style::ComputedStyle> m_ownedParentStyle;
-    const Style::ComputedStyle* m_rootElementStyle { };
+    CheckedPtr<const Style::ComputedStyle> m_parentStyle;
+    CheckedPtr<const Style::ComputedStyle> m_parentHighlightStyle;
+    CheckedPtr<const Style::ComputedStyle> m_rootElementStyle;
 
     CheckedPtr<TreeResolutionState> m_treeResolutionState;
 };
@@ -252,7 +252,7 @@ void Resolver::addKeyframeStyle(Ref<StyleRuleKeyframes>&& rule)
 
 auto Resolver::initializeStateAndStyle(const Element& element, const ResolutionContext& context, std::unique_ptr<Style::ComputedStyle>&& initialStyle) -> State
 {
-    auto state = State { element, context.parentStyle, context.documentElementStyle, context.treeResolutionState.get() };
+    auto state = State { element, context.parentStyle.get(), context.documentElementStyle.get(), context.treeResolutionState.get() };
 
     if (initialStyle)
         state.setStyle(WTF::move(initialStyle));
@@ -337,11 +337,10 @@ ResolvedStyle Resolver::styleForElement(Element& element, const ResolutionContex
 {
     auto unadjustedStyle = unadjustedStyleForElement(element, context, matchingBehavior);
     CheckedRef parentStyle = context.parentStyle ? *context.parentStyle : Style::ComputedStyle::defaultStyleSingleton();
-    CheckedPtr parentBoxStyle = context.parentBoxStyle;
 
     auto style = WTF::move(unadjustedStyle.style);
 
-    Adjuster adjuster(document(), parentStyle, parentBoxStyle.get(), &element);
+    Adjuster adjuster(document(), parentStyle, context.parentBoxStyle.get(), &element);
     adjuster.adjust(*style);
 
     return {
@@ -429,7 +428,7 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
 {
     addAnimatedProperties(blendingKeyframe, keyframe, elementStyle.writingMode());
 
-    auto state = State(element, nullptr, context.documentElementStyle, context.treeResolutionState.get());
+    auto state = State(element, nullptr, context.documentElementStyle.get(), context.treeResolutionState.get());
 
     state.setStyle(Style::ComputedStyle::clonePtr(elementStyle));
     CheckedRef style = *state.style();
@@ -648,7 +647,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
     if (!parentHighlightStyle && isHighlightPseudoElement(pseudoElementRequest.type()))
         parentHighlightStyle = parentHighlightStyleIgnoringPendingUpdate(element, pseudoElementRequest.identifier());
 
-    auto state = State(element, context.parentStyle, context.documentElementStyle, context.treeResolutionState.get(), parentHighlightStyle.get());
+    auto state = State(element, context.parentStyle.get(), context.documentElementStyle.get(), context.treeResolutionState.get(), parentHighlightStyle.get());
 
     if (CheckedPtr existingParentStyle = state.parentStyle()) {
         auto newStyle = Style::ComputedStyle::createPtrWithRegisteredInitialValues(document().customPropertyRegistry());
@@ -685,8 +684,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
 
     applyMatchedProperties(state, protect(collector.matchResult()));
 
-    CheckedPtr parentBoxStyle = context.parentBoxStyle;
-    Adjuster adjuster(document(), parentStyle, parentBoxStyle.get(), nullptr);
+    Adjuster adjuster(document(), parentStyle, context.parentBoxStyle.get(), nullptr);
     adjuster.adjust(style);
 
     Adjuster::adjustVisibilityForPseudoElement(style, element);

@@ -10,4 +10,3 @@ rendering/RenderMultiColumnFlow.cpp
 rendering/RenderObject.cpp
 rendering/RenderText.h
 rendering/RenderView.cpp
-style/StyleTreeResolver.cpp

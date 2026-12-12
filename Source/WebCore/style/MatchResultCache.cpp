@@ -231,7 +231,7 @@ void MatchResultCache::updateForFastPathInherit(const Element& element, const St
     CheckedPtr entry = m_entries.get(element);
     if (!entry)
         return;
-    entry->unadjustedStyle.style->fastPathInheritFrom(parentStyle);
+    protect(*entry->unadjustedStyle.style)->fastPathInheritFrom(parentStyle);
 }
 
 void MatchResultCache::set(const Element& element, const UnadjustedStyle& unadjustedStyle)

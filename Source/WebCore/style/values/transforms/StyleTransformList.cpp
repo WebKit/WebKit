@@ -37,7 +37,7 @@ namespace WebCore::Style {
 void TransformList::apply(TransformationMatrix& matrix, const FloatSize& size, ZoomFactor zoom, unsigned start) const
 {
     for (unsigned i = start; i < m_value.size(); ++i)
-        m_value[i]->apply(matrix, size, zoom);
+        protect(m_value[i].function())->apply(matrix, size, zoom);
 }
 
 bool TransformList::has3DOperation() const
