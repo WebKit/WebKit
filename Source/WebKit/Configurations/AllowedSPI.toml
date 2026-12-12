@@ -1953,3 +1953,129 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# Used to fine-tune scroll indicators, zooming and keyboard avoidance, and to
+# compute content insets. Other browsers can use public UIScrollView API
+# (adjustedContentInset, contentInsetAdjustmentBehavior, flashScrollIndicators,
+# zoom scales) and UIKeyboardLayoutGuide.
+[[equivalent-api]]
+request = "rdar://194947886"
+selectors = [
+    { name = "_contentScrollInset", class = "?" },
+    { name = "_edgesApplyingSafeAreaInsetsToContentInset", class = "?" },
+    { name = "_flashScrollIndicatorsForAxes:persistingPreviousFlashes:", class = "?" },
+    { name = "_isFirstResponderKeyboardAvoidanceEnabled", class = "?" },
+    { name = "isZoomEnabled", class = "?" },
+    { name = "showScrollIndicatorsForContentOffsetChanges:", class = "?" },
+]
+
+# Use of CoreAnimation for layer hit-testing. Other browser engines can provide
+# their own compositor implementations.
+[[not-web-essential]]
+request = "rdar://194647690"
+selectors = [
+    { name = "setHitTestsAsOpaque:", class = "?" },
+]
+
+# Used to apply system materials for the -apple-visual-effect CSS property, which
+# is only enabled for apps that opt in (useSystemAppearance) and is not exposed to
+# web content.
+[[not-web-essential]]
+request = "rdar://157890384"
+selectors = [
+    { name = "setRecipe:", class = "?" },
+]
+
+# Used to present the Visual Look Up preview. Other browsers can use public
+# VisionKit ImageAnalysisInteraction.
+[[equivalent-api]]
+request = "rdar://194862692"
+selectors = [
+    { name = "setAppearanceActions:", class = "?" },
+    { name = "setPreviewOptions:", class = "?" },
+]
+
+# Used by WKWebView's print formatter (returned by -viewPrintFormatter) to draw
+# pages as bitmaps when UIKit doesn't request the best rendering quality, e.g. for
+# print previews. Other browsers can get the requested quality by overriding
+# public -[UIPrintPageRenderer currentRenderingQualityForRequestedRenderingQuality:].
+[[equivalent-api]]
+request = "rdar://194851646"
+selectors = [
+    { name = "requestedRenderingQuality", class = "?" },
+]
+
+# Used to host layers from another process (visionOS remote content views). Other
+# browsers can use public BrowserEngineKit API (BELayerHierarchyHostingView).
+[[equivalent-api]]
+request = "rdar://194565331"
+classes = ["_UIRemoteView"]
+
+# Used to refine text input (keyboard-specific edit menu actions, dictation
+# alternatives, input view pinning, software keyboard suppression, custom
+# selection handles and rect-based document context requests). Other browsers can
+# provide text input without it.
+[[not-web-essential]]
+request = "rdar://194866032"
+classes = ["UITextSelectionRectCustomHandleInfo"]
+selectors = [
+    { name = "_beginPinningInputViews", class = "?" },
+    { name = "_containsCJScripts", class = "?" },
+    { name = "_containsCJScriptsOnly", class = "?" },
+    { name = "_containsEmojiOnly", class = "?" },
+    { name = "_documentRect", class = "?" },
+    { name = "_endPinningInputViews", class = "?" },
+    { name = "_suppressSoftwareKeyboard", class = "?" },
+]
+symbols = [
+    "UIKeyboardEnabledInputModesAllowChineseTransliterationForText",
+    "UIKeyboardEnabledInputModesAllowOneToManyShortcuts",
+    "UIKeyboardIsRightToLeftInputModeActive",
+]
+
+# Used for grammar checking and to annotate the document context sent to the
+# keyboard. Grammar markers are not exposed to web content; other browsers can use
+# public UITextChecker for spelling and grammar checking
+# (-requestGrammarCheckingOfString:range:waitForAllResults:completionHandler:).
+[[not-web-essential]]
+request = "rdar://194865740"
+selectors = [
+    { name = "checkString:range:types:languages:options:", class = "?" },
+    { name = "grammarCheckingEnabled", class = "?" },
+    { name = "setAnnotatedText:", class = "?" },
+]
+
+# Used to fine-tune native UI (text effects window, Stage Manager, touch
+# cancellation, gesture tuning, action sheets, <datalist> color suggestions in the
+# color picker and private SF Symbols). Other browsers can provide their own
+# native UI.
+[[not-web-essential]]
+request = "rdar://194865745"
+classes = ["UITextEffectsWindow"]
+selectors = [
+    { name = "_addActionWithTitle:style:handler:shouldDismissHandler:", class = "?" },
+    { name = "_cancelAllTouches", class = "?" },
+    { name = "_enhancedWindowingEnabled", class = "?" },
+    { name = "_setAllowableSeparation:", class = "?" },
+    { name = "_setSuggestedColors:", class = "?" },
+    { name = "_systemImageNamed:", class = "?" },
+    { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
+]
+
+# Used for share sheet link metadata and the domain shown in the fullscreen
+# banner. Other browsers can use public LinkPresentation API and NSURL host
+# formatting.
+[[equivalent-api]]
+request = "rdar://194865928"
+selectors = [
+    { name = "_lp_simplifiedDisplayString", class = "?" },
+    { name = "_setIncomplete:", class = "?" },
+    { name = "_startFetchingMetadataForURL:completionHandler:", class = "?" },
+]
+
+# Used to check the host app's camera, microphone and Photos permissions and its
+# cross-website tracking setting. Other browsers can use public AVCaptureDevice
+# and PHPhotoLibrary authorization API and their own tracking prevention setting.
+[[equivalent-api]]
+request = "rdar://194865750"
+symbols = ["TCCAccessPreflight"]
