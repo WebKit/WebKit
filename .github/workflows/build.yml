@@ -993,18 +993,27 @@ jobs:
                   can_rebase_source = bool(old_source)
                   changed_sources = []
                   if can_rebase_source and old_source != current_source:
-                      changed_sources = git_value(
-                          "diff", "--name-only", "--no-renames",
-                          old_source, current_source
-                      ).splitlines()
-                      dependencies = set(plan.get("workspace_dependencies", []))
+                      try:
+                          changed_sources = git_value(
+                              "diff", "--name-only", "--no-renames",
+                              old_source, current_source
+                          ).splitlines()
+                      except subprocess.CalledProcessError:
+                          changed_sources = []
+                          can_rebase_source = False
+                          print("Preflight cache cannot be safely rebased because its source tree is unavailable in this checkout.")
+                      dependencies = plan.get("workspace_dependencies")
+                      if not isinstance(dependencies, list):
+                          can_rebase_source = False
+                          dependencies = []
+                      dependencies = set(dependencies)
                       allowed_suffixes = {".c", ".cc", ".cpp", ".cxx"}
                       unsafe_changes = [
                           name for name in changed_sources
                           if f"Source/{name}" in dependencies
                           or pathlib.PurePosixPath(name).suffix.lower() not in allowed_suffixes
                       ]
-                      can_rebase_source = not unsafe_changes
+                      can_rebase_source = can_rebase_source and not unsafe_changes
                       if unsafe_changes:
                           print(
                               "Preflight cache cannot be reused after changes to cached inputs "
