@@ -274,6 +274,7 @@ private:
     std::optional<LayoutSize> m_lastPushedContentSize;
     std::optional<NodeIdentifier> m_selectedPromotedChild;
     std::optional<TransformationMatrix> m_resolvedPortalTransform;
+    std::optional<FloatPoint> m_savedPortalOrbitRotation;
     UsedPortalTransform m_portalTransform;
     PortalActionKind m_portalAction { PortalActionKind::None };
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)

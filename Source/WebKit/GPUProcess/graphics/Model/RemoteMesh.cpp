@@ -670,6 +670,19 @@ void RemoteMesh::updateContentsHeadroom(float headroom)
 
 void RemoteMesh::updateRenderBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& completionHandler)
 {
+#if HAVE(IOSURFACE)
+    auto maximumSize = WebCore::IOSurface::maximumSize();
+    if (!width || !height || maximumSize.width() <= 0 || maximumSize.height() <= 0 || width > static_cast<unsigned>(maximumSize.width()) || height > static_cast<unsigned>(maximumSize.height())) {
+        completionHandler({ });
+        return;
+    }
+#else
+    if (!width || !height) {
+        completionHandler({ });
+        return;
+    }
+#endif
+
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     if (!gpuProcessConnection) {
         completionHandler({ });
