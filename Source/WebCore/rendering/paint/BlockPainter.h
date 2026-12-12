@@ -53,6 +53,7 @@ namespace Paint {
 // when the subtree can be iterated, using a BlockPainter instance for the walk.
 class BlockPainter {
 public:
+    static void paintAtOrigin(const RenderBlock&, PaintInfo&, const LayoutPoint& origin);
     static void paint(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     enum class ContentsAction : uint8_t { Paint, Skip, Stop };
@@ -80,7 +81,7 @@ public:
     static void paintOverflowControls(const RenderBlock&, const PaintInfo&, PaintPhase, const LayoutPoint& adjustedPaintOffset);
 
 private:
-    BlockPainter(const RenderBlock& root, PaintInfo&, const LayoutPoint& paintOffset);
+    BlockPainter(const RenderBlock& root, PaintInfo&, const LayoutPoint& origin);
 
     void paintSubtree();
 
@@ -130,7 +131,7 @@ private:
 
     const CheckedRef<const RenderBlock> m_root;
     PaintInfo& m_paintInfo;
-    const LayoutPoint m_paintOffset;
+    const LayoutPoint m_origin;
     Vector<Parent, 16> m_parentStack;
     Vector<StackingContainer, 4> m_stackingContainerStack;
 };

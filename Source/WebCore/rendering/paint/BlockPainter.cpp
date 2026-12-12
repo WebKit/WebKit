@@ -144,10 +144,10 @@ void BlockPainter::paintOverflowControls(const RenderBlock& block, const PaintIn
     }
 }
 
-BlockPainter::BlockPainter(const RenderBlock& root, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BlockPainter::BlockPainter(const RenderBlock& root, PaintInfo& paintInfo, const LayoutPoint& origin)
     : m_root(root)
     , m_paintInfo(paintInfo)
-    , m_paintOffset(paintOffset)
+    , m_origin(origin)
 {
 }
 
@@ -239,7 +239,7 @@ void BlockPainter::paintSubtree()
     auto& paintInfo = m_paintInfo;
     // The non-painting traversal phases walk the tree once, so they take the floats after the other children.
     auto floatOrder = isNonPaintingTraversalPhase(paintInfo.phase) ? PaintOrderIterator::FloatOrder::AfterOtherChildren : PaintOrderIterator::FloatOrder::TreeOrder;
-    for (auto iterator = PaintOrderIterator { m_root, m_paintOffset, PaintOrderIterator::Direction::Forward, floatOrder }; !iterator.atEnd(); iterator.traverseNext()) {
+    for (auto iterator = PaintOrderIterator { m_root, m_origin, PaintOrderIterator::Direction::Forward, floatOrder }; !iterator.atEnd(); iterator.traverseNext()) {
         CheckedRef block = iterator.block();
         auto paintOffset = iterator.paintOffset();
 
@@ -350,8 +350,14 @@ void BlockPainter::paintSubtree()
 
 void BlockPainter::paint(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    paintAtOrigin(block, paintInfo, paintOffset + toLayoutSize(block.location()));
+}
+
+void BlockPainter::paintAtOrigin(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& origin)
+{
     if (CheckedPtr view = dynamicDowncast<RenderView>(block)) {
-        paintView(*view, paintInfo, paintOffset);
+        ASSERT(view->location().isZero());
+        paintView(*view, paintInfo, origin);
         return;
     }
 
@@ -359,19 +365,18 @@ void BlockPainter::paint(const RenderBlock& block, PaintInfo& paintInfo, const L
     // List items paint their outside marker in the walk.
     bool hasChildrenToWalk = !block.childrenInline() || is<RenderListItem>(block);
     if (hasChildrenToWalk && PaintOrderIterator::canIterate(block)) {
-        BlockPainter { block, paintInfo, paintOffset }.paintSubtree();
+        BlockPainter { block, paintInfo, origin }.paintSubtree();
         return;
     }
 
-    auto adjustedPaintOffset = paintOffset + block.location();
-    if (isVisualContentClippedOut(block, paintInfo, adjustedPaintOffset))
+    if (isVisualContentClippedOut(block, paintInfo, origin))
         return;
 
-    paintWithContentsClip(block, paintInfo, adjustedPaintOffset, [&](PaintInfo& paintInfo) {
-        paintContentsAndDecorations(block, paintInfo, adjustedPaintOffset);
+    paintWithContentsClip(block, paintInfo, origin, [&](PaintInfo& paintInfo) {
+        paintContentsAndDecorations(block, paintInfo, origin);
     });
 
-    paintOverflowControls(block, paintInfo, paintInfo.phase, adjustedPaintOffset);
+    paintOverflowControls(block, paintInfo, paintInfo.phase, origin);
 }
 
 void BlockPainter::paintView(const RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)

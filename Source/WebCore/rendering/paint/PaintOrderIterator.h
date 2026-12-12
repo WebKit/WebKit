@@ -75,8 +75,7 @@ public:
 
     static bool canIterate(const RenderBlock&);
 
-    // The paint offset is the one RenderBlock::paint() receives, before adding the block's location.
-    PaintOrderIterator(const RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    PaintOrderIterator(const RenderBlock& root, const LayoutPoint& origin, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }

@@ -54,12 +54,12 @@ bool PaintOrderIterator::canIterate(const RenderBlock& block)
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(const RenderBlock& root, const LayoutPoint& paintOffset, Direction direction, FloatOrder floatOrder)
+PaintOrderIterator::PaintOrderIterator(const RenderBlock& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
     ASSERT(canIterate(root));
-    m_parentStack.append({ root, paintOffset + root.location() });
+    m_parentStack.append({ root, origin });
 }
 
 LayoutPoint PaintOrderIterator::scrolledOffset() const

@@ -46,9 +46,9 @@ namespace Paint {
 // text element of text fields and text areas.
 class FormControlHitTester {
 public:
-    static bool hitTestListBox(const RenderListBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
-    static bool hitTestTextControlMultiLine(const RenderTextControlMultiLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
-    static bool hitTestTextControlSingleLine(const RenderTextControlSingleLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+    static bool hitTestListBox(const RenderListBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestTextControlMultiLine(const RenderTextControlMultiLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestTextControlSingleLine(const RenderTextControlSingleLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 
     static bool isPointInListBoxScrollbar(const RenderListBox&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
 };

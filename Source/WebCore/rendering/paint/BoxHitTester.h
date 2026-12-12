@@ -47,11 +47,10 @@ class BoxHitTester {
 public:
     static bool hitTest(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
-    // Checks the location against the box's visual overflow, clip-path and border radius. accumulatedOffset is the
-    // offset of the box's container, as in hitTest().
-    static bool hitTestVisualOverflow(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
-    static bool hitTestClipPath(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
-    static bool hitTestBorderContour(const RenderBox&, const HitTestLocation&, const LayoutPoint& accumulatedOffset);
+    // Checks the location against the box's visual overflow, clip-path and border radius.
+    static bool hitTestVisualOverflow(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestClipPath(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestBorderContour(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

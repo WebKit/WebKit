@@ -48,11 +48,11 @@ namespace Paint {
 // radicals and math variant glyphs.
 class MathMLPainter {
 public:
-    static void paintFraction(const RenderMathMLFraction&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintMenclose(const RenderMathMLMenclose&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintOperator(const RenderMathMLOperator&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintRoot(const RenderMathMLRoot&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintToken(const RenderMathMLToken&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintFraction(const RenderMathMLFraction&, PaintInfo&, const LayoutPoint& origin);
+    static void paintMenclose(const RenderMathMLMenclose&, PaintInfo&, const LayoutPoint& origin);
+    static void paintOperator(const RenderMathMLOperator&, PaintInfo&, const LayoutPoint& origin);
+    static void paintRoot(const RenderMathMLRoot&, PaintInfo&, const LayoutPoint& origin);
+    static void paintToken(const RenderMathMLToken&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

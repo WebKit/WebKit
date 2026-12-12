@@ -102,11 +102,11 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
     case RenderObject::Type::MathMLSpace:
     case RenderObject::Type::MathMLUnderOver:
 #endif
-        BlockPainter::paint(downcast<RenderBlock>(renderer), paintInfo, paintOffset);
+        BlockPainter::paintAtOrigin(downcast<RenderBlock>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::TableCell:
         ASSERT(paintInfo.phase != PaintPhase::CollapsedTableBorders);
-        BlockPainter::paint(downcast<RenderBlock>(renderer), paintInfo, paintOffset);
+        BlockPainter::paintAtOrigin(downcast<RenderBlock>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::Table:
 #if ENABLE(MATHML)
@@ -147,19 +147,19 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
 #if ENABLE(MATHML)
     case RenderObject::Type::MathMLFencedOperator:
     case RenderObject::Type::MathMLOperator:
-        MathMLPainter::paintOperator(downcast<RenderMathMLOperator>(renderer), paintInfo, paintOffset);
+        MathMLPainter::paintOperator(downcast<RenderMathMLOperator>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MathMLFraction:
-        MathMLPainter::paintFraction(downcast<RenderMathMLFraction>(renderer), paintInfo, paintOffset);
+        MathMLPainter::paintFraction(downcast<RenderMathMLFraction>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MathMLMenclose:
-        MathMLPainter::paintMenclose(downcast<RenderMathMLMenclose>(renderer), paintInfo, paintOffset);
+        MathMLPainter::paintMenclose(downcast<RenderMathMLMenclose>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MathMLRoot:
-        MathMLPainter::paintRoot(downcast<RenderMathMLRoot>(renderer), paintInfo, paintOffset);
+        MathMLPainter::paintRoot(downcast<RenderMathMLRoot>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MathMLToken:
-        MathMLPainter::paintToken(downcast<RenderMathMLToken>(renderer), paintInfo, paintOffset);
+        MathMLPainter::paintToken(downcast<RenderMathMLToken>(renderer), paintInfo, origin);
         return;
 #endif
     case RenderObject::Type::Replica:
@@ -340,7 +340,7 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::MathMLRoot:
     case RenderObject::Type::MathMLToken:
 #endif
-        return BlockHitTester::hitTest(downcast<RenderBlock>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return BlockHitTester::hitTestAtOrigin(downcast<RenderBlock>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::Table:
 #if ENABLE(MATHML)
     case RenderObject::Type::MathMLTable:
@@ -366,12 +366,12 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::ViewTransitionCapture:
         return ReplacedHitTester::hitTest(downcast<RenderReplaced>(renderer), request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::ListBox:
-        return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::TextControlMultiLine:
-        return FormControlHitTester::hitTestTextControlMultiLine(downcast<RenderTextControlMultiLine>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return FormControlHitTester::hitTestTextControlMultiLine(downcast<RenderTextControlMultiLine>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::SearchField:
     case RenderObject::Type::TextControlSingleLine:
-        return FormControlHitTester::hitTestTextControlSingleLine(downcast<RenderTextControlSingleLine>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return FormControlHitTester::hitTestTextControlSingleLine(downcast<RenderTextControlSingleLine>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::FrameSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::Replica:

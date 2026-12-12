@@ -70,13 +70,13 @@ bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, 
     LayoutRect boundsRect = box.borderBoxRect();
     boundsRect.moveBy(adjustedLocation);
     if (box.visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
-        if (!hitTestVisualOverflow(box, locationInContainer, accumulatedOffset))
+        if (!hitTestVisualOverflow(box, locationInContainer, adjustedLocation))
             return false;
 
-        if (!hitTestClipPath(box, locationInContainer, accumulatedOffset))
+        if (!hitTestClipPath(box, locationInContainer, adjustedLocation))
             return false;
 
-        if (!hitTestBorderContour(box, locationInContainer, accumulatedOffset))
+        if (!hitTestBorderContour(box, locationInContainer, adjustedLocation))
             return false;
 
         box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
@@ -87,22 +87,20 @@ bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, 
     return false;
 }
 
-bool BoxHitTester::hitTestVisualOverflow(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+bool BoxHitTester::hitTestVisualOverflow(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     if (box.isRenderView())
         return true;
 
-    LayoutPoint adjustedLocation = accumulatedOffset + box.location();
     LayoutRect overflowBox = box.visualOverflowRect();
     box.blockStartRelativeToPhysical(overflowBox);
-    overflowBox.moveBy(adjustedLocation);
+    overflowBox.moveBy(origin);
     return hitTestLocation.intersects(overflowBox);
 }
 
-bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
-    auto offsetFromHitTestRoot = toLayoutSize(accumulatedOffset + box.location());
-    auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - offsetFromHitTestRoot;
+    auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - toLayoutSize(origin);
 
     auto hitsClipContent = [&](Element& element) -> bool {
         if (CheckedPtr clipper = dynamicDowncast<RenderSVGResourceClipper>(element.renderer()))
@@ -128,14 +126,13 @@ bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& 
     );
 }
 
-bool BoxHitTester::hitTestBorderContour(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+bool BoxHitTester::hitTestBorderContour(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     if (box.isRenderView() || !box.usedStyle().hasBorderRadiusOrBorderShape())
         return true;
 
-    LayoutPoint adjustedLocation = accumulatedOffset + box.location();
     LayoutRect borderRect = box.borderBoxRect();
-    borderRect.moveBy(adjustedLocation);
+    borderRect.moveBy(origin);
 
     auto borderShape = BorderShapePainter::shapeForBorderRect(box.usedStyle(), borderRect);
     return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, box.documentState().deviceScaleFactor);

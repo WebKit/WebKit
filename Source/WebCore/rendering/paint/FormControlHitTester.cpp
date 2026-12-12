@@ -46,23 +46,22 @@
 namespace WebCore {
 namespace Paint {
 
-bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTest(listBox, request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(listBox, request, result, locationInContainer, origin, hitTestAction))
         return false;
     Ref element = listBox.selectElement();
     const auto& listItems = element->listItems();
     int size = listBox.numItems();
-    LayoutPoint adjustedLocation = accumulatedOffset + listBox.location();
 
     for (int i = 0; i < size; ++i) {
-        if (!listBox.itemBoundingBoxRect(adjustedLocation, i).contains(locationInContainer.point()))
+        if (!listBox.itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
             continue;
         if (RefPtr node = listItems[i]) {
             result.setInnerNode(node.get());
             if (!result.innerNonSharedNode())
                 result.setInnerNonSharedNode(node.get());
-            result.setLocalPoint(locationInContainer.point() - toLayoutSize(adjustedLocation));
+            result.setLocalPoint(locationInContainer.point() - toLayoutSize(origin));
             break;
         }
     }
@@ -70,24 +69,23 @@ bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const Hi
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTest(textControl, request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(textControl, request, result, locationInContainer, origin, hitTestAction))
         return false;
 
-    const LayoutPoint adjustedPoint(accumulatedOffset + textControl.location());
-    if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), adjustedPoint))
+    if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), origin))
         return true;
 
     if (result.innerNode() == &textControl.textAreaElement() || result.innerNode() == textControl.innerTextElement())
-        textControl.hitInnerTextElement(result, locationInContainer.point(), accumulatedOffset);
+        textControl.hitInnerTextElement(result, locationInContainer.point(), origin);
 
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTest(textControl, request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(textControl, request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     // Say that we hit the inner text element if
@@ -103,7 +101,7 @@ bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlS
             if (container->renderBox())
                 pointInParent -= toLayoutSize(container->renderBox()->location());
         }
-        textControl.hitInnerTextElement(result, pointInParent, accumulatedOffset);
+        textControl.hitInnerTextElement(result, pointInParent, origin);
     }
     return true;
 }

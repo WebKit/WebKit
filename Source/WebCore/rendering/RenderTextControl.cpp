@@ -121,14 +121,13 @@ RenderBox::LogicalExtentComputedValues RenderTextControl::computeLogicalHeight(L
     return RenderBox::computeLogicalHeight(logicalHeight, logicalTop);
 }
 
-void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset) const
+void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutPoint& pointInContainer, const LayoutPoint& origin) const
 {
     auto innerText = innerTextElement();
     if (!innerText->renderer())
         return;
 
-    LayoutPoint adjustedLocation = accumulatedOffset + location();
-    LayoutPoint localPoint = pointInContainer - toLayoutSize(adjustedLocation + innerText->renderBox()->location()) + toLayoutSize(scrollPosition());
+    LayoutPoint localPoint = pointInContainer - toLayoutSize(origin + innerText->renderBox()->location()) + toLayoutSize(scrollPosition());
     result.setInnerNode(innerText.get());
     result.setInnerNonSharedNode(innerText.get());
     result.setLocalPoint(localPoint);

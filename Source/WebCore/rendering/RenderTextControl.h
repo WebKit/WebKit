@@ -51,7 +51,7 @@ protected:
 
     int scrollbarThickness() const;
 
-    void hitInnerTextElement(HitTestResult&, const LayoutPoint& pointInContainer, const LayoutPoint& accumulatedOffset) const;
+    void hitInnerTextElement(HitTestResult&, const LayoutPoint& pointInContainer, const LayoutPoint& origin) const;
 
     float scaleEmToUnits(int x) const;
 

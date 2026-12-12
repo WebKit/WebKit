@@ -67,9 +67,9 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
     info.context().strokePath(line);
 }
 
-void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paint(fraction, info, paintOffset);
+    BlockPainter::paintAtOrigin(fraction, info, origin);
     LayoutUnit thickness = fraction.lineThickness();
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || fraction.usedStyle().visibility() != UsedVisibility::Visible || !fraction.isValid() || !thickness)
         return;
@@ -79,8 +79,8 @@ void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInf
     LayoutUnit barY = fraction.borderAndPaddingBefore() + fraction.fractionAscent() - fraction.mathAxisHeight() - thickness / 2;
     LayoutUnit barWidth = fraction.logicalWidth() - fraction.borderAndPaddingLogicalWidth();
 
-    auto barOrigin = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX, barY), fraction.documentState().deviceScaleFactor);
-    auto barEnd = roundPointToDevicePixels(paintOffset + fraction.location() + LayoutPoint(barX + barWidth, barY + thickness), fraction.documentState().deviceScaleFactor);
+    auto barOrigin = roundPointToDevicePixels(origin + LayoutPoint(barX, barY), fraction.documentState().deviceScaleFactor);
+    auto barEnd = roundPointToDevicePixels(origin + LayoutPoint(barX + barWidth, barY + thickness), fraction.documentState().deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(info.context());
 
@@ -89,9 +89,9 @@ void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInf
     info.context().fillRect({ barOrigin, barEnd });
 }
 
-void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paint(menclose, info, paintOffset);
+    BlockPainter::paintAtOrigin(menclose, info, origin);
 
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || menclose.usedStyle().visibility() != UsedVisibility::Visible)
         return;
@@ -106,7 +106,7 @@ void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInf
     paintInfo.context().setStrokeStyle(StrokeStyle::SolidStroke);
     paintInfo.context().setStrokeColor(protect(menclose.style())->visitedDependentColorApplyingColorFilter());
     paintInfo.context().setFillColor(Color::transparentBlack);
-    paintInfo.applyTransform(AffineTransform().translate(paintOffset + menclose.location()));
+    paintInfo.applyTransform(AffineTransform().translate(origin));
 
     // In the MathML in HTML5 implementation note, the "left" notation is described as follows:
     // - center of the left vertical bar is at 3\xi_8 padding + \xi_8 border/2 = 7\xi_8/2
@@ -230,27 +230,27 @@ void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInf
     }
 }
 
-void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& origin)
 {
-    paintToken(mathOperator, info, paintOffset);
+    paintToken(mathOperator, info, origin);
     if (!mathOperator.useMathOperator())
         return;
 
-    auto operatorTopLeft = paintOffset + mathOperator.location();
+    auto operatorTopLeft = origin;
     operatorTopLeft.move((mathOperator.writingMode().isBidiLTR() ? mathOperator.leadingSpace() : mathOperator.trailingSpace()) + mathOperator.borderLeft() + mathOperator.paddingLeft(), mathOperator.borderAndPaddingBefore());
 
     mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.documentState().deviceScaleFactor);
 }
 
-void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paint(root, info, paintOffset);
+    BlockPainter::paintAtOrigin(root, info, origin);
 
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || root.usedStyle().visibility() != UsedVisibility::Visible || !root.isValid())
         return;
 
     // We draw the radical operator.
-    LayoutPoint radicalOperatorTopLeft = paintOffset + root.location();
+    LayoutPoint radicalOperatorTopLeft = origin;
     LayoutUnit horizontalOffset = root.borderAndPaddingStart();
     if (root.rootType() == RootType::RootWithIndex) {
         CheckedRef index = root.getIndex();
@@ -270,7 +270,7 @@ void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, con
     info.context().setStrokeThickness(ruleThickness);
     info.context().setStrokeStyle(StrokeStyle::SolidStroke);
     info.context().setStrokeColor(protect(root.style())->visitedDependentColorApplyingColorFilter());
-    LayoutPoint ruleOffsetFrom = paintOffset + root.location() + LayoutPoint(0_lu, root.m_radicalOperatorTop + root.borderAndPaddingBefore() + ruleThickness / 2);
+    LayoutPoint ruleOffsetFrom = origin + LayoutPoint(0_lu, root.m_radicalOperatorTop + root.borderAndPaddingBefore() + ruleThickness / 2);
     LayoutPoint ruleOffsetTo = ruleOffsetFrom;
     horizontalOffset += root.m_radicalOperator.width();
     ruleOffsetFrom.move(root.mirrorIfNeeded(horizontalOffset), 0_lu);
@@ -279,9 +279,9 @@ void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, con
     info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
-void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& paintOffset)
+void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paint(token, info, paintOffset);
+    BlockPainter::paintAtOrigin(token, info, origin);
 
     // FIXME: Instead of using DrawGlyph, we may consider using the more general TextPainter so that we can apply mathvariant to strings with an arbitrary number of characters and preserve advanced CSS effects (text-shadow, etc).
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || token.usedStyle().visibility() != UsedVisibility::Visible || !token.m_mathVariantCodePoint)
@@ -297,7 +297,7 @@ void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, 
     auto glyphAscent = -protect(mathVariantGlyph.font)->boundsForGlyph(mathVariantGlyph.glyph).y();
     // FIXME: If we're just drawing a single glyph, why do we need to compute an advance?
     auto advance = makeGlyphBufferAdvance(protect(mathVariantGlyph.font)->widthForGlyph(mathVariantGlyph.glyph));
-    auto location = paintOffset + token.location() + LayoutPoint { token.borderLeft() + token.paddingLeft(), glyphAscent + token.borderAndPaddingBefore() };
+    auto location = origin + LayoutPoint { token.borderLeft() + token.paddingLeft(), glyphAscent + token.borderAndPaddingBefore() };
     if (token.style().writingMode().isHorizontal())
         location.setY(roundToDevicePixel(LayoutUnit { location.y() }, token.documentState().deviceScaleFactor));
     else
