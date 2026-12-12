@@ -613,6 +613,9 @@ class GitHub(Scm):
     def credentials(self, required: bool = True, validate: bool = False, save_in_keyring: bool | None = None) -> tuple[str | None, str | None]:
         return self.tracker.credentials(required=required, validate=validate, save_in_keyring=save_in_keyring)
 
+    def username(self) -> str | None:
+        return self.tracker.username()
+
     @property
     def is_git(self) -> bool:
         return True

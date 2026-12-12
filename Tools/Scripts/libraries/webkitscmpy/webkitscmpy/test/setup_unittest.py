@@ -24,8 +24,10 @@ import logging
 import os
 import sys
 import time
+import unittest
+from types import SimpleNamespace
 
-from webkitcorepy import Editor, OutputCapture, testing, mocks as wkmocks
+from webkitcorepy import Editor, OutputCapture, string_utils, testing, mocks as wkmocks
 from webkitcorepy.mocks import Terminal as MockTerminal
 from webkitscmpy import local, program, mocks, Commit
 
@@ -73,7 +75,7 @@ Setup succeeded!
         self.assertEqual(
             captured.root.log.getvalue(),
             '''Saving GitHub credentials in system credential store...
-GitHub credentials saved via Keyring!
+GitHub credentials saved!
 Verifying user owned fork...
 Created a private fork of 'WebKit' belonging to 'username'!
 ''',
@@ -182,6 +184,9 @@ Setup cancelled
             self.assertEqual('Committer', config.get('user.name', ''))
             self.assertEqual('committer@webkit.org', config.get('user.email', ''))
             self.assertEqual('!f()', config.get('credential.https://github.example.com.helper', '').split()[0])
+            # The mock drops the empty entry that resets inherited helpers.
+            helpers = [value for key, value in repo.config_entries() if key == 'credential.https://github.example.com.helper']
+            self.assertEqual(['cache', 'credentials "$@"; }; f'], [helpers[0], helpers[1][-len('credentials "$@"; }; f'):]])
             self.assertEqual('https://github.example.com/WebKit/WebKit.git', local.Git(self.path).url())
 
         programs = ['default'] + [p.name for p in Editor.programs()]
@@ -230,7 +235,7 @@ Disabled auto update on PR creation
 Setting git editor for {repository}...
 Using the default git editor for this repository
 Saving GitHub credentials in system credential store...
-GitHub credentials saved via Keyring!
+GitHub credentials saved!
 Verifying user owned fork...
 Created a private fork of 'WebKit' belonging to 'username'!
 Adding forked remote as 'fork'...
@@ -307,3 +312,32 @@ Fetched 1 remote!
 ''')
             finally:
                 sys.path.remove(os.path.dirname(pcm))
+
+
+@unittest.skipUnless(sys.platform == 'darwin', 'git has no osxkeychain helper elsewhere')
+class TestOsxkeychainCopy(testing.PathTestCase):
+    basepath = 'mock/repository'
+
+    def delete(self, stored='username=user\npassword=secret\n'):
+        erased = []
+
+        def erase(*args, **kwargs):
+            erased.append(string_utils.encode(kwargs.get('input')))
+            return wkmocks.ProcessCompletion(returncode=0)
+
+        repository = SimpleNamespace(executable=lambda: 'git', root_path=self.path)
+        rmt = SimpleNamespace(url='https://github.example.com/WebKit/WebKit.git')
+        with OutputCapture(), wkmocks.Subprocess(
+            wkmocks.Subprocess.Route('git', 'credential-osxkeychain', 'get', completion=wkmocks.ProcessCompletion(
+                returncode=0, stdout=stored,
+            )),
+            wkmocks.Subprocess.Route('git', 'credential-osxkeychain', 'erase', generator=erase),
+        ):
+            program.Setup.delete_osxkeychain_credentials(repository, rmt)
+        return erased
+
+    def test_deleted(self):
+        self.assertEqual([b'protocol=https\nhost=github.example.com\nusername=user\n\n'], self.delete())
+
+    def test_nothing_stored(self):
+        self.assertEqual([], self.delete(stored=''))
