@@ -87,6 +87,7 @@ struct WebKitWebSrcPrivate {
         // Properties initially empty, but set once the first HTTP response arrives:
         bool wasResponseReceived { false };
         UTF8CString redirectedURI;
+        bool responseURIIsFile { false };
         bool didPassAccessControlCheck { false };
         std::optional<uint64_t> size;
         bool isSeekable { false };
@@ -913,11 +914,6 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
     return reinterpret_cast<const gchar* const*>(cachedProtocols->pdata);
 }
 
-static URL convertPlaybinURI(String&& uriString)
-{
-    return URL { WTF::move(uriString) };
-}
-
 static gchar* webKitWebSrcGetUri(GstURIHandler* handler)
 {
     WebKitWebSrc* src = WEBKIT_WEB_SRC(handler);
@@ -944,7 +940,7 @@ static gboolean webKitWebSrcSetUri(GstURIHandler* handler, const gchar* uri, GEr
         return FALSE;
     }
 
-    URL url = convertPlaybinURI(byteCast<char8_t>(unsafeSpan(uri)));
+    URL url(byteCast<char8_t>(unsafeSpan(uri)));
 
     if (!urlHasSupportedProtocol(url)) {
         g_set_error(error, GST_URI_ERROR, GST_URI_ERROR_BAD_URI, "Invalid URI '%s'", uri);
@@ -1056,6 +1052,7 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
     auto responseURI = makeUTF8CString(response.url().string());
     if (priv->originalURI != responseURI)
         members->redirectedURI = WTF::move(responseURI);
+    members->responseURIIsFile = response.url().protocolIsFile();
 
     // length will be zero (unknown) if no Content-Length is provided or the response is compressed with Content-Encoding.
     uint64_t length = 0;
@@ -1218,18 +1215,19 @@ void CachedResourceStreamingClient::dataReceived(PlatformMediaResource&, const S
         GST_TRACE_OBJECT(src.get(), "R%u: downloaded %" G_GUINT64_FORMAT " bytes in %f seconds =~ %1.0f bytes/second", m_requestNumber, members->totalDownloadedBytes, timeSinceStart
             , timeSinceStart ? members->totalDownloadedBytes / timeSinceStart : 0);
 #endif
-    } else {
+    } else
         members->downloadStartTime = WallTime::now();
-    }
 
     int length = data.size();
     GST_LOG_OBJECT(src.get(), "R%u: Have %d bytes of data", m_requestNumber, length);
 
-    members->readPosition += length;
-    ASSERT(!members->size || members->readPosition <= *members->size);
+    if (!members->responseURIIsFile) {
+        members->readPosition += length;
+        ASSERT(!members->size || members->readPosition <= *members->size);
 
-    gst_element_post_message(GST_ELEMENT_CAST(src.get()), gst_message_new_element(GST_OBJECT_CAST(src.get()),
-        gst_structure_new("webkit-network-statistics", "read-position", G_TYPE_UINT64, members->readPosition, "size", G_TYPE_UINT64, members->size.value_or(0), nullptr)));
+        gst_element_post_message(GST_ELEMENT_CAST(src.get()), gst_message_new_element(GST_OBJECT_CAST(src.get()),
+            gst_structure_new("webkit-network-statistics", "read-position", G_TYPE_UINT64, members->readPosition, "size", G_TYPE_UINT64, members->size.value_or(0), nullptr)));
+    }
 
     checkUpdateBlocksize(length);
     auto dataSpan = data.span();
