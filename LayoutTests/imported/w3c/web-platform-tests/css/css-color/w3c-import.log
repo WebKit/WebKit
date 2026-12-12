@@ -78,6 +78,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-003-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-change-anonymous-block-text-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-change-anonymous-block-text-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-change-anonymous-block-text.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-initial-canvastext.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-layers-no-blend-mode-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-color/color-layers-no-blend-mode-ref.html

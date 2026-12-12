@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color: a color change repaints text in anonymous blocks and inline boxes</title>
+<link rel="help" href="https://drafts.csswg.org/css-color/#the-color-property">
+<link rel="match" href="color-change-anonymous-block-text-ref.html">
+<style>
+  #target { color: red; font: 20px/1 monospace; }
+</style>
+<div id="target">Text before<p>Paragraph</p>Text after <span>and a span</span></div>
+<script>
+  document.body.offsetHeight;
+  document.getElementById("target").style.color = "green";
+</script>
