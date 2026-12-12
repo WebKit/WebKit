@@ -1317,14 +1317,18 @@ symbols = ["xpc_connection_get_audit_token"]
 request = "rdar://194648155"
 symbols = ["xpc_transaction_exit_clean"]
 
-# Used to pass a client certificate key proxy endpoint from the UI process to
-# the Network process. Other browsers can share client certificate identities
-# with their extensions through a keychain access group.
-[[not-web-essential]]
+# Used to let the Network process use a client certificate identity held by the
+# UI process, through a key proxy endpoint. Other browsers can share client
+# certificate identities with their extensions through a public keychain access
+# group (kSecAttrAccessGroup).
+[[equivalent-api]]
 request = "rdar://194648244"
+classes = ["SecKeyProxy"]
 selectors = [
     { name = "_endpoint", class = "?" },
     { name = "_setEndpoint:", class = "?" },
+    { name = "createIdentityFromEndpoint:error:", class = "?" },
+    { name = "initWithIdentity:", class = "?" },
 ]
 
 # Used for Apple-specific features (AR Quick Look, USDZ viewing and Visual Look
@@ -1953,3 +1957,60 @@ symbols = [
     "$s14MarketplaceKit10AppLibraryC07requestC23InstallationFromBrowser3for14originatingURLy10Foundation0K0V_AItYaKFTu",
 ]
 allow-unused = true
+
+# Used to check the entitlements and code signatures of:
+# - The app embedding WebKit. WebKit is loaded into arbitrary apps and gates
+#   features on the host app's entitlements; a third-party engine ships inside
+#   its own browser app and knows its capabilities at build time.
+# - Clients of WebKit's system daemons (e.g. webpushd), which serve many apps. A
+#   third-party engine does not run system daemons.
+# - WebKit's own processes (e.g. whether they run as BrowserEngineKit
+#   extensions). A third-party engine launches its own extension processes, so
+#   it knows them.
+[[not-web-essential]]
+request = "rdar://194648096"
+symbols = [
+    "SecTaskCopySigningIdentifier",
+    "SecTaskCopyValueForEntitlement",
+    "SecTaskCreateFromSelf",
+    "SecTaskCreateWithAuditToken",
+    "SecTaskGetCodeSignStatus",
+]
+
+# Used to attribute trust evaluation to the hosting app. Other browsers' extension
+# processes already belong to their app.
+[[not-web-essential]]
+request = "rdar://194648229"
+symbols = [
+    "SecTrustSetClientAuditToken",
+]
+
+# Used to send trust objects over IPC. Other browsers can serialize the
+# certificate chain and recreate trust objects with public
+# SecTrustCreateWithCertificates.
+[[equivalent-api]]
+request = "rdar://194845552"
+symbols = [
+    "SecTrustDeserialize",
+    "SecTrustSerialize",
+]
+
+# Used to serialize access control objects over WebKit's IPC. Other browsers can
+# send the parameters over their own IPC and recreate the objects with public
+# SecAccessControlCreateWithFlags.
+[[equivalent-api]]
+request = "rdar://194845334"
+symbols = [
+    "SecAccessControlCopyData",
+    "SecAccessControlCreateFromData",
+]
+
+# Used to detect that a Web Extension's bundle changed since it was last loaded,
+# by comparing its code signature hash. Other browsers can detect extension
+# updates themselves, e.g. by hashing the extension's files.
+[[not-web-essential]]
+request = "rdar://194845221"
+symbols = [
+    "SecCodeCopySigningInformation",
+    "SecStaticCodeCreateWithPath",
+]

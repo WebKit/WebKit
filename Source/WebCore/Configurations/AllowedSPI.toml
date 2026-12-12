@@ -1270,3 +1270,29 @@ selectors = [
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
 ]
 
+# Used to attribute trust evaluation to the hosting app. Other browsers' extension
+# processes already belong to their app.
+[[not-web-essential]]
+request = "rdar://194648229"
+symbols = [
+    "SecTrustSetClientAuditToken",
+]
+
+# Used to store trust objects in the disk cache and other persistent stores.
+# Other browsers can serialize the certificate chain and recreate trust objects
+# with public SecTrustCreateWithCertificates.
+[[equivalent-api]]
+request = "rdar://194845552"
+symbols = [
+    "SecTrustDeserialize",
+    "SecTrustSerialize",
+]
+
+# Used to detect certificates signed with SHA-1. Other browsers can parse the
+# signature algorithm out of the DER data returned by public
+# SecCertificateCopyData.
+[[equivalent-api]]
+request = "rdar://194845344"
+symbols = [
+    "SecCertificateGetSignatureHashAlgorithm",
+]

@@ -13,9 +13,6 @@ selectors = [
 ]
 symbols = [
     "CFStringGetRangeOfCharacterClusterAtIndex",
-    "SecTaskCopyValueForEntitlement",
-    "SecTaskCreateFromSelf",
-    "SecTaskCreateWithAuditToken",
     "_dyld_get_shared_cache_uuid",
     "dyld_shared_cache_file_path",
 ]
