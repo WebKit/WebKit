@@ -14,9 +14,12 @@ async function configureEncoder(width, height)
 }
 
 promise_test(async t => {
-    assert_true(await configureEncoder(32767, 32767));
+    assert_true(await configureEncoder(32767, 16));
+    assert_true(await configureEncoder(16, 32767));
     assert_false(await configureEncoder(32768, 32767));
     assert_false(await configureEncoder(32767, 32768));
+    assert_false(await configureEncoder(32768, 16));
+    assert_false(await configureEncoder(16, 32768));
     assert_false(await configureEncoder(32768, 32768));
 }, 'Test big frame sizes.');
 </script>
