@@ -979,7 +979,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         traits |= [self _axNotEnabledTrait];
 
     // If the treeitem supports the checked state, then it should also be marked with toggle status.
-    if (backingObject->supportsCheckedState())
+    if ([self checkedStateObject])
         traits |= [self _axToggleTrait];
 
     if (m_accessibilityTraitsFromAncestor == ULLONG_MAX)
@@ -1668,8 +1668,8 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         return value;
 
     Ref<AccessibilityObject> backingObject = *self.axBackingObject;
-    if (backingObject->supportsCheckedState()) {
-        switch (backingObject->checkboxOrRadioValue()) {
+    if (RefPtr checkedStateObject = [self checkedStateObject]) {
+        switch (checkedStateObject->checkboxOrRadioValue()) {
         case AccessibilityButtonState::Off:
             return @"0";
         case AccessibilityButtonState::On:
@@ -2377,6 +2377,25 @@ static RenderObject* rendererForView(WAKView* view)
     }))
         return parent;
     return nil;
+}
+
+// Since treeitems containing text are not accessibility elements on iOS, expose their checked state on their non-control children.
+- (RefPtr<AXCoreObject>)checkedStateObject
+{
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (!backingObject)
+        return nullptr;
+
+    if (backingObject->supportsCheckedState())
+        return backingObject;
+
+    if (backingObject->isControl() || backingObject->isLink())
+        return nullptr;
+
+    RefPtr treeItemParent = [self treeItemParentForObject:backingObject.get()];
+    if (treeItemParent && treeItemParent->supportsCheckedState())
+        return treeItemParent;
+    return nullptr;
 }
 
 - (NSArray<WebAccessibilityObjectWrapper *> *)accessibilityFindMatchingObjects:(NSDictionary *)parameters
