@@ -1,0 +1,4 @@
+
+PASS Rejects ElementImage captured from a different canvas
+PASS Handles zero-width canvas grid and single-axis zero CSS content size cleanly
+

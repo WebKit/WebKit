@@ -1,0 +1,68 @@
+<!DOCTYPE HTML>
+<title>OffscreenCanvas getElementImageDefaultSize and drawElementImage validation</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<body>
+<script>
+'use strict';
+
+function createDrawableCanvas(t, { width = 200, height = 200, style = '', childStyle = '' } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('content', 'drawable');
+  canvas.width = width;
+  canvas.height = height;
+  if (style)
+    canvas.style.cssText = style;
+  let child = null;
+  if (childStyle) {
+    child = document.createElement('div');
+    child.setAttribute('drawable', '');
+    child.style.cssText = childStyle;
+    canvas.appendChild(child);
+  }
+  document.body.appendChild(canvas);
+  t.add_cleanup(() => canvas.remove());
+  return { canvas, child };
+}
+
+promise_test(async t => {
+  const { canvas: canvas1, child: child1 } = createDrawableCanvas(t, {
+    childStyle: 'width: 80px; height: 50px; background: green;'
+  });
+  const { canvas: otherTransferSource } = createDrawableCanvas(t);
+
+  await waitForCanvasPaint(canvas1);
+
+  const image1 = canvas1.captureElementImage(child1);
+
+  const standalone = new OffscreenCanvas(200, 200);
+  const standaloneCtx = standalone.getContext('2d');
+  assert_throws_dom('InvalidStateError', () => standalone.getElementImageDefaultSize(image1));
+  assert_throws_dom('InvalidStateError', () => standaloneCtx.drawElementImage(image1, 0, 0));
+
+  const otherOffscreen = otherTransferSource.transferControlToOffscreen();
+  const otherOffscreenCtx = otherOffscreen.getContext('2d');
+  assert_throws_dom('InvalidStateError', () => otherOffscreen.getElementImageDefaultSize(image1));
+  assert_throws_dom('InvalidStateError', () => otherOffscreenCtx.drawElementImage(image1, 0, 0));
+}, 'Rejects ElementImage captured from a different canvas on OffscreenCanvas');
+
+promise_test(async t => {
+  const { canvas: transferSource, child: transferChild } = createDrawableCanvas(t, {
+    childStyle: 'width: 60px; height: 40px; background: purple;'
+  });
+
+  await waitForCanvasPaint(transferSource);
+
+  const transferImage = transferSource.captureElementImage(transferChild);
+  const offscreen = transferSource.transferControlToOffscreen();
+  const initialSize = offscreen.getElementImageDefaultSize(transferImage);
+  assert_equals(initialSize.width, 60);
+  assert_equals(initialSize.height, 40);
+
+  structuredClone(offscreen, { transfer: [offscreen] });
+  assert_throws_dom('InvalidStateError', () => offscreen.getElementImageDefaultSize(transferImage));
+}, 'Rejects getElementImageDefaultSize on a detached OffscreenCanvas');
+</script>
+</body>
