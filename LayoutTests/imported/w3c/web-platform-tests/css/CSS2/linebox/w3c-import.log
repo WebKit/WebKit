@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/anonymous-inline-inherit-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/anonymous-inline-inherit-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/anonymous-inline-inherit-001.html
@@ -314,6 +313,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/line-height-oof-descendants-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/needs-layout-transform.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/soft-wrap-opportunity-after-replaced-content-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/split-inline-borders-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/split-inline-borders-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/split-inline-borders.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-004-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-004-ref.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-004.xht
@@ -494,6 +496,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-010-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-010.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-boxes-001.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-002-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-negative-leading-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-negative-leading-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-negative-leading-001.html
@@ -506,6 +514,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-super-001-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-super-001.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-top-bottom-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-top-bottom-aligned-subtree-nested.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-top-bottom-padding-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-top-bottom-padding-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-top-bottom-padding.html
