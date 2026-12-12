@@ -50,7 +50,7 @@ NODELETE static inline bool isIndexInBounds(int size, int index)
     return index < size;
 }
 
-static inline bool setTightnessBounds(std::span<uint8_t> bytes, std::array<int, 4>& tightestBoundingDiff, int index1, int index2, int index3)
+static inline bool setTightnessBounds(std::span<const uint8_t> bytes, std::array<int, 4>& tightestBoundingDiff, int index1, int index2, int index3)
 {
     int boundingRedDiff = std::abs(static_cast<int>(bytes[index1]) - static_cast<int>(bytes[index3]));
     int boundingGreenDiff = std::abs(static_cast<int>(bytes[index1 + 1]) - static_cast<int>(bytes[index3 + 1]));
@@ -90,7 +90,7 @@ static inline bool setTightnessBounds(std::span<uint8_t> bytes, std::array<int, 
     return updatedTightnessBounds;
 }
 
-static std::pair<std::array<int, 4>, std::array<int, 4>> boundingNeighbors(int index, std::span<uint8_t> bytes, const IntSize& size)
+static std::pair<std::array<int, 4>, std::array<int, 4>> boundingNeighbors(int index, std::span<const uint8_t> bytes, const IntSize& size)
 {
     constexpr auto bytesPerPixel = 4U;
     auto bufferSize = bytes.size_bytes();
@@ -259,6 +259,11 @@ bool CanvasNoiseInjection::postProcessPixelBufferResults(PixelBuffer& pixelBuffe
     if (!salt)
         return true;
 
+    // Noise bounds are computed from the original pixels, so that the noise
+    // applied to a pixel does not depend on the noise applied to its neighbors.
+    const Vector<uint8_t> originalBytes(bytes);
+    std::span<const uint8_t> originalBytesSpan = originalBytes.span();
+
     for (size_t i = 0; i < bytes.size_bytes(); i += bytesPerPixel) {
         auto& redChannel = bytes[i];
         auto& greenChannel = bytes[i + 1];
@@ -283,7 +288,7 @@ bool CanvasNoiseInjection::postProcessPixelBufferResults(PixelBuffer& pixelBuffe
 
         std::array<int, 4> lowerBoundColor { 0, 0, 0, 0 };
         std::array<int, 4> upperBoundColor { 255, 255, 255, 255 };
-        auto [neighborColor1, neighborColor2] = boundingNeighbors(i, bytes, pixelBuffer.size());
+        auto [neighborColor1, neighborColor2] = boundingNeighbors(i, originalBytesSpan, pixelBuffer.size());
 
         // +/- 1 is roughly ~0.5% of the 255 max value.
         // +/- 3 is roughly ~1% of the 255 max value.
