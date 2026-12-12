@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - non-HTML namespace targets are not patched</title>
+<link rel="help" href="https://github.com/whatwg/html/issues/12976">
+<link rel="help" href="https://github.com/whatwg/html/issues/13036">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <script>
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      doc.open();
+      doc.write(`<svg id="s"><?marker name="m"></svg><template for="m"><style>/*raw*/</style></template>`);
+      doc.close();
+
+      assert_equals(doc.querySelector("#s style"), null, "SVG target must not be patched");
+      assert_not_equals(doc.querySelector("template"), null, "template must remain in the tree");
+    }, "SVG element target is not patched");
+
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      doc.open();
+      doc.write(`<math id="m"><mrow id="r"><?marker name="p"></mrow></math><template for="p"><style>/*raw*/</style></template>`);
+      doc.close();
+
+      assert_equals(doc.querySelector("#r style"), null, "MathML target must not be patched");
+      assert_not_equals(doc.querySelector("template"), null, "template must remain in the tree");
+    }, "MathML element target is not patched");
+
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      doc.open();
+      doc.write(`<svg><foreignObject id="fo"><?marker name="m"></foreignObject></svg><template for="m"><b>no</b></template>`);
+      doc.close();
+
+      assert_equals(doc.querySelector("#fo b"), null, "SVG foreignObject target must not be patched");
+      assert_not_equals(doc.querySelector("template"), null);
+    }, "SVG foreignObject element target is not patched");
+
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      doc.open();
+      doc.write(`<svg><foreignObject><div id="html-in-fo"><?marker name="m"></div></foreignObject></svg><template for="m"><b>yes</b></template>`);
+      doc.close();
+
+      assert_equals(doc.querySelector("#html-in-fo").innerHTML, "<b>yes</b>");
+      assert_equals(doc.querySelector("template"), null);
+    }, "HTML element inside SVG foreignObject is still patched");
+
+    test(() => {
+      const fo = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
+      fo.innerHTML = `<?marker name="m"><template for="m"><i>no</i></template>`;
+      assert_equals(fo.querySelector("i"), null, "SVG foreignObject fragment context must not be patched");
+      assert_not_equals(fo.querySelector("template"), null);
+    }, "innerHTML on SVG foreignObject (HTML integration point) does not patch fragment root");
+
+    test(() => {
+      const mtext = document.createElementNS("http://www.w3.org/1998/Math/MathML", "mtext");
+      mtext.innerHTML = `<?marker name="m"><template for="m"><i>no</i></template>`;
+      assert_equals(mtext.querySelector("i"), null, "MathML mtext fragment context must not be patched");
+      assert_not_equals(mtext.querySelector("template"), null);
+    }, "innerHTML on MathML mtext (HTML integration point) does not patch fragment root");
+  </script>
+</body>

@@ -1,0 +1,8 @@
+
+PASS SVG element target is not patched
+PASS MathML element target is not patched
+PASS SVG foreignObject element target is not patched
+PASS HTML element inside SVG foreignObject is still patched
+PASS innerHTML on SVG foreignObject (HTML integration point) does not patch fragment root
+PASS innerHTML on MathML mtext (HTML integration point) does not patch fragment root
+

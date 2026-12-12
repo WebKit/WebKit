@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - stopping or detaching the parsing document during a patch</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#prepare-content-patching">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <script>
+    test((t) => {
+      const outerIframe = document.createElement("iframe");
+      document.body.appendChild(outerIframe);
+      t.add_cleanup(() => outerIframe.remove());
+
+      const doc = outerIframe.contentDocument;
+      doc.open();
+      doc.write(`<div id="target"><?start name="p"><iframe></iframe><?end></div>`);
+
+      let pagehideRan = false;
+      doc.querySelector("iframe").contentWindow.onpagehide = t.step_func(() => {
+        pagehideRan = true;
+        outerIframe.contentWindow.stop();
+      });
+
+      doc.write(`<template for="p">New</template><div id="after">After</div>`);
+      doc.close();
+
+      assert_true(pagehideRan, "pagehide should have fired");
+      const target = doc.querySelector("#target");
+      assert_not_equals(target, null,
+        "the document should survive window.stop() during patch preparation");
+      assert_equals(target.textContent, "",
+        "New and anything written after window.stop() should be dropped");
+      assert_equals(target.childNodes.length, 2,
+        "the start and end markers should remain in the target");
+      assert_equals(target.childNodes[0].nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+      assert_equals(target.childNodes[0].target, "start");
+      assert_equals(target.childNodes[1].nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+      assert_equals(target.childNodes[1].target, "end");
+      assert_equals(doc.querySelector("#after"), null,
+        "markup written after window.stop() should be dropped");
+    }, "window.stop() from pagehide while a patch is being prepared leaves markers and drops subsequent content");
+
+    test(() => {
+      const outerIframe = document.createElement("iframe");
+      document.body.appendChild(outerIframe);
+
+      const doc = outerIframe.contentDocument;
+      doc.open();
+      doc.write(`<div id="target"><?start name="p"><iframe></iframe><?end></div>`);
+
+      let pagehideRan = false;
+      doc.querySelector("iframe").contentWindow.onpagehide = () => {
+        pagehideRan = true;
+        outerIframe.remove();
+      };
+
+      doc.write(`<template for="p">New</template>`);
+
+      assert_true(pagehideRan, "pagehide should have fired");
+      assert_equals(outerIframe.parentNode, null, "the frame should be detached");
+    }, "Detaching the frame of the parsing document while a patch is being prepared does not crash");
+  </script>
+</body>

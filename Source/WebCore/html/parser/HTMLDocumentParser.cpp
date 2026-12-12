@@ -240,14 +240,19 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
         // https://html.spec.whatwg.org/#create-an-element-for-the-token
         {
             // Prevent document.open/write during reactions by allocating the incrementer before the reactions stack.
-            RefPtr document = this->document();
-            ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
+            RefPtr parserDocument = this->document();
+            Ref targetDocument = constructionData->document;
+            ThrowOnDynamicMarkupInsertionCountIncrementer parserIncrementer(*parserDocument);
+            std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer> targetIncrementer;
+            if (targetDocument.ptr() != parserDocument.get())
+                targetIncrementer.emplace(targetDocument);
 
-            protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+            protect(parserDocument->eventLoop())->performMicrotaskCheckpoint(parserDocument->vm());
 
-            CustomElementReactionStack reactionStack(document->globalObject());
+            auto* reactionGlobalObject = targetDocument->globalObject() ? targetDocument->globalObject() : parserDocument->globalObject();
+            CustomElementReactionStack reactionStack(reactionGlobalObject);
             Ref elementInterface = constructionData->elementInterface.get();
-            auto newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name,
+            auto newElement = elementInterface->constructElementWithFallback(targetDocument, constructionData->registry, constructionData->name,
                 m_scriptRunner && !m_scriptRunner->isExecutingScript() ? ParserConstructElementWithEmptyStack::Yes : ParserConstructElementWithEmptyStack::No);
             m_treeBuilder->didCreateCustomOrFallbackElement(WTF::move(newElement), *constructionData);
         }
