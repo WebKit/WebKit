@@ -93,6 +93,8 @@ private:
 
     void dispatchAfterEnsuringDrawing(IPC::AsyncReplyID) final;
     virtual void willCommitMainFrameData(MainFrameData&) { }
+    bool usesUIProcessFindOverlay() const final;
+    void willCommitFindOverlayState(MainFrameData&);
 
     RefPtr<WebCore::DisplayRefreshMonitor> createDisplayRefreshMonitor(WebCore::PlatformDisplayID) final;
     void setPreferredFramesPerSecond(WebCore::FramesPerSecond);

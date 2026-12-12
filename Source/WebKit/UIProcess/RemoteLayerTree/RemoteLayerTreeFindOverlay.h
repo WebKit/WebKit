@@ -1,0 +1,157 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#pragma once
+
+#include <WebCore/FloatRect.h>
+#include <WebCore/FrameIdentifier.h>
+#include <WebCore/GraphicsLayerClient.h>
+#include <WebCore/IntPoint.h>
+#include <WebCore/PlatformLayerIdentifier.h>
+#include <WebCore/ProcessIdentifier.h>
+#include <wtf/CheckedPtr.h>
+#include <wtf/CompletionHandler.h>
+#include <wtf/HashSet.h>
+#include <wtf/Markable.h>
+#include <wtf/RetainPtr.h>
+#include <wtf/RunLoop.h>
+#include <wtf/TZoneMalloc.h>
+#include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
+#include <wtf/WeakRef.h>
+
+OBJC_CLASS CALayer;
+OBJC_CLASS WKFindOverlayLayer;
+typedef struct CGImage* CGImageRef;
+
+namespace WebKit {
+
+class FindOverlayTiledBackingClient;
+class HeldTilePaints;
+struct FindOverlayRootGeometry;
+struct FindOverlayTiles;
+struct FindOverlayLayerTreeInputs;
+class RemoteLayerTreeDrawingAreaProxy;
+
+class RemoteLayerTreeFindOverlay final : public WebCore::GraphicsLayerClient, public CanMakeWeakPtr<RemoteLayerTreeFindOverlay>, public CanMakeCheckedPtr<RemoteLayerTreeFindOverlay> {
+    WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeFindOverlay);
+    WTF_MAKE_NONCOPYABLE(RemoteLayerTreeFindOverlay);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeFindOverlay);
+public:
+    explicit RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy&);
+    ~RemoteLayerTreeFindOverlay();
+
+    void setRootContentsLayerID(std::optional<WebCore::PlatformLayerIdentifier>, std::optional<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID);
+    void reset();
+    bool hasRootContentsLayerID() const { return !!m_rootContentsLayerID; }
+    void matchRectsDidChange(WebCore::FrameIdentifier rootFrameID);
+
+    void show();
+    void hide();
+    void clearMatchRectsInProcess(WebCore::ProcessIdentifier);
+
+    void setNeedsUpdate();
+    void visibilityDidChange();
+    void fadeOutAnimationDidStop(bool finished);
+
+    struct Statistics {
+        uint64_t tileLayers { 0 };
+        uint64_t paintedTiles { 0 };
+        uint64_t dimmingLayers { 0 };
+        uint64_t backingBytes { 0 };
+        uint64_t paintCount { 0 };
+        uint64_t mappingPasses { 0 };
+        uint64_t skippedUpdates { 0 };
+        uint64_t layerQueriesUnderLock { 0 };
+        float contentsScale { 0 };
+    };
+    void statisticsForTesting(CompletionHandler<void(Statistics&&)>&&);
+    Vector<WebCore::FloatRect> holeRectsForTesting() const;
+    void setHoldsTilePaintsForTesting(bool);
+    void heldPaintCountDidChange();
+    std::optional<WebCore::IntSize> customTileSize(const WebCore::TiledBacking&) const;
+    WebCore::TilePainter createTilePainter(const WebCore::TiledBacking&, const WebCore::FloatRect& tileRect);
+
+private:
+    // GraphicsLayerClient
+    void notifyFlushRequired(const WebCore::GraphicsLayer*) final;
+    bool isFlushingLayers() const final { return m_isFlushingLayers; }
+    float deviceScaleFactor() const final { return m_deviceScale; }
+    std::optional<float> customContentsScale(const WebCore::GraphicsLayer&) const final { return m_deviceScale * m_pageScale; }
+
+    RetainPtr<CALayer> rootContentsLayer() const;
+    void ensureContainerLayer();
+    bool isShownOrFadingOut() const;
+    bool attachContainerLayer(CALayer *rootContentsLayer);
+    void animateOpacity(float targetOpacity);
+    void fadeOutDidFinish();
+    void addPreCommitHandler(void (RemoteLayerTreeFindOverlay::*)());
+    void updateFromLayerTree();
+    Vector<FindOverlayRootGeometry> collectRootGeometry(CALayer *rootContentsLayer, const WebCore::FloatRect& visibleRect) const;
+    Vector<WebCore::FloatRect> mapMatchRects(FindOverlayLayerTreeInputs&, const WebCore::FloatRect& matchSearchRect) const;
+    void updateTiles(FindOverlayLayerTreeInputs&);
+    void updateTileKeys(FindOverlayTiles&, Vector<WebCore::FloatRect>&& matchRects, const WebCore::FloatRect& keyedRect);
+    FindOverlayTiledBackingClient& tiledBackingClient();
+    void ensureTiledLayer(FindOverlayTiles&);
+    void destroyTiledLayer(FindOverlayTiles&);
+    WebCore::FloatRect tiledLayerCoveredRect() const;
+    void setNeedsLayerFlush();
+    void flushLayers();
+    void flushLayers(const WebCore::FloatRect& visibleRect);
+    bool isInWindow() const;
+    void updateIsInWindow();
+    void removeTiles();
+    void updateDimmingLayers();
+    bool isIdleForTesting() const;
+    void callStatisticsCompletionHandlersIfIdle();
+
+    const WeakRef<RemoteLayerTreeDrawingAreaProxy> m_drawingArea;
+    Markable<WebCore::PlatformLayerIdentifier> m_rootContentsLayerID;
+    Markable<WebCore::PlatformLayerIdentifier> m_documentOverlayRootLayerID;
+    RetainPtr<WKFindOverlayLayer> m_containerLayer;
+    Vector<RetainPtr<CALayer>> m_dimmingLayers;
+    std::unique_ptr<FindOverlayTiles> m_tiles;
+    RunLoop::Timer m_statisticsTimer;
+    std::unique_ptr<FindOverlayLayerTreeInputs> m_lastUpdateInputs;
+    RefPtr<HeldTilePaints> m_heldTilePaints;
+    RefPtr<FindOverlayTiledBackingClient> m_tiledBackingClient;
+    WebCore::FloatRect m_lastVisibleRect;
+    float m_deviceScale { 1 };
+    float m_pageScale { 1 };
+    Statistics m_statistics;
+    mutable uint64_t m_layerQueriesUnderLock { 0 };
+    Vector<CompletionHandler<void(Statistics&&)>> m_statisticsCompletionHandlers;
+    HashSet<WebCore::FrameIdentifier> m_rootsThatSentMatchRectsSinceHide;
+    bool m_isShown { false };
+    bool m_hasPendingShow { false };
+    bool m_hasPendingFadeOut { false };
+    bool m_hasScheduledUpdate { false };
+    bool m_hasScheduledLayerFlush { false };
+    bool m_isUpdating { false };
+    bool m_isFlushingLayers { false };
+};
+
+} // namespace WebKit
+

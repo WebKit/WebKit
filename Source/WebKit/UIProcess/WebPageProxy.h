@@ -684,6 +684,8 @@ struct DragEventForwardingData;
 struct DynamicViewportSizeUpdate;
 struct EditingRange;
 struct EditorState;
+struct FindOverlayGenerationType;
+struct FindRequestIdentifierType;
 struct FrameInfoData;
 struct FrameTreeCreationParameters;
 struct FrameTreeNodeData;
@@ -811,6 +813,8 @@ enum class WindowKind : uint8_t;
 using ActivityStateChangeID = uint64_t;
 using ContextMenuForDragRequestIdentifier = ObjectIdentifier<ContextMenuForDragRequestIdentifierType>;
 using DownloadID = ObjectIdentifier<DownloadIDType>;
+using FindOverlayGeneration = MonotonicObjectIdentifier<FindOverlayGenerationType>;
+using FindRequestIdentifier = ObjectIdentifier<FindRequestIdentifierType>;
 using GeolocationIdentifier = ObjectIdentifier<GeolocationIdentifierType>;
 using ImageBufferBackendHandle = Variant<
     WebCore::ShareableBitmapHandle
@@ -1921,6 +1925,8 @@ public:
     void selectFindMatch(int32_t matchIndex);
     void indicateFindMatch(int32_t matchIndex);
     void hideFindUI();
+    bool isCurrentFindRequest(FindRequestIdentifier) const;
+    void didSendFindSelection(FindRequestIdentifier);
     void countStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount);
     void replaceMatches(Vector<uint32_t>&& matchIndices, const String& replacementText, bool selectionOnly, CompletionHandler<void(uint64_t)>&&);
     void setTextIndicator(RefPtr<WebCore::TextIndicator>&&, WebCore::TextIndicatorLifetime);
@@ -1932,6 +1938,7 @@ public:
     void startTextIndicatorFadeOut();
 #if PLATFORM(COCOA)
     WebCore::TextIndicator* textIndicator() const LIFETIME_BOUND { return m_textIndicator.get(); }
+    void setIsTextIndicatorFadeSuspendedForTesting(bool suspended) { m_isTextIndicatorFadeSuspendedForTesting = suspended; }
 #endif
 
     void findTextRangesForStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(Vector<WebFoundTextRange>&&)>&&);
@@ -1940,6 +1947,7 @@ public:
     void scrollTextRangeToVisible(const WebFoundTextRange&);
     void clearAllDecoratedFoundText();
     void didBeginTextSearchOperation();
+    void didEndTextSearchOperation();
 
     void requestRectForFoundTextRange(const WebFoundTextRange&, CompletionHandler<void(WebCore::FloatRect)>&&);
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
@@ -4146,6 +4154,9 @@ private:
 
     void setTextIndicatorFromFrame(WebCore::FrameIdentifier, RefPtr<WebCore::TextIndicator>&&, WebCore::TextIndicatorLifetime);
     void updateTextIndicatorFromFrame(WebCore::FrameIdentifier, RefPtr<WebCore::TextIndicator>&&);
+#if PLATFORM(COCOA)
+    void clearFindIndicatorShownWithFindOverlay();
+#endif
 
     void frameNameChanged(IPC::Connection&, WebCore::FrameIdentifier, const String& frameName);
     void setFrameNameAndNotifyOtherProcesses(IPC::Connection&, WebFrameProxy&, const String& frameName);
@@ -4254,6 +4265,27 @@ private:
     };
     Vector<FindMatchLocation> m_findMatchLocations;
     const FindMatchLocation* findMatchLocation(int32_t matchIndex) const;
+    void showFindOverlayForMatchInFrame(WebCore::FrameIdentifier, WebCore::ProcessIdentifier replyingProcessIdentifier, FindOverlayGeneration findOverlayGenerationWhenRequested);
+    void showFindOverlay(FindOverlayGeneration findOverlayGenerationWhenRequested);
+    void hideFindOverlay();
+    void didDismissFindOverlayForMouseDown(IPC::Connection&);
+    enum class FindDismissal : uint8_t {
+        ClientRequest,
+        MouseDown,
+        SubframeProvisionalLoad,
+        MainFrameProvisionalLoad,
+        PageReset,
+    };
+    void dismissFindRequest(FindDismissal, std::optional<WebCore::ProcessIdentifier> processThatHidFindUI = std::nullopt, std::optional<WebCore::NavigationIdentifier> mainFrameNavigationID = std::nullopt);
+    void dismissFindRequestForProvisionalLoad(WebFrameProxy&, WebProcessProxy&, std::optional<WebCore::NavigationIdentifier>);
+    void didFailFindRequest(FindRequestIdentifier, unsigned startedCountRequestsWhenRequested, const HashSet<WebCore::ProcessIdentifier>& processesWithMatches);
+    enum class ReplacesFindUI : bool { No, Yes };
+    void willStartFindRequest(ReplacesFindUI);
+    FindRequestIdentifier startFindRequest(ReplacesFindUI);
+    void sendDeferredHideFindUIBroadcast();
+    void broadcastHideFindUI(std::optional<WebCore::ProcessIdentifier> processToSkip);
+    void setTextSearchOperationIsActive(bool);
+    bool m_textSearchOperationIsActive { false };
     std::unique_ptr<API::DiagnosticLoggingClient> m_diagnosticLoggingClient;
     std::unique_ptr<API::ResourceLoadClient> m_resourceLoadClient;
 #if ENABLE(CONTEXT_MENUS)
@@ -4290,6 +4322,9 @@ private:
     RunLoop::Timer m_textIndicatorFadeTimer;
     RefPtr<WebCore::TextIndicator> m_textIndicator;
     RetainPtr<WebTextIndicatorLayer> m_textIndicatorLayer;
+    std::optional<WebCore::TextIndicatorLifetime> m_textIndicatorLifetime;
+    bool m_textIndicatorIsFromWebProcess { false };
+    bool m_isTextIndicatorFadeSuspendedForTesting { false };
 #endif
 
     RefPtr<DrawingAreaProxy> m_drawingArea;

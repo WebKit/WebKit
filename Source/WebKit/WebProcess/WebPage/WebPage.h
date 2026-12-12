@@ -457,6 +457,7 @@ class CallbackID;
 class ContextMenuContextData;
 class DrawingArea;
 class FindController;
+class FindMatchRectsCollector;
 class FrameState;
 class JavaScriptEvaluationResult;
 class GPUProcessConnection;
@@ -540,6 +541,7 @@ enum class DidCacheOutgoingDocument : bool;
 enum class DragControllerAction : uint8_t;
 enum class FindOptions : uint16_t;
 enum class FindDecorationStyle : uint8_t;
+enum class FindOverlayOwnerType : uint8_t;
 enum class FrameTraversalResult : uint8_t;
 enum class ImageOption : uint8_t;
 enum class InputType : uint8_t;
@@ -1148,6 +1150,11 @@ public:
 
     FindController& findController() LIFETIME_BOUND { return m_findController.get(); }
     WebFoundTextRangeController& foundTextRangeController() LIFETIME_BOUND { return m_foundTextRangeController.get(); }
+#if PLATFORM(COCOA)
+    FindMatchRectsCollector& findMatchRectsCollector() LIFETIME_BOUND { return m_findMatchRectsCollector.get(); }
+#endif
+    void setFindMatchRectsAreRequested(FindOverlayOwnerType, bool);
+    void setFindMatchRectsNeedUpdate();
 
 #if ENABLE(GEOLOCATION)
     GeolocationPermissionRequestManager& geolocationPermissionRequestManager() LIFETIME_BOUND { return m_geolocationPermissionRequestManager.get(); }
@@ -2734,6 +2741,9 @@ private:
     void selectFindMatch(uint32_t matchIndex);
     void indicateFindMatch(uint32_t matchIndex);
     void hideFindUI();
+#if PLATFORM(IOS_FAMILY)
+    void hideFindIndicator();
+#endif
     void updateFindUIAfterFindingAllMatches(bool found, const String&, OptionSet<FindOptions>, uint32_t maxMatchCount, bool shouldUpdateFindIndicator);
     void countStringMatches(const String&, OptionSet<FindOptions>, uint32_t maxMatchCount, CompletionHandler<void(uint32_t)>&&);
     void replaceMatches(const Vector<uint32_t>& matchIndices, const String& replacementText, bool selectionOnly, CompletionHandler<void(uint64_t)>&&);
@@ -2743,7 +2753,7 @@ private:
     void decorateTextRangeWithStyle(const WebFoundTextRange&, WebKit::FindDecorationStyle);
     void scrollTextRangeToVisible(const WebFoundTextRange&);
     void clearAllDecoratedFoundText();
-    void didBeginTextSearchOperation();
+    void setTextSearchOperationIsActive(bool);
 
     void requestRectForFoundTextRange(const WebFoundTextRange&, CompletionHandler<void(WebCore::FloatRect)>&&);
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
@@ -3186,6 +3196,10 @@ private:
     std::unique_ptr<API::InjectedBundle::PageLoaderClient> m_loaderClient;
     std::unique_ptr<API::InjectedBundle::ResourceLoadClient> m_resourceLoadClient;
     std::unique_ptr<API::InjectedBundle::PageUIClient> m_uiClient;
+
+#if PLATFORM(COCOA)
+    const UniqueRef<FindMatchRectsCollector> m_findMatchRectsCollector;
+#endif
 
     const UniqueRef<FindController> m_findController;
 
@@ -3723,6 +3737,8 @@ inline bool WebPage::shouldAvoidComputingPostLayoutDataForEditorState() const { 
 
 #if !PLATFORM(COCOA)
 inline URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url) { return url; }
+inline void WebPage::setFindMatchRectsAreRequested(FindOverlayOwnerType, bool) { }
+inline void WebPage::setFindMatchRectsNeedUpdate() { }
 #endif
 
 } // namespace WebKit

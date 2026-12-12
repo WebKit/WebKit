@@ -158,6 +158,18 @@ private:
 
     void viewIsBecomingVisible() final;
     void viewIsBecomingInvisible() final;
+    void didHideContentUntilUpdate() final;
+
+    bool usesUIProcessFindOverlay() const final;
+    void showFindOverlay() final;
+    void hideFindOverlay() final;
+    void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;
+    void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
+    void layerTreeDidChangeOutsideCommit() final;
+    bool attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
+    std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer *containerLayer) const final;
+    std::optional<double> findOverlayPageScale(CALayer *containerLayer) const final;
+    bool isChangingPageScale() const final { return m_transientZoomScale || m_delegatedZoomCommittedScale; }
 
     void didChangeViewExposedRect() override;
 

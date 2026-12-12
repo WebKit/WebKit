@@ -67,6 +67,12 @@ String MainFrameData::description() const
     ts.dumpProperty("scrolledContentsLayerID"_s, scrolledContentsLayerID);
     ts.dumpProperty("mainFrameClipLayerID"_s, mainFrameClipLayerID);
 #endif
+    if (findOverlayRootContentsLayerID)
+        ts.dumpProperty("findOverlayRootContentsLayerID"_s, findOverlayRootContentsLayerID);
+    if (documentOverlayRootLayerID)
+        ts.dumpProperty("documentOverlayRootLayerID"_s, documentOverlayRootLayerID);
+    if (usesUIProcessFindOverlay)
+        ts.dumpProperty("usesUIProcessFindOverlay"_s, usesUIProcessFindOverlay);
 
     ts.dumpProperty("minimumScaleFactor"_s, minimumScaleFactor);
     ts.dumpProperty("maximumScaleFactor"_s, maximumScaleFactor);

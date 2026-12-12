@@ -63,6 +63,15 @@ void setFeatureEnabled(WKWebViewConfiguration *configuration, NSString *featureN
     }
 }
 
+bool hasFeature(NSString *featureName)
+{
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:featureName])
+            return true;
+    }
+    return false;
+}
+
 void enableSiteIsolation(WKWebViewConfiguration *configuration)
 {
     setFeatureEnabled(configuration, @"SiteIsolationEnabled", true);

@@ -28,10 +28,16 @@
 #ifdef __cplusplus
 
 #import <CoreGraphics/CoreGraphics.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 #import <wtf/text/WTFString.h>
 
+@class CALayer;
+@class CAMediaTimingFunction;
+@class NSString;
 @class TestWKWebView;
+@class WKFrameInfo;
+@class WKWebViewConfiguration;
 
 namespace TestWebKitAPI {
 
@@ -41,6 +47,31 @@ struct FrameFindState {
     CGPoint scrollPosition { };
     bool hasFocus { false };
 };
+
+#if PLATFORM(MAC)
+struct FindOverlayLayerState {
+    struct OpacityAnimation {
+        float toValue { 0 };
+        CFTimeInterval duration { 0 };
+        std::array<float, 4> timingFunctionControlPoints { };
+        CFTimeInterval timeSinceBegin { 0 };
+    };
+
+    CGRect frameInSuperlayer { CGRectNull };
+    CGRect superlayerBounds { CGRectNull };
+    bool isLastSublayerOfMainFrameContentRoot { false };
+    float opacity { 0 };
+    float presentationOpacity { 0 };
+    std::optional<OpacityAnimation> opacityAnimation;
+    // Only tiles that have their own painted surface.
+    Vector<CGFloat> tileContentsScales;
+    size_t tileContentsByteCount { 0 };
+};
+
+Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *);
+bool isFindOverlayTileLayer(CALayer *);
+std::array<float, 4> timingFunctionControlPoints(CAMediaTimingFunction *);
+#endif
 
 struct FindStateSnapshot {
     Vector<FrameFindState> frames;
@@ -57,6 +88,55 @@ struct FindStateSnapshot {
     std::optional<FrameFindState> frame(const Vector<unsigned>& path) const;
     Vector<Vector<unsigned>> framesWithSelection() const;
 };
+
+CGRect installedTextIndicatorRect(TestWKWebView *);
+
+// The web view needs the WebProcessPlugInWithInternals bundle.
+unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
+
+void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *, bool);
+RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(RetainPtr<WKWebViewConfiguration> = nil);
+uint64_t frameIdentifier(WKFrameInfo *);
+
+NSDictionary<NSString *, id> *findMatchRectsEntry(TestWKWebView *, uint64_t frameID);
+Vector<CGRect> findMatchRectsInPayloadOrder(TestWKWebView *, uint64_t frameID);
+Vector<CGRect> findMatchRects(TestWKWebView *, uint64_t frameID);
+CGRect firstFindMatchRect(TestWKWebView *, uint64_t frameID);
+uint64_t findMatchRectsGeneration(TestWKWebView *, uint64_t frameID);
+unsigned receivedFindOverlayDataCount(TestWKWebView *, uint64_t frameID);
+unsigned long long findMatchRectsLayerID(TestWKWebView *, uint64_t frameID);
+bool waitForFindMatchRectCount(TestWKWebView *, uint64_t frameID, size_t count);
+bool rectsAreNearlyEqual(CGRect, CGRect);
+
+// For a page with one match in the main frame and one in its first child.
+bool waitForRectsInEachRootFrame(TestWKWebView *);
+
+NSArray<NSArray<NSNumber *> *> *visibleMatchCenters(TestWKWebView *, WKFrameInfo *, NSString *elementID, NSString *query);
+size_t visibleMatchCountWithoutRect(NSArray<NSArray<NSNumber *> *> *centers, const Vector<CGRect>& rects);
+
+#if PLATFORM(IOS_FAMILY)
+
+// Window snapshots are blank in the iOS simulator.
+struct LayerTreeComposite {
+    struct MeanColor {
+        double red { 0 };
+        double green { 0 };
+        double blue { 0 };
+    };
+
+    Vector<uint8_t> pixels;
+    size_t width { 0 };
+    size_t height { 0 };
+    CGFloat scale { 1 };
+
+    MeanColor meanColorInRect(CGRect rectInWebView) const;
+};
+
+LayerTreeComposite compositeLayerTree(TestWKWebView *);
+RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite();
+Vector<CGRect> matchRectsInWebView(TestWKWebView *, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence = 0);
+
+#endif // PLATFORM(IOS_FAMILY)
 
 } // namespace TestWebKitAPI
 

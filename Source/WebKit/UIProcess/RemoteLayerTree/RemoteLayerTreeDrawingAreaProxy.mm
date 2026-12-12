@@ -104,6 +104,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerTreeDrawingAreaProxy);
 RemoteLayerTreeDrawingAreaProxy::RemoteLayerTreeDrawingAreaProxy(WebPageProxy& pageProxy, WebProcessProxy& webProcessProxy)
     : DrawingAreaProxy(pageProxy, webProcessProxy)
     , m_remoteLayerTreeHost(makeUnique<RemoteLayerTreeHost>(*this, RemoteLayerTreeHost::Role::Primary))
+    , m_findOverlay { makeUniqueRef<RemoteLayerTreeFindOverlay>(*this) }
     , m_webPageProxyProcessState(webProcessProxy)
 {
     // We don't want to pool surfaces in the UI process.
@@ -219,6 +220,7 @@ void RemoteLayerTreeDrawingAreaProxy::remotePageProcessDidTerminate(WebCore::Pro
         if (m_mirror)
             m_mirror->processDidTerminate(processIdentifier);
         scrollingCoordinator->didCommitLayerAndScrollingTrees();
+        layerTreeDidChangeOutsideCommit();
     }
 
     completeMirrorAttachIfReady();
@@ -373,6 +375,7 @@ void RemoteLayerTreeDrawingAreaProxy::notifyPendingCommitLayerTree(IPC::Connecti
         if (RefPtr page = this->page()) {
             if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy()) {
                 scrollingCoordinatorProxy->applyScrollingTreeLayerPositionsAfterCommit();
+                layerTreeDidChangeOutsideCommit();
                 scrollingCoordinatorProxy->flushMainThreadTransactionIfNeeded();
             }
         }
@@ -413,8 +416,14 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
         MESSAGE_CHECK_BASE(!state.committedLayerTreeTransactionID || bundle.transactionID == state.committedLayerTreeTransactionID->next(), connection);
     }
 
-    if (bundle.mainFrameData)
+    if (bundle.mainFrameData) {
         MESSAGE_CHECK_BASE(webProcessProxy().hasConnection(connection), connection);
+        auto processIdentifier { webProcessProxy().coreProcessIdentifier() };
+        if (auto& layerID = bundle.mainFrameData->findOverlayRootContentsLayerID)
+            MESSAGE_CHECK_BASE(layerID->processIdentifier() == processIdentifier, connection);
+        if (auto& layerID = bundle.mainFrameData->documentOverlayRootLayerID)
+            MESSAGE_CHECK_BASE(layerID->processIdentifier() == processIdentifier, connection);
+    }
 
     for (auto& transaction : borrow(bundle.transactions)) {
         if (auto& findOverlayData = transaction.first->findOverlayData())
@@ -565,6 +574,62 @@ WebCore::TrackingType RemoteLayerTreeDrawingAreaProxy::eventTrackingTypeForPoint
 }
 #endif
 
+static bool shouldUseUIProcessFindOverlay(const WebPreferences& preferences)
+{
+    return preferences.findOverlayInUIProcessEnabled() && (preferences.siteIsolationEnabled() || preferences.alwaysUseFindOverlayInUIProcess());
+}
+
+static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
+{
+    RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
+    if (!rootFrame || rootFrame->page() != &page || !rootFrame->process().hasConnection(connection))
+        return nullptr;
+
+    Vector<FloatRect> matchRects { data.matchRects };
+    matchRects.removeAllMatching([](auto& rect) {
+        return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
+    });
+    rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
+    return rootFrame;
+}
+
+void RemoteLayerTreeDrawingAreaProxy::didCommitLayerTreeForFindOverlay(IPC::Connection& connection, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction& scrollingTransaction)
+{
+    RefPtr page { this->page() };
+    if (page && transaction.findOverlayData()) {
+        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) })
+            m_findOverlay->matchRectsDidChange(rootFrame->frameID());
+    }
+    m_findOverlay->setNeedsUpdate();
+}
+
+bool RemoteLayerTreeDrawingAreaProxy::mainFrameUsesUIProcessFindOverlay(const MainFrameData& mainFrameData) const
+{
+    RefPtr page { this->page() };
+    // A web process can commit before it receives a preference change, so also check the preference here.
+    return mainFrameData.usesUIProcessFindOverlay && page && shouldUseUIProcessFindOverlay(page->preferences());
+}
+
+void RemoteLayerTreeDrawingAreaProxy::detachFindOverlayContainerLayer(CALayer *containerLayer)
+{
+    [containerLayer removeFromSuperlayer];
+}
+
+void RemoteLayerTreeDrawingAreaProxy::findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&& completionHandler)
+{
+    m_findOverlay->statisticsForTesting(WTF::move(completionHandler));
+}
+
+Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxy::findOverlayHoleRectsForTesting() const
+{
+    return m_findOverlay->holeRectsForTesting();
+}
+
+void RemoteLayerTreeDrawingAreaProxy::setFindOverlayHoldsTilePaintsForTesting(bool holdsTilePaints)
+{
+    m_findOverlay->setHoldsTilePaintsForTesting(holdsTilePaints);
+}
+
 void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeTransaction(IPC::Connection& connection, const RemoteLayerTreeTransaction& layerTreeTransaction, const RemoteScrollingCoordinatorTransaction& scrollingTreeTransaction, const std::optional<MainFrameData>& mainFrameData, const PageData& pageData, const TransactionID& transactionID)
 {
     TraceScope tracingScope(CommitLayerTreeStart, CommitLayerTreeEnd);
@@ -609,6 +674,7 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeTransaction(IPC::Connection
 #endif
 
         page->didCommitLayerTree(layerTreeTransaction, mainFrameData, pageData, transactionID);
+        didCommitLayerTreeForFindOverlay(connection, layerTreeTransaction, scrollingTreeTransaction);
         didCommitLayerTree(connection, layerTreeTransaction, scrollingTreeTransaction, mainFrameData, transactionID);
 
         scrollingCoordinatorProxy->applyScrollingTreeLayerPositionsAfterCommit();
@@ -1134,6 +1200,7 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilPendingUpdate()
     m_replyForUnhidingContent = webProcessProxy().sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [] () { }, messageSenderDestinationID(), { }, WebProcessProxy::ShouldStartProcessThrottlerActivity::No);
     m_remoteLayerTreeHost->detachRootLayer();
     m_hasDetachedRootLayer = true;
+    didHideContentUntilUpdate();
 }
 
 void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
@@ -1143,6 +1210,7 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
     RELEASE_LOG(RemoteLayerTree, "RemoteLayerTreeDrawingAreaProxy(%" PRIu64 ")::hideContentUntilAnyUpdate", identifier().toUInt64());
     m_remoteLayerTreeHost->detachRootLayer();
     m_hasDetachedRootLayer = true;
+    didHideContentUntilUpdate();
 }
 
 bool RemoteLayerTreeDrawingAreaProxy::hasVisibleContent() const

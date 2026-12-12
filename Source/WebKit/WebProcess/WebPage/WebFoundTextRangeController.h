@@ -66,7 +66,7 @@ public:
 
     void clearAllDecoratedFoundText();
 
-    void didBeginTextSearchOperation();
+    void setTextSearchOperationIsActive(bool);
 
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
     void removeLayerForFindOverlay();
@@ -94,6 +94,10 @@ private:
 
     Vector<WebCore::FloatRect> rectsForTextMatchesInRect(WebCore::IntRect clipRect);
 
+    bool isFindOverlayRequested() const { return m_textSearchOperationIsActive || m_findPageOverlay; }
+    void updateMatchRectsRequest();
+    void textMatchMarkersDidChange();
+
     RefPtr<WebCore::LocalFrame> frameForFoundTextRange(const WebFoundTextRange&) const;
     WebCore::Document* documentForFoundTextRange(const WebFoundTextRange&) const;
     std::optional<WebCore::SimpleRange> simpleRangeFromFoundTextRange(WebFoundTextRange);
@@ -112,6 +116,8 @@ private:
     HashSet<WebFoundTextRange> m_unhighlightedFoundRanges;
 
     RefPtr<WebCore::TextIndicator> m_textIndicator;
+
+    bool m_textSearchOperationIsActive { false };
 };
 
 } // namespace WebKit
