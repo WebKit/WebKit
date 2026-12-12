@@ -22,6 +22,7 @@
 
 import collections
 import io
+import math
 import os
 import unittest
 from contextlib import redirect_stdout
@@ -248,9 +249,12 @@ class ShowIterationResultsTest(unittest.TestCase):
         runner = FakeBenchmarkRunner([], show_iteration_subtests=True)
         with self.assertLogs('webkitpy.benchmark_runner.benchmark_runner', level='INFO') as logs:
             runner._show_iteration_results(1, iteration_result_with_score(0))
+        # The ValueError text from math.log(0) differs across Python versions ("math domain error" before 3.14).
+        with self.assertRaises(ValueError) as context:
+            math.log(0)
         self.assertEqual(
             [record.getMessage() for record in logs.records],
-            ['Cannot format the results of the iteration 1: math domain error',
+            ['Cannot format the results of the iteration 1: {}'.format(context.exception),
              'Subtest results of the iteration 1:\nSpeedometer/SubTest1:Score: [0]\nSpeedometer/SubTest2:Score: [0]\n'])
 
     def test_malformed_subtest_results_are_reported_but_not_raised(self):
