@@ -68,9 +68,33 @@ class BufferWgpu : public BufferImpl
 
     webgpu::BufferHelper &getBuffer() { return mBuffer; }
 
+    // Reads the dest.size() bytes at |offset| to |dest|, after the commands recorded so far. Waits
+    // for the commands when the contents are only on the GPU.
+    angle::Result readData(ContextWgpu *contextWgpu, size_t offset, angle::Span<uint8_t> dest);
+    // Whether readData() reads the |size| bytes at |offset| without waiting for the GPU, from a
+    // copy of the contents in memory or from a mapping of the buffer.
+    bool canReadDataWithoutWaiting(size_t offset, size_t size) const;
+    // Records a copy of the |size| bytes at |offset| to |dest| in |commandEncoder|, which reads the
+    // contents that the commands issued so far leave in the buffer, as the render passes don't
+    // write to buffers, even when the copy comes before the current render pass. The buffer has the
+    // usage WGPUBufferUsage_CopySrc (webgpu::BufferHelper::canCopyFrom()). |offset| and |size| are
+    // multiples of webgpu::kBufferCopyToBufferAlignment.
+    angle::Result recordCopyToBuffer(ContextWgpu *contextWgpu,
+                                     const webgpu::CommandEncoderHandle &commandEncoder,
+                                     size_t offset,
+                                     size_t size,
+                                     const webgpu::BufferSlice &dest);
+
+    // Writes |source| at |offset|, after the commands recorded so far, as glBufferSubData.
+    angle::Result writeData(ContextWgpu *contextWgpu,
+                            size_t offset,
+                            angle::Span<const uint8_t> source,
+                            BufferFeedback *feedback);
+
   private:
     // Makes mShadowData the contents of the buffer: zeros when mContentsAreZero, otherwise read
-    // back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
+    // back from the buffer, with a copy or a mapping. Leaves mShadowData empty when the buffer can
+    // be neither copied from nor mapped for reading.
     angle::Result initShadowData(ContextWgpu *contextWgpu);
     // Replaces mBuffer with a new buffer that has the contents of mShadowData.
     angle::Result replaceWithShadowData(ContextWgpu *contextWgpu, BufferFeedback *feedback);
@@ -83,6 +107,11 @@ class BufferWgpu : public BufferImpl
     // from this copy. The copy is made at the first such write that cannot write to a mapping, is
     // kept up to date by every write after it, and is dropped by glBufferData.
     angle::MemoryBuffer mShadowData;
+    // The copy of the mapped range of the buffer, its offset and the access of the mapping (see
+    // mapRange()).
+    angle::MemoryBuffer mMapData;
+    size_t mMapOffset     = 0;
+    GLbitfield mMapAccess = 0;
     // Whether all bytes of mBuffer are zero: after glBufferData made a new buffer without data or
     // filled it with zeros, until the next write.
     bool mContentsAreZero = false;

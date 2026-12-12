@@ -2707,12 +2707,16 @@
 389145696 WGPU : MipmapTestES3.*Texture3D* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
-// The WebGPU backend does not implement glCopyBufferSubData.
-42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
-42266907 WGPU : UniformBufferTest.CopySubDataPartialOverwritePreservesRemainingUniformData/* = SKIP
-// The WebGPU backend does not implement buffer mapping.
-42266907 WGPU : UniformBufferTest.DrawThenUpdateThenDraw/* = SKIP
-42266907 WGPU : UniformBufferTest.VeryLargeReadback/* = SKIP
+// The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
+// section 2.10.3). The backend maps a copy of the contents, and writes it back only for
+// GL_MAP_WRITE_BIT.
+42266907 WGPU : BufferDataTestES3.MapWriteAndReadManySmallDynamicBuffers/* = SKIP
+// The test reads a pixel away from the center of a point of gl_PointSize 100, and WebGPU draws
+// points of one pixel.
+42266907 WGPU : IndexedBufferCopyTest.IndexRangeBug/* = SKIP
+// The vertex buffers of the pipelines step per vertex, so the per-instance attributes read the data
+// of each vertex, which WebGPU rejects when the buffer has the data of fewer vertices.
+42266907 WGPU : BufferDataTestES3.DrawWithPerInstanceVertexBufferWithoutDataStore/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
 42266907 WGPU : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 
@@ -2956,17 +2960,8 @@
 42266907 WGPU : RobustResourceInitTestES3.InvalidateSliceOf3DBlendReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.UploadToNonZeroSliceBlendReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.UploadToWholeLevelBlendReadback/* = SKIP
-// Uploads from a pixel unpack buffer are dropped (also 3D attachments for the BlendReadback tests).
 42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceBlendReadback/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.PBOUploadToWholeLevelBlendReadback/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleBaseLevelStateChangeWithPBOUnpack/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleMipmapStateChangeWithPBOUnpack/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2D/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
-42266907 WGPU : SamplingUpdateOrderTestES3.UploadFromPixelUnpackBufferBetweenDraws/* = SKIP
 // The render passes don't set the depth slice of 3D attachments.
 42266907 WGPU : TextureLevelDefinitionTestES3.*3D/*Rendered = SKIP
 42266907 WGPU : TextureLevelDefinitionTestES3.AddLevelBetweenDrawsToLevel3D/* = SKIP
@@ -2994,7 +2989,13 @@
 // generateMipmap of cube maps blits through 2D views that don't match the cube bind group layout.
 42266907 WGPU : RobustResourceInitTestES3.GenerateMipmapCubeMap/* = SKIP
 // GL_TEXTURE_SWIZZLE_* is not implemented.
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleBaseLevelStateChangeWithPBOUnpack/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleMipmapStateChangeWithPBOUnpack/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenInitialized/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
 // GL_RASTERIZER_DISCARD is not implemented.
 42266907 WGPU : RobustResourceInitTestES3.RasterizerDiscardDuringInit/* = SKIP
 // Partial uploads into depth textures are not implemented: WebGPU copies into depth and stencil

@@ -11,8 +11,10 @@
 
 #include "common/PackedGLEnums_autogen.h"
 #include "common/debug.h"
+#include "common/unsafe_buffers.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/angletypes.h"
+#include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "libANGLE/renderer/wgpu/ContextWgpu.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
 #include "libANGLE/renderer/wgpu/FramebufferWgpu.h"
@@ -173,7 +175,7 @@ angle::Result TextureWgpu::setImage(const gl::Context *context,
                                     gl::Buffer *unpackBuffer,
                                     const uint8_t *pixels)
 {
-    return setImageImpl(context, internalFormat, type, index, size, unpack, pixels);
+    return setImageImpl(context, internalFormat, type, index, size, unpack, unpackBuffer, pixels);
 }
 
 angle::Result TextureWgpu::setSubImage(const gl::Context *context,
@@ -188,7 +190,7 @@ angle::Result TextureWgpu::setSubImage(const gl::Context *context,
     ContextWgpu *contextWgpu             = GetImplAs<ContextWgpu>(context);
     const gl::InternalFormat &formatInfo = gl::GetInternalFormatInfo(format, type);
     return setSubImageImpl(context, contextWgpu->getFormat(formatInfo.sizedInternalFormat), type,
-                           index, area, unpack, pixels);
+                           index, area, unpack, unpackBuffer, pixels);
 }
 
 angle::Result TextureWgpu::setCompressedImage(const gl::Context *context,
@@ -845,6 +847,7 @@ angle::Result TextureWgpu::setImageImpl(const gl::Context *context,
                                         const gl::ImageIndex &index,
                                         const gl::Extents &size,
                                         const gl::PixelUnpackState &unpack,
+                                        gl::Buffer *unpackBuffer,
                                         const uint8_t *pixels)
 {
     ContextWgpu *contextWgpu           = GetImplAs<ContextWgpu>(context);
@@ -853,7 +856,7 @@ angle::Result TextureWgpu::setImageImpl(const gl::Context *context,
         contextWgpu->getFormat(internalFormatInfo.sizedInternalFormat);
     ANGLE_TRY(redefineLevel(context, webgpuFormat, index, size));
     return setSubImageImpl(context, webgpuFormat, type, index, gl::Box(gl::kOffsetZero, size),
-                           unpack, pixels);
+                           unpack, unpackBuffer, pixels);
 }
 
 angle::Result TextureWgpu::setSubImageImpl(const gl::Context *context,
@@ -862,6 +865,7 @@ angle::Result TextureWgpu::setSubImageImpl(const gl::Context *context,
                                            const gl::ImageIndex &index,
                                            const gl::Box &area,
                                            const gl::PixelUnpackState &unpack,
+                                           gl::Buffer *unpackBuffer,
                                            const uint8_t *pixels)
 {
     ContextWgpu *contextWgpu = GetImplAs<ContextWgpu>(context);
@@ -874,7 +878,15 @@ angle::Result TextureWgpu::setSubImageImpl(const gl::Context *context,
 
     const gl::InternalFormat &inputInternalFormatInfo = webgpuFormat.getInternalFormatInfo(type);
     gl::Extents glExtents                 = gl::Extents(area.width, area.height, area.depth);
+    if (glExtents.empty() || (unpackBuffer == nullptr && pixels == nullptr))
+    {
+        return angle::Result::Continue;
+    }
 
+    // The OpenGL ES 3.0 specification, section 3.7.2: the data of the texels starts after the
+    // images, rows and pixels that GL_UNPACK_SKIP_IMAGES, GL_UNPACK_SKIP_ROWS and
+    // GL_UNPACK_SKIP_PIXELS skip, and its rows and images are GL_UNPACK_ROW_LENGTH and
+    // GL_UNPACK_IMAGE_HEIGHT apart, in rows aligned to GL_UNPACK_ALIGNMENT.
     GLuint inputRowPitch = 0;
     GLuint inputDepthPitch = 0;
     GLuint inputSkipBytes  = 0;
@@ -888,13 +900,87 @@ angle::Result TextureWgpu::setSubImageImpl(const gl::Context *context,
                                                 static_cast<uint32_t>(webgpu::kTextureRowSizeAlignment));
     uint32_t outputDepthPitch         = outputRowPitch * glExtents.height;
     uint32_t allocationSize           = outputDepthPitch * glExtents.depth;
+    const gl::Offset destOffset(area.x, area.y, area.z);
 
-    // Stage the texture upload on ImageHelper, passing the sub-region offset (area.x, area.y,
-    // area.z) so that partial uploads (e.g. glTexSubImage2D) place data at the requested
-    // coordinates rather than overwriting the whole subresource from (0, 0).
-    ANGLE_TRY(mImage->stageTextureUpload(
-        contextWgpu, webgpuFormat, type, glExtents, inputRowPitch, inputDepthPitch, outputRowPitch,
-        outputDepthPitch, allocationSize, index, pixels, gl::Offset(area.x, area.y, area.z)));
+    if (unpackBuffer == nullptr)
+    {
+        // Stage the texture upload on ImageHelper, passing the sub-region offset (area.x, area.y,
+        // area.z) so that partial uploads (e.g. glTexSubImage2D) place data at the requested
+        // coordinates rather than overwriting the whole subresource from (0, 0).
+        ANGLE_TRY(mImage->stageTextureUpload(
+            contextWgpu, webgpuFormat, type, glExtents, inputRowPitch, inputDepthPitch,
+            outputRowPitch, outputDepthPitch, allocationSize, index,
+            ANGLE_UNSAFE_TODO(pixels + inputSkipBytes), destOffset));
+        return angle::Result::Continue;
+    }
+
+    // The OpenGL ES 3.0 specification, section 3.7.1: with a pixel unpack buffer bound, `pixels`
+    // is the offset of the data in the buffer. The data ends with the last pixel of the last row
+    // of the last image.
+    BufferWgpu *bufferWgpu = GetImplAs<BufferWgpu>(unpackBuffer);
+    GLuint endByte         = 0;
+    ANGLE_CHECK_GL_MATH(contextWgpu, inputInternalFormatInfo.computePackUnpackEndByte(
+                                         type, glExtents, unpack, index.usesTex3D(), &endByte));
+    angle::CheckedNumeric<size_t> checkedDataOffset = reinterpret_cast<uintptr_t>(pixels);
+    checkedDataOffset += inputSkipBytes;
+    size_t dataOffset = 0;
+    ANGLE_CHECK_GL_MATH(contextWgpu, checkedDataOffset.AssignIfValid(&dataOffset));
+    ASSERT(endByte >= inputSkipBytes);
+    const size_t dataSize = endByte - inputSkipBytes;
+
+    // The texels are copied from the buffer when the data needs no conversion and has a layout
+    // that WebGPU copies from: rows whose pitch is a multiple of 256 bytes, at an offset that is
+    // a multiple of the size of a texel. The data is first copied to a buffer of its own, so that
+    // the upload, which is staged, sees the contents of the buffer as of now, whatever the writes
+    // to the buffer after this. Data that the CPU has, such as data that glBufferData or
+    // glBufferSubData just wrote, is read rather than copied on the GPU.
+    const LoadImageFunctionInfo loadFunctionInfo = webgpuFormat.getTextureLoadFunction(type);
+    const size_t copyOffset   = rx::roundDownPow2(dataOffset, webgpu::kBufferCopyToBufferAlignment);
+    const size_t layoutOffset = dataOffset - copyOffset;
+    const bool hasRows        = glExtents.height > 1 || glExtents.depth > 1;
+    const bool canCopy = !loadFunctionInfo.requiresConversion && !actualFormat.isBlock &&
+                         actualFormat.depthBits == 0 && actualFormat.stencilBits == 0 &&
+                         layoutOffset % actualFormat.pixelBytes == 0 &&
+                         (!hasRows || inputRowPitch % webgpu::kTextureRowSizeAlignment == 0) &&
+                         (glExtents.depth == 1 || inputDepthPitch % inputRowPitch == 0) &&
+                         bufferWgpu->getBuffer().canCopyFrom() &&
+                         !bufferWgpu->canReadDataWithoutWaiting(dataOffset, dataSize);
+    if (canCopy)
+    {
+        // The copy reads up to the next multiple of 4 bytes, which is within the buffer, as its
+        // size is a multiple of 4.
+        const size_t copySize =
+            rx::roundUpPow2(layoutOffset + dataSize, webgpu::kBufferCopyToBufferAlignment);
+        webgpu::BufferHelper dataBuffer;
+        ANGLE_TRY(dataBuffer.initBuffer(webgpu::GetProcs(contextWgpu), contextWgpu->getDevice(),
+                                        copySize, WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
+                                        webgpu::MapAtCreation::No));
+        // The copy is an update of the image, which comes before the current render pass unless
+        // the render pass uses the image.
+        webgpu::CommandEncoderHandle commandEncoder;
+        ANGLE_TRY(contextWgpu->getCommandEncoderForImageUpdate(
+            mImage, webgpu::RenderPassClosureReason::CopyBufferToTexture, &commandEncoder));
+        ANGLE_TRY(bufferWgpu->recordCopyToBuffer(contextWgpu, commandEncoder, copyOffset, copySize,
+                                                 dataBuffer.slice().subslice(0, copySize)));
+
+        WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
+        layout.offset                    = layoutOffset;
+        layout.bytesPerRow               = hasRows ? inputRowPitch : WGPU_COPY_STRIDE_UNDEFINED;
+        layout.rowsPerImage =
+            glExtents.depth > 1 ? inputDepthPitch / inputRowPitch : WGPU_COPY_STRIDE_UNDEFINED;
+        mImage->stageTextureUploadFromBuffer(contextWgpu, index, destOffset, glExtents,
+                                             dataBuffer.getBuffer(), layout);
+        return angle::Result::Continue;
+    }
+
+    // Otherwise the data is read from the buffer, after the commands issued so far, and converted
+    // on the CPU as data in client memory is.
+    angle::MemoryBuffer data;
+    ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&data, dataSize));
+    ANGLE_TRY(bufferWgpu->readData(contextWgpu, dataOffset, data.span()));
+    ANGLE_TRY(mImage->stageTextureUpload(contextWgpu, webgpuFormat, type, glExtents, inputRowPitch,
+                                         inputDepthPitch, outputRowPitch, outputDepthPitch,
+                                         allocationSize, index, data.data(), destOffset));
     return angle::Result::Continue;
 }
 
