@@ -55,6 +55,12 @@ void JIT::emit_op_mov(const JSInstruction* currentInstruction)
     VirtualRegister dst = bytecode.m_dst;
     VirtualRegister src = bytecode.m_src;
 
+    // The empty value (a TDZ initialization) encodes as zero, which every 64-bit target stores without a register.
+    if (src.isConstant() && m_profiledCodeBlock->isConstantOwnedByUnlinkedCodeBlock(src) && !JSValue::encode(m_unlinkedCodeBlock->getConstant(src))) {
+        storeTrustedValue(JSValue(), addressFor(dst));
+        return;
+    }
+
     emitGetVirtualRegister(src, regT0);
     emitPutVirtualRegister(dst, regT0);
 }
