@@ -1415,6 +1415,7 @@ LayoutRect LineLayout::enclosingBorderBoxRectFor(const RenderBoxModelObject& inl
         return { };
 
     auto borderBoxLogicalRect = LayoutRect { Layout::BoxGeometry::borderBoxRect(layoutState().geometryForBox(inlineBox.layoutBox())) };
+    borderBoxLogicalRect.move(0_lu, m_inlineContent->blockShift());
     return flow().writingMode().isHorizontal() ? borderBoxLogicalRect : borderBoxLogicalRect.transposedRect();
 }
 
