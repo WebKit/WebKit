@@ -1,0 +1,173 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.SameProcessStepping");
+
+    let frameATarget;
+    let frameBTarget;
+
+    function targetName(target) {
+        if (target === frameATarget)
+            return "A";
+        if (target === frameBTarget)
+            return "B";
+        return "other";
+    }
+
+    // The active call frame can still belong to a target whose resume is not reported yet.
+    let stoppedTarget;
+
+    function describeStop(target) {
+        let callFrame = WI.debuggerManager.dataForTarget(target).stackTrace.callFrames[0];
+        return `paused in frame ${targetName(target)}, ${callFrame.functionName}, line ${callFrame.sourceCodeLocation.lineNumber + 1}`;
+    }
+
+    function nextStop() {
+        return new Promise((resolve) => {
+            let finish = (description) => {
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.CallFramesDidChange, onCallFramesDidChange, listenerObject);
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.Resumed, onResumed, listenerObject);
+                resolve(description);
+            };
+            let listenerObject = {};
+            let onCallFramesDidChange = (event) => {
+                let target = event.data.target;
+                if (!WI.debuggerManager.dataForTarget(target).paused)
+                    return;
+                stoppedTarget = target;
+                finish(describeStop(target));
+            };
+            let onResumed = () => finish("resumed");
+            WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.CallFramesDidChange, onCallFramesDidChange, listenerObject);
+            WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.Resumed, onResumed, listenerObject);
+        });
+    }
+
+    async function startPausedCall(target, expression) {
+        let stop = nextStop();
+        target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"}).catch(() => { });
+        return stop;
+    }
+
+    async function step(command) {
+        let previousTarget = stoppedTarget;
+        let stop = nextStop();
+        await previousTarget.DebuggerAgent[command]();
+        let description = await stop;
+
+        // A step that ends in another frame reports `paused` for that frame before `resumed` for the previous one.
+        // Until `resumed` is handled, a later resume would also be sent to the previous frame, which is not paused.
+        while (stoppedTarget !== previousTarget && WI.debuggerManager.dataForTarget(previousTarget).paused)
+            await WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.CallFramesDidChange);
+        return description;
+    }
+
+    async function finish() {
+        if (!WI.debuggerManager.paused)
+            return;
+        let resumed = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Resumed);
+        await WI.debuggerManager.resume();
+        await resumed;
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.Setup",
+        description: "Find the frame targets of two same-origin iframes and let each frame find its sibling.",
+        async test() {
+            frameATarget = await frameTargetForURLContaining("same-process-stepping-frame.html?A");
+            frameBTarget = await frameTargetForURLContaining("same-process-stepping-frame.html?B");
+
+            InspectorTest.expectNotNull(frameATarget, "Should find the frame target for frame A.");
+            InspectorTest.expectNotNull(frameBTarget, "Should find the frame target for frame B.");
+            await frameATarget.RuntimeAgent.evaluate.invoke({expression: "connect()", objectGroup: "test"});
+            await frameBTarget.RuntimeAgent.evaluate.invoke({expression: "connect()", objectGroup: "test"});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepOverCall",
+        description: "Step over a call to a function of the sibling frame.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameATarget, "callSibling()"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over the call: " + await step("stepOver"));
+            await finish();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepIntoCall",
+        description: "Step into a call to a function of the sibling frame.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameATarget, "callSibling()"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step into the call: " + await step("stepInto"));
+            InspectorTest.log("step into again: " + await step("stepInto"));
+            await finish();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepOutToSibling",
+        description: "Step out of a function that the sibling frame called.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameBTarget, "callSiblingThatPauses()"));
+            InspectorTest.log("step out: " + await step("stepOut"));
+            await finish();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepOverReturnToSibling",
+        description: "Step over the return statement of a function that the sibling frame called.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameBTarget, "callSiblingThatPauses()"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over the return: " + await step("stepOver"));
+            InspectorTest.log("step over out of the function: " + await step("stepOver"));
+            await finish();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepIntoReturnToSibling",
+        description: "Step into at the return statement of a function that the sibling frame called.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameBTarget, "callSiblingThatPauses()"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step into the return: " + await step("stepInto"));
+            InspectorTest.log("step into out of the function: " + await step("stepInto"));
+            await finish();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.SameProcessStepping.StepIntoStaysInFrame",
+        description: "A step into that stops in the same frame should not leave the sibling frame waiting to pause.",
+        async test() {
+            InspectorTest.log("debugger statement: " + await startPausedCall(frameATarget, "callSibling()"));
+            InspectorTest.log("step over: " + await step("stepOver"));
+            InspectorTest.log("step over the call: " + await step("stepOver"));
+            InspectorTest.log("step into the next statement: " + await step("stepInto"));
+            await finish();
+
+            let siblingResult = await Promise.race([nextStop(), frameBTarget.RuntimeAgent.evaluate.invoke({expression: "work()", objectGroup: "test", returnByValue: true}).then((response) => response.result.value)]);
+            InspectorTest.expectEqual(siblingResult, 2, "Frame B should run a function without pausing after the step is over.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Step Over, Step Into and Step Out follow calls between two frames of the same process.</p>
+<iframe id="frameA" src="resources/same-process-stepping-frame.html?A"></iframe>
+<iframe id="frameB" src="resources/same-process-stepping-frame.html?B"></iframe>
+</body>

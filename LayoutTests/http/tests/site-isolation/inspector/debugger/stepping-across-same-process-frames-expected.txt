@@ -1,0 +1,47 @@
+Test that Step Over, Step Into and Step Out follow calls between two frames of the same process.
+
+
+
+== Running test suite: SiteIsolation.Debugger.SameProcessStepping
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.Setup
+PASS: Should find the frame target for frame A.
+PASS: Should find the frame target for frame B.
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepOverCall
+debugger statement: paused in frame A, callSibling, line 11
+step over: paused in frame A, callSibling, line 12
+step over the call: paused in frame A, callSibling, line 13
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepIntoCall
+debugger statement: paused in frame A, callSibling, line 11
+step over: paused in frame A, callSibling, line 12
+step into the call: paused in frame B, work, line 19
+step into again: paused in frame B, work, line 20
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepOutToSibling
+debugger statement: paused in frame A, workAndPause, line 26
+step out: paused in frame B, callSiblingThatPauses, line 35
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepOverReturnToSibling
+debugger statement: paused in frame A, workAndPause, line 26
+step over: paused in frame A, workAndPause, line 27
+step over: paused in frame A, workAndPause, line 28
+step over: paused in frame A, workAndPause, line 29
+step over the return: paused in frame A, workAndPause, line 30
+step over out of the function: paused in frame B, callSiblingThatPauses, line 35
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepIntoReturnToSibling
+debugger statement: paused in frame A, workAndPause, line 26
+step over: paused in frame A, workAndPause, line 27
+step over: paused in frame A, workAndPause, line 28
+step over: paused in frame A, workAndPause, line 29
+step into the return: paused in frame A, workAndPause, line 30
+step into out of the function: paused in frame B, callSiblingThatPauses, line 35
+
+-- Running test case: SiteIsolation.Debugger.SameProcessStepping.StepIntoStaysInFrame
+debugger statement: paused in frame A, callSibling, line 11
+step over: paused in frame A, callSibling, line 12
+step over the call: paused in frame A, callSibling, line 13
+step into the next statement: paused in frame A, callSibling, line 14
+PASS: Frame B should run a function without pausing after the step is over.
+

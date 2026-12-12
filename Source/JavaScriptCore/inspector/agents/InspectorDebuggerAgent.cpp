@@ -2130,6 +2130,15 @@ void InspectorDebuggerAgent::didContinue()
         m_frontendDispatcher->resumed();
 }
 
+void InspectorDebuggerAgent::didStepEndInAnotherDebugger()
+{
+    if (m_conditionToDispatchResumed != ShouldDispatchResumed::WhenIdle)
+        return;
+
+    m_conditionToDispatchResumed = ShouldDispatchResumed::No;
+    m_frontendDispatcher->resumed();
+}
+
 void InspectorDebuggerAgent::didDropPauseAtNextOpportunity()
 {
     if (!m_javaScriptPauseScheduled)
