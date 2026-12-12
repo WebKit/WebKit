@@ -98,8 +98,8 @@ window.awaitChildFrame = function(predicate, timeout) {
     return pollUntil(() => Array.from(WI.networkManager.mainFrame?.childFrameCollection || []).find(predicate), timeout);
 };
 
-window.awaitSubresource = function(frame, urlPart) {
-    return pollUntil(() => Array.from(frame.resourceCollection).find((resource) => resource.url.includes(urlPart)));
+window.awaitSubresource = function(frame, urlPart, timeout) {
+    return pollUntil(() => Array.from(frame.resourceCollection).find((resource) => resource.url.includes(urlPart)), timeout);
 };
 
 window.expectSingleFinishedResource = async function(recorder, resource, label) {

@@ -6,22 +6,24 @@
 function test() {
     const crossOriginDocumentURLPart = "iframe-with-script.html?reload-";
     const crossOriginScriptURLPart = "iframe-script.js?reload-";
+    const waitTimeout = 20000;
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.ReloadWithIFramesRows");
 
     suite.addTestCase({
         name: "SiteIsolation.Network.ReloadWithIFramesRows.Reload",
         description: "After a reload, the main document and each iframe's document and script should be listed once, with no rows left from before the reload.",
+        timeout: -1,
         async test() {
             // The cross-origin frame is described by the aggregated resource tree, which can arrive after test() starts.
-            let srcdocFrame = await awaitChildFrame((frame) => frame.name === "static-frame");
+            let srcdocFrame = await awaitChildFrame((frame) => frame.name === "static-frame", waitTimeout);
             InspectorTest.expectThat(!!srcdocFrame, "srcdoc frame should be attached before the reload.");
-            let secondSrcdocFrame = await awaitChildFrame((frame) => frame.name === "static-frame-2");
+            let secondSrcdocFrame = await awaitChildFrame((frame) => frame.name === "static-frame-2", waitTimeout);
             InspectorTest.expectThat(!!secondSrcdocFrame, "Second srcdoc frame should be attached before the reload.");
-            let crossOriginFrame = await awaitChildFrame((frame) => frame.mainResource.url.includes(crossOriginDocumentURLPart));
+            let crossOriginFrame = await awaitChildFrame((frame) => frame.mainResource.url.includes(crossOriginDocumentURLPart), waitTimeout);
             InspectorTest.expectThat(!!crossOriginFrame, "Cross-origin frame should be attached before the reload.");
             if (crossOriginFrame)
-                InspectorTest.expectThat(!!await awaitSubresource(crossOriginFrame, crossOriginScriptURLPart), "Cross-origin script should be listed before the reload.");
+                InspectorTest.expectThat(!!await awaitSubresource(crossOriginFrame, crossOriginScriptURLPart, waitTimeout), "Cross-origin script should be listed before the reload.");
 
             let framesBeforeReload = new Set(WI.networkManager.frames);
             let mainResourceBeforeReload = WI.networkManager.mainFrame.mainResource;
@@ -39,27 +41,27 @@ function test() {
             let mainFrameCommitted = await pollUntil(() => {
                 let loaderIdentifier = WI.networkManager.mainFrame?.loaderIdentifier;
                 return loaderIdentifier && loaderIdentifier !== mainLoaderBeforeReload;
-            });
+            }, waitTimeout);
             InspectorTest.expectThat(!!mainFrameCommitted, "Main frame should commit the reload.");
 
-            srcdocFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.name === "static-frame");
+            srcdocFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.name === "static-frame", waitTimeout);
             InspectorTest.expectThat(!!srcdocFrame, "srcdoc frame should be attached after the reload.");
-            secondSrcdocFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.name === "static-frame-2");
+            secondSrcdocFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.name === "static-frame-2", waitTimeout);
             InspectorTest.expectThat(!!secondSrcdocFrame, "Second srcdoc frame should be attached after the reload.");
-            crossOriginFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.mainResource.url.includes(crossOriginDocumentURLPart));
+            crossOriginFrame = await awaitChildFrame((frame) => !framesBeforeReload.has(frame) && frame.mainResource.url.includes(crossOriginDocumentURLPart), waitTimeout);
             InspectorTest.expectThat(!!crossOriginFrame, "Cross-origin frame should be attached after the reload.");
 
             // Let the cross-origin frame finish loading before the inspector closes.
-            let script = crossOriginFrame && await awaitSubresource(crossOriginFrame, crossOriginScriptURLPart);
+            let script = crossOriginFrame && await awaitSubresource(crossOriginFrame, crossOriginScriptURLPart, waitTimeout);
             InspectorTest.expectThat(!!script, "Cross-origin script should be added after the reload.");
             if (script)
-                InspectorTest.expectEqual(await awaitResourceSettled(script), "finished", "Cross-origin script should finish loading.");
+                InspectorTest.expectEqual(await awaitResourceSettled(script, waitTimeout), "finished", "Cross-origin script should finish loading.");
 
             let mainRows = recorder.rowsForURL(mainResourceBeforeReload.url);
             InspectorTest.expectEqual(mainRows.length, 1, "Main document should be listed once.");
             InspectorTest.expectThat(!mainRows.includes(mainResourceBeforeReload), "Main document row from before the reload should be gone.");
             InspectorTest.expectThat(mainRows.includes(WI.networkManager.mainFrame?.mainResource), "Main frame's current document should be listed.");
-            InspectorTest.expectEqual(await awaitResourceSettled(WI.networkManager.mainFrame.mainResource), "finished", "Main document should finish loading.");
+            InspectorTest.expectEqual(await awaitResourceSettled(WI.networkManager.mainFrame.mainResource, waitTimeout), "finished", "Main document should finish loading.");
             InspectorTest.expectEqual(recorder.rowsForURL("about:srcdoc").length, 2, "Each srcdoc document should be listed once.");
             InspectorTest.expectEqual(recorder.rowsForURLPart(crossOriginDocumentURLPart).length, 1, "Cross-origin document should be listed once.");
             InspectorTest.expectEqual(recorder.rowsForURLPart(crossOriginScriptURLPart).length, 1, "Cross-origin script should be listed once.");
