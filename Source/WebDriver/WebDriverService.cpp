@@ -293,10 +293,10 @@ int WebDriverService::run(int argc, char** argv)
 
 const WebDriverService::Command WebDriverService::s_commands[] = {
     { HTTPMethod::Post, "/session", &WebDriverService::newSession },
-    { HTTPMethod::Delete, "/session/$sessionId", &WebDriverService::deleteSession },
+    { HTTPMethod::Delete, "/session/$sessionId", &WebDriverService::deleteSession, WaitForNavigation::No },
     { HTTPMethod::Get, "/status", &WebDriverService::status },
-    { HTTPMethod::Get, "/session/$sessionId/timeouts", &WebDriverService::getTimeouts },
-    { HTTPMethod::Post, "/session/$sessionId/timeouts", &WebDriverService::setTimeouts },
+    { HTTPMethod::Get, "/session/$sessionId/timeouts", &WebDriverService::getTimeouts, WaitForNavigation::No },
+    { HTTPMethod::Post, "/session/$sessionId/timeouts", &WebDriverService::setTimeouts, WaitForNavigation::No },
 
     { HTTPMethod::Post, "/session/$sessionId/url", &WebDriverService::go },
     { HTTPMethod::Get, "/session/$sessionId/url", &WebDriverService::getCurrentURL },
@@ -305,10 +305,10 @@ const WebDriverService::Command WebDriverService::s_commands[] = {
     { HTTPMethod::Post, "/session/$sessionId/refresh", &WebDriverService::refresh },
     { HTTPMethod::Get, "/session/$sessionId/title", &WebDriverService::getTitle },
 
-    { HTTPMethod::Get, "/session/$sessionId/window", &WebDriverService::getWindowHandle },
-    { HTTPMethod::Delete, "/session/$sessionId/window", &WebDriverService::closeWindow },
-    { HTTPMethod::Post, "/session/$sessionId/window", &WebDriverService::switchToWindow },
-    { HTTPMethod::Get, "/session/$sessionId/window/handles", &WebDriverService::getWindowHandles },
+    { HTTPMethod::Get, "/session/$sessionId/window", &WebDriverService::getWindowHandle, WaitForNavigation::No },
+    { HTTPMethod::Delete, "/session/$sessionId/window", &WebDriverService::closeWindow, WaitForNavigation::No },
+    { HTTPMethod::Post, "/session/$sessionId/window", &WebDriverService::switchToWindow, WaitForNavigation::No },
+    { HTTPMethod::Get, "/session/$sessionId/window/handles", &WebDriverService::getWindowHandles, WaitForNavigation::No },
     { HTTPMethod::Post, "/session/$sessionId/window/new", &WebDriverService::newWindow },
     { HTTPMethod::Post, "/session/$sessionId/frame", &WebDriverService::switchToFrame },
     { HTTPMethod::Post, "/session/$sessionId/frame/parent", &WebDriverService::switchToParentFrame },
@@ -392,7 +392,7 @@ std::optional<WebDriverService::HTTPMethod> WebDriverService::toCommandHTTPMetho
     return std::nullopt;
 }
 
-bool WebDriverService::findCommand(HTTPMethod method, const String& path, CommandHandler* handler, HashMap<String, String>& parameters)
+auto WebDriverService::findCommand(HTTPMethod method, const String& path, HashMap<String, String>& parameters) -> const Command*
 {
     size_t length = std::size(s_commands);
     for (size_t i = 0; i < length; ++i) {
@@ -412,15 +412,13 @@ bool WebDriverService::findCommand(HTTPMethod method, const String& path, Comman
                 allMatched = false;
         }
 
-        if (allMatched) {
-            *handler = s_commands[i].handler;
-            return true;
-        }
+        if (allMatched)
+            return &s_commands[i];
 
         parameters.clear();
     }
 
-    return false;
+    return nullptr;
 }
 
 void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Function<void (HTTPRequestHandler::Response&&)>&& replyHandler)
@@ -442,9 +440,9 @@ void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Func
         sendResponse(WTF::move(actualReplyHandler), CommandResult::fail(CommandResult::ErrorCode::UnknownCommand, makeString("Unknown method: "_s, request.method)));
         return;
     }
-    CommandHandler handler;
     HashMap<String, String> parameters;
-    if (!findCommand(method.value(), request.path, &handler, parameters)) {
+    auto* command = findCommand(method.value(), request.path, parameters);
+    if (!command) {
         sendResponse(WTF::move(actualReplyHandler), CommandResult::fail(CommandResult::ErrorCode::UnknownCommand, makeString("Unknown command: "_s, request.path)));
         return;
     }
@@ -473,8 +471,8 @@ void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Func
         // When replacing an existing session, though, we should wait as
         // a normal command in order to avoid leaving the driver/browser
         // in an inconsistent state.
-        if (handler != &WebDriverService::newSession || !m_replaceOnNewSession) {
-            ((*this).*handler)(WTF::move(parametersObject), [this, actualReplyHandler = WTF::move(actualReplyHandler)](CommandResult&& result) mutable {
+        if (command->handler != &WebDriverService::newSession || !m_replaceOnNewSession) {
+            ((*this).*command->handler)(WTF::move(parametersObject), [this, actualReplyHandler = WTF::move(actualReplyHandler)](CommandResult&& result) mutable {
                 sendResponse(WTF::move(actualReplyHandler), WTF::move(result));
             });
             return;
@@ -483,18 +481,41 @@ void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Func
         flushRequestQueueWithResult(CommandResult::fail(CommandResult::ErrorCode::InvalidSessionID, "Current session will be replaced."_s));
     }
 
-    enqueueOrDispatchRequest([this, protectedThis = protect(*this), parametersObject = WTF::move(parametersObject), handler, actualReplyHandler = WTF::move(actualReplyHandler)](std::optional<CommandResult> earlyResult) mutable {
+    enqueueOrDispatchRequest([this, protectedThis = protect(*this), parametersObject = WTF::move(parametersObject), command, actualReplyHandler = WTF::move(actualReplyHandler)](std::optional<CommandResult> earlyResult) mutable {
         if (earlyResult) {
             sendResponse(WTF::move(actualReplyHandler), WTF::move(earlyResult.value()));
             // No need to drive the queue forward as earlyResult is used when flushing the queue.
             return;
         }
 
-        ((*this).*handler)(WTF::move(parametersObject), [this, protectedThis = protect(*this), actualReplyHandler = WTF::move(actualReplyHandler)](CommandResult&& result) mutable {
+        Function<void(CommandResult&&)> completionHandler = [this, protectedThis, actualReplyHandler = WTF::move(actualReplyHandler)](CommandResult&& result) mutable {
             sendResponse(WTF::move(actualReplyHandler), WTF::move(result));
             dispatchNextPendingRequest();
+        };
+        auto sessionID = parametersObject->getString("sessionId"_s);
+        waitForNavigationToCompleteBeforeCommand(*command, sessionID, [this, protectedThis, handler = command->handler, parametersObject = WTF::move(parametersObject), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
+            if (result.isError()) {
+                completionHandler(WTF::move(result));
+                return;
+            }
+            ((*this).*handler)(WTF::move(parametersObject), WTF::move(completionHandler));
         });
     });
+}
+
+void WebDriverService::waitForNavigationToCompleteBeforeCommand(const Command& command, const String& sessionID, Function<void(CommandResult&&)>&& completionHandler)
+{
+    // §6.3 Processing Model: wait for navigation to complete before running the command's remote end steps.
+    // https://w3c.github.io/webdriver/#processing-model
+    // Commands for the session itself, or for picking among its windows, skip the wait: they don't read or change any
+    // document, and a timed out wait would keep Set Timeouts, Close Window or Delete Session from doing anything at all.
+    // Commands for a session that doesn't exist, or isn't connected, report that themselves.
+    if (command.waitForNavigation == WaitForNavigation::No || !m_session || m_session->id() != sessionID || !m_session->isConnected()) {
+        completionHandler(CommandResult::success());
+        return;
+    }
+
+    Ref { *m_session }->waitForNavigationToComplete(WTF::move(completionHandler));
 }
 
 void WebDriverService::enqueueOrDispatchRequest(CompletionHandler<void(std::optional<CommandResult>)>&& request)
@@ -1512,14 +1533,7 @@ void WebDriverService::go(RefPtr<JSON::Object>&& parameters, Function<void (Comm
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, url = WTF::move(url), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->go(url, WTF::move(completionHandler));
-    });
+    m_session->go(url, WTF::move(completionHandler));
 }
 
 void WebDriverService::getCurrentURL(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1529,14 +1543,7 @@ void WebDriverService::getCurrentURL(RefPtr<JSON::Object>&& parameters, Function
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getCurrentURL(WTF::move(completionHandler));
-    });
+    m_session->getCurrentURL(WTF::move(completionHandler));
 }
 
 void WebDriverService::back(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1546,14 +1553,7 @@ void WebDriverService::back(RefPtr<JSON::Object>&& parameters, Function<void (Co
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->back(WTF::move(completionHandler));
-    });
+    m_session->back(WTF::move(completionHandler));
 }
 
 void WebDriverService::forward(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1563,14 +1563,7 @@ void WebDriverService::forward(RefPtr<JSON::Object>&& parameters, Function<void 
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->forward(WTF::move(completionHandler));
-    });
+    m_session->forward(WTF::move(completionHandler));
 }
 
 void WebDriverService::refresh(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1580,14 +1573,7 @@ void WebDriverService::refresh(RefPtr<JSON::Object>&& parameters, Function<void 
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->refresh(WTF::move(completionHandler));
-    });
+    m_session->refresh(WTF::move(completionHandler));
 }
 
 void WebDriverService::getTitle(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1597,14 +1583,7 @@ void WebDriverService::getTitle(RefPtr<JSON::Object>&& parameters, Function<void
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getTitle(WTF::move(completionHandler));
-    });
+    m_session->getTitle(WTF::move(completionHandler));
 }
 
 void WebDriverService::getWindowHandle(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1801,14 +1780,7 @@ void WebDriverService::switchToFrame(RefPtr<JSON::Object>&& parameters, Function
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, frameID, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->switchToFrame(WTF::move(frameID), WTF::move(completionHandler));
-    });
+    m_session->switchToFrame(WTF::move(frameID), WTF::move(completionHandler));
 }
 
 void WebDriverService::switchToParentFrame(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1818,14 +1790,7 @@ void WebDriverService::switchToParentFrame(RefPtr<JSON::Object>&& parameters, Fu
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->switchToParentFrame(WTF::move(completionHandler));
-    });
+    m_session->switchToParentFrame(WTF::move(completionHandler));
 }
 
 static std::optional<String> findElementOrCompleteWithError(JSON::Object& parameters, Function<void (CommandResult&&)>& completionHandler, Session::ElementIsShadowRoot isShadowRoot = Session::ElementIsShadowRoot::No)
@@ -1886,14 +1851,7 @@ void WebDriverService::findElement(RefPtr<JSON::Object>&& parameters, Function<v
     if (!findStrategyAndSelectorOrCompleteWithError(*parameters, completionHandler, Session::ElementIsShadowRoot::No, strategy, selector))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, strategy = WTF::move(strategy), selector = WTF::move(selector), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->findElements(strategy, selector, Session::FindElementsMode::Single, emptyString(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
-    });
+    m_session->findElements(strategy, selector, Session::FindElementsMode::Single, emptyString(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
 }
 
 void WebDriverService::findElements(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1907,14 +1865,7 @@ void WebDriverService::findElements(RefPtr<JSON::Object>&& parameters, Function<
     if (!findStrategyAndSelectorOrCompleteWithError(*parameters, completionHandler, Session::ElementIsShadowRoot::No, strategy, selector))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, strategy = WTF::move(strategy), selector = WTF::move(selector), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->findElements(strategy, selector, Session::FindElementsMode::Multiple, emptyString(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
-    });
+    m_session->findElements(strategy, selector, Session::FindElementsMode::Multiple, emptyString(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
 }
 
 void WebDriverService::findElementFromElement(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -1991,14 +1942,7 @@ void WebDriverService::getActiveElement(RefPtr<JSON::Object>&& parameters, Funct
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getActiveElement(WTF::move(completionHandler));
-    });
+    m_session->getActiveElement(WTF::move(completionHandler));
 }
 
 void WebDriverService::getElementShadowRoot(RefPtr<JSON::Object>&& parameters, Function<void(CommandResult&&)>&& completionHandler)
@@ -2280,14 +2224,7 @@ void WebDriverService::executeScript(RefPtr<JSON::Object>&& parameters, Function
     if (!findScriptAndArgumentsOrCompleteWithError(*parameters, completionHandler, script, arguments))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, script = WTF::move(script), arguments = WTF::move(arguments), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->executeScript(script, WTF::move(arguments), Session::ExecuteScriptMode::Sync, WTF::move(completionHandler));
-    });
+    m_session->executeScript(script, WTF::move(arguments), Session::ExecuteScriptMode::Sync, WTF::move(completionHandler));
 }
 
 void WebDriverService::executeAsyncScript(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2302,14 +2239,7 @@ void WebDriverService::executeAsyncScript(RefPtr<JSON::Object>&& parameters, Fun
     if (!findScriptAndArgumentsOrCompleteWithError(*parameters, completionHandler, script, arguments))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, script = WTF::move(script), arguments = WTF::move(arguments), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->executeScript(script, WTF::move(arguments), Session::ExecuteScriptMode::Async, WTF::move(completionHandler));
-    });
+    m_session->executeScript(script, WTF::move(arguments), Session::ExecuteScriptMode::Async, WTF::move(completionHandler));
 }
 
 void WebDriverService::getAllCookies(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2319,14 +2249,7 @@ void WebDriverService::getAllCookies(RefPtr<JSON::Object>&& parameters, Function
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getAllCookies(WTF::move(completionHandler));
-    });
+    m_session->getAllCookies(WTF::move(completionHandler));
 }
 
 void WebDriverService::getNamedCookie(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2342,14 +2265,7 @@ void WebDriverService::getNamedCookie(RefPtr<JSON::Object>&& parameters, Functio
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, name = WTF::move(name), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getNamedCookie(name, WTF::move(completionHandler));
-    });
+    m_session->getNamedCookie(name, WTF::move(completionHandler));
 }
 
 static std::optional<Session::Cookie> deserializeCookie(JSON::Object& cookieObject)
@@ -2423,14 +2339,7 @@ void WebDriverService::addCookie(RefPtr<JSON::Object>&& parameters, Function<voi
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, cookie = WTF::move(cookie), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->addCookie(cookie.value(), WTF::move(completionHandler));
-    });
+    m_session->addCookie(cookie.value(), WTF::move(completionHandler));
 }
 
 void WebDriverService::deleteCookie(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2446,14 +2355,7 @@ void WebDriverService::deleteCookie(RefPtr<JSON::Object>&& parameters, Function<
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, name = WTF::move(name), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->deleteCookie(name, WTF::move(completionHandler));
-    });
+    m_session->deleteCookie(name, WTF::move(completionHandler));
 }
 
 void WebDriverService::deleteAllCookies(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2463,14 +2365,7 @@ void WebDriverService::deleteAllCookies(RefPtr<JSON::Object>&& parameters, Funct
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->deleteAllCookies(WTF::move(completionHandler));
-    });
+    m_session->deleteAllCookies(WTF::move(completionHandler));
 }
 
 static bool processPauseAction(JSON::Object& actionItem, Action& action, std::optional<String>& errorMessage)
@@ -2956,14 +2851,7 @@ void WebDriverService::dismissAlert(RefPtr<JSON::Object>&& parameters, Function<
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->dismissAlert(WTF::move(completionHandler));
-    });
+    m_session->dismissAlert(WTF::move(completionHandler));
 }
 
 void WebDriverService::acceptAlert(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2973,14 +2861,7 @@ void WebDriverService::acceptAlert(RefPtr<JSON::Object>&& parameters, Function<v
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->acceptAlert(WTF::move(completionHandler));
-    });
+    m_session->acceptAlert(WTF::move(completionHandler));
 }
 
 void WebDriverService::getAlertText(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -2990,14 +2871,7 @@ void WebDriverService::getAlertText(RefPtr<JSON::Object>&& parameters, Function<
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->getAlertText(WTF::move(completionHandler));
-    });
+    m_session->getAlertText(WTF::move(completionHandler));
 }
 
 void WebDriverService::sendAlertText(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -3013,14 +2887,7 @@ void WebDriverService::sendAlertText(RefPtr<JSON::Object>&& parameters, Function
         return;
     }
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, text = WTF::move(text), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->sendAlertText(text, WTF::move(completionHandler));
-    });
+    m_session->sendAlertText(text, WTF::move(completionHandler));
 }
 
 void WebDriverService::takeScreenshot(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -3030,14 +2897,7 @@ void WebDriverService::takeScreenshot(RefPtr<JSON::Object>&& parameters, Functio
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->takeScreenshot(std::nullopt, std::nullopt, WTF::move(completionHandler));
-    });
+    m_session->takeScreenshot(std::nullopt, std::nullopt, WTF::move(completionHandler));
 }
 
 void WebDriverService::takeElementScreenshot(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
@@ -3051,14 +2911,7 @@ void WebDriverService::takeElementScreenshot(RefPtr<JSON::Object>&& parameters, 
     if (!elementID)
         return;
 
-    auto protectedSession = Ref { *m_session };
-    protectedSession->waitForNavigationToComplete([protectedSession, elementID, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        if (result.isError()) {
-            completionHandler(WTF::move(result));
-            return;
-        }
-        protectedSession->takeScreenshot(elementID.value(), true, WTF::move(completionHandler));
-    });
+    m_session->takeScreenshot(elementID.value(), true, WTF::move(completionHandler));
 }
 
 #if ENABLE(WEBDRIVER_BIDI)

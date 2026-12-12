@@ -68,15 +68,18 @@ public:
 private:
     enum class HTTPMethod { Get, Post, Delete };
     typedef void (WebDriverService::*CommandHandler)(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
+    enum class WaitForNavigation : bool { No, Yes };
     struct Command {
         HTTPMethod method;
         const char* uriTemplate;
         CommandHandler handler;
+        WaitForNavigation waitForNavigation { WaitForNavigation::Yes };
     };
     static const Command s_commands[];
 
     static std::optional<HTTPMethod> toCommandHTTPMethod(const String& method);
-    static bool findCommand(HTTPMethod, const String& path, CommandHandler*, HashMap<String, String>& parameters);
+    static const Command* findCommand(HTTPMethod, const String& path, HashMap<String, String>& parameters);
+    void waitForNavigationToCompleteBeforeCommand(const Command&, const String& sessionID, Function<void(CommandResult&&)>&&);
 
     void newSession(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void deleteSession(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);

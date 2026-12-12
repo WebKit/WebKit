@@ -89,6 +89,7 @@ protected:
     void didConsumeUserActivation();
     void didRevokeForcedUserActivation(WebCore::UserGestureTokenIdentifier);
     void didHandleFirstUserGesture(MonotonicTime);
+    void didChangeNavigationBeforePolicyCheck(bool hasNavigationBeforePolicyCheck);
 
 #if PLATFORM(MAC) || HAVE(UIKIT_WITH_MOUSE_SUPPORT)
     static std::optional<JSHandleInfo> jsHandleInfoForHitTestResult(const std::optional<WebCore::HitTestResult>&);

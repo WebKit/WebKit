@@ -60,6 +60,8 @@ public:
     virtual void didConsumeUserActivation() { }
     virtual void didRevokeForcedUserActivation(UserGestureTokenIdentifier) { }
     virtual void didHandleFirstUserGesture(MonotonicTime) { }
+    // See NavigationScheduler::hasNavigationBeforePolicyCheck().
+    virtual void didChangeNavigationBeforePolicyCheck(bool /* hasNavigationBeforePolicyCheck */) { }
     virtual ~FrameLoaderClient() = default;
 };
 
