@@ -268,7 +268,6 @@ webkit.org/b/332008 [ ios ] TestWebKitAPI.ResourceLoadStatistics.StorageAccessPr
 webkit.org/b/326129 [ ios ] TestWebKitAPI.ResourceLoadStatistics.UserGestureLogsUserInteraction [ Pass Failure ]
 rdar://136525714 [ mac ] TestWebKitAPI.ResourceLoadStatistics.UserGestureLogsUserInteraction [ Skip ]
 webkit.org/b/322663 [ ios ] TestWebKitAPI.SafeBrowsing.DeferredModalsClearedOnNavigation [ Pass Failure ]
-webkit.org/b/330971 [ iOS27 ] TestWebKitAPI.SafeBrowsing.DeferredModalSuppressedWhenGoingBack [ Failure ]
 webkit.org/b/326919 [ mac GoldenGate ] TestWebKitAPI.ScrollbarTests.ScrollbarAvoidanceInConcentricContainerWithNonUniformCornerRadii [ Failure ]
 webkit.org/b/326919 [ mac GoldenGate ] TestWebKitAPI.ScrollbarTests.ScrollbarAvoidanceInConcentricContainerWithUniformCornerRadii [ Failure ]
 webkit.org/b/308786 [ mac ] TestWebKitAPI.ScrollingCoordinatorTests.ScrollingTreeAfterDetachReattach [ Skip ]

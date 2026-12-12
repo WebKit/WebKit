@@ -35,6 +35,12 @@
 #import <wtf/Seconds.h>
 #import <wtf/SoftLinking.h>
 
+#if PLATFORM(MAC)
+#import <AppKit/AppKit.h>
+#else
+#import <UIKit/UIKit.h>
+#endif
+
 @implementation TestServiceLookupResult {
     RetainPtr<NSString> _provider;
     BOOL _isPhishing;
@@ -174,4 +180,14 @@ SOFT_LINK_CLASS(SafariSafeBrowsing, SSBLookupContext);
 Class testSSBLookupContextClass()
 {
     return getSSBLookupContextClassSingleton();
+}
+
+CocoaView *safeBrowsingWarningBox(CocoaView *warning)
+{
+    Class boxClass = NSClassFromString(@"_WKWarningViewBox");
+    for (id subview in warning.subviews) {
+        if ([subview isKindOfClass:boxClass])
+            return subview;
+    }
+    return nil;
 }

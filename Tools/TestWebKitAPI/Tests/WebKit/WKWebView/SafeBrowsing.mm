@@ -217,7 +217,7 @@ static void safeBrowsingCheckTitleAndClick(UIButton *button, const char* expecte
 template<typename ViewType> void goBack(ViewType *view, bool mainFrame = true)
 {
     WKWebView *webView = (WKWebView *)view.superview;
-    auto box = view.subviews.firstObject;
+    auto box = safeBrowsingWarningBox(view);
     safeBrowsingCheckTitleAndClick(box.subviews[3], "Go Back");
     if (mainFrame)
         EXPECT_EQ([webView _safeBrowsingWarning], nil);
@@ -272,10 +272,10 @@ TEST(SafeBrowsing, VisitUnsafeWebsite)
     auto warning = [webView _safeBrowsingWarning];
     EXPECT_EQ(warning.subviews.count, 1ull);
 #if PLATFORM(MAC)
-    EXPECT_GT(warning.subviews.firstObject.subviews[2].frame.size.height, 0);
+    EXPECT_GT(safeBrowsingWarningBox(warning).subviews[2].frame.size.height, 0);
 #endif
     EXPECT_WK_STREQ([webView title], "Deceptive Website Warning");
-    safeBrowsingCheckTitleAndClick(warning.subviews.firstObject.subviews[4], "Show Details");
+    safeBrowsingCheckTitleAndClick(safeBrowsingWarningBox(warning).subviews[4], "Show Details");
     EXPECT_EQ(warning.subviews.count, 2ull);
     EXPECT_FALSE(committedNavigation);
     [webView visitUnsafeSite];
@@ -309,7 +309,7 @@ TEST(SafeBrowsing, ShowWarningSPI)
     };
 
     showWarning();
-    safeBrowsingCheckTitleAndClick([webView _safeBrowsingWarning].subviews.firstObject.subviews[3], "Go Back");
+    safeBrowsingCheckTitleAndClick(safeBrowsingWarningBox([webView _safeBrowsingWarning]).subviews[3], "Go Back");
     TestWebKitAPI::Util::run(&completionHandlerCalled);
     EXPECT_FALSE(shouldContinueValue);
 
