@@ -1593,3 +1593,20 @@ selectors = [
 request = "rdar://190546075"
 cleanup = "rdar://190550227"
 symbols = ["CABackingStoreCollectBlocking"]
+
+# Used for AR Quick Look (<a rel="ar">) and the preview shown when navigating
+# directly to a USDZ file, Apple-specific features that other browser engines do
+# not implement. Other browsers can build similar features with public
+# QLPreviewController, ARQuickLookPreviewItem and QLThumbnailGenerator API.
+[[not-web-essential]]
+request = "rdar://194668393"
+classes = [
+    "ARQuickLookWebKitItem",
+    "ASVThumbnailView",
+]
+selectors = [
+    { name = "initWithPreviewItemProvider:contentType:previewTitle:fileSize:previewItem:", class = "?" },
+    { name = "setAdditionalParameters:", class = "?" },
+    { name = "setMaxThumbnailSize:", class = "?" },
+    { name = "setThumbnailItem:", class = "?" },
+]
