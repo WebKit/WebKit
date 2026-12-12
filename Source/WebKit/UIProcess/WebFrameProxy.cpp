@@ -435,7 +435,7 @@ void WebFrameProxy::didCommitLoad(const String& contentType, bool containsPlugin
 
     m_frameGeometry = { };
     m_frameViewportInfo = { };
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     clearFindOverlayData();
 #endif
 
@@ -867,7 +867,7 @@ void WebFrameProxy::setProcess(FrameProcess& process)
         m_page->inspectorController().frameDidChangeProcess(m_frameID, process.process().coreProcessIdentifier());
 }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 void WebFrameProxy::setFindOverlayData(WebCore::PlatformLayerIdentifier rootContentsLayerID, Vector<WebCore::FloatRect>&& matchRects)
 {
     ++m_receivedFindOverlayDataCount;
@@ -937,7 +937,7 @@ void WebFrameProxy::remoteProcessDidTerminate(WebProcessProxy& process)
             page->frameWasRemoved(child->frameID(), child.ptr(), nullptr);
     }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     clearFindOverlayData();
 #endif
 

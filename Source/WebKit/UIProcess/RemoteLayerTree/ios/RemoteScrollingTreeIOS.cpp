@@ -70,6 +70,9 @@ void RemoteScrollingTreeIOS::scrollingTreeNodeDidScroll(ScrollingTreeScrollingNo
     }
 
     RemoteScrollingTree::scrollingTreeNodeDidScroll(node, scrollingLayerPositionAction);
+
+    if (RefPtr scrollingCoordinatorProxy = m_scrollingCoordinatorProxy)
+        scrollingCoordinatorProxy->scrollingTreeNodeDidScroll(node.scrollingNodeID());
 }
 
 void RemoteScrollingTreeIOS::scrollingTreeNodeWillStartPanGesture(ScrollingNodeID nodeID)

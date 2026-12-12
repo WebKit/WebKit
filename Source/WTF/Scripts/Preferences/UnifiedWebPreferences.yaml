@@ -434,6 +434,15 @@ AlwaysAllowLocalWebarchive:
   condition: ENABLE(WEB_ARCHIVE)
   defaultValue: false
 
+AlwaysUseFindOverlayInUIProcess:
+  type: bool
+  status: internal
+  category: none
+  humanReadableName: "Always Use Find Overlay in UI Process"
+  humanReadableDescription: "Draw the find-in-page overlay in the UI process regardless of site isolation"
+  condition: PLATFORM(COCOA)
+  defaultValue: false
+
 AlwaysUseTouchEventRegions:
   type: bool
   status: internal
@@ -2707,11 +2716,14 @@ FindInVideoEnabled:
 FindOverlayInUIProcessEnabled:
   type: bool
   status: internal
+  defaultsOverridable: true
   category: none
   humanReadableName: "Find Overlay in UI Process"
-  humanReadableDescription: "Draw the find-in-page overlay in the UI process"
-  condition: PLATFORM(MAC)
-  defaultValue: false
+  humanReadableDescription: "Draw the find-in-page overlay in the UI process for views with site isolation"
+  condition: PLATFORM(COCOA)
+  defaultValue:
+    "PLATFORM(MAC)": true
+    default: false
 
 FixedFontFamily:
   type: String

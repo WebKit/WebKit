@@ -819,35 +819,65 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return 0;
 }
 
+- (void)_findOverlayStatisticsForTesting:(void (^)(NSDictionary<NSString *, NSNumber *> *))completionHandler
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea())) {
+        drawingArea->findOverlayStatisticsForTesting([completionHandler = makeBlockPtr(completionHandler)](auto&& statistics) {
+            completionHandler(@{
+                @"tileLayers": @(statistics.tileLayers),
+                @"paintedTiles": @(statistics.paintedTiles),
+                @"dimmingLayers": @(statistics.dimmingLayers),
+                @"backingBytes": @(statistics.backingBytes),
+                @"paintCount": @(statistics.paintCount),
+                @"mappingPasses": @(statistics.mappingPasses),
+                @"skippedUpdates": @(statistics.skippedUpdates),
+                @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
+                @"contentsScale": @(statistics.contentsScale),
+                @"heldPaintCount": @(statistics.heldPaintCount),
+                @"visibleTilesWerePaintedAtFadeIn": @(statistics.visibleTilesWerePaintedAtFadeIn),
+            });
+        });
+        return;
+    }
+    completionHandler(@{ });
+}
+
+- (void)_setFindOverlayHoldsTilePaintsForTesting:(BOOL)holdsTilePaints
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea()))
+        drawingArea->setFindOverlayHoldsTilePaintsForTesting(holdsTilePaints);
+}
+
+- (NSArray<NSValue *> *)_findOverlayHoleRectsForTesting
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea()))
+        return createNSArray(drawingArea->findOverlayHoleRectsForTesting()).autorelease();
+    return @[ ];
+}
+
 - (NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *)_findMatchRectsByFrameForTesting
 {
     RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };
-#if PLATFORM(MAC)
     for (RefPtr frame = _page->mainFrame(); frame; frame = frame->traverseNext().frame) {
         auto& findOverlayData { frame->findOverlayData() };
         if (!findOverlayData)
             continue;
 
-        RetainPtr rects { adoptNS([[NSMutableArray alloc] initWithCapacity:findOverlayData->matchRects.size()]) };
-        for (auto& rect : borrow(findOverlayData->matchRects))
-            [rects addObject:[NSValue valueWithRect:rect]];
+        RetainPtr rects { createNSArray(findOverlayData->matchRects) };
         [result setObject:@{
             @"rects": rects.get(),
             @"layerID": @(findOverlayData->rootContentsLayerID.object().toUInt64()),
             @"generation": @(frame->findOverlayDataGeneration().toUInt64()),
         } forKey:@(frame->frameID().toUInt64())];
     }
-#endif
     return result.autorelease();
 }
 
 - (NSDictionary<NSNumber *, NSNumber *> *)_receivedFindOverlayDataCountsByFrameForTesting
 {
     RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };
-#if PLATFORM(MAC)
     for (RefPtr frame = _page->mainFrame(); frame; frame = frame->traverseNext().frame)
         [result setObject:@(frame->receivedFindOverlayDataCountForTesting()) forKey:@(frame->frameID().toUInt64())];
-#endif
     return result.autorelease();
 }
 
@@ -1999,6 +2029,11 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         return CGRectNull;
 
     return textIndicator->textBoundingRectInRootViewCoordinates();
+}
+
+- (void)_setTextIndicatorFadeSuspendedForTesting:(BOOL)suspended
+{
+    _page->setIsTextIndicatorFadeSuspendedForTesting(suspended);
 }
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)

@@ -716,6 +716,13 @@ TEST(FloatRect, EnclosingAndRounding)
     EXPECT_FLOAT_EQ(20.0f, enclosed2.y());
     EXPECT_FLOAT_EQ(1034.5f, enclosed2.maxX());
     EXPECT_FLOAT_EQ(788.5f, enclosed2.maxY());
+
+    auto rounded { WebCore::roundRectToDevicePixels(WebCore::FloatRect { 10.2f, 20.3f, 100.1f, 49.9f }, 2.0f) };
+
+    EXPECT_FLOAT_EQ(10.0f, rounded.x());
+    EXPECT_FLOAT_EQ(20.5f, rounded.y());
+    EXPECT_FLOAT_EQ(110.5f, rounded.maxX());
+    EXPECT_FLOAT_EQ(70.0f, rounded.maxY());
 }
 
 TEST(FloatRect, EnclosingIntRect)
