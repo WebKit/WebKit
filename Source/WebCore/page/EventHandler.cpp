@@ -2923,7 +2923,7 @@ static bool findDropZone(Node& target, DataTransfer& dataTransfer)
     if (!element)
         element = target.parentElement();
     for (; element; element = element->parentElement()) {
-        SpaceSplitString keywords(element->attributeWithoutSynchronization(webkitdropzoneAttr), SpaceSplitString::ShouldFoldCase::Yes);
+        SpaceSplitString keywords(element->attributeWithoutSynchronization(webkitdropzoneAttr), SpaceSplitString::FoldsCase::Yes);
         bool matched = false;
         std::optional<DragOperation> dragOperation;
         for (auto& keyword : keywords) {

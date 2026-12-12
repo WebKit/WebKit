@@ -2787,7 +2787,7 @@ std::optional<Vector<Ref<Element>>> Element::elementsArrayForAttributeInternal(c
         if (!hasAttribute(attr))
             return std::nullopt;
 
-        SpaceSplitString ids(getAttribute(attr), SpaceSplitString::ShouldFoldCase::No);
+        SpaceSplitString ids(getAttribute(attr), SpaceSplitString::FoldsCase::No);
         elements = compactMap(ids, [&](auto& id) {
             return getElementByIdIncludingDisconnected(*this, id);
         });
@@ -2861,28 +2861,29 @@ void Element::classAttributeChanged(const AtomString& newClassString, AttributeM
         // If ElementData is ShareableElementData created in parserSetAttributes,
         // it is possible that SpaceSplitString is already created and set.
         // We also do not need to invalidate caches / styles since it is not inserted to the tree yet.
-        if (elementData()->classNames().keyString() == newClassString)
+        auto foldsCase = document().inQuirksMode() ? SpaceSplitString::FoldsCase::Yes : SpaceSplitString::FoldsCase::No;
+        auto& classNames = elementData()->classNames();
+        if (classNames.keyStringBeforeFolding() == newClassString && (foldsCase == SpaceSplitString::FoldsCase::Yes || !classNames.foldsCase()))
             return;
-        auto shouldFoldCase = document().inQuirksMode() ? SpaceSplitString::ShouldFoldCase::Yes : SpaceSplitString::ShouldFoldCase::No;
-        SpaceSplitString newClassNames(newClassString, shouldFoldCase);
-        if (!newClassNames.isEmpty() && newClassNames.keyString() != newClassString)
+        SpaceSplitString newClassNames(newClassString, foldsCase);
+        if (newClassNames.foldsCase())
             m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
         protect(m_elementData)->setClassNames(WTF::move(newClassNames));
         return;
     }
 
-    auto shouldFoldCase = document().inQuirksMode() ? SpaceSplitString::ShouldFoldCase::Yes : SpaceSplitString::ShouldFoldCase::No;
-    SpaceSplitString newClassNames(newClassString, shouldFoldCase);
+    auto foldsCase = document().inQuirksMode() ? SpaceSplitString::FoldsCase::Yes : SpaceSplitString::FoldsCase::No;
+    SpaceSplitString newClassNames(newClassString, foldsCase);
     Style::ClassChangeInvalidation styleInvalidation(*this, elementData()->classNames(), newClassNames);
     protect(document())->invalidateQuerySelectorResultsForClassAttributeChange(*this, elementData()->classNames(), newClassNames);
-    if (!newClassNames.isEmpty() && newClassNames.keyString() != newClassString)
+    if (newClassNames.foldsCase())
         m_elementData->setIdOrClassMayBeFoldedForQuirksMode(true);
     protect(m_elementData)->setClassNames(WTF::move(newClassNames));
 }
 
 void Element::partAttributeChanged(const AtomString& newValue)
 {
-    SpaceSplitString newParts(newValue, SpaceSplitString::ShouldFoldCase::No);
+    SpaceSplitString newParts(newValue, SpaceSplitString::FoldsCase::No);
     if (!newParts.isEmpty() || !partNames().isEmpty())
         ensureElementRareData().setPartNames(WTF::move(newParts));
 

@@ -204,7 +204,7 @@ ExceptionOr<std::optional<InspectorAuditAccessibilityObject::ComputedProperties>
                 AtomString ariaRelevantRemovals = "removals"_s;
                 AtomString ariaRelevantText = "text"_s;
 
-                const auto& values = SpaceSplitString(AtomString { ariaRelevantAttrValue }, SpaceSplitString::ShouldFoldCase::Yes);
+                const auto& values = SpaceSplitString(AtomString { ariaRelevantAttrValue }, SpaceSplitString::FoldsCase::Yes);
                 if (values.contains("all"_s)) {
                     liveRegionRelevant.append(ariaRelevantAdditions);
                     liveRegionRelevant.append(ariaRelevantRemovals);

@@ -85,19 +85,21 @@ struct SpaceSplitStringTableKeyTraits : public HashTraits<AtomString>
 
 typedef HashMap<AtomString, SpaceSplitStringData*, AtomStringHash, SpaceSplitStringTableKeyTraits> SpaceSplitStringTable;
 
-NODELETE static SpaceSplitStringTable& spaceSplitStringTable()
+// Data that folds case is keyed by the string before folding, so it needs its own table.
+NODELETE static SpaceSplitStringTable& spaceSplitStringTable(bool foldsCase)
 {
+    static NeverDestroyed<SpaceSplitStringTable> foldedTable;
     static NeverDestroyed<SpaceSplitStringTable> table;
-    return table;
+    return foldsCase ? foldedTable : table;
 }
 
-void SpaceSplitString::set(const AtomString& inputString, ShouldFoldCase shouldFoldCase)
+void SpaceSplitString::set(const AtomString& inputString, FoldsCase foldsCase)
 {
     if (inputString.isNull()) {
         clear();
         return;
     }
-    m_data = SpaceSplitStringData::create(shouldFoldCase == ShouldFoldCase::Yes ? inputString.convertToASCIILowercase() : inputString);
+    m_data = SpaceSplitStringData::create(inputString, foldsCase);
 }
 
 template<typename ReferenceCharacterType>
@@ -135,14 +137,14 @@ NODELETE static bool spaceSplitStringContainsValueInternal(StringView spaceSplit
     return tokenProcessor.referenceStringWasFound();
 }
 
-bool SpaceSplitString::spaceSplitStringContainsValue(StringView spaceSplitString, StringView value, ShouldFoldCase shouldFoldCase)
+bool SpaceSplitString::spaceSplitStringContainsValue(StringView spaceSplitString, StringView value, FoldsCase foldsCase)
 {
     if (spaceSplitString.isNull())
         return false;
 
     if (value.is8Bit())
-        return spaceSplitStringContainsValueInternal<Latin1Character>(shouldFoldCase == ShouldFoldCase::Yes ? StringView { spaceSplitString.convertToASCIILowercase() } : spaceSplitString, value);
-    return spaceSplitStringContainsValueInternal<char16_t>(shouldFoldCase == ShouldFoldCase::Yes ? StringView { spaceSplitString.convertToASCIILowercase() } : spaceSplitString, value);
+        return spaceSplitStringContainsValueInternal<Latin1Character>(foldsCase == FoldsCase::Yes ? StringView { spaceSplitString.convertToASCIILowercase() } : spaceSplitString, value);
+    return spaceSplitStringContainsValueInternal<char16_t>(foldsCase == FoldsCase::Yes ? StringView { spaceSplitString.convertToASCIILowercase() } : spaceSplitString, value);
 }
 
 class TokenCounter {
@@ -187,7 +189,7 @@ private:
     std::span<AtomString> m_memoryBucket;
 };
 
-inline Ref<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& keyString, unsigned tokenCount)
+inline Ref<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& keyString, const AtomString& tokenString, unsigned tokenCount)
 {
     ASSERT(tokenCount);
 
@@ -195,23 +197,25 @@ inline Ref<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& 
     size_t sizeToAllocate = sizeof(SpaceSplitStringData) + tokenCount * sizeof(AtomString);
     SUPPRESS_UNCOUNTED_LOCAL auto* rawPointer = static_cast<SpaceSplitStringData*>(fastMalloc(sizeToAllocate));
 
-    new (NotNull, rawPointer) SpaceSplitStringData(keyString, tokenCount);
+    new (NotNull, rawPointer) SpaceSplitStringData(keyString, tokenCount, keyString != tokenString);
     Ref spaceSplitStringData = adoptRef(*rawPointer);
     auto tokenArray = spaceSplitStringData->tokenArray();
-    TokenAtomStringInitializer tokenInitializer(keyString, tokenArray);
-    tokenizeSpaceSplitString(tokenInitializer, keyString);
+    TokenAtomStringInitializer tokenInitializer(tokenString, tokenArray);
+    tokenizeSpaceSplitString(tokenInitializer, tokenString);
     ASSERT_WITH_SECURITY_IMPLICATION(static_cast<unsigned>(tokenInitializer.nextMemoryBucket() - tokenArray.data()) == tokenCount);
     ASSERT(reinterpret_cast<const char*>(tokenInitializer.nextMemoryBucket()) - reinterpret_cast<const char*>(spaceSplitStringData.ptr()) == static_cast<ptrdiff_t>(sizeToAllocate));
 
     return spaceSplitStringData;
 }
 
-RefPtr<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& keyString)
+RefPtr<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& keyString, FoldsCase foldsCase)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
     ASSERT(!keyString.isNull());
 
-    auto addResult = spaceSplitStringTable().add(keyString, nullptr);
+    auto tokenString = foldsCase == FoldsCase::Yes ? keyString.convertToASCIILowercase() : keyString;
+    auto& table = spaceSplitStringTable(keyString != tokenString);
+    auto addResult = table.add(keyString, nullptr);
     if (!addResult.isNewEntry)
         return addResult.iterator->value;
 
@@ -224,11 +228,11 @@ RefPtr<SpaceSplitStringData> SpaceSplitStringData::create(const AtomString& keyS
     if (!tokenCount) {
         // The input was whitespace-only, so there is nothing to cache. Remove the entry we just
         // added, otherwise the table would retain the key string for the lifetime of the process.
-        spaceSplitStringTable().remove(addResult.iterator);
+        table.remove(addResult.iterator);
         return nullptr;
     }
 
-    RefPtr<SpaceSplitStringData> spaceSplitStringData = create(keyString, tokenCount);
+    RefPtr<SpaceSplitStringData> spaceSplitStringData = create(keyString, tokenString, tokenCount);
     addResult.iterator->value = spaceSplitStringData.get();
     return spaceSplitStringData;
 }
@@ -238,7 +242,7 @@ void SpaceSplitStringData::destroy(SpaceSplitStringData* spaceSplitString)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
 
-    spaceSplitStringTable().remove(spaceSplitString->m_keyString);
+    spaceSplitStringTable(spaceSplitString->m_foldsCase).remove(spaceSplitString->m_keyString);
 
     for (auto& data : spaceSplitString->tokenArray())
         data.~AtomString();

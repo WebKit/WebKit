@@ -1,7 +1,12 @@
 
 PASS this test runs in quirks mode
-PASS sanity check: a regular class selector matches case-insensitively in quirks mode, regardless of the case used in the selector or the markup
-PASS class="foo-bar" matches .foo-* in quirks mode
-PASS class="FOO-bar" matches .foo-* in quirks mode (the class attribute value itself is ASCII-lowercased by the quirks mode class-matching quirk)
-PASS class="FOO-bar" does not match .FOO-* in quirks mode: unlike a regular class selector, the class prefix selector itself is never case-folded, so writing it in a different case than the (quirks-mode-lowercased) class attribute never matches
+PASS sanity check: a regular class selector matches case-insensitively in quirks mode
+PASS class="foo-bar" matches .foo-* but not .FOO-* in quirks mode
+PASS class="FOO-bar" matches .FOO-* but not .foo-* in quirks mode
+PASS class="Foo-bar baz" only matches a class prefix selector with the same case in quirks mode
+PASS querySelectorAll() with a class prefix selector matches case-sensitively in quirks mode
+PASS class prefix selector matches case-sensitively in quirks mode after a class attribute change
+PASS class prefix selector matches case-sensitively on SVG elements in quirks mode
+PASS class prefix selector matches case-sensitively on SVG elements in quirks mode after setting className.baseVal
+PASS class prefix selector in a style rule matches case-sensitively in quirks mode
 

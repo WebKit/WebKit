@@ -120,7 +120,7 @@ bool hasARIAAccNameAttribute(Element& element)
         if (value.isEmpty())
             return false;
 
-        SpaceSplitString ids(value, SpaceSplitString::ShouldFoldCase::No);
+        SpaceSplitString ids(value, SpaceSplitString::FoldsCase::No);
         if (ids.isEmpty())
             return false;
 
@@ -189,7 +189,7 @@ bool hasRole(Element& element, StringView role)
 
     // Lowercase the role value ourselves (allocation-free when it's already lowercase, the common case for
     // ARIA roles) and match without folding, so spaceSplitStringContainsValue doesn't allocate a lowercased copy.
-    return SpaceSplitString::spaceSplitStringContainsValue(roleValue.convertToASCIILowercase(), role, SpaceSplitString::ShouldFoldCase::No);
+    return SpaceSplitString::spaceSplitStringContainsValue(roleValue.convertToASCIILowercase(), role, SpaceSplitString::FoldsCase::No);
 }
 
 bool hasAnyRole(Element& element, std::initializer_list<StringView> roles)
@@ -203,7 +203,7 @@ bool hasAnyRole(Element& element, std::initializer_list<StringView> roles)
     AtomString lowercasedRoleValue = roleValue.convertToASCIILowercase();
     for (const auto& role : roles) {
         AX_ASSERT(!role.isEmpty());
-        if (SpaceSplitString::spaceSplitStringContainsValue(lowercasedRoleValue, role, SpaceSplitString::ShouldFoldCase::No))
+        if (SpaceSplitString::spaceSplitStringContainsValue(lowercasedRoleValue, role, SpaceSplitString::FoldsCase::No))
             return true;
     }
     return false;

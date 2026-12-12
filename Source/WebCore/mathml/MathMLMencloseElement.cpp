@@ -101,7 +101,7 @@ uint16_t MathMLMencloseElement::notationFlags() const
         return LongDiv; // The default value is longdiv.
     // We parse the list of whitespace-separated notation names.
     uint16_t flags = 0;
-    for (auto& notation : SpaceSplitString { attributeWithoutSynchronization(notationAttr), SpaceSplitString::ShouldFoldCase::No })
+    for (auto& notation : SpaceSplitString { attributeWithoutSynchronization(notationAttr), SpaceSplitString::FoldsCase::No })
         flags |= notationFlagsForName(notation);
     return flags;
 }

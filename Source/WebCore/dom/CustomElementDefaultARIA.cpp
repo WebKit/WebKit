@@ -117,7 +117,7 @@ std::optional<Vector<Ref<Element>>> CustomElementDefaultARIA::elementsForAttribu
     Vector<Ref<Element>> result;
     WTF::switchOn(it->value, [&](const AtomString& stringValue) {
         if (thisElement.isInTreeScope()) {
-            SpaceSplitString idList { stringValue, SpaceSplitString::ShouldFoldCase::No };
+            SpaceSplitString idList { stringValue, SpaceSplitString::FoldsCase::No };
             result = WTF::compactMap(idList, [&](auto& id) {
                 RefPtr elementForId = protect(thisElement.treeScope())->getElementById(id);
                 return elementForId ? elementForId->resolveReferenceTarget() : nullptr;
