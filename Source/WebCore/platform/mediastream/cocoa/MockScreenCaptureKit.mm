@@ -42,6 +42,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/MonotonicTime.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/OSObjectPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/WeakObjCPtr.h>
@@ -96,8 +97,9 @@
     RefPtr<WebCore::MockRealtimeVideoSource> _mockSource;
     CGSize _mockContentSize;
     float _mockContentScale;
+    BOOL _isTab;
 }
-- (instancetype)initWithWindow:(WebCoreMockSCWindow *)window source:(Ref<WebCore::MockRealtimeVideoSource>&&)source contentSize:(CGSize)contentSize contentScale:(float)contentScale;
+- (instancetype)initWithWindow:(WebCoreMockSCWindow *)window source:(Ref<WebCore::MockRealtimeVideoSource>&&)source contentSize:(CGSize)contentSize contentScale:(float)contentScale isTab:(BOOL)isTab;
 - (SCShareableContentStyle)style;
 - (NSArray *)includedWindows;
 - (NSArray *)includedDisplays;
@@ -105,11 +107,12 @@
 - (float)pointPixelScale;
 - (WebCore::MockRealtimeVideoSource&)mockSource;
 - (CGSize)mockContentSize;
+- (void)setMockContentSize:(CGSize)contentSize;
 - (float)mockContentScale;
 @end
 
 @implementation WebCoreMockSCContentFilter
-- (instancetype)initWithWindow:(WebCoreMockSCWindow *)window source:(Ref<WebCore::MockRealtimeVideoSource>&&)source contentSize:(CGSize)contentSize contentScale:(float)contentScale
+- (instancetype)initWithWindow:(WebCoreMockSCWindow *)window source:(Ref<WebCore::MockRealtimeVideoSource>&&)source contentSize:(CGSize)contentSize contentScale:(float)contentScale isTab:(BOOL)isTab
 {
     self = [super init];
     if (!self)
@@ -119,6 +122,7 @@
     _mockSource = WTF::move(source);
     _mockContentSize = contentSize;
     _mockContentScale = contentScale;
+    _isTab = isTab;
     return self;
 }
 
@@ -139,11 +143,17 @@
 
 - (CGRect)contentRect
 {
+    // We mimick SCK for the offscreen tab capture window.
+    // The actual content size and pixel scale are only known from the attachments of the video frames.
+    if (_isTab)
+        return CGRectZero;
     return CGRectMake(0, 0, _mockContentSize.width, _mockContentSize.height);
 }
 
 - (float)pointPixelScale
 {
+    if (_isTab)
+        return 1;
     return _mockContentScale;
 }
 
@@ -157,11 +167,23 @@
     return _mockContentSize;
 }
 
+- (void)setMockContentSize:(CGSize)contentSize
+{
+    _mockContentSize = contentSize;
+}
+
 - (float)mockContentScale
 {
     return _mockContentScale;
 }
 @end
+
+static WeakObjCPtr<WebCoreMockSCContentFilter>& latestCaptureContentFilter()
+{
+    ASSERT(isMainThread());
+    static NeverDestroyed<WeakObjCPtr<WebCoreMockSCContentFilter>> filter;
+    return filter.get();
+}
 
 @interface WebCoreMockSCStream : NSObject {
     RetainPtr<WebCoreMockSCContentFilter> _filter;
@@ -189,6 +211,7 @@
 
     _filter = filter;
     _configuration = configuration;
+    latestCaptureContentFilter() = filter;
     return self;
 }
 
@@ -242,6 +265,7 @@
             protect([filter mockSource])->start();
         }
         _filter = WTF::move(filter);
+        latestCaptureContentFilter() = _filter.get();
     }
     [self callCompletionHandler:completionHandler];
 }
@@ -345,7 +369,7 @@ RetainPtr<SCContentFilter> createMockSCContentFilter(uint32_t windowID, const Ca
     auto contentSize = CGSizeMake(size.width() / mockContentScale, size.height() / mockContentScale);
     RetainPtr window = adoptNS([[WebCoreMockSCWindow alloc] initWithWindowID:windowID title:device.label().createNSString() frame:CGRectMake(0, 0, contentSize.width, contentSize.height)]);
     Ref source = MockRealtimeVideoSourceMac::createForMockDisplayCapturer(String { device.persistentId() }, AtomString { device.label() }, MediaDeviceHashSalts { "persistent"_s, "ephemeral"_s }, std::nullopt);
-    RetainPtr filter = adoptNS([[WebCoreMockSCContentFilter alloc] initWithWindow:window source:WTF::move(source) contentSize:contentSize contentScale:mockContentScale]);
+    RetainPtr filter = adoptNS([[WebCoreMockSCContentFilter alloc] initWithWindow:window source:WTF::move(source) contentSize:contentSize contentScale:mockContentScale isTab:device.type() == CaptureDevice::DeviceType::BrowserTab]);
 
     return (SCContentFilter *)filter.get();
 }
@@ -357,6 +381,16 @@ RetainPtr<SCStream> createMockSCStream(SCContentFilter* contentFilter, SCStreamC
         return nullptr;
 
     return (SCStream *)adoptNS([[WebCoreMockSCStream alloc] initWithFilter:mockFilter configuration:configuration]).get();
+}
+
+void resizeLatestMockSCContent()
+{
+    RetainPtr filter = latestCaptureContentFilter().get();
+    if (!filter)
+        return;
+
+    auto contentSize = [filter mockContentSize];
+    [filter setMockContentSize:CGSizeMake(contentSize.width * 1.5, contentSize.height * 1.5)];
 }
 
 } // namespace WebCore
