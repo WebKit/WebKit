@@ -97,7 +97,8 @@ async function runTest() {
         eventSender.updateTouchPoint(1, 50, 150);
         await eventSender.asyncTouchMove();
 
-        eventSender.updateTouchPoint(0, 1000, 1000);
+        // Keep the distance between the touches, so that they don't look like a pinch to zoom.
+        eventSender.updateTouchPoint(0, 1000, 1100);
         eventSender.updateTouchPoint(1, 1000, 1000);
         await eventSender.asyncTouchMove();
 
