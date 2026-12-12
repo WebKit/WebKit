@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from typing import Iterable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 WORKSPACE_INPUTS = ("Source", "Tools/wiiu", ".github/workflows/build.yml")
 BUILD_INPUTS = ("CMakeCache.txt", "compile_commands.json", "build.ninja", "rules.ninja")
 OBJECT_DIRECTORY = pathlib.Path("CMakeFiles/WebKitWKC.dir")
@@ -131,6 +131,34 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     if plan.get("signature") != signature:
         return False, "Source, build graph, toolchain, or successful-build baseline changed."
 
+    # Bind the decision to the exact successful-only snapshot from which it was
+    # created. This manifest is restored with the cumulative CMake cache image.
+    cache_manifest_path = build / ".wkc-cache-manifest.json"
+    expected_manifest_hash = plan.get("cache_manifest_sha256")
+    if not expected_manifest_hash or not cache_manifest_path.is_file():
+        return False, "The restored successful-only cache manifest is missing."
+    if sha256_file(cache_manifest_path) != expected_manifest_hash:
+        return False, "The restored object-cache manifest differs from the preflight snapshot."
+
+    try:
+        restored_manifest = json.loads(cache_manifest_path.read_text(encoding="utf-8"))
+        restored_objects = restored_manifest.get("objects")
+        if not isinstance(restored_objects, dict):
+            return False, "The restored object-cache manifest has no object inventory."
+        restored_names = sorted(restored_objects)
+        planned_names = sorted(plan.get("all_cached_objects", []))
+        if restored_names != planned_names:
+            return False, "The restored object inventory differs from the successful-only preflight snapshot."
+        restored_hashes = {
+            name: record.get("artifact_sha256")
+            for name, record in restored_objects.items()
+            if isinstance(record, dict)
+        }
+        if restored_hashes != plan.get("object_artifact_hashes"):
+            return False, "The restored object fingerprints differ from the successful-only preflight snapshot."
+    except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+        return False, "The restored object-cache manifest is unreadable."
+
     workspace_fingerprints = plan.get("workspace_fingerprints")
     external_fingerprints = plan.get("external_fingerprints")
     if not isinstance(workspace_fingerprints, dict) or not isinstance(external_fingerprints, dict):
@@ -204,28 +232,125 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     )
 
 
-def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: pathlib.Path, output_dir: pathlib.Path) -> bool:
-    """Build a fresh preflight plan from the completed, successfully built cache."""
+def finalize_plan(
+    root: pathlib.Path,
+    build: pathlib.Path,
+    object_manifest: pathlib.Path,
+    cache_snapshot: pathlib.Path,
+    output_dir: pathlib.Path,
+) -> bool:
+    """Create a preflight decision from the exact filtered cache snapshot."""
     if not object_manifest.is_file():
         raise ValueError(f"Successful WKC object manifest is missing: {object_manifest}")
 
-    object_outputs = []
-    for line_number, raw_line in enumerate(object_manifest.read_text(encoding="utf-8").splitlines(), 1):
-        value = raw_line.strip()
-        if not value:
-            continue
-        output = safe_build_path(build, value)
-        if not output.is_file():
-            raise ValueError(f"Successful WKC object output is missing at manifest line {line_number}: {value}")
-        object_outputs.append(output)
+    if cache_snapshot.is_symlink():
+        raise ValueError(f"Successful-only cache snapshot is a symlink: {cache_snapshot}")
+    snapshot = cache_snapshot.resolve()
+    if not snapshot.is_dir():
+        raise ValueError(f"Successful-only cache snapshot is missing: {cache_snapshot}")
+
+    snapshot_manifest_path = snapshot / ".wkc-cache-manifest.json"
+    if snapshot_manifest_path.is_symlink() or not snapshot_manifest_path.is_file():
+        raise ValueError("The successful-only cache snapshot has no .wkc-cache-manifest.json.")
+    try:
+        snapshot_manifest = json.loads(snapshot_manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Could not read the successful-only cache manifest: {error}") from error
+
+    object_records = snapshot_manifest.get("objects")
+    if snapshot_manifest.get("schema_version") != 1 or not isinstance(object_records, dict):
+        raise ValueError("The successful-only cache manifest has an unsupported or missing object inventory.")
+    if not object_records:
+        raise ValueError("The successful-only cache snapshot contains no cached object outputs.")
+
+    def read_object_paths(path: pathlib.Path, label: str) -> list[str]:
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"{label} is missing or unsafe: {path}")
+        values = []
+        seen = set()
+        for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            value = raw_line.strip()
+            if not value:
+                continue
+            output = safe_build_path(build, value)
+            normalized = output.relative_to(build).as_posix()
+            if normalized in seen:
+                raise ValueError(f"Duplicate object path in {label} at line {line_number}: {value}")
+            seen.add(normalized)
+            values.append(normalized)
+        return sorted(values)
+
+    object_outputs = read_object_paths(object_manifest, "Successful WKC object manifest")
+    snapshot_bootstrap = read_object_paths(
+        snapshot / ".wkc-bootstrap-objects", "Snapshot WKC bootstrap manifest"
+    )
     if not object_outputs:
         raise ValueError("Successful WKC object manifest is empty.")
+    if object_outputs != snapshot_bootstrap:
+        raise ValueError("The snapshot WKC bootstrap manifest differs from the validated WKC object manifest.")
 
-    compile_commands_path = build / "compile_commands.json"
+    object_names = sorted(object_records)
+    if not set(object_outputs).issubset(object_names):
+        raise ValueError("The successful-only snapshot does not contain every validated WKC bootstrap object.")
+
+    object_root = (build / OBJECT_DIRECTORY).resolve()
+    staged_objects: dict[str, pathlib.Path] = {}
+    object_hashes: dict[str, str] = {}
+    for value in object_names:
+        output = safe_build_path(build, value)
+        if output.suffix not in (".obj", ".o") or not output.is_relative_to(object_root):
+            raise ValueError(f"Unexpected compiler object path in successful-only manifest: {value}")
+
+        relative = pathlib.PurePosixPath(value)
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError(f"Unsafe object path in successful-only manifest: {value}")
+        staged = (snapshot / pathlib.Path(*relative.parts)).resolve()
+        if not staged.is_relative_to(snapshot) or staged.is_symlink() or not staged.is_file():
+            raise ValueError(f"Successful-only snapshot object is missing or unsafe: {value}")
+
+        record = object_records[value]
+        if not isinstance(record, dict) or record.get("kind") != "object":
+            raise ValueError(f"Successful-only snapshot has invalid object metadata for: {value}")
+        recorded_hash = record.get("artifact_sha256")
+        if not isinstance(recorded_hash, str) or len(recorded_hash) != 64:
+            raise ValueError(f"Successful-only snapshot has no artifact fingerprint for: {value}")
+        actual_hash = sha256_file(staged)
+        if actual_hash != recorded_hash:
+            raise ValueError(f"Successful-only snapshot object fingerprint does not match: {value}")
+
+        staged_objects[value] = staged
+        object_hashes[value] = recorded_hash
+
+    # The build graph and Ninja dependency database must be the same bytes that
+    # will be restored from this snapshot. This prevents the live, possibly
+    # failed build from supplying dependency data for older cached object bytes.
+    required_snapshot_files = (
+        "CMakeCache.txt",
+        "compile_commands.json",
+        "build.ninja",
+        ".ninja_deps",
+        ".wkc-cache-base-sha",
+    )
+    optional_snapshot_files = ("rules.ninja",)
+    for name in required_snapshot_files:
+        live = build / name
+        saved = snapshot / name
+        if not live.is_file() or not saved.is_file():
+            raise ValueError(f"Required build metadata is missing from the successful-only snapshot: {name}")
+        if sha256_file(live) != sha256_file(saved):
+            raise ValueError(f"Live build metadata differs from the successful-only snapshot: {name}")
+    for name in optional_snapshot_files:
+        live = build / name
+        saved = snapshot / name
+        if live.is_file() != saved.is_file():
+            raise ValueError(f"Build metadata presence differs from the successful-only snapshot: {name}")
+        if live.is_file() and sha256_file(live) != sha256_file(saved):
+            raise ValueError(f"Live build metadata differs from the successful-only snapshot: {name}")
+
     try:
-        commands = json.loads(compile_commands_path.read_text(encoding="utf-8"))
+        commands = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise ValueError(f"Cannot read completed build compile_commands.json: {error}") from error
+        raise ValueError(f"Cannot read successful-only snapshot compile_commands.json: {error}") from error
 
     def command_arguments(entry: dict) -> list[str]:
         import shlex
@@ -255,10 +380,13 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
         if output is not None:
             entries_by_output[output] = entry
 
-    missing_commands = [output for output in object_outputs if output not in entries_by_output]
+    missing_commands = [
+        value for value in object_names
+        if safe_build_path(build, value) not in entries_by_output
+    ]
     if missing_commands:
         raise ValueError(
-            f"{len(missing_commands)} bootstrap manifest object(s) have no compile command."
+            f"{len(missing_commands)} successful-only snapshot object(s) have no current compile command."
         )
 
     ninja_result = subprocess.run(
@@ -267,77 +395,70 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
         capture_output=True,
         check=False,
     )
+    if ninja_result.returncode:
+        detail = ninja_result.stderr.strip() or ninja_result.stdout.strip()
+        raise ValueError(f"Could not read the snapshot's Ninja dependency database: {detail}")
+
     ninja_dependencies: dict[pathlib.Path, set[pathlib.Path]] = {}
-    if ninja_result.returncode == 0:
-        active_output = None
-        for line in ninja_result.stdout.splitlines():
-            if not line[:1].isspace():
-                target, separator, _ = line.partition(": #deps ")
-                if not separator:
-                    active_output = None
-                    continue
-                target_path = pathlib.Path(target)
-                if not target_path.is_absolute():
-                    target_path = build / target_path
-                active_output = target_path.resolve()
-                ninja_dependencies.setdefault(active_output, set())
+    active_output = None
+    for line in ninja_result.stdout.splitlines():
+        if not line[:1].isspace():
+            target, separator, _ = line.partition(": #deps ")
+            if not separator:
+                active_output = None
                 continue
+            target_path = pathlib.Path(target)
+            if not target_path.is_absolute():
+                target_path = build / target_path
+            active_output = target_path.resolve()
+            ninja_dependencies.setdefault(active_output, set())
+            continue
 
-            if active_output is None:
-                continue
-            dependency = pathlib.Path(line.strip())
-            if not dependency.is_absolute():
-                dependency = build / dependency
-            ninja_dependencies.setdefault(active_output, set()).add(dependency.resolve())
+        if active_output is None:
+            continue
+        dependency = pathlib.Path(line.strip())
+        if not dependency.is_absolute():
+            dependency = build / dependency
+        ninja_dependencies.setdefault(active_output, set()).add(dependency.resolve())
 
-    object_root = build / OBJECT_DIRECTORY
-    all_objects = sorted(
-        path.resolve() for path in object_root.rglob("*.obj") if path.is_file()
-    ) if object_root.is_dir() else []
-    if not all_objects:
-        raise ValueError("No completed WebKit object outputs are present in the successful cache.")
+    import re
+    import shlex
 
     workspace_dependencies: set[pathlib.Path] = set()
     external_dependencies: set[pathlib.Path] = set()
     missing_dependency_records = []
+    for value in object_names:
+        output = safe_build_path(build, value)
+        entry = entries_by_output[output]
+        dependencies = set(ninja_dependencies.get(output, set()))
 
-    # Fingerprint dependencies for every cached WebKit object, not only the
-    # bootstrap subset. This keeps full-engine objects safe when an external
-    # SDK/system header changes between workflow runs.
-    for output in all_objects:
-        dependencies: set[pathlib.Path] = set()
-        has_dependency_record = False
-        entry = entries_by_output.get(output)
-        if entry is not None:
-            source = source_path(entry)
-            dependencies.add(source)
-            depfile = argument_path(entry, "-MF")
-            if depfile is not None and depfile.is_file():
-                import re
-                import shlex
-                contents = depfile.read_text(encoding="utf-8", errors="replace")
-                contents = re.sub(r"\\\r?\n", " ", contents)
-                _, separator, prerequisites = contents.partition(":")
-                if separator:
-                    for value in shlex.split(prerequisites):
-                        dependency = pathlib.Path(value)
-                        if not dependency.is_absolute():
-                            dependency = pathlib.Path(entry["directory"]) / dependency
-                        dependencies.add(dependency.resolve())
-                    has_dependency_record = bool(prerequisites.strip())
+        # Ninja normally consumes GCC depfiles into .ninja_deps and removes the
+        # sidecar. If a sidecar was retained, it belongs to this exact snapshot.
+        staged = staged_objects[value]
+        staged_depfile = staged.with_name(staged.name + ".d")
+        if staged_depfile.is_file() and not staged_depfile.is_symlink():
+            contents = staged_depfile.read_text(encoding="utf-8", errors="replace")
+            contents = re.sub(r"\\\r?\n", " ", contents)
+            _, separator, prerequisites = contents.partition(":")
+            if not separator or not prerequisites.strip():
+                missing_dependency_records.append(value)
+                continue
+            for dependency_name in shlex.split(prerequisites):
+                dependency = pathlib.Path(dependency_name)
+                if not dependency.is_absolute():
+                    dependency = pathlib.Path(entry["directory"]) / dependency
+                dependencies.add(dependency.resolve())
 
-        recorded_dependencies = ninja_dependencies.get(output, set())
-        if recorded_dependencies:
-            dependencies.update(recorded_dependencies)
-            has_dependency_record = True
-
-        if not has_dependency_record:
-            missing_dependency_records.append(output)
+        source = source_path(entry)
+        additional_dependencies = dependencies - {source}
+        dependencies.add(source)
+        if not additional_dependencies:
+            missing_dependency_records.append(value)
             continue
 
         for dependency in dependencies:
             if not dependency.is_file():
-                missing_dependency_records.append(output)
+                missing_dependency_records.append(value)
                 break
             if dependency.is_relative_to(root):
                 workspace_dependencies.add(dependency.resolve())
@@ -345,11 +466,12 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
                 external_dependencies.add(dependency.resolve())
 
     if missing_dependency_records:
+        unique_missing = sorted(set(missing_dependency_records))
         raise ValueError(
-            f"{len(set(missing_dependency_records))} cached object(s) have no complete readable dependency inventory."
+            f"{len(unique_missing)} successful-only cached object(s) have no complete readable dependency inventory."
         )
     if not workspace_dependencies:
-        raise ValueError("Completed WebKit build has no workspace compiler dependencies.")
+        raise ValueError("The successful-only WebKit snapshot has no workspace compiler dependencies.")
 
     workspace_hashes = fingerprint_paths(workspace_dependencies)
     external_hashes = fingerprint_paths(external_dependencies)
@@ -366,13 +488,15 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
         "schema_version": SCHEMA_VERSION,
         "state": "unchanged",
         "signature": compute_signature(root, build),
+        "cache_manifest_sha256": sha256_file(snapshot_manifest_path),
+        "object_outputs": object_outputs,
+        "all_cached_objects": object_names,
+        "object_artifact_hashes": object_hashes,
         "workspace_fingerprints": {
             pathlib.Path(name).relative_to(root).as_posix(): digest
             for name, digest in workspace_hashes.items()
         },
         "external_fingerprints": external_hashes,
-        "object_outputs": [path.relative_to(build).as_posix() for path in object_outputs],
-        "all_cached_objects": [path.relative_to(build).as_posix() for path in all_objects],
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -380,6 +504,10 @@ def finalize_plan(root: pathlib.Path, build: pathlib.Path, object_manifest: path
     temporary = destination.with_name(destination.name + ".tmp")
     temporary.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(temporary, destination)
+    print(
+        f"Preflight plan verified against {len(object_names)} objects in the successful-only snapshot "
+        f"({len(object_outputs)} WKC bootstrap objects)."
+    )
     return True
 
 def main() -> int:
@@ -396,6 +524,7 @@ def main() -> int:
     finalize_parser.add_argument("--workspace", required=True)
     finalize_parser.add_argument("--build-dir", required=True)
     finalize_parser.add_argument("--object-manifest", required=True)
+    finalize_parser.add_argument("--cache-snapshot", required=True)
     finalize_parser.add_argument("--output-dir", required=True)
 
     args = parser.parse_args()
@@ -417,8 +546,14 @@ def main() -> int:
         return 0
 
     try:
-        finalize_plan(root, build, pathlib.Path(args.object_manifest), pathlib.Path(args.output_dir))
-        print("Saved a reusable preflight result from the completed successful build.")
+        finalize_plan(
+            root,
+            build,
+            pathlib.Path(args.object_manifest),
+            pathlib.Path(args.cache_snapshot),
+            pathlib.Path(args.output_dir),
+        )
+        print("Saved a reusable preflight result from the exact successful-only cache snapshot.")
     except Exception as error:
         print(f"::warning::Could not save a reusable preflight result: {error}")
         return 0

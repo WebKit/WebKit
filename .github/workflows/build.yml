@@ -59,7 +59,7 @@ jobs:
       - name: Validate cache collector and target-aware cache tests
         shell: bash
         run: |
-          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
+          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/build_gx2_objects.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_gx2_object_targets.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
           python3 -m unittest discover -s "$GITHUB_WORKSPACE/Tools/wiiu" -p 'test_*.py' -v
 
 
@@ -837,100 +837,13 @@ jobs:
       # Keep WebGL explicitly enabled in the bootstrap configure as well as the
       # full-engine configure. A missing graphics-context adapter must surface as
       # a real configure/compile failure, never be hidden by disabling WebGL.
-      - name: Cross-compile OpenGL-to-GX2 driver sources
+      - name: Build and validate GX2 driver objects with Ninja
         shell: bash
         run: |
-          python3 - <<'PY'
-          import concurrent.futures
-          import json
-          import os
-          import pathlib
-          import subprocess
-          import sys
-
-          workspace = pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-          source_paths = [
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Buffers.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Capabilities.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Driver.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Framebuffers.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Shaders.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2Textures.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2VertexArrays.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2WUTBackend.cpp",
-              "Source/WebKit/WKC/webkit/OpenGLToGX2WUTResources.cpp",
-          ]
-          with open(workspace / "build/compile_commands.json", encoding="utf-8") as file:
-              commands = json.load(file)
-
-          verified_manifest = workspace / "build/.wkc-preflight-verified-sources"
-          verified_manifest.write_text("", encoding="utf-8")
-          source_entries = []
-          failed = []
-          log_path = workspace / "gx2-driver-crosscompile.log"
-
-          for relative_path in source_paths:
-              source_path = (workspace / relative_path).resolve()
-              entry = next((item for item in commands
-                            if pathlib.Path(item["file"]).resolve() == source_path), None)
-              if entry is None:
-                  failed.append(f"no compile command for {relative_path}")
-              else:
-                  source_entries.append((relative_path, entry))
-
-          def compile_source(item):
-              relative_path, entry = item
-              try:
-                  result = subprocess.run(entry["command"], cwd=entry["directory"],
-                                          shell=True, capture_output=True, text=True)
-                  return relative_path, result.stdout, result.stderr, result.returncode
-              except OSError as error:
-                  return relative_path, "", str(error), 127
-
-          verified_sources = set()
-          workers = min(4, len(source_entries)) or 1
-          print(f"Cross-compiling {len(source_entries)} OpenGL-to-GX2 units with {workers} workers.")
-          with log_path.open("w", encoding="utf-8") as log:
-              with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
-                  futures = [executor.submit(compile_source, item) for item in source_entries]
-                  for future in concurrent.futures.as_completed(futures):
-                      relative_path, stdout, stderr, status = future.result()
-                      header = f"=== Cross-compiling {relative_path} ===\n"
-                      print(header, end="", flush=True)
-                      log.write(header)
-                      for output in (stdout, stderr):
-                          if output:
-                              print(output, end="" if output.endswith("\n") else "\n", flush=True)
-                              log.write(output)
-                              if not output.endswith("\n"):
-                                  log.write("\n")
-                      log.write(f"exit code: {status}\n")
-                      if status:
-                          failure = f"{relative_path} exited {status}"
-                          failed.append(failure)
-                          log.write(f"ERROR: {failure}\n")
-                      else:
-                          verified_sources.add(relative_path)
-                          print(f"PASS: {relative_path}", flush=True)
-
-              verified_manifest.write_text(
-                  "".join(f"{path}\n" for path in sorted(verified_sources)),
-                  encoding="utf-8",
-              )
-
-              if failed:
-                  log.write("\nGX2 driver cross-compile failed:\n")
-                  log.writelines(f"  - {failure}\n" for failure in failed)
-              else:
-                  log.write("All selected OpenGL-to-GX2 translation units compiled successfully.\n")
-
-          if failed:
-              print("GX2 driver cross-compile failed:", file=sys.stderr)
-              for failure in failed:
-                  print(f"  - {failure}", file=sys.stderr)
-              sys.exit(1)
-          print("All selected OpenGL-to-GX2 translation units compiled successfully.")
-          PY
+          set -euo pipefail
+          python3 Tools/wiiu/build_gx2_objects.py \
+            --workspace "$GITHUB_WORKSPACE" \
+            --build-dir "$GITHUB_WORKSPACE/build"
 
       - name: Upload GX2 cross-compile diagnostics
         uses: actions/upload-artifact@v7
@@ -1205,8 +1118,16 @@ jobs:
                   raise SystemExit(
                       f"The WKC cache manifest contains {len(unexpected)} paths outside the WKC-only inventory."
                   )
+              # Count restored cache objects and objects Ninja already built
+              # successfully in this run (including the dedicated GX2 targets).
+              ninja_log = build_dir / ".ninja_log"
+              successful_outputs = (
+                  cache.read_successful_outputs(build_dir)
+                  if ninja_log.is_file() else set()
+              )
               reusable_objects = {
-                  path for path in saved_paths
+                  path
+                  for path in (saved_paths | (inventory & successful_outputs))
                   if path.is_file() and path not in pending_objects
               }
           else:
@@ -1223,7 +1144,7 @@ jobs:
               f"{len(reusable_objects)}\n", encoding="utf-8"
           )
           print(
-              "Verified WKC-only source files already processed from WKC cache: "
+              "Verified WKC-only source files already processed before the WKC build: "
               f"{len(reusable_objects)}/{len(inventory)}"
           )
           PY
@@ -1762,6 +1683,7 @@ jobs:
             --require-no-cmake-regeneration "${SNAPSHOT_ARGS[@]}"
 
       - name: Save full-engine CMake cache
+        id: save-full-engine-cache
         # Merge the filtered staging snapshot, never the active build directory.
         if: always() && !cancelled() && (steps.prepare-full-cache-snapshot.outcome == 'success')
         shell: bash
@@ -1770,15 +1692,22 @@ jobs:
             --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
 
       - name: Save successful preflight result cache
-        if: success() && !cancelled() && (steps.build-full-engine.outcome == 'success' && steps.prepare-full-cache-snapshot.outcome == 'success')
+        # The page-engine compile may fail. The filtered snapshot still contains
+        # only validated new outputs and carried-forward successful objects.
+        if: always() && !cancelled() && (steps.prepare-full-cache-snapshot.outcome == 'success' && steps.save-full-engine-cache.outcome == 'success')
         shell: bash
         run: |
           set -euo pipefail
-          python3 Tools/wiiu/preflight_cache.py finalize --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --object-manifest .cache-manifests/wkc-bootstrap-objects --output-dir .preflight-cache-next
+          python3 Tools/wiiu/preflight_cache.py finalize \
+            --workspace "$GITHUB_WORKSPACE" \
+            --build-dir "$GITHUB_WORKSPACE/build" \
+            --object-manifest .cache-manifests/wkc-bootstrap-objects \
+            --cache-snapshot .cmake-build-cache-next \
+            --output-dir .preflight-cache-next
           if [ -s .preflight-cache-next/plan.json ]; then
             python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
           else
-            echo "::notice::The completed build is valid, but its dependency inventory was incomplete; the preflight result cache will be seeded on a later complete run."
+            echo "::notice::No reusable preflight plan was produced from the verified successful-only object snapshot."
           fi
 
       # Publish the successfully built page engine as a public release asset.
