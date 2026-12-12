@@ -55,8 +55,7 @@
 
 namespace TestWebKitAPI {
 
-// FIXME: Re-enable after webkit.org/b/242014 is resolved
-TEST(PictureInPicture, DISABLED_ExitPiPOnSuspendVideoElement)
+TEST(PictureInPicture, ExitPiPOnSuspendVideoElement)
 {
     if (!WebCore::supportsPictureInPicture())
         return;
