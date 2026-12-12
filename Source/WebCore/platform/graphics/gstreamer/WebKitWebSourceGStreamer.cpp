@@ -87,6 +87,7 @@ struct WebKitWebSrcPrivate {
         // Properties initially empty, but set once the first HTTP response arrives:
         bool wasResponseReceived { false };
         UTF8CString redirectedURI;
+        bool responseURIIsFile { false };
         bool didPassAccessControlCheck { false };
         std::optional<uint64_t> size;
         bool isSeekable { false };
@@ -540,8 +541,10 @@ static GstFlowReturn webKitWebSrcCreate(GstPushSrc* pushSrc, GstBuffer** buffer)
         members->responseCondition.wait(members.mutex(), [&] {
             return members->isFlushing || gst_adapter_available(members->adapter.get()) || members->doesHaveEOS;
         });
-        if (members->isFlushing)
+        if (members->isFlushing) {
+            GST_TRACE_OBJECT(src, "Still flushing");
             return GST_FLOW_FLUSHING;
+        }
 
         queueSize = gst_adapter_available(members->adapter.get());
         GST_TRACE_OBJECT(src, "available %" G_GSIZE_FORMAT, queueSize);
@@ -795,6 +798,10 @@ static gboolean webKitWebSrcQuery(GstBaseSrc* baseSrc, GstQuery* query)
     if (!result)
         result = GST_BASE_SRC_CLASS(webkit_web_src_parent_class)->query(baseSrc, query);
 
+    URL url { priv->originalURI };
+    if (url.protocolIsBlob() || url.protocolIsFile())
+        return result;
+
     if (GST_QUERY_TYPE(query) == GST_QUERY_SCHEDULING) {
         GstSchedulingFlags flags;
         int minSize, maxSize, align;
@@ -843,6 +850,7 @@ static gboolean webKitWebSrcUnLock(GstBaseSrc* baseSrc)
         RunLoop::mainSingleton().dispatch([resource = WTF::move(members->resource), requestNumber = members->requestNumber] {
             GST_DEBUG("Stopping resource request R%u", requestNumber);
             resource->shutdown();
+            GST_DEBUG("Stopping resource request R%u DONE", requestNumber);
         });
     }
     ASSERT(!members->resource);
@@ -872,7 +880,7 @@ static gboolean webKitWebSrcUnLockStop(GstBaseSrc* baseSrc)
 
 static bool urlHasSupportedProtocol(const URL& url)
 {
-    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
+    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || url.protocolIsFile() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
 }
 
 // uri handler interface
@@ -893,21 +901,17 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
     Locker locker { protocolsLock };
     if (!cachedProtocols || generation != cachedSchemesGeneration) {
         auto schemes = LegacySchemeRegistry::allURLSchemesRegisteredAsHandledBySchemeHandler();
-        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 4);
+        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 5);
         g_ptr_array_add(cachedProtocols, const_cast<char*>("http"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("https"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("blob"));
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("file"));
         for (auto& scheme : schemes)
             g_ptr_array_add(cachedProtocols, gStrdup(makeUTF8CString(scheme)));
         g_ptr_array_add(cachedProtocols, nullptr);
         cachedSchemesGeneration = generation;
     }
     return reinterpret_cast<const gchar* const*>(cachedProtocols->pdata);
-}
-
-static URL convertPlaybinURI(String&& uriString)
-{
-    return URL { WTF::move(uriString) };
 }
 
 static gchar* webKitWebSrcGetUri(GstURIHandler* handler)
@@ -936,7 +940,7 @@ static gboolean webKitWebSrcSetUri(GstURIHandler* handler, const gchar* uri, GEr
         return FALSE;
     }
 
-    URL url = convertPlaybinURI(byteCast<char8_t>(unsafeSpan(uri)));
+    URL url(byteCast<char8_t>(unsafeSpan(uri)));
 
     if (!urlHasSupportedProtocol(url)) {
         g_set_error(error, GST_URI_ERROR, GST_URI_ERROR_BAD_URI, "Invalid URI '%s'", uri);
@@ -1048,9 +1052,14 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
     auto responseURI = makeUTF8CString(response.url().string());
     if (priv->originalURI != responseURI)
         members->redirectedURI = WTF::move(responseURI);
+    members->responseURIIsFile = response.url().protocolIsFile();
 
     // length will be zero (unknown) if no Content-Length is provided or the response is compressed with Content-Encoding.
-    uint64_t length = !response.httpHeaderFields().contains(HTTPHeaderName::ContentEncoding) ? response.expectedContentLength() : 0;
+    uint64_t length = 0;
+    if (response.url().protocolIsInHTTPFamily())
+        length = !response.httpHeaderFields().contains(HTTPHeaderName::ContentEncoding) ? response.expectedContentLength() : 0;
+    else
+        length = response.expectedContentLength();
 
     // But in some cases, Content-Encoding: chunked can specify the total length. Use it.
     std::optional<uint64_t> contentLength;
@@ -1101,7 +1110,7 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
 
     if (members->requestedPosition) {
         // Seeking ... we expect a 206 == PARTIAL_CONTENT
-        if (response.httpStatusCode() != httpStatus206PartialContent) {
+        if (response.url().protocolIsInHTTPFamily() && response.httpStatusCode() != httpStatus206PartialContent) {
             // Range request completely failed.
             GST_ELEMENT_ERROR(src.get(), RESOURCE, READ, ("R%u: Received unexpected %d HTTP status code for range request", m_requestNumber, response.httpStatusCode()), (nullptr));
             members->doesHaveEOS = true;
@@ -1206,18 +1215,19 @@ void CachedResourceStreamingClient::dataReceived(PlatformMediaResource&, const S
         GST_TRACE_OBJECT(src.get(), "R%u: downloaded %" G_GUINT64_FORMAT " bytes in %f seconds =~ %1.0f bytes/second", m_requestNumber, members->totalDownloadedBytes, timeSinceStart
             , timeSinceStart ? members->totalDownloadedBytes / timeSinceStart : 0);
 #endif
-    } else {
+    } else
         members->downloadStartTime = WallTime::now();
-    }
 
     int length = data.size();
     GST_LOG_OBJECT(src.get(), "R%u: Have %d bytes of data", m_requestNumber, length);
 
-    members->readPosition += length;
-    ASSERT(!members->size || members->readPosition <= *members->size);
+    if (!members->responseURIIsFile) {
+        members->readPosition += length;
+        ASSERT(!members->size || members->readPosition <= *members->size);
 
-    gst_element_post_message(GST_ELEMENT_CAST(src.get()), gst_message_new_element(GST_OBJECT_CAST(src.get()),
-        gst_structure_new("webkit-network-statistics", "read-position", G_TYPE_UINT64, members->readPosition, "size", G_TYPE_UINT64, members->size.value_or(0), nullptr)));
+        gst_element_post_message(GST_ELEMENT_CAST(src.get()), gst_message_new_element(GST_OBJECT_CAST(src.get()),
+            gst_structure_new("webkit-network-statistics", "read-position", G_TYPE_UINT64, members->readPosition, "size", G_TYPE_UINT64, members->size.value_or(0), nullptr)));
+    }
 
     checkUpdateBlocksize(length);
     auto dataSpan = data.span();
