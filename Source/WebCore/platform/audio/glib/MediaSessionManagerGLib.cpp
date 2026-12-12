@@ -215,18 +215,8 @@ void MediaSessionManagerGLib::sessionWillEndPlayback(PlatformMediaSessionInterfa
 {
     PlatformMediaSessionManager::sessionWillEndPlayback(session, delayCallingUpdateNowPlaying);
 
-    callOnMainThread([weakSession = WeakPtr { session }] {
-        if (weakSession)
-            weakSession->updateMediaUsageIfChanged();
-    });
-
-    if (delayCallingUpdateNowPlaying == DelayCallingUpdateNowPlaying::No)
-        updateNowPlayingInfo();
-    else {
-        callOnMainThread([this] {
-            updateNowPlayingInfo();
-        });
-    }
+    // Pausing many sessions in one turn queues one update, not one per session.
+    scheduleSessionStatusUpdate();
 }
 
 void MediaSessionManagerGLib::sessionStateChanged(PlatformMediaSessionInterface& platformSession)
@@ -301,6 +291,8 @@ WeakPtr<PlatformMediaSession> MediaSessionManagerGLib::nowPlayingEligibleSession
 
 void MediaSessionManagerGLib::updateNowPlayingInfo()
 {
+    countNowPlayingInfoUpdateForTesting();
+
     std::optional<NowPlayingInfo> nowPlayingInfo;
     WeakPtr<PlatformMediaSession> platformSession;
     {

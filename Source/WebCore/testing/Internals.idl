@@ -1489,6 +1489,7 @@ enum LayerType {
     [Conditional=VIDEO] attribute double nowPlayingUpdateInterval;
     [Conditional=VIDEO] readonly attribute unsigned long mediaSessionStatusUpdateCount;
     [Conditional=VIDEO] readonly attribute unsigned long activeMediaElementPageSearchCount;
+    [Conditional=VIDEO] readonly attribute unsigned long nowPlayingInfoUpdateCount;
 
     [Conditional=VIDEO] HTMLMediaElement? bestMediaElementForRemoteControls(PlaybackControlsPurpose purpose);
     [Conditional=VIDEO] MediaSessionState mediaSessionState(HTMLMediaElement element);
