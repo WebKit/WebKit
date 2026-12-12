@@ -51,7 +51,7 @@ struct PreparedLibrary {
     HashMap<String, WGSL::ConstantValue> wgslConstantValues;
 };
 
-std::optional<PreparedLibrary> prepareLibrary(const ShaderModule&, PipelineLayout*, const String& entryPointName, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline&, NSError **);
+std::optional<PreparedLibrary> prepareLibrary(const ShaderModule&, PipelineLayout*, const String& entryPointName, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline&, NSError **, bool applySampleMask = false);
 
 struct LibraryCompileRequest {
     id<MTLLibrary> cachedLibrary { nil };
@@ -70,7 +70,6 @@ struct RenderPSODescriptorSignature {
     uint16_t stencilFormat { 0 };
     uint8_t rasterSampleCount { 0 };
     uint8_t topologyAndFlags { 0 };
-    uint32_t descriptorSampleMask { 0xFFFFFFFFu };
     Vector<uint64_t> words;
 
     friend bool operator==(const RenderPSODescriptorSignature&, const RenderPSODescriptorSignature&) = default;

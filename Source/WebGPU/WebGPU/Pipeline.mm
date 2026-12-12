@@ -53,14 +53,14 @@ namespace WebGPU::Metal {
 static bool enablePsoLogging();
 #endif
 
-std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, const String& entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error)
+std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, const String& entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error, bool applySampleMask)
 {
     HashMap<String, WGSL::ConstantValue> wgslConstantValues;
 
     if (!entryPoint.length() || !shaderModule.isValid())
         return std::nullopt;
 
-    if (shaderModule.library() && pipelineLayout) {
+    if (!applySampleMask && shaderModule.library() && pipelineLayout) {
         if (const RefPtr pipelineLayoutHint = shaderModule.pipelineLayoutHint(entryPoint)) {
             if (*pipelineLayoutHint == *pipelineLayout) {
                 if (const auto* entryPointInformation = shaderModule.entryPointInformation(entryPoint))
@@ -164,7 +164,8 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
 
     auto generationResult = WGSL::generate(*ast, result, wgslConstantValues, WGSL::DeviceState {
         .appleGPUFamily = shaderModule.device().appleGPUFamily(),
-        .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled()
+        .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled(),
+        .applySampleMask = applySampleMask
     });
     if (auto* generationError = std::get_if<WGSL::Error>(&generationResult)) {
         *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: generationError->message().createNSString().get() }];
@@ -269,10 +270,9 @@ struct RenderPSOCacheKeyHash {
             h = WTF::pairIntHash(h, StringHash::hash(key.fragmentMangledName));
         for (uint64_t w : key.signature.words)
             h = WTF::pairIntHash(h, WTF::intHash(w));
-        uint64_t packedMeta = (static_cast<uint64_t>(key.signature.descriptorSampleMask) << 32)
-            | (static_cast<uint64_t>(key.signature.depthFormat) << 16)
-            | (static_cast<uint64_t>(key.signature.stencilFormat) << 8)
-            | (static_cast<uint64_t>(key.signature.rasterSampleCount) << 4)
+        uint64_t packedMeta = (static_cast<uint64_t>(key.signature.depthFormat) << 32)
+            | (static_cast<uint64_t>(key.signature.stencilFormat) << 16)
+            | (static_cast<uint64_t>(key.signature.rasterSampleCount) << 8)
             | static_cast<uint64_t>(key.signature.topologyAndFlags);
         h = WTF::pairIntHash(h, WTF::intHash(packedMeta));
         return h;

@@ -41,12 +41,8 @@
 #import <wtf/IndexedRange.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/text/MakeString.h>
 #import <wtf/threads/BinarySemaphore.h>
-
-// FIXME: remove after radar://104903411 or after we place the mask into the last buffer
-@interface NSObject ()
-- (void)setSampleMask:(NSUInteger)mask;
-@end
 
 namespace WebGPU::Metal {
 
@@ -1592,6 +1588,10 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     if (NSString* error = errorValidatingInterstageShaderInterfaces(*this, descriptor, vertexOutputs, vertexClipDistancesCount, fragmentInputs, fragmentReturnTypes, fragmentModule.get(), descriptor.fragment ? &*descriptor.fragment : nullptr))
         return callback(returnInvalidRenderPipeline(*this, isAsync, error));
 
+    uint32_t sampleCount = descriptor.multisample.count;
+    uint32_t allSamplesMask = (sampleCount == 1 || sampleCount == 4) ? ((1u << sampleCount) - 1) : RenderBundleEncoder::defaultSampleMask;
+    bool needsSampleMask = (descriptor.multisample.mask & allSamplesMask) != allSamplesMask;
+
     if (descriptor.fragment) {
         uint32_t bytesPerSample = 0;
         const auto& fragmentDescriptor = *descriptor.fragment;
@@ -1669,7 +1669,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
         NSError *error = nil;
         const auto& fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint;
-        preparedFragmentLibrary = prepareLibrary(*fragmentModule, pipelineLayout.get(), fragmentEntryPoint, label.get(), fragmentDescriptor.stage.constants, minimumBufferSizes, &error);
+        preparedFragmentLibrary = prepareLibrary(*fragmentModule, pipelineLayout.get(), fragmentEntryPoint, label.get(), fragmentDescriptor.stage.constants, minimumBufferSizes, &error, needsSampleMask);
         if (!preparedFragmentLibrary)
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Fragment library could not be created"));
 
@@ -1738,13 +1738,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Using alphaToCoverage requires multisampling"_s));
     }
 
-    RELEASE_ASSERT([mtlRenderPipelineDescriptor respondsToSelector:@selector(setSampleMask:)]);
-    uint32_t sampleMask = RenderBundleEncoder::defaultSampleMask;
-    if (auto mask = descriptor.multisample.mask; mask != sampleMask) {
-        if (!usesSampleMask)
-            [mtlRenderPipelineDescriptor setSampleMask:mask];
-        sampleMask = mask;
-    }
+    uint32_t sampleMask = descriptor.multisample.mask;
 
     RenderPipeline::RequiredBufferIndicesContainer requiredBufferIndices;
     if (auto buffers = descriptor.vertex.buffers; !buffers.empty()) {
@@ -1829,7 +1823,6 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     psoSignature.topologyAndFlags = static_cast<uint8_t>((static_cast<uint32_t>(mtlRenderPipelineDescriptor.inputPrimitiveTopology) & 0x3)
         | (mtlRenderPipelineDescriptor.alphaToCoverageEnabled ? 4u : 0u)
         | ((static_cast<uint32_t>(shaderValidationState()) & 0x7) << 3));
-    psoSignature.descriptorSampleMask = (!usesSampleMask && descriptor.multisample.mask != RenderBundleEncoder::defaultSampleMask) ? descriptor.multisample.mask : RenderBundleEncoder::defaultSampleMask;
     if (MTLVertexDescriptor *vd = mtlRenderPipelineDescriptor.vertexDescriptor) {
         for (uint32_t b = 0; b < deviceLimits.maxVertexBuffers; ++b) {
             if (!requiredBufferIndices.contains(b))
@@ -1863,11 +1856,35 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
     auto vertexCompileRequest = libraryCompileRequest(*preparedVertexLibrary);
     std::optional<LibraryCompileRequest> fragmentCompileRequest;
-    if (preparedFragmentLibrary)
-        fragmentCompileRequest = libraryCompileRequest(*preparedFragmentLibrary);
-    bool hasFragmentStage = fragmentCompileRequest.has_value();
     String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName.isolatedCopy();
-    String fragmentMangledName = preparedFragmentLibrary ? preparedFragmentLibrary->entryPointInformation.mangledName.isolatedCopy() : String { };
+    String fragmentMangledName;
+    if (preparedFragmentLibrary) {
+        fragmentCompileRequest = libraryCompileRequest(*preparedFragmentLibrary);
+        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName.isolatedCopy();
+    } else if (needsSampleMask) {
+        fragmentMangledName = "__wgslSampleMaskFragment"_s;
+        fragmentCompileRequest = LibraryCompileRequest {
+            nil,
+            makeString(
+                "#include <metal_stdlib>\n"
+                "using namespace metal;\n"
+                "struct __wgslSampleMaskFragmentOutput {\n"
+                "    unsigned __wgslSampleMask [[sample_mask]];\n"
+                "};\n"
+                "[[fragment]] __wgslSampleMaskFragmentOutput __wgslSampleMaskFragment(const constant unsigned* __DynamicOffsets [[buffer("_s,
+                maxBuffersForFragmentStage(),
+                ")]])\n"
+                "{\n"
+                "    return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] };\n"
+                "}\n"_s),
+            label ? String(label.get()) : String { },
+            WGSL::DeviceState {
+                .appleGPUFamily = appleGPUFamily(),
+                .shaderValidationEnabled = isShaderValidationEnabled()
+            }
+        };
+    }
+    bool hasFragmentStage = fragmentCompileRequest.has_value();
 
     if (id<MTLLibrary> cachedVertexLib = lookupCachedLibrary(m_device, vertexCompileRequest)) {
         id<MTLLibrary> cachedFragmentLib = hasFragmentStage ? lookupCachedLibrary(m_device, *fragmentCompileRequest) : nil;
@@ -1990,7 +2007,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     String fragmentMSL;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
     vertexMSL = preparedVertexLibrary->msl.isolatedCopy();
-    fragmentMSL = preparedFragmentLibrary ? preparedFragmentLibrary->msl.isolatedCopy() : String { };
+    fragmentMSL = fragmentCompileRequest ? fragmentCompileRequest->mslKey.isolatedCopy() : String { };
 #endif
 
     CompletionHandler<void(id<MTLLibrary>, id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), renderPipelineDescriptor = RetainPtr { mtlRenderPipelineDescriptor }, pipeline = WTF::move(pipeline), vertexMangledName = WTF::move(vertexMangledName), fragmentMangledName = WTF::move(fragmentMangledName), psoSignature = WTF::move(psoSignature), hasFragmentStage, vertexMSL = WTF::move(vertexMSL), fragmentMSL = WTF::move(fragmentMSL), shaderLocations = WTF::move(shaderLocations), callback = WTF::move(callback)](id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, NSError *libraryError) mutable {

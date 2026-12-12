@@ -1,0 +1,22 @@
+Pipeline multisample.mask must apply across fragment shaders without @builtin(sample_mask) (single output, struct output with frag_depth, void fragment, alphaToCoverage, @builtin(sample_mask) input), vertex-only depth pipelines, and render bundles.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS results.singleDirect is "1,3,2,0"
+PASS results.singleBundle is "1,3,2,0"
+PASS results.mixedBundle is "4,1,2,4"
+PASS results.depthRangeBundle is 2
+PASS results.structDirect is "1,3,2,0"
+PASS results.voidDepthMask is 5
+PASS results.vertexOnlyDepthMask is 10
+PASS results.vertexOnlyBundleDepthMask is 10
+PASS results.alphaToCoverageSamples is 2
+PASS results.inputColorSamples is 2
+PASS results.inputSampleMask is 5
+PASS results.singleSampleMaskedOut is 0
+PASS results.singleSampleEnabled is 255
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

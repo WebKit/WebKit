@@ -130,6 +130,7 @@ public:
     void releaseDestroyedResources();
 
     static constexpr auto startIndexForFragmentDynamicOffsets = 3;
+    static constexpr uint64_t initialFragmentDynamicOffset = startIndexForFragmentDynamicOffsets * sizeof(uint32_t);
     static constexpr uint32_t defaultSampleMask = UINT32_MAX;
     static constexpr uint32_t invalidVertexInstanceCount = UINT32_MAX;
 
@@ -228,7 +229,7 @@ private:
     id<MTLBuffer> m_dynamicOffsetsFragmentBuffer { nil };
     id<MTLBuffer> m_immediatesBuffer { nil };
     uint64_t m_vertexDynamicOffset { 0 };
-    uint64_t m_fragmentDynamicOffset { 0 };
+    uint64_t m_fragmentDynamicOffset { initialFragmentDynamicOffset };
     uint64_t m_immediateBufferOffset { 0 };
     std::array<uint8_t, maxSupportedImmediateSize> m_immediateData { };
     uint64_t m_setImmediateSlots { 0 };

@@ -468,6 +468,7 @@ private:
     void generatePackingHelpers(AST::Structure&);
     bool emitPackedVector(const Types::Vector&, bool shouldPack);
     bool shouldForceInlining(AST::Function&) const;
+    bool shouldInjectSampleMaskOutput(AST::Structure&) const;
     void collectCallSiteInfo(AST::Function&);
     void selectForcedInliningCallees();
 
@@ -505,6 +506,7 @@ private:
     PrepareResult& m_prepareResult;
     const HashMap<String, ConstantValue>& m_constantValues;
     DeviceState m_deviceState;
+    bool m_emittedSampleMaskOutputStruct { false };
 };
 
 static ASCIILiteral serializeAddressSpace(AddressSpace addressSpace)
@@ -1300,6 +1302,39 @@ bool FunctionDefinitionWriter::shouldForceInlining(AST::Function& functionDefini
     return !m_entryPointStage && m_forcedInliningCallees.contains(&functionDefinition);
 }
 
+static bool hasSampleMaskMember(AST::Structure& structure)
+{
+    for (auto& member : structure.members()) {
+        if (member.builtin() == Builtin::SampleMask)
+            return true;
+        for (auto& attribute : member.attributes()) {
+            if (auto* builtinAttribute = dynamicDowncast<AST::BuiltinAttribute>(attribute); builtinAttribute && builtinAttribute->builtin() == Builtin::SampleMask)
+                return true;
+        }
+    }
+    return false;
+}
+
+static bool isSampleMaskBuiltin(AST::Parameter& parameter)
+{
+    if (parameter.builtin() == Builtin::SampleMask)
+        return true;
+    for (auto& attribute : parameter.attributes()) {
+        if (auto* builtinAttribute = dynamicDowncast<AST::BuiltinAttribute>(attribute); builtinAttribute && builtinAttribute->builtin() == Builtin::SampleMask)
+            return true;
+    }
+    return false;
+}
+
+bool FunctionDefinitionWriter::shouldInjectSampleMaskOutput(AST::Structure& structDecl) const
+{
+    if (!m_deviceState.applySampleMask)
+        return false;
+    if (structDecl.role() != AST::StructureRole::FragmentOutput && structDecl.role() != AST::StructureRole::FragmentOutputWrapper)
+        return false;
+    return !hasSampleMaskMember(structDecl);
+}
+
 void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
 {
     if (!m_visitedFunctions.add(&functionDefinition).isNewEntry)
@@ -1307,6 +1342,18 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
 
     for (auto& callee : m_shaderModule.callGraph().callees(functionDefinition))
         visit(*callee.target);
+
+    bool isFragmentWithSampleMask = m_deviceState.applySampleMask && functionDefinition.stage() == ShaderStage::Fragment;
+    bool needsSyntheticSampleMaskReturnStruct = isFragmentWithSampleMask && !functionDefinition.maybeReturnType();
+    if (needsSyntheticSampleMaskReturnStruct && !m_emittedSampleMaskOutputStruct) {
+        m_emittedSampleMaskOutputStruct = true;
+        m_body.append(m_indent, "struct __wgslSampleMaskFragmentOutput {\n"_s);
+        {
+            IndentationScope scope(m_indent);
+            m_body.append(m_indent, "unsigned __wgslSampleMask [[sample_mask]];\n"_s);
+        }
+        m_body.append(m_indent, "};\n\n"_s);
+    }
 
     for (auto& attribute : functionDefinition.attributes()) {
         checkErrorAndVisit(attribute);
@@ -1318,12 +1365,20 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
 
     if (functionDefinition.maybeReturnType())
         visit(functionDefinition.maybeReturnType()->inferredType());
+    else if (needsSyntheticSampleMaskReturnStruct)
+        m_body.append("__wgslSampleMaskFragmentOutput"_s);
     else
         m_body.append("void"_s);
 
     m_body.append(' ', functionDefinition.name(), '(');
     bool first = true;
+    bool hasDynamicOffsetsParameter = false;
+    String sampleMaskInputParameterName;
     for (auto& parameter : functionDefinition.parameters()) {
+        if (parameter.name() == "__DynamicOffsets"_s)
+            hasDynamicOffsetsParameter = true;
+        if (isFragmentWithSampleMask && isSampleMaskBuiltin(parameter))
+            sampleMaskInputParameterName = parameter.name();
         if (!first)
             m_body.append(", "_s);
         switch (parameter.role()) {
@@ -1342,12 +1397,30 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
         first = false;
     }
 
+    if (isFragmentWithSampleMask && !hasDynamicOffsetsParameter) {
+        if (!first)
+            m_body.append(", "_s);
+        m_body.append("const constant unsigned* __DynamicOffsets [[buffer("_s, m_shaderModule.configuration().maxBuffersForFragmentStage, ")]]"_s);
+    }
+
     // Clear the flag set while serializing StageAttribute
     m_entryPointStage = std::nullopt;
 
     m_currentFunction = &functionDefinition;
     m_body.append(")\n"_s);
-    checkErrorAndVisit(functionDefinition.body());
+    if (isFragmentWithSampleMask && (!sampleMaskInputParameterName.isEmpty() || needsSyntheticSampleMaskReturnStruct)) {
+        m_body.append("{\n"_s);
+        {
+            IndentationScope scope(m_indent);
+            if (!sampleMaskInputParameterName.isEmpty())
+                m_body.append(m_indent, sampleMaskInputParameterName, " &= __DynamicOffsets[2];\n"_s);
+            visitStatements(functionDefinition.body().statements());
+            if (needsSyntheticSampleMaskReturnStruct)
+                m_body.append(m_indent, "return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] };\n"_s);
+        }
+        m_body.append(m_indent, '}');
+    } else
+        checkErrorAndVisit(functionDefinition.body());
 
     m_body.append("\n\n"_s);
 
@@ -1443,6 +1516,10 @@ void FunctionDefinitionWriter::visit(AST::Structure& structDecl)
                 addPadding(member.padding());
         }
 
+        bool injectSampleMask = shouldInjectSampleMaskOutput(structDecl);
+        if (injectSampleMask)
+            m_body.append(m_indent, "unsigned __wgslSampleMask [[sample_mask]];\n"_s);
+
         if (structDecl.role() == AST::StructureRole::VertexOutput || structDecl.role() == AST::StructureRole::FragmentOutput) {
             m_body.append('\n', m_indent, "template<typename T>\n"_s,
                 m_indent, structDecl.name(), "(const thread T& other)\n"_s);
@@ -1470,6 +1547,9 @@ void FunctionDefinitionWriter::visit(AST::Structure& structDecl)
                     m_body.append(m_indent, prefix, ' ', name, "(other."_s, name, ")\n"_s);
                     prefix = ',';
                 }
+
+                if (injectSampleMask)
+                    m_body.append(m_indent, prefix, " __wgslSampleMask(0xFFFFFFFFu)\n"_s);
             }
             m_body.append(m_indent, "{\n"_s);
             {
@@ -1510,6 +1590,8 @@ void FunctionDefinitionWriter::visit(AST::Structure& structDecl)
             {
                 IndentationScope scope(m_indent);
                 m_body.append(m_indent, ": "_s, member.name(), "(value)\n"_s);
+                if (injectSampleMask)
+                    m_body.append(m_indent, ", __wgslSampleMask(0xFFFFFFFFu)\n"_s);
             }
             m_body.append(m_indent, "{ }\n"_s);
         }
@@ -4257,12 +4339,29 @@ static std::optional<std::pair<String, String>> returnIdentifierForFunction(WGSL
 
 void FunctionDefinitionWriter::visit(AST::ReturnStatement& statement)
 {
+    if (m_deviceState.applySampleMask && m_currentFunction && m_currentFunction->stage() == ShaderStage::Fragment && !m_currentFunction->maybeReturnType()) {
+        m_body.append("return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] }"_s);
+        return;
+    }
+
     auto fragDepthIdentifier = returnIdentifierForFunction(WGSL::Builtin::FragDepth, m_currentFunction);
     auto sampleMaskIdentifier = returnIdentifierForFunction(WGSL::Builtin::SampleMask, m_currentFunction);
+    std::optional<String> injectedSampleMaskStructName;
+    if (!sampleMaskIdentifier && m_deviceState.applySampleMask && m_currentFunction && m_currentFunction->stage() == ShaderStage::Fragment) {
+        if (auto* expression = m_currentFunction->maybeReturnType()) {
+            if (auto* inferredType = expression->inferredType()) {
+                if (auto* returnStruct = std::get_if<WGSL::Types::Struct>(inferredType))
+                    injectedSampleMaskStructName = returnStruct->structure.name();
+            }
+        }
+    }
+
     if (fragDepthIdentifier)
         m_body.append(fragDepthIdentifier->first, " __wgslFragmentReturnResult = "_s);
     else if (sampleMaskIdentifier)
         m_body.append(sampleMaskIdentifier->first, " __wgslFragmentReturnResult = "_s);
+    else if (injectedSampleMaskStructName)
+        m_body.append(*injectedSampleMaskStructName, " __wgslFragmentReturnResult = "_s);
     else
         m_body.append("return"_s);
     if (statement.maybeExpression()) {
@@ -4274,7 +4373,9 @@ void FunctionDefinitionWriter::visit(AST::ReturnStatement& statement)
         m_body.append(";\n__wgslFragmentReturnResult."_s, fragDepthIdentifier->second, " = clamp(__wgslFragmentReturnResult."_s, fragDepthIdentifier->second, ", as_type<float>(__DynamicOffsets[0]), as_type<float>(__DynamicOffsets[1]));\n"_s);
     if (sampleMaskIdentifier)
         m_body.append(";\n__wgslFragmentReturnResult."_s, sampleMaskIdentifier->second, " = (__wgslFragmentReturnResult."_s, sampleMaskIdentifier->second, " & __DynamicOffsets[2]);\n"_s);
-    if (fragDepthIdentifier || sampleMaskIdentifier)
+    else if (injectedSampleMaskStructName)
+        m_body.append(";\n__wgslFragmentReturnResult.__wgslSampleMask = __DynamicOffsets[2];\n"_s);
+    if (fragDepthIdentifier || sampleMaskIdentifier || injectedSampleMaskStructName)
         m_body.append("return __wgslFragmentReturnResult"_s);
 }
 
