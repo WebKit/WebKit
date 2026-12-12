@@ -231,8 +231,17 @@ RefPtr<WebCore::DocumentSyncData> ProvisionalPageProxy::takeDeferredTopDocumentS
 void ProvisionalPageProxy::processDidTerminate()
 {
     PROVISIONALPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "processDidTerminate:");
-    if (RefPtr page = m_page.get())
-        page->provisionalProcessDidTerminate();
+    RefPtr page = m_page;
+    if (!page)
+        return;
+
+    // Clear the Page's main frame's expectedURL, which didStartProvisionalLoadForFrame() updated, as the load will neither commit nor fail.
+    if (!m_provisionalLoadURL.isEmpty() && !protect(page->preferences())->siteIsolationEnabled()) {
+        if (RefPtr pageMainFrame = page->mainFrame())
+            pageMainFrame->didFailProvisionalLoad();
+    }
+
+    page->provisionalProcessDidTerminate();
 }
 
 RefPtr<DrawingAreaProxy> ProvisionalPageProxy::takeDrawingArea()

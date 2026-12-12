@@ -156,6 +156,15 @@ Ref<WebsiteDataStore> WebsiteDataStore::createNonPersistent()
     return result;
 }
 
+#if ENABLE(WEB_ARCHIVE)
+Ref<WebsiteDataStore> WebsiteDataStore::createNonPersistentForWebArchive()
+{
+    Ref result = createNonPersistent();
+    result->m_isForWebArchive = true;
+    return result;
+}
+#endif
+
 Ref<WebsiteDataStore> WebsiteDataStore::create(Ref<WebsiteDataStoreConfiguration>&& configuration, PAL::SessionID sessionID)
 {
     Ref result = adoptRef(*new WebsiteDataStore(WTF::move(configuration), sessionID));
