@@ -1,0 +1,32 @@
+Tests that a breakpoint deferred past a blackboxed script that ends at the top level is evaluated by the code that follows.
+
+
+== Running test suite: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionFalse
+PASS: Should not pause after the blackboxed script.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionTrue
+PASS: Should pause once after the blackboxed script.
+PASS: Should report the breakpoint as the reason for the deferred pause.
+PASS: Should report the breakpoint that paused.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ActionAutoContinue
+PASS: Should run the breakpoint action before the callback after the blackboxed script.
+PASS: Should not pause after the blackboxed script.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.BreakpointRemoved
+PASS: Should not run the action of the removed breakpoint.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.PauseRequested
+PASS: Should pause in the callback after the blackboxed script.
+-- Running test teardown.
+
