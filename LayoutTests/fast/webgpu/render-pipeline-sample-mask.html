@@ -1,0 +1,352 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Pipeline multisample.mask must apply across fragment shaders without @builtin(sample_mask) (single output, struct output with frag_depth, void fragment, alphaToCoverage, @builtin(sample_mask) input), vertex-only depth pipelines, and render bundles.");
+
+async function main() {
+    let adapter = await navigator.gpu.requestAdapter({});
+    let device = await adapter.requestDevice({});
+    device.pushErrorScope('validation');
+
+    const format = 'rgba8unorm';
+    const depthFormat = 'depth32float';
+    const sampleCount = 4;
+
+    let module = device.createShaderModule({ code: `
+        struct StructOut {
+            @location(0) color: vec4f,
+            @builtin(frag_depth) depth: f32,
+        };
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+            var p = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+            return vec4f(p[i], 0.25, 1);
+        }
+        @fragment fn singleOut() -> @location(0) vec4f {
+            return vec4f(1, 1, 1, 1);
+        }
+        @fragment fn structOut() -> StructOut {
+            return StructOut(vec4f(1, 1, 1, 1), 0.5);
+        }
+        @fragment fn voidFrag() {
+            if (false) {
+                return;
+            }
+        }
+        @group(0) @binding(0) var<storage, read_write> recordedMask: atomic<u32>;
+        @fragment fn readSampleMask(@builtin(sample_mask) mask: u32) -> @location(0) vec4f {
+            atomicOr(&recordedMask, mask);
+            return vec4f(1, 1, 1, 1);
+        }
+        @group(0) @binding(0) var depthTex: texture_depth_multisampled_2d;
+        @group(0) @binding(1) var<storage, read_write> depthOut: array<f32, 4>;
+        @compute @workgroup_size(1) fn readDepthSamples() {
+            for (var s = 0u; s < 4u; s++) {
+                depthOut[s] = textureLoad(depthTex, vec2i(0, 0), i32(s));
+            }
+        }
+    ` });
+
+    let readDepthPipeline = device.createComputePipeline({
+        layout: 'auto',
+        compute: { module, entryPoint: 'readDepthSamples' },
+    });
+
+    async function readColorSamples(drawFn, useDepth) {
+        let colorTexture = device.createTexture({ size: [1, 1], format, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+        let resolveTexture = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+        let depthTexture = useDepth ? device.createTexture({ size: [1, 1], format: depthFormat, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : null;
+        let readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+        let commandEncoder = device.createCommandEncoder();
+        let passDescriptor = {
+            colorAttachments: [{ view: colorTexture.createView(), resolveTarget: resolveTexture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+        };
+        if (depthTexture) {
+            passDescriptor.depthStencilAttachment = {
+                view: depthTexture.createView(),
+                depthClearValue: 1.0,
+                depthLoadOp: 'clear',
+                depthStoreOp: 'store',
+            };
+        }
+        let pass = commandEncoder.beginRenderPass(passDescriptor);
+        drawFn(pass);
+        pass.end();
+        commandEncoder.copyTextureToBuffer({ texture: resolveTexture }, { buffer: readback, bytesPerRow: 256 }, [1, 1]);
+        device.queue.submit([commandEncoder.finish()]);
+
+        await readback.mapAsync(GPUMapMode.READ);
+        let bytes = [...new Uint8Array(readback.getMappedRange(0, 4))];
+        readback.unmap();
+        return bytes.map(value => Math.round(value * sampleCount / 255));
+    }
+
+    async function readDepthMask(pipeline, useBundle = false) {
+        let depthTexture = device.createTexture({
+            size: [1, 1],
+            format: depthFormat,
+            sampleCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+        let storage = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+        let readback = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+        let bundle = null;
+        if (useBundle) {
+            let bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [], depthStencilFormat: depthFormat, sampleCount });
+            bundleEncoder.setPipeline(pipeline);
+            bundleEncoder.draw(3);
+            bundle = bundleEncoder.finish();
+        }
+
+        let commandEncoder = device.createCommandEncoder();
+        let pass = commandEncoder.beginRenderPass({
+            colorAttachments: [],
+            depthStencilAttachment: {
+                view: depthTexture.createView(),
+                depthClearValue: 1.0,
+                depthLoadOp: 'clear',
+                depthStoreOp: 'store',
+            },
+        });
+        if (bundle)
+            pass.executeBundles([bundle]);
+        else {
+            pass.setPipeline(pipeline);
+            pass.draw(3);
+        }
+        pass.end();
+
+        let computePass = commandEncoder.beginComputePass();
+        computePass.setPipeline(readDepthPipeline);
+        computePass.setBindGroup(0, device.createBindGroup({
+            layout: readDepthPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: depthTexture.createView() },
+                { binding: 1, resource: { buffer: storage } },
+            ],
+        }));
+        computePass.dispatchWorkgroups(1);
+        computePass.end();
+
+        commandEncoder.copyBufferToBuffer(storage, 0, readback, 0, 16);
+        device.queue.submit([commandEncoder.finish()]);
+
+        await readback.mapAsync(GPUMapMode.READ);
+        let depths = [...new Float32Array(readback.getMappedRange(0, 16))];
+        readback.unmap();
+        let mask = 0;
+        for (let s = 0; s < 4; ++s) {
+            if (depths[s] < 0.5)
+                mask |= (1 << s);
+        }
+        return mask;
+    }
+
+    const draws = [
+        { writeMask: GPUColorWrite.RED, mask: 0x1 },
+        { writeMask: GPUColorWrite.GREEN, mask: 0x7 },
+        { writeMask: GPUColorWrite.BLUE, mask: 0x3 },
+        { writeMask: GPUColorWrite.ALPHA, mask: 0x0 },
+    ];
+
+    // 1. Single @location(0) output (direct and render bundle).
+    let singleDirect = await readColorSamples(pass => {
+        for (let draw of draws) {
+            pass.setPipeline(device.createRenderPipeline({
+                layout: 'auto',
+                vertex: { module, entryPoint: 'vs' },
+                fragment: { module, entryPoint: 'singleOut', targets: [{ format, writeMask: draw.writeMask }] },
+                multisample: { count: sampleCount, mask: draw.mask },
+            }));
+            pass.draw(3);
+        }
+    }, false);
+
+    let bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format], sampleCount });
+    for (let draw of draws) {
+        bundleEncoder.setPipeline(device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module, entryPoint: 'vs' },
+            fragment: { module, entryPoint: 'singleOut', targets: [{ format, writeMask: draw.writeMask }] },
+            multisample: { count: sampleCount, mask: draw.mask },
+        }));
+        bundleEncoder.draw(3);
+    }
+    let bundle = bundleEncoder.finish();
+    let singleBundle = await readColorSamples(pass => pass.executeBundles([bundle]), false);
+
+    // 1b. Render bundle mixing default (0xFFFFFFFF) and custom sample masks in a single ICB.
+    const mixedDraws = [
+        { writeMask: GPUColorWrite.RED, mask: 0xffffffff },
+        { writeMask: GPUColorWrite.GREEN, mask: 0x1 },
+        { writeMask: GPUColorWrite.BLUE, mask: 0x3 },
+        { writeMask: GPUColorWrite.ALPHA, mask: 0xffffffff },
+    ];
+    let mixedBundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format], sampleCount });
+    for (let draw of mixedDraws) {
+        mixedBundleEncoder.setPipeline(device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module, entryPoint: 'vs' },
+            fragment: { module, entryPoint: 'singleOut', targets: [{ format, writeMask: draw.writeMask }] },
+            multisample: { count: sampleCount, mask: draw.mask },
+        }));
+        mixedBundleEncoder.draw(3);
+    }
+    let mixedBundle = mixedBundleEncoder.finish();
+    let mixedBundleResult = await readColorSamples(pass => pass.executeBundles([mixedBundle]), false);
+
+    // 1c. Render bundle with custom sample mask, frag_depth, and custom viewport depth range [0.25, 0.75].
+    let depthRangeBundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format], depthStencilFormat: depthFormat, sampleCount });
+    depthRangeBundleEncoder.setPipeline(device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vs' },
+        fragment: { module, entryPoint: 'structOut', targets: [{ format }] },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'less' },
+        multisample: { count: sampleCount, mask: 0x3 },
+    }));
+    depthRangeBundleEncoder.draw(3);
+    let depthRangeBundle = depthRangeBundleEncoder.finish();
+    let depthRangeBundleResult = await readColorSamples(pass => {
+        pass.setViewport(0, 0, 1, 1, 0.25, 0.75);
+        pass.executeBundles([depthRangeBundle]);
+    }, true);
+
+    // 2. Struct output with @builtin(frag_depth).
+    let structDirect = await readColorSamples(pass => {
+        for (let draw of draws) {
+            pass.setPipeline(device.createRenderPipeline({
+                layout: 'auto',
+                vertex: { module, entryPoint: 'vs' },
+                fragment: { module, entryPoint: 'structOut', targets: [{ format, writeMask: draw.writeMask }] },
+                depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'always' },
+                multisample: { count: sampleCount, mask: draw.mask },
+            }));
+            pass.draw(3);
+        }
+    }, true);
+
+    // 3. Void fragment shader writing depth only.
+    let voidDepthMask = await readDepthMask(device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vs' },
+        fragment: { module, entryPoint: 'voidFrag', targets: [] },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'always' },
+        multisample: { count: sampleCount, mask: 0x5 },
+    }));
+
+    // 4. Vertex-only (no fragment stage) pipeline writing depth only (direct and render bundle).
+    let vertexOnlyPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vs' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'always' },
+        multisample: { count: sampleCount, mask: 0xa },
+    });
+    let vertexOnlyDepthMask = await readDepthMask(vertexOnlyPipeline, false);
+    let vertexOnlyBundleDepthMask = await readDepthMask(vertexOnlyPipeline, true);
+
+    // 5. alphaToCoverageEnabled combined with non-default multisample.mask.
+    let alphaToCoverageSamples = await readColorSamples(pass => {
+        pass.setPipeline(device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module, entryPoint: 'vs' },
+            fragment: { module, entryPoint: 'singleOut', targets: [{ format }] },
+            multisample: { count: sampleCount, mask: 0x3, alphaToCoverageEnabled: true },
+        }));
+        pass.draw(3);
+    }, false);
+
+    // 6. @builtin(sample_mask) fragment input receives masked coverage.
+    let maskStorage = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    let maskReadback = device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    let inputPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vs' },
+        fragment: { module, entryPoint: 'readSampleMask', targets: [{ format }] },
+        multisample: { count: sampleCount, mask: 0x5 },
+    });
+    let inputColorSamples = await readColorSamples(pass => {
+        pass.setPipeline(inputPipeline);
+        pass.setBindGroup(0, device.createBindGroup({
+            layout: inputPipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: { buffer: maskStorage } }],
+        }));
+        pass.draw(3);
+    }, false);
+    {
+        let ce = device.createCommandEncoder();
+        ce.copyBufferToBuffer(maskStorage, 0, maskReadback, 0, 4);
+        device.queue.submit([ce.finish()]);
+        await maskReadback.mapAsync(GPUMapMode.READ);
+        window.inputSampleMask = new Uint32Array(maskReadback.getMappedRange(0, 4))[0];
+        maskReadback.unmap();
+    }
+
+    // 7. sampleCount = 1 with mask = 0x2 (bit 0 cleared) vs mask = 0x1 (bit 0 set).
+    async function renderSingleSample(mask) {
+        let tex = device.createTexture({ size: [1, 1], format, sampleCount: 1, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+        let rb = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        let ce = device.createCommandEncoder();
+        let pass = ce.beginRenderPass({
+            colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+        });
+        pass.setPipeline(device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module, entryPoint: 'vs' },
+            fragment: { module, entryPoint: 'singleOut', targets: [{ format }] },
+            multisample: { count: 1, mask },
+        }));
+        pass.draw(3);
+        pass.end();
+        ce.copyTextureToBuffer({ texture: tex }, { buffer: rb, bytesPerRow: 256 }, [1, 1]);
+        device.queue.submit([ce.finish()]);
+        await rb.mapAsync(GPUMapMode.READ);
+        let red = new Uint8Array(rb.getMappedRange(0, 4))[0];
+        rb.unmap();
+        return red;
+    }
+
+    window.results = {
+        singleDirect: singleDirect.join(),
+        singleBundle: singleBundle.join(),
+        mixedBundle: mixedBundleResult.join(),
+        depthRangeBundle: depthRangeBundleResult[0],
+        structDirect: structDirect.join(),
+        voidDepthMask,
+        vertexOnlyDepthMask,
+        vertexOnlyBundleDepthMask,
+        alphaToCoverageSamples: alphaToCoverageSamples[0],
+        inputColorSamples: inputColorSamples[0],
+        inputSampleMask: window.inputSampleMask,
+        singleSampleMaskedOut: await renderSingleSample(0x2),
+        singleSampleEnabled: await renderSingleSample(0x1),
+    };
+
+    shouldBeEqualToString('results.singleDirect', '1,3,2,0');
+    shouldBeEqualToString('results.singleBundle', '1,3,2,0');
+    shouldBeEqualToString('results.mixedBundle', '4,1,2,4');
+    shouldBe('results.depthRangeBundle', '2');
+    shouldBeEqualToString('results.structDirect', '1,3,2,0');
+    shouldBe('results.voidDepthMask', '5');
+    shouldBe('results.vertexOnlyDepthMask', '10');
+    shouldBe('results.vertexOnlyBundleDepthMask', '10');
+    shouldBe('results.alphaToCoverageSamples', '2');
+    shouldBe('results.inputColorSamples', '2');
+    shouldBe('results.inputSampleMask', '5');
+    shouldBe('results.singleSampleMaskedOut', '0');
+    shouldBe('results.singleSampleEnabled', '255');
+
+    let error = await device.popErrorScope();
+    if (error)
+        testFailed(error.message);
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+
+</script>
