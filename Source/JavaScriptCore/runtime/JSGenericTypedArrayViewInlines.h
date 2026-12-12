@@ -414,12 +414,12 @@ void JSGenericTypedArrayView<Adaptor>::copyFromInt32ShapeArray(size_t offset, JS
         WTF::copyElements(spanReinterpretCast<uint32_t>(typedSpan().subspan(offset)), std::span { std::bit_cast<const uint64_t*>(array->butterfly()->contiguous().data() + objectOffset), length });
         return;
     }
+
+    auto* destination = typedVector() + offset;
+    const auto* source = array->butterfly()->contiguous().data() + objectOffset;
     for (size_t i = 0; i < length; ++i) {
-        JSValue value = array->butterfly()->contiguous().at(array, static_cast<unsigned>(i + objectOffset)).get();
-        if (!!value) [[likely]]
-            setIndexQuicklyToNativeValue(offset + i, Adaptor::toNativeFromInt32(value.asInt32()));
-        else
-            setIndexQuicklyToNativeValue(offset + i, Adaptor::toNativeFromUndefined());
+        JSValue value = source[i].get();
+        destination[i] = value ? Adaptor::toNativeFromInt32(value.asInt32()) : Adaptor::toNativeFromUndefined();
     }
 }
 
@@ -437,10 +437,10 @@ void JSGenericTypedArrayView<Adaptor>::copyFromDoubleShapeArray(size_t offset, J
         return;
     }
 
-    for (size_t i = 0; i < length; ++i) {
-        double d = array->butterfly()->contiguousDouble().at(array, static_cast<unsigned>(i + objectOffset));
-        setIndexQuicklyToNativeValue(offset + i, Adaptor::toNativeFromDouble(d));
-    }
+    auto* destination = typedVector() + offset;
+    const auto* source = array->butterfly()->contiguousDouble().data() + objectOffset;
+    for (size_t i = 0; i < length; ++i)
+        destination[i] = Adaptor::toNativeFromDouble(source[i]);
 }
 
 template<typename Adaptor>
