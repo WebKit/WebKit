@@ -2442,6 +2442,9 @@ UniqueRef<Style::ComputedStyle> HTMLInputElement::createInnerTextStyle(const Sty
 {
     auto textBlockStyle = Style::ComputedStyle::create();
     textBlockStyle->inheritFrom(style);
+    // Without a decoration container, the inner text is the text field's flex item. It fills the inline axis, whatever the field's own flex properties, and is centered.
+    textBlockStyle->setLogicalWidth(CSS::Keyword::Stretch { });
+    textBlockStyle->setAlignSelf(CSS::Keyword::Center { });
     adjustInnerTextStyle(style, textBlockStyle);
 
     textBlockStyle->setWhiteSpaceCollapse(WhiteSpaceCollapse::Preserve);
@@ -2458,6 +2461,7 @@ UniqueRef<Style::ComputedStyle> HTMLInputElement::createInnerTextStyle(const Sty
 
     if (hasAutofillStrongPasswordButton() && isMutable()) {
         textBlockStyle->setDisplay(Style::DisplayType::InlineFlowRoot);
+        textBlockStyle->setLogicalWidth(CSS::Keyword::Auto { });
         textBlockStyle->setLogicalMaxWidth(100_css_percentage);
         textBlockStyle->setColor(Color::black.colorWithAlphaByte(153));
         textBlockStyle->setTextOverflow(CSS::Keyword::Clip { });

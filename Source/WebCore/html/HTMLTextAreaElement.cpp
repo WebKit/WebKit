@@ -545,6 +545,9 @@ UniqueRef<Style::ComputedStyle> HTMLTextAreaElement::createInnerTextStyle(const 
 {
     auto textBlockStyle = Style::ComputedStyle::create();
     textBlockStyle->inheritFrom(style);
+    // The inner text is the text area's flex item. It fills the inline axis and starts at the top, growing with its content, whatever the text area's own flex properties.
+    textBlockStyle->setLogicalWidth(CSS::Keyword::Stretch { });
+    textBlockStyle->setMarginAfter(CSS::Keyword::Auto { });
     adjustInnerTextStyle(style, textBlockStyle);
     textBlockStyle->setDisplay(Style::DisplayType::BlockFlow);
     return textBlockStyle;

@@ -447,6 +447,9 @@ input[type="search"] {
 input::-webkit-textfield-decoration-container {
     display: flex;
     align-items: center;
+    inline-size: stretch;
+    flex-grow: 1;
+    align-self: stretch;
     content: none !important;
     writing-mode: inherit !important;
 }
@@ -457,8 +460,7 @@ input[type="search"]::-webkit-search-results-decoration {
     appearance: auto;
     display: block;
     flex: none;
-    align-self: flex-start;
-    margin-block: auto;
+    align-self: center;
     margin-inline: 0;
 }
 
@@ -467,8 +469,7 @@ input[type="search"]::-webkit-search-results-button {
     display: block;
     flex: none;
 #if defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY
-    align-self: flex-start;
-    margin-block: auto;
+    align-self: center;
     margin-inline: 0;
 #endif
 }
@@ -586,9 +587,6 @@ input::-webkit-inner-spin-button {
     display: block;
     position: relative;
     cursor: default;
-    /* This height property is ignored for input type "number" and others which
-     * use RenderTextControlSingleLine as renderer which sets height of spin
-     * button in layout(). */
     height: 1.5em;
     flex: none;
     -webkit-user-select: none;
@@ -604,6 +602,8 @@ input::-webkit-strong-password-auto-fill-button {
     color: rgba(0, 0, 0, 0.8) !important;
     padding-inline-start: 6px !important;
     white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
 }
 
 input::-webkit-credentials-auto-fill-button {

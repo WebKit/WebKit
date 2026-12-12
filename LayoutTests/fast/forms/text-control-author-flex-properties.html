@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+input, textarea { height: 50px; }
+</style>
+<div id="container"></div>
+<script>
+// Text controls lay out their shadow trees as flex containers. The control's own flex properties should not change that layout.
+const types = ["search", "number", "password", "textarea"];
+const flexStyles = [
+    "flex-direction: column",
+    "flex-direction: column-reverse",
+    "flex-direction: row-reverse",
+    "justify-content: center; gap: 10px",
+    "align-items: start",
+];
+
+function createControl(type, style)
+{
+    const control = document.createElement(type == "textarea" ? "textarea" : "input");
+    if (type != "textarea")
+        control.type = type;
+    control.value = type == "number" ? "42" : "Text";
+    control.setAttribute("style", style);
+    container.append(control, document.createElement("br"));
+    return control;
+}
+
+function partRects(control)
+{
+    const controlRect = control.getBoundingClientRect();
+    return [...internals.shadowRoot(control).querySelectorAll("*")].filter(element => element.getClientRects().length).map(element => {
+        const rect = element.getBoundingClientRect();
+        return [rect.left - controlRect.left, rect.top - controlRect.top, rect.width, rect.height].map(Math.round).join(",");
+    });
+}
+
+for (const type of types) {
+    const reference = createControl(type, "");
+    for (const style of flexStyles) {
+        const control = createControl(type, style);
+        test(() => {
+            assert_array_equals(partRects(control), partRects(reference));
+        }, `${type} with ${style}`);
+    }
+}
+
+// FIXME: Without a decoration container, column flex directions move the text to the start.
+const textReference = createControl("text", "");
+for (const style of flexStyles.filter(style => !style.includes("column"))) {
+    const control = createControl("text", style);
+    test(() => {
+        assert_array_equals(partRects(control), partRects(textReference));
+    }, `text with ${style}`);
+}
+
+container.remove();
+</script>

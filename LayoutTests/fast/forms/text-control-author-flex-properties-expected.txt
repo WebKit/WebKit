@@ -1,0 +1,25 @@
+
+PASS search with flex-direction: column
+PASS search with flex-direction: column-reverse
+PASS search with flex-direction: row-reverse
+PASS search with justify-content: center; gap: 10px
+PASS search with align-items: start
+PASS number with flex-direction: column
+PASS number with flex-direction: column-reverse
+PASS number with flex-direction: row-reverse
+PASS number with justify-content: center; gap: 10px
+PASS number with align-items: start
+PASS password with flex-direction: column
+PASS password with flex-direction: column-reverse
+PASS password with flex-direction: row-reverse
+PASS password with justify-content: center; gap: 10px
+PASS password with align-items: start
+PASS textarea with flex-direction: column
+PASS textarea with flex-direction: column-reverse
+PASS textarea with flex-direction: row-reverse
+PASS textarea with justify-content: center; gap: 10px
+PASS textarea with align-items: start
+PASS text with flex-direction: row-reverse
+PASS text with justify-content: center; gap: 10px
+PASS text with align-items: start
+
