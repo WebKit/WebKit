@@ -21,6 +21,13 @@
             "behaviors": [{ "id": "ShouldSilenceWindowResizeEventsDuringApplicationSnapshotting" }]
         },
         {
+            "bugs": ["rdar://133550268"],
+            "matches": ["*://accounts.google.com/signin/identifier", "*://accounts.google.com/signin/identifier?*", "*://accounts.google.com/*/signin/identifier", "*://accounts.google.com/*/signin/identifier?*"],
+            "available": "appleTV",
+            "environment": "HomeView",
+            "behaviors": [{ "id": "NeedsStyleSheetInjectedQuirk", "styleSheet": "div[data-tag*='passkey_first_auth_factor_error'] iframe { visibility: hidden; }" }]
+        },
+        {
             "bugs": ["rdar://124017544"],
             "matches": ["*://*.actesting.org/*"],
             "behaviors": [{ "id": "ShouldEnableLegacyGetUserMediaQuirk" }]
@@ -378,6 +385,26 @@
             "behaviors": [{ "id": "ShouldUseLayoutViewportForClientRectsQuirk" }]
         },
         {
+            "matches": [
+                "*://*.disneyplus.com/*",
+                "*://*.hulu.com/*",
+                "*://*.max.com/*",
+                "*://*.messenger.com/*",
+                "*://*.netflix.com/*",
+                "*://*.tiktok.com/*",
+                "*://*.webex.com/*",
+                "*://*.zoom.*/*",
+                "*://meet.google.com/*",
+                "*://apps.google.com/meet/",
+                "*://apps.google.com/meet/?*",
+                "*://apps.google.com/*/meet/",
+                "*://apps.google.com/*/meet/?*"
+            ],
+            "available": "appleTV",
+            "environment": "HomeView",
+            "behaviors": [{ "id": "NeedsDesktopUserAgentQuirk" }]
+        },
+        {
             "bugs": ["rdar://137613110"],
             "matches": ["*://*.disneyplus.com/*"],
             "behaviors": [{ "id": "ShouldHideCoarsePointerCharacteristicsQuirk" }]
@@ -544,6 +571,13 @@
             "bugs": ["rdar://102227302"],
             "matches": ["*://*.gizmodo.com/*"],
             "behaviors": [{ "id": "NeedsFullscreenDisplayNoneQuirk" }]
+        },
+        {
+            "bugs": ["rdar://133550051"],
+            "matches": ["*://*.goal.com/*"],
+            "available": "appleTV",
+            "environment": "HomeView",
+            "behaviors": [{ "id": "NeedsStyleSheetInjectedQuirk", "styleSheet": "div.modal_modal___IHnY.component-modal.modal_fade-in__PHe0E { visibility: hidden; }" }]
         },
         {
             "bugs": ["rdar://162717044"],
@@ -906,6 +940,13 @@
             ]
         },
         {
+            "bugs": ["rdar://133564017"],
+            "matches": ["*://*.latimes.com/*"],
+            "available": "appleTV",
+            "environment": "HomeView",
+            "behaviors": [{ "id": "NeedsStyleSheetInjectedQuirk", "styleSheet": "modality-custom-element[name^=metering] { visibility: hidden; } DIV.modality-content { visibility: hidden; }" }]
+        },
+        {
             "matches": ["*://*.linkedin.com/*"],
             "behaviors": [{ "id": "ShouldAllowNativeTapsOnMediaElementsQuirk", "elementSelector": "video.vjs-tech, audio.vjs-tech" }]
         },
@@ -990,6 +1031,12 @@
             "bugs": ["rdar://189705627"],
             "matches": ["*://*.openrice.com/*"],
             "behaviors": [{ "id": "NeedsOpenRiceAdPopupHeightQuirk", "elementSelector": ".popup-ad-subview-container" }]
+        },
+        {
+            "matches": ["*://*.loveandlemons.com/*"],
+            "available": "appleTV",
+            "environment": "HomeView",
+            "behaviors": [{ "id": "NeedsStyleSheetInjectedQuirk", "styleSheet": "div#subscribe-popup { visibility: hidden; }" }]
         },
         {
             "bugs": ["https://webkit.org/b/296989"],
