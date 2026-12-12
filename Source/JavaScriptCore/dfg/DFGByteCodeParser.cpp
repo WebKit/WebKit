@@ -623,6 +623,7 @@ private:
     // conditions, and emits code to load the value from the slot base. Returns a node containing
     // the loaded value. Returns null if any of the conditions were no longer checkable.
     GetByOffsetMethod planLoad(const ObjectPropertyConditionSet&);
+    MultiGetByOffsetData* planMultiGetByOffset(const GetByStatus&, unsigned identifierNumber, bool allowViaGlobalProxy);
     Node* load(SpeculatedType, const ObjectPropertyConditionSet&, NodeType = GetByOffset);
 
     void prepareToParseBlock();
@@ -7396,6 +7397,50 @@ bool ByteCodeParser::check(const ObjectPropertyConditionSet& conditionSet)
     return true;
 }
 
+MultiGetByOffsetData* ByteCodeParser::planMultiGetByOffset(const GetByStatus& getByStatus, unsigned identifierNumber, bool allowViaGlobalProxy)
+{
+    auto canCheckCondition = [&](const ObjectPropertyCondition& condition) -> bool {
+        if (!condition)
+            return false;
+        if (!m_graph.m_plan.isUnlinked() && condition.isWatchable(PropertyCondition::MakeNoChanges))
+            return true;
+        if (condition.kind() == PropertyCondition::Equivalence)
+            return false;
+        return condition.structureEnsuresValidity(Concurrency::ConcurrentThread);
+    };
+
+    for (const GetByVariant& variant : getByStatus.variants()) {
+        if (variant.intrinsic() != NoIntrinsic)
+            return nullptr;
+        if (!allowViaGlobalProxy && variant.viaGlobalProxy())
+            return nullptr;
+        if (!variant.conditionSet().isEmpty()) {
+            if (!variant.conditionSet().isValid())
+                return nullptr;
+            for (const ObjectPropertyCondition& condition : variant.conditionSet()) {
+                if (!canCheckCondition(condition))
+                    return nullptr;
+            }
+        }
+    }
+
+    Vector<MultiGetByOffsetCase, 2> cases;
+    for (const GetByVariant& variant : getByStatus.variants()) {
+        if (variant.conditionSet().isEmpty()) {
+            cases.append(MultiGetByOffsetCase(*m_graph.addStructureSet(variant.structureSet()), GetByOffsetMethod::load(variant.offset())));
+            continue;
+        }
+        GetByOffsetMethod method = planLoad(variant.conditionSet());
+        if (!method)
+            return nullptr;
+        cases.append(MultiGetByOffsetCase(*m_graph.addStructureSet(variant.structureSet()), method));
+    }
+    MultiGetByOffsetData* data = m_graph.m_multiGetByOffsetData.add();
+    data->cases = WTF::move(cases);
+    data->identifierNumber = identifierNumber;
+    return data;
+}
+
 GetByOffsetMethod ByteCodeParser::planLoad(const ObjectPropertyConditionSet& conditionSet)
 {
     VERBOSE_LOG("conditionSet = ", conditionSet, "\n");
@@ -7683,7 +7728,7 @@ void ByteCodeParser::handleGetById(
     // GetByStatus. That means that the constant folder also needs to do the same!
     
     if (getByStatus.numVariants() > 1) {
-        if (getByStatus.makesCalls() || !m_graph.m_plan.isFTL()
+        if (getByStatus.makesCalls()
             || !Options::usePolymorphicAccessInlining()
             || getByStatus.numVariants() > Options::maxPolymorphicAccessInliningListSize()) {
             set(destination,
@@ -7691,45 +7736,29 @@ void ByteCodeParser::handleGetById(
             return;
         }
 
-        addToGraph(FilterGetByStatus, OpInfo(m_graph.m_plan.recordedStatuses().addGetByStatus(currentCodeOrigin(), getByStatus)), base);
-
-        Vector<MultiGetByOffsetCase, 2> cases;
-        
-        // 1) Emit prototype structure checks for all chains. This could sort of maybe not be
-        //    optimal, if there is some rarely executed case in the chain that requires a lot
-        //    of checks and those checks are not watchpointable.
-        for (const GetByVariant& variant : getByStatus.variants()) {
-            if (variant.intrinsic() != NoIntrinsic) {
-                set(destination,
-                    addToGraph(getById, OpInfo(data), OpInfo(prediction), base));
-                return;
+        if (!m_graph.m_plan.isFTL()) {
+            if (getById == GetById && Options::useDFGInlineCasesForPolymorphicGetById() && !m_graph.m_plan.isUnlinked() && !m_inlineStackTop->m_inlineCallFrame) {
+                data->m_inlineCases = planMultiGetByOffset(getByStatus, identifierNumber, false);
+                if (data->m_inlineCases)
+                    addToGraph(FilterGetByStatus, OpInfo(m_graph.m_plan.recordedStatuses().addGetByStatus(currentCodeOrigin(), getByStatus)), base);
             }
-
-            if (variant.conditionSet().isEmpty()) {
-                cases.append(
-                    MultiGetByOffsetCase(
-                        *m_graph.addStructureSet(variant.structureSet()),
-                        GetByOffsetMethod::load(variant.offset())));
-                continue;
-            }
-
-            GetByOffsetMethod method = planLoad(variant.conditionSet());
-            if (!method) {
-                set(destination,
-                    addToGraph(getById, OpInfo(data), OpInfo(prediction), base));
-                return;
-            }
-            
-            cases.append(MultiGetByOffsetCase(*m_graph.addStructureSet(variant.structureSet()), method));
+            set(destination,
+                addToGraph(getById, OpInfo(data), OpInfo(prediction), base));
+            return;
         }
+
+        MultiGetByOffsetData* multiData = planMultiGetByOffset(getByStatus, identifierNumber, true);
+        if (!multiData) {
+            set(destination,
+                addToGraph(getById, OpInfo(data), OpInfo(prediction), base));
+            return;
+        }
+
+        addToGraph(FilterGetByStatus, OpInfo(m_graph.m_plan.recordedStatuses().addGetByStatus(currentCodeOrigin(), getByStatus)), base);
 
         if (m_graph.compilation()) [[unlikely]]
             m_graph.compilation()->noticeInlinedGetById();
-    
-        // 2) Emit a MultiGetByOffset
-        MultiGetByOffsetData* multiData = m_graph.m_multiGetByOffsetData.add();
-        multiData->cases = cases;
-        multiData->identifierNumber = identifierNumber;
+
         set(destination, addToGraph(MultiGetByOffset, OpInfo(multiData), OpInfo(prediction), unwrapped));
         return;
     }

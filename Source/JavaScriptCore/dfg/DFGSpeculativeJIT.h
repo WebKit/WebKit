@@ -1519,6 +1519,7 @@ public:
     void compileGetByOffset(Node*);
     void compilePutByOffset(Node*);
     void compileMatchStructure(Node*);
+    JumpList emitInlineCasesForGetById(const MultiGetByOffsetData&, GPRReg baseGPR, GPRReg resultGPR, GPRReg scratchGPR);
     // If this returns false it means that we terminated speculative execution.
     bool getIntTypedArrayStoreOperand(
         GPRTemporary& value,
