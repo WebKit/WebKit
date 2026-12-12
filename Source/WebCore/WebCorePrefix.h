@@ -844,6 +844,45 @@
 #include "WebKitFontFamilyNames.h"
 #endif // !PLATFORM(WIN)
 
+#if defined(BUILDING_WITH_CMAKE) && PLATFORM(MAC)
+#if !defined(__OBJC__)
+#include <wtf/text/cf/TextBreakIteratorCF.h>
+#include <wtf/text/icu/TextBreakIteratorICU.h>
+
+#include "AcceleratedEffect.h"
+#include "CSSColorValue.h"
+#include "CSSImageValue.h"
+#include "CSSValuePool.h"
+#include "CanvasRenderingContext.h"
+#include "CaptionUserPreferences.h"
+#include "ContentSecurityPolicy.h"
+#include "CookieJar.h"
+#include "DigitalCredentialsProtocols.h"
+#include "ElementIteratorInlines.h"
+#include "FileSystemHandleGlobalIdentifier.h"
+#include "FilterEffectVector.h"
+#include "HTMLAnchorElement.h"
+#include "HTMLIFrameElement.h"
+#include "HTMLImageElement.h"
+#include "HTMLInputElement.h"
+#include "InstrumentingAgents.h"
+#include "JSDOMBindingSecurity.h"
+#include "JSDOMPromise.h"
+#include "LocalFrameLoaderClient.h"
+#include "LocalFrameViewLayoutContext.h"
+#include "Logging.h"
+#include "Navigator.h"
+#include "NowPlayingInfo.h"
+#include "PlatformMouseEvent.h"
+#include "QuirkBehaviors.h"
+#include "ResourceLoader.h"
+#include "SVGGraphicsElement.h"
+#include "ScriptSourceCode.h"
+#include "StyleOriginatedAnimation.h"
+#else
+#import <QuartzCore/QuartzCore.h>
+#endif
+#endif
 
 #define new ("if you use new/delete make sure to include config.h at the top of the file"()) 
 #define delete ("if you use new/delete make sure to include config.h at the top of the file"()) 

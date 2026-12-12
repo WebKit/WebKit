@@ -82,7 +82,9 @@
 #include "ProgressResolutionData.h"
 #include "StyleAppearance.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#if !defined(__OBJC__) || !PLATFORM(MAC)
 #include "StyleComputedStyle+SettersInlines.h"
+#endif
 #include "Styleable.h"
 #include "WebAnimationTypes.h"
 
@@ -247,6 +249,38 @@
 #include "WindowOrWorkerGlobalScope.h"
 #include "WritingDirection.h"
 
+#include "Chrome.h"
+#include "CustomElementReactionQueue.h"
+#include "DocumentInlines.h"
+#include "DocumentLoader.h"
+#include "HTMLFormControlElement.h"
+#include "JSDOMWrapperCache.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGRenderSupport.h"
+#if !defined(__OBJC__) || !PLATFORM(MAC)
+#include "SVGURIReference.h"
+#include "StyleResolver.h"
+#endif
+#include "StyleScope.h"
+
+#if PLATFORM(MAC) && !defined(__OBJC__)
+#include "AXTextRun.h"
+#include "CSSCalcRandomCachingKeyMap.h"
+#include "CSSFontSelector.h"
+#include "DocumentResourceLoader.h"
+#include "EventNames.h"
+#include "GraphicsLayer.h"
+#include "HTMLCanvasElement.h"
+#include "IntersectionObserver.h"
+#include "JSDOMConvert.h"
+#include "NodeRareData.h"
+#include "PlatformRenderTheme.h"
+#include "RenderBoxModelObjectInlines.h"
+#include "RenderElementStyleInlines.h"
+#include "ScriptController.h"
+#include "ScrollingCoordinator.h"
+#include "StyleDocumentScope.h"
+#endif
 
 #define new ("if you use new/delete make sure to include config.h at the top of the file"())
 #define delete ("if you use new/delete make sure to include config.h at the top of the file"())

@@ -40,10 +40,14 @@
 #include "WebPreferencesDefinitions.h"
 #include "WebProcess.h"
 
+#if !defined(__OBJC__) || !PLATFORM(MAC)
 #include <JavaScriptCore/AssemblyHelpers.h>
 #include <JavaScriptCore/JSCJSValueInlines.h>
+#endif
 #include <JavaScriptCore/JSGlobalObject.h>
+#if !defined(__OBJC__) || !PLATFORM(MAC)
 #include <JavaScriptCore/JSObjectInlines.h>
+#endif
 
 #include <WebCore/Document.h>
 #include <WebCore/GraphicsContext.h>
@@ -59,6 +63,15 @@
 #include <CoreAudio/CoreAudio.h>
 #endif
 #include <simd/simd.h>
+#endif
+
+#if PLATFORM(MAC) && !defined(__OBJC__)
+#include <WebCore/DocumentInlines.h>
+#include <WebCore/JSNodeCustom.h>
+#include <WebCore/LocalFrameInlines.h>
+
+#include "RemoteLayerTreeDrawingArea.h"
+#include "WebSWContextManagerConnection.h"
 #endif
 
 #define new ("if you use new/delete make sure to include config.h at the top of the file"())
