@@ -4621,7 +4621,8 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
 
     String text;
     if (axObject) {
-        if (axObject->accessibleNameDerivesFromContent())
+        // https://w3c.github.io/accname/#comp_name_from_content: the root of an aria-labelledby or aria-describedby traversal contributes its content regardless of role.
+        if (labelledbyNode || axObject->accessibleNameDerivesFromContent())
             text = axObject->textUnderElement({ TextUnderElementMode::Children::IncludeNameFromContentsChildren, true, true, false, IncludeListMarkerText::No, descendIntoContainers, TrimWhitespace::Yes, labelledbyNode });
     } else
         text = (element ? element->innerText() : node.textContent()).simplifyWhiteSpace(isASCIIWhitespace);

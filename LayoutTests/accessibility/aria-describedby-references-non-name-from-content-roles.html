@@ -1,0 +1,54 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<input id="alert-input" aria-describedby="alert-text">
+<div id="alert-text" role="alert">Alert text</div>
+
+<input id="status-input" aria-describedby="status-text">
+<div id="status-text" role="status">Status text</div>
+
+<input id="group-input" aria-describedby="group-text">
+<div id="group-text" role="group">Group text</div>
+
+<button id="labelledby-button" aria-labelledby="labelling-alert"></button>
+<div id="labelling-alert" role="alert">Alert label</div>
+
+<input id="dynamic-input" aria-describedby="dynamic-alert">
+<div id="dynamic-alert" role="alert" aria-atomic="true"></div>
+
+<script>
+var output = "This test ensures that aria-describedby and aria-labelledby use the content of referenced elements whose role does not support name from content.\n\n";
+
+function descriptionFor(id)
+{
+    // Cocoa platforms expose aria-describedby as custom content rather than as help text.
+    var axElement = accessibilityController.accessibleElementById(id);
+    var isCocoa = accessibilityController.platformName == "mac" || accessibilityController.platformName == "ios";
+    return isCocoa ? axElement.customContent : axElement.helpText;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("descriptionFor('alert-input').includes('Alert text')", "true");
+    output += expect("descriptionFor('status-input').includes('Status text')", "true");
+    output += expect("descriptionFor('group-input').includes('Group text')", "true");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('labelledby-button'))", "'Alert label'");
+
+    output += expect("descriptionFor('dynamic-input').includes('Error message')", "false");
+    document.getElementById("dynamic-alert").textContent = "Error message";
+    setTimeout(async function() {
+        output += await expectAsync("descriptionFor('dynamic-input').includes('Error message')", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
