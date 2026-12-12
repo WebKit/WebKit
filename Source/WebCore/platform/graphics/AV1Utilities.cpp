@@ -512,16 +512,15 @@ bool validateAV1ConfigurationRecord(const AV1CodecConfigurationRecord& record)
 bool validateAV1PerLevelConstraints(const AV1CodecConfigurationRecord& record, const PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
     // Check that VideoConfiguration is within the specified profile and level from the configuration record:
-    auto findIter = perLevelConstraints().find(record.level);
-    if (findIter == perLevelConstraints().end())
+    auto levelConstraints = perLevelConstraints().getOptional(record.level);
+    if (!levelConstraints)
         return false;
 
-    auto& levelConstraints = findIter->value;
-    auto maxBitrate = record.tier == AV1ConfigurationTier::Main ? levelConstraints.mainMaxBitrate : levelConstraints.highMaxBitrate;
-    return configuration.width <= levelConstraints.maxWidth
-        && configuration.height <= levelConstraints.maxHeight
-        && configuration.width * configuration.height <= levelConstraints.maxPicSize
-        && configuration.framerate <= levelConstraints.maxFramerate
+    auto maxBitrate = record.tier == AV1ConfigurationTier::Main ? levelConstraints->mainMaxBitrate : levelConstraints->highMaxBitrate;
+    return configuration.width <= levelConstraints->maxWidth
+        && configuration.height <= levelConstraints->maxHeight
+        && configuration.width * configuration.height <= levelConstraints->maxPicSize
+        && configuration.framerate <= levelConstraints->maxFramerate
         && configuration.bitrate <= maxBitrate;
 }
 

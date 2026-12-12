@@ -40,6 +40,7 @@
 #include "HRTFPanner.h"
 #include <algorithm>
 #include <math.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -82,7 +83,7 @@ static RefPtr<AudioBus> getConcatenatedImpulseResponsesForSubject(const String& 
     {
         Locker locker { audioBusMapLock };
         auto& cache = concatenatedImpulseResponsesMap();
-        bus = cache.get(subjectName);
+        bus = borrow(cache)->get(subjectName);
         if (!bus) {
             bus = AudioBus::loadPlatformResource(subjectName, ResponseSampleRate);
             ASSERT(bus);

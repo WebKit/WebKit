@@ -35,6 +35,7 @@
 #include "OwnerPermissionsPolicyData.h"
 #include "Quirks.h"
 #include "SecurityOrigin.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/MakeString.h>
 
@@ -436,7 +437,8 @@ bool PermissionsPolicy::computeInheritedPolicyValueInContainer(Feature feature, 
         return false;
 
     auto containerPolicy = ownerPermissionsPolicy->containerPolicy;
-    if (auto iterator = containerPolicy.find(feature); iterator != containerPolicy.end())
+    Borrow borrowedContainerPolicy { containerPolicy };
+    if (auto iterator = borrowedContainerPolicy->find(feature); iterator != borrowedContainerPolicy->end())
         return iterator->value.matches(origin);
 
     return isFeatureAllowedByDefaultAllowlist(feature, origin, documentOrigin);

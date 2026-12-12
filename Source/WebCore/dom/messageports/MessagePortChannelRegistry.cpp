@@ -55,11 +55,11 @@ void MessagePortChannelRegistry::messagePortChannelCreated(MessagePortChannel& c
 {
     RELEASE_ASSERT(isMainThread());
 
-    auto result = m_openChannels.add(channel.port1(), channel);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry1 = m_openChannels.add(channel.port1(), channel).isNewEntry;
+    ASSERT_UNUSED(isNewEntry1, isNewEntry1);
 
-    result = m_openChannels.add(channel.port2(), channel);
-    ASSERT_UNUSED(result, result.isNewEntry);
+    bool isNewEntry2 = m_openChannels.add(channel.port2(), channel).isNewEntry;
+    ASSERT_UNUSED(isNewEntry2, isNewEntry2);
 }
 
 void MessagePortChannelRegistry::messagePortChannelDestroyed(MessagePortChannel& channel)

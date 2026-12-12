@@ -53,6 +53,7 @@
 #include <libxslt/xslt.h>
 #include <libxslt/xsltutils.h>
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/MallocSpan.h>
 
@@ -217,7 +218,7 @@ static MallocSpan<const char*> xsltParamArrayFromParameterMap(XSLTProcessor::Par
     auto parameterArray = MallocSpan<const char*>::malloc(size);
 
     size_t index = 0;
-    for (auto& parameter : parameters) {
+    for (auto& parameter : borrow(parameters)) {
         parameterArray[index++] = fastStrDup(makeUTF8CString(parameter.key).legacyCStringPointer());
         parameterArray[index++] = fastStrDup(makeUTF8CString(parameter.value).legacyCStringPointer());
     }

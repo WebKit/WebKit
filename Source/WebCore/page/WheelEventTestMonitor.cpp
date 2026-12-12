@@ -31,6 +31,7 @@
 
 #include "Logging.h"
 #include "Page.h"
+#include <wtf/Borrow.h>
 #include <wtf/OptionSet.h>
 #include <wtf/RunLoop.h>
 #include <wtf/text/TextStream.h>
@@ -193,7 +194,7 @@ TextStream& operator<<(TextStream& ts, WheelEventTestMonitor::DeferReason reason
 
 TextStream& operator<<(TextStream& ts, const WheelEventTestMonitor::ScrollableAreaReasonMap& reasonMap)
 {
-    for (const auto& regionReasonsPair : reasonMap)
+    for (const auto& regionReasonsPair : borrow(reasonMap))
         ts << "   scroll region: "_s << regionReasonsPair.key << " reasons: "_s << regionReasonsPair.value;
 
     return ts;

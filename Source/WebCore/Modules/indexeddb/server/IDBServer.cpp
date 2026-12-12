@@ -60,7 +60,7 @@ IDBServer::~IDBServer()
 {
     assertIsCurrent(m_queue);
 
-    for (auto& database : m_uniqueIDBDatabaseMap.values())
+    for (auto& database : borrow(m_uniqueIDBDatabaseMap).values())
         database->immediateClose();
 }
 
@@ -523,7 +523,7 @@ void IDBServer::getAllDatabaseNamesAndVersions(IDBConnectionIdentifier serverCon
     Vector<IDBDatabaseNameAndVersion> result;
     HashSet<String> visitedDatabasePaths;
 
-    for (auto& database : m_uniqueIDBDatabaseMap.values()) {
+    for (auto& database : borrow(m_uniqueIDBDatabaseMap).values()) {
         if (database->identifier().origin() != origin)
             continue;
 
@@ -584,7 +584,7 @@ void IDBServer::closeAndDeleteDatabasesModifiedSince(WallTime modificationTime)
     if (modificationTime > WallTime::now())
         return;
 
-    for (auto& database : m_uniqueIDBDatabaseMap.values())
+    for (auto& database : borrow(m_uniqueIDBDatabaseMap).values())
         database->immediateClose();
 
     m_uniqueIDBDatabaseMap.clear();
@@ -600,7 +600,7 @@ void IDBServer::closeDatabasesForOrigins(const Vector<SecurityOriginData>& targe
     releaseAssertIsCurrent(m_queue);
 
     HashSet<CheckedPtr<UniqueIDBDatabase>> openDatabases;
-    for (auto& database : m_uniqueIDBDatabaseMap.values()) {
+    for (auto& database : borrow(m_uniqueIDBDatabaseMap).values()) {
         const auto& databaseOrigin = database->identifier().origin();
         bool filtered = std::ranges::any_of(targetOrigins, [&databaseOrigin, &filter](auto& targetOrigin) {
             return filter(targetOrigin, databaseOrigin);

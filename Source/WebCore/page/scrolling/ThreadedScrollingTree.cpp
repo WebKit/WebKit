@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "ThreadedScrollingTree.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(ASYNC_SCROLLING) && ENABLE(SCROLLING_THREAD)
 
@@ -169,7 +170,7 @@ void ThreadedScrollingTree::didCommitTreeOnScrollingThread()
     RELEASE_ASSERT(ScrollingThread::isCurrentThread());
 
     auto nodesWithPendingScrollAnimations = std::exchange(m_nodesWithPendingScrollAnimations, { });
-    for (const auto& it : nodesWithPendingScrollAnimations) {
+    for (const auto& it : borrow(nodesWithPendingScrollAnimations)) {
         RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(it.key));
         if (!targetNode)
             continue;
@@ -177,7 +178,7 @@ void ThreadedScrollingTree::didCommitTreeOnScrollingThread()
     }
 
     auto nodesWithPendingKeyboardScrollAnimations = std::exchange(m_nodesWithPendingKeyboardScrollAnimations, { });
-    for (const auto& [key, value] : nodesWithPendingKeyboardScrollAnimations) {
+    for (const auto& [key, value] : borrow(nodesWithPendingKeyboardScrollAnimations)) {
         RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(key));
         if (!targetNode)
             continue;

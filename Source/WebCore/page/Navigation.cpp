@@ -927,7 +927,7 @@ Vector<Ref<NavigationAPIMethodTracker>> Navigation::MethodTrackerRegistry::upcom
 {
     assertIsMainThread();
     Locker locker { m_lock };
-    return WTF::map(m_upcomingTraverse.values(), [](auto& tracker) {
+    return WTF::map(borrow(m_upcomingTraverse).values(), [](const auto& tracker) {
         return Ref { tracker };
     });
 }

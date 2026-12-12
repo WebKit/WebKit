@@ -147,8 +147,9 @@ ExceptionOr<double> PerformanceUserTiming::convertMarkToTimestamp(const String& 
         }
     }
 
-    auto iterator = m_marksMap.find(mark);
-    if (iterator != m_marksMap.end())
+    Borrow marksMap { m_marksMap };
+    auto iterator = marksMap->find(mark);
+    if (iterator != marksMap->end())
         return protect(borrow(iterator->value)->last())->startTime();
 
     return Exception { ExceptionCode::SyntaxError, makeString("No mark named '"_s, mark, "' exists"_s) };
@@ -280,7 +281,7 @@ void PerformanceUserTiming::clearMeasures(const String& measureName)
 static Vector<Ref<PerformanceEntry>> convertToEntrySequence(const PerformanceEntryMap& map)
 {
     Vector<Ref<PerformanceEntry>> entries;
-    for (auto& entry : map.values())
+    for (auto& entry : borrow(map).values())
         entries.appendVector(entry);
     return entries;
 }

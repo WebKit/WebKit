@@ -30,6 +30,7 @@
 #include "UserScript.h"
 #include "UserStyleSheet.h"
 #include <JavaScriptCore/JSObjectInlines.h>
+#include <wtf/Borrow.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
 #include "CompiledContentExtension.h"
@@ -48,7 +49,7 @@ UserContentController::~UserContentController() = default;
 
 void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>& functor) const
 {
-    for (const auto& worldAndUserScriptVector : m_userScripts) {
+    for (const auto& worldAndUserScriptVector : borrow(m_userScripts)) {
         Ref world = worldAndUserScriptVector.key;
         for (const auto& userScript : *worldAndUserScriptVector.value)
             functor(world, *userScript);
@@ -57,7 +58,7 @@ void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWr
 
 void UserContentController::forEachUserStyleSheet(NOESCAPE const Function<void(const UserStyleSheet&)>& functor) const
 {
-    for (auto& styleSheetVector : m_userStyleSheets.values()) {
+    for (auto& styleSheetVector : borrow(m_userStyleSheets).values()) {
         for (const auto& styleSheet : *styleSheetVector)
             functor(*styleSheet);
     }

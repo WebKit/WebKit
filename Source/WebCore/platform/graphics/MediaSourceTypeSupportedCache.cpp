@@ -41,10 +41,7 @@ MediaSourceTypeSupportedCache& MediaSourceTypeSupportedCache::singleton()
 std::optional<bool> MediaSourceTypeSupportedCache::lookup(const String& type) const
 {
     Locker locker { m_lock };
-    auto it = m_cache.find(type);
-    if (it == m_cache.end())
-        return std::nullopt;
-    return it->value;
+    return m_cache.getOptional(type);
 }
 
 void MediaSourceTypeSupportedCache::store(const String& type, bool isSupported)
@@ -53,8 +50,7 @@ void MediaSourceTypeSupportedCache::store(const String& type, bool isSupported)
 
     {
         Locker locker { m_lock };
-        auto result = m_cache.add(type, isSupported);
-        if (!result.isNewEntry)
+        if (!m_cache.add(type, isSupported).isNewEntry)
             return;
         if (m_callback)
             callback = m_callback;

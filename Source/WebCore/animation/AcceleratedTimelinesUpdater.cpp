@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "AcceleratedTimelinesUpdater.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(THREADED_ANIMATIONS)
 
@@ -50,8 +51,7 @@ void AcceleratedTimelinesUpdater::processTimelinesSeenDuringEffectStacksUpdate(H
 {
     for (Ref timeline : timelinesInUpdate) {
         auto& timelineIdentifier = timeline->identifier();
-        auto setResult = m_timelines.set(timelineIdentifier, timeline.ptr());
-        if (setResult.isNewEntry)
+        if (m_timelines.set(timelineIdentifier, timeline.ptr()).isNewEntry)
             m_timelinesUpdate.created.add(timeline);
     }
 }
@@ -60,7 +60,7 @@ AcceleratedTimelinesUpdate AcceleratedTimelinesUpdater::takeTimelinesUpdate()
 {
     // All known accelerated timelines that got destroyed since the last update
     // will now be null references. Add them to the list of destroyed timelines.
-    for (auto& [timelineIdentifier, timeline] : m_timelines) {
+    for (auto& [timelineIdentifier, timeline] : borrow(m_timelines)) {
         if (!timeline)
             m_timelinesUpdate.destroyed.add(timelineIdentifier);
     }

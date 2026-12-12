@@ -119,9 +119,8 @@ public:
 
     std::optional<Type> typeForElement(Element& element)
     {
-        auto it = m_cache.find(element);
-        if (it != m_cache.end())
-            return it->value;
+        if (auto type = m_cache.getOptional(element))
+            return *type;
 
         for (auto& rule : borrow(m_rules)) {
             if (rule.match(element))
@@ -409,9 +408,8 @@ bool TextManipulationController::shouldExcludeNodeBasedOnStyle(const Node& node)
     if (familyName.isEmpty())
         return false;
 
-    auto iter = m_cachedFontFamilyExclusionResults.find(familyName);
-    if (iter != m_cachedFontFamilyExclusionResults.end())
-        return iter->value;
+    if (auto cachedResult = m_cachedFontFamilyExclusionResults.getOptional(familyName))
+        return *cachedResult;
 
     // FIXME: We should reconsider whether a node should be excluded if the primary font
     // used to render the node changes, since this "icon font" heuristic may return a
@@ -734,17 +732,13 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
             continue;
         }
 
-        auto itemDataIterator = m_items.find(*itemID);
-        if (itemDataIterator == m_items.end()) {
+        auto itemData = m_items.takeOptional(*itemID);
+        if (!itemData) {
             failures.append(ManipulationFailure { *frameID, itemID, i, ManipulationFailure::Type::InvalidItem });
             continue;
         }
 
-        ManipulationItemData itemData;
-        std::exchange(itemData, itemDataIterator->value);
-        m_items.remove(itemDataIterator);
-
-        if (auto failureOrNullopt = replace(itemData, itemToComplete.tokens, containersWithoutVisualOverflowBeforeReplacement)) {
+        if (auto failureOrNullopt = replace(*itemData, itemToComplete.tokens, containersWithoutVisualOverflowBeforeReplacement)) {
             failures.append(ManipulationFailure { *frameID, itemID, i, *failureOrNullopt });
             continue;
         }
@@ -974,8 +968,9 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
     Borrow borrowedReplacementTokens = replacementTokens;
     for (size_t index = 0; index < replacementTokens.size(); ++index) {
         auto& replacementToken = borrowedReplacementTokens[index];
-        auto it = tokenExchangeMap.find(replacementToken.identifier);
-        if (it == tokenExchangeMap.end())
+        Borrow borrowedTokenExchangeMap { tokenExchangeMap };
+        auto it = borrowedTokenExchangeMap->find(replacementToken.identifier);
+        if (it == borrowedTokenExchangeMap->end())
             return ManipulationFailure::Type::InvalidToken;
 
         auto& exchangeData = it->value;

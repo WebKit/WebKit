@@ -56,6 +56,7 @@
 #include "WorkerFetchResult.h"
 #include "WorkerInitializationData.h"
 #include "WorkerThread.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
@@ -241,7 +242,8 @@ void SharedWorkerThreadProxy::setResourceCachingDisabledByWebInspector(bool)
 
 void SharedWorkerThreadProxy::networkStateChanged(bool isOnLine)
 {
-    for (auto& weakProxy : allSharedWorkerThreadProxies().values()) {
+    auto weakProxies = copyToVector(allSharedWorkerThreadProxies().values());
+    for (auto& weakProxy : borrow(weakProxies)) {
         if (RefPtr proxy = weakProxy.get())
             proxy->notifyNetworkStateChange(isOnLine);
     }

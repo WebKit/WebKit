@@ -137,7 +137,7 @@ MemoryCompactRobinHoodHashMap<String, String> ReportingScope::parseReportingEndp
     if (!parsedHeader)
         return reportingEndpoints;
 
-    for (auto& [name, valueAndParameters] : *parsedHeader) {
+    for (auto& [name, valueAndParameters] : borrow(*parsedHeader)) {
         auto* bareItem = std::get_if<RFC8941::BareItem>(&valueAndParameters.first);
         if (!bareItem)
             continue;

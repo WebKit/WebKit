@@ -26,6 +26,7 @@
 
 #include "config.h"
 #include "StyleCustomPropertyData.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore::Style {
 
@@ -88,9 +89,9 @@ void CustomPropertyData::set(const AtomString& name, Ref<const CustomProperty>&&
 
     m_mayHaveAnimatableProperties = m_mayHaveAnimatableProperties || value->isAnimatable();
 
-    auto addResult = m_ownValues.set(name, WTF::move(value));
+    bool isNewEntry = m_ownValues.set(name, WTF::move(value)).isNewEntry;
 
-    bool isNewProperty = addResult.isNewEntry && (!m_parentValues || !m_parentValues->get(name));
+    bool isNewProperty = isNewEntry && (!m_parentValues || !m_parentValues->get(name));
     if (isNewProperty)
         ++m_size;
 }
@@ -105,9 +106,10 @@ bool CustomPropertyData::operator==(const CustomPropertyData& other) const
         if (m_ownValues.size() != other.m_ownValues.size())
             return false;
 
-        for (auto& entry : m_ownValues) {
-            auto it = other.m_ownValues.find(entry.key);
-            if (it == other.m_ownValues.end() || entry.value.get() != it->value.get())
+        Borrow otherValues { other.m_ownValues };
+        for (auto& entry : borrow(m_ownValues)) {
+            auto it = otherValues->find(entry.key);
+            if (it == otherValues->end() || entry.value.get() != it->value.get())
                 return false;
         }
         return true;
@@ -141,7 +143,7 @@ void CustomPropertyData::forEachInternal(NOESCAPE const Callback& callback) cons
 
     RefPtr propertyData = this;
     while (true) {
-        for (auto& entry : propertyData->m_ownValues) {
+        for (auto& entry : borrow(propertyData->m_ownValues)) {
             if (isOverridenByDescendants(entry.key))
                 continue;
             auto status = callback(entry);

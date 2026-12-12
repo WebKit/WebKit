@@ -33,6 +33,7 @@
 #include "HTTPParsers.h"
 #include "ScriptExecutionContext.h"
 #include <JavaScriptCore/ConsoleTypes.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore::DOMCacheEngine {
@@ -119,7 +120,7 @@ bool queryCacheMatch(const ResourceRequest& request, const URL& url, bool hasVar
     if (hasVaryStar)
         return false;
 
-    for (const auto& pair : varyHeaders) {
+    for (const auto& pair : borrow(varyHeaders)) {
         if (pair.value != request.httpHeaderField(pair.key))
             return false;
     }

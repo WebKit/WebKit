@@ -48,6 +48,7 @@
 #include "RenderView.h"
 #include "RenderWidgetInlines.h"
 #include "SecurityOrigin.h"
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -76,7 +77,7 @@ void WidgetHierarchyUpdatesSuspensionScope::moveWidgets()
     ASSERT(s_haveScheduledWidgetToMove);
     while (!widgetNewParentMap().isEmpty()) {
         auto map = std::exchange(widgetNewParentMap(), { });
-        for (auto& entry : map) {
+        for (auto& entry : borrow(map)) {
             Ref child = entry.key;
             RefPtr currentParent = child->parent();
             CheckedPtr newParent = entry.value.get();

@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "MediaSelectionGroupAVFObjC.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(VIDEO)
 
@@ -140,7 +141,7 @@ void MediaSelectionGroupAVFObjC::updateOptions(const Vector<String>& characteris
 
     RetainPtr<NSSet> newAVOptions = adoptNS([[NSSet alloc] initWithArray:[PAL::getAVMediaSelectionGroupClassSingleton() playableMediaSelectionOptionsFromArray:[m_mediaSelectionGroup options]]]);
     RetainPtr<NSMutableSet> oldAVOptions = adoptNS([[NSMutableSet alloc] initWithCapacity:m_options.size()]);
-    for (auto& avOption : m_options.keys())
+    for (auto& avOption : borrow(m_options).keys())
         [oldAVOptions addObject:(__bridge AVMediaSelectionOption *)avOption];
 
     RetainPtr<NSMutableSet> addedAVOptions = adoptNS([newAVOptions mutableCopy]);

@@ -255,7 +255,7 @@ void NonFastScrollableRegionOverlay::drawRect(PageOverlay& pageOverlay, Graphics
     drawLegend(colors.get(EventTrackingRegions::EventType::Wheel), "non-fast region"_s);
 #endif
 
-    for (auto& region : m_eventTrackingRegions.eventSpecificSynchronousDispatchRegions)
+    for (auto& region : borrow(m_eventTrackingRegions.eventSpecificSynchronousDispatchRegions))
         drawRegion(context, region.value, colors.get(region.key, defaultColor), bounds);
     drawRegion(context, m_eventTrackingRegions.asynchronousDispatchRegion, m_color, bounds);
 }

@@ -70,8 +70,7 @@ NODELETE static HashMap<ScriptExecutionContextIdentifier, unsigned>& audioWorkle
 static void registerAudioWorkletScope(ScriptExecutionContextIdentifier documentIdentifier)
 {
     Locker locker { audioWorkletScopeLock };
-    auto addResult = audioWorkletScopeCounts().add(documentIdentifier, 0);
-    ++addResult.iterator->value;
+    ++audioWorkletScopeCounts().add(documentIdentifier, 0).iterator->value;
 }
 
 static void unregisterAudioWorkletScope(ScriptExecutionContextIdentifier documentIdentifier)
@@ -169,10 +168,10 @@ ExceptionOr<void> AudioWorkletGlobalScope::registerProcessor(String&& name, Ref<
         }
     }
 
-    auto addResult = m_processorConstructorMap.add(name, WTF::move(processorConstructor));
+    bool isNewEntry = m_processorConstructorMap.add(name, WTF::move(processorConstructor)).isNewEntry;
 
     // We've already checked at the beginning of this function but then we ran some JS so we need to check again.
-    if (!addResult.isNewEntry)
+    if (!isNewEntry)
         return Exception { ExceptionCode::NotSupportedError, "A processor was already registered with this name"_s };
 
     RefPtr messagingProxy = thread()->messagingProxy();

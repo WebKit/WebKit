@@ -26,6 +26,7 @@
 #include "WebDatabaseProvider.h"
 
 #include <pal/SessionID.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 WebDatabaseProvider& WebDatabaseProvider::singleton()
@@ -48,6 +49,6 @@ Ref<WebCore::IDBClient::IDBConnectionToServer> WebDatabaseProvider::idbConnectio
 
 void WebDatabaseProvider::deleteAllDatabases()
 {
-    for (auto& server : m_idbServerMap.values())
+    for (auto& server : borrow(m_idbServerMap).values())
         server->closeAndDeleteDatabasesModifiedSince(-WallTime::infinity());
 }

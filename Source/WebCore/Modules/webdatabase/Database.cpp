@@ -344,10 +344,9 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
     {
         Locker locker { guidLock };
 
-        auto entry = guidToVersionMap().find(m_guid);
-        if (entry != guidToVersionMap().end()) {
+        if (auto entry = guidToVersionMap().getOptional(m_guid)) {
             // Map null string to empty string (see updateGUIDVersionMap()).
-            currentVersion = entry->value.version.isNull() ? emptyString() : entry->value.version.isolatedCopy();
+            currentVersion = entry->version.isNull() ? emptyString() : entry->version.isolatedCopy();
             LOG(StorageAPI, "Current cached version for guid %i is %s", m_guid, makeUTF8CString(currentVersion));
         } else {
             LOG(StorageAPI, "No cached version for guid %i", m_guid);

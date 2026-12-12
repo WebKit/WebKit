@@ -414,8 +414,9 @@ void ScrollingTree::removeNode(ScrollingNodeID nodeID, ScrollingTreeFrameHosting
     if (auto node = m_nodeMap.take(nodeID)) {
         {
             Locker locker { m_frameIDMapLock };
-            auto nodeList = m_nodeMapPerFrame.find(node->frameIdentifier());
-            if (nodeList != m_nodeMapPerFrame.end())
+            Borrow nodeMapPerFrame { m_nodeMapPerFrame };
+            auto nodeList = nodeMapPerFrame->find(node->frameIdentifier());
+            if (nodeList != nodeMapPerFrame->end())
                 nodeList->value.remove(nodeID);
         }
         removeFromActiveNodes(*node);
@@ -592,7 +593,7 @@ bool ScrollingTree::commitTreeState(std::unique_ptr<ScrollingStateTree>&& scroll
 
 RefPtr<ScrollingTreeFrameScrollingNode> ScrollingTree::hostedRootNodeForFrame(FrameIdentifier frameID) const
 {
-    for (auto& frameHostingNode : m_hostedSubtrees.values()) {
+    for (auto& frameHostingNode : borrow(m_hostedSubtrees).values()) {
         for (auto& child : frameHostingNode->children()) {
             RefPtr hostedRootNode { dynamicDowncast<ScrollingTreeFrameScrollingNode>(child) };
             if (hostedRootNode && hostedRootNode->frameIdentifier() == frameID)
@@ -615,11 +616,8 @@ bool ScrollingTree::updateTreeFromStateNodeRecursive(const ScrollingStateNode* s
     if (!parentNodeID && state.frameHostingNode && is<ScrollingStateFrameScrollingNode>(stateNode))
         parentNodeID = state.frameHostingNode->scrollingNodeID();
 
-    auto it = m_nodeMap.find(nodeID);
-
-    RefPtr<ScrollingTreeNode> node;
-    if (it != m_nodeMap.end()) {
-        node = it->value.ptr();
+    RefPtr node = m_nodeMap.get(nodeID);
+    if (node) {
         state.unvisitedNodes.remove(nodeID);
     } else {
         node = createScrollingTreeNode(stateNode->nodeType(), nodeID);
@@ -641,10 +639,10 @@ bool ScrollingTree::updateTreeFromStateNodeRecursive(const ScrollingStateNode* s
     }
 
     if (parentNodeID) {
-        auto parentIt = m_nodeMap.find(*parentNodeID);
-        ASSERT_WITH_SECURITY_IMPLICATION(parentIt != m_nodeMap.end());
-        if (parentIt != m_nodeMap.end()) {
-            Ref parent = parentIt->value;
+        RefPtr parentNode = m_nodeMap.get(*parentNodeID);
+        ASSERT_WITH_SECURITY_IMPLICATION(parentNode);
+        if (parentNode) {
+            Ref parent = parentNode.releaseNonNull();
 
             RefPtr oldParent = node->parent();
             if (oldParent)
@@ -1328,7 +1326,7 @@ String ScrollingTree::scrollingTreeAsText(OptionSet<ScrollingStateTreeAsTextBeha
                 ts << "overflow related nodes"_s;
                 {
                     TextStream::IndentScope indentScope(ts);
-                    for (auto& it : m_overflowRelatedNodesMap)
+                    for (auto& it : borrow(m_overflowRelatedNodesMap))
                         ts << '\n' << indent << it.key << " -> "_s << it.value;
                 }
             }

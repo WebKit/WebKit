@@ -84,6 +84,7 @@
 #include <JavaScriptCore/SyntheticModuleRecord.h>
 #include <JavaScriptCore/WeakGCMapInlines.h>
 #include <JavaScriptCore/WebAssemblyModuleRecord.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/SetForScope.h>
@@ -585,9 +586,8 @@ Bindings::RootObject* ScriptController::bindingRootObject()
 
 Ref<Bindings::RootObject> ScriptController::createRootObject(void* nativeHandle)
 {
-    auto it = m_rootObjects.find(nativeHandle);
-    if (it != m_rootObjects.end())
-        return it->value.copyRef();
+    if (RefPtr rootObject = m_rootObjects.get(nativeHandle))
+        return rootObject.releaseNonNull();
 
     auto rootObject = Bindings::RootObject::create(nativeHandle, globalObject(pluginWorldSingleton()));
 
@@ -643,19 +643,18 @@ void ScriptController::disconnectPlatformScriptObjects()
 
 void ScriptController::cleanupScriptObjectsForPlugin(void* nativeHandle)
 {
-    auto it = m_rootObjects.find(nativeHandle);
-    if (it == m_rootObjects.end())
+    RefPtr rootObject = m_rootObjects.take(nativeHandle);
+    if (!rootObject)
         return;
 
-    Ref { it->value }->invalidate();
-    m_rootObjects.remove(it);
+    rootObject->invalidate();
 }
 
 void ScriptController::clearScriptObjects()
 {
     JSLockHolder lock(commonVM());
 
-    for (auto& rootObject : m_rootObjects.values())
+    for (auto& rootObject : borrow(m_rootObjects).values())
         rootObject->invalidate();
 
     m_rootObjects.clear();
@@ -726,21 +725,24 @@ ValueOrException ScriptController::callInWorld(RunJavaScriptParameters&& paramet
 
     // Build up a new script string that is an async function with arguments, and deserialize those arguments.
     functionStringBuilder.append("(async function("_s);
-    for (auto argument = parameters.arguments->begin(); argument != parameters.arguments->end();) {
-        functionStringBuilder.append(argument->key);
+    {
+        Borrow arguments { *parameters.arguments };
+        for (auto argument = arguments->begin(); argument != arguments->end();) {
+            functionStringBuilder.append(argument->key);
 
-        auto scope = DECLARE_TOP_EXCEPTION_SCOPE(globalObject.vm());
-        auto jsArgument = argument->value(globalObject);
-        if (scope.exception()) [[unlikely]] {
-            errorMessage = "Unable to deserialize argument to execute asynchronous JavaScript function"_s;
-            break;
+            auto scope = DECLARE_TOP_EXCEPTION_SCOPE(globalObject.vm());
+            auto jsArgument = argument->value(globalObject);
+            if (scope.exception()) [[unlikely]] {
+                errorMessage = "Unable to deserialize argument to execute asynchronous JavaScript function"_s;
+                break;
+            }
+
+            markedArguments.append(jsArgument);
+
+            ++argument;
+            if (argument != arguments->end())
+                functionStringBuilder.append(',');
         }
-
-        markedArguments.append(jsArgument);
-
-        ++argument;
-        if (argument != parameters.arguments->end())
-            functionStringBuilder.append(',');
     }
     ASSERT(!markedArguments.hasOverflowed());
 

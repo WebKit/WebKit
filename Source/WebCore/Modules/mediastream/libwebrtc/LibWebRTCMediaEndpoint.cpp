@@ -782,10 +782,9 @@ Vector<Ref<MediaStream>> LibWebRTCMediaEndpoint::mediaStreamsFromRTCStreamIds(co
 {
     Ref document = downcast<Document>(*m_peerConnectionBackend->connection().scriptExecutionContext());
     return WTF::map(receiverStreamIds, [this, &document](auto& id) {
-        auto addResult = m_remoteStreamsById.ensure(id, [id, &document]() {
+        return m_remoteStreamsById.ensure(id, [id, &document] {
             return MediaStream::create(document, MediaStreamPrivate::create(document->logger(), { }, String(id)), MediaStream::AllowEventTracks::Yes);
-        });
-        return addResult.iterator->value;
+        }).iterator->value;
     });
 }
 

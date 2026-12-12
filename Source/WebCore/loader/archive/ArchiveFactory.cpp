@@ -38,6 +38,7 @@
 #include "MHTMLArchive.h"
 #endif
 
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/NeverDestroyed.h>
@@ -97,7 +98,7 @@ RefPtr<Archive> ArchiveFactory::create(const URL& url, FragmentedSharedBuffer* d
 
 void ArchiveFactory::registerKnownArchiveMIMETypes(HashSet<String, ASCIICaseInsensitiveHash>& mimeTypes)
 {
-    for (auto& mimeType : archiveMIMETypes().keys())
+    for (auto& mimeType : borrow(archiveMIMETypes()).keys())
         mimeTypes.add(mimeType);
 }
 

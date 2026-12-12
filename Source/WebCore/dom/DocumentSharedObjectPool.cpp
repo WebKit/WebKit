@@ -52,9 +52,8 @@ DocumentSharedObjectPool::DocumentSharedObjectPool(const SecurityOrigin& origin)
 DocumentSharedObjectPool::~DocumentSharedObjectPool()
 {
     size_t currentSizeRoundedUp = roundUpToPowerOfTwo(m_shareableElementDataCache.size());
-    auto result = peakSizeInPast().add(m_domain, currentSizeRoundedUp);
-    if (!result.isNewEntry && currentSizeRoundedUp > result.iterator->value)
-        result.iterator->value = currentSizeRoundedUp;
+    auto& peakSize = peakSizeInPast().add(m_domain, 0).iterator->value;
+    peakSize = std::max(peakSize, currentSizeRoundedUp);
 }
 
 struct DocumentSharedObjectPool::ShareableElementDataHash {

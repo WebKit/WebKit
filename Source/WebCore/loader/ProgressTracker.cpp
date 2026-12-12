@@ -214,26 +214,24 @@ void ProgressTracker::incrementProgress(ResourceLoaderIdentifier identifier, con
 
 void ProgressTracker::incrementProgress(ResourceLoaderIdentifier identifier, unsigned bytesReceived)
 {
-    ProgressItem* item = m_progressItems.get(identifier);
-
-    // FIXME: Can this ever happen?
-    if (!item)
-        return;
-
     RefPtr frame { m_originatingProgressFrame.get() };
-    if (!frame)
-        return;
+    {
+        auto* item = m_progressItems.get(identifier);
+        // FIXME: Can this ever happen?
+        if (!item || !frame)
+            return;
+
+        item->bytesReceived += bytesReceived;
+        if (item->bytesReceived > item->estimatedLength) {
+            m_totalPageAndResourceBytesToLoad += ((item->bytesReceived * 2) - item->estimatedLength);
+            item->estimatedLength = item->bytesReceived * 2;
+        }
+    }
 
     m_client->willChangeEstimatedProgress();
 
     double increment, percentOfRemainingBytes;
     long long remainingBytes, estimatedBytesForPendingRequests;
-
-    item->bytesReceived += bytesReceived;
-    if (item->bytesReceived > item->estimatedLength) {
-        m_totalPageAndResourceBytesToLoad += ((item->bytesReceived * 2) - item->estimatedLength);
-        item->estimatedLength = item->bytesReceived * 2;
-    }
 
     int numPendingOrLoadingRequests = frame->loader().numPendingOrLoadingRequests(true);
     estimatedBytesForPendingRequests = static_cast<long long>(progressItemDefaultEstimatedLength) * numPendingOrLoadingRequests;
@@ -276,19 +274,15 @@ void ProgressTracker::incrementProgress(ResourceLoaderIdentifier identifier, uns
 
 void ProgressTracker::completeProgress(ResourceLoaderIdentifier identifier)
 {
-    auto it = m_progressItems.find(identifier);
+    auto item = m_progressItems.take(identifier);
 
     // This can happen if a load fails without receiving any response data.
-    if (it == m_progressItems.end())
+    if (!item)
         return;
 
-    ProgressItem& item = *it->value;
-
     // Adjust the total expected bytes to account for any overage/underage.
-    long long delta = item.bytesReceived - item.estimatedLength;
+    long long delta = item->bytesReceived - item->estimatedLength;
     m_totalPageAndResourceBytesToLoad += delta;
-
-    m_progressItems.remove(it);
 }
 
 bool ProgressTracker::isMainLoadProgressing() const

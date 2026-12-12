@@ -47,8 +47,7 @@ void StyleSheetContentsCache::add(Key&& key, Ref<StyleSheetContents> contents)
 {
     ASSERT(contents->isCacheable());
 
-    auto addResult = m_cache.add(WTF::move(key), contents);
-    if (!addResult.isNewEntry)
+    if (!m_cache.add(WTF::move(key), contents).isNewEntry)
         return;
 
     contents->addedToMemoryCache();

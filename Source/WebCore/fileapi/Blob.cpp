@@ -93,14 +93,17 @@ void BlobURLRegistry::unregisterURL(const URL& url, const SecurityOriginData& to
     bool isURLRegistered = false;
     {
         Locker locker { m_urlsPerContextLock };
-        for (auto& [contextIdentifier, urls] : m_urlsPerContext) {
+        std::optional<ScriptExecutionContextIdentifier> contextToRemove;
+        for (auto& [contextIdentifier, urls] : borrow(m_urlsPerContext)) {
             if (!urls.remove(url))
                 continue;
             if (urls.isEmpty())
-                m_urlsPerContext.remove(contextIdentifier);
+                contextToRemove = contextIdentifier;
             isURLRegistered = true;
             break;
         }
+        if (contextToRemove)
+            m_urlsPerContext.remove(*contextToRemove);
     }
     if (!isURLRegistered)
         return;

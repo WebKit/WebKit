@@ -80,26 +80,24 @@ void NetworkStorageSessionMap::switchToNewTestingSession()
 void NetworkStorageSessionMap::ensureSession(PAL::SessionID sessionID, const String& identifierBase)
 {
 #if PLATFORM(COCOA)
-    auto addResult = globalSessionMap().add(sessionID, nullptr);
-    if (!addResult.isNewEntry)
-        return;
+    globalSessionMap().ensure(sessionID, [&] {
+        auto identifier = makeString(identifierBase, ".PrivateBrowsing."_s, WTF::UUID::createVersion4()).createCFString();
 
-    auto identifier = makeString(identifierBase, ".PrivateBrowsing."_s, WTF::UUID::createVersion4()).createCFString();
+        RetainPtr<CFURLStorageSessionRef> storageSession;
+        if (sessionID.isEphemeral())
+            storageSession = WebCore::createPrivateStorageSession(identifier.get());
+        else
+            storageSession = WebCore::CookieStorageSession::createCFStorageSessionForIdentifier(identifier.get());
 
-    RetainPtr<CFURLStorageSessionRef> storageSession;
-    if (sessionID.isEphemeral())
-        storageSession = WebCore::createPrivateStorageSession(identifier.get());
-    else
-        storageSession = WebCore::CookieStorageSession::createCFStorageSessionForIdentifier(identifier.get());
+        RetainPtr<CFHTTPCookieStorageRef> cookieStorage;
+        if (WebCore::CookieStorageSession::processMayUseCookieAPI()) {
+            ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
+            if (storageSession)
+                cookieStorage = adoptCF(_CFURLStorageSessionCopyCookieStorage(kCFAllocatorDefault, storageSession.get()));
+        }
 
-    RetainPtr<CFHTTPCookieStorageRef> cookieStorage;
-    if (WebCore::CookieStorageSession::processMayUseCookieAPI()) {
-        ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
-        if (storageSession)
-            cookieStorage = adoptCF(_CFURLStorageSessionCopyCookieStorage(kCFAllocatorDefault, storageSession.get()));
-    }
-
-    addResult.iterator->value = makeUnique<WebCore::CookieStorageSession>(sessionID, WTF::move(storageSession), WTF::move(cookieStorage));
+        return makeUnique<WebCore::CookieStorageSession>(sessionID, WTF::move(storageSession), WTF::move(cookieStorage));
+    });
 #endif
 }
 

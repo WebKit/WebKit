@@ -82,7 +82,7 @@ public:
 
     void objectStoreCleared();
 
-    MemoryIndexCursor* maybeOpenCursor(const IDBCursorInfo&, MemoryBackingStoreTransaction&);
+    RefPtr<MemoryIndexCursor> maybeOpenCursor(const IDBCursorInfo&, MemoryBackingStoreTransaction&);
     IndexValueStore* valueStore() LIFETIME_BOUND { return m_records.get(); }
 
     NODELETE MemoryObjectStore* objectStore();

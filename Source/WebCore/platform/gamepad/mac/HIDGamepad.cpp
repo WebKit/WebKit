@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "HIDGamepad.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(GAMEPAD) && PLATFORM(MAC)
 
@@ -85,14 +86,15 @@ HIDGamepad::HIDGamepad(HIDDevice&& device, unsigned index)
 
 void HIDGamepad::initialize()
 {
-    for (auto& element : m_elementMap.values())
+    for (auto& element : borrow(m_elementMap).values())
         element->refreshCurrentValue();
 }
 
 HIDInputType HIDGamepad::valueChanged(IOHIDValueRef value)
 {
     IOHIDElementCookie cookie = IOHIDElementGetCookie(RetainPtr { IOHIDValueGetElement(value) }.get());
-    HIDGamepadElement* element = m_elementMap.get(cookie);
+    Borrow elementMap { m_elementMap };
+    HIDGamepadElement* element = elementMap->get(cookie);
 
     // This might be an element we don't currently handle as input so we can skip it.
     if (!element)

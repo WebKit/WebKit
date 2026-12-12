@@ -175,16 +175,12 @@ SQLiteIDBCursor* SQLiteIDBTransaction::maybeOpenCursor(const IDBCursorInfo& info
     if (m_sqliteTransaction && !m_sqliteTransaction->inProgress())
         return nullptr;
 
-    auto addResult = m_cursors.add(info.identifier(), SQLiteIDBCursor::maybeCreate(*this, info));
-    ASSERT(addResult.isNewEntry);
-
-    // It is possible the cursor failed to create and we just stored a null value.
-    if (!addResult.iterator->value) {
-        m_cursors.remove(addResult.iterator);
+    auto cursor = SQLiteIDBCursor::maybeCreate(*this, info);
+    if (!cursor)
         return nullptr;
-    }
 
-    return addResult.iterator->value.get();
+    ASSERT(!m_cursors.contains(info.identifier()));
+    return m_cursors.add(info.identifier(), WTF::move(cursor)).iterator->value.get();
 }
 
 void SQLiteIDBTransaction::closeCursor(SQLiteIDBCursor& cursor)
@@ -204,7 +200,7 @@ void SQLiteIDBTransaction::notifyCursorsOfChanges(IDBObjectStoreIdentifier objec
 {
     ASSERT(!isReadOnly());
 
-    for (auto& i : m_cursors) {
+    for (auto& i : borrow(m_cursors)) {
         CheckedRef cursor = *i.value;
         if (cursor->objectStoreID() == objectStoreID)
             cursor->objectStoreRecordsChanged();
@@ -218,7 +214,7 @@ void SQLiteIDBTransaction::notifyCursorsOfChanges(IDBObjectStoreIdentifier objec
 
 void SQLiteIDBTransaction::clearCursors()
 {
-    for (auto& cursor : m_cursors.values())
+    for (auto& cursor : borrow(m_cursors).values())
         m_backingStore->unregisterCursor(*cursor);
 
     m_cursors.clear();

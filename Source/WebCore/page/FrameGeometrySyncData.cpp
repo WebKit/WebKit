@@ -26,6 +26,7 @@
 #include "config.h"
 #include "FrameGeometrySyncData.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -42,7 +43,7 @@ bool operator==(const FrameGeometrySyncData& a, const FrameGeometrySyncData& b)
     if (a.childrenFrameLayoutInfo.size() != b.childrenFrameLayoutInfo.size())
         return false;
 
-    for (auto& [frameID, layoutInfo] : a.childrenFrameLayoutInfo) {
+    for (auto& [frameID, layoutInfo] : borrow(a.childrenFrameLayoutInfo)) {
         RefPtr otherLayoutInfo = b.childrenFrameLayoutInfo.get(frameID);
         if (!otherLayoutInfo || *otherLayoutInfo != layoutInfo.get())
             return false;

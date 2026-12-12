@@ -33,6 +33,7 @@
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/Weak.h>
 #include <JavaScriptCore/WeakInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/Ref.h>
@@ -106,7 +107,7 @@ void RootObject::invalidate()
     {
         // Get the objects from the keys; the values might be nulled.
         // Safe because finalized runtime objects are removed from m_runtimeObjects by RootObject::finalize.
-        for (RuntimeObject* runtimeObject : m_runtimeObjects.keys())
+        for (RuntimeObject* runtimeObject : borrow(m_runtimeObjects).keys())
             runtimeObject->invalidate();
 
         m_runtimeObjects.clear();

@@ -88,9 +88,11 @@ Ref<ImmutableStyleProperties> ImmutableStyleProperties::createDeduplicating(std:
     if (!hash)
         return create(properties, mode);
 
-    auto result = deduplicationMap().ensure(AlreadyHashed::avoidDeletedValue(hash), [&] {
+    bool isNewEntry = false;
+    Ref result = deduplicationMap().ensure(AlreadyHashed::avoidDeletedValue(hash), [&] {
+        isNewEntry = true;
         return create(properties, mode);
-    });
+    }).iterator->value;
 
     auto isEqual = [&](auto& existingValue) {
         if (existingValue.propertyCount() != properties.size())
@@ -104,10 +106,10 @@ Ref<ImmutableStyleProperties> ImmutableStyleProperties::createDeduplicating(std:
         return true;
     };
 
-    if (!result.isNewEntry && !isEqual(result.iterator->value.get()))
+    if (!isNewEntry && !isEqual(result.get()))
         return create(properties, mode);
 
-    return result.iterator->value;
+    return result;
 }
 
 void ImmutableStyleProperties::clearDeduplicationMap()

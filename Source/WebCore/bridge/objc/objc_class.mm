@@ -152,9 +152,13 @@ Field* ObjcClass::fieldNamed(PropertyName propertyName, Instance* instance) cons
     if (name.isNull())
         return nullptr;
 
-    Field* field = m_fieldCache.get(name.impl());
-    if (field)
-        return field;
+    {
+        Borrow fieldCache { m_fieldCache };
+        if (Field* cachedField = fieldCache->get(name.impl()))
+            return cachedField;
+    }
+
+    Field* field = nullptr;
 
     RetainPtr thisClass = _isa;
 

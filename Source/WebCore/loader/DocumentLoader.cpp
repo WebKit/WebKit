@@ -349,9 +349,11 @@ void DocumentLoader::stopLoading()
             frame->loader().stopLoading(UnloadEventPolicy::None);
     }
 
-    for (auto& callback : m_iconLoaders.values())
-        callback(nullptr);
-    m_iconLoaders.clear();
+    {
+        auto iconLoaders = std::exchange(m_iconLoaders, { });
+        for (auto& callback : borrow(iconLoaders).values())
+            callback(nullptr);
+    }
     m_iconsPendingLoadDecision.clear();
     
 #if ENABLE(APPLICATION_MANIFEST)
@@ -1483,9 +1485,9 @@ void DocumentLoader::commitData(const SharedBuffer& data)
 #if ENABLE(CONTENT_EXTENSIONS)
     if (!m_pendingNamedContentExtensionStyleSheets.isEmpty() || !m_pendingContentExtensionDisplayNoneSelectors.isEmpty()) {
         CheckedRef extensionStyleSheets = protect(m_frame->document())->extensionStyleSheets();
-        for (auto& pendingStyleSheet : m_pendingNamedContentExtensionStyleSheets)
+        for (auto& pendingStyleSheet : borrow(m_pendingNamedContentExtensionStyleSheets))
             extensionStyleSheets->maybeAddContentExtensionSheet(pendingStyleSheet.key, Ref { pendingStyleSheet.value });
-        for (auto& pendingSelectorEntry : m_pendingContentExtensionDisplayNoneSelectors) {
+        for (auto& pendingSelectorEntry : borrow(m_pendingContentExtensionDisplayNoneSelectors)) {
             for (const auto& pendingSelector : borrow(pendingSelectorEntry.value))
                 extensionStyleSheets->addDisplayNoneSelector(pendingSelectorEntry.key, pendingSelector.first, pendingSelector.second);
         }
@@ -1928,7 +1930,7 @@ void DocumentLoader::substituteResourceDeliveryTimerFired()
         return;
 
     auto pendingSubstituteResources = WTF::move(m_pendingSubstituteResources);
-    for (auto& pendingSubstituteResource : pendingSubstituteResources) {
+    for (auto& pendingSubstituteResource : borrow(pendingSubstituteResources)) {
         auto& loader = pendingSubstituteResource.key;
         if (auto& resource = pendingSubstituteResource.value)
             resource->deliver(loader);
@@ -2566,8 +2568,9 @@ void DocumentLoader::startIconLoading()
         return;
 
     auto iconDecisions = WTF::map(m_linkIcons, [&](auto& icon) -> std::pair<WebCore::LinkIcon&, uint64_t> {
-        auto result = m_iconsPendingLoadDecision.add(nextIconCallbackID++, icon);
-        return { icon, result.iterator->key };
+        auto iconCallbackID = nextIconCallbackID++;
+        m_iconsPendingLoadDecision.add(iconCallbackID, icon);
+        return { icon, iconCallbackID };
     });
     protect(m_frame->loader().client())->getLoadDecisionForIcons(WTF::move(iconDecisions));
 }
@@ -2810,7 +2813,7 @@ void DocumentLoader::setActiveContentRuleListActionPatterns(const HashMap<String
 {
     MemoryCompactRobinHoodHashMap<String, Vector<UserContentURLPattern>> parsedPatternMap;
 
-    for (auto& pair : patterns) {
+    for (auto& pair : borrow(patterns)) {
         auto patternVector = WTF::compactMap(pair.value, [](auto& patternString) -> std::optional<UserContentURLPattern> {
             UserContentURLPattern parsedPattern(patternString);
             if (parsedPattern.isValid())

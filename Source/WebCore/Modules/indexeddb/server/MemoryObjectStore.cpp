@@ -73,7 +73,7 @@ void MemoryObjectStore::transactionFinished(MemoryBackingStoreTransaction& trans
         return pair.value->transaction() == &transaction;
     });
 
-    for (auto& index : m_indexesByIdentifier.values())
+    for (auto& index : borrow(m_indexesByIdentifier).values())
         index->transactionFinished(transaction);
 }
 
@@ -85,7 +85,7 @@ void MemoryObjectStore::writeTransactionStarted(MemoryBackingStoreTransaction& t
     m_writeTransaction = transaction;
     m_keyGeneratorValueBeforeTransaction = m_keyGeneratorValue;
 
-    for (auto& index : m_indexesByIdentifier.values())
+    for (auto& index : borrow(m_indexesByIdentifier).values())
         index->writeTransactionStarted(transaction);
 }
 
@@ -97,7 +97,7 @@ void MemoryObjectStore::transactionAborted(MemoryBackingStoreTransaction& transa
         return;
 
     auto transactionModifiedRecords = std::exchange(m_transactionModifiedRecords, { });
-    for (auto& [key, value] : transactionModifiedRecords) {
+    for (auto& [key, value] : borrow(transactionModifiedRecords)) {
         deleteRecord(key);
         if (value.data())
             addRecordWithoutUpdatingIndexes(transaction, key, { value });
@@ -105,7 +105,7 @@ void MemoryObjectStore::transactionAborted(MemoryBackingStoreTransaction& transa
 
     m_keyGeneratorValue = m_keyGeneratorValueBeforeTransaction;
 
-    for (auto& index : m_indexesByIdentifier.values())
+    for (auto& index : borrow(m_indexesByIdentifier).values())
         index->transactionAborted(transaction);
 }
 
@@ -117,7 +117,7 @@ void MemoryObjectStore::writeTransactionFinished(MemoryBackingStoreTransaction& 
     m_writeTransaction = nullptr;
 
     m_transactionModifiedRecords.clear();
-    for (auto& index : m_indexesByIdentifier.values())
+    for (auto& index : borrow(m_indexesByIdentifier).values())
         index->writeTransactionFinished(transaction);
 }
 
@@ -170,7 +170,7 @@ IDBError MemoryObjectStore::updateIndexRecordsWithIndexKey(MemoryBackingStoreTra
 
 void MemoryObjectStore::forEachRecord(NOESCAPE const Function<void(const IDBKeyData& key, const IDBValue& value)>& apply)
 {
-    for (auto& [key, value] : m_keyValueStore)
+    for (auto& [key, value] : borrow(m_keyValueStore))
         apply(key, value);
 }
 
@@ -240,7 +240,7 @@ void MemoryObjectStore::clear()
         m_transactionModifiedRecords.add(key, value);
     m_orderedKeys = nullptr;
 
-    for (auto& index : m_indexesByIdentifier.values())
+    for (auto& index : borrow(m_indexesByIdentifier).values())
         index->objectStoreCleared();
 
     for (auto& cursor : m_cursors.values())
@@ -253,16 +253,15 @@ void MemoryObjectStore::deleteRecord(const IDBKeyData& key)
 
     ASSERT(m_writeTransaction);
 
-    auto iterator = m_keyValueStore.find(key);
-    if (iterator == m_keyValueStore.end())
+    auto value = m_keyValueStore.takeOptional(key);
+    if (!value)
         return;
 
     ASSERT(m_orderedKeys);
 
     if (!m_writeTransaction->isAborting())
-        m_transactionModifiedRecords.add(key, iterator->value);
+        m_transactionModifiedRecords.add(key, WTF::move(*value));
 
-    m_keyValueStore.remove(iterator);
     m_orderedKeys->erase(key);
 
     updateIndexesForDeleteRecord(key);
@@ -303,8 +302,8 @@ void MemoryObjectStore::addRecordWithoutUpdatingIndexes(MemoryBackingStoreTransa
     if (!m_orderedKeys)
         m_orderedKeys = makeUniqueWithoutFastMallocCheck<IDBKeyDataSet>();
 
-    auto mapResult = m_keyValueStore.add(keyData, value.data());
-    ASSERT_UNUSED(mapResult, mapResult.isNewEntry);
+    bool isNewEntry = m_keyValueStore.add(keyData, value.data()).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
     auto listResult = m_orderedKeys->insert(keyData);
     ASSERT_UNUSED(listResult, listResult.second);
 
@@ -335,7 +334,7 @@ IDBError MemoryObjectStore::checkIndexConstraintsForPut(const IDBKeyData& keyDat
 {
     LOG(IndexedDB, "MemoryObjectStore::checkIndexConstraintsForPut");
 
-    for (const auto& [indexID, indexKey] : indexKeys) {
+    for (const auto& [indexID, indexKey] : borrow(indexKeys)) {
         RefPtr index = m_indexesByIdentifier.get(indexID);
         ASSERT(index);
         if (!index)
@@ -374,8 +373,7 @@ IDBError MemoryObjectStore::addRecord(MemoryBackingStoreTransaction& transaction
         m_orderedKeys = makeUniqueWithoutFastMallocCheck<IDBKeyDataSet>();
 
     if (!m_writeTransaction->isAborting()) {
-        auto iterator = m_keyValueStore.find(keyData);
-        m_transactionModifiedRecords.add(keyData, iterator != m_keyValueStore.end() ? iterator->value : ThreadSafeDataBuffer { });
+        m_transactionModifiedRecords.add(keyData, m_keyValueStore.get(keyData));
     }
 
     auto mapResult = m_keyValueStore.add(keyData, value.data());
@@ -396,19 +394,19 @@ IDBError MemoryObjectStore::addRecord(MemoryBackingStoreTransaction& transaction
 
 void MemoryObjectStore::updateCursorsForPutRecord(IDBKeyDataSet::iterator iterator)
 {
-    for (auto& cursor : m_cursors.values())
+    for (auto& cursor : borrow(m_cursors).values())
         cursor->keyAdded(iterator);
 }
 
 void MemoryObjectStore::updateCursorsForDeleteRecord(const IDBKeyData& key)
 {
-    for (auto& cursor : m_cursors.values())
+    for (auto& cursor : borrow(m_cursors).values())
         cursor->keyDeleted(key);
 }
 
 void MemoryObjectStore::updateIndexesForDeleteRecord(const IDBKeyData& value)
 {
-    for (auto& index : m_indexesByName.values())
+    for (auto& index : borrow(m_indexesByName).values())
         index->removeEntriesWithValueKey(value);
 }
 
@@ -417,7 +415,7 @@ IDBError MemoryObjectStore::updateIndexesForPutRecord(const IDBKeyData& key, con
     IDBError error;
     Vector<std::pair<Ref<MemoryIndex>, IndexKey>> changedIndexRecords;
 
-    for (const auto& [indexID, indexKey] : indexKeys) {
+    for (const auto& [indexID, indexKey] : borrow(indexKeys)) {
         RefPtr index = m_indexesByIdentifier.get(indexID);
         ASSERT(index);
         if (!index) {
@@ -562,17 +560,18 @@ void MemoryObjectStore::registerIndex(Ref<MemoryIndex>&& index)
     m_indexesByIdentifier.add(identifier, WTF::move(index));
 }
 
-MemoryObjectStoreCursor* MemoryObjectStore::maybeOpenCursor(const IDBCursorInfo& info, MemoryBackingStoreTransaction& transaction)
+RefPtr<MemoryObjectStoreCursor> MemoryObjectStore::maybeOpenCursor(const IDBCursorInfo& info, MemoryBackingStoreTransaction& transaction)
 {
     if (transaction.isWriting() && m_writeTransaction != &transaction)
         return nullptr;
 
-    auto result = m_cursors.ensure(info.identifier(), [&] {
-        return MemoryObjectStoreCursor::create(*this, info, transaction);
+    RefPtr<MemoryObjectStoreCursor> newCursor;
+    m_cursors.ensure(info.identifier(), [&] {
+        Ref cursor = MemoryObjectStoreCursor::create(*this, info, transaction);
+        newCursor = cursor.ptr();
+        return cursor;
     });
-    if (!result.isNewEntry)
-        return nullptr;
-    return result.iterator->value.ptr();
+    return newCursor;
 }
 
 void MemoryObjectStore::renameIndex(MemoryIndex& index, const String& newName)

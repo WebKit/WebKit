@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "AXObjectCache.h"
+#import <wtf/Borrow.h>
 
 #if PLATFORM(MAC)
 
@@ -823,7 +824,7 @@ void AXObjectCache::platformPerformDeferredCacheUpdate()
     }
     m_deferredDocumentsWithNewRenderTrees.clear();
 
-    for (auto& unsortedObjectsEntry : m_deferredUnsortedObjects)
+    for (auto& unsortedObjectsEntry : borrow(m_deferredUnsortedObjects))
         addSortedObjects(WTF::move(unsortedObjectsEntry.value), unsortedObjectsEntry.key);
     m_deferredUnsortedObjects.clear();
 }

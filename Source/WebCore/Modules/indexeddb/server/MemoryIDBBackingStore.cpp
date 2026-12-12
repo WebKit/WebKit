@@ -37,6 +37,7 @@
 #include "MemoryIndexCursor.h"
 #include "MemoryObjectStore.h"
 #include "MemoryObjectStoreCursor.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -87,10 +88,10 @@ IDBError MemoryIDBBackingStore::beginTransaction(const IDBTransactionInfo& info)
 
     // VersionChange transactions are scoped to "every object store".
     if (transaction->isVersionChange()) {
-        for (auto& objectStore : m_objectStoresByIdentifier.values())
+        for (auto& objectStore : borrow(m_objectStoresByIdentifier).values())
             transaction->addExistingObjectStore(objectStore);
     } else if (transaction->isWriting()) {
-        for (auto& iterator : m_objectStoresByName) {
+        for (auto& iterator : borrow(m_objectStoresByName)) {
             if (info.objectStores().contains(iterator.key))
                 transaction->addExistingObjectStore(Ref { iterator.value });
         }

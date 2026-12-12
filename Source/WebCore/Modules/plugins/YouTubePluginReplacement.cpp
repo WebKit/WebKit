@@ -96,10 +96,13 @@ void YouTubePluginReplacement::installReplacement(ShadowRoot& root)
     if (m_attributes.contains<HashTranslatorASCIILiteral>("width"_s))
         iframeElement->setAttributeWithoutSynchronization(HTMLNames::widthAttr, "100%"_s);
 
-    const auto& heightValue = m_attributes.find<HashTranslatorASCIILiteral>("height"_s);
-    if (heightValue != m_attributes.end()) {
-        iframeElement->setAttribute(HTMLNames::styleAttr, "max-height: 100%"_s);
-        iframeElement->setAttributeWithoutSynchronization(HTMLNames::heightAttr, heightValue->value);
+    {
+        Borrow attributes { m_attributes };
+        const auto& heightValue = attributes->find<HashTranslatorASCIILiteral>("height"_s);
+        if (heightValue != attributes->end()) {
+            iframeElement->setAttribute(HTMLNames::styleAttr, "max-height: 100%"_s);
+            iframeElement->setAttributeWithoutSynchronization(HTMLNames::heightAttr, heightValue->value);
+        }
     }
 
     iframeElement->setAttributeWithoutSynchronization(HTMLNames::srcAttr, youTubeURL(m_attributes.get<HashTranslatorASCIILiteral>("src"_s)));
@@ -189,13 +192,9 @@ static bool isYouTubeURL(const URL& url)
         || equalLettersIgnoringASCIICase(hostName, "youtube-nocookie.com"_s);
 }
 
-static const String& valueForKey(const HashMap<String, String>& dictionary, const String& key)
+static String valueForKey(const HashMap<String, String>& dictionary, const String& key)
 {
-    const auto& value = dictionary.find(key);
-    if (value == dictionary.end())
-        return emptyString();
-
-    return value->value;
+    return dictionary.get(key);
 }
 
 static URL processAndCreateYouTubeURL(const URL& url, bool& isYouTubeShortenedURL, String& outPathAfterFirstAmpersand)

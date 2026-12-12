@@ -239,14 +239,12 @@ void IDBTransaction::abortInternal()
             if (!info.infoForExistingObjectStore(iterator.key))
                 return false;
             auto name = iterator.value->info().name();
-            auto result = m_referencedObjectStores.add(name, nullptr);
-            if (!result.isNewEntry)
-                objectStoresToDelete.append(std::exchange(result.iterator->value, nullptr));
-            result.iterator->value = std::exchange(iterator.value, nullptr);
+            if (auto previousObjectStore = std::exchange(m_referencedObjectStores.add(name, nullptr).iterator->value, std::exchange(iterator.value, nullptr)))
+                objectStoresToDelete.append(WTF::move(previousObjectStore));
             return true;
         });
 
-        for (auto& objectStore : m_referencedObjectStores.values())
+        for (auto& objectStore : borrow(m_referencedObjectStores).values())
             objectStore->rollbackForVersionChangeAbort();
 
         for (auto& objectStore : borrow(objectStoresToDelete)) {

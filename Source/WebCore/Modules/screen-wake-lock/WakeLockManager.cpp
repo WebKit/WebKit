@@ -31,6 +31,7 @@
 #include "SleepDisabler.h"
 #include "VisibilityState.h"
 #include "WakeLockSentinel.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -88,7 +89,12 @@ void WakeLockManager::removeWakeLock(WakeLockSentinel& lock)
         return;
 
     m_wakeLocks.remove(it);
-    switch (lock.type()) {
+    didRemoveAllLocks(lock.type());
+}
+
+void WakeLockManager::didRemoveAllLocks(WakeLockType type)
+{
+    switch (type) {
     case WakeLockType::Screen:
         m_screenLockDisabler = nullptr;
         break;
@@ -106,14 +112,14 @@ void WakeLockManager::visibilityStateChanged()
 
 void WakeLockManager::releaseAllLocks(WakeLockType type)
 {
-    auto it = m_wakeLocks.find(type);
-    if (it == m_wakeLocks.end())
+    auto locks = m_wakeLocks.take(type);
+    if (locks.isEmpty())
         return;
 
-    auto& locks = it->value;
-    while (!locks.isEmpty()) {
-        Ref lock = *locks.begin();
-        lock->release(*this);
+    didRemoveAllLocks(type);
+    for (auto& lock : borrow(locks)) {
+        if (!lock->released())
+            lock->release(*this);
     }
 }
 

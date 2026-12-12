@@ -89,8 +89,7 @@ PatternData* LegacyRenderSVGResourcePattern::buildPattern(RenderElement& rendere
 {
     ASSERT(!m_shouldCollectPatternAttributes);
 
-    PatternData* currentData = m_patternMap.get(renderer);
-    if (currentData && currentData->pattern)
+    if (auto* currentData = m_patternMap.get(renderer); currentData && currentData->pattern)
         return currentData;
 
     // If we couldn't determine the pattern content element root, stop here.

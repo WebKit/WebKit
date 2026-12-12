@@ -50,33 +50,29 @@ std::optional<CryptoAlgorithmIdentifier> CryptoAlgorithmRegistry::identifier(con
     Locker locker { m_lock };
 
     // FIXME: How is it helpful to call isolatedCopy on the argument to find?
-    auto identifier = m_identifiers.find(name.isolatedCopy());
-    if (identifier == m_identifiers.end())
-        return std::nullopt;
-
-    return identifier->value;
+    return m_identifiers.getOptional(name.isolatedCopy());
 }
 
 String CryptoAlgorithmRegistry::name(CryptoAlgorithmIdentifier identifier)
 {
     Locker locker { m_lock };
 
-    auto contructor = m_constructors.find(std::to_underlying(identifier));
-    if (contructor == m_constructors.end())
+    auto contructor = m_constructors.getOptional(std::to_underlying(identifier));
+    if (!contructor)
         return { };
 
-    return contructor->value.first.isolatedCopy();
+    return contructor->first.isolatedCopy();
 }
 
 RefPtr<CryptoAlgorithm> CryptoAlgorithmRegistry::create(CryptoAlgorithmIdentifier identifier)
 {
     Locker locker { m_lock };
 
-    auto contructor = m_constructors.find(std::to_underlying(identifier));
-    if (contructor == m_constructors.end())
+    auto contructor = m_constructors.getOptional(std::to_underlying(identifier));
+    if (!contructor)
         return nullptr;
 
-    return contructor->value.second();
+    return contructor->second();
 }
 
 void CryptoAlgorithmRegistry::registerAlgorithm(const String& name, CryptoAlgorithmIdentifier identifier, CryptoAlgorithmConstructor constructor)

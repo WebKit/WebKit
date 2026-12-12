@@ -118,11 +118,8 @@ Ref<SharedAudioDestinationAdapter> SharedAudioDestinationAdapter::ensureAdapter(
         , options.sceneIdentifier.isNull() ? emptyString() : options.sceneIdentifier
 #endif
     };
-    auto results = sharedMap().find(key);
-    if (results != sharedMap().end()) {
-        if (RefPtr existingAdapter = results->value.get())
-            return existingAdapter.releaseNonNull();
-    }
+    if (RefPtr existingAdapter = sharedMap().get(key))
+        return existingAdapter.releaseNonNull();
 
     Ref newAdapter = adoptRef(*new SharedAudioDestinationAdapter(options, WTF::move(ensureFunction)));
     auto weakAdapter = ThreadSafeWeakPtr<SharedAudioDestinationAdapter> { newAdapter.get() };

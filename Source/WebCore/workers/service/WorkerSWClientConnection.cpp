@@ -44,6 +44,7 @@
 #include "WorkerFetchResult.h"
 #include "WorkerGlobalScope.h"
 #include "WorkerThread.h"
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -56,73 +57,74 @@ WorkerSWClientConnection::WorkerSWClientConnection(WorkerGlobalScope& scope)
 WorkerSWClientConnection::~WorkerSWClientConnection()
 {
     auto matchRegistrations = WTF::move(m_matchRegistrationRequests);
-    for (auto& callback : matchRegistrations.values())
+    for (auto& callback : borrow(matchRegistrations).values())
         callback({ });
 
     auto getRegistrationsRequests = WTF::move(m_getRegistrationsRequests);
-    for (auto& callback : getRegistrationsRequests.values())
+    for (auto& callback : borrow(getRegistrationsRequests).values())
         callback({ });
 
     auto unregisterRequests = WTF::move(m_unregisterRequests);
-    for (auto& callback : unregisterRequests.values())
+    for (auto& callback : borrow(unregisterRequests).values())
         callback(Exception { ExceptionCode::TypeError, "context stopped"_s });
 
     auto subscribeToPushServiceRequests = WTF::move(m_subscribeToPushServiceRequests);
-    for (auto& callback : subscribeToPushServiceRequests.values())
+    for (auto& callback : borrow(subscribeToPushServiceRequests).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto unsubscribeFromPushServiceRequests = WTF::move(m_unsubscribeFromPushServiceRequests);
-    for (auto& callback : unsubscribeFromPushServiceRequests.values())
+    for (auto& callback : borrow(unsubscribeFromPushServiceRequests).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto getPushSubscriptionRequests = WTF::move(m_getPushSubscriptionRequests);
-    for (auto& callback : getPushSubscriptionRequests.values())
+    for (auto& callback : borrow(getPushSubscriptionRequests).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto getPushPermissionStateCallbacks = WTF::move(m_getPushPermissionStateCallbacks);
-    for (auto& callback : getPushPermissionStateCallbacks.values())
+    for (auto& callback : borrow(getPushPermissionStateCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto voidCallbacks = WTF::move(m_voidCallbacks);
-    for (auto& callback : voidCallbacks.values())
+    for (auto& callback : borrow(voidCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto navigationPreloadStateCallbacks = WTF::move(m_navigationPreloadStateCallbacks);
-    for (auto& callback : navigationPreloadStateCallbacks.values())
+    for (auto& callback : borrow(navigationPreloadStateCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
 #if ENABLE(NOTIFICATION_EVENT)
     auto getNotificationsCallbacks = WTF::move(m_getNotificationsCallbacks);
-    for (auto& callback : getNotificationsCallbacks.values())
+    for (auto& callback : borrow(getNotificationsCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 #endif
 
     auto backgroundFetchInformationCallbacks = std::exchange(m_backgroundFetchInformationCallbacks, { });
-    for (auto& callback : backgroundFetchInformationCallbacks.values())
+    for (auto& callback : borrow(backgroundFetchInformationCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto backgroundFetchIdentifiersCallbacks = std::exchange(m_backgroundFetchIdentifiersCallbacks, { });
-    for (auto& callback : backgroundFetchIdentifiersCallbacks.values())
+    for (auto& callback : borrow(backgroundFetchIdentifiersCallbacks).values())
         callback({ });
 
     auto abortBackgroundFetchCallbacks = std::exchange(m_abortBackgroundFetchCallbacks, { });
-    for (auto& callback : m_abortBackgroundFetchCallbacks.values())
+    // FIXME: This iterates the member emptied above, not abortBackgroundFetchCallbacks, so these callbacks never run.
+    for (auto& callback : borrow(m_abortBackgroundFetchCallbacks).values())
         callback(false);
 
     auto matchBackgroundFetchCallbacks = std::exchange(m_matchBackgroundFetchCallbacks, { });
-    for (auto& callback : matchBackgroundFetchCallbacks.values())
+    for (auto& callback : borrow(matchBackgroundFetchCallbacks).values())
         callback({ });
 
     auto retrieveRecordResponseCallbacks = std::exchange(m_retrieveRecordResponseCallbacks, { });
-    for (auto& callback : retrieveRecordResponseCallbacks.values())
+    for (auto& callback : borrow(retrieveRecordResponseCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 
     auto retrieveRecordResponseBodyCallbacks = std::exchange(m_retrieveRecordResponseBodyCallbacks, { });
-    for (auto& callback : retrieveRecordResponseBodyCallbacks.values())
+    for (auto& callback : borrow(retrieveRecordResponseBodyCallbacks).values())
         callback(makeUnexpected(ResourceError { errorDomainWebKitInternal, 0, { }, "context stopped"_s }));
 
     auto cookieChangeSubscriptionsCallbacks = std::exchange(m_cookieChangeSubscriptionsCallback, { });
-    for (auto& callback : cookieChangeSubscriptionsCallbacks.values())
+    for (auto& callback : borrow(cookieChangeSubscriptionsCallbacks).values())
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 }
 
@@ -557,17 +559,22 @@ void WorkerSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordI
                 buffer = WTF::move(result.value());
             thread->runLoop().postTaskForMode([requestIdentifier, buffer = WTF::move(buffer), error = WTF::move(error).isolatedCopy()](auto& scope) mutable {
                 auto& callbacks = downcast<WorkerGlobalScope>(scope).swClientConnection().m_retrieveRecordResponseBodyCallbacks;
-                auto iterator = callbacks.find(requestIdentifier);
-                RELEASE_ASSERT(iterator != callbacks.end());
                 if (!error.isNull()) {
-                    iterator->value(makeUnexpected(WTF::move(error)));
-                    callbacks.remove(iterator);
+                    auto callback = callbacks.take(requestIdentifier);
+                    RELEASE_ASSERT(callback);
+                    callback(makeUnexpected(WTF::move(error)));
                     return;
                 }
-                bool isDone = !buffer;
+                if (!buffer) {
+                    auto callback = callbacks.take(requestIdentifier);
+                    RELEASE_ASSERT(callback);
+                    callback(WTF::move(buffer));
+                    return;
+                }
+                Borrow borrowedCallbacks { callbacks };
+                auto iterator = borrowedCallbacks->find(requestIdentifier);
+                RELEASE_ASSERT(iterator != borrowedCallbacks->end());
                 iterator->value(WTF::move(buffer));
-                if (isDone)
-                    callbacks.remove(iterator);
             }, WorkerRunLoop::defaultMode());
         });
     });

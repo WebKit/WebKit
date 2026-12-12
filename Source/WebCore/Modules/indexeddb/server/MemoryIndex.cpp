@@ -121,7 +121,7 @@ IDBGetResult MemoryIndex::getResultForKeyRange(IndexedDB::IndexRecordType type, 
     if (keyToLookFor.isNull())
         return { };
 
-    const IDBKeyData* keyValue = records->lowestValueForKey(keyToLookFor);
+    auto keyValue = records->lowestValueForKey(keyToLookFor);
 
     if (!keyValue)
         return { };
@@ -299,7 +299,7 @@ void MemoryIndex::removeEntriesWithValueKey(const IDBKeyData& valueKey)
     records->removeEntriesWithValueKey(*this, valueKey);
 }
 
-MemoryIndexCursor* MemoryIndex::maybeOpenCursor(const IDBCursorInfo& info, MemoryBackingStoreTransaction& transaction)
+RefPtr<MemoryIndexCursor> MemoryIndex::maybeOpenCursor(const IDBCursorInfo& info, MemoryBackingStoreTransaction& transaction)
 {
     if (transaction.isWriting()) {
         auto* objectStore = m_objectStore.get();
@@ -310,12 +310,13 @@ MemoryIndexCursor* MemoryIndex::maybeOpenCursor(const IDBCursorInfo& info, Memor
             return nullptr;
     }
 
-    auto result = m_cursors.ensure(info.identifier(), [&] {
-        return MemoryIndexCursor::create(*this, info, transaction);
+    RefPtr<MemoryIndexCursor> newCursor;
+    m_cursors.ensure(info.identifier(), [&] {
+        Ref cursor = MemoryIndexCursor::create(*this, info, transaction);
+        newCursor = cursor.ptr();
+        return cursor;
     });
-    if (!result.isNewEntry)
-        return nullptr;
-    return result.iterator->value.ptr();
+    return newCursor;
 }
 
 IDBError MemoryIndex::addIndexRecord(const IDBKeyData& indexKey, const IDBKeyData& valueKey)
@@ -380,7 +381,7 @@ void MemoryIndex::transactionAborted(MemoryBackingStoreTransaction& transaction)
     notifyCursorsOfAllRecordsChanged();
 
     auto transactionModifiedRecords = std::exchange(m_transactionModifiedRecords, { });
-    for (auto& [key, valueKeys] : transactionModifiedRecords) {
+    for (auto& [key, valueKeys] : borrow(transactionModifiedRecords)) {
         removeIndexRecord(key);
         for (auto valueKey : valueKeys)
             addIndexRecord(key, valueKey);

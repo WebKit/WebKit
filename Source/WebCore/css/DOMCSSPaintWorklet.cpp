@@ -30,6 +30,7 @@
 #include "JSDOMPromiseDeferred.h"
 #include "PaintWorkletGlobalScope.h"
 #include "WorkletGlobalScopeProxy.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -77,7 +78,7 @@ void PaintWorklet::addModule(const String& moduleURL, WorkletOptions&&, DOMPromi
     context->evaluate();
 
     Locker locker { context->paintDefinitionLock() };
-    for (auto& name : context->paintDefinitionMap().keys())
+    for (auto& name : borrow(context->paintDefinitionMap()).keys())
         document->setPaintWorkletGlobalScopeForName(name, context.copyRef());
     promise.resolve();
 }

@@ -29,6 +29,7 @@
 #include "CSSPrimitiveValue.h"
 #include "CSSValuePair.h"
 #include "StyleListStyleType.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
@@ -37,7 +38,7 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSCounterStyleRegistry);
 
 void CSSCounterStyleRegistry::resolveUserAgentReferences()
 {
-    for (auto& [name, counter] : userAgentCounterStyles()) {
+    for (auto& [name, counter] : borrow(userAgentCounterStyles())) {
         // decimal counter has no fallback or extended references because it is the last resource for both cases.
         if (counter->name() == "decimal"_s)
             continue;
@@ -52,7 +53,7 @@ void CSSCounterStyleRegistry::resolveReferencesIfNeeded()
     if (!m_hasUnresolvedReferences)
         return;
 
-    for (auto& [name, counter] : m_authorCounterStyles) {
+    for (auto& [name, counter] : borrow(m_authorCounterStyles)) {
         if (counter->isFallbackUnresolved())
             resolveFallbackReference(counter, &m_authorCounterStyles);
         if (counter->isExtendsSystem() && counter->isExtendsUnresolved())
@@ -117,12 +118,11 @@ void CSSCounterStyleRegistry::addUserAgentCounterStyle(const CSSCounterStyleDesc
 
 Ref<CSSRegisteredCounterStyle> CSSCounterStyleRegistry::decimalCounter()
 {
-    auto& userAgentCounters = userAgentCounterStyles();
-    auto iterator = userAgentCounters.find("decimal"_s);
+    RefPtr decimal = userAgentCounterStyles().get("decimal"_s);
 
     // user agent counter style should always be populated with a counter named decimal if counter-style-at-rule is enabled
-    ASSERT(iterator != userAgentCounters.end());
-    return iterator->value.get();
+    ASSERT(decimal);
+    return decimal.releaseNonNull();
 }
 
 // A valid map means that the search begins at the author counter style map, otherwise we skip the search to the UA counter styles.

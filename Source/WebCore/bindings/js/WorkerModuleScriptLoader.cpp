@@ -65,10 +65,10 @@ void WorkerModuleScriptLoader::load(ScriptExecutionContext& context, URL&& sourc
     m_sourceURL = WTF::move(sourceURL);
 
     if (auto* globalScope = dynamicDowncast<ServiceWorkerGlobalScope>(context)) {
-        if (auto* scriptResource = globalScope->scriptResource(m_sourceURL)) {
-            m_script = scriptResource->script;
-            m_responseURL = scriptResource->responseURL;
-            m_responseMIMEType = scriptResource->mimeType;
+        if (auto scriptResource = globalScope->scriptResource(m_sourceURL)) {
+            m_script = WTF::move(scriptResource->script);
+            m_responseURL = WTF::move(scriptResource->responseURL);
+            m_responseMIMEType = WTF::move(scriptResource->mimeType);
             m_retrievedFromServiceWorkerCache = true;
             notifyClientFinished();
             return;

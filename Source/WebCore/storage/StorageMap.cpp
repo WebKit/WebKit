@@ -94,9 +94,8 @@ void StorageMap::setItem(const String& key, const String& value, String& oldValu
 
     quotaException = false;
     CheckedUint32 newSize = m_impl->currentSize;
-    auto iter = m_impl->map.find(key);
-    if (iter != m_impl->map.end()) {
-        oldValue = iter->value;
+    if (auto existingValue = m_impl->map.getOptional(key)) {
+        oldValue = WTF::move(*existingValue);
         newSize -= oldValue.sizeInBytes();
     } else {
         oldValue = nullString();

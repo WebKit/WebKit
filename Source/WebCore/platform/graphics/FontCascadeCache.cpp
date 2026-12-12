@@ -34,6 +34,7 @@
 #include "FontCache.h"
 #include "FontCascadeDescription.h"
 #include "TextShapingResultAndDisplayList.h"
+#include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -78,13 +79,13 @@ void FontCascadeCache::invalidate()
 
 void FontCascadeCache::clearMeasurementCaches()
 {
-    for (auto& value : m_entries.values())
+    for (auto& value : borrow(m_entries).values())
         value->fonts.get().glyphGeometryCache().clear();
 }
 
 void FontCascadeCache::clearShapedTextCaches()
 {
-    for (auto& value : m_entries.values())
+    for (auto& value : borrow(m_entries).values())
         value->fonts.get().shapedTextCache().clear();
 }
 
@@ -97,7 +98,7 @@ void FontCascadeCache::pruneUnreferencedEntries()
 
 void FontCascadeCache::pruneSystemFallbackFonts()
 {
-    for (auto& entry : m_entries.values())
+    for (auto& entry : borrow(m_entries).values())
         Ref { entry->fonts }->pruneSystemFallbacks();
 }
 

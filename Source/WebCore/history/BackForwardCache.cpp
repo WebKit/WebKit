@@ -58,6 +58,7 @@
 #include "SubframeLoader.h"
 #include "UnloadCountIncrementer.h"
 #include <pal/Logging.h>
+#include <wtf/Borrow.h>
 #include <wtf/MemoryPressureHandler.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/Scope.h>
@@ -378,7 +379,7 @@ BackForwardCache::BackForwardCache()
 void BackForwardCache::dump() const
 {
     WTFLogAlways("Back/Forward Cache:");
-    for (auto& item : m_cachedPageMap) {
+    for (auto& item : borrow(m_cachedPageMap)) {
         if (auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value)) {
             RefPtr document = (*cachedPage)->document();
             SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document.get(), document ? makeUTF8CString(document->url().string()) : ""_s);
@@ -428,7 +429,7 @@ unsigned BackForwardCache::frameCount() const
 
 void BackForwardCache::markPagesForDeviceOrPageScaleChanged(Page& page)
 {
-    for (auto& item : m_cachedPageMap) {
+    for (auto& item : borrow(m_cachedPageMap)) {
         auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value);
         if (!cachedPage) {
             ASSERT(!m_items.contains(item.key));
@@ -441,7 +442,7 @@ void BackForwardCache::markPagesForDeviceOrPageScaleChanged(Page& page)
 
 void BackForwardCache::markPagesForContentsSizeChanged(Page& page)
 {
-    for (auto& item : m_cachedPageMap) {
+    for (auto& item : borrow(m_cachedPageMap)) {
         auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value);
         if (!cachedPage) {
             ASSERT(!m_items.contains(item.key));
@@ -700,8 +701,14 @@ Vector<BackForwardFrameItemIdentifier> BackForwardCache::removeItemsContainingFr
 
 CachedPage* BackForwardCache::get(HistoryItem& item, Page* page)
 {
-    auto it = m_cachedPageMap.find(item.frameItemID());
-    if (it == m_cachedPageMap.end())
+    bool shouldRemove = false;
+    auto removeIfNeeded = makeScopeExit([&] {
+        if (shouldRemove)
+            remove(item);
+    });
+    Borrow cachedPageMap { m_cachedPageMap };
+    auto it = cachedPageMap->find(item.frameItemID());
+    if (it == cachedPageMap->end())
         return nullptr;
 
     return switchOn(it->value, [&](const PruningReason& pruningReason) -> CachedPage* {
@@ -715,13 +722,13 @@ CachedPage* BackForwardCache::get(HistoryItem& item, Page* page)
         if (cachedPage->hasExpired() || (page && page->isResourceCachingDisabledByDeveloperTools())) {
             LOG(BackForwardCache, "Not restoring page for %s from back/forward cache because cache entry has expired", makeUTF8CString(item.url().string()));
             logBackForwardCacheFailureDiagnosticMessage(page, DiagnosticLoggingKeys::expiredKey());
-            remove(item);
+            shouldRemove = true;
             return nullptr;
         }
         // FIXME: Make the cached main frame the page's main frame again to restore the page.
         if (RefPtr localMainFrame = cachedLocalMainFrame(cachedPage.get()); localMainFrame && localMainFrame->existsOnlyForCachedPages()) {
             RELEASE_LOG(BackForwardCache, "BackForwardCache::get evicting item %s whose main frame is no longer the page's main frame", makeUTF8CString(item.frameItemID().toString()));
-            remove(item);
+            shouldRemove = true;
             return nullptr;
         }
         return cachedPage.ptr();
@@ -730,8 +737,9 @@ CachedPage* BackForwardCache::get(HistoryItem& item, Page* page)
 
 CachedPage* BackForwardCache::get(BackForwardFrameItemIdentifier identifier)
 {
-    auto it = m_cachedPageMap.find(identifier);
-    if (it == m_cachedPageMap.end())
+    Borrow cachedPageMap { m_cachedPageMap };
+    auto it = cachedPageMap->find(identifier);
+    if (it == cachedPageMap->end())
         return nullptr;
     auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&it->value);
     if (!cachedPage || (*cachedPage)->hasExpired())
@@ -814,8 +822,9 @@ bool BackForwardCache::isInBackForwardCache(BackForwardFrameItemIdentifier ident
 
 bool BackForwardCache::hasCachedPageExpired(BackForwardFrameItemIdentifier identifier) const
 {
-    auto it = m_cachedPageMap.find(identifier);
-    if (it == m_cachedPageMap.end())
+    Borrow cachedPageMap { m_cachedPageMap };
+    auto it = cachedPageMap->find(identifier);
+    if (it == cachedPageMap->end())
         return false;
     auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&it->value);
     if (!cachedPage)

@@ -913,7 +913,7 @@ bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String
             },
 #endif // ENABLE(VIDEO_PRESENTATION_MODE)
             [&] (Ref<AudioTrack>& selectedAudioTrack) {
-                for (auto& track : idMap.values()) {
+                for (auto& track : borrow(idMap).values()) {
                     if (auto* audioTrack = std::get_if<Ref<AudioTrack>>(&track))
                         (*audioTrack)->setEnabled(*audioTrack == selectedAudioTrack);
                 }
@@ -922,7 +922,7 @@ bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String
                 protectedThis->savePreviouslySelectedTextTrackIfNecessary();
                 if (selectedTextTrack.ptr() != &TextTrack::captionMenuOnItemSingleton()
                     && selectedTextTrack.ptr() != &TextTrack::captionMenuOffItemSingleton()) {
-                    for (auto& track : idMap.values()) {
+                    for (auto& track : borrow(idMap).values()) {
                         if (auto* textTrack = std::get_if<Ref<TextTrack>>(&track))
                             (*textTrack)->setMode(TextTrack::Mode::Disabled);
                     }

@@ -591,9 +591,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
         const RenderLayerModelObject* key = container ? container : view.get();
         if (!key)
             return;
-        auto addResult = unionByContainer.add(key, rect);
-        if (!addResult.isNewEntry)
-            addResult.iterator->value.unite(rect);
+        unionByContainer.add(key, rect).iterator->value.unite(rect);
     };
 
     // Fast path: union each moved child's old and new rect in its parent's space, grouped by parent,
@@ -612,14 +610,12 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
             continue;
         // ensure() runs the functor only when inserting, so the repaint container is resolved once per
         // parent (all children of a parent share it), never once per child.
-        auto addResult = unionByParent.ensure(parent.get(), [&] {
+        unionByParent.ensure(parent.get(), [&] {
             return std::make_pair(renderer->containerForRepaint().renderer.get(), rect);
-        });
-        if (!addResult.isNewEntry)
-            addResult.iterator->value.second.unite(rect);
+        }).iterator->value.second.unite(rect);
     }
     // Map each parent-space union to its repaint container, once per parent.
-    for (auto& entry : unionByParent) {
+    for (auto& entry : borrow(unionByParent)) {
         CheckedPtr container = entry.value.first;
         addToContainer(container, protect(entry.key)->computeRectForRepaint(entry.value.second, container));
     }
@@ -635,7 +631,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
         addToContainer(repaintContainer.get(), rect);
     }
 
-    for (auto& entry : unionByContainer)
+    for (auto& entry : borrow(unionByContainer))
         protect(entry.key)->repaintUsingContainer(SingleThreadWeakPtr<const RenderLayerModelObject> { entry.key }, entry.value);
 
     if (!anyWorkDone)

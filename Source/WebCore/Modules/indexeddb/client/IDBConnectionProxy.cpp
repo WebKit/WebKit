@@ -610,7 +610,7 @@ void setMatchingItemsContextSuspended(ScriptExecutionContext& currentContext, Ha
     // FIXME: Revisit when introducing WebThread aware thread comparison.
     // https://bugs.webkit.org/show_bug.cgi?id=204345
     auto& currentThread = Thread::currentSingleton();
-    for (auto& iterator : map) {
+    for (auto& iterator : borrow(map)) {
         Ref item = iterator.value;
         if (&item->originThread() != &currentThread)
             continue;
@@ -648,7 +648,7 @@ void IDBConnectionProxy::abortActivitiesForCurrentThread()
     HashSet<Ref<TransactionOperation>> activeOperationsForThread;
     {
         Locker locker { m_transactionOperationLock };
-        for (auto& operation : m_activeOperations.values()) {
+        for (auto& operation : borrow(m_activeOperations).values()) {
             if (&operation->originThread() == &Thread::currentSingleton())
                 activeOperationsForThread.add(operation);
         }

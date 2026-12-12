@@ -1430,20 +1430,19 @@ uint64_t XMLDocumentParser::computeTransitiveEntityReferenceCount(const AtomStri
     if (name.isEmpty())
         return 0;
 
-    auto it = m_entityTransitiveReferenceCounts.find(name);
-    if (it != m_entityTransitiveReferenceCounts.end())
-        return it->value;
+    if (auto cachedCount = m_entityTransitiveReferenceCounts.getOptional(name))
+        return *cachedCount;
 
     if (!visiting.add(name).isNewEntry)
         return 0;
 
-    auto contentIt = entityContents.find(name);
-    if (contentIt == entityContents.end()) {
+    auto entityContent = entityContents.getOptional(name);
+    if (!entityContent) {
         m_entityTransitiveReferenceCounts.set(name, 0);
         return 0;
     }
 
-    auto& content = contentIt->value;
+    auto& content = *entityContent;
     CheckedUint64 count = 0;
     size_t i = 0;
     while (i < content.length()) {

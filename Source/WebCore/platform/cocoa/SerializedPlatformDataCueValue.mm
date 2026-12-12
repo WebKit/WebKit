@@ -27,6 +27,7 @@
 #import "SerializedPlatformDataCueValue.h"
 
 #import <AVFoundation/AVMetadataItem.h>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/WTFString.h>
 
@@ -97,7 +98,7 @@ RetainPtr<NSDictionary> SerializedPlatformDataCueValue::toNSDictionary() const
     if (!m_data->type.isNull())
         [dictionary setObject:m_data->type.createNSString().get() forKey:@"type"];
 
-    for (auto& pair : m_data->otherAttributes)
+    for (auto& pair : borrow(m_data->otherAttributes))
         [dictionary setObject:pair.value.createNSString().get() forKey:pair.key.createNSString().get()];
 
     if (m_data->locale)

@@ -32,6 +32,7 @@
 #include "JSDOMConvertSequences.h"
 #include "JSDOMConvertStrings.h"
 #include "StyleComputedStyle.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -48,11 +49,11 @@ JSValue JSKeyframeEffect::getKeyframes(JSGlobalObject& lexicalGlobalObject, Call
     auto computedKeyframes = protect(wrapped())->getKeyframes();
     auto keyframeObjects = computedKeyframes.map([&](auto& computedKeyframe) -> Strong<JSObject> {
         auto keyframeObject = convertDictionaryToJS(lexicalGlobalObject, domGlobalObject, { computedKeyframe });
-        for (auto& [customProperty, propertyValue] : computedKeyframe.customStyleStrings) {
+        for (auto& [customProperty, propertyValue] : borrow(computedKeyframe.customStyleStrings)) {
             auto value = toJS<IDLDOMString>(lexicalGlobalObject, propertyValue);
             JSObject::defineOwnProperty(keyframeObject, &lexicalGlobalObject, customProperty.impl(), PropertyDescriptor(value, 0), false);
         }
-        for (auto& [propertyID, propertyValue] : computedKeyframe.styleStrings) {
+        for (auto& [propertyID, propertyValue] : borrow(computedKeyframe.styleStrings)) {
             auto propertyName = KeyframeEffect::CSSPropertyIDToIDLAttributeName(propertyID);
             auto value = toJS<IDLDOMString>(lexicalGlobalObject, propertyValue);
             JSObject::defineOwnProperty(keyframeObject, &lexicalGlobalObject, AtomString(propertyName).impl(), PropertyDescriptor(value, 0), false);

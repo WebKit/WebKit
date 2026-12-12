@@ -30,6 +30,7 @@
 #include "SharedWorkerGlobalScope.h"
 #include "SharedWorkerThread.h"
 #include "SharedWorkerThreadProxy.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -109,8 +110,7 @@ void SharedWorkerContextManager::registerSharedWorkerThread(Ref<SharedWorkerThre
     RELEASE_ASSERT(isMainThread());
     RELEASE_LOG(SharedWorker, "SharedWorkerContextManager::registerSharedWorkerThread: sharedWorkerIdentifier=%" PRIu64, proxy->identifier().toUInt64());
 
-    auto result = m_workerMap.add(proxy->identifier(), proxy.copyRef());
-    if (!result.isNewEntry) {
+    if (!m_workerMap.add(proxy->identifier(), proxy.copyRef()).isNewEntry) {
         // Nothing took ownership of this proxy, so its thread must not be started.
         RELEASE_LOG_ERROR(SharedWorker, "SharedWorkerContextManager::registerSharedWorkerThread: sharedWorkerIdentifier=%" PRIu64 " is already registered", proxy->identifier().toUInt64());
         return;
@@ -153,7 +153,7 @@ void SharedWorkerContextManager::Connection::resumeSharedWorker(SharedWorkerIden
 
 void SharedWorkerContextManager::forEachSharedWorker(NOESCAPE const Function<Function<void(ScriptExecutionContext&)>()>& createTask)
 {
-    for (auto& worker : m_workerMap.values())
+    for (auto& worker : borrow(m_workerMap).values())
         worker->thread().runLoop().postTask(createTask());
 }
 

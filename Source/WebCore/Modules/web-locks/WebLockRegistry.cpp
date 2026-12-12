@@ -84,7 +84,8 @@ private:
         Function<void(bool)> grantedHandler;
     };
 
-    void processLockRequestQueue(const String& name, Deque<LockRequest>&);
+    void processLockRequestQueue(const String& name);
+    bool processLockRequestQueue(Deque<LockRequest>&);
     bool isGrantable(const LockRequest&) const;
 
     WeakPtr<LocalWebLockRegistry> m_globalRegistry;
@@ -141,12 +142,9 @@ void LocalWebLockRegistry::PerOriginRegistry::requestLock(WebLockIdentifier lock
     LockRequest request { { *this, lockIdentifier, clientID, mode, WTF::move(lockStolenHandler) }, name, WTF::move(grantedHandler) };
 
     if (steal) {
-        auto it = m_heldLocks.find(name);
-        if (it != m_heldLocks.end()) {
-            for (auto& lockInfo : borrow(it->value))
-                lockInfo.lockStolenHandler();
-            m_heldLocks.remove(it);
-        }
+        auto heldLocks = m_heldLocks.take(name);
+        for (auto& lockInfo : borrow(heldLocks))
+            lockInfo.lockStolenHandler();
     } else if (ifAvailable && !isGrantable(request)) {
         request.grantedHandler(false);
         return;
@@ -156,7 +154,8 @@ void LocalWebLockRegistry::PerOriginRegistry::requestLock(WebLockIdentifier lock
         queue.prepend(WTF::move(request));
     else
         queue.append(WTF::move(request));
-    processLockRequestQueue(name, queue);
+    if (processLockRequestQueue(queue))
+        m_lockRequestQueueMap.remove(name);
 }
 
 void LocalWebLockRegistry::releaseLock(PAL::SessionID sessionID, const ClientOrigin& clientOrigin, WebLockIdentifier lockIdentifier, ScriptExecutionContextIdentifier, const String& name)
@@ -177,9 +176,7 @@ void LocalWebLockRegistry::PerOriginRegistry::releaseLock(WebLockIdentifier lock
     if (locksWithName.isEmpty())
         m_heldLocks.remove(it);
 
-    auto queueIterator = m_lockRequestQueueMap.find(name);
-    if (queueIterator != m_lockRequestQueueMap.end())
-        processLockRequestQueue(name, queueIterator->value);
+    processLockRequestQueue(name);
 }
 
 void LocalWebLockRegistry::abortLockRequest(PAL::SessionID sessionID, const ClientOrigin& clientOrigin, WebLockIdentifier lockIdentifier, ScriptExecutionContextIdentifier, const String& name, CompletionHandler<void(bool)>&& completionHandler)
@@ -209,15 +206,17 @@ void LocalWebLockRegistry::PerOriginRegistry::abortLockRequest(WebLockIdentifier
         return completionHandler(true);
     }
 
-    processLockRequestQueue(name, queue);
+    if (processLockRequestQueue(queue))
+        m_lockRequestQueueMap.remove(name);
     completionHandler(true);
 }
 
 // https://wicg.github.io/web-locks/#grantable
 bool LocalWebLockRegistry::PerOriginRegistry::isGrantable(const LockRequest& request) const
 {
-    auto queueIterator = m_lockRequestQueueMap.find(request.name);
-    if (queueIterator != m_lockRequestQueueMap.end() && &queueIterator->value.first() != &request)
+    Borrow lockRequestQueueMap { m_lockRequestQueueMap };
+    auto queueIterator = lockRequestQueueMap->find(request.name);
+    if (queueIterator != lockRequestQueueMap->end() && &queueIterator->value.first() != &request)
         return false;
 
     switch (request.mode) {
@@ -226,24 +225,35 @@ bool LocalWebLockRegistry::PerOriginRegistry::isGrantable(const LockRequest& req
     case WebLockMode::Shared:
         break;
     }
-    auto it = m_heldLocks.find(request.name);
-    return it == m_heldLocks.end() || it->value.first().mode != WebLockMode::Exclusive;
+    Borrow heldLocks { m_heldLocks };
+    auto it = heldLocks->find(request.name);
+    return it == heldLocks->end() || it->value.first().mode != WebLockMode::Exclusive;
 }
 
 // https://wicg.github.io/web-locks/#process-the-lock-request-queue
-void LocalWebLockRegistry::PerOriginRegistry::processLockRequestQueue(const String& name, Deque<LockRequest>& queue)
+bool LocalWebLockRegistry::PerOriginRegistry::processLockRequestQueue(Deque<LockRequest>& queue)
 {
     while (!queue.isEmpty()) {
         if (!isGrantable(queue.first()))
-            return;
+            return false;
         auto request = queue.takeFirst();
         auto& locksForName = m_heldLocks.ensure(request.name, [] { return Vector<LockInfo> { }; }).iterator->value;
         auto grantedHandler = WTF::move(request.grantedHandler);
         locksForName.append(WTF::move(request));
         grantedHandler(true);
     }
-    auto removedQueue = m_lockRequestQueueMap.take(name);
-    ASSERT_UNUSED(removedQueue, removedQueue.isEmpty());
+    return true;
+}
+
+void LocalWebLockRegistry::PerOriginRegistry::processLockRequestQueue(const String& name)
+{
+    {
+        Borrow lockRequestQueueMap { m_lockRequestQueueMap };
+        auto queueIterator = lockRequestQueueMap->find(name);
+        if (queueIterator == lockRequestQueueMap->end() || !processLockRequestQueue(queueIterator->value))
+            return;
+    }
+    m_lockRequestQueueMap.remove(name);
 }
 
 void LocalWebLockRegistry::snapshot(PAL::SessionID sessionID, const ClientOrigin& clientOrigin, CompletionHandler<void(WebLockManager::Snapshot&&)>&& completionHandler)
@@ -259,11 +269,11 @@ void LocalWebLockRegistry::snapshot(PAL::SessionID sessionID, const ClientOrigin
 void LocalWebLockRegistry::PerOriginRegistry::snapshot(CompletionHandler<void(WebLockManager::Snapshot&&)>&& completionHandler)
 {
     WebLockManager::Snapshot snapshot;
-    for (auto& pair : m_lockRequestQueueMap) {
+    for (auto& pair : borrow(m_lockRequestQueueMap)) {
         for (auto& request : pair.value)
             snapshot.pending.append({ pair.key, request.mode, request.clientID.toString() });
     }
-    for (auto& pair : m_heldLocks) {
+    for (auto& pair : borrow(m_heldLocks)) {
         for (auto& lockInfo : borrow(pair.value))
             snapshot.held.append({ pair.key, lockInfo.mode, lockInfo.clientID.toString() });
     }
@@ -299,11 +309,8 @@ void LocalWebLockRegistry::PerOriginRegistry::clientsAreGoingAway(NOESCAPE const
         return pair.value.isEmpty();
     });
 
-    for (auto& name : namesOfQueuesToProcess) {
-        auto queueIterator = m_lockRequestQueueMap.find(name);
-        if (queueIterator != m_lockRequestQueueMap.end())
-            processLockRequestQueue(name, queueIterator->value);
-    }
+    for (auto& name : namesOfQueuesToProcess)
+        processLockRequestQueue(name);
 }
 
 void LocalWebLockRegistry::clientsAreGoingAway(ProcessIdentifier processIdentifier)

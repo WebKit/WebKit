@@ -29,6 +29,7 @@
 #include "AXLoggerBase.h"
 #include "AXObjectCache.h"
 #include "DocumentPage.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 #include "AXIsolatedTree.h"
@@ -78,17 +79,12 @@ std::optional<IntRect> AXGeometryManager::cachedRectForID(AXID axID) const
 
 bool AXGeometryManager::cacheRectIfNeeded(AXID axID, IntRect&& rect)
 {
-    auto rectIterator = m_cachedRects.find(axID);
-
-    bool rectChanged = false;
-    if (rectIterator != m_cachedRects.end()) {
-        rectChanged = rectIterator->value != rect;
-        if (rectChanged)
-            rectIterator->value = rect;
-    } else {
-        rectChanged = true;
-        m_cachedRects.set(axID, rect);
-    }
+    bool isNewEntry = false;
+    auto& cachedRect = m_cachedRects.ensure(axID, [&] {
+        isNewEntry = true;
+        return rect;
+    }).iterator->value;
+    bool rectChanged = isNewEntry || std::exchange(cachedRect, rect) != rect;
 
     if (!rectChanged)
         return false;
@@ -117,8 +113,9 @@ void AXGeometryManager::cachePathForID(AXID axID, std::unique_ptr<Path>&& path)
 std::optional<Path> AXGeometryManager::cachedPathForID(AXID axID)
 {
     Locker locker { m_cachedPathsLock };
-    auto iterator = m_cachedPaths.find(axID);
-    if (iterator != m_cachedPaths.end())
+    Borrow cachedPaths { m_cachedPaths };
+    auto iterator = cachedPaths->find(axID);
+    if (iterator != cachedPaths->end())
         return *iterator->value;
     return std::nullopt;
 }

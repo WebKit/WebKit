@@ -34,6 +34,7 @@
 #include "Page.h"
 #include "UserContentController.h"
 #include "UserMessageHandler.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -60,7 +61,7 @@ void UserMessageHandlersNamespace::didInvalidate(UserContentProvider& provider)
         }
     });
 
-    for (auto& userMessageHandler : oldMap.values())
+    for (auto& userMessageHandler : borrow(oldMap).values())
         userMessageHandler->invalidateDescriptor();
 }
 
@@ -98,8 +99,7 @@ RefPtr<UserMessageHandler> UserMessageHandlersNamespace::namedItem(DOMWrapperWor
 
         ASSERT(!handler);
 
-        auto addResult = m_messageHandlers.add({ descriptor.name(), descriptor.world() }, UserMessageHandler::create(*frame, descriptor));
-        handler = addResult.iterator->value.get();
+        handler = m_messageHandlers.add({ descriptor.name(), descriptor.world() }, UserMessageHandler::create(*frame, descriptor)).iterator->value.get();
     });
 
     return handler;

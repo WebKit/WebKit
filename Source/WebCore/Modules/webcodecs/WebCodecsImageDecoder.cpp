@@ -301,7 +301,7 @@ ExceptionOr<void> WebCodecsImageDecoder::resetDecoder(const Exception& exception
 
     // Reject pendding decoding promises with exception.
     auto pendingDecodePromises = std::exchange(m_pendingDecodePromises, { });
-    for (auto& framePromises : pendingDecodePromises.values()) {
+    for (auto& framePromises : borrow(pendingDecodePromises).values()) {
         for (auto& promise : borrow(framePromises))
             promise->reject(exception);
     }

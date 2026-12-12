@@ -46,6 +46,7 @@
 #include "WorkerFetchResult.h"
 #include "WorkerGlobalScope.h"
 #include "WorkerSWClientConnection.h"
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/text/MakeString.h>
 
@@ -76,8 +77,8 @@ SWClientConnection::~SWClientConnection() = default;
 
 void SWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier contextIdentifier, const ServiceWorkerJobData& jobData)
 {
-    auto addResult = m_scheduledJobSources.add(jobData.identifier().jobIdentifier, contextIdentifier);
-    ASSERT_UNUSED(addResult, addResult.isNewEntry);
+    bool isNewEntry = m_scheduledJobSources.add(jobData.identifier().jobIdentifier, contextIdentifier).isNewEntry;
+    ASSERT_UNUSED(isNewEntry, isNewEntry);
 
     scheduleJobInServer(jobData);
 }
@@ -305,7 +306,7 @@ void SWClientConnection::clearPendingJobs()
     RELEASE_ASSERT(isMainThread());
 
     auto jobSources = WTF::move(m_scheduledJobSources);
-    for (auto& keyValue : jobSources) {
+    for (auto& keyValue : borrow(jobSources)) {
         dispatchToContextThreadIfNecessary(keyValue.value, [identifier = keyValue.key] (auto& context) {
             if (RefPtr container = context.serviceWorkerContainer()) {
                 if (RefPtr job = container->job(identifier))

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "FontGenericFamilies.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/Language.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -50,14 +51,15 @@ static bool setGenericFontFamilyForScript(ScriptFontFamilyMap& fontMap, const St
 
 static const String& genericFontFamilyForScript(const ScriptFontFamilyMap& fontMap, UScriptCode script)
 {
-    ScriptFontFamilyMap::const_iterator it = fontMap.find(static_cast<int>(script));
-    if (it != fontMap.end())
+    Borrow borrowedFontMap { fontMap };
+    ScriptFontFamilyMap::const_iterator it = borrowedFontMap->find(static_cast<int>(script));
+    if (it != borrowedFontMap->end())
         return it->value;
     // Content using USCRIPT_HAN doesn't tell us if we should be using Simplified Chinese or Traditional Chinese. In the
     // absence of all other signals, we consult with the user's system preferences.
     if (script == USCRIPT_HAN) {
-        it = fontMap.find(static_cast<int>(userPrefersSimplifiedChinese() ? USCRIPT_SIMPLIFIED_HAN : USCRIPT_TRADITIONAL_HAN));
-        if (it != fontMap.end())
+        it = borrowedFontMap->find(static_cast<int>(userPrefersSimplifiedChinese() ? USCRIPT_SIMPLIFIED_HAN : USCRIPT_TRADITIONAL_HAN));
+        if (it != borrowedFontMap->end())
             return it->value;
     }
     if (script != USCRIPT_COMMON)

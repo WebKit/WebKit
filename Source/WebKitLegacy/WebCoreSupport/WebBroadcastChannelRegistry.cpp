@@ -57,12 +57,14 @@ void WebBroadcastChannelRegistry::registerChannel(const WebCore::PartitionedSecu
 void WebBroadcastChannelRegistry::unregisterChannel(const WebCore::PartitionedSecurityOrigin& origin, const String& name, WebCore::BroadcastChannelIdentifier identifier)
 {
     ASSERT(isMainThread());
-    auto channelsForOriginIterator = m_channels.find(origin);
-    ASSERT(channelsForOriginIterator != m_channels.end());
-    if (channelsForOriginIterator == m_channels.end())
+    Borrow channels { m_channels };
+    auto channelsForOriginIterator = channels->find(origin);
+    ASSERT(channelsForOriginIterator != channels->end());
+    if (channelsForOriginIterator == channels->end())
         return;
-    auto channelsForNameIterator = channelsForOriginIterator->value.find(name);
-    ASSERT(channelsForNameIterator != channelsForOriginIterator->value.end());
+    Borrow channelsForOrigin { channelsForOriginIterator->value };
+    auto channelsForNameIterator = channelsForOrigin->find(name);
+    ASSERT(channelsForNameIterator != channelsForOrigin->end());
     ASSERT(channelsForNameIterator->value.contains(identifier));
     channelsForNameIterator->value.removeFirst(identifier);
 }
@@ -72,14 +74,16 @@ void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurity
     ASSERT(isMainThread());
     auto callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
 
-    auto channelsForOriginIterator = m_channels.find(origin);
-    ASSERT(channelsForOriginIterator != m_channels.end());
-    if (channelsForOriginIterator == m_channels.end())
+    Borrow channels { m_channels };
+    auto channelsForOriginIterator = channels->find(origin);
+    ASSERT(channelsForOriginIterator != channels->end());
+    if (channelsForOriginIterator == channels->end())
         return;
 
-    auto channelsForNameIterator = channelsForOriginIterator->value.find(name);
-    ASSERT(channelsForNameIterator != channelsForOriginIterator->value.end());
-    if (channelsForNameIterator == channelsForOriginIterator->value.end())
+    Borrow channelsForOrigin { channelsForOriginIterator->value };
+    auto channelsForNameIterator = channelsForOrigin->find(name);
+    ASSERT(channelsForNameIterator != channelsForOrigin->end());
+    if (channelsForNameIterator == channelsForOrigin->end())
         return;
 
     size_t numberOfMessagesNeeded = 0;

@@ -39,6 +39,7 @@
 #include "TextEncoding.h"
 #include <mutex>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -288,14 +289,14 @@ std::unique_ptr<TextCodec> newTextCodec(const TextEncoding& encoding)
 {
     Locker locker { encodingRegistryLock };
 
-    auto& textCodecMap = PAL::textCodecMap();
-    ASSERT(!textCodecMap.isEmpty());
+    Borrow textCodecMap { PAL::textCodecMap() };
+    ASSERT(!textCodecMap->isEmpty());
     if (!encoding.isValid()) {
         RELEASE_LOG_ERROR(TextEncoding, "Trying to create new text codec with invalid (null) encoding name. Will default to UTF-8.");
         return TextCodecUTF8::codec();
     }
-    auto result = textCodecMap.find(encoding.name());
-    if (result == textCodecMap.end()) {
+    auto result = textCodecMap->find(encoding.name());
+    if (result == textCodecMap->end()) {
         RELEASE_LOG_ERROR(TextEncoding, "Can't find codec for valid encoding %" PUBLIC_LOG_STRING ". Will default to UTF-8.", encoding.name().characters());
         return TextCodecUTF8::codec();
     }

@@ -32,6 +32,7 @@
 #include "config.h"
 #include "CSSGridTemplateAreasValue.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/FixedVector.h>
 #include <wtf/HashSet.h>
 #include <wtf/text/StringBuilder.h>
@@ -65,7 +66,7 @@ Ref<CSSGridTemplateAreasValue> CSSGridTemplateAreasValue::create(const CSS::Grid
 String CSSGridTemplateAreasValue::stringForRow(size_t row) const
 {
     FixedVector<String> columns(m_areas.map.columnCount);
-    for (auto& it : m_areas.map.map) {
+    for (auto& it : borrow(m_areas.map.map)) {
         auto& area = it.value;
         if (row >= area.rows.startLine() && row < area.rows.endLine()) {
             for (unsigned i = area.columns.startLine(); i < area.columns.endLine(); i++)

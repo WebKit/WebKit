@@ -298,8 +298,8 @@ RetainPtr<CFStringRef> LocaleCocoa::canonicalLanguageIdentifierFromString(const 
     if (!isMainThread()) {
         Locker locker { nonMainThreadLocaleCacheLock };
         auto& cache = nonMainThreadLocaleCache();
-        if (auto iterator = cache.find(string.string()); iterator != cache.end())
-            return iterator->value;
+        if (auto value = cache.getOptional(string.string()))
+            return *value;
         auto result = bridge_cast([NSLocale canonicalLanguageIdentifierFromString:string.createNSString().get()]);
         cache.add(string.string().isolatedCopy(), result);
         return result;

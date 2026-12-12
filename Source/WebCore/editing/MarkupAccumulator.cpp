@@ -549,12 +549,8 @@ void MarkupAccumulator::appendNamespace(StringBuilder& result, const AtomString&
     }
 
     // Use emptyAtom()s's impl() for null strings since this HashMap can't handle nullptr as a key
-    auto addResult = namespaces.add(prefix.isNull() ? emptyAtom().impl() : prefix.impl(), namespaceURI.impl());
-    if (!addResult.isNewEntry) {
-        if (addResult.iterator->value == namespaceURI.impl())
-            return;
-        addResult.iterator->value = namespaceURI.impl();
-    }
+    if (std::exchange(namespaces.add(prefix.isNull() ? emptyAtom().impl() : prefix.impl(), nullptr).iterator->value, namespaceURI.impl()) == namespaceURI.impl())
+        return;
 
     // Add namespace to prefix pair so we can do constraint checking later.
     if (inXMLFragmentSerialization() && !prefix.isEmpty())

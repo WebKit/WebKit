@@ -69,6 +69,7 @@
 #include "TrustedType.h"
 #include "WorkerFetchResult.h"
 #include "WorkerSWClientConnection.h"
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/RunLoop.h>
 #include <wtf/Scope.h>
@@ -470,11 +471,10 @@ void ServiceWorkerContainer::jobResolvedWithRegistration(ServiceWorkerJob& job, 
         if (shouldNotifyWhenResolved == ShouldNotifyWhenResolved::Yes) {
             container.m_ongoingSettledRegistrations.add(++container.m_lastOngoingSettledRegistrationIdentifier, registration->data().key);
             promise->whenSettled([container = Ref { container }, identifier = container.m_lastOngoingSettledRegistrationIdentifier] {
-                auto iterator = container->m_ongoingSettledRegistrations.find(identifier);
-                if (iterator == container->m_ongoingSettledRegistrations.end())
+                auto registrationKey = container->m_ongoingSettledRegistrations.takeOptional(identifier);
+                if (!registrationKey)
                     return;
-                container->notifyRegistrationIsSettled(iterator->value);
-                container->m_ongoingSettledRegistrations.remove(iterator);
+                container->notifyRegistrationIsSettled(*registrationKey);
             });
             if (promise->needsAbort()) [[unlikely]]
                 return;
@@ -713,13 +713,13 @@ void ServiceWorkerContainer::stop()
     removeAllEventListeners();
     m_readyPromise = nullptr;
     auto jobMap = WTF::move(m_jobMap);
-    for (auto& ongoingJob : jobMap.values()) {
+    for (auto& ongoingJob : borrow(jobMap).values()) {
         if (Ref { *ongoingJob.job }->cancelPendingLoad())
             notifyFailedFetchingScript(*ongoingJob.job.get(), ResourceError { errorDomainWebKitInternal, 0, ongoingJob.job->data().scriptURL, "Job cancelled"_s, ResourceError::Type::Cancellation });
     }
 
     auto registrationMap = WTF::move(m_ongoingSettledRegistrations);
-    for (auto& registration : registrationMap.values())
+    for (auto& registration : borrow(registrationMap).values())
         notifyRegistrationIsSettled(registration);
 }
 

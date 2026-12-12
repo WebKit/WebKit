@@ -32,6 +32,7 @@
 
 #include "FontCache.h"
 #include "FontCascade.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/unicode/CharacterNames.h>
 
@@ -93,7 +94,7 @@ void SystemFallbackFontCache::remove(Font* font)
     if (!font->isUsedInSystemFallbackFontCache())
         return;
 
-    for (auto& characterMap : m_characterFallbackMaps.values()) {
+    for (auto& characterMap : borrow(m_characterFallbackMaps).values()) {
         characterMap.removeIf([&](auto& entry) {
             return entry.value == font;
         });

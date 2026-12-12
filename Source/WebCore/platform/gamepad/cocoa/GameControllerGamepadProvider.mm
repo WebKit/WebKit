@@ -25,6 +25,7 @@
 
 #import "config.h"
 #import "GameControllerGamepadProvider.h"
+#import <wtf/Borrow.h>
 
 #if ENABLE(GAMEPAD)
 
@@ -257,7 +258,7 @@ void GameControllerGamepadProvider::stopMonitoringGamepads(GamepadProviderClient
     [[NSNotificationCenter defaultCenter] removeObserver:m_connectObserver.get()];
     [[NSNotificationCenter defaultCenter] removeObserver:m_disconnectObserver.get()];
 
-    for (auto& gamepad : m_gamepadMap.values())
+    for (auto& gamepad : borrow(m_gamepadMap).values())
         gamepad->noLongerHasAnyClient();
 }
 

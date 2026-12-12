@@ -528,9 +528,8 @@ RefPtr<JSON::Value> QuirkTableParser::resolveConstant(Ref<JSON::Value>&& value, 
         return WTF::move(value);
 
     auto path = nonEmptyString(*nameValue);
-    auto constant = m_constants.find(path);
-    if (constant != m_constants.end())
-        return constant->value.copyRef();
+    if (RefPtr constant = m_constants.get(path))
+        return constant;
 
     reject(location, m_namespaces.contains(path) ? Kind::NamespaceReference : Kind::UnknownConstant, field, WTF::move(path));
     return nullptr;

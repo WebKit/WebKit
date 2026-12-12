@@ -28,6 +28,7 @@
 #include "StorageNamespaceImpl.h"
 #include <WebCore/Page.h>
 #include <WebCore/StorageMap.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 using namespace WebCore;
@@ -142,7 +143,7 @@ void WebStorageNamespaceProvider::cloneSessionStorageNamespaceForPage(WebCore::P
 
     auto& srcPageSessionStorageNamespaces = srcPageIt->value;
     HashMap<SecurityOriginData, RefPtr<StorageNamespace>> dstPageSessionStorageNamespaces;
-    for (auto& [origin, srcNamespace] : srcPageSessionStorageNamespaces)
+    for (auto& [origin, srcNamespace] : borrow(srcPageSessionStorageNamespaces))
         dstPageSessionStorageNamespaces.set(origin, protect(srcNamespace)->copy(dstPage));
 
     auto& dstSessionStorageNamespaces = downcast<WebStorageNamespaceProvider>(dstPage.storageNamespaceProvider()).m_sessionStorageNamespaces;

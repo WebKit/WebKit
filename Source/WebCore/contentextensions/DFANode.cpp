@@ -126,11 +126,9 @@ uint32_t DFANode::bestFallbackTarget(const DFA& dfa) const
     for (;iterator != end; ++iterator) {
         unsigned rangeSize = iterator.range().size();
         uint32_t target = iterator.target();
-        auto addResult = histogram.add(target, rangeSize);
-        if (!addResult.isNewEntry)
-            addResult.iterator->value += rangeSize;
-        if (addResult.iterator->value > bestTargetScore) {
-            bestTargetScore = addResult.iterator->value;
+        unsigned targetScore = histogram.add(target, 0).iterator->value += rangeSize;
+        if (targetScore > bestTargetScore) {
+            bestTargetScore = targetScore;
             bestTarget = target;
         }
     }

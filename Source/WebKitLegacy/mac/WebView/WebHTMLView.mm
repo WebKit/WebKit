@@ -2654,9 +2654,8 @@ static String commandNameForSelector(SEL selector)
 {
     // Check the exception map first.
     static const SelectorNameMap* exceptionMap = createSelectorExceptionMap();
-    SelectorNameMap::const_iterator it = exceptionMap->find(selector);
-    if (it != exceptionMap->end())
-        return it->value;
+    if (auto commandName = exceptionMap->getOptional(selector))
+        return *commandName;
 
     // Remove the trailing colon.
     // No need to capitalize the command name since Editor command names are

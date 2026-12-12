@@ -661,36 +661,35 @@ static HashMap<Ref<CSSStyleSheet>, String> addSubresourcesForCSSStyleSheetsIfNec
             if (url.isNull() || url.isEmpty())
                 continue;
 
-            auto addResult = uniqueCSSStyleSheets.add(currentCSSStyleSheet.copyRef(), emptyString());
-            if (!addResult.isNewEntry)
-                continue;
+            uniqueCSSStyleSheets.ensure(currentCSSStyleSheet.copyRef(), [&] {
+                // Delete cached resource for this style sheet.
+                auto index = subresources.findIf([&](auto& subresource) {
+                    return subresource->url() == url;
+                });
+                if (index != notFound) {
+                    auto fileName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(borrow(subresources)[index]->relativeFilePath());
+                    uniqueFileNames.remove(fileName);
+                    uniqueSubresources.remove(url.string());
+                    subresources.removeAt(index);
+                }
 
-            // Delete cached resource for this style sheet.
-            auto index = subresources.findIf([&](auto& subresource) {
-                return subresource->url() == url;
+                auto extension = MIMETypeRegistry::preferredExtensionForMIMEType(cssContentTypeAtom());
+                String subresourceFileName = generateValidFileName(url, uniqueFileNames, extension);
+                uniqueFileNames.add(subresourceFileName);
+                auto path = FileSystem::pathByAppendingComponent(subresourcesDirectoryName, subresourceFileName);
+                serializationContext.replacementURLStringsForCSSStyleSheet.add(currentCSSStyleSheet.copyRef(), WTF::move(subresourceFileName));
+                return path;
             });
-            if (index != notFound) {
-                auto fileName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(borrow(subresources)[index]->relativeFilePath());
-                uniqueFileNames.remove(fileName);
-                uniqueSubresources.remove(url.string());
-                subresources.removeAt(index);
-            }
-
-            auto extension = MIMETypeRegistry::preferredExtensionForMIMEType(cssContentTypeAtom());
-            String subresourceFileName = generateValidFileName(url, uniqueFileNames, extension);
-            uniqueFileNames.add(subresourceFileName);
-            addResult.iterator->value = FileSystem::pathByAppendingComponent(subresourcesDirectoryName, subresourceFileName);
-            serializationContext.replacementURLStringsForCSSStyleSheet.add(currentCSSStyleSheet.copyRef(), WTF::move(subresourceFileName));
         }
     }
 
     auto frameName = frame.tree().uniqueName();
-    for (auto& [urlString, path] : uniqueSubresources) {
+    for (auto& [urlString, path] : borrow(uniqueSubresources)) {
         // The style sheet files are stored in the same directory as other subresources.
         serializationContext.replacementURLStrings.add(urlString, FileSystem::lastComponentOfPathIgnoringTrailingSlash(path));
     }
 
-    for (auto& [cssStyleSheet, path]  : uniqueCSSStyleSheets) {
+    for (auto& [cssStyleSheet, path]  : borrow(uniqueCSSStyleSheets)) {
         auto contentString = protect(cssStyleSheet)->cssText(serializationContext);
         if (auto newResource = ArchiveResource::create(utf8Buffer(contentString), URL { cssStyleSheet->href() }, "text/css"_s, "UTF-8"_s, frameName, ResourceResponse(), path))
             subresources.append(newResource.releaseNonNull());
@@ -784,40 +783,40 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
             Ref documentLoader = *frame.loader().documentLoader();
 
             for (auto& subresourceURL : subresourceURLs) {
-                if (uniqueSubresources.contains(subresourceURL.string()))
-                    continue;
-
                 // WebArchive is created for saving, and we don't need to store resources for data URLs.
                 if (!subresourcesDirectoryName.isNull() && subresourceURL.protocolIsData())
                     continue;
 
-                auto addResult = uniqueSubresources.add(subresourceURL.string(), emptyString());
-                auto resource = documentLoader->subresource(subresourceURL);
-                if (!resource) {
-                    ResourceRequest request(URL { subresourceURL });
-                    if (RefPtr document = frame.document()) {
-                        request.setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
-                        request.setFirstPartyForCookies(document->firstPartyForCookies());
+                uniqueSubresources.ensure(subresourceURL.string(), [&] -> String {
+                    auto resource = documentLoader->subresource(subresourceURL);
+                    if (!resource) {
+                        ResourceRequest request(URL { subresourceURL });
+                        if (RefPtr document = frame.document()) {
+                            request.setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
+                            request.setFirstPartyForCookies(document->firstPartyForCookies());
+                        }
+                        if (RefPtr cachedResource = MemoryCache::singleton().resourceForRequest(request, frame.page()->sessionID()))
+                            resource = ArchiveResource::create(cachedResource->resourceBuffer(), subresourceURL, cachedResource->response());
                     }
-                    if (RefPtr cachedResource = MemoryCache::singleton().resourceForRequest(request, frame.page()->sessionID()))
-                        resource = ArchiveResource::create(cachedResource->resourceBuffer(), subresourceURL, cachedResource->response());
-                }
 
-                if (!resource) {
-                    // FIXME: should do something better than spew to console here
-                    LOG_ERROR("Failed to archive subresource for %s", makeUTF8CString(subresourceURL.string()));
-                    continue;
-                }
+                    if (!resource) {
+                        // FIXME: should do something better than spew to console here
+                        LOG_ERROR("Failed to archive subresource for %s", makeUTF8CString(subresourceURL.string()));
+                        return emptyString();
+                    }
 
-                if (!subresourcesDirectoryName.isNull()) {
-                    String subresourceFileName = generateValidFileName(subresourceURL, uniqueFileNames);
-                    uniqueFileNames.add(subresourceFileName);
-                    String subresourceFilePath = FileSystem::pathByAppendingComponent(subresourcesDirectoryName, subresourceFileName);
-                    resource->setRelativeFilePath(subresourceFilePath);
-                    addResult.iterator->value = frame.isMainFrame() ? subresourceFilePath : subresourceFileName;
-                }
+                    String uniqueSubresourcePath = emptyString();
+                    if (!subresourcesDirectoryName.isNull()) {
+                        String subresourceFileName = generateValidFileName(subresourceURL, uniqueFileNames);
+                        uniqueFileNames.add(subresourceFileName);
+                        String subresourceFilePath = FileSystem::pathByAppendingComponent(subresourcesDirectoryName, subresourceFileName);
+                        resource->setRelativeFilePath(subresourceFilePath);
+                        uniqueSubresourcePath = frame.isMainFrame() ? subresourceFilePath : subresourceFileName;
+                    }
 
-                subresources.append(resource.releaseNonNull());
+                    subresources.append(resource.releaseNonNull());
+                    return uniqueSubresourcePath;
+                });
             }
         }
     }
@@ -840,15 +839,15 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
             if (!resource)
                 continue;
 
-            auto addResult = uniqueSubresources.add(icon.url.string(), emptyString());
-
+            String uniqueSubresourcePath = emptyString();
             if (!subresourcesDirectoryName.isNull()) {
                 String subresourceFileName = generateValidFileName(icon.url, uniqueFileNames);
                 uniqueFileNames.add(subresourceFileName);
                 String subresourceFilePath = FileSystem::pathByAppendingComponent(subresourcesDirectoryName, subresourceFileName);
                 resource->setRelativeFilePath(subresourceFilePath);
-                addResult.iterator->value = frame.isMainFrame() ? subresourceFilePath : subresourceFileName;
+                uniqueSubresourcePath = frame.isMainFrame() ? subresourceFilePath : subresourceFileName;
             }
+            uniqueSubresources.add(icon.url.string(), WTF::move(uniqueSubresourcePath));
 
             subresources.append(resource.releaseNonNull());
         }

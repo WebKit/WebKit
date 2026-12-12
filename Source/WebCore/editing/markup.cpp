@@ -387,9 +387,8 @@ Node* UserSelectNoneStateCache::nextSibling(Node& node)
 
 auto UserSelectNoneStateCache::computeState(Node& targetNode) -> State
 {
-    auto it = m_cache.find(targetNode);
-    if (it != m_cache.end())
-        return it->value;
+    if (auto cachedState = m_cache.getOptional(targetNode))
+        return *cachedState;
     if (!Position::nodeIsUserSelectNone(&targetNode))
         return State::NotUserSelectNone;
     auto state = State::OnlyUserSelectNone;

@@ -28,6 +28,7 @@
 
 #include "config.h"
 #include "MediaKeySession.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(ENCRYPTED_MEDIA)
 
@@ -768,7 +769,7 @@ void MediaKeySession::updateKeyStatuses(CDMInstanceSession::KeyStatusVector&& in
     StringBuilder statusString;
     if (statusMap.size() > 1)
         statusString.append('\n');
-    statusString.append(interleave(statusMap, buildStatus, '\n'));
+    statusString.append(interleave(borrow(statusMap).get(), buildStatus, '\n'));
     ALWAYS_LOG(LOGIDENTIFIER, "statuses: {", statusString.toString(), "}");
 #endif
 

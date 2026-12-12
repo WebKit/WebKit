@@ -26,6 +26,7 @@
 #include "config.h"
 #include "IDBDatabaseInfo.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringBuilder.h>
 
@@ -46,7 +47,7 @@ IDBDatabaseInfo::IDBDatabaseInfo(const IDBDatabaseInfo& other, IsolatedCopyTag)
     , m_version(other.m_version)
     , m_maxIndexID(other.m_maxIndexID)
 {
-    for (const auto& entry : other.m_objectStoreMap)
+    for (const auto& entry : borrow(other.m_objectStoreMap))
         m_objectStoreMap.set(entry.key, entry.value.isolatedCopy());
 }
 

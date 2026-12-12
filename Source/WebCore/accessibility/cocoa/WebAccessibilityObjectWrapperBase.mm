@@ -59,6 +59,7 @@
 #import "TextIterator.h"
 #import "VisibleUnits.h"
 #import <Accessibility/Accessibility.h>
+#import <wtf/Borrow.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -774,7 +775,7 @@ std::optional<SimpleRange> makeDOMRange(Document* document, NSRange range)
 
     NSMutableDictionary<NSString *, id> *results = [NSMutableDictionary dictionary];
     auto editingStyles = axObject->resolvedEditingStyles();
-    for (String& key : editingStyles.keys()) {
+    for (String& key : borrow(editingStyles).keys()) {
         auto value = editingStyles.get(key);
         RetainPtr result = WTF::switchOn(value,
             [] (String& typedValue) -> RetainPtr<id> { return typedValue.createNSString(); },

@@ -31,6 +31,7 @@
 
 #include "config.h"
 #include "MediaSourceRegistry.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(MEDIA_SOURCE)
 
@@ -100,7 +101,8 @@ void MediaSourceRegistry::unregisterURLsForContext(const ScriptExecutionContext&
 URLRegistrable* MediaSourceRegistry::lookup(const String& url) const
 {
     RELEASE_ASSERT(isMainThread());
-    if (auto it = m_mediaSources.find(url); it != m_mediaSources.end())
+    Borrow mediaSources { m_mediaSources };
+    if (auto it = mediaSources->find(url); it != mediaSources->end())
         return it->value.first.ptr();
     return nullptr;
 }

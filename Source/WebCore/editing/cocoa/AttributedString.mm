@@ -284,13 +284,13 @@ inline static RetainPtr<NSParagraphStyle> reconstructStyle(const ParagraphStyle&
 
     for (const auto& item : borrow(style.textTableBlocks)) {
         tableBlocks.ensure(item.thisID, [&] {
-            auto foundTable = tables.find(item.tableID);
-            if (foundTable == tables.end()) {
+            auto foundTable = tables.getOptional(item.tableID);
+            if (!foundTable) {
                 RELEASE_LOG_ERROR(Editing, "Table not found when trying to reconstruct NSParagraphStyle");
                 return adoptNS([PlatformNSTextTableBlock new]);
             }
 
-            RetainPtr tableBlock = adoptNS([[PlatformNSTextTableBlock alloc] initWithTable:foundTable->value.get() startingRow:item.startingRow rowSpan:item.rowSpan startingColumn:item.startingColumn columnSpan:item.columnSpan]);
+            RetainPtr tableBlock = adoptNS([[PlatformNSTextTableBlock alloc] initWithTable:foundTable->get() startingRow:item.startingRow rowSpan:item.rowSpan startingColumn:item.startingColumn columnSpan:item.columnSpan]);
             [tableBlock setVerticalAlignment:reconstructNSTextBlockVerticalAlignment(item.verticalAlignment)];
             configureNSTextBlockFromParagraphStyleCommonTableAttributes(checked_objc_cast<NSTextTableBlock>(tableBlock.get()), item);
             return tableBlock;
@@ -590,7 +590,7 @@ static RetainPtr<id> toNSObject(const AttributedString::AttributeValue& value, I
 static RetainPtr<NSDictionary> toNSDictionary(const HashMap<String, AttributedString::AttributeValue>& map, IdentifierToTableMap& tables, IdentifierToTableBlockMap& tableBlocks, IdentifierToListMap& lists, InstalledFontToCTFontCache& fontCache)
 {
     auto result = adoptNS([[NSMutableDictionary alloc] initWithCapacity:map.size()]);
-    for (auto& pair : map) {
+    for (auto& pair : borrow(map)) {
         if (auto nsObject = toNSObject(pair.value, tables, tableBlocks, lists, fontCache))
             [result setObject:nsObject.get() forKey:pair.key.createNSString().get()];
     }
@@ -750,12 +750,13 @@ inline static ParagraphStyle extractParagraphStyle(NSParagraphStyle *style, Tabl
         if (![list isKindOfClass:PlatformNSTextList])
             return { };
 
-        auto listResult = listIDs.ensure(list, [] {
+        bool isNewList = false;
+        auto listID = listIDs.ensure(list, [&] {
+            isNewList = true;
             return AttributedString::TextListID::generate();
-        });
-        auto listID = listResult.iterator->value;
+        }).iterator->value;
 
-        if (listResult.isNewEntry) {
+        if (isNewList) {
             newTextLists.append(ParagraphStyleTextList {
                 listID,
                 list.markerFormat,
@@ -773,20 +774,22 @@ inline static ParagraphStyle extractParagraphStyle(NSParagraphStyle *style, Tabl
         if (![tableBlock table])
             return { };
 
-        auto tableBlockEnsureResult = tableBlockIDs.ensure(tableBlock.get(), [&] {
+        bool isNewTableBlock = false;
+        auto tableBlockID = tableBlockIDs.ensure(tableBlock.get(), [&] {
+            isNewTableBlock = true;
             return AttributedString::TextTableBlockID::generate();
-        });
-        auto tableBlockID = tableBlockEnsureResult.iterator->value;
+        }).iterator->value;
 
         sentTextTableBlockIDs.append(tableBlockID);
 
         RetainPtr<NSTextTable> nsTable = [tableBlock table];
-        auto tableEnsureResults = tableIDs.ensure(nsTable.get(), [&] {
+        bool isNewTable = false;
+        auto tableID = tableIDs.ensure(nsTable.get(), [&] {
+            isNewTable = true;
             return AttributedString::TextTableID::generate();
-        });
-        auto tableID = tableEnsureResults.iterator->value;
+        }).iterator->value;
 
-        if (tableEnsureResults.isNewEntry) {
+        if (isNewTable) {
             newTextTables.append(TextTable {
                 {
                     [nsTable valueForDimension:NSTextBlockDimensionWidth],
@@ -824,7 +827,7 @@ inline static ParagraphStyle extractParagraphStyle(NSParagraphStyle *style, Tabl
             });
         }
 
-        if (tableBlockEnsureResult.isNewEntry) {
+        if (isNewTableBlock) {
             newTextTableBlocks.append(TextTableBlock {
                 {
                     [item valueForDimension:NSTextBlockDimensionWidth],
@@ -942,8 +945,11 @@ static std::optional<AttributedString::AttributeValue> extractValue(id value, Ta
     }
     if ([value isKindOfClass:PlatformFontClass]) {
         RetainPtr ctFont = bridge_cast((PlatformFont *)value);
-        if (auto it = fontCache.find(ctFont); it != fontCache.end())
-            return AttributedString::AttributeValue { *it->value };
+        {
+            Borrow borrowedFontCache { fontCache };
+            if (auto* cachedFont = borrowedFontCache->get(ctFont))
+                return AttributedString::AttributeValue { *cachedFont };
+        }
         ++s_encodeFontCacheMisses;
         auto installedFont = Font::create(FontPlatformData(ctFont.get(), [(PlatformFont *)value pointSize]))->toSerializableInstalledFont();
         if (!installedFont)

@@ -549,12 +549,12 @@ void WebTransport::cleanup(Ref<DOMException>&& exception, std::optional<WebTrans
 
     std::exchange(m_sendStreams, { });
     auto sendStreamSinks = std::exchange(m_sendStreamSinks, { });
-    for (auto& sink : sendStreamSinks.values())
+    for (auto& sink : borrow(sendStreamSinks).values())
         sink->sendError(jsDOMGlobalObject, jsException);
 
     std::exchange(m_receiveStreams, { });
     auto readStreamSources = std::exchange(m_readStreamSources, { });
-    for (auto& source : readStreamSources.values())
+    for (auto& source : borrow(readStreamSources).values())
         source->receiveError(jsDOMGlobalObject, jsException);
 
     if (closeInfo) {
