@@ -26,6 +26,7 @@
 #import "config.h"
 
 #import "Helpers/DeprecatedGlobalValues.h"
+#import "Helpers/cocoa/ContentRuleListTestUtilities.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
@@ -2505,6 +2506,79 @@ TEST(WebpagePreferences, GlobalPrivacyControlRequestHeaderInSubframe)
     Util::run(&sawSubframeSubresourceRequest);
     EXPECT_TRUE(sawMainResourceRequest);
     EXPECT_TRUE(sawSubframeMainResourceRequest);
+}
+
+TEST(WebpagePreferences, UpdateContentBlockersEnablementAndRedirectPolicy)
+{
+    using namespace TestWebKitAPI;
+
+    auto pageHTML = makeString("<!DOCTYPE html><script>"_s, loadScriptFunction, "</script>"_s);
+
+    HTTPServer server({
+        { "/main.html"_s, HTTPResponse(pageHTML) },
+        { "/redirect"_s, HTTPResponse(302, { { "Location"_s, "/main.html"_s } }, "redirecting..."_s) },
+        { "/enforced-target.js"_s, HTTPResponse({ { "Content-Type"_s, "text/javascript"_s } }, ";"_s) },
+    }, HTTPServer::Protocol::Http);
+
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    auto loadTargetScript = [&] -> NSString * {
+        return [webView objectByCallingAsyncFunction:@"return await loadScript(path)" withArguments:@{ @"path" : @"/enforced-target.js" } inFrame:nil inContentWorld:WKContentWorld.pageWorld];
+    };
+
+    [webView loadRequest:server.requestWithLocalhost("/main.html"_s)];
+    [delegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(loadTargetScript(), "blocked");
+
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    [preferences _setContentBlockersEnabled:NO];
+    [webView _updateWebpagePreferences:preferences.get()];
+    EXPECT_WK_STREQ(loadTargetScript(), "loaded");
+
+    [preferences _setContentRuleListsEnabled:NO exceptions:[NSSet setWithObject:@"EnforcedRuleList"]];
+    [webView _updateWebpagePreferences:preferences.get()];
+    EXPECT_WK_STREQ(loadTargetScript(), "blocked");
+
+    [preferences _setContentBlockersEnabled:NO];
+    [webView _updateWebpagePreferences:preferences.get()];
+    EXPECT_WK_STREQ(loadTargetScript(), "loaded");
+
+    [preferences _setContentBlockersEnabled:YES];
+    [webView _updateWebpagePreferences:preferences.get()];
+    EXPECT_WK_STREQ(loadTargetScript(), "blocked");
+
+    [webView _reloadWithoutContentBlockers];
+    [delegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(loadTargetScript(), "loaded");
+
+    [preferences _setContentBlockersEnabled:YES];
+    [webView _updateWebpagePreferences:preferences.get()];
+    EXPECT_WK_STREQ(loadTargetScript(), "loaded");
+
+    [webView reload];
+    [delegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(loadTargetScript(), "blocked");
+
+    delegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *action, WKWebpagePreferences *navigationPreferences, void (^completionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        if (action.targetFrame.mainFrame) {
+            if ([action.request.URL.path isEqualToString:@"/redirect"])
+                [navigationPreferences _setContentBlockersEnabled:NO];
+            else
+                [navigationPreferences _setContentBlockersEnabled:YES];
+        }
+        completionHandler(WKNavigationActionPolicyAllow, navigationPreferences);
+    };
+
+    [webView loadRequest:server.requestWithLocalhost("/redirect"_s)];
+    [delegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView URL].path, "/main.html");
+    EXPECT_WK_STREQ(loadTargetScript(), "blocked");
 }
 
 #if ENABLE(ADAPTIVE_DARK_MODE)

@@ -34,6 +34,7 @@
 #include <WebCore/AutoplayPolicy.h>
 #include <WebCore/CachedRawResourceClient.h>
 #include <WebCore/CachedResourceHandle.h>
+#include <WebCore/ContentExtensionEnablement.h>
 #include <WebCore/ContentFilterClient.h>
 #include <WebCore/ContentSecurityPolicyClient.h>
 #include <WebCore/CrossOriginOpenerPolicy.h>
@@ -144,9 +145,6 @@ enum class MouseEventPolicy : uint8_t {
 };
 
 enum class ModalContainerObservationPolicy : bool { Disabled, Prompt };
-
-enum class ContentExtensionDefaultEnablement : bool { Disabled, Enabled };
-using ContentExtensionEnablement = std::pair<ContentExtensionDefaultEnablement, HashSet<String>>;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(DocumentLoader);
 
@@ -330,6 +328,9 @@ public:
 
     const ContentExtensionEnablement& contentExtensionEnablement() const LIFETIME_BOUND { return m_contentExtensionEnablement; }
     void setContentExtensionEnablement(ContentExtensionEnablement&& enablement) { m_contentExtensionEnablement = WTF::move(enablement); }
+
+    bool contentExtensionsDisabledByReload() const { return m_contentExtensionsDisabledByReload; }
+    void setContentExtensionsDisabledByReload(bool disabled) { m_contentExtensionsDisabledByReload = disabled; }
 
     bool hasActiveContentRuleListActions() const { return !m_activeContentRuleListActionPatterns.isEmpty(); }
     bool allowsActiveContentRuleListActionsForURL(const String& contentRuleListIdentifier, const URL&) const;
@@ -828,6 +829,7 @@ private:
     bool m_isStopping { false };
     bool m_gotFirstByte { false };
     bool m_isContentRuleListRedirect { false };
+    bool m_contentExtensionsDisabledByReload { false };
     bool m_isClientRedirect { false };
     NavigationHistoryBehavior m_navigationHistoryBehavior { NavigationHistoryBehavior::Auto };
     bool m_isLoadingMultipartContent { false };

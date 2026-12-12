@@ -3141,6 +3141,7 @@
 		7B0E6DCA2AB463E4005189E8 /* NullImageBufferBackend.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B0E6DC82AB463E4005189E8 /* NullImageBufferBackend.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7B18F7FF2F7BB625005DE99F /* IDBRecord.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B18F7FC2F7BAA42005DE99F /* IDBRecord.h */; };
 		7B2E4C1D9A3F60518D4E27AC /* WebsitePolicies.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B2E4C1D9A3F60518D4E27AB /* WebsitePolicies.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7B2E4C1D9A3F60518D4E27AE /* ContentExtensionEnablement.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B2E4C1D9A3F60518D4E27AD /* ContentExtensionEnablement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7B3A5D572A7856B30045F1CB /* CookieChangeListener.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B3A5D562A7856B30045F1CB /* CookieChangeListener.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7B3ED2FF2A4CDB400042B08A /* CookieStoreGetOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B3ED2FD2A4CDB400042B08A /* CookieStoreGetOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7B3ED3022A4CDB970042B08A /* CookieListItem.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B3ED2FB2A4CDA620042B08A /* CookieListItem.h */; };
@@ -15066,6 +15067,7 @@
 		7B18F7FE2F7BB616005DE99F /* IDBRecord.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IDBRecord.cpp; sourceTree = "<group>"; };
 		7B2DDD5F27CCF3A70060ABAB /* ChromeClient.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ChromeClient.cpp; sourceTree = "<group>"; };
 		7B2E4C1D9A3F60518D4E27AB /* WebsitePolicies.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebsitePolicies.h; sourceTree = "<group>"; };
+		7B2E4C1D9A3F60518D4E27AD /* ContentExtensionEnablement.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ContentExtensionEnablement.h; sourceTree = "<group>"; };
 		7B2EEF232C92ADB7005F674E /* DOMWindow+CookieStore.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DOMWindow+CookieStore.idl"; sourceTree = "<group>"; };
 		7B3A5D562A7856B30045F1CB /* CookieChangeListener.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CookieChangeListener.h; sourceTree = "<group>"; };
 		7B3ED2F72A4CD7EC0042B08A /* CookieStore.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CookieStore.idl; sourceTree = "<group>"; };
@@ -39330,6 +39332,7 @@
 				EFCC6C8D20FE914000A2321B /* CanvasActivityRecord.h */,
 				46C3C1F928CBCB9300C3DA78 /* COEPInheritenceViolationReportBody.cpp */,
 				46C3C1F728CBCB9300C3DA78 /* COEPInheritenceViolationReportBody.h */,
+				7B2E4C1D9A3F60518D4E27AD /* ContentExtensionEnablement.h */,
 				A149786C1ABAF33800CEF7E4 /* ContentFilter.cpp */,
 				A149786D1ABAF33800CEF7E4 /* ContentFilter.h */,
 				5CDCDDBF23D7B7BE00BA34A1 /* ContentFilterClient.h */,
@@ -45473,6 +45476,7 @@
 				51B45D211AB8D1E200117CD2 /* ContentExtension.h in Headers */,
 				5CDFA6C81AA4F2DA00EA8746 /* ContentExtensionActions.h in Headers */,
 				7C93F34E1AA6BF0700A98BAB /* ContentExtensionCompiler.h in Headers */,
+				7B2E4C1D9A3F60518D4E27AE /* ContentExtensionEnablement.h in Headers */,
 				7CFDC57D1AC1D80500E24A57 /* ContentExtensionError.h in Headers */,
 				26F0C8981A2E724B002794F8 /* ContentExtensionParser.h in Headers */,
 				26F0C89C1A2EC110002794F8 /* ContentExtensionRule.h in Headers */,

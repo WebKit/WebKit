@@ -602,6 +602,14 @@ public:
     std::optional<WebCore::DevicePostureType> currentDevicePostureType;
     bool forceNeedsSecureInputReevaluation { false };
 
+    struct PendingRestoredBackForwardWebsitePolicies {
+        RefPtr<API::WebsitePolicies> websitePolicies;
+        bool contentExtensionsDisabledByReload { false };
+    };
+    HashMap<WebCore::BackForwardItemIdentifier, PendingRestoredBackForwardWebsitePolicies> pendingRestoredBackForwardWebsitePolicies;
+    bool mainFrameContentExtensionsDisabledByReload { false };
+    bool isCommittingProvisionalPage { false };
+
     explicit Internals(WebPageProxy&, bool processInheritedFromOpener);
 
 #if ENABLE(SPEECH_SYNTHESIS)

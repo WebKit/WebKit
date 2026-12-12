@@ -55,6 +55,44 @@ Ref<WebsitePolicies> WebsitePolicies::copy() const
     return policies;
 }
 
+Ref<WebsitePolicies> WebsitePolicies::createByUpdatingPolicies(const WebsitePolicies* existingPolicies, const WebsitePolicies& updatedPolicies)
+{
+    Ref policies = WebsitePolicies::create();
+    policies->m_data = updatedPolicies.m_data;
+    if (existingPolicies) {
+        policies->setWebsiteDataStore(existingPolicies->m_websiteDataStore.get());
+        policies->setUserContentController(existingPolicies->m_userContentController.get());
+        policies->setLockdownModeEnabled(existingPolicies->m_lockdownModeEnabled);
+        policies->setIsEnhancedSecurityEnabled(existingPolicies->m_isEnhancedSecurityEnabled);
+        policies->m_data.preferredContentMode = existingPolicies->m_data.preferredContentMode;
+        policies->m_data.allowSiteSpecificQuirksToOverrideContentMode = existingPolicies->m_data.allowSiteSpecificQuirksToOverrideContentMode;
+        policies->m_data.applicationNameForDesktopUserAgent = existingPolicies->m_data.applicationNameForDesktopUserAgent;
+        policies->m_data.prefersIsolatedProcess = existingPolicies->m_data.prefersIsolatedProcess;
+#if ENABLE(DEVICE_ORIENTATION)
+        if (!policies->m_data.deviceOrientationAndMotionAccessState)
+            policies->m_data.deviceOrientationAndMotionAccessState = existingPolicies->m_data.deviceOrientationAndMotionAccessState;
+#endif
+#if ENABLE(TOUCH_EVENTS)
+        if (!policies->m_data.overrideTouchEventDOMAttributesEnabled)
+            policies->m_data.overrideTouchEventDOMAttributesEnabled = existingPolicies->m_data.overrideTouchEventDOMAttributesEnabled;
+#endif
+#if ENABLE(IOS_TOUCH_EVENTS)
+        if (!policies->m_data.overrideShouldReportZeroMaxTouchPoints)
+            policies->m_data.overrideShouldReportZeroMaxTouchPoints = existingPolicies->m_data.overrideShouldReportZeroMaxTouchPoints;
+#endif
+        if (!policies->m_data.overrideShouldReportViewportSizeAsScreenSize)
+            policies->m_data.overrideShouldReportViewportSizeAsScreenSize = existingPolicies->m_data.overrideShouldReportViewportSizeAsScreenSize;
+        if (!policies->m_data.overrideShouldReportDesktopClassPointingDevice)
+            policies->m_data.overrideShouldReportDesktopClassPointingDevice = existingPolicies->m_data.overrideShouldReportDesktopClassPointingDevice;
+    } else {
+        policies->m_data.preferredContentMode = WebKit::WebContentMode::Recommended;
+        policies->m_data.allowSiteSpecificQuirksToOverrideContentMode = false;
+        policies->m_data.applicationNameForDesktopUserAgent = { };
+        policies->m_data.prefersIsolatedProcess = false;
+    }
+    return policies;
+}
+
 WebsitePolicies::~WebsitePolicies() = default;
 
 void WebsitePolicies::setWebsiteDataStore(RefPtr<WebKit::WebsiteDataStore>&& websiteDataStore)
@@ -72,6 +110,16 @@ WebKit::WebsitePoliciesData WebsitePolicies::dataForProcess(WebKit::WebProcessPr
     auto data = m_data;
     if (RefPtr controller = m_userContentController)
         data.userContentControllerParameters = controller->parametersForProcess(process);
+    return data;
+}
+
+WebKit::WebsitePoliciesData WebsitePolicies::dataForRemotePage() const
+{
+    auto data = m_data;
+    data.userContentControllerParameters = std::nullopt;
+    data.customHeaderFields.clear();
+    data.alternateRequest = { };
+    data.overrideReferrerForAllRequests = { };
     return data;
 }
 

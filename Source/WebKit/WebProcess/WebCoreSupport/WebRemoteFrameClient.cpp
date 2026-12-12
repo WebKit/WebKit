@@ -313,6 +313,7 @@ void WebRemoteFrameClient::applyWebsitePolicies(WebsitePoliciesData&& websitePol
     coreFrame->setCustomNavigatorPlatform(WTF::move(websitePolicies.customNavigatorPlatform));
     coreFrame->setAutoplayPolicy(core(websitePolicies.autoplayPolicy));
     coreFrame->setColorSchemePreference(websitePolicies.colorSchemePreference);
+    coreFrame->setContentExtensionEnablement(WTF::move(websitePolicies.contentExtensionEnablement));
 }
 
 void WebRemoteFrameClient::updateScrollingMode(ScrollbarMode scrollingMode)

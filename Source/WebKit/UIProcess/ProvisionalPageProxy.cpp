@@ -128,7 +128,7 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
     if (suspendedPage) {
         ASSERT(&suspendedPage->process() == process.ptr());
         ASSERT(navigation.targetItem());
-        suspendedPage->unsuspend(navigation.targetItem()->mainFrameItem().identifier());
+        suspendedPage->unsuspend(navigation.targetItem()->mainFrameItem().identifier(), WebPageProxy::remotePageWebsitePoliciesForBackForwardCacheRestore(navigation));
         m_mainFrame = suspendedPage->mainFrame();
         m_mainFrame->updateReferrerPolicy(ReferrerPolicy::EmptyString);
     } else if (m_shouldReuseMainFrame) {
@@ -281,6 +281,12 @@ void ProvisionalPageProxy::cancel(ProvisionalLoadIsReplaced isReplaced)
     didFailProvisionalLoad(WTF::move(frameInfo), ResourceRequest { m_request }, m_navigationID, String { m_provisionalLoadURL.string() }, WTF::move(error), WebCore::WillContinueLoading::No, UserData { }, WebCore::WillInternallyHandleFailure::No, isReplaced); // Will delete |this|.
 }
 
+static void syncCommittedWebsitePoliciesToRemotePage(const WebPageProxy& page, WebProcessProxy& process, PageIdentifier pageID)
+{
+    RefPtr committedWebsitePolicies = page.mainFrameWebsitePolicies();
+    process.send(Messages::WebPage::UpdateWebsitePolicies(committedWebsitePolicies ? committedWebsitePolicies->dataForRemotePage() : WebsitePoliciesData { }), pageID);
+}
+
 void ProvisionalPageProxy::navigationWillContinueInAnotherProcess()
 {
     RefPtr page = m_page;
@@ -294,9 +300,12 @@ void ProvisionalPageProxy::navigationWillContinueInAnotherProcess()
         process->send(Messages::WebFrame::StopLoadingDueToProcessSwap(m_navigationID), mainFrame->frameID());
         process->send(Messages::WebFrame::DestroyProvisionalFrame(), mainFrame->frameID());
         m_browsingContextGroup->transitionProvisionalPageToRemotePage(*this, *m_siteOfTakenOverRemotePage);
+        syncCommittedWebsitePoliciesToRemotePage(*page, process, m_webPageID);
         m_shouldClosePage = false;
     } else if (RefPtr takenRemotePage = std::exchange(m_takenRemotePage, nullptr)) {
         PROVISIONALPAGEPROXY_RELEASE_LOG(ProcessSwapping, "navigationWillContinueInAnotherProcess: Returning the taken remote page to the browsing context group");
+        Ref takenRemotePageProcess = takenRemotePage->process();
+        syncCommittedWebsitePoliciesToRemotePage(*page, takenRemotePageProcess, takenRemotePage->pageID());
         m_browsingContextGroup->addRemotePage(*page, takenRemotePage.releaseNonNull());
     }
 }
@@ -346,7 +355,7 @@ void ProvisionalPageProxy::initializeWebPage(RefPtr<API::WebsitePolicies>&& webs
         creationParameters.remotePageParameters = RemotePageParameters {
             m_request.url(),
             mainFrame->frameTreeCreationParameters(),
-            websitePolicies ? std::optional(websitePolicies->dataForProcess(process)) : std::nullopt,
+            websitePolicies ? std::optional(websitePolicies->dataForRemotePage()) : std::nullopt,
             DocumentSyncData::create()
         };
         creationParameters.provisionalFrameCreationParameters = mainFrame->provisionalFrameCreationParameters(
@@ -566,10 +575,15 @@ void ProvisionalPageProxy::didFailProvisionalLoad(FrameInfoData&& frameInfo, Res
     if (protect(page->preferences())->siteIsolationEnabled()) {
         if (m_shouldReuseMainFrame && willContinueLoading == WebCore::WillContinueLoading::No) {
             // Otherwise the next provisional load in this process would create a second provisional frame.
-            protect(process())->send(Messages::WebFrame::DestroyProvisionalFrame(), frameInfo.frameID);
+            Ref process = this->process();
+            process->send(Messages::WebFrame::DestroyProvisionalFrame(), frameInfo.frameID);
             m_browsingContextGroup->transitionProvisionalPageToRemotePage(*this, Site(request.url()));
-        } else if (m_takenRemotePage)
-            m_browsingContextGroup->addRemotePage(*page, m_takenRemotePage.releaseNonNull());
+            syncCommittedWebsitePoliciesToRemotePage(*page, process, m_webPageID);
+        } else if (RefPtr takenRemotePage = std::exchange(m_takenRemotePage, nullptr)) {
+            Ref takenRemotePageProcess = takenRemotePage->process();
+            syncCommittedWebsitePoliciesToRemotePage(*page, takenRemotePageProcess, takenRemotePage->pageID());
+            m_browsingContextGroup->addRemotePage(*page, takenRemotePage.releaseNonNull());
+        }
         m_shouldClosePage = !m_shouldReuseMainFrame;
     } else if (RefPtr pageMainFrame = page->mainFrame())
         pageMainFrame->didFailProvisionalLoad();

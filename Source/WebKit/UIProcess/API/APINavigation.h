@@ -149,7 +149,7 @@ public:
     void markAsFromLoadData() { m_isFromLoadData = true; }
     bool isFromLoadData() const { return m_isFromLoadData; }
 
-    // Only used in the UI process; clients and the web process never see an alternate HTML load's navigation.
+    // Clients never see an alternate HTML load's navigation.
     void markAsAlternateHTMLLoad(const WTF::URL& unreachableURL, const WTF::String& provisionalLoadErrorURL)
     {
         m_isAlternateHTMLLoad = true;
@@ -276,6 +276,12 @@ public:
     std::optional<WebCore::ProcessIdentifier> backForwardCacheMainFrameProcessIdentifier() const { return m_backForwardCacheMainFrameProcessIdentifier; }
     void setBackForwardCacheMainFrameProcessIdentifier(WebCore::ProcessIdentifier identifier) { m_backForwardCacheMainFrameProcessIdentifier = identifier; }
 
+    void setCachedWebsitePolicies(RefPtr<API::WebsitePolicies>&& policies) { m_cachedWebsitePolicies = WTF::move(policies); }
+    API::WebsitePolicies* cachedWebsitePolicies() const LIFETIME_BOUND { return m_cachedWebsitePolicies.get(); }
+
+    void setCachedContentExtensionsDisabledByReload(bool disabled) { m_cachedContentExtensionsDisabledByReload = disabled; }
+    bool cachedContentExtensionsDisabledByReload() const { return m_cachedContentExtensionsDisabledByReload; }
+
     static constexpr Seconds navigationActivityTimeout { 30_s };
 
     unsigned processActivityGroupSizeForTesting() const;
@@ -320,11 +326,13 @@ private:
     bool m_hasStorageForCurrentSite : 1 { false };
     bool m_isEnhancedSecurityLinkForCurrentSite : 1 { false };
     bool m_hasCrossOriginRedirect : 1 { false };
+    bool m_cachedContentExtensionsDisabledByReload : 1 { false };
     WTF::URL m_unreachableURL;
     WTF::String m_provisionalLoadErrorURL;
     RefPtr<WebKit::WebBackForwardListItem> m_failedBackForwardItem;
     std::optional<WebCore::FrameLoadType> m_failedBackForwardLoadType;
     RefPtr<API::WebsitePolicies> m_websitePolicies;
+    RefPtr<API::WebsitePolicies> m_cachedWebsitePolicies;
     std::optional<OptionSet<WebCore::AdvancedPrivacyProtections>> m_originatorAdvancedPrivacyProtections;
     std::optional<WebCore::RegistrableDomain> m_unpartitionedStorageSite;
     WebCore::BrowsingContextGroupSwitchDecision m_browsingContextGroupSwitchDecisionForEmptyDocument { WebCore::BrowsingContextGroupSwitchDecision::StayInGroup };

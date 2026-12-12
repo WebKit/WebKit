@@ -2835,6 +2835,7 @@ bool DocumentLoader::allowsActiveContentRuleListActionsForURL(const String& cont
 void DocumentLoader::copyContentRuleListPoliciesFrom(const DocumentLoader& other)
 {
     m_contentExtensionEnablement = other.m_contentExtensionEnablement;
+    m_contentExtensionsDisabledByReload = other.m_contentExtensionsDisabledByReload;
     m_activeContentRuleListActionPatterns = other.m_activeContentRuleListActionPatterns;
 }
 

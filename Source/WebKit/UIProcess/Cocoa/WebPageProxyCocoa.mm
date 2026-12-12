@@ -30,6 +30,7 @@
 #import "APINavigation.h"
 #import "APIPageConfiguration.h"
 #import "APIUIClient.h"
+#import "APIWebsitePolicies.h"
 #import "AppleMediaServicesUISPI.h"
 #import "BrowsingWarning.h"
 #import "CocoaImage.h"
