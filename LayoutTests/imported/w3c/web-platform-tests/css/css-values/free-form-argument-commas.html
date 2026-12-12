@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS Values: top-level commas in free-form production arguments</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#component-function-commas">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#attr-notation">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#inherit-notation">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#if-notation">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#ident">
+<link rel="help" href="https://drafts.csswg.org/css-variables-2/#funcdef-var">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<div id="target"></div>
+<script>
+  // A free-form production argument that does not start with a {} block does not match top-level
+  // commas, so a comma-containing value has to be wrapped in {}.
+  test_invalid_value('font-family', 'attr(data-missing, Arial, sans-serif)');
+  test_invalid_value('font-family', 'attr(data-missing, Arial,)');
+  test_invalid_value('font-family', 'inherit(--missing, Arial, sans-serif)');
+  test_invalid_value('font-family', 'if(else: Arial, sans-serif)');
+  test_invalid_value('font-family', 'ident(Arial, sans-serif)');
+
+  test_computed_value('font-family', 'attr(data-missing, {Arial, sans-serif})', 'Arial, sans-serif');
+  test_computed_value('font-family', 'attr(data-missing, Arial)', 'Arial');
+
+  // For legacy compat reasons, var()'s fallback is a non-strict free-form production, which may contain
+  // top-level commas.
+  test_computed_value('font-family', 'var(--missing, Arial, sans-serif)', 'Arial, sans-serif');
+</script>
