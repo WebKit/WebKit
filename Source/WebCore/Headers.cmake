@@ -1941,6 +1941,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/DiagnosticLoggingKeys.h
     page/DiagnosticLoggingResultType.h
     page/DisabledAdaptations.h
+    page/DocumentURLMutationData.h
     page/DragActions.h
     page/DragClient.h
     page/DragController.h
@@ -1976,7 +1977,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/IntersectionObserverMarginBox.h
     page/IsLoggedIn.h
     page/LayoutMilestone.h
-    page/LinkComponentHidingData.h
     page/LinkDecorationFilteringData.h
     page/LocalDOMWindow.h
     page/LocalDOMWindowProperty.h

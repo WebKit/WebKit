@@ -55,6 +55,8 @@ NavigationRequester NavigationRequester::from(Document& document)
 {
     RefPtr frame = document.frame();
     RefPtr parentFrame = frame ? frame->tree().parent() : nullptr;
+    auto linkComponentHidingAudience = document.adjustedURLForBindings() != document.url() ? document.linkComponentHidingAudience() : OptionSet<LinkComponentHidingAudience> { };
+    auto adjustedURL = linkComponentHidingAudience.isEmpty() ? URL { } : document.adjustedURLForBindings();
 
     return {
         document.url().isEmpty() ? aboutBlankURL() : document.url(),
@@ -79,6 +81,8 @@ NavigationRequester NavigationRequester::from(Document& document)
         PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::LocalNetwork, document, PermissionsPolicy::ShouldReportViolation::No),
         PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::LoopbackNetwork, document, PermissionsPolicy::ShouldReportViolation::No),
         document.agentClusterIdentifier(),
+        WTF::move(adjustedURL),
+        linkComponentHidingAudience,
     };
 }
 

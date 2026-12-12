@@ -3716,6 +3716,12 @@ struct WebCore::CustomHeaderFields {
     Vector<String> thirdPartyDomains;
 };
 
+[OptionSet] enum class WebCore::LinkComponentHidingAudience : uint8_t {
+    AllScripts,
+    CrossSiteScripts,
+    KnownTrackingScripts,
+};
+
 struct WebCore::NavigationRequester {
     URL url;
     Ref<WebCore::SecurityOrigin> securityOrigin;
@@ -3736,6 +3742,8 @@ struct WebCore::NavigationRequester {
     bool localNetworkAllowedByPermissionsPolicy;
     bool loopbackNetworkAllowedByPermissionsPolicy;
     std::optional<WebCore::AgentClusterIdentifier> agentClusterIdentifier;
+    URL adjustedURL;
+    OptionSet<WebCore::LinkComponentHidingAudience> linkComponentHidingAudience;
 };
 
 struct WebCore::PolicyContainer {
@@ -5778,7 +5786,7 @@ struct WebCore::LinkDecorationFilteringData {
     String linkDecoration;
 };
 
-header: <WebCore/LinkComponentHidingData.h>
+header: <WebCore/DocumentURLMutationData.h>
 enum class WebCore::LinkComponent : uint8_t {
     Query,
     Path,
@@ -5786,13 +5794,18 @@ enum class WebCore::LinkComponent : uint8_t {
     Fragment
 };
 
-struct WebCore::LinkComponentHidingData {
-    WebCore::LinkComponent component;
-    String queryParameter;
-    unsigned index;
+header: <WebCore/DocumentURLMutationData.h>
+[CustomHeader] struct WebCore::DocumentURLMutationURLConstraints {
     std::optional<WebCore::RegistrableDomain> domain;
     String subdomain;
     String path;
+};
+
+struct WebCore::DocumentURLMutationData {
+    WebCore::LinkComponent component;
+    String queryParameter;
+    unsigned index;
+    WebCore::DocumentURLMutationURLConstraints documentURL;
     String pattern;
 };
 

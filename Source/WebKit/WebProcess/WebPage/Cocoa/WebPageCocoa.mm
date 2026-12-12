@@ -1495,22 +1495,28 @@ static StringView linkComponentPathSegment(StringView path, unsigned index)
     return { };
 }
 
-static bool linkComponentRuleAppliesToURL(const LinkComponentHidingData& rule, const URL& url, const RegistrableDomain& domain)
+// The domain is the registrable domain of the URL.
+static bool urlMatchesDocumentURLMutationConstraints(const DocumentURLMutationURLConstraints& constraints, const URL& url, const RegistrableDomain& domain)
 {
-    if (rule.domain && *rule.domain != domain)
+    if (constraints.domain && *constraints.domain != domain)
         return false;
 
-    if (rule.subdomain.isEmpty() && rule.path.isEmpty())
+    if (constraints.subdomain.isEmpty() && constraints.path.isEmpty())
         return true;
 
     // When both a subdomain and a path are given, seeing either one is enough.
-    if (!rule.subdomain.isEmpty()) {
+    if (!constraints.subdomain.isEmpty()) {
         for (auto label : linkComponentSubdomains(url.host(), domain).splitAllowingEmptyEntries('.')) {
-            if (equalIgnoringASCIICase(label, rule.subdomain))
+            if (equalIgnoringASCIICase(label, constraints.subdomain))
                 return true;
         }
     }
-    return !rule.path.isEmpty() && url.path().contains(StringView { rule.path });
+    return !constraints.path.isEmpty() && url.path().contains(StringView { constraints.path });
+}
+
+static bool linkComponentRuleAppliesToURL(const DocumentURLMutationData& rule, const URL& url, const RegistrableDomain& domain)
+{
+    return urlMatchesDocumentURLMutationConstraints(rule.documentURL, url, domain);
 }
 
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
@@ -1522,7 +1528,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
     if (!hasAllowedQueryParameters)
         RELEASE_LOG_ERROR(ResourceLoadStatistics, "Unable to hide query parameters from script (missing data)");
 
-    Borrow linkComponentRules = m_internals->linkComponentHidingData;
+    Borrow linkComponentRules = m_internals->documentURLMutationData;
     if (!hasAllowedQueryParameters && linkComponentRules->isEmpty())
         return url;
 
