@@ -7262,8 +7262,8 @@ void SpeculativeJIT::compileStringEquality(
     const JumpList& fastTrue, const JumpList& fastFalse,
     Edge leftEdge, Edge rightEdge)
 {
-    String leftConst = leftEdge ? leftEdge->tryGetString(m_graph) : String();
-    String rightConst = rightEdge ? rightEdge->tryGetString(m_graph) : String();
+    String leftConst = leftEdge ? leftEdge->tryGetString() : String();
+    String rightConst = rightEdge ? rightEdge->tryGetString() : String();
     bool leftAtom = !leftConst.isNull() && leftConst.impl()->isAtom();
     bool rightAtom = !rightConst.isNull() && rightConst.impl()->isAtom();
 
@@ -7284,6 +7284,7 @@ void SpeculativeJIT::compileStringEquality(
 
     auto resolveDataPtr = [&](bool atom, const String& constStr, GPRReg implGPR) {
         if (atom) {
+            m_graph.identifiers().ensure(uncheckedDowncast<AtomStringImpl>(constStr.impl()));
             const void* data = constStr.is8Bit()
                 ? static_cast<const void*>(constStr.span8().data())
                 : static_cast<const void*>(constStr.span16().data());
@@ -8055,7 +8056,7 @@ bool SpeculativeJIT::canBeRope(Edge edge)
     }
 
     // If this value is LazyValue, it will be converted to JSString, and the result must be non-rope string.
-    String string = edge->tryGetString(m_graph);
+    String string = edge->tryGetString();
     if (!string.isNull())
         return false;
     return true;
@@ -8063,7 +8064,7 @@ bool SpeculativeJIT::canBeRope(Edge edge)
 
 std::optional<unsigned> SpeculativeJIT::tryGetConstantStringLength(Edge edge)
 {
-    String string = edge->tryGetString(m_graph);
+    String string = edge->tryGetString();
     if (!!string)
         return string.length();
     if (JSValue value = m_state.forNode(edge).m_value) {
@@ -13940,11 +13941,11 @@ void SpeculativeJIT::compileStringReplaceString(Node* node)
 {
     if (node->child3().useKind() == StringUse) {
         const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
-        String searchString = node->child2()->tryGetString(m_graph);
+        String searchString = node->child2()->tryGetString();
         if (!!searchString)
             tablePointer = m_graph.tryAddStringSearchTable8(searchString);
 
-        String replacementString = node->child3()->tryGetString(m_graph);
+        String replacementString = node->child3()->tryGetString();
         if (!!replacementString) {
             if (!replacementString.length()) {
                 SpeculateCellOperand string(this, node->child1());
@@ -17885,10 +17886,10 @@ void SpeculativeJIT::compileMakeAtomString(Node* node)
     case 2: {
         const ConcatKeyAtomStringCache* cache = nullptr;
         GPRReg variableGPR = InvalidGPRReg;
-        if (auto string = node->child1()->tryGetString(m_graph); !string.isNull()) {
+        if (auto string = node->child1()->tryGetString(); !string.isNull()) {
             cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable1);
             variableGPR = opGPRs[1];
-        } else if (auto string = node->child2()->tryGetString(m_graph); !string.isNull()) {
+        } else if (auto string = node->child2()->tryGetString(); !string.isNull()) {
             cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable0);
             variableGPR = opGPRs[0];
         }
@@ -17915,16 +17916,16 @@ void SpeculativeJIT::compileMakeAtomString(Node* node)
     case 3: {
         const ConcatKeyAtomStringCache* cache = nullptr;
         GPRReg variableGPR = InvalidGPRReg;
-        if (auto s0 = node->child1()->tryGetString(m_graph); !s0.isNull()) {
-            if (auto s1 = node->child2()->tryGetString(m_graph); !s1.isNull()) {
+        if (auto s0 = node->child1()->tryGetString(); !s0.isNull()) {
+            if (auto s1 = node->child2()->tryGetString(); !s1.isNull()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s1, ConcatKeyAtomStringCache::Mode::Variable2);
                 variableGPR = opGPRs[2];
-            } else if (auto s2 = node->child3()->tryGetString(m_graph); !s2.isNull()) {
+            } else if (auto s2 = node->child3()->tryGetString(); !s2.isNull()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s2, ConcatKeyAtomStringCache::Mode::Variable1);
                 variableGPR = opGPRs[1];
             }
-        } else if (auto s1 = node->child2()->tryGetString(m_graph); !s1.isNull()) {
-            if (auto s2 = node->child3()->tryGetString(m_graph); !s2.isNull()) {
+        } else if (auto s1 = node->child2()->tryGetString(); !s1.isNull()) {
+            if (auto s2 = node->child3()->tryGetString(); !s2.isNull()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s1, s2, ConcatKeyAtomStringCache::Mode::Variable0);
                 variableGPR = opGPRs[0];
             }
@@ -18095,7 +18096,7 @@ void SpeculativeJIT::compileStringLocaleCompare(Node* node)
 void SpeculativeJIT::compileStringIndexOf(Node* node)
 {
     std::optional<char16_t> character;
-    String searchString = node->child2()->tryGetString(m_graph);
+    String searchString = node->child2()->tryGetString();
     if (!!searchString && searchString.length() == 1)
         character = searchString.codeUnitAt(0);
 
@@ -18246,7 +18247,7 @@ void SpeculativeJIT::compileStringSearch(Node* node)
 void SpeculativeJIT::compileStringLastIndexOf(Node* node)
 {
     std::optional<char16_t> character;
-    String searchString = node->child2()->tryGetString(m_graph);
+    String searchString = node->child2()->tryGetString();
     if (!!searchString && searchString.length() == 1)
         character = searchString.codeUnitAt(0);
 
@@ -18407,7 +18408,7 @@ void SpeculativeJIT::compileStringStartsOrEndsWith(Node* node)
     bool isStartsWith = node->op() == StringStartsWith;
 
     if (!node->child3()) {
-        String search = node->child2()->tryGetString(m_graph);
+        String search = node->child2()->tryGetString();
         if (!search.isNull() && search.length() >= 1 && search.length() <= maxConstantSearchLength && search.is8Bit()) {
             compileStringStartsOrEndsWithConstant(node, isStartsWith, search.span8());
             return;

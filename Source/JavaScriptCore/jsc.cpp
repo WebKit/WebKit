@@ -2606,7 +2606,7 @@ void Workers::broadcast(NOESCAPE const Func& func)
 void Workers::report(const String& string)
 {
     Locker locker { m_lock };
-    m_reports.append(string.isolatedCopy());
+    m_reports.append(string);
     m_condition.notifyAll();
 }
 
@@ -2750,7 +2750,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSGlobalObject* globalObject
     // Register the agent here, on the starting thread, so a broadcast that happens before its
     // thread runs is queued for it rather than lost. That is what lets the agent start detached.
     auto agentWorker = makeUniqueRef<Worker>(Workers::singleton(), false);
-    startAgentThread(globalObject, "JSC Agent"_s, [sourceCode = WTF::move(sourceCode).isolatedCopy(), workerPath = WTF::move(workerPath).isolatedCopy(), agentWorker = WTF::move(agentWorker)] mutable {
+    startAgentThread(globalObject, "JSC Agent"_s, [sourceCode = WTF::move(sourceCode), workerPath = WTF::move(workerPath), agentWorker = WTF::move(agentWorker)] mutable {
         CommandLine commandLine(CommandLine::CommandLineForWorkers);
         commandLine.m_interactive = false;
         runJSC(
@@ -2874,7 +2874,7 @@ void startWorkerThread(JSGlobalObject* globalObject, WorkerScript&& script, Ref<
     RETURN_IF_EXCEPTION(scope, void());
 
     scope.release();
-    startAgentThread(globalObject, "JSC Worker"_s, [source = WTF::move(source).isolatedCopy(), sourceURL = WTF::move(sourceURL).isolatedCopy(), isModule = script.isModule, channel = WTF::move(channel)] mutable {
+    startAgentThread(globalObject, "JSC Worker"_s, [source = WTF::move(source), sourceURL = WTF::move(sourceURL), isModule = script.isModule, channel = WTF::move(channel)] mutable {
         runWorker(source, sourceURL, isModule, WTF::move(channel));
     });
 }

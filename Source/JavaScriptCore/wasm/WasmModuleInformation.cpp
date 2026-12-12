@@ -112,19 +112,18 @@ String ModuleInformation::declaredName() const
     if (!this->sourceURL.isEmpty()) {
         // LLDB normalizes "//" -> "/" in library names (FileSpec treats them as paths),
         // so we strip the URL scheme and store only "host/path" to avoid mangling.
-        auto sourceURL = makeString(this->sourceURL);
-        URL url { sourceURL };
+        URL url { this->sourceURL };
         if (url.isValid() && !url.host().isEmpty())
             result.append(makeString(url.host(), url.path()));
         else
-            result.append(sourceURL);
+            result.append(this->sourceURL);
     }
 
     const auto& rawName = nameSection().moduleName;
     if (!rawName.isEmpty()) {
         if (!result.isEmpty())
             result.append(':');
-        result.append(rawName.span());
+        result.append(rawName);
     }
 
     debugInfo->cachedDeclaredName = result.toString();
@@ -149,26 +148,12 @@ void ModuleInformation::setNameSection(Ref<NameSection>&& section)
     m_nameSectionPtr.store(m_nameSection.ptr(), std::memory_order_release);
 }
 
-static std::optional<Name> encodeAsImportName(const String& string)
-{
-    auto utf8 = tryMakeUTF8CString(string, ConversionMode::Strict);
-    if (!utf8)
-        return std::nullopt;
-    return Name(byteCast<char8_t>(utf8->span()));
-}
-
 // This is called during module creation, so at this point we have fully isolated access
 // to this ModuleInformation object.
 void ModuleInformation::applyCompileOptions(const WebAssemblyCompileOptions& options)
 {
-    const auto& constants = options.importedStringConstants();
-    if (constants.has_value())
-        m_importedStringConstants = encodeAsImportName(*constants);
-    const auto& builtinSetNames = options.qualifiedBuiltinSetNames();
-    for (const auto& name : builtinSetNames) {
-        if (auto encoded = encodeAsImportName(name))
-            m_qualifiedBuiltinSetNames.append(WTF::move(*encoded));
-    }
+    m_importedStringConstants = options.importedStringConstants();
+    m_qualifiedBuiltinSetNames = options.qualifiedBuiltinSetNames();
     populateImportShouldBeHidden();
 }
 
@@ -187,12 +172,9 @@ void ModuleInformation::populateImportShouldBeHidden()
         if (importedStringConstantsEquals(import.module))
             importShouldBeHidden.testAndSet(i);
         else if (builtinSetsInclude(import.module)) {
-            auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(makeString(import.module));
-            if (builtinSet) {
-                String fieldName = makeString(import.field);
-                if (builtinSet->findBuiltin(fieldName))
-                    importShouldBeHidden.testAndSet(i);
-            }
+            auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module);
+            if (builtinSet && builtinSet->findBuiltin(import.field))
+                importShouldBeHidden.testAndSet(i);
         }
     }
 }

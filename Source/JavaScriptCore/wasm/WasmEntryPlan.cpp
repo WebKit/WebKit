@@ -306,7 +306,7 @@ bool EntryPlan::generateWasmToWasmStubs()
         Import* import = &m_moduleInformation->imports[importIndex];
         if (import->kind != ExternalKind::Function)
             continue;
-        dataLogLnIf(WasmEntryPlanInternal::verbose, "Processing import function number "_s, importFunctionIndex, ": "_s, makeString(import->module), ": "_s, makeString(import->field));
+        dataLogLnIf(WasmEntryPlanInternal::verbose, "Processing import function number "_s, importFunctionIndex, ": "_s, import->module, ": "_s, import->field);
 
 #if ENABLE(JIT)
         if (Options::useJIT()) {

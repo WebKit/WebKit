@@ -595,9 +595,9 @@ private:
         case ValueAdd: {
             if (m_node->child1()->isConstant()
                 && m_node->child2()->isConstant()
-                && (!!m_node->child1()->tryGetString(m_graph) || !!m_node->child2()->tryGetString(m_graph))) {
+                && (!!m_node->child1()->tryGetString() || !!m_node->child2()->tryGetString())) {
                 auto tryGetConstantString = [&] (Node* node) -> String {
-                    String string = node->tryGetString(m_graph);
+                    String string = node->tryGetString();
                     if (!string.isEmpty())
                         return string;
                     JSValue value = node->constant()->value();
@@ -641,13 +641,13 @@ private:
         case MakeAtomString:
         case StrCat: {
             // Constant folding.
-            String string0 = m_node->child1()->tryGetString(m_graph);
+            String string0 = m_node->child1()->tryGetString();
             if (!string0) {
                 if (m_node->child2() && m_node->child3()) {
-                    String string1 = m_node->child2()->tryGetString(m_graph);
+                    String string1 = m_node->child2()->tryGetString();
                     if (!string1)
                         break;
-                    String string2 = m_node->child3()->tryGetString(m_graph);
+                    String string2 = m_node->child3()->tryGetString();
                     if (!string2)
                         break;
 
@@ -672,7 +672,7 @@ private:
                 break;
             }
 
-            String string1 = m_node->child2()->tryGetString(m_graph);
+            String string1 = m_node->child2()->tryGetString();
             if (!string1)
                 break;
 
@@ -687,7 +687,7 @@ private:
                 break;
             }
 
-            String string2 = m_node->child3()->tryGetString(m_graph);
+            String string2 = m_node->child3()->tryGetString();
             if (!string2) {
                 if (!builder.hasOverflowed()) [[likely]] {
                     LazyJSValue value = LazyJSValue::newString(m_graph, builder.toString());
@@ -783,7 +783,7 @@ private:
 
         case GetArrayLength: {
             if (m_node->arrayMode().type() == Array::Generic || m_node->arrayMode().type() == Array::String) {
-                String string = m_node->child1()->tryGetString(m_graph);
+                String string = m_node->child1()->tryGetString();
                 if (!!string) {
                     m_graph.convertToConstant(m_node, jsNumber(string.length()));
                     m_changed = true;
@@ -821,11 +821,11 @@ private:
             if (m_node->child1().useKind() != StringUse || m_node->child2().useKind() != StringUse)
                 break;
 
-            String pattern = m_node->child1()->tryGetString(m_graph);
+            String pattern = m_node->child1()->tryGetString();
             if (!pattern)
                 break;
 
-            String flagsString = m_node->child2()->tryGetString(m_graph);
+            String flagsString = m_node->child2()->tryGetString();
             if (!flagsString)
                 break;
 
@@ -1018,7 +1018,7 @@ private:
                 // NOTE: This mostly already protects us from having the compiler execute a regexp
                 // operation on a ginormous string by preventing us from getting our hands on ginormous
                 // strings in the first place.
-                String string = stringNode->tryGetString(m_graph);
+                String string = stringNode->tryGetString();
                 if (!string) {
                     dataLogLnIf(verbose, "Giving up because the string is unknown.");
                     return false;
@@ -1341,11 +1341,11 @@ private:
         case StringReplaceAll:
         case StringReplaceRegExp: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String replace = m_node->child3()->tryGetString(m_graph);
+            String replace = m_node->child3()->tryGetString();
             if (!replace)
                 break;
 
@@ -1470,15 +1470,15 @@ private:
 
         case StringReplaceString: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString(m_graph);
+            String searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
-            String replace = m_node->child3()->tryGetString(m_graph);
+            String replace = m_node->child3()->tryGetString();
             if (!replace)
                 break;
 
@@ -1524,7 +1524,7 @@ private:
                 }
             }
 
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
@@ -1567,7 +1567,7 @@ private:
                 }
             }
 
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
@@ -1597,11 +1597,11 @@ private:
 
         case StringIndexOf: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString(m_graph);
+            String searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
@@ -1627,11 +1627,11 @@ private:
 
         case StringLastIndexOf: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString(m_graph);
+            String searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
@@ -1667,11 +1667,11 @@ private:
             bool isStartsWith = m_node->op() == StringStartsWith;
 
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString(m_graph);
+            String string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString(m_graph);
+            String searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 

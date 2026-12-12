@@ -159,10 +159,10 @@ bool FunctionOverrides::initializeOverrideFor(const SourceCode& origCode, Functi
     String newBody;
     {
         Locker locker { overrides.m_lock };
-        auto it = overrides.m_entries.find(WTF::move(sourceBodyString).isolatedCopy());
+        auto it = overrides.m_entries.find(sourceBodyString);
         if (it == overrides.m_entries.end())
             return false;
-        newBody = it->value.isolatedCopy();
+        newBody = it->value;
     }
 
     initializeOverrideInfo(origCode, newBody, result);

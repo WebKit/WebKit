@@ -102,7 +102,7 @@ public:
         return u.character;
     }
 
-    String tryGetString(Graph&) const;
+    String tryGetString() const;
     
     StringImpl* stringImpl() const
     {

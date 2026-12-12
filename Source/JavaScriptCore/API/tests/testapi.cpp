@@ -35,6 +35,7 @@
 #include "SourceProfiler.h"
 #include <JavaScriptCore/JSContextRefPrivate.h>
 #include <JavaScriptCore/JSObjectRefPrivate.h>
+#include <JavaScriptCore/JSStringRefPrivate.h>
 #include <JavaScriptCore/JavaScript.h>
 #include <thread>
 #include <wtf/DataLog.h>
@@ -140,6 +141,7 @@ public:
     void promiseDrainDoesNotEatExceptions();
     void topCallFrameAccess();
     void markedJSValueArrayAndGC();
+    void noCopyStringPropertyNameLifetime();
     void classDefinitionWithJSSubclass();
     void classDefinitionRetainsParentClass();
     void proxyReturnedWithJSSubclassing();
@@ -838,6 +840,55 @@ void TestAPI::heapMembershipChanges()
         thread->waitForCompletion();
 
     check(!constraintsThatNeverRan.load(), "a marking constraint added while a collection is queued runs in the next full collection");
+}
+
+void TestAPI::noCopyStringPropertyNameLifetime()
+{
+    static constexpr JSChar asciiChars[] = {
+        'n', 'o', 'C', 'o', 'p', 'y', 'P', 'r', 'o', 'p', '_', 'a', 's', 'c', 'i', 'i', '_', '8', '4', '4', '9', '4'
+    };
+    static constexpr JSChar nonAsciiChars[] = {
+        'n', 'o', 'C', 'o', 'p', 'y', 'P', 'r', 'o', 'p', '_', 0x3042, 0x3044, 0x3046, '_', '8', '4', '4', '9', '4'
+    };
+
+    auto runCase = [&](const JSChar* expectedChars, size_t length, double expectedValue, const char* label) {
+        JSObjectRef object = JSObjectMake(context, nullptr, nullptr);
+        JSValueRef exception = nullptr;
+
+        auto heapBuffer = makeUniqueArray<JSChar>(length);
+        for (size_t i = 0; i < length; ++i)
+            heapBuffer[i] = expectedChars[i];
+
+        JSStringRef noCopyName = JSStringCreateWithCharactersNoCopy(heapBuffer.get(), length);
+        JSObjectSetProperty(context, object, noCopyName, JSValueMakeNumber(context, expectedValue), kJSPropertyAttributeNone, &exception);
+        check(!exception, label, ": JSObjectSetProperty should not throw");
+        JSStringRelease(noCopyName);
+
+        for (size_t i = 0; i < length; ++i)
+            heapBuffer[i] = 'X';
+        heapBuffer.reset();
+
+        JSStringRef lookupName = JSStringCreateWithCharacters(expectedChars, length);
+        check(JSObjectHasProperty(context, object, lookupName), label, ": JSObjectHasProperty should find property after NoCopy buffer is freed");
+
+        JSValueRef value = JSObjectGetProperty(context, object, lookupName, &exception);
+        check(!exception, label, ": JSObjectGetProperty should not throw");
+        check(JSValueIsStrictEqual(context, value, JSValueMakeNumber(context, expectedValue)), label, ": JSObjectGetProperty should return expected value");
+
+        JSPropertyNameArrayRef names = JSObjectCopyPropertyNames(context, object);
+        check(JSPropertyNameArrayGetCount(names) == 1, label, ": JSObjectCopyPropertyNames should return 1 property");
+        JSStringRef copiedName = JSPropertyNameArrayGetNameAtIndex(names, 0);
+        check(JSStringIsEqual(copiedName, lookupName), label, ": copied property name should match original characters");
+        JSPropertyNameArrayRelease(names);
+
+        check(JSObjectDeleteProperty(context, object, lookupName, &exception), label, ": JSObjectDeleteProperty should succeed");
+        check(!exception, label, ": JSObjectDeleteProperty should not throw");
+        check(!JSObjectHasProperty(context, object, lookupName), label, ": property should be gone after delete");
+        JSStringRelease(lookupName);
+    };
+
+    runCase(asciiChars, std::size(asciiChars), 42, "noCopyStringPropertyNameLifetime(ascii)");
+    runCase(nonAsciiChars, std::size(nonAsciiChars), 99, "noCopyStringPropertyNameLifetime(non-ascii)");
 }
 
 void TestAPI::checkThrownException(JSValueRef* exception, const ASCIILiteral& expectedMessage, const char* description)
@@ -1544,6 +1595,7 @@ int testCAPIViaCpp(const char* filter)
     RUN(proxyReturnedWithJSSubclassing());
     RUN(testJSObjectSetOnGlobalObjectSubclassDefinition());
     RUN(heapMembershipChanges());
+    RUN(noCopyStringPropertyNameLifetime());
 
     static Atomic<int> failed { 0 };
 

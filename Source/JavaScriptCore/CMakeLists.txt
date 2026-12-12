@@ -1600,7 +1600,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     wasm/WasmMemoryInformation.h
     wasm/WasmModule.h
     wasm/WasmModuleInformation.h
-    wasm/WasmName.h
     wasm/WasmNameSection.h
     wasm/WasmOSREntryData.h
     wasm/WasmOpcodeOrigin.h

@@ -539,12 +539,12 @@ void Node::convertToInByIdMaybeMegamorphic(Graph& graph, CacheableIdentifier ide
     m_opInfo = identifier;
 }
 
-String Node::tryGetString(Graph& graph)
+String Node::tryGetString()
 {
     if (hasConstant())
-        return constant()->tryGetString(graph);
+        return constant()->tryGetString();
     if (hasLazyJSValue())
-        return lazyJSValue().tryGetString(graph);
+        return lazyJSValue().tryGetString();
     return String();
 }
 

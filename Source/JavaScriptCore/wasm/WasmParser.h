@@ -75,7 +75,8 @@ protected:
 
     [[nodiscard]] bool consumeCharacter(std::span<const uint8_t>& pc, char) const;
     [[nodiscard]] bool consumeString(std::span<const uint8_t>& pc, ASCIILiteral) const;
-    [[nodiscard]] bool consumeUTF8String(std::span<const uint8_t>& pc, Name&, size_t) const;
+    [[nodiscard]] bool consumeUTF8String(std::span<const uint8_t>& pc, String&, size_t) const;
+    [[nodiscard]] bool skipUTF8String(std::span<const uint8_t>& pc, size_t) const;
 
     [[nodiscard]] bool parseVarUInt1(std::span<const uint8_t>& pc, uint8_t&) const;
     [[nodiscard]] bool parseInt7(std::span<const uint8_t>& pc, int8_t&) const;
@@ -156,7 +157,8 @@ protected:
 
     [[nodiscard]] ALWAYS_INLINE bool consumeCharacter(char c) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::consumeCharacter(pc, c); }); }
     [[nodiscard]] ALWAYS_INLINE bool consumeString(ASCIILiteral str) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::consumeString(pc, str); }); }
-    [[nodiscard]] ALWAYS_INLINE bool consumeUTF8String(Name& result, size_t stringLength) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::consumeUTF8String(pc, result, stringLength); }); }
+    [[nodiscard]] ALWAYS_INLINE bool consumeUTF8String(String& result, size_t stringLength) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::consumeUTF8String(pc, result, stringLength); }); }
+    [[nodiscard]] ALWAYS_INLINE bool skipUTF8String(size_t stringLength) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::skipUTF8String(pc, stringLength); }); }
 
     [[nodiscard]] ALWAYS_INLINE bool parseVarUInt1(uint8_t& result) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::parseVarUInt1(pc, result); }); }
     [[nodiscard]] ALWAYS_INLINE bool parseInt7(int8_t& result) { return withCursor([&](std::span<const uint8_t>& pc) { return ParserBase::parseInt7(pc, result); }); }
@@ -218,21 +220,52 @@ ALWAYS_INLINE bool ParserBase::consumeString(std::span<const uint8_t>& pc, ASCII
     return true;
 }
 
-ALWAYS_INLINE bool ParserBase::consumeUTF8String(std::span<const uint8_t>& pc, Name& result, size_t stringLength) const
+ALWAYS_INLINE bool ParserBase::consumeUTF8String(std::span<const uint8_t>& pc, String& result, size_t stringLength) const
+{
+    if (!stringLength) {
+        result = emptyString();
+        return true;
+    }
+    if (pc.size() < stringLength)
+        return false;
+
+    auto string = byteCast<char8_t>(pc.first(stringLength));
+    auto checked = WTF::Unicode::checkUTF8(string);
+    if (checked.characters.size() != string.size())
+        return false;
+
+    if (checked.isAllASCII) {
+        std::span<Latin1Character> buffer;
+        RefPtr impl = StringImpl::tryCreateUninitialized(string.size(), buffer);
+        if (!impl)
+            return false;
+        memcpySpan(buffer, byteCast<Latin1Character>(string));
+        result = impl.releaseNonNull();
+    } else {
+        std::span<char16_t> buffer;
+        RefPtr impl = StringImpl::tryCreateUninitialized(checked.lengthUTF16, buffer);
+        if (!impl)
+            return false;
+        auto converted = WTF::Unicode::convert(string, buffer);
+        ASSERT_UNUSED(converted, converted.code == WTF::Unicode::ConversionResultCode::Success && converted.buffer.size() == checked.lengthUTF16);
+        result = impl.releaseNonNull();
+    }
+
+    pc = pc.subspan(string.size());
+    return true;
+}
+
+ALWAYS_INLINE bool ParserBase::skipUTF8String(std::span<const uint8_t>& pc, size_t stringLength) const
 {
     if (!stringLength)
         return true;
     if (pc.size() < stringLength)
-        return false;
-    if (!result.tryReserveCapacity(stringLength))
         return false;
 
     auto string = byteCast<char8_t>(pc.first(stringLength));
     if (auto checkResult = WTF::Unicode::checkUTF8WithoutUTF16Length(string); checkResult.size() != string.size())
         return false;
 
-    result.grow(string.size());
-    memcpySpan(result.mutableSpan().last(string.size()), string);
     pc = pc.subspan(string.size());
     return true;
 }

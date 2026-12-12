@@ -80,7 +80,7 @@ static String& lastReplyStorage() WTF_REQUIRES_LOCK(lastReplyLock)
 String lastReply()
 {
     Locker locker { lastReplyLock };
-    return lastReplyStorage().isolatedCopy();
+    return lastReplyStorage();
 }
 
 // ========== Worker/Workers classes (duplicated from jsc.cpp) ==========
@@ -214,7 +214,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSC::JSGlobalObject * global
     Condition didStartCondition;
     bool didStart = false;
 
-    Thread::create("JSC Agent"_s, [script = script.isolatedCopy(), &didStartLock, &didStartCondition, &didStart] {
+    Thread::create("JSC Agent"_s, [script = WTF::move(script), &didStartLock, &didStartCondition, &didStart] {
         Worker worker(Workers::singleton(), false);
         VM& workerVM = VM::create(JSC::HeapType::Large).leakRef();
 
@@ -280,7 +280,7 @@ void setupTestEnvironment(DebugServer*& debugServer, ExecutionHandler*& executio
     debugServer->startRWI([](const String& packet) {
         {
             Locker locker { lastReplyLock };
-            lastReplyStorage() = packet.isolatedCopy();
+            lastReplyStorage() = packet;
         }
         replyCount++;
         dataLogLnIf(verboseLogging, RWI_REPLY_PREFIX, packet);
