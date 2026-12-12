@@ -100,11 +100,10 @@ struct GridDefinition {
 };
 
 // Static classification of how much grid-sizing work is required to compute
-// the grid's intrinsic widths. Set once per GridFormattingContext before
-// either the min-content or max-content scenario runs.
+// the grid's intrinsic widths.
 enum class IntrinsicWidthSizingPath : uint8_t {
-    ColumnsOnly, // No item's inline contribution depends on the item's own block size.
-    NeedsFullSizing, // At least one item's inline contribution depends on the item's own block size.
+    ColumnsOnly,
+    NeedsFullSizing,
 };
 
 class GridFormattingContext {
@@ -123,7 +122,6 @@ public:
     };
 
     IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
-    IntrinsicWidthSizingPath intrinsicWidthSizingPath() const { return m_intrinsicWidthSizingPath; }
 
     PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
 
@@ -136,7 +134,7 @@ public:
     const WritingMode writingMode() const { return m_gridBox->style().writingMode(); }
 
 private:
-    IntrinsicWidthSizingPath classifyIntrinsicWidthSizingPath() const;
+    IntrinsicWidthSizingPath classifyIntrinsicWidthSizingPath(const LogicalGridItems&) const;
 
     const LayoutState& layoutState() const LIFETIME_BOUND { return m_globalLayoutState; }
     BoxGeometry& geometryForGridItem(const ElementBox&) LIFETIME_BOUND;
@@ -148,7 +146,6 @@ private:
     const CheckedRef<const ElementBox> m_gridBox;
     const CheckedRef<LayoutState> m_globalLayoutState;
     const IntegrationUtils m_integrationUtils;
-    const IntrinsicWidthSizingPath m_intrinsicWidthSizingPath;
 };
 
 } // namespace WebCore::Layout

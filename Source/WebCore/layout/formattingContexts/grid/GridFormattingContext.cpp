@@ -57,7 +57,6 @@ GridFormattingContext::GridFormattingContext(const ElementBox& gridBox, LayoutSt
     : m_gridBox(gridBox)
     , m_globalLayoutState(layoutState)
     , m_integrationUtils(layoutState)
-    , m_intrinsicWidthSizingPath(classifyIntrinsicWidthSizingPath())
 {
 }
 
@@ -609,14 +608,12 @@ GridContainerBaselines GridFormattingContext::computeGridContainerBaselines(cons
     });
 }
 
-IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath() const
+IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath(const LogicalGridItems& logicalGridItems) const
 {
     auto containerWritingMode = writingMode();
 
     auto anyGridItemInlineContributionMayRequireFullSizingAlgorithm = [&] {
-        for (CheckedRef gridItem : childrenOfType<ElementBox>(m_gridBox)) {
-            if (gridItem->isOutOfFlowPositioned())
-                continue;
+        for (CheckedRef gridItem : logicalGridItems) {
             if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(gridItem, containerWritingMode))
                 return true;
         }
@@ -679,6 +676,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList,
         { AxisConstraint::minContent(), AxisConstraint::minContent() });
 
+    auto intrinsicWidthSizingPath = classifyIntrinsicWidthSizingPath(logicalGridItems);
     auto columnSizesForConstraint = [&](AxisConstraint intrinsicConstraint) -> TrackSizes {
         GridLayoutConstraints layoutConstraints {
             .inlineAxis = intrinsicConstraint,
@@ -688,7 +686,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
 
         // When no grid item's inline contribution depends on its own block size, the column sizes are
         // final after step 1 of the grid sizing algorithm, so run that step alone.
-        if (m_intrinsicWidthSizingPath == IntrinsicWidthSizingPath::ColumnsOnly)
+        if (intrinsicWidthSizingPath == IntrinsicWidthSizingPath::ColumnsOnly)
             return GridSizer { *this, layoutState }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
         auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
