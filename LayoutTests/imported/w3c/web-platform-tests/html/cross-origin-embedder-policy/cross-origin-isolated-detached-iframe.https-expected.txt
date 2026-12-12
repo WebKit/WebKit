@@ -1,0 +1,6 @@
+
+PASS crossOriginIsolated remains true after detaching an initial about:blank iframe
+PASS crossOriginIsolated remains true after detaching a same-origin iframe
+PASS crossOriginIsolated remains true for a Window whose document was navigated away from
+PASS crossOriginIsolated remains false when disabled by permissions policy, before and after detach
+

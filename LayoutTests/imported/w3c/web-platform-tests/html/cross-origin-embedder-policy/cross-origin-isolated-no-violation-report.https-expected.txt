@@ -1,0 +1,3 @@
+
+PASS Reading crossOriginIsolated in a frame where the feature is disabled doesn't report a violation
+

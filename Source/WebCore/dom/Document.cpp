@@ -3511,6 +3511,12 @@ void Document::createRenderTree()
 
 void Document::didBecomeCurrentDocumentInFrame()
 {
+    // FIXME: Set these when the document is created.
+    if (!isTopDocument())
+        setCrossOriginOpenerPolicy(crossOriginOpenerPolicy());
+    if (!m_permissionsPolicy)
+        m_permissionsPolicy.emplace(*this);
+
     protect(frame()->script())->updateDocument();
 
     // Many of these functions have event handlers which can detach the frame synchronously, so we must check repeatedly in this function.
@@ -12953,11 +12959,10 @@ String Document::mediaKeysStorageDirectory()
 
 PermissionsPolicy Document::permissionsPolicy() const
 {
-    // We create PermissionsPolicy on demand instead of at Document creation time,
-    // because Document may not be set on Frame yet, and it would affect the computation
-    // of PermissionsPolicy.
-    if (!m_permissionsPolicy)
-        m_permissionsPolicy = makeUnique<PermissionsPolicy>(*this);
+    if (!m_permissionsPolicy) {
+        ASSERT_NOT_REACHED();
+        return PermissionsPolicy { PermissionsPolicy::InheritedPolicy { } };
+    }
 
     return *m_permissionsPolicy;
 }
@@ -12966,7 +12971,8 @@ void Document::securityOriginDidChange()
 {
     ASSERT(!m_eventLoop || !isInWebProcess()); // Frame::setOpenerForWebKitLegacy violates this condition.
     m_syncData->documentSecurityOrigin = SecurityContext::securityOrigin();
-    m_permissionsPolicy = nullptr;
+    // A top-level document's permissions policy doesn't depend on its origin.
+    ASSERT(!m_permissionsPolicy || (m_frame && m_frame->isMainFrame()));
     if (m_hasUnpartitionedStorageAccess) {
         if (RefPtr origin = SecurityContext::securityOrigin(); !origin || origin->isOpaque()) {
             m_hasUnpartitionedStorageAccess = false;

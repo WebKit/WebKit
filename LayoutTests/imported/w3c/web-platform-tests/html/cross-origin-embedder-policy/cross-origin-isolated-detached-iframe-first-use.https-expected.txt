@@ -1,0 +1,7 @@
+
+PASS crossOriginIsolated is true when first read after detaching an initial about:blank iframe
+PASS crossOriginIsolated is false when first read after detaching an initial about:blank iframe with cross-origin-isolated 'none'
+PASS crossOriginIsolated is true when first read after detaching a same-origin iframe
+PASS crossOriginIsolated is false when first read after detaching a same-origin iframe with cross-origin-isolated 'none'
+PASS originAgentCluster remains true after detaching a same-origin iframe
+
