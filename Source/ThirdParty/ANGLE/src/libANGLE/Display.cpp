@@ -2316,8 +2316,7 @@ Error ThreadSafeDisplay::makeCurrentLocked(Thread *thread,
 
     // Tick all the scratch buffers to make sure they get cleaned up eventually if they stop being
     // used.
-    mScratchBuffers.tick();
-    mZeroFilledBuffers.tick();
+    tickScratchBuffers();
 
     // If eglTerminate() has previously been called and Context was changed, schedule
     // InternalCleanup to invalidate any non-current Contexts, and possibly fully terminate the
@@ -2982,6 +2981,13 @@ Error Display::forceGPUSwitch(EGLint gpuIDHigh, EGLint gpuIDLow)
 Error Display::waitUntilWorkScheduled()
 {
     ANGLE_TRY(mImplementation->waitUntilWorkScheduled());
+    mState.contextMap.forEach([](gl::Context *context) {
+        if (!context->isCurrentOnAnyThread())
+        {
+            context->returnScratchBuffers();
+        }
+    });
+    tickScratchBuffers();
     return NoError();
 }
 

@@ -315,6 +315,257 @@ TEST_P(EGLExplicitContextTest, ContextLostRecordedOnPassedContext)
     ASSERT_EGL_TRUE(eglDestroyContext(display, extraContext));
 }
 
+// Verify that default framebuffer 0 remains registered (with null surfaces) on a context that is no
+// longer current, and that deleting a bound FBO rebinds framebuffer 0 and reports
+// GL_INVALID_FRAMEBUFFER_OPERATION instead of crashing.
+TEST_P(EGLExplicitContextTest, NonCurrentDefaultFramebufferAndDeleteBoundFramebuffer)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    EGLContext contextB = createExtraContext(display);
+    ASSERT_NE(contextB, EGL_NO_CONTEXT);
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextB));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+
+    // Switch back to the window's context so contextB is no longer current.
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+
+    // Framebuffer 0 is bound on contextB with no surface: draws/clears/reads fail with
+    // GL_INVALID_FRAMEBUFFER_OPERATION instead of dereferencing null.
+    EXPECT_GLENUM_EQ(GL_FRAMEBUFFER_UNDEFINED_OES,
+                     GL_CheckFramebufferStatusContextANGLE(display, contextB, GL_FRAMEBUFFER));
+    GL_ClearContextANGLE(display, contextB, GL_COLOR_BUFFER_BIT);
+    EXPECT_GLENUM_EQ(GL_INVALID_FRAMEBUFFER_OPERATION, GL_GetErrorContextANGLE(display, contextB));
+
+    GLColor pixel = GLColor::transparentBlack;
+    GL_ReadPixelsContextANGLE(display, contextB, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+    EXPECT_GLENUM_EQ(GL_INVALID_FRAMEBUFFER_OPERATION, GL_GetErrorContextANGLE(display, contextB));
+
+    // Create, bind, use, and then delete a scratch FBO while contextB is not current; deleting the
+    // bound FBO rebinds framebuffer 0, which must remain valid and report incomplete.
+    GLuint tex = 0;
+    GLuint fbo = 0;
+    GL_GenTexturesContextANGLE(display, contextB, 1, &tex);
+    GL_BindTextureContextANGLE(display, contextB, GL_TEXTURE_2D, tex);
+    // Robust resource initialization uses a zero-filled scratch buffer while not current.
+    GL_TexImage2DContextANGLE(display, contextB, GL_TEXTURE_2D, 0, GL_RGBA, 16, 16, 0, GL_RGBA,
+                              GL_UNSIGNED_BYTE, nullptr);
+    GL_GenFramebuffersContextANGLE(display, contextB, 1, &fbo);
+    GL_BindFramebufferContextANGLE(display, contextB, GL_FRAMEBUFFER, fbo);
+    GL_FramebufferTexture2DContextANGLE(display, contextB, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                        GL_TEXTURE_2D, tex, 0);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE,
+                     GL_CheckFramebufferStatusContextANGLE(display, contextB, GL_FRAMEBUFFER));
+
+    GL_ClearColorContextANGLE(display, contextB, 0.0f, 0.0f, 1.0f, 1.0f);
+    GL_ClearContextANGLE(display, contextB, GL_COLOR_BUFFER_BIT);
+    GL_FlushContextANGLE(display, contextB);
+    GL_FinishContextANGLE(display, contextB);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, contextB));
+
+    // Delete the bound FBO without rebinding 0 first.
+    GL_DeleteFramebuffersContextANGLE(display, contextB, 1, &fbo);
+    GL_DeleteTexturesContextANGLE(display, contextB, 1, &tex);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, contextB));
+
+    GLint drawFbo = -1;
+    GL_GetIntegervContextANGLE(display, contextB, GL_FRAMEBUFFER_BINDING, &drawFbo);
+    EXPECT_EQ(0, drawFbo);
+    EXPECT_GLENUM_EQ(GL_FRAMEBUFFER_UNDEFINED_OES,
+                     GL_CheckFramebufferStatusContextANGLE(display, contextB, GL_FRAMEBUFFER));
+    GL_ClearContextANGLE(display, contextB, GL_COLOR_BUFFER_BIT);
+    EXPECT_GLENUM_EQ(GL_INVALID_FRAMEBUFFER_OPERATION, GL_GetErrorContextANGLE(display, contextB));
+
+    ASSERT_EGL_TRUE(eglDestroyContext(display, contextB));
+}
+
+// Verify that losing a non-current context B does not clear the thread's current context A or
+// disrupt normal GL calls on A.
+TEST_P(EGLExplicitContextTest, NonCurrentContextLossDoesNotAffectCurrentContext)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    const EGLint attribs[] = {
+        EGL_CONTEXT_CLIENT_VERSION,
+        getClientMajorVersion(),
+        EGL_CONTEXT_MINOR_VERSION,
+        getClientMinorVersion(),
+        EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT,
+        EGL_LOSE_CONTEXT_ON_RESET_EXT,
+        EGL_EXTENSIONS_ENABLED_ANGLE,
+        EGL_TRUE,
+        EGL_NONE,
+    };
+    EGLContext contextB =
+        eglCreateContext(display, getEGLWindow()->getConfig(), EGL_NO_CONTEXT, attribs);
+    ASSERT_NE(contextB, EGL_NO_CONTEXT);
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextB));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_CHROMIUM_lose_context"));
+
+    // Make context A (the window context) current.
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ASSERT_GL_NO_ERROR();
+
+    // Lose context B while context A is current on this thread.
+    GL_LoseContextCHROMIUMContextANGLE(display, contextB, GL_GUILTY_CONTEXT_RESET_EXT,
+                                       GL_INNOCENT_CONTEXT_RESET_EXT);
+    GL_EnableContextANGLE(display, contextB, GL_BLEND);
+    EXPECT_GLENUM_EQ(GL_CONTEXT_LOST, GL_GetErrorContextANGLE(display, contextB));
+
+    // Normal implicit-context GL calls on context A must continue working without error.
+    glEnable(GL_BLEND);
+    EXPECT_GL_TRUE(glIsEnabled(GL_BLEND));
+    glDisable(GL_BLEND);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    EXPECT_GL_NO_ERROR();
+
+    ASSERT_EGL_TRUE(eglDestroyContext(display, contextB));
+}
+
+// Verify destroying a context that was used while not current (both when another context is
+// current and when EGL_NO_CONTEXT is current).
+TEST_P(EGLExplicitContextTest, DestroyNonCurrentContext)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    for (int i = 0; i < 2; ++i)
+    {
+        EGLContext contextB = createExtraContext(display);
+        ASSERT_NE(contextB, EGL_NO_CONTEXT);
+        ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextB));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+
+        if (i == 0)
+        {
+            ASSERT_TRUE(getEGLWindow()->makeCurrent());
+        }
+        else
+        {
+            ASSERT_EGL_TRUE(
+                eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+        }
+
+        GLuint tex = 0;
+        GLuint fbo = 0;
+        GL_GenTexturesContextANGLE(display, contextB, 1, &tex);
+        GL_BindTextureContextANGLE(display, contextB, GL_TEXTURE_2D, tex);
+        GL_TexImage2DContextANGLE(display, contextB, GL_TEXTURE_2D, 0, GL_RGBA, 8, 8, 0, GL_RGBA,
+                                  GL_UNSIGNED_BYTE, nullptr);
+        GL_GenFramebuffersContextANGLE(display, contextB, 1, &fbo);
+        GL_BindFramebufferContextANGLE(display, contextB, GL_FRAMEBUFFER, fbo);
+        GL_FramebufferTexture2DContextANGLE(display, contextB, GL_FRAMEBUFFER,
+                                            GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        GL_ClearColorContextANGLE(display, contextB, 1.0f, 0.0f, 0.0f, 1.0f);
+        GL_ClearContextANGLE(display, contextB, GL_COLOR_BUFFER_BIT);
+        GL_FinishContextANGLE(display, contextB);
+        EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, contextB));
+
+        ASSERT_EGL_TRUE(eglDestroyContext(display, contextB));
+    }
+
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+}
+
+// Verify calling GL_*ContextANGLE on a non-current context from a fresh thread that has never
+// invoked an EGL entry point initializes Display TLS cleanly.
+TEST_P(EGLExplicitContextTest, NonCurrentExplicitContextFromFreshThread)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    EGLContext contextB = createExtraContext(display);
+    ASSERT_NE(contextB, EGL_NO_CONTEXT);
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextB));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+
+    GLColor pixel = GLColor::transparentBlack;
+    GLenum err    = GL_INVALID_OPERATION;
+
+    std::thread worker([&]() {
+        GLuint tex = 0;
+        GLuint fbo = 0;
+        GL_GenTexturesContextANGLE(display, contextB, 1, &tex);
+        GL_BindTextureContextANGLE(display, contextB, GL_TEXTURE_2D, tex);
+        GL_TexImage2DContextANGLE(display, contextB, GL_TEXTURE_2D, 0, GL_RGBA, 8, 8, 0, GL_RGBA,
+                                  GL_UNSIGNED_BYTE, nullptr);
+        GL_GenFramebuffersContextANGLE(display, contextB, 1, &fbo);
+        GL_BindFramebufferContextANGLE(display, contextB, GL_FRAMEBUFFER, fbo);
+        GL_FramebufferTexture2DContextANGLE(display, contextB, GL_FRAMEBUFFER,
+                                            GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        GL_ViewportContextANGLE(display, contextB, 0, 0, 8, 8);
+        GL_ClearColorContextANGLE(display, contextB, 0.0f, 1.0f, 0.0f, 1.0f);
+        GL_ClearContextANGLE(display, contextB, GL_COLOR_BUFFER_BIT);
+        GL_ReadPixelsContextANGLE(display, contextB, 4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+        GL_DeleteFramebuffersContextANGLE(display, contextB, 1, &fbo);
+        GL_DeleteTexturesContextANGLE(display, contextB, 1, &tex);
+        GL_FinishContextANGLE(display, contextB);
+        err = GL_GetErrorContextANGLE(display, contextB);
+    });
+    worker.join();
+
+    EXPECT_EQ(GLColor::green, pixel);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, err);
+
+    ASSERT_EGL_TRUE(eglDestroyContext(display, contextB));
+}
+
+// Verify zero-filled/scratch buffer allocation, return, and pool trimming across non-current
+// explicit contexts on glFlush, glFinish, and eglWaitUntilWorkScheduledANGLE.
+TEST_P(EGLExplicitContextTest, NonCurrentScratchBufferReturnAndReuse)
+{
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ASSERT_TRUE(IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+    const bool hasWaitScheduled =
+        IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_wait_until_work_scheduled");
+
+    EGLContext contextA = createExtraContext(display);
+    EGLContext contextB = createExtraContext(display);
+    ASSERT_NE(contextA, EGL_NO_CONTEXT);
+    ASSERT_NE(contextB, EGL_NO_CONTEXT);
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextA));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contextB));
+    ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+    // Uninitialized glBufferData with robust resource initialization uses getZeroFilledBuffer().
+    GLuint bufA = 0;
+    GLuint bufB = 0;
+    GL_GenBuffersContextANGLE(display, contextA, 1, &bufA);
+    GL_BindBufferContextANGLE(display, contextA, GL_ARRAY_BUFFER, bufA);
+    GL_BufferDataContextANGLE(display, contextA, GL_ARRAY_BUFFER, 4096, nullptr, GL_STATIC_DRAW);
+    GL_FlushContextANGLE(display, contextA);
+
+    GL_GenBuffersContextANGLE(display, contextB, 1, &bufB);
+    GL_BindBufferContextANGLE(display, contextB, GL_ARRAY_BUFFER, bufB);
+    GL_BufferDataContextANGLE(display, contextB, GL_ARRAY_BUFFER, 4096, nullptr, GL_STATIC_DRAW);
+    if (hasWaitScheduled)
+    {
+        eglWaitUntilWorkScheduledANGLE(display);
+        EXPECT_EGL_SUCCESS();
+    }
+    else
+    {
+        GL_FinishContextANGLE(display, contextB);
+    }
+
+    GL_DeleteBuffersContextANGLE(display, contextA, 1, &bufA);
+    GL_DeleteBuffersContextANGLE(display, contextB, 1, &bufB);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, contextA));
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, contextB));
+
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+    ASSERT_EGL_TRUE(eglDestroyContext(display, contextA));
+    ASSERT_EGL_TRUE(eglDestroyContext(display, contextB));
+}
+
 }  // anonymous namespace
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLExplicitContextTest);
