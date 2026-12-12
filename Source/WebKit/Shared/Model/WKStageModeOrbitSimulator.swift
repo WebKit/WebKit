@@ -32,6 +32,7 @@ private let pitchSettleDuration: Float = 0.4
 private let maxDecelerationDuration: Float = 2.0
 private let decelerationDampening: Float = 0.95
 private let velocityTerminationThreshold: Float = 0.0001
+private let inertiaPauseThreshold: TimeInterval = 0.08
 
 private let pitchSettleCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.08, y: 0.6), endControlPoint: UnitPoint(x: 0.4, y: 1.0))
 
@@ -40,6 +41,8 @@ private let pitchSettleCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 
 extension WKStageModeOrbitSimulator {
     var currentYaw: Float { yaw }
     var currentPitch: Float { pitch }
+    var isActive: Bool { isPitchSettling || isDecelerating }
+    var settlesPitch: Bool = true
 
     private var yaw: Float = 0
     private var pitch: Float = 0
@@ -48,6 +51,8 @@ extension WKStageModeOrbitSimulator {
     private var pitchAtGestureStart: Float = 0
     private var previousDeltaX: Float = 0
     private var yawVelocity: Float = 0
+    @nonobjc
+    private var lastUpdateTime: TimeInterval?
     private var isDecelerating: Bool = false
     private var isPitchSettling: Bool = false
     private var pitchSettleStartPitch: Float = 0
@@ -59,8 +64,14 @@ extension WKStageModeOrbitSimulator {
         pitchAtGestureStart = pitch
         previousDeltaX = 0
         yawVelocity = 0
+        lastUpdateTime = nil
         isDecelerating = false
         isPitchSettling = false
+    }
+
+    func gestureDidBegin(withTimestamp timestamp: TimeInterval) {
+        gestureDidBegin()
+        lastUpdateTime = timestamp
     }
 
     func gestureDidUpdate(withDeltaX dx: Float, deltaY dy: Float) {
@@ -68,6 +79,11 @@ extension WKStageModeOrbitSimulator {
         pitch = pitchAtGestureStart + dy
         yawVelocity = dx - previousDeltaX
         previousDeltaX = dx
+    }
+
+    func gestureDidUpdate(withDeltaX dx: Float, deltaY dy: Float, timestamp: TimeInterval) {
+        gestureDidUpdate(withDeltaX: dx, deltaY: dy)
+        lastUpdateTime = timestamp
     }
 
     func setCurrentYaw(_ yaw: Float, pitch: Float) {
@@ -82,6 +98,7 @@ extension WKStageModeOrbitSimulator {
         pitchAtGestureStart = 0
         previousDeltaX = 0
         yawVelocity = 0
+        lastUpdateTime = nil
         isDecelerating = false
         isPitchSettling = false
         pitchSettleStartPitch = 0
@@ -90,11 +107,18 @@ extension WKStageModeOrbitSimulator {
     }
 
     func gestureDidEnd() {
-        isDecelerating = true
-        isPitchSettling = true
+        isDecelerating = abs(yawVelocity) > velocityTerminationThreshold
+        isPitchSettling = settlesPitch && abs(pitch) > velocityTerminationThreshold
         pitchSettleStartPitch = pitch
         pitchSettleTime = 0
         decelerationTime = 0
+    }
+
+    func gestureDidEnd(withTimestamp timestamp: TimeInterval) {
+        if let lastUpdateTime, timestamp - lastUpdateTime > inertiaPauseThreshold {
+            yawVelocity = 0
+        }
+        gestureDidEnd()
     }
 
     func step(withElapsedTime dt: Float) -> Bool {
@@ -127,9 +151,14 @@ extension WKStageModeOrbitSimulator {
 extension WKStageModeOrbitSimulator {
     var currentYaw: Float { 0 }
     var currentPitch: Float { 0 }
+    var isActive: Bool { false }
+    var settlesPitch: Bool = true
     func gestureDidBegin() {}
+    func gestureDidBegin(withTimestamp timestamp: TimeInterval) {}
     func gestureDidUpdate(withDeltaX dx: Float, deltaY dy: Float) {}
+    func gestureDidUpdate(withDeltaX dx: Float, deltaY dy: Float, timestamp: TimeInterval) {}
     func gestureDidEnd() {}
+    func gestureDidEnd(withTimestamp timestamp: TimeInterval) {}
     func step(withElapsedTime dt: Float) -> Bool { false }
     func setCurrentYaw(_ yaw: Float, pitch: Float) {}
     func reset() {}

@@ -47,6 +47,12 @@
 
 namespace WebCore {
 
+#if ENABLE(DRAG_SUPPORT)
+static constexpr float portalDragHysteresis = GeneralDragHysteresis;
+#else
+static constexpr float portalDragHysteresis = 3;
+#endif
+
 std::optional<PortalInteractionGesture::Phase> PortalInteractionGesture::phaseForEvent(const Event& event) const
 {
     auto beginPhase = [&] -> std::optional<Phase> {
@@ -105,7 +111,9 @@ bool PortalInteractionGesture::apply(Phase phase, Element& element, ModelPlayer&
         event.setDefaultHandled();
         m_capturingElement = element;
         m_isActive = true;
-        m_lastLocation = flippedLocation(element, mouseEvent);
+        m_didDrag = false;
+        m_startLocation = flippedLocation(element, mouseEvent);
+        m_lastLocation = m_startLocation;
         player.handleMouseDown(m_lastLocation, event.timeStamp());
         return true;
     }
@@ -114,6 +122,8 @@ bool PortalInteractionGesture::apply(Phase phase, Element& element, ModelPlayer&
 
         event.setDefaultHandled();
         m_lastLocation = flippedLocation(element, mouseEvent);
+        if (!m_didDrag && (std::abs((m_lastLocation.x() - m_startLocation.x()).toFloat()) > portalDragHysteresis || std::abs((m_lastLocation.y() - m_startLocation.y()).toFloat()) > portalDragHysteresis))
+            m_didDrag = true;
         player.handleMouseMove(m_lastLocation, event.timeStamp());
         return true;
     case Phase::Ended:
@@ -140,10 +150,14 @@ void PortalInteractionGesture::cancel(ModelPlayer* player)
 void PortalInteractionGesture::end(ModelPlayer* player, MonotonicTime timeStamp)
 {
     m_isActive = false;
+    bool didDrag = std::exchange(m_didDrag, false);
 
     if (RefPtr element = std::exchange(m_capturingElement, nullptr)) {
-        if (RefPtr frame = element->document().frame())
+        if (RefPtr frame = element->document().frame()) {
+            if (didDrag)
+                frame->eventHandler().invalidateClick();
             frame->eventHandler().setCapturingMouseEventsElement(nullptr);
+        }
     }
 
     if (player)

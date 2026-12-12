@@ -31,10 +31,15 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 @property (nonatomic, readonly) float currentYaw;
 @property (nonatomic, readonly) float currentPitch;
+@property (nonatomic, readonly) BOOL isActive;
+@property (nonatomic) BOOL settlesPitch;
 
 - (void)gestureDidBegin;
+- (void)gestureDidBeginWithTimestamp:(NSTimeInterval)timestamp;
 - (void)gestureDidUpdateWithDeltaX:(float)dx deltaY:(float)dy;
+- (void)gestureDidUpdateWithDeltaX:(float)dx deltaY:(float)dy timestamp:(NSTimeInterval)timestamp;
 - (void)gestureDidEnd;
+- (void)gestureDidEndWithTimestamp:(NSTimeInterval)timestamp;
 - (BOOL)stepWithElapsedTime:(float)dt;
 - (void)setCurrentYaw:(float)yaw pitch:(float)pitch;
 - (void)reset;
