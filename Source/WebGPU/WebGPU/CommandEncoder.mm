@@ -2651,15 +2651,20 @@ void CommandEncoder::resolveQuerySet(const QuerySet& querySet, uint32_t firstQue
         break;
     }
     case WebGPU::QueryType::Timestamp: {
-        // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
-        finalizeBlitCommandEncoder();
-        id<MTLSharedEvent> workaround = m_device->resolveTimestampsSharedEvent();
-        // The signal value does not matter, the event alone prevents reordering
-        [m_commandBuffer encodeSignalEvent:workaround value:1];
-        [m_commandBuffer encodeWaitForEvent:workaround value:1];
-        ensureBlitCommandEncoder();
         auto counterSampleBuffer = querySet.counterSampleBufferWithOffset();
-        [m_blitCommandEncoder resolveCounters:counterSampleBuffer.buffer inRange:NSMakeRange(firstQuery + counterSampleBuffer.offset, queryCount) destinationBuffer:destination.buffer() destinationOffset:destinationOffset];
+        if (counterSampleBuffer.buffer) {
+            // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
+            finalizeBlitCommandEncoder();
+            id<MTLSharedEvent> workaround = m_device->resolveTimestampsSharedEvent();
+            // The signal value does not matter, the event alone prevents reordering
+            [m_commandBuffer encodeSignalEvent:workaround value:1];
+            [m_commandBuffer encodeWaitForEvent:workaround value:1];
+            ensureBlitCommandEncoder();
+            [m_blitCommandEncoder resolveCounters:counterSampleBuffer.buffer inRange:NSMakeRange(firstQuery + counterSampleBuffer.offset, queryCount) destinationBuffer:destination.buffer() destinationOffset:destinationOffset];
+        } else if (id<MTLBuffer> timestampBuffer = querySet.visibilityBuffer()) {
+            ensureBlitCommandEncoder();
+            [m_blitCommandEncoder copyFromBuffer:timestampBuffer sourceOffset:sizeof(uint64_t) * firstQuery toBuffer:destination.buffer() destinationOffset:destinationOffset size:sizeof(uint64_t) * queryCount];
+        }
         clearUnusedTimestampSlots(querySet, firstQuery, queryCount, destination, destinationOffset);
         break;
     }
@@ -2685,6 +2690,17 @@ void CommandEncoder::writeTimestamp(QuerySet& querySet, uint32_t queryIndex)
     }
 
     querySet.setCommandEncoder(*this);
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+    if (!querySet.counterSampleBufferWithOffset().buffer) {
+        auto& slots = m_writtenTimestampSlots.add(&querySet, BitVector { }).iterator->value;
+        slots.set(queryIndex);
+        querySet.writeCPUTimestamp(queryIndex);
+        addOnCommitHandler([querySet = Ref { querySet }, queryIndex](CommandBuffer&, CommandEncoder&) {
+            querySet->markSlotWritten(queryIndex);
+            return true;
+        });
+    }
+#endif
 }
 
 void CommandEncoder::setLabel(String&& label)
@@ -2815,15 +2831,25 @@ void CommandEncoder::recordTimestampWrites(const WebGPU::PassTimestampWrites& ti
     auto& slots = m_writtenTimestampSlots.add(querySet.ptr(), BitVector { }).iterator->value;
     std::optional<uint32_t> beginningIndex = timestampWrites.beginningOfPassWriteIndex;
     std::optional<uint32_t> endIndex = timestampWrites.endOfPassWriteIndex;
-    if (beginningIndex && *beginningIndex < querySet->count())
+    if (beginningIndex && *beginningIndex < querySet->count()) {
         slots.set(*beginningIndex);
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+        if (!querySet->counterSampleBufferWithOffset().buffer)
+            querySet->writeCPUTimestamp(*beginningIndex);
+#endif
+    }
     if (endIndex && *endIndex < querySet->count())
         slots.set(*endIndex);
     addOnCommitHandler([querySet, beginningIndex, endIndex](CommandBuffer&, CommandEncoder&) {
         if (beginningIndex)
             querySet->markSlotWritten(*beginningIndex);
-        if (endIndex)
+        if (endIndex) {
             querySet->markSlotWritten(*endIndex);
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+            if (!querySet->counterSampleBufferWithOffset().buffer)
+                querySet->writeCPUTimestamp(*endIndex);
+#endif
+        }
         return true;
     });
 }

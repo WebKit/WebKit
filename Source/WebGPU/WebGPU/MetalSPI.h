@@ -91,7 +91,7 @@ constexpr MTLPixelFormat MTLPixelFormatRG10Unorm_PACKED = static_cast<MTLPixelFo
 - (kern_return_t)setOwnerWithIdentity:(mach_port_t)task_id_token;
 @end
 
-#if !PLATFORM(WATCHOS) && !(PLATFORM(APPLETV) && PLATFORM(IOS_FAMILY_SIMULATOR))
+#if !PLATFORM(WATCHOS) && !PLATFORM(IOS_SIMULATOR) && !(PLATFORM(APPLETV) && PLATFORM(IOS_FAMILY_SIMULATOR))
 @interface MTLSharedTextureHandle(Private)
 - (instancetype)initWithMachPort:(mach_port_t)machPort;
 @end

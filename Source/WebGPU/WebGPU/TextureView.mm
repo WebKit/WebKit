@@ -73,17 +73,17 @@ id<MTLTexture> TextureView::parentTexture() const
 
 bool TextureView::previouslyCleared() const
 {
-    return m_parentTexture->previouslyCleared(m_texture.parentRelativeLevel, m_texture.parentRelativeSlice);
+    return m_parentTexture->previouslyCleared(m_texture.parentRelativeLevel, parentRelativeSlice());
 }
 
 void TextureView::setPreviouslyCleared(uint32_t mipLevel, uint32_t slice)
 {
-    m_parentTexture->setPreviouslyCleared(m_texture.parentRelativeLevel + mipLevel, m_texture.parentRelativeSlice + slice);
+    m_parentTexture->setPreviouslyCleared(m_texture.parentRelativeLevel + mipLevel, parentRelativeSlice() + slice);
 }
 
 void TextureView::setProvisionallyCleared(const CommandEncoder& commandEncoder, uint32_t mipLevel, uint32_t slice)
 {
-    m_parentTexture->setProvisionallyCleared(m_texture.parentRelativeLevel + mipLevel, m_texture.parentRelativeSlice + slice, commandEncoder);
+    m_parentTexture->setProvisionallyCleared(m_texture.parentRelativeLevel + mipLevel, parentRelativeSlice() + slice, commandEncoder);
 }
 
 uint32_t TextureView::parentRelativeMipLevel() const
@@ -94,7 +94,12 @@ uint32_t TextureView::parentRelativeMipLevel() const
 
 uint32_t TextureView::parentRelativeSlice() const
 {
+#if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
+    // MTLSimTexture does not populate parentRelativeSlice on texture views (it always returns 0).
+    return isDestroyed() ? 0 : m_baseArrayLayer;
+#else
     return m_texture.parentRelativeSlice;
+#endif
 }
 
 uint32_t TextureView::width() const

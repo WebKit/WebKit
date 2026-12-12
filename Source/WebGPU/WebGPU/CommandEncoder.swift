@@ -1100,7 +1100,7 @@ extension WebGPU.Metal.CommandEncoder {
         var textureHeight: UInt32 = 0
         var sampleCount: UInt32 = 0
 
-        var depthSlices: [UInt64: Set<UInt64>] = [:]
+        var depthSlices: [ObjectIdentifier?: Set<UInt64>] = [:]
         // FIXME: it shouldn't be necessary to pass colorAttachmentCount here
         var compositorTextureSlice: UInt32 = 0
         if descriptor.colorAttachmentCount() != 0 {
@@ -1220,7 +1220,7 @@ extension WebGPU.Metal.CommandEncoder {
                     depthSliceOrArrayLayer = UInt64(textureIsDestroyed ? 0 : texture.baseArrayLayer())
                 }
                 #endif
-                let bridgedTexture = texture.parentTexture().gpuResourceID._impl
+                let bridgedTexture = texture.parentTexture().map(ObjectIdentifier.init)
                 let baseMipLevel = textureIsDestroyed ? 0 : texture.baseMipLevel()
                 let depthAndMipLevel: UInt64 = depthSliceOrArrayLayer | (UInt64(baseMipLevel) << 32)
 
@@ -2356,27 +2356,44 @@ extension WebGPU.Metal.CommandEncoder {
         }
 
         if Optional(fromCxx: querySet.type()) == WebGPU.QueryType.Timestamp {
-            // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
-            finalizeBlitCommandEncoder()
-            let workaround = m_device.ptr().resolveTimestampsSharedEvent()
-            // The signal value does not matter, the event alone prevents reordering.
-            m_commandBuffer?.encodeSignalEvent(workaround, value: 1)
-            m_commandBuffer?.encodeWaitForEvent(workaround, value: 1)
-            guard ensureBlitCommandEncoder() != nil else {
-                return false
-            }
             let counterSampleBuffer = querySet.counterSampleBufferWithOffset()
-            guard let buffer = counterSampleBuffer.buffer else {
-                return false
+            if let buffer = counterSampleBuffer.buffer {
+                // FIXME: https://bugs.webkit.org/show_bug.cgi?id=283385 - https://bugs.webkit.org/show_bug.cgi?id=283088 should be reverted when the blocking issue is resolved
+                finalizeBlitCommandEncoder()
+                let workaround = m_device.ptr().resolveTimestampsSharedEvent()
+                // The signal value does not matter, the event alone prevents reordering.
+                m_commandBuffer?.encodeSignalEvent(workaround, value: 1)
+                m_commandBuffer?.encodeWaitForEvent(workaround, value: 1)
+                guard ensureBlitCommandEncoder() != nil else {
+                    return false
+                }
+
+                m_blitCommandEncoder?
+                    .resolveCounters(
+                        buffer,
+                        range: Int(firstQuery + counterSampleBuffer.offset)..<Int(firstQuery + counterSampleBuffer.offset + queryCount),
+                        destinationBuffer: destination.buffer(),
+                        destinationOffset: Int(destinationOffset)
+                    )
+                return true
             }
 
-            m_blitCommandEncoder?
-                .resolveCounters(
-                    buffer,
-                    range: Int(firstQuery + counterSampleBuffer.offset)..<Int(firstQuery + counterSampleBuffer.offset + queryCount),
-                    destinationBuffer: destination.buffer(),
-                    destinationOffset: Int(destinationOffset)
-                )
+            guard
+                let timestampBuffer = querySet.visibilityBuffer(),
+                let blitCommandEncoder = ensureBlitCommandEncoder(),
+                let sourceOffset = Int(exactly: 8 * firstQuery),
+                let destinationOffsetChecked = Int(exactly: destinationOffset),
+                let size = Int(exactly: 8 * queryCount)
+            else {
+                return false
+            }
+            blitCommandEncoder.copy(
+                from: timestampBuffer,
+                sourceOffset: sourceOffset,
+                to: destination.buffer(),
+                destinationOffset: destinationOffsetChecked,
+                size: size
+            )
             return true
         }
 

@@ -776,7 +776,7 @@ Device::ExternalTextureData Device::createExternalTextureFromPixelBuffer(CVPixel
     std::optional<MTLTextureSwizzleChannels> firstPlaneSwizzle, secondPlaneSwizzle;
 
     CVMetalTextureCacheFlush(m_coreVideoTextureCache.get(), 0);
-    const bool supportsExtendedFormats = [m_device supportsFamily:MTLGPUFamilyApple4];
+    const bool supportsExtendedFormats = supportsFamily(m_device, MTLGPUFamilyApple4);
     RetainPtr ioSurface = CVPixelBufferGetIOSurface(pixelBuffer);
     if (!ioSurface || isIntel()) {
         auto planeCount = std::max<size_t>(CVPixelBufferGetPlaneCount(pixelBuffer), 1);
