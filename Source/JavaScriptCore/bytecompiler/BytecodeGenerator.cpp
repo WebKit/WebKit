@@ -549,6 +549,9 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
         }
     }
 
+    // A wrapper captures everything so that its separate body can read the parameters, but the body sees the
+    // function name only if the parser found it captured.
+    bool isFunctionNameCapturedBeforeCapturingAll = functionNode->ident() && functionNode->captures(functionNode->ident());
     if (shouldCaptureAllOfTheThings)
         functionNode->varDeclarations().markAllVariablesAsCaptured();
     
@@ -624,6 +627,8 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
         ASSERT(!isAsyncFunctionBodyParseMode(parseMode));
         bool isDynamicScope = functionNameScopeIsDynamic(usesEval(), ecmaMode.isStrict());
         bool isFunctionNameCaptured = captures(functionNode->ident());
+        if (isGeneratorOrAsyncFunctionWrapperParseMode(parseMode) && !shouldEmitDebugHooks() && !usesEval())
+            isFunctionNameCaptured = isFunctionNameCapturedBeforeCapturingAll;
         bool markAsCaptured = isDynamicScope || isFunctionNameCaptured;
         emitPushFunctionNameScope(functionNode->ident(), &m_calleeRegister, markAsCaptured);
     }
