@@ -739,11 +739,11 @@ class TestInstallMetalToolchain(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=600,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
-                                 f'\nif [ -L {toolchain_bin}/metal ] && [ -x {toolchain_bin}/metal ]; then\n'
+                                 f'\nif {toolchain_bin}/metal --version > /dev/null 2>&1; then\n'
                                  f'    echo "Metal symlink already exists and is valid"\n'
                                  f'else\n'
                                  f'    rm -f {toolchain_bin}/metal\n'
-                                 f'    xcrun -find metal > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
+                                 f'    xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
                                  f'    ln -s $(xcrun -find metal) {toolchain_bin}/metal\n'
                                  f'    echo "Created metal symlink"\n'
                                  f'fi\n'])
@@ -762,11 +762,11 @@ class TestInstallMetalToolchain(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=600,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
-                                 f'\nif [ -L {toolchain_bin}/metal ] && [ -x {toolchain_bin}/metal ]; then\n'
+                                 f'\nif {toolchain_bin}/metal --version > /dev/null 2>&1; then\n'
                                  f'    echo "Metal symlink already exists and is valid"\n'
                                  f'else\n'
                                  f'    rm -f {toolchain_bin}/metal\n'
-                                 f'    xcrun -find metal > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
+                                 f'    xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
                                  f'    ln -s $(xcrun -find metal) {toolchain_bin}/metal\n'
                                  f'    echo "Created metal symlink"\n'
                                  f'fi\n'])
@@ -785,11 +785,11 @@ class TestInstallMetalToolchain(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=600,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
-                                 f'\nif [ -L {toolchain_bin}/metal ] && [ -x {toolchain_bin}/metal ]; then\n'
+                                 f'\nif {toolchain_bin}/metal --version > /dev/null 2>&1; then\n'
                                  f'    echo "Metal symlink already exists and is valid"\n'
                                  f'else\n'
                                  f'    rm -f {toolchain_bin}/metal\n'
-                                 f'    xcrun -find metal > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
+                                 f'    xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
                                  f'    ln -s $(xcrun -find metal) {toolchain_bin}/metal\n'
                                  f'    echo "Created metal symlink"\n'
                                  f'fi\n'])
@@ -808,11 +808,11 @@ class TestInstallMetalToolchain(BuildStepMixinAdditions, unittest.TestCase):
                         log_environ=False,
                         timeout=600,
                         command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
-                                 f'\nif [ -L {toolchain_bin}/metal ] && [ -x {toolchain_bin}/metal ]; then\n'
+                                 f'\nif {toolchain_bin}/metal --version > /dev/null 2>&1; then\n'
                                  f'    echo "Metal symlink already exists and is valid"\n'
                                  f'else\n'
                                  f'    rm -f {toolchain_bin}/metal\n'
-                                 f'    xcrun -find metal > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
+                                 f'    xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain\n'
                                  f'    ln -s $(xcrun -find metal) {toolchain_bin}/metal\n'
                                  f'    echo "Created metal symlink"\n'
                                  f'fi\n'])

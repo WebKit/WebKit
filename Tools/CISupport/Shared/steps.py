@@ -442,12 +442,14 @@ class InstallMetalToolchain(shell.ShellCommand, ShellMixin):
     def run(self):
         toolchain_bin = f'{USER_TOOLCHAINS_DIR}/{SWIFT_TOOLCHAIN_NAME}.xctoolchain/usr/bin'
 
+        # Run metal rather than only testing the symlink: without the Metal Toolchain component, Xcode's placeholder
+        # metal is still an executable file, and `xcrun -find metal` returns it.
         check_and_link_metal = f'''
-if [ -L {toolchain_bin}/metal ] && [ -x {toolchain_bin}/metal ]; then
+if {toolchain_bin}/metal --version > /dev/null 2>&1; then
     echo "Metal symlink already exists and is valid"
 else
     rm -f {toolchain_bin}/metal
-    xcrun -find metal > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+    xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
     ln -s $(xcrun -find metal) {toolchain_bin}/metal
     echo "Created metal symlink"
 fi
