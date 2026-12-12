@@ -1564,7 +1564,11 @@ jobs:
           echo "compile_started=true" >> "$GITHUB_OUTPUT"
           set +e
           set -o pipefail
-          cmake --build build --target WebKitWKC --parallel "$(nproc)" -- -k 1 2>&1 \
+          # Use one compiler job: Ninja -k 1 stops scheduling new jobs after the
+          # first failure, but parallel jobs already running are allowed to finish.
+          # Serial compilation makes the source counter stop on the failing file;
+          # the following cache-saving steps still collect successful outputs.
+          cmake --build build --target WebKitWKC --parallel 1 -- -k 1 2>&1 \
             | python3 "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" \
                 --build-dir build \
                 --inventory build/.wkc-full-progress-objects.json \
