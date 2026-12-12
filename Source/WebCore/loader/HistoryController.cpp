@@ -473,7 +473,13 @@ void HistoryController::goToItemShared(HistoryItem& targetItem, CompletionHandle
         return;
     }
 
-    protect(frame->loader().client())->shouldGoToHistoryItemAsync(targetItem, WTF::move(completionHandler));
+    Ref navigationScheduler = frame->navigationScheduler();
+    navigationScheduler->historyTraversalWillAwaitDecision();
+    protect(frame->loader().client())->shouldGoToHistoryItemAsync(targetItem, [completionHandler = WTF::move(completionHandler), navigationScheduler = WTF::move(navigationScheduler)](ShouldGoToHistoryItem result) mutable {
+        completionHandler(result);
+        // After the completion handler has sent the traversal's policy check, so that there's no gap between the two.
+        navigationScheduler->historyTraversalDidReceiveDecision();
+    });
 }
 
 void HistoryController::clearPolicyItem()

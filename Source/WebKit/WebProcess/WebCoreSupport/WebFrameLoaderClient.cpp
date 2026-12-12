@@ -335,4 +335,11 @@ void WebFrameLoaderClient::didHandleFirstUserGesture(MonotonicTime gestureTime)
         webPage->send(Messages::WebPageProxy::DidHandleFirstUserGesture(m_frame->frameID(), gestureTime));
 }
 
+void WebFrameLoaderClient::didChangeNavigationBeforePolicyCheck(bool hasNavigationBeforePolicyCheck)
+{
+    // Automation waits for a navigation before its policy check too.
+    if (RefPtr webPage = m_frame->page(); webPage && webPage->isControlledByAutomation())
+        webPage->send(Messages::WebPageProxy::DidChangeNavigationBeforePolicyCheck(m_frame->frameID(), hasNavigationBeforePolicyCheck));
+}
+
 }

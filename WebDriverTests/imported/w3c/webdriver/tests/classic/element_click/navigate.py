@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from webdriver.error import NoSuchElementException
@@ -89,6 +91,77 @@ def test_link_hash(session, inline):
             (rect["top"] + rect["height"]) <= window.innerHeight &&
             (rect["left"] + rect["width"]) <= window.innerWidth;
             """, args=(element,)) is True
+
+
+def test_link_waits_for_slow_beforeunload_handler(session, inline):
+    # The new page can only load after the old one's beforeunload handler has run, which takes a second here without
+    # asking for a prompt. Element Click waits for the navigation that the click started, so it can't return sooner.
+    target_page = inline("<p>target</p>")
+    session.url = inline(f"""
+        <script>
+            addEventListener("beforeunload", () => {{
+                const end = performance.now() + 1000;
+                while (performance.now() < end) {{ }}
+            }});
+        </script>
+        <a href="{target_page}">click</a>""")
+    element = session.find.css("a", all=False)
+
+    start = time.monotonic()
+    response = element_click(session, element)
+    elapsed = time.monotonic() - start
+    assert_success(response)
+
+    assert elapsed >= 1
+    assert session.execute_script("return [location.href, document.readyState];") == [target_page, "complete"]
+
+
+# A task that takes a second, which a click handler queues before it navigates. The navigation can only start after that
+# task has run, and Element Click waits for the navigation that the click started, so it can't return sooner.
+SLOW_TASK = """
+    setTimeout(() => {
+        const end = performance.now() + 1000;
+        while (performance.now() < end) { }
+    }, 0);"""
+
+
+def click_and_measure(session, element):
+    start = time.monotonic()
+    response = element_click(session, element)
+    elapsed = time.monotonic() - start
+    assert_success(response)
+    return elapsed
+
+
+def test_click_handler_navigation_waits_for_earlier_task(session, inline):
+    target_page = inline("<p>target</p>")
+    session.url = inline(f"""<button onclick='{SLOW_TASK} location.href = "{target_page}";'>click</button>""")
+    element = session.find.css("button", all=False)
+
+    assert click_and_measure(session, element) >= 1
+    assert session.execute_script("return [location.href, document.readyState];") == [target_page, "complete"]
+
+
+def test_click_handler_navigation_in_frame_waits_for_earlier_task(session, inline, iframe):
+    target_page = inline("<p>target</p>")
+    session.url = inline(iframe(f"""<button onclick='{SLOW_TASK} location.href = "{target_page}";'>click</button>"""))
+    session.switch_to_frame(session.find.css("iframe", all=False))
+    element = session.find.css("button", all=False)
+
+    assert click_and_measure(session, element) >= 1
+    assert session.execute_script("return [location.href, document.readyState];") == [target_page, "complete"]
+
+
+def test_click_handler_javascript_url_after_earlier_task(session, inline):
+    # A javascript: URL runs its script instead of loading a page, so the click has no navigation to wait for.
+    session.timeouts.page_load = 5
+    page = inline(f"""<button onclick='{SLOW_TASK} location.href = "javascript:void(document.title = 1)";'>click</button>""")
+    session.url = page
+    element = session.find.css("button", all=False)
+
+    click_and_measure(session, element)
+    Poll(session, timeout=5, message="The javascript: URL did not run").until(lambda s: s.title == "1")
+    assert session.url == page
 
 
 @pytest.mark.parametrize("target", [
