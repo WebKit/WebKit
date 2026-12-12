@@ -2997,16 +2997,9 @@ void WebPage::updateTextAutosizingEnablementFromInitialScale(double initialScale
 
 void WebPage::resetIdempotentTextAutosizingIfNeeded(double previousInitialScale)
 {
-    if (!m_page->settings().textAutosizingEnabled() || !m_page->settings().textAutosizingUsesIdempotentMode())
+    if (!protect(m_page)->shouldRecomputeIdempotentTextAutosizing(previousInitialScale))
         return;
 
-    const float minimumScaleChangeBeforeRecomputingTextAutosizing = 0.01;
-    if (std::abs(previousInitialScale - m_page->initialScaleIgnoringContentSize()) < minimumScaleChangeBeforeRecomputingTextAutosizing)
-        return;
-
-    if (m_page->initialScaleIgnoringContentSize() >= 1 && previousInitialScale >= 1)
-        return;
-    
     RefPtr localMainFrame = protect(m_page)->localMainFrame();
     if (!localMainFrame)
         return;
@@ -3185,10 +3178,12 @@ bool WebPage::shouldEnableViewportBehaviorsForResizableWindows() const
 void WebPage::viewportConfigurationChanged(ZoomToInitialScale zoomToInitialScale)
 {
     double initialScale = m_viewportConfiguration.initialScale();
-    double initialScaleIgnoringContentSize = m_viewportConfiguration.initialScaleIgnoringContentSize();
-    double previousInitialScaleIgnoringContentSize = m_page->initialScaleIgnoringContentSize();
-    protect(m_page)->setInitialScaleIgnoringContentSize(initialScaleIgnoringContentSize);
-    resetIdempotentTextAutosizingIfNeeded(previousInitialScaleIgnoringContentSize);
+    if (m_page->localMainFrame()) {
+        double initialScaleIgnoringContentSize = m_viewportConfiguration.initialScaleIgnoringContentSize();
+        double previousInitialScaleIgnoringContentSize = m_page->initialScaleIgnoringContentSize();
+        protect(m_page)->setInitialScaleIgnoringContentSize(initialScaleIgnoringContentSize);
+        resetIdempotentTextAutosizingIfNeeded(previousInitialScaleIgnoringContentSize);
+    }
     updateTextAutosizingEnablementFromInitialScale(initialScale);
     if (setFixedLayoutSize(m_viewportConfiguration.layoutSize())) {
         // During a dynamic viewport size update (rotation/resize), the upcoming

@@ -25,12 +25,20 @@
 
 #import "config.h"
 
-#import "InstanceMethodSwizzler.h"
+#import "Helpers/PlatformUtilities.h"
+#import "Helpers/cocoa/HTTPServer.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
+#import "Helpers/cocoa/TestCocoa.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "InstanceMethodSwizzler.h"
 #import "UIKitSPIForTesting.h"
+#import <WebKit/WKFrameInfo.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRef.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/WKWebpagePreferences.h>
+#import <WebKit/_WKFrameTreeNode.h>
 
 #if PLATFORM(IOS_FAMILY)
 
@@ -112,6 +120,48 @@ TEST(TextAutosizingBoost, RotationDoesNotPersistAutosizedFontSize)
 
     EXPECT_GT(wideFontSize, 16.0);
     EXPECT_EQ(16.0, narrowFontSize);
+}
+
+static RetainPtr<NSString> fontSizeInCrossSiteIframeWithIdempotentAutosizing(ASCIILiteral mainFrameViewportMetaTag, NSString *mainFrameScriptAfterLoad = nil)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/main"_s, { makeString(mainFrameViewportMetaTag, "<body style='margin: 0'><iframe src='https://webkit.org/frame' style='border: 0; width: 100%; height: 300px'></iframe></body>"_s) } },
+        { "/frame"_s, { "<body style='margin: 0'><p id='text' style='font-size: 10px'>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    WKPreferencesSetTextAutosizingEnabled((__bridge WKPreferencesRef)[configuration preferences], true);
+    WKPreferencesSetTextAutosizingUsesIdempotentMode((__bridge WKPreferencesRef)[configuration preferences], true);
+    [configuration defaultWebpagePreferences].preferredContentMode = WKContentModeDesktop;
+    auto [view, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 320, 568));
+    RetainPtr webView = view;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    if (mainFrameScriptAfterLoad) {
+        [webView objectByEvaluatingJavaScript:mainFrameScriptAfterLoad];
+        [webView waitForNextPresentationUpdate];
+    }
+
+    RetainPtr<WKFrameInfo> iframe = [webView mainFrame].childFrames[0].info;
+    return [webView objectByEvaluatingJavaScript:@"getComputedStyle(document.getElementById('text')).fontSize" inFrame:iframe.get()];
+}
+
+TEST(TextAutosizingBoost, IdempotentAutosizingInCrossSiteIframeUsesMainFrameInitialScale)
+{
+    EXPECT_WK_STREQ(fontSizeInCrossSiteIframeWithIdempotentAutosizing("<meta name='viewport' content='width=device-width, initial-scale=1'>"_s).get(), "10px");
+}
+
+TEST(TextAutosizingBoost, IdempotentAutosizingInCrossSiteIframeUsesMainFrameInitialScaleBelowOne)
+{
+    EXPECT_WK_STREQ(fontSizeInCrossSiteIframeWithIdempotentAutosizing(""_s).get(), "15px");
+}
+
+TEST(TextAutosizingBoost, IdempotentAutosizingInCrossSiteIframeFollowsMainFrameInitialScaleChange)
+{
+    EXPECT_WK_STREQ(fontSizeInCrossSiteIframeWithIdempotentAutosizing(""_s, @"var meta = document.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; document.head.appendChild(meta); true").get(), "10px");
 }
 
 #endif // PLATFORM(IOS_FAMILY)

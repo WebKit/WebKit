@@ -892,8 +892,10 @@ void Page::setMainFrame(Ref<Frame>&& frame)
     m_mainFrame = WTF::move(frame);
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get())) {
-        if (RefPtr document = localFrame->document())
+        if (RefPtr document = localFrame->document()) {
             m_topDocumentSyncData = document->syncData();
+            m_topDocumentSyncData->initialScaleIgnoringContentSize = m_initialScaleIgnoringContentSize;
+        }
         pageOverlayController().mainFrameDidBecomeLocal();
     }
 
@@ -1071,6 +1073,10 @@ void Page::updateTopDocumentSyncData(const DocumentSyncSerializationData& data)
         protect(m_topDocumentSyncData)->update(data);
         topDocumentURLDidChange();
         break;
+    case DocumentSyncDataType::InitialScaleIgnoringContentSize:
+        protect(m_topDocumentSyncData)->update(data);
+        applyTopDocumentInitialScaleIgnoringContentSize();
+        break;
 #if ENABLE(DOM_AUDIO_SESSION)
     case DocumentSyncDataType::AudioSessionType:
         protect(m_topDocumentSyncData)->update(data);
@@ -1106,6 +1112,8 @@ void Page::updateTopDocumentSyncData(Ref<DocumentSyncData>&& data)
 
     if (documentURLChanged)
         topDocumentURLDidChange();
+
+    applyTopDocumentInitialScaleIgnoringContentSize();
 }
 
 void Page::setMainFrameURLFragment(String&& fragment)
@@ -2074,6 +2082,32 @@ void Page::windowScreenDidChange(PlatformDisplayID displayID, std::optional<Fram
 void Page::setInitialScaleIgnoringContentSize(float scale)
 {
     m_initialScaleIgnoringContentSize = scale;
+
+    if (m_topDocumentSyncData->initialScaleIgnoringContentSize == scale)
+        return;
+
+    m_topDocumentSyncData->initialScaleIgnoringContentSize = scale;
+    if (settings().siteIsolationEnabled())
+        documentSyncClient().broadcastInitialScaleIgnoringContentSizeToOtherProcesses(scale);
+}
+
+void Page::applyTopDocumentInitialScaleIgnoringContentSize()
+{
+    float previousScale = std::exchange(m_initialScaleIgnoringContentSize, m_topDocumentSyncData->initialScaleIgnoringContentSize);
+    if (shouldRecomputeIdempotentTextAutosizing(previousScale))
+        recomputeTextAutoSizingInAllFrames();
+}
+
+bool Page::shouldRecomputeIdempotentTextAutosizing(float previousInitialScaleIgnoringContentSize) const
+{
+    if (!settings().textAutosizingEnabled() || !settings().textAutosizingUsesIdempotentMode())
+        return false;
+
+    constexpr float minimumScaleChangeBeforeRecomputingTextAutosizing = 0.01;
+    if (std::abs(previousInitialScaleIgnoringContentSize - m_initialScaleIgnoringContentSize) < minimumScaleChangeBeforeRecomputingTextAutosizing)
+        return false;
+
+    return m_initialScaleIgnoringContentSize < 1 || previousInitialScaleIgnoringContentSize < 1;
 }
 
 void Page::setUserInterfaceLayoutDirection(UserInterfaceLayoutDirection userInterfaceLayoutDirection)
@@ -4972,6 +5006,7 @@ bool Page::hasAnyLocalFrame() const
 void Page::didChangeMainDocument(Document* newDocument)
 {
     m_topDocumentSyncData = newDocument ? newDocument->syncData() : DocumentSyncData::create();
+    m_topDocumentSyncData->initialScaleIgnoringContentSize = m_initialScaleIgnoringContentSize;
 
     if (settings().siteIsolationEnabled())
         documentSyncClient().broadcastAllDocumentSyncDataToOtherProcesses(protect(m_topDocumentSyncData).get());

@@ -72,3 +72,4 @@ DocumentURL : URL [Headers=<wtf/URL.h>]
 DocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/SecurityOrigin.h>]
 DocumentClasses : OptionSet<WebCore::DocumentClass> [Headers=<WebCore/DocumentClasses.h>]
 HasInjectedUserScript : bool
+InitialScaleIgnoringContentSize : float [Default=1]

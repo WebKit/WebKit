@@ -702,7 +702,8 @@ public:
     WEBCORE_EXPORT void setDeviceScaleFactor(float);
 
     float initialScaleIgnoringContentSize() const { return m_initialScaleIgnoringContentSize; }
-    NODELETE WEBCORE_EXPORT void setInitialScaleIgnoringContentSize(float);
+    WEBCORE_EXPORT void setInitialScaleIgnoringContentSize(float);
+    WEBCORE_EXPORT bool shouldRecomputeIdempotentTextAutosizing(float previousInitialScaleIgnoringContentSize) const;
 
     WEBCORE_EXPORT void screenPropertiesDidChange(bool affectsStyle = true);
     void windowScreenDidChange(PlatformDisplayID, std::optional<FramesPerSecond> nominalFramesPerSecond);
@@ -1537,6 +1538,8 @@ private:
     static void firstTimeInitialization();
 
     void initGroup();
+
+    void applyTopDocumentInitialScaleIgnoringContentSize();
 
     void setIsInWindowInternal(bool);
     void setIsVisibleInternal(bool);
