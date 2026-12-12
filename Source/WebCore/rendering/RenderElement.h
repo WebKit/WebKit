@@ -322,10 +322,6 @@ public:
     void removeFromRenderFragmentedFlow();
     virtual void resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(RenderFragmentedFlow*);
 
-    // Called before anonymousChild.setStyle(). Override to set custom styles for
-    // the child.
-    virtual void updateAnonymousChildStyle(Style::ComputedStyle&) const { };
-
     bool isFirstLetter() const { return m_isFirstLetter; }
     void setIsFirstLetter() { m_isFirstLetter = true; }
 

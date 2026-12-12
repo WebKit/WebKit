@@ -1021,6 +1021,11 @@ bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& blo
     if (style.display() == Style::DisplayType::BlockFlowRoot)
         return true;
 
+    // A button "is expected to establish a new formatting context for its contents".
+    // https://html.spec.whatwg.org/multipage/rendering.html#button-layout
+    if (block.isRenderButton())
+        return true;
+
     if (block.isGridItem()) {
         // Grid items establish a new independent formatting context, unless they're a subgrid
         // https://drafts.csswg.org/css-grid-2/#grid-item-display
@@ -1050,7 +1055,7 @@ bool RenderBlock::createsNewFormattingContext(const RenderBlock& block, const St
     auto isWritingModeRoot = !parent || parent->style().writingMode().computedWritingMode() != style.writingMode().computedWritingMode();
     if (isWritingModeRoot && isBlockContainer)
         return true;
-    if (isBlockContainer && !style.alignContent().isNormal())
+    if (isBlockContainer && !UsedStyle { block, style }.alignContent().isNormal())
         return true;
     auto isNonReplacedAtomicInlineLevelBox = display.isInlineType();
     auto isFlexItemIncludingDeprecated = !display.isInlineType() && style.floating() == Float::None && !style.hasOutOfFlowPosition() && parent && parent->isFlexibleBoxIncludingDeprecated();
@@ -2061,30 +2066,19 @@ std::optional<LayoutUnit> RenderBlock::lastLineBaseline() const
     return lastInFlowBaseline();
 }
 
-NODELETE static inline bool isRenderBlockFlowOrRenderButton(RenderElement& renderElement)
-{
-    // We include isRenderButton in this check because buttons are implemented
-    // using flex box but should still support first-line|first-letter.
-    // The flex box and specs require that flex box and grid do not support
-    // first-line|first-letter, though.
-    // FIXME: Remove when buttons are implemented with align-items instead of
-    // flex box.
-    return renderElement.isRenderBlockFlow() || renderElement.isRenderButton();
-}
-
 static inline CheckedPtr<RenderBlock> findFirstLetterBlock(RenderBlock* start)
 {
     CheckedPtr firstLetterBlock = start;
     while (true) {
         bool canHaveFirstLetterRenderer = firstLetterBlock->style().hasPseudoStyle(PseudoElementType::FirstLetter)
             && firstLetterBlock->canHaveGeneratedChildren()
-            && isRenderBlockFlowOrRenderButton(*firstLetterBlock);
+            && is<RenderBlockFlow>(*firstLetterBlock);
         if (canHaveFirstLetterRenderer)
             return firstLetterBlock;
 
         CheckedPtr parentBlock = firstLetterBlock->parent();
         if (firstLetterBlock->isBlockLevelReplacedOrAtomicInline() || !parentBlock || parentBlock->firstChild() != firstLetterBlock
-            || !isRenderBlockFlowOrRenderButton(*parentBlock))
+            || !is<RenderBlockFlow>(*parentBlock))
             return nullptr;
         firstLetterBlock = downcast<RenderBlock>(parentBlock);
     } 

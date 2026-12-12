@@ -65,6 +65,9 @@ public:
     // The visibility seen by script. The user's visibility adjustment is not observable to the page.
     inline UsedVisibility scriptObservableVisibility() const;
 
+    // align-content: normal centers the contents of a button.
+    inline Style::AlignContent alignContent() const;
+
     // The box's own border widths, zoomed and snapped to device pixels. Formatting-context
     // adjustments, like collapsed table borders, are applied by RenderBoxModelObject::borderTop()
     // and friends.
@@ -138,6 +141,14 @@ inline UsedVisibility UsedStyle::scriptObservableVisibility() const
     if (element.isForceHiddenByLineClamp() || computedStyle().isForceHiddenByPositionVisibility()) [[unlikely]]
         return UsedVisibility::Hidden;
     return computedStyle().visibility() == Visibility::Visible ? UsedVisibility::Visible : UsedVisibility::Hidden;
+}
+
+inline Style::AlignContent UsedStyle::alignContent() const
+{
+    auto alignContent = computedStyle().alignContent();
+    if (alignContent.isNormal() && m_renderer->isRenderButton())
+        return { CSS::Keyword::Center { }, Style::OverflowPosition { CSS::Keyword::Safe { } } };
+    return alignContent;
 }
 
 } // namespace WebCore

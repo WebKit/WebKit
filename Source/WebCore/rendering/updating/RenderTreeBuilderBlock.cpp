@@ -27,7 +27,6 @@
 #include "RenderTreeBuilderBlock.h"
 
 #include "RenderBlockInlines.h"
-#include "RenderButton.h"
 #include "RenderChildIterator.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderObjectInlines.h"
@@ -284,7 +283,7 @@ void RenderTreeBuilder::Block::removeLeftoverAnonymousBlock(RenderBlock& anonymo
         return;
 
     CheckedPtr parent = anonymousBlock.parent();
-    if (isAnyOf<RenderButton, RenderTextControl>(*parent))
+    if (is<RenderTextControl>(*parent))
         return;
 
     m_builder.removePlacedFloats(anonymousBlock);
