@@ -297,6 +297,7 @@ TEST(SiteIsolation, FindMatchRectsClearedWhenFrameCommitsInAnotherProcess)
         EXPECT_EQ(frameIdentifier(committedChildFrame.get()), childFrameID);
         EXPECT_NE([committedChildFrame _processIdentifier], childProcessIdentifier);
         EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+        EXPECT_NULL(findMatchRectsEntry(webView, mainFrameID));
     }
 
     [webView waitForNextPresentationUpdate];

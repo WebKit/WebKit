@@ -29,6 +29,12 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFrameTreeNode.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
+
+#if PLATFORM(MAC)
+#import <IOSurface/IOSurfaceRef.h>
+#import <QuartzCore/QuartzCore.h>
+#endif
 
 namespace TestWebKitAPI {
 
@@ -58,12 +64,154 @@ static void findTextIndicatorRect(CALayer *layer, CALayer *rootLayer, Class indi
         findTextIndicatorRect(sublayer, rootLayer, indicatorClass, result);
 }
 
-static CGRect installedTextIndicatorRect(TestWKWebView *webView)
+unsigned textMatchMarkerCountInFrame(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    return [[webView objectByEvaluatingJavaScript:@"(() => {"
+        "    let count = 0;"
+        "    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+        "    while (walker.nextNode())"
+        "        count += internals.markerCountForNode(walker.currentNode, 'textmatch');"
+        "    return count;"
+        "})()" inFrame:frame] unsignedIntValue];
+}
+
+CGRect installedTextIndicatorRect(TestWKWebView *webView)
 {
     CGRect result = CGRectNull;
     findTextIndicatorRect(webView.layer, webView.layer, NSClassFromString(@"WebTextIndicatorLayer"), result);
     return result;
 }
+
+#if PLATFORM(MAC)
+
+// Debug builds prefix the GraphicsLayer name with a description of the layer.
+static bool isContentRootLayer(CALayer *layer)
+{
+    return [layer.name hasSuffix:@"content root"];
+}
+
+static bool hasContentRootAncestor(CALayer *layer)
+{
+    for (CALayer *ancestor = layer.superlayer; ancestor; ancestor = ancestor.superlayer) {
+        if (isContentRootLayer(ancestor))
+            return true;
+    }
+    return false;
+}
+
+static size_t contentsByteCount(id contents)
+{
+    if (!contents)
+        return 0;
+    auto typeID { CFGetTypeID(static_cast<CFTypeRef>(contents)) };
+    if (typeID == CGImageGetTypeID()) {
+        auto image { static_cast<CGImageRef>(contents) };
+        return CGImageGetBytesPerRow(image) * CGImageGetHeight(image);
+    }
+    if (typeID == IOSurfaceGetTypeID())
+        return IOSurfaceGetAllocSize(static_cast<IOSurfaceRef>(contents));
+    return 0;
+}
+
+std::array<float, 4> timingFunctionControlPoints(CAMediaTimingFunction *timingFunction)
+{
+    std::array<float, 2> firstControlPoint { };
+    std::array<float, 2> secondControlPoint { };
+    [timingFunction getControlPointAtIndex:1 values:firstControlPoint.data()];
+    [timingFunction getControlPointAtIndex:2 values:secondControlPoint.data()];
+    return { firstControlPoint[0], firstControlPoint[1], secondControlPoint[0], secondControlPoint[1] };
+}
+
+static std::optional<FindOverlayLayerState::OpacityAnimation> opacityAnimation(CALayer *layer)
+{
+    for (NSString *key in layer.animationKeys) {
+        RetainPtr basicAnimation { dynamic_objc_cast<CABasicAnimation>([layer animationForKey:key]) };
+        if (![[basicAnimation keyPath] isEqualToString:@"opacity"])
+            continue;
+
+        return FindOverlayLayerState::OpacityAnimation {
+            .toValue = [[basicAnimation toValue] floatValue],
+            .duration = [basicAnimation duration],
+            .timingFunctionControlPoints = timingFunctionControlPoints([basicAnimation timingFunction]),
+            .timeSinceBegin = [layer convertTime:CACurrentMediaTime() fromLayer:nil] - [basicAnimation beginTime],
+        };
+    }
+    return std::nullopt;
+}
+
+// The overlay's TileController names its tiles by their position.
+bool isFindOverlayTileLayer(CALayer *layer)
+{
+    return [layer.name hasPrefix:@"tile at "];
+}
+
+static bool isPaintedTile(CALayer *layer)
+{
+    if (!isFindOverlayTileLayer(layer))
+        return false;
+    RetainPtr<id> contents { layer.contents };
+    if (!contents || CFGetTypeID(static_cast<CFTypeRef>(contents)) != IOSurfaceGetTypeID())
+        return false;
+    auto surface { static_cast<IOSurfaceRef>(contents.get()) };
+    return IOSurfaceGetWidth(surface) > 1 || IOSurfaceGetHeight(surface) > 1;
+}
+
+// A TileController scales its tiles to the page scale, so measure the contents scale in the container's space.
+static CGFloat contentsScaleInContainer(CALayer *tile, CALayer *containerLayer)
+{
+    CGFloat unitWidth { [containerLayer convertRect:CGRectMake(0, 0, 1, 1) fromLayer:tile].size.width };
+    if (unitWidth <= 0)
+        return tile.contentsScale;
+    return std::round(tile.contentsScale / unitWidth * 4096) / 4096;
+}
+
+static void addPaintedTiles(CALayer *layer, CALayer *containerLayer, FindOverlayLayerState& state)
+{
+    for (CALayer *sublayer in layer.sublayers) {
+        if (!isPaintedTile(sublayer)) {
+            addPaintedTiles(sublayer, containerLayer, state);
+            continue;
+        }
+        state.tileContentsScales.append(contentsScaleInContainer(sublayer, containerLayer));
+        state.tileContentsByteCount += contentsByteCount(sublayer.contents);
+    }
+}
+
+static FindOverlayLayerState findOverlayLayerState(CALayer *layer)
+{
+    RetainPtr superlayer { layer.superlayer };
+    RetainPtr presentationLayer { layer.presentationLayer };
+    FindOverlayLayerState state {
+        .frameInSuperlayer = layer.frame,
+        .superlayerBounds = superlayer ? [superlayer bounds] : CGRectNull,
+        .isLastSublayerOfMainFrameContentRoot = isContentRootLayer(superlayer) && [superlayer sublayers].lastObject == layer && !hasContentRootAncestor(superlayer),
+        .opacity = layer.opacity,
+        .presentationOpacity = presentationLayer ? [presentationLayer opacity] : layer.opacity,
+        .opacityAnimation = opacityAnimation(layer),
+    };
+    addPaintedTiles(layer, layer, state);
+    return state;
+}
+
+static void collectFindOverlayLayerStates(CALayer *layer, Class overlayClass, Vector<FindOverlayLayerState>& states)
+{
+    if ([layer isKindOfClass:overlayClass]) {
+        states.append(findOverlayLayerState(layer));
+        return;
+    }
+    for (CALayer *sublayer in layer.sublayers)
+        collectFindOverlayLayerStates(sublayer, overlayClass, states);
+}
+
+Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *webView)
+{
+    Vector<FindOverlayLayerState> states;
+    if (Class overlayClass = NSClassFromString(@"WKFindOverlayLayer"))
+        collectFindOverlayLayerStates(webView.layer, overlayClass, states);
+    return states;
+}
+
+#endif // PLATFORM(MAC)
 
 FindStateSnapshot FindStateSnapshot::capture(TestWKWebView *webView)
 {

@@ -33,6 +33,7 @@
 #include "ContextMenuContextData.h"
 #include "EditorState.h"
 #include "EnhancedSecurityTracking.h"
+#include "FindRequestIdentifier.h"
 #include "GeolocationPermissionRequestManagerProxy.h"
 #include "HiddenPageThrottlingAutoIncreasesCounter.h"
 #include "IdentifierTypes.h"
@@ -75,6 +76,7 @@
 #include <wtf/CallbackAggregator.h>
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
+#include <wtf/MonotonicObjectIdentifier.h>
 #include <wtf/UUID.h>
 
 #if ENABLE(APPLE_PAY)
@@ -290,6 +292,22 @@ public:
     ContentInversion contentInversion { ContentInversion::System };
     WebCore::FloatSize defaultUnobscuredSize;
     EditorState editorState;
+    FindOverlayGeneration findOverlayGeneration;
+    struct FindRequestState {
+        struct DeferredHideFindUIBroadcast {
+            std::optional<WebCore::NavigationIdentifier> mainFrameNavigationID;
+            std::optional<WebCore::ProcessIdentifier> processToSkip;
+        };
+        Markable<FindRequestIdentifier> currentRequestID;
+        unsigned startedCountRequests { 0 };
+        Box<HashSet<WebCore::ProcessIdentifier>> processesYetToReplyToFindString;
+        std::optional<DeferredHideFindUIBroadcast> deferredHideFindUIBroadcast;
+        bool isWaitingToSendFindSelection { false };
+        bool shouldHideFindUIAfterSelection { false };
+        bool didReplaceFindUISinceMouseDownWasSent { false };
+        bool needsHideFindUIBroadcast { false };
+    };
+    FindRequestState findRequestState;
     WebCore::IntSize fixedLayoutSize;
     GeolocationPermissionRequestManagerProxy geolocationPermissionRequestManager;
     HiddenPageThrottlingAutoIncreasesCounter::Token hiddenPageDOMTimerThrottlingAutoIncreasesCount;

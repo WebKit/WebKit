@@ -26,9 +26,12 @@
 #import "config.h"
 #import "Helpers/cocoa/FindTestPage.h"
 
+#import "Helpers/Test.h"
+#import "Helpers/Utilities.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKWebViewPrivate.h>
 #import <signal.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/StringBuilder.h>
@@ -107,5 +110,46 @@ StoppedProcess::~StoppedProcess()
 {
     kill(m_processIdentifier, SIGCONT);
 }
+
+RetainPtr<TestNavigationDelegate> navigationDelegateAllowingAnyCertificate(TestWKWebView *webView)
+{
+    RetainPtr navigationDelegate { adoptNS([TestNavigationDelegate new]) };
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate];
+    return navigationDelegate;
+}
+
+HeldNavigationResponse::HeldNavigationResponse(TestWKWebView *webView, NSString *url)
+    : m_navigationDelegate(navigationDelegateAllowingAnyCertificate(webView))
+{
+    [m_navigationDelegate setDecidePolicyForNavigationResponse:makeBlockPtr([this](WKNavigationResponse *, void (^decisionHandler)(WKNavigationResponsePolicy)) {
+        m_decideResponsePolicy = makeBlockPtr(decisionHandler);
+    }).get()];
+    [m_navigationDelegate setDidFailProvisionalNavigation:makeBlockPtr([this](WKWebView *, WKNavigation *, NSError *) {
+        m_didFailProvisionalNavigation = true;
+    }).get()];
+    [webView evaluateJavaScript:[NSString stringWithFormat:@"location.href = '%@'", url] completionHandler:nil];
+    EXPECT_TRUE(Util::waitFor([this] {
+        return !!m_decideResponsePolicy;
+    }));
+}
+
+void HeldNavigationResponse::cancel()
+{
+    if (auto decideResponsePolicy = std::exchange(m_decideResponsePolicy, nullptr))
+        decideResponsePolicy(WKNavigationResponsePolicyCancel);
+    Util::run(&m_didFailProvisionalNavigation);
+}
+
+#if PLATFORM(MAC)
+void clickWhileMainFrameIsStopped(TestWKWebView *webView, CGPoint pointInView, NOESCAPE const Function<void()>& request)
+{
+    StoppedProcess stoppedMainFrame { [webView _webProcessIdentifier] };
+    CGPoint pointInWindow { [webView convertPoint:pointInView toView:nil] };
+    [webView mouseDownAtPoint:pointInWindow simulatePressure:NO];
+    [webView mouseUpAtPoint:pointInWindow];
+    request();
+}
+#endif
 
 } // namespace TestWebKitAPI
