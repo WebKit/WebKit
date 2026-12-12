@@ -421,7 +421,7 @@ jobs:
       # Save generated outputs before compiling so a later compiler failure
       # does not discard successful source generation.
       - name: Save generated WebCore cache
-        if: steps.cache-generated.outputs.cache-hit != 'true' || steps.cache-webcore-forwarders.outputs.cache-hit != 'true'
+        if: success() && !cancelled() && (steps.cache-generated.outputs.cache-hit != 'true' || steps.cache-webcore-forwarders.outputs.cache-hit != 'true')
         shell: bash
         env:
           CACHE_KEY: generated-headers-e6-${{ hashFiles('Source/WebCore/**/*.idl', 'Source/WebCore/**/*.py', 'Source/WebCore/**/*.pl', 'Source/WebCore/**/*.pm', 'Source/WebCore/**/*.rb', 'Source/WebCore/**/*.erb', 'Source/WebCore/**/*.json', 'Source/WebCore/**/*.yaml', 'Source/WebCore/**/*.in', 'Source/WebCore/css/scripts/**', 'Source/WebCore/bindings/scripts/**', 'Source/WebCore/bindings/js/**', 'Source/WebCore/dom/NodeList.h', 'Source/WebCore/CMakeLists.txt', 'Source/WebCore/WebCoreMacros.cmake', 'Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py', 'Source/WTF/Scripts/Preferences/**', 'Source/WebCore/platform/network/create-http-header-name-table') }}
@@ -431,7 +431,7 @@ jobs:
             --key "$CACHE_KEY"
 
       - name: Save generated JSC cache
-        if: steps.cache-jsc-generated.outputs.cache-hit != 'true'
+        if: success() && !cancelled() && (steps.cache-jsc-generated.outputs.cache-hit != 'true')
         shell: bash
         env:
           CACHE_KEY: ${{ steps.cache-jsc-generated.outputs.cache-key }}
@@ -441,7 +441,7 @@ jobs:
             --key "$CACHE_KEY"
 
       - name: Publish generated-source caches before compilation
-        if: github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success'
+        if: success() && !cancelled() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success')
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
@@ -788,7 +788,7 @@ jobs:
           echo "CafeGLSL library: $LIBRARY"
 
       - name: Save CafeGLSL Wii U runtime compiler cache
-        if: success() && steps.cache-cafeglsl.outputs.cache-hit != 'true'
+        if: success() && !cancelled() && (success() && steps.cache-cafeglsl.outputs.cache-hit != 'true')
         shell: bash
         env:
           CACHE_KEY: cafeglsl-wiiu-${{ steps.cafeglsl-image.outputs.digest }}
@@ -1016,7 +1016,7 @@ jobs:
           cp -f "$GENERATED" "$DEST"
 
       - name: Save generated LLInt cache
-        if: steps.cache-llint.outputs.cache-hit != 'true'
+        if: success() && !cancelled() && (steps.cache-llint.outputs.cache-hit != 'true')
         shell: bash
         env:
           CACHE_KEY: ${{ steps.cache-llint.outputs.cache-key }}
@@ -1028,7 +1028,7 @@ jobs:
             --key "$CACHE_KEY"
 
       - name: Publish generated LLInt cache before preflight
-        if: github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success'
+        if: success() && !cancelled() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success')
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
@@ -1071,7 +1071,7 @@ jobs:
 
       - name: Save compiler cache after preflight
         id: save-ccache-preflight
-        if: steps.preflight-changed-cpp.outcome == 'success'
+        if: success() && !cancelled() && (steps.preflight-changed-cpp.outcome == 'success')
         shell: bash
         run: |
           ccache --show-stats || true
@@ -1079,7 +1079,7 @@ jobs:
             --root .ghcr-cache --name ccache --source .ccache --optional
 
       - name: Publish preflight compiler cache
-        if: github.event_name != 'pull_request' && steps.save-ccache-preflight.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success'
+        if: success() && !cancelled() && (github.event_name != 'pull_request' && steps.save-ccache-preflight.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success')
         id: publish-preflight-cache
         shell: bash
         env:
@@ -1665,7 +1665,7 @@ jobs:
 
       - name: Create full-engine cache snapshot from successful outputs
         id: prepare-full-cache-snapshot
-        if: always() && steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != ''
+        if: always() && !cancelled() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != '')
         shell: bash
         env:
           BUILD_OUTCOME: ${{ steps.build-full-engine.outcome }}
@@ -1685,14 +1685,14 @@ jobs:
 
       - name: Save full-engine CMake cache
         # Merge the filtered staging snapshot, never the active build directory.
-        if: always() && steps.prepare-full-cache-snapshot.outcome == 'success'
+        if: always() && !cancelled() && (steps.prepare-full-cache-snapshot.outcome == 'success')
         shell: bash
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
             --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
 
       - name: Save successful preflight result cache
-        if: steps.build-full-engine.outcome == 'success' && steps.prepare-full-cache-snapshot.outcome == 'success'
+        if: success() && !cancelled() && (steps.build-full-engine.outcome == 'success' && steps.prepare-full-cache-snapshot.outcome == 'success')
         shell: bash
         run: |
           set -euo pipefail
@@ -1826,7 +1826,7 @@ jobs:
           echo "===== libwebrtc archive verified: $WEBRTC_ARCHIVE ($MEMBER_COUNT members) ====="
 
       - name: Save libwebrtc build cache after build attempt
-        if: always() && steps.cache-webrtc.outputs.cache-hit != 'true' && steps.build-webrtc.outcome != 'skipped'
+        if: always() && !cancelled() && (steps.cache-webrtc.outputs.cache-hit != 'true' && steps.build-webrtc.outcome != 'skipped')
         shell: bash
         env:
           CACHE_KEY: libwebrtc-wiiu-${{ hashFiles('Source/ThirdParty/libwebrtc/Source/**/*', 'Tools/wiiu/libwebrtc/**/*', 'Source/WebKit/WKC/cmake/WebRTCPlatform.cmake', 'Source/WebKit/WKC/cmake/WiiUToolchain.cmake', 'Source/WebKit/WKC/scripts/prepare-webrtc-wiiu.py') }}
@@ -1838,7 +1838,7 @@ jobs:
       # ccache records only successful compiler results. Merge it even after a
       # failed build so the next run can reuse every translation unit that passed.
       - name: Save compiler cache after full-engine compilation starts
-        if: always() && steps.build-full-engine.outputs.compile_started == 'true'
+        if: always() && !cancelled() && (steps.build-full-engine.outputs.compile_started == 'true')
         shell: bash
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
@@ -1848,7 +1848,7 @@ jobs:
       # Its original toolchain layers remain intact; BuildKit's registry cache
       # is maintained separately because it uses BuildKit's cache-manifest format.
       - name: Publish combined GHCR toolchain and build caches
-        if: always() && github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && steps.build-full-engine.outputs.compile_started == 'true'
+        if: always() && !cancelled() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && steps.build-full-engine.outputs.compile_started == 'true')
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
