@@ -1,0 +1,5 @@
+
+PASS scrollsnapchanging fires on programmatic scrolls that changes a scroller's snap targets.
+PASS Element.onscrollsnapchanging fires on programmatic scrolls that changes a scroller's snap targets.
+PASS scrollsnapchanging should not fire since the snap target doesn't change.
+

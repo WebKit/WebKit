@@ -696,15 +696,32 @@ void ScrollableArea::setCurrentVerticalSnapPointIndex(std::optional<unsigned> in
     scrollAnimator().setActiveScrollSnapIndexForAxis(ScrollEventAxis::Vertical, index);
 }
 
+void ScrollableArea::updateScrollSnapEventTargets()
+{
+    if (auto* scrollAnimator = existingScrollAnimator()) {
+        scrollAnimator->updateScrollSnapChangingTargets();
+        scrollAnimator->updateScrollSnapChangeTargets();
+    }
+}
+
 void ScrollableArea::resnapAfterLayout()
 {
     LOG_WITH_STREAM(ScrollSnap, stream << *this << " resnapAfterLayout: isScrollSnapInProgress " << isScrollSnapInProgress() << " isUserScrollInProgress " << isUserScrollInProgress());
 
     auto* scrollAnimator = existingScrollAnimator();
-    if (!scrollAnimator || isScrollSnapInProgress() || isUserScrollInProgress() || !isInStableState())
+    if (!scrollAnimator)
         return;
 
+    if (isScrollSnapInProgress() || isUserScrollInProgress() || !isInStableState()) {
+        // Layout can still change where a scroll in progress will snap.
+        scrollAnimator->updateActiveScrollSnapIndexForOffset();
+        return;
+    }
+
     scrollAnimator->resnapAfterLayout();
+
+    // https://drafts.csswg.org/css-scroll-snap-2/#snap-events-on-layout-changes
+    updateScrollSnapEventTargets();
 
     const auto* info = snapOffsetsInfo();
     if (!info)

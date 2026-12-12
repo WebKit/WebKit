@@ -6873,6 +6873,8 @@ void LocalFrameView::scrollableAreaSetChanged()
 
 void LocalFrameView::scrollDidEnd()
 {
+    updateScrollSnapEventTargets();
+
     if (!isAwaitingScrollend())
         return;
     setIsAwaitingScrollend(false);
@@ -6880,6 +6882,16 @@ void LocalFrameView::scrollDidEnd()
         return;
     if (RefPtr document = m_frame->document())
         document->addPendingScrollEventTarget(*document, ScrollEventType::Scrollend);
+}
+
+void LocalFrameView::enqueueSnapEvent(ScrollEventType eventType, const ScrollSnapTargets& snapTargets)
+{
+    if (!m_frame->view())
+        return;
+
+    RefPtr document = m_frame->document();
+    if (document && document->settings().scrollSnapEventsEnabled())
+        document->addPendingSnapEventTarget(*document, eventType, snapTargets);
 }
 
 void LocalFrameView::scheduleScrollEvent()

@@ -1,0 +1,4 @@
+
+PASS scrollsnapchange bubbles when fired at the document (addEventListener).
+PASS scrollsnapchange bubbles when fired at the document (onscrollsnapchange).
+

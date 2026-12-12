@@ -1,0 +1,6 @@
+
+FAIL scrollsnapchange fires after snap area is snapped to upon layout change. assert_equals: scroller snaps to just below the inner snap area. expected 200 but got 190
+FAIL scrollsnapchange fires after snap area is snapped to upon layout change without scroll. assert_equals: scroller snaps to just below the inner snap area. expected 200 but got 190
+PASS scrollsnapchange fires when container stops snapping
+PASS scrollsnapchange fires when snap container no longer has snap areas
+
