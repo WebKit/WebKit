@@ -42,6 +42,7 @@
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(VIDEO) && PLATFORM(COCOA)
 #include <CoreVideo/CVPixelBuffer.h>
+#include <wtf/MediaTime.h>
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/RetainPtr.h>
 #endif
@@ -133,6 +134,7 @@ private:
     struct FetchedVideoFrame {
         WebCore::MediaPlayerIdentifier mediaPlayerIdentifier;
         RetainPtr<CVPixelBufferRef> pixelBuffer;
+        MediaTime presentationTime;
     };
     void finishRender(uint32_t textureIndex, CompletionHandler<void(bool)>&&, Vector<FetchedVideoFrame>&& = { });
     bool updatePortalContentTextures(const Vector<FetchedVideoFrame>&);
@@ -153,10 +155,11 @@ private:
         Vector<uint64_t> mappedBuffers;
         uint64_t boundBuffer { 0 };
 #if ENABLE(VIDEO) && PLATFORM(COCOA)
-        RetainPtr<CVPixelBufferRef> retainedVideoPixelBuffer;
+        Vector<RetainPtr<CVPixelBufferRef>> retainedVideoPixelBuffers;
         uintptr_t lastSourceVideoPixelBufferAddress { 0 };
         uint32_t lastSourceVideoSurfaceID { 0 };
         uint32_t lastSourceVideoSurfaceSeed { 0 };
+        MediaTime lastSourceVideoPresentationTime { MediaTime::invalidTime() };
 #endif
     };
     Vector<WebModel::PortalContentSource> m_portalContentSources;

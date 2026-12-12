@@ -801,10 +801,32 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
         });
     }
 
-    // A child is hosted with all of its layers or not at all, so one with a layer that has no backing store yet stays flat.
-    layers.removeAllMatching([&](auto& layer) {
-        return unresolvedRoots.contains(layer.rootNodeID);
-    });
+    // A child is hosted with all of its layers or not at all, so one with a layer that has no backing store yet stays flat,
+    // except if the child is already displayed in the scene we keep its previous layers in paint order until the new descendant resolves.
+    if (!unresolvedRoots.isEmpty()) {
+        Vector<WebCore::PortalHostedLayer> orderedLayers;
+        orderedLayers.reserveInitialCapacity(m_portalPromotedChildren.size());
+        Vector<WebCore::NodeIdentifier> emittedRoots;
+        for (auto& child : m_portalPromotedChildren) {
+            if (emittedRoots.contains(child.rootNodeID))
+                continue;
+            emittedRoots.append(child.rootNodeID);
+            if (unresolvedRoots.contains(child.rootNodeID)) {
+                if (!m_displayedPortalChildren.contains(child.rootNodeID))
+                    continue;
+                for (auto& previousLayer : m_portalHostedLayers) {
+                    if (previousLayer.rootNodeID == child.rootNodeID)
+                        orderedLayers.append(previousLayer);
+                }
+                continue;
+            }
+            for (auto& layer : layers) {
+                if (layer.rootNodeID == child.rootNodeID)
+                    orderedLayers.append(WTF::move(layer));
+            }
+        }
+        layers = WTF::move(orderedLayers);
+    }
     m_portalHostedLayersNeedResolution = !unresolvedRoots.isEmpty();
 
     // So do the children that come after the most layers the model process accepts.
