@@ -55,11 +55,12 @@ protected:
 
     virtual bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) = 0;
     virtual void configureAdditionalProperties() { }
+    virtual uint32_t defaultBitrateBps() const { return 0; }
     void setProperty(CFStringRef, CFTypeRef);
 
     WorkQueue& queue() LIFETIME_BOUND { return m_creationInfo.queue; }
 
-    static RetainPtr<CFDictionaryRef> encoderSpecification();
+    static RetainPtr<CFDictionaryRef> encoderSpecification(bool isLowLatencyEnabled);
     static std::optional<Vector<uint8_t>> toVector(CMSampleBufferRef);
 
 private:

@@ -47,8 +47,10 @@ private:
 
     bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) final;
     void configureAdditionalProperties() final;
+    uint32_t defaultBitrateBps() const final { return m_defaultBitrateBps; }
 
     const RetainPtr<CFStringRef> m_profileLevel;
+    const uint32_t m_defaultBitrateBps;
 };
 
 }
