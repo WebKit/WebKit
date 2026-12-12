@@ -566,7 +566,7 @@ NODELETE static BorderBoxSize maximumSize(const PlacedGridItem& gridItem, Logica
 static BorderBoxSize minContentSize(const PlacedGridItem& gridItem, LogicalBoxAxis axis, std::optional<LayoutUnit> gridAreaInlineSize, const IntegrationUtils& integrationUtils)
 {
     if (axis == LogicalBoxAxis::Inline)
-        return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize));
+        return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize, { }));
 
     // The rows are sized after the columns, so the grid area's inline size is definite.
     ASSERT(gridAreaInlineSize);
@@ -590,13 +590,39 @@ static BorderBoxSize maxContentSize(const PlacedGridItem& gridItem, LogicalBoxAx
     return BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentHeightForGridItem(gridItem.layoutBox(), *gridAreaInlineSize));
 }
 
+static bool hasInlineSizeTransferredFromStretchedBlockSize(const PlacedGridItem& gridItem)
+{
+    if (!sizeDependsOnAspectRatio(gridItem))
+        return false;
+    auto& blockAxisSizes = gridItem.blockAxisSizes();
+    return blockAxisSizes.preferredSize.isAuto() && isStretchedForAutomaticSize(gridItem, blockAxisSizes, gridItem.blockAxisAlignment());
+}
+
+static LayoutUnit stretchedBlockSizeForAspectRatioTransfer(const PlacedGridItem& gridItem, LayoutUnit gridAreaBlockSize, const IntegrationUtils& integrationUtils)
+{
+    ASSERT(hasInlineSizeTransferredFromStretchedBlockSize(gridItem));
+
+    auto blockBorderAndPadding = integrationUtils.borderAndPaddingForGridItem(gridItem.layoutBox(), { }).second;
+    return stretchFitSize(blockBorderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit(gridItem, gridItem.blockAxisSizes(), { })).value;
+}
+
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
 // The content size suggestion is the min-content size in the relevant axis, clamped, if it has a preferred aspect ratio,
 // by any definite opposite-axis minimum and maximum sizes converted through the aspect ratio.
 static BorderBoxSize inlineContentSizeSuggestion(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, std::optional<LayoutUnit> gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize, const IntegrationUtils& integrationUtils)
 {
     auto& layoutBox = gridItem.layoutBox();
-    auto contentSizeSuggestion = minContentSize(gridItem, LogicalBoxAxis::Inline, gridAreaInlineSize, integrationUtils);
+    // https://drafts.csswg.org/css-grid-1/#algo-grid-sizing
+    // "To find the block-axis available space for any items whose inline-axis size contributions require it, use the
+    // grid row sizes calculated in the previous step."
+    auto minContentSize = [&] {
+        if (gridAreaBlockSize && hasInlineSizeTransferredFromStretchedBlockSize(gridItem)) {
+            auto stretchedBlockSize = stretchedBlockSizeForAspectRatioTransfer(gridItem, *gridAreaBlockSize, integrationUtils);
+            return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentBorderBoxWidthForGridItem(layoutBox, gridAreaInlineSize, stretchedBlockSize));
+        }
+        return GridLayoutUtils::minContentSize(gridItem, LogicalBoxAxis::Inline, gridAreaInlineSize, integrationUtils);
+    };
+    auto contentSizeSuggestion = minContentSize();
 
     auto aspectRatio = preferredAspectRatio(layoutBox);
     if (!aspectRatio)
@@ -1260,22 +1286,6 @@ LayoutUnit gridAreaDimensionSize(size_t startLine, size_t endLine, const TrackSi
     auto sumOfTrackSizes = std::reduce(spannedTrackSizes.begin(), spannedTrackSizes.end());
     auto numberOfInteriorGaps = spannedTrackSizes.size() - 1;
     return sumOfTrackSizes + (numberOfInteriorGaps * gap);
-}
-
-static bool hasInlineSizeTransferredFromStretchedBlockSize(const PlacedGridItem& gridItem)
-{
-    if (!sizeDependsOnAspectRatio(gridItem))
-        return false;
-    auto& blockAxisSizes = gridItem.blockAxisSizes();
-    return blockAxisSizes.preferredSize.isAuto() && isStretchedForAutomaticSize(gridItem, blockAxisSizes, gridItem.blockAxisAlignment());
-}
-
-static LayoutUnit stretchedBlockSizeForAspectRatioTransfer(const PlacedGridItem& gridItem, LayoutUnit gridAreaBlockSize, const IntegrationUtils& integrationUtils)
-{
-    ASSERT(hasInlineSizeTransferredFromStretchedBlockSize(gridItem));
-
-    auto blockBorderAndPadding = integrationUtils.borderAndPaddingForGridItem(gridItem.layoutBox(), { }).second;
-    return stretchFitSize(blockBorderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit(gridItem, gridItem.blockAxisSizes(), { })).value;
 }
 
 MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem& gridItem, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils& integrationUtils)

@@ -50,7 +50,7 @@ public:
     LayoutUnit maxContentBorderBoxWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize) const;
     LayoutUnit minContentWidth(const ElementBox&) const;
     LayoutUnit minContentHeight(const ElementBox&) const;
-    LayoutUnit minContentBorderBoxWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize) const;
+    LayoutUnit minContentBorderBoxWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight) const;
     LayoutUnit minContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
     LayoutUnit maxContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
     LayoutUnit minContentContributionHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;

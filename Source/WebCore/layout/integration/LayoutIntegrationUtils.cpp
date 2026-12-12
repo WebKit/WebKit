@@ -136,10 +136,10 @@ LayoutUnit IntegrationUtils::maxContentBorderBoxWidthForGridItem(const ElementBo
 }
 
 // Min width for grid items is resolved against the gridAreaInlineSize, not the block size of the grid container.
-LayoutUnit IntegrationUtils::minContentBorderBoxWidthForGridItem(const ElementBox& box, std::optional<LayoutUnit> gridAreaInlineSize) const
+LayoutUnit IntegrationUtils::minContentBorderBoxWidthForGridItem(const ElementBox& box, std::optional<LayoutUnit> gridAreaInlineSize, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight) const
 {
     ASSERT(box.isGridItem());
-    auto contentBoxWidth = inlineWidthForGridItemWithGridArea(m_globalLayoutState, box, LayoutIntegration::LogicalWidthType::MinContent, gridAreaInlineSize);
+    auto contentBoxWidth = inlineWidthForGridItemWithGridArea(m_globalLayoutState, box, LayoutIntegration::LogicalWidthType::MinContent, gridAreaInlineSize, { }, overridingBorderBoxLogicalHeight);
     return contentBoxWidth + borderAndPaddingForGridItem(box, gridAreaInlineSize).first;
 }
 
