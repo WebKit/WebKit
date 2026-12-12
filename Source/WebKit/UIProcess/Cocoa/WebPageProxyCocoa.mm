@@ -1303,7 +1303,37 @@ bool WebPageProxy::canHandleContextMenuWritingTools() const
 
 void WebPageProxy::requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, WebCore::NowPlayingInfo&&)>&& callback)
 {
-    protect(legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::RequestActiveNowPlayingSessionInfo(), WTF::move(callback), webPageIDInMainFrameProcess());
+    if (!hasRunningProcess()) {
+        callback(false, { });
+        return;
+    }
+
+    // Each process only knows about the media in its own frames. Prefer a playing session, then one in the main frame's process.
+    struct SessionInfo {
+        bool registeredAsNowPlayingApplication { false };
+        WebCore::NowPlayingInfo nowPlayingInfo;
+        bool isInMainFrameProcess { false };
+    };
+    auto bestSessionInfo = Box<std::optional<SessionInfo>>::create();
+    Ref aggregator = CallbackAggregator::create([bestSessionInfo, callback = WTF::move(callback)] mutable {
+        if (!*bestSessionInfo)
+            return callback(false, { });
+        callback((*bestSessionInfo)->registeredAsNowPlayingApplication, WTF::move((*bestSessionInfo)->nowPlayingInfo));
+    });
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        bool isInMainFrameProcess = &process == &legacyMainFrameProcess();
+        process.sendWithAsyncReply(Messages::WebPage::RequestActiveNowPlayingSessionInfo(), [aggregator, bestSessionInfo, isInMainFrameProcess](bool registeredAsNowPlayingApplication, WebCore::NowPlayingInfo&& nowPlayingInfo) {
+            // The web process replies with an empty NowPlayingInfo when it has no session.
+            if (!nowPlayingInfo.uniqueIdentifier)
+                return;
+            auto rank = [](const SessionInfo& info) {
+                return std::pair { info.nowPlayingInfo.isPlaying, info.isInMainFrameProcess };
+            };
+            SessionInfo sessionInfo { registeredAsNowPlayingApplication, WTF::move(nowPlayingInfo), isInMainFrameProcess };
+            if (!*bestSessionInfo || rank(sessionInfo) > rank(**bestSessionInfo))
+                *bestSessionInfo = WTF::move(sessionInfo);
+        }, pageID);
+    });
 }
 
 void WebPageProxy::setLastNavigationWasAppInitiated(ResourceRequest& request)
