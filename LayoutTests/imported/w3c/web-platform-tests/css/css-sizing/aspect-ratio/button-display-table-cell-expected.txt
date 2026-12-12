@@ -1,0 +1,4 @@
+X
+
+PASS aspect-ratio applies to a button with display: table-cell
+

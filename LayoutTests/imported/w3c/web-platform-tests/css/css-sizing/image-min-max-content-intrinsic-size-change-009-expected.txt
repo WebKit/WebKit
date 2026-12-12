@@ -1,0 +1,10 @@
+
+PASS width: 40px; height: 30px; min-height: min-content
+PASS width: 40px; height: 30px; min-height: max-content
+PASS width: 70px; height: 80px; max-height: min-content
+PASS width: 70px; height: 80px; max-height: max-content
+PASS writing-mode: vertical-lr; height: 40px; width: 30px; min-width: min-content
+PASS writing-mode: vertical-lr; height: 40px; width: 30px; min-width: max-content
+PASS writing-mode: vertical-lr; height: 70px; width: 80px; max-width: min-content
+PASS writing-mode: vertical-lr; height: 70px; width: 80px; max-width: max-content
+
