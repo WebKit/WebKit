@@ -28,6 +28,7 @@
 
 #include "APINavigation.h"
 #include "GoToBackForwardItemParameters.h"
+#include "WebAutomationSession.h"
 #include "WebBackForwardList.h"
 #include "WebBackForwardListFrameItem.h"
 #include "WebBackForwardListItem.h"
@@ -203,6 +204,9 @@ void SessionHistoryTraversalQueue::flush()
         auto framesDidHandleTraversal = startTraversal(*delta < 0 ? -1 : 1, itemTraversal ? WTF::move(itemTraversal->completionHandler) : CompletionHandler<void(bool)> { });
         traversalWasDispatched(pageProxy->goToBackForwardItemAtIndexForTraversal(*delta, WTF::move(framesDidHandleTraversal), committedItem.get()).get());
     }
+
+    if (RefPtr automationSession = pageProxy->activeAutomationSession())
+        automationSession->sessionHistoryTraversalsChanged(pageProxy);
 }
 
 CompletionHandler<void()> SessionHistoryTraversalQueue::startTraversal(int8_t direction, CompletionHandler<void(bool)>&& completionHandler)
@@ -230,6 +234,9 @@ CompletionHandler<void()> SessionHistoryTraversalQueue::startTraversal(int8_t di
         if (auto completionHandler = std::exchange(traversal.completionHandler, { }))
             completionHandler(traversal.didAnyFrameTakeTraversal);
         checkedThis->finishTraversalIfDone();
+        Ref pageProxy = checkedThis->m_pageProxy;
+        if (RefPtr automationSession = pageProxy->activeAutomationSession())
+            automationSession->sessionHistoryTraversalsChanged(pageProxy);
     };
 }
 
