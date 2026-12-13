@@ -61,6 +61,12 @@ enum class BlockType {
     Catch,
 };
 
+// Synthesized is the else the parser adds at the end of an if that has none.
+enum class ElseKind : bool {
+    Explicit,
+    Synthesized,
+};
+
 enum class CatchKind {
     Catch = 0x00,
     CatchRef = 0x01,
@@ -4479,7 +4485,7 @@ auto FunctionParser<Context>::parseElseBody(std::span<const uint8_t> pc) -> Part
     WASM_VALIDATOR_FAIL_IF(!ControlType::isIf(controlEntry.controlData), "else block isn't associated to an if");
     WASM_FAIL_IF_HELPER_FAILS(checkResultsAndWiden(controlEntry.controlData.signature()));
     auto ifBranchResults = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
-    WASM_TRY_ADD_TO_CONTEXT(addElse(controlEntry.controlData, ifBranchResults));
+    WASM_TRY_ADD_TO_CONTEXT(addElse(controlEntry.controlData, ifBranchResults, ElseKind::Explicit));
     executionCostElse(controlEntry);
     m_expressionStack.shrink(m_currentStackBegin);
     m_expressionStack.append(controlEntry.elseBlockStack.span());
@@ -4815,7 +4821,7 @@ auto FunctionParser<Context>::parseEndBody(std::span<const uint8_t> pc) -> Parti
     if (ControlType::isIf(data.controlData)) {
         WASM_FAIL_IF_HELPER_FAILS(checkResultsAndWiden(data.controlData.signature()));
         auto ifBranchResults = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
-        WASM_TRY_ADD_TO_CONTEXT(addElse(data.controlData, ifBranchResults));
+        WASM_TRY_ADD_TO_CONTEXT(addElse(data.controlData, ifBranchResults, ElseKind::Synthesized));
         m_expressionStack.shrink(m_currentStackBegin);
         m_expressionStack.append(data.elseBlockStack.span());
     }
@@ -5156,7 +5162,7 @@ auto FunctionParser<Context>::parseUnreachableExpression(std::span<const uint8_t
         ControlEntry& data = m_controlStack.last();
         m_unreachableBlocks = 0;
         WASM_VALIDATOR_FAIL_IF(!ControlType::isIf(data.controlData), "else block isn't associated to an if");
-        WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData));
+        WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData, ElseKind::Explicit));
         executionCostElse(data);
         m_expressionStack.shrink(m_currentStackBegin);
         m_expressionStack.append(data.elseBlockStack.span());
@@ -5245,7 +5251,7 @@ auto FunctionParser<Context>::parseUnreachableExpression(std::span<const uint8_t
             executionCostEnd(data);
             const uint32_t parentBegin = parentEntryBegin();
             if (ControlType::isIf(data.controlData)) {
-                WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData));
+                WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData, ElseKind::Synthesized));
                 m_expressionStack.shrink(m_currentStackBegin);
                 m_expressionStack.append(data.elseBlockStack.span());
                 WASM_FAIL_IF_HELPER_FAILS(endBlockAndCheckResultTypes(pc, data));

@@ -837,8 +837,8 @@ public:
     std::optional<ByteLoopIdiom> matchByteLoopIdiom(const BlockSignature&);
     void emitByteLoopIdiom(const ByteLoopIdiom&, ControlType& loop, BasicBlock* body);
     [[nodiscard]] PartialResult addIf(ExpressionType condition, BlockSignature&&, std::span<TypedExpression> args, ControlType& result);
-    [[nodiscard]] PartialResult addElse(ControlData&, std::span<const TypedExpression>);
-    [[nodiscard]] PartialResult addElseToUnreachable(ControlData&);
+    [[nodiscard]] PartialResult addElse(ControlData&, std::span<const TypedExpression>, ElseKind);
+    [[nodiscard]] PartialResult addElseToUnreachable(ControlData&, ElseKind);
 
     [[nodiscard]] PartialResult addTry(BlockSignature&&, std::span<TypedExpression> args, ControlType& result);
     [[nodiscard]] PartialResult addTryTable(BlockSignature&&, std::span<TypedExpression> args, const Vector<CatchHandler>& targets, ControlType& result);
@@ -5062,15 +5062,15 @@ auto OMGIRGenerator::addIf(ExpressionType condition, BlockSignature&& signature,
     return { };
 }
 
-auto OMGIRGenerator::addElse(ControlData& data, std::span<const TypedExpression> currentStack) -> PartialResult
+auto OMGIRGenerator::addElse(ControlData& data, std::span<const TypedExpression> currentStack, ElseKind elseKind) -> PartialResult
 {
     unifyValuesWithBlock(currentStack, data);
     m_currentBlock->setSuccessors(data.continuation);
     m_currentBlock->appendNew<Value>(m_proc, Jump, origin());
-    return addElseToUnreachable(data);
+    return addElseToUnreachable(data, elseKind);
 }
 
-auto OMGIRGenerator::addElseToUnreachable(ControlData& data) -> PartialResult
+auto OMGIRGenerator::addElseToUnreachable(ControlData& data, ElseKind) -> PartialResult
 {
     ASSERT(data.blockType() == BlockType::If);
     m_currentBlock = data.special;

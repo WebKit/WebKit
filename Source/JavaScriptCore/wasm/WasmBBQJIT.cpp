@@ -3710,12 +3710,19 @@ void BBQJIT::emitLoopTierUpCheckAndOSREntryData(const ControlData& data, std::sp
     return { };
 }
 
-[[nodiscard]] PartialResult BBQJIT::addElse(ControlData& data, std::span<TypedExpression> ifBranchResults)
+// A synthesized else with no values to pass through emits no code, so nothing needs to jump over it.
+static bool isEmptyElse(const ControlData& data, ElseKind elseKind)
+{
+    return elseKind == ElseKind::Synthesized && !data.signature().argumentCount();
+}
+
+[[nodiscard]] PartialResult BBQJIT::addElse(ControlData& data, std::span<TypedExpression> ifBranchResults, ElseKind elseKind)
 {
     data.flushAndSingleExit(*this, data, ifBranchResults, false, true);
     ControlData dataElse(ControlData::UseBlockCallingConventionOfOtherBranch, BlockType::Else, data);
     data.linkJumps(&m_jit);
-    dataElse.addBranch(m_jit.jump());
+    if (!isEmptyElse(data, elseKind))
+        dataElse.addBranch(m_jit.jump());
     data.linkIfBranch(&m_jit); // Link specifically the conditional branch of the preceding If
     LOG_DEDENT();
     LOG_INSTRUCTION("Else");
@@ -3735,7 +3742,7 @@ void BBQJIT::emitLoopTierUpCheckAndOSREntryData(const ControlData& data, std::sp
     return { };
 }
 
-[[nodiscard]] PartialResult BBQJIT::addElseToUnreachable(ControlData& data)
+[[nodiscard]] PartialResult BBQJIT::addElseToUnreachable(ControlData& data, ElseKind elseKind)
 {
     // We want to flush or consume all values on the stack to reset the allocator
     // state entering the else block.
@@ -3744,7 +3751,8 @@ void BBQJIT::emitLoopTierUpCheckAndOSREntryData(const ControlData& data, std::sp
 
     ControlData dataElse(ControlData::UseBlockCallingConventionOfOtherBranch, BlockType::Else, data);
     data.linkJumps(&m_jit);
-    dataElse.addBranch(m_jit.jump()); // Still needed even when the parent was unreachable to avoid running code within the else block.
+    if (!isEmptyElse(data, elseKind))
+        dataElse.addBranch(m_jit.jump()); // Still needed even when the parent was unreachable to avoid running code within the else block.
     data.linkIfBranch(&m_jit); // Link specifically the conditional branch of the preceding If
     LOG_DEDENT();
     LOG_INSTRUCTION("Else");
