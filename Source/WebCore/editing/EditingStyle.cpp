@@ -1409,7 +1409,7 @@ void EditingStyle::mergeStyle(const StyleProperties* style, CSSPropertyOverrideM
             mutableStyle->setProperty(property.id(), protect(*property.value()), property.isImportant() ? IsImportant::Yes : IsImportant::No);
     }
 
-    int oldFontSizeDelta = m_fontSizeDelta;
+    float oldFontSizeDelta = std::exchange(m_fontSizeDelta, NoFontDelta);
     extractFontSizeDelta();
     m_fontSizeDelta += oldFontSizeDelta;
 }
