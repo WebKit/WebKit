@@ -87,7 +87,7 @@ private:
             source == SimulatedClickSource::UserAgent ? IsTrusted::Yes : IsTrusted::No
         )
     {
-        setUnderlyingEvent(underlyingEvent.get());
+        setUnderlyingEvent(RefPtr { WTF::move(underlyingEvent) }.get());
 
         if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(this->underlyingEvent())) {
             setScreenLocation(mouseEvent->screenLocation());
@@ -158,7 +158,7 @@ private:
             PointerEvent::typeIsComposed(type)
         )
     {
-        setUnderlyingEvent(underlyingEvent.get());
+        setUnderlyingEvent(RefPtr { WTF::move(underlyingEvent) }.get());
 
         if (RefPtr pointerEvent = dynamicDowncast<PointerEvent>(this->underlyingEvent())) {
             setScreenLocation(pointerEvent->screenLocation());

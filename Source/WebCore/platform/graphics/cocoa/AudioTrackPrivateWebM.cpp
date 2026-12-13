@@ -161,8 +161,9 @@ uint32_t AudioTrackPrivateWebM::numberOfChannels() const
     return 0;
 }
 
-void AudioTrackPrivateWebM::setFormatDescription(Ref<AudioInfo>&& formatDescription)
+void AudioTrackPrivateWebM::setFormatDescription(Ref<AudioInfo>&& formatDescriptionMoveIn)
 {
+    Ref formatDescription = WTF::move(formatDescriptionMoveIn);
     if (m_formatDescription && *m_formatDescription == formatDescription)
         return;
     m_formatDescription = WTF::move(formatDescription);

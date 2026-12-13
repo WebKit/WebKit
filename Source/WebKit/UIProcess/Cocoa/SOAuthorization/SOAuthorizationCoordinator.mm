@@ -88,8 +88,9 @@ void SOAuthorizationCoordinator::canAuthorize(const URL& url, CompletionHandler<
     completionHandler([PAL::getSOAuthorizationClassSingleton() canPerformAuthorizationWithURL:url.createNSURL().get() responseCode:0]);
 }
 
-void SOAuthorizationCoordinator::tryAuthorize(Ref<API::NavigationAction>&& navigationAction, WebPageProxy& page, Function<void(bool)>&& completionHandler)
+void SOAuthorizationCoordinator::tryAuthorize(Ref<API::NavigationAction>&& navigationActionMoveIn, WebPageProxy& page, Function<void(bool)>&& completionHandler)
 {
+    Ref navigationAction = WTF::move(navigationActionMoveIn);
     AUTHORIZATIONCOORDINATOR_RELEASE_LOG("tryAuthorize");
     canAuthorize(navigationAction->request().url(), [completionHandler = WTF::move(completionHandler), navigationAction = WTF::move(navigationAction), page = Ref { page }, delegate = m_soAuthorizationDelegate] (bool result) mutable {
         if (!result) {
@@ -112,8 +113,9 @@ void SOAuthorizationCoordinator::tryAuthorize(Ref<API::NavigationAction>&& navig
     });
 }
 
-void SOAuthorizationCoordinator::tryAuthorize(Ref<API::PageConfiguration>&& configuration, Ref<API::NavigationAction>&& navigationAction, WebPageProxy& page, NewPageCallback&& newPageCallback, UIClientCallback&& uiClientCallback)
+void SOAuthorizationCoordinator::tryAuthorize(Ref<API::PageConfiguration>&& configuration, Ref<API::NavigationAction>&& navigationActionMoveIn, WebPageProxy& page, NewPageCallback&& newPageCallback, UIClientCallback&& uiClientCallback)
 {
+    Ref navigationAction = WTF::move(navigationActionMoveIn);
     AUTHORIZATIONCOORDINATOR_RELEASE_LOG("tryAuthorize (2)");
     bool subframeNavigation = navigationAction->sourceFrame() && !navigationAction->sourceFrame()->isMainFrame();
     if (subframeNavigation) {

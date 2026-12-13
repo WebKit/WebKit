@@ -137,8 +137,9 @@ static void parsePositionAreaString(const String& positionArea, ResolvedCaptionD
     }
 }
 
-void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVideoElement& element, std::optional<CaptionDisplaySettingsOptions>&& options, Ref<DeferredPromise>&& promise)
+void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVideoElement& element, std::optional<CaptionDisplaySettingsOptions>&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr page = element.document().page();
     if (!page) {
         promise->reject();

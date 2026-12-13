@@ -36,8 +36,9 @@
 
 namespace WebCore {
 
-ExceptionOr<Ref<WebTransportDatagramsWritable>> WebTransportDatagramsWritable::create(ScriptExecutionContext& context, RefPtr<WebTransport>&& transport, WebTransportSendOptions&& options)
+ExceptionOr<Ref<WebTransportDatagramsWritable>> WebTransportDatagramsWritable::create(ScriptExecutionContext& context, RefPtr<WebTransport>&& transportMoveIn, WebTransportSendOptions&& options)
 {
+    const RefPtr transport = WTF::move(transportMoveIn);
     RefPtr sendGroup = options.sendGroup;
     if (sendGroup && sendGroup->transport().get() != transport.get())
         return Exception { ExceptionCode::InvalidStateError };

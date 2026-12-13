@@ -74,8 +74,9 @@ JSPropertyNameEnumerator::JSPropertyNameEnumerator(VM& vm, Structure* structure,
         m_flags |= JSPropertyNameEnumerator::GenericMode;
 }
 
-void JSPropertyNameEnumerator::finishCreation(VM& vm, RefPtr<PropertyNameArray>&& identifiers)
+void JSPropertyNameEnumerator::finishCreation(VM& vm, RefPtr<PropertyNameArray>&& identifiersMoveIn)
 {
+    const RefPtr identifiers = WTF::move(identifiersMoveIn);
     Base::finishCreation(vm);
 
     PropertyNameArray::PropertyNameVector& vector = identifiers->propertyNameVector();

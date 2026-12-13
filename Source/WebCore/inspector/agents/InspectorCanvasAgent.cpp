@@ -350,8 +350,9 @@ Inspector::Protocol::ErrorStringOr<String> InspectorCanvasAgent::requestShaderSo
     return source;
 }
 
-void InspectorCanvasAgent::updateShader(const Inspector::Protocol::Canvas::ProgramId& programId, Inspector::Protocol::Canvas::ShaderType shaderType, const String& source, Ref<UpdateShaderCallback>&& callback)
+void InspectorCanvasAgent::updateShader(const Inspector::Protocol::Canvas::ProgramId& programId, Inspector::Protocol::Canvas::ShaderType shaderType, const String& source, Ref<UpdateShaderCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     auto inspectorProgram = assertInspectorProgram(errorString, programId);
@@ -383,8 +384,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCanvasAgent::setShaderProgramD
     return { };
 }
 
-void InspectorCanvasAgent::setShaderProgramHighlighted(const Inspector::Protocol::Canvas::ProgramId& programId, bool highlighted, Ref<SetShaderProgramHighlightedCallback>&& callback)
+void InspectorCanvasAgent::setShaderProgramHighlighted(const Inspector::Protocol::Canvas::ProgramId& programId, bool highlighted, Ref<SetShaderProgramHighlightedCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     auto inspectorProgram = assertInspectorProgram(errorString, programId);

@@ -82,8 +82,9 @@ void MediaQueryList::addListener(RefPtr<EventListener>&& listener)
     addEventListener(eventNames().changeEvent, listener.releaseNonNull());
 }
 
-void MediaQueryList::removeListener(RefPtr<EventListener>&& listener)
+void MediaQueryList::removeListener(RefPtr<EventListener>&& listenerMoveIn)
 {
+    const RefPtr listener = WTF::move(listenerMoveIn);
     if (!listener)
         return;
 

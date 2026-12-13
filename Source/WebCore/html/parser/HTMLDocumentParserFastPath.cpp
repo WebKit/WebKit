@@ -1066,8 +1066,9 @@ private:
             return parseContainerElement<Tag>(Tag::create(m_document), parent);
     }
 
-    template<typename Tag> Ref<typename Tag::HTMLElementClass> parseContainerElement(Ref<typename Tag::HTMLElementClass>&& element, ContainerNode& parent)
+    template<typename Tag> Ref<typename Tag::HTMLElementClass> parseContainerElement(Ref<typename Tag::HTMLElementClass>&& elementMoveIn, ContainerNode& parent)
     {
+        Ref element = WTF::move(elementMoveIn);
         parseAttributes(element);
         if (parsingFailed())
             return WTF::move(element);
@@ -1095,8 +1096,9 @@ private:
         return WTF::move(element);
     }
 
-    template<typename HTMLElementType> Ref<HTMLElementType> parseVoidElement(Ref<HTMLElementType>&& element, ContainerNode& parent)
+    template<typename HTMLElementType> Ref<HTMLElementType> parseVoidElement(Ref<HTMLElementType>&& elementMoveIn, ContainerNode& parent)
     {
+        Ref element = WTF::move(elementMoveIn);
         parseAttributes(element);
         if (parsingFailed())
             return WTF::move(element);

@@ -133,7 +133,7 @@ Ref<TimeRanges> MediaController::buffered() const
     // user agent has buffered, at the time the attribute is evaluated.
     Ref<TimeRanges> bufferedRanges = TimeRanges::create(-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity());
     forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        bufferedRanges->intersectWith(element->buffered());
+        bufferedRanges->intersectWith(Ref { WTF::move(element) }->buffered());
     });
     return bufferedRanges;
 }
@@ -148,7 +148,7 @@ Ref<TimeRanges> MediaController::seekable() const
     // user agent is able to seek to, at the time the attribute is evaluated.
     Ref<TimeRanges> seekableRanges = TimeRanges::create(-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity());
     forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        seekableRanges->intersectWith(element->seekable());
+        seekableRanges->intersectWith(Ref { WTF::move(element) }->seekable());
     });
     return seekableRanges;
 }
@@ -160,7 +160,7 @@ Ref<TimeRanges> MediaController::played()
     // user agent has so far rendered, at the time the attribute is evaluated.
     Ref<TimeRanges> playedRanges = TimeRanges::create();
     forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        playedRanges->unionWith(element->played());
+        playedRanges->unionWith(Ref { WTF::move(element) }->played());
     });
     return playedRanges;
 }

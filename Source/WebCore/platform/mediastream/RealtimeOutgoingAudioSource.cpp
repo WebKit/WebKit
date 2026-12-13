@@ -71,8 +71,9 @@ void RealtimeOutgoingAudioSource::unobserveSource()
     protect(m_audioSource)->removeObserver(*this);
 }
 
-void RealtimeOutgoingAudioSource::setSource(Ref<MediaStreamTrackPrivate>&& newSource)
+void RealtimeOutgoingAudioSource::setSource(Ref<MediaStreamTrackPrivate>&& newSourceMoveIn)
 {
+    Ref newSource = WTF::move(newSourceMoveIn);
     ALWAYS_LOG("Changing source to ", newSource->logIdentifier());
 
     ASSERT(!m_audioSource->hasObserver(*this));

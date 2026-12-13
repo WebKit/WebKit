@@ -605,8 +605,9 @@ void ReadableStream::addReadRequest(Ref<ReadableStreamReadRequest>&& readRequest
 }
 
 // https://streams.spec.whatwg.org/#rs-pipe-to
-void ReadableStream::pipeTo(JSDOMGlobalObject& globalObject, WritableStream& destination, StreamPipeOptions&& options, Ref<DeferredPromise>&& promise)
+void ReadableStream::pipeTo(JSDOMGlobalObject& globalObject, WritableStream& destination, StreamPipeOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isLocked()) {
         promise->reject(Exception { ExceptionCode::TypeError, "stream is locked"_s }, RejectAsHandled::Yes);
         return;

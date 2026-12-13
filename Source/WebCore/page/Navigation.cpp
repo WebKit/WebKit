@@ -386,8 +386,10 @@ static Ref<DOMPromise> createDOMPromise(const DeferredPromise& deferredPromise)
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#navigation-api-early-error-result
-static Navigation::Result createErrorResult(Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished, Exception&& exception)
+static Navigation::Result createErrorResult(Ref<DeferredPromise>&& committedMoveIn, Ref<DeferredPromise>&& finishedMoveIn, Exception&& exception)
 {
+    const Ref committed = WTF::move(committedMoveIn);
+    const Ref finished = WTF::move(finishedMoveIn);
     Navigation::Result result = {
         createDOMPromise(committed),
         createDOMPromise(finished)
@@ -523,8 +525,10 @@ Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#performing-a-navigation-api-traversal
-Navigation::Result Navigation::performTraversal(JSC::JSGlobalObject& globalObject, const String& key, NavigationOptions options, Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished)
+Navigation::Result Navigation::performTraversal(JSC::JSGlobalObject& globalObject, const String& key, NavigationOptions options, Ref<DeferredPromise>&& committedMoveIn, Ref<DeferredPromise>&& finishedMoveIn)
 {
+    Ref committed = WTF::move(committedMoveIn);
+    Ref finished = WTF::move(finishedMoveIn);
     RefPtr window = this->window();
     if (!protect(window->document())->isFullyActive() || window->document()->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
@@ -1424,8 +1428,9 @@ void Navigation::runNavigatePrecommitHandlers(NavigateEvent& event, NavigationAP
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#inner-navigate-event-firing-algorithm
-NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNavigationType navigationType, Ref<NavigationDestination>&& destination, const String& downloadRequestFilename, FormState* formState, SerializedScriptValue* classicHistoryAPIState, Element* sourceElement)
+NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNavigationType navigationType, Ref<NavigationDestination>&& destinationMoveIn, const String& downloadRequestFilename, FormState* formState, SerializedScriptValue* classicHistoryAPIState, Element* sourceElement)
 {
+    const Ref destination = WTF::move(destinationMoveIn);
     if (hasEntriesAndEventsDisabled()) {
         ASSERT(m_methodTrackers.isEmpty());
         return NavigateEventDispatchResult::completed();

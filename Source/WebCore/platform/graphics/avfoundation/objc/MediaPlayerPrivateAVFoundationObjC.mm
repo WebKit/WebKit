@@ -3521,8 +3521,9 @@ OptionSet<MediaPlaybackTargetType> MediaPlayerPrivateAVFoundationObjC::playbackT
     return { MediaPlaybackTargetType::AVOutputContext, MediaPlaybackTargetType::Mock };
 }
 
-void MediaPlayerPrivateAVFoundationObjC::setWirelessPlaybackTarget(Ref<MediaPlaybackTarget>&& target)
+void MediaPlayerPrivateAVFoundationObjC::setWirelessPlaybackTarget(Ref<MediaPlaybackTarget>&& targetMoveIn)
 {
+    const Ref target = WTF::move(targetMoveIn);
 #if !PLATFORM(IOS_FAMILY) || ENABLE(WIRELESS_PLAYBACK_MEDIA_PLAYER)
     m_playbackTarget = target.copyRef();
 

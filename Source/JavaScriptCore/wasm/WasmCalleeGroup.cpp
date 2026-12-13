@@ -377,8 +377,9 @@ bool CalleeGroup::tryReserveCalleeForInstall(const AbstractLocker& locker, Funct
 
 }
 
-bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInformation& info, FunctionCodeIndex functionIndex, Ref<OptimizingJITCallee>&& callee, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes& deferred)
+bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInformation& info, FunctionCodeIndex functionIndex, Ref<OptimizingJITCallee>&& calleeMoveIn, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes& deferred)
 {
+    const Ref callee = WTF::move(calleeMoveIn);
     RELEASE_ASSERT(canTierUp());
     auto* slot = optimizedCalleesTuple(locker, functionIndex);
     if (!slot) [[unlikely]] {

@@ -71,8 +71,9 @@ namespace WebCore {
 class DeferredFetchLoader final : public RefCounted<DeferredFetchLoader>, private CachedRawResourceClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(DeferredFetchLoader);
 public:
-    static void create(Ref<CachedRawResource>&& resource)
+    static void create(Ref<CachedRawResource>&& resourceMoveIn)
     {
+        const Ref resource = WTF::move(resourceMoveIn);
         Ref loader = adoptRef(*new DeferredFetchLoader(resource.copyRef()));
         loader->m_selfReference = loader.copyRef();
         resource->addClient(loader);

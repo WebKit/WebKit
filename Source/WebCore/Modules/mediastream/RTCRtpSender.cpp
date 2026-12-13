@@ -56,8 +56,9 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCRtpSender);
 
-Ref<RTCRtpSender> RTCRtpSender::create(RTCPeerConnection& connection, Ref<MediaStreamTrack>&& track, Ref<RTCRtpSenderBackend>&& backend)
+Ref<RTCRtpSender> RTCRtpSender::create(RTCPeerConnection& connection, Ref<MediaStreamTrack>&& trackMoveIn, Ref<RTCRtpSenderBackend>&& backend)
 {
+    Ref track = WTF::move(trackMoveIn);
     auto sender = adoptRef(*new RTCRtpSender(connection, String(track->kind()), WTF::move(backend)));
     sender->setTrack(WTF::move(track));
     return sender;
@@ -101,16 +102,19 @@ void RTCRtpSender::stop()
     m_isStopped = true;
 }
 
-void RTCRtpSender::setTrack(Ref<MediaStreamTrack>&& track)
+void RTCRtpSender::setTrack(Ref<MediaStreamTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     ASSERT(!isStopped());
     if (!m_track)
         m_trackId = track->id();
     m_track = WTF::move(track);
 }
 
-void RTCRtpSender::replaceTrack(RefPtr<MediaStreamTrack>&& withTrack, Ref<DeferredPromise>&& promise)
+void RTCRtpSender::replaceTrack(RefPtr<MediaStreamTrack>&& withTrackMoveIn, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    RefPtr withTrack = WTF::move(withTrackMoveIn);
+    Ref promise = WTF::move(promiseMoveIn);
     ALWAYS_LOG_IF(m_connection, LOGIDENTIFIER_SENDER, " with track: ", !!withTrack);
 
     if (withTrack && m_trackKind != withTrack->kind()) {
@@ -123,7 +127,8 @@ void RTCRtpSender::replaceTrack(RefPtr<MediaStreamTrack>&& withTrack, Ref<Deferr
         return;
     }
 
-    protect(m_connection)->chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, withTrack = WTF::move(withTrack)](Ref<DeferredPromise>&& promise) mutable {
+    protect(m_connection)->chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, withTrack = WTF::move(withTrack)](Ref<DeferredPromise>&& promiseMoveIn) mutable {
+        Ref promise = WTF::move(promiseMoveIn);
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -205,8 +210,9 @@ ExceptionOr<void> RTCRtpSender::setMediaStreamIds(const FixedVector<String>& str
     return { };
 }
 
-void RTCRtpSender::getStats(Ref<DeferredPromise>&& promise)
+void RTCRtpSender::getStats(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!m_connection) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;

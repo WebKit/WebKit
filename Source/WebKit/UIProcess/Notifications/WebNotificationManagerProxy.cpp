@@ -117,8 +117,9 @@ bool WebNotificationManagerProxy::showPersistent(const WebsiteDataStore& dataSto
     return showImpl(nullptr, WTF::move(notification), WTF::move(notificationResources));
 }
 
-bool WebNotificationManagerProxy::showImpl(WebPageProxy* webPage, Ref<WebNotification>&& notification, RefPtr<WebCore::NotificationResources>&& notificationResources)
+bool WebNotificationManagerProxy::showImpl(WebPageProxy* webPage, Ref<WebNotification>&& notificationMoveIn, RefPtr<WebCore::NotificationResources>&& notificationResources)
 {
+    const Ref notification = WTF::move(notificationMoveIn);
     m_globalNotificationMap.set(notification->identifier(), notification->coreNotificationID());
     m_notifications.set(notification->coreNotificationID(), notification);
     return m_provider->show(webPage, notification.get(), WTF::move(notificationResources));

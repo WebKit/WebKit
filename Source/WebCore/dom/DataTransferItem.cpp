@@ -102,8 +102,9 @@ String DataTransferItem::type() const
     return isInDisabledMode() ? String() : m_type;
 }
 
-void DataTransferItem::getAsString(Document& document, RefPtr<StringCallback>&& callback) const
+void DataTransferItem::getAsString(Document& document, RefPtr<StringCallback>&& callbackMoveIn) const
 {
+    const RefPtr callback = WTF::move(callbackMoveIn);
     if (!callback || !m_list || m_file)
         return;
 

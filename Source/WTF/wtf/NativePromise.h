@@ -853,8 +853,9 @@ private:
         CallBackType m_settleFunction;
     };
 
-    void maybeSettle(Ref<ThenCallbackBase>&& thenCallback, const Logger::LogSiteIdentifier& callSite)
+    void maybeSettle(Ref<ThenCallbackBase>&& thenCallbackMoveIn, const Logger::LogSiteIdentifier& callSite)
     {
+        Ref thenCallback = WTF::move(thenCallbackMoveIn);
         Locker lock { m_lock };
         ASSERT(!IsExclusive || !m_haveRequest, "Using an exclusive promise in a non-exclusive fashion");
         m_haveRequest = true;

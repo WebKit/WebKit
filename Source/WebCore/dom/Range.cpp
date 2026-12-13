@@ -128,8 +128,9 @@ void Range::updateDocument()
     protect(m_ownerDocument)->attachRange(*this);
 }
 
-ExceptionOr<void> Range::setStart(Ref<Node>&& container, unsigned offset)
+ExceptionOr<void> Range::setStart(Ref<Node>&& containerMoveIn, unsigned offset)
 {
+    Ref container = WTF::move(containerMoveIn);
     auto childNode = checkNodeOffsetPair(container, offset);
     if (childNode.hasException())
         return childNode.releaseException();
@@ -150,8 +151,9 @@ ExceptionOr<void> Range::setStart(Ref<Node>&& container, unsigned offset)
     return { };
 }
 
-ExceptionOr<void> Range::setEnd(Ref<Node>&& container, unsigned offset)
+ExceptionOr<void> Range::setEnd(Ref<Node>&& containerMoveIn, unsigned offset)
 {
+    Ref container = WTF::move(containerMoveIn);
     auto childNode = checkNodeOffsetPair(container, offset);
     if (childNode.hasException())
         return childNode.releaseException();
@@ -691,8 +693,9 @@ ExceptionOr<Ref<DocumentFragment>> Range::cloneContents()
     return result.releaseReturnValue().releaseNonNull();
 }
 
-ExceptionOr<void> Range::insertNode(Ref<Node>&& node)
+ExceptionOr<void> Range::insertNode(Ref<Node>&& nodeMoveIn)
 {
+    const Ref node = WTF::move(nodeMoveIn);
     auto startContainerNodeType = startContainer().nodeType();
 
     if (startContainerNodeType == NodeType::Comment || startContainerNodeType == NodeType::ProcessingInstruction)

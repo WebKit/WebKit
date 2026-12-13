@@ -35,8 +35,9 @@
 
 namespace WebCore {
 
-void ClipboardImageReader::readBuffer(const String&, const String&, Ref<SharedBuffer>&& buffer)
+void ClipboardImageReader::readBuffer(const String&, const String&, Ref<SharedBuffer>&& bufferMoveIn)
 {
+    const Ref buffer = WTF::move(bufferMoveIn);
     if (m_mimeType == "image/png"_s) {
         auto image = adoptNS([[NSImage alloc] initWithData:buffer->createNSData().get()]);
         if (RetainPtr cgImage = [image CGImageForProposedRect:nil context:nil hints:nil]) {

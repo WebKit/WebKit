@@ -101,8 +101,9 @@ static void enqueueUpgradeInDocument(Document& document, JSCustomElementInterfac
         document.removeCustomElementUpgradeCandidateLocalName(localName);
 }
 
-RefPtr<DeferredPromise> CustomElementRegistry::addElementDefinition(Ref<JSCustomElementInterface>&& elementInterface)
+RefPtr<DeferredPromise> CustomElementRegistry::addElementDefinition(Ref<JSCustomElementInterface>&& elementInterfaceMoveIn)
 {
+    const Ref elementInterface = WTF::move(elementInterfaceMoveIn);
     static MainThreadNeverDestroyed<const AtomString> extendsLi("extends-li"_s);
 
     AtomString localName = elementInterface->name().localName();

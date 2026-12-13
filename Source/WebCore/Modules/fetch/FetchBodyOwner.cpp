@@ -109,8 +109,9 @@ bool FetchBodyOwner::isDisturbedOrLocked() const
     return false;
 }
 
-void FetchBodyOwner::arrayBuffer(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::arrayBuffer(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;
@@ -128,8 +129,9 @@ void FetchBodyOwner::arrayBuffer(Ref<DeferredPromise>&& promise)
     m_body->arrayBuffer(*this, WTF::move(promise));
 }
 
-void FetchBodyOwner::blob(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::blob(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;
@@ -149,8 +151,9 @@ void FetchBodyOwner::blob(Ref<DeferredPromise>&& promise)
     m_body->blob(*this, WTF::move(promise));
 }
 
-void FetchBodyOwner::bytes(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::bytes(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;
@@ -206,8 +209,9 @@ ExceptionOr<void> FetchBodyOwner::extractBody(FetchBody::Init&& value)
     return { };
 }
 
-void FetchBodyOwner::consumeOnceLoadingFinished(FetchBodyConsumer::Type type, Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::consumeOnceLoadingFinished(FetchBodyConsumer::Type type, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isDisturbedOrLocked()) {
         promise->reject(Exception { ExceptionCode::TypeError, "Body is disturbed or locked"_s });
         return;
@@ -216,8 +220,9 @@ void FetchBodyOwner::consumeOnceLoadingFinished(FetchBodyConsumer::Type type, Re
     m_body->consumeOnceLoadingFinished(type, WTF::move(promise));
 }
 
-void FetchBodyOwner::formData(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::formData(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;
@@ -245,8 +250,9 @@ void FetchBodyOwner::formData(Ref<DeferredPromise>&& promise)
     m_body->formData(*this, WTF::move(promise));
 }
 
-void FetchBodyOwner::json(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::json(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;
@@ -264,8 +270,9 @@ void FetchBodyOwner::json(Ref<DeferredPromise>&& promise)
     m_body->json(*this, WTF::move(promise));
 }
 
-void FetchBodyOwner::text(Ref<DeferredPromise>&& promise)
+void FetchBodyOwner::text(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (auto exception = loadingException()) {
         promise->reject(*exception);
         return;

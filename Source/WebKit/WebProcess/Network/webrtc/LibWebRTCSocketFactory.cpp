@@ -48,8 +48,9 @@ static inline webrtc::SocketAddress prepareSocketAddress(const webrtc::SocketAdd
     return result;
 }
 
-void LibWebRTCSocketFactory::setConnection(RefPtr<IPC::Connection>&& connection)
+void LibWebRTCSocketFactory::setConnection(RefPtr<IPC::Connection>&& connectionMoveIn)
 {
+    const RefPtr connection = WTF::move(connectionMoveIn);
     RELEASE_ASSERT(!WTF::isMainRunLoop());
     m_connection = connection.copyRef();
     if (!m_connection)

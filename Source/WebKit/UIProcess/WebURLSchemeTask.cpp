@@ -172,8 +172,9 @@ auto WebURLSchemeTask::didReceiveResponse(ResourceResponse&& response) -> Except
     return ExceptionType::None;
 }
 
-auto WebURLSchemeTask::didReceiveData(Ref<SharedBuffer>&& buffer) -> ExceptionType
+auto WebURLSchemeTask::didReceiveData(Ref<SharedBuffer>&& bufferMoveIn) -> ExceptionType
 {
+    Ref buffer = WTF::move(bufferMoveIn);
     ASSERT(RunLoop::isMain());
 
     if (m_stopped)

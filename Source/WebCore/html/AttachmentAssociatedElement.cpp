@@ -36,8 +36,9 @@
 
 namespace WebCore {
 
-void AttachmentAssociatedElement::setAttachmentElement(Ref<HTMLAttachmentElement>&& attachment)
+void AttachmentAssociatedElement::setAttachmentElement(Ref<HTMLAttachmentElement>&& attachmentMoveIn)
 {
+    Ref attachment = WTF::move(attachmentMoveIn);
     if (RefPtr existingAttachment = attachmentElement())
         existingAttachment->remove();
 

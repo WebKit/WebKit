@@ -269,8 +269,9 @@ int32_t GPUVideoDecoderVTB::decodeFrame(int64_t timeStamp, std::span<const uint8
     return 0;
 }
 
-bool GPUVideoDecoderVTB::setVideoInfo(Ref<VideoInfo>&& videoInfo)
+bool GPUVideoDecoderVTB::setVideoInfo(Ref<VideoInfo>&& videoInfoMoveIn)
 {
+    Ref videoInfo = WTF::move(videoInfoMoveIn);
     assertIsCurrent(queue());
 
     updateFormat(videoInfo);

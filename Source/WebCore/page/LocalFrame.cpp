@@ -326,8 +326,9 @@ void LocalFrame::setView(RefPtr<LocalFrameView>&& view)
     loader().resetMultipleFormSubmissionProtection();
 }
 
-void LocalFrame::setDocument(RefPtr<Document>&& newDocument)
+void LocalFrame::setDocument(RefPtr<Document>&& newDocumentMoveIn)
 {
+    const RefPtr newDocument = WTF::move(newDocumentMoveIn);
     ASSERT(!newDocument || newDocument->frame() == this);
 
     if (m_documentIsBeingReplaced)

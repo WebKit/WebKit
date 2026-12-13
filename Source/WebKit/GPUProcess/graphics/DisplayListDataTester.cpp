@@ -643,7 +643,8 @@ static Ref<NativeImage> createNativeImage(CFStringRef colorSpaceName, size_t bit
 
 static void testNativeImageFormats(Tester& tester)
 {
-    auto drawingNativeImage = [](Ref<NativeImage>&& image) {
+    auto drawingNativeImage = [](Ref<NativeImage>&& imageMoveIn) {
+        const Ref image = WTF::move(imageMoveIn);
         FloatRect source { { }, image->size() };
         return drawingImage(DisplayList::DrawNativeImage { image, { 10, 10, 80, 80 }, source, { } });
     };

@@ -50,8 +50,9 @@ VideoTrackPrivateWebM::VideoTrackPrivateWebM(webm::TrackEntry&& trackEntry)
     updateConfiguration();
 }
 
-void VideoTrackPrivateWebM::setFormatDescription(Ref<VideoInfo>&& formatDescription)
+void VideoTrackPrivateWebM::setFormatDescription(Ref<VideoInfo>&& formatDescriptionMoveIn)
 {
+    Ref formatDescription = WTF::move(formatDescriptionMoveIn);
     if (m_formatDescription && *m_formatDescription == formatDescription)
         return;
     m_formatDescription = WTF::move(formatDescription);

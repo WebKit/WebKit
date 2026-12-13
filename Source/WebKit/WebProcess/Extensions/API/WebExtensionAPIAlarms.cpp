@@ -58,10 +58,11 @@ static inline JSValueRef toWebAPI(JSContextRef context, const WebExtensionAlarmP
     return result;
 }
 
-void WebExtensionAPIAlarms::createAlarm(const String& name, RefPtr<JSON::Value> alarmInfo, Ref<WebExtensionCallbackHandler>&& callback, String& outExceptionString)
+void WebExtensionAPIAlarms::createAlarm(const String& name, RefPtr<JSON::Value> alarmInfo, Ref<WebExtensionCallbackHandler>&& callbackMoveIn, String& outExceptionString)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/alarms/create
 
+    Ref callback = WTF::move(callbackMoveIn);
     if (!validateDictionary(alarmInfo, "info"_s, { }, {
         { nameKey, JSON::Value::Type::String },
         { whenKey, JSON::Value::Type::Double },

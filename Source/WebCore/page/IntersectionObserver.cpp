@@ -718,8 +718,9 @@ std::optional<ReducedResolutionSeconds> IntersectionObserver::nowTimestamp() con
     return window->frozenNowTimestamp();
 }
 
-void IntersectionObserver::appendQueuedEntry(Ref<IntersectionObserverEntry>&& entry)
+void IntersectionObserver::appendQueuedEntry(Ref<IntersectionObserverEntry>&& entryMoveIn)
 {
+    Ref entry = WTF::move(entryMoveIn);
     {
         Locker locker { m_observationTargetsLock };
         m_pendingTargets.append(entry->target());

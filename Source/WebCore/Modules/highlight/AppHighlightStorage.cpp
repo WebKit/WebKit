@@ -243,8 +243,9 @@ bool AppHighlightStorage::shouldRestoreHighlights(MonotonicTime timestamp)
     return true;
 }
 
-void AppHighlightStorage::storeAppHighlight(Ref<StaticRange>&& range, CompletionHandler<void(AppHighlight&&)>&& completionHandler)
+void AppHighlightStorage::storeAppHighlight(Ref<StaticRange>&& rangeMoveIn, CompletionHandler<void(AppHighlight&&)>&& completionHandler)
 {
+    const Ref range = WTF::move(rangeMoveIn);
     auto data = createAppHighlightRangeData(range);
     std::optional<String> text;
 
@@ -255,8 +256,9 @@ void AppHighlightStorage::storeAppHighlight(Ref<StaticRange>&& range, Completion
     completionHandler(WTF::move(highlight));
 }
 
-void AppHighlightStorage::restoreAndScrollToAppHighlight(Ref<SharedBuffer>&& buffer, ScrollToHighlight scroll)
+void AppHighlightStorage::restoreAndScrollToAppHighlight(Ref<SharedBuffer>&& bufferMoveIn, ScrollToHighlight scroll)
 {
+    const Ref buffer = WTF::move(bufferMoveIn);
     auto appHighlightRangeData = AppHighlightRangeData::create(buffer);
     if (!appHighlightRangeData)
         return;

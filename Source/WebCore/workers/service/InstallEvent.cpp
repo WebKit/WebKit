@@ -169,8 +169,9 @@ static ExceptionOr<ServiceWorkerRoute> convertServiceWorkerRule(RouterRule&& rul
 }
 
 // https://w3c.github.io/ServiceWorker/#dom-installevent-addroutes
-void InstallEvent::addRoutes(JSC::JSGlobalObject& globalObject, Variant<RouterRule, Vector<RouterRule>>&& rules, Ref<DeferredPromise>&& promise)
+void InstallEvent::addRoutes(JSC::JSGlobalObject& globalObject, Variant<RouterRule, Vector<RouterRule>>&& rules, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     auto& jsDOMGlobalObject = downcast<JSDOMGlobalObject>(globalObject);
     RefPtr serviceWorkerGlobalScope = dynamicDowncast<ServiceWorkerGlobalScope>(jsDOMGlobalObject.scriptExecutionContext());
 

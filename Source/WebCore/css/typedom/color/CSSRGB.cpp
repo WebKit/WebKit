@@ -144,7 +144,8 @@ ExceptionOr<RectifiedCSSColorRGBComp> CSSRGB::rectifyCSSColorRGBComp(CSSColorRGB
         [](String&& string) -> ExceptionOr<RectifiedCSSColorRGBComp> {
             return { CSSOMKeywordValue::rectifyKeywordish(WTF::move(string)) };
         },
-        [](Ref<CSSOMKeywordValue>&& keywordValue) -> ExceptionOr<RectifiedCSSColorRGBComp> {
+        [](Ref<CSSOMKeywordValue>&& keywordValueMoveIn) -> ExceptionOr<RectifiedCSSColorRGBComp> {
+            Ref keywordValue = WTF::move(keywordValueMoveIn);
             if (equalIgnoringASCIICase(keywordValue->value(), "none"_s))
                 return { WTF::move(keywordValue) };
             return Exception { ExceptionCode::SyntaxError, "Invalid CSSColorRGBComp"_s };

@@ -78,8 +78,9 @@ void BidiNetworkAgent::updateCacheBehavior(WebPageProxy& page)
     page.setResourceCachingDisabledByAutomation(cacheBehaviorForPage(page) == CacheBehavior::Bypass);
 }
 
-CommandResult<void> BidiNetworkAgent::setCacheBehavior(CacheBehavior cacheBehavior, RefPtr<JSON::Array>&& optionalContexts)
+CommandResult<void> BidiNetworkAgent::setCacheBehavior(CacheBehavior cacheBehavior, RefPtr<JSON::Array>&& optionalContextsMoveIn)
 {
+    const RefPtr optionalContexts = WTF::move(optionalContextsMoveIn);
     // https://w3c.github.io/webdriver-bidi/#command-network-setCacheBehavior
     RefPtr session = m_session;
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);

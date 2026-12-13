@@ -165,8 +165,9 @@ void AudioMediaStreamTrackRendererUnit::Unit::close()
     m_internalUnit->close();
 }
 
-void AudioMediaStreamTrackRendererUnit::Unit::addSource(Ref<AudioSampleDataSource>&& source)
+void AudioMediaStreamTrackRendererUnit::Unit::addSource(Ref<AudioSampleDataSource>&& sourceMoveIn)
 {
+    Ref source = WTF::move(sourceMoveIn);
 #if !RELEASE_LOG_DISABLED
     protect(source->logger())->logAlways(LogWebRTC, "AudioMediaStreamTrackRendererUnit::addSource ", source->logIdentifier());
 #endif

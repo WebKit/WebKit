@@ -160,8 +160,9 @@ static bool dataContent(std::span<const uint8_t> data, const String& textEncodin
     return decodeBuffer(data, textEncodingName, result);
 }
 
-bool sharedBufferContent(RefPtr<FragmentedSharedBuffer>&& buffer, const String& textEncodingName, bool withBase64Encode, String* result)
+bool sharedBufferContent(RefPtr<FragmentedSharedBuffer>&& bufferMoveIn, const String& textEncodingName, bool withBase64Encode, String* result)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     return dataContent(buffer ? buffer->makeContiguous()->span() : std::span<const uint8_t> { }, textEncodingName, withBase64Encode, result);
 }
 

@@ -59,12 +59,14 @@ FetchBody::~FetchBody() = default;
 ExceptionOr<FetchBody> FetchBody::extract(Init&& value, String& contentType)
 {
     return WTF::switchOn(WTF::move(value),
-        [&](Ref<Blob>&& blob) -> ExceptionOr<FetchBody> {
+        [&](Ref<Blob>&& blobMoveIn) -> ExceptionOr<FetchBody> {
+            Ref blob = WTF::move(blobMoveIn);
             if (!blob->type().isEmpty())
                 contentType = blob->type();
             return FetchBody(WTF::move(blob));
         },
-        [&](Ref<DOMFormData>&& domFormData) -> ExceptionOr<FetchBody> {
+        [&](Ref<DOMFormData>&& domFormDataMoveIn) -> ExceptionOr<FetchBody> {
+            Ref domFormData = WTF::move(domFormDataMoveIn);
             auto formData = FormData::createMultiPart(domFormData.get());
             contentType = makeString("multipart/form-data; boundary="_s, formData->boundary());
             return FetchBody(WTF::move(formData), WTF::move(domFormData));
@@ -79,7 +81,8 @@ ExceptionOr<FetchBody> FetchBody::extract(Init&& value, String& contentType)
         [&](Ref<ArrayBufferView>&& buffer) -> ExceptionOr<FetchBody> {
             return FetchBody(WTF::move(buffer));
         },
-        [&](Ref<ReadableStream>&& stream) -> ExceptionOr<FetchBody> {
+        [&](Ref<ReadableStream>&& streamMoveIn) -> ExceptionOr<FetchBody> {
+            Ref stream = WTF::move(streamMoveIn);
             if (stream->isDisturbed())
                 return Exception { ExceptionCode::TypeError, "Input body is disturbed."_s };
             if (stream->isLocked())
@@ -94,8 +97,9 @@ ExceptionOr<FetchBody> FetchBody::extract(Init&& value, String& contentType)
     );
 }
 
-std::optional<FetchBody> FetchBody::fromFormData(ScriptExecutionContext& context, Ref<FormData>&& formData)
+std::optional<FetchBody> FetchBody::fromFormData(ScriptExecutionContext& context, Ref<FormData>&& formDataMoveIn)
 {
+    Ref formData = WTF::move(formDataMoveIn);
     ASSERT(!formData->isEmpty());
 
     if (auto buffer = formData->asSharedBuffer()) {
@@ -142,8 +146,9 @@ void FetchBody::json(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
     consume(owner, WTF::move(promise));
 }
 
-void FetchBody::text(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
+void FetchBody::text(FetchBodyOwner& owner, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isText()) {
         promise->resolve<IDLDOMString>(textBody());
         return;

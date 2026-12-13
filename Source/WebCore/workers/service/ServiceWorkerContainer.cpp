@@ -165,8 +165,9 @@ ServiceWorker* ServiceWorkerContainer::controller() const
     return context ? scriptExecutionContext()->activeServiceWorker() : nullptr;
 }
 
-void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, String>&& relativeScriptURL, const RegistrationOptions& options, Ref<DeferredPromise>&& promise)
+void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, String>&& relativeScriptURL, const RegistrationOptions& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     auto stringValueHolder = trustedTypeCompliantString(*protect(scriptExecutionContext()), WTF::move(relativeScriptURL), "ServiceWorkerContainer register"_s);
 
     if (stringValueHolder.hasException()) {
@@ -284,8 +285,9 @@ void ServiceWorkerContainer::unregisterRegistration(ServiceWorkerRegistrationIde
     });
 }
 
-void ServiceWorkerContainer::updateRegistration(const URL& scopeURL, const URL& scriptURL, WorkerType workerType, Ref<DeferredPromise>&& promise)
+void ServiceWorkerContainer::updateRegistration(const URL& scopeURL, const URL& scriptURL, WorkerType workerType, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     ASSERT(!m_isStopped);
 
     Ref context = *scriptExecutionContext();
@@ -326,8 +328,9 @@ void ServiceWorkerContainer::scheduleJob(Ref<ServiceWorkerJob>&& job)
     swConnection->scheduleJob(contextIdentifier(), jobData);
 }
 
-void ServiceWorkerContainer::getRegistration(const String& clientURL, Ref<DeferredPromise>&& promise)
+void ServiceWorkerContainer::getRegistration(const String& clientURL, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (m_isStopped) {
         promise->reject(Exception { ExceptionCode::InvalidStateError });
         return;
@@ -377,8 +380,9 @@ void ServiceWorkerContainer::updateWorkerState(ServiceWorkerIdentifier identifie
     });
 }
 
-void ServiceWorkerContainer::getRegistrations(Ref<DeferredPromise>&& promise)
+void ServiceWorkerContainer::getRegistrations(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (m_isStopped) {
         promise->reject(Exception { ExceptionCode::InvalidStateError });
         return;
@@ -740,8 +744,9 @@ ServiceWorkerJob* ServiceWorkerContainer::job(ServiceWorkerJobIdentifier identif
     return iterator->value.job.get();
 }
 
-bool ServiceWorkerContainer::addEventListener(const AtomString& eventType, Ref<EventListener>&& eventListener, const AddEventListenerOptions& options)
+bool ServiceWorkerContainer::addEventListener(const AtomString& eventType, Ref<EventListener>&& eventListenerMoveIn, const AddEventListenerOptions& options)
 {
+    Ref eventListener = WTF::move(eventListenerMoveIn);
     // Setting the onmessage EventHandler attribute on the ServiceWorkerContainer should start the messages
     // automatically.
     if (eventListener->isAttribute() && eventType == eventNames().messageEvent)

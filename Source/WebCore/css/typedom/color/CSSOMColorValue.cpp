@@ -66,7 +66,8 @@ ExceptionOr<RectifiedCSSColorPercent> CSSOMColorValue::rectifyCSSColorPercent(CS
         [](String&& string) -> ExceptionOr<RectifiedCSSColorPercent> {
             return { CSSOMKeywordValue::rectifyKeywordish(WTF::move(string)) };
         },
-        [](Ref<CSSOMKeywordValue>&& keywordValue) -> ExceptionOr<RectifiedCSSColorPercent> {
+        [](Ref<CSSOMKeywordValue>&& keywordValueMoveIn) -> ExceptionOr<RectifiedCSSColorPercent> {
+            Ref keywordValue = WTF::move(keywordValueMoveIn);
             if (equalIgnoringASCIICase(keywordValue->value(), "none"_s))
                 return { WTF::move(keywordValue) };
             return Exception { ExceptionCode::SyntaxError, "Invalid CSSColorPercent"_s };
@@ -89,7 +90,8 @@ ExceptionOr<RectifiedCSSColorAngle> CSSOMColorValue::rectifyCSSColorAngle(CSSCol
         [](String&& string) -> ExceptionOr<RectifiedCSSColorAngle> {
             return { CSSOMKeywordValue::rectifyKeywordish(WTF::move(string)) };
         },
-        [](Ref<CSSOMKeywordValue>&& keywordValue) -> ExceptionOr<RectifiedCSSColorAngle> {
+        [](Ref<CSSOMKeywordValue>&& keywordValueMoveIn) -> ExceptionOr<RectifiedCSSColorAngle> {
+            Ref keywordValue = WTF::move(keywordValueMoveIn);
             if (equalIgnoringASCIICase(keywordValue->value(), "none"_s))
                 return { WTF::move(keywordValue) };
             return Exception { ExceptionCode::SyntaxError, "Invalid CSSColorAngle"_s };
@@ -112,7 +114,8 @@ ExceptionOr<RectifiedCSSColorNumber> CSSOMColorValue::rectifyCSSColorNumber(CSSC
         [](String&& string) -> ExceptionOr<RectifiedCSSColorNumber> {
             return { CSSOMKeywordValue::rectifyKeywordish(WTF::move(string)) };
         },
-        [](Ref<CSSOMKeywordValue>&& keywordValue) -> ExceptionOr<RectifiedCSSColorNumber> {
+        [](Ref<CSSOMKeywordValue>&& keywordValueMoveIn) -> ExceptionOr<RectifiedCSSColorNumber> {
+            Ref keywordValue = WTF::move(keywordValueMoveIn);
             if (equalIgnoringASCIICase(keywordValue->value(), "none"_s))
                 return { WTF::move(keywordValue) };
             return Exception { ExceptionCode::SyntaxError, "Invalid CSSColorNumber"_s };

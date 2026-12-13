@@ -1307,8 +1307,9 @@ Vector<Capabilities> WebDriverService::processCapabilities(const JSON::Object& p
     return matchedCapabilitiesList;
 }
 
-void WebDriverService::newSession(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::newSession(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §8.1 New Session.
     // https://www.w3.org/TR/webdriver/#new-session
     auto matchedCapabilitiesList = processCapabilities(*parameters, completionHandler);
@@ -1437,8 +1438,9 @@ void WebDriverService::createSession(Vector<Capabilities>&& capabilitiesList, Re
     });
 }
 
-void WebDriverService::deleteSession(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::deleteSession(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §8.2 Delete Session.
     // https://www.w3.org/TR/webdriver/#delete-session
     auto sessionID = parameters->getString("sessionId"_s);
@@ -1477,14 +1479,15 @@ void WebDriverService::getTimeouts(RefPtr<JSON::Object>&& parameters, Function<v
 {
     // §8.4 Get Timeouts.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-timeouts
-    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (!findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         return;
 
     m_session->getTimeouts(WTF::move(completionHandler));
 }
 
-void WebDriverService::setTimeouts(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::setTimeouts(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §8.5 Set Timeouts.
     // https://www.w3.org/TR/webdriver/#set-timeouts
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1499,8 +1502,9 @@ void WebDriverService::setTimeouts(RefPtr<JSON::Object>&& parameters, Function<v
     m_session->setTimeouts(timeouts.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::go(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::go(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.1 Go.
     // https://www.w3.org/TR/webdriver/#go
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1522,8 +1526,9 @@ void WebDriverService::go(RefPtr<JSON::Object>&& parameters, Function<void (Comm
     });
 }
 
-void WebDriverService::getCurrentURL(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getCurrentURL(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.2 Get Current URL.
     // https://www.w3.org/TR/webdriver/#get-current-url
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1539,8 +1544,9 @@ void WebDriverService::getCurrentURL(RefPtr<JSON::Object>&& parameters, Function
     });
 }
 
-void WebDriverService::back(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::back(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.3 Back.
     // https://www.w3.org/TR/webdriver/#back
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1556,8 +1562,9 @@ void WebDriverService::back(RefPtr<JSON::Object>&& parameters, Function<void (Co
     });
 }
 
-void WebDriverService::forward(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::forward(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.4 Forward.
     // https://www.w3.org/TR/webdriver/#forward
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1573,8 +1580,9 @@ void WebDriverService::forward(RefPtr<JSON::Object>&& parameters, Function<void 
     });
 }
 
-void WebDriverService::refresh(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::refresh(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.5 Refresh.
     // https://www.w3.org/TR/webdriver/#refresh
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1590,8 +1598,9 @@ void WebDriverService::refresh(RefPtr<JSON::Object>&& parameters, Function<void 
     });
 }
 
-void WebDriverService::getTitle(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getTitle(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §9.6 Get Title.
     // https://www.w3.org/TR/webdriver/#get-title
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1611,7 +1620,7 @@ void WebDriverService::getWindowHandle(RefPtr<JSON::Object>&& parameters, Functi
 {
     // §10.1 Get Window Handle.
     // https://www.w3.org/TR/webdriver/#get-window-handle
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->getWindowHandle(WTF::move(completionHandler));
 }
 
@@ -1619,12 +1628,13 @@ void WebDriverService::getWindowRect(RefPtr<JSON::Object>&& parameters, Function
 {
     // §10.7.1 Get Window Rect.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-window-rect
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->getWindowRect(WTF::move(completionHandler));
 }
 
-void WebDriverService::setWindowRect(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::setWindowRect(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §10.7.2 Set Window Rect.
     // https://w3c.github.io/webdriver/webdriver-spec.html#set-window-rect
     std::optional<double> width;
@@ -1675,7 +1685,7 @@ void WebDriverService::maximizeWindow(RefPtr<JSON::Object>&& parameters, Functio
 {
     // §10.7.3 Maximize Window
     // https://w3c.github.io/webdriver/#maximize-window
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->maximizeWindow(WTF::move(completionHandler));
 }
 
@@ -1683,7 +1693,7 @@ void WebDriverService::minimizeWindow(RefPtr<JSON::Object>&& parameters, Functio
 {
     // §10.7.4 Minimize Window
     // https://w3c.github.io/webdriver/#minimize-window
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->minimizeWindow(WTF::move(completionHandler));
 }
 
@@ -1691,12 +1701,13 @@ void WebDriverService::fullscreenWindow(RefPtr<JSON::Object>&& parameters, Funct
 {
     // §10.7.5 Fullscreen Window
     // https://w3c.github.io/webdriver/#fullscreen-window
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->fullscreenWindow(WTF::move(completionHandler));
 }
 
-void WebDriverService::closeWindow(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::closeWindow(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §10.2 Close Window.
     // https://www.w3.org/TR/webdriver/#close-window
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1717,8 +1728,9 @@ void WebDriverService::closeWindow(RefPtr<JSON::Object>&& parameters, Function<v
     });
 }
 
-void WebDriverService::switchToWindow(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::switchToWindow(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §10.3 Switch To Window.
     // https://www.w3.org/TR/webdriver/#switch-to-window
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1737,12 +1749,13 @@ void WebDriverService::getWindowHandles(RefPtr<JSON::Object>&& parameters, Funct
 {
     // §10.4 Get Window Handles.
     // https://www.w3.org/TR/webdriver/#get-window-handles
-    if (findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         m_session->getWindowHandles(WTF::move(completionHandler));
 }
 
-void WebDriverService::newWindow(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::newWindow(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §11.5 New Window
     // https://w3c.github.io/webdriver/#new-window
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1763,8 +1776,9 @@ void WebDriverService::newWindow(RefPtr<JSON::Object>&& parameters, Function<voi
     m_session->newWindow(typeHint, WTF::move(completionHandler));
 }
 
-void WebDriverService::switchToFrame(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::switchToFrame(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §10.5 Switch To Frame.
     // https://www.w3.org/TR/webdriver/#switch-to-frame
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1811,8 +1825,9 @@ void WebDriverService::switchToFrame(RefPtr<JSON::Object>&& parameters, Function
     });
 }
 
-void WebDriverService::switchToParentFrame(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::switchToParentFrame(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §10.6 Switch To Parent Frame.
     // https://www.w3.org/TR/webdriver/#switch-to-parent-frame
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1875,8 +1890,9 @@ static bool findStrategyAndSelectorOrCompleteWithError(JSON::Object& parameters,
     return true;
 }
 
-void WebDriverService::findElement(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::findElement(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.2 Find Element.
     // https://www.w3.org/TR/webdriver/#find-element
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1896,8 +1912,9 @@ void WebDriverService::findElement(RefPtr<JSON::Object>&& parameters, Function<v
     });
 }
 
-void WebDriverService::findElements(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::findElements(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.3 Find Elements.
     // https://www.w3.org/TR/webdriver/#find-elements
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1917,8 +1934,9 @@ void WebDriverService::findElements(RefPtr<JSON::Object>&& parameters, Function<
     });
 }
 
-void WebDriverService::findElementFromElement(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::findElementFromElement(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.4 Find Element From Element.
     // https://www.w3.org/TR/webdriver/#find-element-from-element
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1934,8 +1952,9 @@ void WebDriverService::findElementFromElement(RefPtr<JSON::Object>&& parameters,
     m_session->findElements(strategy, selector, Session::FindElementsMode::Single, elementID.value(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
 }
 
-void WebDriverService::findElementsFromElement(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::findElementsFromElement(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.5 Find Elements From Element.
     // https://www.w3.org/TR/webdriver/#find-elements-from-element
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -1952,8 +1971,9 @@ void WebDriverService::findElementsFromElement(RefPtr<JSON::Object>&& parameters
     m_session->findElements(strategy, selector, Session::FindElementsMode::Multiple, elementID.value(), Session::ElementIsShadowRoot::No, WTF::move(completionHandler));
 }
 
-void WebDriverService::findElementFromShadowRoot(RefPtr<JSON::Object>&& parameters, Function<void(CommandResult&&)>&& completionHandler)
+void WebDriverService::findElementFromShadowRoot(RefPtr<JSON::Object>&& parametersMoveIn, Function<void(CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
@@ -1968,8 +1988,9 @@ void WebDriverService::findElementFromShadowRoot(RefPtr<JSON::Object>&& paramete
     m_session->findElements(strategy, selector, Session::FindElementsMode::Single, shadowID.value(), Session::ElementIsShadowRoot::Yes, WTF::move(completionHandler));
 }
 
-void WebDriverService::findElementsFromShadowRoot(RefPtr<JSON::Object>&& parameters, Function<void(CommandResult&&)>&& completionHandler)
+void WebDriverService::findElementsFromShadowRoot(RefPtr<JSON::Object>&& parametersMoveIn, Function<void(CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
@@ -1984,8 +2005,9 @@ void WebDriverService::findElementsFromShadowRoot(RefPtr<JSON::Object>&& paramet
     m_session->findElements(strategy, selector, Session::FindElementsMode::Multiple, shadowID.value(), Session::ElementIsShadowRoot::Yes, WTF::move(completionHandler));
 }
 
-void WebDriverService::getActiveElement(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getActiveElement(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.6 Get Active Element.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-active-element
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2001,8 +2023,9 @@ void WebDriverService::getActiveElement(RefPtr<JSON::Object>&& parameters, Funct
     });
 }
 
-void WebDriverService::getElementShadowRoot(RefPtr<JSON::Object>&& parameters, Function<void(CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementShadowRoot(RefPtr<JSON::Object>&& parametersMoveIn, Function<void(CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
         return;
 
@@ -2013,8 +2036,9 @@ void WebDriverService::getElementShadowRoot(RefPtr<JSON::Object>&& parameters, F
     m_session->getElementShadowRoot(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::isElementSelected(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::isElementSelected(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.1 Is Element Selected.
     // https://www.w3.org/TR/webdriver/#is-element-selected
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2027,8 +2051,9 @@ void WebDriverService::isElementSelected(RefPtr<JSON::Object>&& parameters, Func
     m_session->isElementSelected(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementAttribute(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementAttribute(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.2 Get Element Attribute.
     // https://www.w3.org/TR/webdriver/#get-element-attribute
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2047,8 +2072,9 @@ void WebDriverService::getElementAttribute(RefPtr<JSON::Object>&& parameters, Fu
     m_session->getElementAttribute(elementID.value(), attribute, WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementProperty(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementProperty(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.3 Get Element Property
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-element-property
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2067,8 +2093,9 @@ void WebDriverService::getElementProperty(RefPtr<JSON::Object>&& parameters, Fun
     m_session->getElementProperty(elementID.value(), attribute, WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementCSSValue(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementCSSValue(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.4 Get Element CSS Value
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-element-css-value
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2087,8 +2114,9 @@ void WebDriverService::getElementCSSValue(RefPtr<JSON::Object>&& parameters, Fun
     m_session->getElementCSSValue(elementID.value(), cssProperty, WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementText(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementText(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.5 Get Element Text.
     // https://www.w3.org/TR/webdriver/#get-element-text
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2101,8 +2129,9 @@ void WebDriverService::getElementText(RefPtr<JSON::Object>&& parameters, Functio
     m_session->getElementText(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementTagName(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementTagName(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.6 Get Element Tag Name.
     // https://www.w3.org/TR/webdriver/#get-element-tag-name
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2115,8 +2144,9 @@ void WebDriverService::getElementTagName(RefPtr<JSON::Object>&& parameters, Func
     m_session->getElementTagName(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::getElementRect(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getElementRect(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.7 Get Element Rect.
     // https://www.w3.org/TR/webdriver/#get-element-rect
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2129,8 +2159,9 @@ void WebDriverService::getElementRect(RefPtr<JSON::Object>&& parameters, Functio
     m_session->getElementRect(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::isElementEnabled(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::isElementEnabled(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §13.8 Is Element Enabled.
     // https://www.w3.org/TR/webdriver/#is-element-enabled
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2143,8 +2174,9 @@ void WebDriverService::isElementEnabled(RefPtr<JSON::Object>&& parameters, Funct
     m_session->isElementEnabled(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::getComputedRole(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getComputedRole(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.4.9 Get Computed Role
     // https://www.w3.org/TR/webdriver/#get-computed-role
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2161,14 +2193,15 @@ void WebDriverService::consumeUserActivation(RefPtr<JSON::Object>&& parameters, 
 {
     // consume-user-activation extension command.
     // https://html.spec.whatwg.org/#user-activation-user-agent-automation
-    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (!findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         return;
 
     m_session->consumeUserActivation(WTF::move(completionHandler));
 }
 
-void WebDriverService::getComputedLabel(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getComputedLabel(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §12.4.10 Get Computed Role
     // https://www.w3.org/TR/webdriver/#get-computed-label
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2181,8 +2214,9 @@ void WebDriverService::getComputedLabel(RefPtr<JSON::Object>&& parameters, Funct
     m_session->getComputedLabel(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::isElementDisplayed(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::isElementDisplayed(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §C. Element Displayedness.
     // https://www.w3.org/TR/webdriver/#element-displayedness
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2195,8 +2229,9 @@ void WebDriverService::isElementDisplayed(RefPtr<JSON::Object>&& parameters, Fun
     m_session->isElementDisplayed(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::elementClick(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::elementClick(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §14.1 Element Click.
     // https://www.w3.org/TR/webdriver/#element-click
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2209,8 +2244,9 @@ void WebDriverService::elementClick(RefPtr<JSON::Object>&& parameters, Function<
     m_session->elementClick(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::elementClear(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::elementClear(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §14.2 Element Clear.
     // https://www.w3.org/TR/webdriver/#element-clear
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2223,8 +2259,9 @@ void WebDriverService::elementClear(RefPtr<JSON::Object>&& parameters, Function<
     m_session->elementClear(elementID.value(), WTF::move(completionHandler));
 }
 
-void WebDriverService::elementSendKeys(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::elementSendKeys(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §14.3 Element Send Keys.
     // https://www.w3.org/TR/webdriver/#element-send-keys
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2247,7 +2284,7 @@ void WebDriverService::getPageSource(RefPtr<JSON::Object>&& parameters, Function
 {
     // §15.1 Getting Page Source.
     // https://w3c.github.io/webdriver/webdriver-spec.html#getting-page-source
-    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (!findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         return;
 
     m_session->getPageSource(WTF::move(completionHandler));
@@ -2268,8 +2305,9 @@ static bool findScriptAndArgumentsOrCompleteWithError(JSON::Object& parameters, 
     return true;
 }
 
-void WebDriverService::executeScript(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::executeScript(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §15.2.1 Execute Script.
     // https://www.w3.org/TR/webdriver/#execute-script
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2290,8 +2328,9 @@ void WebDriverService::executeScript(RefPtr<JSON::Object>&& parameters, Function
     });
 }
 
-void WebDriverService::executeAsyncScript(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::executeAsyncScript(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §15.2.2 Execute Async Script.
     // https://www.w3.org/TR/webdriver/#execute-async-script
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2312,8 +2351,9 @@ void WebDriverService::executeAsyncScript(RefPtr<JSON::Object>&& parameters, Fun
     });
 }
 
-void WebDriverService::getAllCookies(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getAllCookies(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §16.1 Get All Cookies.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-all-cookies
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2329,8 +2369,9 @@ void WebDriverService::getAllCookies(RefPtr<JSON::Object>&& parameters, Function
     });
 }
 
-void WebDriverService::getNamedCookie(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getNamedCookie(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §16.2 Get Named Cookie.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-named-cookie
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2404,8 +2445,9 @@ static std::optional<Session::Cookie> deserializeCookie(JSON::Object& cookieObje
     return cookie;
 }
 
-void WebDriverService::addCookie(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::addCookie(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §16.3 Add Cookie.
     // https://w3c.github.io/webdriver/webdriver-spec.html#add-cookie
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2433,8 +2475,9 @@ void WebDriverService::addCookie(RefPtr<JSON::Object>&& parameters, Function<voi
     });
 }
 
-void WebDriverService::deleteCookie(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::deleteCookie(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §16.4 Delete Cookie.
     // https://w3c.github.io/webdriver/webdriver-spec.html#delete-cookie
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2456,8 +2499,9 @@ void WebDriverService::deleteCookie(RefPtr<JSON::Object>&& parameters, Function<
     });
 }
 
-void WebDriverService::deleteAllCookies(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::deleteAllCookies(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §16.5 Delete All Cookies.
     // https://w3c.github.io/webdriver/webdriver-spec.html#delete-all-cookies
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2906,8 +2950,9 @@ static std::optional<Vector<Action>> processInputActionSequence(Session& session
     return actions;
 }
 
-void WebDriverService::performActions(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::performActions(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §17.5 Perform Actions.
     // https://w3c.github.io/webdriver/webdriver-spec.html#perform-actions
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2943,14 +2988,15 @@ void WebDriverService::releaseActions(RefPtr<JSON::Object>&& parameters, Functio
 {
     // §17.5 Release Actions.
     // https://w3c.github.io/webdriver/webdriver-spec.html#release-actions
-    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+    if (!findSessionOrCompleteWithError(*RefPtr { WTF::move(parameters) }, completionHandler))
         return;
 
     m_session->releaseActions(WTF::move(completionHandler));
 }
 
-void WebDriverService::dismissAlert(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::dismissAlert(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §18.1 Dismiss Alert.
     // https://w3c.github.io/webdriver/webdriver-spec.html#dismiss-alert
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2966,8 +3012,9 @@ void WebDriverService::dismissAlert(RefPtr<JSON::Object>&& parameters, Function<
     });
 }
 
-void WebDriverService::acceptAlert(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::acceptAlert(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §18.2 Accept Alert.
     // https://w3c.github.io/webdriver/webdriver-spec.html#accept-alert
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -2983,8 +3030,9 @@ void WebDriverService::acceptAlert(RefPtr<JSON::Object>&& parameters, Function<v
     });
 }
 
-void WebDriverService::getAlertText(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::getAlertText(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §18.3 Get Alert Text.
     // https://w3c.github.io/webdriver/webdriver-spec.html#get-alert-text
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -3000,8 +3048,9 @@ void WebDriverService::getAlertText(RefPtr<JSON::Object>&& parameters, Function<
     });
 }
 
-void WebDriverService::sendAlertText(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::sendAlertText(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §18.4 Send Alert Text.
     // https://w3c.github.io/webdriver/webdriver-spec.html#send-alert-text
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -3023,8 +3072,9 @@ void WebDriverService::sendAlertText(RefPtr<JSON::Object>&& parameters, Function
     });
 }
 
-void WebDriverService::takeScreenshot(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::takeScreenshot(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §19.1 Take Screenshot.
     // https://w3c.github.io/webdriver/webdriver-spec.html#take-screenshot
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))
@@ -3040,8 +3090,9 @@ void WebDriverService::takeScreenshot(RefPtr<JSON::Object>&& parameters, Functio
     });
 }
 
-void WebDriverService::takeElementScreenshot(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::takeElementScreenshot(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     // §19.2 Take Element Screenshot.
     // https://w3c.github.io/webdriver/webdriver-spec.html#take-element-screenshot
     if (!findSessionOrCompleteWithError(*parameters, completionHandler))

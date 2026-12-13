@@ -198,8 +198,9 @@ void DatabaseManager::removeProposedDatabase(ProposedDatabase& database)
     m_proposedDatabases.remove(&database);
 }
 
-ExceptionOr<Ref<Database>> DatabaseManager::openDatabase(Document& document, const String& name, const String& expectedVersion, const String& displayName, unsigned estimatedSize, RefPtr<DatabaseCallback>&& creationCallback)
+ExceptionOr<Ref<Database>> DatabaseManager::openDatabase(Document& document, const String& name, const String& expectedVersion, const String& displayName, unsigned estimatedSize, RefPtr<DatabaseCallback>&& creationCallbackMoveIn)
 {
+    const RefPtr creationCallback = WTF::move(creationCallbackMoveIn);
     RELEASE_ASSERT(isMainThread());
 
     // FIXME: Remove this call to ScriptController::initializeMainThread(). The

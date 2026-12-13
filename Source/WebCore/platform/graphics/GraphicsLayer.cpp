@@ -304,8 +304,9 @@ bool GraphicsLayer::setChildren(Vector<Ref<GraphicsLayer>>&& newChildren)
     return true;
 }
 
-void GraphicsLayer::addChild(Ref<GraphicsLayer>&& childLayer)
+void GraphicsLayer::addChild(Ref<GraphicsLayer>&& childLayerMoveIn)
 {
+    Ref childLayer = WTF::move(childLayerMoveIn);
     ASSERT(childLayer.ptr() != this);
     
     childLayer->removeFromParent();
@@ -313,8 +314,9 @@ void GraphicsLayer::addChild(Ref<GraphicsLayer>&& childLayer)
     m_children.append(WTF::move(childLayer));
 }
 
-void GraphicsLayer::addChildAtIndex(Ref<GraphicsLayer>&& childLayer, int index)
+void GraphicsLayer::addChildAtIndex(Ref<GraphicsLayer>&& childLayerMoveIn, int index)
 {
+    Ref childLayer = WTF::move(childLayerMoveIn);
     ASSERT(childLayer.ptr() != this);
 
     childLayer->removeFromParent();
@@ -322,8 +324,9 @@ void GraphicsLayer::addChildAtIndex(Ref<GraphicsLayer>&& childLayer, int index)
     m_children.insert(index, WTF::move(childLayer));
 }
 
-void GraphicsLayer::addChildBelow(Ref<GraphicsLayer>&& childLayer, GraphicsLayer* sibling)
+void GraphicsLayer::addChildBelow(Ref<GraphicsLayer>&& childLayerMoveIn, GraphicsLayer* sibling)
 {
+    Ref childLayer = WTF::move(childLayerMoveIn);
     ASSERT(childLayer.ptr() != this);
     childLayer->removeFromParent();
 
@@ -339,8 +342,9 @@ void GraphicsLayer::addChildBelow(Ref<GraphicsLayer>&& childLayer, GraphicsLayer
     m_children.append(WTF::move(childLayer));
 }
 
-void GraphicsLayer::addChildAbove(Ref<GraphicsLayer>&& childLayer, GraphicsLayer* sibling)
+void GraphicsLayer::addChildAbove(Ref<GraphicsLayer>&& childLayerMoveIn, GraphicsLayer* sibling)
 {
+    Ref childLayer = WTF::move(childLayerMoveIn);
     childLayer->removeFromParent();
     ASSERT(childLayer.ptr() != this);
 
@@ -498,8 +502,9 @@ void GraphicsLayer::removeFromParent()
     removeFromParentInternal();
 }
 
-void GraphicsLayer::setMaskLayer(RefPtr<GraphicsLayer>&& layer)
+void GraphicsLayer::setMaskLayer(RefPtr<GraphicsLayer>&& layerMoveIn)
 {
+    RefPtr layer = WTF::move(layerMoveIn);
     if (layer == m_maskLayer)
         return;
 
@@ -594,8 +599,9 @@ void GraphicsLayer::setIsInWindow(bool inWindow)
         tiledBacking->setIsInWindow(inWindow);
 }
 
-void GraphicsLayer::setReplicatedByLayer(RefPtr<GraphicsLayer>&& layer)
+void GraphicsLayer::setReplicatedByLayer(RefPtr<GraphicsLayer>&& layerMoveIn)
 {
+    RefPtr layer = WTF::move(layerMoveIn);
     if (m_replicaLayer == layer)
         return;
 

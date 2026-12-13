@@ -95,8 +95,9 @@ void ServiceWorkerClients::matchAll(ScriptExecutionContext& context, const Clien
     });
 }
 
-void ServiceWorkerClients::openWindow(ScriptExecutionContext& context, const String& urlString, Ref<DeferredPromise>&& promise)
+void ServiceWorkerClients::openWindow(ScriptExecutionContext& context, const String& urlString, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     LOG_WITH_STREAM(ServiceWorker, stream << "WebProcess "_s << getpid() << " service worker calling openWindow to URL "_s << urlString);
 
     if (context.settingsValues().serviceWorkersUserGestureEnabled && !downcast<ServiceWorkerGlobalScope>(context).isProcessingUserGesture()) {

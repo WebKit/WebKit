@@ -101,8 +101,9 @@ ExceptionOr<void> FetchEvent::respondWith(Ref<DOMPromise>&& promise)
     return { };
 }
 
-void FetchEvent::processRespondWithPromise(Ref<DOMPromise>&& promise)
+void FetchEvent::processRespondWithPromise(Ref<DOMPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     ASSERT(!m_respondWithEntered);
     m_respondPromise = promise.copyRef();
     addExtendLifetimePromise(promise.get());

@@ -202,8 +202,9 @@ String WebExtensionAPIRuntime::runtimeIdentifier()
     return extensionContext().uniqueIdentifier();
 }
 
-void WebExtensionAPIRuntime::getPlatformInfo(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIRuntime::getPlatformInfo(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/getPlatformInfo
 
 #if PLATFORM(MAC)
@@ -229,8 +230,9 @@ void WebExtensionAPIRuntime::getPlatformInfo(Ref<WebExtensionCallbackHandler>&& 
     }));
 }
 
-void WebExtensionAPIRuntime::getBackgroundPage(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIRuntime::getBackgroundPage(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/getBackgroundPage
 
     if (auto backgroundPage = extensionContext().backgroundPage()) {
@@ -300,7 +302,7 @@ void WebExtensionAPIRuntime::setUninstallURL(const URL&, Ref<WebExtensionCallbac
 
     // FIXME: rdar://58000001 Consider implementing runtime.setUninstallURL(), matching the behavior of other browsers.
 
-    callback->call();
+    Ref { WTF::move(callback) }->call();
 }
 
 void WebExtensionAPIRuntime::openOptionsPage(Ref<WebExtensionCallbackHandler>&& callback)

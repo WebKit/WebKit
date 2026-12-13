@@ -827,8 +827,9 @@ void DataTransfer::setEffectAllowed(const String& effect)
     m_effectAllowed = effect;
 }
 
-void DataTransfer::moveDragState(Ref<DataTransfer>&& other)
+void DataTransfer::moveDragState(Ref<DataTransfer>&& otherMoveIn)
 {
+    const Ref other = WTF::move(otherMoveIn);
     RELEASE_ASSERT(is<StaticPasteboard>(other->pasteboard()));
     other->commitToPasteboard(*m_pasteboard);
 

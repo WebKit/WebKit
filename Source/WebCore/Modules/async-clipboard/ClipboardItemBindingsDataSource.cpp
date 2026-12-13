@@ -91,8 +91,9 @@ Vector<String> ClipboardItemBindingsDataSource::types() const
     });
 }
 
-void ClipboardItemBindingsDataSource::getType(const String& type, Ref<DeferredPromise>&& promise)
+void ClipboardItemBindingsDataSource::getType(const String& type, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     auto matchIndex = m_itemPromises.findIf([&](auto& item) {
         return type == item.key;
     });

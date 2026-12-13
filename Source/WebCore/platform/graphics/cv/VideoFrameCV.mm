@@ -454,8 +454,9 @@ Ref<VideoFrameCV> VideoFrameCV::create(MediaTime presentationTime, bool isMirror
     return adoptRef(*new VideoFrameCV(presentationTime, isMirrored, rotation, WTF::move(pixelBuffer), computeVideoFrameColorSpace(pixelBuffer.get()), ShouldIgnoreAlpha::No));
 }
 
-RefPtr<VideoFrame> VideoFrame::createFromPixelBuffer(Ref<PixelBuffer>&& pixelBuffer, Init&& init)
+RefPtr<VideoFrame> VideoFrame::createFromPixelBuffer(Ref<PixelBuffer>&& pixelBufferMoveIn, Init&& init)
 {
+    const Ref pixelBuffer = WTF::move(pixelBufferMoveIn);
     auto size = pixelBuffer->size();
     auto width = size.width();
     auto height = size.height();

@@ -202,8 +202,9 @@ Ref<StringImpl> StringImpl::createUninitialized(size_t length, std::span<char16_
     return createUninitializedInternal(length, data);
 }
 
-template<typename CharacterType> inline std::expected<Ref<StringImpl>, UTF8ConversionError> StringImpl::reallocateInternal(Ref<StringImpl>&& originalString, unsigned length, CharacterType*& data)
+template<typename CharacterType> inline std::expected<Ref<StringImpl>, UTF8ConversionError> StringImpl::reallocateInternal(Ref<StringImpl>&& originalStringMoveIn, unsigned length, CharacterType*& data)
 {
+    Ref originalString = WTF::move(originalStringMoveIn);
     auto originalState = originalString->state<MemoryOrder::Acquire>();
     RELEASE_ASSERT(originalState.hasOneRef());
     // Even with a single reference, an atom is not exclusively owned: any thread can get a new reference to it through

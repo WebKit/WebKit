@@ -1111,8 +1111,9 @@ void Session::fullscreenWindow(Function<void(CommandResult&&)>&& completionHandl
     });
 }
 
-RefPtr<JSON::Object> Session::createElement(RefPtr<JSON::Value>&& value)
+RefPtr<JSON::Object> Session::createElement(RefPtr<JSON::Value>&& valueMoveIn)
 {
+    const RefPtr value = WTF::move(valueMoveIn);
     if (!value)
         return nullptr;
 
@@ -1136,8 +1137,9 @@ Ref<JSON::Object> Session::createElement(const String& elementID)
     return elementObject;
 }
 
-RefPtr<JSON::Object> Session::createShadowRoot(RefPtr<JSON::Value>&& value)
+RefPtr<JSON::Object> Session::createShadowRoot(RefPtr<JSON::Value>&& valueMoveIn)
 {
+    const RefPtr value = WTF::move(valueMoveIn);
     if (!value)
         return nullptr;
 
@@ -1179,8 +1181,9 @@ std::expected<Ref<JSON::Value>, CommandResult> Session::replaceReferences(Ref<JS
     return replaceReferences(WTF::move(value), seen);
 }
 
-std::expected<Ref<JSON::Value>, CommandResult> Session::replaceReferences(Ref<JSON::Value>&& value, HashSet<Ref<JSON::Value>>& seen)
+std::expected<Ref<JSON::Value>, CommandResult> Session::replaceReferences(Ref<JSON::Value>&& valueMoveIn, HashSet<Ref<JSON::Value>>& seen)
 {
+    Ref value = WTF::move(valueMoveIn);
     if (seen.contains(value))
         return makeUnexpected(CommandResult::fail(CommandResult::ErrorCode::JavascriptError, "Cyclic object reference found while resolving references"_s));
 
@@ -2605,8 +2608,9 @@ void Session::getPageSource(Function<void(CommandResult&&)>&& completionHandler)
     });
 }
 
-Ref<JSON::Value> Session::handleScriptResult(Ref<JSON::Value>&& resultValue)
+Ref<JSON::Value> Session::handleScriptResult(Ref<JSON::Value>&& resultValueMoveIn)
 {
+    Ref resultValue = WTF::move(resultValueMoveIn);
     if (auto resultArray = resultValue->asArray()) {
         auto returnValueArray = JSON::Array::create();
         unsigned resultArrayLength = resultArray->length();
@@ -3396,8 +3400,9 @@ void Session::takeScreenshot(std::optional<String> elementID, std::optional<bool
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
-void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& message)
+void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& messageMoveIn)
 {
+    const RefPtr message = WTF::move(messageMoveIn);
     // Validate bidi message
     if (!message) {
         RELEASE_LOG(WebDriverBiDi, "Session::dispatchBidiMessage: Invalid message parameter. Ignoring.");

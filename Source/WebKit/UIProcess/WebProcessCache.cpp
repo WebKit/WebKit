@@ -134,8 +134,9 @@ bool WebProcessCache::canCacheProcess(WebProcessProxy& process) const
     return true;
 }
 
-bool WebProcessCache::addProcessIfPossible(Ref<WebProcessProxy>&& process)
+bool WebProcessCache::addProcessIfPossible(Ref<WebProcessProxy>&& processMoveIn)
 {
+    const Ref process = WTF::move(processMoveIn);
     ASSERT(!process->pageCount());
     ASSERT(!process->provisionalPageCount());
     ASSERT(!process->suspendedPageCount());
@@ -163,8 +164,9 @@ bool WebProcessCache::addProcessIfPossible(Ref<WebProcessProxy>&& process)
     return true;
 }
 
-bool WebProcessCache::addProcess(Ref<CachedProcess>&& cachedProcess)
+bool WebProcessCache::addProcess(Ref<CachedProcess>&& cachedProcessMoveIn)
 {
+    Ref cachedProcess = WTF::move(cachedProcessMoveIn);
     ASSERT(!cachedProcess->process().pageCount());
     ASSERT(!cachedProcess->process().provisionalPageCount());
     ASSERT(!cachedProcess->process().suspendedPageCount());

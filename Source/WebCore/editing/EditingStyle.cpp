@@ -710,8 +710,9 @@ void EditingStyle::overrideWithStyle(const StyleProperties& style)
     return mergeStyle(&style, CSSPropertyOverrideMode::OverrideValues);
 }
 
-static void applyTextDecorationChangeToValueList(CSSValueListBuilder& valueList, TextDecorationChange change, Ref<CSSValue>&& value)
+static void applyTextDecorationChangeToValueList(CSSValueListBuilder& valueList, TextDecorationChange change, Ref<CSSValue>&& valueMoveIn)
 {
+    Ref value = WTF::move(valueMoveIn);
     switch (change) {
     case TextDecorationChange::None:
         break;

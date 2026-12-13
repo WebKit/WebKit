@@ -93,8 +93,9 @@ void WebBroadcastChannelRegistry::unregisterChannel(const WebCore::PartitionedSe
         m_channelsPerOrigin.remove(channelsPerOriginIterator);
 }
 
-void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurityOrigin& origin, const String& name, WebCore::BroadcastChannelIdentifier source, Ref<WebCore::SerializedScriptValue>&& message, CompletionHandler<void()>&& completionHandler)
+void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurityOrigin& origin, const String& name, WebCore::BroadcastChannelIdentifier source, Ref<WebCore::SerializedScriptValue>&& messageMoveIn, CompletionHandler<void()>&& completionHandler)
 {
+    Ref message = WTF::move(messageMoveIn);
     auto callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
     auto blobURLs = message->blobURLs().map([](auto& blobURL) {
         return URL { blobURL };
@@ -106,8 +107,9 @@ void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurity
     postMessageLocally(origin, name, source, WTF::move(message), WTF::move(callbackAggregator));
 }
 
-void WebBroadcastChannelRegistry::postMessageLocally(const WebCore::PartitionedSecurityOrigin& origin, const String& name, std::optional<WebCore::BroadcastChannelIdentifier> sourceInProcess, Ref<WebCore::SerializedScriptValue>&& message, Ref<WTF::CallbackAggregator>&& callbackAggregator)
+void WebBroadcastChannelRegistry::postMessageLocally(const WebCore::PartitionedSecurityOrigin& origin, const String& name, std::optional<WebCore::BroadcastChannelIdentifier> sourceInProcess, Ref<WebCore::SerializedScriptValue>&& messageMoveIn, Ref<WTF::CallbackAggregator>&& callbackAggregator)
 {
+    Ref message = WTF::move(messageMoveIn);
     Vector<WebCore::BroadcastChannelIdentifier> channelIdentifiersForName;
     {
         Borrow channelsPerOrigin { m_channelsPerOrigin };

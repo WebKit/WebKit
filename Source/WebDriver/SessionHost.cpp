@@ -67,8 +67,9 @@ void SessionHost::inspectorDisconnected()
 #endif
 }
 
-long SessionHost::sendCommandToBackend(const String& command, RefPtr<JSON::Object>&& parameters, Function<void (CommandResponse&&)>&& responseHandler)
+long SessionHost::sendCommandToBackend(const String& command, RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResponse&&)>&& responseHandler)
 {
+    const RefPtr parameters = WTF::move(parametersMoveIn);
     if (!isConnected()) {
         responseHandler({ nullptr, true });
         return 0;
@@ -151,8 +152,9 @@ void SessionHost::removeBrowserTerminatedObserver(const BrowserTerminatedObserve
     browserTerminatedObservers().remove(observer);
 }
 
-void SessionHost::dispatchBidiMessage(RefPtr<JSON::Object>&& event)
+void SessionHost::dispatchBidiMessage(RefPtr<JSON::Object>&& eventMoveIn)
 {
+    RefPtr event = WTF::move(eventMoveIn);
     LOG_WITH_STREAM(WebDriverBiDi, stream << "SessionHost::dispatchBidiMessage: "_s << event->toJSONString());
     if (m_bidiHandler)
         m_bidiHandler->dispatchBidiMessage(WTF::move(event));

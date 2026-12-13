@@ -107,8 +107,9 @@ GPU* WorkerNavigator::gpu()
 #endif
 }
 
-void WorkerNavigator::setAppBadge(ScriptExecutionContext&, std::optional<unsigned long long> badge, Ref<DeferredPromise>&& promise)
+void WorkerNavigator::setAppBadge(ScriptExecutionContext&, std::optional<unsigned long long> badge, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     if (auto* context = dynamicDowncast<ServiceWorkerGlobalScope>(scriptExecutionContext())) {
         if (auto* declarativePushEvent = context->declarativePushEvent()) {

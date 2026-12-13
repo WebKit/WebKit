@@ -67,8 +67,9 @@ bool MutationObserverInterestGroup::isOldValueRequested() const
     return false;
 }
 
-void MutationObserverInterestGroup::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
+void MutationObserverInterestGroup::enqueueMutationRecord(Ref<MutationRecord>&& mutationMoveIn)
 {
+    const Ref mutation = WTF::move(mutationMoveIn);
     RefPtr<MutationRecord> mutationWithNullOldValue;
     for (auto& observerOptionsPair : borrow(m_observers)) {
         Ref observer = observerOptionsPair.key.get();

@@ -36,8 +36,9 @@ RefPtr<ShareableBitmap> NowPlayingInfoArtwork::shareableBitmap() const
     return image ? ShareableBitmap::createFromImageDraw(*image, image->colorSpace()) : nullptr;
 }
 
-NowPlayingInfoArtwork NowPlayingInfoArtwork::fromIPCData(String&& src, String&& mimeType, RefPtr<ShareableBitmap>&& bitmap)
+NowPlayingInfoArtwork NowPlayingInfoArtwork::fromIPCData(String&& src, String&& mimeType, RefPtr<ShareableBitmap>&& bitmapMoveIn)
 {
+    const RefPtr bitmap = WTF::move(bitmapMoveIn);
     RefPtr<NativeImage> image;
     if (bitmap)
         image = NativeImage::create(bitmap->createPlatformImage());

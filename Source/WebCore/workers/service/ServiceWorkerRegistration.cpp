@@ -62,8 +62,9 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ServiceWorkerRegistration);
 
-Ref<ServiceWorkerRegistration> ServiceWorkerRegistration::getOrCreate(ScriptExecutionContext& context, Ref<ServiceWorkerContainer>&& container, ServiceWorkerRegistrationData&& data)
+Ref<ServiceWorkerRegistration> ServiceWorkerRegistration::getOrCreate(ScriptExecutionContext& context, Ref<ServiceWorkerContainer>&& containerMoveIn, ServiceWorkerRegistrationData&& data)
 {
+    Ref container = WTF::move(containerMoveIn);
     if (RefPtr registration = container->registration(data.identifier)) {
         ASSERT(!registration->isContextStopped());
         return registration.releaseNonNull();
@@ -150,8 +151,9 @@ void ServiceWorkerRegistration::setUpdateViaCache(ServiceWorkerUpdateViaCache up
     m_registrationData.updateViaCache = updateViaCache;
 }
 
-void ServiceWorkerRegistration::update(Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::update(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isContextStopped()) {
         promise->reject(Exception(ExceptionCode::InvalidStateError));
         return;
@@ -171,8 +173,9 @@ void ServiceWorkerRegistration::update(Ref<DeferredPromise>&& promise)
     m_container->updateRegistration(m_registrationData.scopeURL, newestWorker->scriptURL(), newestWorker->workerType(), WTF::move(promise));
 }
 
-void ServiceWorkerRegistration::unregister(Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::unregister(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isContextStopped()) {
         promise->reject(Exception(ExceptionCode::InvalidStateError));
         return;
@@ -282,8 +285,9 @@ WebCoreOpaqueRoot root(ServiceWorkerRegistration* registration)
 }
 
 #if ENABLE(NOTIFICATION_EVENT)
-void ServiceWorkerRegistration::showNotification(ScriptExecutionContext& context, String&& title, NotificationOptions&& options, Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::showNotification(ScriptExecutionContext& context, String&& title, NotificationOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!m_activeWorker) {
         RELEASE_LOG_ERROR(Push, "Cannot show notification from ServiceWorker: No active worker");
         promise->reject(Exception { ExceptionCode::TypeError, "Registration does not have an active worker"_s });
@@ -361,8 +365,9 @@ CookieStoreManager& ServiceWorkerRegistration::cookies()
     return *m_cookieStoreManager;
 }
 
-void ServiceWorkerRegistration::addCookieChangeSubscriptions(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::addCookieChangeSubscriptions(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isContextStopped()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "The script execution context is not currently running"_s });
         return;
@@ -388,8 +393,9 @@ void ServiceWorkerRegistration::addCookieChangeSubscriptions(Vector<CookieStoreG
     m_container->addCookieChangeSubscriptions(identifier(), WTF::move(cookieChangeSubscriptions), WTF::move(promise));
 }
 
-void ServiceWorkerRegistration::removeCookieChangeSubscriptions(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::removeCookieChangeSubscriptions(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isContextStopped()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "The script execution context is not currently running"_s });
         return;
@@ -415,8 +421,9 @@ void ServiceWorkerRegistration::removeCookieChangeSubscriptions(Vector<CookieSto
     m_container->removeCookieChangeSubscriptions(identifier(), WTF::move(cookieChangeSubscriptions), WTF::move(promise));
 }
 
-void ServiceWorkerRegistration::cookieChangeSubscriptions(Ref<DeferredPromise>&& promise)
+void ServiceWorkerRegistration::cookieChangeSubscriptions(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isContextStopped()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "The script execution context is not currently running"_s });
         return;

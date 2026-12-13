@@ -264,8 +264,9 @@ void MediaSource::didLogMessage(const WTFLogChannel&, WTFLogLevel, std::optional
 
 #endif
 
-void MediaSource::setPrivate(RefPtr<MediaSourcePrivate>&& mediaSourcePrivate)
+void MediaSource::setPrivate(RefPtr<MediaSourcePrivate>&& mediaSourcePrivateMoveIn)
 {
+    RefPtr mediaSourcePrivate = WTF::move(mediaSourcePrivateMoveIn);
     m_client->setMediaSourcePrivate(mediaSourcePrivate.get());
     m_private = WTF::move(mediaSourcePrivate);
 }

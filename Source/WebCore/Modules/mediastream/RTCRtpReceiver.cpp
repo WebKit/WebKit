@@ -92,8 +92,9 @@ Vector<RTCRtpSynchronizationSource> RTCRtpReceiver::getSynchronizationSources(Sc
     return m_backend->getSynchronizationSources(Performance::timeResolution(&context));
 }
 
-void RTCRtpReceiver::getStats(Ref<DeferredPromise>&& promise)
+void RTCRtpReceiver::getStats(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!m_connection) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;

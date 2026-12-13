@@ -51,8 +51,9 @@ WebTransportReceiveStreamByteSource::WebTransportReceiveStreamByteSource(WebTran
 }
 
 // https://w3c.github.io/webtransport/#webtransportreceivestream-pull-bytes
-void WebTransportReceiveStreamByteSource::pull(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promise)
+void WebTransportReceiveStreamByteSource::pull(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (m_isCancelled || m_isClosed)
         return promise->resolve();
 
@@ -71,8 +72,9 @@ void WebTransportReceiveStreamByteSource::pull(JSDOMGlobalObject& globalObject, 
     deliverBytes(globalObject, controller, WTF::move(promise));
 }
 
-void WebTransportReceiveStreamByteSource::deliverBytes(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promise)
+void WebTransportReceiveStreamByteSource::deliverBytes(JSDOMGlobalObject& globalObject, ReadableByteStreamController& controller, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     ASSERT(!m_queue.isEmpty());
     Ref buffer = m_queue.takeFirst();
     auto byteLength = buffer->byteLength();
@@ -178,8 +180,9 @@ void WebTransportReceiveStreamByteSource::receiveError(JSDOMGlobalObject& global
         transport->receiveStreamClosed(m_identifier);
 }
 
-void WebTransportReceiveStreamByteSource::cancel(JSC::JSValue reason, Ref<DeferredPromise>&& promise)
+void WebTransportReceiveStreamByteSource::cancel(JSC::JSValue reason, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     auto scope = makeScopeExit([&] {
         promise->resolve();
     });

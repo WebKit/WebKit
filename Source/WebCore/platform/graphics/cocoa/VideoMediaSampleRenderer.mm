@@ -786,8 +786,9 @@ void VideoMediaSampleRenderer::enqueueAlreadyDecodedSample(const MediaSample& sa
     });
 }
 
-Ref<const MediaSample> VideoMediaSampleRenderer::sampleWithCoreVideoPixelFormat(Ref<const MediaSample>&& sample)
+Ref<const MediaSample> VideoMediaSampleRenderer::sampleWithCoreVideoPixelFormat(Ref<const MediaSample>&& sampleMoveIn)
 {
+    Ref sample = WTF::move(sampleMoveIn);
     assertIsCurrent(dispatcher().get());
 
     RetainPtr sampleBuffer = sample->platformSample().cmSampleBuffer();
@@ -810,8 +811,9 @@ Ref<const MediaSample> VideoMediaSampleRenderer::sampleWithCoreVideoPixelFormat(
     return MediaSampleAVFObjC::create(convertedSampleBuffer, sample->trackID());
 }
 
-void VideoMediaSampleRenderer::decodedFrameAvailable(Ref<const MediaSample>&& sample, FlushId flushId)
+void VideoMediaSampleRenderer::decodedFrameAvailable(Ref<const MediaSample>&& sampleMoveIn, FlushId flushId)
 {
+    Ref sample = WTF::move(sampleMoveIn);
     assertIsCurrent(dispatcher().get());
 
     assignResourceOwner(sample);

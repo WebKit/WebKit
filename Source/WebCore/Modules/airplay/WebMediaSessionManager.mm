@@ -344,8 +344,9 @@ void WebMediaSessionManager::clientStateDidChange(WebMediaSessionManagerClient& 
         std::swap(m_clientState.at(index), m_clientState.at(0));
 }
 
-void WebMediaSessionManager::setPlaybackTarget(Ref<MediaPlaybackTarget>&& target)
+void WebMediaSessionManager::setPlaybackTarget(Ref<MediaPlaybackTarget>&& targetMoveIn)
 {
+    Ref target = WTF::move(targetMoveIn);
     ALWAYS_LOG_MEDIASESSIONMANAGER(__func__, "has active route = ", target->hasActiveRoute());
     m_playbackTarget = WTF::move(target);
     m_targetChanged = true;

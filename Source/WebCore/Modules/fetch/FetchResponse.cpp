@@ -228,8 +228,9 @@ ExceptionOr<Ref<FetchResponse>> FetchResponse::clone(JSDOMGlobalObject& globalOb
     return clone;
 }
 
-void FetchResponse::addAbortSteps(Ref<AbortSignal>&& signal)
+void FetchResponse::addAbortSteps(Ref<AbortSignal>&& signalMoveIn)
 {
+    const Ref signal = WTF::move(signalMoveIn);
     m_abortSignal = signal.copyRef();
     signal->addAlgorithm([weakThis = WeakPtr { *this }](JSC::JSValue value) {
         RefPtr protectedThis = weakThis.get();
@@ -726,7 +727,7 @@ void FetchResponse::didSucceed(const NetworkLoadMetrics& metrics)
 
 void FetchResponse::receivedData(Ref<SharedBuffer>&& buffer)
 {
-    protect(body().consumer())->append(buffer.get());
+    protect(body().consumer())->append(Ref { WTF::move(buffer) }.get());
 }
 
 ResourceResponse FetchResponse::resourceResponse() const

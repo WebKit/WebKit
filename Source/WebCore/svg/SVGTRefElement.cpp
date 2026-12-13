@@ -76,8 +76,9 @@ SVGTRefTargetEventListener::SVGTRefTargetEventListener(SVGTRefElement& trefEleme
 {
 }
 
-void SVGTRefTargetEventListener::attach(RefPtr<Element>&& target)
+void SVGTRefTargetEventListener::attach(RefPtr<Element>&& targetMoveIn)
 {
+    RefPtr target = WTF::move(targetMoveIn);
     ASSERT(!isAttached());
     ASSERT(target.get());
     ASSERT(target->isConnected());

@@ -292,8 +292,9 @@ WebCodecsEncodedAudioChunkMetadata WebCodecsAudioEncoder::createEncodedChunkMeta
     return metadata;
 }
 
-ExceptionOr<void> WebCodecsAudioEncoder::encode(Ref<WebCodecsAudioData>&& frame)
+ExceptionOr<void> WebCodecsAudioEncoder::encode(Ref<WebCodecsAudioData>&& frameMoveIn)
 {
+    const Ref frame = WTF::move(frameMoveIn);
     auto audioData = frame->data().audioData;
     if (!audioData) {
         ASSERT(frame->isDetached());
@@ -333,8 +334,9 @@ ExceptionOr<void> WebCodecsAudioEncoder::encode(Ref<WebCodecsAudioData>&& frame)
     return { };
 }
 
-void WebCodecsAudioEncoder::flush(Ref<DeferredPromise>&& promise)
+void WebCodecsAudioEncoder::flush(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (state() != WebCodecsCodecState::Configured) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "AudioEncoder is not configured"_s });
         return;
@@ -361,8 +363,9 @@ ExceptionOr<void> WebCodecsAudioEncoder::close()
     return closeEncoder(Exception { ExceptionCode::AbortError, "Close called"_s });
 }
 
-void WebCodecsAudioEncoder::isConfigSupported(ScriptExecutionContext& context, WebCodecsAudioEncoderConfig&& config, Ref<DeferredPromise>&& promise)
+void WebCodecsAudioEncoder::isConfigSupported(ScriptExecutionContext& context, WebCodecsAudioEncoderConfig&& config, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!isValidEncoderConfig(config)) {
         promise->reject(Exception { ExceptionCode::TypeError, "Config is not valid"_s });
         return;

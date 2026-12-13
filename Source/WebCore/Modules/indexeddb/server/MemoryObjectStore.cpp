@@ -174,8 +174,9 @@ void MemoryObjectStore::forEachRecord(NOESCAPE const Function<void(const IDBKeyD
         apply(key, value);
 }
 
-void MemoryObjectStore::maybeRestoreDeletedIndex(Ref<MemoryIndex>&& index)
+void MemoryObjectStore::maybeRestoreDeletedIndex(Ref<MemoryIndex>&& indexMoveIn)
 {
+    Ref index = WTF::move(indexMoveIn);
     LOG(IndexedDB, "MemoryObjectStore::maybeRestoreDeletedIndex");
 
     if (m_info.hasIndex(index->info().name()))

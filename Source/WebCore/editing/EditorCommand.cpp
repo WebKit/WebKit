@@ -164,8 +164,9 @@ static bool executeInsertFragment(LocalFrame& frame, Ref<DocumentFragment>&& fra
     return true;
 }
 
-static bool executeInsertNode(LocalFrame& frame, Ref<Node>&& content)
+static bool executeInsertNode(LocalFrame& frame, Ref<Node>&& contentMoveIn)
 {
+    const Ref content = WTF::move(contentMoveIn);
     auto fragment = DocumentFragment::create(protect(*frame.document()));
     if (fragment->appendChild(content).hasException())
         return false;

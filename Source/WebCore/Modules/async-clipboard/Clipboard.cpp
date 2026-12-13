@@ -125,8 +125,9 @@ ScriptExecutionContext* Clipboard::scriptExecutionContext() const
     return m_navigator ? m_navigator->scriptExecutionContext() : nullptr;
 }
 
-void Clipboard::readText(Ref<DeferredPromise>&& promise)
+void Clipboard::readText(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
     RefPtr document = frame ? frame->document() : nullptr;
     if (!document || !documentHasTransientActivation(*document)) {
@@ -175,8 +176,9 @@ void Clipboard::readText(Ref<DeferredPromise>&& promise)
         });
 }
 
-void Clipboard::writeText(const String& data, Ref<DeferredPromise>&& promise)
+void Clipboard::writeText(const String& data, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
     RefPtr document = frame ? frame->document() : nullptr;
     if (!document || !shouldProceedWithClipboardWrite(*frame)) {
@@ -191,8 +193,9 @@ void Clipboard::writeText(const String& data, Ref<DeferredPromise>&& promise)
     promise->resolve();
 }
 
-void Clipboard::read(Ref<DeferredPromise>&& promise)
+void Clipboard::read(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
     RefPtr document = frame ? frame->document() : nullptr;
     if (!document || !documentHasTransientActivation(*document)) {
@@ -236,8 +239,9 @@ void Clipboard::read(Ref<DeferredPromise>&& promise)
         });
 }
 
-void Clipboard::getType(ClipboardItem& item, const String& type, Ref<DeferredPromise>&& promise)
+void Clipboard::getType(ClipboardItem& item, const String& type, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     if (!m_activeSession) {
         promise->reject(ExceptionCode::NotAllowedError);
         return;
@@ -319,8 +323,9 @@ Clipboard::SessionIsValid Clipboard::updateSessionValidity()
     return SessionIsValid::Yes;
 }
 
-void Clipboard::write(const Vector<Ref<ClipboardItem>>& items, Ref<DeferredPromise>&& promise)
+void Clipboard::write(const Vector<Ref<ClipboardItem>>& items, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
     if (!frame || !shouldProceedWithClipboardWrite(*frame)) {
         promise->reject(ExceptionCode::NotAllowedError);

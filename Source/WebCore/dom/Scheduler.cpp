@@ -51,7 +51,7 @@ Scheduler::~Scheduler() = default;
 void Scheduler::postTask(Ref<SchedulerPostTaskCallback>&&, SchedulerPostTaskOptions&&, Ref<DeferredPromise>&& promise)
 {
     // FIXME: Implement scheduling of the callback.
-    promise->reject(ExceptionCode::NotSupportedError, "scheduler.postTask() is not implemented yet"_s);
+    Ref { WTF::move(promise) }->reject(ExceptionCode::NotSupportedError, "scheduler.postTask() is not implemented yet"_s);
 }
 
 // https://wicg.github.io/scheduling-apis/#dom-scheduler-yield

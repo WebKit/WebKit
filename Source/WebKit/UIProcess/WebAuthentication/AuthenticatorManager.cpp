@@ -276,8 +276,9 @@ void AuthenticatorManager::clearState()
 #endif
 }
 
-void AuthenticatorManager::authenticatorAdded(Ref<Authenticator>&& authenticator)
+void AuthenticatorManager::authenticatorAdded(Ref<Authenticator>&& authenticatorMoveIn)
 {
+    Ref authenticator = WTF::move(authenticatorMoveIn);
     RELEASE_ASSERT(RunLoop::isMain());
     if (!m_pendingRequest || !m_pendingRequest->completionHandler)
         return;

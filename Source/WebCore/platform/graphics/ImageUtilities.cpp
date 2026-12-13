@@ -78,8 +78,9 @@ Vector<uint8_t> encodeData(const RefPtr<NativeImage>& image, const String& mimeT
     return encodeData(*image, mimeType, quality);
 }
 
-Vector<uint8_t> encodeData(RefPtr<ImageBuffer>&& buffer, const String& mimeType, std::optional<double> quality)
+Vector<uint8_t> encodeData(RefPtr<ImageBuffer>&& bufferMoveIn, const String& mimeType, std::optional<double> quality)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     if (!buffer)
         return { };
     return encodeData(buffer->copyNativeImage(), mimeType, quality);
@@ -100,8 +101,9 @@ String encodeDataURL(const RefPtr<NativeImage>& image, const String& mimeType, s
     return encodeDataURL(*image, mimeType, quality);
 }
 
-String encodeDataURL(RefPtr<ImageBuffer>&& buffer, const String& mimeType, std::optional<double> quality)
+String encodeDataURL(RefPtr<ImageBuffer>&& bufferMoveIn, const String& mimeType, std::optional<double> quality)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     if (!buffer)
         return "data:,"_s;
     return encodeDataURL(buffer->copyNativeImage(), mimeType, quality);

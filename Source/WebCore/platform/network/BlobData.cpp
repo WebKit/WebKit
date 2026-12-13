@@ -52,8 +52,9 @@ long long BlobDataItem::length() const
     return protect(std::get<Ref<BlobDataFileReference>>(m_data))->size();
 }
 
-void BlobData::appendData(Ref<DataSegment>&& data)
+void BlobData::appendData(Ref<DataSegment>&& dataMoveIn)
 {
+    Ref data = WTF::move(dataMoveIn);
     auto dataSize = data->size();
     appendData(WTF::move(data), 0, dataSize);
 }
@@ -75,8 +76,9 @@ void BlobData::replaceData(const DataSegment& oldData, Ref<DataSegment>&& newDat
     }
 }
 
-void BlobData::appendFile(Ref<BlobDataFileReference>&& file)
+void BlobData::appendFile(Ref<BlobDataFileReference>&& fileMoveIn)
 {
+    Ref file = WTF::move(fileMoveIn);
     file->startTrackingModifications();
     m_items.append(BlobDataItem(WTF::move(file)));
 }

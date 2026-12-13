@@ -33,8 +33,9 @@
 
 namespace WebCore {
 
-void WebContentReader::addFragment(Ref<DocumentFragment>&& newFragment)
+void WebContentReader::addFragment(Ref<DocumentFragment>&& newFragmentMoveIn)
 {
+    Ref newFragment = WTF::move(newFragmentMoveIn);
     if (!m_fragment)
         m_fragment = WTF::move(newFragment);
     else

@@ -220,8 +220,9 @@ void InspectorStorageAgent::fetchCookiesAccessibleToInspectedPage(CompletionHand
     }
 }
 
-void InspectorStorageAgent::getCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSON::Object>&& partition, Ref<GetCookiesCallback>&& callback)
+void InspectorStorageAgent::getCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSON::Object>&& partition, Ref<GetCookiesCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     auto partitionKey = makePartitionKey(partition);
     if (!partitionKey) {
         callback->sendFailure(partitionKey.error());
@@ -239,8 +240,10 @@ void InspectorStorageAgent::getCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSO
     });
 }
 
-void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookie, RefPtr<JSON::Object>&& partition, Ref<SetCookieCallback>&& callback)
+void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookieMoveIn, RefPtr<JSON::Object>&& partition, Ref<SetCookieCallback>&& callbackMoveIn)
 {
+    const Ref cookie = WTF::move(cookieMoveIn);
+    Ref callback = WTF::move(callbackMoveIn);
     auto partitionKey = makePartitionKey(partition);
     if (!partitionKey) {
         callback->sendFailure(partitionKey.error());
@@ -310,8 +313,9 @@ static void deleteCookiesSequentially(Ref<API::HTTPCookieStore> store, Vector<We
     });
 }
 
-void InspectorStorageAgent::deleteCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSON::Object>&& partition, Ref<DeleteCookiesCallback>&& callback)
+void InspectorStorageAgent::deleteCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSON::Object>&& partition, Ref<DeleteCookiesCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Require an explicit filter: an empty request would clear the entire store (matches BidiStorageAgent).
     if (!filter) {
         callback->sendFailure("A filter is required to delete cookies"_s);

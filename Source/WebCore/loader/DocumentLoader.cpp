@@ -1814,8 +1814,9 @@ bool DocumentLoader::maybeCreateArchive()
 
 #if ENABLE(WEB_ARCHIVE) || ENABLE(MHTML)
 
-void DocumentLoader::setArchive(Ref<Archive>&& archive)
+void DocumentLoader::setArchive(Ref<Archive>&& archiveMoveIn)
 {
+    const Ref archive = WTF::move(archiveMoveIn);
     m_archive = archive.copyRef();
     addAllArchiveResources(archive);
 }

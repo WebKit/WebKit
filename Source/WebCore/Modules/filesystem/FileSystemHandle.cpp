@@ -69,8 +69,9 @@ void FileSystemHandle::close()
         connection->closeHandle(*m_identifier);
 }
 
-void FileSystemHandle::markAsUnresolved(ClientOrigin&& origin, Ref<FileSystemStorageConnection>&& connection)
+void FileSystemHandle::markAsUnresolved(ClientOrigin&& origin, Ref<FileSystemStorageConnection>&& connectionMoveIn)
 {
+    Ref connection = WTF::move(connectionMoveIn);
     ASSERT(!!m_globalIdentifier);
     m_isUnresolved = true;
     m_origin = WTF::move(origin);

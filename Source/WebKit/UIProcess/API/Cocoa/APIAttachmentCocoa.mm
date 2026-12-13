@@ -200,8 +200,9 @@ RefPtr<WebCore::SharedBuffer> Attachment::createSerializedRepresentation() const
     return WebCore::SharedBuffer::create(serializedData);
 }
 
-void Attachment::updateFromSerializedRepresentation(Ref<WebCore::SharedBuffer>&& serializedRepresentation, const WTF::String& contentType)
+void Attachment::updateFromSerializedRepresentation(Ref<WebCore::SharedBuffer>&& serializedRepresentationMoveIn, const WTF::String& contentType)
 {
+    const Ref serializedRepresentation = WTF::move(serializedRepresentationMoveIn);
     RefPtr webPage = m_webPage.get();
     if (!webPage)
         return;

@@ -113,8 +113,9 @@ JSDOMGlobalObject* globalObjectForNode(Node& node, JSDOMGlobalObject* globalObje
     return globalObject;
 }
 
-static ALWAYS_INLINE JSValue createWrapperForGlobalObject(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
+static ALWAYS_INLINE JSValue createWrapperForGlobalObject(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& nodeMoveIn)
 {
+    Ref node = WTF::move(nodeMoveIn);
     ASSERT(!getCachedWrapper(globalObject->world(), node));
 
     JSDOMObject* wrapper;
@@ -165,8 +166,9 @@ static ALWAYS_INLINE JSValue createWrapperForGlobalObject(JSGlobalObject* lexica
     return wrapper;
 }
 
-static ALWAYS_INLINE JSValue createWrapperInline(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
+static ALWAYS_INLINE JSValue createWrapperInline(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& nodeMoveIn)
 {
+    Ref node = WTF::move(nodeMoveIn);
     return createWrapperForGlobalObject(lexicalGlobalObject, globalObjectForNode(node, globalObject), WTF::move(node));
 }
 

@@ -65,8 +65,10 @@ Document* FileSystemDirectoryReader::document() const
 }
 
 // https://wicg.github.io/entries-api/#dom-filesystemdirectoryentry-readentries
-void FileSystemDirectoryReader::readEntries(ScriptExecutionContext& context, Ref<FileSystemEntriesCallback>&& successCallback, RefPtr<ErrorCallback>&& errorCallback)
+void FileSystemDirectoryReader::readEntries(ScriptExecutionContext& context, Ref<FileSystemEntriesCallback>&& successCallbackMoveIn, RefPtr<ErrorCallback>&& errorCallbackMoveIn)
 {
+    Ref successCallback = WTF::move(successCallbackMoveIn);
+    RefPtr errorCallback = WTF::move(errorCallbackMoveIn);
     if (m_isReading) {
         if (errorCallback)
             errorCallback->scheduleCallback(context, DOMException::create(Exception { ExceptionCode::InvalidStateError, "Directory reader is already reading"_s }));

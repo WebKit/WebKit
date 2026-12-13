@@ -40,8 +40,9 @@ namespace WebKit {
 
 using namespace WebCore;
 
-static RefPtr<ArrayBuffer> convertToArrayBuffer(RefPtr<const SharedBuffer>&& buffer)
+static RefPtr<ArrayBuffer> convertToArrayBuffer(RefPtr<const SharedBuffer>&& bufferMoveIn)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     if (buffer)
         return buffer->tryCreateArrayBuffer();
     return nullptr;

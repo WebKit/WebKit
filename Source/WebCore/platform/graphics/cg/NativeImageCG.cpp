@@ -239,8 +239,9 @@ NODELETE static CGImageAlphaInfo alphaInfoForAlphaFirst(bool isPremultiplied)
     return isPremultiplied ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaFirst;
 }
 
-RefPtr<NativeImage> NativeImage::create(Ref<PixelBuffer>&& pixelBuffer)
+RefPtr<NativeImage> NativeImage::create(Ref<PixelBuffer>&& pixelBufferMoveIn)
 {
+    Ref pixelBuffer = WTF::move(pixelBufferMoveIn);
     if (pixelBuffer->size().isEmpty())
         return nullptr;
     auto format = pixelBuffer->format();

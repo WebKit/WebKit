@@ -76,8 +76,9 @@ RefPtr<HTMLTableCaptionElement> HTMLTableElement::caption() const
     return childrenOfType<HTMLTableCaptionElement>(const_cast<HTMLTableElement&>(*this)).first();
 }
 
-ExceptionOr<void> HTMLTableElement::setCaption(RefPtr<HTMLTableCaptionElement>&& newCaption)
+ExceptionOr<void> HTMLTableElement::setCaption(RefPtr<HTMLTableCaptionElement>&& newCaptionMoveIn)
 {
+    const RefPtr newCaption = WTF::move(newCaptionMoveIn);
     deleteCaption();
     if (!newCaption)
         return { };
@@ -93,8 +94,9 @@ RefPtr<HTMLTableSectionElement> HTMLTableElement::tHead() const
     return nullptr;
 }
 
-ExceptionOr<void> HTMLTableElement::setTHead(RefPtr<HTMLTableSectionElement>&& newHead)
+ExceptionOr<void> HTMLTableElement::setTHead(RefPtr<HTMLTableSectionElement>&& newHeadMoveIn)
 {
+    const RefPtr newHead = WTF::move(newHeadMoveIn);
     if (newHead && !newHead->hasTagName(theadTag)) [[unlikely]]
         return Exception { ExceptionCode::HierarchyRequestError };
 
@@ -120,8 +122,9 @@ RefPtr<HTMLTableSectionElement> HTMLTableElement::tFoot() const
     return nullptr;
 }
 
-ExceptionOr<void> HTMLTableElement::setTFoot(RefPtr<HTMLTableSectionElement>&& newFoot)
+ExceptionOr<void> HTMLTableElement::setTFoot(RefPtr<HTMLTableSectionElement>&& newFootMoveIn)
 {
+    const RefPtr newFoot = WTF::move(newFootMoveIn);
     if (newFoot && !newFoot->hasTagName(tfootTag)) [[unlikely]]
         return Exception { ExceptionCode::HierarchyRequestError };
     deleteTFoot();

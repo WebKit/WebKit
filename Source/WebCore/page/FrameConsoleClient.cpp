@@ -212,8 +212,9 @@ void FrameConsoleClient::addMessage(MessageSource source, MessageLevel level, co
     addMessage(WTF::move(message));
 }
 
-void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* lexicalGlobalObject, Ref<Inspector::ScriptArguments>&& arguments)
+void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* lexicalGlobalObject, Ref<Inspector::ScriptArguments>&& argumentsMoveIn)
 {
+    Ref arguments = WTF::move(argumentsMoveIn);
     String messageText;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
 

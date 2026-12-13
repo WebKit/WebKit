@@ -74,8 +74,9 @@ void DownloadManager::startDownload(PAL::SessionID sessionID, DownloadID downloa
     m_pendingDownloads.add(downloadID, PendingDownload::create(protect(m_client->parentProcessConnectionForDownloads()).get(), WTF::move(parameters), downloadID, *networkSession, suggestedName, fromDownloadAttribute, webProcessID));
 }
 
-void DownloadManager::dataTaskBecameDownloadTask(DownloadID downloadID, Ref<Download>&& download)
+void DownloadManager::dataTaskBecameDownloadTask(DownloadID downloadID, Ref<Download>&& downloadMoveIn)
 {
+    Ref download = WTF::move(downloadMoveIn);
     ASSERT(m_pendingDownloads.contains(downloadID));
     if (RefPtr pendingDownload = m_pendingDownloads.take(downloadID)) {
 #if PLATFORM(COCOA)

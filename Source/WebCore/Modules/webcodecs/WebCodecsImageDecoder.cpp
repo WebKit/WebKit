@@ -182,8 +182,9 @@ Ref<WebCodecsImageDecoder::DecodePromise> WebCodecsImageDecoder::createNativeIma
     });
 }
 
-void WebCodecsImageDecoder::fulfillPendingDecodePromises(size_t frameIndex, RefPtr<NativeImage>&& nativeImage)
+void WebCodecsImageDecoder::fulfillPendingDecodePromises(size_t frameIndex, RefPtr<NativeImage>&& nativeImageMoveIn)
 {
+    RefPtr nativeImage = WTF::move(nativeImageMoveIn);
     if (state() == WebCodecsCodecState::Closed) {
         rejectPendingDecodePromises(frameIndex, Exception { ExceptionCode::DataError, "ImageDecoder is closed"_s });
         return;
@@ -257,8 +258,9 @@ void WebCodecsImageDecoder::queuePendingDecodeRequests()
         queueDecodeRequest(DecodeOptions { frameIndex - 1, true });
 }
 
-void WebCodecsImageDecoder::decode(std::optional<DecodeOptions>&& options, Ref<DeferredPromise>&& promise)
+void WebCodecsImageDecoder::decode(std::optional<DecodeOptions>&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!isTypeSupported(m_type)) {
         promise->reject(Exception { ExceptionCode::NotSupportedError, "Type not supported"_s });
         return;

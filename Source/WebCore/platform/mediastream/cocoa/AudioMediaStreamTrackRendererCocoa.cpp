@@ -125,8 +125,9 @@ void AudioMediaStreamTrackRendererCocoa::setAudioOutputDevice(const String& devi
     m_shouldRecreateDataSource = true;
 }
 
-void AudioMediaStreamTrackRendererCocoa::setRegisteredDataSource(RefPtr<AudioSampleDataSource>&& source)
+void AudioMediaStreamTrackRendererCocoa::setRegisteredDataSource(RefPtr<AudioSampleDataSource>&& sourceMoveIn)
 {
+    const RefPtr source = WTF::move(sourceMoveIn);
     RELEASE_ASSERT(isMainThread());
 
     if (RefPtr registeredDataSource = m_registeredDataSource)

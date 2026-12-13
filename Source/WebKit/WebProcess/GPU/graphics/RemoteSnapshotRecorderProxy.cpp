@@ -53,8 +53,9 @@ void RemoteSnapshotRecorderProxy::drawSnapshotFrame(FrameIdentifier frameIdentif
     send(Messages::RemoteSnapshotRecorder::DrawSnapshotFrame(frameIdentifier));
 }
 
-void RemoteSnapshotRecorderProxy::drawPDFPage(RenderingResourceIdentifier documentIdentifier, RefPtr<SharedBuffer>&& data, unsigned pageIndex, const FloatRect& pageRect, RefPtr<NativeImage>&& fallbackImage)
+void RemoteSnapshotRecorderProxy::drawPDFPage(RenderingResourceIdentifier documentIdentifier, RefPtr<SharedBuffer>&& data, unsigned pageIndex, const FloatRect& pageRect, RefPtr<NativeImage>&& fallbackImageMoveIn)
 {
+    const RefPtr fallbackImage = WTF::move(fallbackImageMoveIn);
     sendPendingDrawsIfNecessary();
     appendStateChangeItemIfNecessary();
     std::optional<RenderingResourceIdentifier> fallbackImageIdentifier;

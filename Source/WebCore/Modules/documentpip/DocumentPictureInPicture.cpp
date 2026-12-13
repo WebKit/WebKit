@@ -102,8 +102,9 @@ static void closePictureInPictureFrame(LocalFrame& frame)
 }
 
 // https://wicg.github.io/document-picture-in-picture/#dom-documentpictureinpicture-requestwindow
-void DocumentPictureInPicture::requestWindow(Options&& options, Ref<DeferredPromise>&& promise)
+void DocumentPictureInPicture::requestWindow(Options&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     RefPtr window = this->window();
     RefPtr frame = this->frame();
     RefPtr page = frame ? frame->page() : nullptr;

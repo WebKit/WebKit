@@ -85,8 +85,9 @@ bool GamepadHapticActuator::canPlayEffectType(EffectType effectType) const
     return m_gamepad && m_gamepad->supportedEffectTypes().contains(effectType);
 }
 
-void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParameters&& effectParameters, Ref<DeferredPromise>&& promise)
+void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParameters&& effectParameters, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!areEffectParametersValid(effectType, effectParameters)) {
         promise->reject(Exception { ExceptionCode::TypeError, "Invalid effect parameter"_s });
         return;
@@ -121,8 +122,9 @@ void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParam
     });
 }
 
-void GamepadHapticActuator::reset(Ref<DeferredPromise>&& promise)
+void GamepadHapticActuator::reset(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr document = this->document();
     if (!document || !document->isFullyActive() || document->hidden() || !m_gamepad) {
         promise->resolve<IDLEnumeration<Result>>(Result::Preempted);

@@ -76,8 +76,9 @@ DOMPromise& ReadableStreamBYOBReader::closedPromise()
 }
 
 // https://streams.spec.whatwg.org/#byob-reader-read
-void ReadableStreamBYOBReader::readForBindings(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, ReadOptions options, Ref<DeferredPromise>&& promise)
+void ReadableStreamBYOBReader::readForBindings(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, ReadOptions options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!view.byteLength())
         return promise->reject(Exception { ExceptionCode::TypeError, "view byteLength is 0"_s });
 
@@ -174,8 +175,9 @@ void ReadableStreamBYOBReader::initialize(JSDOMGlobalObject& globalObject, Reada
 }
 
 // https://streams.spec.whatwg.org/#readable-stream-byob-reader-read
-void ReadableStreamBYOBReader::read(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, uint64_t optionMin, Ref<ReadableStreamReadIntoRequest>&& readRequest)
+void ReadableStreamBYOBReader::read(JSDOMGlobalObject& globalObject, JSC::ArrayBufferView& view, uint64_t optionMin, Ref<ReadableStreamReadIntoRequest>&& readRequestMoveIn)
 {
+    Ref readRequest = WTF::move(readRequestMoveIn);
     RefPtr<ReadableStream> stream;
     {
         Locker locker { m_streamLock };

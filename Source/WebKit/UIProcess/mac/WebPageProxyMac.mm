@@ -447,8 +447,9 @@ void WebPageProxy::executeSavedCommandBySelector(IPC::Connection& connection, co
     completionHandler(pageClient->executeSavedCommandBySelector(selector));
 }
 
-bool WebPageProxy::shouldDelayWindowOrderingForEvent(Ref<WebKit::WebMouseEvent>&& event)
+bool WebPageProxy::shouldDelayWindowOrderingForEvent(Ref<WebKit::WebMouseEvent>&& eventMoveIn)
 {
+    const Ref event = WTF::move(eventMoveIn);
     if (legacyMainFrameProcess().state() != WebProcessProxy::State::Running)
         return false;
 
@@ -460,8 +461,9 @@ bool WebPageProxy::shouldDelayWindowOrderingForEvent(Ref<WebKit::WebMouseEvent>&
     });
 }
 
-bool WebPageProxy::acceptsFirstMouse(int eventNumber, Ref<WebKit::WebMouseEvent>&& event)
+bool WebPageProxy::acceptsFirstMouse(int eventNumber, Ref<WebKit::WebMouseEvent>&& eventMoveIn)
 {
+    const Ref event = WTF::move(eventMoveIn);
     if (!hasRunningProcess())
         return false;
 

@@ -258,8 +258,9 @@ ExceptionOr<void> History::updateAndCheckStateObjectQuota(const URL& fullURL, Se
 }
 
 // https://html.spec.whatwg.org/#shared-history-push/replace-state-steps
-ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& data, const String& urlString, NavigationHistoryBehavior historyBehavior)
+ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& dataMoveIn, const String& urlString, NavigationHistoryBehavior historyBehavior)
 {
+    RefPtr data = WTF::move(dataMoveIn);
     m_cachedState.clear();
 
     RefPtr frame = this->frame();

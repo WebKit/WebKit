@@ -50,8 +50,9 @@ Vector<String> ClipboardItemPasteboardDataSource::types() const
     return m_types;
 }
 
-void ClipboardItemPasteboardDataSource::getType(const String& type, Ref<DeferredPromise>&& promise)
+void ClipboardItemPasteboardDataSource::getType(const String& type, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (RefPtr clipboard = m_item->clipboard())
         clipboard->getType(Ref { m_item.get() }, type, WTF::move(promise));
     else

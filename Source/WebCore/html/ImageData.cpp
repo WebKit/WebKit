@@ -59,8 +59,9 @@ NODELETE static ImageDataPixelFormat computePixelFormat(std::optional<ImageDataS
     return settings ? settings->pixelFormat : ImageDataPixelFormat::RgbaUnorm8;
 }
 
-Ref<ImageData> ImageData::create(Ref<ArrayPixelBuffer>&& pixelBuffer, std::optional<ImageDataPixelFormat> overridingPixelFormat)
+Ref<ImageData> ImageData::create(Ref<ArrayPixelBuffer>&& pixelBufferMoveIn, std::optional<ImageDataPixelFormat> overridingPixelFormat)
 {
+    const Ref pixelBuffer = WTF::move(pixelBufferMoveIn);
     auto size = pixelBuffer->size();
     auto colorSpace = toPredefinedColorSpace(pixelBuffer->format().colorSpace);
     return adoptRef(*new ImageData(size, ImageDataArray(WTF::move(pixelBuffer.get()).takeData()), *colorSpace, overridingPixelFormat));

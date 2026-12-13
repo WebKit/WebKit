@@ -57,8 +57,9 @@ namespace WebCore {
 NavigatorUAData::NavigatorUAData() = default;
 NavigatorUAData::~NavigatorUAData() = default;
 
-NavigatorUAData::NavigatorUAData(Ref<UserAgentStringData>&& userAgentStringData)
+NavigatorUAData::NavigatorUAData(Ref<UserAgentStringData>&& userAgentStringDataMoveIn)
 {
+    const Ref userAgentStringData = WTF::move(userAgentStringDataMoveIn);
     overrideFromUserAgentString = true;
     mobileOverride = userAgentStringData->mobile;
     static std::once_flag onceKey;

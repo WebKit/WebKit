@@ -32,8 +32,9 @@
 
 namespace WebCore {
 
-std::optional<Color> parseInspectorColor(RefPtr<JSON::Object>&& colorObject)
+std::optional<Color> parseInspectorColor(RefPtr<JSON::Object>&& colorObjectMoveIn)
 {
+    const RefPtr colorObject = WTF::move(colorObjectMoveIn);
     if (!colorObject)
         return std::nullopt;
 
@@ -78,8 +79,9 @@ bool parseInspectorQuad(Ref<JSON::Array>&& quadArray, FloatQuad* quad)
     return true;
 }
 
-std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& highlightInspectorObject)
+std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& highlightInspectorObjectMoveIn)
 {
+    const RefPtr highlightInspectorObject = WTF::move(highlightInspectorObjectMoveIn);
     if (!highlightInspectorObject) {
         errorString = "Internal error: highlight configuration parameter is missing"_s;
         return nullptr;
@@ -94,8 +96,9 @@ std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspecto
     return highlightConfig;
 }
 
-std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& gridOverlayInspectorObject)
+std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& gridOverlayInspectorObjectMoveIn)
 {
+    const RefPtr gridOverlayInspectorObject = WTF::move(gridOverlayInspectorObjectMoveIn);
     if (!gridOverlayInspectorObject)
         return std::nullopt;
 
@@ -116,8 +119,9 @@ std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObje
     return gridOverlayConfig;
 }
 
-std::optional<InspectorOverlay::Flex::Config> flexOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& flexOverlayInspectorObject)
+std::optional<InspectorOverlay::Flex::Config> flexOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& flexOverlayInspectorObjectMoveIn)
 {
+    const RefPtr flexOverlayInspectorObject = WTF::move(flexOverlayInspectorObjectMoveIn);
     if (!flexOverlayInspectorObject)
         return std::nullopt;
 

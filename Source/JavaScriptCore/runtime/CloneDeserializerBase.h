@@ -143,7 +143,7 @@ public:
     JSValue toJSArrayBuffer(Ref<ArrayBuffer>&& arrayBuffer)
     {
         VM& vm = m_lexicalGlobalObject->vm();
-        return vm.m_typedArrayController->toJS(m_lexicalGlobalObject, m_globalObject, arrayBuffer.get());
+        return vm.m_typedArrayController->toJS(m_lexicalGlobalObject, m_globalObject, Ref { WTF::move(arrayBuffer) }.get());
     }
 
     // END: hooks for embedders.

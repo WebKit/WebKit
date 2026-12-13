@@ -479,8 +479,9 @@ void BitmapImageSource::cacheMetadataAtIndex(unsigned index, SubsamplingLevel su
         frame.m_duration = protect(m_decoder)->frameDurationAtIndex(index);
 }
 
-void BitmapImageSource::cacheNativeImageAtIndex(unsigned index, SubsamplingLevel subsamplingLevel, const DecodingOptions& options, Ref<NativeImage>&& nativeImage)
+void BitmapImageSource::cacheNativeImageAtIndex(unsigned index, SubsamplingLevel subsamplingLevel, const DecodingOptions& options, Ref<NativeImage>&& nativeImageMoveIn)
 {
+    const Ref nativeImage = WTF::move(nativeImageMoveIn);
     ASSERT(m_decoder);
 
     if (index >= m_frames.size())

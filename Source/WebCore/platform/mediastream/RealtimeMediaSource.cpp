@@ -387,8 +387,9 @@ void RealtimeMediaSource::videoFrameAvailable(VideoFrame& videoFrame, VideoFrame
     // videoFrameObservers needs to be passed as parameter because if m_videoFrameObservers
     // is used, that confuses the thread safety static analysis, which can't deduce that
     // the lock has been taken by the outer scope of the videoFrameAvailable() method.
-    auto deliverFrame = [&] (Ref<VideoFrame>&& frame, VideoFrameTimeMetadata&& frameMetadata,
+    auto deliverFrame = [&](Ref<VideoFrame>&& frameMoveIn, VideoFrameTimeMetadata&& frameMetadata,
         HashMap<VideoFrameObserver*, std::unique_ptr<VideoFrameAdaptor>>& videoFrameObservers) {
+        const Ref frame = WTF::move(frameMoveIn);
         for (auto& [key, value] : videoFrameObservers) {
             if (auto* adaptor = value.get()) {
                 if (adaptor->frameDecimation > 1 && ++adaptor->frameDecimationCounter % adaptor->frameDecimation)

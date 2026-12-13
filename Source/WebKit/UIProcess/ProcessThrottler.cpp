@@ -59,8 +59,9 @@ class ProcessThrottler::ProcessAssertionCache final : public CanMakeCheckedPtr<P
     WTF_MAKE_TZONE_ALLOCATED(ProcessThrottler::ProcessAssertionCache);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ProcessAssertionCache);
 public:
-    void add(Ref<ProcessAssertion>&& assertion)
+    void add(Ref<ProcessAssertion>&& assertionMoveIn)
     {
+        Ref assertion = WTF::move(assertionMoveIn);
         if (!m_isEnabled)
             return;
 

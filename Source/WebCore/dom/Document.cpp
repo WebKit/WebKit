@@ -4342,8 +4342,9 @@ HTMLElement* Document::bodyOrFrameset() const
     return nullptr;
 }
 
-ExceptionOr<void> Document::setBodyOrFrameset(RefPtr<HTMLElement>&& newBody)
+ExceptionOr<void> Document::setBodyOrFrameset(RefPtr<HTMLElement>&& newBodyMoveIn)
 {
+    const RefPtr newBody = WTF::move(newBodyMoveIn);
     if (!is<HTMLBodyElement>(newBody) && !is<HTMLFrameSetElement>(newBody))
         return Exception { ExceptionCode::HierarchyRequestError };
 
@@ -6644,8 +6645,9 @@ static void updateCaptureSourceToPageMutedState(Document& document, Page& page, 
     }
 }
 
-void Document::addCaptureSource(Ref<RealtimeMediaSource>&& source)
+void Document::addCaptureSource(Ref<RealtimeMediaSource>&& sourceMoveIn)
 {
+    Ref source = WTF::move(sourceMoveIn);
     ASSERT(!source->isEnded());
 
     RefPtr page = this->page();

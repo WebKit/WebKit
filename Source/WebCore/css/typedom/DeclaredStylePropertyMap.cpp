@@ -113,8 +113,9 @@ bool DeclaredStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, co
     return !didFailParsing;
 }
 
-bool DeclaredStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& value)
+bool DeclaredStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& valueMoveIn)
 {
+    const Ref value = WTF::move(valueMoveIn);
     RefPtr styleRule = this->styleRule();
     if (!styleRule)
         return false;

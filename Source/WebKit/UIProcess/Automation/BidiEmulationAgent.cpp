@@ -68,8 +68,9 @@ std::optional<ScrollbarStyle> BidiEmulationAgent::scrollbarTypeOverrideForPage(c
     return m_scrollbarTypeOverride;
 }
 
-CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value>&& scrollbarTypeValue, RefPtr<JSON::Array>&& optionalContexts, RefPtr<JSON::Array>&& optionalUserContexts)
+CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value>&& scrollbarTypeValue, RefPtr<JSON::Array>&& optionalContextsMoveIn, RefPtr<JSON::Array>&& optionalUserContexts)
 {
+    const RefPtr optionalContexts = WTF::move(optionalContextsMoveIn);
     RefPtr session = m_session;
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 

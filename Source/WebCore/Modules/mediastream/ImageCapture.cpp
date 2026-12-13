@@ -109,16 +109,18 @@ void ImageCapture::takePhoto(PhotoSettings&& settings, DOMPromiseDeferred<IDLInt
     });
 }
 
-static Ref<ImageBitmap> createImageBitmapViaDrawing(Ref<ImageBuffer>&& imageBuffer, VideoFrame& videoFrame)
+static Ref<ImageBitmap> createImageBitmapViaDrawing(Ref<ImageBuffer>&& imageBufferMoveIn, VideoFrame& videoFrame)
 {
+    Ref imageBuffer = WTF::move(imageBufferMoveIn);
     imageBuffer->context().drawVideoFrame(videoFrame, { { }, imageBuffer->backendSize() }, ShouldDiscardAlpha::No, { videoFrame.orientation() });
 
     bool isOriginClean = true;
     return ImageBitmap::create(WTF::move(imageBuffer), isOriginClean);
 }
 
-static Ref<ImageBitmap> createImageBitmapFromNativeImage(Ref<ImageBuffer>&& imageBuffer, NativeImage& nativeImage, ImageOrientation orientation)
+static Ref<ImageBitmap> createImageBitmapFromNativeImage(Ref<ImageBuffer>&& imageBufferMoveIn, NativeImage& nativeImage, ImageOrientation orientation)
 {
+    Ref imageBuffer = WTF::move(imageBufferMoveIn);
     imageBuffer->context().drawNativeImage(nativeImage, { { }, imageBuffer->backendSize() }, { { }, imageBuffer->backendSize() }, RasterDrawingOptions { orientation });
 
     bool isOriginClean = true;

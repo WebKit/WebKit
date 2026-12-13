@@ -65,8 +65,9 @@ void PlatformSpeechSynthesizerMock::initializeVoiceList()
     m_voiceList.append(PlatformSpeechSynthesisVoice::create("mock.voice.logan"_s, "logan"_s, "fr-CA"_s, true, true));
 }
 
-void PlatformSpeechSynthesizerMock::speak(RefPtr<PlatformSpeechSynthesisUtterance>&& utterance)
+void PlatformSpeechSynthesizerMock::speak(RefPtr<PlatformSpeechSynthesisUtterance>&& utteranceMoveIn)
 {
+    const RefPtr utterance = WTF::move(utteranceMoveIn);
     ASSERT(!m_utterance);
     m_utterance = utterance;
     if (RefPtr client = this->client()) {

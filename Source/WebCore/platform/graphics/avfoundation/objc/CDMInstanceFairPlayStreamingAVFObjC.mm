@@ -756,8 +756,9 @@ CDMKeyIDs CDMInstanceSessionFairPlayStreamingAVFObjC::keyIDs()
     return keyIDs;
 }
 
-void CDMInstanceSessionFairPlayStreamingAVFObjC::requestLicense(LicenseType licenseType, KeyGroupingStrategy keyGroupingStrategy, const String& initDataType, Ref<SharedBuffer>&& initData, LicenseCallback&& callback)
+void CDMInstanceSessionFairPlayStreamingAVFObjC::requestLicense(LicenseType licenseType, KeyGroupingStrategy keyGroupingStrategy, const String& initDataType, Ref<SharedBuffer>&& initDataMoveIn, LicenseCallback&& callback)
 {
+    const Ref initData = WTF::move(initDataMoveIn);
     if (!isLicenseTypeSupported(licenseType)) {
         ERROR_LOG(LOGIDENTIFIER, " false, licenseType \"", licenseType, "\" not supported");
         callback(SharedBuffer::create(), emptyString(), false, Failed);
@@ -853,8 +854,9 @@ static bool isEqual(const SharedBuffer& data, const String& value)
     return stringOrException.returnValue() == value;
 }
 
-void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, LicenseType, Ref<SharedBuffer>&& responseData, LicenseUpdateCallback&& callback)
+void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, LicenseType, Ref<SharedBuffer>&& responseDataMoveIn, LicenseUpdateCallback&& callback)
 {
+    const Ref responseData = WTF::move(responseDataMoveIn);
     if (!m_expiredSessions.isEmpty() && isEqual(responseData, "acknowledged"_s)) {
         RefPtr certificate = m_instance->serverCertificate();
         RetainPtr storageURL = m_instance->storageURL();
@@ -941,7 +943,8 @@ void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, Li
             return;
         }
 
-        auto parseResponse = [&](Ref<JSON::Value>&& value) -> bool {
+        auto parseResponse = [&](Ref<JSON::Value>&& valueMoveIn) -> bool {
+            const Ref value = WTF::move(valueMoveIn);
             auto object = value->asObject();
             if (!object)
                 return false;

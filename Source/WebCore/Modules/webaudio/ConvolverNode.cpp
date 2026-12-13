@@ -113,8 +113,9 @@ void ConvolverNode::process(size_t framesToProcess)
     }
 }
 
-ExceptionOr<void> ConvolverNode::setBufferForBindings(RefPtr<AudioBuffer>&& buffer)
+ExceptionOr<void> ConvolverNode::setBufferForBindings(RefPtr<AudioBuffer>&& bufferMoveIn)
 {
+    RefPtr buffer = WTF::move(bufferMoveIn);
     ASSERT(isMainThread());
 
     if (!buffer) {

@@ -531,7 +531,8 @@ static void updateIgnoreStrictTransportSecuritySetting(RetainPtr<NSURLRequest>& 
         return;
     }
 
-    networkDataTask->needsCompressionDictionary(span(sha256), [completionHandler = makeBlockPtr(completionHandler)](RefPtr<WebCore::SharedBuffer>&& buffer) {
+    networkDataTask->needsCompressionDictionary(span(sha256), [completionHandler = makeBlockPtr(completionHandler)](RefPtr<WebCore::SharedBuffer>&& bufferMoveIn) {
+        const RefPtr buffer = WTF::move(bufferMoveIn);
         completionHandler(buffer ? buffer->createNSData().get() : nil);
     });
 }

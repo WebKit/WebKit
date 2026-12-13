@@ -140,8 +140,9 @@ RTCPeerConnection::~RTCPeerConnection()
     stop();
 }
 
-ExceptionOr<Ref<RTCRtpSender>> RTCPeerConnection::addTrack(Ref<MediaStreamTrack>&& track, const FixedVector<std::reference_wrapper<MediaStream>>& streams)
+ExceptionOr<Ref<RTCRtpSender>> RTCPeerConnection::addTrack(Ref<MediaStreamTrack>&& trackMoveIn, const FixedVector<std::reference_wrapper<MediaStream>>& streams)
 {
+    const Ref track = WTF::move(trackMoveIn);
     INFO_LOG(LOGIDENTIFIER);
 
     if (isClosed())
@@ -281,8 +282,9 @@ ExceptionOr<Ref<RTCRtpTransceiver>> RTCPeerConnection::addReceiveOnlyTransceiver
     return protect(*m_backend)->addTransceiver(kind, init, PeerConnectionBackend::IgnoreNegotiationNeededFlag::Yes);
 }
 
-void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     ALWAYS_LOG(LOGIDENTIFIER);
     if (isClosed()) {
         promise->reject(ExceptionCode::InvalidStateError);
@@ -338,7 +340,8 @@ void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromi
         }
     }
 
-    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, options = WTF::move(options)](Ref<DeferredPromise>&& promise) mutable {
+    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, options = WTF::move(options)](Ref<DeferredPromise>&& promiseMoveIn) mutable {
+        Ref promise = WTF::move(promiseMoveIn);
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -361,15 +364,17 @@ void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromi
     });
 }
 
-void RTCPeerConnection::createAnswer(RTCAnswerOptions&& options, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::createAnswer(RTCAnswerOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     ALWAYS_LOG(LOGIDENTIFIER);
     if (isClosed()) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
     }
 
-    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, options = WTF::move(options)](Ref<DeferredPromise>&& promise) mutable {
+    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, options = WTF::move(options)](Ref<DeferredPromise>&& promiseMoveIn) mutable {
+        Ref promise = WTF::move(promiseMoveIn);
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -430,8 +435,9 @@ static bool isSdpFingerprintValid(const String& oldSdp, const String& newSdp)
     return StringView(oldSdp).substring(oldFingerprintPosition, oldLength) == StringView(newSdp).substring(newFingerprintPosition, newLength);
 }
 
-void RTCPeerConnection::setLocalDescription(RTCLocalSessionDescriptionInit&& localDescription, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::setLocalDescription(RTCLocalSessionDescriptionInit&& localDescription, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isClosed()) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -442,7 +448,8 @@ void RTCPeerConnection::setLocalDescription(RTCLocalSessionDescriptionInit&& loc
     RELEASE_LOG_FORWARDABLE(WebRTC, RtcPeerConnectionSetLocalDescription, logIdentifier(), makeUTF8CString(localDescription.sdp));
 #endif
 
-    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, localDescription = WTF::move(localDescription)](Ref<DeferredPromise>&& promise) mutable {
+    chainOperation(WTF::move(promise), [weakThis = WeakPtr { *this }, localDescription = WTF::move(localDescription)](Ref<DeferredPromise>&& promiseMoveIn) mutable {
+        Ref promise = WTF::move(promiseMoveIn);
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -483,8 +490,9 @@ void RTCPeerConnection::setLocalDescription(RTCLocalSessionDescriptionInit&& loc
     });
 }
 
-void RTCPeerConnection::setRemoteDescription(RTCSessionDescriptionInit&& remoteDescription, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::setRemoteDescription(RTCSessionDescriptionInit&& remoteDescription, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isClosed()) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -519,8 +527,9 @@ void RTCPeerConnection::setRemoteDescription(RTCSessionDescriptionInit&& remoteD
     });
 }
 
-void RTCPeerConnection::addIceCandidate(Candidate&& rtcCandidate, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::addIceCandidate(Candidate&& rtcCandidate, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     std::optional<Exception> exception;
     RefPtr candidate = WTF::switchOn(WTF::move(rtcCandidate),
         [&exception](RTCIceCandidateInit&& init) -> RefPtr<RTCIceCandidate> {
@@ -718,8 +727,9 @@ ExceptionOr<void> RTCPeerConnection::setConfiguration(RTCConfiguration&& configu
     return { };
 }
 
-void RTCPeerConnection::getStats(MediaStreamTrack* selector, Ref<DeferredPromise>&& promise)
+void RTCPeerConnection::getStats(MediaStreamTrack* selector, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (selector) {
         auto invalidSelectorCall = [&] {
             promise->reject(Exception { ExceptionCode::InvalidAccessError, "Selector is invalid"_s });
@@ -893,8 +903,9 @@ bool RTCPeerConnection::virtualHasPendingActivity() const
     return hasEventListeners();
 }
 
-void RTCPeerConnection::addInternalTransceiver(Ref<RTCRtpTransceiver>&& transceiver)
+void RTCPeerConnection::addInternalTransceiver(Ref<RTCRtpTransceiver>&& transceiverMoveIn)
 {
+    Ref transceiver = WTF::move(transceiverMoveIn);
     ALWAYS_LOG(LOGIDENTIFIER, "Adding internal transceiver with mid "_s, transceiver->mid());
     transceiver->setConnection(*this);
     m_transceiverSet.append(WTF::move(transceiver));
@@ -1201,8 +1212,9 @@ const Vector<Ref<RTCRtpTransceiver>>& RTCPeerConnection::getTransceivers() const
     return m_transceiverSet.list();
 }
 
-void RTCPeerConnection::chainOperation(Ref<DeferredPromise>&& promise, Function<void(Ref<DeferredPromise>&&)>&& operation)
+void RTCPeerConnection::chainOperation(Ref<DeferredPromise>&& promiseMoveIn, Function<void(Ref<DeferredPromise>&&)>&& operation)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (isClosed()) {
         promise->reject(ExceptionCode::InvalidStateError, "RTCPeerConnection is closed"_s);
         return;

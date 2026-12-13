@@ -75,8 +75,9 @@ WorkerConsoleClient::WorkerConsoleClient(WorkerOrWorkletGlobalScope& globalScope
 
 WorkerConsoleClient::~WorkerConsoleClient() = default;
 
-void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* exec, Ref<Inspector::ScriptArguments>&& arguments)
+void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* exec, Ref<Inspector::ScriptArguments>&& argumentsMoveIn)
 {
+    const Ref arguments = WTF::move(argumentsMoveIn);
     String messageText;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
 

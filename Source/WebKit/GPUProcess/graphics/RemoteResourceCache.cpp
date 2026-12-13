@@ -135,8 +135,9 @@ RefPtr<Filter> RemoteResourceCache::cachedFilter(RenderingResourceIdentifier ide
     return m_filters.get(identifier);
 }
 
-bool RemoteResourceCache::cacheFont(Ref<SharedFont>&& font)
+bool RemoteResourceCache::cacheFont(Ref<SharedFont>&& fontMoveIn)
 {
+    Ref font = WTF::move(fontMoveIn);
     auto identifier = font->renderingResourceIdentifier();
     return m_fonts.add(identifier, WTF::move(font)).isNewEntry;
 }

@@ -344,14 +344,16 @@ bool PlaceholderRenderingContextSource::commitFrameFromAnotherProcess(Placeholde
     return true;
 }
 
-void PlaceholderRenderingContext::setPlaceholderBufferFromAnotherProcess(Ref<ImageBuffer>&& imageBuffer, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
+void PlaceholderRenderingContext::setPlaceholderBufferFromAnotherProcess(Ref<ImageBuffer>&& imageBufferMoveIn, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
 {
+    Ref imageBuffer = WTF::move(imageBufferMoveIn);
     m_layerContents->setFrameForNextDisplay(imageBuffer, opaque, frame);
     setPlaceholderBuffer(WTF::move(imageBuffer), frame, originClean, opaque);
 }
 
-void PlaceholderRenderingContext::setPlaceholderBuffer(Ref<ImageBuffer>&& newBuffer, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
+void PlaceholderRenderingContext::setPlaceholderBuffer(Ref<ImageBuffer>&& newBufferMoveIn, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
 {
+    Ref newBuffer = WTF::move(newBufferMoveIn);
     if (frame <= m_frame)
         return;
     m_frame = frame;

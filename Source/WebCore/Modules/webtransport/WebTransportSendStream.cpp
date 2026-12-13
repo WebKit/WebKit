@@ -71,8 +71,9 @@ ExceptionOr<Ref<WebTransportWriter>> WebTransportSendStream::getWriter(JSDOMGlob
     return WebTransportWriter::create(globalObject, *this);
 }
 
-void WebTransportSendStream::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promise)
+void WebTransportSendStream::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr transport = m_transport.get();
     if (!transport)
         return promise->reject(ExceptionCode::InvalidStateError);
