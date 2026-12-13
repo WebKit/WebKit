@@ -21824,7 +21824,7 @@ void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const Atta
 #if PLATFORM(COCOA)
     iconForAttachment(request, WTF::move(completionHandler));
 #else
-    completionHandler({ .size = request.size });
+    completionHandler({ .icon = nullptr, .downloadIcon = nullptr, .size = request.size });
 #endif
 }
 
