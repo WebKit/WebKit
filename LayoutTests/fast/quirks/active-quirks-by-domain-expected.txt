@@ -215,6 +215,7 @@ https://docs.google.com/
     IsTouchBarUpdateSuppressedForHiddenContentEditableQuirk
     MayNeedToIgnoreContentObservation
         elementSelector: .navigation-item-list, .navigation-item-list *
+    NeedsCanvasPrintDisplayListQuirk
     NeedsGoogleDocsNavigationWidgetScrollQuirk
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]

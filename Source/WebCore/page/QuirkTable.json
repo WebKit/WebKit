@@ -616,6 +616,10 @@
                     "bugs": ["rdar://54102411"]
                 },
                 {
+                    "id": "NeedsCanvasPrintDisplayListQuirk",
+                    "bugs": ["rdar://194298514"]
+                },
+                {
                     "id": "NeedsGoogleDocsNavigationWidgetScrollQuirk",
                     "bugs": ["rdar://189433637"]
                 },

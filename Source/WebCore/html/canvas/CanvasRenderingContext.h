@@ -135,6 +135,10 @@ public:
     // Swaps the current drawing buffer to display buffer.
     virtual void prepareForDisplay() { }
 
+    // Returns false when the caller should draw the bitmap instead.
+    virtual bool drawRecordingForPrinting(GraphicsContext&, const FloatRect&) { return false; }
+    virtual void stopRecordingForPrinting() { }
+
     virtual std::optional<FramesPerSecond> preferredRenderingUpdateFramesPerSecond() const { return std::nullopt; }
 
     virtual PixelFormat pixelFormat() const;
