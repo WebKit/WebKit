@@ -53,6 +53,7 @@ class RenderBox;
 class RenderElement;
 class RenderMeter;
 class RenderProgress;
+class RenderText;
 class Settings;
 
 #if PLATFORM(MAC)

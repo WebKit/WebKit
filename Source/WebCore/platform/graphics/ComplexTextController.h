@@ -59,7 +59,7 @@ enum class GlyphIterationStyle : bool { IncludePartialGlyphs, ByWholeGlyphs };
 // See https://trac.webkit.org/wiki/ComplexTextController for more information about ComplexTextController.
 class ComplexTextController {
     // Holds a reference to a FontCascade that must outlive it. Should only be allocated on the stack
-    // or as a member of an object that also owns the FontCascade (e.g. TextLayout).
+    // or as a member of an object that also owns the FontCascade.
     WTF_FORBID_HEAP_ALLOCATION;
 public:
     ComplexTextController(const FontCascade&, const TextRun&, bool mayUseNaturalWritingDirection = false, SingleThreadWeakHashSet<const Font>* fallbackFonts = nullptr, bool forTextEmphasis = false);

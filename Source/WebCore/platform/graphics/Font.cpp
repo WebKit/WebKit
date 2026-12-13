@@ -36,12 +36,9 @@
 #include <pal/spi/cf/CoreTextSPI.h>
 #endif
 
-#include "CachedFont.h"
 #include "FontCache.h"
 #include "FontCascade.h"
-#include "FontCustomPlatformData.h"
 #include "GlyphPage.h"
-#include "SharedBuffer.h"
 
 #include <wtf/MathExtras.h>
 #include <wtf/NeverDestroyed.h>
@@ -71,18 +68,6 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(Font);
 Ref<Font> Font::create(const FontPlatformData& platformData, Origin origin, IsInterstitial interstitial, Visibility visibility, IsOrientationFallback orientationFallback, IsSmallCapsFace smallCapsFace, std::optional<RenderingResourceIdentifier> identifier)
 {
     return adoptRef(*new Font(platformData, origin, interstitial, visibility, orientationFallback, smallCapsFace, identifier));
-}
-
-Ref<Font> Font::create(Ref<SharedBuffer>&& fontFaceDataMoveIn, Font::Origin origin, float fontSize, bool, bool, DownloadableBinaryFontTrustedTypes trustedType)
-{
-    const Ref fontFaceData = WTF::move(fontFaceDataMoveIn);
-    bool wrapping;
-    auto customFontData = CachedFont::createCustomFontData(fontFaceData.get(), { }, wrapping, trustedType);
-    FontDescription description;
-    description.setUsedSize(fontSize);
-    // FIXME: Why doesn't this pass in any meaningful data for the last few arguments?
-    auto platformData = CachedFont::platformDataFromCustomData(*customFontData, description, { });
-    return Font::create(WTF::move(platformData), origin);
 }
 
 Ref<Font> Font::create(FontInternalAttributes&& attributes, FontPlatformData&& platformData)

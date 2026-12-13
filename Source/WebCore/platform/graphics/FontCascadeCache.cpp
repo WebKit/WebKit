@@ -30,9 +30,9 @@
 #include "config.h"
 #include "FontCascadeCache.h"
 
-#include "CSSFontSelector.h"
 #include "FontCache.h"
 #include "FontCascadeDescription.h"
+#include "FontSelector.h"
 #include "TextShapingResultAndDisplayList.h"
 #include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
