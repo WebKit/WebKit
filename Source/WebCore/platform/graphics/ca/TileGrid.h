@@ -85,6 +85,7 @@ public:
 #endif
 
     void updateTileLayerProperties();
+    void defaultTileColorDidChange();
 
     Vector<TilePaintRequest> startTilePaints(unsigned maximumCount);
     TilePaintOutcome didPaintTile(TilePaintResult&&);

@@ -459,6 +459,17 @@ void TileController::setPaintsTilesOffMainThread(bool paintsTilesOffMainThread)
     setNeedsRevalidateTiles();
 }
 
+void TileController::setDefaultTileColor(const Color& color)
+{
+    if (m_defaultTileColor == color)
+        return;
+
+    m_defaultTileColor = color;
+    protect(tileGrid())->defaultTileColorDidChange();
+    if (m_previousTileGrid)
+        protect(m_previousTileGrid)->defaultTileColorDidChange();
+}
+
 bool TileController::hasVisibleTilesWaitingForPaint() const
 {
     return paintsTilesOffMainThread() && protect(tileGrid())->hasVisibleTilesWaitingForPaint();
