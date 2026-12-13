@@ -1390,7 +1390,7 @@ void HTMLInputElement::defaultEventHandler(Event& event)
 
 #if ENABLE(TOUCH_EVENTS)
     if (auto* touchEvent = dynamicDowncast<TouchEvent>(event)) {
-        m_inputType->handleTouchEvent(*touchEvent);
+        protect(m_inputType)->handleTouchEvent(*touchEvent);
         if (event.defaultHandled())
             return;
     }
