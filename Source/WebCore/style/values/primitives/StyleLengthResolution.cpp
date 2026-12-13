@@ -99,7 +99,17 @@ static double resolveCap(const FontCascade& fontCascadeForUnit)
 // https://drafts.csswg.org/css-values-4/#rch
 static double resolveCh(const FontCascade& fontCascadeForUnit)
 {
-    return unzoomFontMetric(fontCascadeForUnit.zeroWidth(), fontCascadeForUnit.fontDescription());
+    auto& fontDescription = fontCascadeForUnit.fontDescription();
+    if (auto zeroWidth = fontCascadeForUnit.zeroWidth())
+        return unzoomFontMetric(*zeroWidth, fontDescription);
+
+    // "In the cases where it is impossible or impractical to determine the measure of the
+    //  “0” glyph, it must be assumed to be 0.5em wide by 1em tall. Thus, the ch unit falls
+    //  back to 0.5em in the general case, and to 1em when it would be typeset upright (i.e.
+    //  writing-mode is vertical-rl or vertical-lr, and text-orientation is upright)."
+    bool isUpright = fontDescription.orientation() == FontOrientation::Vertical && fontDescription.nonCJKGlyphOrientation() == NonCJKGlyphOrientation::Upright;
+    auto em = resolveEm(fontCascadeForUnit);
+    return isUpright ? em : em / 2;
 }
 
 // Resolve the "ic" and "ric" units.

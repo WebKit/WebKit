@@ -439,19 +439,15 @@ float FontCascade::widthForSimpleTextWithFixedPitch(StringView text, bool whites
     return width;
 }
 
-float FontCascade::zeroWidth() const
+std::optional<float> FontCascade::zeroWidth() const
 {
-    // This represents the advance measure of the glyph 0 (zero, the Unicode character U+0030)
-    // in the element's font. In cases where it is impossible or impractical to determine the measure of the 0 glyph,
-    // it must be assumed to be 0.5em
-    auto defaultZeroWidthValue = fontDescription().usedSize() / 2;
     if (!metricsOfPrimaryFont().zeroWidth())
-        return defaultZeroWidthValue;
+        return std::nullopt;
 
     auto glyphData = glyphDataForCharacter('0', false);
     if (!glyphData.isValid())
-        return defaultZeroWidthValue;
-    return glyphData.font->fontMetrics().zeroWidth().value_or(defaultZeroWidthValue);
+        return std::nullopt;
+    return glyphData.font->fontMetrics().zeroWidth();
 }
 
 GlyphData FontCascade::glyphDataForCharacter(char32_t c, bool mirror, FontVariant variant, std::optional<ResolvedEmojiPolicy> resolvedEmojiPolicy) const

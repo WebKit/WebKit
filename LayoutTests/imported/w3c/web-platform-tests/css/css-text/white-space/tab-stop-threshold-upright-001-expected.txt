@@ -1,0 +1,6 @@
+	
+	
+
+PASS Horizontal text uses the 0.5em ch fallback
+PASS Upright text uses the 1em ch fallback
+

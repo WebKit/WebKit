@@ -91,7 +91,10 @@ inline float FontCascade::tabWidth(const Font& font, const TabSize& tabSize, flo
         result = baseTabWidth - remainder;
         // A tab shorter than half the advance of the '0' glyph (0.5ch) is not recognizable as a tab, so it advances to the subsequent tab stop.
         // https://drafts.csswg.org/css-text-4/#white-space-phase-2
-        if (result < zeroWidth() / 2)
+        // FIXME: Tab sizing logic should move out of platform into layout and the `ch` computation de-duplicated.
+        bool isUpright = m_fontDescription.orientation() == FontOrientation::Vertical && m_fontDescription.nonCJKGlyphOrientation() == NonCJKGlyphOrientation::Upright;
+        auto zeroWidth = this->zeroWidth().value_or(isUpright ? m_fontDescription.usedSize() : m_fontDescription.usedSize() / 2);
+        if (result < zeroWidth / 2)
             result += baseTabWidth;
     }
     return result;
