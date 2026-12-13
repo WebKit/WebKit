@@ -76,7 +76,7 @@
 #endif
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-#include <WebCore/LinkComponentHidingData.h>
+#include <WebCore/DocumentURLMutationData.h>
 #include <WebCore/LinkDecorationFilteringData.h>
 #endif
 
@@ -365,7 +365,7 @@ struct WebPageCreationParameters {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     Vector<WebCore::LinkDecorationFilteringData> linkDecorationFilteringData { };
     Vector<WebCore::LinkDecorationFilteringData> allowedQueryParametersForAdvancedPrivacyProtections { };
-    Vector<WebCore::LinkComponentHidingData> linkComponentHidingData { };
+    Vector<WebCore::DocumentURLMutationData> documentURLMutationData { };
 #endif
 
 #if HAVE(MACH_BOOTSTRAP_EXTENSION)

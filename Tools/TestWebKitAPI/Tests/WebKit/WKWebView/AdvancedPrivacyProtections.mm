@@ -1016,17 +1016,17 @@ static RetainPtr<TestWKWebView> setUpWebViewForTestingTrackerDomainBlocking(Stri
     return webView;
 }
 
-class LinkComponentHidingDataScope {
-    WTF_MAKE_NONCOPYABLE(LinkComponentHidingDataScope);
-    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(LinkComponentHidingDataScope);
+class DocumentURLMutationDataScope {
+    WTF_MAKE_NONCOPYABLE(DocumentURLMutationDataScope);
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DocumentURLMutationDataScope);
 public:
-    explicit LinkComponentHidingDataScope(NSString *json)
+    explicit DocumentURLMutationDataScope(NSString *json)
         : m_dataStore { WKWebsiteDataStore.nonPersistentDataStore }
     {
         set(json);
     }
 
-    ~LinkComponentHidingDataScope()
+    ~DocumentURLMutationDataScope()
     {
         set(@"[]");
     }
@@ -1035,7 +1035,7 @@ private:
     void set(NSString *json)
     {
         __block bool done = false;
-        [m_dataStore _setLinkComponentHidingDataForTesting:json completionHandler:^{
+        [m_dataStore _setDocumentURLMutationDataForTesting:json completionHandler:^{
             done = true;
         }];
         Util::run(&done);
@@ -1066,7 +1066,7 @@ TEST(AdvancedPrivacyProtections, HidePathMatchingLinkComponentRule)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
 
     auto results = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20");
 
@@ -1079,7 +1079,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsWhenFeatureIsDisabled)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"["
+    DocumentURLMutationDataScope dataScope { @"["
         "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
         "{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }"
     "]" };
@@ -1098,7 +1098,7 @@ TEST(AdvancedPrivacyProtections, DoNotHidePathWhenLinkComponentRuleDoesNotMatch)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"["
+    DocumentURLMutationDataScope dataScope { @"["
         // The segment at index 3 is too short for the pattern.
         "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{24,26}\" },"
         // The path doesn't contain the required string.
@@ -1117,7 +1117,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsMatchingLinkComponentRule)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
 
     auto results = documentURLsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
 
@@ -1130,7 +1130,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideSubdomainsWhenLinkComponentRuleDoesNot
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"["
+    DocumentURLMutationDataScope dataScope { @"["
         // The URL has no subdomain named "account".
         "{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"account\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
         // The label at index 3 is "zero", which doesn't match the pattern.
@@ -1147,7 +1147,7 @@ TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"["
+    DocumentURLMutationDataScope dataScope { @"["
         // Wildcard domains are only allowed for query rules.
         "{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"*\", \"pattern\": \"[A-Za-z0-9]{19}\" },"
         // Missing domain.
@@ -1187,7 +1187,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromDocumentDomainAndWindowOrigin
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
 
     auto results = domainsAndOriginsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
 
@@ -1200,7 +1200,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideSubdomainsFromDocumentDomainAndWindowO
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
 
     auto results = domainsAndOriginsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", false);
 
@@ -1213,7 +1213,7 @@ TEST(AdvancedPrivacyProtections, DocumentDomainSetterUsesRealHost)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
-    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
 
     auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
         "<html>"
@@ -1349,7 +1349,7 @@ static NSString * const pathRuleForStatusPage = @"[{ \"component\": \"path\", \"
 TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerOfSameSiteIframe)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+    DocumentURLMutationDataScope dataScope { subdomainRuleRestrictedToStatusPath };
 
     // A hidden script sees location.origin as https://site.example, so `location.origin + '/?x'` gives it a same-site, cross-origin iframe.
     // The iframe is created by the hiding page's first-party script here, which sees the real origin, so spell out that URL.
@@ -1364,7 +1364,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerOfSameSiteIframe)
 TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfSameOriginIframe)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
 
@@ -1378,7 +1378,7 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfSameOriginIframe)
 TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerWithUnsafeURLPolicy)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+    DocumentURLMutationDataScope dataScope { subdomainRuleRestrictedToStatusPath };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", @"unsafe-url");
 
@@ -1390,7 +1390,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerWithUnsafeURLPolicy)
 TEST(AdvancedPrivacyProtections, HideReferrerFromAllScriptsWithHighLevel)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering.internal/source.html", @"/status/page.html", @"'/?x'");
 
@@ -1401,7 +1401,7 @@ TEST(AdvancedPrivacyProtections, HideReferrerFromAllScriptsWithHighLevel)
 TEST(AdvancedPrivacyProtections, HideReferrerFromTrackingScriptsOnlyWithLowLevel)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-low.internal/source.html", @"/status/page.html", @"'/?x'");
 
@@ -1413,7 +1413,7 @@ TEST(AdvancedPrivacyProtections, HideReferrerFromTrackingScriptsOnlyWithLowLevel
 TEST(AdvancedPrivacyProtections, ReferrerMirrorsAllowedQueryParameters)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { @"[]" };
+    DocumentURLMutationDataScope dataScope { @"[]" };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'");
 
@@ -1437,7 +1437,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideQueryParametersFromReferrerWhenFeature
 TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsFromReferrerWhenFeatureIsDisabled)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, NO);
 
@@ -1448,7 +1448,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsFromReferrerWhenFeatureI
 TEST(AdvancedPrivacyProtections, HideSubdomainsFromCrossSiteNavigationReferrer)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+    DocumentURLMutationDataScope dataScope { subdomainRuleRestrictedToStatusPath };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", nil);
 
@@ -1465,7 +1465,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromCrossSiteNavigationReferrer)
 TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfAboutBlankIframe)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'about:blank'");
 
@@ -1477,7 +1477,7 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfAboutBlankIframe)
 TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfIframeWithoutSrc)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
-    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+    DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
     auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"");
 

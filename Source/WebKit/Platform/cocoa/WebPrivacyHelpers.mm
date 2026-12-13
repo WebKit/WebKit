@@ -201,7 +201,7 @@ static std::optional<unsigned> linkComponentIndexFromKey(StringView key, ASCIILi
     return index;
 }
 
-Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView json)
+Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView json)
 {
     RefPtr root = JSON::Value::parseJSON(json);
     RefPtr entries = root ? root->asArray() : nullptr;
@@ -222,7 +222,7 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
         return true;
     };
 
-    Vector<WebCore::LinkComponentHidingData> result;
+    Vector<WebCore::DocumentURLMutationData> result;
     Vector<String> ignoredEntries;
     for (size_t i = 0; i < entries->length(); ++i) {
         RefPtr object = entries->get(i)->asObject();
@@ -231,7 +231,7 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
             continue;
         }
 
-        WebCore::LinkComponentHidingData rule;
+        WebCore::DocumentURLMutationData rule;
 
         auto componentName = object->getString("component"_s);
         auto key = object->getString("key"_s);
@@ -280,10 +280,10 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
                 ignoredEntries.append(makeString("entry "_s, i, ": invalid domain."_s));
                 continue;
             }
-            rule.domain = WTF::move(registrableDomain);
+            rule.documentURL.domain = WTF::move(registrableDomain);
         }
 
-        if (!optionalString(*object, "subdomain"_s, rule.subdomain) || !optionalString(*object, "path"_s, rule.path) || !optionalString(*object, "pattern"_s, rule.pattern)) {
+        if (!optionalString(*object, "subdomain"_s, rule.documentURL.subdomain) || !optionalString(*object, "path"_s, rule.documentURL.path) || !optionalString(*object, "pattern"_s, rule.pattern)) {
             ignoredEntries.append(makeString("entry "_s, i, ": expected a string."_s));
             continue;
         }
@@ -300,12 +300,12 @@ Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView
     return result;
 }
 
-unsigned LinkComponentHidingController::resourceTypeValue() const
+unsigned DocumentURLMutationController::resourceTypeValue() const
 {
     return WPResourceTypeLinkComponentHidingRules;
 }
 
-void LinkComponentHidingController::updateList(CompletionHandler<void()>&& completion)
+void DocumentURLMutationController::updateList(CompletionHandler<void()>&& completion)
 {
     ASSERT(RunLoop::isMain());
     if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestLinkComponentHidingRules:completionHandler:)]) {
@@ -333,7 +333,7 @@ void LinkComponentHidingController::updateList(CompletionHandler<void()>&& compl
             return;
         }
 
-        auto rules = parseLinkComponentHidingData(String::fromUTF8(span(data)));
+        auto rules = parseDocumentURLMutationData(String::fromUTF8(span(data)));
         RELEASE_LOG(ResourceLoadStatistics, "Loaded %zu link component hiding rules from WebPrivacy.", rules.size());
         setCachedListData(WTF::move(rules));
     }];
