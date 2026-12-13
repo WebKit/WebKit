@@ -1,7 +1,7 @@
 This directory contains a copy of Skia from the official repository.
 
   - URL: https://skia.googlesource.com/skia
-  - Commit: 588b550a4dd8af90dbe71c0554852806bd8f0b21
+  - Commit: 8547e9caea2ee92e591b1dd624f4d7ae7ecbcecc
 
 The simplest way of updating its contents is to re-create the directory
 from scratch, and restoring the needed files with Git. Example commands:
