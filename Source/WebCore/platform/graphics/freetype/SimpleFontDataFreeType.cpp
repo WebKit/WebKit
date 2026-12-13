@@ -109,6 +109,11 @@ void FontBase::platformInit()
     if (!m_platformData.size())
         return;
 
+    if (m_platformData.isColorBitmapFont())
+        m_emojiType = AllEmojiGlyphs { };
+    else
+        m_emojiType = NoEmojiGlyphs { };
+
     ASSERT(m_platformData.scaledFont());
     // Temporarily create a clone that doesn't have metrics hinting in order to avoid incorrect
     // rounding resulting in incorrect baseline positioning since the sum of ascent and descent

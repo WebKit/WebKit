@@ -148,17 +148,11 @@ public:
 
 protected:
     struct NoEmojiGlyphs { };
-#if USE(SKIA)
     struct AllEmojiGlyphs { };
-#endif
     struct SomeEmojiGlyphs {
         BitVector colorGlyphs;
     };
-#if USE(SKIA)
     using EmojiType = Variant<NoEmojiGlyphs, AllEmojiGlyphs, SomeEmojiGlyphs>;
-#else
-    using EmojiType = Variant<NoEmojiGlyphs, SomeEmojiGlyphs>;
-#endif
 
     enum class IsSystemFallbackFontPlaceholder : bool { No, Yes };
 
