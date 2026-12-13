@@ -117,6 +117,9 @@ void RenderTreeUpdater::GeneratedContent::updateQuotesUpTo(RenderQuote* lastQuot
 
 void RenderTreeUpdater::GeneratedContent::updateCounters()
 {
+    for (CheckedRef renderer : protect(m_updater.renderView())->takeRenderersNeedingCounterNodes())
+        RenderCounter::createCounterNodes(renderer);
+
     auto update = [&] {
         auto counters = m_updater.renderView().takeCountersNeedingUpdate();
         for (auto& counter : counters)

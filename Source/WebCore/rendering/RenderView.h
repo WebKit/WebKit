@@ -172,12 +172,18 @@ public:
     void addCounterNeedingUpdate(RenderCounter&);
     SingleThreadWeakHashSet<RenderCounter> takeCountersNeedingUpdate();
 
+    void addRendererNeedingCounterNodes(RenderElement&);
+    SingleThreadWeakHashSet<RenderElement> takeRenderersNeedingCounterNodes();
+
     void incrementRendersWithOutline() { ++m_renderersWithOutlineCount; }
     void decrementRendersWithOutline() { ASSERT(m_renderersWithOutlineCount > 0); --m_renderersWithOutlineCount; }
     bool hasRenderersWithOutline() const { return m_renderersWithOutlineCount; }
     void incrementRenderersWithPixelMovingFilter() { ++m_renderersWithPixelMovingFilterCount; }
     void decrementRenderersWithPixelMovingFilter() { ASSERT(m_renderersWithPixelMovingFilterCount > 0); --m_renderersWithPixelMovingFilterCount; }
     bool hasRenderersWithPixelMovingFilter() const { return m_renderersWithPixelMovingFilterCount; }
+    void incrementRenderersWithCounterNodes() { ++m_renderersWithCounterNodesCount; }
+    void decrementRenderersWithCounterNodes() { ASSERT(m_renderersWithCounterNodesCount > 0); --m_renderersWithCounterNodesCount; }
+    bool hasRenderersWithCounterNodes() const { return m_renderersWithCounterNodesCount; }
 
     ImageQualityController& imageQualityController() LIFETIME_BOUND;
 
@@ -291,8 +297,10 @@ private:
     bool m_hasQuotesNeedingUpdate { false };
 
     SingleThreadWeakHashSet<RenderCounter> m_countersNeedingUpdate;
+    SingleThreadWeakHashSet<RenderElement> m_renderersNeedingCounterNodes;
     unsigned m_renderersWithOutlineCount { 0 };
     unsigned m_renderersWithPixelMovingFilterCount { 0 };
+    unsigned m_renderersWithCounterNodesCount { 0 };
     bool m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly { false };
     bool m_needsEventRegionUpdateForNonCompositedFrame { false };
 #if ENABLE(TEXT_AUTOSIZING)
