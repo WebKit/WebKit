@@ -261,6 +261,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
         switch (style) {
         case FindDecorationStyle::Normal:
             protect(protect(simpleRange->start.document())->markers())->removeMarkers(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
+            textMatchMarkersDidChange();
             break;
         case FindDecorationStyle::Found: {
             auto addedMarker = protect(protect(simpleRange->start.document())->markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
@@ -383,6 +384,12 @@ void WebFoundTextRangeController::clearAllDecoratedFoundText()
         findPageOverlay->setNeedsDisplay();
 }
 
+void WebFoundTextRangeController::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
+{
+    m_textSearchOperationIsActive = textSearchOperationIsActive;
+    updateMatchRectsRequest();
+}
+
 void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&& completionHandler)
 {
     if (!m_findPageOverlay) {
@@ -390,6 +397,7 @@ void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(
         m_webPage->corePage()->pageOverlayController().installPageOverlay(findPageOverlay, WebCore::PageOverlay::FadeMode::DoNotFade);
         protect(findPageOverlay->layer())->setOpacity(0);
         m_findPageOverlay = WTF::move(findPageOverlay);
+        updateMatchRectsRequest();
     }
 
     RefPtr findPageOverlay = m_findPageOverlay;
@@ -463,6 +471,7 @@ void WebFoundTextRangeController::willMoveToPage(WebCore::PageOverlay&, WebCore:
 
     ASSERT(m_findPageOverlay);
     m_findPageOverlay = nullptr;
+    updateMatchRectsRequest();
 }
 
 void WebFoundTextRangeController::didMoveToPage(WebCore::PageOverlay&, WebCore::Page*)
@@ -631,6 +640,19 @@ WebCore::Document* WebFoundTextRangeController::documentForFoundTextRange(const 
         return frame->document();
 
     return nullptr;
+}
+
+void WebFoundTextRangeController::updateMatchRectsRequest()
+{
+    if (RefPtr webPage { m_webPage })
+        webPage->setFindMatchRectsAreRequested(FindOverlayOwnerType::WebFoundTextRangeController, isFindOverlayRequested());
+}
+
+// Removing markers does not invalidate marker rects.
+void WebFoundTextRangeController::textMatchMarkersDidChange()
+{
+    if (RefPtr webPage { m_webPage })
+        webPage->setFindMatchRectsNeedUpdate();
 }
 
 std::optional<WebCore::SimpleRange> WebFoundTextRangeController::simpleRangeFromFoundTextRange(WebFoundTextRange range)

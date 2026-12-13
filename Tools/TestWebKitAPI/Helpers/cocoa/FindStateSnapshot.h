@@ -94,6 +94,26 @@ CGRect installedTextIndicatorRect(TestWKWebView *);
 // The web view needs the WebProcessPlugInWithInternals bundle.
 unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
 
+void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *, bool);
+RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(RetainPtr<WKWebViewConfiguration> = nil);
+uint64_t frameIdentifier(WKFrameInfo *);
+
+NSDictionary<NSString *, id> *findMatchRectsEntry(TestWKWebView *, uint64_t frameID);
+Vector<CGRect> findMatchRectsInPayloadOrder(TestWKWebView *, uint64_t frameID);
+Vector<CGRect> findMatchRects(TestWKWebView *, uint64_t frameID);
+CGRect firstFindMatchRect(TestWKWebView *, uint64_t frameID);
+uint64_t findMatchRectsGeneration(TestWKWebView *, uint64_t frameID);
+unsigned receivedFindOverlayDataCount(TestWKWebView *, uint64_t frameID);
+unsigned long long findMatchRectsLayerID(TestWKWebView *, uint64_t frameID);
+bool waitForFindMatchRectCount(TestWKWebView *, uint64_t frameID, size_t count);
+bool rectsAreNearlyEqual(CGRect, CGRect);
+
+// For a page with one match in the main frame and one in its first child.
+bool waitForRectsInEachRootFrame(TestWKWebView *);
+
+NSArray<NSArray<NSNumber *> *> *visibleMatchCenters(TestWKWebView *, WKFrameInfo *, NSString *elementID, NSString *query);
+size_t visibleMatchCountWithoutRect(NSArray<NSArray<NSNumber *> *> *centers, const Vector<CGRect>& rects);
+
 #if PLATFORM(IOS_FAMILY)
 
 // Window snapshots are blank in the iOS simulator.

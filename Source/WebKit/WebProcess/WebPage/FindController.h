@@ -29,19 +29,15 @@
 #include "WebFindOptions.h"
 #include <WebCore/CueMatch.h>
 #include <WebCore/FindOptions.h>
-#include <WebCore/FloatRect.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/Page.h>
 #include <WebCore/PageOverlay.h>
-#include <WebCore/PlatformLayerIdentifier.h>
-#include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ShareableBitmap.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/VisibleSelection.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
-#include <wtf/HashMap.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Variant.h>
@@ -57,7 +53,6 @@ namespace WebKit {
 
 class CallbackID;
 class PluginView;
-class RemoteLayerTreeTransaction;
 class WebPage;
 
 #if ENABLE(VIDEO)
@@ -104,11 +99,9 @@ public:
     void redraw();
 
 #if PLATFORM(MAC)
-    void updateMatchRectsIfNeeded();
     void frameGeometryChangedInAnotherProcess();
     void hideFindIndicatorIfStale();
     void mousePressWasNotHandledByPageOverlays(WebCore::LocalFrame&, const WebCore::PlatformMouseEvent&);
-    void willCommitLayerTree(RemoteLayerTreeTransaction&, WebCore::LocalFrame& rootFrame);
 #endif
 
 private:
@@ -147,28 +140,7 @@ private:
 #endif
 
 #if PLATFORM(MAC)
-    struct MatchRectsFrameState {
-        WebCore::FrameIdentifier frameID;
-        std::optional<WebCore::ScriptExecutionContextIdentifier> documentID;
-        WebCore::IntPoint scrollPosition;
-        WebCore::IntPoint viewOrigin;
-        WebCore::IntRect clipRect;
-
-        bool operator==(const MatchRectsFrameState&) const = default;
-    };
-
-    struct RootMatchRects {
-        Vector<WebCore::FloatRect> rects;
-        Vector<MatchRectsFrameState> frameStatesUsedForRects;
-        std::optional<WebCore::IntRect> visibleContentRectUsedForTruncation;
-        Markable<WebCore::PlatformLayerIdentifier> rootContentsLayerIDWithSentRects;
-        bool needsSend { false };
-    };
-
-    bool shouldSendMatchRects() const;
     bool findOverlayIsActiveInUIProcess() const;
-    void clearMatchRects();
-    static Vector<MatchRectsFrameState> matchRectsFrameStates(WebCore::LocalFrame& rootFrame);
 #endif
 
     const WeakPtr<WebPage> m_webPage;
@@ -180,10 +152,6 @@ private:
     const std::unique_ptr<FindIndicator> m_findIndicator;
     String m_previousFindString;
     bool m_lastFindDidRequestOverlay { false };
-#if PLATFORM(MAC)
-    bool m_matchRectsNeedUpdate { false };
-    HashMap<WebCore::FrameIdentifier, RootMatchRects> m_matchRectsByRoot;
-#endif
 };
 
 } // namespace WebKit

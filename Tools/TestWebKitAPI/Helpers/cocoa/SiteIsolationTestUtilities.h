@@ -65,6 +65,7 @@ class HTTPServer;
 struct HTTPResponse;
 
 void setFeatureEnabled(WKWebViewConfiguration *, NSString *featureName, bool enabled);
+bool hasFeature(NSString *featureName);
 void enableSiteIsolation(WKWebViewConfiguration *);
 void enableUnloadEvent(WKWebViewConfiguration *);
 
