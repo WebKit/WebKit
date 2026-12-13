@@ -83,7 +83,7 @@ MSVC_ADD_COMPILE_OPTIONS(/Zi /GS)
 add_link_options(/DEBUG /OPT:NOICF /OPT:REF)
 
 # We do not use exceptions
-add_definitions(-D_HAS_EXCEPTIONS=0)
+webkit_add_compile_definitions(_HAS_EXCEPTIONS=0)
 string(REGEX REPLACE "/EH[-a-z]+" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 MSVC_ADD_COMPILE_OPTIONS(/EHa- /EHc- /EHs- /fp:except-)
 

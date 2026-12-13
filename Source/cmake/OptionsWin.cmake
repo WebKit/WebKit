@@ -10,7 +10,8 @@ endif ()
 #
 # Supported versions of Windows client
 # https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-add_definitions(-D_WINDOWS -DNTDDI_VERSION=0x0A000006 -D_WIN32_WINNT=0x0A00)
+add_definitions(-D_WINDOWS)
+webkit_add_compile_definitions(NTDDI_VERSION=0x0A000006 _WIN32_WINNT=0x0A00)
 
 add_definitions(-DNOMINMAX)
 add_definitions(-DUNICODE -D_UNICODE)
@@ -25,7 +26,7 @@ add_definitions(-D_SILENCE_CXX23_DENORM_DEPRECATION_WARNING)
 
 # If <winsock2.h> is not included before <windows.h> redefinition errors occur
 # unless _WINSOCKAPI_ is defined before <windows.h> is included
-add_definitions(-D_WINSOCKAPI_=)
+webkit_add_compile_definitions(_WINSOCKAPI_=)
 
 set(ENABLE_WEBKIT ON)
 set(ENABLE_WEBKIT_LEGACY OFF)
