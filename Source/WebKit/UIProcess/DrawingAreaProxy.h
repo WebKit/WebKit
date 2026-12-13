@@ -115,6 +115,7 @@ public:
 
     virtual void showFindOverlay() { }
     virtual void hideFindOverlay() { }
+    virtual void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) { }
 
 #if PLATFORM(MAC)
     virtual void didChangeViewExposedRect();

@@ -1651,6 +1651,11 @@ void RemoteLayerTreeDrawingAreaProxyMac::hideFindOverlay()
     m_findOverlay->hide();
 }
 
+void RemoteLayerTreeDrawingAreaProxyMac::clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier processIdentifier)
+{
+    m_findOverlay->clearMatchRectsInProcess(processIdentifier);
+}
+
 // Called during the layer tree commit because a fade stops if a CA commit detaches the container.
 void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
 {

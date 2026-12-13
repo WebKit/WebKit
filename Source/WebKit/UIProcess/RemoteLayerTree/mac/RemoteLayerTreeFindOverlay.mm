@@ -36,6 +36,7 @@
 #import "RemoteScrollingCoordinatorProxy.h"
 #import "WebFrameProxy.h"
 #import "WebPageProxy.h"
+#import "WebProcessProxy.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/AffineTransform.h>
 #import <WebCore/ColorSpaceCG.h>
@@ -637,6 +638,24 @@ void RemoteLayerTreeFindOverlay::hide()
 
     m_isShown = false;
     animateOpacity(0);
+}
+
+// A process without matches clears its rects only in a later layer tree commit.
+void RemoteLayerTreeFindOverlay::clearMatchRectsInProcess(ProcessIdentifier processIdentifier)
+{
+    if (!m_rootContentsLayerID)
+        return;
+
+    RefPtr page { m_drawingArea->page() };
+    bool didClearMatchRects { false };
+    for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
+        if (!frame->findOverlayData() || frame->process().coreProcessIdentifier() != processIdentifier)
+            continue;
+        frame->clearFindOverlayData();
+        didClearMatchRects = true;
+    }
+    if (didClearMatchRects)
+        setNeedsUpdate();
 }
 
 // Start each fade where the timing function gives the current opacity so that the opacity does not jump.
