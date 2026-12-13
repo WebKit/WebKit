@@ -84,7 +84,9 @@ enum SpatialContentTypeID : UInt32;
 struct SpatialAudioPreferences;
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, AudioToolbox)
+#if HAVE(AUDIO_COMPONENT_SERVER_REGISTRATIONS)
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, AudioToolboxCore)
+#endif
 
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, AudioToolbox, AudioConverterGetPropertyInfo, OSStatus, (AudioConverterRef inAudioConverter, AudioConverterPropertyID inPropertyID, UInt32* outSize, Boolean* outWritable), (inAudioConverter, inPropertyID, outSize, outWritable))
 #define AudioConverterGetPropertyInfo softLink_AudioToolbox_AudioConverterGetPropertyInfo
@@ -115,10 +117,12 @@ SOFT_LINK_FUNCTION_FOR_HEADER(PAL, AudioToolbox, AudioComponentInstanceDispose, 
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, AudioToolbox, AudioComponentCopyName, OSStatus, (AudioComponent inComponent, CFStringRef* outName), (inComponent, outName))
 #define AudioComponentCopyName softLink_AudioToolbox_AudioComponentCopyName
 
+#if HAVE(AUDIO_COMPONENT_SERVER_REGISTRATIONS)
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, AudioToolboxCore, AudioComponentFetchServerRegistrations, OSStatus, (CFDataRef* outBundleRegistrations), (outBundleRegistrations))
 #define AudioComponentFetchServerRegistrations softLinkAudioToolboxCoreAudioComponentFetchServerRegistrations
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, AudioToolboxCore, AudioComponentApplyServerRegistrations, OSStatus, (CFDataRef inBundleRegistrations), (inBundleRegistrations))
 #define AudioComponentApplyServerRegistrations softLinkAudioToolboxCoreAudioComponentApplyServerRegistrations
+#endif
 
 #if PLATFORM(MAC)
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, AudioToolbox, AudioGetDeviceSpatialPreferencesForContentType, OSStatus, (CFStringRef inDeviceUID, SpatialContentTypeID contentType, SpatialAudioPreferences *outPreferences), (inDeviceUID, contentType, outPreferences))
