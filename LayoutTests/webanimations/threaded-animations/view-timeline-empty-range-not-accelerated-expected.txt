@@ -1,0 +1,4 @@
+
+PASS A view timeline whose range becomes empty stops being accelerated and is accelerated again once its range is restored
+PASS A view timeline created with an empty range is only accelerated once its range is not empty
+
