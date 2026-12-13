@@ -139,7 +139,6 @@ void FontCascadeFonts::determinePitch(const FontCascadeDescription& description,
 
 void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription& description, FontSelector* fontSelector)
 {
-#if PLATFORM(COCOA)
     // Upright glyphs use their vertical advance, which differs from the space width that fixed pitch measuring uses for every character.
     if (description.orientation() == FontOrientation::Vertical && description.nonCJKGlyphOrientation() == NonCJKGlyphOrientation::Upright) {
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
@@ -151,11 +150,6 @@ void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const Font
         m_canTakeFixedPitchFastContentMeasuring = triState(primaryRanges.fontForFirstRange().canTakeFixedPitchFastContentMeasuring());
     else
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
-#else
-    UNUSED_PARAM(description);
-    UNUSED_PARAM(fontSelector);
-    m_canTakeFixedPitchFastContentMeasuring = TriState::False;
-#endif
 }
 
 bool FontCascadeFonts::isLoadingCustomFonts() const

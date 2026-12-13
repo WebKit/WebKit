@@ -52,6 +52,13 @@ enum class IsForPlatformFont : bool { No, Yes };
 using IPCFontData = Variant<WebCore::InstalledFont, WebCore::CustomFontCreationData>;
 #endif
 
+struct FontTransformsRequest {
+    bool enableKerning { false };
+    bool requiresShaping { false };
+    bool synthesizesSmallCaps { false };
+    bool emojiPresentation { false };
+};
+
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(Font);
 class Font : public FontBase, public RefCounted<Font>, public CanMakeSingleThreadWeakPtr<Font> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(Font, Font);
@@ -131,6 +138,7 @@ public:
 #endif
 
     bool canRenderCombiningCharacterSequence(StringView) const;
+    bool canApplyTransforms(const FontTransformsRequest&) const;
     GlyphBufferAdvance applyTransforms(GlyphBuffer&, unsigned beginningGlyphIndex, unsigned beginningStringIndex, bool enableKerning, bool requiresShaping, const AtomString& locale, StringView text, TextDirection) const;
 
 #if USE(CORE_TEXT)

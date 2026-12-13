@@ -602,6 +602,11 @@ float Font::platformWidthForGlyph(Glyph glyph) const
     return advance.width;
 }
 
+bool Font::canApplyTransforms(const FontTransformsRequest&) const
+{
+    return true;
+}
+
 GlyphBufferAdvance Font::applyTransforms(GlyphBuffer& glyphBuffer, unsigned beginningGlyphIndex, unsigned beginningStringIndex, bool enableKerning, bool requiresShaping, const AtomString& locale, StringView text, TextDirection textDirection) const
 {
     UNUSED_PARAM(requiresShaping);

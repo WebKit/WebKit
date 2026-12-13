@@ -211,7 +211,7 @@ private:
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, SingleThreadWeakHashSet<const Font>* fallbackFonts = nullptr, GlyphOverflow* = nullptr) const;
     WEBCORE_EXPORT float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
-    NODELETE ALWAYS_INLINE bool canHandleRunAsSimpleText(const TextRun&, unsigned from, unsigned to) const;
+    ALWAYS_INLINE bool canHandleRunAsSimpleText(const TextRun&, unsigned from, unsigned to) const;
 
     std::optional<GlyphData> getEmphasisMarkGlyphData(const AtomString&) const;
     const Font* fontForEmphasisMark(const AtomString&) const;
@@ -269,9 +269,7 @@ public:
     void updateEnableKerning() { m_enableKerning = computeEnableKerning(); }
     void updateRequiresShaping() { m_requiresShaping = computeRequiresShaping(); }
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
-    bool shouldUseComplexTextControllerForSimpleText() const;
-#endif
+    bool primaryFontCanApplyTransforms() const;
 
 private:
 
@@ -308,11 +306,7 @@ private:
             return true;
         case CodePath::Simple:
         case CodePath::SimpleWithGlyphOverflow:
-#if PLATFORM(GTK) || PLATFORM(WPE)
-            return shouldUseComplexTextControllerForSimpleText();
-#else
-            return false;
-#endif
+            return !primaryFontCanApplyTransforms();
         }
         RELEASE_ASSERT_NOT_REACHED();
     }

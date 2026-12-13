@@ -376,34 +376,33 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, SingleThrea
 
 NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDirection textDirection, DirectionalOverride directionalOverride, GlyphGeometryCacheEntry* cacheEntry) const
 {
-#if PLATFORM(GTK) || PLATFORM(WPE)
-    TextRun run { text, 0, 0, ExpansionBehavior::defaultBehavior(), textDirection, directionalOverride == DirectionalOverride::Yes, false };
-    float result = width(CodePath::Simple, run);
-#else
-    // Like WidthIterator, the simple path shapes by direction alone.
-    UNUSED_PARAM(directionalOverride);
-    GlyphBuffer glyphBuffer;
-    Ref font = primaryFont();
+    float result = 0;
+    if (!primaryFontCanApplyTransforms()) {
+        TextRun run { text, 0, 0, ExpansionBehavior::defaultBehavior(), textDirection, directionalOverride == DirectionalOverride::Yes, false };
+        result = width(CodePath::Simple, run);
+    } else {
+        // Like WidthIterator, the simple path shapes by direction alone.
+        GlyphBuffer glyphBuffer;
+        Ref font = primaryFont();
 
-    auto addGlyphsFromText = [&](GlyphBuffer& glyphBuffer, const Font& font, auto characters) {
-        for (size_t i = 0; i < characters.size(); ++i) {
-            char32_t character = characters[i];
-            auto glyph = font.glyphForCharacter(textDirection == TextDirection::RTL ? mirrorCharacterIfNeeded(character) : character);
-            glyphBuffer.add(glyph, font, font.widthForGlyph(glyph), i);
-        }
-    };
+        auto addGlyphsFromText = [&](GlyphBuffer& glyphBuffer, const Font& font, auto characters) {
+            for (size_t i = 0; i < characters.size(); ++i) {
+                char32_t character = characters[i];
+                auto glyph = font.glyphForCharacter(textDirection == TextDirection::RTL ? mirrorCharacterIfNeeded(character) : character);
+                glyphBuffer.add(glyph, font, font.widthForGlyph(glyph), i);
+            }
+        };
 
-    if (text.is8Bit())
-        addGlyphsFromText(glyphBuffer, font, text.span8());
-    else
-        addGlyphsFromText(glyphBuffer, font, text.span16());
+        if (text.is8Bit())
+            addGlyphsFromText(glyphBuffer, font, text.span8());
+        else
+            addGlyphsFromText(glyphBuffer, font, text.span16());
 
-    auto initialAdvance = font->applyTransforms(glyphBuffer, 0, 0, enableKerning(), requiresShaping(), fontDescription().usedLocale(), text, textDirection);
-    auto result = 0.f;
-    for (size_t i = 0; i < glyphBuffer.size(); ++i)
-        result += WebCore::width(glyphBuffer.advanceAt(i));
-    result += WebCore::width(initialAdvance);
-#endif
+        auto initialAdvance = font->applyTransforms(glyphBuffer, 0, 0, enableKerning(), requiresShaping(), fontDescription().usedLocale(), text, textDirection);
+        for (size_t i = 0; i < glyphBuffer.size(); ++i)
+            result += WebCore::width(glyphBuffer.advanceAt(i));
+        result += WebCore::width(initialAdvance);
+    }
     if (cacheEntry)
         cacheEntry->width = result;
     return result;
@@ -679,28 +678,22 @@ bool FontCascade::shouldDisableFontSubpixelAntialiasingForTesting()
 
 bool FontCascade::canHandleRunAsSimpleText(const TextRun& run, unsigned from, unsigned to) const
 {
-#if !PLATFORM(GTK) && !PLATFORM(WPE) && !USE(FREETYPE)
-    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
-    return !((enableKerning() || requiresShaping()) && (from || to != run.length()));
-#else
-    UNUSED_PARAM(run);
-    UNUSED_PARAM(from);
-    UNUSED_PARAM(to);
-    return true;
-#endif
-}
-
-#if PLATFORM(GTK) || PLATFORM(WPE)
-bool FontCascade::shouldUseComplexTextControllerForSimpleText() const
-{
-    // For ports that doesn't implement Font::applyTransforms, we can only use WidthIterator when we know for sure
-    // that Font::applyTransforms is not actually needed.
-    if (fontDescription().variantCaps() != FontVariantCaps::Normal || fontDescription().variantEmoji() == FontVariantEmoji::Emoji)
+    if (!(enableKerning() || requiresShaping()) || (!from && to == run.length()))
         return true;
 
-    return enableKerning() || requiresShaping();
+    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
+    return !primaryFontCanApplyTransforms();
 }
-#endif
+
+bool FontCascade::primaryFontCanApplyTransforms() const
+{
+    return protect(primaryFont())->canApplyTransforms({
+        .enableKerning = enableKerning(),
+        .requiresShaping = requiresShaping(),
+        .synthesizesSmallCaps = fontDescription().variantCaps() != FontVariantCaps::Normal,
+        .emojiPresentation = fontDescription().variantEmoji() == FontVariantEmoji::Emoji,
+    });
+}
 
 void FontCascade::setForcedCodePath(Markable<CodePath> p)
 {
@@ -721,11 +714,6 @@ FontCascade::CodePath FontCascade::codePath(const TextRun& run, std::optional<un
         return CodePath::Complex;
 
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=150791: @font-face features should also cause this to be complex.
-
-#if !USE(FONT_VARIANT_VIA_FEATURES) && !USE(FREETYPE)
-    if (run.length() > 1 && (enableKerning() || requiresShaping()))
-        return CodePath::Complex;
-#endif
 
     if (!run.characterScanForCodePath())
         return CodePath::Simple;
