@@ -553,6 +553,10 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
 
             JSValue replacement = call(globalObject, replaceValue, callData, jsUndefined(), args);
             RETURN_IF_EXCEPTION(scope, nullptr);
+
+            if (!global && !result.start && result.end == sourceLen && replacement.isString())
+                return asString(replacement);
+
             String replacementString = replacement.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, nullptr);
             replacements.append(replacementString);
