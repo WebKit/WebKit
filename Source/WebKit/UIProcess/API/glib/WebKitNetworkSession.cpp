@@ -23,7 +23,7 @@
 #include "WebKitNetworkSession.h"
 
 #include "APIDownloadClient.h"
-#include "FrameInfoData.h"
+#include "APIFrameInfo.h"
 #include "ITPThirdPartyData.h"
 #include "NetworkProcessMessages.h"
 #include "WebKitCookieManagerPrivate.h"

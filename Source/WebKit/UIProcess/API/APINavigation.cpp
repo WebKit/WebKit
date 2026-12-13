@@ -26,6 +26,7 @@
 #include "config.h"
 #include "APINavigation.h"
 
+#include "APIFrameInfo.h"
 #include "BrowsingContextGroup.h"
 #include "BrowsingWarning.h"
 #include "WebBackForwardListFrameItem.h"
@@ -104,6 +105,11 @@ Navigation::Navigation(WebCore::ProcessIdentifier processID, WebCore::ResourceRe
 
 Navigation::~Navigation() = default;
 
+void Navigation::setOriginatingFrameInfo(Ref<FrameInfo>&& frameInfo)
+{
+    m_originatingFrameInfo = WTF::move(frameInfo);
+}
+
 void Navigation::setAgentClusterAssignment(const WebCore::SecurityOriginData& origin, const WebCore::AgentClusterAssignment& assignment, RefPtr<WebKit::AgentClusterKeyingReservation>&& reservation)
 {
     m_agentClusterOrigin = origin;
@@ -175,8 +181,8 @@ WebCore::SecurityOriginData Navigation::requesterOrigin() const
 
 WebCore::SecurityOriginData Navigation::originatingFrameSecurityOrigin() const
 {
-    if (auto& originatingFrameInfo = m_originatingFrameInfo) {
-        if (RefPtr originatingFrame = WebKit::WebFrameProxy::webFrame(originatingFrameInfo->frameID))
+    if (RefPtr originatingFrameInfo = m_originatingFrameInfo) {
+        if (RefPtr originatingFrame = WebKit::WebFrameProxy::webFrame(originatingFrameInfo->frameInfoData().frameID))
             return originatingFrame->documentSecurityOriginData();
     }
     return WebCore::SecurityOriginData::createOpaque();

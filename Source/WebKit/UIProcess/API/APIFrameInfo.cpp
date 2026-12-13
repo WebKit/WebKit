@@ -45,10 +45,12 @@ auto FrameInfo::stateSnapshot(WebCore::FrameIdentifier frameID) -> StateSnapshot
     if (!frame)
         return { };
     RefPtr parent = frame->parentFrame();
+    RefPtr mainFrame = frame->mainFrame();
     return StateSnapshot {
         frame->certificateInfo(),
         frame->url(),
         frame->documentSecurityOriginData(),
+        mainFrame ? mainFrame->documentSecurityOriginData() : WebCore::SecurityOriginData { },
         parent ? std::optional(parent->frameID()) : std::nullopt,
         frame->title(),
         frame->isMainFrame(),

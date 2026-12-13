@@ -64,6 +64,8 @@ class WebBackForwardListFrameItem;
 
 namespace API {
 
+class FrameInfo;
+
 struct SubstituteData {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(SubstituteData);
 
@@ -196,8 +198,8 @@ public:
     const std::optional<WebKit::NavigationActionData>& lastNavigationAction() const LIFETIME_BOUND { return m_lastNavigationAction; }
     JSHandle* lastNavigationActionHitTestJSHandle() const LIFETIME_BOUND { return m_lastNavigationActionHitTestJSHandle.get(); }
 
-    void setOriginatingFrameInfo(const WebKit::FrameInfoData& frameInfo) { m_originatingFrameInfo = frameInfo; }
-    const std::optional<WebKit::FrameInfoData>& originatingFrameInfo() const LIFETIME_BOUND { return m_originatingFrameInfo; }
+    void setOriginatingFrameInfo(Ref<FrameInfo>&&);
+    FrameInfo* originatingFrameInfo() const LIFETIME_BOUND { return m_originatingFrameInfo.get(); }
 
 
     void setEffectiveContentMode(WebKit::WebContentMode mode) { m_effectiveContentMode = mode; }
@@ -305,7 +307,7 @@ private:
     const std::unique_ptr<SubstituteData> m_substituteData;
     std::optional<WebKit::NavigationActionData> m_lastNavigationAction;
     RefPtr<JSHandle> m_lastNavigationActionHitTestJSHandle;
-    std::optional<WebKit::FrameInfoData> m_originatingFrameInfo;
+    RefPtr<FrameInfo> m_originatingFrameInfo;
     WebKit::WebContentMode m_effectiveContentMode { WebKit::WebContentMode::Recommended };
     Variant<std::monostate, Ref<WebKit::ProcessThrottler::TimedActivity>, Ref<WebKit::ProcessActivityGroup>> m_clientNavigationActivity;
     bool m_userContentExtensionsEnabled : 1 { true };

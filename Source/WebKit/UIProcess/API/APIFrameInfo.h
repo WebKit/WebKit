@@ -55,6 +55,7 @@ public:
     bool isMainFrame() const { return m_stateSnapshot.isMainFrame; }
     const WTF::URL& url() const LIFETIME_BOUND { return m_stateSnapshot.url; }
     const WebCore::SecurityOriginData& securityOrigin() const LIFETIME_BOUND { return m_stateSnapshot.securityOrigin; }
+    const WebCore::SecurityOriginData& topOrigin() const LIFETIME_BOUND { return m_stateSnapshot.topOrigin; }
     Ref<FrameHandle> handle() const;
     WebKit::WebPageProxy* page();
     const WebKit::WebPageProxy* page() const;
@@ -75,6 +76,7 @@ private:
         const WebCore::CertificateInfo certificateInfo { };
         const WTF::URL url { aboutBlankURL() };
         const WebCore::SecurityOriginData securityOrigin { };
+        const WebCore::SecurityOriginData topOrigin { };
         const Markable<WebCore::FrameIdentifier> parentFrameID { };
         const WTF::String title { };
         const bool isMainFrame { true };

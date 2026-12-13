@@ -52,12 +52,7 @@ FrameInfo* NavigationResponse::navigationInitiatingFrame()
     if (m_navigation->targetItem() || m_navigation->isRequestFromClientOrUserInput())
         return nullptr;
 
-    auto& frameInfo = m_navigation->originatingFrameInfo();
-    if (!frameInfo)
-        return nullptr;
-
-    RefPtr frame = WebKit::WebFrameProxy::webFrame(frameInfo->frameID);
-    m_sourceFrame = FrameInfo::create(WebKit::FrameInfoData { *frameInfo });
+    m_sourceFrame = m_navigation->originatingFrameInfo();
     return m_sourceFrame.get();
 }
 

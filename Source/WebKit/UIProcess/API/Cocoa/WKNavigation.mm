@@ -66,11 +66,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNavigation);
 
 - (WKFrameInfo *)_initiatingFrame
 {
-    auto& frameInfo = _navigation->originatingFrameInfo();
-    if (!frameInfo)
-        return nil;
-    RefPtr frame = WebKit::WebFrameProxy::webFrame(frameInfo->frameID);
-    return wrapper(API::FrameInfo::create(WebKit::FrameInfoData { *frameInfo })).autorelease();
+    return wrapper(_navigation->originatingFrameInfo());
 }
 
 #if PLATFORM(IOS_FAMILY)
