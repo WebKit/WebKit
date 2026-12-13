@@ -2842,6 +2842,7 @@ platform/graphics/StringTruncator.cpp
 platform/graphics/SystemFallbackFontCache.cpp
 platform/graphics/SystemFontDatabase.cpp
 platform/graphics/TextRun.cpp
+platform/graphics/TextShapingResult.cpp
 platform/graphics/TextTrackRepresentation.cpp
 platform/graphics/TextTransform.cpp
 platform/graphics/TrackBuffer.cpp

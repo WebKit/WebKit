@@ -21,7 +21,7 @@
 #pragma once
 
 #include <WebCore/DisplayList.h>
-#include <WebCore/FontCascade.h>
+#include <WebCore/TextShapingResult.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {

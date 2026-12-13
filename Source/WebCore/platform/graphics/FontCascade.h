@@ -28,6 +28,7 @@
 #include <WebCore/FontCascadeDescription.h>
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/GlyphBuffer.h>
+#include <WebCore/TextShapingResult.h>
 #include <optional>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -72,13 +73,6 @@ AffineTransform computeBaseVerticalTextMatrix(const AffineTransform& previousTex
 // fonts, the upright rotation.
 AffineTransform computeTextMatrix(const FontBase&);
 #endif
-
-struct TextShapingResult {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(TextShapingResult);
-public:
-    float width { 0.f };
-    GlyphBuffer glyphBuffer;
-};
 
 enum class ForTextEmphasis : bool { No, Yes };
 
