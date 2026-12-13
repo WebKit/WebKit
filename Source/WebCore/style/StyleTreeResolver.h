@@ -123,8 +123,8 @@ private:
     };
 
     struct Parent {
-        Element* element;
-        const Style::ComputedStyle& style;
+        RefPtr<Element> element;
+        CheckedRef<const Style::ComputedStyle> style;
         OptionSet<Change> changes;
         DescendantsToResolve descendantsToResolve { DescendantsToResolve::None };
         bool didPushScope { false };
@@ -140,8 +140,8 @@ private:
         bool didAXUpdateTextColorSubtree { false };
 #endif
 
-        NODELETE Parent(Document&);
-        NODELETE Parent(Element&, const Style::ComputedStyle&, OptionSet<Change>, DescendantsToResolve, IsInDisplayNoneTree);
+        Parent(Document&);
+        Parent(Element&, const Style::ComputedStyle&, OptionSet<Change>, DescendantsToResolve, IsInDisplayNoneTree);
     };
 
     Scope& scope() { return m_scopeStack.last(); }
