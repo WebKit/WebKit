@@ -1,0 +1,11 @@
+
+
+PASS Options and optgroups have no box while the picker is closed
+PASS Option and optgroup boxes are up to date right after the picker opens
+PASS Options and optgroups have a box while the picker is open
+PASS Option and optgroup boxes are laid out in order in the picker
+PASS Hit testing in the box of an option or optgroup in the picker finds it
+PASS Option and optgroup boxes are up to date right after an earlier option in the picker grows
+PASS Option and optgroup boxes are up to date right after the select moves while the picker is open
+PASS Options and optgroups have no box after the picker closes
+

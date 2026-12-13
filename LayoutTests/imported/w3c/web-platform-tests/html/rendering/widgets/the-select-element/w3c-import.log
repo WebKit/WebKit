@@ -26,6 +26,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-empty-label-to-empty-string-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-empty-label-to-empty-string.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-empty-label.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-alt-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-alt-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-alt.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-descendants-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-descendants-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-image-descendants.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-label-and-text-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-label-and-text.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-label-ref.html

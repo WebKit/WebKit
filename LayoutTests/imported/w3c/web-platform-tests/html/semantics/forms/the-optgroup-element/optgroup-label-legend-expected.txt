@@ -1,0 +1,3 @@
+
+PASS optgroup.label reflects the label attribute even when the first element child is a legend
+

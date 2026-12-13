@@ -1,6 +1,11 @@
 
 
+PASS An ordinary nonce-less inline script is blocked by the CSP
 PASS An option removed by the parser doesn't let a nonce-less script in a selected option run via selectedcontent
 PASS Parser-inserted scripts disconnected by selectedcontent and reconnected by the adoption agency algorithm don't bypass 'strict-dynamic'
+PASS A parser-inserted inline module script reconnected by the adoption agency algorithm doesn't bypass 'strict-dynamic'
+PASS A parser-inserted external module script reconnected by the adoption agency algorithm doesn't bypass 'strict-dynamic'
+PASS A parser-inserted declarative shadow DOM script reconnected by the adoption agency algorithm doesn't bypass 'strict-dynamic'
+PASS A parser-inserted SVG external script reconnected by the adoption agency algorithm doesn't bypass 'strict-dynamic'
 PASS Template scripts and initially empty parser scripts populated by script still execute under strict-dynamic
 

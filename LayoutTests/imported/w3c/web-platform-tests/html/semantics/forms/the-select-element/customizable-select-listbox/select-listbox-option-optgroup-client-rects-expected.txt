@@ -1,0 +1,14 @@
+
+PASS <select size=10>: options and optgroups have a box
+PASS <select size=10>: option and optgroup boxes are laid out in order in the list box
+PASS <select size=10>: hit testing in the box of an option or optgroup finds it
+PASS <select multiple size=10>: options and optgroups have a box
+PASS <select multiple size=10>: option and optgroup boxes are laid out in order in the list box
+PASS <select multiple size=10>: hit testing in the box of an option or optgroup finds it
+PASS Option and optgroup boxes are up to date right after the list box is inserted
+PASS Option and optgroup boxes are up to date right after an earlier option grows
+PASS Option and optgroup boxes are up to date right after the list box moves
+PASS Option and optgroup boxes move when the list box scrolls
+PASS Option and optgroup boxes are up to date right after the list box starts using base appearance
+PASS Option and optgroup boxes are up to date right after the list box stops using base appearance
+

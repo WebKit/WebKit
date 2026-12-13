@@ -1,0 +1,6 @@
+
+item
+
+PASS Changing size of a disabled <select> in an open <dialog> does not fire blur or duplicate layout boxes
+PASS Changing size of a focused <select> does not fire blur
+
