@@ -1151,6 +1151,7 @@ std::optional<bool> MediaPlayerPrivateGStreamer::isCrossOrigin(const SecurityOri
 
 void MediaPlayerPrivateGStreamer::simulateAudioInterruption()
 {
+    GST_DEBUG_OBJECT(pipeline(), "Simulating audio interruption by pausing the pipeline");
     GstMessage* message = gst_message_new_request_state(GST_OBJECT(m_pipeline.get()), GST_STATE_PAUSED);
     gst_element_post_message(m_pipeline.get(), message);
 }
@@ -2620,8 +2621,10 @@ void MediaPlayerPrivateGStreamer::processBufferingStats(GstMessage* message)
 void MediaPlayerPrivateGStreamer::updateMaxTimeLoaded(double percentage)
 {
     MediaTime mediaDuration = duration();
-    if (!mediaDuration)
+    if (!mediaDuration) {
+        GST_DEBUG_OBJECT(pipeline(), "Duration unknown, unable to update maxTimeLoaded");
         return;
+    }
 
     m_maxTimeLoaded = MediaTime(percentage * static_cast<double>(toGstUnsigned64Time(mediaDuration)) / 100, GST_SECOND);
     GST_DEBUG_OBJECT(pipeline(), "[Buffering] Updated maxTimeLoaded: %s", toString(m_maxTimeLoaded));
@@ -2695,7 +2698,7 @@ void MediaPlayerPrivateGStreamer::updateBufferingStatus(GstBufferingMode mode, d
     updateMaxTimeLoaded(percentage);
     if (shouldUpdateStates)
         updateStates();
-    GST_TRACE("[Buffering] Settled results: m_wasBuffering: %s, m_isBuffering: %s, m_previousBufferingPercentage: %d, m_bufferingPercentage: %d",
+    GST_TRACE_OBJECT(pipeline(), "[Buffering] Settled results: m_wasBuffering: %s, m_isBuffering: %s, m_previousBufferingPercentage: %d, m_bufferingPercentage: %d",
         boolForPrinting(m_wasBuffering), boolForPrinting(m_isBuffering), m_previousBufferingPercentage, m_bufferingPercentage);
 }
 
