@@ -26,7 +26,7 @@
 #pragma once
 
 #include <CoreText/CoreText.h>
-#include <WebCore/FontCascadeCache.h>
+#include <WebCore/FontDescriptionKey.h>
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
 

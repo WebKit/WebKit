@@ -21,8 +21,8 @@
 #pragma once
 
 #include "FcUniquePtr.h"
-#include "FontCascadeCache.h"
 #include "FontDescription.h"
+#include "FontDescriptionKey.h"
 #include "RefPtrFontconfig.h"
 #include <wtf/HashMap.h>
 #include <wtf/HashTraits.h>

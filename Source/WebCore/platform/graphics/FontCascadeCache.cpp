@@ -40,32 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FontDescriptionKeyRareData);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FontCascadeCache);
-
-FontFamilyName::FontFamilyName() = default;
-
-FontFamilyName::FontFamilyName(const AtomString& name)
-    : m_name { name }
-{
-}
-
-const AtomString& FontFamilyName::string() const
-{
-    return m_name;
-}
-
-void add(Hasher& hasher, const FontFamilyName& name)
-{
-    // FIXME: Would be better to hash the characters in the name instead of hashing a hash.
-    if (!name.string().isNull())
-        add(hasher, FontCascadeDescription::familyNameHash(name.string()));
-}
-
-bool operator==(const FontFamilyName& a, const FontFamilyName& b)
-{
-    return (a.string().isNull() || b.string().isNull()) ? a.string() == b.string() : FontCascadeDescription::familyNamesAreEqual(a.string(), b.string());
-}
 
 FontCascadeCache& FontCascadeCache::forCurrentThread()
 {
@@ -127,7 +102,6 @@ Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCasca
     auto& newEntry = addResult.iterator->value;
     newEntry = makeUnique<FontCascadeCacheEntry>(FontCascadeCacheEntry { WTF::move(key), FontCascadeFonts::create() });
     Ref<FontCascadeFonts> fonts = newEntry->fonts.get();
-
 
 #if !PLATFORM(IOS_FAMILY)
     static constexpr unsigned unreferencedPruneInterval = 1000;

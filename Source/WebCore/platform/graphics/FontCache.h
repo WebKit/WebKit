@@ -32,6 +32,7 @@
 #include <WebCore/FontCascadeCache.h>
 #include <WebCore/FontCreationContext.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/FontDescriptionKey.h>
 #include <WebCore/FontPlatformData.h>
 #include <WebCore/FontSelector.h>
 #include <WebCore/FontTaggedSettings.h>
