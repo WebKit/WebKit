@@ -1578,7 +1578,7 @@ void LocalDOMWindow::disownOpener()
 String LocalDOMWindow::origin() const
 {
     RefPtr document = this->document();
-    return document ? protect(document->securityOrigin())->toString() : emptyString();
+    return document ? document->originForBindings() : emptyString();
 }
 
 SecurityOrigin* LocalDOMWindow::securityOrigin() const
