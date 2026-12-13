@@ -26,7 +26,10 @@
 #import "config.h"
 #import "Helpers/cocoa/FindStateSnapshot.h"
 
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKFrameInfo.h>
+#import <WebKit/WKWebViewConfiguration.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -245,5 +248,152 @@ Vector<Vector<unsigned>> FindStateSnapshot::framesWithSelection() const
     }
     return result;
 }
+
+#if PLATFORM(IOS_FAMILY)
+
+LayerTreeComposite compositeLayerTree(TestWKWebView *webView)
+{
+    LayerTreeComposite composite;
+    RetainPtr webViewLayer { webView.layer };
+    CGRect bounds { [webViewLayer bounds] };
+    composite.scale = std::max<CGFloat>(webView.traitCollection.displayScale, 1);
+    composite.width = static_cast<size_t>(std::ceil(CGRectGetWidth(bounds) * composite.scale));
+    composite.height = static_cast<size_t>(std::ceil(CGRectGetHeight(bounds) * composite.scale));
+    composite.pixels.fill(0, composite.width * composite.height * 4);
+
+    RetainPtr colorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)) };
+    RetainPtr context { adoptCF(CGBitmapContextCreate(composite.pixels.mutableSpan().data(), composite.width, composite.height, 8, composite.width * 4, colorSpace, static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Big))) };
+    CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+    CGContextFillRect(context, CGRectMake(0, 0, composite.width, composite.height));
+    CGContextTranslateCTM(context, 0, composite.height);
+    CGContextScaleCTM(context, composite.scale, -composite.scale);
+    CGContextTranslateCTM(context, -CGRectGetMinX(bounds), -CGRectGetMinY(bounds));
+
+    // With site isolation, the text selection views of a cross-site iframe sit above the page.
+    Vector<RetainPtr<UIView>> hiddenSelectionViews;
+#if HAVE(UI_TEXT_SELECTION_DISPLAY_INTERACTION)
+    if (UITextSelectionDisplayInteraction *selectionDisplay = webView.textSelectionDisplayInteraction) {
+        RetainPtr selectionViews { adoptNS([[NSMutableArray alloc] initWithArray:selectionDisplay.handleViews]) };
+        if (UIView *highlightView = selectionDisplay.highlightView)
+            [selectionViews addObject:highlightView];
+        if (UIView *cursorView = selectionDisplay.cursorView)
+            [selectionViews addObject:cursorView];
+        for (UIView *view in selectionViews.get()) {
+            if (view.hidden)
+                continue;
+            view.hidden = YES;
+            hiddenSelectionViews.append(view);
+        }
+    }
+#endif
+    [webViewLayer renderInContext:context];
+    for (UIView *view : hiddenSelectionViews)
+        view.hidden = NO;
+    return composite;
+}
+
+LayerTreeComposite::MeanColor LayerTreeComposite::meanColorInRect(CGRect rectInWebView) const
+{
+    auto pixelIndex { [this](CGFloat coordinate, size_t pixelCount) {
+        return static_cast<size_t>(std::clamp<CGFloat>(std::round(coordinate * scale), 0, pixelCount));
+    } };
+    size_t minX { pixelIndex(CGRectGetMinX(rectInWebView), width) };
+    size_t maxX { pixelIndex(CGRectGetMaxX(rectInWebView), width) };
+    size_t minY { pixelIndex(CGRectGetMinY(rectInWebView), height) };
+    size_t maxY { pixelIndex(CGRectGetMaxY(rectInWebView), height) };
+    if (minX >= maxX || minY >= maxY)
+        return { };
+
+    MeanColor mean;
+    for (size_t y = minY; y < maxY; ++y) {
+        for (size_t x = minX; x < maxX; ++x) {
+            size_t index { (y * width + x) * 4 };
+            mean.red += pixels[index];
+            mean.green += pixels[index + 1];
+            mean.blue += pixels[index + 2];
+        }
+    }
+    double pixelCount { static_cast<double>((maxX - minX) * (maxY - minY)) };
+    mean.red /= pixelCount;
+    mean.green /= pixelCount;
+    mean.blue /= pixelCount;
+    return mean;
+}
+
+RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite()
+{
+    RetainPtr configuration { adoptNS([[WKWebViewConfiguration alloc] init]) };
+    // On visionOS, layers that draw with display lists have no IOSurface contents to composite.
+    setFeatureEnabled(configuration, @"UseCGDisplayListsForDOMRendering", false);
+    return configuration;
+}
+
+static NSString *clientRectsScript(NSString *text, unsigned occurrence)
+{
+    RetainPtr textAsJSONArray { adoptNS([[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:@[ text ] options:0 error:nil] encoding:NSUTF8StringEncoding]) };
+    return [NSString stringWithFormat:@"(() => {"
+        "const [text] = %@;"
+        "let occurrence = %u;"
+        "const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+        "while (walker.nextNode()) {"
+        "    for (let offset = walker.currentNode.data.indexOf(text); offset >= 0; offset = walker.currentNode.data.indexOf(text, offset + text.length)) {"
+        "        if (occurrence--)"
+        "            continue;"
+        "        const range = document.createRange();"
+        "        range.setStart(walker.currentNode, offset);"
+        "        range.setEnd(walker.currentNode, offset + text.length);"
+        "        return [...range.getClientRects()].filter(rect => rect.width && rect.height).map(rect => [rect.x, rect.y, rect.width, rect.height]);"
+        "    }"
+        "}"
+        "return [];"
+        "})()", textAsJSONArray.get(), occurrence];
+}
+
+static NSString *childFrameContentBoxScript(unsigned childIndex)
+{
+    return [NSString stringWithFormat:@"(() => {"
+        "const frame = document.querySelectorAll('iframe')[%u];"
+        "const box = frame.getBoundingClientRect();"
+        "const scale = frame.offsetWidth ? box.width / frame.offsetWidth : 1;"
+        "const style = getComputedStyle(frame);"
+        "return [box.x + (frame.clientLeft + parseFloat(style.paddingLeft)) * scale, box.y + (frame.clientTop + parseFloat(style.paddingTop)) * scale, scale];"
+        "})()", childIndex];
+}
+
+Vector<CGRect> matchRectsInWebView(TestWKWebView *webView, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence)
+{
+    Vector<RetainPtr<WKFrameInfo>> framesOnPath;
+    RetainPtr<_WKFrameTreeNode> node { [webView mainFrame] };
+    framesOnPath.append([node info]);
+    for (auto childIndex : framePath) {
+        node = [node childFrames][childIndex];
+        framesOnPath.append([node info]);
+    }
+
+    RetainPtr<NSArray<NSArray<NSNumber *> *>> clientRects { [webView objectByEvaluatingJavaScript:clientRectsScript(text, occurrence) inFrame:framesOnPath.last()] };
+    Vector<CGRect> matchRects;
+    for (NSArray<NSNumber *> *clientRect in clientRects.get())
+        matchRects.append(CGRectMake(clientRect[0].doubleValue, clientRect[1].doubleValue, clientRect[2].doubleValue, clientRect[3].doubleValue));
+
+    for (size_t depth = framePath.size(); depth; --depth) {
+        RetainPtr<NSArray<NSNumber *>> contentBoxOriginAndScale { [webView objectByEvaluatingJavaScript:childFrameContentBoxScript(framePath[depth - 1]) inFrame:framesOnPath[depth - 1]] };
+        CGFloat originX { static_cast<CGFloat>(contentBoxOriginAndScale[0].doubleValue) };
+        CGFloat originY { static_cast<CGFloat>(contentBoxOriginAndScale[1].doubleValue) };
+        CGFloat scale { static_cast<CGFloat>(contentBoxOriginAndScale[2].doubleValue) };
+        for (auto& matchRect : matchRects)
+            matchRect = CGRectMake(originX + CGRectGetMinX(matchRect) * scale, originY + CGRectGetMinY(matchRect) * scale, CGRectGetWidth(matchRect) * scale, CGRectGetHeight(matchRect) * scale);
+    }
+
+    RetainPtr<NSArray<NSNumber *>> scrollPositionValues { [webView objectByEvaluatingJavaScript:@"[scrollX, scrollY]" inFrame:framesOnPath.first()] };
+    CGPoint mainFrameScrollPosition { CGPointMake(scrollPositionValues[0].doubleValue, scrollPositionValues[1].doubleValue) };
+    RetainPtr contentViewLayer { webView.textInputContentView.layer };
+    RetainPtr webViewLayer { webView.layer };
+    return matchRects.map([contentViewLayer, webViewLayer, mainFrameScrollPosition](auto& matchRect) {
+        CGRect matchRectInContentView { CGRectOffset(matchRect, mainFrameScrollPosition.x, mainFrameScrollPosition.y) };
+        return [contentViewLayer convertRect:matchRectInContentView toLayer:webViewLayer];
+    });
+}
+
+#endif // PLATFORM(IOS_FAMILY)
 
 } // namespace TestWebKitAPI

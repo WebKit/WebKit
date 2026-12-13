@@ -66,7 +66,7 @@ public:
 
     void clearAllDecoratedFoundText();
 
-    void didBeginTextSearchOperation();
+    void setTextSearchOperationIsActive(bool textSearchOperationIsActive) { m_textSearchOperationIsActive = textSearchOperationIsActive; }
 
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
     void removeLayerForFindOverlay();
@@ -112,6 +112,8 @@ private:
     HashSet<WebFoundTextRange> m_unhighlightedFoundRanges;
 
     RefPtr<WebCore::TextIndicator> m_textIndicator;
+
+    bool m_textSearchOperationIsActive { false };
 };
 
 } // namespace WebKit

@@ -118,6 +118,7 @@ struct RemotePageParameters {
     std::optional<WebsitePoliciesData> websitePoliciesData;
     Ref<WebCore::DocumentSyncData> topDocumentSyncData;
     double pageScaleFactor { 1 };
+    bool textSearchOperationIsActive { false };
 };
 
 struct WebPageCreationParameters {

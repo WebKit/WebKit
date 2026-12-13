@@ -1947,6 +1947,7 @@ public:
     void scrollTextRangeToVisible(const WebFoundTextRange&);
     void clearAllDecoratedFoundText();
     void didBeginTextSearchOperation();
+    void didEndTextSearchOperation();
 
     void requestRectForFoundTextRange(const WebFoundTextRange&, CompletionHandler<void(WebCore::FloatRect)>&&);
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
@@ -4286,6 +4287,8 @@ private:
     FindRequestIdentifier startFindRequest(ReplacesFindUI);
     void sendDeferredHideFindUIBroadcast();
     void broadcastHideFindUI(std::optional<WebCore::ProcessIdentifier> processToSkip);
+    void setTextSearchOperationIsActive(bool);
+    bool m_textSearchOperationIsActive { false };
     std::unique_ptr<API::DiagnosticLoggingClient> m_diagnosticLoggingClient;
     std::unique_ptr<API::ResourceLoadClient> m_resourceLoadClient;
 #if ENABLE(CONTEXT_MENUS)

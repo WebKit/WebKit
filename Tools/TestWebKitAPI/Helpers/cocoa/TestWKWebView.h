@@ -270,6 +270,7 @@ NS_SWIFT_UI_ACTOR
 @property (nonatomic, readonly) NSArray<NSValue *> *selectionViewRectsInContentCoordinates;
 @property (nonatomic, readonly, nullable) NSString *textForSpeakSelection NS_SWIFT_UNAVAILABLE("Spins the run loop");
 #if HAVE(UI_TEXT_SELECTION_DISPLAY_INTERACTION)
+@property (nonatomic, readonly, nullable) UITextSelectionDisplayInteraction *textSelectionDisplayInteraction;
 @property (nonatomic, readonly, nullable) UIView *selectionHighlightView;
 #endif
 - (nullable _WKActivatedElementInfo *)activatedElementAtPosition:(CGPoint)position NS_SWIFT_UNAVAILABLE("Spins the run loop");

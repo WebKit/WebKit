@@ -37,9 +37,10 @@ namespace WebKit {
 class FindIndicatorOverlayClientIOS : public WebCore::PageOverlayClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(FindIndicatorOverlayClientIOS);
 public:
-    FindIndicatorOverlayClientIOS(WebCore::LocalFrame& frame, WebCore::TextIndicator* textIndicator)
+    FindIndicatorOverlayClientIOS(WebCore::LocalFrame& frame, WebCore::TextIndicator* textIndicator, WebCore::FloatSize mainFrameViewToRootFrameContentsScale)
         : m_frame(frame)
         , m_textIndicator(textIndicator)
+        , m_mainFrameViewToRootFrameContentsScale(mainFrameViewToRootFrameContentsScale)
     {
     }
 
@@ -49,8 +50,9 @@ private:
     void drawRect(WebCore::PageOverlay&, WebCore::GraphicsContext&, const WebCore::IntRect& dirtyRect) override;
     bool mouseEvent(WebCore::PageOverlay&, const WebCore::PlatformMouseEvent&) override { return false; }
 
-    WeakRef<WebCore::LocalFrame> m_frame;
+    WeakPtr<WebCore::LocalFrame> m_frame;
     RefPtr<WebCore::TextIndicator> m_textIndicator;
+    const WebCore::FloatSize m_mainFrameViewToRootFrameContentsScale;
 };
 
 } // namespace WebKit
