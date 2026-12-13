@@ -1895,6 +1895,9 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlock::computeBlockIntrinsicLogicalWidth
         if (childBox->isOutOfFlowPositioned() || childBox->isExcludedAndPlacedInBorder() || childBox->isOutsideListMarker())
             continue;
 
+        if (is<RenderMultiColumnFlow>(childBox))
+            continue;
+
         // Either the box itself of its content avoids floats.
         auto childAvoidsFloats = childBox->avoidsFloats() || (childBox->isAnonymousBlock() && childBox->childrenInline());
         if (childBox->isFloating() || childAvoidsFloats) {
