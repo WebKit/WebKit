@@ -1161,7 +1161,7 @@ void ApplyStyleCommand::removeInlineStyle(EditingStyle& style, const Position& s
                     // Since elem must have been fully selected, and it is at the end
                     // of the selection, it is clear we can set the new e offset to
                     // the max range offset of prev.
-                    ASSERT(s.anchorType() == Position::PositionIsAfterAnchor || !offsetIsBeforeLastNodeOffset(s.offsetInContainerNode(), s.containerNode()));
+                    ASSERT(e.anchorType() == Position::PositionIsAfterAnchor || !offsetIsBeforeLastNodeOffset(e.offsetInContainerNode(), e.containerNode()));
                     e = lastPositionInOrAfterNode(prev.get());
                 }
             }
