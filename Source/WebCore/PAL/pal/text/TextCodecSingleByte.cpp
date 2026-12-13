@@ -31,9 +31,10 @@
 #include <mutex>
 #include <wtf/IteratorRange.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/SIMDHelpers.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CodePointIterator.h>
-#include <wtf/text/StringBuilder.h>
+#include <wtf/text/ParsingUtilities.h>
 #include <wtf/unicode/CharacterNames.h>
 
 namespace PAL {
@@ -223,29 +224,44 @@ static SingleByteEncodeTable tableForEncoding(TextCodecSingleByte::Encoding enco
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-NODELETE static const SingleByteDecodeTable& tableForDecoding(TextCodecSingleByte::Encoding encoding)
+// The low and high bytes of what 0x80 to 0xFF map to, for looking up 16 bytes at a time.
+struct SingleByteDecodeTableBytes {
+    std::array<uint8_t, 128> low;
+    std::array<uint8_t, 128> high;
+};
+
+template<const SingleByteDecodeTable& table> static constexpr SingleByteDecodeTableBytes decodeTableBytes = [] {
+    SingleByteDecodeTableBytes bytes { };
+    for (size_t i = 0; i < table.size(); ++i) {
+        bytes.low[i] = table[i];
+        bytes.high[i] = table[i] >> 8;
+    }
+    return bytes;
+}();
+
+NODELETE static const SingleByteDecodeTableBytes& tableForDecoding(TextCodecSingleByte::Encoding encoding)
 {
     switch (encoding) {
     case TextCodecSingleByte::Encoding::ISO_8859_3:
-        return iso88593;
+        return decodeTableBytes<iso88593>;
     case TextCodecSingleByte::Encoding::ISO_8859_6:
-        return iso88596;
+        return decodeTableBytes<iso88596>;
     case TextCodecSingleByte::Encoding::ISO_8859_7:
-        return iso88597;
+        return decodeTableBytes<iso88597>;
     case TextCodecSingleByte::Encoding::ISO_8859_8:
-        return iso88598;
+        return decodeTableBytes<iso88598>;
     case TextCodecSingleByte::Encoding::Windows_874:
-        return windows874;
+        return decodeTableBytes<windows874>;
     case TextCodecSingleByte::Encoding::Windows_1253:
-        return windows1253;
+        return decodeTableBytes<windows1253>;
     case TextCodecSingleByte::Encoding::Windows_1255:
-        return windows1255;
+        return decodeTableBytes<windows1255>;
     case TextCodecSingleByte::Encoding::Windows_1257:
-        return windows1257;
+        return decodeTableBytes<windows1257>;
     case TextCodecSingleByte::Encoding::IBM866:
-        return ibm866;
+        return decodeTableBytes<ibm866>;
     case TextCodecSingleByte::Encoding::KOI8U:
-        return koi8u;
+        return decodeTableBytes<koi8u>;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -270,32 +286,123 @@ static Vector<uint8_t> encode(const SingleByteEncodeTable& table, StringView str
     return result;
 }
 
-// https://encoding.spec.whatwg.org/#single-byte-decoder
-static String decode(const SingleByteDecodeTable& table, std::span<const uint8_t> bytes, bool, bool stopOnError, bool& sawError)
+static char16_t decodeByte(const SingleByteDecodeTableBytes& table, uint8_t byte)
 {
-    StringBuilder result;
-    result.reserveCapacity(bytes.size());
-    auto parseByte = [&] (uint8_t byte) {
-        if (isASCII(byte)) {
-            result.append(byteCast<Latin1Character>(byte));
-            return;
-        }
-        char16_t codePoint = table[byte - 0x80];
-        if (codePoint == replacementCharacter)
-            sawError = true;
-        result.append(codePoint);
+    if (isASCII(byte))
+        return byte;
+    return table.low[byte - 0x80] | table.high[byte - 0x80] << 8;
+}
+
+static constexpr auto tableOffset = SIMD::splat<uint8_t>(0x80);
+static constexpr auto tableHalfLength = SIMD::splat<uint8_t>(0x40);
+
+struct VectorTable {
+    simde_uint8x16x4_t firstHalf;
+    simde_uint8x16x4_t secondHalf;
+};
+
+ALWAYS_INLINE static VectorTable loadVectorTable(const std::array<uint8_t, 128>& bytes)
+{
+    std::span span { bytes };
+    return { simde_vld1q_u8_x4(span.first(64).data()), simde_vld1q_u8_x4(span.last(64).data()) };
+}
+
+// Bytes below 0x80 index past both halves of the table, so they look up 0.
+ALWAYS_INLINE static simde_uint8x16_t lookUp(const VectorTable& table, simde_uint8x16_t index)
+{
+    return simde_vqtbx4q_u8(simde_vqtbl4q_u8(table.firstHalf, index), table.secondHalf, SIMD::sub(index, tableHalfLength));
+}
+
+static size_t lengthBeforeNonLatin1Character(const SingleByteDecodeTableBytes& table, std::span<const uint8_t> bytes)
+{
+    auto highTable = loadVectorTable(table.high);
+    auto vectorMatch = [&](auto input) ALWAYS_INLINE_LAMBDA {
+        auto high = lookUp(highTable, SIMD::sub(input, tableOffset));
+        return SIMD::findFirstNonZeroIndex(simde_vtstq_u8(high, high));
     };
-    if (stopOnError) {
-        for (auto byte : bytes) {
-            parseByte(byte);
-            if (sawError)
-                return result.toString();
-        }
-    } else {
-        for (auto byte : bytes)
-            parseByte(byte);
+    auto scalarMatch = [&](uint8_t byte) ALWAYS_INLINE_LAMBDA {
+        return !isLatin1(decodeByte(table, byte));
+    };
+    return SIMD::find(bytes, vectorMatch, scalarMatch) - bytes.data();
+}
+
+static void convertToLatin1(const SingleByteDecodeTableBytes& table, std::span<const uint8_t> source, std::span<Latin1Character> destination)
+{
+    auto lowTable = loadVectorTable(table.low);
+    for (; source.size() >= SIMD::stride<uint8_t>; skip(source, SIMD::stride<uint8_t>), skip(destination, SIMD::stride<uint8_t>)) {
+        auto input = SIMD::load(source.data());
+        auto low = lookUp(lowTable, SIMD::sub(input, tableOffset));
+        simde_vst1q_u8(std::bit_cast<uint8_t*>(destination.data()), simde_vbslq_u8(SIMD::lessThan(input, tableOffset), input, low));
     }
-    return result.toString();
+    for (auto byte : source)
+        consume(destination) = decodeByte(table, byte);
+}
+
+// Returns whether a byte decoded to the replacement character.
+static bool convertToUTF16(const SingleByteDecodeTableBytes& table, std::span<const uint8_t> source, std::span<char16_t> destination)
+{
+    auto lowTable = loadVectorTable(table.low);
+    auto highTable = loadVectorTable(table.high);
+    auto replacement = SIMD::splat<uint16_t>(replacementCharacter);
+    auto sawReplacement = SIMD::splat<uint16_t>(0);
+    for (; source.size() >= SIMD::stride<uint8_t>; skip(source, SIMD::stride<uint8_t>), skip(destination, SIMD::stride<uint8_t>)) {
+        auto input = SIMD::load(source.data());
+        auto index = SIMD::sub(input, tableOffset);
+        auto low = simde_vbslq_u8(SIMD::lessThan(input, tableOffset), input, lookUp(lowTable, index));
+        auto high = lookUp(highTable, index);
+        auto first = simde_vorrq_u16(simde_vmovl_u8(simde_vget_low_u8(low)), simde_vshlq_n_u16(simde_vmovl_u8(simde_vget_low_u8(high)), 8));
+        auto second = simde_vorrq_u16(simde_vmovl_high_u8(low), simde_vshlq_n_u16(simde_vmovl_high_u8(high), 8));
+        sawReplacement = simde_vorrq_u16(sawReplacement, simde_vorrq_u16(simde_vceqq_u16(first, replacement), simde_vceqq_u16(second, replacement)));
+        simde_vst1q_u16(std::bit_cast<uint16_t*>(destination.data()), first);
+        simde_vst1q_u16(std::bit_cast<uint16_t*>(destination.subspan(8).data()), second);
+    }
+    bool result = SIMD::isNonZero(sawReplacement);
+    for (auto byte : source) {
+        auto character = decodeByte(table, byte);
+        result |= character == replacementCharacter;
+        consume(destination) = character;
+    }
+    return result;
+}
+
+// https://encoding.spec.whatwg.org/#single-byte-decoder
+static String decode(const SingleByteDecodeTableBytes& table, std::span<const uint8_t> bytes, bool, bool stopOnError, bool& sawError)
+{
+    if (bytes.empty())
+        return emptyString();
+    if (bytes.size() > std::numeric_limits<unsigned>::max()) [[unlikely]] {
+        ASSERT_NOT_REACHED();
+        sawError = true;
+        return emptyString();
+    }
+
+    auto latin1Bytes = byteCast<Latin1Character>(bytes);
+    auto* nonASCII = find8NonASCII(latin1Bytes);
+    size_t asciiLength = nonASCII ? nonASCII - latin1Bytes.data() : bytes.size();
+    size_t latin1Length = asciiLength + lengthBeforeNonLatin1Character(table, bytes.subspan(asciiLength));
+    if (latin1Length == bytes.size()) {
+        std::span<Latin1Character> characters;
+        auto result = String::createUninitialized(bytes.size(), characters);
+        memcpySpan(characters, latin1Bytes.first(asciiLength));
+        convertToLatin1(table, bytes.subspan(asciiLength), characters.subspan(asciiLength));
+        return result;
+    }
+
+    if (stopOnError) {
+        auto rest = bytes.subspan(latin1Length);
+        auto error = std::ranges::find_if(rest, [&](uint8_t byte) {
+            return decodeByte(table, byte) == replacementCharacter;
+        });
+        if (error != rest.end())
+            bytes = bytes.first(latin1Length + (error - rest.begin()) + 1);
+    }
+
+    std::span<char16_t> characters;
+    auto result = String::createUninitialized(bytes.size(), characters);
+    StringImpl::copyCharacters(characters, latin1Bytes.first(asciiLength));
+    if (convertToUTF16(table, bytes.subspan(asciiLength), characters.subspan(asciiLength)))
+        sawError = true;
+    return result;
 }
 
 Vector<uint8_t> TextCodecSingleByte::encode(StringView string, UnencodableHandling handling) const

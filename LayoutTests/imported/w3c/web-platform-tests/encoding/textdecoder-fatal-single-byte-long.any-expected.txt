@@ -1,0 +1,180 @@
+
+PASS IBM866: long input without errors
+PASS ISO-8859-2: long input without errors
+PASS ISO-8859-3: long input without errors
+PASS ISO-8859-3: long input with byte 0xA5
+PASS ISO-8859-3: long input with byte 0xAE
+PASS ISO-8859-3: long input with byte 0xBE
+PASS ISO-8859-3: long input with byte 0xC3
+PASS ISO-8859-3: long input with byte 0xD0
+PASS ISO-8859-3: long input with byte 0xE3
+PASS ISO-8859-3: long input with byte 0xF0
+PASS ISO-8859-4: long input without errors
+PASS ISO-8859-5: long input without errors
+PASS ISO-8859-6: long input without errors
+PASS ISO-8859-6: long input with byte 0xA1
+PASS ISO-8859-6: long input with byte 0xA2
+PASS ISO-8859-6: long input with byte 0xA3
+PASS ISO-8859-6: long input with byte 0xA5
+PASS ISO-8859-6: long input with byte 0xA6
+PASS ISO-8859-6: long input with byte 0xA7
+PASS ISO-8859-6: long input with byte 0xA8
+PASS ISO-8859-6: long input with byte 0xA9
+PASS ISO-8859-6: long input with byte 0xAA
+PASS ISO-8859-6: long input with byte 0xAB
+PASS ISO-8859-6: long input with byte 0xAE
+PASS ISO-8859-6: long input with byte 0xAF
+PASS ISO-8859-6: long input with byte 0xB0
+PASS ISO-8859-6: long input with byte 0xB1
+PASS ISO-8859-6: long input with byte 0xB2
+PASS ISO-8859-6: long input with byte 0xB3
+PASS ISO-8859-6: long input with byte 0xB4
+PASS ISO-8859-6: long input with byte 0xB5
+PASS ISO-8859-6: long input with byte 0xB6
+PASS ISO-8859-6: long input with byte 0xB7
+PASS ISO-8859-6: long input with byte 0xB8
+PASS ISO-8859-6: long input with byte 0xB9
+PASS ISO-8859-6: long input with byte 0xBA
+PASS ISO-8859-6: long input with byte 0xBC
+PASS ISO-8859-6: long input with byte 0xBD
+PASS ISO-8859-6: long input with byte 0xBE
+PASS ISO-8859-6: long input with byte 0xC0
+PASS ISO-8859-6: long input with byte 0xDB
+PASS ISO-8859-6: long input with byte 0xDC
+PASS ISO-8859-6: long input with byte 0xDD
+PASS ISO-8859-6: long input with byte 0xDE
+PASS ISO-8859-6: long input with byte 0xDF
+PASS ISO-8859-6: long input with byte 0xF3
+PASS ISO-8859-6: long input with byte 0xF4
+PASS ISO-8859-6: long input with byte 0xF5
+PASS ISO-8859-6: long input with byte 0xF6
+PASS ISO-8859-6: long input with byte 0xF7
+PASS ISO-8859-6: long input with byte 0xF8
+PASS ISO-8859-6: long input with byte 0xF9
+PASS ISO-8859-6: long input with byte 0xFA
+PASS ISO-8859-6: long input with byte 0xFB
+PASS ISO-8859-6: long input with byte 0xFC
+PASS ISO-8859-6: long input with byte 0xFD
+PASS ISO-8859-6: long input with byte 0xFE
+PASS ISO-8859-6: long input with byte 0xFF
+PASS ISO-8859-7: long input without errors
+PASS ISO-8859-7: long input with byte 0xAE
+PASS ISO-8859-7: long input with byte 0xD2
+PASS ISO-8859-7: long input with byte 0xFF
+PASS ISO-8859-8: long input without errors
+PASS ISO-8859-8: long input with byte 0xA1
+PASS ISO-8859-8: long input with byte 0xBF
+PASS ISO-8859-8: long input with byte 0xC0
+PASS ISO-8859-8: long input with byte 0xC1
+PASS ISO-8859-8: long input with byte 0xC2
+PASS ISO-8859-8: long input with byte 0xC3
+PASS ISO-8859-8: long input with byte 0xC4
+PASS ISO-8859-8: long input with byte 0xC5
+PASS ISO-8859-8: long input with byte 0xC6
+PASS ISO-8859-8: long input with byte 0xC7
+PASS ISO-8859-8: long input with byte 0xC8
+PASS ISO-8859-8: long input with byte 0xC9
+PASS ISO-8859-8: long input with byte 0xCA
+PASS ISO-8859-8: long input with byte 0xCB
+PASS ISO-8859-8: long input with byte 0xCC
+PASS ISO-8859-8: long input with byte 0xCD
+PASS ISO-8859-8: long input with byte 0xCE
+PASS ISO-8859-8: long input with byte 0xCF
+PASS ISO-8859-8: long input with byte 0xD0
+PASS ISO-8859-8: long input with byte 0xD1
+PASS ISO-8859-8: long input with byte 0xD2
+PASS ISO-8859-8: long input with byte 0xD3
+PASS ISO-8859-8: long input with byte 0xD4
+PASS ISO-8859-8: long input with byte 0xD5
+PASS ISO-8859-8: long input with byte 0xD6
+PASS ISO-8859-8: long input with byte 0xD7
+PASS ISO-8859-8: long input with byte 0xD8
+PASS ISO-8859-8: long input with byte 0xD9
+PASS ISO-8859-8: long input with byte 0xDA
+PASS ISO-8859-8: long input with byte 0xDB
+PASS ISO-8859-8: long input with byte 0xDC
+PASS ISO-8859-8: long input with byte 0xDD
+PASS ISO-8859-8: long input with byte 0xDE
+PASS ISO-8859-8: long input with byte 0xFB
+PASS ISO-8859-8: long input with byte 0xFC
+PASS ISO-8859-8: long input with byte 0xFF
+PASS ISO-8859-8-I: long input without errors
+PASS ISO-8859-8-I: long input with byte 0xA1
+PASS ISO-8859-8-I: long input with byte 0xBF
+PASS ISO-8859-8-I: long input with byte 0xC0
+PASS ISO-8859-8-I: long input with byte 0xC1
+PASS ISO-8859-8-I: long input with byte 0xC2
+PASS ISO-8859-8-I: long input with byte 0xC3
+PASS ISO-8859-8-I: long input with byte 0xC4
+PASS ISO-8859-8-I: long input with byte 0xC5
+PASS ISO-8859-8-I: long input with byte 0xC6
+PASS ISO-8859-8-I: long input with byte 0xC7
+PASS ISO-8859-8-I: long input with byte 0xC8
+PASS ISO-8859-8-I: long input with byte 0xC9
+PASS ISO-8859-8-I: long input with byte 0xCA
+PASS ISO-8859-8-I: long input with byte 0xCB
+PASS ISO-8859-8-I: long input with byte 0xCC
+PASS ISO-8859-8-I: long input with byte 0xCD
+PASS ISO-8859-8-I: long input with byte 0xCE
+PASS ISO-8859-8-I: long input with byte 0xCF
+PASS ISO-8859-8-I: long input with byte 0xD0
+PASS ISO-8859-8-I: long input with byte 0xD1
+PASS ISO-8859-8-I: long input with byte 0xD2
+PASS ISO-8859-8-I: long input with byte 0xD3
+PASS ISO-8859-8-I: long input with byte 0xD4
+PASS ISO-8859-8-I: long input with byte 0xD5
+PASS ISO-8859-8-I: long input with byte 0xD6
+PASS ISO-8859-8-I: long input with byte 0xD7
+PASS ISO-8859-8-I: long input with byte 0xD8
+PASS ISO-8859-8-I: long input with byte 0xD9
+PASS ISO-8859-8-I: long input with byte 0xDA
+PASS ISO-8859-8-I: long input with byte 0xDB
+PASS ISO-8859-8-I: long input with byte 0xDC
+PASS ISO-8859-8-I: long input with byte 0xDD
+PASS ISO-8859-8-I: long input with byte 0xDE
+PASS ISO-8859-8-I: long input with byte 0xFB
+PASS ISO-8859-8-I: long input with byte 0xFC
+PASS ISO-8859-8-I: long input with byte 0xFF
+PASS ISO-8859-10: long input without errors
+PASS ISO-8859-13: long input without errors
+PASS ISO-8859-14: long input without errors
+PASS ISO-8859-15: long input without errors
+PASS ISO-8859-16: long input without errors
+PASS KOI8-R: long input without errors
+PASS KOI8-U: long input without errors
+PASS macintosh: long input without errors
+PASS windows-874: long input without errors
+PASS windows-874: long input with byte 0xDB
+PASS windows-874: long input with byte 0xDC
+PASS windows-874: long input with byte 0xDD
+PASS windows-874: long input with byte 0xDE
+PASS windows-874: long input with byte 0xFC
+PASS windows-874: long input with byte 0xFD
+PASS windows-874: long input with byte 0xFE
+PASS windows-874: long input with byte 0xFF
+PASS windows-1250: long input without errors
+PASS windows-1251: long input without errors
+PASS windows-1252: long input without errors
+PASS windows-1253: long input without errors
+PASS windows-1253: long input with byte 0xAA
+PASS windows-1253: long input with byte 0xD2
+PASS windows-1253: long input with byte 0xFF
+PASS windows-1254: long input without errors
+PASS windows-1255: long input without errors
+PASS windows-1255: long input with byte 0xD9
+PASS windows-1255: long input with byte 0xDA
+PASS windows-1255: long input with byte 0xDB
+PASS windows-1255: long input with byte 0xDC
+PASS windows-1255: long input with byte 0xDD
+PASS windows-1255: long input with byte 0xDE
+PASS windows-1255: long input with byte 0xDF
+PASS windows-1255: long input with byte 0xFB
+PASS windows-1255: long input with byte 0xFC
+PASS windows-1255: long input with byte 0xFF
+PASS windows-1256: long input without errors
+PASS windows-1257: long input without errors
+PASS windows-1257: long input with byte 0xA1
+PASS windows-1257: long input with byte 0xA5
+PASS windows-1258: long input without errors
+PASS x-mac-cyrillic: long input without errors
+
