@@ -171,7 +171,7 @@ static void deliverScriptSourcesToClient(Vector<ScriptToProfile>&& scripts, std:
         auto source = profiledUTF8Source(script, originalSize);
         if (NetworkScriptSourceProfiler::shouldLog()) {
             RELEASE_LOG(Network, "ScriptSourceProfiling: profile type=%u length=%zu originalSize=%llu url=%" PRIVATE_LOG_STRING " source=%" PRIVATE_LOG_STRING,
-                static_cast<unsigned>(script.type), source.length(), static_cast<unsigned long long>(originalSize), makeUTF8CString(script.sourceURL), makeUTF8CString(script.source.left(120)));
+                static_cast<unsigned>(script.type), source.length(), static_cast<unsigned long long>(originalSize), script.sourceURL, script.source.left(120));
         }
         ScriptSourceProfilingClient::didProfile({ script.type, WTF::move(script.sourceURL), WTF::move(script.pageURL), WTF::move(script.frameURL), WTF::move(source), originalSize, webProcessAuditToken, time });
     }

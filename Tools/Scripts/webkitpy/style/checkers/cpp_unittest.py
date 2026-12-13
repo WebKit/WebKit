@@ -7243,30 +7243,60 @@ class WebKitStyleTest(CppStyleTestBase):
     def test_log_string_conversions(self):
         self.assert_lint(
             'RELEASE_LOG(Network, "Loading %s", makeUTF8CString(url.string()).legacyCStringPointer());',
-            "Pass the typed string instead of calling legacyCStringPointer(). 'RELEASE_LOG()' converts typed strings itself."
+            "Pass the string instead of calling legacyCStringPointer(). 'RELEASE_LOG()' converts strings itself."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 
         self.assert_lint(
             'WEBPAGEPROXY_RELEASE_LOG(Loading, "Loading %s", makeUTF8CString(url.string()).legacyCStringPointer());',
-            "Pass the typed string instead of calling legacyCStringPointer(). 'WEBPAGEPROXY_RELEASE_LOG()' converts typed strings itself."
+            "Pass the string instead of calling legacyCStringPointer(). 'WEBPAGEPROXY_RELEASE_LOG()' converts strings itself."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 
         self.assert_lint(
             'LOG(Network, "Loading %s", makeASCIICString(url.string()).data());',
-            "Pass 'makeASCIICString(string)' instead of 'makeASCIICString(string).data()' to 'LOG()'. It converts typed strings itself."
+            "Pass the string instead of 'makeASCIICString(string).data()' to 'LOG()'. It converts strings itself."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 
         self.assert_lint(
             'SAFE_PRINTF("Loading %s", makeLatin1CString(url.string()).data());',
-            "Pass 'makeUTF8CString(string)' instead of 'makeLatin1CString(string).data()' to 'SAFE_PRINTF()'. It converts typed strings itself, and a Latin-1 pointer loses non-ASCII characters."
+            "Pass the string instead of 'makeLatin1CString(string).data()' to 'SAFE_PRINTF()'. It converts strings to UTF-8 itself, and a Latin-1 pointer loses non-ASCII characters."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 
         self.assert_lint(
             'RELEASE_LOG(Network, "Loading %s", makeUTF8CString(url.string()));',
+            "Pass the string instead of 'makeUTF8CString(string)' to 'RELEASE_LOG()'. It converts strings itself."
+            "  [runtime/log_string_conversion] [4]",
+            'foo.cpp')
+
+        self.assert_lint(
+            'RELEASE_LOG(Network, "Loading %s", url.string());',
+            '',
+            'foo.cpp')
+
+        self.assert_lint(
+            'LOG(Network, "Loading %s", makeUTF8CString(url.string(), ConversionMode::Strict));',
+            '',
+            'foo.cpp')
+
+        # The macros convert strings, not spans, so a span still needs makeUTF8CString().
+        self.assert_lint(
+            'LOG(Network, "Loading %s", makeUTF8CString(characterSpan));',
+            '',
+            'foo.cpp')
+
+        # Pointer arithmetic or another use of the result is not something the macro can do.
+        self.assert_lint(
+            'SAFE_DATALOGF("%s", makeUTF8CString(string) + startOffset);',
+            '',
+            'foo.cpp')
+
+        # Logging macros that take a message name instead of a format, such as HTMLMEDIAELEMENT_RELEASE_LOG(), declare
+        # the type of each parameter, here UTF8CStringView, so they still need the conversion.
+        self.assert_lint(
+            'HTMLMEDIAELEMENT_RELEASE_LOG(CanPlayType, makeUTF8CString(mimeType), canPlay);',
             '',
             'foo.cpp')
 
@@ -7410,7 +7440,7 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.mm')
 
         self.assert_lint(
-            'SAFE_WTFLOG(&channel, "%s", makeUTF8CString(message));',
+            'SAFE_WTFLOG(&channel, "%s", message);',
             '',
             'foo.cpp')
 
@@ -7453,7 +7483,7 @@ class WebKitStyleTest(CppStyleTestBase):
 
         self.assert_lint(
             'SAFE_OS_LOG(log, "%{public}s", message.legacyCStringPointer());',
-            "Pass the typed string instead of calling legacyCStringPointer(). 'SAFE_OS_LOG()' converts typed strings itself."
+            "Pass the string instead of calling legacyCStringPointer(). 'SAFE_OS_LOG()' converts strings itself."
             "  [runtime/log_string_conversion] [4]",
             'foo.mm')
 
@@ -7877,7 +7907,7 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.cpp')
 
         self.assert_lint(
-            'SAFE_DATALOGF("%s", makeUTF8CString(s));',
+            'SAFE_DATALOGF("%s", s);',
             '',
             'foo.cpp')
 

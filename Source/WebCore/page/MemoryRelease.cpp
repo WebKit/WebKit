@@ -273,7 +273,7 @@ void logMemoryStatistics(LogMemoryStatisticsReason reason)
         String tagName = displayNameForVMTag(i);
         if (!tagName)
             tagName = makeString("Tag "_s, i);
-        RELEASE_LOG(MemoryPressure, "  %" PUBLIC_LOG_STRING ": %lu MB in %zu regions", makeUTF8CString(tagName), dirty / MB, pages[i].regionCount);
+        RELEASE_LOG(MemoryPressure, "  %" PUBLIC_LOG_STRING ": %lu MB in %zu regions", tagName, dirty / MB, pages[i].regionCount);
     }
 
     bool shouldLogJavaScriptObjectCounts = os_variant_allows_internal_security_policies("com.apple.WebKit");

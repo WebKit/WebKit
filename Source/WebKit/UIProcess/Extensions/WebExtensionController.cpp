@@ -155,7 +155,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
     }
 
     if (!m_extensionContextBaseURLMap.add(extensionContext.baseURL().protocolHostAndPort(), extensionContext)) {
-        RELEASE_LOG_ERROR(Extensions, "Extension context already loaded with same base URL: %" PRIVATE_LOG_STRING, makeUTF8CString(extensionContext.baseURL().string()));
+        RELEASE_LOG_ERROR(Extensions, "Extension context already loaded with same base URL: %" PRIVATE_LOG_STRING, extensionContext.baseURL().string());
         m_extensionContexts.remove(extensionContext);
         return makeUnexpected(extensionContext.createError(WebExtensionContext::Error::BaseURLAlreadyInUse));
     }
@@ -175,7 +175,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
 
     auto extensionDirectory = storageDirectory(extensionContext);
     if (!!extensionDirectory && !FileSystem::makeAllDirectories(extensionDirectory))
-        RELEASE_LOG_ERROR(Extensions, "Failed to create directory: %" PRIVATE_LOG_STRING, makeUTF8CString(extensionDirectory));
+        RELEASE_LOG_ERROR(Extensions, "Failed to create directory: %" PRIVATE_LOG_STRING, extensionDirectory);
 
     auto loadResult = extensionContext.load(*this, WTF::move(extensionDirectory));
     if (!loadResult) {

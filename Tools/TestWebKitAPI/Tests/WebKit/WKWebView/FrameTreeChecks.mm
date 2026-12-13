@@ -108,7 +108,7 @@ static void printTree(_WKFrameTreeNode *n, size_t indent = 0)
 static void printTree(const ExpectedFrameTree& n, size_t indent = 0)
 {
     if (auto* s = std::get_if<String>(&n.remoteOrOrigin))
-        SAFE_WTFLOGALWAYS("%s%s", indentation(indent), makeUTF8CString(*s));
+        SAFE_WTFLOGALWAYS("%s%s", indentation(indent), *s);
     else
         SAFE_WTFLOGALWAYS("%s(remote)", indentation(indent));
     for (const auto& c : n.children)

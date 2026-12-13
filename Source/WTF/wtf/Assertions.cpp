@@ -692,14 +692,14 @@ void WTFInitializeLogChannelStatesFromString(WTFLogChannel* channels[], size_t c
             else if (equalLettersIgnoringASCIICase(level, "debug"_s))
                 logChannelLevel = WTFLogLevel::Debug;
             else
-                SAFE_WTFLOGALWAYS("Unknown logging level: %s", makeUTF8CString(level));
+                SAFE_WTFLOGALWAYS("Unknown logging level: %s", level);
         }
 
         if (WTFLogChannel* channel = WTFLogChannelByName(channels, count, component)) {
             channel->state = logChannelState;
             channel->level = logChannelLevel;
         } else
-            SAFE_WTFLOGALWAYS("Unknown logging channel: %s", makeUTF8CString(component));
+            SAFE_WTFLOGALWAYS("Unknown logging channel: %s", component);
     }
 }
 

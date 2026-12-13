@@ -91,7 +91,7 @@ void ProcessLauncher::launchProcess()
 
     if (appLocalPid < 0) {
 #ifndef NDEBUG
-        SAFE_FPRINTF(stderr, "Failed to launch process. err=0x%08x path=%s\n", appLocalPid, makeUTF8CString(m_launchOptions.processPath));
+        SAFE_FPRINTF(stderr, "Failed to launch process. err=0x%08x path=%s\n", appLocalPid, m_launchOptions.processPath);
 #endif
         return;
     }

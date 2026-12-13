@@ -232,7 +232,7 @@ bool hasProhibitedUsageStrings()
     for (NSString *prohibitedString : prohibitedStrings) {
         if ([infoDictionary objectForKey:prohibitedString]) {
             String message = adoptNS([[NSString alloc] initWithFormat:@"[In-App Browser Privacy] %@ used prohibited usage string %@.", retainPtr([[NSBundle mainBundle] bundleIdentifier]).get(), prohibitedString]).get();
-            SAFE_WTFLOGALWAYS("%s", makeUTF8CString(message));
+            SAFE_WTFLOGALWAYS("%s", message);
             hasProhibitedUsageStrings = true;
             break;
         }

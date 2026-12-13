@@ -158,7 +158,7 @@ bool waitUntilCaptureState(WKWebView *webView, _WKMediaCaptureStateDeprecated ex
             break;
     } while (true);
 
-    SAFE_WTFLOGALWAYS("Expected state %s, but after 10 seconds state is %s", makeUTF8CString(wkMediaCaptureStateString(expectedState)), makeUTF8CString(wkMediaCaptureStateString(state)));
+    SAFE_WTFLOGALWAYS("Expected state %s, but after 10 seconds state is %s", wkMediaCaptureStateString(expectedState), wkMediaCaptureStateString(state));
     return false;
 }
 

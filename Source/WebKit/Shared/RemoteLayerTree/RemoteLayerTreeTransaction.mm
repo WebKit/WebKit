@@ -278,7 +278,7 @@ static void dumpChangedLayers(TextStream& ts, const LayerPropertiesMap& changedL
 
 void RemoteLayerTreeTransaction::dump() const
 {
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(description()));
+    SAFE_WTFLOGALWAYS("%s", description());
 }
 
 String RemoteLayerTreeTransaction::description() const

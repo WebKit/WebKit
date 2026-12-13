@@ -248,7 +248,7 @@ std::unique_ptr<webrtc::VideoDecoder> GStreamerVideoDecoderFactory::Create(const
     if (WTF::equalLettersIgnoringASCIICase(formatName, "vp9"_s))
         return VP9Decoder::Create();
 
-    GST_ERROR("Could not create decoder for %s", makeUTF8CString(formatName));
+    GST_ERROR("Could not create decoder for %s", formatName);
     return nullptr;
 }
 

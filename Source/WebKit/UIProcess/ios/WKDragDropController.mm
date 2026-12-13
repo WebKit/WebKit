@@ -532,7 +532,7 @@ static NSArray<NSItemProvider *> *extractItemProvidersFromDropSession(id<UIDropS
         return;
     }
 
-    RELEASE_LOG(DragAndDrop, "Drag session: %p preparing to drag with attachment identifier: %s", session.get(), makeUTF8CString(info.attachmentIdentifier));
+    RELEASE_LOG(DragAndDrop, "Drag session: %p preparing to drag with attachment identifier: %s", session.get(), info.attachmentIdentifier);
 
     RetainPtr<NSString> utiType;
     RetainPtr<NSString> fileName;

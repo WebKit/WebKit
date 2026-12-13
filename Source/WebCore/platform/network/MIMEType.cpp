@@ -132,7 +132,7 @@ bool MIMEType::parseInput(StringView input)
     unsigned inputLength = input.length();
     skipSpaces(input, index);
     if (index >= inputLength)  {
-        LOG_ERROR("Invalid MIME type string '%s'", makeUTF8CString(input));
+        LOG_ERROR("Invalid MIME type string '%s'", input);
         return false;
     }
 

@@ -80,7 +80,7 @@ SUPPRESS_NODELETE static MappedType LEGACY_NODELETE resolvedValueForKey(const We
             return std::get<MappedType>(overriddenIt->value);
 
         // Overrides are parsed against the preference's type, so this means a writer stored the wrong type.
-        RELEASE_LOG_ERROR(Loading, "WebPreferencesStore: ignoring the override of %" PUBLIC_LOG_STRING " because it is not of the preference's type", makeUTF8CString(key));
+        RELEASE_LOG_ERROR(Loading, "WebPreferencesStore: ignoring the override of %" PUBLIC_LOG_STRING " because it is not of the preference's type", key);
         ASSERT_NOT_REACHED();
         return valueForKey<MappedType>(values, overriddenDefaults, key);
     }
@@ -184,7 +184,7 @@ void WebPreferencesStore::reportSetIfMasked(const String& key)
     if (!m_reportedMaskedKeys.add(key).isNewEntry)
         return;
 
-    RELEASE_LOG(Loading, "WebPreferencesStore: %" PUBLIC_LOG_STRING " was set while it is overridden; the overridden value applies until the override is withdrawn", makeUTF8CString(key));
+    RELEASE_LOG(Loading, "WebPreferencesStore: %" PUBLIC_LOG_STRING " was set while it is overridden; the overridden value applies until the override is withdrawn", key);
 }
 
 void WebPreferencesStore::deleteKey(const String& key)
@@ -234,7 +234,7 @@ void WebPreferencesStore::logNonDefaultValues() const
         checkEntry(key, value);
 
     if (!nonDefaultPrefs.isEmpty())
-        RELEASE_LOG(Loading, "WebPreferencesStore: non-default preferences: %" PUBLIC_LOG_STRING, makeUTF8CString(nonDefaultPrefs.toString()));
+        RELEASE_LOG(Loading, "WebPreferencesStore: non-default preferences: %" PUBLIC_LOG_STRING, nonDefaultPrefs.toString());
 
     StringBuilder overrides;
     for (auto& [key, value] : borrow(m_overriddenValues)) {
@@ -244,7 +244,7 @@ void WebPreferencesStore::logNonDefaultValues() const
         appendValueToStringBuilder(overrides, value);
     }
     if (!overrides.isEmpty())
-        RELEASE_LOG(Loading, "WebPreferencesStore: overridden preferences (these take precedence over the above): %" PUBLIC_LOG_STRING, makeUTF8CString(overrides.toString()));
+        RELEASE_LOG(Loading, "WebPreferencesStore: overridden preferences (these take precedence over the above): %" PUBLIC_LOG_STRING, overrides.toString());
 #endif
 }
 

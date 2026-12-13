@@ -106,7 +106,7 @@ GStreamerQuirksManager::GStreamerQuirksManager(bool isForTesting, bool loadQuirk
             else if (WTF::equalLettersIgnoringASCIICase(identifier, "westeros"_s))
                 quirk = WTF::makeUnique<GStreamerQuirkWesteros>();
             else {
-                GST_WARNING("Unknown quirk requested: %s. Skipping", makeUTF8CString(identifier));
+                GST_WARNING("Unknown quirk requested: %s. Skipping", identifier);
                 continue;
             }
 

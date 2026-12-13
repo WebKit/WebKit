@@ -359,7 +359,7 @@ static Vector<WKPageRangeForTesting> printReftestPageRanges()
         auto first = dash == notFound ? parseInteger<unsigned>(range) : pageNumber(range.left(dash), 1);
         auto last = dash == notFound ? first : pageNumber(range.substring(dash + 1), std::numeric_limits<unsigned>::max());
         if (!first || !last) {
-            SAFE_FPRINTF(stderr, "WARNING: Ignoring malformed reftest-pages value \"%s\"\n", makeUTF8CString(result.pages));
+            SAFE_FPRINTF(stderr, "WARNING: Ignoring malformed reftest-pages value \"%s\"\n", result.pages);
             return { };
         }
         ranges.append({ *first, *last });

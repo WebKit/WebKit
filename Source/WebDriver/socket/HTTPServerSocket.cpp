@@ -92,7 +92,7 @@ void HTTPRequestHandler::didReceive(RemoteInspectorSocketEndpoint&, ConnectionID
         auto& headers = message.requestHeaders;
         auto result = validateRequestHeaders(headerValue(headers, "Host"_s), headerValue(headers, "Origin"_s), message.method, headerValue(headers, "Content-Type"_s));
         if (!result) {
-            RELEASE_LOG_ERROR(WebDriverClassic, "Rejected HTTP request: %s", makeUTF8CString(result.error()));
+            RELEASE_LOG_ERROR(WebDriverClassic, "Rejected HTTP request: %s", result.error());
             sendResponse(rejectedRequestResponse(result.error()));
             return;
         }

@@ -73,7 +73,7 @@ bool GlobalPreferenceOverridesController::isOverridableTo(const String& key, con
 std::optional<WebPreferencesStore::Value> GlobalPreferenceOverridesController::parseOverride(const String& key, const String& value)
 {
     if (!isOverridable(key)) {
-        RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: refusing to override %" PUBLIC_LOG_STRING "; it has no securityOverridableValues", makeUTF8CString(key));
+        RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: refusing to override %" PUBLIC_LOG_STRING "; it has no securityOverridableValues", key);
         return std::nullopt;
     }
 
@@ -107,7 +107,7 @@ std::optional<WebPreferencesStore::Value> GlobalPreferenceOverridesController::p
         });
 
     if (parsed && !isOverridableTo(key, *parsed)) {
-        RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: refusing to override %" PUBLIC_LOG_STRING " to \"%" PUBLIC_LOG_STRING "\"; that is not one of its securityOverridableValues", makeUTF8CString(key), makeUTF8CString(value));
+        RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: refusing to override %" PUBLIC_LOG_STRING " to \"%" PUBLIC_LOG_STRING "\"; that is not one of its securityOverridableValues", key, value);
         return std::nullopt;
     }
 
@@ -123,7 +123,7 @@ void GlobalPreferenceOverridesController::setOverrides(const HashMap<String, Str
     for (auto& [key, value] : delivered) {
         auto parsed = parseOverride(key, value);
         if (!parsed) {
-            RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: ignoring %" PUBLIC_LOG_STRING "=\"%" PUBLIC_LOG_STRING "\"; this build has no such preference, it is not securityOverridable to that value, or the value is not of its type", makeUTF8CString(key), makeUTF8CString(value));
+            RELEASE_LOG_ERROR(Process, "GlobalPreferenceOverridesController: ignoring %" PUBLIC_LOG_STRING "=\"%" PUBLIC_LOG_STRING "\"; this build has no such preference, it is not securityOverridable to that value, or the value is not of its type", key, value);
             continue;
         }
         overrides.set(key, WTF::move(*parsed));

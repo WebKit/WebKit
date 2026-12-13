@@ -834,7 +834,7 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
     webkit_uri_scheme_request_finish(request, stream.get(), streamLength, "text/html");
 
     if (requestURL.path() == "/stdout"_s)
-        SAFE_WTFLOGALWAYS("GPU information\n%s", makeUTF8CString(prettyPrintJSON(infoAsString)));
+        SAFE_WTFLOGALWAYS("GPU information\n%s", prettyPrintJSON(infoAsString));
 }
 
 } // namespace WebKit

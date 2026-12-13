@@ -318,7 +318,7 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
         result.append(WTF::move(rule));
     }
     if (!ignoredEntries.isEmpty())
-        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Ignoring %zu invalid link component hiding entries: %{public}s", ignoredEntries.size(), makeUTF8CString(makeString(interleave(ignoredEntries, "; "_s))));
+        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Ignoring %zu invalid link component hiding entries: %{public}s", ignoredEntries.size(), makeString(interleave(ignoredEntries, "; "_s)));
     return result;
 }
 

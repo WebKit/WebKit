@@ -75,7 +75,7 @@ JSValueRef WebExtensionAPIRuntimeBase::reportError(const String& errorMessage, J
     ASSERT(!errorMessage.isEmpty());
     ASSERT(contextRef);
 
-    RELEASE_LOG_ERROR(Extensions, "Runtime error reported: %" PUBLIC_LOG_STRING, makeUTF8CString(errorMessage));
+    RELEASE_LOG_ERROR(Extensions, "Runtime error reported: %" PUBLIC_LOG_STRING, errorMessage);
 
     auto result = Protected(contextRef, makeErrorValue(contextRef, errorMessage));
 

@@ -897,7 +897,7 @@ bool protocolIs(StringView string, ASCIILiteral protocol)
 
 void URL::print() const
 {
-    SAFE_PRINTF("%s\n", makeUTF8CString(m_string));
+    SAFE_PRINTF("%s\n", m_string);
 }
 
 #endif

@@ -374,13 +374,13 @@ void GStreamerRegistryScanner::refresh()
 #ifndef GST_DISABLE_GST_DEBUG
     GST_DEBUG("%s registry scanner initialized", m_isMediaSource ? "MSE" : "Regular playback");
     for (auto& mimeType : m_decoderMimeTypeSet)
-        GST_DEBUG("Decoder mime-type registered: %s", makeUTF8CString(mimeType));
+        GST_DEBUG("Decoder mime-type registered: %s", mimeType);
     for (auto& [codec, result] : m_decoderCodecMap)
-        GST_DEBUG("%s decoder codec pattern registered: %s", result.isUsingHardware ? "Hardware" : "Software", makeUTF8CString(codec));
+        GST_DEBUG("%s decoder codec pattern registered: %s", result.isUsingHardware ? "Hardware" : "Software", codec);
     for (auto& mimeType : m_encoderMimeTypeSet)
-        GST_DEBUG("Encoder mime-type registered: %s", makeUTF8CString(mimeType));
+        GST_DEBUG("Encoder mime-type registered: %s", mimeType);
     for (auto& [codec, result] : m_encoderCodecMap)
-        GST_DEBUG("%s encoder codec pattern registered: %s", result.isUsingHardware ? "Hardware" : "Software", makeUTF8CString(codec));
+        GST_DEBUG("%s encoder codec pattern registered: %s", result.isUsingHardware ? "Hardware" : "Software", codec);
 #endif
 }
 
@@ -796,7 +796,7 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isHEVCCode
     }
 
     if (!GStreamerCodecUtilities::parseHEVCProfile(codec)) {
-        GST_ERROR("HEVC codec string is invalid: %s", makeUTF8CString(codec));
+        GST_ERROR("HEVC codec string is invalid: %s", codec);
         return { false, nullptr };
     }
 
@@ -834,7 +834,7 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isCodecSup
 
 #ifndef GST_DISABLE_GST_DEBUG
     ASCIILiteral configLogString = configurationNameForLogging(configuration);
-    GST_LOG("Checked %s %s codec \"%s\" supported %s", shouldCheckForHardwareUse ? "hardware" : "software", configLogString.characters(), makeUTF8CString(codec), boolForPrinting(result.isSupported));
+    GST_LOG("Checked %s %s codec \"%s\" supported %s", shouldCheckForHardwareUse ? "hardware" : "software", configLogString.characters(), codec, boolForPrinting(result.isSupported));
 #endif
     return result;
 }
@@ -915,7 +915,7 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isMIMETypeSupported(Con
             }
             GRefPtr codecCaps = adoptGRef(gst_codec_utils_caps_from_mime_codec(makeUTF8CString(mimeCodec).legacyCStringPointer()));
             if (!codecCaps) {
-                GST_WARNING("Unable to convert codec %s to caps", makeUTF8CString(mimeCodec));
+                GST_WARNING("Unable to convert codec %s to caps", mimeCodec);
                 continue;
             }
             auto structure = gst_caps_get_structure(codecCaps.get(), 0);
@@ -998,7 +998,7 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isAVC1Code
 
     auto [profile, level] = GStreamerCodecUtilities::parseH264ProfileAndLevel(codec);
     if (!profile || !level) {
-        GST_ERROR("H.264 profile / level was not recognised in codec %s", makeUTF8CString(codec));
+        GST_ERROR("H.264 profile / level was not recognised in codec %s", codec);
         return { false, nullptr };
     }
 
@@ -1053,7 +1053,7 @@ static bool parseAC4LevelAndProfile(const String& codec)
     // Full format requires exactly 4 components: ["ac-4", bitstream_version, presentation_version, mdcompat].
     // See ETSI TS 103 190-2 v1.3.1 Appendix E.13.
     if (parts.size() != 4) {
-        GST_WARNING("AC-4 codec string has wrong number of components: %s", makeUTF8CString(codec));
+        GST_WARNING("AC-4 codec string has wrong number of components: %s", codec);
         return false;
     }
 
@@ -1063,14 +1063,14 @@ static bool parseAC4LevelAndProfile(const String& codec)
     // presentation_version must be 1 (stereo/5.1); value 2 denotes IMS which is assumed not supported.
     auto presentationVersion = parseInteger<unsigned>(parts[2]);
     if (!presentationVersion || *presentationVersion != 1) {
-        GST_DEBUG("AC-4 codec string has unsupported presentation_version: %s", makeUTF8CString(codec));
+        GST_DEBUG("AC-4 codec string has unsupported presentation_version: %s", codec);
         return false;
     }
     // md_compat (level): only levels 0-3 are assumed supported.
     // Levels 4-6 are reserved by the AC-4 spec. Level 7 (unlimited number of tracks) is assumed unsupported.
     auto mdcompat = parseInteger<unsigned>(parts[3]);
     if (!mdcompat || *mdcompat > 3) {
-        GST_DEBUG("AC-4 codec string has unsupported mdcompat level: %s", makeUTF8CString(codec));
+        GST_DEBUG("AC-4 codec string has unsupported mdcompat level: %s", codec);
         return false;
     }
     return true;
@@ -1089,7 +1089,7 @@ GStreamerRegistryScanner::RegistryLookupResult GStreamerRegistryScanner::isConfi
         auto& videoConfiguration = mediaConfiguration.video.value();
 #ifndef GST_DISABLE_GST_DEBUG
         GST_DEBUG("Checking %s support for video configuration: \"%s\" size: %ux%u bitrate: %" G_GUINT64_FORMAT " framerate: %f", configLogString.characters(),
-            makeUTF8CString(videoConfiguration.contentType),
+            videoConfiguration.contentType,
             videoConfiguration.width, videoConfiguration.height,
             videoConfiguration.bitrate, videoConfiguration.framerate);
 #endif
@@ -1138,7 +1138,7 @@ GStreamerRegistryScanner::RegistryLookupResult GStreamerRegistryScanner::isConfi
         auto& audioConfiguration = mediaConfiguration.audio.value();
 #ifndef GST_DISABLE_GST_DEBUG
         GST_DEBUG("Checking %s support for audio configuration: \"%s\" %s channels, bitrate: %" G_GUINT64_FORMAT " samplerate: %u", configLogString.characters(),
-            makeUTF8CString(audioConfiguration.contentType), makeUTF8CString(audioConfiguration.channels),
+            audioConfiguration.contentType, audioConfiguration.channels,
             audioConfiguration.bitrate.value_or(0), audioConfiguration.samplerate.value_or(0));
 #endif
         auto mimeType = MIMEType::parse(audioConfiguration.contentType);

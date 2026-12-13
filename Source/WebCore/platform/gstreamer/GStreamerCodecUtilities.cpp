@@ -73,7 +73,7 @@ std::pair<UTF8CStringView, String> GStreamerCodecUtilities::parseH264ProfileAndL
         level = String(byteCast<Latin1Character>(unsafeSpan(levelAsStringFallback)));
     }
 
-    GST_DEBUG("Codec %s translates to H.264 profile %s and level %s", makeUTF8CString(codec), GST_STR_NULL(profile.utf8()), makeUTF8CString(level));
+    GST_DEBUG("Codec %s translates to H.264 profile %s and level %s", codec, GST_STR_NULL(profile.utf8()), level);
     return { profile, level };
 }
 
@@ -289,7 +289,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> h264CapsFromCodecString(con
     }
 
     auto pixelFormat = formatBuilder.toString();
-    GST_DEBUG("Setting pixel format %s for profile %s", makeUTF8CString(pixelFormat), profile.utf8());
+    GST_DEBUG("Setting pixel format %s for profile %s", pixelFormat, profile.utf8());
     GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeUTF8CString(pixelFormat).legacyCStringPointer(), nullptr));
     return { inputCaps, outputCaps };
 }
@@ -298,10 +298,10 @@ UTF8CStringView GStreamerCodecUtilities::parseHEVCProfile(const String& codec)
 {
     ensureDebugCategoryInitialized();
 
-    GST_DEBUG("Parsing HEVC codec string: %s", makeUTF8CString(codec));
+    GST_DEBUG("Parsing HEVC codec string: %s", codec);
     auto parameters = parseHEVCCodecParameters(codec);
     if (!parameters) {
-        GST_WARNING("Invalid HEVC codec: %s", makeUTF8CString(codec));
+        GST_WARNING("Invalid HEVC codec: %s", codec);
         return nullptr;
     }
 
@@ -359,7 +359,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> h265CapsFromCodecString(con
     }
 
     auto pixelFormat = formatBuilder.toString();
-    GST_DEBUG("Setting pixel format %s for profile %s", makeUTF8CString(pixelFormat), profile.utf8());
+    GST_DEBUG("Setting pixel format %s for profile %s", pixelFormat, profile.utf8());
     GRefPtr inputCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, makeUTF8CString(pixelFormat).legacyCStringPointer(), nullptr));
     return { inputCaps, outputCaps };
 }
@@ -371,7 +371,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> vpxCapsFromCodecString(cons
         parameters = parseVPCodecParametersIgnoringColorFields(codecString);
 
     if (!parameters) {
-        GST_DEBUG("Unable to parse codec string %s", makeUTF8CString(codecString));
+        GST_DEBUG("Unable to parse codec string %s", codecString);
         return { nullptr, nullptr };
     }
     GRefPtr inputCaps = adoptGRef(gst_caps_new_any());
@@ -694,7 +694,7 @@ static std::pair<GRefPtr<GstCaps>, GRefPtr<GstCaps>> av1CapsFromCodecString(cons
         gst_caps_set_simple(outputCaps.get(), "chroma-format", G_TYPE_STRING, chromaFormat.characters(), nullptr);
 
     GRefPtr inputCaps = adoptGRef(gst_video_info_to_caps(&info));
-    GST_DEBUG("Codec %s maps to input %" GST_PTR_FORMAT " and output %" GST_PTR_FORMAT, makeUTF8CString(codecString), inputCaps.get(), outputCaps.get());
+    GST_DEBUG("Codec %s maps to input %" GST_PTR_FORMAT " and output %" GST_PTR_FORMAT, codecString, inputCaps.get(), outputCaps.get());
     return { inputCaps, outputCaps };
 }
 

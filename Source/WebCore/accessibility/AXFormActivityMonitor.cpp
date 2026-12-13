@@ -73,11 +73,11 @@ void logFormActivity(const String& message)
 {
 #if !LOG_DISABLED
     if (LOG_CHANNEL(AccessibilityFormErrors).state != logChannelStateOff) {
-        LOG(AccessibilityFormErrors, "%s", makeUTF8CString(message));
+        LOG(AccessibilityFormErrors, "%s", message);
         return;
     }
 #endif
-    RELEASE_LOG(AccessibilityFormErrors, "%" PUBLIC_LOG_STRING, makeUTF8CString(message));
+    RELEASE_LOG(AccessibilityFormErrors, "%" PUBLIC_LOG_STRING, message);
 }
 
 // How long to keep watching after a submission attempt. Long enough for a server round-trip to come

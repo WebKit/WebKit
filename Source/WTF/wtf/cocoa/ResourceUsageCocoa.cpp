@@ -59,7 +59,7 @@ void logFootprintComparison(const std::array<TagInfo, 256>& before, const std::a
             tagName = makeString("Tag "_s, i).releaseImpl();
         SAFE_WTFLOGALWAYS("  %02X %16s %10ld %10ld %10ld",
             i,
-            makeUTF8CString(tagName),
+            tagName,
             dirtyBefore,
             dirtyAfter,
             dirtyDiff

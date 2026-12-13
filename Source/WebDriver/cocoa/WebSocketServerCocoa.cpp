@@ -211,7 +211,7 @@ void WebSocketServer::startConnection(WebSocketMessageHandler::Connection&& conn
         // machine. Clients that aren't browsers usually send no origin.
         auto origin = originOfHandshake(request);
         if (!origin.isNull() && !isLoopbackURL(origin)) {
-            RELEASE_LOG(WebDriverBiDi, "Rejecting a WebSocket handshake from origin %s", makeUTF8CString(origin));
+            RELEASE_LOG(WebDriverBiDi, "Rejecting a WebSocket handshake from origin %s", origin);
             return rejection.get();
         }
 
@@ -346,7 +346,7 @@ void WebSocketServer::didCloseConnection(const WebSocketMessageHandler::Connecti
 void WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
 {
     ASSERT(connection);
-    RELEASE_LOG(WebDriverBiDi, "Sending message: %s", makeUTF8CString(message));
+    RELEASE_LOG(WebDriverBiDi, "Sending message: %s", message);
     sendText(connection.get(), makeUTF8CString(message).span());
 }
 

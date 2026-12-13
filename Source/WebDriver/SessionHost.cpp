@@ -83,7 +83,7 @@ long SessionHost::sendCommandToBackend(const String& command, RefPtr<JSON::Objec
     if (parameters)
         messageBuilder.append(",\"params\":"_s, parameters->toJSONString());
     messageBuilder.append('}');
-    RELEASE_LOG_INFO(SessionHost, "    SEND inspector #%04ld: Automation.%s (%u bytes)", sequenceID, makeUTF8CString(command), messageBuilder.length());
+    RELEASE_LOG_INFO(SessionHost, "    SEND inspector #%04ld: Automation.%s (%u bytes)", sequenceID, command, messageBuilder.length());
     sendMessageToBackend(messageBuilder.toString());
 
     return sequenceID;
@@ -110,7 +110,7 @@ void SessionHost::dispatchMessage(const String& message)
             return;
         dispatchBidiMessage(WTF::move(messageObject));
 #else
-        RELEASE_LOG_ERROR(SessionHost, "Received from browser message without id: %s", makeUTF8CString(message));
+        RELEASE_LOG_ERROR(SessionHost, "Received from browser message without id: %s", message);
 #endif
         return;
     }
@@ -159,7 +159,7 @@ void SessionHost::dispatchBidiMessage(RefPtr<JSON::Object>&& eventMoveIn)
     if (m_bidiHandler)
         m_bidiHandler->dispatchBidiMessage(WTF::move(event));
     else
-        RELEASE_LOG(SessionHost, "No bidi message handler to dispatch message %s", makeUTF8CString(event->toJSONString()));
+        RELEASE_LOG(SessionHost, "No bidi message handler to dispatch message %s", event->toJSONString());
 }
 #endif
 

@@ -330,8 +330,8 @@ bool isProtocolAllowed(const WTF::URL& url)
         || isProtocolAllowedByEnvironment(protocol)
         || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(protocol));
 
-    GST_DEBUG("URL: %s", makeUTF8CString(url.string()));
-    GST_DEBUG("Requested protocol: %s (allowed: %s)", makeUTF8CString(protocol), isAllowed ? "yes" : "no");
+    GST_DEBUG("URL: %s", url.string());
+    GST_DEBUG("Requested protocol: %s (allowed: %s)", protocol, isAllowed ? "yes" : "no");
 
     return isAllowed;
 }
@@ -693,7 +693,7 @@ void WebCoreLogObserver::didLogMessage(const WTFLogChannel& channel, WTFLogLevel
     const char* file = location ? location->file : __FILE__;
     const char* function = location ? location->function : __FUNCTION__;
     int line = location ? location->line : __LINE__;
-    SAFE_GST_DEBUG_LOG(debugCategory(), gstDebugLevel, file, function, line, nullptr, "%s", makeUTF8CString(logString));
+    SAFE_GST_DEBUG_LOG(debugCategory(), gstDebugLevel, file, function, line, nullptr, "%s", logString);
 #else
     UNUSED_PARAM(channel);
     UNUSED_PARAM(level);
@@ -1227,7 +1227,7 @@ GstElement* /* (transfer floating) */ createAutoAudioSink(const String& role)
             GUniquePtr<GstStructure> properties(gstStructureNew("stream-properties", "media.role", G_TYPE_STRING, makeUTF8CString(*role)));
             g_object_set(object, "stream-properties", properties.get(), nullptr);
 IGNORE_WARNINGS_BEGIN("cast-align")
-            GST_DEBUG("Set media.role as %s on %" GST_PTR_FORMAT, makeUTF8CString(*role), GST_ELEMENT_CAST(object));
+            GST_DEBUG("Set media.role as %s on %" GST_PTR_FORMAT, *role, GST_ELEMENT_CAST(object));
 IGNORE_WARNINGS_END
         }
         if (g_object_class_find_property(objectClass, "client-name")) {

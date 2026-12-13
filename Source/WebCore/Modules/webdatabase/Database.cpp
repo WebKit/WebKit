@@ -113,14 +113,14 @@ static bool setTextValueInDatabase(SQLiteDatabase& db, StringView query, const S
 {
     auto statement = db.prepareStatementSlow(query);
     if (!statement) {
-        LOG_ERROR("Failed to prepare statement to set value in database (%s)", makeUTF8CString(query));
+        LOG_ERROR("Failed to prepare statement to set value in database (%s)", query);
         return false;
     }
 
     statement->bindText(1, value);
 
     if (statement->step() != SQLITE_DONE) {
-        LOG_ERROR("Failed to step statement to set value in database (%s)", makeUTF8CString(query));
+        LOG_ERROR("Failed to step statement to set value in database (%s)", query);
         return false;
     }
 
@@ -131,7 +131,7 @@ static bool retrieveTextResultFromDatabase(SQLiteDatabase& db, StringView query,
 {
     auto statement = db.prepareStatementSlow(query);
     if (!statement) {
-        LOG_ERROR("Error (%i) preparing statement to read text result from database (%s)", db.lastError(), makeUTF8CString(query));
+        LOG_ERROR("Error (%i) preparing statement to read text result from database (%s)", db.lastError(), query);
         return false;
     }
 
@@ -145,7 +145,7 @@ static bool retrieveTextResultFromDatabase(SQLiteDatabase& db, StringView query,
         return true;
     }
 
-    LOG_ERROR("Error (%i) reading text result from database (%s)", result, makeUTF8CString(query));
+    LOG_ERROR("Error (%i) reading text result from database (%s)", result, query);
     return false;
 }
 
@@ -347,7 +347,7 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
         if (auto entry = guidToVersionMap().getOptional(m_guid)) {
             // Map null string to empty string (see updateGUIDVersionMap()).
             currentVersion = entry->version.isNull() ? emptyString() : entry->version.isolatedCopy();
-            LOG(StorageAPI, "Current cached version for guid %i is %s", m_guid, makeUTF8CString(currentVersion));
+            LOG(StorageAPI, "Current cached version for guid %i is %s", m_guid, currentVersion);
         } else {
             LOG(StorageAPI, "No cached version for guid %i", m_guid);
 
@@ -376,9 +376,9 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
             }
 
             if (currentVersion.length()) {
-                LOG(StorageAPI, "Retrieved current version %s from database %s", makeUTF8CString(currentVersion), makeUTF8CString(databaseDebugName()));
+                LOG(StorageAPI, "Retrieved current version %s from database %s", currentVersion, databaseDebugName());
             } else if (!m_new || shouldSetVersionInNewDatabase) {
-                LOG(StorageAPI, "Setting version %s in database %s that was just created", makeUTF8CString(m_expectedVersion), makeUTF8CString(databaseDebugName()));
+                LOG(StorageAPI, "Setting version %s in database %s that was just created", m_expectedVersion, databaseDebugName());
                 if (!setVersionInDatabase(m_expectedVersion, false)) {
                     String message = formatErrorMessage("unable to open database, failed to write current version"_s, m_sqliteDatabase->lastError(), m_sqliteDatabase->lastErrorMsg());
                     transaction.rollback();
@@ -393,7 +393,7 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
     }
 
     if (currentVersion.isNull()) {
-        LOG(StorageAPI, "Database %s does not have its version set", makeUTF8CString(databaseDebugName()));
+        LOG(StorageAPI, "Database %s does not have its version set", databaseDebugName());
         currentVersion = emptyString();
     }
 
@@ -450,7 +450,7 @@ bool Database::getVersionFromDatabase(String& version, bool shouldCacheVersion)
         if (shouldCacheVersion)
             setCachedVersion(version);
     } else
-        LOG_ERROR("Failed to retrieve version from database %s", makeUTF8CString(databaseDebugName()));
+        LOG_ERROR("Failed to retrieve version from database %s", databaseDebugName());
 
     m_databaseAuthorizer->enable();
 
@@ -470,7 +470,7 @@ bool Database::setVersionInDatabase(const String& version, bool shouldCacheVersi
         if (shouldCacheVersion)
             setCachedVersion(version);
     } else
-        LOG_ERROR("Failed to set version %s in database (%s)", makeUTF8CString(version), makeUTF8CString(query));
+        LOG_ERROR("Failed to set version %s in database (%s)", version, query);
 
     m_databaseAuthorizer->enable();
 
@@ -565,7 +565,7 @@ void Database::markAsDeletedAndClose()
     if (m_deleted)
         return;
 
-    LOG(StorageAPI, "Marking %s (%p) as deleted", makeUTF8CString(stringIdentifierIsolatedCopy()), this);
+    LOG(StorageAPI, "Marking %s (%p) as deleted", stringIdentifierIsolatedCopy(), this);
     m_deleted = true;
 
     close();
@@ -702,7 +702,7 @@ Vector<String> Database::performGetTableNames()
 
     auto statement = sqliteDatabase().prepareStatement("SELECT name FROM sqlite_master WHERE type='table';"_s);
     if (!statement) {
-        LOG_ERROR("Unable to retrieve list of tables for database %s", makeUTF8CString(databaseDebugName()));
+        LOG_ERROR("Unable to retrieve list of tables for database %s", databaseDebugName());
         enableAuthorizer();
         return Vector<String>();
     }
@@ -718,7 +718,7 @@ Vector<String> Database::performGetTableNames()
     enableAuthorizer();
 
     if (result != SQLITE_DONE) {
-        LOG_ERROR("Error getting tables for database %s", makeUTF8CString(databaseDebugName()));
+        LOG_ERROR("Error getting tables for database %s", databaseDebugName());
         return Vector<String>();
     }
 

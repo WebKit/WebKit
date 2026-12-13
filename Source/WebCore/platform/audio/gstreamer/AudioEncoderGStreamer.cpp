@@ -109,7 +109,7 @@ Ref<AudioEncoder::CreatePromise> GStreamerAudioEncoder::create(const String& cod
     auto internalEncoder = GStreamerInternalAudioEncoder::create(WTF::move(descriptionCallback), WTF::move(outputCallback), WTF::move(element));
     auto error = internalEncoder->initialize(codecName, config);
     if (!error.isEmpty()) {
-        GST_WARNING("Error creating encoder: %s", makeUTF8CString(error));
+        GST_WARNING("Error creating encoder: %s", error);
         return CreatePromise::createAndReject(makeString("GStreamer encoding initialization failed with error: "_s, codecName));
     }
     auto encoder = adoptRef(*new GStreamerAudioEncoder(WTF::move(internalEncoder)));
@@ -253,7 +253,7 @@ GStreamerInternalAudioEncoder::~GStreamerInternalAudioEncoder()
 
 String GStreamerInternalAudioEncoder::initialize(const String& codecName, const AudioEncoder::Config& config)
 {
-    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", makeUTF8CString(codecName));
+    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", codecName);
 
     auto name = GMallocString::unsafeAdoptFromUTF8(gst_element_get_name(m_encoder.get()));
     if (codecName.startsWith("mp4a"_s)) {

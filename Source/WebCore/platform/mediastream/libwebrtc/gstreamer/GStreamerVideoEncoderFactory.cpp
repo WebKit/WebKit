@@ -101,12 +101,12 @@ public:
             return;
         }
 
-        GST_INFO("Creating WebRTC video encoder for codec %s", makeUTF8CString(codecName));
+        GST_INFO("Creating WebRTC video encoder for codec %s", codecName);
         auto result = GStreamerVideoEncoder::create(codecName, config, [](auto&&) { }, [&](auto&& encodedFrame) {
             notifyEncodedFrame(WTF::move(encodedFrame));
         });
         if (!result) {
-            SAFE_GST_PRINTERRLN("Unable to create GStreamer video encoder: %s", makeUTF8CString(result.error()));
+            SAFE_GST_PRINTERRLN("Unable to create GStreamer video encoder: %s", result.error());
             return;
         }
         lazyInitialize(m_internalEncoder, WTF::move(*result));

@@ -239,7 +239,7 @@ WritingToolsController::WritingToolsController(Page& page)
 
 void WritingToolsController::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
 {
-    RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s)", session ? makeUTF8CString(session->identifier.toString()) : ""_s);
+    RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s)", session ? session->identifier.toString() : ""_si);
 
     m_clientPreservedNodes = WTF::move(preservedNodes);
 
@@ -252,7 +252,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
 
     auto contextRange = contextRangeForSession(*document, session);
     if (!contextRange) {
-        RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => no context range", session ? makeUTF8CString(session->identifier.toString()) : ""_s);
+        RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => no context range", session ? session->identifier.toString() : ""_si);
         completionHandler({ });
         return;
     }
@@ -287,11 +287,11 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
     auto selectedTextCharacterRange = selectedTextRange ? characterRange(*contextRange, *selectedTextRange) : CharacterRange { };
 
     if (attributedStringFromRange.string.isEmpty())
-        RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => attributed string is empty", session ? makeUTF8CString(session->identifier.toString()) : ""_s);
+        RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => attributed string is empty", session ? session->identifier.toString() : ""_si);
 
     auto attributedStringLength = attributedStringFromRange.string.length();
     if (auto clampedRange = rangeClampedToLength(selectedTextCharacterRange, attributedStringLength); clampedRange != selectedTextCharacterRange) [[unlikely]] {
-        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => selected range (%llu, %llu) does not fit within attributed string (length %u)", session ? makeUTF8CString(session->identifier.toString()) : ""_s, selectedTextCharacterRange.location, selectedTextCharacterRange.length, attributedStringLength);
+        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => selected range (%llu, %llu) does not fit within attributed string (length %u)", session ? session->identifier.toString() : ""_si, selectedTextCharacterRange.location, selectedTextCharacterRange.length, attributedStringLength);
         selectedTextCharacterRange = clampedRange;
     }
 
@@ -303,7 +303,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
         return;
     }
 
-    RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => context length: %u, selected range: (%llu, %llu), preserved ranges: [%s]", makeUTF8CString(session->identifier.toString()), attributedStringLength, selectedTextCharacterRange.location, selectedTextCharacterRange.length, makeUTF8CString(preservedRangesDescription(attributedStringFromRange)));
+    RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => context length: %u, selected range: (%llu, %llu), preserved ranges: [%s]", session->identifier.toString(), attributedStringLength, selectedTextCharacterRange.location, selectedTextCharacterRange.length, preservedRangesDescription(attributedStringFromRange));
 
     switch (session->type) {
     case WritingTools::Session::Type::Proofreading:
@@ -329,7 +329,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
     // attributed string formed by the context range; the length of the entire context range
     // being equal to the length of the attributed string implies the range is valid.
     if (attributedStringLength != contextRangeCharacterCount) [[unlikely]] {
-        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => attributed string length (%u) != context range length (%llu)", makeUTF8CString(session->identifier.toString()), attributedStringLength, contextRangeCharacterCount);
+        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => attributed string length (%u) != context range length (%llu)", session->identifier.toString(), attributedStringLength, contextRangeCharacterCount);
         ASSERT_NOT_REACHED();
         completionHandler({ });
         return;
@@ -485,7 +485,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
         return;
     }
 
-    RELEASE_LOG(WritingTools, "WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion (%s) [new state: %hhu, suggestion: %s]", makeUTF8CString(state->session.identifier.toString()), std::to_underlying(newTextSuggestionState), makeUTF8CString(textSuggestion.identifier.toString()));
+    RELEASE_LOG(WritingTools, "WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion (%s) [new state: %hhu, suggestion: %s]", state->session.identifier.toString(), std::to_underlying(newTextSuggestionState), textSuggestion.identifier.toString());
 
     RefPtr document = this->document();
     if (!document) {
@@ -773,7 +773,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
     // Precondition: the range is always relative to the context's attributed text, so by definition it must
     // be strictly less than the length of the attributed string.
     if (contextTextCharacterCount < range.location + range.length) [[unlikely]] {
-        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange (%s) => trying to replace a range larger than the context range (context range length: %u, range.location %llu, range.length %llu)", makeUTF8CString(state->session.identifier.toString()), contextTextCharacterCount, range.location, range.length);
+        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange (%s) => trying to replace a range larger than the context range (context range length: %u, range.location %llu, range.length %llu)", state->session.identifier.toString(), contextTextCharacterCount, range.location, range.length);
         compositionSessionDidFinishReplacement();
         ASSERT_NOT_REACHED();
         return;
@@ -803,7 +803,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
     auto sessionRangeCharacterCount = characterCount(sessionRange);
 
     if (range.length + sessionRangeCharacterCount < contextTextCharacterCount) [[unlikely]] {
-        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange (%s) => the range offset by the character count delta must have a non-negative size (context range length: %u, range.length %llu, session length: %llu)", makeUTF8CString(state->session.identifier.toString()), contextTextCharacterCount, range.length, sessionRangeCharacterCount);
+        RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::compositionSessionDidReceiveTextWithReplacementRange (%s) => the range offset by the character count delta must have a non-negative size (context range length: %u, range.length %llu, session length: %llu)", state->session.identifier.toString(), contextTextCharacterCount, range.length, sessionRangeCharacterCount);
         compositionSessionDidFinishReplacement();
         ASSERT_NOT_REACHED();
         return;
@@ -923,7 +923,7 @@ void WritingToolsController::writingToolsSessionDidReceiveAction<WritingTools::S
         return;
     }
 
-    RELEASE_LOG(WritingTools, "WritingToolsController::writingToolsSessionDidReceiveAction<Proofreading> (%s) [action: %hhu]", makeUTF8CString(state->session.identifier.toString()), std::to_underlying(action));
+    RELEASE_LOG(WritingTools, "WritingToolsController::writingToolsSessionDidReceiveAction<Proofreading> (%s) [action: %hhu]", state->session.identifier.toString(), std::to_underlying(action));
 
     RefPtr document = this->document();
     if (!document) {

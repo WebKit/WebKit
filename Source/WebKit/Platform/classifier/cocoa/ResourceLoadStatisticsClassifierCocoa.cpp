@@ -116,7 +116,7 @@ const struct svm_model* ResourceLoadStatisticsClassifierCocoa::singletonPredicti
     if (corePredictionModel && corePredictionModel.value())
         return corePredictionModel.value();
 
-    SAFE_WTFLOGALWAYS("ResourceLoadStatisticsClassifierCocoa::singletonPredictionModel(): Couldn't load model file at path %s.", makeUTF8CString(storagePath()));
+    SAFE_WTFLOGALWAYS("ResourceLoadStatisticsClassifierCocoa::singletonPredictionModel(): Couldn't load model file at path %s.", storagePath());
     m_useCorePrediction = false;
     return nullptr;
 }

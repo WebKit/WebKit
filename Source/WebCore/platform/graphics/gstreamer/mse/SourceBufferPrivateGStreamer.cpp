@@ -152,7 +152,7 @@ bool SourceBufferPrivateGStreamer::canSwitchToType(const MIMEType& mimeType)
 
     if (isMIMETypeSupported(mimeType)) {
         if (player)
-            GST_INFO_OBJECT(player->pipeline(), "type change %s -> %s", makeUTF8CString(m_mimeType.serialize()), makeUTF8CString(mimeType.serialize()));
+            GST_INFO_OBJECT(player->pipeline(), "type change %s -> %s", m_mimeType.serialize(), mimeType.serialize());
         m_mimeType = mimeType;
 
         return true;

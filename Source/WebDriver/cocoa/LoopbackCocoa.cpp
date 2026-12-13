@@ -65,7 +65,7 @@ bool validateListeningHost(const String& host)
     if (host.isEmpty() || host == "local"_s)
         return true;
 
-    SAFE_FPRINTF(stderr, "minidriver only listens on this machine, so --host=%s isn't supported.\n", makeUTF8CString(host));
+    SAFE_FPRINTF(stderr, "minidriver only listens on this machine, so --host=%s isn't supported.\n", host);
     return false;
 }
 

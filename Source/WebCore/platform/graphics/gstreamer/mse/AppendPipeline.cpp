@@ -120,7 +120,7 @@ void AppendPipeline::setupDemuxing()
     }, this, nullptr);
 
     auto& type = m_sourceBufferPrivate.mimeType().essence();
-    GST_DEBUG_OBJECT(pipeline(), "SourceBuffer containerType: %s", makeUTF8CString(type));
+    GST_DEBUG_OBJECT(pipeline(), "SourceBuffer containerType: %s", type);
 
     if (type.endsWith("mp4"_s) || type.endsWith("aac"_s)) {
         m_demux = makeGStreamerElement("qtdemux"_s);
@@ -560,7 +560,7 @@ void AppendPipeline::appsinkNewSample(const Track& track, GRefPtr<GstSample>&& s
         MediaTime pts = bufferTimeToStreamTime(segment, GST_BUFFER_PTS(buffer));
         MediaTime dts = bufferTimeToStreamTime(segment, GST_BUFFER_DTS_IS_VALID(buffer) ? GST_BUFFER_DTS(buffer) : GST_BUFFER_DTS_OR_PTS(buffer));
         GST_TRACE_OBJECT(track.appsinkPad.get(), "Mapped buffer to segment, PTS %" GST_TIME_FORMAT " -> %s DTS %" GST_TIME_FORMAT " -> %s",
-            GST_TIME_ARGS(GST_BUFFER_PTS(buffer)), makeUTF8CString(pts.toString()), GST_TIME_ARGS(GST_BUFFER_DTS(buffer)), makeUTF8CString(dts.toString()));
+            GST_TIME_ARGS(GST_BUFFER_PTS(buffer)), pts.toString(), GST_TIME_ARGS(GST_BUFFER_DTS(buffer)), dts.toString());
         mediaSample->setTimestamps(pts, dts);
     } else if (!GST_BUFFER_DTS(buffer) && GST_BUFFER_PTS(buffer) > 0
         && GST_BUFFER_PTS(buffer) <= toGstClockTime(PlatformTimeRanges::timeFudgeFactor())
@@ -577,9 +577,9 @@ void AppendPipeline::appsinkNewSample(const Track& track, GRefPtr<GstSample>&& s
 
     GST_TRACE_OBJECT(pipeline(), "append: trackId=%" PRIu64 " PTS=%s DTS=%s DUR=%s presentationSize=%.0fx%.0f",
         mediaSample->trackID(),
-        makeUTF8CString(mediaSample->presentationTime().toString()),
-        makeUTF8CString(mediaSample->decodeTime().toString()),
-        makeUTF8CString(mediaSample->duration().toString()),
+        mediaSample->presentationTime().toString(),
+        mediaSample->decodeTime().toString(),
+        mediaSample->duration().toString(),
         mediaSample->presentationSize().width(), mediaSample->presentationSize().height());
 
     if (track.streamType == StreamType::Text) {
@@ -852,7 +852,7 @@ void AppendPipeline::startChangingType()
     m_pendingInitializationSegmentForChangeType = true;
 
     auto& mimeType = sourceBufferPrivate().m_mimeType;
-    GST_INFO_OBJECT(pipeline(), "Pending type change -> %s", makeUTF8CString(mimeType.serialize()));
+    GST_INFO_OBJECT(pipeline(), "Pending type change -> %s", mimeType.serialize());
 }
 
 void AppendPipeline::resetElementsForChangeType()
@@ -860,7 +860,7 @@ void AppendPipeline::resetElementsForChangeType()
     ASSERT(isMainThread());
 
     auto& mimeType = sourceBufferPrivate().m_mimeType;
-    GST_INFO_OBJECT(pipeline(), "Replacing appsrc, typefind and demuxer for type change -> %s", makeUTF8CString(mimeType.serialize()));
+    GST_INFO_OBJECT(pipeline(), "Replacing appsrc, typefind and demuxer for type change -> %s", mimeType.serialize());
 
     gst_element_unlink_many(m_appsrc.get(), m_typefind.get(), m_demux.get(), nullptr);
     for (const auto& track : m_tracks) {

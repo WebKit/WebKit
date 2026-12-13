@@ -3860,7 +3860,7 @@ def _is_typed_string_printf_macro(name):
 
 
 def check_log_string_conversions(clean_lines, line_number, file_state, error):
-    """Looks for strings unwrapped to a pointer for a logging macro that converts typed strings itself.
+    """Looks for strings converted or unwrapped to a pointer for a logging macro that converts strings itself.
 
     Args:
       clean_lines: A CleansedLines instance containing the file.
@@ -3874,28 +3874,78 @@ def check_log_string_conversions(clean_lines, line_number, file_state, error):
         return
 
     line = clean_lines.elided[line_number]  # Get rid of comments and strings.
-    if 'legacyCStringPointer' not in line and 'makeASCIICString' not in line and 'makeLatin1CString' not in line:
+    if not re.search(r'legacyCStringPointer|makeASCIICString|makeLatin1CString|makeUTF8CString', line):
         return
 
-    for pointer_call in re.finditer(r'\blegacyCStringPointer\s*\(|\b(makeASCIICString|makeLatin1CString)\s*(\()', line):
+    for pointer_call in re.finditer(r'\blegacyCStringPointer\s*\(|\b(makeASCIICString|makeLatin1CString|makeUTF8CString)\s*(\()', line):
         macro = _enclosing_function_call(clean_lines, line_number, pointer_call.start())
         if not macro or not _is_typed_string_printf_macro(macro):
             continue
-        if pointer_call.group(1):
-            end = close_expression(clean_lines.elided, Position(line_number, pointer_call.start(2)))
-            if end.column < 0 or not re.match(r'\s*\.\s*data\s*\(', clean_lines.elided[end.row][end.column:]):
+        if not pointer_call.group(1):
+            error(line_number, 'runtime/log_string_conversion', 4,
+                  "Pass the string instead of calling legacyCStringPointer(). '%s()' converts strings itself." % macro)
+            continue
+        end = close_expression(clean_lines.elided, Position(line_number, pointer_call.start(2)))
+        if end.column < 0:
+            continue
+        rest = clean_lines.elided[end.row][end.column:]
+        if pointer_call.group(1) == 'makeUTF8CString':
+            # A conversion mode, a span, or a use of the result, other than as an argument or a conditional operand, is
+            # not something the macro can do itself.
+            if end.row != line_number or not re.match(r'\s*[,):]', rest) or not _format_string_precedes(clean_lines, line_number, pointer_call.start()):
                 continue
-            if pointer_call.group(1) == 'makeASCIICString':
-                error(line_number, 'runtime/log_string_conversion', 4,
-                      "Pass 'makeASCIICString(string)' instead of 'makeASCIICString(string).data()' to '%s()'. It converts typed strings itself."
-                      % macro)
-            else:
-                error(line_number, 'runtime/log_string_conversion', 4,
-                      "Pass 'makeUTF8CString(string)' instead of 'makeLatin1CString(string).data()' to '%s()'. It converts typed strings itself, and a Latin-1 pointer loses non-ASCII characters."
-                      % macro)
+            argument = line[pointer_call.end(2):end.column - 1]
+            if _has_top_level_comma(argument) or re.search(r'span', argument, re.IGNORECASE):
+                continue
+            error(line_number, 'runtime/log_string_conversion', 4,
+                  "Pass the string instead of 'makeUTF8CString(string)' to '%s()'. It converts strings itself." % macro)
+            continue
+        if not re.match(r'\s*\.\s*data\s*\(', rest):
+            continue
+        if pointer_call.group(1) == 'makeASCIICString':
+            error(line_number, 'runtime/log_string_conversion', 4,
+                  "Pass the string instead of 'makeASCIICString(string).data()' to '%s()'. It converts strings itself." % macro)
         else:
             error(line_number, 'runtime/log_string_conversion', 4,
-                  "Pass the typed string instead of calling legacyCStringPointer(). '%s()' converts typed strings itself." % macro)
+                  "Pass the string instead of 'makeLatin1CString(string).data()' to '%s()'. It converts strings to UTF-8 itself, and a Latin-1 pointer loses non-ASCII characters."
+                  % macro)
+
+
+def _format_string_precedes(clean_lines, line_number, position):
+    """Returns whether a string literal precedes the given position in the call that encloses it, as the format
+    of a printf-style macro does. Logging macros that take a message name and typed parameters have none.
+    """
+
+    depth = 0
+    for current_line_number in range(line_number, max(line_number - 10, -1), -1):
+        line = clean_lines.elided[current_line_number]
+        end = position if current_line_number == line_number else len(line)
+        for index in range(end - 1, -1, -1):
+            character = line[index]
+            if character == ')':
+                depth += 1
+            elif character == '(':
+                if not depth:
+                    return False
+                depth -= 1
+            elif character == '"' and not depth:
+                return True
+            elif character in ';{}' and not depth:
+                return False
+    return False
+
+
+def _has_top_level_comma(text):
+    """Returns whether text, a function argument list, has more than one argument."""
+    depth = 0
+    for character in text:
+        if character in '([{':
+            depth += 1
+        elif character in ')]}':
+            depth -= 1
+        elif character == ',' and not depth:
+            return True
+    return False
 
 
 def _is_in_macro_definition(clean_lines, line_number):

@@ -520,7 +520,7 @@ void showScrollingStateTree(const WebCore::ScrollingStateTree& tree)
     }
 
     String output = rootNode->scrollingStateTreeAsText(WebCore::debugScrollingStateTreeAsTextBehaviors);
-    SAFE_WTFLOGALWAYS("%s\n", makeUTF8CString(output));
+    SAFE_WTFLOGALWAYS("%s\n", output);
 }
 
 void showScrollingStateTree(const WebCore::ScrollingStateNode& node)

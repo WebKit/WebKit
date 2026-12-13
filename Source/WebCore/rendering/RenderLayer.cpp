@@ -7387,7 +7387,7 @@ void showLayerTree(const WebCore::RenderLayer* layer)
         WebCore::RenderAsTextFlag::DontUpdateLayout,
         WebCore::RenderAsTextFlag::ShowLayoutState,
     });
-    SAFE_FPRINTF(stderr, "\n%s\n", makeUTF8CString(output));
+    SAFE_FPRINTF(stderr, "\n%s\n", output);
 }
 
 void showLayerTree(const WebCore::RenderObject* renderer)
@@ -7569,7 +7569,7 @@ void showPaintOrderTree(const WebCore::RenderLayer* layer)
     if (layer)
         outputPaintOrderTreeRecursive(stream, *layer, ""_s);
     
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(stream.release()));
+    SAFE_WTFLOGALWAYS("%s", stream.release());
 }
 
 void showPaintOrderTree(const WebCore::RenderObject* renderer)
@@ -7659,7 +7659,7 @@ void showLayerPositionTree(const WebCore::RenderLayer* root, const WebCore::Rend
     if (root)
         outputLayerPositionTreeRecursive(stream, *root, 0, mark);
 
-    SAFE_WTFLOGALWAYS("%s", makeUTF8CString(stream.release()));
+    SAFE_WTFLOGALWAYS("%s", stream.release());
 }
 
 #endif

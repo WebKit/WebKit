@@ -64,7 +64,7 @@ SpeculatedType PredictionFileCreatingFuzzerAgent::getPredictionInternal(CodeBloc
     case op_call_varargs_with_spread:
     case op_tail_call:
     case op_tail_call_varargs:
-        SAFE_DATALOGF("%s:%" PRIx64 "\n", makeUTF8CString(predictionTarget.lookupKey), original);
+        SAFE_DATALOGF("%s:%" PRIx64 "\n", predictionTarget.lookupKey, original);
         break;
 
     default:
