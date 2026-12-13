@@ -188,7 +188,7 @@ static void generateWithAlreadyAllocatedRegisters(Code& code, CCallHelpers& jit)
     context.blockLabels.resize(code.size());
     for (BasicBlock* block : code)
         context.blockLabels[block] = Box<CCallHelpers::Label>::create();
-    IndexMap<BasicBlock*, CCallHelpers::JumpList> blockJumps(code.size());
+    context.blockJumps.resize(code.size());
 
     auto link = [&] (CCallHelpers::Jump jump, BasicBlock* target) {
         if (context.blockLabels[target]->isSet()) {
@@ -196,7 +196,7 @@ static void generateWithAlreadyAllocatedRegisters(Code& code, CCallHelpers& jit)
             return;
         }
 
-        blockJumps[target].append(jump);
+        context.blockJumps[target].append(jump);
     };
 
     PCToOriginMap& pcToOriginMap = code.proc().pcToOriginMap();
@@ -212,84 +212,91 @@ static void generateWithAlreadyAllocatedRegisters(Code& code, CCallHelpers& jit)
 
     Disassembler* disassembler = code.disassembler();
 
-    for (BasicBlock* block : code) {
-        context.currentBlock = block;
-        context.indexInBlock = UINT_MAX;
-        blockJumps[block].link(&jit);
-        CCallHelpers::Label label = jit.label();
-        *context.blockLabels[block] = label;
-
-        if (disassembler)
-            disassembler->startBlock(block, jit); 
-
-        if (std::optional<unsigned> entrypointIndex = code.entrypointIndex(block)) {
-            ASSERT(code.isEntrypoint(block));
-
-            if (disassembler)
-                disassembler->startEntrypoint(jit); 
-
-            code.prologueGeneratorForEntrypoint(*entrypointIndex)->run(jit, code, context);
+#if HAVE(MUST_TAIL_CALL)
+    if (!disassembler && Options::useAirTailCallCodeGenerator())
+        generateCode(code, jit, context);
+    else
+#endif
+    {
+        for (BasicBlock* block : code) {
+            context.currentBlock = block;
+            context.nextBlock = code.findNextBlock(block);
+            context.indexInBlock = UINT_MAX;
+            context.blockJumps[block].link(&jit);
+            CCallHelpers::Label label = jit.label();
+            *context.blockLabels[block] = label;
 
             if (disassembler)
-                disassembler->endEntrypoint(jit); 
-        } else
-            ASSERT(!code.isEntrypoint(block));
-        
-        ASSERT(block->size() >= 1);
-        for (unsigned i = 0; i < block->size() - 1; ++i) {
-            context.indexInBlock = i;
-            Inst& inst = block->at(i);
-            addItem(inst);
-            auto start = disassembler ? jit.labelIgnoringWatchpoints() : CCallHelpers::Label();
-            CCallHelpers::Jump jump = inst.generate(jit, context);
-            ASSERT_UNUSED(jump, !jump.isSet());
-            if (disassembler)
-                disassembler->addInst(&inst, start, jit.labelIgnoringWatchpoints());
-        }
+                disassembler->startBlock(block, jit);
 
-        context.indexInBlock = block->size() - 1;
-        
-        if (block->last().kind.opcode == Jump
-            && block->successorBlock(0) == code.findNextBlock(block))
-            continue;
+            if (std::optional<unsigned> entrypointIndex = code.entrypointIndex(block)) {
+                ASSERT(code.isEntrypoint(block));
 
-        if (isReturn(block->last().kind.opcode)) {
-            // We currently don't represent the full prologue/epilogue in Air, so we need to
-            // have this override.
+                if (disassembler)
+                    disassembler->startEntrypoint(jit);
+                code.prologueGeneratorForEntrypoint(*entrypointIndex)->run(jit, code, context);
+                if (disassembler)
+                    disassembler->endEntrypoint(jit);
+            } else
+                ASSERT(!code.isEntrypoint(block));
+
+            ASSERT(block->size() >= 1);
+            for (unsigned i = 0; i < block->size() - 1; ++i) {
+                context.indexInBlock = i;
+                Inst& inst = block->at(i);
+                addItem(inst);
+                auto start = disassembler ? jit.labelIgnoringWatchpoints() : CCallHelpers::Label();
+                CCallHelpers::Jump jump = inst.generate(jit, context);
+                ASSERT_UNUSED(jump, !jump.isSet());
+                if (disassembler)
+                    disassembler->addInst(&inst, start, jit.labelIgnoringWatchpoints());
+            }
+
+            context.indexInBlock = block->size() - 1;
+
+            if (block->last().kind.opcode == Jump
+                && block->successorBlock(0) == context.nextBlock)
+                continue;
+
+            if (isReturn(block->last().kind.opcode)) {
+                // We currently don't represent the full prologue/epilogue in Air, so we need to
+                // have this override.
+                addItem(block->last());
+                auto start = disassembler ? jit.labelIgnoringWatchpoints() : CCallHelpers::Label();
+                code.emitEpilogue(jit);
+                if (disassembler)
+                    disassembler->addInst(&block->last(), start, jit.labelIgnoringWatchpoints());
+                continue;
+            }
+
             addItem(block->last());
             auto start = disassembler ? jit.labelIgnoringWatchpoints() : CCallHelpers::Label();
-            code.emitEpilogue(jit);
+            CCallHelpers::Jump jump = block->last().generate(jit, context);
             if (disassembler)
                 disassembler->addInst(&block->last(), start, jit.labelIgnoringWatchpoints());
-            continue;
-        }
 
-        addItem(block->last());
-        auto start = disassembler ? jit.labelIgnoringWatchpoints() : CCallHelpers::Label();
-        CCallHelpers::Jump jump = block->last().generate(jit, context);
-        if (disassembler)
-            disassembler->addInst(&block->last(), start, jit.labelIgnoringWatchpoints());
-
-        // The jump won't be set for patchpoints. It won't be set for Oops because then it won't have
-        // any successors.
-        if (jump.isSet()) {
-            switch (block->numSuccessors()) {
-            case 1:
-                link(jump, block->successorBlock(0));
-                break;
-            case 2:
-                link(jump, block->successorBlock(0));
-                if (block->successorBlock(1) != code.findNextBlock(block))
-                    link(jit.jump(), block->successorBlock(1));
-                break;
-            default:
-                RELEASE_ASSERT_NOT_REACHED();
-                break;
+            // The jump won't be set for patchpoints. It won't be set for Oops because then it won't have
+            // any successors.
+            if (jump.isSet()) {
+                switch (block->numSuccessors()) {
+                case 1:
+                    link(jump, block->successorBlock(0));
+                    break;
+                case 2:
+                    link(jump, block->successorBlock(0));
+                    if (block->successorBlock(1) != context.nextBlock)
+                        link(jit.jump(), block->successorBlock(1));
+                    break;
+                default:
+                    RELEASE_ASSERT_NOT_REACHED();
+                    break;
+                }
             }
         }
     }
-    
+
     context.currentBlock = nullptr;
+    context.nextBlock = nullptr;
     context.indexInBlock = UINT_MAX;
     
     Vector<CCallHelpers::Label> entrypointLabels(code.numEntrypoints());

@@ -1157,6 +1157,7 @@ void run(const TestConfig* config)
     if (Options::useWasmSIMD())
         RUN(testMoveConstantsSIMD());
     RUN(testPCOriginMapDoesntInsertNops());
+    RUN(testPCToOriginMapRanges());
     RUN(testPinRegisters());
     RUN(testReduceStrengthReassociation(true));
     RUN(testReduceStrengthReassociation(false));

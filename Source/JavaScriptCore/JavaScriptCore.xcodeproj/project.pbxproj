@@ -639,6 +639,7 @@
 		0FEC85721BDACDC70080FF74 /* AirBasicBlock.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC854D1BDACDC70080FF74 /* AirBasicBlock.h */; };
 		0FEC85741BDACDC70080FF74 /* AirCCallSpecial.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC854F1BDACDC70080FF74 /* AirCCallSpecial.h */; };
 		0FEC85761BDACDC70080FF74 /* AirCode.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC85511BDACDC70080FF74 /* AirCode.h */; };
+		78DC6E65C2AC47BFBBD2687B /* AirCodeGenerator.h in Headers */ = {isa = PBXBuildFile; fileRef = F8CF6CF71669472EAADD16CD /* AirCodeGenerator.h */; };
 		0FEC85771BDACDC70080FF74 /* AirFrequentedBlock.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC85521BDACDC70080FF74 /* AirFrequentedBlock.h */; };
 		0FEC85791BDACDC70080FF74 /* AirGenerate.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC85541BDACDC70080FF74 /* AirGenerate.h */; };
 		0FEC857A1BDACDC70080FF74 /* AirGenerationContext.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC85551BDACDC70080FF74 /* AirGenerationContext.h */; };
@@ -3918,6 +3919,7 @@
 		0FEC854F1BDACDC70080FF74 /* AirCCallSpecial.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AirCCallSpecial.h; path = b3/air/AirCCallSpecial.h; sourceTree = "<group>"; };
 		0FEC85501BDACDC70080FF74 /* AirCode.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = AirCode.cpp; path = b3/air/AirCode.cpp; sourceTree = "<group>"; };
 		0FEC85511BDACDC70080FF74 /* AirCode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AirCode.h; path = b3/air/AirCode.h; sourceTree = "<group>"; };
+		F8CF6CF71669472EAADD16CD /* AirCodeGenerator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AirCodeGenerator.h; path = b3/air/AirCodeGenerator.h; sourceTree = "<group>"; };
 		0FEC85521BDACDC70080FF74 /* AirFrequentedBlock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AirFrequentedBlock.h; path = b3/air/AirFrequentedBlock.h; sourceTree = "<group>"; };
 		0FEC85531BDACDC70080FF74 /* AirGenerate.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = AirGenerate.cpp; path = b3/air/AirGenerate.cpp; sourceTree = "<group>"; };
 		0FEC85541BDACDC70080FF74 /* AirGenerate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AirGenerate.h; path = b3/air/AirGenerate.h; sourceTree = "<group>"; };
@@ -7595,6 +7597,7 @@
 				0FF4B4C61E8893BF00DBBE86 /* AirCFG.h */,
 				0FEC85501BDACDC70080FF74 /* AirCode.cpp */,
 				0FEC85511BDACDC70080FF74 /* AirCode.h */,
+				F8CF6CF71669472EAADD16CD /* AirCodeGenerator.h */,
 				0F6183221C45BF070072450B /* AirCustom.cpp */,
 				0F10F1A21C420BF0001C07D2 /* AirCustom.h */,
 				79ABB17B1E5CCB570045B9A6 /* AirDisassembler.cpp */,
@@ -11425,6 +11428,7 @@
 				0FEC85741BDACDC70080FF74 /* AirCCallSpecial.h in Headers */,
 				0FF4B4C71E8893C500DBBE86 /* AirCFG.h in Headers */,
 				0FEC85761BDACDC70080FF74 /* AirCode.h in Headers */,
+				78DC6E65C2AC47BFBBD2687B /* AirCodeGenerator.h in Headers */,
 				0F10F1A31C420BF0001C07D2 /* AirCustom.h in Headers */,
 				79ABB17E1E5CCB570045B9A6 /* AirDisassembler.h in Headers */,
 				E3FB5BEC2F0886090016B5F5 /* AirDominators.h in Headers */,

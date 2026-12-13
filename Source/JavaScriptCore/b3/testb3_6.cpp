@@ -26,6 +26,7 @@
 #include "config.h"
 #include "testb3.h"
 
+#include "AirGenerate.h"
 #include <numbers>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -3426,6 +3427,95 @@ void testPCOriginMapDoesntInsertNops()
     root->appendNew<Value>(proc, Return, Origin());
 
     compileProc(proc);
+}
+
+void testPCToOriginMapRanges()
+{
+    Procedure proc;
+    if (!proc.optLevel())
+        proc.setOptLevel(2);
+    BasicBlock* dummyBlock = proc.addBlock();
+    Air::Code& code = proc.code();
+    code.forcePreservationOfB3Origins();
+
+    constexpr unsigned numBodyInsts = 40;
+    std::array<uint64_t, numBodyInsts + 8> originTags { };
+    unsigned nextTag = 0;
+    auto makeOriginValue = [&] -> Value* {
+        Origin origin(reinterpret_cast<const DFG::Node*>(&originTags[nextTag++]));
+        return dummyBlock->appendNew<Const32Value>(proc, origin, 0);
+    };
+
+    Air::BasicBlock* b0 = code.addBlock();
+    Air::BasicBlock* b1 = code.addBlock();
+    Air::BasicBlock* b2 = code.addBlock();
+    Air::BasicBlock* b3 = code.addBlock();
+    Air::BasicBlock* b4 = code.addBlock();
+
+    Vector<Origin> bodyOrigins;
+    for (unsigned i = 0; i < numBodyInsts; ++i) {
+        Value* value = makeOriginValue();
+        bodyOrigins.append(value->origin());
+        b0->append(Air::Move, value, Air::Arg::imm(1), Air::Tmp(GPRInfo::returnValueGPR));
+    }
+
+    Value* fallThroughJumpValue = makeOriginValue();
+    b0->append(Air::Jump, fallThroughJumpValue);
+    b0->setSuccessors(Air::FrequentedBlock(b1));
+
+    Value* branchValue = makeOriginValue();
+    b1->append(Air::Branch32, branchValue, Air::Arg::relCond(MacroAssembler::Equal), Air::Tmp(GPRInfo::argumentGPR0), Air::Arg::imm(0));
+    b1->setSuccessors(Air::FrequentedBlock(b3), Air::FrequentedBlock(b4));
+
+    Value* b2BodyValue = makeOriginValue();
+    b2->append(Air::Move, b2BodyValue, Air::Arg::imm(2), Air::Tmp(GPRInfo::returnValueGPR));
+    Value* nonFallThroughJumpValue = makeOriginValue();
+    b2->append(Air::Jump, nonFallThroughJumpValue);
+    b2->setSuccessors(Air::FrequentedBlock(b4));
+
+    Value* returnValue1 = makeOriginValue();
+    b3->append(Air::RetVoid, returnValue1);
+
+    Value* returnValue2 = makeOriginValue();
+    b4->append(Air::RetVoid, returnValue2);
+
+    code.setEntrypoints(Vector<Air::FrequentedBlock> { Air::FrequentedBlock(b0) });
+
+    CCallHelpers jit;
+    Air::generate(code, jit);
+
+    const auto& ranges = proc.pcToOriginMap().ranges();
+    CHECK_EQ(ranges.size(), numBodyInsts + 6);
+
+    for (unsigned i = 0; i < numBodyInsts; ++i)
+        CHECK_EQ(ranges[i].origin.dfgOrigin(), bodyOrigins[i].dfgOrigin());
+
+    unsigned index = numBodyInsts;
+    CHECK_EQ(ranges[index].origin.dfgOrigin(), branchValue->origin().dfgOrigin());
+    CHECK(ranges[index].label != ranges[index + 1].label);
+
+    CCallHelpers singleBranchJit;
+    singleBranchJit.branch32(MacroAssembler::Equal, GPRInfo::argumentGPR0, MacroAssembler::TrustedImm32(0));
+    ptrdiff_t singleBranchBytes = singleBranchJit.debugOffset();
+    ptrdiff_t branchRangeBytes = CCallHelpers::differenceBetween(ranges[index].label, ranges[index + 1].label);
+    CHECK(branchRangeBytes > singleBranchBytes);
+
+    ++index;
+    CHECK_EQ(ranges[index].origin.dfgOrigin(), b2BodyValue->origin().dfgOrigin());
+    ++index;
+    CHECK_EQ(ranges[index].origin.dfgOrigin(), nonFallThroughJumpValue->origin().dfgOrigin());
+    CHECK(ranges[index].label != ranges[index + 1].label);
+    ++index;
+    CHECK_EQ(ranges[index].origin.dfgOrigin(), returnValue1->origin().dfgOrigin());
+    CHECK(ranges[index].label != ranges[index + 1].label);
+    ++index;
+    CHECK_EQ(ranges[index].origin.dfgOrigin(), returnValue2->origin().dfgOrigin());
+    CHECK(ranges[index].label != ranges[index + 1].label);
+    ++index;
+    CHECK(!ranges[index].origin);
+
+    for (const auto& range : ranges)
+        CHECK(range.origin.dfgOrigin() != fallThroughJumpValue->origin().dfgOrigin());
 }
 
 void addSShrShTests(const TestConfig* config, Deque<RefPtr<SharedTask<void()>>>& tasks)
