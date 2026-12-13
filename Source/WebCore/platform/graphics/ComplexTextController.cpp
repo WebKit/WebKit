@@ -30,14 +30,11 @@
 #include "FontCascadeInlines.h"
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
-#include "RenderBlock.h"
-#include "RenderText.h"
 #include "TextRun.h"
 #include <algorithm>
 #include <unicode/ubrk.h>
 #include <unicode/utf16.h>
 #include <wtf/StdLibExtras.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/text/TextBreakIterator.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -47,60 +44,6 @@
 #endif
 
 namespace WebCore {
-
-class TextLayout {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(TextLayout);
-public:
-    static bool isNeeded(RenderText& text, const FontCascade& fontCascade)
-    {
-        TextRun run = RenderBlock::constructTextRun(text, protect(text.style()));
-        return fontCascade.codePath(run) == FontCascade::CodePath::Complex;
-    }
-
-    TextLayout(RenderText& text, const FontCascade& fontCascade, float xPos)
-        : m_fontCascade(fontCascade)
-        , m_run(constructTextRun(text, xPos))
-        , m_controller(m_fontCascade, m_run, true)
-    {
-    }
-
-    float width(unsigned from, unsigned len, SingleThreadWeakHashSet<const Font>* fallbackFonts)
-    {
-        m_controller.advance(from, 0, GlyphIterationStyle::ByWholeGlyphs, fallbackFonts);
-        float beforeWidth = m_controller.runWidthSoFar();
-        if (m_fontCascade.wordSpacing() && from && FontCascade::treatAsSpace(m_run[from]))
-            beforeWidth += m_fontCascade.wordSpacing();
-        m_controller.advance(from + len, 0, GlyphIterationStyle::ByWholeGlyphs, fallbackFonts);
-        float afterWidth = m_controller.runWidthSoFar();
-        return afterWidth - beforeWidth;
-    }
-
-private:
-    static TextRun constructTextRun(RenderText& text, float xPos)
-    {
-        TextRun run = RenderBlock::constructTextRun(text, protect(text.style()));
-        run.setXPos(xPos);
-        return run;
-    }
-
-    // ComplexTextController only holds a reference to its FontCascade, so m_fontCascade must be
-    // declared before m_controller to outlive it.
-    FontCascade m_fontCascade;
-    TextRun m_run;
-    ComplexTextController m_controller;
-};
-
-void TextLayoutDeleter::operator()(TextLayout* layout) const
-{
-    delete layout;
-}
-
-std::unique_ptr<TextLayout, TextLayoutDeleter> FontCascade::createLayout(RenderText& text, float xPos, bool collapseWhiteSpace) const
-{
-    if (!collapseWhiteSpace || !TextLayout::isNeeded(text, *this))
-        return nullptr;
-    return std::unique_ptr<TextLayout, TextLayoutDeleter>(new TextLayout(text, *this, xPos));
-}
 
 void ComplexTextController::computeExpansionOpportunity()
 {
