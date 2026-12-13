@@ -343,8 +343,7 @@ inline SymbolImpl* BuiltinNames::lookUpWellKnownSymbol(const Identifier& ident) 
 inline void BuiltinNames::checkPublicToPrivateMapConsistency(const PrivateNameSet& set, UniquedStringImpl* privateName)
 {
 #if ASSERT_ENABLED
-    for (const auto& key : set)
-        ASSERT(String(privateName) != key);
+    ASSERT(!set.contains(String(privateName)));
     ASSERT(privateName->isSymbol());
     ASSERT(static_cast<SymbolImpl*>(privateName)->isPrivate());
 #else
