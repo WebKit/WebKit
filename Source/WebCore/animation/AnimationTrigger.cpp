@@ -97,7 +97,7 @@ Vector<Ref<WebAnimation>> AnimationTrigger::animations() const
 {
     Vector<Ref<WebAnimation>> animations;
     for (auto [animation, state] : m_animations)
-        animations.append(animation);
+        animations.append(Ref { animation });
     return animations;
 }
 

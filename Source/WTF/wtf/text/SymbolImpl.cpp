@@ -50,10 +50,11 @@ SymbolImpl::SymbolImpl(std::span<const char16_t> characters, Ref<StringImpl>&& b
 
 SymbolImpl::SymbolImpl(Flags flags)
     : UniquedStringImpl(CreateSymbol)
-    , m_owner(&Ref { *StringImpl::empty() }.leakRef())
+    , m_owner(StringImpl::empty())
     , m_hashForSymbolShiftedWithFlagCount(nextHashForSymbol())
     , m_flags(flags | s_flagIsNullSymbol)
 {
+    m_owner->ref();
     static_assert(StringImpl::tailOffset<StringImpl*>() == OBJECT_OFFSETOF(SymbolImpl, m_owner));
 }
 

@@ -292,7 +292,7 @@ static RetainPtr<DDScannerResult> scannerResultForDataDetectorLink(const Element
         if (!result)
             return nil;
 
-        results = (__bridge NSArray *)PAL::softLink_DataDetectorsCore_DDResultGetSubResults([result coreResult]);
+        results = (__bridge NSArray *)PAL::softLink_DataDetectorsCore_DDResultGetSubResults(protect([result coreResult]));
     }
     return result;
 }

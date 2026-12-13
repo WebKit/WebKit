@@ -35,6 +35,7 @@
 #include "StyleSingleAnimationRange.h"
 #include "ViewTimeline.h"
 #include "WebAnimation.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -60,7 +61,7 @@ ExceptionOr<Ref<TimelineTrigger>> TimelineTrigger::create(Document& document, Ve
         return Exception { ExceptionCode::TypeError, "Multiple ranges are not supported."_s };
 
     Vector<Ref<TimelineTriggerRange>> ranges;
-    for (auto& rangeInit : rangeInits) {
+    for (auto& rangeInit : borrow(rangeInits)) {
         auto range = TimelineTriggerRange::create(document, WTF::move(rangeInit));
         if (range.hasException())
             return range.releaseException();
@@ -68,7 +69,7 @@ ExceptionOr<Ref<TimelineTrigger>> TimelineTrigger::create(Document& document, Ve
     }
 
     Ref trigger = adoptRef(*new TimelineTrigger(WTF::move(ranges)));
-    document.ensureAnimationTriggersController().addScriptOriginatedTrigger(trigger);
+    protect(document.ensureAnimationTriggersController())->addScriptOriginatedTrigger(trigger);
     return trigger;
 }
 
