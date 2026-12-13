@@ -34,6 +34,7 @@
 #include "WKPage.h"
 #include "WebFrame.h"
 #include "WebImage.h"
+#include "WebInspectorBackend.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
 #include <WebCore/BoundaryPointInlines.h>
@@ -838,7 +839,15 @@ void FindController::hideFindUI(HideFindUIReason reason)
     // SelectLastFoundRange can still follow a failed find or a frame load.
     if (reason == HideFindUIReason::FindDismissed)
         m_previousFindString = { };
+#if PLATFORM(MAC)
+    // With site isolation, other processes can still have matches after a find fails in this process.
+    if (reason == HideFindUIReason::FindFailed)
+        clearMatchRects();
+    else
+        setLastFindDidRequestOverlay(false);
+#else
     setLastFindDidRequestOverlay(false);
+#endif
 #if ENABLE(VIDEO)
     protect(protect(m_webPage.get())->corePage())->clearFindCaptionTracks();
 #endif
@@ -943,18 +952,22 @@ void FindController::drawRect(PageOverlay&, GraphicsContext& graphicsContext, co
     if (!m_findIndicator->isShowing())
         return;
 
-    if (RefPtr selectedFrame = frameWithSelection(protect(protect(m_webPage)->corePage()))) {
-        auto findIndicatorRect = protect(selectedFrame->view())->contentsToMainFrameView(enclosingIntRect(protect(selectedFrame->selection())->selectionBounds(FrameSelection::ClipToVisibleContent::No)));
+    RefPtr selectedFrame { frameWithSelection(protect(protect(m_webPage)->corePage())) };
+    if (!selectedFrame || !findIndicatorIsStale(*selectedFrame))
+        return;
 
-        if (findIndicatorRect != m_findIndicator->rect()) {
-            // We are underneath painting, so it's not safe to mutate the layer tree synchronously.
-            callOnMainRunLoop([weakWebPage = WeakPtr { m_webPage }] {
-                if (!weakWebPage)
-                    return;
-                weakWebPage->findController().didScrollAffectingFindIndicatorPosition();
-            });
-        }
-    }
+    // We are underneath painting, so it's not safe to mutate the layer tree synchronously.
+    callOnMainRunLoop([weakWebPage = WeakPtr { m_webPage }] {
+        if (!weakWebPage)
+            return;
+        weakWebPage->findController().didScrollAffectingFindIndicatorPosition();
+    });
+}
+
+bool FindController::findIndicatorIsStale(LocalFrame& selectedFrame)
+{
+    IntRect findIndicatorRect { protect(selectedFrame.view())->contentsToMainFrameView(enclosingIntRect(protect(selectedFrame.selection())->selectionBounds(FrameSelection::ClipToVisibleContent::No))) };
+    return findIndicatorRect != m_findIndicator->rect();
 }
 
 void FindController::didScrollAffectingFindIndicatorPosition()
@@ -1117,6 +1130,54 @@ void FindController::updateMatchRectsIfNeeded()
         }
         rootMatchRects.frameStatesUsedForRects = WTF::move(frameStates);
     }
+}
+
+bool FindController::findOverlayIsActiveInUIProcess() const
+{
+    return !m_findPageOverlay && findOverlayIsActive();
+}
+
+// The UI process overlay gets no mouse events, so dismiss find here.
+void FindController::mousePressWasNotHandledByPageOverlays(LocalFrame& frame, const PlatformMouseEvent& mouseEvent)
+{
+    if (!findOverlayIsActiveInUIProcess() || !frame.isMainFrame())
+        return;
+
+    if (RefPtr inspector { protect(m_webPage)->inspector(WebPage::LazyCreationPolicy::UseExistingOnly) }; inspector && inspector->isElementSelectionActive())
+        return;
+
+    RefPtr frameView { frame.view() };
+    if (!frameView || !IntRect { { }, frameView->contentsSize() }.contains(frameView->windowToContents(flooredIntPoint(mouseEvent.position()))))
+        return;
+
+    hideFindUI();
+    m_webPage->send(Messages::WebPageProxy::DidDismissFindOverlayForMouseDown());
+}
+
+// A frame in another process can move the find indicator's match without a rendering update in this process.
+void FindController::frameGeometryChangedInAnotherProcess()
+{
+    if (findOverlayIsActiveInUIProcess() && m_findIndicator->isShowing())
+        protect(m_webPage->corePage())->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
+}
+
+void FindController::hideFindIndicatorIfStale()
+{
+    if (!findOverlayIsActiveInUIProcess() || !m_findIndicator->isShowing())
+        return;
+
+    RefPtr selectedFrame { frameWithSelection(protect(m_webPage->corePage())) };
+    if (!selectedFrame)
+        return;
+
+    // FrameSelection::selectionBounds() would lay out the selected frame and its ancestors before their stylesheets load.
+    for (RefPtr frame { selectedFrame }; frame; frame = dynamicDowncast<LocalFrame>(frame->tree().parent())) {
+        if (RefPtr document { frame->document() }; document && !document->haveStylesheetsLoaded())
+            return;
+    }
+
+    if (findIndicatorIsStale(*selectedFrame))
+        didScrollAffectingFindIndicatorPosition();
 }
 
 void FindController::clearMatchRects()

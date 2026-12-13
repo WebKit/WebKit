@@ -105,6 +105,7 @@ public:
     void startElementSelection();
     void stopElementSelection();
     void elementSelectionChanged(bool);
+    bool isElementSelectionActive() const { return m_isElementSelectionActive; }
     void timelineRecordingChanged(bool);
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
     void showPaintRectsChanged(bool);
@@ -194,6 +195,7 @@ private:
 
     bool m_attached { false };
     bool m_previousCanAttach { false };
+    bool m_isElementSelectionActive { false };
 
     // Must outlive m_frameNetworkAgentProxies below: each proxy holds a reference to
     // m_extraRequestHeaders and reads it in willSendRequest.

@@ -1938,6 +1938,7 @@ public:
     void startTextIndicatorFadeOut();
 #if PLATFORM(COCOA)
     WebCore::TextIndicator* textIndicator() const LIFETIME_BOUND { return m_textIndicator.get(); }
+    void setIsTextIndicatorFadeSuspendedForTesting(bool suspended) { m_isTextIndicatorFadeSuspendedForTesting = suspended; }
 #endif
 
     void findTextRangesForStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(Vector<WebFoundTextRange>&&)>&&);
@@ -4155,6 +4156,9 @@ private:
 
     void setTextIndicatorFromFrame(WebCore::FrameIdentifier, RefPtr<WebCore::TextIndicator>&&, WebCore::TextIndicatorLifetime);
     void updateTextIndicatorFromFrame(WebCore::FrameIdentifier, RefPtr<WebCore::TextIndicator>&&);
+#if PLATFORM(COCOA)
+    void clearFindIndicatorShownWithFindOverlay();
+#endif
 
     void frameNameChanged(IPC::Connection&, WebCore::FrameIdentifier, const String& frameName);
     void setFrameNameAndNotifyOtherProcesses(IPC::Connection&, WebFrameProxy&, const String& frameName);
@@ -4318,6 +4322,9 @@ private:
     RunLoop::Timer m_textIndicatorFadeTimer;
     RefPtr<WebCore::TextIndicator> m_textIndicator;
     RetainPtr<WebTextIndicatorLayer> m_textIndicatorLayer;
+    std::optional<WebCore::TextIndicatorLifetime> m_textIndicatorLifetime;
+    bool m_textIndicatorIsFromWebProcess { false };
+    bool m_isTextIndicatorFadeSuspendedForTesting { false };
 #endif
 
     RefPtr<DrawingAreaProxy> m_drawingArea;

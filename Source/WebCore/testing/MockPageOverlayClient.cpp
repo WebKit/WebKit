@@ -131,6 +131,14 @@ bool MockPageOverlayClient::mouseEvent(PageOverlay& overlay, const PlatformMouse
                 document->addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("MockPageOverlayClient::mouseEvent location ("_s, flooredIntPoint(event.position()).x(), ", "_s, flooredIntPoint(event.position()).y(), ')'));
         }
     }
+
+    if (event.type() != PlatformEvent::Type::MousePressed)
+        return false;
+
+    for (auto& mockOverlay : m_overlays) {
+        if (mockOverlay->overlay() == &overlay)
+            return mockOverlay->handlesMousePresses();
+    }
     return false;
 }
 
