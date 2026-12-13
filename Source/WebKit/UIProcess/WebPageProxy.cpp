@@ -7591,6 +7591,10 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !downloadProxy)
                 return;
+#if ENABLE(WEBDRIVER_BIDI)
+            if (RefPtr automationSession = protectedThis->activeAutomationSession(); automationSession && automationSession->handleNewDownload(*protectedThis, *downloadProxy))
+                return;
+#endif
             protectedThis->m_navigationClient->navigationActionDidBecomeDownload(*protectedThis, navigationAction, *downloadProxy);
         });
         if (navigation) {
@@ -7668,6 +7672,10 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
                 return;
             if (!navigationResponse->downloadAttribute().isNull())
                 downloadProxy->setSuggestedFilename(navigationResponse->downloadAttribute());
+#if ENABLE(WEBDRIVER_BIDI)
+            if (RefPtr automationSession = protectedThis->activeAutomationSession(); automationSession && automationSession->handleNewDownload(*protectedThis, *downloadProxy))
+                return;
+#endif
             protectedThis->m_navigationClient->navigationResponseDidBecomeDownload(*protectedThis, navigationResponse, *downloadProxy);
         });
         if (navigation) {
@@ -16714,6 +16722,10 @@ void WebPageProxy::contextMenuItemSelected(const WebContextMenuItemData& item, c
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !download)
                 return;
+#if ENABLE(WEBDRIVER_BIDI)
+            if (RefPtr automationSession = protectedThis->activeAutomationSession(); automationSession && automationSession->handleNewDownload(*protectedThis, *download))
+                return;
+#endif
             protectedThis->m_navigationClient->contextMenuDidCreateDownload(*protectedThis, *download);
         });
     }

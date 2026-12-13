@@ -1052,6 +1052,23 @@
             "async": true
         },
         {
+            "name": "setDefaultDownloadFolder",
+            "description": "Saves downloads from the session's pages in the given folder, unless a WebDriver BiDi download behavior applies, and without involving the browser's own download handling.",
+            "condition": "ENABLE(WEBDRIVER_BIDI)",
+            "parameters": [
+                { "name": "path", "type": "string", "description": "The folder's absolute path." }
+            ]
+        },
+        {
+            "name": "consumeSandboxExtension",
+            "description": "Consumes a sandbox extension that the driver issued to the browser, and keeps it until the session ends. Drivers use this to let a sandboxed browser save downloads in folders that clients choose.",
+            "condition": "ENABLE(SANDBOX_EXTENSIONS)",
+            "parameters": [
+                { "name": "path", "type": "string", "description": "The path that the extension is for. It identifies the extension, so that a later extension with the same path replaces it; the browser doesn't check it against the extension." },
+                { "name": "sandboxExtension", "type": "string", "description": "The serialized sandbox extension." }
+            ]
+        },
+        {
             "name": "processBidiMessage",
             "description": "Relay a WebDriver Bidi message from the client to be processed by the automation session.",
             "condition": "ENABLE(WEBDRIVER_BIDI)",

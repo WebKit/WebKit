@@ -32,6 +32,7 @@
 #include <wtf/Forward.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
+#include <wtf/text/WTFString.h>
 
 #if PLATFORM(GTK)
 #include <wtf/glib/GRefPtr.h>
@@ -46,6 +47,13 @@ class WebPageProxy;
 class WebProcessPool;
 class WebsiteDataStore;
 
+// From browser.setDownloadBehavior: downloads are saved in `destinationFolder`, or denied when it's null.
+struct BidiDownloadBehavior {
+    bool isAllowed() const { return !destinationFolder.isNull(); }
+
+    String destinationFolder;
+};
+
 class BidiBrowserAgent final : public Inspector::BidiBrowserBackendDispatcherHandler {
     WTF_MAKE_TZONE_ALLOCATED(BidiBrowserAgent);
 public:
@@ -58,6 +66,7 @@ public:
     bool isValidUserContext(const String& userContextID) const;
     String userContextForPage(const WebPageProxy&) const;
     RefPtr<WebsiteDataStore> dataStoreForUserContext(const String& userContextID);
+    std::optional<BidiDownloadBehavior> downloadBehaviorForPage(const WebPageProxy&) const;
 
 private:
     struct BidiUserContextDeletionRecord;
@@ -68,6 +77,7 @@ private:
     void getClientWindows(Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::ClientWindowInfo>>>&&) override;
     Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::UserContextInfo>>> getUserContexts() override;
     void removeUserContext(const String& userContext, Inspector::CommandCallback<void>&&) override;
+    Inspector::CommandResult<void> setDownloadBehavior(Ref<JSON::Value>&& downloadBehavior, RefPtr<JSON::Array>&& optionalUserContexts) override;
 
     std::unique_ptr<BidiUserContext> platformCreateUserContext(String& error);
 
@@ -76,6 +86,8 @@ private:
     HashMap<String, std::unique_ptr<BidiUserContext>> m_userContexts;
     HashMap<String, std::unique_ptr<BidiUserContextDeletionRecord>> m_userContextsPendingDeletion;
     RefPtr<WebsiteDataStore> m_defaultUserContextDataStore;
+    std::optional<BidiDownloadBehavior> m_downloadBehavior;
+    HashMap<String, BidiDownloadBehavior> m_downloadBehaviorsForUserContexts;
 };
 
 } // namespace WebKit

@@ -3456,6 +3456,23 @@ void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& messageMoveIn)
     server->sendMessage(this->id(), bidiMessage->toJSONString());
 }
 
+#if PLATFORM(COCOA)
+void Session::willSetDownloadBehavior(const JSON::Object& parameters)
+{
+    // The browser validates the parameters, and reports an error if it can't save in the folder.
+    auto downloadBehavior = parameters.getObject("downloadBehavior"_s);
+    if (!downloadBehavior || downloadBehavior->getString("type"_s) != "allowed"_s)
+        return;
+    auto destinationFolder = downloadBehavior->getString("destinationFolder"_s);
+    if (!destinationFolder.startsWith('/'))
+        return;
+
+    // The browser can't create the folder in its sandbox, and an extension can only be issued for a path that exists.
+    FileSystem::makeAllDirectories(destinationFolder);
+    m_host->allowBrowserToSaveDownloadsInFolder(destinationFolder);
+}
+#endif
+
 void Session::relayBidiCommand(const String& message, unsigned commandId, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();

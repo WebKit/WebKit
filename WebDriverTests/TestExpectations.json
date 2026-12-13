@@ -2133,19 +2133,47 @@
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288108"}}
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_download_behavior/download_behavior_allowed.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303204"}}
+        "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GTK or WPE yet"}}
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_download_behavior/download_behavior_denied.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303204"}}
+        "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GTK or WPE yet"}}
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_download_behavior/global.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303204"}}
+        "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GTK or WPE yet"}},
+        "subtests": {
+            "test_set_and_reset_globally[True]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_set_and_reset_globally[False]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_set_and_reset_globally_and_per_user_context[True-new]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_set_and_reset_globally_and_per_user_context[False-new]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_download_behavior/invalid.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303204"}}
+        "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GTK or WPE yet"}}
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_download_behavior/user_context.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303204"}}
+        "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GTK or WPE yet"}},
+        "subtests": {
+            "test_user_contexts[True-default]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_user_contexts[True-new]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_user_contexts[False-default]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_user_contexts[False-new]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            }
+        }
     },
 
 
@@ -2554,22 +2582,13 @@
         "subtests": {
             "test_content_disposition_header[in the other page]": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/334315", "note": "The link navigates the new window, so the events are reported there, as the spec says. The test waits for them in the opener."}}
-            },
-            "test_download_attribute[http]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/303204", "note": "A link with a download attribute to the https test server fails on its self-signed certificate on Cocoa (the download delegate rejects the challenge), so the download ends as canceled before downloadWillBegin. To be fixed with browser.setDownloadBehavior."}}
-            },
-            "test_download_id[http]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/303204", "note": "A link with a download attribute to the https test server fails on its self-signed certificate on Cocoa (the download delegate rejects the challenge), so the download ends as canceled before downloadWillBegin. To be fixed with browser.setDownloadBehavior."}}
             }
         }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_end/status.py": {
         "subtests": {
-            "test_status_complete": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/303204", "note": "A link with a download attribute to the https test server fails on its self-signed certificate on Cocoa (the download delegate rejects the challenge), so the download ends as canceled before downloadWillBegin. To be fixed with browser.setDownloadBehavior."}}
-            },
             "test_status_canceled": {
-                "expected": {"mac": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/303204", "note": "The test expects a 404 download to be canceled, but Cocoa completes it with the error body. Today the download is canceled for another reason: the link fails on the self-signed certificate of the https test server."}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "The test expects a 404 download to be canceled, but Cocoa completes it with the error body."}}
             }
         }
     },

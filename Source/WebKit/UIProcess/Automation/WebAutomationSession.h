@@ -106,6 +106,7 @@ namespace WebKit {
 class DownloadProxy;
 enum class WebAutomationSessionDownloadEndStatus : bool { Canceled, Complete };
 
+class SandboxExtension;
 class ViewSnapshot;
 class WebFrameProxy;
 class WebOpenPanelResultListenerProxy;
@@ -238,6 +239,13 @@ public:
     // error, was never reported, and downloadDidEnd then reports its end with a new download id.
     void downloadWillBegin(DownloadProxy&, const URL& responseURL, const String& suggestedFilename);
     void downloadDidEnd(DownloadProxy&, WebAutomationSessionDownloadEndStatus);
+    // Called for each download that starts from one of the session's pages. Returns true if the session saves or
+    // denies the download itself, because browser.setDownloadBehavior or the driver's default download folder
+    // applies. The browser's own download handling is then never told about the download.
+    bool handleNewDownload(WebPageProxy&, DownloadProxy&);
+    // The UI process issues the network process a sandbox extension for each download's destination, which it can
+    // only do in folders that it can write to itself.
+    static bool canSaveDownloadsInFolder(const String&);
     // Returns false for a same-document navigation that is not reported because another report follows it, which
     // should then be the one to complete pending navigation commands.
     bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL, WebCore::IsNavigationToCurrentFragment);
@@ -372,6 +380,13 @@ public:
 #endif
     void setStorageAccessPermissionState(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::Protocol::Automation::PermissionState, Inspector::CommandCallback<void>&&) override;
     void setStorageAccessPolicy(const Inspector::Protocol::Automation::BrowsingContextHandle&, bool blocked, Inspector::CommandCallback<void>&&) override;
+
+#if ENABLE(WEBDRIVER_BIDI)
+    Inspector::CommandResult<void> setDefaultDownloadFolder(const String& path) override;
+#endif
+#if ENABLE(SANDBOX_EXTENSIONS)
+    Inspector::CommandResult<void> consumeSandboxExtension(const String& path, const String& sandboxExtension) override;
+#endif
 
 #if ENABLE(WEBDRIVER_BIDI)
     Inspector::CommandResult<void> processBidiMessage(const String&) override;
@@ -669,6 +684,12 @@ private:
     // completes `callback` with `requestedURL` and the navigation id when the classic wait for the frame finishes.
     void awaitNavigationForBidi(WebPageProxy&, WebFrameProxy&, Ref<BidiPendingNavigation>&&, RefPtr<API::Navigation>&& awaitedNavigation, SameDocumentNavigation, const String& requestedURL, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<String, String>&&);
     RefPtr<WebFrameProxy> frameForBidiHandles(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&);
+
+    String m_defaultDownloadFolder;
+#endif
+#if ENABLE(SANDBOX_EXTENSIONS)
+    // Consumed for the rest of the session, by folder.
+    HashMap<String, Ref<SandboxExtension>> m_sandboxExtensions;
 #endif
 
     HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
