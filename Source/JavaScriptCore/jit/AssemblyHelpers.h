@@ -306,7 +306,7 @@ public:
     void emitMaterializeTagCheckRegisters()
     {
         move(MacroAssembler::TrustedImm64(JSValue::NumberTag), GPRInfo::numberTagRegister);
-        or64(MacroAssembler::TrustedImm32(JSValue::OtherTag), GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
+        or64(MacroAssembler::TrustedImm32(static_cast<int32_t>(JSValue::NotCellMask - JSValue::NumberTag)), GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
     }
 
 #if CPU(X86_64)

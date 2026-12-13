@@ -395,7 +395,8 @@ public:
     static constexpr int64_t MiscTag = OtherTag | BoolTag | UndefinedTag;
 
     // NotCellMask is used to check for all types of immediate values (either number or 'other').
-    static constexpr int64_t NotCellMask = NumberTag | OtherTag;
+    // Bit 0 is never set without OtherTag or NumberTag; including it makes the mask an arm64 logical immediate.
+    static constexpr int64_t NotCellMask = NumberTag | OtherTag | 0x1;
     
     // These special values are never visible to JavaScript code; Empty is used to represent
     // Array holes, and for uninitialized JSValues. Deleted is used in hash table code.

@@ -188,6 +188,7 @@ const ValueUndefined  = constexpr JSValue::ValueUndefined
 const ValueNull       = constexpr JSValue::ValueNull
 const TagNumber       = constexpr JSValue::NumberTag
 const NotCellMask     = constexpr JSValue::NotCellMask
+const NotCellMaskLowBits = constexpr (JSValue::NotCellMask - JSValue::NumberTag)
 const LowestOfHighBits = constexpr JSValue::LowestOfHighBits
 
 if LARGE_TYPED_ARRAYS
@@ -1608,7 +1609,7 @@ end
     loadp CodeBlock::m_metadata[t1], metadataTable
 
     move TagNumber, numberTag
-    addq TagOther, numberTag, notCellMask
+    addq NotCellMaskLowBits, numberTag, notCellMask
 end
 
 # Expects that CodeBlock is in t1, which is what prologue() leaves behind.
