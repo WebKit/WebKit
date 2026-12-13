@@ -139,6 +139,11 @@ public:
     FloatRect snappedOuterRect(float deviceScaleFactor) const;
     FloatRect snappedInnerRect(float deviceScaleFactor) const;
 
+    // The bounds of the outer edge. For a border-shape, these can extend beyond the border box.
+    FloatRect outerShapeBounds(float deviceScaleFactor) const;
+    // The bounds of the inner edge, which can also extend beyond the border box.
+    FloatRect innerShapeBounds(float deviceScaleFactor) const;
+
     bool hasNonZeroRadii() const { return m_borderRect.hasNonZeroRadii(); }
 
     NODELETE bool outerShapeIsRectangular() const;

@@ -4904,6 +4904,7 @@ compositing/filters/filter-animation-outsets-view-transition-capture.html [ Fail
 # Corner-shape and border-shape reftests, in every run
 imported/w3c/web-platform-tests/css/css-borders/border-shape-absolute-coords-shape.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-ancestor-clip-dynamic.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-overflow-composited-descendant.html [ ImageOnlyFailure ]
 
 # Other image failures, in every run
 compositing/shared-backing/update-backing-sharing-on-size-change.html [ ImageOnlyFailure ]
