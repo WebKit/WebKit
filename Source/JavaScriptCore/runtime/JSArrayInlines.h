@@ -90,6 +90,21 @@ inline JSArray* JSArray::create(VM& vm, Structure* structure, unsigned initialLe
     return result;
 }
 
+template<typename StoreFunctor>
+inline bool JSArray::tryAppendBeyondVectorLengthWithoutStructureChange(VM& vm, int32_t index, const StoreFunctor& store)
+{
+    ASSERT(hasInt32(indexingType()) || hasDouble(indexingType()) || hasContiguous(indexingType()));
+    if (index < 0)
+        return false;
+    unsigned i = static_cast<unsigned>(index);
+    if (i >= MIN_SPARSE_ARRAY_INDEX || isCopyOnWrite(indexingMode()) || i != butterfly()->publicLength())
+        return false;
+    if (!ensureLength(vm, i + 1))
+        return false;
+    store(butterfly(), i);
+    return true;
+}
+
 inline Structure* JSArray::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype, IndexingType indexingType)
 {
     return Structure::create(vm, globalObject, prototype, TypeInfo(ArrayType, StructureFlags), info(), indexingType);

@@ -7392,9 +7392,7 @@ IGNORE_CLANG_WARNINGS_END
                 }
 
                 contiguousPutByValOutOfBounds(
-                    m_node->ecmaMode().isStrict()
-                        ? (m_node->op() == PutByValDirect ? operationPutByValDirectBeyondArrayBoundsStrict : operationPutByValBeyondArrayBoundsStrict)
-                        : (m_node->op() == PutByValDirect ? operationPutByValDirectBeyondArrayBoundsSloppy : operationPutByValBeyondArrayBoundsSloppy),
+                    selectPutByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
                     base, storage, index, value, continuation);
 
                 m_out.store64(value, elementPointer);
@@ -7416,9 +7414,7 @@ IGNORE_CLANG_WARNINGS_END
                 }
 
                 contiguousPutByValOutOfBounds(
-                    m_node->ecmaMode().isStrict()
-                        ? (m_node->op() == PutByValDirect ? operationPutDoubleByValDirectBeyondArrayBoundsStrict : operationPutDoubleByValBeyondArrayBoundsStrict)
-                        : (m_node->op() == PutByValDirect ? operationPutDoubleByValDirectBeyondArrayBoundsSloppy : operationPutDoubleByValBeyondArrayBoundsSloppy),
+                    selectPutDoubleByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
                     base, storage, index, value, continuation);
 
                 m_out.storeDouble(value, elementPointer);
