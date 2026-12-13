@@ -13,4 +13,5 @@ None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/support/empty-sheet.css
+/LayoutTests/imported/w3c/web-platform-tests/css/css-animations/support/inherited-animation-reftest.js
 /LayoutTests/imported/w3c/web-platform-tests/css/css-animations/support/testcommon.js

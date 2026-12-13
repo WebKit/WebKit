@@ -1,0 +1,3 @@
+
+PASS z-index is ignored when position is animated from relative to static
+

@@ -1703,6 +1703,8 @@ webkit.org/b/225421 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-c
 
 webkit.org/b/225484 imported/w3c/web-platform-tests/css/css-animations/translation-animation-subpixel-offset.html [ Pass ImageOnlyFailure ]
 
+webkit.org/b/335046 imported/w3c/web-platform-tests/css/css-animations/inherited-animation-opacity.html [ Skip ]
+
 webkit.org/b/225528 [ arm64 ] http/wpt/fetch/fetch-response-body-stop-in-worker.html [ Pass Crash ]
 
 js/dom/Promise-reject-large-string.html [ DumpJSConsoleLogInStdErr ]

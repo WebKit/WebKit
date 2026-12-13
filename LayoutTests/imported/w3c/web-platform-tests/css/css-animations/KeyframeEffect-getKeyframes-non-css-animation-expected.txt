@@ -1,0 +1,7 @@
+
+FAIL KeyframeEffect.getKeyframes() does not return computed CSS keyframes after moving effect from a CSSAnimation to an Animation assert_equals: Number of keyframes should match expected 1 but got 0
+FAIL KeyframeEffect.getKeyframes() does not return computed CSS keyframes after detaching effect from a CSSAnimation assert_equals: Number of keyframes should match expected 1 but got 0
+FAIL KeyframeEffect.getKeyframes() does not return computed CSS keyframes after re-attaching a detached effect to a CSSAnimation assert_equals: Number of keyframes should match expected 1 but got 0
+FAIL KeyframeEffect.getKeyframes() does not synthesize empty keyframes when target has no computed style assert_equals: Number of keyframes should match expected 1 but got 2
+PASS KeyframeEffect.getKeyframes() on an effect moved from a CSSAnimation does not trigger a style change event
+

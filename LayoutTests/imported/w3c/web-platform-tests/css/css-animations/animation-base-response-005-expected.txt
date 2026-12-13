@@ -1,0 +1,7 @@
+
+
+FAIL CSS animation of accent-color updates registered AccentColor assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Web animation of accent-color updates registered AccentColor assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS Web animation of color updates registered AccentColor when accent-color is currentcolor
+FAIL Web animation of appearance on select updates dependent styles assert_equals: expected "inline-flex" but got "inline-block"
+
