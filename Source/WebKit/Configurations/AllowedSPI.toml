@@ -792,6 +792,13 @@ selectors = [
 ]
 requires = ["PLATFORM_VISION", "ENABLE_CONNECTED_VOLUMETRIC_SCENE"]
 
+[[not-web-essential]]
+request = "rdar://195021312"
+selectors = [
+    { name = "_requestSeparatedState:withReason:", class = "UIView" },
+]
+requires = ["PLATFORM_VISION", "ENABLE_SPATIAL_PORTAL"]
+
 # Older equivalent of OS 26+ Task.immediate
 [[staging]]
 symbols = [

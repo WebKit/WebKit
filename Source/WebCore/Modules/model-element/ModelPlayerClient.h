@@ -66,6 +66,7 @@ public:
     virtual void didUpdatePortalTransform(ModelPlayer&, const TransformationMatrix&) = 0;
     virtual bool willRenderPortalFrame(ModelPlayer&);
     virtual void didUpdateHostedPortalChildren(ModelPlayer&);
+    virtual void didUpdateAnchoredPortalChildTransforms(ModelPlayer&);
 #endif
 #if ENABLE(MODEL_ELEMENT_BOUNDING_BOX)
     virtual void didUpdateBoundingBox(ModelPlayer&, NodeIdentifier, const FloatPoint3D&, const FloatPoint3D&) = 0;

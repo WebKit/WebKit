@@ -92,6 +92,7 @@ public:
 #include <wtf/WeakPtr.h>
 
 OBJC_CLASS CALayer;
+OBJC_CLASS CALayerHost;
 OBJC_CLASS WKModelProcessModelLayer;
 OBJC_CLASS WKModelProcessModelPlayerProxyObjCAdapter;
 OBJC_CLASS WKRKEntity;
@@ -186,6 +187,7 @@ public:
     void setPortalHostedLayers(Vector<WebCore::PortalHostedLayer>&&);
     void setPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, MachSendRight&&);
     void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&);
+    void setPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&&);
     void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement);
 #endif
     void setStageMode(WebCore::StageModeOperation) final;
@@ -211,10 +213,10 @@ public:
 
     void disableUnloadDelayForTesting() { m_unloadDelayDisabledForTesting = true; }
     void sceneGraphAsTextForTesting(std::optional<WebCore::NodeIdentifier> rootNode, Vector<std::pair<WebCore::NodeIdentifier, String>>&& modelLabels, const WebCore::ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&&) final;
+    void layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&&) final;
     static uint64_t objectCountForTesting() { return gObjectCountForTesting; }
 
 #if ENABLE(SPATIAL_PORTAL)
-    static constexpr size_t maximumPortalHostedLayers = 256;
     static constexpr size_t maximumSelectionHighlightRects = 4096;
 #endif
 
@@ -377,9 +379,18 @@ private:
         // The front buffer the layer shows, kept in use so that the GPU process paints later frames into another one.
         std::unique_ptr<WebCore::IOSurface, PortalSceneLayerContentsDeleter> contents;
         RetainPtr<CALayer> videoHostLayer;
+#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+        RetainPtr<CALayerHost> interactionRegionsHost;
+#endif
     };
+#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    void updateInteractionRegionsHost(PortalSceneLayer&);
+#endif
     Vector<PortalSceneLayer> m_portalSceneLayers;
     RetainPtr<CALayer> m_portalSceneLayerContainer;
+#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    HashMap<WebCore::NodeIdentifier, LayerHostingContextID> m_portalInteractionRegionContexts;
+#endif
 
     struct AnchoredPortalChild {
         std::optional<WebCore::NodeIdentifier> anchorNode;

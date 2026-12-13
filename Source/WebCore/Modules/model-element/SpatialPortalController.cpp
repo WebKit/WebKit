@@ -202,6 +202,12 @@ private:
         if (CheckedPtr controller = m_controller; controller && controller->m_modelPlayer == &player)
             controller->hostedPromotedChildrenDidChange();
     }
+
+    void didUpdateAnchoredPortalChildTransforms(ModelPlayer& player) final
+    {
+        if (CheckedPtr controller = m_controller; controller && controller->m_modelPlayer == &player)
+            controller->modelDidUpdateAnchoredPortalChildTransforms(player);
+    }
 #endif
 #if ENABLE(MODEL_ELEMENT_BOUNDING_BOX)
     void didUpdateBoundingBox(ModelPlayer&, NodeIdentifier, const FloatPoint3D&, const FloatPoint3D&) final { }
@@ -688,6 +694,9 @@ void SpatialPortalController::updatePortalTransform(const RenderBox& box)
     if (RefPtr player = m_modelPlayer)
         player->setPortalTransform(m_portalTransform);
     notifySelectionProjectionChanged();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
 }
 
 void SpatialPortalController::setPortalAction(PortalActionKind kind)
@@ -734,6 +743,9 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
             observePortalVisibility();
         pushPromotedChildrenToPlayer();
         notifySelectionProjectionChanged();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+        updatePortalInteractionLayers();
+#endif
         return;
     }
 
@@ -799,6 +811,9 @@ void SpatialPortalController::hostedPromotedChildrenDidChange()
 
     updateSelectionOcclusionState();
     notifySelectionProjectionChanged();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
 }
 
 void SpatialPortalController::notifySelectionProjectionChanged()
@@ -808,7 +823,7 @@ void SpatialPortalController::notifySelectionProjectionChanged()
         return;
 
     RefPtr document = m_document;
-    if (!element || !document || document->renderTreeState() == Document::RenderTreeState::BeingDestroyed)
+    if (!element || !element->isConnected() || !document || document->renderTreeState() == Document::RenderTreeState::BeingDestroyed)
         return;
 
     RefPtr frame = document->frame();
@@ -1130,8 +1145,7 @@ void SpatialPortalController::promotedChildDidPaint()
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
 void SpatialPortalController::promotedChildEventRegionDidChange()
 {
-    if (RefPtr player = m_modelPlayer)
-        player->portalPromotedChildEventRegionDidChange();
+    updatePortalInteractionLayers();
 }
 #endif
 
@@ -1143,17 +1157,28 @@ static TransformationMatrix rotationOf(const TransformationMatrix& transform)
     return TransformationMatrix::fromQuaternion(decomposition.quaternion);
 }
 
+#if !HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
 // The distance, in CSS pixels, from the portal's center to the viewer that hosted content is projected for.
 static constexpr double hostedContentViewerDistance()
 {
-#if PLATFORM(VISION)
-    // visionOS draws the scene for the viewer's real eyes, which a hit test can't know, so this assumes a viewer
-    // 1 m in front of the portal, at the 1360 points per meter the model process lays the scene out with.
-    return 1 * 1360;
-#else
     // The GPU process camera, 0.5 m in front of the portal.
     return 0.5 * CSS::pixelsPerCm * 100;
+}
 #endif
+
+void SpatialPortalController::applyHostedContentOrbit(TransformationMatrix& transform) const
+{
+    TransformationMatrix orbit;
+    if (m_resolvedPortalTransform) {
+        orbit = rotationOf(*m_resolvedPortalTransform);
+        if (auto contentRotation = rotationOf(m_portalTransform.contentTransform()).inverse())
+            orbit.multiply(*contentRotation);
+    }
+
+    transform.scaleNonUniform(1, -1);
+    transform.multiply(orbit);
+    transform.multiply(m_portalTransform.transformAfterAuto);
+    transform.scaleNonUniform(1, -1);
 }
 
 TransformationMatrix SpatialPortalController::hostedContentProjection() const
@@ -1163,24 +1188,77 @@ TransformationMatrix SpatialPortalController::hostedContentProjection() const
     if (!portalBox)
         return { };
 
-    TransformationMatrix orbit;
-    if (m_resolvedPortalTransform) {
-        orbit = rotationOf(*m_resolvedPortalTransform);
-        if (auto contentRotation = rotationOf(m_portalTransform.contentTransform()).inverse())
-            orbit.multiply(*contentRotation);
-    }
-
     auto center = FloatRect { portalBox->paddingBoxRect() }.center();
     TransformationMatrix projection;
     projection.translate(center.x(), center.y());
+#if !HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
     projection.applyPerspective(hostedContentViewerDistance());
-    projection.scaleNonUniform(1, -1);
-    projection.multiply(orbit);
-    projection.multiply(m_portalTransform.transformAfterAuto);
-    projection.scaleNonUniform(1, -1);
+#endif
+    applyHostedContentOrbit(projection);
     projection.translate(-center.x(), -center.y());
     return projection;
 }
+
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+void SpatialPortalController::updatePortalInteractionLayers()
+{
+    RefPtr graphicsLayer = portalGraphicsLayer();
+    if (!graphicsLayer)
+        return;
+
+    RefPtr player = m_modelPlayer;
+    if (!player || m_promotedChildren.isEmpty()) {
+        graphicsLayer->setPortalInteractionLayers({ });
+        return;
+    }
+
+    auto size = portalContentSize();
+    float width = size.width().toFloat();
+    float height = size.height().toFloat();
+
+    TransformationMatrix portalToLayer;
+    portalToLayer.translate(width / 2, height / 2);
+    applyHostedContentOrbit(portalToLayer);
+    portalToLayer.translate(-width / 2, -height / 2);
+
+    Vector<PortalInteractionLayer> layers;
+    for (auto& child : m_promotedChildren) {
+        if (child.kind != PortalHostedLayerKind::Content || !hostsPromotedChild(child.rootNodeID))
+            continue;
+
+        RefPtr childLayer = child.layer;
+        if (!childLayer)
+            continue;
+
+        const auto& interactionRegions = childLayer->eventRegion().interactionRegions();
+        if (interactionRegions.isEmpty())
+            continue;
+
+        auto quadRect = child.quadRectInChildSpace;
+        if (quadRect.isEmpty())
+            continue;
+
+        TransformationMatrix transform;
+        if (auto anchoredTransform = player->anchoredPromotedChildTransform(child.rootNodeID))
+            transform = *anchoredTransform;
+        else {
+            transform = portalToLayer;
+            transform.translate(child.childOriginInPortal.x(), child.childOriginInPortal.y());
+        }
+        transform.multiply(child.transform);
+        transform.translate(quadRect.x(), quadRect.y());
+
+        layers.append({
+            .nodeID = child.nodeID,
+            .size = quadRect.size(),
+            .transform = transform,
+            .interactionRegions = interactionRegions,
+        });
+    }
+
+    graphicsLayer->setPortalInteractionLayers(layers);
+}
+#endif
 
 std::optional<TransformationMatrix> SpatialPortalController::anchoredPromotedChildProjection(NodeIdentifier rootNodeID) const
 {
@@ -1197,7 +1275,9 @@ std::optional<TransformationMatrix> SpatialPortalController::anchoredPromotedChi
     auto center = FloatRect { portalBox->paddingBoxRect() }.center();
     TransformationMatrix projection;
     projection.translate(center.x(), center.y());
+#if !HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
     projection.applyPerspective(hostedContentViewerDistance());
+#endif
     projection.translate(-center.x(), -center.y());
     projection.translate(portalBox->borderLeft().toFloat(), portalBox->borderTop().toFloat());
     projection.multiply(*anchoredTransform);
@@ -1387,6 +1467,9 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
         if (RefPtr player = m_modelPlayer)
             player->setPortalPromotedChildren(m_promotedChildren);
         notifySelectionProjectionChanged();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+        updatePortalInteractionLayers();
+#endif
     }
 
     return isAnimating;
@@ -1540,6 +1623,17 @@ void SpatialPortalController::sceneGraphAsTextForTesting(std::optional<NodeIdent
     }
 
     player->sceneGraphAsTextForTesting(rootNode, WTF::move(labels), options, WTF::move(completionHandler));
+}
+
+void SpatialPortalController::layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    RefPtr player = m_modelPlayer;
+    if (!player) {
+        completionHandler({ });
+        return;
+    }
+
+    player->layerTreeAsTextForTesting(options, WTF::move(completionHandler));
 }
 #endif
 
@@ -1837,6 +1931,9 @@ void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLaye
     });
     player->configurePortalSelectionLayers(selectionLayer, selectionMaskLayer);
     updateSelectionOcclusionState();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
 }
 
 void SpatialPortalController::sizeMayHaveChanged()
@@ -1853,6 +1950,9 @@ void SpatialPortalController::sizeMayHaveChanged()
 
     m_lastPushedContentSize = size;
     player->sizeDidChange(size);
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
 }
 
 void SpatialPortalController::modelDidFinishLoading(ModelPlayer& player, NodeIdentifier nodeID)
@@ -2155,12 +2255,25 @@ void SpatialPortalController::modelDidUpdatePortalTransform(ModelPlayer& player,
 
     m_resolvedPortalTransform = transform;
     notifySelectionProjectionChanged();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
+}
+
+void SpatialPortalController::modelDidUpdateAnchoredPortalChildTransforms(ModelPlayer& player)
+{
+    if (&player != m_modelPlayer)
+        return;
+
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    updatePortalInteractionLayers();
+#endif
 }
 
 // Mirrors HTMLModelElement::logWarning().
 void SpatialPortalController::addConsoleWarning(const String& warningMessage) const
 {
-    RefPtr element = m_portalElement.get();
+    RefPtr element = m_portalElement;
     if (!element)
         return;
 

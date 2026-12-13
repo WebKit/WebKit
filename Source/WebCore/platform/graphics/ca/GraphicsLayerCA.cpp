@@ -1019,7 +1019,43 @@ void GraphicsLayerCA::setIsHostedInSpatialPortalScene(bool hosted)
 
     GraphicsLayer::setIsHostedInSpatialPortalScene(hosted);
     noteLayerPropertyChanged(HostedInSpatialPortalSceneChanged);
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    noteEventRegionChangedInSubtree();
+#endif
 }
+
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+void GraphicsLayerCA::setPortalInteractionLayers(const Vector<PortalInteractionLayer>& layers)
+{
+    if (layers == m_portalInteractionLayers)
+        return;
+
+    m_portalInteractionLayers = layers;
+    noteLayerPropertyChanged(PortalInteractionLayersChanged);
+}
+
+void GraphicsLayerCA::noteEventRegionChangedInSubtree()
+{
+    noteLayerPropertyChanged(EventRegionChanged);
+    for (auto& child : children())
+        downcast<GraphicsLayerCA>(child).noteEventRegionChangedInSubtree();
+}
+
+static bool isInHostedSpatialPortalScene(const GraphicsLayer& layer)
+{
+    for (auto* ancestor = &layer; ancestor; ancestor = ancestor->parent()) {
+        if (ancestor->isHostedInSpatialPortalScene())
+            return true;
+    }
+    return false;
+}
+
+void GraphicsLayerCA::updatePortalInteractionLayers()
+{
+    if (m_contentsLayerPurpose == ContentsLayerPurpose::HostedModel && m_contentsLayer)
+        protect(m_layer)->setPortalInteractionLayers(m_portalInteractionLayers, m_contentsLayer->layerID());
+}
+#endif
 #endif
 
 void GraphicsLayerCA::setPortalSourceLayer(GraphicsLayer* layer)
@@ -1566,6 +1602,10 @@ void GraphicsLayerCA::setContentsToModelContext(Ref<ModelContext> modelContext, 
     m_contentsDisplayDelegate = nullptr;
     noteSublayersChanged();
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (!m_portalInteractionLayers.isEmpty())
+        noteLayerPropertyChanged(PortalInteractionLayersChanged);
+#endif
 }
 #endif
 
@@ -2517,6 +2557,10 @@ void GraphicsLayerCA::commitLayerChangesBeforeSublayers(CommitState& commitState
 #if ENABLE(SPATIAL_PORTAL)
     if (m_uncommittedChanges & HostedInSpatialPortalSceneChanged)
         updatePrimaryLayerHidden();
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (m_uncommittedChanges & PortalInteractionLayersChanged)
+        updatePortalInteractionLayers();
+#endif
 #endif
     if (m_uncommittedChanges & PortalLayerSourceChanged)
         updatePortalLayerSource();
@@ -3668,6 +3712,14 @@ void GraphicsLayerCA::updateContentsRects()
 
 void GraphicsLayerCA::updateEventRegion()
 {
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (!eventRegion().interactionRegions().isEmpty() && isInHostedSpatialPortalScene(*this)) {
+        auto eventRegionWithoutInteractionRegions = eventRegion();
+        eventRegionWithoutInteractionRegions.clearInteractionRegions();
+        protect(m_layer)->setEventRegion(eventRegionWithoutInteractionRegions);
+        return;
+    }
+#endif
     protect(m_layer)->setEventRegion(eventRegion());
 }
 
@@ -5076,6 +5128,9 @@ ASCIILiteral GraphicsLayerCA::layerChangeAsString(LayerChange layerChange)
     case LayerChange::HostedInSpatialPortalSceneChanged: return "HostedInSpatialPortalSceneChanged"_s;
 #endif
     case LayerChange::PortalLayerSourceChanged: return "PortalLayerSourceChanged"_s;
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    case LayerChange::PortalInteractionLayersChanged: return "PortalInteractionLayersChanged"_s;
+#endif
     }
     ASSERT_NOT_REACHED();
     return ""_s;
@@ -5288,6 +5343,10 @@ void GraphicsLayerCA::changeLayerTypeTo(PlatformCALayer::LayerType newLayerType)
 
 #if ENABLE(SPATIAL_PORTAL)
     addUncommittedChanges(HostedInSpatialPortalSceneChanged);
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (!m_portalInteractionLayers.isEmpty())
+        addUncommittedChanges(PortalInteractionLayersChanged);
+#endif
 #endif
 
     adjustContentsScaleLimitingFactor();

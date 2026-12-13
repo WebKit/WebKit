@@ -34,6 +34,7 @@ messages -> ModelProcessModelPlayerProxy {
     ModelVisibilityDidChange(bool isVisible)
     [EnabledBy=AllowTestOnlyIPC] DisableUnloadDelayForTesting()
     [EnabledBy=AllowTestOnlyIPC] SceneGraphAsTextForTesting(std::optional<WebCore::NodeIdentifier> rootNode, Vector<std::pair<WebCore::NodeIdentifier, String>> modelLabels, struct WebCore::ModelSceneGraphAsTextOptions options) -> (String sceneGraph)
+    [EnabledBy=AllowTestOnlyIPC] LayerTreeAsTextForTesting(uint64_t options) -> (String layerTree)
 
     # WebCore::ModelPlayer
     LoadModel(WebCore::NodeIdentifier nodeID, Ref<WebCore::Model> url, WebCore::LayoutSize layoutSize, bool isForImmersive)
@@ -58,6 +59,7 @@ messages -> ModelProcessModelPlayerProxy {
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayers(Vector<WebCore::PortalHostedLayer> layers)
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, enum:uint8_t WebCore::PortalHostedLayerKind kind, MachSendRight surface)
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection> selections)
+    [EnabledBy=SpatialPortalEnabled] SetPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> contexts)
     [EnabledBy=SpatialPortalEnabled] SetPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, String placement)
 #endif
     SetStageMode(enum:bool WebCore::StageModeOperation stagemodeOp)

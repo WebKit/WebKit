@@ -40,7 +40,25 @@
 #include <CoreRE/CoreRE_SPI_WebKit.h>
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+#import "LayerHostingContext.h"
+#import "RemoteLayerTreeInteractionRegionLayers.h"
+#import <WebCore/PortalTransform.h>
+#import <WebCore/WebActionDisablingCALayerDelegate.h>
+#import <wtf/BlockPtr.h>
+#import <wtf/HashMap.h>
+#endif
+
 #import "WebKitSwiftSoftLink.h"
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+static _UIViewSeparatedStateRequestReason const WKPortalInteractionLayerSeparatedStateRequestReason = @"PortalInteractionRegions";
+
+struct WKPortalInteractionLayer {
+    RetainPtr<UIView> guardView;
+    std::unique_ptr<WebKit::LayerHostingContext> glowContext;
+};
+#endif
 
 @implementation WKPageHostedPortalView {
     RetainPtr<UIView> _remoteModelView;
@@ -50,6 +68,12 @@
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     REPtr<REEntityRef> _stereoContentEntity;
     RetainPtr<CALayer> _stereoContentLayer;
+#endif
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    RetainPtr<UIView> _interactionLayersView;
+    HashMap<WebCore::NodeIdentifier, WKPortalInteractionLayer> _interactionLayers;
+    Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> _interactionRegionContexts;
+    BlockPtr<void(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&)> _interactionRegionContextsDidChangeHandler;
 #endif
 }
 
@@ -215,6 +239,12 @@
     [_remoteModelView setFrame:bounds];
     [_remoteModelView setAutoresizingMask:(UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight)];
     [_containerView addSubview:_remoteModelView.get()];
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    if (_interactionLayersView)
+        [_containerView bringSubviewToFront:_interactionLayersView.get()];
+    [self remoteModelViewGeometryDidChange];
+#endif
 }
 
 - (void)setShouldDisablePortal:(BOOL)shouldDisablePortal
@@ -298,6 +328,10 @@
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     [_stereoContentLayer setFrame:self.bounds];
 #endif
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    [self remoteModelViewGeometryDidChange];
+#endif
 }
 
 - (void)setPortalCrossing:(BOOL)enabled
@@ -310,6 +344,126 @@
     }
 #endif
 }
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+
+- (void)remoteModelViewGeometryDidChange
+{
+    if (!_interactionLayersView)
+        return;
+
+    RetainPtr layer = [_interactionLayersView layer];
+    if (RetainPtr remoteModelLayer = [_remoteModelView layer]) {
+        [layer setBounds:[remoteModelLayer bounds]];
+        [layer setAnchorPoint:[remoteModelLayer anchorPoint]];
+        [layer setPosition:[remoteModelLayer position]];
+        [layer setTransform:[remoteModelLayer transform]];
+        return;
+    }
+
+    [_interactionLayersView setFrame:[_containerView bounds]];
+}
+
+static bool isValidInteractionLayer(const WebCore::PortalInteractionLayer& interactionLayer)
+{
+    auto& size = interactionLayer.size;
+    if (!std::isfinite(size.width()) || !std::isfinite(size.height()) || size.isEmpty())
+        return false;
+
+    return interactionLayer.transform.containsOnlyFiniteValues();
+}
+
+- (void)_ensureInteractionLayersView
+{
+    if (_interactionLayersView)
+        return;
+
+    _interactionLayersView = adoptNS([[UIView alloc] init]);
+    RetainPtr layer = [_interactionLayersView layer];
+    [layer setName:@"WebKit:PortalInteractionLayers"];
+    [layer setSeparatedState:kCALayerSeparatedStateTracked];
+    [_containerView addSubview:_interactionLayersView.get()];
+    [self remoteModelViewGeometryDidChange];
+}
+
+- (WKPortalInteractionLayer)_makeInteractionLayer
+{
+    [self _ensureInteractionLayersView];
+
+    RetainPtr guardView = adoptNS([[UIView alloc] init]);
+    RetainPtr guardLayer = [guardView layer];
+    [guardLayer setName:@"WebKit:PortalInteractionLayer"];
+    [guardLayer setAnchorPoint:CGPointZero];
+    [_interactionLayersView addSubview:guardView.get()];
+    [guardView _requestSeparatedState:_UIViewSeparatedStateSeparated withReason:WKPortalInteractionLayerSeparatedStateRequestReason];
+    [guardLayer setHitTestsAsOpaque:YES];
+
+    auto glowContext = WebKit::LayerHostingContext::create();
+    RetainPtr glowContainer = adoptNS([[CALayer alloc] init]);
+    [glowContainer setName:@"WebKit:PortalInteractionRegions"];
+    [glowContainer setDelegate:[WebActionDisablingCALayerDelegate shared]];
+    [glowContainer setAnchorPoint:CGPointZero];
+    [glowContainer setPosition:CGPointZero];
+    glowContext->setRootLayer(glowContainer.get());
+
+    return { WTF::move(guardView), WTF::move(glowContext) };
+}
+
+- (void)setInteractionLayers:(const Vector<WebCore::PortalInteractionLayer>&)interactionLayers
+{
+    HashMap<WebCore::NodeIdentifier, WKPortalInteractionLayer> newInteractionLayers;
+    Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> interactionRegionContexts;
+    for (auto& interactionLayer : interactionLayers) {
+        if (newInteractionLayers.size() >= WebCore::maximumPortalHostedLayers)
+            break;
+
+        if (!isValidInteractionLayer(interactionLayer) || newInteractionLayers.contains(interactionLayer.nodeID))
+            continue;
+
+        auto layer = _interactionLayers.take(interactionLayer.nodeID);
+        if (!layer.guardView)
+            layer = [self _makeInteractionLayer];
+
+        auto size = interactionLayer.size;
+        CGRect bounds = CGRectMake(0, 0, size.width(), size.height());
+
+        RetainPtr guardLayer = [layer.guardView layer];
+        [guardLayer setBounds:bounds];
+        [guardLayer setPosition:CGPointZero];
+        [guardLayer setTransform:interactionLayer.transform];
+        WebKit::updateLayersForInteractionRegions(guardLayer.get(), interactionLayer.interactionRegions, { { }, size }, nullptr, WebKit::ShouldDrawInteractionRegionGlow::No);
+
+        RetainPtr glowContainer = layer.glowContext->rootLayer();
+        [glowContainer setBounds:bounds];
+        WebKit::updateLayersForInteractionRegions(glowContainer.get(), interactionLayer.interactionRegions, { { }, size });
+
+        interactionRegionContexts.append({ interactionLayer.nodeID, layer.glowContext->contextID() });
+        newInteractionLayers.add(interactionLayer.nodeID, WTF::move(layer));
+    }
+
+    for (auto& layer : _interactionLayers.values())
+        [layer.guardView removeFromSuperview];
+    _interactionLayers = WTF::move(newInteractionLayers);
+
+    if (_interactionLayers.isEmpty()) {
+        [_interactionLayersView removeFromSuperview];
+        _interactionLayersView = nil;
+    }
+
+    if (_interactionRegionContexts == interactionRegionContexts)
+        return;
+
+    _interactionRegionContexts = WTF::move(interactionRegionContexts);
+    if (_interactionRegionContextsDidChangeHandler)
+        _interactionRegionContextsDidChangeHandler(_interactionRegionContexts);
+}
+
+- (void)setInteractionRegionContextsDidChangeHandler:(void (^)(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&))handler
+{
+    _interactionRegionContextsDidChangeHandler = makeBlockPtr(handler);
+}
+
+#endif // ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
 
 @end
 

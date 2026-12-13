@@ -86,6 +86,9 @@ header: "RemoteLayerTreeTransaction.h"
     AnimationExtentChanged
 #endif
     PortalLayerSourceChanged
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    PortalInteractionLayersChanged
+#endif
 };
 
 header: "RemoteLayerBackingStore.h"
@@ -272,7 +275,17 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
     [OptionalTupleBit=WebKit::LayerChange::AnimationExtentChanged] std::optional<WebCore::FloatRect> animationExtent;
 #endif
     [OptionalTupleBit=WebKit::LayerChange::PortalLayerSourceChanged] Markable<WebCore::PlatformLayerIdentifier> portalSourceLayerID;
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    [OptionalTupleBit=WebKit::LayerChange::PortalInteractionLayersChanged] std::optional<WebKit::PortalInteractionLayers> portalInteractionLayers;
+#endif
 };
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+[CustomHeader] struct WebKit::PortalInteractionLayers {
+    WebCore::PlatformLayerIdentifier portalContentsLayerID;
+    Vector<WebCore::PortalInteractionLayer> layers;
+};
+#endif
 
 using WebKit::LayerHostingContextID = uint32_t;
 

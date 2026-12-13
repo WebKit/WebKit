@@ -2,6 +2,10 @@
 
 const portalCenter = { x: 200, y: 150 };
 
+const projectsForViewer = viewerDistance !== null;
+const depthBehindPortal = projectsForViewer ? viewerDistance : 1360;
+const perspective = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, projectsForViewer ? -1 / viewerDistance : 0, 0, 0, 0, 1]);
+
 function projectPoint(matrix, x, y, z = 0) {
     const point = matrix.transformPoint(new DOMPoint(x, y, z));
     return { x: point.x / point.w, y: point.y / point.w };
@@ -42,20 +46,22 @@ function assertRectInside(inner, outer, epsilon, description) {
 
 promise_test(async test => {
     const portal = createPortal(test);
-    portal.innerHTML = `<div class="content" style="transform: translateZ(${-viewerDistance}px)"><a href="https://example.com">Shop</a></div>`;
+    portal.innerHTML = `<div class="content" style="transform: translateZ(${-depthBehindPortal}px)"><a href="https://example.com">Shop</a></div>`;
     const link = portal.querySelector("a");
     await waitForHostedPromotedChildren(portal, 1);
 
-    // As far behind the portal as the viewer is in front of it, the link is projected halfway to the portal's center at half size.
+    // When the scene is projected for a viewer as far in front of the portal as the link is behind it, the link is projected halfway to the portal's center at half size.
+    const scale = projectsForViewer ? 0.5 : 1;
     const rect = link.getBoundingClientRect();
-    assert_approx_equals(rect.left, 250, 1, "projected left");
-    assert_approx_equals(rect.top, 180, 1, "projected top");
-    assert_approx_equals(rect.width, 40, 1, "projected width");
-    assert_approx_equals(rect.height, 20, 1, "projected height");
+    assert_approx_equals(rect.left, portalCenter.x + 100 * scale, 1, "projected left");
+    assert_approx_equals(rect.top, portalCenter.y + 60 * scale, 1, "projected top");
+    assert_approx_equals(rect.width, 80 * scale, 1, "projected width");
+    assert_approx_equals(rect.height, 40 * scale, 1, "projected height");
 
     const indicatorRect = indicatorRectForElement(link);
     assertRectInside(indicatorRect, rect, 2, "text indicator is inside projected link");
-    assert_less_than(indicatorRect.right, 300, "text indicator is not at the unprojected x position");
+    if (projectsForViewer)
+        assert_less_than(indicatorRect.right, 300, "text indicator is not at the unprojected x position");
 }, "A hosted child behind the portal projects its client rect and text indicator");
 
 promise_test(async test => {
@@ -65,7 +71,6 @@ promise_test(async test => {
     const link = portal.querySelector("a");
     await waitForHostedPromotedChildren(portal, 1);
 
-    const perspective = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / viewerDistance, 0, 0, 0, 1]);
     const portalProjection = new DOMMatrix().translate(portalCenter.x, portalCenter.y).multiply(perspective).translate(-portalCenter.x, -portalCenter.y);
     const childTransform = new DOMMatrix().translate(portalCenter.x, portalCenter.y).translate(0, 0, depth).rotateAxisAngle(0, 1, 0, -45).translate(-portalCenter.x, -portalCenter.y);
     const expected = projectRectBounds(portalProjection.multiply(childTransform), { x: 300, y: 210, width: 80, height: 40 });
@@ -86,7 +91,6 @@ promise_test(async test => {
     const link = portal.querySelector("a");
     await waitForHostedPromotedChildren(portal, 1);
 
-    const perspective = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / viewerDistance, 0, 0, 0, 1]);
     const projection = new DOMMatrix().translate(portalCenter.x, portalCenter.y).multiply(perspective).rotateAxisAngle(0, 1, 0, 40).translate(-portalCenter.x, -portalCenter.y);
     const expected = projectRectBounds(projection, { x: 300, y: 210, width: 80, height: 40 });
 

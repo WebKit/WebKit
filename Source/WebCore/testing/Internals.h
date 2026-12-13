@@ -1819,6 +1819,7 @@ public:
 
 #if ENABLE(MODEL_PROCESS)
     void modelSceneGraphAsText(Element&, const ModelSceneGraphAsTextOptions&, DOMPromiseDeferred<IDLDOMString>&&);
+    void modelLayerTreeAsText(Element&, unsigned, DOMPromiseDeferred<IDLDOMString>&&);
 #endif
 
 #if ENABLE(SPATIAL_PORTAL)

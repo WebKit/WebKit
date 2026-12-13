@@ -48,6 +48,8 @@ namespace WebCore {
 
 class GraphicsLayer;
 
+constexpr size_t maximumPortalHostedLayers = 256;
+
 enum class PortalHostedLayerKind : uint8_t {
     Content,
     Video,
@@ -96,10 +98,6 @@ struct PortalHostedLayer {
     Markable<LayerHostingContextIdentifier> videoLayerHostingContextID;
 #endif
     float cornerRadius { 0 };
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    // In the coordinates of the layer, for the scene to light up where the user looks.
-    Vector<InteractionRegion> interactionRegions;
-#endif
 
     bool operator==(const PortalHostedLayer&) const = default;
 };
@@ -115,6 +113,17 @@ struct PortalHostedLayerSelection {
     bool isEmpty() const { return highlightRects.isEmpty() && !caretRect; }
     bool operator==(const PortalHostedLayerSelection&) const = default;
 };
+
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+struct PortalInteractionLayer {
+    NodeIdentifier nodeID;
+    FloatSize size;
+    TransformationMatrix transform;
+    Vector<InteractionRegion> interactionRegions;
+
+    bool operator==(const PortalInteractionLayer&) const = default;
+};
+#endif
 
 } // namespace WebCore
 

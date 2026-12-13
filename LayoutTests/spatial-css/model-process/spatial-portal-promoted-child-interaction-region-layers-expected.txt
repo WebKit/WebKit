@@ -1,0 +1,12 @@
+
+PASS The interaction region of a promoted child gets a separated layer in the UI process, placed like the layer the model process draws the child and its glow in
+PASS A promoted child without interaction regions gets no layer in the UI process
+PASS The UI process layer of an interaction region turns with portal-transform
+PASS The UI process layer of an interaction region turns with portal-transform: rotate3d(0, 1, 0, 40deg)
+PASS The UI process layer of an interaction region follows the transform of its promoted child
+PASS The UI process layer of an interaction region goes away with the region
+PASS The page layer of a hosted promoted child has no interaction regions until the child leaves the portal scene
+PASS The glow of a promoted child is hosted again when the child comes back to the portal scene
+PASS The UI process layer of an interaction region goes away when its child leaves the portal scene
+PASS The UI process layer of an interaction region is placed on the model its promoted child is anchored to
+

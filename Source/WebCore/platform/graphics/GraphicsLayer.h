@@ -93,6 +93,10 @@ typedef unsigned TileCoverage;
 class ModelContext;
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+struct PortalInteractionLayer;
+#endif
+
 #if ENABLE(THREADED_ANIMATIONS)
 struct AcceleratedEffectValues;
 String acceleratedEffectPropertyIDAsString(AcceleratedEffectProperty);
@@ -283,6 +287,10 @@ public:
     bool isSeparatedPortal() const { return m_isSeparatedPortal; }
     virtual void setIsSeparatedPortal(bool b) { m_isSeparatedPortal = b; }
 #endif
+#endif
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&) { }
 #endif
 
 #if HAVE(CORE_MATERIAL)

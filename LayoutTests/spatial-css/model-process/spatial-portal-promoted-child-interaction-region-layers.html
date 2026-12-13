@@ -1,0 +1,234 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .child {
+        display: block;
+        position: absolute;
+        left: 100px;
+        top: 100px;
+        width: 120px;
+        height: 60px;
+        background-color: rgb(70, 70, 140);
+        transform-style: preserve-3d;
+        transform: translateZ(-100px);
+    }
+    .label {
+        display: block;
+        position: absolute;
+        left: 20px;
+        top: 20px;
+        width: 60px;
+        height: 40px;
+        background-color: rgb(70, 70, 140);
+        transform-style: preserve-3d;
+        position-anchor: --host;
+        position-context: anchor;
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const interactionLayers = layers => layers.filter(layer => layer.name === "WebKit:PortalInteractionLayer");
+const hostedLayers = layers => layers.filter(layer => layer.name === "WebKit:PortalHostedLayer");
+const regionLayers = layer => layerDescendants(layer).filter(sublayer => sublayer.type !== undefined);
+const hostsRegions = layer => layer.sublayers.some(sublayer => sublayer.name === "InteractionRegions Host");
+
+const waitForInteractionLayers = async (portal, predicate, description) => {
+    let layers;
+    await waitFor(async () => predicate(layers = interactionLayers(await uiProcessLayerTree(portal))), description);
+    return layers;
+};
+
+const waitForHostedLayers = async (portal, predicate, description) => {
+    let layers;
+    await waitFor(async () => predicate(layers = hostedLayers(await modelProcessLayerTree(portal))), description);
+    return layers;
+};
+
+const translationZ = layer => layerTransformValues(layer)[14];
+
+const centerInPortal = layer => {
+    const [width, height] = /width: (\S+) height: ([^\]]+)/.exec(layer.bounds).slice(1).map(Number);
+    const [m11, m12, , m14, m21, m22, , m24, , , , , m41, m42, , m44] = layerTransformValues(layer);
+    const x = width / 2;
+    const y = height / 2;
+    const w = x * m14 + y * m24 + m44;
+    return { x: (x * m11 + y * m21 + m41) / w, y: (x * m12 + y * m22 + m42) / w };
+};
+
+const hasTransformOf = (layer, otherLayer) => {
+    const otherTransform = layerTransformValues(otherLayer);
+    return layerTransformValues(layer).every((value, index) => Math.abs(value - otherTransform[index]) <= epsilon);
+};
+
+const assert_placed_like_hosted_layer = (interactionLayer, hostedLayer) => {
+    assert_equals(interactionLayer.separated, "1", "the layer is separated, so it is in the scene with the hosted layer");
+    assert_equals(interactionLayer.bounds, hostedLayer.bounds, "the layer has the bounds of the hosted layer");
+    assert_equals(interactionLayer.anchorPoint, hostedLayer.anchorPoint, "the layer has the anchor point of the hosted layer");
+    assert_equals(interactionLayer.position, hostedLayer.position, "the layer has the position of the hosted layer");
+    assert_true(hasTransformOf(interactionLayer, hostedLayer), "the layer has the transform of the hosted layer");
+};
+
+const assert_hosted_layer_hosts_regions = hostedLayer => {
+    assert_true(hostsRegions(hostedLayer), "the hosted layer hosts the glow of the regions");
+};
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const [interactionLayer] = await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+    const [hostedLayer] = await waitForHostedLayers(portal, layers => layers.length === 1 && hostsRegions(layers[0]), "the model process to host the glow of the link");
+
+    assert_equals(regionLayers(interactionLayer).length, 1, "the link has one region");
+    assert_equals(regionLayers(interactionLayer)[0].type, "0", "the region is an interaction region");
+    assert_placed_like_hosted_layer(interactionLayer, hostedLayer);
+    assert_hosted_layer_hosts_regions(hostedLayer);
+    regionLayers(interactionLayer).forEach((region, index) => {
+        assert_equals(region.className, "CALayer", `region ${index} of the UI process layer doesn't draw a glow`);
+    });
+}, "The interaction region of a promoted child gets a separated layer in the UI process, placed like the layer the model process draws the child and its glow in");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child"></div><a href="#" class="child" style="top: 180px"></a>`;
+    await waitForHostedPromotedChildren(portal, 2);
+
+    const [interactionLayer] = await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+    const layers = await waitForHostedLayers(portal, layers => layers.length === 2, "the model process to have a layer for each child");
+
+    const hostedLayer = layers.find(layer => hasTransformOf(interactionLayer, layer));
+    assert_not_equals(hostedLayer, undefined, "the layer is placed like the hosted layer of the link");
+    assert_placed_like_hosted_layer(interactionLayer, hostedLayer);
+    assert_equals(interactionLayers(await uiProcessLayerTree(portal)).length, 1, "the child without interaction regions has no layer in the UI process");
+}, "A promoted child without interaction regions gets no layer in the UI process");
+
+promise_test(async test => {
+    const portal = createPortal(test, { portalTransform: "auto rotate3d(0, 1, 0, 40deg)" });
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const [interactionLayer] = await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+    const [hostedLayer] = await waitForHostedLayers(portal, layers => layers.length === 1, "the model process to have a layer for the link");
+
+    assert_not_equals(layerTransformValues(interactionLayer)[0], 1, "the portal transform turns the layer");
+    assert_placed_like_hosted_layer(interactionLayer, hostedLayer);
+}, "The UI process layer of an interaction region turns with portal-transform");
+
+promise_test(async test => {
+    const portal = createPortal(test, { portalTransform: "rotate3d(0, 1, 0, 40deg)" });
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const [interactionLayer] = await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+    const [hostedLayer] = await waitForHostedLayers(portal, layers => layers.length === 1, "the model process to have a layer for the link");
+
+    assert_not_equals(layerTransformValues(interactionLayer)[0], 1, "the portal transform turns the layer");
+    assert_placed_like_hosted_layer(interactionLayer, hostedLayer);
+}, "The UI process layer of an interaction region turns with portal-transform: rotate3d(0, 1, 0, 40deg)");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+
+    portal.firstElementChild.style.transform = "translateZ(-200px)";
+
+    const [interactionLayer] = await waitForInteractionLayers(portal, layers => layers.length === 1 && translationZ(layers[0]) === -200, "the UI process layer to move back");
+    const [hostedLayer] = await waitForHostedLayers(portal, layers => layers.length === 1 && translationZ(layers[0]) === -200, "the hosted layer to move back");
+
+    assert_placed_like_hosted_layer(interactionLayer, hostedLayer);
+}, "The UI process layer of an interaction region follows the transform of its promoted child");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+
+    portal.firstElementChild.removeAttribute("href");
+
+    await waitForInteractionLayers(portal, layers => !layers.length, "the UI process layer to go away with the region");
+}, "The UI process layer of an interaction region goes away with the region");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    const link = portal.firstElementChild;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const hasRegionsContainer = layers => layers.some(layer => layer.name === "InteractionRegions Container");
+    await waitFor(async () => !hasRegionsContainer(await uiProcessLayerTree(link)), "the page layer of the hosted link to have no interaction regions");
+
+    portal.style.transformStyle = "flat";
+    await waitForHostedPromotedChildren(portal, 0);
+
+    await waitFor(async () => hasRegionsContainer(await uiProcessLayerTree(link)), "the page layer of the link to get its interaction regions back");
+}, "The page layer of a hosted promoted child has no interaction regions until the child leaves the portal scene");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitForHostedLayers(portal, layers => layers.length === 1 && hostsRegions(layers[0]), "the model process to host the glow of the link");
+
+    portal.style.transformStyle = "flat";
+    await waitForHostedPromotedChildren(portal, 0);
+    portal.style.transformStyle = "preserve-3d";
+    await waitForHostedPromotedChildren(portal, 1);
+
+    await waitForHostedLayers(portal, layers => layers.length === 1 && hostsRegions(layers[0]), "the model process to host the glow of the link again");
+}, "The glow of a promoted child is hosted again when the child comes back to the portal scene");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<a href="#" class="child"></a>`;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitForInteractionLayers(portal, layers => layers.length === 1, "the UI process to have a layer for the link");
+
+    portal.style.transformStyle = "flat";
+
+    await waitForHostedPromotedChildren(portal, 0);
+    await waitForInteractionLayers(portal, layers => !layers.length, "the UI process layer to go away with the hosted layer");
+}, "The UI process layer of an interaction region goes away when its child leaves the portal scene");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.style.anchorName = "--host";
+    portal.insertAdjacentHTML("beforeend", `<a href="#" class="label"></a>`);
+    const label = portal.querySelector(".label");
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the link to be anchored to the model");
+
+    const isOnPortalCenter = layer => {
+        const center = centerInPortal(layer);
+        return Math.abs(center.x - 200) < 1 && Math.abs(center.y - 150) < 1;
+    };
+    await waitForInteractionLayers(portal, layers => layers.length === 1 && isOnPortalCenter(layers[0]), "the UI process layer to be centered on the model, like the link");
+}, "The UI process layer of an interaction region is placed on the model its promoted child is anchored to");
+</script>
+</body>
+</html>

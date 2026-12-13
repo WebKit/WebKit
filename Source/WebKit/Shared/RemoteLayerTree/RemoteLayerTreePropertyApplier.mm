@@ -69,6 +69,10 @@ static void configureSeparatedLayer(CALayer *) { }
 #import "WKMaterialHostingSupport.h"
 #endif
 
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS) && HAVE(CORE_RE)
+#import "WKPageHostedPortalView.h"
+#endif
+
 #if HAVE(CORE_MATERIAL)
 #import <pal/cocoa/CoreMaterialSoftLink.h>
 #endif
@@ -756,6 +760,14 @@ void RemoteLayerTreePropertyApplier::applyPropertiesToUIView(UIView *view, const
     if (properties.changedProperties & LayerChange::BoundsChanged) {
         if (RetainPtr materialHostingView = dynamic_objc_cast<WKMaterialHostingView>(view))
             [materialHostingView updateHostingSize:properties.bounds.size()];
+    }
+#endif
+
+#if ENABLE(MODEL_PROCESS) && HAVE(CORE_RE) && ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    if (properties.changedProperties & LayerChange::PortalInteractionLayersChanged && properties.portalInteractionLayers) {
+        RefPtr portalNode = relatedLayers.get(properties.portalInteractionLayers->portalContentsLayerID);
+        if (RetainPtr pageHostedPortalView = portalNode ? dynamic_objc_cast<WKPageHostedPortalView>(portalNode->uiView()) : nil)
+            [pageHostedPortalView setInteractionLayers:properties.portalInteractionLayers->layers];
     }
 #endif
 }

@@ -6,9 +6,9 @@
 <script src="../resources/spatial-portal-utils.js"></script>
 <body>
 <script>
-// visionOS draws the portal scene for the viewer's own eyes, so projection assumes a viewer 1 m in front of the
-// portal, at the 1360 points per meter the model process lays the scene out with.
-const viewerDistance = 1360;
+// visionOS reports where a hosted child is hit in the child's own plane, without the perspective of the viewer's eyes,
+// so projection doesn't account for a viewer.
+const viewerDistance = null;
 </script>
 <script src="../resources/spatial-portal-promoted-child-text-indicator.js"></script>
 </body>

@@ -671,9 +671,18 @@ typedef NS_ENUM(NSInteger, _UIPlatterGroundingShadowVisibility) {
     _UIPlatterGroundingShadowVisibilityHidden = 2
 };
 
+typedef NS_ENUM(NSInteger, _UIViewSeparatedState) {
+    _UIViewSeparatedStateNone = 0,
+    _UIViewSeparatedStateTracked = 1,
+    _UIViewSeparatedStateSeparated = 2
+};
+
+typedef NSString *_UIViewSeparatedStateRequestReason NS_TYPED_EXTENSIBLE_ENUM;
+
 @interface UIView (SpatialComputing)
 @property (nonatomic, setter=_setPreferredGroundingShadowVisibility:) _UIPlatterGroundingShadowVisibility _preferredGroundingShadowVisibility;
 @property (nonatomic, setter=_setClipsToREBounds:) BOOL _clipsToREBounds;
+- (void)_requestSeparatedState:(_UIViewSeparatedState)separatedState withReason:(_UIViewSeparatedStateRequestReason)reason;
 @end
 
 @interface UIWindowSceneGeometry ()

@@ -251,6 +251,10 @@ public:
 #endif
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    void setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>&, WebCore::PlatformLayerIdentifier portalContentsLayerID) override;
+#endif
+
 #if HAVE(CORE_MATERIAL)
     WebCore::AppleVisualEffectData appleVisualEffectData() const override;
     void setAppleVisualEffectData(WebCore::AppleVisualEffectData) override;

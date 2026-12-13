@@ -148,6 +148,7 @@ public:
 
 #if ENABLE(MODEL_PROCESS)
     WEBCORE_EXPORT void sceneGraphAsTextForTesting(std::optional<NodeIdentifier> rootNode, const ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&&);
+    WEBCORE_EXPORT void layerTreeAsTextForTesting(uint64_t options, CompletionHandler<void(String&&)>&&);
 #endif
 
 #if ENABLE(MODEL_ELEMENT_STAGE_MODE_INTERACTION)
@@ -199,6 +200,7 @@ private:
     void modelDidUnload(ModelPlayer&);
     void modelDidUpdate(ModelPlayer&);
     void modelDidUpdatePortalTransform(ModelPlayer&, const TransformationMatrix&);
+    void modelDidUpdateAnchoredPortalChildTransforms(ModelPlayer&);
     void logWarning(ModelPlayer&, const String&);
     RefPtr<GraphicsLayer> portalGraphicsLayer() const;
     void viewportIntersectionChanged(bool isIntersecting);
@@ -236,6 +238,10 @@ private:
     void updateSelectionOcclusionState();
     std::optional<Vector<PortalHostedLayerSelection>> computeHostedLayerSelections() const;
     void notifySelectionProjectionChanged();
+    void applyHostedContentOrbit(TransformationMatrix&) const;
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    void updatePortalInteractionLayers();
+#endif
     Vector<NodeIdentifier> promotedChildRoots() const;
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)

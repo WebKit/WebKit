@@ -30,6 +30,9 @@
 #include <WebCore/PlatformCAAnimation.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/PlatformCALayerClient.h>
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+#include <WebCore/PortalTransform.h>
+#endif
 #include <wtf/HashMap.h>
 #include <wtf/Platform.h>
 #include <wtf/RetainPtr.h>
@@ -263,6 +266,9 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     WEBCORE_EXPORT void setIsHostedInSpatialPortalScene(bool) override;
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    WEBCORE_EXPORT void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&) override;
+#endif
 #endif
 
 private:
@@ -582,6 +588,10 @@ private:
     void updateIsDescendentOfSeparatedPortal();
 #endif
 #endif
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    void updatePortalInteractionLayers();
+    void noteEventRegionChangedInSubtree();
+#endif
     void updateContentsScalingFilters();
 
 #if HAVE(CORE_MATERIAL)
@@ -717,6 +727,9 @@ private:
         HostedInSpatialPortalSceneChanged       = 1LLU << 51,
 #endif
         PortalLayerSourceChanged                = 1LLU << 52,
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+        PortalInteractionLayersChanged          = 1LLU << 53,
+#endif
     };
     typedef uint64_t LayerChangeFlags;
     static ASCIILiteral layerChangeAsString(LayerChange);
@@ -761,6 +774,10 @@ private:
     };
 
     std::unique_ptr<LayerClones> m_layerClones;
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    Vector<PortalInteractionLayer> m_portalInteractionLayers;
+#endif
 
 #ifdef VISIBLE_TILE_WASH
     const RefPtr<PlatformCALayer> m_visibleTileWashLayer;
