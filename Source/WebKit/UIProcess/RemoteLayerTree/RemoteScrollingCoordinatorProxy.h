@@ -236,6 +236,8 @@ public:
 
     void establishLayerTreeScrollingRelations(IPC::Connection&);
 
+    Lock& scrollingTreeLock() const LIFETIME_BOUND WTF_RETURNS_LOCK(m_scrollingTree->treeLock());
+
 protected:
     explicit RemoteScrollingCoordinatorProxy(WebPageProxy&);
 

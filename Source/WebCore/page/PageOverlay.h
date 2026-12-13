@@ -78,6 +78,8 @@ public:
     NODELETE WEBCORE_EXPORT static Ref<PageOverlay> create(PageOverlayClient&, OverlayType = OverlayType::View, AlwaysTileOverlayLayer = AlwaysTileOverlayLayer::No);
     WEBCORE_EXPORT ~PageOverlay();
 
+    static constexpr Seconds fadeAnimationDuration() { return 200_ms; }
+
     NODELETE WEBCORE_EXPORT PageOverlayController* controller() const LIFETIME_BOUND;
 
     typedef uint64_t PageOverlayID;
@@ -150,7 +152,6 @@ private:
 
     Timer m_fadeAnimationTimer;
     WallTime m_fadeAnimationStartTime;
-    Seconds m_fadeAnimationDuration;
 
     enum FadeAnimationType {
         NoAnimation,

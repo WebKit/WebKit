@@ -138,6 +138,7 @@ RemoteLayerTreeDrawingAreaProxyMac::RemoteLayerTreeDrawingAreaProxyMac(WebPagePr
     : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy)
     , m_displayLinkClient(RemoteLayerTreeDisplayLinkClient::create(pageProxy.identifier()))
     , m_processPool(pageProxy.configuration().processPool())
+    , m_findOverlay(makeUniqueRef<RemoteLayerTreeFindOverlay>(*this))
 {
 }
 
@@ -248,6 +249,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection& con
     RefPtr page { this->page() };
     if (page && transaction.findOverlayData())
         storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier());
+    m_findOverlay->setNeedsUpdate();
 
     if (!mainFrameData)
         return;
@@ -1629,6 +1631,47 @@ bool RemoteLayerTreeDrawingAreaProxyMac::displayLinkWantsHighFrameRateForTesting
     return false;
 }
 
+void RemoteLayerTreeDrawingAreaProxyMac::showFindOverlay()
+{
+    m_findOverlay->show();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::hideFindOverlay()
+{
+    m_findOverlay->hide();
+}
+
+// Called during the layer tree commit because a fade stops if a CA commit detaches the container.
+void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
+{
+    RefPtr page { this->page() };
+    // A web process can commit before it receives a preference change, so also check the preference here.
+    if (mainFrameData.usesUIProcessFindOverlay && page && page->preferences().findOverlayInUIProcessEnabled())
+        m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
+    else
+        m_findOverlay->reset();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::layerTreeDidChangeOutsideCommit()
+{
+    m_findOverlay->setNeedsUpdate();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&& completionHandler)
+{
+    m_findOverlay->statisticsForTesting(WTF::move(completionHandler));
+}
+
+Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxyMac::findOverlayHoleRectsForTesting() const
+{
+    return m_findOverlay->holeRectsForTesting();
+}
+
+void RemoteLayerTreeDrawingAreaProxyMac::setFindOverlayHoldsTilePaintsForTesting(bool holdsTilePaints)
+{
+    m_findOverlay->setHoldsTilePaintsForTesting(holdsTilePaints);
+}
+
 std::optional<WebCore::FramesPerSecond> RemoteLayerTreeDrawingAreaProxyMac::displayNominalFramesPerSecond()
 {
     if (!m_displayID)
@@ -1657,6 +1700,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::didRefreshDisplay()
 void RemoteLayerTreeDrawingAreaProxyMac::didChangeViewExposedRect()
 {
     RemoteLayerTreeDrawingAreaProxy::didChangeViewExposedRect();
+    m_findOverlay->setNeedsUpdate();
     updateDebugIndicatorPosition();
 }
 

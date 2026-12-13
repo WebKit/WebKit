@@ -33,6 +33,7 @@ namespace WebKit {
 using namespace WebCore;
 
 constexpr int findOverlayHoleBorderWidth { 1 };
+constexpr float findOverlayHoleDecorationOutset { 4 };
 
 IntRect findOverlayMatchSearchRect(IntRect paintRect)
 {
@@ -40,9 +41,14 @@ IntRect findOverlayMatchSearchRect(IntRect paintRect)
     return paintRect;
 }
 
-void paintFindOverlay(GraphicsContext& context, const FloatRect& paintRect, const Vector<FloatRect>& matchRects)
+FloatRect findOverlayMatchDecorationRect(FloatRect matchRect)
 {
-    constexpr auto overlayBackgroundColor { SRGBA<uint8_t> { 26, 26, 26, 64 } };
+    matchRect.inflate(findOverlayHoleDecorationOutset);
+    return matchRect;
+}
+
+void paintFindOverlay(GraphicsContext& context, const FloatRect& paintRect, const Vector<FloatRect>& matchRects, CompositeOperator backgroundCompositeOperator)
+{
     constexpr auto shadowColor { Color::black.colorWithAlphaByte(128) };
     constexpr float shadowOffsetX { 0 };
     constexpr float shadowOffsetY { 0 };
@@ -50,7 +56,7 @@ void paintFindOverlay(GraphicsContext& context, const FloatRect& paintRect, cons
     constexpr unsigned holeCornerRadius { 3 };
 
     // Draw the background.
-    context.fillRect(paintRect, overlayBackgroundColor);
+    context.fillRect(paintRect, findOverlayBackgroundColor, backgroundCompositeOperator);
 
     const Vector whiteFramePaths { PathUtilities::pathsWithShrinkWrappedRects(matchRects, holeCornerRadius) };
 

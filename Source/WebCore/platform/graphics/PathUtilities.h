@@ -41,6 +41,8 @@ constexpr float defaultPathFlatteningTolerance = 0.05f;
 
 class PathUtilities {
 public:
+    static constexpr size_t maximumShrinkWrappedRectCount { 20 };
+
     WEBCORE_EXPORT static Path pathWithShrinkWrappedRects(const Vector<FloatRect>& rects, float radius);
     WEBCORE_EXPORT static Path pathWithShrinkWrappedRects(const Vector<FloatRect>&, const CornerRadii&);
     WEBCORE_EXPORT static Vector<Path> pathsWithShrinkWrappedRects(const Vector<FloatRect>& rects, float radius);

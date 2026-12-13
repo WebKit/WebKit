@@ -132,6 +132,8 @@ public:
 
     struct FindOverlayData {
         static constexpr size_t maximumMatchRectCount = 8192;
+        // Returns the maximumMatchRectCount match rects nearest the visible rect, in their original order.
+        static Vector<WebCore::FloatRect> nearestMatchRects(const WebCore::FloatRect& visibleRect, Vector<WebCore::FloatRect>&& matchRects);
 
         WebCore::PlatformLayerIdentifier rootContentsLayerID;
         Vector<WebCore::FloatRect> matchRects;
