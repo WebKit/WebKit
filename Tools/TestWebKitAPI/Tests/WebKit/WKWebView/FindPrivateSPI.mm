@@ -275,6 +275,8 @@ TEST_P(FindPrivateSPI, MatchAddedBetweenSteps)
     EXPECT_EQ(result.matchIndex, 1);
 }
 
+// The back/forward cache has no capacity on watchOS.
+#if !PLATFORM(WATCHOS)
 static void expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation siteIsolation, NSString *navigationURL)
 {
     HTTPServer::ResponseMap resources;
@@ -313,6 +315,7 @@ TEST(SiteIsolation, BackForwardRestoreAfterCrossSiteNavigationHasNoFindHighlight
 {
     expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation::On, @"https://c.com/next");
 }
+#endif // !PLATFORM(WATCHOS)
 
 #if PLATFORM(IOS_FAMILY)
 

@@ -391,7 +391,7 @@ static void addPaintedTiles(CALayer *layer, CALayer *containerLayer, FindOverlay
     }
 }
 
-#if HAVE(UIFINDINTERACTION)
+#if PLATFORM(IOS_FAMILY)
 static void addAnimationKeys(CALayer *layer, Vector<String>& keys)
 {
     for (NSString *key in layer.animationKeys)
@@ -402,7 +402,12 @@ static void addAnimationKeys(CALayer *layer, Vector<String>& keys)
 
 static void addContainerViewState(TestWKWebView *webView, CALayer *layer, FindOverlayLayerState& state)
 {
+#if HAVE(UIFINDINTERACTION)
     RetainPtr layerForFindOverlay { webView._layerForFindOverlay };
+#else
+    UNUSED_PARAM(webView);
+    RetainPtr<CALayer> layerForFindOverlay;
+#endif
     for (CALayer *ancestor = layer.superlayer; ancestor; ancestor = ancestor.superlayer) {
         if (ancestor == layerForFindOverlay)
             state.isInLayerForFindOverlay = true;
@@ -455,7 +460,7 @@ static FindOverlayLayerState findOverlayLayerState(TestWKWebView *webView, CALay
         .opacityAnimation = opacityAnimation(layer),
     };
     addPaintedTiles(layer, layer, state);
-#if HAVE(UIFINDINTERACTION)
+#if PLATFORM(IOS_FAMILY)
     addContainerViewState(webView, layer, state);
 #else
     UNUSED_PARAM(webView);
