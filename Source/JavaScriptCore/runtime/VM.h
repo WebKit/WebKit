@@ -106,7 +106,7 @@ class BuiltinExecutables;
 class BytecodeIntrinsicRegistry;
 class CallFrame;
 enum class CallMode;
-enum class CommonJITThunkID : uint8_t;
+enum class CommonJITThunkID : uint16_t;
 struct CheckpointOSRExitSideState;
 class CodeBlock;
 class CodeCache;

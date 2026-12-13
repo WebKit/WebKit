@@ -30,6 +30,7 @@
 #include "AccessCase.h"
 #include "InlineCacheHandler.h"
 #include "JITStubRoutine.h"
+#include "JITThunks.h"
 #include "JSFunctionInlines.h"
 #include "MacroAssembler.h"
 #include "PropertyInlineCache.h"
@@ -433,6 +434,20 @@ MacroAssemblerCodeRef<JITThunkPtrTag> deleteByValWithSymbolDeleteNonConfigurable
 MacroAssemblerCodeRef<JITThunkPtrTag> deleteByValWithSymbolDeleteMissHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> checkPrivateBrandHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> setPrivateBrandHandler();
+
+#define JSC_DECLARE_VM_INDEPENDENT_LAZY_HANDLER(name, func) MacroAssemblerCodeRef<JITThunkPtrTag> func();
+JSC_FOR_EACH_VM_INDEPENDENT_LAZY_COMMON_THUNK(JSC_DECLARE_VM_INDEPENDENT_LAZY_HANDLER)
+#undef JSC_DECLARE_VM_INDEPENDENT_LAZY_HANDLER
+
+MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedStringLoadHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadMegamorphicHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameByIdLoadMegamorphicHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdStoreMegamorphicHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> inByIdMegamorphicHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedMegamorphicLoadHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameIndexedMegamorphicLoadHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> inByValIndexedMegamorphicInHandler(VM&);
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValIndexedMegamorphicStoreHandler(VM&);
 
 NODELETE bool doesJSCalls(AccessCase::AccessType);
 

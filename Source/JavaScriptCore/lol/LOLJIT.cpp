@@ -1898,7 +1898,7 @@ void LOLJIT::emit_op_typeof_is_undefined(const JSInstruction* currentInstruction
     Jump notMasqueradesAsUndefined = jump();
 
     isMasqueradesAsUndefined.link(this);
-    emitLoadStructure(vm(), operandGPR, s_scratch);
+    emitLoadStructure(operandGPR, s_scratch);
     // We don't need operandGPR anymore so it's ok to use dstGPR even if it is operandGPR.
     loadGlobalObject(dstGPR);
     loadPtr(Address(s_scratch, Structure::realmOffset()), s_scratch);
@@ -2026,7 +2026,7 @@ void LOLJIT::emit_op_has_structure_with_flags(const JSInstruction* currentInstru
     auto [ dstGPR ] = allocations.defs;
     unsigned flags = bytecode.m_flags;
 
-    emitLoadStructure(vm(), operandGPR, s_scratch);
+    emitLoadStructure(operandGPR, s_scratch);
     test32(NonZero, Address(s_scratch, Structure::bitFieldOffset()), TrustedImm32(flags), dstGPR);
     boxBoolean(dstGPR, dstGPR);
 
@@ -2046,7 +2046,7 @@ void LOLJIT::emit_op_get_prototype_of(const JSInstruction* currentInstruction)
 
     GPRReg resultGPR = dstGPR == valueGPR ? s_scratch : dstGPR;
 
-    emitLoadPrototype(vm(), valueGPR, resultGPR, slowCases);
+    emitLoadPrototype(valueGPR, resultGPR, slowCases);
     addSlowCase(slowCases);
 
     move(resultGPR, dstGPR);
@@ -2209,7 +2209,7 @@ void LOLJIT::emit_op_jeq_null(const JSInstruction* currentInstruction)
 
     // First, handle JSCell cases - check MasqueradesAsUndefined bit on the structure.
     Jump isNotMasqueradesAsUndefined = branchTest8(Zero, Address(valueGPR, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined));
-    emitLoadStructure(vm(), valueGPR, s_scratch);
+    emitLoadStructure(valueGPR, s_scratch);
     loadGlobalObject(regT0);
     addJump(branchPtr(Equal, Address(s_scratch, Structure::realmOffset()), regT0), target);
     Jump masqueradesGlobalObjectIsForeign = jump();
@@ -2236,7 +2236,7 @@ void LOLJIT::emit_op_jneq_null(const JSInstruction* currentInstruction)
 
     // First, handle JSCell cases - check MasqueradesAsUndefined bit on the structure.
     addJump(branchTest8(Zero, Address(valueGPR, JSCell::typeInfoFlagsOffset()), TrustedImm32(MasqueradesAsUndefined)), target);
-    emitLoadStructure(vm(), valueGPR, s_scratch);
+    emitLoadStructure(valueGPR, s_scratch);
     loadGlobalObject(regT0);
     addJump(branchPtr(NotEqual, Address(s_scratch, Structure::realmOffset()), regT0), target);
     Jump wasNotImmediate = jump();

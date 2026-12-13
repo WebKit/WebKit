@@ -1257,8 +1257,7 @@ public:
     
     void emitLoadStructure(RegisterID cell, RegisterID dest);
     void emitNonNullDecodeZeroExtendedStructureID(RegisterID source, RegisterID dest);
-    void emitLoadStructure(VM&, RegisterID source, RegisterID dest);
-    void emitLoadPrototype(VM&, GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath);
+    void emitLoadPrototype(GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath);
     void emitEncodeStructureID(RegisterID source, RegisterID dest);
 
     void emitStoreStructureWithTypeInfo(TrustedImmPtr structure, RegisterID dest, RegisterID)
@@ -1473,7 +1472,7 @@ public:
     void reclaimSpaceOnStackForCCall();
 
     void emitRandomThunk(JSGlobalObject*, GPRReg scratch0, GPRReg scratch1, GPRReg scratch2, FPRReg result);
-    void emitRandomThunk(VM&, GPRReg scratch0, GPRReg scratch1, GPRReg scratch2, GPRReg scratch3, FPRReg result);
+    void emitRandomThunk(GPRReg scratch0, GPRReg scratch1, GPRReg scratch2, GPRReg scratch3, FPRReg result);
 
     // Call this if you know that the value held in allocatorGPR is non-null. This DOES NOT mean
     // that allocator is non-null; allocator can be null as a signal that we don't know what the
