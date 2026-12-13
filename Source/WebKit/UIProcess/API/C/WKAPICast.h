@@ -253,6 +253,7 @@ inline WKProcessTerminationReason toAPI(ProcessTerminationReason reason)
     case ProcessTerminationReason::RequestedByNetworkProcess:
     case ProcessTerminationReason::RequestedByGPUProcess:
     case ProcessTerminationReason::RequestedByModelProcess:
+    case ProcessTerminationReason::InvalidMessageToUIProcess:
     case ProcessTerminationReason::Crash:
     case ProcessTerminationReason::GPUProcessCrashedTooManyTimes:
     case ProcessTerminationReason::ModelProcessCrashedTooManyTimes:
@@ -261,6 +262,31 @@ inline WKProcessTerminationReason toAPI(ProcessTerminationReason reason)
     }
 
     return kWKProcessTerminationReasonCrash;
+}
+
+// Use only in callbacks whose clients handle every WKProcessTerminationReason value.
+inline WKProcessTerminationReason toDetailedAPI(ProcessTerminationReason reason)
+{
+    switch (reason) {
+    case ProcessTerminationReason::RequestedByNetworkProcess:
+    case ProcessTerminationReason::RequestedByGPUProcess:
+    case ProcessTerminationReason::RequestedByModelProcess:
+    case ProcessTerminationReason::InvalidMessageToUIProcess:
+        return kWKProcessTerminationReasonInvalidMessage;
+    case ProcessTerminationReason::ExceededMemoryLimit:
+    case ProcessTerminationReason::ExceededCPULimit:
+    case ProcessTerminationReason::RequestedByClient:
+    case ProcessTerminationReason::IdleExit:
+    case ProcessTerminationReason::Unresponsive:
+    case ProcessTerminationReason::Crash:
+    case ProcessTerminationReason::ExceededProcessCountLimit:
+    case ProcessTerminationReason::NavigationSwap:
+    case ProcessTerminationReason::GPUProcessCrashedTooManyTimes:
+    case ProcessTerminationReason::ModelProcessCrashedTooManyTimes:
+    case ProcessTerminationReason::NonMainFrameWebContentProcessCrash:
+        break;
+    }
+    return toAPI(reason);
 }
 
 inline WKEditableLinkBehavior toAPI(WebCore::EditableLinkBehavior behavior)

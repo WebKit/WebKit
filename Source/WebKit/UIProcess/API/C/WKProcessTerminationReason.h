@@ -37,6 +37,7 @@ enum {
     kWKProcessTerminationReasonExceededCPULimit,
     kWKProcessTerminationReasonRequestedByClient,
     kWKProcessTerminationReasonCrash,
+    kWKProcessTerminationReasonInvalidMessage,
 };
 typedef uint32_t WKProcessTerminationReason;
 

@@ -520,6 +520,7 @@ NODELETE static bool shouldReportNetworkOrGPUProcessCrash(ProcessTerminationReas
     case ProcessTerminationReason::GPUProcessCrashedTooManyTimes:
     case ProcessTerminationReason::ModelProcessCrashedTooManyTimes:
     case ProcessTerminationReason::NonMainFrameWebContentProcessCrash:
+    case ProcessTerminationReason::InvalidMessageToUIProcess:
         ASSERT_NOT_REACHED();
         return false;
     }

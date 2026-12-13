@@ -111,6 +111,7 @@ private:
         switch (reason) {
         case ProcessTerminationReason::Crash:
         case ProcessTerminationReason::NonMainFrameWebContentProcessCrash:
+        case ProcessTerminationReason::InvalidMessageToUIProcess:
             webkitWebViewWebProcessTerminated(m_webView, WEBKIT_WEB_PROCESS_CRASHED);
             return true;
         case ProcessTerminationReason::ExceededMemoryLimit:

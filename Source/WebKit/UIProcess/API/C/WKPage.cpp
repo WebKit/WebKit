@@ -2452,7 +2452,7 @@ void WKPageSetPageNavigationClient(WKPageRef pageRef, const WKPageNavigationClie
         bool processDidTerminate(WebPageProxy& page, ProcessID processID, WebKit::ProcessTerminationReason reason) override
         {
             if (m_client.webProcessDidTerminateWithProcessID) {
-                m_client.webProcessDidTerminateWithProcessID(toAPI(&page), processID, toAPI(reason), m_client.base.clientInfo);
+                m_client.webProcessDidTerminateWithProcessID(toAPI(&page), processID, toDetailedAPI(reason), m_client.base.clientInfo);
                 return true;
             }
 

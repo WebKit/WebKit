@@ -28,11 +28,13 @@
 #import "HTTPServer.h"
 #import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "RemoteObjectRegistry.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/Utilities.h"
 #import "TestNavigationDelegate.h"
 #import "TestUIDelegate.h"
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKNavigationDelegatePrivate.h>
 #import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
@@ -41,6 +43,7 @@
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKFeature.h>
+#import <WebKit/_WKFrameTreeNode.h>
 #import <WebKit/_WKRemoteObjectInterface.h>
 #import <WebKit/_WKRemoteObjectRegistry.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
@@ -303,40 +306,83 @@ TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentif
     [processPool _setWebProcessTerminationHandlerForTesting:nil];
 }
 
-TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentifierToNavigationClient)
+struct NavigationClientTerminationReport {
+    bool reported { false };
+    WKProcessID processIdentifier { 0 };
+    WKProcessTerminationReason reason { kWKProcessTerminationReasonCrash };
+};
+
+static RetainPtr<WKWebViewConfiguration> configurationTerminatingProcessesForInvalidMessages(RetainPtr<WKWebViewConfiguration> configuration)
 {
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-        else if ([feature.key isEqualToString:@"IgnoreInvalidMessageWhenIPCTestingAPIEnabled"])
-            [[configuration preferences] _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"IPCTestingAPIEnabled", true);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"IgnoreInvalidMessageWhenIPCTestingAPIEnabled", false);
+    return configuration;
+}
+
+static NavigationClientTerminationReport terminationReportedToNavigationClientAfterSending(TestWKWebView *webView, NSString *script, WKFrameInfo *frame)
+{
+    NavigationClientTerminationReport terminationReport;
+    WKPageNavigationClientV4 navigationClient { };
+    navigationClient.base = { 4, &terminationReport };
+    navigationClient.webProcessDidTerminateWithProcessID = [](WKPageRef, WKProcessID processIdentifier, WKProcessTerminationReason reason, const void* clientInfo) {
+        auto& report = *static_cast<NavigationClientTerminationReport*>(const_cast<void*>(clientInfo));
+        report.processIdentifier = processIdentifier;
+        report.reason = reason;
+        report.reported = true;
+    };
+    WKPageSetPageNavigationClient([webView _pageForTesting], &navigationClient.base);
+
+    [webView evaluateJavaScript:script inFrame:frame inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+    TestWebKitAPI::Util::run(&terminationReport.reported);
+
+    WKPageSetPageNavigationClient([webView _pageForTesting], nullptr);
+    return terminationReport;
+}
+
+static NavigationClientTerminationReport terminationReportedToNavigationClientAfterSending(NSString *script)
+{
+    RetainPtr configuration = configurationTerminatingProcessesForInvalidMessages(adoptNS([[WKWebViewConfiguration alloc] init]));
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get()]);
     [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"];
 
     pid_t webProcessIdentifier = [webView _webProcessIdentifier];
     EXPECT_NE(0, webProcessIdentifier);
 
-    struct TerminationReport {
-        bool reported { false };
-        WKProcessID processIdentifier { 0 };
-    } terminationReport;
-
-    WKPageNavigationClientV4 navigationClient { };
-    navigationClient.base = { 4, &terminationReport };
-    navigationClient.webProcessDidTerminateWithProcessID = [](WKPageRef, WKProcessID processIdentifier, WKProcessTerminationReason, const void* clientInfo) {
-        auto& report = *static_cast<TerminationReport*>(const_cast<void*>(clientInfo));
-        report.processIdentifier = processIdentifier;
-        report.reported = true;
-    };
-    WKPageSetPageNavigationClient([webView _pageForTesting], &navigationClient.base);
-
-    [webView evaluateJavaScript:@"IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_DidChangeProgress.name, [])" completionHandler:nil];
-    TestWebKitAPI::Util::run(&terminationReport.reported);
+    auto terminationReport = terminationReportedToNavigationClientAfterSending(webView.get(), script, nil);
     EXPECT_EQ(webProcessIdentifier, terminationReport.processIdentifier);
+    return terminationReport;
+}
 
-    WKPageSetPageNavigationClient([webView _pageForTesting], nullptr);
+TEST(IPCTestingAPI, InvalidMessageToUIProcessTerminationReportsItsProcessIdentifierToNavigationClient)
+{
+    auto terminationReport = terminationReportedToNavigationClientAfterSending(@"IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_DidChangeProgress.name, [])");
+    EXPECT_EQ(kWKProcessTerminationReasonInvalidMessage, terminationReport.reason);
+}
+
+TEST(IPCTestingAPI, InvalidMessageToUIProcessFromCrossSiteIframeTerminationReportsInvalidMessageToNavigationClient)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/mainframe"_s, { mainFrameTextWithCrossOriginIframe } },
+        { "/iframe"_s, { "iframe text"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configurationTerminatingProcessesForInvalidMessages(server.httpsProxyConfiguration()));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr iframe = [webView firstChildFrame];
+    pid_t iframeProcessIdentifier = iframe.get()._processIdentifier;
+    EXPECT_NE([webView mainFrame].info._processIdentifier, iframeProcessIdentifier);
+
+    auto terminationReport = terminationReportedToNavigationClientAfterSending(webView.get(), @"IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_DidChangeProgress.name, [])", iframe.get());
+    EXPECT_EQ(iframeProcessIdentifier, terminationReport.processIdentifier);
+    EXPECT_EQ(kWKProcessTerminationReasonInvalidMessage, terminationReport.reason);
+}
+
+TEST(IPCTestingAPI, InvalidMessageToNetworkProcessTerminationReportsInvalidMessageToNavigationClient)
+{
+    auto terminationReport = terminationReportedToNavigationClientAfterSending(@"IPC.sendMessage('Networking', 0, IPC.messages.NetworkResourceLoader_ContinueDidReceiveResponse.name, [])");
+    EXPECT_EQ(kWKProcessTerminationReasonInvalidMessage, terminationReport.reason);
 }
 
 #if ENABLE(GPU_PROCESS)

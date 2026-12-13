@@ -3994,6 +3994,8 @@ static ASCIILiteral terminationReasonToString(WKProcessTerminationReason reason)
         return "requested by client"_s;
     case kWKProcessTerminationReasonCrash:
         return "crash"_s;
+    case kWKProcessTerminationReasonInvalidMessage:
+        return "invalid message"_s;
     default:
         break;
     }
