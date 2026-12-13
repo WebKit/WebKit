@@ -1,0 +1,13 @@
+Non-subject :has() with a sibling combinator inside the argument must not make style invalidation visit the whole document.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS (Parent, SiblingChild): traversal count does not depend on the number of unrelated elements
+PASS (Parent, SiblingDescendant): traversal count does not depend on the number of unrelated elements
+PASS (Ancestor, SiblingChild): traversal count does not depend on the number of unrelated elements
+PASS (Ancestor, SiblingDescendant): traversal count does not depend on the number of unrelated elements
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<body>
+<script>
+description("Non-subject :has() with a sibling combinator inside the argument must not make style invalidation visit the whole document.");
+
+const green = "rgb(0, 128, 0)";
+const cases = [
+    { name: "(Parent, SiblingChild)", bearer: "bearer-pc", other: "other-pc", trigger: "trigger-pc", target: "target-pc", argumentCombinator: ">", relationCombinator: ">" },
+    { name: "(Parent, SiblingDescendant)", bearer: "bearer-pd", other: "other-pd", trigger: "trigger-pd", target: "target-pd", argumentCombinator: " ", relationCombinator: ">" },
+    { name: "(Ancestor, SiblingChild)", bearer: "bearer-ac", other: "other-ac", trigger: "trigger-ac", target: "target-ac", argumentCombinator: ">", relationCombinator: " " },
+    { name: "(Ancestor, SiblingDescendant)", bearer: "bearer-ad", other: "other-ad", trigger: "trigger-ad", target: "target-ad", argumentCombinator: " ", relationCombinator: " " },
+];
+
+const style = document.createElement("style");
+style.textContent = cases.map((c) => `.${c.bearer}:has(~ .${c.other}${c.argumentCombinator}.${c.trigger})${c.relationCombinator}.${c.target} { color: green; }`).join("\n");
+document.head.appendChild(style);
+
+function run(testCase, fillerCount) {
+    const filler = document.createElement("div");
+    for (let i = 0; i < fillerCount; ++i)
+        filler.appendChild(document.createElement("div"));
+    document.body.appendChild(filler);
+
+    const root = document.createElement("div");
+    const bearer = document.createElement("div");
+    bearer.className = testCase.bearer;
+    const target = document.createElement("div");
+    target.className = testCase.target;
+    bearer.appendChild(target);
+    root.appendChild(bearer);
+
+    const other = document.createElement("div");
+    other.className = testCase.other;
+    root.appendChild(other);
+    let triggerParent = other;
+    if (testCase.argumentCombinator === " ") {
+        triggerParent = document.createElement("div");
+        other.appendChild(triggerParent);
+    }
+    document.body.appendChild(root);
+
+    document.body.offsetHeight;
+    internals.resetStyleInvalidationTraversalCount();
+
+    const trigger = document.createElement("div");
+    trigger.className = testCase.trigger;
+    triggerParent.appendChild(trigger);
+
+    document.body.offsetHeight;
+    const count = internals.styleInvalidationTraversalCount;
+    const color = getComputedStyle(target).color;
+    filler.remove();
+    root.remove();
+    return { count, color };
+}
+
+function checkCase(testCase) {
+    const small = run(testCase, 5);
+    const large = run(testCase, 200);
+    if (small.color !== green || large.color !== green)
+        testFailed(`${testCase.name}: color ${large.color}, expected ${green}`);
+    else if (large.count !== small.count)
+        testFailed(`${testCase.name}: traversal count ${small.count} with 5 filler elements and ${large.count} with 200 filler elements`);
+    else
+        testPassed(`${testCase.name}: traversal count does not depend on the number of unrelated elements`);
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    for (const testCase of cases)
+        checkCase(testCase);
+}
+</script>
+</body>

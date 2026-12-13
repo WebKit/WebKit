@@ -27,13 +27,13 @@
 (Ancestor, IndirectSibling) .c14:has(~ .trigger14) .target
   Traversal count: 6
 (Parent, SiblingChild) .c15:has(~ .other15 > .trigger15) > .target
-  Traversal count: 17
+  Traversal count: 6
 (Parent, SiblingDescendant) .c16:has(~ .other16 .trigger16) > .target
-  Traversal count: 17
+  Traversal count: 6
 (Ancestor, SiblingChild) .c17:has(~ .other17 > .trigger17) .target
-  Traversal count: 17
+  Traversal count: 6
 (Ancestor, SiblingDescendant) .c18:has(~ .other18 .trigger18) .target
-  Traversal count: 17
+  Traversal count: 6
 :is(.other:has(.trigger)) with merged scope .c19.other
   Traversal count: 7
 :is(div:has(.trigger)) with type in inner compound - scope stays .c20

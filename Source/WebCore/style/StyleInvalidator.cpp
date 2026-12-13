@@ -491,10 +491,53 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
                 invalidateScopeElementDescendants(*scopeElement);
             return;
         }
-        // FIXME: SiblingChild and SiblingDescendant cases (e.g. :has(~ .other > .changed)) need
-        // additional info beyond matchElement to identify the :has() scope element correctly when
-        // the entry is for a non-rightmost compound in the :has() argument chain.
-        // Remaining non-subject :has() cases fall back to full document traversal.
+        if ((matchElement.relation == Relation::Parent || matchElement.relation == Relation::Ancestor)
+            && (hasRelation == HasRelation::SiblingChild || hasRelation == HasRelation::SiblingDescendant)) {
+            // SiblingChild/SiblingDescendant :has() in Parent or Ancestor position —
+            // the :has() bearer is a preceding sibling of an ancestor of the changed
+            // element (or an ancestor itself, for arguments whose sibling step is not
+            // first, e.g. :has(.a ~ .b .changed)). Invalidate only candidates matching
+            // a scope selector instead of traversing the whole document. Scope-breaking
+            // rulesets were handled above, so every ruleset here has a scope selector.
+            Vector<Element*, 16> elementAndAncestors;
+            elementAndAncestors.append(&element);
+            for (RefPtr ancestor = element.parentElement(); ancestor; ancestor = ancestor->parentElement())
+                elementAndAncestors.append(ancestor.get());
+
+            Vector<Element*, 16> candidates;
+            for (Element* elementOrAncestor : elementAndAncestors) {
+                for (RefPtr sibling = elementOrAncestor->previousElementSibling(); sibling; sibling = sibling->previousElementSibling())
+                    candidates.append(sibling.get());
+                if (elementOrAncestor != &element)
+                    candidates.append(elementOrAncestor);
+            }
+
+            SelectorChecker selectorChecker(element.document());
+            SelectorChecker::CheckingContext checkingContext(SelectorChecker::Mode::StyleInvalidation);
+            auto matchesAnyScopeSelector = [&](Element& candidate) {
+                for (auto& ruleSet : m_ruleSets) {
+                    ASSERT(ruleSet.scopeSelector);
+                    for (auto& selector : ruleSet.scopeSelector->selectorList()) {
+                        if (selectorChecker.match(selector, candidate, checkingContext))
+                            return true;
+                    }
+                }
+                return false;
+            };
+
+            for (Element* candidate : candidates) {
+                if (!matchesAnyScopeSelector(*candidate))
+                    continue;
+                if (matchElement.relation == Relation::Parent)
+                    invalidateScopeElementChildren(*candidate);
+                else
+                    invalidateScopeElementDescendants(*candidate);
+            }
+            return;
+        }
+        // FIXME: Remaining non-subject :has() cases need additional info beyond
+        // matchElement to identify the :has() scope element correctly when the
+        // entry is for a non-rightmost compound in the :has() argument chain.
 
         SelectorMatchingState selectorMatchingState;
         invalidateStyleForDescendants(*protect(element.document().documentElement()), &selectorMatchingState);
