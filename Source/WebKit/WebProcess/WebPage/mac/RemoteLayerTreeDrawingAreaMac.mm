@@ -70,7 +70,9 @@ bool RemoteLayerTreeDrawingAreaMac::usesUIProcessFindOverlay() const
 {
     Ref webPage { m_webPage };
     RefPtr page { webPage->corePage() };
-    if (!page || !page->settings().findOverlayInUIProcessEnabled())
+    if (!page)
+        return false;
+    if (!page->settings().findOverlayInUIProcessEnabled() || !(page->settings().siteIsolationEnabled() || page->settings().alwaysUseFindOverlayInUIProcess()))
         return false;
 #if ENABLE(PDF_PLUGIN)
     if (webPage->mainFramePlugIn())
