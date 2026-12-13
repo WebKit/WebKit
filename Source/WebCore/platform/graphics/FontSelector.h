@@ -41,17 +41,6 @@ class FontDescription;
 struct FontFamily;
 class FontSelectorClient;
 
-DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(FontAccessor);
-
-class FontAccessor : public RefCounted<FontAccessor> {
-    WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(FontAccessor, FontAccessor);
-public:
-    virtual ~FontAccessor() = default;
-
-    virtual const Font* font(ExternalResourceDownloadPolicy) const = 0;
-    virtual bool isLoading() const = 0;
-};
-
 class FontSelector : public RefCountedAndCanMakeWeakPtr<FontSelector> {
 public:
     virtual ~FontSelector() = default;

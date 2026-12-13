@@ -26,17 +26,11 @@
 #pragma once
 
 #include <WebCore/Font.h>
+#include <WebCore/FontAccessor.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
-
-class FontAccessor;
-
-enum class ExternalResourceDownloadPolicy : bool {
-    Forbid,
-    Allow
-};
 
 enum class IsGenericFontFamily : bool {
     No,

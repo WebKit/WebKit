@@ -27,7 +27,6 @@
 #include "FontRanges.h"
 
 #include "Font.h"
-#include "FontSelector.h"
 #include "GlyphPage.h"
 #include <wtf/Assertions.h>
 #include <wtf/TZoneMallocInlines.h>
