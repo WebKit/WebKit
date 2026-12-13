@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebFoundTextRangeController.h"
 
+#include "DrawingArea.h"
 #include "FindOverlayPainter.h"
 #include "PluginView.h"
 #include "WebFrame.h"
@@ -314,8 +315,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
     }
 #endif
 
-    if (RefPtr findPageOverlay = m_findPageOverlay)
-        findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
 void WebFoundTextRangeController::scrollTextRangeToVisible(const WebFoundTextRange& range)
@@ -380,8 +380,7 @@ void WebFoundTextRangeController::clearAllDecoratedFoundText()
     m_highlightedRange = { };
     m_textIndicator = nullptr;
 
-    if (RefPtr findPageOverlay = m_findPageOverlay)
-        findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
 void WebFoundTextRangeController::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
@@ -404,7 +403,7 @@ void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(
 
     completionHandler(protect(findPageOverlay->layer())->primaryLayerID());
 
-    findPageOverlay->setNeedsDisplay();
+    setFindOverlayNeedsDisplay();
 }
 
 void WebFoundTextRangeController::removeLayerForFindOverlay()
@@ -438,9 +437,12 @@ void WebFoundTextRangeController::redraw()
     if (!m_findPageOverlay)
         return;
 
-    auto setNeedsDisplay = makeScopeExit([findPageOverlay = protect(m_findPageOverlay)] {
-        findPageOverlay->setNeedsDisplay();
+    auto setNeedsDisplay = makeScopeExit([this] {
+        setFindOverlayNeedsDisplay();
     });
+
+    if (usesUIProcessFindOverlay())
+        return;
 
     WTF::switchOn(m_highlightedRange.data,
         [&] (const WebKit::WebFoundTextRange::DOMData& domData) {
@@ -459,6 +461,19 @@ void WebFoundTextRangeController::redraw()
     );
 }
 
+// A tiled PageOverlay keeps tile pixels that drawRect() does not repaint, so tiles with content are cleared first.
+void WebFoundTextRangeController::setFindOverlayNeedsDisplay()
+{
+    RefPtr findPageOverlay { m_findPageOverlay };
+    if (!findPageOverlay)
+        return;
+
+    if (!usesUIProcessFindOverlay() || m_findOverlayTilesHaveContent)
+        findPageOverlay->setNeedsDisplay();
+    else
+        findPageOverlay->clear();
+}
+
 void WebFoundTextRangeController::clearCachedRanges()
 {
     m_cachedFoundRanges.clear();
@@ -471,6 +486,7 @@ void WebFoundTextRangeController::willMoveToPage(WebCore::PageOverlay&, WebCore:
 
     ASSERT(m_findPageOverlay);
     m_findPageOverlay = nullptr;
+    m_findOverlayTilesHaveContent = false;
     updateMatchRectsRequest();
 }
 
@@ -485,6 +501,10 @@ bool WebFoundTextRangeController::mouseEvent(WebCore::PageOverlay&, const WebCor
 
 void WebFoundTextRangeController::drawRect(WebCore::PageOverlay&, WebCore::GraphicsContext& graphicsContext, const WebCore::IntRect& dirtyRect)
 {
+    m_findOverlayTilesHaveContent = !usesUIProcessFindOverlay();
+    if (!m_findOverlayTilesHaveContent)
+        return;
+
     constexpr int indicatorRadius = 3;
     constexpr auto highlightColor = WebCore::SRGBA<uint8_t> { 255, 228, 56 };
 
@@ -653,6 +673,13 @@ void WebFoundTextRangeController::textMatchMarkersDidChange()
 {
     if (RefPtr webPage { m_webPage })
         webPage->setFindMatchRectsNeedUpdate();
+}
+
+bool WebFoundTextRangeController::usesUIProcessFindOverlay() const
+{
+    RefPtr webPage { m_webPage };
+    RefPtr drawingArea { webPage ? webPage->drawingArea() : nullptr };
+    return drawingArea && drawingArea->usesUIProcessFindOverlay();
 }
 
 std::optional<WebCore::SimpleRange> WebFoundTextRangeController::simpleRangeFromFoundTextRange(WebFoundTextRange range)

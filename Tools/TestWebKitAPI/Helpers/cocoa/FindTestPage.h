@@ -30,6 +30,7 @@
 #import "HTTPServer.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <WebKit/WKNavigationDelegate.h>
+#import <optional>
 #import <sys/types.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Function.h>
@@ -86,11 +87,17 @@ class HeldNavigationResponse {
     WTF_MAKE_NONCOPYABLE(HeldNavigationResponse);
 public:
     HeldNavigationResponse(TestWKWebView *, NSString *url);
+    void allow();
     void cancel();
+
+    void allowAndStopNewProcessAtCommit();
+    void resumeNewProcess();
 
 private:
     RetainPtr<TestNavigationDelegate> m_navigationDelegate;
     BlockPtr<void(WKNavigationResponsePolicy)> m_decideResponsePolicy;
+    pid_t m_processIdentifierBeforeNavigation { 0 };
+    std::optional<StoppedProcess> m_stoppedNewProcess;
     bool m_didFailProvisionalNavigation { false };
 };
 

@@ -125,7 +125,7 @@ public:
 
     bool paintsTilesOffMainThread() const { return !!m_tilePaintQueue; }
     const Color& defaultTileColor() const LIFETIME_BOUND { return m_defaultTileColor; }
-    bool hasVisibleTilesWaitingForPaint() const;
+    bool hasVisibleTilesWaitingForPaint() const final;
 
     const Color& tileDebugBorderColor() const LIFETIME_BOUND { return m_tileDebugBorderColor; }
     float tileDebugBorderWidth() const { return m_tileDebugBorderWidth; }

@@ -32,12 +32,176 @@
 #import "Helpers/cocoa/TestNSBundleExtras.h"
 #import <WebKit/WKWebViewConfiguration.h>
 #import <wtf/text/MakeString.h>
+#import <wtf/text/StringBuilder.h>
 
 namespace TestWebKitAPI::FindTestFixtures {
 
 inline FrameSpec singleFrame(const String& body)
 {
     return { .body = body };
+}
+
+inline constexpr auto matchStyle { "<meta name='viewport' content='width=device-width, initial-scale=1'><style>body { margin: 0; background: white } p { position: absolute; margin: 0; font: 16px/20px monospace }</style>"_s };
+
+inline FrameSpec mainAndChildFrame(const String& mainText, const String& childText)
+{
+    auto body { [](const String& text) {
+        return makeString(matchStyle, "<p style='left: 20px; top: 20px'>"_s, text, "</p><p style='left: 20px; top: 60px'>"_s, text, "</p>"_s);
+    } };
+    return {
+        .body = body(mainText),
+        .children = { {
+            .host = "b.com"_s,
+            .body = body(childText),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+}
+
+inline constexpr CGPoint mainDimPoint { 700, 100 };
+inline constexpr CGPoint childDimPoint { 400, 350 };
+
+inline FrameSpec mainAndDisplayNoneChildFrame(const String& mainText, const String& childText)
+{
+    auto root { mainAndChildFrame(mainText, childText) };
+    root.children[0].iframeAttributes = "style='display: none; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
+    return root;
+}
+
+// At device scales 2 and 3, the tiles of the first three matches and of the child frame's match leave the tile coverage at a
+// scroll to 4000.
+inline FrameSpec matchesAtTopAndBottomOfTallPage()
+{
+    auto match { [](unsigned left, unsigned top) {
+        return makeString("<p style='left: "_s, left, "px; top: "_s, top, "px'>hello</p>"_s);
+    } };
+    return {
+        .body = makeString(matchStyle, match(20, 40), match(20, 400), match(20, 780), match(20, 5000), "<div style='height: 6000px'></div>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = makeString(matchStyle, match(10, 20)),
+            .iframeAttributes = "style='position: absolute; left: 420px; top: 200px; width: 300px; height: 100px; border: none'"_s,
+        } },
+    };
+}
+
+struct MatchGrid {
+    CGPoint origin { 8, 8 };
+    unsigned columns { 0 };
+    unsigned rows { 0 };
+    CGSize cellSize { 12, 14.5 };
+    ASCIILiteral font { "5px Menlo"_s };
+    ASCIILiteral token { "q"_s };
+    unsigned columnStep { 1 };
+    unsigned rowStep { 1 };
+    String skipCell { "false"_s };
+};
+
+inline String matchGridMarkup(const MatchGrid& grid)
+{
+    return makeString("<div style='position: absolute; left: "_s, grid.origin.x, "px; top: "_s, grid.origin.y, "px; display: grid; grid-template-columns: repeat("_s, grid.columns, ", "_s, grid.cellSize.width, "px); grid-auto-rows: "_s, grid.cellSize.height, "px; font: "_s, grid.font, "; line-height: "_s, grid.cellSize.height, "px; white-space: pre'></div><script>(() => {"
+        "    const grid = document.currentScript.previousElementSibling;"
+        "    for (let row = 0; row < "_s, grid.rows, "; ++row) {"
+        "        for (let column = 0; column < "_s, grid.columns, "; ++column) {"
+        "            const x = "_s, grid.origin.x, " + column * "_s, grid.cellSize.width, ";"
+        "            const y = "_s, grid.origin.y, " + row * "_s, grid.cellSize.height, ";"
+        "            const keep = !(row % "_s, grid.rowStep, ") && !(column % "_s, grid.columnStep, ") && !("_s, grid.skipCell, ");"
+        "            grid.appendChild(document.createElement('span')).textContent = keep ? '"_s, grid.token, "' : '';"
+        "        }"
+        "    }"
+        "})()</script>"_s);
+}
+
+inline String gridPageMarkup(std::initializer_list<MatchGrid> grids, const String& otherMarkup = { })
+{
+    StringBuilder markup;
+    markup.append("<meta name='viewport' content='width=device-width, initial-scale=1'><style>body { margin: 0; background: white } p { position: absolute; margin: 0; font: 16px/20px Menlo }</style>"_s, otherMarkup);
+    for (auto& grid : grids)
+        markup.append(matchGridMarkup(grid));
+    return markup.toString();
+}
+
+using PathsAndMarkup = Vector<std::pair<String, String>>;
+
+inline PathsAndMarkup rotatedChildFramePages()
+{
+    return {
+        { "/main"_s, makeString(matchStyle, "<p style='left: 600px; top: 20px'>hello</p>"
+            "<iframe src='https://b.com/child' style='position: absolute; left: 100.3px; top: 120.3px; width: 400px; height: 300px; border: 2px solid #545454; transform: rotate(8deg)'></iframe>"_s) },
+        { "/child"_s, makeString(matchStyle, "<p id='first' style='left: 40px; top: 40px'>hello</p><p id='second' style='left: 200px; top: 200px'>hello</p>"_s) },
+    };
+}
+
+// Layout puts the child frame's content box (40.3, 69.3) at (40, 69) while the child frame's layers are at (40.5, 69.5) at scale 2.
+// Without site isolation, the child frame's text is also drawn at (40.5, 69.5), and only the holes are at (40, 69).
+inline constexpr CGRect subpixelChildFrameContentBox { { 40.3, 69.3 }, { 460, 260 } };
+inline constexpr CGPoint subpixelChildFrameBackgroundPoint { 390, 280 };
+inline constexpr CGPoint subpixelMainFrameBackgroundPoint { 200, 30 };
+
+inline PathsAndMarkup subpixelChildFramePages(bool hasGrandchildFrame)
+{
+    auto childMarkup { hasGrandchildFrame
+        ? makeString(matchStyle, "<style>body { background: #ddeeff }</style>"
+            "<iframe src='https://c.com/grandchild' style='position: absolute; left: 30.6px; top: 40.2px; width: 300px; height: 150px; border: 3px solid #3366cc'></iframe>"_s)
+        : makeString(matchStyle, "<style>body { width: 1400px; height: 2000px }</style>"
+            "<p style='left: 20px; top: 20px'>build</p><p style='left: 20px; top: 80px'>rebuild the build</p><p style='left: 200px; top: 1500px'>build below the fold</p>"
+            "<p style='left: -24px; top: 140px'>build</p>"_s) };
+    return {
+        { "/main"_s, makeString(matchStyle, "<style>body { background: #ffeecc }</style><p style='left: 340px; top: 10px'>build</p>"
+            "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 49.3px; width: 460px; height: 260px; border: 8px solid #cc3333; padding: 12px; border-radius: 40px'></iframe>"_s) },
+        { "/child"_s, WTF::move(childMarkup) },
+        { "/grandchild"_s, makeString(matchStyle, "<p style='left: 10px; top: 10px'>build</p><p style='left: 10px; top: 60px'>build again</p>"_s) },
+    };
+}
+
+// One paint rect has more than 20 match rects and another has fewer, so the painter draws in both of its modes.
+inline String densePaintRectMarkup()
+{
+    return makeString(matchStyle, "<style>body { height: 3000px } p { font: 20px/21px Menlo; white-space: pre }</style>"
+        "<p style='left: 40px; top: 40px'><script>document.currentScript.parentElement.textContent = Array.from({ length: 21 }, (_, line) => line % 2 ? 'hello' : 'hellohello').join('\\n')</script></p>"
+        "<p style='left: 260px; top: 300px'>hellohellohello\nhello\nhellohello</p>"
+        "<p style='left: 540px; top: 300px'>hellohellohello\nhello\nhellohello</p>"_s);
+}
+
+// Adding the class "pulsing" to #pulse causes a layer tree commit at every rendering update without changing what the find overlay draws.
+inline FrameSpec pulsingGridInMainAndChildFrame(const MatchGrid& grid)
+{
+    static constexpr auto animationMarkup { "<style>@keyframes pulse { from { background: red } to { background: blue } } .pulsing { animation: pulse 100ms infinite alternate }</style>"
+        "<div id='pulse' style='position: absolute; left: 300px; top: 20px; width: 20px; height: 20px'></div>"_s };
+    return {
+        .body = gridPageMarkup({ grid }, animationMarkup),
+        .children = { { .host = "b.com"_s, .body = gridPageMarkup({ grid }, animationMarkup), .iframeAttributes = "style='position: absolute; left: 400px; top: 150px; width: 380px; height: 300px; border: none'"_s } },
+    };
+}
+
+inline constexpr uint64_t maximumLayerQueriesPerRootUnderLock { 24 };
+
+struct DecoratedChildFrame {
+    ASCIILiteral mainMarkup;
+    Vector<CGPoint> pointsInView;
+    Vector<CGPoint> pointsInChildFrame;
+};
+
+inline DecoratedChildFrame decoratedChildFrame()
+{
+    return {
+        "<style>body { margin: 0; background: white }"
+            "#cover { position: absolute; left: 330px; top: 160px; width: 150px; height: 100px; background: #3366cc; z-index: 1 }</style><div id='cover'></div>"
+            "<iframe src='https://b.com/child' style='position: absolute; left: 20px; top: 40px; width: 500px; height: 300px; border: 2px solid #545454'></iframe>"_s,
+        { { 405, 210 }, { 21, 150 }, { 700, 400 } }, { { 150, 250 }, { 325, 175 } },
+    };
+}
+
+inline PathsAndMarkup decoratedChildFramePages(const DecoratedChildFrame& childFrame)
+{
+    static constexpr auto viewportMarkup { "<meta name='viewport' content='width=device-width, initial-scale=1'>"_s };
+    return {
+        { "/main"_s, makeString(viewportMarkup, "<p style='position: absolute; left: 600px; top: 20px; margin: 0; font: 16px/20px monospace'>hello</p>"_s, childFrame.mainMarkup) },
+        { "/child"_s, makeString(viewportMarkup, "<style>body { margin: 0; width: 1400px; height: 2000px; background: white }"
+            "p { position: absolute; margin: 0; font: 16px/20px monospace }"
+            "#fixed { position: fixed; left: 300px; top: 150px; width: 50px; height: 50px; background: #33aa33 }</style>"
+            "<p style='left: 20px; top: 20px'>hello</p><p style='left: 20px; top: 80px'>hello</p><div id='fixed'></div>"_s) },
+    };
 }
 
 inline FrameSpec sameOriginChild()

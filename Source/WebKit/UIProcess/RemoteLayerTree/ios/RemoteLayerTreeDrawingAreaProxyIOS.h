@@ -49,6 +49,12 @@ public:
 
     UIView *viewWithLayerIDForTesting(WebCore::PlatformLayerIdentifier) const;
 
+    void didAddLayerForFindOverlay(WebCore::PlatformLayerIdentifier, CompletionHandler<void()>&& fadeInHandler);
+    void layerForFindOverlayWillShow();
+    void layerForFindOverlayWillHide();
+    void didRemoveLayerForFindOverlay();
+    void visibleRectDidChange();
+
 private:
     RemoteLayerTreeDrawingAreaProxyIOS(WebPageProxy&, WebProcessProxy&);
 
@@ -74,10 +80,21 @@ private:
 
     WKDisplayLinkHandler *displayLinkHandler();
 
+    void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
+    bool attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
+    void detachFindOverlayContainerLayer(CALayer *containerLayer) final;
+    std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer *containerLayer) const final;
+    std::optional<double> findOverlayPageScale(CALayer *) const final { return m_pageScaleFactorFromLastCommit; }
+    bool isChangingPageScale() const final;
+
     const RetainPtr<WKDisplayLinkHandler> m_displayLinkHandler;
 
     bool m_needsDisplayRefreshCallbacksForMonotonicAnimations { false };
     bool m_monotonicAnimationsWantHighFrameRate { false };
+    bool m_layerForFindOverlayIsShown { false };
+    Markable<WebCore::PlatformLayerIdentifier> m_layerForFindOverlayID;
+    RetainPtr<UIView> m_findOverlayContainerView;
+    double m_pageScaleFactorFromLastCommit { 1 };
 };
 
 } // namespace WebKit

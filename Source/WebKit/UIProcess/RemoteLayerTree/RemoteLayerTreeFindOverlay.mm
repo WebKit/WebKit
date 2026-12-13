@@ -32,6 +32,7 @@
 #import "RemoteLayerTreeNode.h"
 #import "RemoteLayerTreeTransaction.h"
 #import "RemoteScrollingCoordinatorProxy.h"
+#import "WebFindOptions.h"
 #import "WebFrameProxy.h"
 #import "WebPageProxy.h"
 #import "WebProcessProxy.h"
@@ -101,6 +102,7 @@ static NSString * const fadeAnimationKey { @"findOverlayFade" };
 static constexpr double paintRectSize { WebCore::kDefaultTileSize };
 // The web process sets the container size, so bound the tile count well within the int tile indices.
 static constexpr double maximumTileCountPerAxis { 1 << 24 };
+static constexpr Seconds fadeInTimeout { 100_ms };
 
 enum class FindOverlayCoverageDirection : uint8_t { Horizontal = 1 << 0, Vertical = 1 << 1 };
 
@@ -406,10 +408,11 @@ static bool tilesAreBoundedByView(const FindOverlayPaintRectGrid& paintRectGrid,
         && visibleSize.height() / tileLength <= maximumVisibleTileCount(viewSize.height());
 }
 
-static FindOverlayPaintRectGrid makePaintRectGrid(const FloatSize& containerSize, double deviceScale, double pageScale)
+static FindOverlayPaintRectGrid makePaintRectGrid(const FloatSize& containerSize, double deviceScale, double pageScale, FindOverlayOwnerType ownerType)
 {
     double scale { deviceScale * pageScale };
-    bool isTiled { GraphicsLayerCA::sizeRequiresTiledLayer(containerSize, narrowPrecisionToFloat(pageScale)) };
+    // WebFoundTextRangeController's page overlay is always a tiled layer.
+    bool isTiled { ownerType == FindOverlayOwnerType::WebFoundTextRangeController || GraphicsLayerCA::sizeRequiresTiledLayer(containerSize, narrowPrecisionToFloat(pageScale)) };
     double paintRectLength { paintRectSize / pageScale };
     double tileLength { paintRectLength / tilesPerPaintRectSide(deviceScale) };
     auto axis { [isTiled, paintRectLength, tileLength](double length) {
@@ -510,15 +513,18 @@ static bool hasSameTilesAndHoles(const FindOverlayLayerTreeInputs& previous, con
         && (!previous.didKeepOnlyNearestMatchRects || previous.visibleRect == inputs.visibleRect);
 }
 
-RemoteLayerTreeFindOverlay::RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy& drawingArea)
+RemoteLayerTreeFindOverlay::RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy& drawingArea, FindOverlayOwnerType ownerType)
     : m_drawingArea(drawingArea)
+    , m_ownerType(ownerType)
     , m_statisticsTimer(RunLoop::mainSingleton(), "RemoteLayerTreeFindOverlay::StatisticsTimer"_s, this, &RemoteLayerTreeFindOverlay::callStatisticsCompletionHandlersIfIdle)
+    , m_fadeInTimer(RunLoop::mainSingleton(), "RemoteLayerTreeFindOverlay::FadeInTimer"_s, this, &RemoteLayerTreeFindOverlay::callFadeInHandler)
 {
 }
 
 // Leave the container and its tiles in the layer tree so that the old layer tree keeps showing the overlay during a process swap.
 RemoteLayerTreeFindOverlay::~RemoteLayerTreeFindOverlay()
 {
+    callFadeInHandler();
     if (m_tiles)
         m_tiles->tiledLayer = nullptr;
     if (RefPtr heldTilePaints = std::exchange(m_heldTilePaints, nullptr))
@@ -574,6 +580,13 @@ void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLa
         [m_containerLayer removeAnimationForKey:fadeAnimationKey];
         fadeOutDidFinish();
     }
+    // WKWebView is still fading out WebFoundTextRangeController's overlay, so the new document shows the dimming without the old holes.
+    if (rootContentsLayerDidChange && !m_isShown && m_hasPendingFadeOut && m_ownerType == FindOverlayOwnerType::WebFoundTextRangeController) {
+        removeTiles();
+        if (RetainPtr rootContentsLayer = this->rootContentsLayer())
+            attachContainerLayer(rootContentsLayer);
+        updateDimmingLayers();
+    }
     if (std::exchange(m_hasPendingShow, false)) {
         show();
         return;
@@ -587,6 +600,7 @@ void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLa
 
 void RemoteLayerTreeFindOverlay::reset()
 {
+    callFadeInHandler();
     m_hasPendingShow = false;
     if (!m_rootContentsLayerID)
         return;
@@ -611,10 +625,18 @@ void RemoteLayerTreeFindOverlay::matchRectsDidChange(FrameIdentifier rootFrameID
         m_rootsThatSentMatchRectsSinceHide.add(rootFrameID);
 }
 
-void RemoteLayerTreeFindOverlay::show()
+void RemoteLayerTreeFindOverlay::show(CompletionHandler<void()>&& fadeInHandler)
 {
-    if (m_isShown)
+    callFadeInHandler();
+    if (fadeInHandler) {
+        m_fadeInHandler = WTF::move(fadeInHandler);
+        m_fadeInTimer.startOneShot(fadeInTimeout);
+    }
+
+    if (m_isShown) {
+        callFadeInHandlerIfVisibleTilesArePainted();
         return;
+    }
 
     // After a navigation to another process, the find reply can come before the first layer tree commit.
     if (!m_rootContentsLayerID) {
@@ -632,6 +654,7 @@ void RemoteLayerTreeFindOverlay::show()
 
 void RemoteLayerTreeFindOverlay::hide()
 {
+    callFadeInHandler();
     m_hasPendingShow = false;
     m_rootsThatSentMatchRectsSinceHide.clear();
     if (!m_isShown)
@@ -662,6 +685,13 @@ void RemoteLayerTreeFindOverlay::clearMatchRectsInProcess(ProcessIdentifier proc
 // Start each fade where the timing function gives the current opacity so that the opacity does not jump.
 void RemoteLayerTreeFindOverlay::animateOpacity(float targetOpacity)
 {
+    // WKWebView fades the layer that holds the container of WebFoundTextRangeController's overlay.
+    if (m_ownerType == FindOverlayOwnerType::WebFoundTextRangeController) {
+        [m_containerLayer setOpacity:m_fadeInHandler ? 0 : 1];
+        m_hasPendingFadeOut = !targetOpacity;
+        return;
+    }
+
     // The timing function is symmetric about its midpoint, so the new fade starts as far along as the running fade has left to go.
     double progress { 0 };
     if (RetainPtr runningFade { [m_containerLayer animationForKey:fadeAnimationKey] }) {
@@ -696,6 +726,12 @@ void RemoteLayerTreeFindOverlay::fadeOutAnimationDidStop(bool finished)
         fadeOutDidFinish();
 }
 
+void RemoteLayerTreeFindOverlay::detach()
+{
+    hide();
+    fadeOutDidFinish();
+}
+
 void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
 {
     if (m_isShown || !std::exchange(m_hasPendingFadeOut, false))
@@ -723,6 +759,18 @@ void RemoteLayerTreeFindOverlay::setNeedsUpdate()
     addPreCommitHandler(&RemoteLayerTreeFindOverlay::updateFromLayerTree);
 }
 
+// WKWebView changes the visible rect in a pre-commit handler, and CA drops a handler added in that phase.
+void RemoteLayerTreeFindOverlay::visibleRectDidChange()
+{
+    if (!m_isShown)
+        return;
+    if ([CATransaction currentPhase] != kCATransactionPhasePreCommit) {
+        setNeedsUpdate();
+        return;
+    }
+    updateFromLayerTree();
+}
+
 void RemoteLayerTreeFindOverlay::visibilityDidChange()
 {
     updateIsInWindow();
@@ -741,6 +789,7 @@ void RemoteLayerTreeFindOverlay::statisticsForTesting(CompletionHandler<void(Sta
 
     auto statistics { m_statistics };
     statistics.layerQueriesUnderLock = m_layerQueriesUnderLock;
+    statistics.heldPaintCount = m_heldTilePaints ? m_heldTilePaints->heldPaintCount() : 0;
     statistics.dimmingLayers = m_dimmingLayers.size();
     if (RefPtr tiledLayer = m_tiles ? m_tiles->tiledLayer : nullptr) {
         auto tileStatistics { protect(tiledLayer->tiledBacking())->tilePaintingStatisticsForTesting() };
@@ -792,6 +841,31 @@ void RemoteLayerTreeFindOverlay::heldPaintCountDidChange()
     callStatisticsCompletionHandlersIfIdle();
 }
 
+bool RemoteLayerTreeFindOverlay::visibleTilesArePainted() const
+{
+    if (!m_tiles || !m_tiles->tiledLayer || m_hasScheduledUpdate || m_hasScheduledLayerFlush)
+        return false;
+    RefPtr mainTiledLayer { m_tiles->tiledLayer };
+    return !protect(mainTiledLayer->tiledBacking())->hasVisibleTilesWaitingForPaint();
+}
+
+void RemoteLayerTreeFindOverlay::callFadeInHandlerIfVisibleTilesArePainted()
+{
+    if (m_fadeInHandler && visibleTilesArePainted())
+        callFadeInHandler();
+}
+
+void RemoteLayerTreeFindOverlay::callFadeInHandler()
+{
+    m_fadeInTimer.stop();
+    if (!m_fadeInHandler)
+        return;
+
+    m_statistics.visibleTilesWerePaintedAtFadeIn = visibleTilesArePainted();
+    [m_containerLayer setOpacity:1];
+    std::exchange(m_fadeInHandler, { })();
+}
+
 void RemoteLayerTreeFindOverlay::addPreCommitHandler(void (RemoteLayerTreeFindOverlay::*handler)())
 {
     auto add { [weakThis = WeakPtr { *this }, handler] {
@@ -818,6 +892,7 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
     m_hasScheduledUpdate = false;
     m_hasScheduledLayerFlush = false;
     auto callStatisticsCompletionHandlers { makeScopeExit([checkedThis = CheckedPtr { this }] {
+        checkedThis->callFadeInHandlerIfVisibleTilesArePainted();
         checkedThis->callStatisticsCompletionHandlersIfIdle();
     }) };
 
@@ -874,7 +949,7 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
     // The tiles stretch with the page while the page scale changes.
     bool isChangingPageScale { drawingArea->isChangingPageScale() };
     inputs.pageScale = isChangingPageScale && m_tiles ? m_tiles->paintRectGrid.pageScale : pageScale;
-    inputs.paintRectGrid = makePaintRectGrid(inputs.containerBounds.size(), inputs.deviceScale, inputs.pageScale);
+    inputs.paintRectGrid = makePaintRectGrid(inputs.containerBounds.size(), inputs.deviceScale, inputs.pageScale, m_ownerType);
     FloatRect visibleRect { intersection(inputs.visibleRect, inputs.containerBounds) };
     if (!tilesAreBoundedByView(inputs.paintRectGrid, inputs.containerBounds.size(), visibleRect.size(), drawingArea->size()))
         visibleRect = { };
@@ -1241,6 +1316,7 @@ void RemoteLayerTreeFindOverlay::flushLayers()
     SetForScope isUpdating { m_isUpdating, true };
     flushLayers(m_lastVisibleRect);
     updateDimmingLayers();
+    callFadeInHandlerIfVisibleTilesArePainted();
     callStatisticsCompletionHandlersIfIdle();
 }
 

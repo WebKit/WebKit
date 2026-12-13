@@ -35,13 +35,15 @@
 
 namespace TestWebKitAPI {
 
+enum class WaitForFindOverlayRemoval : bool { No, Yes };
+
 class FindInteractionTester {
 public:
     explicit FindInteractionTester(TestWKWebView *);
     ~FindInteractionTester();
 
     void didBeginTextSearchOperation();
-    void didEndTextSearchOperation();
+    void didEndTextSearchOperation(WaitForFindOverlayRemoval = WaitForFindOverlayRemoval::Yes);
     RetainPtr<NSOrderedSet<UITextRange *>> performTextSearch(NSString *, UITextSearchOptions * = nil);
     void decorateFoundTextRange(UITextRange *, UITextSearchFoundTextStyle);
     void clearAllDecoratedFoundText();

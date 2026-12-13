@@ -32,10 +32,13 @@
 #import "PageClient.h"
 #import "RemoteLayerTreeCommitBundle.h"
 #import "RemoteScrollingCoordinatorProxyIOS.h"
+#import "WKWebViewIOS.h"
+#import "WebFindOptions.h"
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
 #import "WebProcessProxy.h"
 #import <QuartzCore/CADisplayLink.h>
+#import <UIKit/UIAccessibility.h>
 #import <UIKit/UIScreen.h>
 #import <WebCore/DisplayUpdate.h>
 #import <WebCore/LocalFrameView.h>
@@ -390,7 +393,7 @@ Ref<RemoteLayerTreeDrawingAreaProxyIOS> RemoteLayerTreeDrawingAreaProxyIOS::crea
 }
 
 RemoteLayerTreeDrawingAreaProxyIOS::RemoteLayerTreeDrawingAreaProxyIOS(WebPageProxy& pageProxy, WebProcessProxy& webProcessProxy)
-    : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy)
+    : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy, FindOverlayOwnerType::WebFoundTextRangeController)
 {
 }
 
@@ -537,6 +540,111 @@ UIView *RemoteLayerTreeDrawingAreaProxyIOS::viewWithLayerIDForTesting(WebCore::P
     if (RefPtr node = m_remoteLayerTreeHost->nodeForID(layerID))
         return protect(node->uiView()).autorelease();
     return nil;
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::didAddLayerForFindOverlay(WebCore::PlatformLayerIdentifier layerID, CompletionHandler<void()>&& fadeInHandler)
+{
+    m_layerForFindOverlayID = layerID;
+    m_layerForFindOverlayIsShown = true;
+    if (!m_findOverlay->hasRootContentsLayerID()) {
+        fadeInHandler();
+        return;
+    }
+    m_findOverlay->show(WTF::move(fadeInHandler));
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::layerForFindOverlayWillShow()
+{
+    m_layerForFindOverlayIsShown = true;
+    if (m_findOverlay->hasRootContentsLayerID())
+        m_findOverlay->show();
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::layerForFindOverlayWillHide()
+{
+    m_layerForFindOverlayIsShown = false;
+    m_findOverlay->hide();
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::didRemoveLayerForFindOverlay()
+{
+    m_layerForFindOverlayID = std::nullopt;
+    m_layerForFindOverlayIsShown = false;
+    m_findOverlay->detach();
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::visibleRectDidChange()
+{
+    m_findOverlay->visibleRectDidChange();
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
+{
+    m_pageScaleFactorFromLastCommit = mainFrameData.pageScaleFactor;
+    if (!mainFrameUsesUIProcessFindOverlay(mainFrameData)) {
+        m_findOverlay->reset();
+        return;
+    }
+
+    bool hadRootContentsLayerID { m_findOverlay->hasRootContentsLayerID() };
+    m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
+    if (!hadRootContentsLayerID && m_layerForFindOverlayIsShown)
+        m_findOverlay->show();
+}
+
+bool RemoteLayerTreeDrawingAreaProxyIOS::isChangingPageScale() const
+{
+    RefPtr page { this->page() };
+    RetainPtr webView { page ? page->cocoaView() : nil };
+    return [webView _isChangingPageScale];
+}
+
+// The container is in a view inside the find overlay layer's view so that the main frame's document overlays keep their order.
+bool RemoteLayerTreeDrawingAreaProxyIOS::attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *, CALayer *)
+{
+    RefPtr node { m_remoteLayerTreeHost->nodeForID(m_layerForFindOverlayID.asOptional()) };
+    RetainPtr layerForFindOverlayView { node ? node->uiView() : nil };
+    RefPtr rootNode { m_remoteLayerTreeHost->rootNode() };
+    if (!layerForFindOverlayView || !rootNode || ![layerForFindOverlayView isDescendantOfView:rootNode->uiView()])
+        return false;
+
+    if (!m_findOverlayContainerView) {
+        m_findOverlayContainerView = adoptNS([[UIView alloc] init]);
+        [m_findOverlayContainerView setUserInteractionEnabled:NO];
+        [m_findOverlayContainerView setAccessibilityElementsHidden:YES];
+    }
+    if ([[layerForFindOverlayView subviews] lastObject] != m_findOverlayContainerView)
+        [layerForFindOverlayView addSubview:m_findOverlayContainerView];
+    RetainPtr containerViewLayer { [m_findOverlayContainerView layer] };
+    if ([containerLayer superlayer] != containerViewLayer)
+        [containerViewLayer addSublayer:containerLayer];
+
+    // The remote layer tree sets the find overlay layer's bounds directly, so the container's frame does not follow by itself.
+    RetainPtr containerView { m_findOverlayContainerView };
+    [UIView performWithoutAnimation:^{
+        CGRect bounds { [layerForFindOverlayView bounds] };
+        if (!CGRectEqualToRect([containerView frame], bounds))
+            [containerView setFrame:bounds];
+        CGRect containerFrame { [containerView bounds] };
+        if (!CGRectEqualToRect([containerLayer frame], containerFrame))
+            [containerLayer setFrame:containerFrame];
+    }];
+    return true;
+}
+
+void RemoteLayerTreeDrawingAreaProxyIOS::detachFindOverlayContainerLayer(CALayer *containerLayer)
+{
+    RemoteLayerTreeDrawingAreaProxy::detachFindOverlayContainerLayer(containerLayer);
+    [m_findOverlayContainerView removeFromSuperview];
+}
+
+std::optional<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxyIOS::findOverlayVisibleRect(CALayer *containerLayer) const
+{
+    RefPtr page { this->page() };
+    RetainPtr rootLayer { m_remoteLayerTreeHost->rootLayer() };
+    if (!page || !rootLayer)
+        return std::nullopt;
+    return WebCore::FloatRect { [containerLayer convertRect:page->exposedContentRect() fromLayer:rootLayer] };
 }
 
 void RemoteLayerTreeDrawingAreaProxyIOS::didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>& mainFrameData, const TransactionID&)

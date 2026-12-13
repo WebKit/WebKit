@@ -97,6 +97,8 @@ private:
     bool isFindOverlayRequested() const { return m_textSearchOperationIsActive || m_findPageOverlay; }
     void updateMatchRectsRequest();
     void textMatchMarkersDidChange();
+    bool usesUIProcessFindOverlay() const;
+    void setFindOverlayNeedsDisplay();
 
     RefPtr<WebCore::LocalFrame> frameForFoundTextRange(const WebFoundTextRange&) const;
     WebCore::Document* documentForFoundTextRange(const WebFoundTextRange&) const;
@@ -118,6 +120,7 @@ private:
     RefPtr<WebCore::TextIndicator> m_textIndicator;
 
     bool m_textSearchOperationIsActive { false };
+    bool m_findOverlayTilesHaveContent { false };
 };
 
 } // namespace WebKit

@@ -30,6 +30,8 @@
 #import "Helpers/Utilities.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WKFrameInfo.h>
 #import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKWebViewConfiguration.h>
@@ -37,12 +39,9 @@
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
+#import <wtf/BlockPtr.h>
+#import <wtf/Box.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
-
-#if PLATFORM(MAC)
-#import <IOSurface/IOSurfaceRef.h>
-#import <QuartzCore/QuartzCore.h>
-#endif
 
 namespace TestWebKitAPI {
 
@@ -88,6 +87,11 @@ CGRect installedTextIndicatorRect(TestWKWebView *webView)
     CGRect result = CGRectNull;
     findTextIndicatorRect(webView.layer, webView.layer, NSClassFromString(@"WebTextIndicatorLayer"), result);
     return result;
+}
+
+RetainPtr<WKWebViewConfiguration> configurationWithInternals()
+{
+    return [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
 }
 
 void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *configuration, bool enabled)
@@ -220,7 +224,22 @@ size_t visibleMatchCountWithoutRect(NSArray<NSArray<NSNumber *> *> *centers, con
     return count;
 }
 
-#if PLATFORM(MAC)
+int channelValueBlendedWithFindOverlayColor(int channelValue)
+{
+    constexpr int findOverlayChannelValue { 26 };
+    constexpr int findOverlayAlpha { 64 };
+    return static_cast<int>(std::lround((channelValue * (255 - findOverlayAlpha) + findOverlayChannelValue * findOverlayAlpha) / 255.));
+}
+
+bool waitUntil(MonotonicTime deadline, NOESCAPE const Function<bool()>& predicate)
+{
+    do {
+        if (predicate())
+            return true;
+        Util::runFor(0.1_s);
+    } while (MonotonicTime::now() < deadline);
+    return false;
+}
 
 // Debug builds prefix the GraphicsLayer name with a description of the layer.
 static bool isContentRootLayer(CALayer *layer)
@@ -246,8 +265,10 @@ static size_t contentsByteCount(id contents)
         auto image { static_cast<CGImageRef>(contents) };
         return CGImageGetBytesPerRow(image) * CGImageGetHeight(image);
     }
+#if !PLATFORM(WATCHOS)
     if (typeID == IOSurfaceGetTypeID())
         return IOSurfaceGetAllocSize(static_cast<IOSurfaceRef>(contents));
+#endif
     return 0;
 }
 
@@ -258,6 +279,22 @@ std::array<float, 4> timingFunctionControlPoints(CAMediaTimingFunction *timingFu
     [timingFunction getControlPointAtIndex:1 values:firstControlPoint.data()];
     [timingFunction getControlPointAtIndex:2 values:secondControlPoint.data()];
     return { firstControlPoint[0], firstControlPoint[1], secondControlPoint[0], secondControlPoint[1] };
+}
+
+void pauseFindOverlayFade(CALayer *layer)
+{
+    CFTimeInterval time { [layer convertTime:CACurrentMediaTime() fromLayer:nil] };
+    layer.speed = 0;
+    layer.timeOffset = time;
+}
+
+void resumeFindOverlayFade(CALayer *layer)
+{
+    CFTimeInterval pausedTime { layer.timeOffset };
+    layer.speed = 1;
+    layer.timeOffset = 0;
+    layer.beginTime = 0;
+    layer.beginTime = [layer convertTime:CACurrentMediaTime() fromLayer:nil] - pausedTime;
 }
 
 static std::optional<FindOverlayLayerState::OpacityAnimation> opacityAnimation(CALayer *layer)
@@ -288,10 +325,14 @@ static bool isPaintedTile(CALayer *layer)
     if (!isFindOverlayTileLayer(layer))
         return false;
     RetainPtr<id> contents { layer.contents };
+#if PLATFORM(WATCHOS)
+    return !!contents;
+#else
     if (!contents || CFGetTypeID(static_cast<CFTypeRef>(contents)) != IOSurfaceGetTypeID())
         return false;
     auto surface { static_cast<IOSurfaceRef>(contents.get()) };
     return IOSurfaceGetWidth(surface) > 1 || IOSurfaceGetHeight(surface) > 1;
+#endif
 }
 
 // A TileController scales its tiles to the page scale, so measure the contents scale in the container's space.
@@ -315,7 +356,37 @@ static void addPaintedTiles(CALayer *layer, CALayer *containerLayer, FindOverlay
     }
 }
 
-static FindOverlayLayerState findOverlayLayerState(CALayer *layer)
+#if HAVE(UIFINDINTERACTION)
+static void addAnimationKeys(CALayer *layer, Vector<String>& keys)
+{
+    for (NSString *key in layer.animationKeys)
+        keys.append(key);
+    for (CALayer *sublayer in layer.sublayers)
+        addAnimationKeys(sublayer, keys);
+}
+
+static void addContainerViewState(TestWKWebView *webView, CALayer *layer, FindOverlayLayerState& state)
+{
+    RetainPtr layerForFindOverlay { webView._layerForFindOverlay };
+    for (CALayer *ancestor = layer.superlayer; ancestor; ancestor = ancestor.superlayer) {
+        if (ancestor == layerForFindOverlay)
+            state.isInLayerForFindOverlay = true;
+    }
+    addAnimationKeys(layer, state.animationKeys);
+
+    RetainPtr view { dynamic_objc_cast<UIView>(layer.superlayer.delegate) };
+    if (!view)
+        return;
+    RetainPtr viewOfLayerForFindOverlay { [view superview] };
+    state.containerViewIsLastSubviewOfLayerForFindOverlay = layerForFindOverlay && [viewOfLayerForFindOverlay layer] == layerForFindOverlay && [viewOfLayerForFindOverlay subviews].lastObject == view;
+    state.containerViewFrameInLayerForFindOverlay = [view frame];
+    state.layerForFindOverlayBounds = layerForFindOverlay ? [layerForFindOverlay bounds] : CGRectNull;
+    state.containerViewIsUserInteractionEnabled = [view isUserInteractionEnabled];
+    state.containerViewHidesAccessibilityElements = ![view isAccessibilityElement] && [view accessibilityElementsHidden];
+}
+#endif
+
+static FindOverlayLayerState findOverlayLayerState(TestWKWebView *webView, CALayer *layer)
 {
     RetainPtr superlayer { layer.superlayer };
     RetainPtr presentationLayer { layer.presentationLayer };
@@ -328,28 +399,209 @@ static FindOverlayLayerState findOverlayLayerState(CALayer *layer)
         .opacityAnimation = opacityAnimation(layer),
     };
     addPaintedTiles(layer, layer, state);
+#if HAVE(UIFINDINTERACTION)
+    addContainerViewState(webView, layer, state);
+#else
+    UNUSED_PARAM(webView);
+#endif
     return state;
 }
 
-static void collectFindOverlayLayerStates(CALayer *layer, Class overlayClass, Vector<FindOverlayLayerState>& states)
+static void collectFindOverlayLayerStates(TestWKWebView *webView, CALayer *layer, Class overlayClass, Vector<FindOverlayLayerState>& states)
 {
     if ([layer isKindOfClass:overlayClass]) {
-        states.append(findOverlayLayerState(layer));
+        states.append(findOverlayLayerState(webView, layer));
         return;
     }
     for (CALayer *sublayer in layer.sublayers)
-        collectFindOverlayLayerStates(sublayer, overlayClass, states);
+        collectFindOverlayLayerStates(webView, sublayer, overlayClass, states);
 }
 
 Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *webView)
 {
     Vector<FindOverlayLayerState> states;
     if (Class overlayClass = NSClassFromString(@"WKFindOverlayLayer"))
-        collectFindOverlayLayerStates(webView.layer, overlayClass, states);
+        collectFindOverlayLayerStates(webView, webView.layer, overlayClass, states);
     return states;
 }
 
-#endif // PLATFORM(MAC)
+bool waitForFindOverlayLayer(TestWKWebView *webView, NOESCAPE const Function<bool(const FindOverlayLayerState&)>& predicate)
+{
+    return Util::waitFor([&] {
+        auto layers { findOverlayLayerStates(webView) };
+        return layers.size() == 1 && predicate(layers[0]);
+    });
+}
+
+FindOverlayStatistics findOverlayStatistics(TestWKWebView *webView, std::optional<uint64_t> receivedCountRootFrameID)
+{
+    auto result { Box<RetainPtr<NSDictionary<NSString *, NSNumber *>>>::create() };
+    auto receivedCount { Box<uint64_t>::create(0) };
+    [webView _findOverlayStatisticsForTesting:makeBlockPtr([result, receivedCount, webView = RetainPtr { webView }, receivedCountRootFrameID](NSDictionary<NSString *, NSNumber *> *statistics) {
+        if (receivedCountRootFrameID)
+            *receivedCount = [[webView _receivedFindOverlayDataCountsByFrameForTesting][@(*receivedCountRootFrameID)] unsignedLongLongValue];
+        *result = statistics;
+    }).get()];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !!*result;
+    }));
+    RetainPtr statistics { *result };
+    auto count { [statistics](NSString *key) {
+        return static_cast<uint64_t>([statistics.get()[key] unsignedLongLongValue]);
+    } };
+    return {
+        .tileLayers = count(@"tileLayers"),
+        .paintedTiles = count(@"paintedTiles"),
+        .dimmingLayers = count(@"dimmingLayers"),
+        .backingBytes = count(@"backingBytes"),
+        .paintCount = count(@"paintCount"),
+        .mappingPasses = count(@"mappingPasses"),
+        .skippedUpdates = count(@"skippedUpdates"),
+        .layerQueriesUnderLock = count(@"layerQueriesUnderLock"),
+        .contentsScale = [statistics.get()[@"contentsScale"] doubleValue],
+        .heldPaintCount = count(@"heldPaintCount"),
+        .visibleTilesWerePaintedAtFadeIn = static_cast<bool>([statistics.get()[@"visibleTilesWerePaintedAtFadeIn"] boolValue]),
+        .receivedFindOverlayDataCount = *receivedCount,
+    };
+}
+
+FindOverlayStatistics waitForFindOverlayStatistics(TestWKWebView *webView, NOESCAPE const Function<bool(const FindOverlayStatistics&)>& predicate)
+{
+    FindOverlayStatistics statistics;
+    EXPECT_TRUE(Util::waitFor([&] {
+        statistics = findOverlayStatistics(webView);
+        return predicate(statistics);
+    }));
+    return statistics;
+}
+
+CGFloat tileSizeInDocument(CGFloat deviceScale, CGFloat pageScale)
+{
+    CGFloat tilesPerPaintRect { 1 };
+    while (tilesPerPaintRect < deviceScale)
+        tilesPerPaintRect *= 2;
+    return 512 / tilesPerPaintRect / pageScale;
+}
+
+unsigned tileCount(CGRect rect, CGFloat tileSize)
+{
+    auto tileIndex { [tileSize](CGFloat coordinate) {
+        return static_cast<long>(std::floor(coordinate / tileSize));
+    } };
+    long columns { tileIndex(CGRectGetMaxX(rect) - 0.001) - tileIndex(CGRectGetMinX(rect)) + 1 };
+    long rows { tileIndex(CGRectGetMaxY(rect) - 0.001) - tileIndex(CGRectGetMinY(rect)) + 1 };
+    return static_cast<unsigned>(std::max(columns, 0l) * std::max(rows, 0l));
+}
+
+static void addLayerAndSublayers(CALayer *layer, NSHashTable<CALayer *> *layers)
+{
+    [layers addObject:layer];
+    if (CALayer *mask = layer.mask)
+        addLayerAndSublayers(mask, layers);
+    for (CALayer *sublayer in layer.sublayers)
+        addLayerAndSublayers(sublayer, layers);
+}
+
+static void addFindOverlayLayers(CALayer *layer, Class overlayClass, NSHashTable<CALayer *> *layers)
+{
+    if ([layer isKindOfClass:overlayClass]) {
+        addLayerAndSublayers(layer, layers);
+        return;
+    }
+    for (CALayer *sublayer in layer.sublayers)
+        addFindOverlayLayers(sublayer, overlayClass, layers);
+}
+
+RetainPtr<NSHashTable<CALayer *>> findOverlayLayersHeldWeakly(TestWKWebView *webView)
+{
+    RetainPtr layers { [NSHashTable<CALayer *> weakObjectsHashTable] };
+    @autoreleasepool {
+        if (Class overlayClass = NSClassFromString(@"WKFindOverlayLayer"))
+            addFindOverlayLayers(webView.layer, overlayClass, layers);
+    }
+    return layers;
+}
+
+NSUInteger liveLayerCount(NSHashTable<CALayer *> *layers)
+{
+    @autoreleasepool {
+        [CATransaction flush];
+        return layers.allObjects.count;
+    }
+}
+
+#if !PLATFORM(WATCHOS)
+Vector<FindOverlayTileSurface> findOverlayTileSurfaces(TestWKWebView *webView)
+{
+    Vector<FindOverlayTileSurface> tileSurfaces;
+    @autoreleasepool {
+        RetainPtr layers { findOverlayLayersHeldWeakly(webView) };
+        for (CALayer *layer in [layers allObjects]) {
+            RetainPtr<id> contents { layer.contents };
+            if (!isFindOverlayTileLayer(layer) || !contents || CFGetTypeID(static_cast<CFTypeRef>(contents)) != IOSurfaceGetTypeID())
+                continue;
+            RetainPtr surface { static_cast<IOSurfaceRef>(contents.get()) };
+            if (IOSurfaceGetWidth(surface) <= 1 || tileSurfaces.containsIf([&](auto& tileSurface) { return tileSurface.surface == surface; }))
+                continue;
+            tileSurfaces.append({ WTF::move(surface), [webView.layer convertRect:layer.bounds fromLayer:layer] });
+        }
+    }
+    return tileSurfaces;
+}
+
+Vector<RetainPtr<IOSurfaceRef>> paintedTileSurfaces(TestWKWebView *webView)
+{
+    return findOverlayTileSurfaces(webView).map([](auto& tileSurface) {
+        return tileSurface.surface;
+    });
+}
+
+uint32_t purgeableState(IOSurfaceRef surface)
+{
+    uint32_t state { kIOSurfacePurgeableNonVolatile };
+    IOSurfaceSetPurgeable(surface, kIOSurfacePurgeableKeepCurrent, &state);
+    return state;
+}
+
+size_t volatileSurfaceCount(const Vector<RetainPtr<IOSurfaceRef>>& surfaces)
+{
+    size_t count { 0 };
+    for (auto& surface : surfaces) {
+        if (purgeableState(surface) != kIOSurfacePurgeableNonVolatile)
+            ++count;
+    }
+    return count;
+}
+
+bool purgeSurfacesOnceVolatile(const Vector<RetainPtr<IOSurfaceRef>>& surfaces)
+{
+    if (!Util::waitFor([&] { return volatileSurfaceCount(surfaces) == surfaces.size(); }))
+        return false;
+    for (auto& surface : surfaces)
+        IOSurfaceSetPurgeable(surface, kIOSurfacePurgeableEmpty, nullptr);
+    return true;
+}
+
+// Drain an autorelease pool after each run so that autoreleased IOSurfaces can be released.
+bool waitForSurfacesToBeReleased(const Vector<RetainPtr<IOSurfaceRef>>& surfaces)
+{
+    for (unsigned tries = 0; tries < 100; ++tries) {
+        @autoreleasepool {
+            Util::runFor(0.1_s);
+        }
+        if (std::ranges::all_of(surfaces, [](auto& surface) { return CFGetRetainCount(surface) == 1; }))
+            return true;
+    }
+    return false;
+}
+#endif
+
+void sortRectsByOrigin(Vector<CGRect>& rects)
+{
+    std::ranges::sort(rects, { }, [](auto& rect) {
+        return std::pair { rect.origin.y, rect.origin.x };
+    });
+}
 
 FindStateSnapshot FindStateSnapshot::capture(TestWKWebView *webView)
 {
@@ -386,12 +638,13 @@ Vector<Vector<unsigned>> FindStateSnapshot::framesWithSelection() const
 
 #if PLATFORM(IOS_FAMILY)
 
-LayerTreeComposite compositeLayerTree(TestWKWebView *webView)
+LayerTreeComposite compositeLayerTree(TestWKWebView *webView, FindOverlayInComposite findOverlayInComposite)
 {
     LayerTreeComposite composite;
     RetainPtr webViewLayer { webView.layer };
     CGRect bounds { [webViewLayer bounds] };
-    composite.scale = std::max<CGFloat>(webView.traitCollection.displayScale, 1);
+    // Composite at the device scale the layers are drawn at so that tiles meet on whole pixels.
+    composite.scale = std::max<CGFloat>(webView._overrideDeviceScaleFactor ?: webView.traitCollection.displayScale, 1);
     composite.width = static_cast<size_t>(std::ceil(CGRectGetWidth(bounds) * composite.scale));
     composite.height = static_cast<size_t>(std::ceil(CGRectGetHeight(bounds) * composite.scale));
     composite.pixels.fill(0, composite.width * composite.height * 4);
@@ -421,7 +674,17 @@ LayerTreeComposite compositeLayerTree(TestWKWebView *webView)
         }
     }
 #endif
+    RetainPtr<CALayer> excludedFindOverlayLayer;
+#if HAVE(UIFINDINTERACTION)
+    if (findOverlayInComposite == FindOverlayInComposite::Excluded)
+        excludedFindOverlayLayer = webView._layerForFindOverlay;
+#endif
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [excludedFindOverlayLayer setHidden:YES];
     [webViewLayer renderInContext:context];
+    [excludedFindOverlayLayer setHidden:NO];
+    [CATransaction commit];
     for (UIView *view : hiddenSelectionViews)
         view.hidden = NO;
     return composite;
@@ -455,9 +718,10 @@ LayerTreeComposite::MeanColor LayerTreeComposite::meanColorInRect(CGRect rectInW
     return mean;
 }
 
-RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite()
+RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite(RetainPtr<WKWebViewConfiguration> configuration)
 {
-    RetainPtr configuration { adoptNS([[WKWebViewConfiguration alloc] init]) };
+    if (!configuration)
+        configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     // On visionOS, layers that draw with display lists have no IOSurface contents to composite.
     setFeatureEnabled(configuration, @"UseCGDisplayListsForDOMRendering", false);
     return configuration;
@@ -495,39 +759,120 @@ static NSString *childFrameContentBoxScript(unsigned childIndex)
         "})()", childIndex];
 }
 
-Vector<CGRect> matchRectsInWebView(TestWKWebView *webView, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence)
+static Vector<RetainPtr<WKFrameInfo>> framesOnPath(TestWKWebView *webView, const Vector<unsigned>& framePath)
 {
-    Vector<RetainPtr<WKFrameInfo>> framesOnPath;
+    Vector<RetainPtr<WKFrameInfo>> frames;
     RetainPtr<_WKFrameTreeNode> node { [webView mainFrame] };
-    framesOnPath.append([node info]);
+    frames.append([node info]);
     for (auto childIndex : framePath) {
         node = [node childFrames][childIndex];
-        framesOnPath.append([node info]);
+        frames.append([node info]);
     }
+    return frames;
+}
 
-    RetainPtr<NSArray<NSArray<NSNumber *> *>> clientRects { [webView objectByEvaluatingJavaScript:clientRectsScript(text, occurrence) inFrame:framesOnPath.last()] };
-    Vector<CGRect> matchRects;
-    for (NSArray<NSNumber *> *clientRect in clientRects.get())
-        matchRects.append(CGRectMake(clientRect[0].doubleValue, clientRect[1].doubleValue, clientRect[2].doubleValue, clientRect[3].doubleValue));
-
+static Vector<CGRect> clientRectsInWebView(TestWKWebView *webView, const Vector<unsigned>& framePath, const Vector<RetainPtr<WKFrameInfo>>& frames, Vector<CGRect>&& rects)
+{
     for (size_t depth = framePath.size(); depth; --depth) {
-        RetainPtr<NSArray<NSNumber *>> contentBoxOriginAndScale { [webView objectByEvaluatingJavaScript:childFrameContentBoxScript(framePath[depth - 1]) inFrame:framesOnPath[depth - 1]] };
+        RetainPtr<NSArray<NSNumber *>> contentBoxOriginAndScale { [webView objectByEvaluatingJavaScript:childFrameContentBoxScript(framePath[depth - 1]) inFrame:frames[depth - 1]] };
         CGFloat originX { static_cast<CGFloat>(contentBoxOriginAndScale[0].doubleValue) };
         CGFloat originY { static_cast<CGFloat>(contentBoxOriginAndScale[1].doubleValue) };
         CGFloat scale { static_cast<CGFloat>(contentBoxOriginAndScale[2].doubleValue) };
-        for (auto& matchRect : matchRects)
-            matchRect = CGRectMake(originX + CGRectGetMinX(matchRect) * scale, originY + CGRectGetMinY(matchRect) * scale, CGRectGetWidth(matchRect) * scale, CGRectGetHeight(matchRect) * scale);
+        for (auto& rect : rects)
+            rect = CGRectMake(originX + CGRectGetMinX(rect) * scale, originY + CGRectGetMinY(rect) * scale, CGRectGetWidth(rect) * scale, CGRectGetHeight(rect) * scale);
     }
 
-    RetainPtr<NSArray<NSNumber *>> scrollPositionValues { [webView objectByEvaluatingJavaScript:@"[scrollX, scrollY]" inFrame:framesOnPath.first()] };
+    RetainPtr<NSArray<NSNumber *>> scrollPositionValues { [webView objectByEvaluatingJavaScript:@"[scrollX, scrollY]" inFrame:frames.first()] };
     CGPoint mainFrameScrollPosition { CGPointMake(scrollPositionValues[0].doubleValue, scrollPositionValues[1].doubleValue) };
     RetainPtr contentViewLayer { webView.textInputContentView.layer };
     RetainPtr webViewLayer { webView.layer };
-    return matchRects.map([contentViewLayer, webViewLayer, mainFrameScrollPosition](auto& matchRect) {
-        CGRect matchRectInContentView { CGRectOffset(matchRect, mainFrameScrollPosition.x, mainFrameScrollPosition.y) };
-        return [contentViewLayer convertRect:matchRectInContentView toLayer:webViewLayer];
+    return rects.map([contentViewLayer, webViewLayer, mainFrameScrollPosition](auto& rect) {
+        CGRect rectInContentView { CGRectOffset(rect, mainFrameScrollPosition.x, mainFrameScrollPosition.y) };
+        return [contentViewLayer convertRect:rectInContentView toLayer:webViewLayer];
     });
 }
+
+Vector<CGRect> matchRectsInWebView(TestWKWebView *webView, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence)
+{
+    auto frames { framesOnPath(webView, framePath) };
+    RetainPtr<NSArray<NSArray<NSNumber *> *>> clientRects { [webView objectByEvaluatingJavaScript:clientRectsScript(text, occurrence) inFrame:frames.last()] };
+    Vector<CGRect> matchRects;
+    for (NSArray<NSNumber *> *clientRect in clientRects.get())
+        matchRects.append(CGRectMake(clientRect[0].doubleValue, clientRect[1].doubleValue, clientRect[2].doubleValue, clientRect[3].doubleValue));
+    return clientRectsInWebView(webView, framePath, frames, WTF::move(matchRects));
+}
+
+CGPoint clientPointInWebView(TestWKWebView *webView, const Vector<unsigned>& framePath, CGPoint pointInFrame)
+{
+    auto frames { framesOnPath(webView, framePath) };
+    return clientRectsInWebView(webView, framePath, frames, { CGRectMake(pointInFrame.x, pointInFrame.y, 0, 0) })[0].origin;
+}
+
+#if HAVE(UIFINDINTERACTION)
+static void addWebProcessFindOverlayLayerCountWithContents(CALayer *layer, Class containerClass, unsigned& count)
+{
+    if (containerClass && [layer isKindOfClass:containerClass])
+        return;
+    if (layer.contents)
+        ++count;
+    for (CALayer *sublayer in layer.sublayers)
+        addWebProcessFindOverlayLayerCountWithContents(sublayer, containerClass, count);
+}
+
+unsigned webProcessFindOverlayLayerCountWithContents(TestWKWebView *webView)
+{
+    unsigned count { 0 };
+    if (CALayer *layer = webView._layerForFindOverlay)
+        addWebProcessFindOverlayLayerCountWithContents(layer, NSClassFromString(@"WKFindOverlayLayer"), count);
+    return count;
+}
+
+static void setFindOverlayContainersHidden(CALayer *layer, Class containerClass, bool hidden)
+{
+    if (!containerClass)
+        return;
+    if ([layer isKindOfClass:containerClass]) {
+        layer.hidden = hidden;
+        return;
+    }
+    for (CALayer *sublayer in layer.sublayers)
+        setFindOverlayContainersHidden(sublayer, containerClass, hidden);
+}
+
+bool webProcessFindOverlayIsTransparent(TestWKWebView *webView)
+{
+    RetainPtr layer { webView._layerForFindOverlay };
+    if (!layer)
+        return true;
+
+    CGFloat scale { std::max<CGFloat>(webView.traitCollection.displayScale, 1) };
+    CGRect bounds { [layer bounds] };
+    size_t width { static_cast<size_t>(std::ceil(CGRectGetWidth(bounds) * scale)) };
+    size_t height { static_cast<size_t>(std::ceil(CGRectGetHeight(bounds) * scale)) };
+    if (!width || !height)
+        return true;
+
+    Vector<uint8_t> pixels;
+    pixels.fill(0, width * height * 4);
+    RetainPtr colorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)) };
+    RetainPtr context { adoptCF(CGBitmapContextCreate(pixels.mutableSpan().data(), width, height, 8, width * 4, colorSpace, static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Big))) };
+    CGContextTranslateCTM(context, 0, height);
+    CGContextScaleCTM(context, scale, -scale);
+    CGContextTranslateCTM(context, -CGRectGetMinX(bounds), -CGRectGetMinY(bounds));
+    Class containerClass { NSClassFromString(@"WKFindOverlayLayer") };
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    setFindOverlayContainersHidden(layer, containerClass, true);
+    [layer renderInContext:context];
+    setFindOverlayContainersHidden(layer, containerClass, false);
+    [CATransaction commit];
+    for (size_t index = 3; index < pixels.size(); index += 4) {
+        if (pixels[index])
+            return false;
+    }
+    return true;
+}
+#endif
 
 #endif // PLATFORM(IOS_FAMILY)
 

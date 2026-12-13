@@ -654,6 +654,12 @@ void RemoteScrollingCoordinatorProxyIOS::scrollingTreeNodeWillStartScroll(Scroll
 }
 
 // This is not called for the main scroll view.
+void RemoteScrollingCoordinatorProxyIOS::scrollingTreeNodeDidScroll(ScrollingNodeID)
+{
+    protect(drawingAreaIOS())->layerTreeDidChangeOutsideCommit();
+}
+
+// This is not called for the main scroll view.
 void RemoteScrollingCoordinatorProxyIOS::scrollingTreeNodeDidEndScroll(ScrollingNodeID nodeID)
 {
     protect(webPageProxy())->scrollingNodeScrollDidEndScroll(nodeID);

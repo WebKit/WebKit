@@ -121,8 +121,13 @@ RetainPtr<TestNavigationDelegate> navigationDelegateAllowingAnyCertificate(TestW
 
 HeldNavigationResponse::HeldNavigationResponse(TestWKWebView *webView, NSString *url)
     : m_navigationDelegate(navigationDelegateAllowingAnyCertificate(webView))
+    , m_processIdentifierBeforeNavigation([webView _webProcessIdentifier])
 {
-    [m_navigationDelegate setDecidePolicyForNavigationResponse:makeBlockPtr([this](WKNavigationResponse *, void (^decisionHandler)(WKNavigationResponsePolicy)) {
+    [m_navigationDelegate setDecidePolicyForNavigationResponse:makeBlockPtr([this](WKNavigationResponse *response, void (^decisionHandler)(WKNavigationResponsePolicy)) {
+        if (!response.isForMainFrame) {
+            decisionHandler(WKNavigationResponsePolicyAllow);
+            return;
+        }
         m_decideResponsePolicy = makeBlockPtr(decisionHandler);
     }).get()];
     [m_navigationDelegate setDidFailProvisionalNavigation:makeBlockPtr([this](WKWebView *, WKNavigation *, NSError *) {
@@ -132,6 +137,33 @@ HeldNavigationResponse::HeldNavigationResponse(TestWKWebView *webView, NSString 
     EXPECT_TRUE(Util::waitFor([this] {
         return !!m_decideResponsePolicy;
     }));
+}
+
+void HeldNavigationResponse::allow()
+{
+    if (auto decideResponsePolicy = std::exchange(m_decideResponsePolicy, nullptr))
+        decideResponsePolicy(WKNavigationResponsePolicyAllow);
+    [m_navigationDelegate waitForDidFinishNavigation];
+}
+
+void HeldNavigationResponse::allowAndStopNewProcessAtCommit()
+{
+    [m_navigationDelegate setDidCommitNavigation:makeBlockPtr([this](WKWebView *webView, WKNavigation *) {
+        pid_t newProcessIdentifier { [webView _webProcessIdentifier] };
+        if (newProcessIdentifier > 0 && newProcessIdentifier != m_processIdentifierBeforeNavigation)
+            m_stoppedNewProcess.emplace(newProcessIdentifier);
+    }).get()];
+    if (auto decideResponsePolicy = std::exchange(m_decideResponsePolicy, nullptr))
+        decideResponsePolicy(WKNavigationResponsePolicyAllow);
+    EXPECT_TRUE(Util::waitFor([this] {
+        return m_stoppedNewProcess.has_value();
+    })) << "the navigation did not commit in a new main frame process";
+}
+
+void HeldNavigationResponse::resumeNewProcess()
+{
+    m_stoppedNewProcess.reset();
+    [m_navigationDelegate waitForDidFinishNavigation];
 }
 
 void HeldNavigationResponse::cancel()

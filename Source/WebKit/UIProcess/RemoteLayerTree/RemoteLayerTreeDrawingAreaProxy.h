@@ -50,6 +50,7 @@ struct MainFrameData;
 struct PageData;
 struct RemoteLayerTreeCommitBundle;
 class RemoteLayerTreeMirror;
+enum class FindOverlayOwnerType : uint8_t;
 
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationStack;
@@ -178,7 +179,10 @@ public:
     void mirrorLayerWasParented();
 
     virtual void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) { }
+    void layerTreeDidChangeOutsideCommit();
 
+    void viewIsBecomingVisible() override;
+    void viewIsBecomingInvisible() override;
     virtual bool attachFindOverlayContainerLayer(CALayer * /* containerLayer */, CALayer * /* rootContentsLayer */, CALayer * /* documentOverlayRootLayer */) { return false; }
     virtual void detachFindOverlayContainerLayer(CALayer *containerLayer);
     virtual std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer * /* containerLayer */) const { return std::nullopt; }
@@ -214,7 +218,7 @@ public:
     bool allowMultipleCommitLayerTreePending();
 
 protected:
-    RemoteLayerTreeDrawingAreaProxy(WebPageProxy&, WebProcessProxy&);
+    RemoteLayerTreeDrawingAreaProxy(WebPageProxy&, WebProcessProxy&, FindOverlayOwnerType);
 
     void updateDebugIndicatorPosition();
 
@@ -266,7 +270,7 @@ private:
     void waitForDidUpdateActivityState(ActivityStateChangeID) final;
     void hideContentUntilPendingUpdate() final;
     void hideContentUntilAnyUpdate() final;
-    virtual void didHideContentUntilUpdate() { }
+    void didHideContentUntilUpdate();
     bool hasVisibleContent() const final;
 
     WebCore::FloatPoint indicatorLocation() const;
@@ -295,7 +299,6 @@ private:
     void commitLayerTreeTransaction(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const PageData&, const TransactionID&);
     void didCommitLayerTreeForFindOverlay(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&);
     virtual void didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const TransactionID&) { }
-    virtual void layerTreeDidChangeOutsideCommit() { }
 
     void asyncSetLayerContents(IPC::Connection&, WebCore::PlatformLayerIdentifier, RemoteLayerBackingStoreProperties&&);
 

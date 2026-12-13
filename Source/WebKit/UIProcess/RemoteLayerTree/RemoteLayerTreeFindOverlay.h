@@ -54,13 +54,14 @@ struct FindOverlayRootGeometry;
 struct FindOverlayTiles;
 struct FindOverlayLayerTreeInputs;
 class RemoteLayerTreeDrawingAreaProxy;
+enum class FindOverlayOwnerType : uint8_t;
 
 class RemoteLayerTreeFindOverlay final : public WebCore::GraphicsLayerClient, public CanMakeWeakPtr<RemoteLayerTreeFindOverlay>, public CanMakeCheckedPtr<RemoteLayerTreeFindOverlay> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeFindOverlay);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeFindOverlay);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeFindOverlay);
 public:
-    explicit RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy&);
+    RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy&, FindOverlayOwnerType);
     ~RemoteLayerTreeFindOverlay();
 
     void setRootContentsLayerID(std::optional<WebCore::PlatformLayerIdentifier>, std::optional<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID);
@@ -68,11 +69,13 @@ public:
     bool hasRootContentsLayerID() const { return !!m_rootContentsLayerID; }
     void matchRectsDidChange(WebCore::FrameIdentifier rootFrameID);
 
-    void show();
+    void show(CompletionHandler<void()>&& fadeInHandler = { });
     void hide();
+    void detach();
     void clearMatchRectsInProcess(WebCore::ProcessIdentifier);
 
     void setNeedsUpdate();
+    void visibleRectDidChange();
     void visibilityDidChange();
     void fadeOutAnimationDidStop(bool finished);
 
@@ -82,10 +85,12 @@ public:
         uint64_t dimmingLayers { 0 };
         uint64_t backingBytes { 0 };
         uint64_t paintCount { 0 };
+        uint64_t heldPaintCount { 0 };
         uint64_t mappingPasses { 0 };
         uint64_t skippedUpdates { 0 };
         uint64_t layerQueriesUnderLock { 0 };
         float contentsScale { 0 };
+        bool visibleTilesWerePaintedAtFadeIn { false };
     };
     void statisticsForTesting(CompletionHandler<void(Statistics&&)>&&);
     Vector<WebCore::FloatRect> holeRectsForTesting() const;
@@ -126,14 +131,20 @@ private:
     void updateDimmingLayers();
     bool isIdleForTesting() const;
     void callStatisticsCompletionHandlersIfIdle();
+    bool visibleTilesArePainted() const;
+    void callFadeInHandlerIfVisibleTilesArePainted();
+    void callFadeInHandler();
 
     const WeakRef<RemoteLayerTreeDrawingAreaProxy> m_drawingArea;
+    const FindOverlayOwnerType m_ownerType;
     Markable<WebCore::PlatformLayerIdentifier> m_rootContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> m_documentOverlayRootLayerID;
     RetainPtr<WKFindOverlayLayer> m_containerLayer;
     Vector<RetainPtr<CALayer>> m_dimmingLayers;
     std::unique_ptr<FindOverlayTiles> m_tiles;
     RunLoop::Timer m_statisticsTimer;
+    RunLoop::Timer m_fadeInTimer;
+    CompletionHandler<void()> m_fadeInHandler;
     std::unique_ptr<FindOverlayLayerTreeInputs> m_lastUpdateInputs;
     RefPtr<HeldTilePaints> m_heldTilePaints;
     RefPtr<FindOverlayTiledBackingClient> m_tiledBackingClient;

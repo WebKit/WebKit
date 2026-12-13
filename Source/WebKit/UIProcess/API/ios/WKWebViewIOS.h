@@ -57,6 +57,7 @@ enum class TapHandlingResult : uint8_t;
 
 - (void)_frameOrBoundsMayHaveChanged;
 - (BOOL)_shouldDeferGeometryUpdates;
+- (BOOL)_isChangingPageScale;
 #if HAVE(UIKIT_RESIZABLE_WINDOWS)
 - (void)_invalidateResizeAssertions;
 #endif
