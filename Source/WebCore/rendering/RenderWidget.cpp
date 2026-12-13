@@ -254,7 +254,7 @@ void RenderWidget::layout()
     clearNeedsLayout();
 }
 
-void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
+void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& origin) const
 {
     ASSERT(!isSkippedContentRoot(*this));
 
@@ -280,13 +280,13 @@ void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintO
     auto contentBoxRect = this->contentBoxRect();
     auto contentPaintRect = replacedContentPaintRect();
 
-    auto contentPaintOffset = paintOffset + location() + contentPaintRect.location();
+    auto contentPaintOffset = origin + contentPaintRect.location();
     auto snappedPaintOffset = roundPointToDevicePixels(contentPaintOffset, documentState().deviceScaleFactor);
 
     bool clip = !contentBoxRect.contains(contentPaintRect);
     GraphicsContextStateSaver stateSaver(paintInfo.context(), clip);
     if (clip) {
-        contentBoxRect.moveBy(paintOffset + location());
+        contentBoxRect.moveBy(origin);
         paintInfo.context().clip(snapRectToDevicePixels(contentBoxRect, documentState().deviceScaleFactor));
     }
 

@@ -50,17 +50,15 @@
 namespace WebCore {
 namespace Paint {
 
-bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     ASSERT(!is<RenderBlock>(box));
-
-    LayoutPoint adjustedLocation = accumulatedOffset + box.location();
 
     // Check kids first.
     for (CheckedPtr child = box.lastChild(); child; child = child->previousSibling()) {
         CheckedPtr childBox = dynamicDowncast<RenderBox>(*child);
-        if (childBox && !childBox->hasLayer() && Paint::hitTest(*childBox, request, result, locationInContainer, adjustedLocation, action)) {
-            box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
+        if (childBox && !childBox->hasLayer() && Paint::hitTest(*childBox, request, result, locationInContainer, origin, action)) {
+            box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
             return true;
         }
     }
@@ -68,18 +66,18 @@ bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, 
     // Check our bounds next. For &box purpose always assume that we can only be hit in the
     // foreground phase (which is true for replaced elements like images).
     LayoutRect boundsRect = box.borderBoxRect();
-    boundsRect.moveBy(adjustedLocation);
+    boundsRect.moveBy(origin);
     if (box.visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
-        if (!hitTestVisualOverflow(box, locationInContainer, adjustedLocation))
+        if (!hitTestVisualOverflow(box, locationInContainer, origin))
             return false;
 
-        if (!hitTestClipPath(box, locationInContainer, adjustedLocation))
+        if (!hitTestClipPath(box, locationInContainer, origin))
             return false;
 
-        if (!hitTestBorderContour(box, locationInContainer, adjustedLocation))
+        if (!hitTestBorderContour(box, locationInContainer, origin))
             return false;
 
-        box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
+        box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
         if (result.addNodeToListBasedTestResult(protect(box.nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
             return true;
     }

@@ -39,13 +39,13 @@ namespace Paint {
 // renderer's paintReplaced() paints the content itself.
 class ReplacedPainter {
 public:
-    static void paint(const RenderReplaced&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderReplaced&, PaintInfo&, const LayoutPoint& origin);
 
 private:
-    static void paintBox(const RenderReplaced&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintWidget(const RenderWidget&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintEmbeddedObject(const RenderEmbeddedObject&, PaintInfo&, const LayoutPoint& paintOffset);
-    static bool shouldPaint(const RenderReplaced&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintBox(const RenderReplaced&, PaintInfo&, const LayoutPoint& origin);
+    static void paintWidget(const RenderWidget&, PaintInfo&, const LayoutPoint& origin);
+    static void paintEmbeddedObject(const RenderEmbeddedObject&, PaintInfo&, const LayoutPoint& origin);
+    static bool shouldPaint(const RenderReplaced&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

@@ -135,10 +135,10 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
     case RenderObject::Type::Video:
     case RenderObject::Type::ViewTransitionCapture:
     case RenderObject::Type::LegacySVGRoot:
-        ReplacedPainter::paint(downcast<RenderReplaced>(renderer), paintInfo, paintOffset);
+        ReplacedPainter::paint(downcast<RenderReplaced>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::FrameSet:
-        FrameSetPainter::paint(downcast<RenderFrameSet>(renderer), paintInfo, paintOffset);
+        FrameSetPainter::paint(downcast<RenderFrameSet>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MultiColumnSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
@@ -163,7 +163,7 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
         return;
 #endif
     case RenderObject::Type::Replica:
-        ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, paintOffset);
+        ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::SVGRoot:
         protect(mutableSVGRenderer(downcast<RenderSVGRoot>(renderer)))->paint(paintInfo, paintOffset);
@@ -364,7 +364,7 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::Media:
     case RenderObject::Type::Video:
     case RenderObject::Type::ViewTransitionCapture:
-        return ReplacedHitTester::hitTest(downcast<RenderReplaced>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+        return ReplacedHitTester::hitTest(downcast<RenderReplaced>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::ListBox:
         return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::TextControlMultiLine:
@@ -376,7 +376,7 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::Replica:
     case RenderObject::Type::TableCol:
-        return BoxHitTester::hitTest(renderer, request, result, locationInContainer, accumulatedOffset, action);
+        return BoxHitTester::hitTest(renderer, request, result, locationInContainer, origin, action);
     case RenderObject::Type::SVGRoot:
         return protect(mutableSVGRenderer(downcast<RenderSVGRoot>(renderer)))->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::LegacySVGRoot:

@@ -41,7 +41,7 @@ static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
 static constexpr auto borderEndEdgeColor = Color::black;
 static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
 
-void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     if (paintInfo.phase != PaintPhase::Foreground)
         return;
@@ -49,8 +49,6 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
     CheckedPtr child = frameSet.firstChild();
     if (!child)
         return;
-
-    LayoutPoint adjustedPaintOffset = paintOffset + frameSet.location();
 
     size_t rows = frameSet.m_rows.m_sizes.size();
     size_t cols = frameSet.m_cols.m_sizes.size();
@@ -60,10 +58,10 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
     for (size_t r = 0; r < rows; r++) {
         LayoutUnit xPos;
         for (size_t c = 0; c < cols; c++) {
-            Paint::paint(downcast<RenderBox>(*child), paintInfo, adjustedPaintOffset);
+            Paint::paint(downcast<RenderBox>(*child), paintInfo, origin);
             xPos += frameSet.m_cols.m_sizes[c];
             if (borderThickness && frameSet.m_cols.m_allowBorder[c + 1]) {
-                paintColumnBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(adjustedPaintOffset.x() + xPos, adjustedPaintOffset.y() + yPos, borderThickness, frameSet.borderBoxHeight())));
+                paintColumnBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(origin.x() + xPos, origin.y() + yPos, borderThickness, frameSet.borderBoxHeight())));
                 xPos += borderThickness;
             }
             child = child->nextSibling();
@@ -72,7 +70,7 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
         }
         yPos += frameSet.m_rows.m_sizes[r];
         if (borderThickness && frameSet.m_rows.m_allowBorder[r + 1]) {
-            paintRowBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(adjustedPaintOffset.x(), adjustedPaintOffset.y() + yPos, frameSet.borderBoxWidth(), borderThickness)));
+            paintRowBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(origin.x(), origin.y() + yPos, frameSet.borderBoxWidth(), borderThickness)));
             yPos += borderThickness;
         }
     }
