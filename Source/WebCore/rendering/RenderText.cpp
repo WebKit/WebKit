@@ -56,6 +56,7 @@
 #include "SVGElementTypeHelpers.h"
 #include "SelectionGeometry.h"
 #include "Settings.h"
+#include "StyleChangeInvalidation.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "Text.h"
@@ -496,7 +497,7 @@ void RenderText::inheritStyleFromParent()
     auto mayHaveFirstLineStyle = parentRenderer->layoutBox().mayHaveFirstLineStyle();
     setMayHaveFirstLineStyle(mayHaveFirstLineStyle);
     // Measuring depends on the first-line font. It can change with the parent style or with a move to another parent,
-    // which doesn't send styleDidChange.
+    // which doesn't run StyleChangeInvalidation::invalidateTextAfterChange().
     if (mayHaveFirstLineStyle)
         LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(*this);
 }
@@ -541,7 +542,7 @@ void RenderText::displayContentsParentStyleDidChange(const Style::ComputedStyle&
     repaint();
     if (diff == Style::DifferenceResult::Overflow)
         protect(parent())->setNeedsLayoutForOverflowChange();
-    styleDidChange(diff, &oldStyle);
+    StyleChangeInvalidation::invalidateTextAfterChange(*this, diff, &oldStyle);
 }
 
 void RenderText::layoutBoxContentDidChange()
@@ -559,60 +560,6 @@ void RenderText::updateLayoutBoxContent()
 {
     m_layoutBoxContentNeedsUpdate = false;
     LayoutIntegration::BoxTreeUpdater::updateContent(*this);
-}
-
-void RenderText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    // There is no need to ever schedule repaints from a style change of a text run, since
-    // we already did this for the parent of the text run.
-    // We do have to schedule layouts, though, since a style change can force us to
-    // need to relayout.
-    if (diff == Style::DifferenceResult::Layout)
-        setNeedsLayoutAndInvalidateContentLogicalWidths();
-
-    CheckedRef newStyle = style();
-    if (!oldStyle || oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
-        m_useBackslashAsYenSymbol = computeUseBackslashAsYenSymbol();
-
-    auto needsRenderedTextUpdateOnly = [&] {
-        if (!oldStyle)
-            return m_useBackslashAsYenSymbol || !newStyle->textTransform().isNone() || newStyle->textSecurity() != TextSecurity::None;
-        if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol())
-            return true;
-        if (oldStyle->textTransform() != newStyle->textTransform())
-            return true;
-        if (oldStyle->textSecurity() != newStyle->textSecurity())
-            return true;
-        return !newStyle->textTransform().isNone() && oldStyle->usedLocale() != newStyle->usedLocale();
-    };
-    if (needsRenderedTextUpdateOnly())
-        updateRenderedText();
-    else if (!oldStyle) {
-        // The box is new, so no inline items refer to its content yet.
-        updateLayoutBoxContent();
-    } else {
-        auto fontChanged = !oldStyle->fontCascadeEqual(newStyle);
-        // Measuring depends on the font and white-space collapsing, and on the first-line font, see inheritStyleFromParent(). It
-        // follows them even while live content waits for its inline items to change.
-        if (fontChanged || oldStyle->collapseWhiteSpace() != newStyle->collapseWhiteSpace())
-            LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(*this);
-        // The secure text disc depends on the font.
-        if (fontChanged && newStyle->textSecurity() != TextSecurity::None)
-            layoutBoxContentDidChange();
-        auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
-            || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
-        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(*this) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(*this)) {
-            // Combined text is a single inline item.
-            if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(*this))
-                container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
-        }
-    }
-
-    // Accessibility reads the non-inherited properties of text from the parent.
-    if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->onStyleChange(*this, diff, oldStyle, protect(parent()->style()));
-
-    setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
 }
 
 void RenderText::willBeDestroyed()

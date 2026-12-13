@@ -42,6 +42,7 @@ class LineLayout;
 class RenderText : public RenderObject, private Layout::InlineTextBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderText);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderText);
+    friend class StyleChangeInvalidation;
 public:
     RenderText(Type, Text&, const String&);
     RenderText(Type, Document&, const String&);
@@ -111,7 +112,6 @@ public:
 
     virtual String originalText() const;
 
-
     const String& text() const LIFETIME_BOUND { return m_text; }
     String textWithoutConvertingBackslashToYenSymbol() const;
 
@@ -165,7 +165,6 @@ public:
     bool canUseSimpleFontCodePath() const { return fontCodePath() == FontCascade::CodePath::Simple; }
     bool shouldUseSimpleGlyphOverflowCodePath() const { return fontCodePath() == FontCascade::CodePath::SimpleWithGlyphOverflow; }
 
-    virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
 
     float candidateComputedTextSize() const { return m_candidateComputedTextSize; }
     void setCandidateComputedTextSize(float size) { m_candidateComputedTextSize = size; }
@@ -216,6 +215,8 @@ private:
     RepaintRects localRectsForRepaint(RepaintOutlineBounds) const final;
 
     bool computeUseBackslashAsYenSymbol() const;
+    bool useBackslashAsYenSymbol() const { return m_useBackslashAsYenSymbol; }
+    void setUseBackslashAsYenSymbol(bool useBackslashAsYenSymbol) { m_useBackslashAsYenSymbol = useBackslashAsYenSymbol; }
 
     void secureText(char16_t mask);
 

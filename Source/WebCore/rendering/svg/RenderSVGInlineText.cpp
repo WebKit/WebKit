@@ -53,7 +53,7 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderSVGInlineText);
 
-static String applySVGWhitespaceRules(const String& string, bool preserveWhiteSpace)
+String RenderSVGInlineText::applySVGWhitespaceRules(const String& string, bool preserveWhiteSpace)
 {
     String newString = string;
     if (preserveWhiteSpace) {
@@ -78,7 +78,7 @@ static String applySVGWhitespaceRules(const String& string, bool preserveWhiteSp
     return newString;
 }
 
-static bool preservesSegmentBreaks(const Style::ComputedStyle& style)
+bool RenderSVGInlineText::preservesSegmentBreaks(const Style::ComputedStyle& style)
 {
     return style.whiteSpaceCollapse() != WhiteSpaceCollapse::Collapse;
 }
@@ -111,33 +111,6 @@ void RenderSVGInlineText::setRenderedText(const String& text)
 {
     RenderText::setRenderedText(preservesSegmentBreaks(style()) ? applySVGWhitespaceRules(text, true) : text);
     m_hasValidTextMetrics = false;
-    if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*this))
-        textAncestor->setNeedsLayout();
-}
-
-void RenderSVGInlineText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
-{
-    RenderText::styleDidChange(diff, oldStyle);
-    updateScaledFont();
-    if (oldStyle && (oldStyle->writingMode() != style().writingMode() || oldStyle->unicodeBidi() != style().unicodeBidi()))
-        m_hasValidTextMetrics = false;
-
-    bool newPreserves = preservesSegmentBreaks(style());
-    bool oldPreserves = oldStyle && preservesSegmentBreaks(*oldStyle);
-    if (oldPreserves && !newPreserves) {
-        setText(applySVGWhitespaceRules(originalText(), false), true);
-        return;
-    }
-
-    if (!oldPreserves && newPreserves) {
-        setText(applySVGWhitespaceRules(originalText(), true), true);
-        return;
-    }
-
-    if (diff != Style::DifferenceResult::Layout)
-        return;
-
-    // The text metrics may be influenced by style changes.
     if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*this))
         textAncestor->setNeedsLayout();
 }

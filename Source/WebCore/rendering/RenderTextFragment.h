@@ -73,7 +73,6 @@ private:
     void setTextWithOffset(const String&, unsigned offset) override;
     Node* nodeForHitTest() const override;
     char32_t previousCharacter() const override;
-    void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void insertedIntoTree() override;
     void willBeRemovedFromTree() override;
 
