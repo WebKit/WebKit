@@ -134,6 +134,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-mixins.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-nav.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-nesting.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/css-overscroll.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-paint-api.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-parser-api.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/css-properties-values-api.idl
@@ -152,9 +153,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/datacue.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/deprecation-reporting.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/device-attributes.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/device-memory.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/device-posture.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/digital-credentials.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/digital-goods.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/document-load-promises.tentative.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/document-picture-in-picture.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/dom.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/edit-context.idl
@@ -174,7 +177,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/font-metrics-api.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/fs.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/fullscreen.idl
-/LayoutTests/imported/w3c/web-platform-tests/interfaces/gamepad-extensions.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/gamepad.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/generic-sensor.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/geolocation-element.idl
@@ -210,6 +212,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/local-network-access.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/login-status.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/long-animation-frames.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/longtasks.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/magnetometer.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/managed-configuration.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/manifest-incubations.idl
@@ -338,6 +341,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webcrypto-secure-curves.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webcrypto.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webdriver.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/webextensions-browser-global.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webextensions.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webgl1.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webgl2.idl
@@ -346,8 +350,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webmcp.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webmidi.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webnn.idl
-/LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-diagnostic-logging.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-encoded-transform.idl
+/LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-extensions.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-ice.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-identity.idl
 /LayoutTests/imported/w3c/web-platform-tests/interfaces/webrtc-priority.idl

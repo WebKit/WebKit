@@ -29,8 +29,8 @@ PASS PerformanceResourceTiming interface: attribute responseStart
 PASS PerformanceResourceTiming interface: attribute responseEnd
 PASS PerformanceResourceTiming interface: attribute workerRouterEvaluationStart
 PASS PerformanceResourceTiming interface: attribute workerCacheLookupStart
-PASS PerformanceResourceTiming interface: attribute workerMatchedRouterSource
-PASS PerformanceResourceTiming interface: attribute workerFinalRouterSource
+FAIL PerformanceResourceTiming interface: attribute workerMatchedSourceType assert_true: The prototype object must have a property "workerMatchedSourceType" expected true got false
+FAIL PerformanceResourceTiming interface: attribute workerFinalSourceType assert_true: The prototype object must have a property "workerFinalSourceType" expected true got false
 PASS PerformanceResourceTiming interface: attribute transferSize
 PASS PerformanceResourceTiming interface: attribute encodedBodySize
 PASS PerformanceResourceTiming interface: attribute decodedBodySize
@@ -60,8 +60,8 @@ PASS PerformanceResourceTiming interface: resource must inherit property "respon
 PASS PerformanceResourceTiming interface: resource must inherit property "responseEnd" with the proper type
 PASS PerformanceResourceTiming interface: resource must inherit property "workerRouterEvaluationStart" with the proper type
 PASS PerformanceResourceTiming interface: resource must inherit property "workerCacheLookupStart" with the proper type
-PASS PerformanceResourceTiming interface: resource must inherit property "workerMatchedRouterSource" with the proper type
-PASS PerformanceResourceTiming interface: resource must inherit property "workerFinalRouterSource" with the proper type
+FAIL PerformanceResourceTiming interface: resource must inherit property "workerMatchedSourceType" with the proper type assert_inherits: property "workerMatchedSourceType" not found in prototype chain
+FAIL PerformanceResourceTiming interface: resource must inherit property "workerFinalSourceType" with the proper type assert_inherits: property "workerFinalSourceType" not found in prototype chain
 PASS PerformanceResourceTiming interface: resource must inherit property "transferSize" with the proper type
 PASS PerformanceResourceTiming interface: resource must inherit property "encodedBodySize" with the proper type
 PASS PerformanceResourceTiming interface: resource must inherit property "decodedBodySize" with the proper type
@@ -70,7 +70,7 @@ FAIL PerformanceResourceTiming interface: resource must inherit property "render
 FAIL PerformanceResourceTiming interface: resource must inherit property "contentType" with the proper type assert_inherits: property "contentType" not found in prototype chain
 FAIL PerformanceResourceTiming interface: resource must inherit property "contentEncoding" with the proper type assert_inherits: property "contentEncoding" not found in prototype chain
 PASS PerformanceResourceTiming interface: resource must inherit property "toJSON()" with the proper type
-FAIL PerformanceResourceTiming interface: default toJSON operation on resource assert_true: property "responseStatus" should be present in the output of PerformanceResourceTiming.prototype.toJSON() expected true got false
+FAIL PerformanceResourceTiming interface: default toJSON operation on resource assert_true: property "workerMatchedSourceType" should be present in the output of PerformanceResourceTiming.prototype.toJSON() expected true got false
 PASS Performance interface: operation clearResourceTimings()
 PASS Performance interface: operation setResourceTimingBufferSize(unsigned long)
 PASS Performance interface: attribute onresourcetimingbufferfull

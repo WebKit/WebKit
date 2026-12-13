@@ -705,6 +705,7 @@ PASS DynamicsCompressorNode interface: attribute ratio
 PASS DynamicsCompressorNode interface: attribute reduction
 PASS DynamicsCompressorNode interface: attribute attack
 PASS DynamicsCompressorNode interface: attribute release
+FAIL DynamicsCompressorNode interface: attribute makeupGain assert_true: The prototype object must have a property "makeupGain" expected true got false
 PASS DynamicsCompressorNode must be primary interface of new DynamicsCompressorNode(context)
 PASS Stringification of new DynamicsCompressorNode(context)
 PASS DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must inherit property "threshold" with the proper type
@@ -713,6 +714,7 @@ PASS DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must 
 PASS DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must inherit property "reduction" with the proper type
 PASS DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must inherit property "attack" with the proper type
 PASS DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must inherit property "release" with the proper type
+FAIL DynamicsCompressorNode interface: new DynamicsCompressorNode(context) must inherit property "makeupGain" with the proper type assert_inherits: property "makeupGain" not found in prototype chain
 PASS AudioNode interface: new DynamicsCompressorNode(context) must inherit property "connect(AudioNode, optional unsigned long, optional unsigned long)" with the proper type
 PASS AudioNode interface: calling connect(AudioNode, optional unsigned long, optional unsigned long) on new DynamicsCompressorNode(context) with too few arguments must throw TypeError
 PASS AudioNode interface: new DynamicsCompressorNode(context) must inherit property "connect(AudioParam, optional unsigned long)" with the proper type

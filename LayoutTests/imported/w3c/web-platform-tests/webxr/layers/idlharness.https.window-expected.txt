@@ -78,6 +78,16 @@ PASS XRCubeLayer interface: existence and properties of interface prototype obje
 PASS XRCubeLayer interface: attribute space
 PASS XRCubeLayer interface: attribute orientation
 PASS XRCubeLayer interface: attribute onredraw
+FAIL XRFisheyeLayer interface: existence and properties of interface object assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface object length assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface object name assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: existence and properties of interface prototype object assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: existence and properties of interface prototype object's "constructor" property assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: existence and properties of interface prototype object's @@unscopables property assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: attribute space assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: attribute transform assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: attribute visibleFieldOfView assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
+FAIL XRFisheyeLayer interface: attribute onredraw assert_own_property: self does not have own property "XRFisheyeLayer" expected property "XRFisheyeLayer" missing
 PASS XRSubImage interface: existence and properties of interface object
 PASS XRSubImage interface object length
 PASS XRSubImage interface object name
@@ -124,6 +134,7 @@ FAIL XRMediaBinding interface: existence and properties of interface prototype o
 FAIL XRMediaBinding interface: operation createQuadLayer(HTMLVideoElement, optional XRMediaQuadLayerInit) assert_own_property: self does not have own property "XRMediaBinding" expected property "XRMediaBinding" missing
 FAIL XRMediaBinding interface: operation createCylinderLayer(HTMLVideoElement, optional XRMediaCylinderLayerInit) assert_own_property: self does not have own property "XRMediaBinding" expected property "XRMediaBinding" missing
 FAIL XRMediaBinding interface: operation createEquirectLayer(HTMLVideoElement, optional XRMediaEquirectLayerInit) assert_own_property: self does not have own property "XRMediaBinding" expected property "XRMediaBinding" missing
+FAIL XRMediaBinding interface: operation createFisheyeLayer(HTMLVideoElement, XRMediaFisheyeLayerInit) assert_own_property: self does not have own property "XRMediaBinding" expected property "XRMediaBinding" missing
 PASS XRLayerEvent interface: existence and properties of interface object
 PASS XRLayerEvent interface object length
 PASS XRLayerEvent interface object name

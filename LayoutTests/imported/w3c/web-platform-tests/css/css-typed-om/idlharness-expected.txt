@@ -8,6 +8,7 @@ PASS Partial interface CSSStyleRule: member names are unique
 PASS Partial interface mixin ElementCSSInlineStyle: original interface mixin defined
 PASS Partial interface mixin ElementCSSInlineStyle: member names are unique
 PASS Partial namespace CSS: original namespace defined
+PASS Partial namespace CSS: valid exposure set
 PASS Partial namespace CSS: member names are unique
 PASS Partial interface Element[2]: member names are unique
 PASS HTMLElement includes ElementCSSInlineStyle: member names are unique
