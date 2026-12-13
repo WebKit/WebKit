@@ -1580,7 +1580,9 @@ void AssemblyHelpers::cage(Gigacage::Kind kind, GPRReg storage)
     if (!Gigacage::isEnabled(kind))
         return;
     andPtr(TrustedImmPtr(Gigacage::mask(kind)), storage);
-    addPtr(TrustedImmPtr(Gigacage::basePtr(kind)), storage);
+    // The base is aligned to the cage size, so OR adds it, and arm64 can encode many bases as a logical immediate.
+    ASSERT(!(std::bit_cast<uintptr_t>(Gigacage::basePtr(kind)) & Gigacage::mask(kind)));
+    orPtr(TrustedImmPtr(Gigacage::basePtr(kind)), storage);
 #else
     UNUSED_PARAM(kind);
     UNUSED_PARAM(storage);
