@@ -2539,6 +2539,8 @@ static uint64_t calculateFlattenedLength(JSGlobalObject* globalObject, JSArray* 
 
     IndexingType sourceType = sourceArray->indexingType();
     switch (sourceType) {
+    case ArrayWithUndecided:
+        break;
     case ArrayWithInt32: {
         auto* sourceBuffer = sourceArray->butterfly()->contiguous().data();
         for (uint64_t i = 0; i < sourceLength; ++i) {
@@ -2669,6 +2671,8 @@ static uint64_t fastFlatIntoBuffer(JSGlobalObject* globalObject, T* resultBuffer
 
     uint64_t resultIndex = startIndex;
     switch (sourceType) {
+    case ArrayWithUndecided:
+        break;
     case ArrayWithInt32: {
         auto* sourceBuffer = sourceArray->butterfly()->contiguous().data();
         for (uint64_t i = 0; i < sourceLength; ++i) {
