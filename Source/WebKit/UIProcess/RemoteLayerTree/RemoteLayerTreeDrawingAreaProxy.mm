@@ -1144,6 +1144,7 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilPendingUpdate()
     m_replyForUnhidingContent = webProcessProxy().sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [] () { }, messageSenderDestinationID(), { }, WebProcessProxy::ShouldStartProcessThrottlerActivity::No);
     m_remoteLayerTreeHost->detachRootLayer();
     m_hasDetachedRootLayer = true;
+    didHideContentUntilUpdate();
 }
 
 void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
@@ -1153,6 +1154,7 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
     RELEASE_LOG(RemoteLayerTree, "RemoteLayerTreeDrawingAreaProxy(%" PRIu64 ")::hideContentUntilAnyUpdate", identifier().toUInt64());
     m_remoteLayerTreeHost->detachRootLayer();
     m_hasDetachedRootLayer = true;
+    didHideContentUntilUpdate();
 }
 
 bool RemoteLayerTreeDrawingAreaProxy::hasVisibleContent() const
