@@ -26,6 +26,7 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
+#include "NodeDocument.h"
 #include "RenderLineBreak.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -76,7 +77,7 @@ void HTMLBRElement::collectPresentationalHintsForAttribute(const QualifiedName& 
 
 RenderPtr<RenderElement> HTMLBRElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
 {
-    if (RenderElement::isContentDataSupported(style->content()))
+    if (style->contentReplacementImage(protect(document())))
         return RenderElement::createFor(*this, WTF::move(style));
 
     return createRenderer<RenderLineBreak>(*this, WTF::move(style));

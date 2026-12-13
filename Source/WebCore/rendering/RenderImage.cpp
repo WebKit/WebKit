@@ -1135,7 +1135,7 @@ String RenderImage::altText() const
     if (!isAnonymous())
         return m_altText;
 
-    for (CheckedPtr ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
+    for (CheckedPtr<const RenderElement> ancestor = this; ancestor; ancestor = ancestor->parent()) {
         if (ancestor->style().pseudoElementType())
             return ancestor->style().content().altText();
         if (!ancestor->isAnonymous())

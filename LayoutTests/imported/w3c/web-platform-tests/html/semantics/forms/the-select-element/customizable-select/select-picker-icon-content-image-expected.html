@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="resources/customizable-select-styles.css">
+<link rel="stylesheet" href="update.css">
+
+<style>
+.customizable-select-button::after {
+  content: "";
+  /* update.css draws the glyph with a mask and sizes the box to the glyph's advance. */
+  mask: none;
+  inline-size: 30px;
+  min-inline-size: 30px;
+  block-size: 10px;
+  align-self: center;
+  background: linear-gradient(green, green);
+}
+</style>
+
+<div class="customizable-select-button">
+  <span class="customizable-select-selectedcontent">option</span>
+</div>

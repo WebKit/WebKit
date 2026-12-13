@@ -27,11 +27,13 @@
 #include "StyleComputedStyle+SettersInlines.h"
 
 #include "ColorBlending.h"
+#include "Document.h"
 #include "FontCascadeInlines.h"
 #include "Pagination.h"
 #include "PlatformRenderTheme.h"
 #include "RenderBlock.h"
 #include "RenderTheme.h"
+#include "Settings.h"
 #include "StyleComputedStyle+ConstructionInlines.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleLineHeight.h"
@@ -139,6 +141,26 @@ UniqueRef<ComputedStyle> ComputedStyle::createStyleInheritingFromPseudoStyle(con
     auto style = create();
     style->inheritFrom(pseudoStyle);
     return style;
+}
+
+Image* ComputedStyle::contentReplacementImage(const Document& document) const
+{
+    auto type = pseudoElementType();
+    if (!type)
+        return content().tryReplacementImage();
+
+    switch (*type) {
+    case PseudoElementType::Before:
+    case PseudoElementType::After:
+        return document.settings().cssContentReplacementForBeforeAfterEnabled()
+            ? content().tryReplacementImage() : nullptr;
+    case PseudoElementType::Checkmark:
+    case PseudoElementType::PickerIcon:
+        return document.settings().cssContentReplacementForPseudoElementsEnabled()
+            ? content().tryReplacementImage() : nullptr;
+    default:
+        return nullptr;
+    }
 }
 
 SUPPRESS_NODELETE UniqueRef<ComputedStyle> ComputedStyle::replace(UniqueRef<ComputedStyle>&& newStyle)
