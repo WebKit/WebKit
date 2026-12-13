@@ -35,6 +35,7 @@
 #include "Region.h"
 #include "TileCoverageMap.h"
 #include "TileGrid.h"
+#include "TilePaintQueue.h"
 #include "VelocityData.h"
 #include <utility>
 #include <wtf/MainThread.h>
@@ -81,6 +82,9 @@ TileController::TileController(PlatformCALayer* rootPlatformLayer, AllowScrollPe
 TileController::~TileController()
 {
     RELEASE_ASSERT(isMainThread());
+
+    if (RefPtr tilePaintQueue = m_tilePaintQueue)
+        tilePaintQueue->invalidate();
 
 #if PLATFORM(IOS_FAMILY)
     tileControllerMemoryHandler().removeTileController(this);
@@ -152,6 +156,27 @@ void TileController::setContentsScale(float contentsScale)
     if (m_coverageMap)
         m_coverageMap->setDeviceScaleFactor(deviceScaleFactor);
 
+    if (paintsTilesOffMainThread()) {
+        // The current grid stays on screen while a grid at the new scale is being painted.
+        ASSERT(!m_zoomedOutContentsScale);
+        RefPtr client { m_client };
+        if (protect(tileGrid())->hasPaintedContents() || m_previousTileGrid) {
+            if (!m_previousTileGrid)
+                m_previousTileGrid = std::exchange(m_tileGrid, makeUnique<TileGrid>(*this));
+            else {
+                if (client)
+                    client->willRemoveGrid(*this, m_tileGrid->identifier());
+                m_tileGrid = makeUnique<TileGrid>(*this);
+            }
+            if (client)
+                client->didAddGrid(*this, m_tileGrid->identifier());
+        }
+        CheckedRef tileGrid { this->tileGrid() };
+        tileGrid->setScale(scale);
+        tileGrid->setNeedsDisplay();
+        return;
+    }
+
     if (m_zoomedOutTileGrid && m_zoomedOutTileGrid->scale() == scale) {
         if (m_tileGrid) {
             if (RefPtr client = m_client.get())
@@ -204,7 +229,7 @@ float TileController::contentsScale() const
 
 float TileController::tilingScaleFactor() const
 {
-    return tileGrid().scale();
+    return visibleTileGrid().scale();
 }
 
 float TileController::zoomedOutContentsScale() const
@@ -384,6 +409,130 @@ void TileController::revalidateTiles()
 {
     ASSERT(owningGraphicsLayer()->isCommittingChanges());
     protect(tileGrid())->revalidateTiles();
+    if (paintsTilesOffMainThread())
+        swapTileContents();
+}
+
+// Visible tiles swap their contents together so that content that spans tiles changes in one commit. A deadline bounds the wait.
+void TileController::swapTileContents()
+{
+    CheckedRef tileGrid { this->tileGrid() };
+    RefPtr tilePaintQueue { m_tilePaintQueue };
+    if (m_previousTileGrid) {
+        // The grid at the new scale is not in the layer tree yet, so its tiles can show at once.
+        tileGrid->swapTileContents();
+        if (tileGrid->hasVisibleTilesWaitingForPaint())
+            return;
+        if (RefPtr client = m_client)
+            client->willRemoveGrid(*this, m_previousTileGrid->identifier());
+        m_previousTileGrid = nullptr;
+        tileGridsChanged();
+        tilePaintQueue->didSwapTileContents();
+        return;
+    }
+
+    if (!tilePaintQueue->hasSwapDeadlinePassed() && tileGrid->hasVisibleTilesWaitingForPaint())
+        return;
+    tileGrid->swapTileContents();
+    tilePaintQueue->didSwapTileContents();
+}
+
+void TileController::setPaintsTilesOffMainThread(bool paintsTilesOffMainThread)
+{
+    if (this->paintsTilesOffMainThread() == paintsTilesOffMainThread)
+        return;
+
+    ASSERT(!m_zoomedOutContentsScale);
+    if (paintsTilesOffMainThread)
+        m_tilePaintQueue = TilePaintQueue::create(*this);
+    else {
+        if (RefPtr tilePaintQueue = std::exchange(m_tilePaintQueue, nullptr))
+            tilePaintQueue->invalidate();
+        m_previousTileGrid = nullptr;
+        // Recreate the tiles so that no contents painted off the main thread stay.
+        float scale { tileGrid().scale() };
+        m_tileGrid = makeUnique<TileGrid>(*this);
+        protect(tileGrid())->setScale(scale);
+        tileGridsChanged();
+    }
+    protect(tileGrid())->setNeedsDisplay();
+    setNeedsRevalidateTiles();
+}
+
+bool TileController::hasVisibleTilesWaitingForPaint() const
+{
+    return paintsTilesOffMainThread() && protect(tileGrid())->hasVisibleTilesWaitingForPaint();
+}
+
+void TileController::setNeedsTilePaintScheduling()
+{
+    if (RefPtr tilePaintQueue = m_tilePaintQueue)
+        tilePaintQueue->setNeedsScheduling();
+}
+
+// The previous grid shows the old scale until the new grid is ready, so the previous grid gets no paints.
+Vector<std::pair<TilePaintRequest, TilePainter>> TileController::startTilePaints(unsigned maximumCount)
+{
+    Vector<std::pair<TilePaintRequest, TilePainter>> paints;
+    RefPtr client { m_client };
+    if (!client)
+        return paints;
+
+    CheckedRef tileGrid { this->tileGrid() };
+    bool hasTilesWithoutPaint { false };
+    // A tile with an empty painter does not use up one of the paints.
+    while (paints.size() < maximumCount) {
+        auto requests { tileGrid->startTilePaints(maximumCount - paints.size()) };
+        if (requests.isEmpty())
+            break;
+        for (auto& request : requests) {
+            FloatRect tileRect { request.tileRect };
+            tileRect.scale(1 / request.tilingScale);
+            auto painter { client->createTilePainter(*this, tileRect) };
+            if (!painter) {
+                tileGrid->didNotPaintTile(request);
+                hasTilesWithoutPaint = true;
+                continue;
+            }
+            paints.append({ WTF::move(request), WTF::move(painter) });
+        }
+    }
+    if (hasTilesWithoutPaint)
+        setNeedsRevalidateTiles();
+    return paints;
+}
+
+TilePaintOutcome TileController::didPaintTile(TilePaintResult&& result)
+{
+    if (result.request.gridIdentifier != tileGrid().identifier())
+        return TilePaintOutcome::Dropped;
+    return protect(tileGrid())->didPaintTile(WTF::move(result));
+}
+
+TilePaintingStatistics TileController::tilePaintingStatisticsForTesting() const
+{
+    TilePaintingStatistics statistics;
+    if (RefPtr tilePaintQueue = m_tilePaintQueue) {
+        statistics.paintCount = tilePaintQueue->paintCount();
+        statistics.paintsInFlight = tilePaintQueue->paintsInFlight();
+    }
+    statistics.hasPendingGridSwap = !!m_previousTileGrid;
+    statistics.contentsScale = visibleTileGrid().scale() * visibleTileGrid().deviceScaleFactor();
+    if (m_previousTileGrid)
+        protect(m_previousTileGrid)->addTilePaintingStatistics(statistics, IsInLayerTree::Yes);
+    protect(tileGrid())->addTilePaintingStatistics(statistics, m_previousTileGrid ? IsInLayerTree::No : IsInLayerTree::Yes);
+    return statistics;
+}
+
+void TileController::setNeedsSwapTileContents()
+{
+    if (owningGraphicsLayer())
+        setNeedsRevalidateTiles();
+}
+
+const TileGrid& TileController::visibleTileGrid() const
+{
+    return m_previousTileGrid ? *m_previousTileGrid : tileGrid();
 }
 
 void TileController::setTileDebugBorderWidth(float borderWidth)
@@ -437,6 +586,18 @@ IntRect TileController::boundsAtLastRevalidateWithoutMargin() const
 
 FloatRect TileController::adjustTileCoverageRect(const FloatRect& coverageRect, const FloatRect& previousVisibleRect, const FloatRect& currentVisibleRect, bool sizeChanged)
 {
+    // Tiles painted off the main thread show a few frames after they are needed, so keep one tile of margin in each direction the layer scrolls in.
+    if (paintsTilesOffMainThread() && m_tileCoverage != CoverageForVisibleArea) {
+        FloatSize margin { tileGrid().tileSize() };
+        margin.scale(1 / tileGrid().scale());
+        FloatRect rect { currentVisibleRect };
+        if (m_tileCoverage & CoverageForHorizontalScrolling)
+            rect.inflateX(margin.width());
+        if (m_tileCoverage & CoverageForVerticalScrolling)
+            rect.inflateY(margin.height());
+        return unionRect(coverageRect, intersection(rect, FloatRect { boundsWithoutMargin() }));
+    }
+
     if (sizeChanged || MemoryPressureHandler::singleton().isUnderMemoryPressure())
         return unionRect(coverageRect, currentVisibleRect);
 
@@ -654,14 +815,11 @@ IntSize TileController::tileSize() const
 
 FloatRect TileController::rectForTile(TileIndex tileIndex) const
 {
-    return protect(tileGrid())->rectForTile(tileIndex);
+    return protect(visibleTileGrid())->rectForTile(tileIndex);
 }
 
 IntSize TileController::computeTileSize()
 {
-    if (m_inLiveResize || m_tileSizeLocked)
-        return tileGrid().tileSize();
-
     const int kLowestCommonDenominatorMaxTileSize = 4 * 1024;
     IntSize maxTileSize(kLowestCommonDenominatorMaxTileSize, kLowestCommonDenominatorMaxTileSize);
 
@@ -670,6 +828,14 @@ IntSize TileController::computeTileSize()
     surfaceSizeLimit.scale(1 / m_deviceScaleFactor);
     maxTileSize = maxTileSize.shrunkTo(surfaceSizeLimit);
 #endif
+
+    if (RefPtr client = m_client) {
+        if (auto tileSize = client->customTileSize(*this))
+            return tileSize->constrainedBetween({ 1, 1 }, maxTileSize);
+    }
+
+    if (m_inLiveResize || m_tileSizeLocked)
+        return tileGrid().tileSize();
 
     if (owningGraphicsLayer()->platformCALayerUseGiantTiles())
         return maxTileSize;
@@ -770,12 +936,14 @@ void TileController::updateTileCoverageMap()
 
 IntRect TileController::tileGridExtent() const
 {
-    return protect(tileGrid())->extent();
+    return protect(visibleTileGrid())->extent();
 }
 
 double TileController::retainedTileBackingStoreMemory() const
 {
     double bytes = protect(tileGrid())->retainedTileBackingStoreMemory();
+    if (m_previousTileGrid)
+        bytes += protect(m_previousTileGrid)->retainedTileBackingStoreMemory();
     if (m_zoomedOutTileGrid)
         bytes += protect(m_zoomedOutTileGrid)->retainedTileBackingStoreMemory();
     return bytes;
@@ -784,7 +952,7 @@ double TileController::retainedTileBackingStoreMemory() const
 // Return the rect in layer coords, not tile coords.
 IntRect TileController::tileCoverageRect() const
 {
-    return tileGrid().tileCoverageRect();
+    return visibleTileGrid().tileCoverageRect();
 }
 
 PlatformCALayer* TileController::tiledScrollingIndicatorLayer()
@@ -879,12 +1047,16 @@ Ref<PlatformCALayer> TileController::createTileLayer(const IntRect& tileRect, Ti
 #if HAVE(SUPPORT_HDR_DISPLAY)
     layer->setTonemappingEnabled(m_tonemappingEnabled);
 #endif
-    layer->setNeedsDisplay();
+    if (!paintsTilesOffMainThread())
+        layer->setNeedsDisplay();
     return layer;
 }
 
 Vector<RefPtr<PlatformCALayer>> TileController::containerLayers()
 {
+    if (m_previousTileGrid)
+        return { &m_previousTileGrid->containerLayer() };
+
     Vector<RefPtr<PlatformCALayer>> layerList;
     if (m_zoomedOutTileGrid)
         layerList.append(&m_zoomedOutTileGrid->containerLayer());

@@ -232,6 +232,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/cocoa/TestGraphicsContextGLCocoa.mm
     Tests/WebCore/cocoa/TestUTIRegistry.cpp
     Tests/WebCore/cocoa/TestUTIUtilities.cpp
+    Tests/WebCore/cocoa/TileControllerOffMainThreadPainting.mm
     Tests/WebCore/cocoa/VideoFrameLibWebRTCTests.mm
     Tests/WebCore/cocoa/VideoFullscreenCaptionsTests.mm
     Tests/WebCore/cocoa/VideoMediaSampleRendererTests.mm

@@ -27,10 +27,12 @@
 
 #include <WebCore/BoxExtents.h>
 #include <WebCore/IntPoint.h>
+#include <WebCore/IntSize.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/TileGridIdentifier.h>
 #include <wtf/AbstractThreadSafeRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/Function.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/WeakPtr.h>
 
@@ -43,6 +45,7 @@ namespace WebCore {
 class FloatPoint;
 class FloatRect;
 class FloatSize;
+class GraphicsContext;
 class IntRect;
 class IntSize;
 class PlatformCALayer;
@@ -68,6 +71,22 @@ enum class TileRevalidationType : uint8_t {
 };
 
 using TileIndex = IntPoint;
+
+// Runs on a background thread, so the painter holds only values. The context is in layer coordinates and clipped to the tile.
+using TilePainter = Function<void(GraphicsContext&)>;
+
+struct TilePaintingStatistics {
+    uint64_t paintCount { 0 };
+    uint64_t contentsBytes { 0 };
+    float contentsScale { 0 };
+    unsigned paintsInFlight { 0 };
+    unsigned tilesWaitingForPaint { 0 };
+    unsigned tilesReadyToShow { 0 };
+    unsigned tileLayerCount { 0 };
+    unsigned tilesWithContents { 0 };
+    bool hasPendingGridSwap { false };
+};
+
 class TiledBacking;
 
 class TiledBackingClient : public AbstractThreadSafeRefCountedAndCanMakeWeakPtr {
@@ -90,6 +109,11 @@ public:
 
     virtual void willRepaintTilesAfterScaleFactorChange(TiledBacking&, TileGridIdentifier) = 0;
     virtual void didRepaintTilesAfterScaleFactorChange(TiledBacking&, TileGridIdentifier) = 0;
+
+    // Called on the main thread for each tile of a TiledBacking that paints its tiles off the main thread. An empty painter leaves the tile without contents.
+    virtual TilePainter createTilePainter(TiledBacking&, const FloatRect& /* tileRect */) { return { }; }
+    // In tile coordinates.
+    virtual std::optional<IntSize> customTileSize(const TiledBacking&) const { return std::nullopt; }
 
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
     virtual std::optional<DynamicContentScalingDisplayList> dynamicContentScalingDisplayListForTile(TiledBacking&, TileGridIdentifier, TileIndex) = 0;
@@ -136,6 +160,9 @@ public:
 
     virtual void setIsInWindow(bool) = 0;
     virtual bool isInWindow() const = 0;
+
+    virtual void setPaintsTilesOffMainThread(bool) = 0;
+    virtual TilePaintingStatistics tilePaintingStatisticsForTesting() const = 0;
 
     enum {
         CoverageForVisibleArea = 0,
@@ -193,6 +220,7 @@ public:
 
 #if USE(CA)
     virtual PlatformCALayer* tiledScrollingIndicatorLayer() = 0;
+    virtual Vector<RefPtr<PlatformCALayer>> containerLayers() = 0;
 #endif
 
     virtual void clearObscuredInsetsAdjustments() = 0;
