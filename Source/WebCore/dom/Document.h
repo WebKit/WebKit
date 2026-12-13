@@ -350,7 +350,7 @@ enum class CSSPropertyID : uint16_t;
 enum class DidUpdateAnyContentRelevancy : bool;
 
 enum class CompositeOperator : uint8_t;
-enum class ConsistentQueryParameterFilteringLevel : uint8_t;
+enum class ConsistentQueryParameterFilteringProtection : uint8_t;
 enum class ContentRelevancy : uint8_t;
 #if ENABLE(DOM_AUDIO_SESSION)
 enum class DOMAudioSessionType : uint8_t;
@@ -971,7 +971,7 @@ public:
     // What document.URL is for the scripts that link components are hidden from, whichever script is running.
     const URL& adjustedURLForBindings() LIFETIME_BOUND;
     URL navigationSourceURL() const;
-    ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForBindings();
+    OptionSet<ConsistentQueryParameterFilteringProtection> consistentQueryParameterFilteringProtectionsForBindings();
 
     const URL& creationURL() const LIFETIME_BOUND { return m_creationURL; }
 
@@ -2516,7 +2516,7 @@ private:
     URL m_firstPartyForCookies; // The policy URL for third-party cookie blocking.
     URL m_siteForCookies; // The policy URL for Same-Site cookies.
     std::optional<URL> m_adjustedURL; // The URL to return for bindings after a cross-site navigation when advanced privacy protections are enabled.
-    std::optional<ConsistentQueryParameterFilteringLevel> m_consistentQueryParameterFilteringLevelForBindings;
+    std::optional<OptionSet<ConsistentQueryParameterFilteringProtection>> m_consistentQueryParameterFilteringProtectionsForBindings;
 
     // Document.documentURI:
     // Although URL-like, Document.documentURI can actually be set to any

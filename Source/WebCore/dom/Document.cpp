@@ -4812,7 +4812,7 @@ void Document::setURL(URL&& url)
     m_documentURI = m_url.url();
     // Computed on first use: the document loader, and so the navigation source, isn't available until the frame adopts this document.
     m_adjustedURL = std::nullopt;
-    m_consistentQueryParameterFilteringLevelForBindings = std::nullopt;
+    m_consistentQueryParameterFilteringProtectionsForBindings = std::nullopt;
     updateBaseURL();
 
     urlsAffectingQuirksDidChange();
@@ -4860,15 +4860,15 @@ URL Document::navigationSourceURL() const
     return referrer;
 }
 
-ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteringLevelForBindings()
+OptionSet<ConsistentQueryParameterFilteringProtection> Document::consistentQueryParameterFilteringProtectionsForBindings()
 {
-    if (m_consistentQueryParameterFilteringLevelForBindings)
-        return *m_consistentQueryParameterFilteringLevelForBindings;
+    if (m_consistentQueryParameterFilteringProtectionsForBindings)
+        return *m_consistentQueryParameterFilteringProtectionsForBindings;
 
-    auto level = [&] {
+    auto protections = [&] -> OptionSet<ConsistentQueryParameterFilteringProtection> {
         RefPtr documentLoader = loader();
         if (!documentLoader)
-            return ConsistentQueryParameterFilteringLevel::Disabled;
+            return { };
 
         auto navigationSourceURL = this->navigationSourceURL();
 
@@ -4876,13 +4876,13 @@ ConsistentQueryParameterFilteringLevel Document::consistentQueryParameterFilteri
         if (navigationSourceURL.isEmpty()
             || RegistrableDomain { navigationSourceURL }.matches(securityOrigin().data())
             || areSameSiteIgnoringPublicSuffix(navigationSourceURL.host(), securityOrigin().data().host()))
-            return ConsistentQueryParameterFilteringLevel::Disabled;
+            return { };
 
-        return quirks().consistentQueryParameterFilteringLevel(navigationSourceURL, m_url.url());
+        return quirks().consistentQueryParameterFilteringProtections(navigationSourceURL, m_url.url());
     }();
 
-    m_consistentQueryParameterFilteringLevelForBindings = level;
-    return level;
+    m_consistentQueryParameterFilteringProtectionsForBindings = protections;
+    return protections;
 }
 
 // Whether a script at sourceURL counts as cross-site to `site` for link component hiding.
@@ -4924,7 +4924,7 @@ bool Document::isKnownTrackingScript()
 
 // The page-level conditions under which this document hides its URL from some scripts.
 struct LinkComponentHidingPolicy {
-    ConsistentQueryParameterFilteringLevel level { ConsistentQueryParameterFilteringLevel::Disabled };
+    OptionSet<ConsistentQueryParameterFilteringProtection> consistencyProtections;
     bool appliesBaselineProtections { false };
     bool appliesScriptTrackingPrivacy { false };
 };
@@ -4939,7 +4939,7 @@ LinkComponentHidingPolicy Document::linkComponentHidingPolicy()
         return { };
 
     LinkComponentHidingPolicy policy;
-    policy.level = consistentQueryParameterFilteringLevelForBindings();
+    policy.consistencyProtections = consistentQueryParameterFilteringProtectionsForBindings();
 
     auto navigationalProtections = documentLoader->navigationalAdvancedPrivacyProtections();
     if (navigationalProtections.isEmpty())
@@ -4961,19 +4961,12 @@ OptionSet<LinkComponentHidingAudience> Document::linkComponentHidingAudience()
     auto policy = linkComponentHidingPolicy();
 
     OptionSet<LinkComponentHidingAudience> audience;
-    switch (policy.level) {
-    case ConsistentQueryParameterFilteringLevel::Disabled:
-        break;
-    case ConsistentQueryParameterFilteringLevel::Low:
-        audience.add(LinkComponentHidingAudience::KnownTrackingScripts);
-        break;
-    case ConsistentQueryParameterFilteringLevel::Medium:
-        audience.add({ LinkComponentHidingAudience::CrossSiteScripts, LinkComponentHidingAudience::KnownTrackingScripts });
-        break;
-    case ConsistentQueryParameterFilteringLevel::High:
+    if (policy.consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromAllScripts))
         audience.add(LinkComponentHidingAudience::AllScripts);
-        break;
-    }
+    if (policy.consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromCrossSiteScripts))
+        audience.add(LinkComponentHidingAudience::CrossSiteScripts);
+    if (policy.consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromKnownTrackingScripts))
+        audience.add(LinkComponentHidingAudience::KnownTrackingScripts);
 
     if (policy.appliesBaselineProtections)
         audience.add(LinkComponentHidingAudience::CrossSiteScripts);
@@ -4987,20 +4980,13 @@ bool Document::shouldAdjustURLForBindings()
     Ref protectedThis { *this };
     auto policy = linkComponentHidingPolicy();
 
-    switch (policy.level) {
-    case ConsistentQueryParameterFilteringLevel::Disabled:
-        break;
-    case ConsistentQueryParameterFilteringLevel::Low:
-        if (isKnownTrackingScript())
-            return true;
-        break;
-    case ConsistentQueryParameterFilteringLevel::Medium:
-        if (isCrossSiteScript() || isKnownTrackingScript())
-            return true;
-        break;
-    case ConsistentQueryParameterFilteringLevel::High:
+    auto& consistencyProtections = policy.consistencyProtections;
+    if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromAllScripts))
         return true;
-    }
+    if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromCrossSiteScripts) && isCrossSiteScript())
+        return true;
+    if (consistencyProtections.contains(ConsistentQueryParameterFilteringProtection::HideQueryFromKnownTrackingScripts) && isKnownTrackingScript())
+        return true;
 
     if (policy.appliesBaselineProtections && isCrossSiteScript())
         return true;
