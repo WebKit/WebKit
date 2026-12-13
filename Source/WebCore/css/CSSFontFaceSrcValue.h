@@ -28,6 +28,7 @@
 #include "CSSURL.h"
 #include "CSSValue.h"
 #include "CachedResourceHandle.h"
+#include "FontTechnology.h"
 #include "ResourceLoaderOptions.h"
 #include <wtf/Vector.h>
 
@@ -58,22 +59,6 @@ private:
 
     AtomString m_fontFaceName;
     WeakPtr<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_element;
-};
-
-enum class FontTechnology : uint8_t {
-    ColorColrv0,
-    ColorColrv1,
-    ColorCbdt,
-    ColorSbix,
-    ColorSvg,
-    FeaturesAat,
-    FeaturesGraphite,
-    FeaturesOpentype,
-    Incremental,
-    Palettes,
-    Variations,
-    // Reserved for invalid conversion result.
-    Invalid
 };
 
 inline ASCIILiteral cssTextFromFontTech(FontTechnology tech)

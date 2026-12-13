@@ -23,11 +23,11 @@
 
 #if PLATFORM(WIN)
 
-#include "CSSFontFaceSrcValue.h"
 #include "FontCreationContext.h"
 #include "FontDescription.h"
 #include "FontMemoryResource.h"
 #include "FontPlatformData.h"
+#include "FontTechnology.h"
 #include "OpenTypeUtilities.h"
 #include "SharedBuffer.h"
 #include <wtf/RetainPtr.h>
