@@ -118,7 +118,7 @@ template<> inline int32_t saturatingDifference<int32_t>(int32_t a, int32_t b)
 template<std::unsigned_integral UnsignedIntegralType>
 constexpr UnsignedIntegralType saturatingSum(UnsignedIntegralType a, UnsignedIntegralType b)
 {
-    auto sum = a + b;
+    UnsignedIntegralType sum = a + b;
     return sum < a ? std::numeric_limits<UnsignedIntegralType>::max() : sum;
 }
 
