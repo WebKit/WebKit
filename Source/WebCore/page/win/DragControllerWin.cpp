@@ -41,7 +41,6 @@
 #include "HWndDC.h"
 #include "StringTruncator.h"
 #include "TextRun.h"
-#include "WebCoreTextRenderer.h"
 #endif
 
 namespace WebCore {
@@ -123,6 +122,60 @@ static FontCascade dragLabelFont(int size, bool bold)
     return result;
 }
 
+static bool isOneLeftToRightRun(const TextRun& run)
+{
+    for (size_t i = 0; i < run.length(); i++) {
+        UCharDirection direction = u_charDirection(run[i]);
+        if (direction == U_RIGHT_TO_LEFT || direction > U_OTHER_NEUTRAL)
+            return false;
+    }
+    return true;
+}
+
+static void drawTextAtPoint(GraphicsContext& context, const String& text, const IntPoint& point, const FontCascade& font, const Color& color, int underlinedIndex)
+{
+    TextRun run(text);
+
+    context.setFillColor(color);
+    if (isOneLeftToRightRun(run))
+        font.drawText(context, run, point);
+    else
+        context.drawBidiText(font, run, point);
+
+    if (underlinedIndex >= 0) {
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(underlinedIndex < static_cast<int>(text.length()));
+
+        int beforeWidth;
+        if (underlinedIndex > 0) {
+            TextRun beforeRun(StringView(text).left(underlinedIndex));
+            beforeWidth = font.width(beforeRun);
+        } else
+            beforeWidth = 0;
+
+        TextRun underlinedRun(StringView(text).substring(underlinedIndex, 1));
+        int underlinedWidth = font.width(underlinedRun);
+
+        IntPoint underlinePoint(point);
+        underlinePoint.move(beforeWidth, 1);
+
+        context.setStrokeColor(color);
+        context.drawLineForText(FloatRect(underlinePoint, FloatSize(underlinedWidth, font.size() / 16)), false);
+    }
+}
+
+static void drawDoubledTextAtPoint(GraphicsContext& context, const String& text, const IntPoint& point, const FontCascade& font, const Color& topColor, const Color& bottomColor, int underlinedIndex = -1)
+{
+    context.save();
+
+    IntPoint textPos = point;
+
+    drawTextAtPoint(context, text, textPos, font, bottomColor, underlinedIndex);
+    textPos.move(0, -1);
+    drawTextAtPoint(context, text, textPos, font, topColor, underlinedIndex);
+
+    context.restore();
+}
+
 std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndicatorForLink(Element&, URL& url, const String& inLabel, float)
 {
     static const FontCascade labelFont = dragLabelFont(DragLinkLabelFontsize, true);
@@ -191,14 +244,14 @@ std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndi
         if (clipURLString)
             urlString = StringTruncator::rightTruncate(urlString, imageSize.width() - (DragLabelBorderX * 2.0f), urlFont);
         IntPoint textPos(DragLabelBorderX, imageSize.height() - (LabelBorderYOffset + urlFont.metricsOfPrimaryFont().intDescent()));
-        WebCoreDrawDoubledTextAtPoint(context, urlString, textPos, urlFont, topColor, bottomColor);
+        drawDoubledTextAtPoint(context, urlString, textPos, urlFont, topColor, bottomColor);
     }
 
     if (clipLabelString)
         label = StringTruncator::rightTruncate(label, imageSize.width() - (DragLabelBorderX * 2.0f), labelFont);
 
     IntPoint textPos(DragLabelBorderX, DragLabelBorderY + labelFont.size());
-    WebCoreDrawDoubledTextAtPoint(context, label, textPos, labelFont, topColor, bottomColor);
+    drawDoubledTextAtPoint(context, label, textPos, labelFont, topColor, bottomColor);
 
     deallocContext(contextRef);
     return { DragImage { image.leak() }, nullptr };
