@@ -300,15 +300,9 @@ LineLayout* LineLayout::containing(RenderObject& renderer)
         return { };
 
     if (!renderer.isInline()) {
-        // IFC may contain block level boxes (floats and out-of-flow boxes).
+        // IFC may contain block level boxes (floats, out-of-flow boxes and block-in-inline).
         if (renderer.isRenderSVGBlock()) {
             // SVG content inside svg root shows up as block (see RenderSVGBlock). We only support inline root svg as "atomic content".
-            return { };
-        }
-        if (renderer.isRenderFrameSet()) {
-            // Since RenderFrameSet is not a RenderBlock, finding container for nested framesets can't use containingBlock ancestor walk.
-            if (CheckedPtr parent = dynamicDowncast<RenderBlockFlow>(renderer.parent()))
-                return parent->inlineLayout();
             return { };
         }
         auto adjustedContainingBlock = [&] -> CheckedPtr<RenderBlockFlow> {
@@ -320,7 +314,7 @@ LineLayout* LineLayout::containing(RenderObject& renderer)
                 return dynamicDowncast<RenderBlockFlow>(WTF::move(containingBlock));
             }
             if (renderer.isFloating()) {
-                // Note that containigBlock() on boxes in top layer (i.e. dialog) may return incorrect result during style change even with not-yet-updated style.
+                // Note that containingBlock() on boxes in top layer (i.e. dialog) may return incorrect result during style change even with not-yet-updated style.
                 return dynamicDowncast<RenderBlockFlow>(RenderObject::containingBlockForPositionType(downcast<RenderBox>(renderer).style().position(), renderer));
             }
             if (CheckedPtr parent = renderer.parent(); parent && parent->isInlineBox())
