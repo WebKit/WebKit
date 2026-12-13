@@ -74,9 +74,22 @@ struct FindOverlayLayerState {
     CGRect layerForFindOverlayBounds { CGRectNull };
     bool containerViewIsUserInteractionEnabled { true };
     bool containerViewHidesAccessibilityElements { false };
+    bool isInMainFrameContentRoot { false };
+    bool containerViewIsRightBelowDocumentOverlayRoot { false };
     Vector<String> animationKeys;
+    // Also counts FindController's find indicator in its own view in the main frame's root contents view.
+    unsigned textIndicatorLayerCount { 0 };
+    bool textIndicatorIsLastSublayer { false };
+    bool textIndicatorIsInLastSubviewOfMainFrameContentRoot { false };
 };
 
+// Window captures can lag the presentation layer, so the finished fade must also be removed.
+inline bool findOverlayHasFadedIn(const FindOverlayLayerState& layer)
+{
+    return layer.opacity == 1 && layer.presentationOpacity >= 0.999 && !layer.opacityAnimation;
+}
+
+Vector<RetainPtr<CALayer>> findOverlayContainerLayers(TestWKWebView *);
 Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *);
 bool isFindOverlayTileLayer(CALayer *);
 bool waitForFindOverlayLayer(TestWKWebView *, NOESCAPE const Function<bool(const FindOverlayLayerState&)>&);
@@ -97,6 +110,10 @@ struct FindOverlayStatistics {
     double contentsScale { 0 };
     uint64_t heldPaintCount { 0 };
     bool visibleTilesWerePaintedAtFadeIn { false };
+    uint64_t textIndicatorLayers { 0 };
+    uint64_t textIndicatorPaintCount { 0 };
+    uint64_t receivedTextIndicatorCount { 0 };
+    bool textIndicatorWasPaintedAtFadeIn { false };
     uint64_t receivedFindOverlayDataCount { 0 };
 
     uint64_t updatesUnderLock() const { return mappingPasses + skippedUpdates; }
@@ -132,6 +149,7 @@ bool waitForSurfacesToBeReleased(const Vector<RetainPtr<IOSurfaceRef>>&);
 void sortRectsByOrigin(Vector<CGRect>&);
 
 bool waitUntil(MonotonicTime deadline, NOESCAPE const Function<bool()>& predicate);
+void killProcessAndWaitForExit(pid_t);
 
 struct FindStateSnapshot {
     Vector<FrameFindState> frames;
@@ -155,6 +173,13 @@ int channelValueBlendedWithFindOverlayColor(int channelValue);
 
 // The web view needs the WebProcessPlugInWithInternals bundle.
 unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
+
+// Also cancels each contextmenu event.
+void countMouseEvents(TestWKWebView *, WKFrameInfo *);
+int mouseDownEventCount(TestWKWebView *, WKFrameInfo *);
+int contextMenuEventCount(TestWKWebView *, WKFrameInfo *);
+
+enum class DocumentOverlayInstallOrder : bool { BeforeFind, AfterFind };
 
 RetainPtr<WKWebViewConfiguration> configurationWithInternals();
 void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *, bool);

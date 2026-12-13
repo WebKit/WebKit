@@ -77,6 +77,8 @@ public:
 
     void clearCachedRanges();
 
+    RefPtr<WebCore::TextIndicator> textIndicatorForFindOverlay(WebCore::LocalFrame& rootFrame) const;
+
 private:
     // PageOverlayClient.
     void willMoveToPage(WebCore::PageOverlay&, WebCore::Page*) override;
@@ -98,6 +100,7 @@ private:
     void updateMatchRectsRequest();
     void textMatchMarkersDidChange();
     bool usesUIProcessFindOverlay() const;
+    bool shouldSendTextIndicator() const { return usesUIProcessFindOverlay() && isFindOverlayRequested(); }
     void setFindOverlayNeedsDisplay();
 
     RefPtr<WebCore::LocalFrame> frameForFoundTextRange(const WebFoundTextRange&) const;

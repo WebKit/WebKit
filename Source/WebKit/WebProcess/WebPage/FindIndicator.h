@@ -34,6 +34,8 @@
 
 namespace WebCore {
 class LocalFrame;
+class LocalFrameView;
+class TextIndicator;
 };
 
 namespace WebKit {
@@ -48,6 +50,9 @@ public:
     virtual void hide();
     virtual void didFindString(WebCore::LocalFrame* selectedFrame);
     constexpr virtual bool shouldHideOnScroll() const { return true; }
+#if PLATFORM(IOS_FAMILY)
+    virtual RefPtr<WebCore::TextIndicator> textIndicatorForFindOverlay(WebCore::LocalFrame&) const { return nullptr; }
+#endif
     bool isShowing() const { return m_isShowingFindIndicator; }
     WebCore::IntRect rect() const { return m_findIndicatorRect; }
 protected:
@@ -68,9 +73,14 @@ public:
     void hide() override;
     void didFindString(WebCore::LocalFrame* selectedFrame) override;
     constexpr bool shouldHideOnScroll() const override { return false; }
+    RefPtr<WebCore::TextIndicator> textIndicatorForFindOverlay(WebCore::LocalFrame& rootFrame) const final;
 private:
+    void installFindIndicatorOverlay(WebCore::LocalFrame& selectedFrame, WebCore::LocalFrame& rootFrame, WebCore::LocalFrameView& rootFrameView, WebCore::TextIndicator&);
+
     RefPtr<WebCore::PageOverlay> m_findIndicatorOverlay;
     std::unique_ptr<FindIndicatorOverlayClientIOS> m_findIndicatorOverlayClient;
+    RefPtr<WebCore::TextIndicator> m_textIndicatorForFindOverlay;
+    WeakPtr<WebCore::LocalFrame> m_rootFrameForFindOverlay;
 };
 #endif
 

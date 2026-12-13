@@ -28,6 +28,8 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#include "FindController.h"
+#include "FindMatchRectsCollector.h"
 #include "MessageSenderInlines.h"
 #include "SmartMagnificationControllerMessages.h"
 #include "WebPage.h"
@@ -117,6 +119,9 @@ bool FindIndicatorIOS::update(WebCore::LocalFrame* selectedFrame, bool isShowing
         m_findIndicatorOverlay = nullptr;
         m_isShowingFindIndicator = false;
     }
+    if (std::exchange(m_textIndicatorForFindOverlay, nullptr))
+        m_isShowingFindIndicator = false;
+    m_rootFrameForFindOverlay = nullptr;
 
     Ref rootFrame { selectedFrame->rootFrame() };
     RefPtr rootFrameView { rootFrame->view() };
@@ -127,21 +132,13 @@ bool FindIndicatorIOS::update(WebCore::LocalFrame* selectedFrame, bool isShowing
     if (!textIndicator)
         return false;
 
-    FloatRect textBoundingRectInMainFrameViewCoordinates { textIndicator->textBoundingRectInRootViewCoordinates() };
-    IntRect overlayFrameInRootFrameContentsCoordinates { enclosingIntRect(rootFrameView->rootViewToContentsAcrossIsolatedFrames(textBoundingRectInMainFrameViewCoordinates)) };
-    FloatSize mainFrameViewToRootFrameContentsScale { 1, 1 };
-    if (!textBoundingRectInMainFrameViewCoordinates.isEmpty())
-        mainFrameViewToRootFrameContentsScale = FloatSize { overlayFrameInRootFrameContentsCoordinates.size() } / textBoundingRectInMainFrameViewCoordinates.size();
-
-    m_findIndicatorOverlayClient = makeUnique<FindIndicatorOverlayClientIOS>(*selectedFrame, textIndicator.get(), mainFrameViewToRootFrameContentsScale);
     m_findIndicatorRect = enclosingIntRect(textIndicator->selectionRectInMainFrameViewCoordinates());
-    m_findIndicatorOverlay = PageOverlay::create(*m_findIndicatorOverlayClient, PageOverlay::OverlayType::Document);
-    Ref findIndicatorOverlay = *m_findIndicatorOverlay;
-    findIndicatorOverlay->setAssociatedFrame(rootFrame);
-    protect(*m_webPage)->corePage()->pageOverlayController().installPageOverlay(findIndicatorOverlay, PageOverlay::FadeMode::DoNotFade);
-
-    findIndicatorOverlay->setFrame(overlayFrameInRootFrameContentsCoordinates);
-    findIndicatorOverlay->setNeedsDisplay();
+    // The UI process draws the find indicator above the find holes of the UI process find overlay.
+    if (m_webPage->findController().findOverlayIsActiveInUIProcess()) {
+        m_textIndicatorForFindOverlay = WTF::move(textIndicator);
+        m_rootFrameForFindOverlay = rootFrame.ptr();
+    } else
+        installFindIndicatorOverlay(*selectedFrame, rootFrame, *rootFrameView, *textIndicator);
 
     if (shouldAnimate) {
         bool isReplaced;
@@ -155,6 +152,24 @@ bool FindIndicatorIOS::update(WebCore::LocalFrame* selectedFrame, bool isShowing
     m_isShowingFindIndicator = true;
 
     return true;
+}
+
+void FindIndicatorIOS::installFindIndicatorOverlay(LocalFrame& selectedFrame, LocalFrame& rootFrame, LocalFrameView& rootFrameView, TextIndicator& textIndicator)
+{
+    FloatRect textBoundingRectInMainFrameViewCoordinates { textIndicator.textBoundingRectInRootViewCoordinates() };
+    IntRect overlayFrameInRootFrameContentsCoordinates { enclosingIntRect(rootFrameView.rootViewToContentsAcrossIsolatedFrames(textBoundingRectInMainFrameViewCoordinates)) };
+    FloatSize mainFrameViewToRootFrameContentsScale { 1, 1 };
+    if (!textBoundingRectInMainFrameViewCoordinates.isEmpty())
+        mainFrameViewToRootFrameContentsScale = FloatSize { overlayFrameInRootFrameContentsCoordinates.size() } / textBoundingRectInMainFrameViewCoordinates.size();
+
+    m_findIndicatorOverlayClient = makeUnique<FindIndicatorOverlayClientIOS>(selectedFrame, &textIndicator, mainFrameViewToRootFrameContentsScale);
+    m_findIndicatorOverlay = PageOverlay::create(*m_findIndicatorOverlayClient, PageOverlay::OverlayType::Document);
+    Ref findIndicatorOverlay { *m_findIndicatorOverlay };
+    findIndicatorOverlay->setAssociatedFrame(rootFrame);
+    protect(*m_webPage)->corePage()->pageOverlayController().installPageOverlay(findIndicatorOverlay, PageOverlay::FadeMode::DoNotFade);
+
+    findIndicatorOverlay->setFrame(overlayFrameInRootFrameContentsCoordinates);
+    findIndicatorOverlay->setNeedsDisplay();
 }
 
 static void setSelectionChangeUpdatesEnabledInAllFrames(WebPage& page, bool enabled)
@@ -173,10 +188,22 @@ void FindIndicatorIOS::hide()
         return;
 
     RefPtr webPage = { m_webPage.get() };
-    protect(webPage->corePage())->pageOverlayController().uninstallPageOverlay(*protect(m_findIndicatorOverlay), PageOverlay::FadeMode::DoNotFade);
+    if (m_findIndicatorOverlay)
+        protect(webPage->corePage())->pageOverlayController().uninstallPageOverlay(*protect(m_findIndicatorOverlay), PageOverlay::FadeMode::DoNotFade);
     m_findIndicatorOverlay = nullptr;
+    // The UI process removes the find indicator when the find overlay hides, so the next find indicator is sent even when unchanged.
+    if (std::exchange(m_textIndicatorForFindOverlay, nullptr))
+        webPage->findMatchRectsCollector().setTextIndicatorsNeedUpdate(FindOverlayOwnerType::FindController);
+    m_rootFrameForFindOverlay = nullptr;
     m_isShowingFindIndicator = false;
     setSelectionChangeUpdatesEnabledInAllFrames(*webPage, false);
+}
+
+RefPtr<TextIndicator> FindIndicatorIOS::textIndicatorForFindOverlay(LocalFrame& rootFrame) const
+{
+    if (m_rootFrameForFindOverlay != &rootFrame)
+        return nullptr;
+    return m_textIndicatorForFindOverlay;
 }
 
 void FindIndicatorIOS::didFindString(WebCore::LocalFrame* selectedFrame)

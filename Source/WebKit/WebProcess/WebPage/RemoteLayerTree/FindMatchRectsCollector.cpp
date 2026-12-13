@@ -29,14 +29,17 @@
 #include "DrawingArea.h"
 #include "RemoteLayerTreeTransaction.h"
 #include "WebPage.h"
+#include <CoreGraphics/CoreGraphics.h>
 #include <WebCore/DocumentMarkerController.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/LocalFrameInlines.h>
 #include <WebCore/LocalFrameView.h>
+#include <WebCore/NativeImage.h>
 #include <WebCore/Page.h>
 #include <WebCore/RenderLayerCompositor.h>
 #include <WebCore/RenderView.h>
+#include <WebCore/TextIndicator.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -159,6 +162,13 @@ void FindMatchRectsCollector::updateMatchRectsIfNeeded()
     m_matchRectsByRoot.removeIf([&](auto& entry) {
         return !rootFrameIDs.contains(entry.key);
     });
+#if PLATFORM(IOS_FAMILY)
+    for (auto ownerType : { FindOverlayOwnerType::FindController, FindOverlayOwnerType::WebFoundTextRangeController }) {
+        sentTextIndicators(ownerType).removeIf([&](auto& entry) {
+            return !rootFrameIDs.contains(entry.key);
+        });
+    }
+#endif
 
     bool needsUpdate { std::exchange(m_matchRectsNeedUpdate, false) };
     if (!shouldSend) {
@@ -246,6 +256,98 @@ void FindMatchRectsCollector::willCommitLayerTree(RemoteLayerTreeTransaction& tr
     rootMatchRects.rootContentsLayerIDWithSentRects = std::nullopt;
     rootMatchRects.needsSend = !rootMatchRects.rects.isEmpty();
 }
+
+#if PLATFORM(IOS_FAMILY)
+
+// TextIndicator rects are in main frame view coordinates, and match rects are in the root frame's root contents layer.
+std::optional<RemoteLayerTreeTransaction::FindOverlayTextIndicator> FindMatchRectsCollector::mapTextIndicatorForFindOverlay(const TextIndicator& textIndicator, LocalFrame& rootFrame)
+{
+    RefPtr contentImage { textIndicator.contentImage() };
+    RefPtr rootFrameView { rootFrame.view() };
+    if (!contentImage || !rootFrameView)
+        return std::nullopt;
+
+    FloatRect textBoundingRectInMainFrameViewCoordinates { textIndicator.textBoundingRectInRootViewCoordinates() };
+    FloatRect textBoundingRectInRootFrameContentsCoordinates { rootFrameView->rootViewToContentsAcrossIsolatedFrames(textBoundingRectInMainFrameViewCoordinates) };
+    FloatSize mainFrameViewToRootFrameContentsScale { 1, 1 };
+    if (!textBoundingRectInMainFrameViewCoordinates.isEmpty())
+        mainFrameViewToRootFrameContentsScale = textBoundingRectInRootFrameContentsCoordinates.size() / textBoundingRectInMainFrameViewCoordinates.size();
+    float smallerScale { std::min(mainFrameViewToRootFrameContentsScale.width(), mainFrameViewToRootFrameContentsScale.height()) };
+    if (!(smallerScale > 0))
+        return std::nullopt;
+
+    auto textRects { textIndicator.textRectsInBoundingRectCoordinates().map([&](auto rect) {
+        rect.scale(mainFrameViewToRootFrameContentsScale.width(), mainFrameViewToRootFrameContentsScale.height());
+        return rect;
+    }) };
+    FloatRect textBoundingRectInRootContentsLayerCoordinates { textBoundingRectInRootFrameContentsCoordinates };
+    textBoundingRectInRootContentsLayerCoordinates.moveBy(rootFrameView->scrollOrigin());
+    // The content image keeps its pixels, so a CSS transform that scales the frame changes the image's scale factor.
+    return RemoteLayerTreeTransaction::FindOverlayTextIndicator { textBoundingRectInRootContentsLayerCoordinates, WTF::move(textRects), textIndicator.contentImageScaleFactor() / smallerScale, WTF::move(contentImage) };
+}
+
+bool FindMatchRectsCollector::SentTextIndicator::operator==(const SentTextIndicator& other) const
+{
+    return rootContentsLayerID == other.rootContentsLayerID && textBoundingRect == other.textBoundingRect && textRectsInBoundingRectCoordinates == other.textRectsInBoundingRectCoordinates
+        && contentImageScaleFactor == other.contentImageScaleFactor && contentImageSize == other.contentImageSize
+        && contentImagePixels && other.contentImagePixels && CFEqual(contentImagePixels, other.contentImagePixels);
+}
+
+static void setTextIndicator(RemoteLayerTreeTransaction& transaction, FindOverlayOwnerType ownerType, RemoteLayerTreeTransaction::FindOverlayTextIndicator&& textIndicator)
+{
+    if (ownerType == FindOverlayOwnerType::FindController)
+        transaction.setFindControllerTextIndicator(WTF::move(textIndicator));
+    else
+        transaction.setFindSessionTextIndicator(WTF::move(textIndicator));
+}
+
+// The pixels are compared because a new TextIndicator is made in every rendering update.
+void FindMatchRectsCollector::sendTextIndicatorIfChanged(FindOverlayOwnerType ownerType, RemoteLayerTreeTransaction& transaction, LocalFrame& rootFrame, RefPtr<TextIndicator>&& textIndicator)
+{
+    auto findOverlayTextIndicator { textIndicator ? mapTextIndicatorForFindOverlay(*textIndicator, rootFrame) : std::nullopt };
+    auto rootFrameID { rootFrame.frameID() };
+    auto& sentIndicators { sentTextIndicators(ownerType) };
+    RefPtr contentImage { findOverlayTextIndicator ? findOverlayTextIndicator->contentImage : nullptr };
+    RetainPtr platformImage { contentImage ? contentImage->platformImage() : nullptr };
+    auto layerID { rootContentsLayerID(rootFrame) };
+    if (!platformImage || !layerID || findOverlayTextIndicator->textRectsInBoundingRectCoordinates.size() > RemoteLayerTreeTransaction::FindOverlayTextIndicator::maximumTextRectCount) {
+        if (sentIndicators.remove(rootFrameID))
+            setTextIndicator(transaction, ownerType, { });
+        return;
+    }
+
+    SentTextIndicator sentTextIndicator {
+        *layerID,
+        findOverlayTextIndicator->textBoundingRect,
+        findOverlayTextIndicator->textRectsInBoundingRectCoordinates,
+        findOverlayTextIndicator->contentImageScaleFactor,
+        contentImage->size(),
+        adoptCF(CGDataProviderCopyData(protect(CGImageGetDataProvider(platformImage)))),
+    };
+    auto iterator { sentIndicators.find(rootFrameID) };
+    if (iterator != sentIndicators.end() && !iterator->value.needsSend && iterator->value == sentTextIndicator)
+        return;
+
+    sentIndicators.set(rootFrameID, WTF::move(sentTextIndicator));
+    findOverlayTextIndicator->rootContentsLayerID = *layerID;
+    setTextIndicator(transaction, ownerType, WTF::move(*findOverlayTextIndicator));
+}
+
+// The UI process may have removed its copy, so the text indicator is sent again even when unchanged.
+void FindMatchRectsCollector::setTextIndicatorsNeedUpdate(FindOverlayOwnerType ownerType)
+{
+    auto& sentIndicators { sentTextIndicators(ownerType) };
+    if (sentIndicators.isEmpty())
+        return;
+
+    for (auto& sentTextIndicator : borrow(sentIndicators).values())
+        sentTextIndicator.needsSend = true;
+    RefPtr webPage { m_webPage };
+    if (RefPtr page { webPage ? webPage->corePage() : nullptr })
+        page->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
+}
+
+#endif // PLATFORM(IOS_FAMILY)
 
 } // namespace WebKit
 

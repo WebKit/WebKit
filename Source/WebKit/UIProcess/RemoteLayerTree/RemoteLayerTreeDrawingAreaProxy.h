@@ -183,14 +183,17 @@ public:
 
     void viewIsBecomingVisible() override;
     void viewIsBecomingInvisible() override;
-    virtual bool attachFindOverlayContainerLayer(CALayer * /* containerLayer */, CALayer * /* rootContentsLayer */, CALayer * /* documentOverlayRootLayer */) { return false; }
-    virtual void detachFindOverlayContainerLayer(CALayer *containerLayer);
+    virtual void forEachFindOverlay(NOESCAPE const Function<void(RemoteLayerTreeFindOverlay&)>&);
+    virtual bool attachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer * /* containerLayer */, CALayer * /* rootContentsLayer */, CALayer * /* documentOverlayRootLayer */) { return false; }
+    virtual void detachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer *containerLayer);
+    virtual RetainPtr<CALayer> findOverlayTextIndicatorSuperlayer(FindOverlayOwnerType, CALayer *containerLayer) { return containerLayer; }
     virtual std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer * /* containerLayer */) const { return std::nullopt; }
     virtual std::optional<double> findOverlayPageScale(CALayer * /* containerLayer */) const { return std::nullopt; }
     virtual bool isChangingPageScale() const { return false; }
 
     void findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&&);
     Vector<WebCore::FloatRect> findOverlayHoleRectsForTesting() const;
+    std::optional<WebCore::FloatRect> findOverlayTextIndicatorRectForTesting() const;
     void setFindOverlayHoldsTilePaintsForTesting(bool);
 
     RetainPtr<CALayer> layerWithIDForTesting(WebCore::PlatformLayerIdentifier) const;

@@ -61,10 +61,45 @@ inline FrameSpec mainAndChildFrame(const String& mainText, const String& childTe
 inline constexpr CGPoint mainDimPoint { 700, 100 };
 inline constexpr CGPoint childDimPoint { 400, 350 };
 
+// Internals' mock document overlay strokes a green rect 20 points wide whose left edge is centered 50 points in.
+inline constexpr CGPoint documentOverlayStrokePoint { 50, 400 };
+
 inline FrameSpec mainAndDisplayNoneChildFrame(const String& mainText, const String& childText)
 {
     auto root { mainAndChildFrame(mainText, childText) };
     root.children[0].iframeAttributes = "style='display: none; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
+    return root;
+}
+
+// Courier advances 12 points at 20 pixels, so the match wraps after "matching".
+inline constexpr auto wrappedMatchStyle { "<meta name='viewport' content='width=device-width, initial-scale=1'><style>body { margin: 0; background: white } p { position: absolute; margin: 0; font: 20px/25px Courier }</style>"_s };
+
+inline String wrappedMatch(int left, int top)
+{
+    return makeString("<p style='left: "_s, left, "px; top: "_s, top, "px; width: 8ch'>matching text</p>"_s);
+}
+
+inline String wrappedMatchPage()
+{
+    return makeString(wrappedMatchStyle, wrappedMatch(40, 40), "<p style='left: 40px; top: 200px'>matching text</p>"_s);
+}
+
+inline FrameSpec wrappedMatchInChildFrame(const String& mainText = "nothing"_s)
+{
+    return {
+        .body = makeString(matchStyle, "<p style='left: 20px; top: 20px'>"_s, mainText, "</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = wrappedMatchPage(),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+}
+
+inline FrameSpec wrappedMatchInMainAndChildFrame()
+{
+    auto root { wrappedMatchInChildFrame() };
+    root.body = makeString(wrappedMatchStyle, wrappedMatch(40, 40));
     return root;
 }
 
@@ -154,6 +189,18 @@ inline PathsAndMarkup subpixelChildFramePages(bool hasGrandchildFrame)
     };
 }
 
+// At a page scale of 1, a short document leaves the web process find overlay layer untiled.
+inline String smallDocumentMarkup(int documentHeight, int secondRowTop)
+{
+    StringBuilder markup;
+    markup.append(matchStyle, "<style>body { height: "_s, documentHeight, "px } p { font: 20px/21px Menlo; white-space: pre }</style>"_s);
+    for (int top : { 100, secondRowTop }) {
+        for (int left : { 60, 480 })
+            markup.append("<p style='left: "_s, left, "px; top: "_s, top, "px'>hellohellohello\nhello\nhellohello\nhello\nhellohellohello\nhellohello</p>"_s);
+    }
+    return markup.toString();
+}
+
 // One paint rect has more than 20 match rects and another has fewer, so the painter draws in both of its modes.
 inline String densePaintRectMarkup()
 {
@@ -219,6 +266,20 @@ inline FrameSpec nestedABA()
     return {
         .body = "<p>hello</p>"_s,
         .children = { { .host = "b.com"_s, .body = "<p>hello</p>"_s, .children = { { .body = "<p>hello</p>"_s } } } },
+    };
+}
+
+inline FrameSpec nestedABAWithViewport()
+{
+    auto body { makeString(matchStyle, "<p style='left: 20px; top: 20px'>hello</p>"_s) };
+    return {
+        .body = body,
+        .children = { {
+            .host = "b.com"_s,
+            .body = body,
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+            .children = { { .body = body, .iframeAttributes = "style='position: absolute; left: 20px; top: 100px; width: 300px; height: 150px; border: none'"_s } },
+        } },
     };
 }
 

@@ -79,4 +79,24 @@ void paintFindOverlay(GraphicsContext& context, const FloatRect& paintRect, cons
         context.fillPath(path);
 }
 
+void paintFindOverlayTextIndicator(GraphicsContext& context, const FloatRect& textBoundingRect, const Vector<FloatRect>& textRectsInBoundingRectCoordinates, const NativeImage& contentImage)
+{
+    constexpr int indicatorRadius { 3 };
+    constexpr auto highlightColor { SRGBA<uint8_t> { 255, 228, 56 } };
+
+    auto textRects { textRectsInBoundingRectCoordinates.map([&textBoundingRect](auto rect) {
+        rect.moveBy(textBoundingRect.location());
+        return rect;
+    }) };
+
+    const Vector paths { PathUtilities::pathsWithShrinkWrappedRects(textRects, indicatorRadius) };
+
+    GraphicsContextStateSaver stateSaver { context };
+    context.setFillColor(highlightColor);
+    for (const auto& path : paths)
+        context.fillPath(path);
+
+    context.drawNativeImage(contentImage, textBoundingRect);
+}
+
 } // namespace WebKit

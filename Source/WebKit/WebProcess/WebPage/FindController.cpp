@@ -456,14 +456,9 @@ void FindController::updateFindUIAfterFindingAllMatches(bool found, const String
 
 bool FindController::usesUIProcessFindOverlay() const
 {
-#if PLATFORM(IOS_FAMILY)
-    // FIXME: Draw FindController finds in the UI process find overlay on iOS (https://bugs.webkit.org/show_bug.cgi?id=335226).
-    return false;
-#else
     RefPtr webPage { m_webPage };
     RefPtr drawingArea { webPage ? webPage->drawingArea() : nullptr };
     return drawingArea && drawingArea->usesUIProcessFindOverlay();
-#endif
 }
 
 bool FindController::findOverlayIsActive() const
@@ -474,14 +469,14 @@ bool FindController::findOverlayIsActive() const
 void FindController::setLastFindDidRequestOverlay(bool lastFindDidRequestOverlay)
 {
     m_lastFindDidRequestOverlay = lastFindDidRequestOverlay;
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     m_webPage->findMatchRectsCollector().setMatchRectsAreRequested(FindOverlayOwnerType::FindController, lastFindDidRequestOverlay);
 #endif
 }
 
 void FindController::updateFindPageOverlay(bool shouldShowOverlay)
 {
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     m_webPage->findMatchRectsCollector().setMatchRectsNeedUpdate();
 #endif
 
@@ -839,7 +834,7 @@ void FindController::hideFindUI(HideFindUIReason reason)
     // SelectLastFoundRange can still follow a failed find or a frame load.
     if (reason == HideFindUIReason::FindDismissed)
         m_previousFindString = { };
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     // With site isolation, other processes can still have matches after a find fails in this process.
     if (reason == HideFindUIReason::FindFailed)
         m_webPage->findMatchRectsCollector().clearMatchRects();
@@ -1001,7 +996,7 @@ void FindController::didInvalidateFindRects()
         findPageOverlay->setNeedsDisplay();
 }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 
 bool FindController::findOverlayIsActiveInUIProcess() const
 {
@@ -1024,6 +1019,17 @@ void FindController::mousePressWasNotHandledByPageOverlays(LocalFrame& frame, co
     hideFindUI();
     m_webPage->send(Messages::WebPageProxy::DidDismissFindOverlayForMouseDown());
 }
+
+#if PLATFORM(IOS_FAMILY)
+RefPtr<TextIndicator> FindController::textIndicatorForFindOverlay(LocalFrame& rootFrame) const
+{
+    return m_findIndicator->textIndicatorForFindOverlay(rootFrame);
+}
+#endif
+
+#endif // PLATFORM(COCOA)
+
+#if PLATFORM(MAC)
 
 // A frame in another process can move the find indicator's match without a rendering update in this process.
 void FindController::frameGeometryChangedInAnotherProcess()

@@ -429,6 +429,12 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
     for (auto& transaction : borrow(bundle.transactions)) {
         if (auto& findOverlayData = transaction.first->findOverlayData())
             MESSAGE_CHECK_BASE(findOverlayData->rootContentsLayerID.processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+#if PLATFORM(IOS_FAMILY)
+        if (auto& textIndicator = transaction.first->findSessionTextIndicator(); textIndicator && textIndicator->rootContentsLayerID)
+            MESSAGE_CHECK_BASE(textIndicator->rootContentsLayerID->processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+        if (auto& textIndicator = transaction.first->findControllerTextIndicator(); textIndicator && textIndicator->rootContentsLayerID)
+            MESSAGE_CHECK_BASE(textIndicator->rootContentsLayerID->processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+#endif
     }
 
     // The `sendRights` vector must have __block scope to be captured by
@@ -580,38 +586,110 @@ static bool shouldUseUIProcessFindOverlay(const WebPreferences& preferences)
     return preferences.findOverlayInUIProcessEnabled() && (preferences.siteIsolationEnabled() || preferences.alwaysUseFindOverlayInUIProcess());
 }
 
-static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
+static bool hasFiniteCoordinates(const FloatRect& rect)
+{
+    return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height());
+}
+
+static RefPtr<WebFrameProxy> rootFrameForFindOverlay(IPC::Connection& connection, WebPageProxy& page, std::optional<FrameIdentifier> rootFrameID)
 {
     RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
     if (!rootFrame || rootFrame->page() != &page || !rootFrame->process().hasConnection(connection))
         return nullptr;
+    return rootFrame;
+}
+
+static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
+{
+    RefPtr rootFrame { rootFrameForFindOverlay(connection, page, rootFrameID) };
+    if (!rootFrame)
+        return nullptr;
 
     Vector<FloatRect> matchRects { data.matchRects };
     matchRects.removeAllMatching([](auto& rect) {
-        return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
+        return !hasFiniteCoordinates(rect);
     });
     rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
     return rootFrame;
 }
 
+#if PLATFORM(IOS_FAMILY)
+static void storeFindOverlayTextIndicator(IPC::Connection& connection, WebPageProxy& page, RemoteLayerTreeFindOverlay& findOverlay, const RemoteLayerTreeTransaction::FindOverlayTextIndicator& textIndicator, std::optional<FrameIdentifier> rootFrameID)
+{
+    // A web process can commit before it receives a preference change, so also check the preference here.
+    if (!shouldUseUIProcessFindOverlay(page.preferences()))
+        return;
+
+    RefPtr rootFrame { rootFrameForFindOverlay(connection, page, rootFrameID) };
+    if (!rootFrame)
+        return;
+
+    auto& textRects { textIndicator.textRectsInBoundingRectCoordinates };
+    auto& textBoundingRect { textIndicator.textBoundingRect };
+    float scaleFactor { textIndicator.contentImageScaleFactor };
+    if (!hasFiniteCoordinates(textBoundingRect) || !std::isfinite(textBoundingRect.maxX()) || !std::isfinite(textBoundingRect.maxY()) || !std::isfinite(scaleFactor) || scaleFactor <= 0)
+        return;
+
+    FloatRect textRectBounds { { }, textBoundingRect.size() };
+    textRectBounds.inflate(1);
+    if (!std::ranges::all_of(textRects, [&](auto& rect) { return hasFiniteCoordinates(rect) && textRectBounds.contains(rect); }))
+        return;
+
+    if (!textRects.isEmpty()) {
+        RefPtr contentImage { textIndicator.contentImage };
+        if (!contentImage || !textIndicator.rootContentsLayerID)
+            return;
+        auto maximumImageSize { expandedIntSize(textIndicator.textBoundingRect.size() * scaleFactor) + IntSize { 1, 1 } };
+        if (contentImage->size().width() > maximumImageSize.width() || contentImage->size().height() > maximumImageSize.height())
+            return;
+    }
+
+    findOverlay.textIndicatorDidChange(rootFrame->frameID(), rootFrame->process().coreProcessIdentifier(), RemoteLayerTreeTransaction::FindOverlayTextIndicator { textIndicator });
+}
+#endif
+
 void RemoteLayerTreeDrawingAreaProxy::didCommitLayerTreeForFindOverlay(IPC::Connection& connection, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction& scrollingTransaction)
 {
     RefPtr page { this->page() };
     if (page && transaction.findOverlayData()) {
-        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) })
-            m_findOverlay->matchRectsDidChange(rootFrame->frameID());
+        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) }) {
+            forEachFindOverlay([rootFrameID = rootFrame->frameID()](auto& findOverlay) {
+                findOverlay.matchRectsDidChange(rootFrameID);
+            });
+        }
     }
-    m_findOverlay->setNeedsUpdate();
+#if PLATFORM(IOS_FAMILY)
+    if (page && transaction.findSessionTextIndicator())
+        storeFindOverlayTextIndicator(connection, *page, m_findOverlay, *transaction.findSessionTextIndicator(), scrollingTransaction.rootFrameIdentifier());
+    if (page && transaction.findControllerTextIndicator()) {
+        forEachFindOverlay([&connection, &page, &transaction, &scrollingTransaction](auto& findOverlay) {
+            if (findOverlay.ownerType() == FindOverlayOwnerType::FindController)
+                storeFindOverlayTextIndicator(connection, *page, findOverlay, *transaction.findControllerTextIndicator(), scrollingTransaction.rootFrameIdentifier());
+        });
+    }
+#endif
+    forEachFindOverlay([](auto& findOverlay) {
+        findOverlay.setNeedsUpdate();
+    });
+}
+
+void RemoteLayerTreeDrawingAreaProxy::forEachFindOverlay(NOESCAPE const Function<void(RemoteLayerTreeFindOverlay&)>& function)
+{
+    function(m_findOverlay.get());
 }
 
 void RemoteLayerTreeDrawingAreaProxy::viewIsBecomingVisible()
 {
-    m_findOverlay->visibilityDidChange();
+    forEachFindOverlay([](auto& findOverlay) {
+        findOverlay.visibilityDidChange();
+    });
 }
 
 void RemoteLayerTreeDrawingAreaProxy::viewIsBecomingInvisible()
 {
-    m_findOverlay->visibilityDidChange();
+    forEachFindOverlay([](auto& findOverlay) {
+        findOverlay.visibilityDidChange();
+    });
 }
 
 bool RemoteLayerTreeDrawingAreaProxy::mainFrameUsesUIProcessFindOverlay(const MainFrameData& mainFrameData) const
@@ -621,7 +699,7 @@ bool RemoteLayerTreeDrawingAreaProxy::mainFrameUsesUIProcessFindOverlay(const Ma
     return mainFrameData.usesUIProcessFindOverlay && page && shouldUseUIProcessFindOverlay(page->preferences());
 }
 
-void RemoteLayerTreeDrawingAreaProxy::detachFindOverlayContainerLayer(CALayer *containerLayer)
+void RemoteLayerTreeDrawingAreaProxy::detachFindOverlayContainerLayer(FindOverlayOwnerType, CALayer *containerLayer)
 {
     [containerLayer removeFromSuperlayer];
 }
@@ -636,6 +714,11 @@ Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxy::findOverlayHoleRects
     return m_findOverlay->holeRectsForTesting();
 }
 
+std::optional<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxy::findOverlayTextIndicatorRectForTesting() const
+{
+    return m_findOverlay->textIndicatorRectForTesting();
+}
+
 void RemoteLayerTreeDrawingAreaProxy::setFindOverlayHoldsTilePaintsForTesting(bool holdsTilePaints)
 {
     m_findOverlay->setHoldsTilePaintsForTesting(holdsTilePaints);
@@ -643,7 +726,9 @@ void RemoteLayerTreeDrawingAreaProxy::setFindOverlayHoldsTilePaintsForTesting(bo
 
 void RemoteLayerTreeDrawingAreaProxy::layerTreeDidChangeOutsideCommit()
 {
-    m_findOverlay->setNeedsUpdate();
+    forEachFindOverlay([](auto& findOverlay) {
+        findOverlay.setNeedsUpdate();
+    });
 }
 
 void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeTransaction(IPC::Connection& connection, const RemoteLayerTreeTransaction& layerTreeTransaction, const RemoteScrollingCoordinatorTransaction& scrollingTreeTransaction, const std::optional<MainFrameData>& mainFrameData, const PageData& pageData, const TransactionID& transactionID)
@@ -1231,7 +1316,9 @@ void RemoteLayerTreeDrawingAreaProxy::hideContentUntilAnyUpdate()
 
 void RemoteLayerTreeDrawingAreaProxy::didHideContentUntilUpdate()
 {
-    m_findOverlay->visibilityDidChange();
+    forEachFindOverlay([](auto& findOverlay) {
+        findOverlay.visibilityDidChange();
+    });
 }
 
 bool RemoteLayerTreeDrawingAreaProxy::hasVisibleContent() const
