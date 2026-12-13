@@ -2057,7 +2057,13 @@
     "imported/w3c/web-platform-tests/domparsing/tentative/stream-html-parser-blocking-script.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/editing/crashtests/designMode-on-when-textarea-gets-focus.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/editing/crashtests/insertparagraph-in-listitem-in-svg-followed-by-collapsible-spaces.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/editing/crashtests/move-nested-editing-host-to-input.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/editing/other/cloning-attributes-at-splitting-element.tentative.html": [
