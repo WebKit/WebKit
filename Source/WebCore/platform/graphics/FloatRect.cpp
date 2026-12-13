@@ -199,6 +199,13 @@ FloatRect encloseRectToDevicePixels(const FloatRect& rect, float deviceScaleFact
     return FloatRect(location, maxPoint - location);
 }
 
+FloatRect roundRectToDevicePixels(const FloatRect& rect, float deviceScaleFactor)
+{
+    FloatPoint location { std::round(rect.x() * deviceScaleFactor) / deviceScaleFactor, std::round(rect.y() * deviceScaleFactor) / deviceScaleFactor };
+    FloatPoint maxPoint { std::round(rect.maxX() * deviceScaleFactor) / deviceScaleFactor, std::round(rect.maxY() * deviceScaleFactor) / deviceScaleFactor };
+    return { location, maxPoint - location };
+}
+
 IntRect enclosingIntRect(const FloatRect& rect)
 {
     FloatPoint location = flooredIntPoint(rect.minXMinYCorner());

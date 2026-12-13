@@ -371,6 +371,7 @@ inline void FloatRect::inflate(float deltaX, float deltaY, float deltaMaxX, floa
 
 NODELETE FloatRect normalizeRect(const FloatRect&);
 NODELETE WEBCORE_EXPORT FloatRect encloseRectToDevicePixels(const FloatRect&, float deviceScaleFactor);
+NODELETE WEBCORE_EXPORT FloatRect roundRectToDevicePixels(const FloatRect&, float deviceScaleFactor);
 NODELETE WEBCORE_EXPORT IntRect enclosingIntRect(const FloatRect&);
 NODELETE WEBCORE_EXPORT IntRect enclosingIntRectPreservingEmptyRects(const FloatRect&);
 NODELETE WEBCORE_EXPORT IntRect roundedIntRect(const FloatRect&);
