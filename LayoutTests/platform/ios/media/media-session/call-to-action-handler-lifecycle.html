@@ -1,0 +1,61 @@
+<!-- webkit-test-runner [ MediaSessionCallToActionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>call-to-action-handler-lifecycle</title>
+    <script src="../../../../media/video-test.js"></script>
+    <script>
+    function runTest() {
+        if (!window.internals) {
+            failTest('This test requires Internals');
+            return;
+        }
+
+        const label = () => internals.mediaSessionCallToActionLabel(navigator.mediaSession);
+
+        consoleWrite('Test that there is no call to action before a handler is set.');
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that setting the handler starts a call to action.');
+        navigator.mediaSession.setActionHandler("call-to-action", () => { }, { label: "visit-website" });
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that clearing the handler ends the call to action.');
+        navigator.mediaSession.setActionHandler("call-to-action", null);
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that clearing the handler again is harmless.');
+        navigator.mediaSession.setActionHandler("call-to-action", null);
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that a second interstitial can start after the first has ended.');
+        navigator.mediaSession.setActionHandler("call-to-action", () => { }, { label: "download" });
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that clearing other action handlers does not end the call to action.');
+        navigator.mediaSession.setActionHandler("play", () => { });
+        navigator.mediaSession.setActionHandler("play", null);
+        consoleWrite(`label: ${label()}`);
+
+        consoleWrite('');
+        consoleWrite('Test that a rejected label does not start a call to action when none was set.');
+        navigator.mediaSession.setActionHandler("call-to-action", null);
+        try {
+            navigator.mediaSession.setActionHandler("call-to-action", () => { }, { label: "Buy Now" });
+        } catch (e) {
+            consoleWrite(`threw ${e.name}`);
+        }
+        consoleWrite(`label: ${label()}`);
+
+        endTest();
+    }
+    </script>
+</head>
+<body onload="runTest()">
+</body>
+</html>

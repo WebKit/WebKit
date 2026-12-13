@@ -4433,7 +4433,7 @@ MediaSessionCallToActionEnabled:
   humanReadableName: "MediaSession call-to-action"
   humanReadableDescription: "Enable the MediaSession call-to-action action, shown as a button in Picture-in-Picture"
   condition: ENABLE(MEDIA_SESSION_CALL_TO_ACTION)
-  defaultValue: false
+  defaultValue: true
 
 MediaSessionCaptureToggleAPIEnabled:
   type: bool

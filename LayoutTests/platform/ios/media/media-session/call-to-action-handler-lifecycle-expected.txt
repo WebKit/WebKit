@@ -1,0 +1,23 @@
+Test that there is no call to action before a handler is set.
+label: null
+
+Test that setting the handler starts a call to action.
+label: visit-website
+
+Test that clearing the handler ends the call to action.
+label: null
+
+Test that clearing the handler again is harmless.
+label: null
+
+Test that a second interstitial can start after the first has ended.
+label: download
+
+Test that clearing other action handlers does not end the call to action.
+label: download
+
+Test that a rejected label does not start a call to action when none was set.
+threw TypeError
+label: null
+END OF TEST
+

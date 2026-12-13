@@ -254,10 +254,16 @@ typedef NS_ENUM(NSInteger, AVPlayerViewControllerExitFullScreenReason) {
     AVPlayerViewControllerExitFullScreenReasonPictureInPictureStarted
 };
 - (BOOL)playerViewController:(AVPlayerViewController *)playerViewController shouldExitFullScreenWithReason:(AVPlayerViewControllerExitFullScreenReason)reason;
+#if HAVE(AVKIT_PIP_INTERSTITIAL_CALL_TO_ACTION)
+- (NSArray<AVPictureInPictureInterstitial *> *)playerViewControllerInterstitialsForPictureInPicture:(AVPlayerViewController *)playerViewController API_AVAILABLE(ios(27.5));
+#endif
 @end
 
 @interface AVPlayerViewController ()
 - (instancetype)initWithPlayerLayerView:(__AVPlayerLayerView *)playerLayerView;
+#if HAVE(AVKIT_PIP_INTERSTITIAL_CALL_TO_ACTION)
+- (void)invalidatePictureInPictureInterstitials API_AVAILABLE(ios(27.5));
+#endif
 - (void)enterFullScreenAnimated:(BOOL)animated completionHandler:(void (^)(BOOL success, NSError *))completionHandler;
 - (void)exitFullScreenAnimated:(BOOL)animated completionHandler:(void (^)(BOOL success, NSError *))completionHandler;
 
