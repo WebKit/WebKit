@@ -55,8 +55,16 @@ ExceptionOr<Ref<TextDecoder>> TextDecoder::create(const String& label, Options o
 ExceptionOr<String> TextDecoder::decode(std::optional<BufferSource> input, DecodeOptions options)
 {
     std::span<const uint8_t> data;
-    if (input)
+    Vector<uint8_t> copy;
+    if (input) {
         data = input->span();
+        // Another thread can write to a shared buffer while it is being decoded.
+        if (input->isShared()) {
+            if (!copy.tryAppend(data))
+                return Exception { ExceptionCode::OutOfMemoryError };
+            data = copy.span();
+        }
+    }
 
     if (!m_codec) {
         m_codec = newTextCodec(m_textEncoding);
