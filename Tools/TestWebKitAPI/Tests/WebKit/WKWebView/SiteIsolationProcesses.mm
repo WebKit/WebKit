@@ -87,6 +87,7 @@
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <WebKit/_WKJSHandle.h>
+#import <WebKit/_WKParticipatingWebProcessIdentifiers.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKSessionState.h>
 #import <WebKit/_WKTextManipulationConfiguration.h>
@@ -5340,6 +5341,82 @@ TEST(SiteIsolation, PageLoadTelemetryGating)
     EXPECT_FALSE(isScheduledAfterLoad(persistentDataStore, NO, @"https://example.com/"));
     EXPECT_FALSE(isScheduledAfterLoad([WKWebsiteDataStore nonPersistentDataStore], YES, @"https://example.com/"));
     EXPECT_FALSE(isScheduledAfterLoad(persistentDataStore, YES, @"file:///index.html"));
+}
+
+TEST(SiteIsolation, ParticipatingWebProcessIdentifiers)
+{
+    HTTPServer server({
+        { "/same-site"_s, { "<!DOCTYPE html><iframe src='https://example.com/iframe'></iframe>"_s } },
+        { "/cross-site"_s, { "<!DOCTYPE html><iframe src='https://webkit.org/iframe'></iframe><iframe src='https://apple.com/iframe'></iframe><iframe src='https://example.com/iframe'></iframe><iframe sandbox src='https://sandboxed.example/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<!DOCTYPE html>hi"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto collectRemotePIDsFromFrames = [](TestWKWebView *webView, pid_t mainPID) {
+        HashSet<pid_t> frameRemotePIDs;
+        bool done = false;
+        [webView _frames:[&](_WKFrameTreeNode *mainFrame) {
+            for (_WKFrameTreeNode *child in mainFrame.childFrames) {
+                pid_t childPID = child.info._processIdentifier;
+                if (childPID && childPID != mainPID)
+                    frameRemotePIDs.add(childPID);
+            }
+            done = true;
+        }];
+        Util::run(&done);
+        return frameRemotePIDs;
+    };
+
+    auto runCase = [&](SiteIsolationParams params, NSArray<NSString *> *highValueDomains, NSString *urlString, size_t expectedRemoteProcessCount) {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        [[configuration websiteDataStore] _setHighValueFraudTargetDomainsForTesting:highValueDomains];
+        params.applyTo(configuration.get());
+
+        auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectZero, params.siteIsolationEnabled);
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlString]]];
+        [navigationDelegate waitForDidFinishNavigation];
+
+        pid_t mainPID = [webView _webProcessIdentifier];
+        EXPECT_NE(0, mainPID);
+
+        _WKParticipatingWebProcessIdentifiers* participatingPIDs = [webView _participatingWebProcessIdentifiers];
+        EXPECT_NOT_NULL(participatingPIDs);
+        EXPECT_EQ(static_cast<NSInteger>(mainPID), participatingPIDs.main);
+
+        NSSet<NSNumber *> *remotePidSet = participatingPIDs.remotes;
+        EXPECT_NOT_NULL(remotePidSet);
+        EXPECT_EQ(expectedRemoteProcessCount, remotePidSet.count);
+
+        HashSet<pid_t> remotes;
+        for (NSNumber *pidNumber in remotePidSet) {
+            pid_t pid = static_cast<pid_t>(pidNumber.integerValue);
+            remotes.add(pid);
+        }
+
+        EXPECT_FALSE(remotes.contains(0));
+        EXPECT_FALSE(remotes.contains(mainPID));
+
+        EXPECT_EQ(expectedRemoteProcessCount, remotes.size());
+        EXPECT_TRUE(collectRemotePIDsFromFrames(webView.get(), mainPID) == remotes);
+
+        [webView _close];
+        EXPECT_NULL([webView _participatingWebProcessIdentifiers]);
+    };
+
+    // Off: all 4 sites in 1 process (0 remote processes).
+    runCase({ .siteIsolationEnabled = false, .sharedProcessEnabled = true }, @[], @"https://example.com/cross-site", 0);
+
+    // Full mode with only same-site iframes: 0 remote processes.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = false }, @[], @"https://example.com/same-site", 0);
+
+    // Shared process: example.com, plus 1 shared remote process for the other 3 sites.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = true }, @[], @"https://example.com/cross-site", 1);
+
+    // Shared process with webkit.org as a high-value domain: example.com, plus webkit.org and 1 shared
+    // remote process for the other 2 sites.
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = true }, @[@"webkit.org"], @"https://example.com/cross-site", 2);
+
+    // Full: 1 process per site (3 remote processes).
+    runCase({ .siteIsolationEnabled = true, .sharedProcessEnabled = false }, @[], @"https://example.com/cross-site", 3);
 }
 
 } // namespace TestWebKitAPI

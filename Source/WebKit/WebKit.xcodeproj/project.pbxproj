@@ -2076,6 +2076,8 @@
 		9B1229D223FF2BCC008CA751 /* RemoteAudioDestinationIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B1229D023FF2A5E008CA751 /* RemoteAudioDestinationIdentifier.h */; };
 		9B12A4D62C73C155008A9AAB /* _WKPageLoadTiming.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B12A4D42C73C155008A9AAB /* _WKPageLoadTiming.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9B12A4DC2C746D16008A9AAB /* _WKPageLoadTimingInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B12A4DB2C746D16008A9AAB /* _WKPageLoadTimingInternal.h */; };
+		7A91C3042E9A0004001A2B3C /* _WKParticipatingWebProcessIdentifiers.h in Headers */ = {isa = PBXBuildFile; fileRef = 7A91C3012E9A0001001A2B3C /* _WKParticipatingWebProcessIdentifiers.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7A91C3052E9A0005001A2B3C /* _WKParticipatingWebProcessIdentifiersInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 7A91C3032E9A0003001A2B3C /* _WKParticipatingWebProcessIdentifiersInternal.h */; };
 		9B33DB6EF958A1F99E24CB01 /* WKViewLayoutStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D28A4961AF965A100F190C9 /* WKViewLayoutStrategy.swift */; };
 		9B38009E2AEA2D9D0011A892 /* ViewWindowCoordinates.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B38009D2AEA2D8B0011A892 /* ViewWindowCoordinates.h */; };
 		9B47908D25314D8300EC11AB /* MessageArgumentDescriptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B47908C25314D8300EC11AB /* MessageArgumentDescriptions.h */; };
@@ -7909,6 +7911,9 @@
 		9B12A4D42C73C155008A9AAB /* _WKPageLoadTiming.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKPageLoadTiming.h; sourceTree = "<group>"; };
 		9B12A4D52C73C155008A9AAB /* _WKPageLoadTiming.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKPageLoadTiming.mm; sourceTree = "<group>"; };
 		9B12A4DB2C746D16008A9AAB /* _WKPageLoadTimingInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKPageLoadTimingInternal.h; sourceTree = "<group>"; };
+		7A91C3012E9A0001001A2B3C /* _WKParticipatingWebProcessIdentifiers.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKParticipatingWebProcessIdentifiers.h; sourceTree = "<group>"; };
+		7A91C3022E9A0002001A2B3C /* _WKParticipatingWebProcessIdentifiers.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKParticipatingWebProcessIdentifiers.mm; sourceTree = "<group>"; };
+		7A91C3032E9A0003001A2B3C /* _WKParticipatingWebProcessIdentifiersInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKParticipatingWebProcessIdentifiersInternal.h; sourceTree = "<group>"; };
 		9B17FFC52CD975EC002DDA6E /* _WKContentWorldConfiguration.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKContentWorldConfiguration.h; sourceTree = "<group>"; };
 		9B17FFC72CD97EAB002DDA6E /* WKContentWorldConfiguration.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKContentWorldConfiguration.mm; sourceTree = "<group>"; };
 		9B38009C2AEA2D8A0011A892 /* ViewWindowCoordinates.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = ViewWindowCoordinates.serialization.in; sourceTree = "<group>"; };
@@ -13253,6 +13258,9 @@
 				9B12A4D42C73C155008A9AAB /* _WKPageLoadTiming.h */,
 				9B12A4D52C73C155008A9AAB /* _WKPageLoadTiming.mm */,
 				9B12A4DB2C746D16008A9AAB /* _WKPageLoadTimingInternal.h */,
+				7A91C3012E9A0001001A2B3C /* _WKParticipatingWebProcessIdentifiers.h */,
+				7A91C3022E9A0002001A2B3C /* _WKParticipatingWebProcessIdentifiers.mm */,
+				7A91C3032E9A0003001A2B3C /* _WKParticipatingWebProcessIdentifiersInternal.h */,
 				1A43E828188F3CDC009E4D30 /* _WKProcessPoolConfiguration.h */,
 				1A43E827188F3CDC009E4D30 /* _WKProcessPoolConfiguration.mm */,
 				7C89D2D61A6C6BE6003A5FDE /* _WKProcessPoolConfigurationInternal.h */,
@@ -18442,6 +18450,8 @@
 				9323611E1B015DA800FA9232 /* _WKOverlayScrollbarStyle.h in Headers */,
 				9B12A4D62C73C155008A9AAB /* _WKPageLoadTiming.h in Headers */,
 				9B12A4DC2C746D16008A9AAB /* _WKPageLoadTimingInternal.h in Headers */,
+				7A91C3042E9A0004001A2B3C /* _WKParticipatingWebProcessIdentifiers.h in Headers */,
+				7A91C3052E9A0005001A2B3C /* _WKParticipatingWebProcessIdentifiersInternal.h in Headers */,
 				1A43E82A188F3CDC009E4D30 /* _WKProcessPoolConfiguration.h in Headers */,
 				7C89D2D71A6C6BE6003A5FDE /* _WKProcessPoolConfigurationInternal.h in Headers */,
 				5790A67425679F740077C5A7 /* _WKPublicKeyCredentialCreationOptions.h in Headers */,

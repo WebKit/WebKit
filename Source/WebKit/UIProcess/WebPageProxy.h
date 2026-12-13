@@ -2109,6 +2109,12 @@ public:
 
     NODELETE ProcessID legacyMainFrameProcessID() const;
 
+    struct ParticipatingWebProcessIDs {
+        ProcessID main;
+        HashSet<ProcessID> remotes;
+    };
+    ParticipatingWebProcessIDs participatingWebProcessIDs();
+
     // Grants a process this page's first-party cookie access and records that the process may reference this
     // page's WebPageProxyIdentifier over IPC. Call this for any process that begins hosting a frame of the page.
     void addAllowedFirstPartyForCookies(WebProcessProxy&, const WebCore::Site&, LoadedWebArchive, CompletionHandler<void()>&&);
@@ -3241,6 +3247,7 @@ public:
 
     RefPtr<WebFrameProxy> frameForRemoteUserInputEventRedispatch(IPC::Connection* replyingConnection, std::optional<WebCore::FrameIdentifier> sourceFrameID, WebCore::FrameIdentifier targetFrameID);
 
+    void forEachParticipatingRemoteWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, WebCore::PageIdentifier)>&);
     void forEachWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, WebCore::PageIdentifier)>&);
     void forEachWebContentProcessIncludingProvisionalPage(NOESCAPE const Function<void(WebProcessProxy&, WebCore::PageIdentifier)>&);
 

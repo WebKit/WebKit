@@ -1810,6 +1810,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKLinkIconParameters.h
     UIProcess/API/Cocoa/_WKMediaCapturePermissionPromptConfiguration.h
     UIProcess/API/Cocoa/_WKOverlayScrollbarStyle.h
+    UIProcess/API/Cocoa/_WKParticipatingWebProcessIdentifiers.h
     UIProcess/API/Cocoa/_WKProcessPoolConfiguration.h
     UIProcess/API/Cocoa/_WKPublicKeyCredentialCreationOptions.h
     UIProcess/API/Cocoa/_WKPublicKeyCredentialDescriptor.h
@@ -2027,6 +2028,7 @@ list(APPEND WebKit_PRIVATE_HEADERS
     UIProcess/API/Cocoa/_WKModalContainerInfoInternal.h
     UIProcess/API/Cocoa/_WKNotificationDataInternal.h
     UIProcess/API/Cocoa/_WKPageLoadTimingInternal.h
+    UIProcess/API/Cocoa/_WKParticipatingWebProcessIdentifiersInternal.h
     UIProcess/API/Cocoa/_WKProcessPoolConfigurationInternal.h
     UIProcess/API/Cocoa/_WKRemoteWebInspectorViewControllerInternal.h
     UIProcess/API/Cocoa/_WKResourceLoadInfoInternal.h

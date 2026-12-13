@@ -404,6 +404,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKNotificationData.h
     UIProcess/API/Cocoa/_WKOverlayScrollbarStyle.h
     UIProcess/API/Cocoa/_WKPageLoadTiming.h
+    UIProcess/API/Cocoa/_WKParticipatingWebProcessIdentifiers.h
     UIProcess/API/Cocoa/_WKProcessPoolConfiguration.h
     UIProcess/API/Cocoa/_WKPublicKeyCredentialCreationOptions.h
     UIProcess/API/Cocoa/_WKPublicKeyCredentialDescriptor.h

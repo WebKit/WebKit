@@ -1292,6 +1292,21 @@ ProcessID WebPageProxy::legacyMainFrameProcessID() const
     return m_legacyMainFrameProcess->processID();
 }
 
+WebPageProxy::ParticipatingWebProcessIDs WebPageProxy::participatingWebProcessIDs()
+{
+    if (m_isClosed)
+        return { };
+
+    HashSet<ProcessID> remotes { };
+    forEachParticipatingRemoteWebContentProcess([&](WebProcessProxy& process, PageIdentifier) {
+        if (auto pid = process.processID())
+            remotes.add(pid);
+    });
+
+    ProcessID main = legacyMainFrameProcessID();
+    return ParticipatingWebProcessIDs { .main = main, .remotes = remotes, };
+}
+
 bool WebPageProxy::hasRunningProcess() const
 {
     // A page that has been explicitly closed is never valid.
@@ -11473,11 +11488,16 @@ HashSet<Ref<WebProcessProxy>> WebPageProxy::webContentProcessesWithFrame()
     return processes;
 }
 
-void WebPageProxy::forEachWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, PageIdentifier)>& function)
+void WebPageProxy::forEachParticipatingRemoteWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, PageIdentifier)>& function)
 {
     protect(browsingContextGroup())->forEachRemotePage(*this, [&] (auto& remotePageProxy) {
         function(remotePageProxy.process(), remotePageProxy.pageID());
     });
+}
+
+void WebPageProxy::forEachWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, PageIdentifier)>& function)
+{
+    forEachParticipatingRemoteWebContentProcess(function);
     function(protect(legacyMainFrameProcess()), webPageIDInMainFrameProcess());
 }
 

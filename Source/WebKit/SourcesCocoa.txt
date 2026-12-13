@@ -314,6 +314,7 @@ UIProcess/API/Cocoa/_WKNotificationData.mm @nonARC
 UIProcess/API/Cocoa/_WKNSStringExtras.mm @nonARC
 UIProcess/API/Cocoa/_WKNSURLExtras.mm @nonARC
 UIProcess/API/Cocoa/_WKPageLoadTiming.mm @nonARC
+UIProcess/API/Cocoa/_WKParticipatingWebProcessIdentifiers.mm @nonARC
 UIProcess/API/Cocoa/_WKProcessPoolConfiguration.mm @nonARC
 UIProcess/API/Cocoa/_WKRemoteWebInspectorViewController.mm @nonARC
 UIProcess/API/Cocoa/_WKResourceLoadInfo.mm @nonARC

@@ -150,6 +150,7 @@
 #import "_WKInspectorInternal.h"
 #import "_WKMediaCapturePermissionPromptConfigurationInternal.h"
 #import "_WKPageLoadTimingInternal.h"
+#import "_WKParticipatingWebProcessIdentifiersInternal.h"
 #import "_WKRemoteObjectRegistryInternal.h"
 #import "_WKSessionStateInternal.h"
 #import "_WKTargetedElementInfoInternal.h"
@@ -5711,6 +5712,14 @@ static void convertAndAddHighlight(Vector<Ref<WebCore::SharedMemory>>& buffers, 
         return 0;
 
     return provisionalPage->process().processID();
+}
+
+- (_WKParticipatingWebProcessIdentifiers *)_participatingWebProcessIdentifiers
+{
+    if (![self _isValid])
+        return nil;
+
+    return adoptNS([[_WKParticipatingWebProcessIdentifiers alloc] _initWithProcessIDs:_page->participatingWebProcessIDs()]).autorelease();
 }
 
 - (pid_t)_gpuProcessIdentifier

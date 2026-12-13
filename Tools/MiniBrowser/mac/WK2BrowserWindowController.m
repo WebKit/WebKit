@@ -59,6 +59,7 @@
 #import <WebKit/_WKInspector.h>
 #import <WebKit/_WKInspectorDelegate.h>
 #import <WebKit/_WKLinkIconParameters.h>
+#import <WebKit/_WKParticipatingWebProcessIdentifiers.h>
 #import <WebKit/_WKUserInitiatedAction.h>
 #import <objc/runtime.h>
 
@@ -885,7 +886,22 @@ static BOOL areEssentiallyEqual(double a, double b)
         [subtitle appendFormat:@" %@:%d", name, processIdentifier];
     };
 
-    appendProcessIdentifier(@"web", _webView._webProcessIdentifier);
+    if (_webView.configuration.siteIsolationEnabled) {
+        _WKParticipatingWebProcessIdentifiers *participatingWebPIDs = _webView._participatingWebProcessIdentifiers;
+        NSInteger mainPID = participatingWebPIDs.main;
+        NSMutableArray<NSString *> *remoteWebPIDStrings = [NSMutableArray array];
+        for (NSNumber *pidNumber in participatingWebPIDs.remotes) {
+            NSInteger pid = pidNumber.integerValue;
+            if (pid)
+                [remoteWebPIDStrings addObject:[NSString stringWithFormat:@"%ld", pid]];
+        }
+        if (remoteWebPIDStrings.count)
+            [subtitle appendFormat:@" web:%ld (%@)", mainPID, [remoteWebPIDStrings componentsJoinedByString:@", "]];
+        else
+            [subtitle appendFormat:@" web:%ld", mainPID];
+    } else
+        appendProcessIdentifier(@"web", webPID);
+
     appendProcessIdentifier(@"net", _webView.configuration.websiteDataStore._networkProcessIdentifier);
     appendProcessIdentifier(@"gpu", _webView._gpuProcessIdentifier);
 
@@ -1316,9 +1332,16 @@ static BOOL responseIsAttachment(NSURLResponse *response)
     [self updateTitle:nil];
 }
 
+- (void)_webView:(WKWebView *)webView didCommitLoadWithRequest:(NSURLRequest *)request inFrame:(WKFrameInfo *)frame
+{
+    if (!frame.isMainFrame)
+        [self updateTitle:_webView.title];
+}
+
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
     LOG(@"didFinishNavigation: %@", navigation);
+    [self updateTitle:_webView.title];
 #if __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000
     [_refreshController endRefreshing];
 #endif
