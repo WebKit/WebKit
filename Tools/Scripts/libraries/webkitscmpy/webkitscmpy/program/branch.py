@@ -257,6 +257,48 @@ class Branch(Command):
         return issue, 0
 
     @classmethod
+    def remotes_with_branch(cls, repository, branch, remotes=None):
+        return [
+            remote for remote in (repository.source_remotes() if remotes is None else remotes)
+            if not run(
+                [repository.executable(), 'show-ref', '--verify', '--quiet', f'refs/remotes/{remote}/{branch}'],
+                cwd=repository.root_path, capture_output=True,
+            ).returncode
+        ]
+
+    @classmethod
+    def is_target_branch(cls, repository, branch):
+        if not branch or branch in repository.DEFAULT_BRANCHES or branch == repository.default_branch:
+            return False
+        if repository.dev_branches.match(branch):
+            return False
+        return bool(cls.remotes_with_branch(repository, branch))
+
+    @classmethod
+    def record_target_branch(cls, repository, branch, into):
+        if into:
+            return cls.write_branch_variables(repository, branch, into=into)
+        run([repository.executable(), 'config', '--unset', f'branch.{branch}.into'], cwd=repository.root_path, capture_output=True)
+        return True
+
+    @classmethod
+    def target_branch_for(cls, repository, branch):
+        if not branch:
+            return None
+        config = repository.config()
+        recorded = config.get(f'branch.{branch}.into')
+        if recorded:
+            return recorded
+        if cls.is_target_branch(repository, branch):
+            return branch
+        upstream = config.get(f'branch.{branch}.merge', '')
+        if config.get(f'branch.{branch}.remote') in repository.source_remotes() and upstream.startswith('refs/heads/'):
+            upstream = upstream[len('refs/heads/'):]
+            if cls.is_target_branch(repository, upstream):
+                return upstream
+        return None
+
+    @classmethod
     def main(cls, args, repository, why=None, redact=False, target_remote='fork', name_prefix=None, **kwargs):
         if not isinstance(repository, local.Git):
             sys.stderr.write("Can only 'branch' on a native Git repository\n")
@@ -267,6 +309,7 @@ class Branch(Command):
             parent = Stack.resolve(repository, args.stacked_on)
             if not parent:
                 return 1
+        into = args._into if hasattr(args, '_into') else cls.target_branch_for(repository, parent or repository.branch)
 
         issue, result = cls.ensure_issue(args, repository, why=why, redact=redact)
         if result:
@@ -295,6 +338,7 @@ class Branch(Command):
             title=getattr(args, '_title', None) or '',
             bug=getattr(args, '_bug_urls', None) or [],
         )
+        cls.record_target_branch(repository, args.issue, into)
 
         if args.issue in repository.branches_for(remote=target_remote):
             if not args.delete_existing:

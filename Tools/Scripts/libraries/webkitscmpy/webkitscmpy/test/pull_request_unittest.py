@@ -508,6 +508,153 @@ No pre-PR checks to run""")
             ],
         )
 
+    @contextmanager
+    def feature_branch_repository(self, branch, merge_bases):
+        def merge_base_hash(repository, ref_a, ref_b):
+            self.assertEqual(ref_a, 'HEAD')
+            return merge_bases[ref_b]
+
+        with OutputCapture(level=logging.INFO) as captured, mocks.remote.GitHub() as remote, mocks.local.Git(
+            self.path, remote='https://{}'.format(remote.remote),
+            remotes=dict(fork='https://{}/Contributor/WebKit'.format(remote.hosts[0])),
+        ) as repo, mocks.local.Svn(), patch('webkitbugspy.Tracker._trackers', []), patch.object(
+            program.PullRequest, 'merge_base_hash', side_effect=merge_base_hash,
+        ), patch.object(program.PullRequest, 'title_for', wraps=program.PullRequest.title_for) as title_for:
+            repo.commits[branch] = repo.commits['branch-a'] + [Commit(
+                hash='06de5d56554e693db72313f4ca1fb969c30b8ccb',
+                branch=branch,
+                author=dict(name='Tim Contributor', emails=['tcontributor@example.com']),
+                identifier=f'2.3@{branch}',
+                timestamp=int(time.time()),
+                message='[Testing] Targeting branch-a',
+            )]
+            repo.head = repo.commits[branch][-1]
+            yield captured, repo, title_for
+
+    def test_github_into(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+            'remotes/origin/branch-a': '621652add7fc416099bd2063366cc38ff61afe36',
+        }) as (captured, repo, title_for):
+            self.assertEqual(0, program.main(
+                args=('pull-request', '--into', 'branch-a', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'branch-a')
+            self.assertEqual([commit.hash for commit in title_for.call_args[0][0]], [repo.head.hash])
+            self.assertEqual(local.Git(self.path).config().get('branch.eng/pr-branch.into'), 'branch-a')
+
+        self.assertEqual(
+            captured.stdout.getvalue(),
+            "Created 'PR 1 | [Testing] Targeting branch-a'!\n"
+            "https://github.example.com/WebKit/WebKit/pull/1\n",
+        )
+        self.assertEqual(captured.stderr.getvalue(), '')
+
+    def test_github_into_recorded(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+            'remotes/origin/branch-a': '621652add7fc416099bd2063366cc38ff61afe36',
+        }) as (captured, repo, title_for):
+            repo.edit_config('branch.eng/pr-branch.into', 'branch-a')
+            self.assertEqual(0, program.main(
+                args=('pull-request', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'branch-a')
+            self.assertEqual([commit.hash for commit in title_for.call_args[0][0]], [repo.head.hash])
+
+        self.assertEqual(captured.stderr.getvalue(), '')
+
+    def test_github_into_upstream(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+            'remotes/origin/branch-a': '621652add7fc416099bd2063366cc38ff61afe36',
+        }) as (captured, repo, title_for):
+            repo.edit_config('branch.eng/pr-branch.remote', 'origin')
+            repo.edit_config('branch.eng/pr-branch.merge', 'refs/heads/branch-a')
+            self.assertEqual(0, program.main(
+                args=('pull-request', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'branch-a')
+            self.assertEqual(local.Git(self.path).config().get('branch.eng/pr-branch.into'), 'branch-a')
+
+        self.assertEqual(captured.stderr.getvalue(), '')
+
+    def test_github_into_default_branch(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+        }) as (captured, repo, title_for):
+            repo.edit_config('branch.eng/pr-branch.into', 'branch-a')
+            self.assertEqual(0, program.main(
+                args=('pull-request', '--into', 'main', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'main')
+            self.assertIsNone(local.Git(self.path).config().get('branch.eng/pr-branch.into'))
+
+        self.assertEqual(captured.stderr.getvalue(), '')
+
+    def test_github_into_replayed(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'd8bce26fa65c6fc8f39c17927abb77f69fab82fc',
+            'remotes/origin/branch-a': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+        }) as (captured, repo, title_for):
+            repo.head = repo.commits['eng/squash-branch'][-1]
+            self.assertEqual(1, program.main(
+                args=('pull-request', '--into', 'branch-a', '-v', '--no-history'),
+                path=self.path,
+            ))
+
+        self.assertEqual(
+            captured.stderr.getvalue(),
+            "'eng/squash-branch' is based on a newer 'main' than 'branch-a', rebase it onto 'branch-a' first\n",
+        )
+
+    def test_github_into_missing(self):
+        with self.feature_branch_repository('eng/pr-branch', {}) as (captured, repo, title_for):
+            self.assertEqual(1, program.main(
+                args=('pull-request', '--into', 'branch-z', '-v', '--no-history'),
+                path=self.path,
+            ))
+
+        self.assertEqual(captured.stderr.getvalue(), "'branch-z' does not exist on any source remote\n")
+
+    def test_github_into_recorded_missing(self):
+        with self.feature_branch_repository('eng/pr-branch', {}) as (captured, repo, title_for):
+            repo.edit_config('branch.eng/pr-branch.into', 'branch-z')
+            self.assertEqual(0, program.main(
+                args=('pull-request', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'main')
+            self.assertIsNone(local.Git(self.path).config().get('branch.eng/pr-branch.into'))
+
+        self.assertEqual(
+            captured.stderr.getvalue(),
+            "'eng/pr-branch' targeted 'branch-z', which no longer exists on any source remote\n",
+        )
+
+    def test_github_into_new_branch(self):
+        with self.feature_branch_repository('eng/pr-branch', {
+            'remotes/origin/main': 'fff83bb2d9171b4d9196e977eb0508fd57e7a08d',
+        }) as (captured, repo, title_for), patch.object(
+            program.Branch, 'record_target_branch', wraps=program.Branch.record_target_branch,
+        ) as record_target_branch:
+            repo.head = repo.commits['branch-a'][-1]
+            self.assertEqual(0, program.main(
+                args=('pull-request', '-i', 'pr-branch', '--into', 'main', '--no-rebase', '-v', '--no-history'),
+                path=self.path,
+            ))
+            self.assertEqual(local.Git(self.path).remote().pull_requests.get(1).base, 'main')
+            self.assertEqual(
+                [call.args[1:] for call in record_target_branch.call_args_list],
+                [('eng/pr-branch', None), ('eng/pr-branch', None)],
+            )
+
+        self.assertEqual(captured.stderr.getvalue(), '')
+
     def test_github_draft(self):
         with OutputCapture(level=logging.INFO) as captured, mocks.remote.GitHub() as remote, mocks.local.Git(
             self.path, remote='https://{}'.format(remote.remote),
