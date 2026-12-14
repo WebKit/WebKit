@@ -1,0 +1,112 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;" projection="equirectangular"></video>
+<div id="shadow"></div>
+<script type="text/javascript">
+
+description("Testing that the spatial video renderer pans from a drag on the video and not from a drag on the controls. Its pointer listeners are on the media controls container in the capture phase, so without a check on what was hit, scrubbing or changing the volume would move the camera as well as the control.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = document.querySelector("div#shadow").attachShadow({ mode: "open" });
+const container = shadowRoot.appendChild(document.createElement("div"));
+const controlsElement = container.appendChild(document.createElement("div"));
+const controlsBar = controlsElement.appendChild(document.createElement("div"));
+const scrubber = controlsBar.appendChild(document.createElement("input"));
+scrubber.type = "range";
+
+function pointerEvent(target, type, pointerId, x, y)
+{
+    target.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true }));
+}
+
+function yawAfterDraggingOn(target, pointerId)
+{
+    support._yaw = 0;
+    pointerEvent(target, "pointerdown", pointerId, 100, 100);
+    pointerEvent(target, "pointermove", pointerId, 160, 100);
+    pointerEvent(target, "pointerup", pointerId, 160, 100);
+    return support._yaw;
+}
+
+// Where a slider registers its pointerup on a touch platform, per SliderBase's _interactionEndTarget().
+window.releasesSeenByControls = 0;
+controlsElement.addEventListener("pointerup", () => ++releasesSeenByControls, { capture: true });
+
+function releasesSeenByControlsWhenDraggingOn(target, pointerId)
+{
+    const before = releasesSeenByControls;
+    yawAfterDraggingOn(target, pointerId);
+    return releasesSeenByControls - before;
+}
+
+function fieldOfViewAfterWheelingOn(target)
+{
+    support._cameraFieldOfView = 60;
+    target.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true, composed: true, cancelable: true }));
+    return support._cameraFieldOfView;
+}
+
+media.addEventListener("loadedmetadata", () => {
+    window.support = new SpatialVideoSupport({
+        media,
+        host: { spatialVideoRenderingEnabled: true },
+        shadowRoot,
+        container,
+        controls: { element: controlsElement },
+    });
+
+    shouldBeTrue("support._active");
+    window.canvas = support._canvas;
+
+    debug("");
+    debug("Dragging across the rendering canvas pans:");
+    window.yawFromCanvas = yawAfterDraggingOn(canvas, 1);
+    shouldBeCloseTo("yawFromCanvas", -60 * SpatialVideoSupport.DragSpeed, 0.0001);
+
+    debug("");
+    debug("So does dragging on the container or the controls root, which are what a drag on the video itself hits once the controls have faded:");
+    shouldBe("yawAfterDraggingOn(container, 2)", "yawFromCanvas");
+    shouldBe("yawAfterDraggingOn(controlsElement, 3)", "yawFromCanvas");
+
+    debug("");
+    debug("Dragging the scrubber does not. The thumb follows the finger and the camera stays where it was:");
+    shouldBe("yawAfterDraggingOn(scrubber, 4)", "0");
+
+    debug("");
+    debug("Neither does a drag that starts anywhere else inside the controls, such as the bar the buttons sit on:");
+    shouldBe("yawAfterDraggingOn(controlsBar, 5)", "0");
+
+    debug("");
+    debug("A pointer it ignored is not one it tracks, so a pinch that ends over a control cannot anchor a pan to it:");
+    shouldBeFalse("support._activePointers.has(4)");
+    shouldBeFalse("support._dragging");
+    support._needsPanAnchor = true;
+    shouldBe("yawAfterDraggingOn(scrubber, 6)", "0");
+    shouldBeTrue("support._needsPanAnchor");
+
+    debug("");
+    debug("It also leaves the release alone, which is what a slider listens for on the controls root to stop changing. Cancelling it is what left a scrub paused, since that is where playback resumes:");
+    shouldBe("releasesSeenByControlsWhenDraggingOn(scrubber, 7)", "1");
+
+    debug("");
+    debug("A release that ends a pan is still cancelled, so the tap it would otherwise read as does not reach the controls:");
+    shouldBe("releasesSeenByControlsWhenDraggingOn(controlsElement, 8)", "0");
+
+    debug("");
+    debug("Zooming follows the same rule: the wheel moves the field of view over the video, and is left to the control over a control:");
+    shouldBeCloseTo("fieldOfViewAfterWheelingOn(canvas)", 60 + 40 * SpatialVideoSupport.ZoomSpeed, 0.0001);
+    shouldBe("fieldOfViewAfterWheelingOn(scrubber)", "60");
+
+    support.disable();
+    media.remove();
+    shadowRoot.host.remove();
+    finishJSTest();
+}, { once: true });
+
+</script>
+</body>
