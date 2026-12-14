@@ -84,6 +84,10 @@ bool ThreadedScrollingTreeScrollingNodeDelegate::startAnimatedScrollToPosition(F
 {
     auto currentOffset = ScrollableArea::scrollOffsetFromPosition(currentScrollPosition(), scrollOrigin());
     auto destinationOffset = ScrollableArea::scrollOffsetFromPosition(destinationPosition, scrollOrigin());
+    // Retarget a running smooth scroll rather than replacing it, which would end the scroll and fire scrollend at the
+    // intermediate position.
+    if (m_scrollController.animatedScrollDestinationOffset() && m_scrollController.retargetAnimatedScroll(destinationOffset, curve))
+        return true;
     return m_scrollController.startAnimatedScrollToDestination(currentOffset, destinationOffset, curve);
 }
 

@@ -1,0 +1,4 @@
+
+PASS Element: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
+PASS Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
+

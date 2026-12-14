@@ -562,7 +562,10 @@ void ScrollView::setScrollPosition(const ScrollPosition& scrollPosition, const S
 
     if (scrollAnimationStatus() == ScrollAnimationStatus::Animating) {
         scrollAnimator().cancelAnimations();
-        stopAsyncAnimatedScroll();
+        // The scrolling tree retargets an animation running there when the new animated scroll reaches it. Stopping it
+        // would fire scrollend at the intermediate position.
+        if (options.animated == ScrollIsAnimated::No || platformWidget())
+            stopAsyncAnimatedScroll();
     }
 
     if (platformWidget()) {

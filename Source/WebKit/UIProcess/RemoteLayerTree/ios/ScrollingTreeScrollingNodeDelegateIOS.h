@@ -120,6 +120,7 @@ private:
 }
 
 @property (nonatomic, getter=_isInUserInteraction) BOOL inUserInteraction;
+@property (nonatomic) BOOL isReplacingScrollAnimation;
 
 - (instancetype)initWithScrollingTreeNodeDelegate:(WebKit::ScrollingTreeScrollingNodeDelegateIOS&)delegate;
 
