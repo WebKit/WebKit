@@ -1277,7 +1277,6 @@ public:
     void emitLoadStructure(RegisterID cell, RegisterID dest);
     void emitNonNullDecodeZeroExtendedStructureID(RegisterID source, RegisterID dest);
     void emitLoadPrototype(GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath);
-    void emitEncodeStructureID(RegisterID source, RegisterID dest);
 
     void emitStoreStructureWithTypeInfo(TrustedImmPtr structure, RegisterID dest, RegisterID)
     {
@@ -1286,9 +1285,11 @@ public:
 
     void emitStoreStructureWithTypeInfo(RegisterID structure, RegisterID dest, RegisterID scratch)
     {
-        // Store the StructureID
-        emitEncodeStructureID(structure, scratch);
-        store32(scratch, MacroAssembler::Address(dest, JSCell::structureIDOffset()));
+        // A StructureID is the low 32 bits of the Structure's address, which is what a 32-bit store writes.
+#if CPU(ADDRESS64)
+        static_assert(StructureID::structureIDMask == UINT32_MAX);
+#endif
+        store32(structure, MacroAssembler::Address(dest, JSCell::structureIDOffset()));
         // Store all the info flags using a single 32-bit wide load and store.
         load32(MacroAssembler::Address(structure, Structure::indexingModeIncludingHistoryOffset()), scratch);
         store32(scratch, MacroAssembler::Address(dest, JSCell::indexingTypeAndMiscOffset()));

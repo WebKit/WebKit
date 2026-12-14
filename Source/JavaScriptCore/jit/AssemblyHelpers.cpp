@@ -828,15 +828,6 @@ void AssemblyHelpers::emitLoadStructure(RegisterID source, RegisterID dest)
     emitNonNullDecodeZeroExtendedStructureID(dest, dest);
 }
 
-void AssemblyHelpers::emitEncodeStructureID(RegisterID source, RegisterID dest)
-{
-#if CPU(ADDRESS64)
-    and64(TrustedImm32(static_cast<uint32_t>(StructureID::structureIDMask)), source, dest);
-#else
-    move(source, dest);
-#endif
-}
-
 void AssemblyHelpers::emitLoadPrototype(GPRReg objectGPR, GPRReg resultGPR, JumpList& slowPath)
 {
     ASSERT(resultGPR != objectGPR);
