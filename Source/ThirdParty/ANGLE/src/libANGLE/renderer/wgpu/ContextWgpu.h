@@ -384,8 +384,9 @@ class ContextWgpu : public ContextImpl
     void setDepthStencilFormat(WGPUTextureFormat format);
     void setSampleCount(uint32_t sampleCount);
     void updatePipelineMultisampleCoverage();
-    // The vertex attributes of the pipeline depend on the vertex array, the active attributes of
-    // the program and the current vertex attribute values. They are updated at the next draw call.
+    // The vertex attributes of the pipeline and their vertex buffer slots depend on the vertex
+    // array, the active attributes of the program and the current vertex attribute values. They
+    // are updated at the next draw call.
     void invalidateVertexInputs() { mVertexInputsDirty = true; }
 
     void invalidateVertexBuffer(size_t slot);
@@ -561,21 +562,25 @@ class ContextWgpu : public ContextImpl
 
     webgpu::RenderPipelineDesc mRenderPipelineDesc;
     webgpu::RenderPipelineHandle mCurrentGraphicsPipeline;
-    // The vertex buffer slots that the vertex attributes of mRenderPipelineDesc read, the active
-    // attributes of the program. Vertex buffer slot N holds the data of the attribute N.
-    gl::AttributesMask mCurrentRenderPipelineAllAttributes;
+    // The vertex buffer slots that the vertex attributes of mRenderPipelineDesc read: the slots
+    // that VertexArrayWgpu::updateVertexBufferSlots() assigned to the vertex array's attributes,
+    // and mDefaultAttribSlot.
+    gl::AttributesMask mUsedVertexBufferSlots;
 
     // Whether mRenderPipelineDesc needs updateVertexInputs().
     bool mVertexInputsDirty = true;
     // The active attributes whose vertex attribute array is disabled. They read the current vertex
-    // attribute value (OpenGL ES 3.0 section 2.9.3) from mDefaultAttribBuffers.
+    // attribute value (OpenGL ES 3.0 section 2.9.3) from mDefaultAttribBuffer, which is bound to
+    // mDefaultAttribSlot, after the slots of the vertex array.
     gl::AttributesMask mDefaultAttribs;
-    // The current vertex attribute values that changed after their default attribute buffer was
-    // created.
+    size_t mDefaultAttribSlot = 0;
+    // The current vertex attribute values that changed after mDefaultAttribBuffer was created.
     gl::AttributesMask mDirtyDefaultAttribValues = gl::AttributesMask().set();
-    // The current vertex attribute values, read with array stride 0. A changed value gets a new
+    // The current vertex attribute values of all the attributes, the value of the attribute N at
+    // offset N * kDefaultAttribValueSize, read with array stride 0. A changed value gets a new
     // buffer, so that the draw calls recorded before keep reading the earlier value.
-    gl::AttribArray<webgpu::BufferSlice> mDefaultAttribBuffers;
+    static constexpr size_t kDefaultAttribValueSize = 16;
+    webgpu::BufferSlice mDefaultAttribBuffer;
 
     gl::DrawElementsType mCurrentIndexBufferType = gl::DrawElementsType::InvalidEnum;
 
