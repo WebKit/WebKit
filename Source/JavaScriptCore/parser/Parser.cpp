@@ -1410,9 +1410,7 @@ template <class TreeBuilder> TreeDestructuringPattern Parser<LexerType>::parseDe
                     if (kind == DestructuringKind::DestructureToExpressions) {
                         bool isEvalOrArguments = Identifiers::evalAtom().impl() == propertyName || Identifiers::argumentsAtom().impl() == propertyName;
                         failIfTrueIfStrict(isEvalOrArguments, "Cannot modify '", propertyName, "' in strict mode");
-
-                        if (match(EQUAL))
-                            currentScope()->useVariable(propertyName, Identifiers::evalAtom().impl() == propertyName);
+                        currentScope()->useVariable(propertyName, Identifiers::evalAtom().impl() == propertyName);
                     }
                     innerPattern = createBindingPattern(context, kind, exportType, propertyName, identifierToken, bindingContext, duplicateIdentifier);
                 }
