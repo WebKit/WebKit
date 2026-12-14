@@ -248,6 +248,8 @@ public:
         // Trap bit must be set before we update the thread stop request.
         if (isAsyncEvent(event))
             updateThreadStopRequestIfNeeded();
+        if (event == NeedTermination)
+            notifySyncWaiterForTermination();
     }
 
     // The following returns true if a trap was handled.
@@ -297,6 +299,7 @@ private:
     CONCURRENT_SAFE void cancelThreadStopIfNeeded() WTF_REQUIRES_LOCK(m_trapSignalingLock);
     CONCURRENT_SAFE void requestThreadStopIfNeeded(Locker<Lock>&) WTF_REQUIRES_LOCK(m_trapSignalingLock);
     JS_EXPORT_PRIVATE CONCURRENT_SAFE void updateThreadStopRequestIfNeeded();
+    JS_EXPORT_PRIVATE CONCURRENT_SAFE void notifySyncWaiterForTermination();
 
     JS_EXPORT_PRIVATE void deferTerminationSlow(DeferAction);
     JS_EXPORT_PRIVATE void undoDeferTerminationSlow(DeferAction);
