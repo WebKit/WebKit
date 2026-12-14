@@ -46,7 +46,8 @@ messages -> RemoteGraphicsContextGL Stream {
     void EnsureExtensionEnabled(WebCore::GCGLExtension extension) StreamBatched
     void GetErrors() -> (GCGLErrorCodeSet returnValue) Synchronous
     void CopyNativeImage(enum:bool WebCore::GraphicsContextGLSurfaceBuffer buffer, WebKit::RemoteNativeImageReference nativeImageReference)
-#if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
+    # FIXME: Enable this with GStreamer when GStreamer ports run media in the GPU process.
+#if (ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)) && !USE(GSTREAMER)
     void SurfaceBufferToVideoFrame(enum:bool WebCore::GraphicsContextGLSurfaceBuffer buffer, WebKit::RemoteVideoFrameReference reference) -> (struct std::optional<WebKit::RemoteVideoFrameProxyProperties> properties) Synchronous
 #endif
 #if ENABLE(VIDEO) && PLATFORM(COCOA)

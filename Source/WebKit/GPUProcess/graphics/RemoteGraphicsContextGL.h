@@ -131,7 +131,8 @@ protected:
 #endif
     void getErrors(CompletionHandler<void(GCGLErrorCodeSet)>&&);
     void copyNativeImage(WebCore::GraphicsContextGL::SurfaceBuffer, RemoteNativeImageReference);
-#if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
+    // FIXME: Enable this with GStreamer when GStreamer ports run media in the GPU process.
+#if (ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)) && !USE(GSTREAMER)
     void surfaceBufferToVideoFrame(WebCore::GraphicsContextGL::SurfaceBuffer, WebKit::RemoteVideoFrameReference, CompletionHandler<void(std::optional<WebKit::RemoteVideoFrameProxy::Properties>&&)>&&);
 #endif
 #if ENABLE(VIDEO) && PLATFORM(COCOA)

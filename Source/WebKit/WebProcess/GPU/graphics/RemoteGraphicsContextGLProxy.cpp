@@ -228,6 +228,21 @@ RefPtr<WebCore::VideoFrame> RemoteGraphicsContextGLProxy::surfaceBufferToVideoFr
     ASSERT(isMainRunLoop());
     if (isContextLost())
         return nullptr;
+#if USE(GSTREAMER)
+    // FIXME: Create the video frame in the GPU process when GStreamer ports run media there.
+    RefPtr nativeImage = copyNativeImage(buffer);
+    if (!nativeImage)
+        return nullptr;
+    auto size = nativeImage->size();
+    RefPtr imageBuffer = ImageBuffer::create(size, RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1, ColorSpace::SRGB(), ImageBufferFormat { PixelFormat::BGRA8 });
+    if (!imageBuffer)
+        return nullptr;
+    imageBuffer->context().drawNativeImage(*nativeImage, FloatRect { { }, size }, { CompositeOperator::Copy });
+    RefPtr pixelBuffer = imageBuffer->getPixelBuffer({ AlphaPremultiplication::Unpremultiplied, PixelFormat::BGRA8, ColorSpace::SRGB() }, { { }, size });
+    if (!pixelBuffer)
+        return nullptr;
+    return VideoFrame::createFromPixelBuffer(pixelBuffer.releaseNonNull(), { });
+#else
     auto reference = RemoteVideoFrameReference::generateForAdd();
     auto sendResult = sendSync(Messages::RemoteGraphicsContextGL::SurfaceBufferToVideoFrame(buffer, reference));
     if (!sendResult.succeeded()) {
@@ -238,6 +253,7 @@ RefPtr<WebCore::VideoFrame> RemoteGraphicsContextGLProxy::surfaceBufferToVideoFr
     if (!result)
         return nullptr;
     return RemoteVideoFrameProxy::create(*m_gpuProcessIPCConnection, *m_videoFrameObjectHeapProxy, reference, WTF::move(*result));
+#endif
 }
 #endif
 
