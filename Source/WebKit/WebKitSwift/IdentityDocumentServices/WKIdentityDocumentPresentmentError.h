@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 extern NSErrorDomain const WKIdentityDocumentPresentmentErrorDomain;
 
-NS_ERROR_ENUM(WKIdentityDocumentPresentmentErrorDomain, WKIdentityDocumentPresentmentError) {
+typedef NS_ERROR_ENUM(WKIdentityDocumentPresentmentErrorDomain, WKIdentityDocumentPresentmentError) {
     WKIdentityDocumentPresentmentErrorUnknown,
     WKIdentityDocumentPresentmentErrorInvalidRequest,
     WKIdentityDocumentPresentmentErrorRequestInProgress,
