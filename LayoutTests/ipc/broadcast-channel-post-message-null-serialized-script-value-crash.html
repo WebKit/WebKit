@@ -36,7 +36,7 @@ CoreIPC.Networking.NetworkBroadcastChannelRegistry.PostMessage(0, {
 
 // The network process handles this connection's messages in order, so once this synchronous
 // message returns, the malformed message above has already been decoded.
-CoreIPC.Networking.NetworkConnectionToWebProcess.BlobSize(0, { url: { string: 'blob:null/barrier' } });
+CoreIPC.Networking.NetworkConnectionToWebProcess.BlobSize(0, { url: { stringCopy: 'blob:null/barrier' } });
 testRunner?.notifyDone();
 
 }

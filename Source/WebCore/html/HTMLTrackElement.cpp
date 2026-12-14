@@ -57,7 +57,7 @@ static String urlForLoggingTrack(const URL& url)
 {
     static const unsigned maximumURLLengthForLogging = 128;
     
-    if (url.string().length() < maximumURLLengthForLogging)
+    if (length(url.string()) < maximumURLLengthForLogging)
         return url.string();
     return makeString(StringView(url.string()).left(maximumURLLengthForLogging), "..."_s);
 }

@@ -94,13 +94,13 @@ public:
         //  mediatype := [<mimetype>][;charset=<charsettype>]
 
         constexpr auto dataString = "data:"_s;
-        ASSERT(url.string().startsWith(dataString));
+        ASSERT(startsWith(url.string(), dataString));
 
         size_t headerStart = dataString.length();
-        size_t headerEnd = url.string().find(',', headerStart);
+        size_t headerEnd = find(url.string(), ',', headerStart);
         if (headerEnd == notFound)
             return false;
-        if (size_t fragmentInHeader = url.string().reverseFind('#', headerEnd); fragmentInHeader != notFound)
+        if (size_t fragmentInHeader = reverseFind(url.string(), '#', headerEnd); fragmentInHeader != notFound)
             return false;
         size_t encodedDataStart = headerEnd + 1;
 

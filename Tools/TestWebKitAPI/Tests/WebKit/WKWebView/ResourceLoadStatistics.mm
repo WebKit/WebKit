@@ -2114,12 +2114,12 @@ TEST(ResourceLoadStatistics, StorageAccessSupportMultipleSubFrameDomains)
 
             URL url { HTTPServer::parsePath(request) };
 
-            if (url.string() == "/"_s) {
+            if (equal(url.string(), "/"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body></body>"_s).serialize());
                 continue;
             }
 
-            if (url.string() == "/request-storage-access"_s) {
+            if (equal(url.string(), "/request-storage-access"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body><script>internals.withUserGesture(() => { document.body.innerText = \"User gesture\"; document.requestStorageAccess().then(() => { document.body.innerText = \"Granted access\"; alert(\"Granted\"); }) });</script>site page 1 iframe</body>"_s).serialize());
                 continue;
             }
@@ -2250,34 +2250,34 @@ TEST(ResourceLoadStatistics, StorageAccessGrantMultipleSubFrameDomains)
 
             URL url { HTTPServer::parsePath(request) };
 
-            if (url.string() == "/set-cookie"_s) {
+            if (equal(url.string(), "/set-cookie"_s)) {
                 co_await connection.awaitableSend(HTTPResponse({ { { "Set-Cookie"_s, "exists=1"_s } }, "<body></body>"_s }).serialize());
                 didSetSite2CookieHeader = true;
                 continue;
             }
 
-            if (url.string() == "/"_s) {
+            if (equal(url.string(), "/"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body></body>"_s).serialize());
                 continue;
             }
 
-            if (url.string() == "/get-cookie"_s) {
+            if (equal(url.string(), "/get-cookie"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body><script>alert(\"loaded\");</script>site page 1 iframe</body>"_s).serialize());
                 continue;
             }
 
-            if (url.string() == "/get-cookie2"_s && headerFromRequest(request, "Cookie: "_s) == "exists=1"_s) {
+            if (equal(url.string(), "/get-cookie2"_s) && headerFromRequest(request, "Cookie: "_s) == "exists=1"_s) {
                 didSendSite2CookieHeader = true;
                 co_await connection.awaitableSend(HTTPResponse("<body><script>alert(\"loaded\");</script>site page 1 iframe</body>"_s).serialize());
                 continue;
             }
 
-            if (url.string() == "/has-access"_s) {
+            if (equal(url.string(), "/has-access"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body><script>document.hasStorageAccess().then((allowed) => alert(allowed), (denied) => alert(denied));</script></body>"_s).serialize());
                 continue;
             }
 
-            if (url.string() == "/redirect"_s) {
+            if (equal(url.string(), "/redirect"_s)) {
                 co_await connection.awaitableSend(HTTPResponse({ 302, { { "Location"_s, "https://site3.example/has-access"_s } }, "Redirecting"_s }).serialize());
                 continue;
             }

@@ -226,7 +226,7 @@ void Coder<WebCore::ResourceRequest>::encodeForPersistence(Encoder& encoder, con
     ASSERT(!instance.platformRequestUpdated());
     encoder << instance.url();
     encoder << instance.timeoutInterval();
-    encoder << instance.firstPartyForCookies().string();
+    encoder << String { instance.firstPartyForCookies().string() };
     encoder << instance.httpMethod();
     encoder << instance.httpHeaderFields();
     encoder << instance.responseContentDispositionEncodingFallbackArray();

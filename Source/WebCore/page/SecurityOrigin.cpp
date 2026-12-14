@@ -376,7 +376,7 @@ bool SecurityOrigin::canDisplay(const URL& url, const OriginAccessPatterns& patt
 {
     ASSERT(!isInNetworkProcess());
 
-    if (url.string().length() > maximumURLSize)
+    if (length(url.string()) > maximumURLSize)
         return false;
 
     if (url.fragmentIdentifier().length() > maximumFragmentIdentifierSize)
@@ -404,7 +404,7 @@ bool SecurityOrigin::canDisplay(const URL& url, const OriginAccessPatterns& patt
     if (!SecurityPolicy::restrictAccessToLocal())
         return true;
 
-    if (url.protocolIsFile() && url.fileSystemPath() == m_filePath)
+    if (url.protocolIsFile() && WTF::equal(url.fileSystemPath(), m_filePath.impl()))
         return true;
 
     if (LegacySchemeRegistry::shouldTreatURLSchemeAsLocal(protocol))

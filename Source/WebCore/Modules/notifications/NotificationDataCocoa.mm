@@ -118,7 +118,7 @@ NSDictionary *NotificationData::dictionaryRepresentation() const
     using namespace NotificationDataKeys;
 
     RetainPtr result = adoptNS(@{
-        WebNotificationDefaultActionURLKey : navigateURL.string().createNSString().get(),
+        WebNotificationDefaultActionURLKey : createNSString(navigateURL.string()).get(),
         WebNotificationTitleKey : title.createNSString().get(),
         WebNotificationBodyKey : body.createNSString().get(),
         WebNotificationIconURLKey : iconURL.createNSString().get(),
@@ -126,7 +126,7 @@ NSDictionary *NotificationData::dictionaryRepresentation() const
         WebNotificationLanguageKey : language.createNSString().get(),
         WebNotificationOriginKey : originString.createNSString().get(),
         WebNotificationDirectionKey : @((unsigned long)direction),
-        WebNotificationServiceWorkerRegistrationURLKey : serviceWorkerRegistrationURL.string().createNSString().get(),
+        WebNotificationServiceWorkerRegistrationURLKey : createNSString(serviceWorkerRegistrationURL.string()).get(),
         WebNotificationUUIDStringKey : createNSString(notificationID.toString()).get(),
         WebNotificationSessionIDKey : @(sourceSession.toUInt64()),
         WebNotificationCreationTimeKey : @(creationTime.secondsSinceEpoch().value()),

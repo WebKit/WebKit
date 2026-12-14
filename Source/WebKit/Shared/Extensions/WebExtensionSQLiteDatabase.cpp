@@ -170,7 +170,7 @@ bool WebExtensionSQLiteDatabase::openWithAccessType(AccessType accessType, RefPt
 
         databasePath = m_url.fileSystemPath();
 
-        auto directory = m_url.truncatedForUseAsBase().fileSystemPath();
+        String directory = m_url.truncatedForUseAsBase().fileSystemPath();
         if (!FileSystem::makeAllDirectories(directory) || FileSystem::fileType(directory) != FileSystem::FileType::Directory) {
             RELEASE_LOG_ERROR(Extensions, "Unable to create parent folder for database at path: %s", m_url.fileSystemPath());
             outError = errorWithSQLiteErrorCode(SQLITE_CANTOPEN);

@@ -374,9 +374,9 @@ void LinkLoader::preconnectIfNeeded(const LinkLoadParameters& params, Document& 
             return;
 
         if (!error.isNull())
-            document->addConsoleMessage(MessageSource::Network, MessageLevel::Error, makeString("Failed to preconnect to "_s, href.string(), ". Error: "_s, error.localizedDescription()));
+            document->addConsoleMessage(MessageSource::Network, MessageLevel::Error, makeString("Failed to preconnect to "_s, protect(href.string()), ". Error: "_s, error.localizedDescription()));
         else
-            document->addConsoleMessage(MessageSource::Network, MessageLevel::Info, makeString("Successfully preconnected to "_s, href.string()));
+            document->addConsoleMessage(MessageSource::Network, MessageLevel::Info, makeString("Successfully preconnected to "_s, protect(href.string())));
     });
 }
 

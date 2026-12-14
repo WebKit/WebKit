@@ -726,7 +726,7 @@ static RefPtr<CSSRuleList> asCSSRuleList(CSSRule* rule)
 static String sourceURLForCSSRule(CSSRule& rule)
 {
     if (RefPtr parentStyleSheet = rule.parentStyleSheet()) {
-        if (auto sourceURL = parentStyleSheet->contents().baseURL().string(); !sourceURL.isEmpty())
+        if (String sourceURL = parentStyleSheet->contents().baseURL().string(); !sourceURL.isEmpty())
             return sourceURL;
 
         if (RefPtr ownerDocument = parentStyleSheet->ownerDocument())

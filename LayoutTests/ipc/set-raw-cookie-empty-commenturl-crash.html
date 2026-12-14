@@ -14,8 +14,8 @@ window.onload = async () => {
     const ownOrigin = location.origin + '/';
 
     CoreIPC.Networking.NetworkConnectionToWebProcess.SetRawCookie(0, {
-        firstParty: { string: ownOrigin },
-        url:        { string: ownOrigin },
+        firstParty: { stringCopy: ownOrigin },
+        url:        { stringCopy: ownOrigin },
         cookie: {
             name:         'x',
             value:        'y',
@@ -28,7 +28,7 @@ window.onload = async () => {
             secure:       false,
             session:      true,
             comment:      '',
-            commentURL:   { string: '' },
+            commentURL:   { stringCopy: '' },
             ports:        [],
             sameSite:     0,
         },

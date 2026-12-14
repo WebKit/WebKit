@@ -199,7 +199,7 @@ void ServiceWorkerJob::notifyFinished(std::optional<ScriptExecutionContextIdenti
     if (RefPtr client = m_client.get()) {
         auto& error = scriptLoader->error();
         ASSERT(!error.isNull());
-        client->jobFailedLoadingScript(*this, error, Exception { error.isAccessControl() ? ExceptionCode::SecurityError : ExceptionCode::TypeError, makeString("Script "_s, scriptLoader->url().string(), " load failed"_s) });
+        client->jobFailedLoadingScript(*this, error, Exception { error.isAccessControl() ? ExceptionCode::SecurityError : ExceptionCode::TypeError, makeString("Script "_s, protect(scriptLoader->url().string()), " load failed"_s) });
     }
 }
 

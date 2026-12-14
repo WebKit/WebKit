@@ -93,7 +93,7 @@ URL BlobURL::createBlobURL(StringView originString)
 #if ASSERT_ENABLED
 bool BlobURL::isInternalURL(const URL& url)
 {
-    return url.string().startsWith("blob:blobinternal://"_s);
+    return startsWith(url.string(), "blob:blobinternal://"_s);
 }
 #endif
 

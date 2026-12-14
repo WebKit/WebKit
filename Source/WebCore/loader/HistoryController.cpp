@@ -843,7 +843,7 @@ bool HistoryController::currentItemShouldBeReplaced() const
         return false;
 
     RefPtr currentItem = m_currentItem;
-    return currentItem && !m_previousItem && equalIgnoringASCIICase(currentItem->urlString(), aboutBlankURL().string());
+    return currentItem && !m_previousItem && equalIgnoringASCIICase(currentItem->urlString().impl(), aboutBlankURL().string());
 }
 
 void HistoryController::clearPreviousItem()

@@ -69,7 +69,7 @@ BString::BString(const URL& url)
     if (url.isNull())
         m_bstr = 0;
     else
-        m_bstr = SysAllocStringLen(wcharFrom(StringView(url.string()).upconvertedCharacters()), url.string().length());
+        m_bstr = SysAllocStringLen(wcharFrom(StringView(url.string()).upconvertedCharacters()), WTF::length(url.string()));
 }
 
 BString::BString(const AtomString& s)

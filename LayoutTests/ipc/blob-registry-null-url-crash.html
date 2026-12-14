@@ -15,8 +15,8 @@ const networking = CoreIPC.Networking.NetworkConnectionToWebProcess;
 const connection = 0;
 
 // A null String is not a valid key for the blob registry's maps.
-const nullURL = { string: null };
-const internalURL = () => ({ string: `blob:blobinternal:///${crypto.randomUUID()}` });
+const nullURL = { stringCopy: null };
+const internalURL = () => ({ stringCopy: `blob:blobinternal:///${crypto.randomUUID()}` });
 const noTopOrigin = { };
 const policyContainer = {
     contentSecurityPolicyResponseHeaders: { headers: [], httpStatusCode: 0 },

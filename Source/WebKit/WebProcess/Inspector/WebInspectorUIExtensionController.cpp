@@ -199,8 +199,8 @@ void WebInspectorUIExtensionController::createTabForExtension(const Inspector::E
     Vector<Ref<JSON::Value>> arguments {
         JSON::Value::create(extensionID),
         JSON::Value::create(tabName),
-        JSON::Value::create(tabIconURL.string()),
-        JSON::Value::create(sourceURL.string()),
+        JSON::Value::create(String { tabIconURL.string() }),
+        JSON::Value::create(String { sourceURL.string() }),
     };
     protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("createTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
@@ -407,7 +407,7 @@ void WebInspectorUIExtensionController::navigateTabForExtension(const Inspector:
 
     Vector<Ref<JSON::Value>> arguments {
         JSON::Value::create(extensionTabIdentifier),
-        JSON::Value::create(sourceURL.string()),
+        JSON::Value::create(String { sourceURL.string() }),
     };
     protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("navigateTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;

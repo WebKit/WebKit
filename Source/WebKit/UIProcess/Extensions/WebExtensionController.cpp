@@ -471,7 +471,7 @@ HashSet<String> WebExtensionController::activeExtensionURLs() const
     HashSet<String> origins;
 
     for (auto& context : m_extensionContexts)
-        origins.add(context->baseURL().protocolHostAndPort().convertToASCIILowercase());
+        origins.add(convertToASCIILowercase(context->baseURL().protocolHostAndPort()));
 
     if (m_configuration->storageIsPersistent()) {
         for (auto& uniqueIdentifier : FileSystem::listDirectory(m_configuration->storageDirectory())) {
@@ -479,7 +479,7 @@ HashSet<String> WebExtensionController::activeExtensionURLs() const
                 continue;
             URL lastSeenBaseURL;
             if (WebExtensionContext::readLastBaseURLFromState(stateFilePath(uniqueIdentifier), lastSeenBaseURL))
-                origins.add(lastSeenBaseURL.protocolHostAndPort().convertToASCIILowercase());
+                origins.add(convertToASCIILowercase(lastSeenBaseURL.protocolHostAndPort()));
         }
     }
 

@@ -304,7 +304,7 @@ TEST_F(WellKnownOriginList, WellKnownURLFromHost)
 {
     auto url = WebCore::wellKnownURL("example.com"_s, "/.well-known/webauthn"_s);
     EXPECT_TRUE(url.isValid());
-    EXPECT_TRUE(url.string() == "https://example.com/.well-known/webauthn"_s);
+    EXPECT_TRUE(equal(url.string(), "https://example.com/.well-known/webauthn"_s));
 }
 
 TEST_F(WellKnownOriginList, WellKnownURLIsCaseInsensitiveInTheHost)

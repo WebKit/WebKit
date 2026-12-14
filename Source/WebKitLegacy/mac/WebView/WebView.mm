@@ -7771,7 +7771,7 @@ static NSAppleEventDescriptor* aeDescFromJSValue(JSC::JSGlobalObject* lexicalGlo
 #if PLATFORM(IOS_FAMILY)
 - (void)removeVisitedLink:(NSURL *)url
 {
-    protect(_private->group->visitedLinkStore())->removeVisitedLink(URL(url).string().createNSString().get());
+    protect(_private->group->visitedLinkStore())->removeVisitedLink(createNSString(URL(url).string()).get());
 }
 #endif
 

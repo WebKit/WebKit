@@ -995,7 +995,7 @@ ConsistentQueryParameterFilteringLevel Quirks::consistentQueryParameterFiltering
 
     auto level = ConsistentQueryParameterFilteringLevel::Disabled;
     if (m_document->settings().consistentQueryParameterFilteringInternalQuirkEnabled())
-        level = needsConsistentQueryParameterFilteringInternal(URL { sourceURL.string().foldCase() }, URL { destinationURL.string().foldCase() });
+        level = needsConsistentQueryParameterFilteringInternal(URL { foldCase(sourceURL.string()) }, URL { foldCase(destinationURL.string()) });
 
     if (page) {
         if (page->requiresConsistentPrivacyQuirkForDomain(sourceURL) || (!destinationURL.isEmpty() && page->requiresConsistentPrivacyQuirkForDomain(destinationURL)))
@@ -1028,7 +1028,7 @@ bool Quirks::needsConsistentQueryParameterFilteringQuirkForScript(const URL& scr
         return true;
 
     if (m_document->settings().consistentQueryParameterFilteringInternalQuirkEnabled()
-        && isConsistentQueryParameterFilteringTrackingScriptInternal(URL { scriptURL.string().foldCase() }))
+        && isConsistentQueryParameterFilteringTrackingScriptInternal(URL { foldCase(scriptURL.string()) }))
         return true;
 
     RefPtr page = m_document->page();

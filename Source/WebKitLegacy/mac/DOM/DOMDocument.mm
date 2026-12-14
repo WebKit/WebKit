@@ -219,7 +219,7 @@
 - (NSString *)URL
 {
     WebCore::JSMainThreadNullState state;
-    return IMPL->urlForBindings().string().createNSString().autorelease();
+    return createNSString(IMPL->urlForBindings().string()).autorelease();
 }
 
 - (NSString *)cookie

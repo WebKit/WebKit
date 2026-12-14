@@ -414,7 +414,7 @@ void WebResourceLoader::didFailServiceWorkerLoad(const ResourceError& error)
         if (coreLoader->options().destination != FetchOptions::Destination::EmptyString || error.isGeneral())
             document->addConsoleMessage(source, MessageLevel::Error, error.localizedDescription());
         if (coreLoader->options().destination != FetchOptions::Destination::EmptyString)
-            document->addConsoleMessage(source, MessageLevel::Error, makeString("Cannot load "_s, error.failingURL().string(), '.'));
+            document->addConsoleMessage(source, MessageLevel::Error, makeString("Cannot load "_s, protect(error.failingURL().string()), '.'));
     }
 
     didFailResourceLoad(error);

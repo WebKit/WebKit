@@ -1348,7 +1348,7 @@ void NetworkResourceLoader::startPreconnectTaskAfterContentRuleListCheck(Network
         auto url = parameters.request.url();
         auto results = backend.processContentRuleListsForPingLoad(url, mainDocumentURL, mainDocumentURL, parameters.request.httpMethod(), ContentExtensions::ContentExtensionsBackend::MainFrameContext::Yes);
         if (results.shouldBlock()) {
-            protectedThis->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, makeString("Content blocker prevented frame displaying "_s, mainDocumentURL.string(), " from preconnecting to "_s, url.string(), " due to early hint"_s));
+            protectedThis->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, makeString("Content blocker prevented frame displaying "_s, protect(mainDocumentURL.string()), " from preconnecting to "_s, protect(url.string()), " due to early hint"_s));
             return;
         }
         ContentExtensions::applyResultsToRequest(WTF::move(results), nullptr, parameters.request);
@@ -1376,7 +1376,7 @@ void NetworkResourceLoader::startPreconnectTaskIgnoringContentRuleLists(NetworkL
     Ref preconnectTask = PreconnectTask::create(*networkSession, WTF::move(parameters));
     preconnectTask->start();
 
-    addConsoleMessage(MessageSource::Network, MessageLevel::Info, makeString("Preconnecting to "_s, url.string(), " due to early hint"_s));
+    addConsoleMessage(MessageSource::Network, MessageLevel::Info, makeString("Preconnecting to "_s, protect(url.string()), " due to early hint"_s));
 #else
     UNUSED_PARAM(parameters);
 #endif // ENABLE(SERVER_PRECONNECT)

@@ -224,10 +224,10 @@ std::optional<String> customTrackerBlockingMessageForConsole(const ContentRuleLi
 
     auto trackerBlockingMessage = "Blocked connection to known tracker"_s;
     if (!requestURL.isEmpty() && !documentURL.isEmpty())
-        return makeString(trackerBlockingMessage, ' ', requestURL.string(), " in frame displaying "_s, documentURL.string());
+        return makeString(trackerBlockingMessage, ' ', protect(requestURL.string()), " in frame displaying "_s, protect(documentURL.string()));
 
     if (!requestURL.isEmpty())
-        return makeString(trackerBlockingMessage, ' ', requestURL.string());
+        return makeString(trackerBlockingMessage, ' ', protect(requestURL.string()));
 
     return trackerBlockingMessage;
 #else
@@ -373,7 +373,7 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
         if (results.summary.madeHTTPS) {
             ASSERT(url.protocolIs("http"_s) || url.protocolIs("ws"_s));
             String newProtocol = url.protocolIs("http"_s) ? "https"_s : "wss"_s;
-            currentDocument->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, makeString("Promoted URL from "_s, url.string(), " to "_s, newProtocol));
+            currentDocument->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, makeString("Promoted URL from "_s, protect(url.string()), " to "_s, newProtocol));
         }
 
         if (results.shouldBlock()) {
@@ -381,7 +381,7 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
             if (auto message = customTrackerBlockingMessageForConsole(results, url, mainDocumentURL))
                 consoleMessage = WTF::move(*message);
             else
-                consoleMessage = makeString("Content blocker prevented frame displaying "_s, mainDocumentURL.string(), " from loading a resource from "_s, url.string());
+                consoleMessage = makeString("Content blocker prevented frame displaying "_s, protect(mainDocumentURL.string()), " from loading a resource from "_s, protect(url.string()));
             currentDocument->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, WTF::move(consoleMessage));
 
             // Quirk for content-blocker interference with Google's anti-flicker optimization (rdar://problem/45968770).

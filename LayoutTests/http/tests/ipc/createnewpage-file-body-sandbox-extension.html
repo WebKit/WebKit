@@ -22,7 +22,7 @@ if (!window.IPC) {
         const frameID = IPC.frameID[0];
         const url = location.href;
 
-        function makeURL(s) { return { string: s }; }
+        function makeURL(s) { return { stringCopy: s }; }
         function makeRequest(u) {
             return {
                 getRequestDataToSerialize: {

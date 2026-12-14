@@ -1134,11 +1134,11 @@ JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, 
 
     if (!referrer.protocolIsFile()) [[unlikely]] {
         auto* promise = JSPromise::create(vm, globalObject->promiseStructure());
-        promise->reject(vm, createError(globalObject, makeString("Could not resolve the referrer's path '"_s, referrer.string(), "', while trying to resolve module '"_s, specifier.data, "'."_s)));
+        promise->reject(vm, createError(globalObject, makeString("Could not resolve the referrer's path '"_s, protect(referrer.string()), "', while trying to resolve module '"_s, specifier.data, "'."_s)));
         return promise;
     }
 
-    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, specifier), Identifier::fromString(vm, referrer.string()), WTF::move(fetchParams), nullptr, deferred);
+    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, specifier), Identifier::fromString(vm, String { referrer.string() }), WTF::move(fetchParams), nullptr, deferred);
     if (scope.exception()) [[unlikely]]
         return rejectWithCaughtException();
 
@@ -1170,18 +1170,18 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
         }
 
         if (!directoryURL.protocolIsFile()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Could not resolve the referrer's path: "_s, directoryURL.string())));
+            throwException(globalObject, scope, createError(globalObject, makeString("Could not resolve the referrer's path: "_s, protect(directoryURL.string()))));
             return { };
         }
 
         auto resolvedURL = specifierIsAbsolute ? URL::fileURLWithFileSystemPath(specifier) : URL(directoryURL, specifier);
         if (!resolvedURL.isValid()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, resolvedURL.string())));
+            throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, protect(resolvedURL.string()))));
             return { };
         }
         ASSERT(resolvedURL.protocolIsFile());
 
-        return Identifier::fromString(vm, resolvedURL.string());
+        return Identifier::fromString(vm, String { resolvedURL.string() });
     };
 
     if (referrerValue.isUndefined())
@@ -2130,7 +2130,7 @@ static URL computeFilePath(VM& vm, JSGlobalObject* globalObject, CallFrame* call
     if (callerRelative) {
         path = URL(callFrame->callerSourceOrigin(vm).url(), fileName);
         if (!path.protocolIsFile()) {
-            throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, path.string())));
+            throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, protect(path.string()))));
             return URL();
         }
     } else
@@ -2193,7 +2193,7 @@ JSC_DEFINE_HOST_FUNCTION(functionWorkerImportScripts, (JSGlobalObject* globalObj
         RETURN_IF_EXCEPTION(scope, { });
         URL url(base, urlString);
         if (!url.protocolIsFile())
-            return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, url.string())));
+            return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, protect(url.string()))));
         urls.append(WTF::move(url));
     }
 
@@ -2379,7 +2379,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCallerSourceOrigin, (JSGlobalObject* globalObje
     SourceOrigin sourceOrigin = callFrame->callerSourceOrigin(vm);
     if (sourceOrigin.url().isNull())
         return JSValue::encode(jsNull());
-    return JSValue::encode(jsString(vm, sourceOrigin.string()));
+    return JSValue::encode(jsString(vm, String { sourceOrigin.string() }));
 }
 
 // This class doesn't use WTF::File because we don't want to map the entire file into dirty memory
@@ -2447,7 +2447,7 @@ JSC_DEFINE_HOST_FUNCTION(functionOpenFile, (JSGlobalObject* globalObject, CallFr
 
     FILE* descriptor = posixFopen(FileSystem::fileSystemRepresentation(filePath.fileSystemPath()), "r"_s);
     if (!descriptor)
-        return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, filePath.string(), " fopen had error: "_s, safeStrerror(errno))));
+        return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, protect(filePath.string()), " fopen had error: "_s, safeStrerror(errno))));
 
     RELEASE_AND_RETURN(scope, JSValue::encode(JSFileDescriptor::create(vm, globalObject, WTF::move(descriptor))));
 }

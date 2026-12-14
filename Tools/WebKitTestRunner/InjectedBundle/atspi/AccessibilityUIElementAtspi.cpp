@@ -1574,7 +1574,7 @@ RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::url()
     if (axURL.isNull())
         return adoptRef(JSStringCreateWithUTF8CString("AXURL: (null)"));
 
-    auto stringURL = axURL.string();
+    String stringURL = axURL.string();
     if (axURL.protocolIsFile()) {
         // Do not expose absolute paths.
         auto index = stringURL.find("LayoutTests"_s);

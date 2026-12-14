@@ -1369,7 +1369,7 @@ NSDictionary *WebPageProxy::contentsOfUserInterfaceItem(NSString *userInterfaceI
 #if PLATFORM(MAC)
 bool WebPageProxy::isQuarantinedAndNotUserApproved(const URL& fileURL)
 {
-    auto filePath = fileURL.fileSystemPath();
+    String filePath = fileURL.fileSystemPath();
     if (!filePath.endsWithIgnoringASCIICase(".webarchive"_s))
         return false;
 

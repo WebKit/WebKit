@@ -131,11 +131,11 @@ RefPtr<StringImpl> ISOWebVTTCue::toJSONString() const
     auto object = JSON::Object::create();
 
     object->setString("text"_s, m_cueText);
-    object->setString("sourceId"_s, encodeWithURLEscapeSequences(m_sourceID));
-    object->setString("id"_s, encodeWithURLEscapeSequences(m_identifier));
+    object->setString("sourceId"_s, encodeWithURLEscapeSequences(m_sourceID.impl()));
+    object->setString("id"_s, encodeWithURLEscapeSequences(m_identifier.impl()));
 
-    object->setString("originalStartTime"_s, encodeWithURLEscapeSequences(m_originalStartTime));
-    object->setString("settings"_s, encodeWithURLEscapeSequences(m_settings));
+    object->setString("originalStartTime"_s, encodeWithURLEscapeSequences(m_originalStartTime.impl()));
+    object->setString("settings"_s, encodeWithURLEscapeSequences(m_settings.impl()));
 
     object->setDouble("presentationTime"_s, m_presentationTime.toDouble());
     object->setDouble("duration"_s, m_duration.toDouble());

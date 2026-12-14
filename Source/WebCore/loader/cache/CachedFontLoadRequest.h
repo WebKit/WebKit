@@ -77,7 +77,7 @@ private:
         bool result = font->ensureCustomFontData();
         if (!result && font->didRefuseToParseCustomFontWithSafeFontParser()) {
             if (RefPtr context = m_context.get()) {
-                auto message = makeString("[Lockdown Mode] This font wasn't parsed: "_s, font->url().string());
+                auto message = makeString("[Lockdown Mode] This font wasn't parsed: "_s, protect(font->url().string()));
                 context->addConsoleMessage(MessageSource::Security, MessageLevel::Info, message);
             }
         }

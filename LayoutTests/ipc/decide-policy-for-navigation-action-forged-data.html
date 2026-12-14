@@ -51,8 +51,8 @@ if (!window.IPC) {
             getRequestDataToSerialize: {
                 variantType: "WebCore::ResourceRequest::RequestData",
                 variant: {
-                    m_url: { string: url },
-                    m_firstPartyForCookies: { string: url },
+                    m_url: { stringCopy: url },
+                    m_firstPartyForCookies: { stringCopy: url },
                     m_timeoutInterval: 60,
                     m_httpMethod: "GET",
                     m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },

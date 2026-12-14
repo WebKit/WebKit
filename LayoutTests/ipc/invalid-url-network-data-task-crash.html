@@ -17,8 +17,8 @@ setTimeout(async () => {
             getRequestDataToSerialize: {
                 variantType: 'WebCore::ResourceRequest::RequestData',
                 variant: {
-                    m_url: { string: url },
-                    m_firstPartyForCookies: { string: '' },
+                    m_url: { stringCopy: url },
+                    m_firstPartyForCookies: { stringCopy: '' },
                     m_timeoutInterval: 100,
                     m_httpMethod: '',
                     m_httpHeaderFields: {

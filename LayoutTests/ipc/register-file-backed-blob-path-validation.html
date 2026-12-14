@@ -20,7 +20,7 @@ const { CoreIPC } = await import("./coreipc.js");
 
 function blobSize(u) {
     return new Promise(res => {
-        CoreIPC.Networking.NetworkConnectionToWebProcess.BlobSize(0, { url: { string: u } },
+        CoreIPC.Networking.NetworkConnectionToWebProcess.BlobSize(0, { url: { stringCopy: u } },
             (parsed) => res(parsed && parsed.resultSize !== undefined ? Number(parsed.resultSize) : -1));
     });
 }
@@ -46,8 +46,8 @@ function generalStoragePath() {
     let targetPath = storagePath + '/salt';
     let blobURL = URL.createObjectURL(new Blob([new Uint8Array([0])]));
     CoreIPC.Networking.NetworkConnectionToWebProcess.RegisterInternalBlobURLOptionallyFileBacked(0, {
-        url: { string: blobURL },
-        srcURL: { string: `blob:blobinternal:///${crypto.randomUUID()}` },
+        url: { stringCopy: blobURL },
+        srcURL: { stringCopy: `blob:blobinternal:///${crypto.randomUUID()}` },
         fileBackedPath: targetPath,
         contentType: 'application/octet-stream',
     });
@@ -58,14 +58,14 @@ function generalStoragePath() {
     // serialized, so register one the same way Blob's copy constructor does.
     let srcURL = `blob:blobinternal:///${crypto.randomUUID()}`;
     CoreIPC.Networking.NetworkConnectionToWebProcess.RegisterInternalBlobURL(0, {
-        url: { string: srcURL },
-        blobParts: [{ m_dataOrURL: { variantType: 'URL', variant: { string: URL.createObjectURL(new Blob([new Uint8Array([1, 2, 3])])) } } }],
+        url: { stringCopy: srcURL },
+        blobParts: [{ m_dataOrURL: { variantType: 'URL', variant: { stringCopy: URL.createObjectURL(new Blob([new Uint8Array([1, 2, 3])])) } } }],
         contentType: 'application/octet-stream',
     });
     let aliasURL = `blob:blobinternal:///${crypto.randomUUID()}`;
     CoreIPC.Networking.NetworkConnectionToWebProcess.RegisterInternalBlobURLOptionallyFileBacked(0, {
-        url: { string: aliasURL },
-        srcURL: { string: srcURL },
+        url: { stringCopy: aliasURL },
+        srcURL: { stringCopy: srcURL },
         fileBackedPath: targetPath,
         contentType: 'application/octet-stream',
     });

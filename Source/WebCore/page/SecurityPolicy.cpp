@@ -86,8 +86,8 @@ String SecurityPolicy::referrerToOriginString(const URL& referrer)
 
 String SecurityPolicy::generateReferrerHeader(ReferrerPolicy referrerPolicy, const URL& url, const URL& referrer, const OriginAccessPatterns& patterns)
 {
-    ASSERT(referrer.string() == URL { referrer.string() }.strippedForUseAsReferrer().string
-        || referrer.string() == SecurityOrigin::create(URL { referrer.string() })->toString());
+    ASSERT(equal(referrer.string(), URL { referrer.string() }.strippedForUseAsReferrer().string)
+        || equal(referrer.string(), SecurityOrigin::create(URL { referrer.string() })->toString().impl()));
 
     if (referrer.isEmpty())
         return String();

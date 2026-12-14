@@ -689,7 +689,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
             auto textContent = Inspector::ResourceUtilities::textContentForCachedResource(*cachedResource);
             if (!textContent)
                 continue;
-            auto urlString = cachedResource->url().string();
+            String urlString = cachedResource->url().string();
             cachedResourceURLs.add(urlString);
             int matchesCount = Inspector::ContentSearchUtilities::countRegularExpressionMatches(regex, *textContent);
             if (!matchesCount)

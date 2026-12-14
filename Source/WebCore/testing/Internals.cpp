@@ -4800,7 +4800,7 @@ void Internals::removeURLSchemeRegisteredAsBypassingContentSecurityPolicy(const 
 
 void Internals::registerDefaultPortForProtocol(unsigned short port, const String& protocol)
 {
-    registerDefaultPortForProtocolForTesting(port, protocol);
+    registerDefaultPortForProtocolForTesting(port, protocol.impl());
 }
 
 Ref<MallocStatistics> Internals::mallocStatistics() const
@@ -6828,7 +6828,7 @@ void Internals::asyncCreateFile(const String& path, DOMPromiseDeferred<IDLInterf
     }
 
     if (RefPtr page = document->page()) {
-        auto fileSystemPath = url.fileSystemPath();
+        String fileSystemPath = url.fileSystemPath();
         page->chrome().client().registerBlobPathForTesting(fileSystemPath, [promise = WTF::move(promise), weakDocument = WeakPtr { *document }, url = WTF::move(url)] () mutable {
             RefPtr document = weakDocument;
             if (!document) {

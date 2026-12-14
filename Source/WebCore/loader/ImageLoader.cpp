@@ -499,7 +499,7 @@ void ImageLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetr
         m_hasPendingErrorEvent = true;
         loadEventSenderSingleton().dispatchEventSoon(*this, eventNames().errorEvent);
 
-        auto message = makeString("Cannot load image "_s, imageURL.string(), " due to access control checks."_s);
+        auto message = makeString("Cannot load image "_s, protect(imageURL.string()), " due to access control checks."_s);
         protect(document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message);
 
         if (hasPendingDecodePromises())

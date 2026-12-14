@@ -121,7 +121,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKNavigationAction);
 {
     if (RetainPtr request = _navigationAction->request().nsURLRequest(WebCore::HTTPBodyUpdatePolicy::UpdateHTTPBody))
         return request.autorelease();
-    return [NSURLRequest requestWithURL:bridge_cast(URL::createCFURL(_navigationAction->data().invalidURLString).get())];
+    return [NSURLRequest requestWithURL:bridge_cast(URL::createCFURL(_navigationAction->data().invalidURLString.impl()).get())];
 }
 
 - (BOOL)shouldPerformDownload

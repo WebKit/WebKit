@@ -126,7 +126,7 @@ ServiceWorker* ServiceWorkerRegistration::getNewestWorker() const
     return m_activeWorker.get();
 }
 
-const String& ServiceWorkerRegistration::scope() const
+StringImpl* ServiceWorkerRegistration::scope() const
 {
     return m_registrationData.scopeURL.string();
 }

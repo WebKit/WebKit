@@ -134,7 +134,7 @@ Vector<uint8_t> Download::resumeDataWithResumeInfo(std::span<const uint8_t> resu
     [dictionary setObject:@(info.advancedPrivacyProtections.toRaw()) forKey:advancedPrivacyProtectionsResumeKey];
     [dictionary setObject:@(info.wasPrivateRelayed) forKey:wasPrivateRelayedResumeKey];
     if (info.url.isValid())
-        [dictionary setObject:info.url.string().createNSString().get() forKey:downloadURLResumeKey];
+        [dictionary setObject:createNSString(info.url.string()).get() forKey:downloadURLResumeKey];
     RetainPtr updatedData = [NSPropertyListSerialization dataWithPropertyList:dictionary.get() format:NSPropertyListXMLFormat_v1_0 options:0 error:nullptr];
     if (!updatedData)
         return resumeData;

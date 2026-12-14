@@ -213,7 +213,7 @@ ExceptionOr<void> History::updateAndCheckStateObjectQuota(const URL& fullURL, Se
     static Seconds stateObjectTimeSpan { 10_s };
     static unsigned perStateObjectTimeSpanLimit = 100;
 
-    Checked<unsigned> urlSize = fullURL.string().length();
+    Checked<unsigned> urlSize = WTF::length(fullURL.string());
     urlSize *= 2;
 
     Checked<uint64_t> payloadSize = urlSize;
@@ -284,7 +284,7 @@ ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& data
             return createBlockedURLSecurityErrorWithMessageSuffix("URL is invalid"_s);
 
         // The checks below are loosely implementing https://html.spec.whatwg.org/#can-have-its-url-rewritten
-        if (!protocolHostAndPortAreEqual(fullURL, documentURL) || fullURL.user() != documentURL.user() || fullURL.password() != documentURL.password())
+        if (!protocolHostAndPortAreEqual(fullURL, documentURL) || !equal(fullURL.user(), documentURL.user()) || !equal(fullURL.password(), documentURL.password()))
             return createBlockedURLSecurityErrorWithMessageSuffix("Protocols, domains, ports, usernames, and passwords must match."_s);
 
         if (fullURL.protocolIsFile()
@@ -292,7 +292,7 @@ ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& data
             && linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::PushStateFilePathRestriction)
 #endif
             && !document->quirks().shouldDisablePushStateFilePathRestrictions()
-            && fullURL.fileSystemPath() != documentURL.fileSystemPath()) {
+            && !equal(fullURL.fileSystemPath(), documentURL.fileSystemPath())) {
             return createBlockedURLSecurityErrorWithMessageSuffix("Only differences in query and fragment are allowed for file: URLs."_s);
         }
 

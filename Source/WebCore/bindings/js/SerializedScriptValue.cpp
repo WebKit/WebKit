@@ -1196,7 +1196,7 @@ public:
         if (RefPtr blob = JSBlob::toWrapped(vm, obj)) {
             write(BlobTag);
             m_blobHandles.append(blob->handle().isolatedCopy());
-            write(blob->url().string());
+            write(String { blob->url().string() });
             write(blob->type());
             static_assert(sizeof(uint64_t) == sizeof(decltype(blob->size())));
             uint64_t size = blob->size();
@@ -1458,7 +1458,7 @@ private:
     {
         m_blobHandles.append(file.handle().isolatedCopy());
         write(file.path());
-        write(file.url().string());
+        write(String { file.url().string() });
         write(file.type());
         write(file.name());
         if (m_forStorage == SerializationForStorage::No)
@@ -4055,7 +4055,7 @@ size_t SerializedScriptValue::computeMemoryCost() const
 #endif
 
     for (auto& handle : m_internals->blobHandles)
-        cost += handle.url().string().sizeInBytes();
+        cost += sizeInBytes(handle.url().string());
 
     return cost;
 }
@@ -4718,8 +4718,8 @@ Ref<SerializedScriptValue> SerializedScriptValue::nullValue()
 
 Vector<String> SerializedScriptValue::blobURLs() const
 {
-    return m_internals->blobHandles.map([](auto& handle) {
-        return handle.url().string().isolatedCopy();
+    return m_internals->blobHandles.map([](auto& handle) -> String {
+        return isolatedCopy(handle.url().string());
     });
 }
 

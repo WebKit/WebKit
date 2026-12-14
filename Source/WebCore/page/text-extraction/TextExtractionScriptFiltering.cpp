@@ -93,7 +93,7 @@ void applyScriptFilteringRules(const String& input, const URL& documentURL, cons
         completion(WTF::move(shortestFilteredString));
     });
 
-    auto urlString = documentURL.string();
+    String urlString = documentURL.string();
     Ref world = mainThreadNormalWorldSingleton();
 
     for (auto& [name, urlPattern, source] : borrow(rules)) {

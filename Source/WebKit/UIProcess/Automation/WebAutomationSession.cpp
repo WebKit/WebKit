@@ -2320,7 +2320,7 @@ void WebAutomationSession::webProcessDidTerminate(WebCore::ProcessIdentifier pro
 void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
 {
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
-    auto url = currentOrInitialURL(frame).string();
+    String url = currentOrInitialURL(frame).string();
     Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
     if (RefPtr parentFrame = frame.parentFrame())
         parentHandle = effectiveHandleForWebFrameProxy(*parentFrame);
@@ -2367,7 +2367,7 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 void WebAutomationSession::contextDestroyedForFrame(const WebFrameProxy& frame)
 {
     auto contextHandle = effectiveHandleForWebFrameProxy(frame);
-    auto url = currentOrInitialURL(frame).string();
+    String url = currentOrInitialURL(frame).string();
     Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
     if (RefPtr parentFrame = frame.parentFrame())
         parentHandle = effectiveHandleForWebFrameProxy(*parentFrame);

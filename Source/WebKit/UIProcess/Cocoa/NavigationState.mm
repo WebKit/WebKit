@@ -474,7 +474,7 @@ static void interceptMarketplaceKitNavigation(Ref<API::NavigationAction>&& actio
         if (!sourceFrameID || !page)
             return;
 
-        page->addConsoleMessage(*sourceFrameID, source, MessageLevel::Error, makeString("Can't handle MarketplaceKit link "_s, url.string(), " due to error: "_s, error));
+        page->addConsoleMessage(*sourceFrameID, source, MessageLevel::Error, makeString("Can't handle MarketplaceKit link "_s, protect(url.string()), " due to error: "_s, error));
     };
 
     RefPtr mainFrame = page.mainFrame();

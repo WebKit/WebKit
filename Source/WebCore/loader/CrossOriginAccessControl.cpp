@@ -208,7 +208,7 @@ String validateCrossOriginRedirectionURL(const URL& redirectURL)
         return "not allowed to follow a cross-origin CORS redirection with non CORS scheme"_s;
 
     if (redirectURL.hasCredentials())
-        return makeString("redirection URL "_s, redirectURL.string(), " has credentials"_s);
+        return makeString("redirection URL "_s, protect(redirectURL.string()), " has credentials"_s);
 
     return { };
 }

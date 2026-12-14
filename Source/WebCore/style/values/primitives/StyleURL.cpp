@@ -59,7 +59,7 @@ AtomString URL::fragment() const
 
     // A bare "#id" same-document reference is stored unresolved (an invalid URL), so WTF::URL can't
     // report its fragment; read it directly from the string.
-    auto string = resolved.string();
+    WTF::String string = resolved.string();
     return string.startsWith('#') ? StringView(string).substring(1).toAtomString() : nullAtom();
 }
 

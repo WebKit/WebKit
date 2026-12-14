@@ -313,7 +313,7 @@ template<> struct TestArgumentCoder<WTF::UUID> {
 };
 
 template<> struct TestArgumentCoder<URL> {
-    template<typename Encoder> static void encode(Encoder& encoder, const URL& url) { encoder << url.string(); }
+    template<typename Encoder> static void encode(Encoder& encoder, const URL& url) { encoder << String { url.string() }; }
     template<typename Decoder> static std::optional<URL> decode(Decoder& decoder)
     {
         auto string = decoder.template decode<String>();

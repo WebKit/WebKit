@@ -102,11 +102,11 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
             if (matched->isNull())
                 return makeUnexpected("specifier is blocked"_s);
             auto afterPrefix = normalizedSpecifier.string().substring(length);
-            ASSERT(matched->string().endsWith('/'));
+            ASSERT(endsWith(matched->string(), '/'));
             URL url { matched.value(), afterPrefix };
             if (!url.isValid())
                 return makeUnexpected("specifier is blocked"_s);
-            if (!url.string().startsWith(matched->string()))
+            if (!startsWith(url.string(), matched->string()))
                 return makeUnexpected("specifier is blocked"_s);
             return url;
         }
@@ -136,7 +136,7 @@ URL ImportMap::resolve(const String& specifier, const URL& baseURL)
     dataLogLnIf(ImportMapInternal::verbose, "Resolve ", specifier, " with ", baseURL);
     for (auto& scope : m_scopesVector) {
         dataLogLnIf(ImportMapInternal::verbose, "    Scope ", scope);
-        if (scope == baseURL || (scope.string().endsWith('/') && baseURL.string().startsWith(scope.string()))) {
+        if (scope == baseURL || (endsWith(scope.string(), '/') && startsWith(baseURL.string(), scope.string()))) {
             dataLogLnIf(ImportMapInternal::verbose, "        Matching");
             auto result = resolveImportMatch(normalizedSpecifier, asURL, m_scopesMap.get(scope));
             if (!result)
@@ -196,8 +196,8 @@ static ImportMap::SpecifierMap sortAndNormalizeSpecifierMap(Ref<JSON::Object> im
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
-            if (key.endsWith('/') && !addressURL.string().endsWith('/')) [[unlikely]] {
-                reporter.reportWarning(makeString("address "_s, addressURL.string(), " does not end with '/' while key "_s, key, " ends with '/'"_s));
+            if (key.endsWith('/') && !endsWith(addressURL.string(), '/')) [[unlikely]] {
+                reporter.reportWarning(makeString("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s));
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
@@ -382,7 +382,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
         if (!iter.isNewEntry) {
             // 4.1.1. The user agent may report the removed rule as a warning to the
             // developer console.
-            reporter.reportWarning(makeString("An import map integrity rule for url '"_s, url.string(), "' was removed, as it conflicted with already defined integrity rules."_s));
+            reporter.reportWarning(makeString("An import map integrity rule for url '"_s, protect(url.string()), "' was removed, as it conflicted with already defined integrity rules."_s));
             // 4.1.2 Continue.
             continue;
         }

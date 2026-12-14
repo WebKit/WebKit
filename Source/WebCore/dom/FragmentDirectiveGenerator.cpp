@@ -205,13 +205,13 @@ void FragmentDirectiveGenerator::generateFragmentDirective(const SimpleRange& te
     if (directive) {
         Vector<String> components;
         if (!directive->prefix.isEmpty())
-            components.append(makeString(percentEncodeFragmentDirectiveSpecialCharacters(directive->prefix), '-'));
+            components.append(makeString(percentEncodeFragmentDirectiveSpecialCharacters(directive->prefix.impl()), '-'));
         if (!directive->startText.isEmpty())
-            components.append(percentEncodeFragmentDirectiveSpecialCharacters(directive->startText));
+            components.append(percentEncodeFragmentDirectiveSpecialCharacters(directive->startText.impl()));
         if (!directive->endText.isEmpty())
-            components.append(percentEncodeFragmentDirectiveSpecialCharacters(directive->endText));
+            components.append(percentEncodeFragmentDirectiveSpecialCharacters(directive->endText.impl()));
         if (!directive->suffix.isEmpty())
-            components.append(makeString('-', percentEncodeFragmentDirectiveSpecialCharacters(directive->suffix)));
+            components.append(makeString('-', percentEncodeFragmentDirectiveSpecialCharacters(directive->suffix.impl())));
 
         static constexpr auto textDirectivePrefix = ":~:text="_s;
         m_urlWithFragment.setFragmentIdentifier(makeString(textDirectivePrefix, makeStringByJoining(components, ","_s)));

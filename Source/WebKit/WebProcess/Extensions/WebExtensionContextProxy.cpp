@@ -205,7 +205,7 @@ void WebExtensionContextProxy::addFrameWithExtensionContent(WebFrame& frame)
 
 bool WebExtensionContextProxy::isURLForThisExtension(const URL& url) const
 {
-    return url.isValid() && url.string().startsWith(m_baseURL.string());
+    return url.isValid() && startsWith(url.string(), m_baseURL.string());
 }
 
 std::optional<WebExtensionTabIdentifier> WebExtensionContextProxy::tabIdentifier(WebPage& page) const

@@ -131,7 +131,7 @@ bool CSSFontFaceSource::shouldIgnoreFontLoadCompletions() const
 
 void CSSFontFaceSource::opportunisticallyStartFontDataURLLoading(DownloadableBinaryFontTrustedTypes trustedType)
 {
-    if (status() == Status::Pending && m_fontRequest && m_fontRequest->url().protocolIsData() && m_fontRequest->url().string().length() < MB)
+    if (status() == Status::Pending && m_fontRequest && m_fontRequest->url().protocolIsData() && length(m_fontRequest->url().string()) < MB)
         load(trustedType);
 }
 

@@ -225,7 +225,7 @@ void NetworkInterceptionSink::resolveInspectorRequest(ResourceLoaderIdentifier i
     case Inspector::NetworkInterceptionAction::Fail:
         if (RefPtr frame = loader->frame()) {
             if (RefPtr document = frame->document())
-                document->addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Info, makeString("Web Inspector blocked "_s, loader->url().string(), " from loading"_s), loader->identifier() ? loader->identifier()->toUInt64() : 0));
+                document->addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Info, makeString("Web Inspector blocked "_s, protect(loader->url().string()), " from loading"_s), loader->identifier() ? loader->identifier()->toUInt64() : 0));
         }
         loader->didFail(ResourceError(errorDomainInspectorNetworkAgent, 0, loader->url(), "Blocked by Web Inspector"_s, resourceErrorType(resolution.errorType)));
         return;

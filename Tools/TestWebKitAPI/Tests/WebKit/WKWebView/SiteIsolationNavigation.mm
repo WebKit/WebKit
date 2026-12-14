@@ -5884,9 +5884,9 @@ TEST(SiteIsolation, ThirdPartyCookieBlockingSpoofedWebPageProxyID)
     NSString *attackScript = [NSString stringWithFormat:
         @"const CoreIPC = new CoreIPCClass();"
         "const reply = await new Promise(resolve => CoreIPC.Networking.NetworkConnectionToWebProcess.GetRawCookies(0, {"
-        "  firstParty: { string: 'https://attacker.example/' },"
+        "  firstParty: { stringCopy: 'https://attacker.example/' },"
         "  sameSiteInfo: { isSameSite: false, isTopSite: false, isSafeHTTPMethod: true },"
-        "  url: { string: 'https://webkit.org/' },"
+        "  url: { stringCopy: 'https://webkit.org/' },"
         "  frameID: { optionalValue: BigInt(IPC.frameID) },"
         "  pageID: { optionalValue: BigInt(IPC.pageID) },"
         "  webPageProxyID: { optionalValue: %llun },"

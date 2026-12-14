@@ -83,7 +83,7 @@ void ServiceWorkerWindowClient::navigate(ScriptExecutionContext& context, const 
     }
 
     if (url.protocolIsAbout()) {
-        promise->reject(Exception { ExceptionCode::TypeError, makeString("ServiceWorkerClients.navigate() cannot be called with URL "_s, url.string()) });
+        promise->reject(Exception { ExceptionCode::TypeError, makeString("ServiceWorkerClients.navigate() cannot be called with URL "_s, protect(url.string())) });
         return;
     }
 

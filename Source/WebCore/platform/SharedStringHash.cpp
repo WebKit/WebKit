@@ -284,7 +284,7 @@ SharedStringHash computeVisitedLinkHash(const URL& base, const AtomString& attri
     if (attributeURL.isEmpty())
         return 0;
 
-    if ((base.string().isEmpty() || base.string().is8Bit()) && attributeURL.is8Bit())
+    if ((isEmpty(base.string()) || is8Bit(base.string())) && attributeURL.is8Bit())
         return computeSharedStringHashInline(base, attributeURL.span8());
 
     auto upconvertedCharacters = StringView(attributeURL.string()).upconvertedCharacters();

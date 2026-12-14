@@ -891,7 +891,7 @@ bool Navigation::documentCanHaveURLRewritten(const Document& document, const URL
     if (!documentOrigin->isSameOriginAs(targetOrigin))
         return false;
 
-    if (documentURL.user() != targetURL.user() || documentURL.password() != targetURL.password())
+    if (!equal(documentURL.user(), targetURL.user()) || !equal(documentURL.password(), targetURL.password()))
         return false;
 
     if (targetURL.protocolIsInHTTPFamily())

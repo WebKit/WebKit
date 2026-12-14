@@ -3796,14 +3796,14 @@ static bool didStartURLSchemeTaskForImportedScript = false;
 
     NSURL *finalURL = task.request.URL;
 
-    if (URL(finalURL).string().endsWith("importedScript.js"_s))
+    if (endsWith(URL(finalURL).string(), "importedScript.js"_s))
         didStartURLSchemeTaskForImportedScript = true;
 
-    if (URL(finalURL).string().endsWith(".xml"_s))
+    if (endsWith(URL(finalURL).string(), ".xml"_s))
         didStartURLSchemeTaskForXMLFile = true;
 
     NSMutableDictionary* headerDictionary = [NSMutableDictionary dictionary];
-    if (URL(finalURL).string().endsWith(".js"_s))
+    if (endsWith(URL(finalURL).string(), ".js"_s))
         [headerDictionary setObject:@"text/javascript" forKey:@"Content-Type"];
     else
         [headerDictionary setObject:@"text/html" forKey:@"Content-Type"];

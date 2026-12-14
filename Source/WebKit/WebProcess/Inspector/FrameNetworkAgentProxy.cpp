@@ -210,7 +210,7 @@ void FrameNetworkAgentProxy::willSendRequest(ResourceLoaderIdentifier resourceID
 
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
     auto walltime = WallTime::now().secondsSinceEpoch().value();
-    auto documentURL = protectedLoader->url().string();
+    String documentURL = protectedLoader->url().string();
     std::optional<ResourceResponse> optionalRedirectResponse;
     if (!redirectResponse.isNull())
         optionalRedirectResponse = redirectResponse;
@@ -256,7 +256,7 @@ void FrameNetworkAgentProxy::willSendRequestOfType(ResourceLoaderIdentifier reso
 
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
     auto walltime = WallTime::now().secondsSinceEpoch().value();
-    auto documentURL = protectedLoader->url().string();
+    String documentURL = protectedLoader->url().string();
 
     RefPtr frame = protectedLoader->frame();
     RefPtr document = frame->document();
@@ -440,7 +440,7 @@ void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* load
     auto bodySize = cachedResource.encodedSize();
 
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
-    auto documentURL = protectedLoader->url().string();
+    String documentURL = protectedLoader->url().string();
 
     RefPtr frame = protectedLoader->frame();
     RefPtr document = frame->document();

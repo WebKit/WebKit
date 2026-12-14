@@ -94,7 +94,7 @@ NODELETE static HashMap<String, RefPtr<WebExtensionMatchPattern>>& patternCache(
 
 void WebExtensionMatchPattern::registerCustomURLScheme(const String& urlScheme)
 {
-    auto canonicalScheme = URLParser::maybeCanonicalizeScheme(urlScheme);
+    std::optional<String> canonicalScheme = URLParser::maybeCanonicalizeScheme(urlScheme);
     ASSERT(canonicalScheme);
 
     extensionSchemes().addVoid(canonicalScheme.value());

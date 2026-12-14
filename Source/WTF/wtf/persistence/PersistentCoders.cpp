@@ -107,7 +107,7 @@ std::optional<String> Coder<String>::decodeForPersistence(Decoder& decoder)
 
 void Coder<URL>::encodeForPersistence(Encoder& encoder, const URL& url)
 {
-    encoder << url.string();
+    encoder << String { url.string() };
 }
 
 std::optional<URL> Coder<URL>::decodeForPersistence(Decoder& decoder)

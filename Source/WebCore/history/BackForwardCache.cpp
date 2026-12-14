@@ -382,7 +382,7 @@ void BackForwardCache::dump() const
     for (auto& item : borrow(m_cachedPageMap)) {
         if (auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value)) {
             RefPtr document = (*cachedPage)->document();
-            SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document.get(), document ? document->url().string() : ""_si);
+            SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document.get(), document ? protect(document->url().string()) : ""_si);
         }
     }
 }

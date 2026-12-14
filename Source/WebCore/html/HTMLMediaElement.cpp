@@ -269,8 +269,8 @@ struct LogArgument<URL> {
 #if !LOG_DISABLED
         static const unsigned maximumURLLengthForLogging = 512;
 
-        if (url.string().length() < maximumURLLengthForLogging)
-            return url.string().impl();
+        if (length(url.string()) < maximumURLLengthForLogging)
+            return url.string();
         return makeString(StringView(url.string()).left(maximumURLLengthForLogging), "..."_s).releaseImpl();
 #else
         UNUSED_PARAM(url);

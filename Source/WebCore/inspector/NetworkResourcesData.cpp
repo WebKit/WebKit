@@ -152,7 +152,7 @@ void NetworkResourcesData::responseReceived(StringImpl* requestId, StringImpl* f
         return;
 
     resourceData->setFrameId(frameId);
-    resourceData->setURL(response.url().string().impl());
+    resourceData->setURL(protect(response.url().string()));
     resourceData->setHTTPStatusCode(response.httpStatusCode());
     resourceData->setHTTPStatusText(response.httpStatusText().impl());
     resourceData->setType(type);

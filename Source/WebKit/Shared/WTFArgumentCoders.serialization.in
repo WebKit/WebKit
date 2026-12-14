@@ -23,7 +23,7 @@
 webkit_platform_headers: "StreamConnectionEncoder.h"
 
 [WebKitPlatform, AdditionalEncoder=StreamConnectionEncoder] class WTF::URL {
-    String string()
+    String stringCopy()
 }
 
 header: <wtf/text/CString.h>

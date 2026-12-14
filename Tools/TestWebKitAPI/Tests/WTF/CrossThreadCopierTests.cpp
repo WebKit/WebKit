@@ -153,10 +153,10 @@ TEST(WTF_CrossThreadCopier, Variant)
 
     // URL::isolatedCopy() still copies its string.
     variant = URL { "bar"_str };
-    impl = std::get<URL>(variant).string().impl();
+    impl = std::get<URL>(variant).string();
     copy = crossThreadCopy(variant);
     ASSERT_EQ(copy, variant);
-    EXPECT_NE(std::get<URL>(copy).string().impl(), impl);
+    EXPECT_NE(std::get<URL>(copy).string(), impl);
 
     variant = "foo"_str;
     impl = std::get<String>(variant).impl();
@@ -165,10 +165,10 @@ TEST(WTF_CrossThreadCopier, Variant)
     EXPECT_EQ(std::get<String>(copy).impl(), impl);
 
     variant = URL { "bar"_str };
-    impl = std::get<URL>(variant).string().impl();
+    impl = std::get<URL>(variant).string();
     copy = crossThreadCopy(WTF::move(variant));
     ASSERT_EQ(std::get<URL>(copy), URL { "bar"_str });
-    EXPECT_EQ(std::get<URL>(copy).string().impl(), impl);
+    EXPECT_EQ(std::get<URL>(copy).string(), impl);
 }
 
 TEST(WTF_CrossThreadCopier, HashMap)
@@ -255,18 +255,18 @@ TEST(WTF_CrossThreadCopier, ListHashSet)
     urlSet.add(URL { "https://example.com/bar"_str });
     urlSet.add(URL { "https://example.com/baz"_str });
     for (auto& item : urlSet)
-        urlImpls.add(makeUTF8CString(item.string()), item.string().impl());
+        urlImpls.add(makeUTF8CString(item.string()), item.string());
 
     auto urlCopy = crossThreadCopy(urlSet);
     EXPECT_EQ(copyToVector(urlCopy), expectedURLs);
     for (auto& item : urlCopy)
-        EXPECT_NE(item.string().impl(), urlImpls.get(makeUTF8CString(item.string())));
+        EXPECT_NE(item.string(), urlImpls.get(makeUTF8CString(item.string())));
 
     auto urlCopy2 = crossThreadCopy(WTF::move(urlSet));
     EXPECT_EQ(copyToVector(urlCopy2), expectedURLs);
     EXPECT_TRUE(urlSet.isEmpty());
     for (auto& item : urlCopy2)
-        EXPECT_EQ(item.string().impl(), urlImpls.get(makeUTF8CString(item.string())));
+        EXPECT_EQ(item.string(), urlImpls.get(makeUTF8CString(item.string())));
 
     static_assert(!CrossThreadCopier<ListHashSet<int>>::IsNeeded);
     ListHashSet<int> intSet { 3, 1, 2 };

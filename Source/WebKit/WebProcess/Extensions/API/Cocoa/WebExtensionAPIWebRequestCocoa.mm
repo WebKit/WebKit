@@ -265,7 +265,7 @@ static NSMutableDictionary *webRequestDetailsForResourceLoad(const ResourceLoadI
         parentFrameIdKey: @(toWebAPI(parentFrameIdentifier)),
         requestIdKey: adoptNS([[NSString alloc] initWithFormat:@"%llu", resourceLoad.resourceLoadID.toUInt64()]).get(),
         timeStampKey: @(floor(resourceLoad.eventTimestamp.approximate<WallTime>().secondsSinceEpoch().milliseconds())),
-        @"url": resourceLoad.originalURL.string().createNSString().get(),
+        @"url": createNSString(resourceLoad.originalURL.string()).get(),
         @"tabId": @(toWebAPI(tabIdentifier)),
         typeKey: resourceLoad.type == ResourceLoadInfo::Type::Document && resourceLoad.parentFrameID ? @"sub_frame" : toWebAPI(resourceLoad.type),
         methodKey: resourceLoad.originalHTTPMethod.createNSString().get(),
@@ -382,7 +382,7 @@ void WebExtensionContextProxy::resourceLoadDidPerformHTTPRedirection(WebExtensio
         handleListeners(protect(protect(namespaceObject.webRequest())->onHeadersReceived()));
     });
 
-    details[redirectURLKey] = newRequest.url().string().createNSString().get();
+    details[redirectURLKey] = createNSString(newRequest.url().string()).get();
 
     enumerateNamespaceObjects([&](auto& namespaceObject) {
         handleListeners(protect(protect(namespaceObject.webRequest())->onBeforeRedirect()));

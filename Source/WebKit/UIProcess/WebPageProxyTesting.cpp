@@ -384,7 +384,7 @@ static void dumpFrameState(const FrameState& frameState, size_t indent, bool isC
 
     URL url { frameState.urlString };
     if (url.protocolIsFile()) {
-        size_t start = url.string().find(directoryName);
+        size_t start = find(url.string(), directoryName);
         if (start == notFound)
             start = 0;
         else

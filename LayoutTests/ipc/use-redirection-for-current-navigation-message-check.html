@@ -25,7 +25,7 @@ function makeResponse(statusCode) {
     return {
         getResponseData: {
             optionalValue: {
-                url: { string: 'http://target.webkit.test/app.js' },
+                url: { stringCopy: 'http://target.webkit.test/app.js' },
                 mimeType: '', expectedContentLength: -1, textEncodingName: '',
                 httpStatusCode: statusCode, httpStatusText: 'X', httpVersion: 'HTTP/1.1',
                 httpHeaderFields: {

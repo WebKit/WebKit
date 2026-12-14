@@ -78,7 +78,7 @@ WebExtension::WebExtension(NSBundle *appExtensionBundle, NSURL *resourceURL, Ref
 
     if (m_resourceBaseURL.isValid()) {
         BOOL isDirectory;
-        if (![NSFileManager.defaultManager fileExistsAtPath:m_resourceBaseURL.fileSystemPath().createNSString().get() isDirectory:&isDirectory]) {
+        if (![NSFileManager.defaultManager fileExistsAtPath:createNSString(m_resourceBaseURL.fileSystemPath()).get() isDirectory:&isDirectory]) {
             outError = createError(Error::Unknown);
             return;
         }

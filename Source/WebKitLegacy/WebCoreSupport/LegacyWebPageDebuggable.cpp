@@ -63,7 +63,7 @@ String LegacyWebPageDebuggable::url() const
         if (!page)
             return;
 
-        result = page->mainFrameURL().string().isolatedCopy();
+        result = isolatedCopy(page->mainFrameURL().string());
         if (result.isEmpty())
             result = "about:blank"_s;
     });

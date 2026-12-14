@@ -307,7 +307,7 @@ static NSDictionary *toWebAPI(const Vector<WebExtensionMatchedRuleParameters>& m
 
     for (auto& matchedRule : borrow(matchedRules)) {
         [matchedRuleArray addObject:@{
-            @"request": @{ @"url": matchedRule.url.string().createNSString().get() },
+            @"request": @{ @"url": createNSString(matchedRule.url.string()).get() },
             @"timeStamp": @(floor(matchedRule.timeStamp.secondsSinceEpoch().milliseconds())),
             @"tabId": @(toWebAPI(matchedRule.tabIdentifier))
         }];

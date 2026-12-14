@@ -368,7 +368,7 @@ String FetchRequest::referrer() const
     return m_referrer;
 }
 
-const String& FetchRequest::urlString() const
+StringImpl* FetchRequest::urlString() const
 {
     return m_requestURL.url().string();
 }

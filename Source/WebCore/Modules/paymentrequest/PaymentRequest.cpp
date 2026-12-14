@@ -294,7 +294,7 @@ static String stringify(const PaymentRequest::MethodIdentifier& identifier)
 {
     return WTF::switchOn(identifier,
         [] (const String& string) { return string; },
-        [] (const URL& url) { return url.string(); }
+        [](const URL& url) -> String { return url.string(); }
     );
 }
 

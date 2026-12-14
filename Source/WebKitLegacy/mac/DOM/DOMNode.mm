@@ -185,7 +185,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
 - (NSString *)baseURI
 {
     WebCore::JSMainThreadNullState state;
-    return unwrap(*self)->baseURI().string().createNSString().autorelease();
+    return createNSString(unwrap(*self)->baseURI().string()).autorelease();
 }
 
 - (NSString *)textContent

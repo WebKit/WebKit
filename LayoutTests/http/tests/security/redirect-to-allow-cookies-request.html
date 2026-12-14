@@ -38,8 +38,8 @@ function forgedRequest(url)
         getRequestDataToSerialize: {
             variantType: "WebCore::ResourceRequest::RequestData",
             variant: {
-                m_url: { string: url },
-                m_firstPartyForCookies: { string: "about:blank" },
+                m_url: { stringCopy: url },
+                m_firstPartyForCookies: { stringCopy: "about:blank" },
                 m_timeoutInterval: 60.0,
                 m_httpMethod: "GET",
                 m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },

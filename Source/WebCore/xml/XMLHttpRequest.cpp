@@ -411,7 +411,7 @@ std::optional<ExceptionOr<void>> XMLHttpRequest::prepareToSend()
     Ref context = *scriptExecutionContext();
     RefPtr contextDocument = dynamicDowncast<Document>(context);
     if (contextDocument && contextDocument->shouldIgnoreSyncXHRs()) {
-        logConsoleError(contextDocument.get(), makeString("Ignoring XMLHttpRequest.send() call for '"_s, m_url.url().string(), "' because the maximum number of synchronous failures was reached."_s));
+        logConsoleError(contextDocument.get(), makeString("Ignoring XMLHttpRequest.send() call for '"_s, protect(m_url.url().string()), "' because the maximum number of synchronous failures was reached."_s));
         return ExceptionOr<void> { };
     }
 

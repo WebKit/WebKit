@@ -782,7 +782,7 @@ static String getIframeBrowsingContext(AutomationTest& test, int commandIdentifi
 static void verifyIframeRealmEnumeration(AutomationTest& test, WebKitWebView* webView, const String& topLevelBrowsingContext)
 {
     auto pageURI = kServer->getURIForPath("/iframe-realm-enumeration.html");
-    auto expectedOrigin = URL { String::fromUTF8(pageURI.span()) }.protocolHostAndPort();
+    String expectedOrigin = URL { String::fromUTF8(pageURI.span()) }.protocolHostAndPort();
     test.loadURIAndWait(webView, pageURI.legacyCStringPointer());
 
     auto iframeBrowsingContext = getIframeBrowsingContext(test, 1, topLevelBrowsingContext);

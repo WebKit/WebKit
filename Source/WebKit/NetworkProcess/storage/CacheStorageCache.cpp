@@ -47,7 +47,7 @@ String CacheStorageCache::computeKeyURL(const URL& url)
 {
     RELEASE_ASSERT(url.isValid());
     RELEASE_ASSERT(!url.isEmpty());
-    auto keyURLString = url.string().left(url.pathEnd());
+    String keyURLString = left(url.string(), url.pathEnd());
     RELEASE_ASSERT(!keyURLString.isNull());
     return keyURLString;
 }

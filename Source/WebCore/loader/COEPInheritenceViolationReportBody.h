@@ -40,7 +40,7 @@ public:
 
     String disposition() const;
     const String& type() const LIFETIME_BOUND final { return m_type; }
-    const String& blockedURL() const LIFETIME_BOUND { return m_blockedURL.string(); }
+    StringImpl* blockedURL() const LIFETIME_BOUND { return m_blockedURL.string(); }
 
 private:
     friend struct IPC::ArgumentCoder<COEPInheritenceViolationReportBody>;

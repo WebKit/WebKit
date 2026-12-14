@@ -92,7 +92,7 @@ void XSLImportRule::loadSheet()
     // Check for a cycle in our import chain.  If we encounter a stylesheet
     // in our parent chain with the same URL, then just bail.
     for (RefPtr parentSheet = parentStyleSheet(); parentSheet; parentSheet = parentSheet->parentStyleSheet()) {
-        if (absHref == parentSheet->baseURL().string())
+        if (absHref == parentSheet->baseURL())
             return;
     }
 

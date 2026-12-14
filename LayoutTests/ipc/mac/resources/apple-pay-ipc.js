@@ -50,7 +50,7 @@ export function sendShowPaymentUI()
     const args = {
         destinationID: IPC.pageID,
         webPageProxyIdentifier: IPC.webPageProxyID,
-        originatingURL: { string: "https://example.com/" },
+        originatingURL: { stringCopy: "https://example.com/" },
         linkIconURLs: [],
         paymentRequest: paymentRequest,
     };

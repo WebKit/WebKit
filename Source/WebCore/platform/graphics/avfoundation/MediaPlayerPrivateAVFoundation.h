@@ -314,7 +314,7 @@ protected:
     
     NODELETE void invalidateCachedDuration();
 
-    const String& assetURL() const LIFETIME_BOUND { return m_assetURL.string(); }
+    StringImpl* assetURL() const LIFETIME_BOUND { return m_assetURL.string(); }
 
     RefPtr<MediaPlayer> player() const { return m_player.get(); }
 

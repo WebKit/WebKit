@@ -377,14 +377,14 @@ TEST(URLExtras, URLExtras_ParsingError)
 
     std::array<char16_t, 2> utf16 { 0xC2, 0xB6 };
     WTF::URL url3 { String(utf16) };
-    EXPECT_FALSE(url3.string().is8Bit());
+    EXPECT_FALSE(is8Bit(url3.string()));
     EXPECT_FALSE(url3.isValid());
     EXPECT_NULL([url3.createNSURL() absoluteString]);
     
     std::array<Latin1Character, 2> latin1 { 0xC2, 0xB6 };
     WTF::URL url4 { String(latin1) };
     EXPECT_FALSE(url4.isValid());
-    EXPECT_TRUE(url4.string().is8Bit());
+    EXPECT_TRUE(is8Bit(url4.string()));
     EXPECT_NULL([url4.createNSURL() absoluteString]);
 
     std::array<char, 100> buffer = { };

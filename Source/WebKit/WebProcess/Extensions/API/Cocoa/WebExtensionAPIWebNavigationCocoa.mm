@@ -58,7 +58,7 @@ static NSDictionary *toWebAPI(WebExtensionFrameParameters frameInfo)
 
     result[errorOccurredKey] = @(frameInfo.errorOccurred);
     result[parentFrameIdKey] = @(toWebAPI(frameInfo.parentFrameIdentifier));
-    result[urlKey] = frameInfo.url && !frameInfo.url.value().isNull() ? frameInfo.url.value().string().createNSString().get() : emptyURLValue;
+    result[urlKey] = frameInfo.url && !frameInfo.url.value().isNull() ? createNSString(frameInfo.url.value().string()).get() : emptyURLValue;
 
     if (frameInfo.frameIdentifier)
         result[frameIdKey] = @(toWebAPI(frameInfo.frameIdentifier.value()));
@@ -198,7 +198,7 @@ void WebExtensionContextProxy::dispatchWebNavigationEvent(WebExtensionEventListe
     auto& parentFrameID = frameParameters.parentFrameIdentifier;
 
     NSMutableDictionary *navigationDetails = [@{
-        urlKey: frameURL.string().createNSString().get(),
+        urlKey: createNSString(frameURL.string()).get(),
         tabIdKey: @(toWebAPI(tabID)),
         frameIdKey: @(toWebAPI(frameID)),
         parentFrameIdKey: @(toWebAPI(parentFrameID)),

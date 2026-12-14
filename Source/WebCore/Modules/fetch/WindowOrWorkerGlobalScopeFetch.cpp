@@ -180,7 +180,7 @@ ExceptionOr<Ref<FetchLaterResult>> WindowOrWorkerGlobalScopeFetch::fetchLater(DO
     uint64_t bodyBytes = body ? body->lengthInBytes() : 0;
     URL urlWithoutFragment = resourceRequest.url();
     urlWithoutFragment.removeFragmentIdentifier();
-    CheckedUint64 checkedRequestBytes = urlWithoutFragment.string().length();
+    CheckedUint64 checkedRequestBytes = length(urlWithoutFragment.string());
     checkedRequestBytes += request->referrer().length();
     for (auto& header : resourceRequest.httpHeaderFields()) {
         checkedRequestBytes += header.key.length();

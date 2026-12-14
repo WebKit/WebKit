@@ -70,7 +70,7 @@ NSDictionary *toWebAPI(const WebExtensionTabParameters& parameters)
         result[idKey] = @(toWebAPI(parameters.identifier.value()));
 
     if (parameters.url)
-        result[urlKey] = !parameters.url.value().isNull() ? parameters.url.value().string().createNSString().get() : emptyURLValue;
+        result[urlKey] = !parameters.url.value().isNull() ? createNSString(parameters.url.value().string()).get() : emptyURLValue;
 
     if (parameters.title)
         result[titleKey] = !parameters.title.value().isNull() ? parameters.title.value().createNSString().get() : emptyTitleValue;

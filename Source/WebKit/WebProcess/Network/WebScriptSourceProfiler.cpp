@@ -167,10 +167,10 @@ void WebScriptSourceProfiler::profile(JSC::SourceProfiler::Type type, JSC::JSGlo
         if (RefPtr page = document->page()) {
             const URL& mainFrameURL = page->mainFrameURL();
             if (!mainFrameURL.isEmpty())
-                script.pageURL = mainFrameURL.string().left(maximumProfiledURLLength()).isolatedCopy();
+                script.pageURL = String { mainFrameURL.string() }.left(maximumProfiledURLLength()).isolatedCopy();
             RefPtr frame = document->frame();
             if (frame && !frame->isMainFrame() && !document->url().isEmpty() && document->url() != mainFrameURL)
-                script.frameURL = document->url().string().left(maximumProfiledURLLength()).isolatedCopy();
+                script.frameURL = String { document->url().string() }.left(maximumProfiledURLLength()).isolatedCopy();
         }
     }
     if (isMainRunLoop()) {

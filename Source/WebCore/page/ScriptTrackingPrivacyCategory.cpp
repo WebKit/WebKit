@@ -119,8 +119,8 @@ bool shouldEnableScriptTrackingPrivacy(ScriptTrackingPrivacyCategory category, O
 String makeLogMessage(const URL& url, ScriptTrackingPrivacyCategory category)
 {
     if (category == ScriptTrackingPrivacyCategory::Cookies)
-        return makeString("Prevented "_s, url.string(), " from setting long-lived cookies"_s);
-    return makeString("Prevented "_s, url.string(), " from accessing "_s, description(category));
+        return makeString("Prevented "_s, protect(url.string()), " from setting long-lived cookies"_s);
+    return makeString("Prevented "_s, protect(url.string()), " from accessing "_s, description(category));
 }
 
 } // namespace WebCore

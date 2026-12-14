@@ -95,7 +95,7 @@ static std::expected<URL, String> computeValidImportSpecifier(const URL& base, c
         return absoluteURL;
 
     if (!specifier.startsWith('/') && !specifier.startsWith("./"_s) && !specifier.startsWith("../"_s))
-        return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, base.string()));
+        return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())));
 
     if (specifier.startsWith('/')) {
         absoluteURL = URL(URL("file://"_s), specifier);
@@ -107,12 +107,12 @@ static std::expected<URL, String> computeValidImportSpecifier(const URL& base, c
         return makeUnexpected("Could not determine the base URL for loading."_s);
 
     if (!base.isValid())
-        return makeUnexpected(makeString("Referrering script's url is not valid: "_s, base.string()));
+        return makeUnexpected(makeString("Referrering script's url is not valid: "_s, protect(base.string())));
 
     absoluteURL = URL(base, specifier);
     if (absoluteURL.isValid())
         return absoluteURL;
-    return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, absoluteURL.string()));
+    return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())));
 }
 
 Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSModuleLoader*, JSValue key, JSValue referrer, RefPtr<ScriptFetcher>, bool)
@@ -135,7 +135,7 @@ Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, 
 
     auto result = computeValidImportSpecifier(base, name);
     if (result)
-        return Identifier::fromString(vm, result.value().string());
+        return Identifier::fromString(vm, String { result.value().string() });
 
     throwVMError(globalObject, scope, createError(globalObject, result.error()));
     return { };

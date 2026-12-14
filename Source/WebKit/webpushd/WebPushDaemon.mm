@@ -1071,7 +1071,7 @@ void WebPushDaemon::subscribeToPushService(PushClientConnection& connection, con
     }
 #endif
 
-    runAfterStartingPushService([identifier = WTF::move(identifier), scope = scopeURL.string(), vapidPublicKey, replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([identifier = WTF::move(identifier), scope = String { scopeURL.string() }, vapidPublicKey, replySender = WTF::move(replySender)] mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService) {
             replySender(makeUnexpected(WebCore::ExceptionData { WebCore::ExceptionCode::InvalidStateError, "Push service initialization failed"_s }));
@@ -1091,7 +1091,7 @@ void WebPushDaemon::unsubscribeFromPushService(PushClientConnection& connection,
         return replySender(false);
     }
 
-    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), scope = scopeURL.string(), subscriptionIdentifier, replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), scope = String { scopeURL.string() }, subscriptionIdentifier, replySender = WTF::move(replySender)] mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService) {
             replySender(makeUnexpected(WebCore::ExceptionData { WebCore::ExceptionCode::InvalidStateError, "Push service initialization failed"_s }));
@@ -1111,7 +1111,7 @@ void WebPushDaemon::getPushSubscription(PushClientConnection& connection, const 
         return replySender(std::optional<WebCore::PushSubscriptionData> { });
     }
 
-    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), scope = scopeURL.string(), replySender = WTF::move(replySender)]() mutable {
+    runAfterStartingPushService([identifier = WTF::move(*maybeIdentifier), scope = String { scopeURL.string() }, replySender = WTF::move(replySender)] mutable {
         auto& daemon = WebPushDaemon::singleton();
         if (!daemon.m_pushService) {
             replySender(makeUnexpected(WebCore::ExceptionData { WebCore::ExceptionCode::InvalidStateError, "Push service initialization failed"_s }));
@@ -1468,7 +1468,7 @@ ALLOW_NONLITERAL_FORMAT_END
             if (error)
                 RELEASE_LOG_ERROR(Push, "Failed to add notification request: %{public}@", error.get());
             else
-                WebPushDaemon::singleton().didShowNotification(identifier, scope);
+                WebPushDaemon::singleton().didShowNotification(identifier, scope.get());
             completionHandler();
         });
     });

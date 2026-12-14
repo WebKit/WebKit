@@ -87,7 +87,7 @@ void Page::platformInitialize()
                 RefPtr localTopDocument = page.localTopDocument();
                 if (!localTopDocument)
                     return;
-                SAFE_WTFLOGALWAYS("Page %p with main document %p %s", &page, localTopDocument.get(), localTopDocument ? localTopDocument->url().string() : ""_si);
+                SAFE_WTFLOGALWAYS("Page %p with main document %p %s", &page, localTopDocument.get(), localTopDocument ? protect(localTopDocument->url().string()) : ""_si);
             });
 
             WTFLogAlways("%u live documents:", Document::allDocuments().size());

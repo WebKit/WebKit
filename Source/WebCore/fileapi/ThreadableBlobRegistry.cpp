@@ -83,7 +83,7 @@ static void addToOriginMapIfNecessary(const URL& url, RefPtr<SecurityOrigin>&& o
     if (!origin || !isBlobURLContainingNullOrigin(url))
         return;
 
-    auto urlWithoutFragment = url.stringWithoutFragmentIdentifier();
+    String urlWithoutFragment = url.stringWithoutFragmentIdentifier();
     originMap().add(urlWithoutFragment, origin.releaseNonNull());
     blobURLReferencesMap().add(urlWithoutFragment);
 };
@@ -123,7 +123,7 @@ static void unregisterBlobURLOriginIfNecessaryOnMainThread(const URL& url)
     if (!isBlobURLContainingNullOrigin(url))
         return;
 
-    auto urlWithoutFragment = url.stringWithoutFragmentIdentifier();
+    String urlWithoutFragment = url.stringWithoutFragmentIdentifier();
     if (blobURLReferencesMap().remove(urlWithoutFragment))
         originMap().remove(urlWithoutFragment);
 }

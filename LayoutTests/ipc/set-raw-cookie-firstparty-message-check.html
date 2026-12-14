@@ -28,7 +28,7 @@ promise_test(async (t) => {
             secure:       false,
             session:      true,
             comment:      '',
-            commentURL:   { string: '' },
+            commentURL:   { stringCopy: '' },
             ports:        [],
             sameSite:     0,
         };
@@ -40,8 +40,8 @@ promise_test(async (t) => {
     // cookie.domain is cross-origin from firstParty -> MESSAGE_CHECK at
     // NetworkConnectionToWebProcess::setRawCookie should fail.
     CoreIPC.Networking.NetworkConnectionToWebProcess.SetRawCookie(0, {
-        firstParty: { string: ownOrigin },
-        url:        { string: ownOrigin },
+        firstParty: { stringCopy: ownOrigin },
+        url:        { stringCopy: ownOrigin },
         cookie:     makeCookie('victim-bank.test'),
         shouldPartitionCookie: 0,
     });
@@ -78,7 +78,7 @@ promise_test(async (t) => {
             secure:       false,
             session:      true,
             comment:      '',
-            commentURL:   { string: '' },
+            commentURL:   { stringCopy: '' },
             ports:        [],
             sameSite:     0,
         };
@@ -88,8 +88,8 @@ promise_test(async (t) => {
 
     // url is cross-origin from firstParty -> MESSAGE_CHECK should fail.
     CoreIPC.Networking.NetworkConnectionToWebProcess.SetRawCookie(0, {
-        firstParty: { string: ownOrigin },
-        url:        { string: victimURL },
+        firstParty: { stringCopy: ownOrigin },
+        url:        { stringCopy: victimURL },
         cookie:     makeCookie(new URL(ownOrigin).host),
         shouldPartitionCookie: 0,
     });
@@ -126,7 +126,7 @@ promise_test(async (t) => {
             secure:       false,
             session:      true,
             comment:      '',
-            commentURL:   { string: '' },
+            commentURL:   { stringCopy: '' },
             ports:        [],
             sameSite:     0,
         };
@@ -137,8 +137,8 @@ promise_test(async (t) => {
     // Both url and cookie.domain are the victim's, so they agree with each other
     // but not with firstParty -> MESSAGE_CHECK should still fail.
     CoreIPC.Networking.NetworkConnectionToWebProcess.SetRawCookie(0, {
-        firstParty: { string: ownOrigin },
-        url:        { string: victimURL },
+        firstParty: { stringCopy: ownOrigin },
+        url:        { stringCopy: victimURL },
         cookie:     makeCookie('victim-bank.test'),
         shouldPartitionCookie: 0,
     });

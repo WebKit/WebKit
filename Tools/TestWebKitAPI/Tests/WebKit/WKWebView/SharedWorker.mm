@@ -150,7 +150,7 @@ function requestSharedWorker(index, topOriginProtocol, name)
     const request = restoreTransferredMessagePort(cloneParsedMessage(window.harvestedRequests[index]));
     if (topOriginProtocol !== null)
         request.sharedWorkerKey.origin.topOrigin.data.variant.protocol = topOriginProtocol;
-    request.sharedWorkerKey.url = { string: new URL('shared-worker.js', location.href).href };
+    request.sharedWorkerKey.url = { stringCopy: new URL('shared-worker.js', location.href).href };
     request.sharedWorkerKey.name = name;
     request.workerOptions.name = name;
     CoreIPC.Networking.WebSharedWorkerServerConnection.RequestSharedWorker(0, request);

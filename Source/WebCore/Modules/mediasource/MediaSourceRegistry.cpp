@@ -55,7 +55,7 @@ void MediaSourceRegistry::registerURL(const ScriptExecutionContext& context, con
     ASSERT(&registrable.registry() == this);
     RELEASE_ASSERT(isMainThread());
 
-    auto& urlString = url.string();
+    String urlString = url.string();
     m_urlsPerContext.add(context.identifier(), HashSet<String>()).iterator->value.add(urlString);
 
     Ref source = downcast<MediaSource>(registrable);
@@ -69,7 +69,7 @@ void MediaSourceRegistry::unregisterURL(const URL& url, const SecurityOriginData
     if (!isMainThread())
         return;
 
-    auto& urlString = url.string();
+    String urlString = url.string();
     auto [source, contextIdentifier] = m_mediaSources.take(urlString);
     if (!source)
         return;

@@ -1048,7 +1048,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
 #if ENABLE(PAGE_LOAD_OBSERVER)
     URL url { _page->currentURL() };
     if (url.isValid() && url.protocolIsInHTTPFamily()) {
-        _pendingPageLoadObserverHost = url.hostAndPort().createNSString();
+        _pendingPageLoadObserverHost = createNSString(url.hostAndPort());
         [self _updatePageLoadObserverState];
     }
 #endif

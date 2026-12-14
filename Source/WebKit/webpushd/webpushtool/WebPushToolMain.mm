@@ -196,7 +196,7 @@ public:
 
         connection.sendPushMessage(WTF::move(pushMessage), [this, bundleIdentifier = connection.bundleIdentifier(), webClipIdentifier = connection.pushPartition()](String&& error) mutable {
             if (error.isEmpty())
-                SAFE_PRINTF("Successfully injected push message %s for [bundleID = %s, webClipIdentifier = %s, scope = %s]\n", m_pushMessage.payload, bundleIdentifier, webClipIdentifier, m_pushMessage.registrationURL.string());
+                SAFE_PRINTF("Successfully injected push message %s for [bundleID = %s, webClipIdentifier = %s, scope = %s]\n", m_pushMessage.payload, bundleIdentifier, webClipIdentifier, protect(m_pushMessage.registrationURL.string()));
             else
                 SAFE_PRINTF("Injected push message with error: %s\n", error);
             done();

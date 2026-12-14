@@ -195,7 +195,7 @@ void CrossOriginPreflightChecker::doPreflight(DocumentThreadableLoader& loader, 
     }
 
     // FIXME: Ideally, we should ask platformLoadResourceSynchronously to set ResourceResponse isRedirected and use it here.
-    bool isRedirect = preflightRequest.url().strippedForUseAsReferrer().string != response.url().strippedForUseAsReferrer().string;
+    bool isRedirect = !equal(preflightRequest.url().strippedForUseAsReferrer().string, response.url().strippedForUseAsReferrer().string);
     if (isRedirect || !response.isSuccessful()) {
         auto errorMessage = makeString("Preflight response is not successful. Status code: "_s, response.httpStatusCode());
         loaderDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, errorMessage);

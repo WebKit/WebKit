@@ -112,7 +112,7 @@ void ServiceWorkerClients::openWindow(ScriptExecutionContext& context, const Str
     }
 
     if (url.protocolIsAbout()) {
-        promise->reject(Exception { ExceptionCode::TypeError, makeString("ServiceWorkerClients.openWindow() cannot be called with URL "_s, url.string()) });
+        promise->reject(Exception { ExceptionCode::TypeError, makeString("ServiceWorkerClients.openWindow() cannot be called with URL "_s, protect(url.string())) });
         return;
     }
 

@@ -2385,7 +2385,7 @@ void WebPageProxy::maybeInitializeSandboxExtensionHandle(WebProcessProxy& proces
     enum class IsBaseURL : bool { No, Yes };
 
     auto createSandboxExtensionForURL = [&] (const URL& url, IsBaseURL isBaseURL) -> bool {
-        auto path = url.fileSystemPath();
+        String path = url.fileSystemPath();
         if (path.isNull()) {
             WEBPAGEPROXY_RELEASE_LOG_ERROR(Sandbox, "maybeInitializeSandboxExtensionHandle: path is null");
             completionHandler(std::nullopt);
@@ -2420,7 +2420,7 @@ void WebPageProxy::maybeInitializeSandboxExtensionHandle(WebProcessProxy& proces
     }
 
     if (!resourceDirectoryURL.isEmpty()) {
-        if (!url.string().startsWith(resourceDirectoryURL.string()))
+        if (!startsWith(url.string(), resourceDirectoryURL.string()))
             WEBPAGEPROXY_RELEASE_LOG_ERROR(Sandbox, "maybeInitializeSandboxExtensionHandle: url is not inside resource directory url");
 
         if (checkAssumedReadAccessToResourceURL && process.hasAssumedReadAccessToURL(resourceDirectoryURL)) {
@@ -2455,7 +2455,7 @@ void WebPageProxy::maybeInitializeSandboxExtensionHandle(WebProcessProxy& proces
         WEBPAGEPROXY_RELEASE_LOG(Sandbox, "maybeInitializeSandboxExtensionHandle: created sandbox extension to root of filesystem");
         willAcquireUniversalFileReadSandboxExtension(process);
         auto baseURL = url.truncatedForUseAsBase();
-        auto basePath = baseURL.fileSystemPath();
+        String basePath = baseURL.fileSystemPath();
         process.assumeReadAccessToBaseURL(*this, basePath, [sandboxExtensionHandle = WTF::move(*sandboxExtensionHandle), completionHandler = WTF::move(completionHandler)] () mutable {
             completionHandler(WTF::move(sandboxExtensionHandle));
         });
@@ -2873,7 +2873,7 @@ RefPtr<API::Navigation> WebPageProxy::loadSimulatedRequest(WebCore::ResourceRequ
     Ref pageLoadState = internals().pageLoadState;
     auto transaction = pageLoadState->transaction();
 
-    auto baseURL = simulatedRequest.url().string();
+    String baseURL = simulatedRequest.url().string();
     simulatedResponse.setURL(URL { simulatedRequest.url() }); // These should always match for simulated load
 
     pageLoadState->setPendingAPIRequest(transaction, { navigation->navigationID(), !baseURL.isEmpty() ? URL { baseURL } : aboutBlankURL() });
@@ -2945,7 +2945,7 @@ void WebPageProxy::loadAlternateHTML(Ref<WebCore::DataSegment>&& htmlDataMoveIn,
     navigation->setWebsitePolicies(WTF::move(policies));
 
     // WebCore handles this as a reload of the failed back/forward item, which a frame that didn't start that load lacks.
-    if (RefPtr failedNavigation = m_failingProvisionalLoadNavigation; failedNavigation && unreachableURL.string() == m_failingProvisionalLoadURL) {
+    if (RefPtr failedNavigation = m_failingProvisionalLoadNavigation; failedNavigation && unreachableURL == m_failingProvisionalLoadURL) {
         RefPtr targetItem = failedNavigation->targetItem();
         auto loadType = failedNavigation->backForwardFrameLoadType();
         if (targetItem && loadType && WebCore::isBackForwardLoadType(*loadType) && targetItem == backForwardList().currentItem())
@@ -6703,7 +6703,7 @@ static std::optional<WebArchiveSource> webArchiveSourceForNavigation(API::Naviga
 {
     bool isSubstituteDataWebArchive = navigation.substituteData() && MIMETypeRegistry::isWebArchiveMIMEType(navigation.substituteData()->MIMEType);
     auto requestURL = isSubstituteDataWebArchive ? URL { navigation.substituteData()->baseURL } : navigation.currentRequest().url();
-    if (isSubstituteDataWebArchive || (requestURL.protocolIsFile() && requestURL.fileSystemPath().endsWith(".webarchive"_s)))
+    if (isSubstituteDataWebArchive || (requestURL.protocolIsFile() && endsWith(requestURL.fileSystemPath(), ".webarchive"_s)))
         return WebArchiveSource { isSubstituteDataWebArchive, WTF::move(requestURL) };
     return std::nullopt;
 }
@@ -21983,7 +21983,7 @@ void WebPageProxy::platformUnlockPointer()
 void WebPageProxy::setURLSchemeHandlerForScheme(Ref<WebURLSchemeHandler>&& handlerMoveIn, const String& scheme)
 {
     Ref handler = WTF::move(handlerMoveIn);
-    auto canonicalizedScheme = WTF::URLParser::maybeCanonicalizeScheme(scheme);
+    std::optional<String> canonicalizedScheme = WTF::URLParser::maybeCanonicalizeScheme(scheme);
     ASSERT(canonicalizedScheme);
     ASSERT(!WTF::URLParser::isSpecialScheme(canonicalizedScheme.value()));
 
@@ -22923,9 +22923,9 @@ void WebPageProxy::loadServiceWorker(const URL& url, bool usingModules, Completi
 
     UTF8CString html;
     if (usingModules)
-        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, url.string(), "', { type: 'module' });</script>"_s));
+        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "', { type: 'module' });</script>"_s));
     else
-        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, url.string(), "');</script>"_s));
+        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "');</script>"_s));
 
     loadData(SharedBuffer::create(byteCast<uint8_t>(html.span())), "text/html"_s, "UTF-8"_s, url.protocolHostAndPort());
 }

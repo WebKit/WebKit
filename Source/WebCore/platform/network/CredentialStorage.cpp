@@ -47,7 +47,7 @@ static String protectionSpaceMapKeyFromURL(const URL& url)
 
     // Remove the last path component that is not a directory to determine the subtree for which credentials will apply.
     // We keep a leading slash, but remove a trailing one.
-    String directoryURL = url.string().left(url.pathEnd());
+    String directoryURL = left(url.string(), url.pathEnd());
     unsigned directoryURLPathStart = url.pathStart();
     ASSERT(directoryURL[directoryURLPathStart] == '/');
     if (directoryURL.length() > directoryURLPathStart + 1) {

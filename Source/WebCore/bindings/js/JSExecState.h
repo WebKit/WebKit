@@ -120,7 +120,7 @@ public:
     static JSC::JSPromise* loadModule(JSC::JSGlobalObject& lexicalGlobalObject, const URL& topLevelModuleURL, RefPtr<JSC::ScriptFetchParameters> parameters, RefPtr<JSC::ScriptFetcher> scriptFetcher)
     {
         JSExecState currentState(&lexicalGlobalObject);
-        return JSC::loadModule(&lexicalGlobalObject, JSC::Identifier::fromString(lexicalGlobalObject.vm(), topLevelModuleURL.string()), WTF::move(parameters), WTF::move(scriptFetcher));
+        return JSC::loadModule(&lexicalGlobalObject, JSC::Identifier::fromString(lexicalGlobalObject.vm(), String { topLevelModuleURL.string() }), WTF::move(parameters), WTF::move(scriptFetcher));
     }
 
     static JSC::JSPromise* loadModule(JSC::JSGlobalObject& lexicalGlobalObject, JSC::SourceCode sourceCode, RefPtr<JSC::ScriptFetcher> scriptFetcher)

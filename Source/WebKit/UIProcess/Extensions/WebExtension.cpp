@@ -556,7 +556,7 @@ URL WebExtension::resourceFileURLForPath(const String& originalPath)
 String WebExtension::resourceKeyForPath(const String& originalPath)
 {
     // Read the path as a URL, like resourceFileURLForPath(), so a query or fragment is dropped and percent-encoding is decoded.
-    auto path = URL { URL { "file:///"_s }, originalPath }.fileSystemPath();
+    String path = URL { URL { "file:///"_s }, originalPath }.fileSystemPath();
 
     // A path such as "data:" or "javascript:" has no file system path.
     if (path.isNull())
@@ -861,7 +861,7 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
         return m_supportedLocales;
 
     auto localesString = "_locales/"_s;
-    auto localeDirectoryPath = resourceFileURLForPath(localesString).fileSystemPath();
+    String localeDirectoryPath = resourceFileURLForPath(localesString).fileSystemPath();
     if (!localeDirectoryPath.isEmpty()) {
         m_supportedLocales = FileSystem::listDirectory(localeDirectoryPath);
         return m_supportedLocales;

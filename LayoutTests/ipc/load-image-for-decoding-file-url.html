@@ -20,8 +20,8 @@ async function main() {
         getRequestDataToSerialize: {
             variantType: 'WebCore::ResourceRequest::RequestData',
             variant: {
-                m_url: { string: 'file:///private/etc/hosts' },
-                m_firstPartyForCookies: { string: 'file:///private/etc/hosts' },
+                m_url: { stringCopy: 'file:///private/etc/hosts' },
+                m_firstPartyForCookies: { stringCopy: 'file:///private/etc/hosts' },
                 m_timeoutInterval: 60.0,
                 m_httpMethod: 'GET',
                 m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },

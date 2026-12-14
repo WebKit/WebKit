@@ -144,7 +144,7 @@ CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGReso
     if (!renderer)
         return nullptr;
 
-    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !m_url.resolved.string().contains('#')) {
+    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !contains(m_url.resolved.string(), '#')) {
         m_isRenderSVGResource = false;
         return nullptr;
     }
@@ -176,7 +176,7 @@ RenderSVGResourceContainer* CachedImage::renderSVGResource(const RenderElement* 
     if (!renderer)
         return nullptr;
 
-    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !m_url.resolved.string().contains('#'))
+    if (!m_referencingModes.contains(SVGReferencingMode::ResourceDocument) || !contains(m_url.resolved.string(), '#'))
         return nullptr;
 
     if (!m_cachedImage) {

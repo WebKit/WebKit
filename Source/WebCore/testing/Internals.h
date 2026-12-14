@@ -915,7 +915,7 @@ public:
 
     String getImageSourceURL(Element&);
 
-    NODELETE String blobInternalURL(const Blob&);
+    String blobInternalURL(const Blob&);
     void isBlobInternalURLRegistered(const String&, DOMPromiseDeferred<IDLBoolean>&&);
 
 #if ENABLE(VIDEO)

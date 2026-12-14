@@ -303,7 +303,7 @@ AtomString YouTubePluginReplacement::youTubeURLFromAbsoluteURL(const URL& srcURL
 
     // Transform the youtubeURL (youtube:VideoID) to iframe embed url which has the format: http://www.youtube.com/embed/VideoID
     auto srcPath = srcURL.path();
-    const String& videoID = youTubeURL.string().substring(youTubeURL.protocol().length() + 1);
+    const String& videoID = substring(youTubeURL.string(), youTubeURL.protocol().length() + 1);
     size_t locationOfVideoIDInPath = srcPath.find(videoID);
 
     size_t locationOfPathBeforeVideoID = notFound;

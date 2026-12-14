@@ -101,7 +101,7 @@ public:
 
     const WTF::String& domain() const LIFETIME_BOUND { return m_platformError.domain(); }
     int errorCode() const { return m_platformError.errorCode(); }
-    const WTF::String& failingURL() const LIFETIME_BOUND { return m_platformError.failingURL().string(); }
+    WTF::StringImpl* failingURL() const LIFETIME_BOUND { return m_platformError.failingURL().string(); }
     const WTF::String& localizedDescription() const LIFETIME_BOUND { return m_platformError.localizedDescription(); }
 
     const WebCore::ResourceError& platformError() const LIFETIME_BOUND { return m_platformError; }

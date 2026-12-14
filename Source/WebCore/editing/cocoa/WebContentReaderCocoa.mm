@@ -320,7 +320,7 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
     Vector<SerializedAttachmentData> serializedAttachmentData;
     for (Ref attachment : descendantsOfType<HTMLAttachmentElement>(fragment)) {
         auto resourceURL = HTMLAttachmentElement::archiveResourceURL(attachment->uniqueIdentifier());
-        auto resourceURLAtom = resourceURL.string().toExistingAtomString();
+        AtomString resourceURLAtom = toExistingAtomString(resourceURL.string());
         if (resourceURLAtom.isNull())
             continue;
         RefPtr resource = urlToResourceMap.get(resourceURLAtom);
@@ -949,9 +949,9 @@ bool WebContentReader::readURL(const URL& url, const String& title)
 
     Ref document = *frame->document();
     auto anchor = HTMLAnchorElement::create(document.get());
-    anchor->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { sanitizedURLString });
+    anchor->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { sanitizedURLString.get() });
 
-    RetainPtr linkText = title.isEmpty() ? sanitizedURLString.createNSString() : title.createNSString();
+    RetainPtr linkText = title.isEmpty() ? createNSString(sanitizedURLString) : title.createNSString();
     anchor->appendChild(document->createTextNode([linkText precomposedStringWithCanonicalMapping]));
 
     auto newFragment = document->createDocumentFragment();

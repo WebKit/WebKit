@@ -579,7 +579,7 @@ void PlatformPasteboard::write(const PasteboardURL& url)
             [nsURL _web_setTitle:url.title.createNSString().get()];
 #endif
         [representationsToRegister addRepresentingObject:nsURL.get()];
-        [representationsToRegister addRepresentingObject:url.url.string().createNSString().get()];
+        [representationsToRegister addRepresentingObject:createNSString(url.url.string()).get()];
     }
 
     registerItemToPasteboard(representationsToRegister.get(), m_pasteboard.get());

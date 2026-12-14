@@ -520,7 +520,7 @@ auto RedirectAction::URLTransformAction::parse(const JSON::Object& transform) ->
     }
 
     if (auto uncanonicalizedScheme = transform.getString("scheme"_s); !!uncanonicalizedScheme) {
-        auto scheme = WTF::URLParser::maybeCanonicalizeScheme(uncanonicalizedScheme);
+        std::optional<String> scheme = WTF::URLParser::maybeCanonicalizeScheme(uncanonicalizedScheme);
         if (!scheme)
             return makeUnexpected(ContentExtensionError::JSONRedirectURLSchemeInvalid);
         if (scheme == "javascript"_s)

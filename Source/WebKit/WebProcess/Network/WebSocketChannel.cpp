@@ -494,7 +494,7 @@ void WebSocketChannel::logErrorMessage(WebCore::ScriptExecutionContext& context,
 {
     String consoleMessage;
     if (!m_url.isNull())
-        consoleMessage = makeString("WebSocket connection to '"_s, m_url.string(), "' failed: "_s, errorMessage);
+        consoleMessage = makeString("WebSocket connection to '"_s, protect(m_url.string()), "' failed: "_s, errorMessage);
     else
         consoleMessage = makeString("WebSocket connection failed: "_s, errorMessage);
 

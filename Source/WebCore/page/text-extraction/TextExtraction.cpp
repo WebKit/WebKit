@@ -270,7 +270,7 @@ String shortenedURLString(const URL& url)
         return shortenedURL.path().toString();
     }
 
-    auto shortenedString = shortenedURL.string();
+    String shortenedString = shortenedURL.string();
     if (!shortenedURL.protocolIsInHTTPFamily())
         return shortenedString;
 

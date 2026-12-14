@@ -3145,7 +3145,7 @@ TEST_F(ContentExtensionTest, QueryTransformActions)
 
     URL testURL { "https://webkit.org/?foo=garply&baz=test&x+y=z&h%20llo=w%20rld"_s };
     action.applyToURL(testURL);
-    EXPECT_EQ("https://webkit.org/?foo=bar&x+y=z&h%20llo=w%20rld&one=two"_s, testURL.string());
+    EXPECT_EQ("https://webkit.org/?foo=bar&x+y=z&h%20llo=w%20rld&one=two"_s, String { testURL.string() });
 }
 
 TEST_F(ContentExtensionTest, IfFrameURL)
@@ -3213,7 +3213,7 @@ TEST_F(ContentExtensionTest, RegexSubstitution)
         WebCore::ContentExtensions::RedirectAction::RegexSubstitutionAction action { WTF::move(regexSubstitution), WTF::move(regexFilter) };
         URL url(WTF::move(originalURL));
         action.applyToURL(url);
-        EXPECT_EQ(url.string(), expectedTransformedURL);
+        EXPECT_EQ(String { url.string() }, expectedTransformedURL);
     };
     transformURL("https://\\1.xyz.com/"_s, "^https://www\\.(abc?)\\.xyz\\.com/"_s, "https://www.abc.xyz.com"_s, "https://abc.xyz.com/"_s);
     transformURL("https://\\1.\\1.xyz.com/"_s, "^https://www\\.(abc?)\\.xyz\\.com/"_s, "https://www.ab.xyz.com"_s, "https://ab.ab.xyz.com/"_s);

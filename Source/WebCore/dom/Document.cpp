@@ -611,7 +611,7 @@ static bool canAccessAncestor(const SecurityOrigin& activeSecurityOrigin, Frame*
 static void printNavigationErrorMessage(Document& document, Frame& frame, const URL& activeURL, ASCIILiteral reason)
 {
     auto documentURL = frame.urlForConsoleLog();
-    protect(document.window())->printErrorMessage(makeString("Unsafe JavaScript attempt to initiate navigation for frame with URL '"_s, documentURL.string(), "' from frame with URL '"_s, activeURL.string(), "'. "_s, reason, '\n'), MessageSource::Security);
+    protect(document.window())->printErrorMessage(makeString("Unsafe JavaScript attempt to initiate navigation for frame with URL '"_s, protect(documentURL.string()), "' from frame with URL '"_s, protect(activeURL.string()), "'. "_s, reason, '\n'), MessageSource::Security);
 }
 
 uint64_t Document::s_globalTreeVersion = 0;
@@ -4784,7 +4784,7 @@ String Document::documentURI() const
 {
     return switchOn(m_documentURI,
         [](const String& string) { return string; },
-        [](const URL& url) { return url.string(); }
+        [](const URL& url) -> String { return url.string(); }
     );
 }
 
@@ -8168,7 +8168,7 @@ const URL& Document::maskedURLForBindings()
     // This function can be called from GC heap thread, thus we need to use StaticStringImpl as a source of URL.
     // StaticStringImpl is never converted to AtomString, and it is safe to be used in any threads.
     static NeverDestroyed<URL> url { maskedURLStringForBindings() };
-    ASSERT(url->string().impl() == &static_cast<StringImpl&>(maskedURLStringForBindings()));
+    ASSERT(url->string() == &static_cast<StringImpl&>(maskedURLStringForBindings()));
     return url;
 }
 

@@ -394,7 +394,7 @@ TEST(LocalNetworkAccess, AGatedRequestDefersToThePermissionAnswer)
     ASSERT_TRUE(denied.has_value());
     EXPECT_TRUE(denied->isAccessControl());
     EXPECT_TRUE(denied->localizedDescription().contains("was denied"_s));
-    EXPECT_EQ(request.url().string(), denied->failingURL().string());
+    EXPECT_EQ(request.url(), denied->failingURL());
 }
 
 // The exemption must compare the URL against the *requesting* origin. Every other test passes the same

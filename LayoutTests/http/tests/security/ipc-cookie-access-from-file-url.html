@@ -52,9 +52,9 @@ function cookiesFor(firstParty, url = ownOrigin)
 
     let cookieString = null;
     CoreIPC.Networking.NetworkConnectionToWebProcess.CookiesForDOM(0, {
-        firstParty: { string: firstParty },
+        firstParty: { stringCopy: firstParty },
         sameSiteInfo: { isSameSite: false, isTopSite: false, isSafeHTTPMethod: true },
-        url: { string: url },
+        url: { stringCopy: url },
         frameID: BigInt(frameID),
         includeSecureCookies: 1,
         webPageProxyID: BigInt(IPC.webPageProxyIdentifierForMessageArguments),

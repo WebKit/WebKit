@@ -110,15 +110,15 @@ void SelectionData::setURL(const URL& url, const String& label)
     setMarkup(makeString("<a href=\""_s, url.string(), "\">"_s, escaped.span(), "</a>"_s));
 }
 
-const String& SelectionData::urlLabel() const
+StringImpl* SelectionData::urlLabel() const
 {
     if (hasText())
-        return text();
+        return text().impl();
 
     if (hasURL())
         return url().string();
 
-    return emptyString();
+    return StringImpl::empty();
 }
 
 void SelectionData::clearAllExceptFilenames()
