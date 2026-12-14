@@ -661,7 +661,7 @@ void WebAuthenticatorCoordinatorProxy::performRequest(WebAuthenticationRequestDa
             else {
                 URL fallbackURL { requestOptions->extensions->crossDeviceFallbackURL };
                 if (auto error = WebCore::validateCrossDeviceFallbackURL(fallbackURL)) {
-                    RELEASE_LOG_ERROR(WebAuthn, "%" PUBLIC_LOG_STRING, error->characters());
+                    RELEASE_LOG_ERROR(WebAuthn, "%" PUBLIC_LOG_STRING, *error);
                     handler({ }, AuthenticatorAttachment::Platform, ExceptionData { ExceptionCode::SecurityError, String { *error } });
                     return;
                 }
@@ -685,7 +685,7 @@ void WebAuthenticatorCoordinatorProxy::performRequest(WebAuthenticationRequestDa
     RelatedOriginsValidation::validate(*webPageProxy, WTF::move(originsToValidate), relyingPartyIdentifier, [weakThis = WeakPtr { *this }, requestData = WTF::move(requestData), handler = WTF::move(handler), isValidatingFallbackOrigin](RelatedOriginsValidation::Result&& result) mutable {
         if (!result.isRelated) {
             auto message = isValidatingFallbackOrigin ? "The origin of the document and the cross-device fallback URL must both be authorized for the provided RP ID."_s : "The origin of the document is not authorized for the provided RP ID."_s;
-            RELEASE_LOG_ERROR(WebAuthn, "%" PUBLIC_LOG_STRING, message.characters());
+            RELEASE_LOG_ERROR(WebAuthn, "%" PUBLIC_LOG_STRING, message);
             handler({ }, AuthenticatorAttachment::Platform, ExceptionData { ExceptionCode::SecurityError, message });
             return;
         }

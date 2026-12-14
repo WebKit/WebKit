@@ -186,7 +186,7 @@ bool ProcessThrottler::addActivity(Activity& activity)
 
     if (!m_allowsActivities) {
         if (!activity.isQuietActivity())
-            PROCESSTHROTTLER_RELEASE_LOG("addActivity: not allowed to add %s activity %s", activity.isForeground() ? "foreground" : "background", activity.name().characters());
+            PROCESSTHROTTLER_RELEASE_LOG("addActivity: not allowed to add %s activity %s", activity.isForeground() ? "foreground" : "background", activity.name());
         return false;
     }
 
@@ -675,7 +675,7 @@ ProcessThrottlerActivity::ProcessThrottlerActivity(ProcessThrottler& throttler, 
     }
     if (!isQuietActivity()) {
         PROCESSTHROTTLER_ACTIVITY_RELEASE_LOG("Activity: Starting %" PUBLIC_LOG_STRING " activity / '%" PUBLIC_LOG_STRING "'",
-            type == ProcessThrottlerActivityType::Foreground ? "foreground" : "background", m_name.characters());
+            type == ProcessThrottlerActivityType::Foreground ? "foreground" : "background", m_name);
     }
 }
 
@@ -688,7 +688,7 @@ void ProcessThrottlerActivity::invalidate(ForceEnableActivityLogging forceEnable
 
     if (!isQuietActivity() || forceEnableActivityLogging == ForceEnableActivityLogging::Yes) {
         PROCESSTHROTTLER_ACTIVITY_RELEASE_LOG("invalidate: Ending %" PUBLIC_LOG_STRING " activity / '%" PUBLIC_LOG_STRING "'",
-            m_type == ProcessThrottlerActivityType::Foreground ? "foreground" : "background", m_name.characters());
+            m_type == ProcessThrottlerActivityType::Foreground ? "foreground" : "background", m_name);
     }
     throttler->removeActivity(*this);
     m_throttler = nullptr;

@@ -4048,7 +4048,7 @@ static ASCIILiteral descriptionForReason(WebKit::HideScrollPocketReason reason)
     if (_reasonsToHideTopScrollPocket.contains(reason))
         return;
 
-    WKWEBVIEW_RELEASE_LOG("%p Hide top scroll pocket (%s)", self, descriptionForReason(reason).characters());
+    WKWEBVIEW_RELEASE_LOG("%p Hide top scroll pocket (%s)", self, descriptionForReason(reason));
     _reasonsToHideTopScrollPocket.add(reason);
 
     [self _updateHiddenScrollPocketEdges];
@@ -4059,7 +4059,7 @@ static ASCIILiteral descriptionForReason(WebKit::HideScrollPocketReason reason)
     if (!_reasonsToHideTopScrollPocket.contains(reason))
         return;
 
-    WKWEBVIEW_RELEASE_LOG("%p Unhide top scroll pocket (%s)", self, descriptionForReason(reason).characters());
+    WKWEBVIEW_RELEASE_LOG("%p Unhide top scroll pocket (%s)", self, descriptionForReason(reason));
     _reasonsToHideTopScrollPocket.remove(reason);
 
     [self _updateHiddenScrollPocketEdges];

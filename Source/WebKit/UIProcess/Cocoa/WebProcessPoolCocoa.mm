@@ -1978,7 +1978,7 @@ void WebProcessPool::registerAssetFonts(WebProcessProxy& process)
                 protectedThis->m_assetFontURLs = Vector<URL> { };
                 for (auto& fontName : borrow(assetFonts)) {
                     URL fontURL = fontURLFromName(fontName);
-                    RELEASE_LOG(Process, "Registering font name %s with url %s", fontName.characters(), fontURL.string());
+                    RELEASE_LOG(Process, "Registering font name %s with url %s", fontName, fontURL);
                     protectedThis->m_assetFontURLs->append(WTF::move(fontURL));
                 }
             }

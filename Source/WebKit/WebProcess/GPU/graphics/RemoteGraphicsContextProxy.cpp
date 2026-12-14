@@ -110,7 +110,7 @@ ALWAYS_INLINE void RemoteGraphicsContextProxy::send(T&& message)
         if (result == IPC::Error::InvalidConnection)
             return;
         RELEASE_LOG(RemoteLayerBuffers, "RemoteGraphicsContextProxy::send - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING,
-            IPC::description(T::name()).characters(), IPC::errorAsString(result).characters());
+            IPC::description(T::name()), IPC::errorAsString(result));
         didBecomeUnresponsive();
     }
 }

@@ -79,7 +79,7 @@ IsolatedSitePersistence::~IsolatedSitePersistence()
 
 void IsolatedSitePersistence::reportSQLError(ASCIILiteral method, ASCIILiteral action)
 {
-    RELEASE_LOG_ERROR(SiteIsolation, "IsolatedSitePersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method.characters(), action.characters(), protect(m_sqliteDB)->lastError(), protect(m_sqliteDB)->lastErrorMsg());
+    RELEASE_LOG_ERROR(SiteIsolation, "IsolatedSitePersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method, action, protect(m_sqliteDB)->lastError(), protect(m_sqliteDB)->lastErrorMsg());
 }
 
 IsolatedSitePersistence::OpenResult IsolatedSitePersistence::reportSQLErrorAndClassify(ASCIILiteral method, ASCIILiteral action)

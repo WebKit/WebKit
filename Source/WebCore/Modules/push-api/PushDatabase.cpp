@@ -234,7 +234,7 @@ static std::expected<UniqueRef<SQLiteDatabase>, ShouldDeleteAndRetry> openAndMig
         for (auto i = version; i < currentPushDatabaseVersion; i++) {
             for (auto statement : pushDatabaseSchemaStatements[i]) {
                 if (!db->executeCommand(statement)) {
-                    RELEASE_LOG_ERROR(Push, "Error executing PushDatabase DDL statement %s at path %s: %d", statement.characters(), path, db->lastError());
+                    RELEASE_LOG_ERROR(Push, "Error executing PushDatabase DDL statement %s at path %s: %d", statement, path, db->lastError());
                     return makeUnexpected(ShouldDeleteAndRetry::Yes);
                 }
             }
@@ -310,7 +310,7 @@ SQLiteStatementAutoResetScope PushDatabase::Storage::cachedStatement(ASCIILitera
 
     auto statement = m_db->prepareStatement(query);
     if (!statement) {
-        PUSHDB_RELEASE_LOG_ERROR("Failed with '%" PUBLIC_LOG_STRING "' preparing statement: %" PUBLIC_LOG_STRING, m_db->lastErrorMsg(), query.characters());
+        PUSHDB_RELEASE_LOG_ERROR("Failed with '%" PUBLIC_LOG_STRING "' preparing statement: %" PUBLIC_LOG_STRING, m_db->lastErrorMsg(), query);
         return SQLiteStatementAutoResetScope(nullptr);
     }
 
@@ -325,7 +325,7 @@ SQLiteStatementAutoResetScope PushDatabase::Storage::bindStatement(ASCIILiteral 
 {
     auto sql = cachedStatement(query);
     if (!sql || !sql->bind(std::forward<Args>(args)...)) {
-        PUSHDB_RELEASE_LOG_ERROR("Failed with %d (%" PUBLIC_LOG_STRING ") while binding statement: %" PUBLIC_LOG_STRING, m_db->lastError(), m_db->lastErrorMsg(), query.characters());
+        PUSHDB_RELEASE_LOG_ERROR("Failed with %d (%" PUBLIC_LOG_STRING ") while binding statement: %" PUBLIC_LOG_STRING, m_db->lastError(), m_db->lastErrorMsg(), query);
         return SQLiteStatementAutoResetScope(nullptr);
     }
 

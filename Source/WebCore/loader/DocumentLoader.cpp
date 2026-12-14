@@ -1184,7 +1184,7 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
 
     RefPtr frame = m_frame.get();
     if (!frame) {
-        DOCUMENTLOADER_RELEASE_LOG("continueAfterContentPolicy: policyAction=%" PUBLIC_LOG_STRING " received by DocumentLoader with null frame", toString(policy).characters());
+        DOCUMENTLOADER_RELEASE_LOG("continueAfterContentPolicy: policyAction=%" PUBLIC_LOG_STRING " received by DocumentLoader with null frame", toString(policy));
         return;
     }
 

@@ -325,7 +325,7 @@ void CompositorCoordinator::getPrimaryDeviceInfo(WebPageProxy& page, DeviceInfoC
 
         m_foveationEnabled = cp_layer_renderer_configuration_get_foveation_enabled(configuration.get()) && !xrFoveationDisabledByDefaults();
         auto layout = cp_layer_renderer_configuration_get_layout(configuration.get());
-        RELEASE_LOG(XR, "CompositorCoordinator: requesting layer renderer layout %" PUBLIC_LOG_STRING " (%u), foveation %d", layerRendererLayoutName(layout).characters(), static_cast<unsigned>(layout), m_foveationEnabled);
+        RELEASE_LOG(XR, "CompositorCoordinator: requesting layer renderer layout %" PUBLIC_LOG_STRING " (%u), foveation %d", layerRendererLayoutName(layout), static_cast<unsigned>(layout), m_foveationEnabled);
         m_layeredModeEnabled = layout;
 
         auto depthRange = cp_layer_renderer_configuration_get_default_depth_range(configuration.get());
@@ -368,7 +368,7 @@ void CompositorCoordinator::getPrimaryDeviceInfo(WebPageProxy& page, DeviceInfoC
     // layered one, and the viewport packing in render() assumes the shared layout unconditionally.
     // Log the negotiated layout so a repro can be attributed without a new build.
     auto layout = cp_layer_renderer_configuration_get_layout(defaultConfiguration.get());
-    RELEASE_LOG(XR, "CompositorCoordinator: negotiated layer renderer layout is %" PUBLIC_LOG_STRING " (%u), foveation %d", layerRendererLayoutName(layout).characters(), static_cast<unsigned>(layout), m_foveationEnabled);
+    RELEASE_LOG(XR, "CompositorCoordinator: negotiated layer renderer layout is %" PUBLIC_LOG_STRING " (%u), foveation %d", layerRendererLayoutName(layout), static_cast<unsigned>(layout), m_foveationEnabled);
     m_layeredModeEnabled = layout;
 
     auto defaultDepthRange = cp_layer_renderer_configuration_get_default_depth_range(defaultConfiguration.get());
@@ -806,7 +806,7 @@ void CompositorCoordinator::update()
 
         auto frameMadeNoProgress = [&](ASCIILiteral reason) {
             if (skippedFrameCount >= minSkippedFrameCountForStalledRendering) {
-                RELEASE_LOG_ERROR(XR, "CompositorCoordinator: stall detected in render loop (%" PUBLIC_LOG_STRING "), terminating session...", reason.characters());
+                RELEASE_LOG_ERROR(XR, "CompositorCoordinator: stall detected in render loop (%" PUBLIC_LOG_STRING "), terminating session...", reason);
                 isRenderingStalled = true;
                 return StallCheck::Stalled;
             }

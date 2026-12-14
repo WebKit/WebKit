@@ -79,7 +79,7 @@ static ContinuousApproximateTime doubleToContinuousApproximateTime(double timest
 
 void ResourceMonitorPersistence::reportSQLError(ASCIILiteral method, ASCIILiteral action)
 {
-    RELEASE_LOG_ERROR(ResourceMonitoring, "ResourceMonitorPersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method.characters(), action.characters(), m_sqliteDB->lastError(), m_sqliteDB->lastErrorMsg());
+    RELEASE_LOG_ERROR(ResourceMonitoring, "ResourceMonitorPersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method, action, m_sqliteDB->lastError(), m_sqliteDB->lastErrorMsg());
 #if RELEASE_LOG_DISABLED
     UNUSED_PARAM(method);
     UNUSED_PARAM(action);
@@ -118,21 +118,21 @@ bool ResourceMonitorPersistence::openDatabase(String&& directoryPath)
         if (!protect(*m_sqliteDB)->executeCommand(createRecordTableSQL))
             return reportErrorAndCloseDatabase("create `record` table"_s);
 
-        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Table %" PUBLIC_LOG_STRING " created", recordTableName.characters());
+        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Table %" PUBLIC_LOG_STRING " created", recordTableName);
     }
 
     if (!protect(*m_sqliteDB)->indexExists(hostIndexName)) {
         if (!protect(*m_sqliteDB)->executeCommand(createHostIndexSQL))
             return reportErrorAndCloseDatabase("create `host` index on `record` table"_s);
 
-        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", hostIndexName.characters());
+        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", hostIndexName);
     }
 
     if (!protect(*m_sqliteDB)->indexExists(accessIndexName)) {
         if (!protect(*m_sqliteDB)->executeCommand(createAccessIndexSQL))
             return reportErrorAndCloseDatabase("create `access` index on `record` table"_s);
 
-        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", accessIndexName.characters());
+        RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", accessIndexName);
     }
 
     m_insertSQLStatement = protect(*m_sqliteDB)->prepareStatement(insertRecordSQL);

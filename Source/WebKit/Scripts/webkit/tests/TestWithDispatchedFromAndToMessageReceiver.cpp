@@ -50,7 +50,7 @@ void TestWithDispatchedFromAndTo::didReceiveMessage(IPC::Connection& connection,
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

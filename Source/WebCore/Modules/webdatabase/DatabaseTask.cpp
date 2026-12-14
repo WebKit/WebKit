@@ -71,7 +71,7 @@ void DatabaseTask::performTask()
     // Database tasks are meant to be used only once, so make sure this one hasn't been performed before.
     ASSERT(!m_complete);
 
-    LOG(StorageAPI, "Performing %s %p\n", debugTaskName().characters(), this);
+    LOG(StorageAPI, "Performing %s %p\n", debugTaskName(), this);
 
     database()->resetAuthorizer();
 

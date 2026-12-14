@@ -108,7 +108,7 @@ WindowServerConnection::WindowServerConnection()
     for (const auto& occlusionNotificationHandler : occlusionNotificationHandlers) {
         bool result = registerOcclusionNotificationHandler(occlusionNotificationHandler.notificationType, occlusionNotificationHandler.handler);
         UNUSED_PARAM(result);
-        ASSERT_WITH_MESSAGE(result, "Registration of \"%s\" notification handler failed.\n", occlusionNotificationHandler.name.characters());
+        ASSERT_WITH_MESSAGE(result, "Registration of \"%s\" notification handler failed.\n", occlusionNotificationHandler.name);
     }
 #endif
 
@@ -133,7 +133,7 @@ WindowServerConnection::WindowServerConnection()
     for (const auto& connectionStateNotificationHandler : connectionStateNotificationHandlers) {
         auto error = CGSRegisterNotifyProc(connectionStateNotificationHandler.handler, connectionStateNotificationHandler.notificationType, nullptr);
         UNUSED_PARAM(error);
-        ASSERT_WITH_MESSAGE(!error, "Registration of \"%s\" notification handler failed.\n", connectionStateNotificationHandler.name.characters());
+        ASSERT_WITH_MESSAGE(!error, "Registration of \"%s\" notification handler failed.\n", connectionStateNotificationHandler.name);
     }
 }
 

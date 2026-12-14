@@ -102,10 +102,7 @@ LibraryPathDiagnosticsLogger::LibraryPathDiagnosticsLogger()
 
 void LibraryPathDiagnosticsLogger::logJSONPayload(const JSON::Object &object)
 {
-    auto textRepresentation = object.toJSONString();
-    auto utf8 = makeUTF8CString(textRepresentation);
-    auto span = byteCast<char>(utf8.span());
-    os_log(m_osLog, "%{public}.*s", static_cast<int>(span.size()), span.data());
+    SAFE_OS_LOG(m_osLog, "%{public}s", object.toJSONString());
 }
 
 void LibraryPathDiagnosticsLogger::logString(std::span<const String> path, const String& string)

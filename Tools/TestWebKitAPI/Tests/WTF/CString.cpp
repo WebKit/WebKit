@@ -31,6 +31,7 @@
 #include <wtf/HashSet.h>
 #include <wtf/StringPrintStream.h>
 #include <wtf/Threading.h>
+#include <wtf/URL.h>
 #include <wtf/Vector.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
@@ -568,6 +569,7 @@ static_assert(printfStorageReturns<const String&, UTF8CString>);
 static_assert(printfStorageReturns<String&&, UTF8CString>);
 static_assert(printfStorageReturns<AtomString&, UTF8CString>);
 static_assert(printfStorageReturns<StringView, UTF8CString>);
+static_assert(printfStorageReturns<const URL&, UTF8CString>);
 static_assert(printfStorageReturns<StringImpl&, UTF8CString>);
 static_assert(printfStorageReturns<AtomStringImpl&, UTF8CString>);
 static_assert(printfStorageReturns<Ref<StringImpl>&, UTF8CString>);
@@ -592,8 +594,11 @@ TEST(WTF, SafePrintfStrings)
     SAFE_SPRINTF(std::span { buffer }, "%s|%s|", RefPtr<StringImpl>(), static_cast<StringImpl*>(nullptr));
     EXPECT_STREQ("||", buffer.data());
 
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", URL { String { u8"https://example.com/café"_span } }, URL { });
+    EXPECT_STREQ("https://example.com/caf%C3%A9||", buffer.data());
+
     // As with makeUTF8CString(), a null string is empty.
-    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", String::fromUTF8("caf\xC3\xA9"), String());
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", String { u8"café"_span }, String());
     EXPECT_STREQ("caf\xC3\xA9||", buffer.data());
 
     // Everything else passes through, including a bit-field, which a reference cannot bind to.

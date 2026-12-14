@@ -43,7 +43,7 @@ void TestWithEnabledByAndConjunction::didReceiveMessage(IPC::Connection& connect
     auto sharedPreferences = sharedPreferencesForWebProcess();
     UNUSED_VARIABLE(sharedPreferences);
     if (!sharedPreferences || !(sharedPreferences->someFeature && sharedPreferences->otherFeature)) {
-        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithEnabledByAndConjunction", IPC::description(decoder.messageName()).characters());
+        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithEnabledByAndConjunction", IPC::description(decoder.messageName()));
         decoder.markInvalid();
         return;
     }
@@ -52,7 +52,7 @@ void TestWithEnabledByAndConjunction::didReceiveMessage(IPC::Connection& connect
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

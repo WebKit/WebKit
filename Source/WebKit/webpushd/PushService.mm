@@ -271,7 +271,7 @@ public:
         String transactionDescription = makeString("com.apple.webkit.webpushd:"_s, description(), ':', m_identifier.debugDescription(), ':', m_scope);
         m_transaction = adoptOSObject(os_transaction_create(makeUTF8CString(transactionDescription).legacyCStringPointer()));
 
-        RELEASE_LOG(Push, "Started pushServiceRequest %{public}s (%p) for %{public}s, scope = %{sensitive}s", description().characters(), this, m_identifier.debugDescription(), m_scope);
+        RELEASE_LOG(Push, "Started pushServiceRequest %{public}s (%p) for %{public}s, scope = %{sensitive}s", description(), this, m_identifier.debugDescription(), m_scope);
         startInternal();
     }
 
@@ -293,7 +293,7 @@ protected:
         if constexpr (std::is_constructible_v<bool, ResultType>)
             hasResult = static_cast<bool>(result);
 
-        RELEASE_LOG(Push, "Finished pushServiceRequest %{public}s (%p) with result (hasResult: %d) for %{public}s, scope = %{sensitive}s", description().characters(), this, hasResult, m_identifier.debugDescription(), m_scope);
+        RELEASE_LOG(Push, "Finished pushServiceRequest %{public}s (%p) with result (hasResult: %d) for %{public}s, scope = %{sensitive}s", description(), this, hasResult, m_identifier.debugDescription(), m_scope);
 
         m_resultHandler(WTF::move(result));
         finish();
@@ -301,7 +301,7 @@ protected:
 
     void reject(WebCore::ExceptionData&& data)
     {
-        RELEASE_LOG(Push, "Finished pushServiceRequest %{public}s (%p) with exception for %{public}s, scope = %{sensitive}s", description().characters(), this, m_identifier.debugDescription(), m_scope);
+        RELEASE_LOG(Push, "Finished pushServiceRequest %{public}s (%p) with exception for %{public}s, scope = %{sensitive}s", description(), this, m_identifier.debugDescription(), m_scope);
 
         m_resultHandler(makeUnexpected(WTF::move(data)));
         finish();

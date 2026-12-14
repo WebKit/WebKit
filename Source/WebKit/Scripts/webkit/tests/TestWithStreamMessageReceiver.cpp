@@ -74,7 +74,7 @@ void TestWithStream::didReceiveStreamMessage(IPC::StreamServerConnection& connec
         return;
     }
 #endif
-    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

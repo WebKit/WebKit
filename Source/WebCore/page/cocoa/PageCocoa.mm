@@ -93,7 +93,7 @@ void Page::platformInitialize()
             WTFLogAlways("%u live documents:", Document::allDocuments().size());
             for (auto& document : Document::allDocuments()) {
                 auto documentType = is<SVGDocument>(document.get()) ? "SVGDocument"_s : "Document"_s;
-                SAFE_WTFLOGALWAYS("%s %p %" PRIu64 "-%s (refCount %d, referencingNodeCount %d) %s", documentType, document.ptr(), document->identifier().processIdentifier().toUInt64(), document->identifier().toString(), document->refCount(), document->referencingNodeCount(), document->url().string());
+                SAFE_WTFLOGALWAYS("%s %p %" PRIu64 "-%s (refCount %d, referencingNodeCount %d) %s", documentType, document.ptr(), document->identifier().processIdentifier().toUInt64(), document->identifier().toString(), document->refCount(), document->referencingNodeCount(), document->url());
             }
         });
     });

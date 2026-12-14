@@ -299,7 +299,7 @@ void StorageAreaSync::migrateItemTableIfNeeded()
     transaction.begin();
     for (size_t i = 0; commands[i]; ++i) {
         if (!m_database->executeCommand(commands[i])) {
-            LOG_ERROR("Failed to migrate table ItemTable for local storage when executing: %s", commands[i].characters());
+            LOG_ERROR("Failed to migrate table ItemTable for local storage when executing: %s", commands[i]);
             transaction.rollback();
 
             // finally it will try to keep a backup of ItemTable for the future restoration.

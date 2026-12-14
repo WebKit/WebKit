@@ -640,7 +640,7 @@ static bool appendDataObject(NSMutableArray *array, const CoreIPCData& data, ASC
 {
     RetainPtr nsData = data.toID();
     if (!nsData) {
-        RELEASE_LOG_ERROR(IPC, "CoreIPCSecTrust had a null value in %" PUBLIC_LOG_STRING, description.characters());
+        RELEASE_LOG_ERROR(IPC, "CoreIPCSecTrust had a null value in %" PUBLIC_LOG_STRING, description);
         return false;
     }
     [array addObject:nsData.get()];

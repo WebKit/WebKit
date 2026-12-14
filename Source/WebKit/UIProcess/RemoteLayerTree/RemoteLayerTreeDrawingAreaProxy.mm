@@ -340,7 +340,7 @@ bool RemoteLayerTreeDrawingAreaProxy::isFromPreviousWebPage(const ProcessState& 
         return false;
 
     RELEASE_LOG(RemoteLayerTree, "RemoteLayerTreeDrawingAreaProxy(%" PRIu64 ")::%" PUBLIC_LOG_STRING ": ignoring message from previous WebPage %" PRIu64 " (current WebPage %" PRIu64 ")",
-        identifier().toUInt64(), messageName.characters(), webPageID.toUInt64(), state.webPageID->toUInt64());
+        identifier().toUInt64(), messageName, webPageID.toUInt64(), state.webPageID->toUInt64());
     return true;
 }
 

@@ -1517,11 +1517,8 @@ inline SelectorCodeGenerator::SelectorCodeGenerator(const CSSSelector& rootSelec
     , m_purpose(purpose)
     , m_originalSelector(rootSelector)
 {
-    if (shouldDumpCSSJITDisassembly()) [[unlikely]] {
-        auto selectorTextUTF8 = makeUTF8CString(m_originalSelector.selectorText());
-        auto selectorTextSpan = byteCast<char>(selectorTextUTF8.span());
-        dataLogF("Compiling \"%.*s\"\n", static_cast<int>(selectorTextSpan.size()), selectorTextSpan.data());
-    }
+    if (shouldDumpCSSJITDisassembly()) [[unlikely]]
+        SAFE_DATALOGF("Compiling \"%s\"\n", m_originalSelector.selectorText());
 
     // In QuerySelector context, :visited always has no effect due to security issues.
     // :has() argument selectors also disable visited matching (see SelectorChecker::matchHasPseudoClass).

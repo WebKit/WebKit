@@ -101,7 +101,7 @@ void IconLoader::startLoading()
     if (RefPtr resource = m_resource)
         resource->addClient(*this);
     else
-        LOG_ERROR("Failed to start load for icon at url %s (error: %s)", resourceRequestURL.string(), cachedResource.error().localizedDescription());
+        LOG_ERROR("Failed to start load for icon at url %s (error: %s)", resourceRequestURL, cachedResource.error().localizedDescription());
 }
 
 void IconLoader::stopLoading()
@@ -123,11 +123,11 @@ void IconLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetri
 
     constexpr std::array<uint8_t, 4> pdfMagicNumber { '%', 'P', 'D', 'F' };
     if (data && data->startsWith(pdfMagicNumber)) {
-        LOG(IconDatabase, "IconLoader::finishLoading() - Ignoring icon at %s because it appears to be a PDF", resource.url().string());
+        LOG(IconDatabase, "IconLoader::finishLoading() - Ignoring icon at %s because it appears to be a PDF", resource.url());
         data = nullptr;
     }
 
-    LOG(IconDatabase, "IconLoader::finishLoading() - Committing iconURL %s to database", resource.url().string());
+    LOG(IconDatabase, "IconLoader::finishLoading() - Committing iconURL %s to database", resource.url());
 
     // DocumentLoader::finishedLoadingIcon destroys this IconLoader as it finishes. This will automatically
     // trigger IconLoader::stopLoading() during destruction, so we should just return here.

@@ -76,7 +76,7 @@ void ResourceMonitor::setEligibility(Eligibility eligibility)
     m_eligibility = eligibility;
 
     if (isEligible()) {
-        RESOURCEMONITOR_RELEASE_LOG("Frame (%" SENSITIVE_LOG_STRING ") was set as eligible.", m_frameURL.string());
+        RESOURCEMONITOR_RELEASE_LOG("Frame (%" SENSITIVE_LOG_STRING ") was set as eligible.", m_frameURL);
 
         if (RefPtr resourceMonitor = parentResourceMonitorIfExists(); !resourceMonitor || !resourceMonitor->isEligible())
             checkNetworkUsageExcessIfNecessary();
@@ -139,10 +139,10 @@ void ResourceMonitor::continueAfterDidReceiveEligibility(Eligibility eligibility
         return;
 
     RESOURCEMONITOR_RELEASE_LOG("resourceURL %" SENSITIVE_LOG_STRING " mainDocumentURL %" SENSITIVE_LOG_STRING " frameURL %" SENSITIVE_LOG_STRING " (%" PUBLIC_LOG_STRING ") is set as %" PUBLIC_LOG_STRING ".",
-        url.string(),
-        page->mainFrameURL().string(),
-        m_frameURL.string(),
-        ContentExtensions::resourceTypeToString(resourceType).characters(),
+        url,
+        page->mainFrameURL(),
+        m_frameURL,
+        ContentExtensions::resourceTypeToString(resourceType),
         eligibilityToString(eligibility).characters()
     );
 #if RELEASE_LOG_DISABLED

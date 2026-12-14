@@ -113,7 +113,7 @@ void MessageReceiverMap::invalidate()
         if (messageReceiver)
             messageReceiver->willBeRemovedFromMessageReceiverMap();
         else {
-            RELEASE_LOG_FAULT(IPC, "MessageReceiverMap::invalidate(): %s failed to remove itself from the map before its destruction", WTF::enumName(name).characters());
+            RELEASE_LOG_FAULT(IPC, "MessageReceiverMap::invalidate(): %s failed to remove itself from the map before its destruction", WTF::enumName(name));
             ASSERT_NOT_REACHED();
         }
     }
@@ -123,7 +123,7 @@ void MessageReceiverMap::invalidate()
         if (messageReceiver)
             messageReceiver->willBeRemovedFromMessageReceiverMap();
         else {
-            RELEASE_LOG_FAULT(IPC, "MessageReceiverMap::invalidate(): %s (destinationID=%" PRIu64 ") failed to remove itself from the map before its destruction", WTF::enumName(nameAndDestinationID.first).characters(), nameAndDestinationID.second);
+            RELEASE_LOG_FAULT(IPC, "MessageReceiverMap::invalidate(): %s (destinationID=%" PRIu64 ") failed to remove itself from the map before its destruction", WTF::enumName(nameAndDestinationID.first), nameAndDestinationID.second);
             ASSERT_NOT_REACHED();
         }
     }

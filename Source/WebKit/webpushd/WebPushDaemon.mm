@@ -639,7 +639,7 @@ void WebPushDaemon::injectPushMessageForTesting(PushClientConnection& connection
         return nullptr;
     };
     if (auto errorMessage = checkConnectionAndInjectedMessage()) {
-        WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "%{public}s", errorMessage.characters());
+        WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "%{public}s", errorMessage);
         return replySender(errorMessage);
     }
 
@@ -669,7 +669,7 @@ void WebPushDaemon::injectPushMessageForTesting(PushClientConnection& connection
     WebKit::WebPushMessage pushMessage { Vector(byteCast<uint8_t>(data.span())), message.pushPartitionString, message.registrationURL, { } };
 #endif
 
-    WEBPUSHDAEMON_RELEASE_LOG(Push, "Injected a test push message for %{public}s at %{public}s with %zu pending messages, payload: %{public}s", message.targetAppCodeSigningIdentifier, message.registrationURL.string(), m_pendingPushMessages.size(), message.payload);
+    WEBPUSHDAEMON_RELEASE_LOG(Push, "Injected a test push message for %{public}s at %{public}s with %zu pending messages, payload: %{public}s", message.targetAppCodeSigningIdentifier, message.registrationURL, m_pendingPushMessages.size(), message.payload);
 
     handleIncomingPushImpl(identifier, WTF::move(pushMessage));
 

@@ -163,7 +163,7 @@ ALWAYS_INLINE bool RemoteImageBufferProxy::send(T&& message) const
 
     auto result = connection->send(std::forward<T>(message), renderingResourceIdentifier());
     if (result != IPC::Error::NoError) [[unlikely]] {
-        RELEASE_LOG(RemoteLayerBuffers, "RemoteImageBufferProxy::send - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING, IPC::description(T::name()).characters(), IPC::errorAsString(result).characters());
+        RELEASE_LOG(RemoteLayerBuffers, "RemoteImageBufferProxy::send - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING, IPC::description(T::name()), IPC::errorAsString(result));
         didBecomeUnresponsive();
         return false;
     }
@@ -179,7 +179,7 @@ ALWAYS_INLINE auto RemoteImageBufferProxy::sendSync(T&& message) const
 
     auto result = connection->sendSync(std::forward<T>(message), renderingResourceIdentifier());
     if (!result.succeeded()) [[unlikely]] {
-        RELEASE_LOG(RemoteLayerBuffers, "RemoteGraphicsContextProxy::sendSync - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING, IPC::description(T::name()).characters(), IPC::errorAsString(result.error()).characters());
+        RELEASE_LOG(RemoteLayerBuffers, "RemoteGraphicsContextProxy::sendSync - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING, IPC::description(T::name()), IPC::errorAsString(result.error()));
         didBecomeUnresponsive();
     }
     return result;

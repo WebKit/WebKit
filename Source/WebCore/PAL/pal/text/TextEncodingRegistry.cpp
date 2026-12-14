@@ -166,7 +166,7 @@ static void addToTextEncodingNameMap(ASCIILiteral alias, ASCIILiteral name) WTF_
     if (atomName.isNull())
         atomName = name;
 
-    ASSERT_WITH_MESSAGE(textEncodingNameMap.get(alias).isNull(), "Duplicate text encoding name %s for %s (previously registered as %s)", alias.characters(), atomName.characters(), textEncodingNameMap.get(alias).characters());
+    ASSERT_WITH_MESSAGE(textEncodingNameMap.get(alias).isNull(), "Duplicate text encoding name %s for %s (previously registered as %s)", alias, atomName, textEncodingNameMap.get(alias));
 
     textEncodingNameMap.add(alias, atomName);
 }
@@ -297,11 +297,11 @@ std::unique_ptr<TextCodec> newTextCodec(const TextEncoding& encoding)
     }
     auto result = textCodecMap->find(encoding.name());
     if (result == textCodecMap->end()) {
-        RELEASE_LOG_ERROR(TextEncoding, "Can't find codec for valid encoding %" PUBLIC_LOG_STRING ". Will default to UTF-8.", encoding.name().characters());
+        RELEASE_LOG_ERROR(TextEncoding, "Can't find codec for valid encoding %" PUBLIC_LOG_STRING ". Will default to UTF-8.", encoding.name());
         return TextCodecUTF8::codec();
     }
     if (!result->value) {
-        RELEASE_LOG_ERROR(TextEncoding, "Codec for encoding %" PUBLIC_LOG_STRING " is null. Will default to UTF-8", encoding.name().characters());
+        RELEASE_LOG_ERROR(TextEncoding, "Codec for encoding %" PUBLIC_LOG_STRING " is null. Will default to UTF-8", encoding.name());
         return TextCodecUTF8::codec();
     }
     return result->value();

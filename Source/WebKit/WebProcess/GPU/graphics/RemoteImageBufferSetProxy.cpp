@@ -122,7 +122,7 @@ ALWAYS_INLINE auto RemoteImageBufferSetProxy::send(T&& message)
     auto result = connection->send(std::forward<T>(message), identifier());
     if (result != IPC::Error::NoError) [[unlikely]] {
         RELEASE_LOG(RemoteLayerBuffers, "RemoteImageBufferSetProxy::send - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING,
-            IPC::description(T::name()).characters(), IPC::errorAsString(result).characters());
+            IPC::description(T::name()), IPC::errorAsString(result));
         didBecomeUnresponsive();
     }
     return result;
@@ -142,12 +142,12 @@ ALWAYS_INLINE auto RemoteImageBufferSetProxy::sendSync(T&& message)
     RefPtr remoteRenderingBackendProxy = m_remoteRenderingBackendProxy.get();
     if (!remoteRenderingBackendProxy) [[unlikely]] {
         RELEASE_LOG(RemoteLayerBuffers, "[renderingBackend was deleted] Proxy::sendSync - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING,
-            IPC::description(T::name()).characters(), IPC::errorAsString(result.error()).characters());
+            IPC::description(T::name()), IPC::errorAsString(result.error()));
         return result;
     }
 
     RELEASE_LOG(RemoteLayerBuffers, "[renderingBackend=%" PRIu64 "] Proxy::sendSync - failed, name:%" PUBLIC_LOG_STRING ", error:%" PUBLIC_LOG_STRING,
-        remoteRenderingBackendProxy->renderingBackendIdentifier().toUInt64(), IPC::description(T::name()).characters(), IPC::errorAsString(result.error()).characters());
+        remoteRenderingBackendProxy->renderingBackendIdentifier().toUInt64(), IPC::description(T::name()), IPC::errorAsString(result.error()));
     didBecomeUnresponsive();
 
     return result;

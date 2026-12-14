@@ -3381,7 +3381,7 @@ void printPaintOrderTreeForLiveDocuments()
             continue;
         if (document->frame() && document->frame()->isRootFrame())
             WTFLogAlways("----------------------root frame--------------------------\n");
-        SAFE_WTFLOGALWAYS("%s", document->url().string());
+        SAFE_WTFLOGALWAYS("%s", document->url());
         showPaintOrderTree(document->renderView());
     }
 }
@@ -3393,7 +3393,7 @@ void printRenderTreeForLiveDocuments()
             continue;
         if (document->frame() && document->frame()->isRootFrame())
             WTFLogAlways("----------------------root frame--------------------------\n");
-        SAFE_WTFLOGALWAYS("%s", document->url().string());
+        SAFE_WTFLOGALWAYS("%s", document->url());
         showRenderTree(document->renderView());
     }
 }
@@ -3405,7 +3405,7 @@ void printLayerTreeForLiveDocuments()
             continue;
         if (document->frame() && document->frame()->isRootFrame())
             WTFLogAlways("----------------------root frame--------------------------\n");
-        SAFE_WTFLOGALWAYS("%s", document->url().string());
+        SAFE_WTFLOGALWAYS("%s", document->url());
         showLayerTree(document->renderView());
     }
 }
@@ -3428,9 +3428,9 @@ void printAccessibilityTreeForLiveDocuments()
             continue;
         if (document->frame()) {
             if (document->frame()->isRootFrame())
-                SAFE_WTFLOGALWAYS("\nPID %d: Accessibility tree for root document %p %s", getpid(), document.ptr(), document->url().string());
+                SAFE_WTFLOGALWAYS("\nPID %d: Accessibility tree for root document %p %s", getpid(), document.ptr(), document->url());
             else
-                SAFE_WTFLOGALWAYS("\nPID %d: Accessibility tree for non-root document %p %s", getpid(), document.ptr(), document->url().string());
+                SAFE_WTFLOGALWAYS("\nPID %d: Accessibility tree for non-root document %p %s", getpid(), document.ptr(), document->url());
             dumpAccessibilityTreeToStderr(document.get());
         }
     }
@@ -3442,7 +3442,7 @@ void printGraphicsLayerTreeForLiveDocuments()
         if (!document->renderView())
             continue;
         if (document->frame() && document->frame()->isRootFrame()) {
-            SAFE_WTFLOGALWAYS("Graphics layer tree for root document %p %s", document.ptr(), document->url().string());
+            SAFE_WTFLOGALWAYS("Graphics layer tree for root document %p %s", document.ptr(), document->url());
             showGraphicsLayerTreeForCompositor(protect(document->renderView())->compositor());
         }
     }

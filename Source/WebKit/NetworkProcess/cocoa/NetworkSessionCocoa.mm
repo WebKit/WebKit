@@ -942,7 +942,7 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
         resourceResponse.setProxyName(WTF::move(proxyName));
         networkDataTask->didReceiveResponse(WTF::move(resourceResponse), negotiatedLegacyTLS, privateRelayed, [completionHandler = makeBlockPtr(completionHandler), taskIdentifier](WebCore::PolicyAction policyAction) {
 #if !LOG_DISABLED
-            LOG(NetworkSession, "%zu didReceiveResponse completionHandler (%s)", taskIdentifier, toString(policyAction).characters());
+            LOG(NetworkSession, "%zu didReceiveResponse completionHandler (%s)", taskIdentifier, toString(policyAction));
 #else
             UNUSED_PARAM(taskIdentifier);
 #endif

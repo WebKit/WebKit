@@ -7272,7 +7272,7 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.cpp')
 
         self.assert_lint(
-            'RELEASE_LOG(Network, "Loading %s", url.string());',
+            'RELEASE_LOG(Network, "Loading %s", url);',
             '',
             'foo.cpp')
 

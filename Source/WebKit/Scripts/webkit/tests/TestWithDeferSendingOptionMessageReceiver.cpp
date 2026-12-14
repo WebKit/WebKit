@@ -43,7 +43,7 @@ void TestWithDeferSendingOption::didReceiveMessage(IPC::Connection& connection, 
     auto sharedPreferences = sharedPreferencesForWebProcess();
     UNUSED_VARIABLE(sharedPreferences);
     if (!sharedPreferences || !sharedPreferences->someFeature) {
-        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithDeferSendingOption", IPC::description(decoder.messageName()).characters());
+        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithDeferSendingOption", IPC::description(decoder.messageName()));
         decoder.markInvalid();
         return;
     }
@@ -64,7 +64,7 @@ void TestWithDeferSendingOption::didReceiveMessage(IPC::Connection& connection, 
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

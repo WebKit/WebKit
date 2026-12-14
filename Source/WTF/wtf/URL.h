@@ -249,10 +249,6 @@ public:
     WTF_EXPORT_PRIVATE GRefPtr<GUri> createGUri() const;
 #endif
 
-#ifndef NDEBUG
-    void print() const;
-#endif
-
     WTF_EXPORT_PRIVATE void dump(PrintStream&) const;
 
     WTF_EXPORT_PRIVATE bool hasSpecialScheme() const;
@@ -356,6 +352,12 @@ inline bool operator==(const URL& a, const URL& b)
 inline bool operator==(const URL& a, const String& b)
 {
     return equal(a.string(), b.impl());
+}
+
+// The conversion that printf-style logging and formatting macros apply to a URL. See wtf/Assertions.h.
+inline UTF8CString printfStorage(const URL& url)
+{
+    return makeUTF8CString(url.string());
 }
 
 inline URL::URL(HashTableDeletedValueType)

@@ -894,15 +894,6 @@ bool protocolIs(StringView string, ASCIILiteral protocol)
     return protocolIsInternal(string, protocol);
 }
 
-#ifndef NDEBUG
-
-void URL::print() const
-{
-    SAFE_PRINTF("%s\n", m_string);
-}
-
-#endif
-
 void URL::dump(PrintStream& out) const
 {
     out.print(m_string);

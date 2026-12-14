@@ -139,7 +139,7 @@ bool NetworkDataTaskBlob::erroredOrAborted() const
 void NetworkDataTaskBlob::didReceiveResponse(ResourceResponse&& response)
 {
     NetworkDataTask::didReceiveResponse(WTF::move(response), NegotiatedLegacyTLS::No, PrivateRelayed::No, std::nullopt, [this, protectedThis = Ref { *this }](PolicyAction policyAction) {
-        LOG(NetworkSession, "%p - NetworkDataTaskBlob::didReceiveResponse completionHandler (%s)", this, toString(policyAction).characters());
+        LOG(NetworkSession, "%p - NetworkDataTaskBlob::didReceiveResponse completionHandler (%s)", this, toString(policyAction));
 
         if (m_state == State::Canceling || m_state == State::Completed) {
             clearStream();

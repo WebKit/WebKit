@@ -1391,13 +1391,13 @@ def async_message_statement(receiver, message):
         result.append('    if (decoder.messageName() == Messages::%s::%s::name()) {\n' % (receiver.name, message.name))
         if runtime_enablement:
             result.append('        if (!(%s)) {\n' % runtime_enablement)
-            result.append('            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()).characters());\n')
+            result.append('            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()));\n')
             result.append('            decoder.markInvalid();\n')
             result.append('            return;\n')
             result.append('        }\n')
         if message.validator:
             result.append('        if (!%s(decoder)) {\n' % message.validator)
-            result.append('            RELEASE_LOG_ERROR(IPC, "Message %s fails validation", IPC::description(decoder.messageName()).characters());\n')
+            result.append('            RELEASE_LOG_ERROR(IPC, "Message %s fails validation", IPC::description(decoder.messageName()));\n')
             result.append('            decoder.markInvalid();\n')
             result.append('            return;\n')
             result.append('        }\n')
@@ -2309,7 +2309,7 @@ def generate_target_and_enabled_by_statements(receiver, messages):
         runtime_enablement = generate_enabled_by(receiver, enabled_by, enabled_by_conjunction)
         result += [
             '    if (!sharedPreferences || !%s) {\n' % ('(%s)' % runtime_enablement if len(enabled_by) > 1 else runtime_enablement),
-            '        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver %s", IPC::description(decoder.messageName()).characters());\n' % ('%s', receiver.name),
+            '        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver %s", IPC::description(decoder.messageName()));\n' % ('%s', receiver.name),
             '        decoder.markInvalid();\n',
             '        return;\n',
             '    }\n',
@@ -2386,7 +2386,7 @@ def generate_message_handler(receiver):
         if (receiver.superclass):
             result.append('    %s::didReceiveStreamMessage(connection, decoder);\n' % (receiver.superclass))
         else:
-            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());\n')
+            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());\n')
             result.append('    decoder.markInvalid();\n')
         result.append('}\n')
     else:
@@ -2407,7 +2407,7 @@ def generate_message_handler(receiver):
         else:
             if not receiver.has_attribute(NOT_USING_IPC_CONNECTION_ATTRIBUTE):
                 result.append('    UNUSED_PARAM(connection);\n')
-            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());\n')
+            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());\n')
             result.append('    decoder.markInvalid();\n')
         result.append('}\n')
 
@@ -2427,7 +2427,7 @@ def generate_message_handler(receiver):
             if not receiver.has_attribute(NOT_USING_IPC_CONNECTION_ATTRIBUTE):
                 result.append('    UNUSED_PARAM(connection);\n')
             result.append('    UNUSED_PARAM(replyEncoder);\n')
-            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s to %" PRIu64, description(decoder.messageName()).characters(), decoder.destinationID());\n')
+            result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s to %" PRIu64, description(decoder.messageName()), decoder.destinationID());\n')
             result.append('    decoder.markInvalid();\n')
         result.append('}\n')
 

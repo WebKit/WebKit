@@ -76,7 +76,7 @@ EnhancedSecuritySitesPersistence::~EnhancedSecuritySitesPersistence()
 
 void EnhancedSecuritySitesPersistence::reportSQLError(ASCIILiteral method, ASCIILiteral action)
 {
-    RELEASE_LOG_ERROR(EnhancedSecurity, "EnhancedSecuritySitesPersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method.characters(), action.characters(), m_sqliteDB->lastError(), m_sqliteDB->lastErrorMsg());
+    RELEASE_LOG_ERROR(EnhancedSecurity, "EnhancedSecuritySitesPersistence::%" PUBLIC_LOG_STRING ": Failed to %" PUBLIC_LOG_STRING " (%d) - %" PUBLIC_LOG_STRING, method, action, m_sqliteDB->lastError(), m_sqliteDB->lastErrorMsg());
 }
 
 static String databasePath(const String& directoryPath)
@@ -131,14 +131,14 @@ bool EnhancedSecuritySitesPersistence::openDatabase(const String& directoryPath)
         if (!checkedDB->executeCommand(createSitesTableSQL))
             return reportErrorAndCloseDatabase("create `sites` table"_s);
 
-        ENHANCEDSECURITY_RELEASE_LOG("%s: Table %" PUBLIC_LOG_STRING " created", __FUNCTION__, sitesTableName.characters());
+        ENHANCEDSECURITY_RELEASE_LOG("%s: Table %" PUBLIC_LOG_STRING " created", __FUNCTION__, sitesTableName);
     }
 
     if (!checkedDB->indexExists(enhancedSecurityStateIndexName)) {
         if (!checkedDB->executeCommand(createEnhancedSecurityStateIndexSQL))
             return reportErrorAndCloseDatabase("create `enhanced_security_state` index on `sites` table"_s);
 
-        ENHANCEDSECURITY_RELEASE_LOG("%s: Index %" PUBLIC_LOG_STRING " created", __FUNCTION__, enhancedSecurityStateIndexName.characters());
+        ENHANCEDSECURITY_RELEASE_LOG("%s: Index %" PUBLIC_LOG_STRING " created", __FUNCTION__, enhancedSecurityStateIndexName);
     }
 
     {

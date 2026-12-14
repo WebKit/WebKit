@@ -54,7 +54,7 @@ void RelatedOriginsValidation::validate(WebPageProxy& page, Vector<WebCore::Secu
 
     WellKnownResourceFetcher::fetch(page, WTF::move(url), { }, [originsToCheck = WTF::move(originsToCheck), completionHandler = WTF::move(completionHandler)](WellKnownFetchResult&& result) mutable {
         if (!result.succeeded()) {
-            RELEASE_LOG_ERROR(WebAuthn, "Related origins: fetch failed (%" PUBLIC_LOG_STRING ").", wellKnownFetchStatusDescription(result.status).characters());
+            RELEASE_LOG_ERROR(WebAuthn, "Related origins: fetch failed (%" PUBLIC_LOG_STRING ").", wellKnownFetchStatusDescription(result.status));
             completionHandler({ });
             return;
         }

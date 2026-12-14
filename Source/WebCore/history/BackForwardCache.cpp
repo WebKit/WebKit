@@ -720,7 +720,7 @@ CachedPage* BackForwardCache::get(HistoryItem& item, Page* page)
         if (page && &cachedPage->page() != page)
             return nullptr;
         if (cachedPage->hasExpired() || (page && page->isResourceCachingDisabledByDeveloperTools())) {
-            LOG(BackForwardCache, "Not restoring page for %s from back/forward cache because cache entry has expired", item.url().string());
+            LOG(BackForwardCache, "Not restoring page for %s from back/forward cache because cache entry has expired", item.url());
             logBackForwardCacheFailureDiagnosticMessage(page, DiagnosticLoggingKeys::expiredKey());
             shouldRemove = true;
             return nullptr;

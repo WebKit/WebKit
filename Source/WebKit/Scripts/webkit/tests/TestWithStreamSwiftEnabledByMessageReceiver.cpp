@@ -47,7 +47,7 @@ void TestWithStreamSwiftEnabledByMessageForwarder::didReceiveStreamMessage(IPC::
     auto sharedPreferences = target->sharedPreferencesForWebProcess();
     UNUSED_VARIABLE(sharedPreferences);
     if (!sharedPreferences || !sharedPreferences->someFeature) {
-        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithStreamSwiftEnabledBy", IPC::description(decoder.messageName()).characters());
+        RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message receiver TestWithStreamSwiftEnabledBy", IPC::description(decoder.messageName()));
         decoder.markInvalid();
         return;
     }
@@ -55,7 +55,7 @@ void TestWithStreamSwiftEnabledByMessageForwarder::didReceiveStreamMessage(IPC::
         IPC::handleMessage<Messages::TestWithStreamSwiftEnabledBy::SendString>(connection, decoder, m_handler.get(), &TestWithStreamSwiftEnabledByWeakRef::dispatchSendString);
         return;
     }
-    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

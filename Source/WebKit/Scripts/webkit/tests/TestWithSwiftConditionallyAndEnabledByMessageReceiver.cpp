@@ -60,7 +60,7 @@ void TestWithSwiftConditionallyAndEnabledBy::didReceiveMessage(IPC::Connection& 
     UNUSED_VARIABLE(sharedPreferences);
     if (decoder.messageName() == Messages::TestWithSwiftConditionallyAndEnabledBy::TestAsyncMessage::name()) {
         if (!(sharedPreferences && sharedPreferences->someFeature)) {
-            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()).characters());
+            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()));
             decoder.markInvalid();
             return;
         }
@@ -72,7 +72,7 @@ void TestWithSwiftConditionallyAndEnabledBy::didReceiveMessage(IPC::Connection& 
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 
@@ -104,7 +104,7 @@ void TestWithSwiftConditionallyAndEnabledBy::didReceiveSyncMessage(IPC::Connecti
     }
     UNUSED_PARAM(connection);
     UNUSED_PARAM(replyEncoder);
-    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s to %" PRIu64, description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s to %" PRIu64, description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 #if ENABLE(SWIFT_TEST_CONDITION)

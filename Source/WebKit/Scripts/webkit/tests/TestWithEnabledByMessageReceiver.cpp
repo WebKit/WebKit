@@ -48,7 +48,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     }
     if (decoder.messageName() == Messages::TestWithEnabledBy::ConditionallyEnabled::name()) {
         if (!(sharedPreferences && sharedPreferences->someFeature)) {
-            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()).characters());
+            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()));
             decoder.markInvalid();
             return;
         }
@@ -57,7 +57,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     }
     if (decoder.messageName() == Messages::TestWithEnabledBy::ConditionallyEnabledAnd::name()) {
         if (!(sharedPreferences && (sharedPreferences->someFeature && sharedPreferences->otherFeature))) {
-            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()).characters());
+            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()));
             decoder.markInvalid();
             return;
         }
@@ -66,7 +66,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     }
     if (decoder.messageName() == Messages::TestWithEnabledBy::ConditionallyEnabledOr::name()) {
         if (!(sharedPreferences && (sharedPreferences->someFeature || sharedPreferences->otherFeature))) {
-            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()).characters());
+            RELEASE_LOG_ERROR(IPC, "Message %s received by a disabled message endpoint", IPC::description(decoder.messageName()));
             decoder.markInvalid();
             return;
         }
@@ -74,7 +74,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()).characters(), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 
