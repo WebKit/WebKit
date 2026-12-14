@@ -1,0 +1,85 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+description(
+    "An approximate watcher is not called again for a location it already has, except after an error.",
+);
+
+const events = [];
+let nextEvent = Promise.withResolvers();
+let nextPreciseUpdate = Promise.withResolvers();
+
+function record(event) {
+    events.push(event);
+    nextEvent.resolve();
+    nextEvent = Promise.withResolvers();
+}
+
+function recordPreciseUpdate() {
+    nextPreciseUpdate.resolve();
+    nextPreciseUpdate = Promise.withResolvers();
+}
+
+function sendPosition(latitude, longitude) {
+    testRunner.setMockGeolocationPosition(
+        latitude,
+        longitude,
+        /* accuracy */ 8,
+    );
+}
+
+// Waits until both watchers have been called, so the next position cannot be merged with this one by a mock that keeps only the latest.
+async function sendAndWaitForBoth(latitude, longitude) {
+    const approximateUpdate = nextEvent.promise;
+    const preciseUpdate = nextPreciseUpdate.promise;
+    sendPosition(latitude, longitude);
+    await Promise.all([approximateUpdate, preciseUpdate]);
+}
+
+async function runTest() {
+    testRunner.setGeolocationPermission(/* value */ true);
+    navigator.geolocation.watchPosition(
+        ({ coords }) =>
+            record(
+                `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`,
+            ),
+        () => record("error"),
+        { accuracyMode: "approximate" },
+    );
+    // A precise watcher is called for every update, so its callback shows when an update has been handled.
+    navigator.geolocation.watchPosition(recordPreciseUpdate);
+
+    await sendAndWaitForBoth(/* latitude */ 37.331, /* longitude */ -122.031);
+
+    // Same cell as the first position, so only the precise watcher is called.
+    const preciseUpdate = nextPreciseUpdate.promise;
+    sendPosition(/* latitude */ 37.332, /* longitude */ -122.032);
+    await preciseUpdate;
+
+    await sendAndWaitForBoth(/* latitude */ 37.4, /* longitude */ -122.2);
+
+    const errorEvent = nextEvent.promise;
+    testRunner.setMockGeolocationPositionUnavailableError(
+        /* errorMessage */ "unavailable",
+    );
+    await errorEvent;
+
+    // Same cell as before the error, and the page saw the error, so it gets this one.
+    await sendAndWaitForBoth(/* latitude */ 37.401, /* longitude */ -122.201);
+
+    debug("Events the page received, in order:");
+    for (const event of events) debug(event);
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

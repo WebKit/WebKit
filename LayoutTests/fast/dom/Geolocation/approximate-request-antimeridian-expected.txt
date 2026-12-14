@@ -1,0 +1,24 @@
+A coarsened position puts both sides of the 180 degree meridian in one cell, so the page cannot tell which side the user is on.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+Latitude 0:
+PASS both sides report the same longitude
+PASS both sides report the same latitude
+PASS that longitude is -180, not 180 or 360
+
+Latitude 47.4:
+PASS both sides report the same longitude
+PASS both sides report the same latitude
+PASS that longitude is -180, not 180 or 360
+
+Latitude -47.4:
+PASS both sides report the same longitude
+PASS both sides report the same latitude
+PASS that longitude is -180, not 180 or 360
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

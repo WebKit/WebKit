@@ -30,6 +30,7 @@
 
 #include "PositionOptions.h"
 #include "Timer.h"
+#include <optional>
 #include <wtf/Forward.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 
@@ -65,6 +66,13 @@ public:
 private:
     GeoNotifier(Geolocation&, Ref<PositionCallback>&&, RefPtr<PositionErrorCallback>&&, PositionOptions&&);
 
+    struct CoarsenedLocation {
+        double latitude;
+        double longitude;
+        double accuracy;
+        friend bool operator==(const CoarsenedLocation&, const CoarsenedLocation&) = default;
+    };
+
     const Ref<Geolocation> m_geolocation;
     const Ref<PositionCallback> m_successCallback;
     const RefPtr<PositionErrorCallback> m_errorCallback;
@@ -72,6 +80,7 @@ private:
     Timer m_timer;
     const RefPtr<GeolocationPositionError> m_fatalError;
     bool m_useCachedPosition;
+    std::optional<CoarsenedLocation> m_lastCoarsenedLocation;
 };
 
 } // namespace WebCore

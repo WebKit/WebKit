@@ -1,0 +1,14 @@
+An approximate watcher is not called again for a location it already has, except after an error.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Events the page received, in order:
+37.3423, -122.0214
+37.3874, -122.1732
+error
+37.3874, -122.1732
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

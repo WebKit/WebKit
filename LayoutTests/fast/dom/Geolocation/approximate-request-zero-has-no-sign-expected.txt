@@ -1,0 +1,12 @@
+A coarsened coordinate of zero carries no sign, so it does not reveal which side of the equator or prime meridian the true position was on.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS latitude is +0, not -0
+PASS longitude is +0, not -0
+PASS accuracy is at least 5000 m
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

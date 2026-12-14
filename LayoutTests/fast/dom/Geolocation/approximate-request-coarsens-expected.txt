@@ -1,0 +1,45 @@
+A position is coarsened when the page requested approximate, even though the user granted precise.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+First delivery:
+PASS latitude is within 0.0001 of 37.342342
+PASS longitude is within 0.0001 of -122.021411
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+
+Cached delivery (maximumAge):
+PASS latitude is within 0.0001 of 37.342342
+PASS longitude is within 0.0001 of -122.021411
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+
+Watch delivery:
+PASS latitude is within 0.0001 of 37.387387
+PASS longitude is within 0.0001 of -122.173228
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+
+Later precise request:
+PASS latitude is the precise 37.4
+PASS longitude is the precise -122.2
+PASS altitude is 25
+PASS floorLevel is 2
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

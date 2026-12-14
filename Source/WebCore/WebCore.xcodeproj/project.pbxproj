@@ -16891,6 +16891,7 @@
 		973F4188169B95EF0006BF60 /* HTMLParserOptions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLParserOptions.h; sourceTree = "<group>"; };
 		9746AF1114F4DDE6003E7A70 /* GeolocationCoordinates.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GeolocationCoordinates.h; sourceTree = "<group>"; };
 		9746AF1114F4DDE6003E7A72 /* GeolocationCoordinates.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GeolocationCoordinates.cpp; sourceTree = "<group>"; };
+		A1D5C0DE64F60731C93041AE /* GeolocationPositionData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GeolocationPositionData.cpp; sourceTree = "<group>"; };
 		9746AF1214F4DDE6003E7A70 /* GeolocationCoordinates.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = GeolocationCoordinates.idl; sourceTree = "<group>"; };
 		9746AF1314F4DDE6003E7A70 /* Geolocation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Geolocation.cpp; sourceTree = "<group>"; };
 		9746AF1414F4DDE6003E7A70 /* Geolocation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Geolocation.h; sourceTree = "<group>"; };
@@ -34463,6 +34464,7 @@
 				9746AF1814F4DDE6003E7A70 /* GeolocationError.h */,
 				9746AF1A14F4DDE6003E7A70 /* GeolocationPosition.h */,
 				9746AF1B14F4DDE6003E7A70 /* GeolocationPosition.idl */,
+				A1D5C0DE64F60731C93041AE /* GeolocationPositionData.cpp */,
 				9746AF1914F4DDE6003E7A70 /* GeolocationPositionData.h */,
 				9746AF1E14F4DDE6003E7A70 /* GeolocationPositionError.h */,
 				9746AF1F14F4DDE6003E7A70 /* GeolocationPositionError.idl */,

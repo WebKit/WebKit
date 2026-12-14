@@ -179,6 +179,7 @@ Modules/geolocation/GeoNotifier.cpp
 Modules/geolocation/Geolocation.cpp @cost:3
 Modules/geolocation/GeolocationController.cpp
 Modules/geolocation/GeolocationCoordinates.cpp
+Modules/geolocation/GeolocationPositionData.cpp
 Modules/geolocation/NavigatorGeolocation.cpp
 Modules/highlight/AppHighlightRangeData.cpp
 Modules/highlight/AppHighlightStorage.cpp @cost:4

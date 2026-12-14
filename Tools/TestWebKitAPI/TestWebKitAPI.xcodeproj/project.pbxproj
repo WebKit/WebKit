@@ -961,6 +961,7 @@
 				WebCore/FlowModeTests.cpp,
 				WebCore/FontCascade.cpp,
 				WebCore/FontShadowTests.cpp,
+				WebCore/GeolocationPositionData.cpp,
 				WebCore/GradientColorStopsTests.cpp,
 				WebCore/GridPosition.cpp,
 				WebCore/H264UtilitiesTests.cpp,

@@ -1,0 +1,35 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { getPosition } from "./resources/geolocation-helpers.js";
+
+description(
+    "A coarsened coordinate of zero carries no sign, so it does not reveal which side of the equator or prime meridian the true position was on.",
+);
+
+async function runTest() {
+    testRunner.setMockGeolocationPosition(
+        /* latitude */ -0.001,
+        /* longitude */ -0.001,
+        /* accuracy */ 8,
+    );
+    testRunner.setGeolocationPermission(/* value */ true);
+
+    const { coords } = await getPosition({ accuracyMode: "approximate" });
+    expectTrue(Object.is(coords.latitude, 0), "latitude is +0, not -0");
+    expectTrue(Object.is(coords.longitude, 0), "longitude is +0, not -0");
+    expectTrue(coords.accuracy >= 5000, "accuracy is at least 5000 m");
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

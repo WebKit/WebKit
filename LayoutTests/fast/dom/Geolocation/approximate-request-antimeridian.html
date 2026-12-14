@@ -1,0 +1,58 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { getPosition } from "./resources/geolocation-helpers.js";
+
+description(
+    "A coarsened position puts both sides of the 180 degree meridian in one cell, so the page cannot tell which side the user is on.",
+);
+
+async function runTest() {
+    testRunner.setGeolocationPermission(/* value */ true);
+
+    for (const latitude of [0, 47.4, -47.4]) {
+        debug("");
+        debug(`Latitude ${latitude}:`);
+        testRunner.setMockGeolocationPosition(
+            latitude,
+            /* longitude */ 179.99,
+            /* accuracy */ 8,
+        );
+        const { coords: east } = await getPosition({
+            accuracyMode: "approximate",
+        });
+        testRunner.setMockGeolocationPosition(
+            latitude,
+            /* longitude */ -179.99,
+            /* accuracy */ 8,
+        );
+        const { coords: west } = await getPosition({
+            accuracyMode: "approximate",
+        });
+        expectTrue(
+            east.longitude === west.longitude,
+            "both sides report the same longitude",
+        );
+        expectTrue(
+            east.latitude === west.latitude,
+            "both sides report the same latitude",
+        );
+        expectTrue(
+            east.longitude === -180,
+            "that longitude is -180, not 180 or 360",
+        );
+    }
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

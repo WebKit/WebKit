@@ -78,6 +78,8 @@ public:
     std::optional<double> floorLevel;
 
     bool isValid() const;
+
+    WEBCORE_EXPORT std::optional<GeolocationPositionData> coarsened() const;
 };
 
 inline bool GeolocationPositionData::isValid() const

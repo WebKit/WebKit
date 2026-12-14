@@ -28,6 +28,7 @@
 #include <WebCore/GeolocationPositionData.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
+#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -41,6 +42,14 @@ public:
     Ref<GeolocationCoordinates> isolatedCopy() const
     {
         return GeolocationCoordinates::create(GeolocationPositionData(m_position));
+    }
+
+    RefPtr<GeolocationCoordinates> coarsenedCopy() const
+    {
+        auto coarsened = m_position.coarsened();
+        if (!coarsened)
+            return nullptr;
+        return GeolocationCoordinates::create(WTF::move(*coarsened));
     }
 
     double latitude() const { return m_position.latitude; }

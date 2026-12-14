@@ -1,0 +1,81 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import {
+    expectCoarse,
+    getPosition,
+    watchOnce,
+} from "./resources/geolocation-helpers.js";
+
+description(
+    "A position is coarsened when the page requested approximate, even though the user granted precise.",
+);
+
+async function runTest() {
+    const firstPosition = { latitude: 37.331, longitude: -122.031 };
+    testRunner.setMockGeolocationPosition(
+        firstPosition.latitude,
+        firstPosition.longitude,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+        /* floorLevel */ 2,
+    );
+    testRunner.setGeolocationPermission(/* value */ true);
+
+    const first = await getPosition({ accuracyMode: "approximate" });
+    const firstCell = { latitude: 37.342342, longitude: -122.021411 };
+    expectCoarse("First delivery:", first.coords, firstCell);
+
+    const cached = await getPosition({
+        accuracyMode: "approximate",
+        maximumAge: 600000,
+    });
+    expectCoarse("Cached delivery (maximumAge):", cached.coords, firstCell);
+
+    const watched = watchOnce({ accuracyMode: "approximate" });
+    // The mock sends a position only when told to. This one is in a different cell, so only the live update can pass the checks.
+    const secondPosition = { latitude: 37.4, longitude: -122.2 };
+    testRunner.setMockGeolocationPosition(
+        secondPosition.latitude,
+        secondPosition.longitude,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+        /* floorLevel */ 2,
+    );
+    const live = await watched;
+    const secondCell = { latitude: 37.387387, longitude: -122.173228 };
+    expectCoarse("Watch delivery:", live.coords, secondCell);
+
+    const { coords } = await getPosition({ maximumAge: 600000 });
+    debug("");
+    debug("Later precise request:");
+    expectTrue(
+        coords.latitude === secondPosition.latitude,
+        `latitude is the precise ${secondPosition.latitude}`,
+    );
+    expectTrue(
+        coords.longitude === secondPosition.longitude,
+        `longitude is the precise ${secondPosition.longitude}`,
+    );
+    expectTrue(coords.altitude === 25, "altitude is 25");
+    expectTrue(coords.floorLevel === 2, "floorLevel is 2");
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>
