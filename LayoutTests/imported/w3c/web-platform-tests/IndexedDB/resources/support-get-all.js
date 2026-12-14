@@ -411,7 +411,12 @@ function isArrayOrArrayBufferView(value) {
 function assert_large_array_equals(actual, expected, description) {
   const array_string = actual.join(',');
   const expected_string = expected.join(',');
-  assert_equals(array_string, expected_string, description);
+  if (array_string === expected_string) {
+    return;
+  }
+  assert_equals(
+      array_string, expected_string,
+      typeof description === 'function' ? description() : description);
 }
 
 // Verifies two IDB values are equal.  The expected value may be a primitive, an
@@ -428,10 +433,12 @@ function assert_idb_value_equals(actual_value, expected_value) {
         // Verify the array property value.
         assert_large_array_equals(
             actual_value[property_name], expected_value[property_name],
-            `The record must contain the array value "${
+            () => `The record must contain the array value "${
                 JSON.stringify(
                     expected_value)}" with property "${property_name}"`);
-      } else {
+      } else if (!Object.is(
+                     actual_value[property_name],
+                     expected_value[property_name])) {
         // Verify the primitive property value.
         assert_equals(
             actual_value[property_name], expected_value[property_name],
