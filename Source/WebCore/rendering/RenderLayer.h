@@ -1116,14 +1116,19 @@ private:
 
     void updateNormalFlowList();
 
-    LayoutPoint paintOffsetForRenderer(const LayerFragment& fragment, const LayerPaintingInfo& paintingInfo) const
+    LayoutPoint rendererOrigin(const LayerFragment& fragment, const LayerPaintingInfo& paintingInfo) const
     {
-        auto paintOffset = toLayoutPoint(fragment.layerBounds().location() - rendererLocation() + paintingInfo.subpixelOffset);
+        auto origin = fragment.layerBounds().location() + paintingInfo.subpixelOffset;
 
         if (m_svgData && m_svgData->isPaintingResourceLayer) [[unlikely]]
-            paintOffset.moveBy(renderer().nominalSVGLayoutLocation());
+            origin.moveBy(renderer().nominalSVGLayoutLocation());
 
-        return paintOffset;
+        return origin;
+    }
+
+    LayoutPoint paintOffsetForRenderer(const LayerFragment& fragment, const LayerPaintingInfo& paintingInfo) const
+    {
+        return rendererOrigin(fragment, paintingInfo) - toLayoutSize(rendererLocation());
     }
 
     // Compute, cache and return clip rects computed with the given layer as the root.
@@ -1298,8 +1303,9 @@ private:
     void paintList(LayerList, GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>);
 
     void updatePaintingInfoForFragments(LayerFragments&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>, bool shouldPaintContent, const LayoutSize& offsetFromRoot);
-    void paintContentForRenderer(PaintInfo&, const LayoutPoint& paintOffset);
-    bool hitTestContentForRenderer(const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestFilter) const;
+    void paintContentForRenderer(PaintInfo&, const LayerFragment&, const LayerPaintingInfo&);
+    void paintRenderer(PaintInfo&, const LayerFragment&, const LayerPaintingInfo&);
+    bool hitTestContentForRenderer(const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& rendererOrigin, HitTestFilter) const;
     void paintBackgroundForFragments(const LayerFragments&, GraphicsContext&, GraphicsContext& transparencyLayerContext,
         const LayoutRect& transparencyPaintDirtyRect, bool haveTransparency, const LayerPaintingInfo&, OptionSet<PaintBehavior>, RenderObject* paintingRootForRenderer);
     void paintForegroundForFragments(const LayerFragments&, GraphicsContext&, GraphicsContext& transparencyLayerContext,

@@ -63,6 +63,7 @@ Box::~Box() = default;
 
 LayoutSize Box::offsetInParent() const
 {
+    ASSERT(m_parent);
     CheckedRef parent = *m_parent;
     CheckedRef renderer = *m_renderer;
     if (CheckedPtr inlineContent = m_inlineContent) {
@@ -180,6 +181,14 @@ BoxIterator boxFor(const LayoutIntegration::InlineContent& inlineContent, const 
 BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox& box)
 {
     return BoxIterator::withoutSiblings(root, box);
+}
+
+BoxIterator rootBoxFor(const RenderBox& box)
+{
+    BoxIterator iterator;
+    iterator.m_box.m_renderer = &box;
+    iterator.m_siblingOrder = BoxIterator::SiblingOrder::None;
+    return iterator;
 }
 
 BoxIterator& BoxIterator::traverseNextSibling()

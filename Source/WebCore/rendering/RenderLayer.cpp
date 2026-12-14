@@ -57,6 +57,7 @@
 #include "Chrome.h"
 #include "ContainerNodeInlines.h"
 #include "DebugPageOverlays.h"
+#include "DisplayIteratorBox.h"
 #include "DisplayListRecorderImpl.h"
 #include "Document.h"
 #include "DocumentMarkerController.h"
@@ -4595,17 +4596,26 @@ void RenderLayer::paintTransformedLayerIntoFragments(GraphicsContext& context, c
     }
 }
 
-void RenderLayer::paintContentForRenderer(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void RenderLayer::paintContentForRenderer(PaintInfo& paintInfo, const LayerFragment& fragment, const LayerPaintingInfo& paintingInfo)
 {
     if (renderer().isInlineBox()) {
         // An inline box has no box of its own to paint. Its fragments are part of the containing block's inline content.
         CheckedRef inlineBox = downcast<RenderBoxModelObject>(renderer());
         if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(inlineBox.get()))
-            lineLayout->paint(paintInfo, paintOffset, inlineBox.ptr());
+            lineLayout->paint(paintInfo, paintOffsetForRenderer(fragment, paintingInfo), inlineBox.ptr());
         return;
     }
 
-    Paint::paint(renderer(), paintInfo, paintOffset);
+    paintRenderer(paintInfo, fragment, paintingInfo);
+}
+
+void RenderLayer::paintRenderer(PaintInfo& paintInfo, const LayerFragment& fragment, const LayerPaintingInfo& paintingInfo)
+{
+    if (Paint::isBoxTreeBox(renderer())) {
+        Paint::paint(*DisplayIterator::rootBoxFor(downcast<RenderBox>(renderer())), paintInfo, rendererOrigin(fragment, paintingInfo));
+        return;
+    }
+    Paint::paintSVG(renderer(), paintInfo, paintOffsetForRenderer(fragment, paintingInfo));
 }
 
 void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragments, GraphicsContext& context, GraphicsContext& contextForTransparencyLayer,
@@ -4629,7 +4639,7 @@ void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragmen
 
         // Paint the background.
         PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::BlockBackground, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4718,7 +4728,7 @@ void RenderLayer::paintForegroundForFragmentsWithPhase(PaintPhase phase, const L
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(), phase, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this, localPaintingInfo.requireSecurityOriginAccessForWidgets);
         if (phase == PaintPhase::Foreground)
             paintInfo.overlapTestRequests = localPaintingInfo.overlapTestRequests;
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4736,7 +4746,7 @@ void RenderLayer::paintOutlineForFragments(const LayerFragments& layerFragments,
         RegionContextStateSaver regionContextStateSaver(localPaintingInfo.regionContext);
 
         clipToRect(context, stateSaver, regionContextStateSaver, localPaintingInfo, paintBehavior, fragment.dirtyBackgroundRect(), DoNotIncludeSelfForBorderRadius);
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4754,7 +4764,7 @@ void RenderLayer::paintMaskForFragments(const LayerFragments& layerFragments, Gr
 
         // Paint the mask.
         PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::Mask, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4771,7 +4781,7 @@ void RenderLayer::paintChildClippingMaskForFragments(const LayerFragments& layer
 
         // Paint the clipped mask.
         PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::ClippingMask, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4799,7 +4809,7 @@ void RenderLayer::collectEventRegionForFragments(const LayerFragments& layerFrag
         paintInfo.regionContext = localPaintingInfo.regionContext;
         protect(paintInfo.regionContext)->pushClip(enclosingIntRect(fragment.dirtyBackgroundRect().rect()));
 
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
         paintInfo.regionContext->popClip();
     }
 }
@@ -4810,7 +4820,7 @@ void RenderLayer::collectAccessibilityRegionsForFragments(const LayerFragments& 
     for (const auto& fragment : layerFragments) {
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(), PaintPhase::Accessibility, paintBehavior);
         paintInfo.regionContext = localPaintingInfo.regionContext;
-        paintContentForRenderer(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
 
@@ -4829,7 +4839,7 @@ void RenderLayer::collectAXCustomColorBackdropsForFragments(PaintPhase phase, co
         paintInfo.regionContext = localPaintingInfo.regionContext;
         paintInfo.regionContext->pushClip(enclosingIntRect(fragment.dirtyBackgroundRect().rect()));
 
-        Paint::paint(renderer(), paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        paintRenderer(paintInfo, fragment, localPaintingInfo);
         paintInfo.regionContext->popClip();
     }
 }
@@ -5487,10 +5497,12 @@ RenderLayer::HitLayer RenderLayer::hitTestLayerByApplyingTransform(RenderLayer* 
     return hitTestLayer(this, containerLayer, request, result, localHitTestRect, newHitTestLocation, true, newTransformState.ptr(), zOffset);
 }
 
-bool RenderLayer::hitTestContentForRenderer(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter) const
+bool RenderLayer::hitTestContentForRenderer(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& hitTestLocation, const LayoutPoint& rendererOrigin, HitTestFilter hitTestFilter) const
 {
     if (Paint::isBoxTreeBox(renderer()))
-        return Paint::hitTestAllActions(downcast<RenderBox>(renderer()), request, result, hitTestLocation, accumulatedOffset, hitTestFilter);
+        return Paint::hitTestAllActions(*DisplayIterator::rootBoxFor(downcast<RenderBox>(renderer())), request, result, hitTestLocation, rendererOrigin, hitTestFilter);
+
+    auto accumulatedOffset = rendererOrigin - toLayoutSize(rendererLocation());
 
     if (renderer().isSVGRenderer()) {
         return Paint::hitTestInActionOrder(hitTestFilter, [&](HitTestAction hitTestAction) {
@@ -5513,7 +5525,7 @@ bool RenderLayer::hitTestContentForRenderer(const HitTestRequest& request, HitTe
 bool RenderLayer::hitTestContents(const HitTestRequest& request, HitTestResult& result, const LayoutRect& layerBounds, const HitTestLocation& hitTestLocation, HitTestFilter hitTestFilter) const
 {
     ASSERT(isSelfPaintingLayer() || hasSelfPaintingLayerDescendant());
-    if (!hitTestContentForRenderer(request, result, hitTestLocation, toLayoutPoint(layerBounds.location() - rendererLocation()), hitTestFilter)) {
+    if (!hitTestContentForRenderer(request, result, hitTestLocation, layerBounds.location(), hitTestFilter)) {
         // It's wrong to set innerNode, but then claim that you didn't hit anything, unless it is
         // a rect-based test.
         ASSERT(!result.innerNode() || (request.resultIsElementList() && result.listBasedTestResult().size()));
