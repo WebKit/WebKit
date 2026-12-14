@@ -1155,6 +1155,11 @@ void WebsiteDataStore::loadersAwaitingWebProcessTransferCountForTesting(Completi
     protect(networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::LoadersAwaitingWebProcessTransferCountForTesting(sessionID()), WTF::move(completionHandler));
 }
 
+void WebsiteDataStore::webProcessConnectionCountForTesting(CompletionHandler<void(uint64_t)>&& completionHandler)
+{
+    protect(networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::WebProcessConnectionCountForTesting(sessionID()), WTF::move(completionHandler));
+}
+
 void WebsiteDataStore::setMaxStatisticsEntries(size_t maximumEntryCount, CompletionHandler<void()>&& completionHandler)
 {
     ASSERT(RunLoop::isMain());

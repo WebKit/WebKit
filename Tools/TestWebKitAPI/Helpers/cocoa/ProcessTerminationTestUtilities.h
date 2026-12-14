@@ -28,11 +28,19 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import <sys/types.h>
 
+@class WKWebsiteDataStore;
+
 namespace TestWebKitAPI {
 
 bool processStillRunning(pid_t);
 bool waitForProcessExitWithoutSpinningRunLoop(pid_t);
 void runFunctionsDispatchedToMainRunLoop();
+
+// Waits until the NetworkProcess has no WebProcess connections for the data store. The
+// NetworkProcess removes a connection during NetworkConnectionToWebProcess::didClose(), so any
+// message didClose() sends to the UIProcess (such as a replacement worker request) arrives before
+// this returns.
+bool waitForNetworkProcessToCloseAllWebProcessConnections(WKWebsiteDataStore *);
 
 } // namespace TestWebKitAPI
 

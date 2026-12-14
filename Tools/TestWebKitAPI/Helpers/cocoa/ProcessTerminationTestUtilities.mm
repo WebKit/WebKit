@@ -27,6 +27,7 @@
 #import "Helpers/cocoa/ProcessTerminationTestUtilities.h"
 
 #import "Helpers/Utilities.h"
+#import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <signal.h>
 #import <wtf/RunLoop.h>
 #import <wtf/Seconds.h>
@@ -56,6 +57,20 @@ void runFunctionsDispatchedToMainRunLoop()
         done = true;
     });
     Util::run(&done);
+}
+
+bool waitForNetworkProcessToCloseAllWebProcessConnections(WKWebsiteDataStore *dataStore)
+{
+    return Util::waitFor([&] {
+        __block bool done = false;
+        __block NSUInteger count = 0;
+        [dataStore _webProcessConnectionCountForTesting:^(NSUInteger result) {
+            count = result;
+            done = true;
+        }];
+        Util::run(&done);
+        return !count;
+    });
 }
 
 } // namespace TestWebKitAPI

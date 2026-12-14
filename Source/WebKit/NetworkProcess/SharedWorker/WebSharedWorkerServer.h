@@ -68,6 +68,7 @@ public:
     ~WebSharedWorkerServer();
 
     NODELETE PAL::SessionID sessionID();
+    bool processTerminationDelayEnabled() const;
     using ContextConnectionKey = std::pair<WebCore::RegistrableDomain, WebCore::CrossOriginEmbedderPolicyValue>;
     WebSharedWorkerServerToContextConnection* contextConnectionForRegistrableDomain(const WebCore::RegistrableDomain&, WebCore::CrossOriginEmbedderPolicyValue) const;
 

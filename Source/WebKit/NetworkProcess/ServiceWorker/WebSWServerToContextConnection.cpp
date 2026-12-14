@@ -90,7 +90,7 @@ void WebSWServerToContextConnection::sendWithAsyncReplyToParentProcess(T&& messa
     protect(networkProcess()->parentProcessConnection())->sendWithAsyncReply(WTF::move(message), WTF::move(callback), 0);
 }
 
-void WebSWServerToContextConnection::stop()
+bool WebSWServerToContextConnection::stop(WebCore::SWServer::ShouldCreateReplacementConnection shouldCreateReplacementConnection)
 {
     auto fetches = WTF::move(m_ongoingFetches);
     for (auto& weakPtr : borrow(fetches).values()) {
@@ -104,8 +104,11 @@ void WebSWServerToContextConnection::stop()
             download->contextClosed();
     }
 
-    if (RefPtr server = this->server(); server && server->contextConnectionForRegistrableDomain(registrableDomain(), crossOriginEmbedderPolicyValue()) == this)
-        server->removeContextConnection(*this);
+    if (RefPtr server = this->server(); server && server->contextConnectionForRegistrableDomain(registrableDomain(), crossOriginEmbedderPolicyValue()) == this) {
+        server->removeContextConnection(*this, std::nullopt, shouldCreateReplacementConnection);
+        return true;
+    }
+    return false;
 }
 
 void WebSWServerToContextConnection::terminateIdleServiceWorkers()

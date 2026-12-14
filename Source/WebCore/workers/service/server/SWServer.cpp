@@ -1744,7 +1744,12 @@ void SWServer::removeFromScopeToRegistrationMap(const ServiceWorkerRegistrationK
 
 bool SWServer::needsContextConnectionForRegistrableDomain(const RegistrableDomain& registrableDomain) const
 {
-    return m_clientsByRegistrableDomain.contains(registrableDomain);
+    auto iterator = m_clientsByRegistrableDomain.find(registrableDomain);
+    if (iterator == m_clientsByRegistrableDomain.end())
+        return false;
+    return std::ranges::any_of(iterator->value, [&](auto& clientIdentifier) {
+        return m_connections.contains(clientIdentifier.processIdentifier());
+    });
 }
 
 void SWServer::resolveRegistrationReadyRequests(SWServerRegistration& registration)
@@ -1861,7 +1866,7 @@ void SWServer::addContextConnection(SWServerToContextConnection& connection)
     contextConnectionCreated(connection);
 }
 
-void SWServer::removeContextConnection(SWServerToContextConnection& connection, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifierForReplacementConnection)
+void SWServer::removeContextConnection(SWServerToContextConnection& connection, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifierForReplacementConnection, ShouldCreateReplacementConnection shouldCreateReplacementConnection)
 {
     RELEASE_LOG(ServiceWorker, "SWServer::removeContextConnection %" PRIu64, connection.identifier().toUInt64());
 
@@ -1880,7 +1885,7 @@ void SWServer::removeContextConnection(SWServerToContextConnection& connection, 
     }
     for (auto& worker : terminatedWorkers)
         workerContextTerminated(worker);
-    if (needsContextConnectionForRegistrableDomain(site.domain()))
+    if (shouldCreateReplacementConnection == ShouldCreateReplacementConnection::Yes && needsContextConnectionForRegistrableDomain(site.domain()))
         createContextConnection(site, serviceWorkerPageIdentifier, coep);
 }
 
@@ -1928,8 +1933,12 @@ void SWServer::createContextConnection(const Site& site, std::optional<ScriptExe
 
     std::optional<ProcessIdentifier> requestingProcessIdentifier;
     if (auto it = m_clientsByRegistrableDomain.find(site.domain()); it != m_clientsByRegistrableDomain.end()) {
-        if (!it->value.isEmpty())
-            requestingProcessIdentifier = it->value.begin()->processIdentifier();
+        for (auto& clientIdentifier : it->value) {
+            if (m_connections.contains(clientIdentifier.processIdentifier())) {
+                requestingProcessIdentifier = clientIdentifier.processIdentifier();
+                break;
+            }
+        }
     }
 
     m_pendingConnectionDomains.add(key);

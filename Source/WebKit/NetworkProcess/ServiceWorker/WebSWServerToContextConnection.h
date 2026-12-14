@@ -31,6 +31,7 @@
 #include "ServiceWorkerFetchTask.h"
 #include "Untrusted.h"
 #include "WebPageProxyIdentifier.h"
+#include <WebCore/SWServer.h>
 #include <WebCore/SWServerToContextConnection.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
@@ -71,7 +72,7 @@ public:
     void ref() const final { WebCore::SWServerToContextConnection::ref(); }
     void deref() const final { WebCore::SWServerToContextConnection::deref(); }
 
-    void stop();
+    bool stop(WebCore::SWServer::ShouldCreateReplacementConnection = WebCore::SWServer::ShouldCreateReplacementConnection::Yes);
 
     NODELETE IPC::Connection* ipcConnection() const;
 

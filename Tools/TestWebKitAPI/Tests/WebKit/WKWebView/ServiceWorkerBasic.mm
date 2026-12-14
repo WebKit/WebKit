@@ -30,6 +30,7 @@
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/HTTPServer/TestCertificates.h"
+#import "Helpers/cocoa/ProcessTerminationTestUtilities.h"
 #import "Helpers/cocoa/TestDownloadDelegate.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -5944,6 +5945,65 @@ TEST(ServiceWorker, ServiceWorkerReadableStreamDownloadCancel)
         [webView evaluateJavaScript:@"doTest()" completionHandler: nil];
         EXPECT_WK_STREQ([webView _test_waitForAlert], "Cancelled");
     }
+}
+
+TEST(ServiceWorker, NoReplacementProcessWhenHostingClientProcessCloses)
+{
+    RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+    [processPoolConfiguration setPageCacheEnabled:NO];
+    [processPoolConfiguration setPrewarmsProcessesAutomatically:NO];
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+
+    RetainPtr dataStoreConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration setWebsiteDataStore:dataStore.get()];
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    __block bool webContentProcessTerminated = false;
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webContentProcessTerminated = true;
+    }];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    constexpr auto mainHTML = R"HTML(<!DOCTYPE html>
+<script>
+navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    window.swReady = true;
+});
+</script>)HTML"_s;
+    constexpr auto swJS = "self.addEventListener('activate', () => {});"_s;
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { mainHTML } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, swJS } }
+    }, TestWebKitAPI::HTTPServer::Protocol::Http);
+
+    [webView loadRequest:server.request()];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView stringByEvaluatingJavaScript:@"window.swReady ? 'ready' : ''"] isEqualToString:@"ready"];
+    }));
+
+    auto webProcessPID = [webView _webProcessIdentifier];
+    ASSERT_NE(0, webProcessPID);
+    EXPECT_EQ(1u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
+    EXPECT_EQ(1u, [processPool _serviceWorkerProcessCount]);
+
+    // Terminate the hosting process before closing the view so it cannot unregister clients
+    // beforehand, and wait for the UIProcess to observe the exit.
+    kill(webProcessPID, SIGKILL);
+    TestWebKitAPI::Util::run(&webContentProcessTerminated);
+    [webView _close];
+    webView = nil;
+
+    EXPECT_TRUE(TestWebKitAPI::waitForNetworkProcessToCloseAllWebProcessConnections(dataStore.get()));
+    EXPECT_EQ(0u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
+    EXPECT_EQ(0u, [processPool _serviceWorkerProcessCount]);
 }
 
 #endif // WK_HAVE_C_SPI

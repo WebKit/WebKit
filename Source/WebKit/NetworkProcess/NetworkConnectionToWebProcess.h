@@ -620,6 +620,7 @@ private:
 #endif
 
     bool m_captureExtraNetworkLoadMetricsEnabled { false };
+    bool m_isClosed { false };
 
     WeakPtr<WebSWServerConnection> m_swConnection;
     RefPtr<WebSWServerToContextConnection> m_swContextConnection;

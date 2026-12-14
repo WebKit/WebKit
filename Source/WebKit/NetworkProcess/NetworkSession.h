@@ -271,6 +271,7 @@ public:
     void unregisterSWServerConnection(WebSWServerConnection&);
 
     NODELETE bool hasServiceWorkerDatabasePath() const;
+    bool remoteWorkerProcessTerminationDelayEnabled() const { return valueOrDefault(m_serviceWorkerInfo).processTerminationDelayEnabled; }
 
     void getAllBackgroundFetchIdentifiers(CompletionHandler<void(Vector<String>&&)>&&);
     void getBackgroundFetchState(const String&, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&&);

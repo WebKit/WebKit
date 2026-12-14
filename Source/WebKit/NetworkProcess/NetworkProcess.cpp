@@ -2971,6 +2971,16 @@ void NetworkProcess::loadersAwaitingWebProcessTransferCountForTesting(PAL::Sessi
     completionHandler(session->loadersAwaitingWebProcessTransferCount());
 }
 
+void NetworkProcess::webProcessConnectionCountForTesting(PAL::SessionID sessionID, CompletionHandler<void(uint64_t)>&& completionHandler) const
+{
+    uint64_t count = 0;
+    for (auto& connection : m_webProcessConnections.values()) {
+        if (connection->sessionID() == sessionID)
+            ++count;
+    }
+    completionHandler(count);
+}
+
 void NetworkProcess::isStorageSuspendedForTesting(PAL::SessionID sessionID, CompletionHandler<void(bool)>&& completionHandler)
 {
     CheckedPtr session = networkSession(sessionID);

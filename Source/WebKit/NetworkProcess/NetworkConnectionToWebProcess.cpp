@@ -493,15 +493,24 @@ void NetworkConnectionToWebProcess::closeAllEntangledMessagePorts()
 
 void NetworkConnectionToWebProcess::didClose(IPC::Connection& connection)
 {
+    m_isClosed = true;
+
     closeAllEntangledMessagePorts();
 
-    if (RefPtr connection = std::exchange(m_swContextConnection, nullptr))
-        connection->stop();
+    // Stop the ServiceWorker context connection before unregistering clients so unloading clients
+    // do not target the closing connection, then recreate it only if other processes still need it.
+    RefPtr swContextConnection = std::exchange(m_swContextConnection, nullptr);
+    bool removedSWContextConnection = swContextConnection && swContextConnection->stop(WebCore::SWServer::ShouldCreateReplacementConnection::No);
+    unregisterSWConnection();
+    if (removedSWContextConnection) {
+        if (RefPtr server = swContextConnection->server(); server && server->needsContextConnectionForRegistrableDomain(swContextConnection->registrableDomain()))
+            server->createContextConnection(swContextConnection->site(), swContextConnection->serviceWorkerPageIdentifier(), swContextConnection->crossOriginEmbedderPolicyValue());
+    }
 
+    // Unregister SharedWorker clients before tearing down m_sharedWorkerContextConnection so
+    // removeContextConnection does not spawn a replacement process for this closing process.
+    unregisterSharedWorkerConnection();
     m_sharedWorkerContextConnection = nullptr;
-
-    // Protect ourself as we might be otherwise be deleted during this function.
-    Ref<NetworkConnectionToWebProcess> protector(*this);
 
     // Deferred fetches have to go out before the loaders below are aborted.
     sendAllDeferredFetches();
@@ -541,9 +550,6 @@ void NetworkConnectionToWebProcess::didClose(IPC::Connection& connection)
         m_rtcProvider = nullptr;
     }
 #endif
-
-    unregisterSWConnection();
-    unregisterSharedWorkerConnection();
 
 #if ENABLE(APPLE_PAY_REMOTE_UI)
     m_paymentCoordinator = nullptr;
@@ -1975,7 +1981,7 @@ void NetworkConnectionToWebProcess::establishSharedWorkerContextConnection(WebPa
 
 void NetworkConnectionToWebProcess::establishSharedWorkerServerConnection()
 {
-    if (m_sharedWorkerConnection)
+    if (m_sharedWorkerConnection || m_isClosed)
         return;
 
     CheckedPtr session = networkSession();
@@ -2000,9 +2006,9 @@ void NetworkConnectionToWebProcess::closeSharedWorkerContextConnection()
 void NetworkConnectionToWebProcess::unregisterSharedWorkerConnection()
 {
     CONNECTION_RELEASE_LOG(SharedWorker, "unregisterSharedWorkerConnection:");
-    if (RefPtr connection = m_sharedWorkerConnection.get()) {
+    if (RefPtr connection = std::exchange(m_sharedWorkerConnection, nullptr)) {
         if (CheckedPtr server = connection->server())
-            server->removeConnection(m_sharedWorkerConnection->webProcessIdentifier());
+            server->removeConnection(connection->webProcessIdentifier());
     }
 }
 
@@ -2023,13 +2029,18 @@ WebSharedWorkerServerConnection* NetworkConnectionToWebProcess::sharedWorkerConn
 
 void NetworkConnectionToWebProcess::unregisterSWConnection()
 {
-    if (RefPtr swServer = m_swConnection ? m_swConnection->server() : nullptr)
-        swServer->removeConnection(m_swConnection->identifier());
+    auto connection = std::exchange(m_swConnection, nullptr);
+    if (!connection)
+        return;
+
+    auto identifier = connection->identifier();
+    if (RefPtr swServer = connection->server())
+        swServer->removeConnection(identifier);
 }
 
 void NetworkConnectionToWebProcess::establishSWServerConnection()
 {
-    if (m_swConnection)
+    if (m_swConnection || m_isClosed)
         return;
 
     CheckedPtr session = networkSession();
