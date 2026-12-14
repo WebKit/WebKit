@@ -160,6 +160,9 @@ public:
         bool hasBlockEllipsis { false };
     };
     Result processInlineContent(const ContinuousContent&, const LineStatus&);
+    // Breaks the content after the last character (or before the first box) that fits, whatever the style allows: there's a break
+    // opportunity around every character. Returns nothing when not even the first one fits.
+    std::optional<Result::PartialTrailingContent> breakAtArbitraryPosition(const ContinuousContent&, InlineLayoutUnit contentLogicalRight, InlineLayoutUnit availableWidth) const;
     void setHyphenationDisabled(bool hyphenationIsDisabled) { m_hyphenationIsDisabled = hyphenationIsDisabled; }
     void setIsMinimumInIntrinsicWidthMode(bool isMinimumInIntrinsicWidthMode) { m_isMinimumInIntrinsicWidthMode = isMinimumInIntrinsicWidthMode; }
 
