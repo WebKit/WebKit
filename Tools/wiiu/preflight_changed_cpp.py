@@ -14,6 +14,7 @@ from cache_input_fingerprints import (
     FINGERPRINT_FILENAME,
     fingerprint_paths,
     load_fingerprints,
+    normalize_cached_output_timestamps,
     plan_timestamp_normalization,
     write_fingerprints,
 )
@@ -568,6 +569,23 @@ if safe_to_reuse:
                             break
 
                     if safe_to_reuse:
+                        # Preserve invalidation for changed external SDK headers too.
+                        changed_external_dependencies = {
+                            pathlib.Path(name).resolve() for name in leave_newer_paths
+                        }
+                        affected_external_objects = {
+                            output for output, dependencies in object_dependencies.items()
+                            if output in all_cached_objects
+                            and dependencies & changed_external_dependencies
+                        }
+                        invalidated_cached_objects = affected_full_objects | affected_external_objects
+                        normalized_cached_objects = normalize_cached_output_timestamps(
+                            set(all_cached_objects), invalidated_cached_objects, input_mtime_ns
+                        )
+                        print(
+                            f"Restored cached object timestamps normalized: {normalized_cached_objects}; "
+                            f"objects retained dirty for changed inputs: {len(invalidated_cached_objects)}."
+                        )
                         write_fingerprints(fingerprint_file, external_hashes)
                         print(
                             f"External compiler dependencies fingerprinted: {len(external_hashes)}; "

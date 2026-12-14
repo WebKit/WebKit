@@ -74,6 +74,31 @@ def plan_timestamp_normalization(
     return unchanged, changed_or_new
 
 
+def normalize_cached_output_timestamps(
+    outputs: set[Path],
+    invalidated_outputs: set[Path],
+    input_mtime_ns: int,
+) -> int:
+    """Move verified cached objects just newer than normalized inputs.
+
+    OCI cache layers deliberately use deterministic zero mtimes. Normalizing
+    unchanged source/header mtimes alone therefore still leaves restored object
+    files stale. Call only after dependency contents are checked and outputs
+    affected by changed dependencies have been excluded.
+    """
+    target_mtime_ns = max(2, input_mtime_ns + 1)
+    normalized = 0
+    for output in sorted(outputs - invalidated_outputs, key=str):
+        try:
+            stat = output.stat()
+            if stat.st_mtime_ns <= input_mtime_ns:
+                os.utime(output, ns=(stat.st_atime_ns, target_mtime_ns))
+                normalized += 1
+        except FileNotFoundError:
+            continue
+    return normalized
+
+
 def write_fingerprints(path: Path, fingerprints: dict[str, str]) -> None:
     """Atomically persist the content baseline with deterministic JSON ordering."""
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -214,6 +214,34 @@ class ExternalInputFingerprintTests(unittest.TestCase):
             },
         )
 
+    def test_zero_mtime_cached_objects_are_moved_after_inputs_but_invalidated_objects_are_not(self) -> None:
+        safe = self.build / "safe.obj"
+        changed = self.build / "changed.obj"
+        safe.write_bytes(b"safe")
+        changed.write_bytes(b"changed")
+        os.utime(safe, ns=(0, 0))
+        os.utime(changed, ns=(0, 0))
+
+        normalized = fingerprints.normalize_cached_output_timestamps(
+            {safe, changed}, {changed}, input_mtime_ns=1
+        )
+
+        self.assertEqual(normalized, 1)
+        self.assertEqual(safe.stat().st_mtime_ns, 2)
+        self.assertEqual(changed.stat().st_mtime_ns, 0)
+
+    def test_newer_cached_objects_are_not_retimestamped(self) -> None:
+        output = self.build / "already-newer.obj"
+        output.write_bytes(b"object")
+        os.utime(output, ns=(20, 20))
+
+        normalized = fingerprints.normalize_cached_output_timestamps(
+            {output}, set(), input_mtime_ns=10
+        )
+
+        self.assertEqual(normalized, 0)
+        self.assertEqual(output.stat().st_mtime_ns, 20)
+
     def test_fingerprint_file_round_trip_and_content_hash(self) -> None:
         source = self.root / "external-header.h"
         source.write_text("#define EXTERNAL_VALUE 1\n", encoding="utf-8")
