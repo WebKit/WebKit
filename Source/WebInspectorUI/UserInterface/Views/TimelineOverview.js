@@ -1005,8 +1005,11 @@ WI.TimelineOverview = class TimelineOverview extends WI.View
         if (this._renderingFramesViewModeSettings)
             reset(this._renderingFramesViewModeSettings);
 
+        // The settings hold values relative to the overview start, as in _viewModeDidChange.
+        let startTime = this._viewMode === WI.TimelineOverview.ViewMode.RenderingFrames ? 0 : this._startTime;
+
         this.secondsPerPixel = this._currentSettings.durationPerPixelSetting.value;
-        this.selectionStartTime = this._currentSettings.selectionStartValueSetting.value;
+        this.selectionStartTime = this._currentSettings.selectionStartValueSetting.value + startTime;
         this.selectionDuration = this._currentSettings.selectionDurationSetting.value;
     }
 
