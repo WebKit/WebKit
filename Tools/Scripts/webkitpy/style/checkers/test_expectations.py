@@ -123,6 +123,10 @@ class TestExpectationsChecker(object):
 
     @staticmethod
     def lint_test_expectations(files, configuration, cwd, increment_error_count=lambda: 0, line_numbers=None, host=Host()):
+        layout_tests_dir = host.filesystem.join(cwd, 'LayoutTests', '')
+        if not any(file.startswith(layout_tests_dir) or host.filesystem.basename(file) == 'TestExpectations' for file in files):
+            return 0
+
         error_count = 0
         files_linted = set()
         ports_to_lint = [host.port_factory.get(name) for name in host.port_factory.all_port_names()]
