@@ -1,0 +1,13 @@
+Tests that touch pointer events from a device that reports no contact geometry or force get the default width, height and pressure from the Pointer Events specification.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS pointerEvents.length is 3
+PASS pointerEvents[0] is "pointerdown width=1 height=1 pressure=0.5"
+PASS pointerEvents[1] is "pointermove width=1 height=1 pressure=0.5"
+PASS pointerEvents[2] is "pointerup width=1 height=1 pressure=0"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

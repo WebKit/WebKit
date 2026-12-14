@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="../../../resources/js-test.js"></script>
+    <script src="../../../resources/ui-helper.js"></script>
+
+<style>
+#target {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 200px;
+    height: 100px;
+}
+</style>
+
+</head>
+<body>
+
+<div id="target"></div>
+<div id="console"></div>
+
+<script>
+description("Tests that touch pointer events from a device that reports no contact geometry or force get the default width, height and pressure from the Pointer Events specification.");
+window.jsTestIsAsync = true;
+
+const target = document.getElementById("target");
+let pointerEvents = [];
+
+function record(event)
+{
+    if (event.pointerType !== "touch")
+        return;
+    pointerEvents.push(`${event.type} width=${event.width} height=${event.height} pressure=${event.pressure}`);
+}
+
+window.addEventListener("load", async () => {
+    for (const type of ["pointerdown", "pointermove", "pointerup"])
+        target.addEventListener(type, record);
+
+    await UIHelper.renderingUpdate();
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(100, 50);
+    await eventSender.asyncTouchStart();
+    eventSender.updateTouchPoint(0, 110, 55);
+    await eventSender.asyncTouchMove();
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+
+    shouldBe("pointerEvents.length", "3");
+    shouldBeEqualToString("pointerEvents[0]", "pointerdown width=1 height=1 pressure=0.5");
+    shouldBeEqualToString("pointerEvents[1]", "pointermove width=1 height=1 pressure=0.5");
+    shouldBeEqualToString("pointerEvents[2]", "pointerup width=1 height=1 pressure=0");
+    finishJSTest();
+});
+</script>
+</body>
+
+</html>
