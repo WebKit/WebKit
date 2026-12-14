@@ -672,9 +672,14 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 
     if (hasTextChildren) {
         // The old style has the old inherited values of the text.
+        CheckedPtr cache = document().existingAXObjectCache();
         for (CheckedRef child : childrenOfType<RenderText>(*this)) {
-            if (!child->inheritsStyleFromDisplayContentsParent())
-                StyleChangeInvalidation::invalidateTextAfterChange(child, diff, &oldStyle);
+            if (child->inheritsStyleFromDisplayContentsParent())
+                continue;
+            StyleChangeInvalidation::invalidateTextAfterChange(child, diff, &oldStyle);
+            // Accessibility reads the non-inherited properties of text from the parent.
+            if (cache)
+                cache->onStyleChange(child, diff, &oldStyle, protect(this->style()));
         }
     }
 

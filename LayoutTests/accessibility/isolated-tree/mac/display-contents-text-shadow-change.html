@@ -1,0 +1,44 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div id="control" role="group" aria-label="control">Text in a box.</div>
+<!-- The color makes the text inherit from the display: contents element before the change. -->
+<div id="container" role="group" aria-label="container"><span id="span" style="display: contents; color: green">Text in a display: contents element.</span></div>
+</div>
+
+<script>
+var output = "This test ensures the text shadow of text in a display: contents element is updated in the accessibility tree when the element's style changes.\n\n";
+
+function hasShadow(id)
+{
+    var element = accessibilityController.accessibleElementById(id);
+    return element.attributedStringForTextMarkerRangeContainsAttribute("AXShadow", element.textMarkerRangeForElement(element));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("hasShadow('control')", "false");
+    output += expect("hasShadow('container')", "false");
+
+    // The update for the text in the box comes with the one for the display: contents text.
+    document.getElementById("control").style.textShadow = "1px 1px 2px red";
+    document.getElementById("span").style.textShadow = "1px 1px 2px red";
+    setTimeout(async function() {
+        await waitFor(() => hasShadow("control"));
+        output += expect("hasShadow('container')", "true");
+
+        document.getElementById("content").style.display = "none";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

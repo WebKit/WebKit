@@ -1,0 +1,10 @@
+This test ensures the text shadow of text in a display: contents element is updated in the accessibility tree when the element's style changes.
+
+PASS: hasShadow('control') === false
+PASS: hasShadow('container') === false
+PASS: hasShadow('container') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

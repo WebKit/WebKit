@@ -280,10 +280,6 @@ void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style:
         }
     }
 
-    // Accessibility reads the non-inherited properties of text from the parent.
-    if (CheckedPtr cache = text.document().existingAXObjectCache())
-        cache->onStyleChange(text, diff, oldStyle, protect(text.parent()->style()));
-
     text.setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
 
     if (CheckedPtr fragment = dynamicDowncast<RenderTextFragment>(text)) {
