@@ -515,6 +515,14 @@ class RewritePipelineVarOutputBuilder
             TIntermDeclaration *declNode = globalVarIt->second;
             const TVariable *astVar      = &ViewDeclaration(*declNode).symbol.variable();
 
+            if (astVar->getType().getStruct())
+            {
+                // TODO(anglebug.com/42267100): need to support structs, which WGSL does not allow
+                // in the input and output structs of an entry point.
+                ANGLE_LOG(ERR) << "Shader in/out variables of struct type currently not supported.";
+                return false;
+            }
+
             TStringStream userVarNameStream;
             WriteNameOf(userVarNameStream, *astVar, kUserVariableNamePrefix);
             TString userVarNameStr = userVarNameStream.str();
