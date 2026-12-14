@@ -2743,6 +2743,13 @@
             }
         }
     },
+    "imported/w3c/webdriver/tests/bidi/browsing_context/load/document_open.py": {
+        "subtests": {
+            "test_window_open_reopened": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/333358"}}
+            }
+        }
+    },
     "imported/w3c/webdriver/tests/bidi/browsing_context/load/load.py": {
         "subtests": {
             "test_early_same_document_navigation": {
@@ -3074,7 +3081,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
                 "expected": {"all": {"status": ["PASS"]}}
@@ -3141,7 +3148,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[]": {
-                "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_about_blank[about:blank]": {
                 "expected": {"all": {"status": ["PASS"]}}

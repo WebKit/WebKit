@@ -1880,12 +1880,33 @@ bool WebAutomationSession::takeInitialAboutBlankNavigation(const WebFrameProxy& 
     m_initialAboutBlankNavigationPerPage.remove(protect(frame.page())->identifier());
     return true;
 }
+
+// A page that script opens starts on its initial about:blank document: https://html.spec.whatwg.org/#window-open-steps.
+// WebKit starts and commits that document without a navigation ID, and HTML does not treat it as a navigation, so
+// don't report navigation events for it.
+bool WebAutomationSession::isInitialDocumentOfOpenedPage(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID) const
+{
+    if (navigationID || !frame.isMainFrame() || !frame.isShowingInitialAboutBlank())
+        return false;
+    RefPtr page = frame.page();
+    return page && page->openedByDOM();
+}
+
+// The initial document then finishes loading, also without a navigation ID. A load event that follows
+// document.open() comes with one, and is reported.
+bool WebAutomationSession::isLoadingInitialDocumentOfOpenedPage(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID) const
+{
+    if (navigationID || !frame.isMainFrame())
+        return false;
+    RefPtr page = frame.page();
+    return page && m_pagesLoadingInitialDocument.contains(page->identifier());
+}
 #endif
 
 void WebAutomationSession::documentLoadedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID, WallTime timestamp)
 {
 #if ENABLE(WEBDRIVER_BIDI)
-    if (!isInitialAboutBlankNavigation(frame, navigationID)) {
+    if (!isLoadingInitialDocumentOfOpenedPage(frame, navigationID) && !isInitialAboutBlankNavigation(frame, navigationID)) {
         m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DomContentLoaded, bidiSubscriptionScopeForFrame(frame), [&] {
             auto documentNavigationID = navigationID ? navigationID : navigationIDForDocumentInFrame(frame);
             m_bidiProcessor->browsingContextDomainNotifier().domContentLoaded(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(documentNavigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string(), bidiUserContextForFrame(frame));
@@ -1912,6 +1933,11 @@ void WebAutomationSession::loadCompletedForFrame(const WebFrameProxy& frame, std
     // The load event ends the navigation that brought about:blank into a new context, so it is forgotten here.
     if (takeInitialAboutBlankNavigation(frame, navigationID))
         return;
+
+    if (isLoadingInitialDocumentOfOpenedPage(frame, navigationID)) {
+        m_pagesLoadingInitialDocument.remove(protect(frame.page())->identifier());
+        return;
+    }
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::Load, bidiSubscriptionScopeForFrame(frame), [&] {
         m_bidiProcessor->browsingContextDomainNotifier().load(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(navigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string(), bidiUserContextForFrame(frame));
@@ -1973,6 +1999,9 @@ void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame,
 {
     recordNavigationIDForPendingBidiNavigation(frame, navigationID);
 
+    if (isInitialDocumentOfOpenedPage(frame, navigationID))
+        return;
+
     bool wasStartedBySession = navigationID && m_navigationsStartedBySession.remove(*navigationID);
 
     // The main frame still shows the initial empty document, whose URL is empty, and the session did not ask for
@@ -1991,10 +2020,24 @@ void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame,
 
 void WebAutomationSession::navigationCommittedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
 {
-    m_documentNavigationPerFrame.set(frame.frameID(), navigationID);
+    // A document that was committed without a navigation ID gets one when it is first needed.
+    if (navigationID)
+        m_documentNavigationPerFrame.set(frame.frameID(), *navigationID);
+    else
+        m_documentNavigationPerFrame.remove(frame.frameID());
+
+    bool isInitialDocument = isInitialDocumentOfOpenedPage(frame, navigationID);
+    if (frame.isMainFrame()) {
+        if (RefPtr page = frame.page()) {
+            if (isInitialDocument)
+                m_pagesLoadingInitialDocument.add(page->identifier());
+            else
+                m_pagesLoadingInitialDocument.remove(page->identifier());
+        }
+    }
 
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
-    if (!isInitialAboutBlankNavigation(frame, navigationID)) {
+    if (!isInitialDocument && !isInitialAboutBlankNavigation(frame, navigationID)) {
         // Another navigation committed in the main frame, so the load of about:blank it replaced has ended without
         // reporting it.
         if (frame.isMainFrame()) {
@@ -2441,6 +2484,7 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
 
 #if ENABLE(WEBDRIVER_BIDI)
     m_initialAboutBlankNavigationPerPage.remove(page.identifier());
+    m_pagesLoadingInitialDocument.remove(page.identifier());
 #endif
 
     String handle = handleForWebPageProxy(page);
