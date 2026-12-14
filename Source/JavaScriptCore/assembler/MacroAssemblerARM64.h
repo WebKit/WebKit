@@ -3144,6 +3144,12 @@ public:
 
     void convertInt32ToDouble(TrustedImm32 imm, FPRegisterID dest)
     {
+        // Zero and the small integers that are fmov immediates need no integer register.
+        uint64_t bits = std::bit_cast<uint64_t>(static_cast<double>(imm.m_value));
+        if (!imm.m_value || ARM64Assembler::canEncodeFPImm<64>(bits)) {
+            move64ToDouble(TrustedImm64(bits), dest);
+            return;
+        }
         move(imm, getCachedDataTempRegisterIDAndInvalidate());
         convertInt32ToDouble(dataTempRegister, dest);
     }

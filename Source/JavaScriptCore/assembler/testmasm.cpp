@@ -6017,6 +6017,23 @@ void testSub32ArgImm()
     }
 }
 
+void testConvertInt32ToDoubleImm()
+{
+    // Covers zero, the integers that are arm64 fmov immediates (up to 31 in magnitude), and ones that are not.
+    Vector<int32_t> immediates = int32Operands();
+    for (int32_t immediate = -40; immediate <= 40; ++immediate)
+        immediates.append(immediate);
+    for (auto immediate : immediates) {
+        auto convert = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.convertInt32ToDouble(CCallHelpers::TrustedImm32(immediate), FPRInfo::returnValueFPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        CHECK_EQ(std::bit_cast<uint64_t>(invoke<double>(convert)), std::bit_cast<uint64_t>(static_cast<double>(immediate)));
+    }
+}
+
 template<typename SrcT, typename DstT, typename Scenario, typename CompileFunctor>
 void testLoadExtend_Address_RegisterID(const Scenario* scenarios, size_t numberOfScenarios, CompileFunctor compileFunctor)
 {
@@ -10891,6 +10908,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testMul32WithImmediates());
     RUN(testLoadStorePair32());
     RUN(testSub32ArgImm());
+    RUN(testConvertInt32ToDoubleImm());
 
     RUN(testBranch32());
 
