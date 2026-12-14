@@ -53,7 +53,3 @@ typedef struct NS_SWIFT_SENDABLE NSEdgeInsets {
 @interface NSTextCheckingResult ()
 - (NSDictionary *)detail;
 @end
-
-@interface NSHTTPURLResponse ()
-+ (BOOL)isErrorStatusCode:(NSInteger)statusCode;
-@end

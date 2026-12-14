@@ -58,3 +58,23 @@ symbols = [
     "_CFXPCCreateCFObjectFromXPCMessage",
     "_CFXPCCreateXPCMessageWithCFObject",
 ]
+
+# Used to log dyld shared cache information for library path diagnostics. This
+# only affects logging; other browsers do not need it to provide web
+# functionality.
+[[not-web-essential]]
+request = "rdar://194851764"
+symbols = [
+    "_dyld_get_shared_cache_uuid",
+    "dyld_shared_cache_file_path",
+]
+
+# Used for linked-on-or-after checks that keep apps embedding WebKit compatible
+# with the SDK they were built against. A third-party engine ships inside its own
+# browser app, so it already knows which SDK it was built with.
+[[not-web-essential]]
+request = "rdar://194851873"
+symbols = ["dyld_get_program_sdk_version"]
+# In internal builds, usage may be dead-stripped depending on WebKitAdditions
+# code in RuntimeApplicationChecks.
+allow-unused = true

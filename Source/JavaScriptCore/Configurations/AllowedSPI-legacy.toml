@@ -16,12 +16,4 @@ symbols = [
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",
     "SecTaskCreateWithAuditToken",
-    "_dyld_get_shared_cache_uuid",
-    "dyld_shared_cache_file_path",
 ]
-
-[[legacy]]
-symbols = ["dyld_get_program_sdk_version"]
-# In internal builds, usage may be dead-stripped depending on WebKitAdditions
-# code in RuntimeApplicationChecks.
-allow-unused = true

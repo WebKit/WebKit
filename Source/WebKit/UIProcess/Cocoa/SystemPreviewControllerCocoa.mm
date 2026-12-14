@@ -331,8 +331,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 {
     RefPtr previewController = _previewController.get();
     if (RetainPtr HTTPResponse = dynamic_objc_cast<NSHTTPURLResponse>(response)) {
-        if ([NSHTTPURLResponse isErrorStatusCode:HTTPResponse.get().statusCode]) {
-            RELEASE_LOG(SystemPreview, "cancelling subresource load due to error status code: %ld", (long)HTTPResponse.get().statusCode);
+        auto statusCode = HTTPResponse.get().statusCode;
+        if (statusCode < 100 || statusCode >= 400) {
+            RELEASE_LOG(SystemPreview, "cancelling subresource load due to error status code: %ld", (long)statusCode);
             decisionHandler(_WKDataTaskResponsePolicyCancel);
             if (previewController)
                 previewController->loadFailed();

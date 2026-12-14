@@ -74,7 +74,6 @@ selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
     { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
-    { name = "attributeKeys", class = "?" },
     { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "currentTimeStamp", class = "?" },
@@ -93,7 +92,6 @@ selectors = [
     { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "valueForTimeStamp:", class = "?" },
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
-    { name = "valueWithCAColorMatrix:", class = "?" },
     { name = "viewControllerForView:", class = "?" },
 ]
 symbols = [
@@ -112,6 +110,5 @@ symbols = [
     "SecTrustDeserialize",
     "SecTrustSerialize",
     "SecTrustSetClientAuditToken",
-    "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
     "CFStringGetRangeOfCharacterClusterAtIndex",
 ]
