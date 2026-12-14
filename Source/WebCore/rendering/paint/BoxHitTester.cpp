@@ -33,6 +33,7 @@
 
 #include "BorderShapePainter.h"
 #include "ContainerNodeInlines.h"
+#include "DisplayIteratorBox.h"
 #include "Document.h"
 #include "HitTestLocation.h"
 #include "HitTestResult.h"
@@ -55,9 +56,8 @@ bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, 
     ASSERT(!is<RenderBlock>(box));
 
     // Check kids first.
-    for (CheckedPtr child = box.lastChild(); child; child = child->previousSibling()) {
-        CheckedPtr childBox = dynamicDowncast<RenderBox>(*child);
-        if (childBox && !childBox->hasLayer() && Paint::hitTest(*childBox, request, result, locationInContainer, origin, action)) {
+    for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
+        if (!child->renderer().hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, origin + child->offsetInParent(), action)) {
             box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
             return true;
         }

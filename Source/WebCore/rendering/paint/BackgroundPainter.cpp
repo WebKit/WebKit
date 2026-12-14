@@ -31,6 +31,7 @@
 #include "CachedImage.h"
 #include "ColorBlending.h"
 #include "ContainerNodeInlines.h"
+#include "DisplayIteratorBox.h"
 #include "FloatRoundedRect.h"
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
@@ -82,9 +83,7 @@ static void paintMaskForTextFillBox(const RenderBoxModelObject& renderer, Graphi
         return;
     }
 
-    auto* renderBox = dynamicDowncast<RenderBox>(renderer);
-    auto localOffset = renderBox ? renderBox->locationOffset() : LayoutSize();
-    paint(downcast<RenderBox>(renderer), maskInfo, scrolledPaintRect.location() - localOffset);
+    paint(*DisplayIterator::rootBoxFor(downcast<RenderBox>(renderer)), maskInfo, scrolledPaintRect.location());
 }
 
 template<typename> struct FillLayerSizingKind;

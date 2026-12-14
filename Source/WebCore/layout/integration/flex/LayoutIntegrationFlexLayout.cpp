@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationFlexLayout.h"
 
+#include "DisplayIteratorBox.h"
 #include "FlexFormattingUtils.h"
 #include "HitTestResult.h"
 #include "PaintDispatcher.h"
@@ -197,26 +198,25 @@ bool FlexLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
 
     LayoutPoint scrolledOffset = flexBox().hasNonVisibleOverflow() ? adjustedLocation - toLayoutSize(flexBox().scrollPosition()) : adjustedLocation;
 
-    auto hitTestChild = [&](RenderBox& child) {
-        if (child.hasSelfPaintingLayer())
+    auto hitTestChild = [&](const DisplayIterator::Box& child) {
+        if (child.renderer().hasSelfPaintingLayer())
             return false;
-        auto location = flexBox().blockStartRelativeToPhysicalForChild(child, scrolledOffset);
-        if (!Paint::hitTestAllActions(child, request, result, locationInContainer, location))
+        if (!Paint::hitTestAllActions(child, request, result, locationInContainer, scrolledOffset + child.offsetInParent()))
             return false;
         flexBox().updateHitTestResult(result, flexBox().physicalToBlockStartRelative(toLayoutPoint(locationInContainer.point() - adjustedLocation)));
         return true;
     };
 
     // Hit-testing visits children front-to-back, i.e. the reverse of paint order.
-    for (size_t i = m_flexItems.size(); i--;) {
-        if (CheckedPtr flexItem = m_flexItems[i].get(); flexItem && hitTestChild(*flexItem))
+    for (auto child = DisplayIterator::lastChildFor(flexBox()); child; child.traversePreviousSibling()) {
+        if (hitTestChild(*child))
             return true;
     }
 
     // A fieldset's legend is excluded from normal layout (placed in the border), so it is not a flex item and is
     // not in m_flexItems; hit-test it separately.
     if (CheckedPtr legend = flexBox().isFieldset() ? flexBox().findFieldsetLegend() : nullptr; legend && legend->isExcludedFromNormalLayout())
-        return hitTestChild(*legend);
+        return hitTestChild(*DisplayIterator::boxFor(*legend));
 
     return false;
 }

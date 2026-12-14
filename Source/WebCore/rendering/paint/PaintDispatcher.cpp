@@ -230,7 +230,8 @@ bool isBoxTreeBox(const RenderObject& renderer)
 void paint(RenderLayerModelObject& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     if (isBoxTreeBox(renderer)) {
-        paint(downcast<RenderBox>(renderer), paintInfo, paintOffset);
+        CheckedRef box = downcast<RenderBox>(renderer);
+        paintAtOrigin(box, paintInfo, paintOffset + toLayoutSize(box->location()));
         return;
     }
     paintSVG(renderer, paintInfo, paintOffset);
@@ -459,26 +460,6 @@ static bool hitTestAllActionsAtOrigin(const RenderBox& box, const HitTestRequest
     return hitTestInActionOrder(hitTestFilter, [&](HitTestAction action) {
         return hitTestAtOrigin(box, request, result, locationInContainer, origin, action);
     });
-}
-
-void paintAsStackingContainer(const RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    paintAsStackingContainerAtOrigin(box, paintInfo, paintOffset + toLayoutSize(box.location()));
-}
-
-bool hitTestAllActions(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
-{
-    return hitTestAllActionsAtOrigin(box, request, result, locationInContainer, accumulatedOffset + toLayoutSize(box.location()), hitTestFilter);
-}
-
-void paint(const RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    paintAtOrigin(renderer, paintInfo, paintOffset + toLayoutSize(renderer.location()));
-}
-
-bool hitTest(const RenderBox& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
-{
-    return hitTestAtOrigin(renderer, request, result, locationInContainer, accumulatedOffset + toLayoutSize(renderer.location()), action);
 }
 
 void paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)

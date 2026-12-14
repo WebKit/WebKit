@@ -45,32 +45,25 @@ class Box;
 
 namespace Paint {
 
-// Entry points for painting and hit testing a renderer. They pick the painter or hit tester by renderer type.
-// The box versions cover the CSS box tree, including the SVG roots. The SVG versions cover the SVG renderers below
-// an SVG root, which paint and hit test themselves. The RenderLayerModelObject version is for layers, which can hold
-// either.
-// SVG blocks (text and foreignObject) use the SVG versions. The SVG roots themselves are replaced boxes.
+// Entry points for painting and hit testing. They pick the painter or hit tester by renderer type.
+// The display box versions cover the CSS box tree, including the SVG roots, and take the box's border box origin.
+// The SVG versions cover the SVG renderers below an SVG root, including SVG text and foreignObject, and take the
+// parent's offset. The RenderLayerModelObject version is for SVG layers, which can hold either.
 bool isBoxTreeBox(const RenderObject&);
 
-void paint(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
-void paint(RenderLayerModelObject&, PaintInfo&, const LayoutPoint& paintOffset);
-void paintSVG(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
+void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
 // Paints all of the box's phases at once during the foreground phase, as inline-blocks, floats and grid and flex
 // items do. Call it in every phase.
-void paintAsStackingContainer(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
-
-bool hitTest(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
-bool hitTestSVG(RenderElement&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
-// Hit tests the foreground, floats, child block backgrounds and the block background, in that order.
-template<typename HitTestForAction> bool hitTestInActionOrder(HitTestFilter, NOESCAPE const HitTestForAction&);
-bool hitTestAllActions(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter = HitTestFilter::All);
-
-// The display box versions take the box's border box origin. The renderer versions take the parent's offset, and the
-// painters and hit testers add the box's location.
-void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
 void paintAsStackingContainer(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
 bool hitTest(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 bool hitTestAllActions(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
+
+void paint(RenderLayerModelObject&, PaintInfo&, const LayoutPoint& paintOffset);
+void paintSVG(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
+bool hitTestSVG(RenderElement&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+
+// Hit tests the foreground, floats, child block backgrounds and the block background, in that order.
+template<typename HitTestForAction> bool hitTestInActionOrder(HitTestFilter, NOESCAPE const HitTestForAction&);
 
 template<typename HitTestForAction>
 bool hitTestInActionOrder(HitTestFilter hitTestFilter, NOESCAPE const HitTestForAction& hitTestForAction)

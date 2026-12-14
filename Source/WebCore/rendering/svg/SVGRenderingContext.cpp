@@ -27,6 +27,7 @@
 #include "config.h"
 #include "SVGRenderingContext.h"
 
+#include "DisplayIteratorBox.h"
 #include "DocumentPage.h"
 #include "LegacyRenderSVGImage.h"
 #include "LegacyRenderSVGResourceClipper.h"
@@ -259,8 +260,8 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
     contentTransformation = subtreeContentTransformation * contentTransformation;
 
     ASSERT(!item.needsLayout());
-    if (Paint::isBoxTreeBox(item))
-        Paint::paint(downcast<RenderBox>(item), info, { });
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(item); box && Paint::isBoxTreeBox(*box))
+        Paint::paint(*DisplayIterator::rootBoxFor(*box), info, box->location());
     else
         Paint::paintSVG(item, info, { });
 
