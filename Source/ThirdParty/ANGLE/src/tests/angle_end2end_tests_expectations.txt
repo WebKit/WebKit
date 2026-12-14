@@ -2822,7 +2822,7 @@
 // case.
 42267100 WGPU : GLSLTest_ES3.CaseFallThroughAfterIf/* = SKIP
 42267100 WGPU : GLSLTest_ES3.SwitchFallThroughCodeDuplication/* = SKIP
-// The WGSL translator doesn't translate infinite float constants.
+// The WGSL translator doesn't support isinf().
 42267100 WGPU : GLSLTest_ES3.LiteralInfinityOutput/* = SKIP
 42267100 WGPU : GLSLTest_ES3.LiteralNegativeInfinityOutput/* = SKIP
 // The WGSL translator translates unary minus of a uint to unary minus of a u32, which WGSL rejects.
@@ -3103,6 +3103,9 @@
 
 // The Metal backend crashes reading a uniform buffer that has no data store, to convert its block.
 0 METAL : BufferDataTestES3.DrawWithUniformBufferWithoutDataStore/* = SKIP
+// The Metal backend compiles shaders with the fast math mode, which assumes that there are no
+// infinities.
+0 METAL : GLSLBuiltInTest_ES3.InfinityInExpressions/* = SKIP
 // Metal backend doesn't support different sized attachments.
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP

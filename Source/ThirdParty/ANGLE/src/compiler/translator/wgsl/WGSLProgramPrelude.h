@@ -54,6 +54,10 @@ class WGSLProgramPrelude
                                     const TType &returnType,
                                     std::initializer_list<const TType *> argTypes);
 
+    // Returns a runtime expression whose value is the infinity or NaN |value|, as WGSL has no
+    // const-expressions of these values.
+    ImmutableString nonFiniteFloat(float value);
+
     void outputPrelude(TInfoSinkBase &sink);
 
   private:
@@ -77,6 +81,10 @@ class WGSLProgramPrelude
         }
     };
     TMap<BuiltInFunction, FuncId> mBuiltInFunctions;
+
+    bool mUsesPositiveInfinity = false;
+    bool mUsesNegativeInfinity = false;
+    bool mUsesNaN              = false;
 
     TMap<TType, FuncId> mPreIncrementedTypes;
     TMap<TType, FuncId> mPreDecrementedTypes;
