@@ -271,6 +271,7 @@ class DirtyOutputParsingTests(unittest.TestCase):
                 stdout="",
                 stderr=(
                     f"ninja explain: {phony_input} of phony edge with no inputs is dirty\n"
+                    f"ninja explain: {phony_input} is dirty\n"
                     f"ninja explain: output {dirty_object} older than most recent input "
                     f"{workspace / 'changed-header.h'}\n"
                 ),
