@@ -43,8 +43,11 @@ SkiaReplayCanvas::SkiaReplayCanvas(const IntSize& size, const Ref<SkiaRecordingR
         const auto& gpuAtlases = m_recording->gpuAtlases();
         m_atlases.reserveInitialCapacity(gpuAtlases.size());
 
-        for (const auto& gpuAtlas : gpuAtlases)
-            m_atlases.append(SkiaReplayAtlas::create(gpuAtlas));
+        // If the texture can't be wrapped for this worker, skip the atlas: its images are drawn from their raster copies.
+        for (const auto& gpuAtlas : gpuAtlases) {
+            if (auto atlas = SkiaReplayAtlas::create(gpuAtlas))
+                m_atlases.append(WTF::move(atlas));
+        }
     }
 }
 

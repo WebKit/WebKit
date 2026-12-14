@@ -174,7 +174,10 @@ Ref<SkiaRecordingResult> SkiaPaintingEngine::record(const GraphicsLayerCoordinat
             auto uploadCondition = AtlasUploadCondition::create();
             Vector<Ref<SkiaGPUAtlas>> gpuAtlases(ReserveCapacityTag { }, result->atlasLayouts().size());
 
+            const int maxTextureSize = grContext->maxTextureSize();
             for (const auto& layout : result->atlasLayouts()) {
+                // The layout builder never exceeds the GPU's maximum texture size; Skia can't wrap a larger texture.
+                RELEASE_ASSERT(layout->atlasSize().maxDimension() <= maxTextureSize);
                 if (auto atlas = createAtlas(layout.get(), uploadCondition.get()))
                     gpuAtlases.append(atlas.releaseNonNull());
             }

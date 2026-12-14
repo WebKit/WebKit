@@ -55,11 +55,12 @@ public:
     static constexpr int minImagesForAtlas = 4;
     static constexpr int maxAtlasCount = 4;
 
-    SkiaImageAtlasLayoutBuilder();
-    ~SkiaImageAtlasLayoutBuilder();
+    // Atlases are capped at maxTextureSize, the GPU's limit, clamped to [minAtlasSize, maxAtlasSize].
+    WEBCORE_EXPORT explicit SkiaImageAtlasLayoutBuilder(int maxTextureSize);
+    WEBCORE_EXPORT ~SkiaImageAtlasLayoutBuilder();
 
     // Called during recording when a raster image is drawn.
-    void collectRasterImage(const sk_sp<SkImage>&);
+    WEBCORE_EXPORT void collectRasterImage(const sk_sp<SkImage>&);
 
     // Check if an image was collected.
     bool isCollected(const SkImage* image) const { return m_collectedSet.contains(image); }
@@ -72,7 +73,7 @@ public:
 
     // Finalize: compute atlas packing, may create multiple atlases.
     // Returns vector of atlas layouts (empty if not enough images for atlasing).
-    Vector<Ref<SkiaImageAtlasLayout>> finalize();
+    WEBCORE_EXPORT Vector<Ref<SkiaImageAtlasLayout>> finalize();
 
 private:
     struct CollectedImage {
@@ -90,7 +91,9 @@ private:
     Ref<SkiaImageAtlasLayout> createAtlasLayout(const Vector<SkiaTextureAtlasPacker::PackedRect>& packedRects);
 
     // Calculate optimal atlas size based on total image area.
-    static int calculateOptimalAtlasSize(const Vector<IntSize>& sizes);
+    int calculateOptimalAtlasSize(const Vector<IntSize>& sizes) const;
+
+    const int m_maxAtlasSize;
 
     Vector<CollectedImage> m_collectedImages;
     HashSet<const SkImage*> m_collectedSet;
