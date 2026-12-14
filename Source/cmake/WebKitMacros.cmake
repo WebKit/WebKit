@@ -1786,12 +1786,22 @@ function(_WEBKIT_COMPUTE_SWIFT_SHARED_CLANG_FLAGS _outvar)
     else ()
         set(_dllimport_decl "")
     endif ()
+    # PAL and WebCore are linked into the same DLL as the Swift that calls them
+    # unless they are shared libraries. Importing their symbols there makes the
+    # linker warn (LNK4217); C++ avoids it with STATICALLY_LINKED_WITH_<target>.
+    foreach (_lib IN ITEMS PAL WebCore)
+        if (${_lib}_LIBRARY_TYPE STREQUAL "SHARED")
+            set(_${_lib}_import_decl "${_dllimport_decl}")
+        else ()
+            set(_${_lib}_import_decl "")
+        endif ()
+    endforeach ()
     set(_flags
         -DJS_EXPORT_PRIVATE=${_dllimport_decl}
         -DNODELETE=
-        -DPAL_EXPORT=${_dllimport_decl}
+        -DPAL_EXPORT=${_PAL_import_decl}
         -DUCHAR_TYPE=char16_t
-        -DWEBCORE_EXPORT=${_dllimport_decl}
+        -DWEBCORE_EXPORT=${_WebCore_import_decl}
         -DWEBCORE_TESTSUPPORT_EXPORT=
         -DWK_EXPORT=
         -DWTF_EXPORT_PRIVATE=${_dllimport_decl}
