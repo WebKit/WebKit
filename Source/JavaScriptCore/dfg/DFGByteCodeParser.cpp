@@ -6014,6 +6014,18 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             return CallOptimizationResult::Inlined;
         }
 
+        case AsyncFunctionResumeNextIntrinsic: {
+            if (argumentCountIncludingThis < 4)
+                return CallOptimizationResult::DidNothing;
+
+            insertChecks();
+            Node* generator = get(virtualRegisterForArgumentIncludingThis(1, registerOffset));
+            Node* value = get(virtualRegisterForArgumentIncludingThis(2, registerOffset));
+            Node* resumption = get(virtualRegisterForArgumentIncludingThis(3, registerOffset));
+            setResult(addToGraph(AsyncFunctionResumeNext, Edge(generator, KnownCellUse), Edge(value), Edge(resumption, KnownCellUse)));
+            return CallOptimizationResult::Inlined;
+        }
+
         case NewResolvedPromiseIntrinsic: {
             if (argumentCountIncludingThis < 2)
                 return CallOptimizationResult::DidNothing;

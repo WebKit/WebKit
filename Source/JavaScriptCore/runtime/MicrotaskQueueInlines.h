@@ -74,6 +74,32 @@ inline void MicrotaskQueue::enqueue(QueuedTask&& task)
         scheduleToRunIfNeeded();
 }
 
+ALWAYS_INLINE bool MicrotaskQueue::frontIsAsyncFunctionResume(JSGlobalObject* currentGlobalObject) const
+{
+    if (m_queue.isEmpty())
+        return false;
+    auto& front = m_queue.front();
+    if (front.isJSMicrotaskDispatcher() || front.job() != InternalMicrotask::AsyncFunctionResume)
+        return false;
+    auto* globalObject = uncheckedDowncast<JSGlobalObject>(front.dispatcher());
+    if (globalObject != currentGlobalObject || globalObject->microtaskRunnability() != QueuedTask::Result::Executed || globalObject->debugger())
+        return false;
+    // A reaction job can be queued on another realm than the async function it resumes.
+    return front.arguments()[2].asCell()->structure()->realm() == currentGlobalObject;
+}
+
+ALWAYS_INLINE bool MicrotaskQueue::tryDequeueAsyncFunctionResume(JSGlobalObject* currentGlobalObject, JSValue& resolution, JSValue& generator, uint8_t& payload)
+{
+    if (!frontIsAsyncFunctionResume(currentGlobalObject))
+        return false;
+    auto task = m_queue.dequeue();
+    auto arguments = task.arguments();
+    resolution = arguments[1];
+    generator = arguments[2];
+    payload = task.payload();
+    return true;
+}
+
 inline MicrotaskQueue& JSGlobalObject::microtaskQueue() const
 {
     return m_microtaskQueue.get();

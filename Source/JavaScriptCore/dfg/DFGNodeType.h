@@ -683,6 +683,7 @@ namespace JSC::DFG {
     macro(RejectPromiseFirstResolving, NodeMustGenerate) \
     macro(FulfillPromiseFirstResolving, NodeMustGenerate) \
     macro(NewResolvedPromise, NodeMustGenerate | NodeResultJS) \
+    macro(AsyncFunctionResumeNext, NodeMustGenerate | NodeResultBoolean) \
     macro(NewRejectedPromise, NodeMustGenerate | NodeResultJS) \
     macro(PromiseResolve, NodeMustGenerate | NodeResultJS) \
     macro(PromiseReject, NodeMustGenerate | NodeResultJS) \

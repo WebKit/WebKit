@@ -945,6 +945,7 @@ public:
     std::unique_ptr<Profiler::Database> m_perBytecodeProfiler;
     RefPtr<TypedArrayController> m_typedArrayController;
     CrossTaskToken* crossTaskToken() const { return m_crossTaskToken.get(); }
+    const void* addressOfCrossTaskToken() const { return &m_crossTaskToken; }
     JS_EXPORT_PRIVATE void setCrossTaskToken(RefPtr<CrossTaskToken>&&);
     std::unique_ptr<RegExpCache> m_regExpCache;
     BumpPointerAllocator m_regExpAllocator;
@@ -1051,11 +1052,21 @@ public:
 
     MicrotaskQueue& defaultMicrotaskQueue();
 
+    // Set while a drain loop runs its plain internal microtasks for a global object. A microtask that the loop itself
+    // dispatches (so topEntryFrame is still |entryFrame|) may run the following tasks of the same kind, as the loop would.
+    struct InternalMicrotaskDrain {
+        MicrotaskQueue* queue { nullptr };
+        JSGlobalObject* globalObject { nullptr };
+        EntryFrame* entryFrame { nullptr };
+    };
+    InternalMicrotaskDrain internalMicrotaskDrain;
+
     DrainMicrotaskDelayScope drainMicrotaskDelayScope() { return DrainMicrotaskDelayScope { *this }; }
     JS_EXPORT_PRIVATE void drainMicrotasks();
     void setMicrotaskTickCallback(WTF::Function<void(VM&)>&& func) { m_microtaskTickCallback = WTF::move(func); }
     CONCURRENT_SAFE void requestMicrotaskTickCallback() { m_isMicrotaskTickCallbackRequested.store(true, std::memory_order_release); }
     bool isMicrotaskTickCallbackRequested() const { return m_isMicrotaskTickCallbackRequested.load(std::memory_order_relaxed); }
+    const void* addressOfIsMicrotaskTickCallbackRequested() const { return &m_isMicrotaskTickCallbackRequested; }
     void callMicrotaskTickCallback()
     {
         if (!m_isMicrotaskTickCallbackRequested.exchange(false, std::memory_order_acquire))

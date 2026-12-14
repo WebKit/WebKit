@@ -537,6 +537,7 @@ inline CapabilityLevel canCompile(DFG::Node* node)
     case ResolvePromiseFirstResolving:
     case RejectPromiseFirstResolving:
     case FulfillPromiseFirstResolving:
+    case AsyncFunctionResumeNext:
     case NewResolvedPromise:
     case NewRejectedPromise:
     case PromiseResolve:

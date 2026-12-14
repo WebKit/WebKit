@@ -41,7 +41,8 @@ struct VMEntryRecord {
      * after callee save registers where local variables would go.
      */
     VM* const m_vm;
-    JSCell* const m_context;
+    // What async stack traces start from. @asyncFunctionResumeLoop updates it for each async function it resumes.
+    JSCell* m_context;
     // The following two fields are sometimes treated as a pair in assembly code, making usages of the second one implicit.
     // To find them, look for loadpairq/storepairq of "VMEntryRecord::m_prevTopCallFrame" in *.asm files.
     SUPPRESS_FORWARD_DECL_MEMBER CallFrame* const m_prevTopCallFrame;
@@ -57,6 +58,8 @@ struct VMEntryRecord {
     SUPPRESS_ASAN CallFrame* unsafePrevTopCallFrame() { return m_prevTopCallFrame; }
 
     EntryFrame* prevTopEntryFrame() { return m_prevTopEntryFrame; }
+
+    static constexpr ptrdiff_t offsetOfContext() { return OBJECT_OFFSETOF(VMEntryRecord, m_context); }
     SUPPRESS_ASAN EntryFrame* unsafePrevTopEntryFrame() { return m_prevTopEntryFrame; }
 };
 

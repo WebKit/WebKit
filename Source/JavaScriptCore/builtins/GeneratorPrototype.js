@@ -49,6 +49,29 @@ function generatorResume(generator, state, value, resumeMode)
     return { value, done };
 }
 
+// Resumes queued async functions in one VM entry. @asyncFunctionResumeNext dequeues the next resumption into
+// |resumption| only when the microtask drain would have run it next anyway.
+@linkTimeConstant
+function asyncFunctionResumeLoop(generator, resolution, resumeMode)
+{
+    "use strict";
+
+    var resumption = [generator, resolution, resumeMode];
+    var more;
+    do {
+        generator = resumption[0];
+        var state = @getGeneratorInternalField(generator, @generatorFieldState);
+        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateExecuting);
+        try {
+            var value = @getGeneratorInternalField(generator, @generatorFieldNext).@call(@getGeneratorInternalField(generator, @generatorFieldThis), generator, state, resumption[1], resumption[2]);
+        } catch (error) {
+            more = @asyncFunctionResumeNextAfterThrow(generator, error, resumption);
+            continue;
+        }
+        more = @asyncFunctionResumeNext(generator, value, resumption);
+    } while (more);
+}
+
 function next(value)
 {
     "use strict";
