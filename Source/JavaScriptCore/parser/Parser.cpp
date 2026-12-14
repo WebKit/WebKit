@@ -1812,14 +1812,8 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseBreakStatemen
     JSTextPosition end = tokenEndPosition();
     next();
 
-    std::optional<bool> isBreakValid;
-    if (currentScope()->isStaticBlock()) [[unlikely]] {
-        isBreakValid = breakIsValid();
-        semanticFailIfTrue(!currentScope()->breakIsValid() && !isBreakValid.value(), "'break' cannot cross static block boundary");
-    }
-
     if (autoSemiColon()) {
-        semanticFailIfFalse(isBreakValid.value_or(breakIsValid()), "'break' is only valid inside a switch or loop statement");
+        semanticFailIfFalse(breakIsValid(), currentScope()->isStaticBlock() ? "'break' cannot cross static block boundary" : "'break' is only valid inside a switch or loop statement");
         return context.createBreakStatement(location, nullptr, start, end);
     }
     failIfFalse(matchSpecIdentifier(), "Expected an identifier as the target for a break statement");
