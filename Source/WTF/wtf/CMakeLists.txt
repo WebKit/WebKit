@@ -884,6 +884,7 @@ if (SWIFT_REQUIRED)
         ${WTF_DIR}/wtf/Isolated.swift
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
+        ${WTF_DIR}/wtf/text/WTFString+Extras.swift
     )
     if (APPLE)
         target_sources(WTF PRIVATE
@@ -925,12 +926,15 @@ if (SWIFT_REQUIRED)
             cmake_path(APPEND _wtf_swift_sdkroot usr lib swift windows ${_wtf_swift_arch} OUTPUT_VARIABLE _wtf_swift_library_dir)
             set(_wtf_swiftrt_dir "${_wtf_swift_library_dir}")
             set(_wtf_swiftrt swiftrt.obj)
+            # WTF's Swift imports headers that include <windows.h>, so its objects autolink the WinSDK overlay.
+            set(_wtf_swift_platform_libraries swiftWinSDK)
         else ()
             string(JSON _wtf_swift_library_dir GET "${WEBKIT_SWIFT_TARGET_INFO}" "paths" "runtimeLibraryPaths" 0)
             set(_wtf_swiftrt_dir "${_wtf_swift_library_dir}/${_wtf_swift_arch}")
             set(_wtf_swiftrt swiftrt.o)
+            set(_wtf_swift_platform_libraries)
         endif ()
-        foreach (_wtf_swift_library IN ITEMS swiftCxxStdlib swiftCxx swift_Concurrency swiftCore)
+        foreach (_wtf_swift_library IN ITEMS swiftCxxStdlib swiftCxx swift_Concurrency swiftCore ${_wtf_swift_platform_libraries})
             find_library(WTF_${_wtf_swift_library}_LIBRARY ${_wtf_swift_library} PATHS "${_wtf_swift_library_dir}" NO_DEFAULT_PATH REQUIRED)
             list(APPEND WTF_LIBRARIES "${WTF_${_wtf_swift_library}_LIBRARY}")
         endforeach ()

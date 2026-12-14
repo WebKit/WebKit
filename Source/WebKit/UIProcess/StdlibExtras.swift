@@ -24,41 +24,6 @@
 import WebKit_Internal
 import wtf
 
-extension WTF.String {
-    /// Return a `Swift.String` from this `WTF.String`.
-    var description: Swift.String {
-        // We could possibly make this quicker by treating a C++ span as
-        // a Sequence. For now, we want to avoid unsafe as much as possible.
-        Swift.String(WTF.makeUTF8CString(self).toStdString())
-    }
-}
-
-// FIXME(rdar://164119356): conform to LosslessStringConvertible
-// when this moves to WTF (requires members to be public)
-extension WTF.String {
-    /// Construct a `WTF.String` from a `Swift.String`.
-    init(_ string: Swift.String) {
-        // rdar://167712240 prevents us from simply writing
-        // self = WTF.String.fromUTF8(swiftString.utf8CString.span);
-        // Safety - we are guaranteed to get a valid buffer from the Swift
-        // string for the duration that we're using it to construct the WTF::String.
-        // The WTF::String will take a copy.
-        #if compiler(>=6.4)
-        self = string.utf8CString.span.withUnsafeBufferPointer { ptr in
-            // swift-format-ignore: NeverForceUnwrap
-            let cppspan = unsafe SpanConstChar(UnsafeBufferPointer(start: ptr.baseAddress!, count: ptr.count - 1))
-            return unsafe WTF.String.fromUTF8(cppspan)
-        }
-        #else
-        self = unsafe string.utf8CString.span.withUnsafeBufferPointer { ptr in
-            // swift-format-ignore: NeverForceUnwrap
-            let cppspan = unsafe SpanConstChar(UnsafeBufferPointer(start: ptr.baseAddress!, count: ptr.count - 1))
-            return unsafe WTF.String.fromUTF8(cppspan)
-        }
-        #endif
-    }
-}
-
 // FIXME(rdar://164119356)): conform to ExpressibleByStringLiteral
 // when this moves to WTF (requires members to be public)
 extension WTF.String {

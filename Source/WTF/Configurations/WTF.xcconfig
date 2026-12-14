@@ -119,7 +119,9 @@ BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
 
 MODULES_FOLDER_PATH = swift;
 
-OTHER_SWIFT_FLAGS = $(inherited) -Xcc -I$(DSTROOT)$(WTF_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH) -Xcc -I$(BUILT_PRODUCTS_DIR)$(WTF_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH) -Xcc -std=c++2b $(WK_SWIFT_PGO_USE_FLAGS) $(WK_SWIFT_PGO_GEN_FLAGS);
+// The response file, from the "Generate Swift platform args" build phase, defines each wtf/Platform.h macro that is on,
+// such as HAVE_SWIFT_STDLIB_6_2 or WTF_PLATFORM_COCOA, as a Swift compilation condition.
+OTHER_SWIFT_FLAGS = $(inherited) @$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.$(arch).resp -Xcc -I$(DSTROOT)$(WTF_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH) -Xcc -I$(BUILT_PRODUCTS_DIR)$(WTF_INSTALL_PATH_PREFIX)$(WK_LIBRARY_HEADERS_FOLDER_PATH) -Xcc -std=c++2b $(WK_SWIFT_PGO_USE_FLAGS) $(WK_SWIFT_PGO_GEN_FLAGS);
 
 SWIFT_OBJC_INTEROP_MODE = objcxx;
 

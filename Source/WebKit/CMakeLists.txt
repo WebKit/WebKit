@@ -1038,6 +1038,14 @@ if (SWIFT_REQUIRED)
     # One batch per core repeats that work for each core and competes with the
     # C++ compiles for memory, so use fewer, larger batches.
     webkit_target_add_swift_options(WebKit "-driver-batch-count 4")
+
+    if (NOT APPLE)
+        # WTF's Swift module, which shadows the wtf Clang module. PlatformCocoa.cmake adds it on Apple platforms.
+        webkit_target_add_swift_options(WebKit "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>")
+        # On Apple platforms JavaScriptCore's Swift waits for WTF's module. Elsewhere JavaScriptCore has no Swift and
+        # WebKit doesn't link WTF directly, so nothing else makes WebKit's Swift wait for it.
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WebKit WTF)
+    endif ()
 endif ()
 
 if (WebKit_PUBLIC_FRAMEWORK_HEADERS)
