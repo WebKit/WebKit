@@ -340,6 +340,10 @@ for relative in changed:
     # dependency-aware Ninja dry-run below; do not mark them as blanket-unsafe.
     if relative in {
         "Tools/wiiu/preflight_changed_cpp.py",
+        # These names are deliberately retained so their deletion from older
+        # commits is treated as a tooling cleanup, not a compiler-input change.
+        "Tools/wiiu/preflight_cache.py",
+        "Tools/wiiu/test_preflight_cache.py",
         "Tools/wiiu/persistent_oci_cache.py",
         "Tools/wiiu/webkit_source_progress.py",
         "Tools/wiiu/test_webkit_source_progress.py",
