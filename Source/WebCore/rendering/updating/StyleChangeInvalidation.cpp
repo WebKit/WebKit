@@ -1750,7 +1750,9 @@ void StyleChangeInvalidation::updateScrollbars(const Style::ComputedStyle* oldSt
     auto invalidateScrollbarsForColorSchemeChange = [&] {
         if (oldStyle->colorScheme() == newStyle->colorScheme())
             return;
-        if (CheckedPtr scrollableArea = layer->scrollableArea())
+        if (isDocumentElementRenderer)
+            protect(box->view().frameView())->invalidateScrollbars();
+        else if (CheckedPtr scrollableArea = layer->scrollableArea())
             scrollableArea->invalidateScrollbars();
     };
     invalidateScrollbarsForColorSchemeChange();
