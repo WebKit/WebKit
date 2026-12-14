@@ -185,8 +185,6 @@
 		073794DE19EE2C5200E5A045 /* RTCOfferAnswerOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 073794DC19EE2C5200E5A045 /* RTCOfferAnswerOptions.h */; };
 		073794E619EE2FF200E5A045 /* JSRTCConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = 073794E419EE2FF200E5A045 /* JSRTCConfiguration.h */; };
 		073794EC19EE341E00E5A045 /* JSRTCIceServer.h in Headers */ = {isa = PBXBuildFile; fileRef = 073794EA19EE341E00E5A045 /* JSRTCIceServer.h */; };
-		073794FA19F5864E00E5A045 /* RTCDataChannelHandlerMock.h in Headers */ = {isa = PBXBuildFile; fileRef = 073794F419F5864E00E5A045 /* RTCDataChannelHandlerMock.h */; };
-		073794FE19F5864E00E5A045 /* RTCNotifiersMock.h in Headers */ = {isa = PBXBuildFile; fileRef = 073794F819F5864E00E5A045 /* RTCNotifiersMock.h */; };
 		0738E5EC2499839000DA101C /* AVOutputDeviceMenuControllerTargetPicker.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0738E5EA249968AD00DA101C /* AVOutputDeviceMenuControllerTargetPicker.mm */; };
 		073930B62AC4D26300C1D1B1 /* JSMediaSettingsRange.h in Headers */ = {isa = PBXBuildFile; fileRef = 073930B52AC4D25300C1D1B1 /* JSMediaSettingsRange.h */; };
 		073930B92AC4D29F00C1D1B1 /* JSPhotoCapabilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 073930B72AC4D29E00C1D1B1 /* JSPhotoCapabilities.h */; };
@@ -272,10 +270,6 @@
 		078E093A17D16E1C00420AA1 /* MediaConstraints.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221B9917CF0AD400848E51 /* MediaConstraints.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		078E093C17D16E1C00420AA1 /* RTCDataChannelHandler.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BA217CF0AD400848E51 /* RTCDataChannelHandler.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		078E093D17D16E1C00420AA1 /* RTCDataChannelHandlerClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BA317CF0AD400848E51 /* RTCDataChannelHandlerClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		078E094017D16E1C00420AA1 /* RTCIceCandidateDescriptor.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BA717CF0AD400848E51 /* RTCIceCandidateDescriptor.h */; };
-		078E094217D16E1C00420AA1 /* RTCPeerConnectionHandlerClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BAA17CF0AD400848E51 /* RTCPeerConnectionHandlerClient.h */; };
-		078E094317D16E1C00420AA1 /* RTCSessionDescriptionDescriptor.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BAC17CF0AD400848E51 /* RTCSessionDescriptionDescriptor.h */; };
-		078E094417D16E1C00420AA1 /* RTCSessionDescriptionRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BAD17CF0AD400848E51 /* RTCSessionDescriptionRequest.h */; };
 		078E094717D16E1C00420AA1 /* RTCVoidRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 07221BB017CF0AD400848E51 /* RTCVoidRequest.h */; };
 		078E094C17D1709600420AA1 /* MediaStreamAudioDestinationNode.h in Headers */ = {isa = PBXBuildFile; fileRef = 078E094917D1709600420AA1 /* MediaStreamAudioDestinationNode.h */; };
 		078E3CC01FE1C73C00483C1D /* MediaStreamRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 078E3CBE1FE19F3000483C1D /* MediaStreamRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1032,7 +1026,6 @@
 		2D7705C7255276CD001D0C94 /* ImageBufferPlatformBackend.h in Headers */ = {isa = PBXBuildFile; fileRef = 72BAC3A623E17328008D741C /* ImageBufferPlatformBackend.h */; };
 		2D7705C925528D34001D0C94 /* ImageBufferCGBitmapBackend.h in Headers */ = {isa = PBXBuildFile; fileRef = 72BAC3AA23E1E544008D741C /* ImageBufferCGBitmapBackend.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		2D7DA0F22435EB1900F048D1 /* WebViewVisualIdentificationOverlay.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D7DA0EF2435EB1700F048D1 /* WebViewVisualIdentificationOverlay.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		2D7ED0AB1BAE99170043B3E5 /* TimerEventBasedMock.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D7ED0A91BAE99170043B3E5 /* TimerEventBasedMock.h */; };
 		2D8287F716E4A0380086BD00 /* HitTestLocation.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D8287F516E4A0380086BD00 /* HitTestLocation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		2D8B92CE203D13E1009C868F /* UnifiedSource481.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DE5F84AD1FA1A48B006DB63B /* UnifiedSource481.cpp */; };
 		2D8B92CF203D13E1009C868F /* UnifiedSource482.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DE5F84C81FA1A4A4006DB63B /* UnifiedSource482.cpp */; };
@@ -5385,7 +5378,6 @@
 		BC63AD352F084C2F007B62C4 /* StyleSVGStrokeData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63AD252F084BFC007B62C4 /* StyleSVGStrokeData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC63AD362F084C2F007B62C4 /* StyleNonInheritedData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63ACEA2F08340A007B62C4 /* StyleNonInheritedData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC63AD372F084C2F007B62C4 /* StyleFlexibleBoxData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63ACE02F08340A007B62C4 /* StyleFlexibleBoxData.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		BC63AD382F084C2F007B62C4 /* StyleSVGShadowData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63AD212F084BFC007B62C4 /* StyleSVGShadowData.h */; };
 		BC63AD392F084C2F007B62C4 /* StyleBackgroundData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63ACD42F08340A007B62C4 /* StyleBackgroundData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC63AD3A2F084C2F007B62C4 /* StyleSVGData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63ACF22F08340A007B62C4 /* StyleSVGData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC63AD3B2F084C2F007B62C4 /* StyleBackdropFilterData.h in Headers */ = {isa = PBXBuildFile; fileRef = BC63ACD22F08340A007B62C4 /* StyleBackdropFilterData.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -6146,7 +6138,6 @@
 		CDC580F52E8ED2B1003FAD37 /* GraphicsLayerEnums.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC580F42E8ED2B1003FAD37 /* GraphicsLayerEnums.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDC675231EAEA9B700727C84 /* AVAudioSessionCaptureDeviceManager.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC675211EAEA9B700727C84 /* AVAudioSessionCaptureDeviceManager.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDC675271EAEA9D400727C84 /* AVAudioSessionCaptureDevice.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC675251EAEA9D400727C84 /* AVAudioSessionCaptureDevice.h */; };
-		CDC69DD61632026C007C38DF /* WebCoreFullScreenWarningView.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC69DD41632026C007C38DF /* WebCoreFullScreenWarningView.h */; };
 		CDC69DDA16371FD4007C38DF /* WebCoreFullScreenPlaceholderView.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC69DD816371FD3007C38DF /* WebCoreFullScreenPlaceholderView.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDC734151977896D0046BFC5 /* CARingBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC734131977896C0046BFC5 /* CARingBuffer.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDC7470424BE2FC700C1868B /* PowerSourceNotifier.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC7470024BE267900C1868B /* PowerSourceNotifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -7490,8 +7481,6 @@
 		FD31608212B026F700C1A359 /* AudioDSPKernelProcessor.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31604C12B026F700C1A359 /* AudioDSPKernelProcessor.h */; };
 		FD31608312B026F700C1A359 /* AudioFileReader.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31604D12B026F700C1A359 /* AudioFileReader.h */; };
 		FD31608412B026F700C1A359 /* AudioProcessor.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31604E12B026F700C1A359 /* AudioProcessor.h */; };
-		FD31608612B026F700C1A359 /* AudioResampler.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31605012B026F700C1A359 /* AudioResampler.h */; };
-		FD31608812B026F700C1A359 /* AudioResamplerKernel.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31605212B026F700C1A359 /* AudioResamplerKernel.h */; };
 		FD31608912B026F700C1A359 /* AudioSourceProvider.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31605312B026F700C1A359 /* AudioSourceProvider.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FD31608B12B026F700C1A359 /* AudioUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31605512B026F700C1A359 /* AudioUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FD31608D12B026F700C1A359 /* Biquad.h in Headers */ = {isa = PBXBuildFile; fileRef = FD31605712B026F700C1A359 /* Biquad.h */; };
@@ -8065,12 +8054,6 @@
 		07221B9D17CF0AD400848E51 /* MediaStreamPrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaStreamPrivate.h; sourceTree = "<group>"; };
 		07221BA217CF0AD400848E51 /* RTCDataChannelHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCDataChannelHandler.h; sourceTree = "<group>"; };
 		07221BA317CF0AD400848E51 /* RTCDataChannelHandlerClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCDataChannelHandlerClient.h; sourceTree = "<group>"; };
-		07221BA617CF0AD400848E51 /* RTCIceCandidateDescriptor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RTCIceCandidateDescriptor.cpp; sourceTree = "<group>"; };
-		07221BA717CF0AD400848E51 /* RTCIceCandidateDescriptor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCIceCandidateDescriptor.h; sourceTree = "<group>"; };
-		07221BAA17CF0AD400848E51 /* RTCPeerConnectionHandlerClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCPeerConnectionHandlerClient.h; sourceTree = "<group>"; };
-		07221BAB17CF0AD400848E51 /* RTCSessionDescriptionDescriptor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RTCSessionDescriptionDescriptor.cpp; sourceTree = "<group>"; };
-		07221BAC17CF0AD400848E51 /* RTCSessionDescriptionDescriptor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCSessionDescriptionDescriptor.h; sourceTree = "<group>"; };
-		07221BAD17CF0AD400848E51 /* RTCSessionDescriptionRequest.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCSessionDescriptionRequest.h; sourceTree = "<group>"; };
 		07221BB017CF0AD400848E51 /* RTCVoidRequest.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCVoidRequest.h; sourceTree = "<group>"; };
 		072717AE2ED3AAB900315445 /* WebCore.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = WebCore.modulemap; sourceTree = "<group>"; };
 		072717AF2ED3AAC000315445 /* WebCore_Private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = WebCore_Private.modulemap; sourceTree = "<group>"; };
@@ -8116,10 +8099,6 @@
 		073794E419EE2FF200E5A045 /* JSRTCConfiguration.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSRTCConfiguration.h; sourceTree = "<group>"; };
 		073794E919EE341E00E5A045 /* JSRTCIceServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSRTCIceServer.cpp; sourceTree = "<group>"; };
 		073794EA19EE341E00E5A045 /* JSRTCIceServer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSRTCIceServer.h; sourceTree = "<group>"; };
-		073794F319F5864E00E5A045 /* RTCDataChannelHandlerMock.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RTCDataChannelHandlerMock.cpp; sourceTree = "<group>"; };
-		073794F419F5864E00E5A045 /* RTCDataChannelHandlerMock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCDataChannelHandlerMock.h; sourceTree = "<group>"; };
-		073794F719F5864E00E5A045 /* RTCNotifiersMock.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RTCNotifiersMock.cpp; sourceTree = "<group>"; };
-		073794F819F5864E00E5A045 /* RTCNotifiersMock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RTCNotifiersMock.h; sourceTree = "<group>"; };
 		0738E5E8249968AC00DA101C /* AVOutputDeviceMenuControllerTargetPicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AVOutputDeviceMenuControllerTargetPicker.h; sourceTree = "<group>"; };
 		0738E5EA249968AD00DA101C /* AVOutputDeviceMenuControllerTargetPicker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = AVOutputDeviceMenuControllerTargetPicker.mm; sourceTree = "<group>"; };
 		0738E5EB2499690900DA101C /* AVPlaybackTargetPicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AVPlaybackTargetPicker.h; sourceTree = "<group>"; };
@@ -10486,7 +10465,6 @@
 		2D77ED552A9F563A000D0803 /* CryptoAlgorithmX25519Cocoa.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CryptoAlgorithmX25519Cocoa.cpp; sourceTree = "<group>"; };
 		2D7DA0EF2435EB1700F048D1 /* WebViewVisualIdentificationOverlay.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebViewVisualIdentificationOverlay.h; sourceTree = "<group>"; };
 		2D7DA0F12435EB1800F048D1 /* WebViewVisualIdentificationOverlay.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebViewVisualIdentificationOverlay.mm; sourceTree = "<group>"; };
-		2D7ED0A91BAE99170043B3E5 /* TimerEventBasedMock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TimerEventBasedMock.h; sourceTree = "<group>"; };
 		2D8287F416E4A0380086BD00 /* HitTestLocation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = HitTestLocation.cpp; sourceTree = "<group>"; };
 		2D8287F516E4A0380086BD00 /* HitTestLocation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HitTestLocation.h; sourceTree = "<group>"; };
 		2D8D3BEB23847AC900657075 /* gesture-recognizer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "gesture-recognizer.js"; sourceTree = "<group>"; };
@@ -20030,8 +20008,6 @@
 		BC63AD1A2F084BFC007B62C4 /* StyleSVGFillData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleSVGFillData.cpp; sourceTree = "<group>"; };
 		BC63AD1B2F084BFC007B62C4 /* StyleSVGLayoutData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleSVGLayoutData.h; sourceTree = "<group>"; };
 		BC63AD1C2F084BFC007B62C4 /* StyleSVGLayoutData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleSVGLayoutData.cpp; sourceTree = "<group>"; };
-		BC63AD212F084BFC007B62C4 /* StyleSVGShadowData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleSVGShadowData.h; sourceTree = "<group>"; };
-		BC63AD222F084BFC007B62C4 /* StyleSVGShadowData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleSVGShadowData.cpp; sourceTree = "<group>"; };
 		BC63AD232F084BFC007B62C4 /* StyleSVGStopData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleSVGStopData.h; sourceTree = "<group>"; };
 		BC63AD242F084BFC007B62C4 /* StyleSVGStopData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleSVGStopData.cpp; sourceTree = "<group>"; };
 		BC63AD252F084BFC007B62C4 /* StyleSVGStrokeData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleSVGStrokeData.h; sourceTree = "<group>"; };
@@ -21748,8 +21724,6 @@
 		CDC675211EAEA9B700727C84 /* AVAudioSessionCaptureDeviceManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AVAudioSessionCaptureDeviceManager.h; sourceTree = "<group>"; };
 		CDC675241EAEA9D400727C84 /* AVAudioSessionCaptureDevice.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = AVAudioSessionCaptureDevice.mm; sourceTree = "<group>"; };
 		CDC675251EAEA9D400727C84 /* AVAudioSessionCaptureDevice.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AVAudioSessionCaptureDevice.h; sourceTree = "<group>"; };
-		CDC69DD41632026C007C38DF /* WebCoreFullScreenWarningView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebCoreFullScreenWarningView.h; sourceTree = "<group>"; };
-		CDC69DD51632026C007C38DF /* WebCoreFullScreenWarningView.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebCoreFullScreenWarningView.mm; sourceTree = "<group>"; };
 		CDC69DD816371FD3007C38DF /* WebCoreFullScreenPlaceholderView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebCoreFullScreenPlaceholderView.h; sourceTree = "<group>"; };
 		CDC69DD916371FD3007C38DF /* WebCoreFullScreenPlaceholderView.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebCoreFullScreenPlaceholderView.mm; sourceTree = "<group>"; };
 		CDC734121977896C0046BFC5 /* CARingBuffer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CARingBuffer.cpp; sourceTree = "<group>"; };
@@ -24167,10 +24141,6 @@
 		FD31604C12B026F700C1A359 /* AudioDSPKernelProcessor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioDSPKernelProcessor.h; sourceTree = "<group>"; };
 		FD31604D12B026F700C1A359 /* AudioFileReader.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioFileReader.h; sourceTree = "<group>"; };
 		FD31604E12B026F700C1A359 /* AudioProcessor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioProcessor.h; sourceTree = "<group>"; };
-		FD31604F12B026F700C1A359 /* AudioResampler.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioResampler.cpp; sourceTree = "<group>"; };
-		FD31605012B026F700C1A359 /* AudioResampler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioResampler.h; sourceTree = "<group>"; };
-		FD31605112B026F700C1A359 /* AudioResamplerKernel.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioResamplerKernel.cpp; sourceTree = "<group>"; };
-		FD31605212B026F700C1A359 /* AudioResamplerKernel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioResamplerKernel.h; sourceTree = "<group>"; };
 		FD31605312B026F700C1A359 /* AudioSourceProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioSourceProvider.h; sourceTree = "<group>"; };
 		FD31605412B026F700C1A359 /* AudioUtilities.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioUtilities.cpp; sourceTree = "<group>"; };
 		FD31605512B026F700C1A359 /* AudioUtilities.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioUtilities.h; sourceTree = "<group>"; };
@@ -24845,22 +24815,16 @@
 				416EDC032600E80F00092675 /* RTCDataChannelRemoteSourceConnection.h */,
 				316DE7011E83AE1D0084C261 /* RTCDataChannelState.h */,
 				41F2354422F5503300B4FCDB /* RTCDTMFSenderBackend.h */,
-				07221BA617CF0AD400848E51 /* RTCIceCandidateDescriptor.cpp */,
-				07221BA717CF0AD400848E51 /* RTCIceCandidateDescriptor.h */,
 				313591001E7DDC6000F30630 /* RTCIceConnectionState.h */,
 				313591011E7DDC6000F30630 /* RTCIceGatheringState.h */,
 				313591021E7DDC6000F30630 /* RTCIceTransportPolicy.h */,
 				313591031E7DDC6000F30630 /* RTCIceTransportState.h */,
-				07221BAA17CF0AD400848E51 /* RTCPeerConnectionHandlerClient.h */,
 				41A48A9D1E8312EB00D2AC2D /* RTCPeerConnectionState.h */,
 				412BA5FE218C651800365474 /* RTCPMuxPolicy.h */,
 				413CC11C25E7D98D00D59C4B /* RTCPriorityType.h */,
 				412DE4B6219285BF0075F3A7 /* RTCRtpCapabilities.h */,
 				31EB54DD1E7DC74400C1623B /* RTCRtpTransceiverDirection.h */,
 				313591041E7DDC6000F30630 /* RTCSdpType.h */,
-				07221BAB17CF0AD400848E51 /* RTCSessionDescriptionDescriptor.cpp */,
-				07221BAC17CF0AD400848E51 /* RTCSessionDescriptionDescriptor.h */,
-				07221BAD17CF0AD400848E51 /* RTCSessionDescriptionRequest.h */,
 				313591051E7DDC6000F30630 /* RTCSignalingState.h */,
 				07221BB017CF0AD400848E51 /* RTCVoidRequest.h */,
 				0757B13C214AE79700794B0D /* VideoPreset.h */,
@@ -30745,15 +30709,10 @@
 				BCD8FA412F28007100B42872 /* PlatformMediaEngineConfigurationFactoryMock.h */,
 				AAE27B7416CBFC0D00623043 /* PlatformSpeechSynthesizerMock.cpp */,
 				AAE27B7516CBFC0D00623043 /* PlatformSpeechSynthesizerMock.h */,
-				073794F319F5864E00E5A045 /* RTCDataChannelHandlerMock.cpp */,
-				073794F419F5864E00E5A045 /* RTCDataChannelHandlerMock.h */,
-				073794F719F5864E00E5A045 /* RTCNotifiersMock.cpp */,
-				073794F819F5864E00E5A045 /* RTCNotifiersMock.h */,
 				5CB37FFC1C62D27800F20188 /* ScrollbarsControllerMock.cpp */,
 				5CB37FFD1C62D27800F20188 /* ScrollbarsControllerMock.h */,
 				0FE71403142170B800DB33BA /* ScrollbarThemeMock.cpp */,
 				0FE71404142170B800DB33BA /* ScrollbarThemeMock.h */,
-				2D7ED0A91BAE99170043B3E5 /* TimerEventBasedMock.h */,
 			);
 			path = mock;
 			sourceTree = "<group>";
@@ -31495,8 +31454,6 @@
 				52131E5A1C4F15610033F802 /* VideoPresentationInterfaceMac.mm */,
 				CDC69DD816371FD3007C38DF /* WebCoreFullScreenPlaceholderView.h */,
 				CDC69DD916371FD3007C38DF /* WebCoreFullScreenPlaceholderView.mm */,
-				CDC69DD41632026C007C38DF /* WebCoreFullScreenWarningView.h */,
-				CDC69DD51632026C007C38DF /* WebCoreFullScreenWarningView.mm */,
 				CD127DEA14F3097900E84779 /* WebCoreFullScreenWindow.h */,
 				CD127DEB14F3097900E84779 /* WebCoreFullScreenWindow.mm */,
 				F4E57EDF213F434A004EA98E /* WebCoreNSFontManagerExtras.h */,
@@ -38738,8 +38695,6 @@
 				BC63AD462F084E83007B62C4 /* StyleSVGMarkerResourceData.h */,
 				BC63AD532F085C50007B62C4 /* StyleSVGNonInheritedMiscData.cpp */,
 				BC63AD522F085C50007B62C4 /* StyleSVGNonInheritedMiscData.h */,
-				BC63AD222F084BFC007B62C4 /* StyleSVGShadowData.cpp */,
-				BC63AD212F084BFC007B62C4 /* StyleSVGShadowData.h */,
 				BC63AD242F084BFC007B62C4 /* StyleSVGStopData.cpp */,
 				BC63AD232F084BFC007B62C4 /* StyleSVGStopData.h */,
 				BC63AD262F084BFC007B62C4 /* StyleSVGStrokeData.cpp */,
@@ -44450,10 +44405,6 @@
 				CD2F4A2218D89F700063746D /* AudioHardwareListener.h */,
 				FDE2D55A159E66EB00DCCCF8 /* AudioIOCallback.h */,
 				FD31604E12B026F700C1A359 /* AudioProcessor.h */,
-				FD31604F12B026F700C1A359 /* AudioResampler.cpp */,
-				FD31605012B026F700C1A359 /* AudioResampler.h */,
-				FD31605112B026F700C1A359 /* AudioResamplerKernel.cpp */,
-				FD31605212B026F700C1A359 /* AudioResamplerKernel.h */,
 				CDA79823170A258300D45C55 /* AudioSession.cpp */,
 				CDA79821170A22DC00D45C55 /* AudioSession.h */,
 				FD31605312B026F700C1A359 /* AudioSourceProvider.h */,
@@ -45074,8 +45025,6 @@
 				FD31602012B0267600C1A359 /* AudioProcessingEvent.h in Headers */,
 				E7C8E11B24DCABF30027A27F /* AudioProcessingEventInit.h in Headers */,
 				FD31608412B026F700C1A359 /* AudioProcessor.h in Headers */,
-				FD31608612B026F700C1A359 /* AudioResampler.h in Headers */,
-				FD31608812B026F700C1A359 /* AudioResamplerKernel.h in Headers */,
 				073B87671E4385AC0071C0EC /* AudioSampleBufferList.h in Headers */,
 				41FFD2C327563E0D00501BBF /* AudioSampleDataConverter.h in Headers */,
 				073B87691E4385AC0071C0EC /* AudioSampleDataSource.h in Headers */,
@@ -49402,7 +49351,6 @@
 				078E091F17D14D1C00420AA1 /* RTCDataChannelEvent.h in Headers */,
 				078E093C17D16E1C00420AA1 /* RTCDataChannelHandler.h in Headers */,
 				078E093D17D16E1C00420AA1 /* RTCDataChannelHandlerClient.h in Headers */,
-				073794FA19F5864E00E5A045 /* RTCDataChannelHandlerMock.h in Headers */,
 				416EDC002600E78800092675 /* RTCDataChannelIdentifier.h in Headers */,
 				861FC9E12992A1F600DFDF6D /* RTCDataChannelLocalIdentifier.h in Headers */,
 				416EDBF62600D67900092675 /* RTCDataChannelRemoteHandler.h in Headers */,
@@ -49417,7 +49365,6 @@
 				41E6D71B26EA1A4600B765D6 /* RTCError.h in Headers */,
 				41AB979526E75A2E007C0FE6 /* RTCErrorDetailType.h in Headers */,
 				078E092317D14D1C00420AA1 /* RTCIceCandidate.h in Headers */,
-				078E094017D16E1C00420AA1 /* RTCIceCandidateDescriptor.h in Headers */,
 				41E0311B28AE1B4C00DA9D63 /* RTCIceCandidateFields.h in Headers */,
 				41E0311128AD0C4900DA9D63 /* RTCIceCandidateType.h in Headers */,
 				41E0311428AD0E4E00DA9D63 /* RTCIceComponent.h in Headers */,
@@ -49432,10 +49379,8 @@
 				313591091E7DDC7300F30630 /* RTCIceTransportState.h in Headers */,
 				410BCF5626F0CD8C0040B124 /* RTCLocalSessionDescriptionInit.h in Headers */,
 				41C14BC626DE6DE800685BF5 /* RTCNetworkManager.h in Headers */,
-				073794FE19F5864E00E5A045 /* RTCNotifiersMock.h in Headers */,
 				073794DE19EE2C5200E5A045 /* RTCOfferAnswerOptions.h in Headers */,
 				078E092517D14D1C00420AA1 /* RTCPeerConnection.h in Headers */,
-				078E094217D16E1C00420AA1 /* RTCPeerConnectionHandlerClient.h in Headers */,
 				419E6EC92566D278002B5010 /* RTCPeerConnectionIceErrorEvent.h in Headers */,
 				078E092417D14D1C00420AA1 /* RTCPeerConnectionIceEvent.h in Headers */,
 				413CC11D25E7D98E00D59C4B /* RTCPriorityType.h in Headers */,
@@ -49455,8 +49400,6 @@
 				414516EC26CE526600AAABE0 /* RTCSctpTransportBackend.h in Headers */,
 				3135910A1E7DDC7300F30630 /* RTCSdpType.h in Headers */,
 				078E092617D14D1C00420AA1 /* RTCSessionDescription.h in Headers */,
-				078E094317D16E1C00420AA1 /* RTCSessionDescriptionDescriptor.h in Headers */,
-				078E094417D16E1C00420AA1 /* RTCSessionDescriptionRequest.h in Headers */,
 				3135910B1E7DDC7300F30630 /* RTCSignalingState.h in Headers */,
 				078E092A17D14D1C00420AA1 /* RTCStatsReport.h in Headers */,
 				5E2C43681BCEE3770001E2BC /* RTCTrackEvent.h in Headers */,
@@ -50235,7 +50178,6 @@
 				BCB271FB2CC174D400265123 /* StyleSVGPathData.h in Headers */,
 				BC22AA612E357814009AC0C3 /* StyleSVGRadius.h in Headers */,
 				BC22AA642E357814009AC0C3 /* StyleSVGRadiusComponent.h in Headers */,
-				BC63AD382F084C2F007B62C4 /* StyleSVGShadowData.h in Headers */,
 				BC63AD282F084C2F007B62C4 /* StyleSVGStopData.h in Headers */,
 				BC22AA6A2E357D38009AC0C3 /* StyleSVGStrokeDasharray.h in Headers */,
 				BC22AA662E357BBA009AC0C3 /* StyleSVGStrokeDashoffset.h in Headers */,
@@ -50649,7 +50591,6 @@
 				71C4A2EA30C4A2D000D2B2D6 /* TimelineTriggerRangeInit.h in Headers */,
 				9305B24D098F1B6B00C28855 /* Timer.h in Headers */,
 				E44613B00CD6331000FADA75 /* TimeRanges.h in Headers */,
-				2D7ED0AB1BAE99170043B3E5 /* TimerEventBasedMock.h in Headers */,
 				5CC7900E266AFA89006924FE /* TimingAllowOrigin.h in Headers */,
 				49E912AE0EFAC906009D0CAF /* TimingFunction.h in Headers */,
 				72BB9E8A2952582000842DBB /* ToggleButtonMac.h in Headers */,
@@ -50936,7 +50877,6 @@
 				CD5D27781E8318E000D80A3D /* WebCoreDecompressionSession.h in Headers */,
 				93F199A808245E59001E9ABC /* WebCoreFrameView.h in Headers */,
 				CDC69DDA16371FD4007C38DF /* WebCoreFullScreenPlaceholderView.h in Headers */,
-				CDC69DD61632026C007C38DF /* WebCoreFullScreenWarningView.h in Headers */,
 				CD127DEE14F3098400E84779 /* WebCoreFullScreenWindow.h in Headers */,
 				0DD1FE9B2E78C00B009DFD33 /* WebCoreInternal.h in Headers */,
 				E3582C282527F66900D1B790 /* WebCoreJITOperations.h in Headers */,

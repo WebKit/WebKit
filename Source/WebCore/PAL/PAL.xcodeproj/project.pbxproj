@@ -119,7 +119,6 @@
 		BB0000000000000000000010 /* WTFExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000011 /* WTFExtras.swift */; };
 		A1038D332AB12BF100F57BA4 /* WebAVContentKeyGrouping.h in Headers */ = {isa = PBXBuildFile; fileRef = A1038D322AB12BF100F57BA4 /* WebAVContentKeyGrouping.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		A1038D4F2AB21FBB00F57BA4 /* WebAVContentKeyReportGroupExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = A1038D4D2AB21FBB00F57BA4 /* WebAVContentKeyReportGroupExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		A10826FA1F576292004772AC /* WebPanel.mm in Sources */ = {isa = PBXBuildFile; fileRef = A10826F81F576292004772AC /* WebPanel.mm */; };
 		A1175B4F1F6B337300C4B9F0 /* PopupMenu.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1175B4D1F6B337300C4B9F0 /* PopupMenu.mm */; };
 		A1175B581F6B470500C4B9F0 /* DefaultSearchProvider.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1175B561F6B470500C4B9F0 /* DefaultSearchProvider.cpp */; };
 		A15E661B2EDA937A007FB56F /* AVSystemRoutingSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = A15E66192EDA937A007FB56F /* AVSystemRoutingSoftLink.mm */; };
@@ -289,7 +288,6 @@
 		DD20DE4427BC90D80093D175 /* DefaultSearchProvider.h in Headers */ = {isa = PBXBuildFile; fileRef = A1175B551F6B470500C4B9F0 /* DefaultSearchProvider.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4527BC90D80093D175 /* PopupMenu.h in Headers */ = {isa = PBXBuildFile; fileRef = A1175B4C1F6B337300C4B9F0 /* PopupMenu.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4627BC90D80093D175 /* SystemSleepListenerMac.h in Headers */ = {isa = PBXBuildFile; fileRef = A3AB6E621F3D217F009C14B1 /* SystemSleepListenerMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		DD20DE4727BC90D80093D175 /* WebPanel.h in Headers */ = {isa = PBXBuildFile; fileRef = A10826F71F576292004772AC /* WebPanel.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4827BC90D80093D175 /* Clock.h in Headers */ = {isa = PBXBuildFile; fileRef = 0C5FFF0B1F78D98F009EFF1A /* Clock.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4927BC90D80093D175 /* ClockGeneric.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D2B413325F05E3500A3F70A /* ClockGeneric.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4A27BC90D80093D175 /* SleepDisabler.h in Headers */ = {isa = PBXBuildFile; fileRef = A3AB6E531F3D1DDB009C14B1 /* SleepDisabler.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -747,8 +745,6 @@
 		A1038D322AB12BF100F57BA4 /* WebAVContentKeyGrouping.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebAVContentKeyGrouping.h; sourceTree = "<group>"; };
 		A1038D4D2AB21FBB00F57BA4 /* WebAVContentKeyReportGroupExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebAVContentKeyReportGroupExtras.h; sourceTree = "<group>"; };
 		A10826F01F573BCA004772AC /* NSResponderSPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSResponderSPI.h; sourceTree = "<group>"; };
-		A10826F71F576292004772AC /* WebPanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebPanel.h; sourceTree = "<group>"; };
-		A10826F81F576292004772AC /* WebPanel.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebPanel.mm; sourceTree = "<group>"; };
 		A10826FD1F58A433004772AC /* NSGraphicsSPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSGraphicsSPI.h; sourceTree = "<group>"; };
 		A1175B4A1F6B2D7E00C4B9F0 /* NSCellSPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSCellSPI.h; sourceTree = "<group>"; };
 		A1175B4C1F6B337300C4B9F0 /* PopupMenu.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PopupMenu.h; sourceTree = "<group>"; };
@@ -1443,8 +1439,6 @@
 				A3788E9D1F05B78E00679425 /* SoundMac.mm */,
 				A3AB6E621F3D217F009C14B1 /* SystemSleepListenerMac.h */,
 				A3AB6E631F3D217F009C14B1 /* SystemSleepListenerMac.mm */,
-				A10826F71F576292004772AC /* WebPanel.h */,
-				A10826F81F576292004772AC /* WebPanel.mm */,
 			);
 			path = mac;
 			sourceTree = "<group>";
@@ -1716,7 +1710,6 @@
 				3AA35C4C2D6E802D0078EA17 /* WebContentRestrictionsSoftLink.h in Headers */,
 				3AA35C462D6E7F430078EA17 /* WebContentRestrictionsSPI.h in Headers */,
 				DD20DE0E27BC90D80093D175 /* WebFilterEvaluatorSPI.h in Headers */,
-				DD20DE4727BC90D80093D175 /* WebPanel.h in Headers */,
 				F499BAAC2947FDBA001241D6 /* WebPrivacySoftLink.h in Headers */,
 				F499BAAF2947FDDB001241D6 /* WebPrivacySPI.h in Headers */,
 				077121B62C1E8B4400FACBF9 /* WritingToolsSPI.h in Headers */,
@@ -1981,7 +1974,6 @@
 				E57B44B729AB462E006069DE /* VisionSoftLink.mm in Sources */,
 				FA1D016E2EA6C86000F1052E /* WebContentAnalysisSoftLink.mm in Sources */,
 				3AA35C4D2D6E802D0078EA17 /* WebContentRestrictionsSoftLink.mm in Sources */,
-				A10826FA1F576292004772AC /* WebPanel.mm in Sources */,
 				F499BAAD2947FDBA001241D6 /* WebPrivacySoftLink.mm in Sources */,
 				44047A0F2C220D45004EF28D /* WritingToolsUISoftLink.mm in Sources */,
 				BB0000000000000000000010 /* WTFExtras.swift in Sources */,

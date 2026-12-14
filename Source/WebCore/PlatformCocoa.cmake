@@ -646,7 +646,6 @@ list(APPEND WebCore_SOURCES
     platform/mac/UserActivityMac.mm
     platform/mac/ValidationBubbleMac.mm
     platform/mac/WebCoreFullScreenPlaceholderView.mm
-    platform/mac/WebCoreFullScreenWarningView.mm
     platform/mac/WebCoreFullScreenWindow.mm
     platform/mac/WidgetMac.mm
 
@@ -1053,7 +1052,6 @@ list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     platform/mediastream/AudioTrackPrivateMediaStream.h
     platform/mediastream/RTCIceConnectionState.h
-    platform/mediastream/RTCPeerConnectionHandlerClient.h
     platform/mediastream/VideoTrackPrivateMediaStream.h
 
     platform/mock/mediasource/MockMediaSourcePrivate.h

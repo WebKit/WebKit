@@ -93,7 +93,6 @@ system/cocoa/SleepDisablerCocoa.cpp
 system/mac/DefaultSearchProvider.cpp
 system/mac/PopupMenu.mm @nonARC
 system/mac/SystemSleepListenerMac.mm @nonARC
-system/mac/WebPanel.mm @nonARC
 
 text/ios/TextEncodingRegistryIOS.mm @nonARC
 

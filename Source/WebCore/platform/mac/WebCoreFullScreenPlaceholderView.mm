@@ -29,7 +29,6 @@
 #if PLATFORM(MAC)
 
 #import "LocalizedStrings.h"
-#import "WebCoreFullScreenWarningView.h"
 #import <wtf/text/WTFString.h>
 
 @implementation WebCoreFullScreenPlaceholderView

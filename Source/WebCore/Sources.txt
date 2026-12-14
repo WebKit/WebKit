@@ -2639,8 +2639,6 @@ platform/audio/AudioChannel.cpp
 platform/audio/AudioDSPKernelProcessor.cpp
 platform/audio/AudioDestinationResampler.cpp
 platform/audio/AudioHardwareListener.cpp
-platform/audio/AudioResampler.cpp
-platform/audio/AudioResamplerKernel.cpp
 platform/audio/AudioUtilities.cpp
 platform/audio/Biquad.cpp
 platform/audio/Cone.cpp
@@ -2965,8 +2963,6 @@ platform/mediastream/MediaStreamPrivate.cpp
 platform/mediastream/MediaStreamTrackDataHolder.cpp
 platform/mediastream/MediaStreamTrackPrivate.cpp
 platform/mediastream/RTCDataChannelHandlerClient.cpp
-platform/mediastream/RTCIceCandidateDescriptor.cpp
-platform/mediastream/RTCSessionDescriptionDescriptor.cpp
 platform/mediastream/RealtimeIncomingAudioSource.cpp
 platform/mediastream/RealtimeIncomingVideoSource.cpp
 platform/mediastream/RealtimeMediaSource.cpp
@@ -2984,8 +2980,6 @@ platform/mock/MockRealtimeMediaSourceCenter.cpp
 platform/mock/MockRealtimeVideoSource.cpp
 platform/mock/PlatformMediaEngineConfigurationFactoryMock.cpp
 platform/mock/PlatformSpeechSynthesizerMock.cpp
-platform/mock/RTCDataChannelHandlerMock.cpp
-platform/mock/RTCNotifiersMock.cpp
 platform/mock/ScrollbarThemeMock.cpp
 platform/mock/ScrollbarsControllerMock.cpp
 platform/mock/mediasource/MockBox.cpp
@@ -3427,7 +3421,6 @@ style/computed/data/StyleSVGFillData.cpp @cost:5
 style/computed/data/StyleSVGLayoutData.cpp @cost:5
 style/computed/data/StyleSVGMarkerResourceData.cpp @cost:5
 style/computed/data/StyleSVGNonInheritedMiscData.cpp @cost:5
-style/computed/data/StyleSVGShadowData.cpp @cost:5
 style/computed/data/StyleSVGStopData.cpp @cost:5
 style/computed/data/StyleSVGStrokeData.cpp @cost:5
 style/computed/data/StyleSurroundData.cpp

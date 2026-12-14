@@ -222,7 +222,6 @@ NetworkProcess/webtransport/NetworkTransportStream.cpp
 Platform/IPC/DaemonCoders.cpp
 Platform/IPC/FormDataReference.cpp
 
-Shared/ActivityAssertion.cpp
 Shared/AuxiliaryProcess.cpp
 Shared/BlobDataFileReferenceWithSandboxExtension.cpp
 Shared/CacheModel.cpp
@@ -314,8 +313,6 @@ Shared/API/c/WKURL.cpp
 Shared/API/c/WKURLRequest.cpp
 Shared/API/c/WKURLResponse.cpp
 Shared/API/c/WKUserContentURLPattern.cpp
-
-Shared/Databases/IndexedDB/IDBUtilities.cpp
 
 Shared/Extensions/WebExtensionFrameIdentifier.cpp
 Shared/Extensions/WebExtensionSQLiteDatabase.cpp

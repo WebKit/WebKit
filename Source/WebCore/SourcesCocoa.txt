@@ -671,7 +671,6 @@ platform/mac/UserAgentMac.mm @nonARC
 platform/mac/ValidationBubbleMac.mm @nonARC
 platform/mac/VideoPresentationInterfaceMac.mm @nonARC
 platform/mac/WebCoreFullScreenPlaceholderView.mm @nonARC
-platform/mac/WebCoreFullScreenWarningView.mm @nonARC
 platform/mac/WebCoreFullScreenWindow.mm @nonARC
 platform/mac/WebCoreNSFontManagerExtras.mm @nonARC
 platform/mac/WebPlaybackControlsManager.mm @nonARC

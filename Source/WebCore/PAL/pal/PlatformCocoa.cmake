@@ -210,7 +210,6 @@ list(APPEND PAL_PUBLIC_HEADERS
     system/mac/DefaultSearchProvider.h
     system/mac/PopupMenu.h
     system/mac/SystemSleepListenerMac.h
-    system/mac/WebPanel.h
 )
 
 list(APPEND PAL_UNIFIED_SOURCE_LIST_FILES
