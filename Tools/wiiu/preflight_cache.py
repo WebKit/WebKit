@@ -164,6 +164,51 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
         return False, "Saved preflight result is not a reusable successful state."
 
     signature = compute_signature(root, build)
+
+    # A restored successful-only object cache remains useful across committed
+    # Source changes. Validate that the recorded rebase is exactly the tree diff;
+    # changed dependencies stay newer than cached objects so Ninja rebuilds them.
+    rebased_source_changes = plan.get("rebased_source_changes", [])
+    changed_source_workspace_names: set[str] = set()
+    if rebased_source_changes:
+        if (
+            not isinstance(rebased_source_changes, list)
+            or any(not isinstance(name, str) for name in rebased_source_changes)
+            or len(set(rebased_source_changes)) != len(rebased_source_changes)
+        ):
+            return False, "Saved Source-change inventory is malformed."
+        source_tree_before_rebase = plan.get("source_tree_before_rebase")
+        current_source_tree = (
+            signature.get("source_trees", {}).get("Source")
+            if isinstance(signature, dict)
+            else None
+        )
+        if (
+            not isinstance(source_tree_before_rebase, str)
+            or len(source_tree_before_rebase) not in (40, 64)
+            or any(character not in "0123456789abcdef" for character in source_tree_before_rebase.lower())
+            or not isinstance(current_source_tree, str)
+        ):
+            return False, "Saved Source-tree rebase metadata is incomplete."
+        try:
+            actual_source_changes = command_output([
+                "git", "-C", str(root), "diff", "--name-only", "--no-renames",
+                source_tree_before_rebase, current_source_tree,
+            ]).splitlines()
+        except RuntimeError as error:
+            return False, f"Could not verify the saved Source-tree change inventory: {error}"
+        if sorted(actual_source_changes) != sorted(rebased_source_changes):
+            return False, "Saved Source-change inventory does not match the committed Source-tree diff."
+        for name in actual_source_changes:
+            relative = pathlib.PurePosixPath(name)
+            if relative.is_absolute() or ".." in relative.parts:
+                return False, f"Unsafe path in saved Source-change inventory: {name}"
+            changed_source_workspace_names.add(f"Source/{relative.as_posix()}")
+
+        saved_source_tree = plan.get("signature", {}).get("source_trees", {}).get("Source")
+        if saved_source_tree != current_source_tree:
+            return False, "The saved preflight plan was not rebased to the current Source tree."
+
     if plan.get("signature") != signature:
         return False, "Source, build graph, toolchain, or successful-build baseline changed."
 
@@ -216,8 +261,16 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     workspace_paths_by_name = {
         name: safe_relative_path(root, name) for name in workspace_dependencies
     }
-    if any(not path.is_file() for path in workspace_paths_by_name.values()):
+    missing_dependencies = {
+        name for name, path in workspace_paths_by_name.items()
+        if not path.is_file()
+    }
+    if not missing_dependencies.issubset(changed_source_workspace_names):
         return False, "A previously recorded workspace compiler dependency is missing."
+    workspace_paths_by_name = {
+        name: path for name, path in workspace_paths_by_name.items()
+        if path.is_file()
+    }
 
     # Committed, unchanged inputs are already covered by the Source/Tools/workflow
     # Git tree IDs. Hash only generated/untracked inputs and tracked files that
@@ -265,7 +318,10 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     present_all_objects = [path for path in all_objects if path.is_file()]
     missing_bootstrap = len(object_outputs) - len(present_bootstrap_objects)
     missing_all = len(all_objects) - len(present_all_objects)
-    partial_object_cache = bool(missing_bootstrap or missing_all)
+    # Any committed Source change means the real Ninja build must run so it can
+    # rebuild affected outputs. Do not launch a second, duplicate preflight compile.
+    source_inputs_changed = bool(changed_source_workspace_names)
+    partial_object_cache = bool(missing_bootstrap or missing_all or source_inputs_changed)
 
     cmake_cache = build / "CMakeCache.txt"
     full_profile = cmake_cache.is_file() and "WKC_ENABLE_FULL_WEBCORE:BOOL=ON" in cmake_cache.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -284,6 +340,13 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     oldest_object_mtime_ns = min(path.stat().st_mtime_ns for path in present_all_objects)
     input_mtime_ns = max(1, oldest_object_mtime_ns - 1_000_000_000)
     for dependency in workspace_paths + external_paths:
+        if (
+            dependency.is_relative_to(root)
+            and dependency.relative_to(root).as_posix() in changed_source_workspace_names
+        ):
+            # Preserve the checkout timestamp for changed committed inputs. Ninja
+            # must see them as newer than restored objects and rebuild dependents.
+            continue
         try:
             stat = dependency.stat()
             if stat.st_mtime_ns > input_mtime_ns:
@@ -294,6 +357,13 @@ def check_plan(root: pathlib.Path, build: pathlib.Path, plan: dict) -> tuple[boo
     state = "objects-preflighted" if partial_object_cache else "unchanged"
     safe_marker.write_text(state + "\n", encoding="utf-8")
     if partial_object_cache:
+        if source_inputs_changed:
+            return True, (
+                f"Validated {len(present_all_objects)}/{len(all_objects)} successful cached objects; "
+                f"{len(changed_source_workspace_names)} committed Source input(s) changed. "
+                "Their timestamps were preserved so Ninja rebuilds affected outputs; skipping the "
+                "duplicate preflight compilation."
+            )
         return True, (
             f"Partial WebKit cache restored: {len(present_all_objects)}/{len(all_objects)} "
             f"objects are present ({missing_all} missing; {missing_bootstrap} bootstrap missing). "
