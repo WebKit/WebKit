@@ -296,8 +296,8 @@ bool BlockHitTester::hitTestOutsideListMarker(const RenderBlock& block, HitTestA
     CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return false;
-    CheckedRef<const RenderBox> markerBox = *marker;
-    return Paint::hitTest(markerBox.get(), m_request, m_result, m_location, listItem->blockStartRelativeToPhysicalForChild(*marker, adjustedLocation), action);
+    auto markerBox = DisplayIterator::boxFor(*marker);
+    return Paint::hitTest(*markerBox, m_request, m_result, m_location, adjustedLocation + markerBox->offsetInParent(), action);
 }
 
 bool BlockHitTester::hitTestSubtree()

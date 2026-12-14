@@ -25,6 +25,7 @@
 #include "config.h"
 #include "FrameSetPainter.h"
 
+#include "DisplayIteratorBox.h"
 #include "GraphicsContext.h"
 #include "HTMLFrameSetElement.h"
 #include "PaintDispatcher.h"
@@ -58,7 +59,8 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
     for (size_t r = 0; r < rows; r++) {
         LayoutUnit xPos;
         for (size_t c = 0; c < cols; c++) {
-            Paint::paint(downcast<RenderBox>(*child), paintInfo, origin);
+            auto childBox = DisplayIterator::boxFor(downcast<RenderBox>(*child));
+            Paint::paint(*childBox, paintInfo, origin + childBox->offsetInParent());
             xPos += frameSet.m_cols.m_sizes[c];
             if (borderThickness && frameSet.m_cols.m_allowBorder[c + 1]) {
                 paintColumnBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(origin.x() + xPos, origin.y() + yPos, borderThickness, frameSet.borderBoxHeight())));

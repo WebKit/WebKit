@@ -570,7 +570,8 @@ static void paintOutsideListMarker(const RenderBlock& block, PaintInfo& paintInf
     CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return;
-    Paint::paintAsStackingContainer(*marker, paintInfo, listItem->blockStartRelativeToPhysicalForChild(*marker, paintOffset));
+    auto markerBox = DisplayIterator::boxFor(*marker);
+    Paint::paintAsStackingContainer(*markerBox, paintInfo, paintOffset + markerBox->offsetInParent());
 }
 
 BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)

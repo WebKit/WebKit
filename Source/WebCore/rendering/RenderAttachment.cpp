@@ -29,6 +29,7 @@
 #if ENABLE(ATTACHMENT_ELEMENT)
 
 #include "ContainerNodeInlines.h"
+#include "DisplayIteratorBox.h"
 #include "FloatRect.h"
 #include "FloatRoundedRect.h"
 #include "FrameSelection.h"
@@ -155,11 +156,12 @@ bool RenderAttachment::paintWideLayoutAttachmentOnly(const PaintInfo& paintInfo,
 
     if (auto* wideLayoutShadowElement = attachmentElement().wideLayoutShadowContainer()) {
         if (CheckedPtr wideLayoutShadowRenderer = wideLayoutShadowElement->renderer()) {
+            auto shadowBox = DisplayIterator::boxFor(downcast<RenderBox>(*wideLayoutShadowRenderer));
             auto shadowPaintInfo = paintInfo;
             shadowPaintInfo.updateSubtreePaintRootForChildren(this);
             for (PaintPhase phase : { PaintPhase::BlockBackground, PaintPhase::ChildBlockBackgrounds, PaintPhase::Float, PaintPhase::Foreground, PaintPhase::Outline }) {
                 shadowPaintInfo.phase = phase;
-                Paint::paint(downcast<RenderBox>(*wideLayoutShadowRenderer), shadowPaintInfo, offset);
+                Paint::paint(*shadowBox, shadowPaintInfo, offset + shadowBox->offsetInParent());
             }
         }
 
