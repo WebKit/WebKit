@@ -508,11 +508,6 @@ angle::Result ContextWgpu::drawArrays(const gl::Context *context,
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -521,6 +516,11 @@ angle::Result ContextWgpu::drawArrays(const gl::Context *context,
     if (mode == gl::PrimitiveMode::LineLoop)
     {
         mCommandBuffer.drawIndexed(indexCount, 1, firstIndex, 0, 0);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, 1, firstIndex, first, 0);
     }
     else
     {
@@ -539,11 +539,6 @@ angle::Result ContextWgpu::drawArraysInstanced(const gl::Context *context,
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -553,6 +548,12 @@ angle::Result ContextWgpu::drawArraysInstanced(const gl::Context *context,
     {
         mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex, 0,
                                    0);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex,
+                                   first, 0);
     }
     else
     {
@@ -573,11 +574,6 @@ angle::Result ContextWgpu::drawArraysInstancedBaseInstance(const gl::Context *co
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -587,6 +583,12 @@ angle::Result ContextWgpu::drawArraysInstancedBaseInstance(const gl::Context *co
     {
         mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex, 0,
                                    baseInstance);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex,
+                                   first, baseInstance);
     }
     else
     {
@@ -608,13 +610,12 @@ angle::Result ContextWgpu::drawElements(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
+    ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, 0, &firstVertex, &indexCount));
+    if (indexCount == 0)
     {
-        UNIMPLEMENTED();
+        // The emulated primitives have no indices.
         return angle::Result::Continue;
     }
-
-    ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, 0, &firstVertex, &indexCount));
     mCommandBuffer.drawIndexed(indexCount, 1, firstVertex, 0, 0);
     return angle::Result::Continue;
 }
@@ -632,14 +633,13 @@ angle::Result ContextWgpu::drawElementsBaseVertex(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, 1, firstVertex, static_cast<uint32_t>(baseVertex), 0);
     return angle::Result::Continue;
 }
@@ -657,14 +657,13 @@ angle::Result ContextWgpu::drawElementsInstanced(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(
         setupDraw(context, mode, 0, count, instances, type, indices, 0, &firstVertex, &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex, 0, 0);
     return angle::Result::Continue;
 }
@@ -683,14 +682,13 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertex(const gl::Context *co
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, instances, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex,
                                static_cast<uint32_t>(baseVertex), 0);
     return angle::Result::Continue;
@@ -711,14 +709,13 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertexBaseInstance(const gl:
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, instances, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex,
                                static_cast<uint32_t>(baseVertex),
                                static_cast<uint32_t>(baseInstance));
@@ -1637,7 +1634,7 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
                                      uint32_t *indexCountOut)
 {
     gl::DrawElementsType dstIndexTypeOrInvalid = indexTypeOrInvalid;
-    if (mode == gl::PrimitiveMode::LineLoop &&
+    if ((mode == gl::PrimitiveMode::LineLoop || mode == gl::PrimitiveMode::TriangleFan) &&
         dstIndexTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
     {
         if (vertexOrIndexCount >= std::numeric_limits<unsigned short>::max())
@@ -1672,19 +1669,20 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
 
     const void *adjustedIndicesPtr = indices;
     // Streaming is also needed when client arrays are disabled, for indices and attributes that
-    // WebGPU cannot read from their buffers.
+    // WebGPU cannot read from their buffers. Pass in original indexTypeOrInvalid into
+    // syncClientArrays because the method will need to determine if the original draw call was a
+    // DrawElements or DrawArrays call. Primitive restart applies only to DrawElements calls.
+    VertexArrayWgpu *vertexArrayWgpu   = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
+    const bool primitiveRestartEnabled = mState.isPrimitiveRestartEnabled() &&
+                                         indexTypeOrInvalid != gl::DrawElementsType::InvalidEnum;
+    ANGLE_TRY(vertexArrayWgpu->syncClientArrays(
+        context, mode, firstVertexOrInvalid, vertexOrIndexCount, instanceCount, indexTypeOrInvalid,
+        indices, baseVertex, primitiveRestartEnabled, &adjustedIndicesPtr, indexCountOut));
+    if (*indexCountOut == 0)
     {
-        VertexArrayWgpu *vertexArrayWgpu = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
-        // Pass in original indexTypeOrInvalid into syncClientArrays because the method will need to
-        // determine if the original draw call was a DrawElements or DrawArrays call. Primitive
-        // restart applies only to DrawElements calls.
-        const bool primitiveRestartEnabled =
-            mState.isPrimitiveRestartEnabled() &&
-            indexTypeOrInvalid != gl::DrawElementsType::InvalidEnum;
-        ANGLE_TRY(vertexArrayWgpu->syncClientArrays(
-            context, mode, firstVertexOrInvalid, vertexOrIndexCount, instanceCount,
-            indexTypeOrInvalid, indices, baseVertex, primitiveRestartEnabled, &adjustedIndicesPtr,
-            indexCountOut));
+        // The emulated primitives have no indices, so the draw is a no-op, and the index buffer
+        // may not exist. Leave the state dirty for the next draw.
+        return angle::Result::Continue;
     }
 
     bool reAddDirtyIndexBufferBit = false;
