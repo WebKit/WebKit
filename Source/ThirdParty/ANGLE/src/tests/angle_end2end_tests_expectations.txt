@@ -3012,7 +3012,7 @@
 // WebGPU can't copy into depth24plus-stencil8 textures, and the WebGPU backend uploads into them
 // with copies.
 42266907 WGPU : WebGL2CompatibilityTest.RenderingFeedbackLoopWithDepthStencil/* = SKIP
-// The WebGPU backend reads per-instance vertex attributes once per vertex.
+// The WebGPU backend reads vertex attributes with divisors above 1 as a divisor of 1.
 42266907 WGPU : WebGL2CompatibilityTest.DrawWithInstancedAndNonInstancedAttributes/* = SKIP
 // WebGPU applies primitive restart only to strip topologies.
 0 WGPU : WebGL2CompatibilityTest.PrimitiveRestartAlwaysEnabled/* = SKIP
