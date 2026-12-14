@@ -117,6 +117,13 @@ FloatRect Font::platformBoundsForGlyph(Glyph glyph) const
     return FloatRect();
 }
 
+Vector<FloatRect, Font::inlineGlyphRunCapacity> Font::platformBoundsForGlyphs(const Vector<Glyph, inlineGlyphRunCapacity>& glyphs) const
+{
+    return Vector<FloatRect, inlineGlyphRunCapacity>(glyphs.size(), [&](size_t i) {
+        return platformBoundsForGlyph(glyphs[i]);
+    });
+}
+
 float Font::platformWidthForGlyph(Glyph glyph) const
 {
     if (!m_platformData.size())

@@ -112,15 +112,9 @@ std::pair<float, float> ComplexTextController::enclosingGlyphBoundsForTextRun(co
         ASSERT(glyphs.size() == complexTextRun->glyphCount());
         auto origins = complexTextRun->glyphOrigins();
 
-#if USE(CORE_TEXT) || USE(SKIA)
         auto glyphBounds = font->boundsForGlyphs(glyphs);
-#endif
         for (size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
-#if USE(CORE_TEXT) || USE(SKIA)
             auto bounds = glyphBounds[glyphIndex];
-#else
-            auto bounds = font->boundsForGlyph(glyphs[glyphIndex]);
-#endif
             // Same as in adjustGlyphsAndAdvances(): glyph origins have y pointing up.
             if (!origins.empty())
                 bounds.move(0, -origins[glyphIndex].y());
@@ -747,9 +741,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
         // FIXME: Handle a cluster CoreText split across two runs, whose base is the previous run's last glyph.
         float pendingMarkOriginCompensation = 0;
 
-#if USE(CORE_TEXT) || USE(SKIA)
         auto boundsForGlyphs = font->boundsForGlyphs(glyphs);
-#endif
 
         for (unsigned glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++) {
             unsigned characterIndex = complexTextRun->indexAt(glyphIndex);
@@ -784,22 +776,16 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 // Like simple text path in WidthIterator::applyCSSVisibilityRules,
                 // make tabCharacter glyph invisible after advancing.
                 glyph = deletedGlyph;
-#if USE(CORE_TEXT) || USE(SKIA)
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-#endif
             } else if (character == zeroWidthNonJoiner) {
                 // zeroWidthNonJoiner is rendered as deletedGlyph for compatibility with other engines: https://bugs.webkit.org/show_bug.cgi?id=285959
                 advance.setWidth(0);
                 glyph = deletedGlyph;
-#if USE(CORE_TEXT) || USE(SKIA)
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-#endif
             } else if (!treatAsSpace && TextRenderingPolicies::treatAsZeroWidthSpace(character)) {
                 advance.setWidth(0);
                 glyph = font->spaceGlyph();
-#if USE(CORE_TEXT) || USE(SKIA)
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-#endif
             }
 
             // https://www.w3.org/TR/css-text-3/#white-space-processing
@@ -810,9 +796,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             if (!treatAsSpace && character != carriageReturn && character != nullCharacter && isControlCharacter(character)) {
                 // Let's assume that .notdef is visible.
                 glyph = 0;
-#if USE(CORE_TEXT) || USE(SKIA)
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-#endif
                 advance.setWidth(font->widthForGlyph(glyph));
             }
 
@@ -919,9 +903,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 // FIXME: Combining marks should receive a text emphasis mark if they are combine with a space.
                 if (!FontCascade::canReceiveTextEmphasis(ch32) || (U_GET_GC_MASK(character) & U_GC_M_MASK)) {
                     glyph = deletedGlyph;
-#if USE(CORE_TEXT) || USE(SKIA)
                     boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-#endif
                 }
             }
 
@@ -945,11 +927,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             }
             m_adjustedGlyphs.append(glyph);
 
-#if USE(CORE_TEXT) || USE(SKIA)
             auto& glyphBounds = boundsForGlyphs[glyphIndex];
-#else
-            auto glyphBounds = font->boundsForGlyph(glyph);
-#endif
             // Shaping places combining marks through their glyph origins, which advance() applies when painting.
             // Glyph origins have y pointing up and glyph bounds have y pointing down.
             // FIXME: Apply the origin's x as well, so marks moved sideways get the right horizontal bounds.
