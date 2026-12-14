@@ -64,6 +64,7 @@
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTransformResolver.h"
+#include "Styleable.h"
 #include "TransformOperationData.h"
 #include "TransformState.h"
 #include <wtf/MathExtras.h>
@@ -928,8 +929,16 @@ void RenderLayerModelObject::paintSVGEventRegion(PaintInfo& paintInfo, const Lay
 AffineTransform RenderLayerModelObject::computeNominalTransform() const
 {
     ASSERT(pageSettings().layerBasedSVGEngineEnabled);
+
+    // Accelerated transform animations don't update style(), so read the animated style, like RenderLayer::currentTransform().
+    std::unique_ptr<Style::ComputedStyle> animatedStyle;
+    if (hasLayer()) {
+        if (auto styleable = Styleable::fromRenderer(*this); styleable && styleable->isRunningAcceleratedTransformRelatedAnimation())
+            animatedStyle = const_cast<RenderLayerModelObject&>(*this).animatedStyle();
+    }
+
+    CheckedRef style = animatedStyle ? *animatedStyle : this->style();
     TransformationMatrix transform;
-    CheckedRef style = this->style();
     applyTransform(transform, style, transformReferenceBoxRect(style), Style::TransformResolver::allTransformOperations);
     return transform.toAffineTransform();
 }
