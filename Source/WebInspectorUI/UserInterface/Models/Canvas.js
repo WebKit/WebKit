@@ -289,7 +289,11 @@ WI.Canvas = class Canvas extends WI.Object
 
     requestContent()
     {
-        return this._target.CanvasAgent.requestContent(this._identifier).then((result) => result.content).catch((error) => WI.reportInternalError(error));
+        return this._target.CanvasAgent.requestContent(this._identifier).then((result) => result.content).catch((error) => {
+            // A canvas whose target is gone, e.g. because its frame navigated or went into the back/forward cache, has no content.
+            if (!this._target.isDestroyed)
+                WI.reportInternalError(error);
+        });
     }
 
     requestCSSCanvasClientNodes()
