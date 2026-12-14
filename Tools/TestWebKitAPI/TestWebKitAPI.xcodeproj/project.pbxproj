@@ -1255,6 +1255,7 @@
 				WebKit/WKWebView/mac/FirstResponderSuppression.mm,
 				WebKit/WKWebView/mac/FontManagerTests.mm,
 				WebKit/WKWebView/mac/FragmentNavigation.mm,
+				WebKit/WKWebView/mac/FullscreenEnterAfterExit.mm,
 				WebKit/WKWebView/mac/FullscreenFocus.mm,
 				WebKit/WKWebView/mac/FullscreenPointerLeave.mm,
 				WebKit/WKWebView/mac/FullscreenZoomInitialFrame.mm,
