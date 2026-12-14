@@ -122,11 +122,6 @@ def pull_cache(args: argparse.Namespace) -> int:
     restored = 0
 
     for name in CACHE_NAMES:
-        # Legacy standalone preflight layers are no longer restored. The plan is
-        # now stored under cmake-build/.preflight-cache so it travels with the
-        # successful CMake/Ninja snapshot as one cache family.
-        if name == "preflight":
-            continue
         cache_source = embedded_cache / name
         metadata_source = embedded_metadata / f"{name}.json"
         if not cache_source.is_dir() or not metadata_source.is_file():
