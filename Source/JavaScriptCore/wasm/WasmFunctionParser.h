@@ -570,8 +570,8 @@ private:
 
     using UnaryOperationHandler = PartialResult (Context::*)(ExpressionType, ExpressionType&);
     using BinaryOperationHandler = PartialResult (Context::*)(ExpressionType, ExpressionType, ExpressionType&);
-    [[nodiscard]] PartialResult parseFusedBinaryCompare(std::span<const uint8_t>& pc, OpType, TypedExpression left, TypedExpression right, uint8_t nextOpcode, bool useInstrumentedDispatch);
-    [[nodiscard]] PartialResult parseFusedUnaryCompare(std::span<const uint8_t>& pc, OpType, TypedExpression value, uint8_t nextOpcode, bool useInstrumentedDispatch);
+    [[nodiscard]] PartialResult parseFusedBinary(std::span<const uint8_t>& pc, OpType, TypedExpression left, TypedExpression right, uint8_t nextOpcode, bool useInstrumentedDispatch);
+    [[nodiscard]] PartialResult parseFusedUnary(std::span<const uint8_t>& pc, OpType, TypedExpression value, uint8_t nextOpcode, bool useInstrumentedDispatch);
     void consumeNextOpcode(std::span<const uint8_t>& pc, bool useInstrumentedDispatch);
 
     static NEVER_INLINE WASM_PARSER_PRESERVE_NONE HandlerResult handleInvalidOpcode(FunctionParser*, std::span<const uint8_t>, const OpcodeDispatchTable&, uint32_t);
@@ -1253,7 +1253,7 @@ NEVER_INLINE WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::handleUnrea
 template<typename Context>
 auto FunctionParser<Context>::parseTopLevelBody(std::span<const uint8_t>& pc) -> PartialResult
 {
-    static_assert(!(Context::shouldFuseBranchCompare && tracksExecutionCost));
+    static_assert(!(Context::shouldFuseBranch && tracksExecutionCost));
     static_assert(validateOpcodeDispatchTable());
     const uint32_t enclosedStackBegin = 0;
     m_controlStack.constructAndAppend(FixedVector<TypedExpression> { }, enclosedStackBegin, 0, m_context.at(pc).addTopLevel(BlockSignature { m_signature }));
@@ -1336,7 +1336,7 @@ void FunctionParser<Context>::consumeNextOpcode(std::span<const uint8_t>& pc, bo
 }
 
 template<typename Context>
-auto FunctionParser<Context>::parseFusedBinaryCompare(std::span<const uint8_t>& pc, OpType op, TypedExpression left, TypedExpression right, uint8_t nextOpcode, bool useInstrumentedDispatch) -> PartialResult
+auto FunctionParser<Context>::parseFusedBinary(std::span<const uint8_t>& pc, OpType op, TypedExpression left, TypedExpression right, uint8_t nextOpcode, bool useInstrumentedDispatch) -> PartialResult
 {
     ASSERT(nextOpcode == OpType::BrIf || nextOpcode == OpType::If);
     consumeNextOpcode(pc, useInstrumentedDispatch);
@@ -1347,7 +1347,7 @@ auto FunctionParser<Context>::parseFusedBinaryCompare(std::span<const uint8_t>& 
 
         ControlType& data = m_controlStack[m_controlStack.size() - 1 - target].controlData;
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(data, Conditional));
-        WASM_TRY_ADD_TO_CONTEXT(addFusedBranchCompare(op, data, left, right, expressionStack()));
+        WASM_TRY_ADD_TO_CONTEXT(addFusedBranch(op, data, left, right, expressionStack()));
         return { };
     }
 
@@ -1360,7 +1360,7 @@ auto FunctionParser<Context>::parseFusedBinaryCompare(std::span<const uint8_t>& 
 
     auto args = m_expressionStack.mutableSpan().last(argumentCount);
     ControlType control;
-    WASM_TRY_ADD_TO_CONTEXT(addFusedIfCompare(op, left, right, WTF::move(inlineSignature), args, control));
+    WASM_TRY_ADD_TO_CONTEXT(addFusedIf(op, left, right, WTF::move(inlineSignature), args, control));
     FixedVector<TypedExpression> elseSave;
     if (argumentCount) {
         elseSave = FixedVector<TypedExpression>::createWithSizeFromGenerator(argumentCount, [&](size_t i) {
@@ -1374,7 +1374,7 @@ auto FunctionParser<Context>::parseFusedBinaryCompare(std::span<const uint8_t>& 
 }
 
 template<typename Context>
-auto FunctionParser<Context>::parseFusedUnaryCompare(std::span<const uint8_t>& pc, OpType op, TypedExpression value, uint8_t nextOpcode, bool useInstrumentedDispatch) -> PartialResult
+auto FunctionParser<Context>::parseFusedUnary(std::span<const uint8_t>& pc, OpType op, TypedExpression value, uint8_t nextOpcode, bool useInstrumentedDispatch) -> PartialResult
 {
     ASSERT(nextOpcode == OpType::BrIf || nextOpcode == OpType::If);
     consumeNextOpcode(pc, useInstrumentedDispatch);
@@ -1385,7 +1385,7 @@ auto FunctionParser<Context>::parseFusedUnaryCompare(std::span<const uint8_t>& p
 
         ControlType& data = m_controlStack[m_controlStack.size() - 1 - target].controlData;
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(data, Conditional));
-        WASM_TRY_ADD_TO_CONTEXT(addFusedBranchCompare(op, data, value, expressionStack()));
+        WASM_TRY_ADD_TO_CONTEXT(addFusedBranch(op, data, value, expressionStack()));
         return { };
     }
 
@@ -1398,7 +1398,7 @@ auto FunctionParser<Context>::parseFusedUnaryCompare(std::span<const uint8_t>& p
 
     auto args = m_expressionStack.mutableSpan().last(argumentCount);
     ControlType control;
-    WASM_TRY_ADD_TO_CONTEXT(addFusedIfCompare(op, value, WTF::move(inlineSignature), args, control));
+    WASM_TRY_ADD_TO_CONTEXT(addFusedIf(op, value, WTF::move(inlineSignature), args, control));
     FixedVector<TypedExpression> elseSave;
     if (argumentCount) {
         elseSave = FixedVector<TypedExpression>::createWithSizeFromGenerator(argumentCount, [&](size_t i) {
@@ -1459,11 +1459,12 @@ WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::parseBinaryOp(FunctionPa
     if (left.type() != lhsType || right.type() != rhsType) [[unlikely]]
         MUST_TAIL_CALL return failBinaryOp<op, lhsKind>(parser, pc, dispatchTable, pendingCostOps);
 
-    if constexpr (isCompare && Context::shouldFuseBranchCompare) {
+    // An i32.and that feeds a branch is a bit test, so it fuses the way a comparison does.
+    if constexpr ((isCompare || op == OpType::I32And) && Context::shouldFuseBranch) {
         if (!pc.empty() && (pc[0] == OpType::BrIf || pc[0] == OpType::If)) {
             parser->commitPop(stackSize, "WasmFunctionParser.h binary"_s, right, left);
             uint8_t nextOpcode = pc[0];
-            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedBinaryCompare(pc, op, left, right, nextOpcode, isInstrumentedDispatch(dispatchTable)));
+            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedBinary(pc, op, left, right, nextOpcode, isInstrumentedDispatch(dispatchTable)));
             WASM_DISPATCH_NEXT(parser, pc, dispatchTable, pendingCostOps);
         }
     }
@@ -1500,11 +1501,11 @@ WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::parseUnaryOp(FunctionPar
     if (value.type() != operandType) [[unlikely]]
         MUST_TAIL_CALL return failUnaryOp<op>(parser, pc, dispatchTable, pendingCostOps);
 
-    if constexpr (isCompare && Context::shouldFuseBranchCompare) {
+    if constexpr (isCompare && Context::shouldFuseBranch) {
         if (!pc.empty() && (pc[0] == OpType::BrIf || pc[0] == OpType::If)) {
             parser->commitPop(stackSize, "WasmFunctionParser.h unary"_s, value);
             uint8_t nextOpcode = pc[0];
-            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedUnaryCompare(pc, op, value, nextOpcode, isInstrumentedDispatch(dispatchTable)));
+            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedUnary(pc, op, value, nextOpcode, isInstrumentedDispatch(dispatchTable)));
             WASM_DISPATCH_NEXT(parser, pc, dispatchTable, pendingCostOps);
         }
     }

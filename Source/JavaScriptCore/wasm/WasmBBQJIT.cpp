@@ -5024,7 +5024,7 @@ ALWAYS_INLINE void BBQJIT::willParseOpcode()
             ASSERT(m_localsOnExpressionStack.get(expr.value().asLocal()));
     }
 
-    if (shouldFuseBranchCompare && isCompareOpType(m_prevOpcode)
+    if (shouldFuseBranch && (isCompareOpType(m_prevOpcode) || m_prevOpcode == OpType::I32And)
         && (m_parser->currentOpcode() == OpType::BrIf || m_parser->currentOpcode() == OpType::If)) {
         m_prevOpcode = m_parser->currentOpcode();
         return;
@@ -5050,7 +5050,7 @@ ALWAYS_INLINE void BBQJIT::didParseOpcode()
 {
 }
 
-BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, ExpressionType operand)
+BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranch(OpType opType, ExpressionType operand)
 {
     if (!operand.isConst())
         return BranchNotFolded;
@@ -5065,7 +5065,7 @@ BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, Expres
     return BranchNotFolded;
 }
 
-BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType, Location operandLocation, FusedBranchSense sense)
+BBQJIT::Jump BBQJIT::emitFusedBranch(OpType opType, ExpressionType, Location operandLocation, FusedBranchSense sense)
 {
     // By default, emit the negation of the intended branch.
     ResultCondition condition = sense == FusedBranchSense::IfTrue ? ResultCondition::Zero : ResultCondition::NonZero;
@@ -5079,11 +5079,11 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType,
     }
 }
 
-PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, ExpressionType operand, std::span<TypedExpression> results)
+PartialResult BBQJIT::addFusedBranch(OpType opType, ControlType& target, ExpressionType operand, std::span<TypedExpression> results)
 {
     ASSERT(!operand.isNone());
 
-    switch (tryFoldFusedBranchCompare(opType, operand)) {
+    switch (tryFoldFusedBranch(opType, operand)) {
     case BranchNeverTaken:
         return { };
     case BranchAlwaysTaken:
@@ -5104,9 +5104,9 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
 
         currentControlData().flushAtBlockBoundary(*this, 0, results, false);
         if (target.targetLocations().isEmpty())
-            target.addBranch(emitFusedBranchCompareBranch(opType, operand, operandLocation, FusedBranchSense::IfTrue));
+            target.addBranch(emitFusedBranch(opType, operand, operandLocation, FusedBranchSense::IfTrue));
         else {
-            Jump ifNotTaken = emitFusedBranchCompareBranch(opType, operand, operandLocation);
+            Jump ifNotTaken = emitFusedBranch(opType, operand, operandLocation);
             currentControlData().addExit(*this, target.targetLocations(), results);
             target.addBranch(m_jit.jump());
             ifNotTaken.link(&m_jit);
@@ -5117,10 +5117,10 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
     return { };
 }
 
-[[nodiscard]] PartialResult BBQJIT::addFusedIfCompare(OpType op, ExpressionType operand, BlockSignature&& signature, std::span<TypedExpression> args, ControlType& result)
+[[nodiscard]] PartialResult BBQJIT::addFusedIf(OpType op, ExpressionType operand, BlockSignature&& signature, std::span<TypedExpression> args, ControlType& result)
 {
     auto enclosingStack = m_parser->expressionStack();
-    BranchFoldResult foldResult = tryFoldFusedBranchCompare(op, operand);
+    BranchFoldResult foldResult = tryFoldFusedBranch(op, operand);
 
     ScratchScope<0, 1> scratches(*this);
     Location operandLocation;
@@ -5156,15 +5156,17 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
     if (foldResult == BranchNeverTaken)
         result.setIfBranch(m_jit.jump()); // Emit direct branch if we know the condition is false.
     else if (foldResult == BranchNotFolded) // Otherwise, we only emit a branch at all if we don't know the condition statically.
-        result.setIfBranch(emitFusedBranchCompareBranch(op, operand, operandLocation));
+        result.setIfBranch(emitFusedBranch(op, operand, operandLocation));
     return { };
 }
 
-BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, ExpressionType left, ExpressionType right)
+BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranch(OpType opType, ExpressionType left, ExpressionType right)
 {
     if (!left.isConst() || !right.isConst())
         return BranchNotFolded;
     switch (opType) {
+    case OpType::I32And:
+        return left.asI32() & right.asI32() ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I32LtS:
         return left.asI32() < right.asI32() ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I32LtU:
@@ -5262,7 +5264,7 @@ static MacroAssembler::Jump emitBranchF64(CCallHelpers& jit, MacroAssembler::Dou
     return jit.branchDouble(condition, leftLocation.asFPR(), rightLocation.asFPR());
 }
 
-BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType left, Location leftLocation, ExpressionType right, Location rightLocation, FusedBranchSense sense)
+BBQJIT::Jump BBQJIT::emitFusedBranch(OpType opType, ExpressionType left, Location leftLocation, ExpressionType right, Location rightLocation, FusedBranchSense sense)
 {
     // By default, emit a branch with the inverse of the comparison: the "branch-if-false" case.
     // The integer conditions below are already inverted and the floating point ones are not.
@@ -5274,6 +5276,14 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType 
         return branchIfTrue ? condition : MacroAssembler::invert(condition);
     };
     switch (opType) {
+    case OpType::I32And: {
+        ResultCondition condition = branchIfTrue ? ResultCondition::NonZero : ResultCondition::Zero;
+        if (right.isConst())
+            return m_jit.branchTest32(condition, leftLocation.asGPR(), TrustedImm32(right.asI32()));
+        if (left.isConst())
+            return m_jit.branchTest32(condition, rightLocation.asGPR(), TrustedImm32(left.asI32()));
+        return m_jit.branchTest32(condition, leftLocation.asGPR(), rightLocation.asGPR());
+    }
     case OpType::I32LtS:
         return emitBranchI32(m_jit, relational(RelationalCondition::GreaterThanOrEqual), left, leftLocation, right, rightLocation);
     case OpType::I32LtU:
@@ -5343,9 +5353,9 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType 
     }
 }
 
-PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, ExpressionType left, ExpressionType right, std::span<TypedExpression> results)
+PartialResult BBQJIT::addFusedBranch(OpType opType, ControlType& target, ExpressionType left, ExpressionType right, std::span<TypedExpression> results)
 {
-    switch (tryFoldFusedBranchCompare(opType, left, right)) {
+    switch (tryFoldFusedBranch(opType, left, right)) {
     case BranchNeverTaken:
         return { };
     case BranchAlwaysTaken:
@@ -5375,9 +5385,9 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
 
         currentControlData().flushAtBlockBoundary(*this, 0, results, false);
         if (target.targetLocations().isEmpty())
-            target.addBranch(emitFusedBranchCompareBranch(opType, left, leftLocation, right, rightLocation, FusedBranchSense::IfTrue));
+            target.addBranch(emitFusedBranch(opType, left, leftLocation, right, rightLocation, FusedBranchSense::IfTrue));
         else {
-            Jump ifNotTaken = emitFusedBranchCompareBranch(opType, left, leftLocation, right, rightLocation);
+            Jump ifNotTaken = emitFusedBranch(opType, left, leftLocation, right, rightLocation);
             currentControlData().addExit(*this, target.targetLocations(), results);
             target.addBranch(m_jit.jump());
             ifNotTaken.link(&m_jit);
@@ -5388,10 +5398,10 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
     return { };
 }
 
-[[nodiscard]] PartialResult BBQJIT::addFusedIfCompare(OpType op, ExpressionType left, ExpressionType right, BlockSignature&& signature, std::span<TypedExpression> args, ControlType& result)
+[[nodiscard]] PartialResult BBQJIT::addFusedIf(OpType op, ExpressionType left, ExpressionType right, BlockSignature&& signature, std::span<TypedExpression> args, ControlType& result)
 {
     auto enclosingStack = m_parser->expressionStack();
-    BranchFoldResult foldResult = tryFoldFusedBranchCompare(op, left, right);
+    BranchFoldResult foldResult = tryFoldFusedBranch(op, left, right);
 
     Location leftLocation, rightLocation;
     RegisterSet liveScratchGPRs, liveScratchFPRs;
@@ -5432,7 +5442,7 @@ PartialResult BBQJIT::addFusedBranchCompare(OpType opType, ControlType& target, 
     if (foldResult == BranchNeverTaken)
         result.setIfBranch(m_jit.jump()); // Emit direct branch if we know the condition is false.
     else if (foldResult == BranchNotFolded) // Otherwise, we only emit a branch at all if we don't know the condition statically.
-        result.setIfBranch(emitFusedBranchCompareBranch(op, left, leftLocation, right, rightLocation));
+        result.setIfBranch(emitFusedBranch(op, left, leftLocation, right, rightLocation));
     return { };
 }
 
