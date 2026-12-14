@@ -1,0 +1,2 @@
+PASS: invalid HTTP method rejected while decoding the request
+
