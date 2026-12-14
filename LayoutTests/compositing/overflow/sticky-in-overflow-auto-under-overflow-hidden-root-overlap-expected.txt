@@ -1,0 +1,6 @@
+sticky-top composited: true
+foreground-card composited (within sticky-top downward scroll sweep): true
+outside-sticky-extent composited (below sticky containing block): false
+sticky-bottom composited: true
+above-card composited (within sticky-bottom upward scroll sweep from scrollTop=300): true
+
