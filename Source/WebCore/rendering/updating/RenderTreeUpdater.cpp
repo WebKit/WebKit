@@ -539,6 +539,11 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         return;
     CheckedRef renderer = *element.renderer();
 
+    if (elementUpdate.relayout) {
+        updateRendererStyle(renderer, WTF::move(elementUpdateStyle), Style::DifferenceResult::Layout);
+        return;
+    }
+
     if (elementUpdate.recompositeLayer) {
         updateRendererStyle(renderer, WTF::move(elementUpdateStyle), Style::DifferenceResult::RecompositeLayer);
         return;

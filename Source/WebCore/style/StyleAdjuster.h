@@ -62,6 +62,7 @@ public:
     static bool adjustEventListenerRegionTypesForRootStyle(Style::ComputedStyle&, const Document&);
     static void adjustColumnStylesForPaginationMode(Style::ComputedStyle&, PaginationMode);
     static void propagateToDocumentElementAndInitialContainingBlock(Update&, const Document&);
+    static bool bodyOverflowPropagatesToViewport(const Style::ComputedStyle& documentElementStyle, const Style::ComputedStyle& bodyStyle);
     static std::unique_ptr<Style::ComputedStyle> restoreUsedDocumentElementStyleToComputed(const Style::ComputedStyle&);
     static bool shouldTreatAutoZIndexAsZero(const Style::ComputedStyle&);
 

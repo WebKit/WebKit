@@ -1081,7 +1081,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
         return false;
     }();
 
-    return { WTF::move(newStyle), changes, shouldRecompositeLayer, mayNeedRebuildRoot };
+    return { .style = WTF::move(newStyle), .changes = changes, .recompositeLayer = shouldRecompositeLayer, .mayNeedRebuildRoot = mayNeedRebuildRoot };
 }
 
 std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveStartingStyle(const ResolvedStyle& resolvedStyle, const Styleable& styleable, const ResolutionContext& resolutionContext)

@@ -52,6 +52,7 @@ struct ElementUpdate {
     std::unique_ptr<Style::ComputedStyle> style;
     OptionSet<Change> changes { };
     bool recompositeLayer { false };
+    bool relayout { false };
     bool mayNeedRebuildRoot { false };
 };
 

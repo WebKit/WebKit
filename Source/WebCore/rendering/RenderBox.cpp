@@ -102,6 +102,7 @@
 #include "ScrollbarTheme.h"
 #include "ScrollbarsController.h"
 #include "Settings.h"
+#include "StyleAdjuster.h"
 #include "StyleBackgroundImageSizing.h"
 #include "StyleBoxShadow.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -451,9 +452,7 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     CheckedRef documentElementRenderer = *documentElement->renderer();
     auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
         && box.document().body() == box.element()
-        && documentElementRenderer->effectiveOverflowX() == Overflow::Visible
-        && styleToUse.usedContain().isNone()
-        && documentElementRenderer->style().usedContain().isNone();
+        && Style::Adjuster::bodyOverflowPropagatesToViewport(documentElementRenderer->style(), styleToUse);
     return !overflowPropagatesToViewport;
 }
 

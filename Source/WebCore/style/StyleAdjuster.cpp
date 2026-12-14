@@ -1355,6 +1355,16 @@ void Adjuster::adjustColumnStylesForPaginationMode(Style::ComputedStyle& style, 
     }
 }
 
+// https://drafts.csswg.org/css-overflow-3/#overflow-propagation
+// "when the root element is an [HTML] html element (including XML syntax for HTML) whose overflow value is visible (in both axes),
+// and that element has as a child a body element whose display value is also not none, user agents must instead apply the overflow
+// values of the first such child element to the viewport."
+// "Note: Using containment on the HTML html or body elements disables this special handling of the HTML body element."
+bool Adjuster::bodyOverflowPropagatesToViewport(const Style::ComputedStyle& documentElementStyle, const Style::ComputedStyle& bodyStyle)
+{
+    return documentElementStyle.overflowX() == Overflow::Visible && documentElementStyle.usedContain().isNone() && bodyStyle.usedContain().isNone();
+}
+
 void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& update, const Document& document)
 {
     RefPtr body = document.body();
@@ -1409,6 +1419,24 @@ void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& updat
         documentElementUpdate->style->setWritingMode(writingMode);
         documentElementUpdate->style->setDirection(direction);
         documentElementUpdate->changes.add(Change::Inherited);
+    }
+
+    // "The element from which the value is propagated must then have a used overflow value of visible."
+    auto bodyOverflowPropagationChanged = [&] {
+        CheckedPtr documentElementRenderer = document.documentElement()->renderer();
+        if (!bodyStyle || !body->renderer() || !documentElementRenderer)
+            return false;
+        if (bodyStyle->overflowX() == Overflow::Visible && bodyStyle->overflowY() == Overflow::Visible)
+            return false;
+        return bodyOverflowPropagatesToViewport(documentElementRenderer->style(), *bodyStyle) != bodyOverflowPropagatesToViewport(*documentElementStyle, *bodyStyle);
+    };
+    if (bodyOverflowPropagationChanged()) {
+        auto* bodyUpdate = update.elementUpdate(*body);
+        if (!bodyUpdate) {
+            update.addElement(*body, protect(document.documentElement()).get(), { Style::ComputedStyle::cloneIncludingPseudoElements(*bodyStyle).moveToUniquePtr() });
+            bodyUpdate = update.elementUpdate(*body);
+        }
+        bodyUpdate->relayout = true;
     }
 }
 
