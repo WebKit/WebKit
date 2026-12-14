@@ -53,6 +53,8 @@ struct Quirk {
 // The contents of QuirkTable.json, parsed at runtime; what quirkTable() and setQuirkTable() hold.
 struct QuirkTable {
     Vector<Quirk> quirks;
+
+    bool isEmpty() const { return quirks.isEmpty(); }
 };
 
 enum class QuirkTableParseErrorKind : uint8_t {
@@ -104,6 +106,8 @@ struct QuirkTableParseResult {
 };
 
 WEBCORE_EXPORT QuirkTableParseResult parseQuirkTable(StringView json);
+
+WEBCORE_EXPORT std::optional<QuirkTable> downloadedQuirkTableToInstall(QuirkTableParseResult&&);
 
 WEBCORE_EXPORT String loadQuirkTableJSON();
 

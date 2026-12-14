@@ -294,6 +294,61 @@ TEST_F(QuirksTest, MalformedQuirkTablesAreRejected)
     EXPECT_TRUE(empty.errors.isEmpty());
 }
 
+static constexpr auto validLocalhostRow = R"({ "matches": ["*://localhost/*"], "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s;
+
+static String quirkTableJSON(std::initializer_list<String> rows)
+{
+    return makeString("{ \"quirks\": ["_s, makeStringByJoining(std::span<const String> { rows.begin(), rows.size() }, ", "_s), "] }"_s);
+}
+
+TEST_F(QuirksTest, DownloadedQuirkTableInstallsRowsThatParsed)
+{
+    auto result = WebCore::parseQuirkTable(quirkTableJSON({ validLocalhostRow,
+        R"({ "matches": ["*://*.bad.example/*"], "notARealField": true, "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s }));
+    ASSERT_EQ(result.errors.size(), 1u);
+    ASSERT_EQ(result.table.quirks.size(), 1u);
+
+    auto table = WebCore::downloadedQuirkTableToInstall(WTF::move(result));
+    ASSERT_TRUE(table.has_value());
+    ASSERT_EQ(table->quirks.size(), 1u);
+    EXPECT_EQ(table->quirks[0].matches[0].string(), "*://localhost/*"_str);
+}
+
+TEST_F(QuirksTest, DownloadedQuirkTableWithoutAnyParsedRowIsNotInstalled)
+{
+    for (auto json : std::initializer_list<String> {
+        "this is not a quirk table"_s, // Not JSON.
+        R"({ "rows": [] })"_s, // Not a quirk table.
+        R"({ "quirks": [] })"_s, // Valid, but no rows.
+        quirkTableJSON({ R"({ "matches": ["*://localhost/*"], "notARealField": true, "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s }), // Every row has an error.
+        quirkTableJSON({ R"({ "matches": ["*://localhost/*"], "available": "mac && !mac", "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s }), // Every row is unavailable here.
+    }) {
+        EXPECT_FALSE(WebCore::downloadedQuirkTableToInstall(WebCore::parseQuirkTable(json)).has_value()) << makeUTF8CString(json);
+    }
+}
+
+TEST_F(QuirksTest, DownloadedQuirkTableThatIsNotInstalledLeavesTheCurrentTable)
+{
+    auto installDownloadedTable = [](const String& json) {
+        if (auto table = WebCore::downloadedQuirkTableToInstall(WebCore::parseQuirkTable(json)))
+            WebCore::setQuirkTable(WTF::move(*table));
+    };
+
+    installDownloadedTable(quirkTableJSON({ validLocalhostRow }));
+    auto sizeBefore = WebCore::quirkTable().quirks.size();
+    ASSERT_EQ(sizeBefore, 1u);
+
+    installDownloadedTable(R"({ "quirks": [] })"_s);
+    EXPECT_EQ(WebCore::quirkTable().quirks.size(), sizeBefore);
+    installDownloadedTable("this is not a quirk table"_s);
+    EXPECT_EQ(WebCore::quirkTable().quirks.size(), sizeBefore);
+    installDownloadedTable(quirkTableJSON({ R"({ "matches": ["*://localhost/*"], "available": "mac && !mac", "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s }));
+    EXPECT_EQ(WebCore::quirkTable().quirks.size(), sizeBefore);
+
+    installDownloadedTable(quirkTableJSON({ validLocalhostRow, R"({ "matches": ["*://*.example.com/*"], "behaviors": [{ "id": "NeedsNavigatorUserAgentDataQuirk" }] })"_s }));
+    EXPECT_EQ(WebCore::quirkTable().quirks.size(), 2u);
+}
+
 TEST_F(QuirksTest, RowsWithStructuralErrorsAreRejected)
 {
     using enum WebCore::QuirkTableParseErrorKind;
