@@ -967,10 +967,9 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           python3 Tools/wiiu/persistent_oci_cache.py restore --root .ghcr-cache --name preflight --destination .preflight-cache
           if [ -s .preflight-cache/plan.json ]; then
-            # Rebase the Git tree guards only for new C++ translation units that
-            # were not dependencies of any cached successful object. These files
-            # are still compiled by the real Ninja build; edits to cached inputs,
-            # headers, generators, or build configuration remain cache misses.
+            # Reuse the successful-only object snapshot when the build tools are unchanged.
+            # Record exact Source-tree changes, but do not precompile them here: keep changed
+            # dependency mtimes newer so the real Ninja build recompiles affected objects once.
             python3 - <<'PY'
           import json
           import pathlib
@@ -992,44 +991,29 @@ jobs:
                   current_source = git_value("rev-parse", "HEAD:Source")
                   can_rebase_source = bool(old_source)
                   changed_sources = []
-                  if can_rebase_source and old_source != current_source:
+                  if old_source and old_source != current_source:
                       try:
                           changed_sources = git_value(
                               "diff", "--name-only", "--no-renames",
                               old_source, current_source
                           ).splitlines()
                       except subprocess.CalledProcessError:
-                          changed_sources = []
                           can_rebase_source = False
                           print("Preflight cache cannot be safely rebased because its source tree is unavailable in this checkout.")
-                      dependencies = plan.get("workspace_dependencies")
-                      if not isinstance(dependencies, list):
-                          can_rebase_source = False
-                          dependencies = []
-                      dependencies = set(dependencies)
-                      allowed_suffixes = {".c", ".cc", ".cpp", ".cxx"}
-                      unsafe_changes = [
-                          name for name in changed_sources
-                          if f"Source/{name}" in dependencies
-                          or pathlib.PurePosixPath(name).suffix.lower() not in allowed_suffixes
-                      ]
-                      can_rebase_source = can_rebase_source and not unsafe_changes
-                      if unsafe_changes:
-                          print(
-                              "Preflight cache cannot be reused after changes to cached inputs "
-                              "or non-translation-unit files: " + ", ".join(unsafe_changes[:20])
-                          )
 
                   if can_rebase_source:
                       if old_source != current_source:
+                          plan["source_tree_before_rebase"] = old_source
+                          plan["rebased_source_changes"] = changed_sources
                           trees["Source"] = current_source
                           print(
-                              f"Reusing successful-object preflight decision across "
-                              f"{len(changed_sources)} uncached C/C++ translation-unit change(s)."
+                              f"Reusing successful-only object cache across {len(changed_sources)} "
+                              "committed Source change(s); the real Ninja build will recompile "
+                              "affected outputs once, without a separate preflight pass."
                           )
                       # Workflow-only cache plumbing changes do not alter compiler
-                      # inputs; the build graph, commands, toolchain and object
-                      # manifest are checked independently by preflight_cache.py.
+                      # inputs; build graph, commands, toolchain and object manifest
+                      # are checked independently by preflight_cache.py.
                       trees[".github/workflows/build.yml"] = git_value(
                           "rev-parse", "HEAD:.github/workflows/build.yml"
                       )
