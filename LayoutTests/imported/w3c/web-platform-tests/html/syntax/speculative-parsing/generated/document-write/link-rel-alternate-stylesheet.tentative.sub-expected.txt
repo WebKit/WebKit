@@ -1,8 +1,4 @@
 
-    <!-- speculative case in document.write -->
-    <link rel="alternate stylesheet" href="/html/syntax/speculative-parsing/resources/stash.py?action=put&amp;uuid=5fb8eb5b-8eb5-444b-8b3f-47df186e51b0&amp;encodingcheck=&Gbreve;">
 
-
-
-FAIL Speculative parsing, document.write(): link-rel-alternate-stylesheet Unhandled rejection: assert_equals: non-speculative case incorrectly fetched expected "" but got "param-encodingcheck: %C4%9E\r\n"
+FAIL Speculative parsing, document.write(): link-rel-alternate-stylesheet Unhandled rejection: assert_equals: non-speculative case incorrectly fetched expected "" but got "param-encodingcheck: %C4%9E\r\nReferer: http://web-platform.test:8800/html/syntax/speculative-parsing/generated/resources/link-rel-alternate-stylesheet-nonspeculative.sub.html?uuid=83e6c129-92de-4ceb-8d96-60a294b072e5\r\nAccept: text/css,*/*;q=0.1"
 
