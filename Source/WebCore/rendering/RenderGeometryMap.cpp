@@ -48,7 +48,8 @@ void RenderGeometryMap::mapToContainer(TransformState& transformState, const Ren
 {
     // If the mapping includes something like columns, we have to go via renderers.
     if (hasNonUniformStep()) {
-        m_mapping.last().m_renderer->mapLocalToContainer(container, transformState, MapCoordinatesMode::ApplyContainerFlip | m_mapCoordinatesFlags);
+        CheckedPtr renderer = m_mapping.last().m_renderer;
+        renderer->mapLocalToContainer(container, transformState, MapCoordinatesMode::ApplyContainerFlip | m_mapCoordinatesFlags);
         return;
     }
     

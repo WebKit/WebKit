@@ -402,7 +402,7 @@ void RenderLayer::updateAncestorDependentStateForSVG()
 {
     ASSERT(m_svgData);
     ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
-    m_svgData->enclosingHiddenOrResourceContainer = ancestorsOfType<RenderSVGHiddenContainer>(renderer()).first();
+    m_svgData->enclosingHiddenOrResourceContainer = ancestorOfType<RenderSVGHiddenContainer>(renderer());
     if (renderer().isRenderSVGRoot())
         updateEstablishesBlendingIsolationGroup();
 }

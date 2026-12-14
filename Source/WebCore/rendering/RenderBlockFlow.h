@@ -435,7 +435,7 @@ private:
     bool recomputeLogicalWidthAndColumnWidth();
     LayoutUnit columnGap() const;
     
-    RenderBlockFlow* previousSiblingWithOverhangingFloats(bool& parentHasFloats) const;
+    CheckedPtr<RenderBlockFlow> previousSiblingWithOverhangingFloats(bool& parentHasFloats) const;
 
     void checkForPaginationLogicalHeightChange(RelayoutChildren&, LayoutUnit& pageLogicalHeight, bool& pageLogicalHeightChanged);
 

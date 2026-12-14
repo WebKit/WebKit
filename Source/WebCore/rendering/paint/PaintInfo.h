@@ -144,7 +144,7 @@ struct PaintInfo {
     OverlapTestRequestMap* overlapTestRequests;
     SUPPRESS_FORWARD_DECL_MEMBER const RenderLayerModelObject* paintContainer; // the layer object that originates the current painting
     SUPPRESS_FORWARD_DECL_MEMBER const RenderLayer* m_enclosingSelfPaintingLayer { nullptr };
-    RegionContext* regionContext { nullptr }; // For PaintPhase::EventRegion and PaintPhase::Accessibility.
+    CheckedPtr<RegionContext> regionContext; // For PaintPhase::EventRegion and PaintPhase::Accessibility.
 
 private:
     GraphicsContext* m_context;

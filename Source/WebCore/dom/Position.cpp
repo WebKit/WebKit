@@ -1465,7 +1465,7 @@ TextDirection Position::primaryDirection() const
 {
     if (!m_anchorNode || !m_anchorNode->renderer())
         return TextDirection::LTR;
-    if (auto* blockFlow = lineageOfType<RenderBlockFlow>(*m_anchorNode->renderer()).first())
+    if (auto* blockFlow = selfOrAncestorOfType<RenderBlockFlow>(*m_anchorNode->renderer()))
         return blockFlow->style().writingMode().bidiDirection();
     return TextDirection::LTR;
 }

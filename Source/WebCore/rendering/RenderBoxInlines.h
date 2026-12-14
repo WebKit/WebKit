@@ -24,6 +24,7 @@
 #include <WebCore/RenderBox.h>
 #include <WebCore/RenderBoxModelObjectInlines.h>
 #include <WebCore/RenderElementInlines.h>
+#include <WebCore/RenderHTMLCanvas.h>
 #include <WebCore/StyleContainmentCheckerInlines.h>
 
 namespace WebCore {

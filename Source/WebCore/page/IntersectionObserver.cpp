@@ -436,7 +436,7 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
                 if (CheckedPtr legacySVGRoot = dynamicDowncast<LegacyRenderSVGRoot>(rootRenderer))
                     return SVGRenderSupport::findTreeRootObject(*targetRenderer) == legacySVGRoot;
                 if (CheckedPtr svgRoot = dynamicDowncast<RenderSVGRoot>(rootRenderer))
-                    return lineageOfType<RenderSVGRoot>(*targetRenderer).first() == svgRoot;
+                    return selfOrAncestorOfType<RenderSVGRoot>(*targetRenderer) == svgRoot;
 
                 // isContainingBlockAncestorFor is only available on RenderBlock.
                 CheckedPtr rootBlock = dynamicDowncast<RenderBlock>(rootRenderer);

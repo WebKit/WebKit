@@ -92,11 +92,11 @@ public:
 
     virtual void updateSpaceShortageForSizeContainment(const RenderBlock*, LayoutUnit offset, LayoutUnit shortage) = 0;
 
-    virtual RenderFragmentContainer* fragmentAtBlockOffset(const RenderBox*, LayoutUnit, bool extendLastFragment = false) const;
+    virtual CheckedPtr<RenderFragmentContainer> fragmentAtBlockOffset(const RenderBox*, LayoutUnit, bool extendLastFragment = false) const;
 
     bool fragmentsHaveUniformLogicalHeight() const { return m_fragmentsHaveUniformLogicalHeight; }
 
-    virtual RenderFragmentContainer* mapFromFlowToFragment(TransformState&) const = 0;
+    virtual CheckedPtr<RenderFragmentContainer> mapFromFlowToFragment(TransformState&) const = 0;
 
     void logicalWidthChangedInFragmentsForBlock(const RenderBlock&, RelayoutChildren&);
 

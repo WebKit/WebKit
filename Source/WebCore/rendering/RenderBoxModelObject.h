@@ -244,9 +244,9 @@ public:
     enum class ScaleByUsedZoom : bool { No, Yes };
     LayoutSize calculateImageIntrinsicDimensions(const Style::Image&, const ImageSizingContext&, ScaleByUsedZoom) const;
 
-    RenderBlock* containingBlockForAutoHeightDetection(const Style::PreferredSize& logicalHeight) const;
-    RenderBlock* containingBlockForAutoHeightDetection(const Style::MinimumSize& logicalHeight) const;
-    RenderBlock* containingBlockForAutoHeightDetection(const Style::MaximumSize& logicalHeight) const;
+    CheckedPtr<RenderBlock> containingBlockForAutoHeightDetection(const Style::PreferredSize& logicalHeight) const;
+    CheckedPtr<RenderBlock> containingBlockForAutoHeightDetection(const Style::MinimumSize& logicalHeight) const;
+    CheckedPtr<RenderBlock> containingBlockForAutoHeightDetection(const Style::MaximumSize& logicalHeight) const;
 
     // Out-of-flow boxes this renderer is the containing block for.
     void addOutOfFlowBox(RenderBox&);
@@ -274,11 +274,11 @@ protected:
     bool hasVisibleBoxDecorationStyle() const;
 
 protected:
-    const RenderElement* pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const override;
+    CheckedPtr<const RenderElement> pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const override;
     virtual RepaintRects computeVisibleRectsUsingPaintOffset(const RepaintRects&) const;
 
 private:
-    RenderBlock* containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const;
+    CheckedPtr<RenderBlock> containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const;
 };
 
 NODELETE bool isEmptyInline(const RenderBoxModelObject&);

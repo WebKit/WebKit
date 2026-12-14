@@ -171,7 +171,7 @@ public:
     ~LayoutStateMaintainer();
 
 private:
-    LocalFrameViewLayoutContext& m_context;
+    const CheckedRef<LocalFrameViewLayoutContext> m_context;
     bool m_paintOffsetCacheIsDisabled { false };
     bool m_didPushLayoutState { false };
 };

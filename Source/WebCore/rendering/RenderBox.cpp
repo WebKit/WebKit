@@ -245,13 +245,13 @@ bool RenderBox::hasFragmentRangeInFragmentedFlow() const
     return false;
 }
 
-static RenderBlockFlow* outermostBlockContainingFloat(RenderBox& box)
+static CheckedPtr<RenderBlockFlow> outermostBlockContainingFloat(RenderBox& box)
 {
     ASSERT(box.isFloating());
-    RenderBlockFlow* parentBlock = nullptr;
-    for (auto& ancestor : ancestorsOfType<RenderBlockFlow>(box)) {
-        if (!parentBlock || ancestor.containsFloat(box))
-            parentBlock = &ancestor;
+    CheckedPtr<RenderBlockFlow> parentBlock;
+    for (CheckedPtr ancestor = RenderTraversal::findAncestorOfType<RenderBlockFlow>(box); ancestor; ancestor = RenderTraversal::findAncestorOfType<RenderBlockFlow>(*ancestor)) {
+        if (!parentBlock || ancestor->containsFloat(box))
+            parentBlock = ancestor;
     }
     return parentBlock;
 }
@@ -436,7 +436,7 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     CheckedRef documentElementRenderer = *documentElement->renderer();
     auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
         && box.document().body() == box.element()
-        && Style::Adjuster::bodyOverflowPropagatesToViewport(documentElementRenderer->style(), styleToUse);
+        && Style::Adjuster::bodyOverflowPropagatesToViewport(protect(documentElementRenderer->style()), styleToUse);
     return !overflowPropagatesToViewport;
 }
 
@@ -562,10 +562,12 @@ void RenderBox::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) const
     RenderBoxModelObject::absoluteQuads(quads, wasFixed);
 }
 
-RenderHTMLCanvas* RenderBox::drawableCanvas() const
+CheckedPtr<RenderHTMLCanvas> RenderBox::drawableCanvas() const
 {
-    auto* canvasRenderer = ancestorsOfType<RenderHTMLCanvas>(*this).first();
-    return canvasRenderer && canvasRenderer->hasDrawableContent() ? const_cast<RenderHTMLCanvas*>(canvasRenderer) : nullptr;
+    CheckedPtr canvasRenderer = RenderTraversal::findAncestorOfType<RenderHTMLCanvas>(*this);
+    if (!canvasRenderer || !canvasRenderer->hasDrawableContent())
+        return nullptr;
+    return canvasRenderer;
 }
 
 void RenderBox::applyTransform(TransformationMatrix& t, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
@@ -616,7 +618,8 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
 
 LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, LayoutUnit availableWidth, const RenderBoxModelObject& containingBlock, AllowIntrinsic allowIntrinsic) const
 {
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
     auto computedMaxWidth = LayoutUnit::max();
     if (!styleToUse.logicalMaxWidth().isNone() && (allowIntrinsic == AllowIntrinsic::Yes || !styleToUse.logicalMaxWidth().isIntrinsic()))
         computedMaxWidth = computeLogicalWidthUsing(styleToUse.logicalMaxWidth(), availableWidth, containingBlock);
@@ -661,7 +664,8 @@ LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, Lay
 
 LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, std::optional<LayoutUnit> intrinsicContentHeight, IsComputingIntrinsicSize isComputingIntrinsicSize) const
 {
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
     std::optional<LayoutUnit> computedLogicalMaxHeight;
     if (!styleToUse.logicalMaxHeight().isNone()) {
         // Per CSS Sizing 3 section 5.1 rule (a), the entire value of a max-size
@@ -728,7 +732,8 @@ LayoutUnit RenderBox::constrainContentBoxLogicalHeightByMinMax(LayoutUnit logica
 {
     // If the min/max height and logical height are both percentages we take advantage of already knowing the current resolved percentage height
     // to avoid recursing up through our containing blocks again to determine it.
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
 
     auto percentageLogicalHeight = styleToUse.logicalHeight().tryPercentage();
 
@@ -2240,9 +2245,9 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
     auto treatAsReplaced = [&] {
         // FIXME: Account for block-flow in flexible boxes.
         // https://bugs.webkit.org/show_bug.cgi?id=46418
-        auto& parent = *this->parent();
-        bool inVerticalBox = parent.isRenderDeprecatedFlexibleBox() && (parent.style().boxOrient() == BoxOrient::Vertical);
-        bool stretching = (parent.style().boxAlign() == BoxAlignment::Stretch);
+        CheckedRef parent = *this->parent();
+        bool inVerticalBox = parent->isRenderDeprecatedFlexibleBox() && (parent->style().boxOrient() == BoxOrient::Vertical);
+        bool stretching = (parent->style().boxAlign() == BoxAlignment::Stretch);
         auto isReplaced = is<RenderReplaced>(*this) && (!inVerticalBox || !stretching);
         if (!isReplaced)
             return false;
@@ -2268,8 +2273,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         return;
     }
 
-    const RenderBoxModelObject& containingBlock = *this->containingBlock();
-    bool hasPerpendicularContainingBlock = containingBlock.isHorizontalWritingMode() != isHorizontalWritingMode();
+    CheckedRef<const RenderBoxModelObject> containingBlock = *this->containingBlock();
+    bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
 
     // Width calculations
     auto logicalWidth = [&] {
@@ -2308,7 +2313,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         auto containerLogicalWidthForAutoMargins = containerLogicalWidth;
         if (CheckedPtr block = dynamicDowncast<RenderBlock>(containingBlock); block && avoidsFloats() && block->containsFloats())
             containerLogicalWidthForAutoMargins = block->availableLogicalWidthForLine(logicalTop(), availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding));
-        bool hasInvertedDirection = containingBlock.writingMode().isInlineOpposing(writingMode());
+        bool hasInvertedDirection = containingBlock->writingMode().isInlineOpposing(writingMode());
         computeInlineDirectionMargins(containingBlock, containerLogicalWidth, containerLogicalWidthForAutoMargins, computedValues.extent,
             hasInvertedDirection ? computedValues.margins.end : computedValues.margins.start,
             hasInvertedDirection ? computedValues.margins.start : computedValues.margins.end);
@@ -2322,7 +2327,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
             return true;
 #if ENABLE(MATHML)
         // RenderMathMLBlocks take the size of their content so we must not adjust the margin to fill the container size.
-        if (containingBlock.isRenderMathMLBlock())
+        if (containingBlock->isRenderMathMLBlock())
             return true;
 #endif
         if (hasPerpendicularContainingBlock)
@@ -2335,7 +2340,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         // rather than by adjusting a margin, leaving the used margins at their specified values.
         // https://drafts.csswg.org/css-align-3/#justify-block
         if (is<RenderBlockFlow>(containingBlock) && !isAnonymous()) {
-            if (!style().justifySelf().resolve(&containingBlock.style()).isNormalStretchOrLegacy())
+            // style() returns members of this renderer and of containingBlock, which is protected above.
+            SUPPRESS_UNCHECKED_ARG if (!style().justifySelf().resolve(&containingBlock->style()).isNormalStretchOrLegacy())
                 return true;
         }
 
@@ -2343,7 +2349,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
     };
     if (!shouldIgnoreOverconstrainedMargin()) {
         auto availableSpaceForMargin = containerLogicalWidth - computedValues.extent;
-        bool hasInvertedDirection = containingBlock.writingMode().isInlineOpposing(writingMode());
+        bool hasInvertedDirection = containingBlock->writingMode().isInlineOpposing(writingMode());
         if (hasInvertedDirection)
             computedValues.margins.start = availableSpaceForMargin - computedValues.margins.end;
         else
@@ -2658,7 +2664,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
 
     // This code may look a bit strange.  Basically width:intrinsic should clamp the size when testing both
     // min-width and width.  max-width is only clamped if it is also intrinsic.
-    auto& style = this->style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& style = this->style();
     auto& logicalWidth = style.logicalWidth();
     if (logicalWidth.isIntrinsicKeyword())
         return true;
@@ -2728,7 +2735,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
     // https://drafts.csswg.org/css-align-3/#justify-block
     auto isBlockLevelInFlowBox = !isInline() && !isFloatingOrOutOfFlowPositioned() && !isAnonymous();
     if (CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(containingBlock()); blockContainer && isBlockLevelInFlowBox) {
-        if (!style.justifySelf().resolve(&blockContainer->style()).isNormalStretchOrLegacy())
+        // style() returns a member of blockContainer, which is protected above.
+        SUPPRESS_UNCHECKED_ARG if (!style.justifySelf().resolve(&blockContainer->style()).isNormalStretchOrLegacy())
             return true;
     }
 
@@ -2737,7 +2745,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
 
 void RenderBox::computeInlineDirectionMargins(const RenderBoxModelObject& containingBlock, LayoutUnit containerWidth, std::optional<LayoutUnit> availableSpaceAdjustedWithFloats, LayoutUnit childWidth, LayoutUnit& marginStart, LayoutUnit& marginEnd) const
 {
-    auto& containingBlockStyle = containingBlock.style();
+    // style() returns a member of containingBlock, a parameter that outlives this function.
+    SUPPRESS_UNCHECKED_LOCAL auto& containingBlockStyle = containingBlock.style();
     auto marginStartLength = style().marginStart(containingBlockStyle.writingMode());
     auto marginEndLength = style().marginEnd(containingBlockStyle.writingMode());
 
@@ -2914,7 +2923,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         return computedValues;
     }
 
-    auto& parent = *this->parent();
+    CheckedRef parent = *this->parent();
 
     // Context here refers to the general term and not necessarily a formatting context
     // since, for example, we might compute the logical height from the aspect ratio.
@@ -3023,9 +3032,9 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
     computedValues.extent = usedLogicalHeight();
 
     auto computeMargins = [&] {
-        auto& containingBlock = *this->containingBlock();
-        bool hasPerpendicularContainingBlock = containingBlock.isHorizontalWritingMode() != isHorizontalWritingMode();
-        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock.writingMode(), writingMode()) : containingBlock.writingMode().isBlockOpposing(writingMode());
+        CheckedRef containingBlock = *this->containingBlock();
+        bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
+        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock->writingMode(), writingMode()) : containingBlock->writingMode().isBlockOpposing(writingMode());
         auto marginBefore = shouldFlipBeforeAfter ? computedValues.margins.after : computedValues.margins.before;
         auto marginAfter = shouldFlipBeforeAfter ? computedValues.margins.before : computedValues.margins.after;
 
@@ -3046,7 +3055,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         if (isDocumentElementRenderer())
             return true;
         auto* documentElementRenderer = document().documentElement()->renderer();
-        return isBody() && &parent == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
+        return isBody() && parent.ptr() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
     };
     if (stretchesToViewport() || paginatedContentNeedsBaseHeight()) {
         auto margins = collapsedMarginBefore() + collapsedMarginAfter();
@@ -4304,7 +4313,8 @@ bool RenderBox::shrinkToAvoidFloats() const
 
 bool RenderBox::avoidsFloats() const
 {
-    return avoidsFloats(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return avoidsFloats(*this, style());
 }
 
 bool RenderBox::avoidsFloats(const RenderBox& box, const Style::ComputedStyle& style)
@@ -4944,7 +4954,7 @@ static inline bool shouldComputeLogicalWidthFromAspectRatioAndInsets(const Rende
     return style->logicalHeight().isAuto();
 }
 
-static RenderBoxModelObject* containingBlockForStretchResolution(const RenderBox& box)
+static CheckedPtr<RenderBoxModelObject> containingBlockForStretchResolution(const RenderBox& box)
 {
     auto isIgnoredAsContainingBlock = [](auto& candidate) {
         // Flow threads (multicol/paged) are invisible to the DOM; their children should
@@ -4970,7 +4980,7 @@ static RenderBoxModelObject* containingBlockForStretchResolution(const RenderBox
     // Walks past anonymous boxes that the CSS 2 Section 9.2.1.1 rule says to ignore
     // when resolving values that would refer to them, returning the first ancestor
     // that is a legitimate containing block for value resolution.
-    RenderBoxModelObject* ancestor = box.containingBlock();
+    CheckedPtr<RenderBoxModelObject> ancestor = box.containingBlock();
     while (ancestor && isIgnoredAsContainingBlock(*ancestor))
         ancestor = ancestor->containingBlock();
     return ancestor;

@@ -34,7 +34,8 @@
 namespace WebCore {
 
 inline bool RenderElement::hasBackdropFilter() const { return !style().backdropFilter().isNone(); }
-inline bool RenderElement::hasBackground() const { return style().hasBackground(); }
+// style() returns a member of this renderer, so it lives as long as the renderer.
+inline bool RenderElement::hasBackground() const { SUPPRESS_UNCHECKED_ARG return style().hasBackground(); }
 inline bool RenderElement::hasBlendMode() const { return style().usedBlendMode() != BlendMode::Normal; }
 inline bool RenderElement::hasClip() const { return isOutOfFlowPositioned() && !style().clip().isAuto(); }
 inline bool RenderElement::hasClipOrNonVisibleOverflow() const { return hasClip() || hasNonVisibleOverflow(); }
@@ -42,11 +43,13 @@ inline bool RenderElement::hasClipPath() const { return !style().clipPath().isNo
 inline bool RenderElement::hasFilter() const { return !style().filter().isNone(); }
 inline bool RenderElement::hasHiddenBackface() const { return style().backfaceVisibility() == BackfaceVisibility::Hidden; }
 inline bool RenderElement::hasMask() const { return Style::hasImageInAnyLayer(style().maskLayers()) || !style().maskBorderSource().isNone(); }
-inline bool RenderElement::hasOutline() const { return style().hasOutline() || hasOutlineAnnotation(); }
+// style() returns a member of this renderer, so it lives as long as the renderer.
+inline bool RenderElement::hasOutline() const { SUPPRESS_UNCHECKED_ARG return style().hasOutline() || hasOutlineAnnotation(); }
 inline bool RenderElement::hasShapeOutside() const { return !style().shapeOutside().isNone(); }
 inline bool RenderElement::isTransparent() const { return !style().opacity().isOpaque(); }
 inline float RenderElement::opacity() const { return style().opacity().value.value.value; }
-inline FloatRect RenderElement::transformReferenceBoxRect() const { return transformReferenceBoxRect(style()); }
+// style() returns a member of this renderer, so it lives as long as the renderer.
+inline FloatRect RenderElement::transformReferenceBoxRect() const { SUPPRESS_UNCHECKED_ARG return transformReferenceBoxRect(style()); }
 inline FloatRect RenderElement::transformReferenceBoxRect(const Style::ComputedStyle& style) const { return referenceBoxRect(transformBoxToCSSBoxType(style.transformBox())); }
 
 #if HAVE(CORE_MATERIAL)
@@ -67,7 +70,8 @@ inline bool RenderElement::mayContainOutOfFlowPositionedObjects(const Style::Com
             || checker.shouldApplyPaintContainment();
     };
 
-    auto& style = styleToUse ? *styleToUse : this->style();
+    // styleToUse is a parameter and style() returns a member of this renderer, so both outlive this function.
+    SUPPRESS_UNCHECKED_LOCAL auto& style = styleToUse ? *styleToUse : this->style();
     return isRenderView()
         || (canEstablishContainingBlockWithTransform() && (styleToUse ? styleToUse->hasTransformRelatedProperty() : hasTransformRelatedProperty()))
         || (!style.backdropFilter().isNone() && !isDocumentElementRenderer())
@@ -83,17 +87,23 @@ inline bool RenderElement::mayContainOutOfFlowPositionedObjects(const Style::Com
 
 inline bool RenderElement::canContainAbsolutelyPositionedObjects(const Style::ComputedStyle* styleToUse) const
 {
-    auto& style = styleToUse ? *styleToUse : this->style();
-    return mayContainOutOfFlowPositionedObjects(styleToUse)
-        || style.position() != Style::PositionType::Static
+    if (mayContainOutOfFlowPositionedObjects(styleToUse))
+        return true;
+    // styleToUse is a parameter and style() returns a member of this renderer, so both outlive this function.
+    SUPPRESS_UNCHECKED_LOCAL auto& style = styleToUse ? *styleToUse : this->style();
+    return style.position() != Style::PositionType::Static
         || (isRenderBlock() && style.willChange().createsContainingBlockForAbsolutelyPositioned(isDocumentElementRenderer()));
 }
 
 inline bool RenderElement::canContainFixedPositionObjects(const Style::ComputedStyle* styleToUse) const
 {
-    auto& style = styleToUse ? *styleToUse : this->style();
-    return mayContainOutOfFlowPositionedObjects(styleToUse)
-        || (isRenderBlock() && style.willChange().createsContainingBlockForOutOfFlowPositioned(isDocumentElementRenderer()));
+    if (mayContainOutOfFlowPositionedObjects(styleToUse))
+        return true;
+    if (!isRenderBlock())
+        return false;
+    // styleToUse is a parameter and style() returns a member of this renderer, so both outlive this function.
+    SUPPRESS_UNCHECKED_LOCAL auto& style = styleToUse ? *styleToUse : this->style();
+    return style.willChange().createsContainingBlockForOutOfFlowPositioned(isDocumentElementRenderer());
 }
 
 inline bool RenderElement::createsGroupForStyleExcludingClipPathAndMask(const Style::ComputedStyle& style)
@@ -116,7 +126,8 @@ inline bool RenderElement::createsGroupForStyle(const Style::ComputedStyle& styl
 
 inline bool RenderElement::createsGroup() const
 {
-    return createsGroupForStyle(style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return createsGroupForStyle(style());
 }
 
 inline bool RenderElement::shouldApplyAnyContainment() const

@@ -117,7 +117,7 @@ public:
 #endif
 
     // Return the renderer whose background style is used to paint the root background.
-    RenderElement* rendererForRootBackground() const;
+    CheckedPtr<RenderElement> rendererForRootBackground() const;
 
     RenderSelection& selection() LIFETIME_BOUND { return m_selection; }
 
@@ -249,7 +249,7 @@ private:
     void setPageSettings(const RenderTreePageSettings&);
 
     void mapLocalToContainer(const RenderLayerModelObject* repaintContainer, TransformState&, OptionSet<MapCoordinatesMode>, bool* wasFixed) const override;
-    const RenderElement* pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const override;
+    CheckedPtr<const RenderElement> pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const override;
     void mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode>, TransformState&) const override;
     bool requiresFragmentedFlow() const override;
 

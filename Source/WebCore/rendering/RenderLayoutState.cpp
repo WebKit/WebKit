@@ -279,18 +279,18 @@ LayoutStateMaintainer::LayoutStateMaintainer(RenderBox& root, LayoutSize offset,
     : m_context(root.view().frameView().layoutContext())
     , m_paintOffsetCacheIsDisabled(disablePaintOffsetCache)
 {
-    m_didPushLayoutState = m_context.pushLayoutState(root, offset, pageHeight, pageHeightChanged);
+    m_didPushLayoutState = m_context->pushLayoutState(root, offset, pageHeight, pageHeightChanged);
     if (m_didPushLayoutState && m_paintOffsetCacheIsDisabled)
-        m_context.disablePaintOffsetCache();
+        m_context->disablePaintOffsetCache();
 }
 
 LayoutStateMaintainer::~LayoutStateMaintainer()
 {
     if (!m_didPushLayoutState)
         return;
-    m_context.popLayoutState();
+    m_context->popLayoutState();
     if (m_paintOffsetCacheIsDisabled)
-        m_context.enablePaintOffsetCache();
+        m_context->enablePaintOffsetCache();
 }
 
 LayoutStateDisabler::LayoutStateDisabler(CheckedRef<LocalFrameViewLayoutContext>&& context)

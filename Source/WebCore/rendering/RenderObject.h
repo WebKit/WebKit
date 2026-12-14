@@ -396,9 +396,9 @@ public:
 
     NODELETE WEBCORE_EXPORT RenderBox& enclosingBox() const;
     NODELETE RenderBoxModelObject& enclosingBoxModelObject() const;
-    RenderBox* enclosingScrollableContainer() const;
+    CheckedPtr<RenderBox> enclosingScrollableContainer() const;
     // The nearest scroll container that can scroll in the given axis, skipping single-axis scroll containers that clip it.
-    RenderBox* enclosingScrollableContainer(BoxAxis) const;
+    CheckedPtr<RenderBox> enclosingScrollableContainer(BoxAxis) const;
 
     // Return our enclosing flow thread if we are contained inside one. Follows the containing block chain.
     RenderFragmentedFlow* enclosingFragmentedFlow() const;
@@ -767,7 +767,7 @@ public:
     RenderElement* container(const RenderLayerModelObject* repaintContainer, bool& repaintContainerSkipped) const;
     bool isAncestorContainerOfRenderer(const RenderObject&) const;
 
-    RenderElement* markContainingBlocksForLayout(RenderElement* layoutRoot = nullptr);
+    CheckedPtr<RenderElement> markContainingBlocksForLayout(RenderElement* layoutRoot = nullptr);
     inline void setNeedsLayout(MarkingBehavior = MarkingBehavior::ContainingBlockChain);
     enum class HadSkippedLayout { No, Yes };
     void clearNeedsLayout(HadSkippedLayout = HadSkippedLayout::No);

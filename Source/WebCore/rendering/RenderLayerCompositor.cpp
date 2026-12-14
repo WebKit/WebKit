@@ -162,7 +162,7 @@ struct RenderLayerCompositor::CompositingState {
     {
     }
     
-    NODELETE CompositingState stateForPaintOrderChildren(RenderLayer& layer) const
+    CompositingState stateForPaintOrderChildren(RenderLayer& layer) const
     {
         UNUSED_PARAM(layer);
         CompositingState childState(compositingAncestor);
@@ -236,9 +236,9 @@ struct RenderLayerCompositor::CompositingState {
         return compositingAncestor && !compositingAncestor->isRenderViewLayer();
     }
 
-    RenderLayer* compositingAncestor;
-    RenderLayer* backingSharingAncestor { nullptr };
-    RenderLayer* stackingContextAncestor { nullptr };
+    CheckedPtr<RenderLayer> compositingAncestor;
+    CheckedPtr<RenderLayer> backingSharingAncestor;
+    CheckedPtr<RenderLayer> stackingContextAncestor;
     bool subtreeIsCompositing { false };
     bool testingOverlap { true };
     bool fullPaintOrderTraversalRequired { false };
@@ -261,7 +261,7 @@ struct RenderLayerCompositor::UpdateBackingTraversalState {
     {
     }
 
-    NODELETE UpdateBackingTraversalState stateForDescendants() const
+    UpdateBackingTraversalState stateForDescendants() const
     {
         UpdateBackingTraversalState state(compositingAncestor, layersClippedByScrollers, overflowScrollLayers);
         state.clipEscapingLayers = clipEscapingLayers;
@@ -271,7 +271,7 @@ struct RenderLayerCompositor::UpdateBackingTraversalState {
         return state;
     }
 
-    RenderLayer* compositingAncestor;
+    CheckedPtr<RenderLayer> compositingAncestor;
 
     // List of layers in the current stacking context that are clipped by ancestor scrollers.
     Vector<RenderLayer*>* layersClippedByScrollers;
@@ -375,7 +375,7 @@ private:
     void issuePendingRepaints();
 
     Vector<Provider> m_backingProviderCandidates;
-    RenderLayer* m_backingSharingStackingContext { nullptr };
+    CheckedPtr<RenderLayer> m_backingSharingStackingContext;
     BackingSharingSequenceIdentifier m_sequenceIdentifier { BackingSharingSequenceIdentifier::generate() };
     InlineWeakKeyHashSet<RenderLayer> m_layersPendingRepaint;
 };

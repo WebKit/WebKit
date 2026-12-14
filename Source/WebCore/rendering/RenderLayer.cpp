@@ -583,10 +583,10 @@ void RenderLayer::insertOnlyThisLayer()
     clearClipRectsIncludingDescendants();
 }
 
-void RenderLayer::removeOnlyThisLayer()
+bool RenderLayer::removeOnlyThisLayer()
 {
     if (!m_parent)
-        return;
+        return false;
 
     CheckedPtr parentLayer = parent();
     protect(compositor())->layerWillBeRemoved(*parentLayer, *this);
@@ -615,7 +615,7 @@ void RenderLayer::removeOnlyThisLayer()
 
     // Remove us from the parent.
     parentLayer->removeChild(*this);
-    renderer().destroyLayer();
+    return true;
 }
 
 static bool hasTransformRelatedPropertyForStackingContext(const RenderLayerModelObject& renderer)
@@ -2171,9 +2171,9 @@ void RenderLayer::updateAncestorDependentState()
     bool canvasDrawable = false;
 
     if (renderer().document().mayHaveRenderedSVGForeignObjects()) {
-        if (ancestorsOfType<LegacyRenderSVGForeignObject>(renderer()).first())
+        if (ancestorOfType<LegacyRenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
-        else if (m_svgData && ancestorsOfType<RenderSVGForeignObject>(renderer()).first())
+        else if (m_svgData && ancestorOfType<RenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
     }
 
@@ -2286,7 +2286,7 @@ bool RenderLayer::computeHasVisibleContent() const
         }
         return { };
     };
-    const auto* renderer = this->renderer().firstChild();
+    CheckedPtr<const RenderObject> renderer = this->renderer().firstChild();
     while (renderer) {
         if (CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer); renderElement && !renderElement->hasSelfPaintingLayer()) {
             if (renderElement->usedStyle().visibility() == UsedVisibility::Visible)
@@ -2389,13 +2389,13 @@ bool RenderLayer::updateLayerPosition(OptionSet<UpdateLayerPositionsFlag>* flags
     }
 
     if (!renderer().isOutOfFlowPositioned()) {
-        auto* ancestor = renderer().parent();
+        CheckedPtr ancestor = renderer().parent();
         // We must adjust our position by walking up the render tree looking for the
         // nearest enclosing object with a layer.
         while (ancestor && !ancestor->hasLayer()) {
-            if (auto* boxRenderer = dynamicDowncast<RenderBox>(ancestor))
+            if (CheckedPtr boxRenderer = dynamicDowncast<RenderBox>(*ancestor))
                 localPoint += boxRenderer->topLeftLocationOffset();
-            else if (auto* svgModelObject = dynamicDowncast<RenderSVGModelObject>(ancestor))
+            else if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(*ancestor))
                 localPoint += svgModelObject->locationOffsetEquivalent();
             ancestor = ancestor->parent();
         }
@@ -2559,7 +2559,7 @@ bool RenderLayer::ancestorLayerIsInContainingBlockChain(const RenderLayer& ances
     if (&ancestor == this)
         return true;
 
-    for (const auto* currentBlock = renderer().containingBlock(); currentBlock && !is<RenderView>(*currentBlock); currentBlock = currentBlock->containingBlock()) {
+    for (CheckedPtr currentBlock = renderer().containingBlock(); currentBlock && !is<RenderView>(*currentBlock); currentBlock = currentBlock->containingBlock()) {
         auto* currLayer = currentBlock->layer();
         if (currLayer == &ancestor)
             return true;
@@ -2571,9 +2571,9 @@ bool RenderLayer::ancestorLayerIsInContainingBlockChain(const RenderLayer& ances
     return false;
 }
 
-RenderLayer* RenderLayer::enclosingAncestorForPosition(Style::PositionType position) const
+CheckedPtr<RenderLayer> RenderLayer::enclosingAncestorForPosition(Style::PositionType position) const
 {
-    auto* curr = parent();
+    CheckedPtr curr = parent();
     while (curr && !isContainerForPositioned(*curr, position, establishesTopLayer()))
         curr = curr->parent();
 
@@ -2825,7 +2825,7 @@ bool RenderLayer::hasAncestorWithFilterOutsets() const
     return false;
 }
 
-RenderLayer* RenderLayer::clippingRootForPainting() const
+CheckedPtr<RenderLayer> RenderLayer::clippingRootForPainting() const
 {
     if (isComposited()) {
         return const_cast<RenderLayer*>(this);
@@ -2834,18 +2834,18 @@ RenderLayer* RenderLayer::clippingRootForPainting() const
     if (paintsIntoProvidedBacking())
         return backingProviderLayer();
 
-    const RenderLayer* current = this;
+    CheckedPtr current = const_cast<RenderLayer*>(this);
     while (current) {
         if (current->isRenderViewLayer())
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         current = current->paintOrderParent();
         ASSERT(current);
         if (current->transform() || compositedWithOwnBackingStore(*current))
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         if (renderer().settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled() && current->participatesInPreserve3D() && current->renderer().style().backfaceVisibility() == BackfaceVisibility::Hidden)
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         if (current->paintsIntoProvidedBacking())
             return current->backingProviderLayer();
@@ -2870,11 +2870,11 @@ bool RenderLayer::cannotBlitToWindow() const
     return protect(parent())->cannotBlitToWindow();
 }
 
-RenderLayer* RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& info)
+CheckedPtr<RenderLayer> RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& info)
 {
     if (this == info.rootLayer || isComposited() || paintsIntoProvidedBacking() || isCanvasDrawable())
         return nullptr;
-    for (auto* ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
+    for (CheckedPtr ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
         if (ancestor->isStackingContext()) {
             if (ancestor->isComposited() || ancestor->paintsIntoProvidedBacking())
                 return nullptr;
@@ -3115,7 +3115,7 @@ static inline const RenderLayer* accumulateOffsetTowardsAncestor(const RenderLay
         // the container is transformed.
         RenderLayer* fixedPositionContainerLayer = nullptr;
         bool foundAncestor = false;
-        for (auto* currLayer = layer->parent(); currLayer; currLayer = currLayer->parent()) {
+        for (CheckedPtr currLayer = layer->parent(); currLayer; currLayer = currLayer->parent()) {
             if (currLayer == ancestorLayer)
                 foundAncestor = true;
 
@@ -3140,7 +3140,8 @@ static inline const RenderLayer* accumulateOffsetTowardsAncestor(const RenderLay
         }
     }
 
-    RenderLayer* parentLayer;
+    // Computing offsets only reads layer geometry and cannot destroy layers.
+    SUPPRESS_UNCHECKED_LOCAL SUPPRESS_UNCOUNTED_LOCAL RenderLayer* parentLayer;
     if (isOutOfFlowPosition(position)) {
         // Do what enclosingAncestorForPosition() does, but check for ancestorLayer along the way.
         parentLayer = layer->parent();
@@ -3194,7 +3195,8 @@ LayoutPoint RenderLayer::convertToLayerCoords(const RenderLayer* ancestorLayer, 
     if (ancestorLayer == this)
         return location;
 
-    const auto* currLayer = this;
+    // Computing offsets only reads layer geometry and cannot destroy layers.
+    SUPPRESS_UNCHECKED_LOCAL SUPPRESS_UNCOUNTED_LOCAL const RenderLayer* currLayer = this;
     auto locationInLayerCoords = location;
     while (currLayer && currLayer != ancestorLayer)
         currLayer = accumulateOffsetTowardsAncestor(currLayer, ancestorLayer, locationInLayerCoords, adjustForColumns);
@@ -4383,7 +4385,7 @@ void RenderLayer::paintList(LayerList layerIterator, GraphicsContext& context, c
     LayerListMutationDetector mutationChecker(*this);
 #endif
 
-    for (auto* childLayer : layerIterator) {
+    for (CheckedPtr childLayer : layerIterator) {
         if (paintFlags.contains(PaintLayerFlag::PaintingSkipDescendantViewTransition)) {
             if (childLayer->renderer().effectiveCapturedInViewTransition())
                 continue;
@@ -5737,7 +5739,7 @@ ClipRects* RenderLayer::clipRects(const ClipRectsContext& context) const
 
 bool RenderLayer::clipCrossesPaintingBoundary(ClipRectsType clipRectsType) const
 {
-    if (parent()->enclosingPaginationLayer(IncludeCompositedPaginatedLayers) != enclosingPaginationLayer(IncludeCompositedPaginatedLayers))
+    if (protect(parent())->enclosingPaginationLayer(IncludeCompositedPaginatedLayers) != enclosingPaginationLayer(IncludeCompositedPaginatedLayers))
         return true;
 
     // Root-relative clip rects don't depend on the repaint target.
@@ -6258,7 +6260,9 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
             return infiniteRect;
 
         // FIXME: border-radius not accounted for.
-        CheckedPtr<const RenderLayer> clippingRootLayer = flags & UseLocalClipRectExcludingCompositingIfPossible ? this : clippingRootForPainting();
+        CheckedPtr<const RenderLayer> clippingRootLayer = this;
+        if (!(flags & UseLocalClipRectExcludingCompositingIfPossible))
+            clippingRootLayer = clippingRootForPainting();
         LayoutSize offsetFromRoot = offsetFromAncestor(clippingRootLayer.get());
         LayoutRect clipRect = clipRectRelativeToAncestor(clippingRootLayer.get(), offsetFromRoot, infiniteRect);
         if (clipRect.isInfinite())
@@ -6619,7 +6623,8 @@ void RenderLayer::updateSelfPaintingLayer()
 
 static bool hasVisibleBoxDecorationsOrBackground(const RenderElement& renderer)
 {
-    return renderer.hasVisibleBoxDecorations() || renderer.style().hasOutline();
+    // style() returns a member of renderer, a parameter that outlives this function.
+    SUPPRESS_UNCHECKED_ARG return renderer.hasVisibleBoxDecorations() || renderer.style().hasOutline();
 }
 
 #if HAVE(SUPPORT_HDR_DISPLAY)
@@ -6665,7 +6670,7 @@ static void determineNonLayerDescendantsPaintedContent(const RenderElement& rend
     // Constrain the depth and breadth of the search for performance.
     static constexpr unsigned maxRendererTraversalCount = 200;
 
-    for (const auto& child : childrenOfType<RenderObject>(renderer)) {
+    for (CheckedPtr child = renderer.firstChild(); child; child = child->nextSibling()) {
         if (++renderersTraversed > maxRendererTraversalCount) {
             if (!request.isPaintedContentSatisfied())
                 request.makePaintedContentUndetermined();
@@ -6673,7 +6678,7 @@ static void determineNonLayerDescendantsPaintedContent(const RenderElement& rend
                 return;
         }
 
-        if (CheckedPtr renderText = dynamicDowncast<RenderText>(child)) {
+        if (auto* renderText = dynamicDowncast<RenderText>(child)) {
             if (!renderText->hasRenderedText())
                 continue;
 
@@ -6687,7 +6692,7 @@ static void determineNonLayerDescendantsPaintedContent(const RenderElement& rend
                 return;
         }
         
-        CheckedPtr childRenderElement = dynamicDowncast<RenderElement>(child);
+        auto* childRenderElement = dynamicDowncast<RenderElement>(child);
         if (!childRenderElement)
             continue;
 

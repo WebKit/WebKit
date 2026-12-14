@@ -68,13 +68,13 @@ private:
     NODELETE const Style::ComputedStyle& style() const;
     NODELETE UsedStyle usedStyle() const;
     // FIXME: Make RenderBoxModelObject functions const.
-    const RenderBoxModelObject& renderer() const { return const_cast<const RenderBoxModelObject&>(m_renderer); }
+    const RenderBoxModelObject& renderer() const { return m_renderer; }
     bool isHorizontal() const { return m_isHorizontal; }
 
     const InlineIterator::InlineBox m_inlineBox;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;
-    const RenderBoxModelObject& m_renderer;
+    const CheckedRef<const RenderBoxModelObject> m_renderer;
     const bool m_isFirstLineBox;
     const bool m_isRootInlineBox;
     const bool m_isHorizontal;

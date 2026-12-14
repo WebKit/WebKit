@@ -105,6 +105,12 @@ RenderTableSection::RenderTableSection(Document& document, UniqueRef<Style::Comp
 
 RenderTableSection::~RenderTableSection() = default;
 
+RenderTableRow* RenderTableSection::rowRendererAt(unsigned row) const
+{
+    ASSERT(!m_needsCellRecalc);
+    return m_grid[row].rowRenderer;
+}
+
 ASCIILiteral RenderTableSection::renderName() const
 {
     return (isAnonymous() || isPseudoElement()) ? "RenderTableSection (anonymous)"_s : "RenderTableSection"_s;

@@ -105,12 +105,12 @@ bool RenderSVGText::isChildAllowed(const RenderObject& child, const Style::Compu
 
 RenderSVGText* RenderSVGText::locateRenderSVGTextAncestor(RenderObject& start)
 {
-    return lineageOfType<RenderSVGText>(start).first();
+    return selfOrAncestorOfType<RenderSVGText>(start);
 }
 
 const RenderSVGText* RenderSVGText::locateRenderSVGTextAncestor(const RenderObject& start)
 {
-    return lineageOfType<RenderSVGText>(start).first();
+    return selfOrAncestorOfType<RenderSVGText>(start);
 }
 
 static inline void updateFontInAllDescendants(RenderSVGText& text)
@@ -154,9 +154,9 @@ void RenderSVGText::layout()
         updateTransform();
 
     auto isLayoutSizeChanged = [&] {
-        if (auto* legacyRootObject = lineageOfType<LegacyRenderSVGRoot>(*this).first())
+        if (auto* legacyRootObject = selfOrAncestorOfType<LegacyRenderSVGRoot>(*this))
             return legacyRootObject->isLayoutSizeChanged();
-        if (auto* rootObject = lineageOfType<RenderSVGRoot>(*this).first())
+        if (auto* rootObject = selfOrAncestorOfType<RenderSVGRoot>(*this))
             return rootObject->isLayoutSizeChanged();
         return false;
     };
