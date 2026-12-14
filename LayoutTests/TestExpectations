@@ -8460,6 +8460,7 @@ imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-003.xht
 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-baseline-009.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-sub-001.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-super-001.xht [ ImageOnlyFailure ]
+webkit.org/b/335751 imported/w3c/web-platform-tests/css/CSS2/linebox/vertical-align-middle-001.html [ Pass ImageOnlyFailure ]
 
 imported/w3c/web-platform-tests/css/CSS2/box-display/block-in-inline-relpos-002.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/box-display/root-box-003.xht [ ImageOnlyFailure ]
