@@ -26,6 +26,7 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <WebCore/CSSValuePool.h>
 #include <WebCore/DocumentFragment.h>
 #include <WebCore/Element.h>
 #include <WebCore/ExceptionOr.h>
@@ -311,6 +312,7 @@ TEST(WebCoreHTMLParserIdioms, parseHTMLDimensionsList)
 TEST(WebCoreHTMLParser, HTMLInputElementCheckedState)
 {
     ProcessWarming::initializeNames();
+    StaticCSSValuePool::init();
 
     auto settings = Settings::create(nullptr);
     auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());

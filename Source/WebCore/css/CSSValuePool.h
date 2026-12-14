@@ -45,7 +45,7 @@ class StaticCSSValuePool {
     friend class LazyNeverDestroyed<StaticCSSValuePool>;
 
 public:
-    static void init();
+    WEBCORE_EXPORT static void init();
 
 private:
     StaticCSSValuePool();
