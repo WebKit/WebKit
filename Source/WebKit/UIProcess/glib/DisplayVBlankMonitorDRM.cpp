@@ -49,6 +49,23 @@
 namespace WebKit {
 
 #if PLATFORM(GTK)
+// Mutter names some connector types differently from libdrm (meta_connector_type_get_name()).
+static bool connectorTypeNameMatches(std::span<const char8_t> typeName, uint32_t connectorType)
+{
+    // libdrm returns null for connector types it does not know.
+    if (const char* drmTypeName = drmModeGetConnectorTypeName(connectorType); drmTypeName && equalSpans(typeName, UTF8CStringView::unsafeFromUTF8(drmTypeName).span()))
+        return true;
+
+    switch (connectorType) {
+    case DRM_MODE_CONNECTOR_HDMIA:
+        return equalSpans(typeName, UTF8CStringView::unsafeFromUTF8("HDMI").span());
+    case DRM_MODE_CONNECTOR_Unknown:
+        return equalSpans(typeName, UTF8CStringView::unsafeFromUTF8("None").span());
+    default:
+        return false;
+    }
+}
+
 static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd, const Screen& screen)
 {
     drmModeRes* resources = drmModeGetResources(fd);
@@ -75,8 +92,7 @@ static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd, const Scree
         }
 
         if (!connectorName.isEmpty()) {
-            const auto connectorTypeName = UTF8CStringView::unsafeFromUTF8(drmModeGetConnectorTypeName(connector->connector_type));
-            if (!connectorTypeID || *connectorTypeID != connector->connector_type_id || !equalSpans(connectorNameSpan.first(dash), connectorTypeName.span())) {
+            if (!connectorTypeID || *connectorTypeID != connector->connector_type_id || !connectorTypeNameMatches(connectorNameSpan.first(dash), connector->connector_type)) {
                 drmModeFreeConnector(connector);
                 continue;
             }
