@@ -38,6 +38,7 @@ from resultsdbpy.model.wait_for_docker_test_case import WaitForDockerTestCase
 
 class CIControllerTest(FlaskTestCase, WaitForDockerTestCase):
     KEYSPACE = 'ci_controller_test_keyspace'
+    BRANCH_ONLY_CONFIGURATION = Configuration(platform='mac', version_name='Catalina', version='10.15.1', sdk='19B500', is_simulator=False, architecture='x86_64', style='Release', flavor='wk2')
 
     @classmethod
     def setup_webserver(cls, app, redis=StrictRedis, cassandra=CassandraContext):
@@ -54,10 +55,13 @@ class CIControllerTest(FlaskTestCase, WaitForDockerTestCase):
                     Configuration(platform='mac', version_name='Catalina', version='10.15.0', sdk='19A500', is_simulator=False, architecture='x86_64', style='Release', flavor='wk2'),
                     Configuration(platform='mac', version_name='Mojave', version='10.14.0', sdk='18A500', is_simulator=False, architecture='x86_64', style='Release', flavor='wk1'),
                     Configuration(platform='mac', version_name='Mojave', version='10.14.0', sdk='18A500', is_simulator=False, architecture='x86_64', style='Release', flavor='wk2'),
+                    cls.BRANCH_ONLY_CONFIGURATION,
                 ]:
                     build_count = [1]
 
                     def callback(commits, model=model, configuration=configuration, count=build_count):
+                        if configuration is cls.BRANCH_ONLY_CONFIGURATION and all(commit.branch != 'branch-a' for commit in commits):
+                            return
                         results = MockModelFactory.layout_test_results()
                         results['details'] = {
                             'buildbot-master': URLFactoryTest.BUILD_MASTER,
@@ -72,7 +76,7 @@ class CIControllerTest(FlaskTestCase, WaitForDockerTestCase):
                         count[0] += 1
 
                     MockModelFactory.iterate_all_commits(model, callback)
-                    MockModelFactory.process_results(model, configuration)
+                    MockModelFactory.process_results(model, configuration, branches=('branch-a',) if configuration is cls.BRANCH_ONLY_CONFIGURATION else (None, 'safari-606-branch'))
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     @FlaskTestCase.run_with_webserver()
@@ -129,3 +133,17 @@ class CIControllerTest(FlaskTestCase, WaitForDockerTestCase):
         response = client.get(self.URL + f'/api/urls?after_time={time.time() + 2}')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()), 0)
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_builds_list_for_version_only_on_branch(self, client, **kwargs):
+        response = client.get(self.URL + '/api/urls?branch=branch-a&version=10.15.1')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([data['configuration']['version'] for data in response.json()], [10015001])
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_queue_list_for_version_only_on_branch(self, client, **kwargs):
+        response = client.get(self.URL + '/api/urls/queue?branch=branch-a&version=10.15.1')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([data['configuration']['version'] for data in response.json()], [10015001])

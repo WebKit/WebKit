@@ -126,7 +126,10 @@ class SuiteView(HasCommitContext):
             abort(400, description='Each test must be paired with a suite')
 
         with self.upload_controller.upload_context:
-            suites_by_configuration = self.upload_controller.upload_context.find_suites(configurations=configurations, recent=boolean_query(*recent)[0] if recent else True)
+            suites_by_configuration = self.upload_controller.upload_context.find_suites(
+                configurations=configurations, branch=branch[0] if branch else None,
+                recent=boolean_query(*recent)[0] if recent else True,
+            )
             candidate_suites = set()
             for suites_for_config in suites_by_configuration.values():
                 for s in suites_for_config:

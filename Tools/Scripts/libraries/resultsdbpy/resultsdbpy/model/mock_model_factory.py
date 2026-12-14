@@ -206,14 +206,14 @@ class MockModelFactory(object):
                 cls.iterate_all_commits(model, lambda commits: model.upload_context.upload_test_results(complete_configuration, commits, suite=suite, test_results=test_results, timestamp=timestamp_to_use))
 
     @classmethod
-    def process_results(cls, model, configuration=Configuration(), suite='layout-tests'):
+    def process_results(cls, model, configuration=Configuration(), suite='layout-tests', branches=(None, 'safari-606-branch')):
         configurations = [configuration] if configuration.is_complete() else ConfigurationContextTest.CONFIGURATIONS
 
         with model.upload_context:
             for complete_configuration in configurations:
                 if complete_configuration != configuration:
                     continue
-                for branch in (None, 'safari-606-branch'):
+                for branch in branches:
                     results_dict = model.upload_context.find_test_results(
                         configurations=[complete_configuration], suite=suite,
                         branch=branch, recent=False,
