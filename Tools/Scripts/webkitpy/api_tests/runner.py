@@ -253,7 +253,7 @@ class Runner(object):
                 return
 
             self.printer.write_update('Sharding tests ...')
-            shards = Runner._shard_tests(parallel_tests, self.port.get_option('fully_parallel'))
+            shards = dict(sorted(Runner._shard_tests(parallel_tests, self.port.get_option('fully_parallel')).items(), key=lambda item: len(item[1]), reverse=True))
             self._num_workers = min(workers, max(len(shards), 1))
 
             pool_groups = [group for group in mutually_exclusive_groups if group != 'system']

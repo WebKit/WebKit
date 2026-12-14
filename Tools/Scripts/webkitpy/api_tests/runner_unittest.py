@@ -193,13 +193,13 @@ class RunnerRunTest(unittest.TestCase):
         self.assertEqual(task_pool.call_args.kwargs['workers'], 2)
         self.assertEqual(len(self._calls(task_pool, run_background_load)), 1)
 
-    def test_without_parallel_safety_runs_shards_then_the_system_shard(self):
-        task_pool = self._run(None)
+    def test_without_parallel_safety_runs_the_largest_shards_first_then_the_system_shard(self):
+        task_pool = self._run(None, parallel=['TestWebKitAPI.SiteIsolation.Target', 'TestWebKitAPI.WebKit.A', 'TestWebKitAPI.WebKit.B'])
 
         self.assertEqual(task_pool.call_count, 2)
         self.assertEqual([call.kwargs['workers'] for call in task_pool.call_args_list], [2, 1])
         shard_names = [call.args[1] for call in self._calls(task_pool, run_shard)]
-        self.assertEqual(shard_names, ['TestWebKitAPI.SiteIsolation', 'TestWebKitAPI.WebKit', 'TestWebKitAPI.System'])
+        self.assertEqual(shard_names, ['TestWebKitAPI.WebKit', 'TestWebKitAPI.SiteIsolation', 'TestWebKitAPI.System'])
         self.assertEqual(self._calls(task_pool, run_background_load), [])
 
     def test_without_parallel_safety_dispatches_grouped_shards_first(self):
