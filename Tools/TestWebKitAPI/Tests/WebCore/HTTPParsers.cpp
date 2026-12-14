@@ -27,7 +27,9 @@
 
 #include "Helpers/Test.h"
 #include <WebCore/HTTPParsers.h>
+#include <WebCore/NoVarySearch.h>
 #include <WebCore/RFC8941.h>
+#include <wtf/URL.h>
 
 using namespace WebCore;
 
@@ -665,6 +667,84 @@ TEST(HTTPParsers, RequestHeaderUnsafeToModifyValues)
     // The same values are fine on other headers.
     EXPECT_FALSE(isRequestHeaderUnsafeToModify("X-Custom"_s, "TRACE"_s));
     EXPECT_FALSE(isRequestHeaderUnsafeToModify("Accept"_s, "*"_s));
+}
+
+TEST(NoVarySearch, TestParsing)
+{
+    EXPECT_TRUE(parseNoVarySearch("key-order"_s));
+    EXPECT_TRUE(parseNoVarySearch("key-order=?1"_s));
+    EXPECT_TRUE(parseNoVarySearch("params=(\"a\")"_s));
+    EXPECT_TRUE(parseNoVarySearch("params=()"_s));
+    EXPECT_TRUE(parseNoVarySearch("params=(\"%C2%A2\")"_s));
+    EXPECT_TRUE(parseNoVarySearch("params=?1, except=(\"x\")"_s));
+    EXPECT_TRUE(parseNoVarySearch("params=?1"_s));
+    EXPECT_TRUE(parseNoVarySearch("params, except=(\"a\")"_s));
+    EXPECT_TRUE(parseNoVarySearch("params;unknown"_s));
+
+    EXPECT_FALSE(parseNoVarySearch("except;unknown"_s));
+    EXPECT_FALSE(parseNoVarySearch("key-order=\"not a boolean\""_s));
+    EXPECT_FALSE(parseNoVarySearch("params=\"not an inner list\""_s));
+    EXPECT_FALSE(parseNoVarySearch("params=(not-a-string)"_s));
+    EXPECT_FALSE(parseNoVarySearch("params=?0"_s));
+    EXPECT_FALSE(parseNoVarySearch("except=\"not an inner list\""_s));
+    EXPECT_FALSE(parseNoVarySearch("except=(not-a-string)"_s));
+    EXPECT_FALSE(parseNoVarySearch("except=?1"_s));
+    EXPECT_FALSE(parseNoVarySearch("except=(\"x\")"_s));
+    EXPECT_FALSE(parseNoVarySearch("except=()"_s));
+    EXPECT_FALSE(parseNoVarySearch("params=(\"a\"), except=(\"x\")"_s));
+    EXPECT_FALSE(parseNoVarySearch("params=(), except=()"_s));
+}
+
+TEST(NoVarySearch, TestMatching)
+{
+    NoVarySearch noVarySearch;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html"_s }, URL { "https://example.com/index.html"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=2"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=2"_s }, URL { "https://example.com/index.html?b=2&a=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1&b=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1&a=1"_s }));
+
+    noVarySearch.varyOnKeyOrder = false;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html"_s }, URL { "https://example.com/index.html?"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=x"_s }, URL { "https://example.com/index.html?%61=%78"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?a=\xC3\xA9") }, URL { "https://example.com/index.html?a=%C3%A9"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=%f6"_s }, URL { "https://example.com/index.html?a=%ef%bf%bd"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=x&&&&"_s }, URL { "https://example.com/index.html?a=x"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a="_s }, URL { "https://example.com/index.html?a"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=%20"_s }, URL { "https://example.com/index.html?a= &"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=+"_s }, URL { "https://example.com/index.html?a= &"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=2"_s }, URL { "https://example.com/index.html?b=2&a=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?b=1&a=1"_s }));
+
+    noVarySearch.params.append("a"_s);
+    noVarySearch.paramsType = NoVarySearch::ParamsType::BlockList;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=2"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=1"_s }, URL { "https://example.com/index.html?a=2&b=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=1"_s }, URL { "https://example.com/index.html?a=2&b=2"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1&a=1"_s }));
+
+    noVarySearch.params.clear();
+    noVarySearch.params.append("a"_s);
+    noVarySearch.paramsType = NoVarySearch::ParamsType::AllowList;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=2"_s }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=1"_s }, URL { "https://example.com/index.html?b=1&a=1"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=1"_s }, URL { "https://example.com/index.html?a=2&b=2"_s }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1"_s }, URL { "https://example.com/index.html?a=1&a=1"_s }));
+
+    noVarySearch.varyOnKeyOrder = false;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { "https://example.com/index.html?a=1&b=1"_s }, URL { "https://example.com/index.html?b=1&a=1"_s }));
+
+    noVarySearch.params.clear();
+    noVarySearch.params.append(String::fromUTF8("¢"));
+    noVarySearch.paramsType = NoVarySearch::ParamsType::AllowList;
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?¢=1") }, URL { String::fromUTF8("https://example.com/index.html?¢=1") }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?¢=1") }, URL { String::fromUTF8("https://example.com/index.html?¢=2") }));
+    EXPECT_TRUE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?¢=1&b=1") }, URL { String::fromUTF8("https://example.com/index.html?b=1&¢=1") }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?¢=1&b=1") }, URL { String::fromUTF8("https://example.com/index.html?¢=2&b=2") }));
+    EXPECT_FALSE(areEquivalent(noVarySearch, URL { String::fromUTF8("https://example.com/index.html?¢=1") }, URL { String::fromUTF8("https://example.com/index.html?¢=1&¢=1") }));
 }
 
 } // namespace TestWebKitAPI

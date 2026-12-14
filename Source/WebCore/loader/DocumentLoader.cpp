@@ -643,6 +643,13 @@ void DocumentLoader::matchRegistration(const URL& url, SWClientConnection::Regis
 void DocumentLoader::redirectReceived(CachedResource& resource, ResourceRequest&& request, const ResourceResponse& redirectResponse, CompletionHandler<void(ResourceRequest&&)>&& completionHandler)
 {
     ASSERT_UNUSED(resource, &resource == m_mainResource);
+
+    if (m_mainResource && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch && !m_hasCheckedPrefetchRedirect) {
+        m_hasCheckedPrefetchRedirect = true;
+        auto noVarySearch = parseNoVarySearch(redirectResponse.httpHeaderField(HTTPHeaderName::NoVarySearch)).value_or(NoVarySearch { });
+        if (!equalIgnoringFragmentIdentifier(redirectResponse.url(), m_originalRequest.url()) && !areEquivalent(noVarySearch, redirectResponse.url(), m_originalRequest.url()))
+            m_prefetchResponseFailed = true;
+    }
     redirectReceived(WTF::move(request), redirectResponse, WTF::move(completionHandler));
 }
 
@@ -943,11 +950,23 @@ bool DocumentLoader::shouldClearContentSecurityPolicyForResponse(const ResourceR
     return response.httpHeaderField(HTTPHeaderName::ContentSecurityPolicy).isNull() && !m_isLoadingMultipartContent;
 }
 
-void DocumentLoader::responseReceived(const CachedResource& resource, const ResourceResponse& response, CompletionHandler<void()>&& completionHandler)
+void DocumentLoader::responseReceived(const CachedResource& resource, const ResourceResponse& receivedResponse, CompletionHandler<void()>&& completionHandler)
 {
     ASSERT_UNUSED(resource, m_mainResource == &resource);
 
     RefPtr frame = m_frame;
+
+    std::optional<ResourceResponse> responseWithNavigationURL;
+    if (m_mainResource && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch && !equalIgnoringFragmentIdentifier(receivedResponse.url(), m_request.url())) {
+        URL navigationURL = m_request.url();
+        navigationURL.removeFragmentIdentifier();
+        auto noVarySearch = parseNoVarySearch(resource.response().httpHeaderField(HTTPHeaderName::NoVarySearch)).value_or(NoVarySearch { });
+        if (receivedResponse.httpStatusCode() > 0 && !areEquivalent(noVarySearch, resource.url(), m_request.url()))
+            m_prefetchResponseFailed = true;
+        responseWithNavigationURL = receivedResponse;
+        responseWithNavigationURL->setURL(WTF::move(navigationURL));
+    }
+    const ResourceResponse& response = responseWithNavigationURL ? *responseWithNavigationURL : receivedResponse;
 
     // If we joined an in-flight prefetch whose response can't serve this navigation,
     // set a flag to suppress committing it. The retry will be
