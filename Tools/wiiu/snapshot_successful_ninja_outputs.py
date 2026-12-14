@@ -285,8 +285,12 @@ def read_dirty_outputs(
 
     dirty: set[Path] = set()
     patterns = (
-        # Ninja appends this explanation to a source-tree path for a phony
-        # edge with no inputs. Strip the explanation before resolving the path.
+        # Ninja can report a source-tree phony dependency without an "output "
+        # prefix, e.g. "/workspace/Source/.../StyleTextEdge.h of phony edge
+        # with no inputs is dirty". Strip the explanatory suffix before
+        # resolving the path so it is not mistaken for a build output.
+        ("", " of phony edge with no inputs doesn't exist"),
+        ("", " of phony edge with no inputs is dirty"),
         ("output ", " of phony edge with no inputs doesn't exist"),
         ("output ", " of phony edge with no inputs is dirty"),
         ("output ", " doesn't exist"),
