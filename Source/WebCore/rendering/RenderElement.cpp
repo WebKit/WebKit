@@ -2352,7 +2352,13 @@ void RenderElement::repaintOldAndNewPositionsForSVGRenderer() const
     repaint();
 }
 
-static RenderObject::BlockContentHeightType includeNonFixedHeight(const RenderObject& renderer)
+enum class HeightTypeForTextAutosizing : uint8_t {
+    Fixed,
+    Flexible,
+    FixedWithOverflow
+};
+
+static HeightTypeForTextAutosizing heightTypeForTextAutosizing(const RenderObject& renderer)
 {
     CheckedRef style = renderer.style();
     if (auto fixedHeight = style->height().tryFixed()) {
@@ -2360,11 +2366,43 @@ static RenderObject::BlockContentHeightType includeNonFixedHeight(const RenderOb
             // For fixed height styles, if the overflow size of the element spills out of the specified
             // height, assume we can apply text auto-sizing.
             if (block->effectiveOverflowY() == Overflow::Visible && fixedHeight->resolveZoom(style->usedZoomForLength()) < block->layoutOverflowRect().maxY())
-                return RenderObject::OverflowHeight;
+                return HeightTypeForTextAutosizing::FixedWithOverflow;
         }
-        return RenderObject::FixedHeight;
+        return HeightTypeForTextAutosizing::Fixed;
     }
-    return RenderObject::FlexibleHeight;
+    return HeightTypeForTextAutosizing::Flexible;
+}
+
+// Minimal distance between the block with fixed height and overflowing content and the text block to apply text autosizing.
+// The greater this constant is the more potential places we have where autosizing is turned off.
+// So it should be as low as possible. There are sites that break at 2.
+static constexpr unsigned textAutosizingFixedHeightDepth = 3;
+
+static void forEachBlockForTextAutosizing(RenderElement& root, NOESCAPE const Function<void(RenderBlockFlow&)>& function)
+{
+    // We don't apply autosizing to nodes with fixed height normally.
+    // But we apply it to nodes which are located deep enough
+    // (nesting depth is greater than some const) inside of a parent block
+    // which has fixed height but its content overflows intentionally.
+    auto isNearBlockWithOverflowingFixedHeight = [&](const RenderBlockFlow& blockFlow) {
+        CheckedPtr<const RenderObject> ancestor = &blockFlow;
+        for (unsigned distance = 0; distance <= textAutosizingFixedHeightDepth && ancestor != &root; ++distance) {
+            if (heightTypeForTextAutosizing(*ancestor) == HeightTypeForTextAutosizing::FixedWithOverflow)
+                return true;
+            ancestor = ancestor->parent();
+        }
+        return false;
+    };
+
+    for (CheckedPtr descendant = RenderObjectTraversal::firstChild(root); descendant;) {
+        if (heightTypeForTextAutosizing(*descendant) == HeightTypeForTextAutosizing::Fixed) {
+            descendant = RenderObjectTraversal::nextSkippingChildren(*descendant, &root);
+            continue;
+        }
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant); blockFlow && !blockFlow->isRenderListItem() && !isNearBlockWithOverflowingFixedHeight(*blockFlow))
+            function(*blockFlow);
+        descendant = RenderObjectTraversal::next(*descendant, &root);
+    }
 }
 
 void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
@@ -2373,25 +2411,9 @@ void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
     if (!document)
         return;
 
-    Vector<int> depthStack;
-    int currentDepth = 0;
-    int newFixedDepth = 0;
-
-    // We don't apply autosizing to nodes with fixed height normally.
-    // But we apply it to nodes which are located deep enough
-    // (nesting depth is greater than some const) inside of a parent block
-    // which has fixed height but its content overflows intentionally.
-    for (CheckedPtr descendant = traverseNext(this, includeNonFixedHeight, currentDepth, newFixedDepth); descendant; descendant = descendant->traverseNext(this, includeNonFixedHeight, currentDepth, newFixedDepth)) {
-        while (!depthStack.isEmpty() && currentDepth <= depthStack.last())
-            depthStack.removeLast();
-        if (newFixedDepth)
-            depthStack.append(newFixedDepth);
-
-        int stackSize = depthStack.size();
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant); blockFlow && !blockFlow->isRenderListItem() && (!stackSize || currentDepth - depthStack[stackSize - 1] > TextAutoSizingFixedHeightDepth))
-            blockFlow->adjustFontSizes(size, visibleWidth);
-        newFixedDepth = 0;
-    }
+    forEachBlockForTextAutosizing(*this, [&](RenderBlockFlow& blockFlow) {
+        blockFlow.adjustFontSizes(size, visibleWidth);
+    });
 
     // Remove style from auto-sizing table that are no longer valid.
     document->textAutoSizing().updateRenderTree();
@@ -2407,21 +2429,9 @@ void RenderElement::resetTextAutosizing()
 
     document->textAutoSizing().reset();
 
-    Vector<int> depthStack;
-    int currentDepth = 0;
-    int newFixedDepth = 0;
-
-    for (CheckedPtr descendant = traverseNext(this, includeNonFixedHeight, currentDepth, newFixedDepth); descendant; descendant = descendant->traverseNext(this, includeNonFixedHeight, currentDepth, newFixedDepth)) {
-        while (!depthStack.isEmpty() && currentDepth <= depthStack.last())
-            depthStack.removeLast();
-        if (newFixedDepth)
-            depthStack.append(newFixedDepth);
-
-        int stackSize = depthStack.size();
-        if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*descendant); blockFlow && !blockFlow->isRenderListItem() && (!stackSize || currentDepth - depthStack[stackSize - 1] > TextAutoSizingFixedHeightDepth))
-            blockFlow->resetFontSize();
-        newFixedDepth = 0;
-    }
+    forEachBlockForTextAutosizing(*this, [](RenderBlockFlow& blockFlow) {
+        blockFlow.resetFontSize();
+    });
 }
 
 std::unique_ptr<Style::ComputedStyle> RenderElement::animatedStyle()

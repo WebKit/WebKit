@@ -391,20 +391,6 @@ public:
 
     NODELETE RenderElement* firstNonAnonymousAncestor() const;
 
-    // Minimal distance between the block with fixed height and overflowing content and the text block to apply text autosizing.
-    // The greater this constant is the more potential places we have where autosizing is turned off.
-    // So it should be as low as possible. There are sites that break at 2.
-    static const int TextAutoSizingFixedHeightDepth = 3;
-
-    enum BlockContentHeightType {
-        FixedHeight,
-        FlexibleHeight,
-        OverflowHeight
-    };
-
-    typedef BlockContentHeightType (*HeightTypeTraverseNextInclusionFunction)(const RenderObject&);
-    CheckedPtr<RenderObject> traverseNext(const RenderObject* stayWithin, HeightTypeTraverseNextInclusionFunction, int& currentDepth, int& newFixedDepth) const;
-
     NODELETE WEBCORE_EXPORT RenderLayer* enclosingLayer() const;
 
     NODELETE WEBCORE_EXPORT RenderBox& enclosingBox() const;

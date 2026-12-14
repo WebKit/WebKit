@@ -452,54 +452,6 @@ RenderObject* RenderObject::lastLeafChild() const
     return r;
 }
 
-// Non-recursive version of the DFS search.
-CheckedPtr<RenderObject> RenderObject::traverseNext(const RenderObject* stayWithin, HeightTypeTraverseNextInclusionFunction inclusionFunction, int& currentDepth, int& newFixedDepth) const
-{
-    BlockContentHeightType overflowType;
-
-    // Check for suitable children.
-    for (CheckedPtr child = firstChildSlow(); child; child = child->nextSibling()) {
-        overflowType = inclusionFunction(*child);
-        if (overflowType != FixedHeight) {
-            currentDepth++;
-            if (overflowType == OverflowHeight)
-                newFixedDepth = currentDepth;
-            ASSERT(!stayWithin || child->isDescendantOf(stayWithin));
-            return child;
-        }
-    }
-
-    if (this == stayWithin)
-        return nullptr;
-
-    // Now we traverse other nodes if they exist, otherwise
-    // we go to the parent node and try doing the same.
-    const RenderObject* n = this;
-    while (n) {
-        while (n && !n->nextSibling() && (!stayWithin || n->parent() != stayWithin)) {
-            n = n->parent();
-            currentDepth--;
-        }
-        if (!n)
-            return nullptr;
-        for (CheckedPtr sibling = n->nextSibling(); sibling; sibling = sibling->nextSibling()) {
-            overflowType = inclusionFunction(*sibling);
-            if (overflowType != FixedHeight) {
-                if (overflowType == OverflowHeight)
-                    newFixedDepth = currentDepth;
-                ASSERT(!stayWithin || !n->nextSibling() || n->nextSibling()->isDescendantOf(stayWithin));
-                return sibling;
-            }
-        }
-        if (!stayWithin || n->parent() != stayWithin) {
-            n = n->parent();
-            currentDepth--;
-        } else
-            return nullptr;
-    }
-    return nullptr;
-}
-
 RenderLayer* RenderObject::enclosingLayer() const
 {
     for (auto& renderer : lineageOfType<RenderLayerModelObject>(*this)) {
