@@ -1710,21 +1710,15 @@ jobs:
         id: prepare-full-cache-snapshot
         if: always() && !cancelled() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != '')
         shell: bash
-        env:
-          BUILD_OUTCOME: ${{ steps.build-full-engine.outcome }}
         run: |
-          SNAPSHOT_ARGS=()
-          if [ "$BUILD_OUTCOME" = "failure" ]; then
-            SNAPSHOT_ARGS+=(--require-failures)
-          fi
-          # The WKC cache was built and validated before full-engine expansion.
-          # Carry its manifest-listed objects forward as trusted files; only check
-          # newly compiled full-engine outputs against build-full.log and Ninja.
+          # Always snapshot after a build attempt. The collector includes only
+          # successful, clean Ninja outputs and carries forward unchanged successes.
+          # Failed, incomplete, and dirty outputs are excluded.
           python3 "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" \
             --build-dir build --destination .cmake-build-cache-next --log build-full.log \
             --previous-cache .cmake-build-cache \
             --trusted-object-manifest .cache-manifests/wkc-bootstrap-objects \
-            --require-no-cmake-regeneration "${SNAPSHOT_ARGS[@]}"
+            --require-no-cmake-regeneration
 
       - name: Save full-engine CMake cache
         id: save-full-engine-cache
