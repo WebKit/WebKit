@@ -4186,6 +4186,8 @@ ExceptionOr<void> Document::open(Document* entryDocument)
             protect(this->frame()->loader())->stopAllLoaders();
     }
 
+    m_skipLoadEventAfterClose = m_isDispatchingWindowLoadEvent;
+
     removeAllEventListeners();
 
     if (entryDocument && isFullyActive()) {
@@ -4463,8 +4465,13 @@ void Document::implicitClose()
             svgExtensions->dispatchLoadEventToOutermostSVGElements();
     }
 
-    dispatchWindowLoadEvent();
-    dispatchPageshowEvent(PageshowEventPersistence::NotPersisted);
+    if (!m_skipLoadEventAfterClose) {
+        {
+            SetForScope dispatchingWindowLoadEvent { m_isDispatchingWindowLoadEvent, true };
+            dispatchWindowLoadEvent();
+        }
+        dispatchPageshowEvent(PageshowEventPersistence::NotPersisted);
+    }
     if (m_whenWindowLoadEventOrDestroyed)
         m_whenWindowLoadEventOrDestroyed();
 
