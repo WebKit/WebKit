@@ -6,6 +6,7 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -389,24 +390,33 @@ if unsafe_inputs:
         print(f"  - {path}")
 
 
+CCACHE = shutil.which("ccache")
+if not CCACHE:
+    print("::error::ccache is required for preflight compilation but is not available in PATH.")
+    raise SystemExit(1)
+
+print(f"Preflight compiler cache: {CCACHE}")
+
+
 def compile_source(source):
     entry = by_source[source]
     relative = source.relative_to(root).as_posix() if source.is_relative_to(root) else str(source)
-    print(f"=== Preflight compile: {relative} ===", flush=True)
-    command = entry.get("command")
+    print(f"=== Preflight compile (ccache): {relative} ===", flush=True)
     try:
-        if command:
-            result = subprocess.run(
-                command, cwd=entry["directory"], shell=True,
-                text=True, capture_output=True,
-            )
-        else:
-            result = subprocess.run(
-                entry["arguments"], cwd=entry["directory"],
-                text=True, capture_output=True,
-            )
+        # compile_commands.json records the compiler itself, not CMake's
+        # CMAKE_*_COMPILER_LAUNCHER. Apply the same launcher explicitly so
+        # preflight uses the shared Docker ccache exactly like Ninja builds.
+        arguments = list(command_arguments(entry))
+        if not arguments:
+            return relative, "", "Empty compiler command in compile_commands.json", 127
+        if pathlib.Path(arguments[0]).name != "ccache":
+            arguments.insert(0, CCACHE)
+        result = subprocess.run(
+            arguments, cwd=entry["directory"],
+            text=True, capture_output=True,
+        )
         return relative, result.stdout, result.stderr, result.returncode
-    except OSError as error:
+    except (OSError, KeyError, TypeError, ValueError) as error:
         return relative, "", str(error), 127
 
 
