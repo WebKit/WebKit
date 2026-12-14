@@ -173,6 +173,9 @@ Vector<String> PerformanceObserver::supportedEntryTypes(ScriptExecutionContext& 
         entryTypes.append("paint"_s);
 
     entryTypes.append("resource"_s);
+
+    if (document && document->settings().visibilityStateEntryEnabled())
+        entryTypes.append("visibility-state"_s);
     return entryTypes;
 }
 
