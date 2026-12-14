@@ -4503,8 +4503,7 @@ void WebPage::requestContextMenuForDrag(std::optional<FrameIdentifier> frameID, 
 
 void WebPage::mouseEvent(FrameIdentifier frameID, Ref<WebMouseEvent>&& mouseEventRefMoveIn, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensions, CompletionHandler<void(bool, std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
-    const Ref mouseEventRef = WTF::move(mouseEventRefMoveIn);
-    const auto& mouseEvent = mouseEventRef.get();
+    const Ref mouseEvent = WTF::move(mouseEventRefMoveIn);
     SetForScope userIsInteractingChange { m_userIsInteracting, true };
 
     m_internals->userActivity.impulse();
@@ -4551,13 +4550,13 @@ void WebPage::mouseEvent(FrameIdentifier frameID, Ref<WebMouseEvent>&& mouseEven
         if (!drawingArea)
             return false;
 
-        if (mouseEvent.type() != WebEventType::MouseMove)
+        if (mouseEvent->type() != WebEventType::MouseMove)
             return false;
 
-        if (mouseEvent.button() != WebMouseEventButton::None)
+        if (mouseEvent->button() != WebMouseEventButton::None)
             return false;
 
-        if (mouseEvent.force())
+        if (mouseEvent->force())
             return false;
 
         return true;
@@ -4579,7 +4578,7 @@ void WebPage::mouseEvent(FrameIdentifier frameID, Ref<WebMouseEvent>&& mouseEven
     completionHandler(handled, std::nullopt);
 
 #if PLATFORM(IOS_FAMILY)
-    if (mouseEvent.type() == WebEventType::MouseUp)
+    if (mouseEvent->type() == WebEventType::MouseUp)
         removeTextInteractionSources(TextInteractionSource::Mouse);
 #endif
 }
@@ -4659,9 +4658,8 @@ void WebPage::flushDeferredDidReceiveMouseEvent()
 
 void WebPage::performHitTestForModifierFlagsChangeOnMouseEvent(FrameIdentifier frameID, Ref<WebMouseEvent>&& eventRefMoveIn, CompletionHandler<void(Variant<WebHitTestResultData, RemoteUserInputEventData>&&, OptionSet<WebEventModifier>)>&& completionHandler)
 {
-    const Ref eventRef = WTF::move(eventRefMoveIn);
-    const auto& event = eventRef.get();
-    auto modifiers = event.modifiers();
+    const Ref event = WTF::move(eventRefMoveIn);
+    auto modifiers = event->modifiers();
     RefPtr frame = WebFrame::webFrame(frameID);
     RefPtr localFrame = frame ? frame->coreLocalFrame() : nullptr;
     if (!localFrame || !localFrame->view())
@@ -4674,7 +4672,7 @@ void WebPage::performHitTestForModifierFlagsChangeOnMouseEvent(FrameIdentifier f
         if (RefPtr remoteFrameView = remoteFrame->view()) {
             return completionHandler(RemoteUserInputEventData {
                 remoteFrame->frameID(),
-                remoteFrameView->convertFromRootView(roundedIntPoint(event.position()))
+                remoteFrameView->convertFromRootView(roundedIntPoint(event->position()))
             }, modifiers);
         }
     }
@@ -4690,8 +4688,7 @@ void WebPage::performHitTestForModifierFlagsChangeOnMouseEvent(FrameIdentifier f
 
 void WebPage::handleWheelEvent(FrameIdentifier frameID, Ref<WebWheelEvent>&& eventRefMoveIn, const OptionSet<WheelEventProcessingSteps>& processingSteps, std::optional<bool> willStartSwipe, CompletionHandler<void(std::optional<WebCore::ScrollingNodeID>, std::optional<WebCore::WheelScrollGestureState>, bool, std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
-    const Ref eventRef = WTF::move(eventRefMoveIn);
-    const auto& event = eventRef.get();
+    const Ref event = WTF::move(eventRefMoveIn);
 #if ENABLE(ASYNC_SCROLLING)
     RefPtr remoteScrollingCoordinator = dynamicDowncast<RemoteScrollingCoordinator>(scrollingCoordinator());
     if (remoteScrollingCoordinator)
@@ -4751,8 +4748,7 @@ void WebPage::dispatchWheelEventWithoutScrolling(FrameIdentifier frameID, Ref<We
 
 void WebPage::keyEvent(FrameIdentifier frameID, Ref<WebKeyboardEvent>&& keyboardEventRefMoveIn, CompletionHandler<void(bool)>&& completionHandler)
 {
-    const Ref keyboardEventRef = WTF::move(keyboardEventRefMoveIn);
-    const auto& keyboardEvent = keyboardEventRef.get();
+    const Ref keyboardEvent = WTF::move(keyboardEventRefMoveIn);
     SetForScope userIsInteractingChange { m_userIsInteracting, true };
 
     m_internals->userActivity.impulse();

@@ -171,16 +171,15 @@ void CryptoAlgorithmEd25519::importKey(CryptoKeyFormat format, KeyData&& data, c
 
 void CryptoAlgorithmEd25519::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& keyMoveIn, KeyDataCallback&& callback, ExceptionCallback&& exceptionCallback)
 {
-    const Ref key = WTF::move(keyMoveIn);
-    const auto& okpKey = downcast<CryptoKeyOKP>(key.get());
-    if (!okpKey.keySizeInBits()) {
+    const Ref okpKey = downcast<CryptoKeyOKP>(WTF::move(keyMoveIn));
+    if (!okpKey->keySizeInBits()) {
         exceptionCallback(ExceptionCode::OperationError);
         return;
     }
     KeyData result;
     switch (format) {
     case CryptoKeyFormat::Jwk: {
-        auto jwk = okpKey.exportJwk();
+        auto jwk = okpKey->exportJwk();
         if (jwk.hasException()) {
             exceptionCallback(jwk.releaseException().code());
             return;
@@ -189,7 +188,7 @@ void CryptoAlgorithmEd25519::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& 
         break;
     }
     case CryptoKeyFormat::Raw: {
-        auto raw = okpKey.exportRaw();
+        auto raw = okpKey->exportRaw();
         if (raw.hasException()) {
             exceptionCallback(raw.releaseException().code());
             return;
@@ -198,7 +197,7 @@ void CryptoAlgorithmEd25519::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& 
         break;
     }
     case CryptoKeyFormat::Spki: {
-        auto spki = okpKey.exportSpki();
+        auto spki = okpKey->exportSpki();
         if (spki.hasException()) {
             exceptionCallback(spki.releaseException().code());
             return;
@@ -207,7 +206,7 @@ void CryptoAlgorithmEd25519::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& 
         break;
     }
     case CryptoKeyFormat::Pkcs8: {
-        auto pkcs8 = okpKey.exportPkcs8();
+        auto pkcs8 = okpKey->exportPkcs8();
         if (pkcs8.hasException()) {
             exceptionCallback(pkcs8.releaseException().code());
             return;

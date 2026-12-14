@@ -146,11 +146,10 @@ void CryptoAlgorithmHMAC::importKey(CryptoKeyFormat format, KeyData&& data, cons
 
 void CryptoAlgorithmHMAC::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& keyMoveIn, KeyDataCallback&& callback, ExceptionCallback&& exceptionCallback)
 {
-    const Ref key = WTF::move(keyMoveIn);
     using namespace CryptoAlgorithmHMACInternal;
-    const auto& hmacKey = downcast<CryptoKeyHMAC>(key.get());
+    const Ref hmacKey = downcast<CryptoKeyHMAC>(WTF::move(keyMoveIn));
 
-    if (hmacKey.key().isEmpty()) {
+    if (hmacKey->key().isEmpty()) {
         exceptionCallback(ExceptionCode::OperationError);
         return;
     }
@@ -158,11 +157,11 @@ void CryptoAlgorithmHMAC::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& key
     KeyData result;
     switch (format) {
     case CryptoKeyFormat::Raw:
-        result = Vector<uint8_t>(hmacKey.key());
+        result = Vector<uint8_t>(hmacKey->key());
         break;
     case CryptoKeyFormat::Jwk: {
-        JsonWebKey jwk = hmacKey.exportJwk();
-        switch (hmacKey.hashAlgorithmIdentifier()) {
+        JsonWebKey jwk = hmacKey->exportJwk();
+        switch (hmacKey->hashAlgorithmIdentifier()) {
         case CryptoAlgorithmIdentifier::SHA_1:
             jwk.alg = String(ALG1);
             break;

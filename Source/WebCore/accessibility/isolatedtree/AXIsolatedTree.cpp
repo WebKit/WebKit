@@ -1713,22 +1713,21 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
 
 void AXIsolatedTree::deleteSubtree(Ref<AXCoreObject>&& coreObjectToDeleteMoveIn, const HashSet<AXID>& protectedFromDeletionIDs)
 {
-    const Ref coreObjectToDelete = WTF::move(coreObjectToDeleteMoveIn);
-    auto& objectToDelete = downcast<AXIsolatedObject>(coreObjectToDelete.get());
-    while (objectToDelete.m_children.size()) {
-        Ref child = objectToDelete.m_children.takeLast();
+    const Ref objectToDelete = downcast<AXIsolatedObject>(WTF::move(coreObjectToDeleteMoveIn));
+    while (objectToDelete->m_children.size()) {
+        Ref child = objectToDelete->m_children.takeLast();
         if (!protectedFromDeletionIDs.contains(child->objectID()))
             deleteSubtree(WTF::move(child), protectedFromDeletionIDs);
     }
 
     // There's no need to call the more comprehensive AXCoreObject::detach here since
     // we're deleting the entire subtree of this object and thus don't need to `detachRemoteParts`.
-    objectToDelete.detachWrapper(AccessibilityDetachmentType::ElementDestroyed);
+    objectToDelete->detachWrapper(AccessibilityDetachmentType::ElementDestroyed);
 
-    AXID deleteAXID = objectToDelete.objectID();
+    AXID deleteAXID = objectToDelete->objectID();
     m_readerThreadNodeMap.remove(deleteAXID);
 
-    for (const AXID& childID : objectToDelete.m_unresolvedChildrenIDs) {
+    for (const AXID& childID : objectToDelete->m_unresolvedChildrenIDs) {
         // Ideally, assuming m_children has been initialized, there would be no unresolved children IDs.
         // But sometimes when initializing m_children, AXIsolatedTree::objectForID fails for an unknown
         // reason, and thus we are left with an entry in m_unresolvedChildrenIDs. See the ASSERT in

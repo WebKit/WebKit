@@ -648,8 +648,7 @@ static std::optional<RemoteUserInputEventData> remoteUserInputEventDataForHitInR
 
 void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> frameID, Ref<WebKit::WebMouseEvent>&& eventRefMoveIn, CompletionHandler<void(Variant<bool, RemoteUserInputEventData>&&)>&& completionHandler)
 {
-    const Ref eventRef = WTF::move(eventRefMoveIn);
-    const auto& event = eventRef.get();
+    const Ref event = WTF::move(eventRefMoveIn);
     RefPtr frame = frameForFirstMouseHitTest(*protect(m_page), frameID);
     if (!frame)
         return completionHandler({ });
@@ -657,7 +656,7 @@ void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> fram
     bool result = false;
 #if ENABLE(DRAG_SUPPORT)
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent };
-    HitTestResult hitResult = frame->eventHandler().hitTestResultAtPoint(protect(frame->view())->windowToContents(flooredIntPoint(event.position())), hitType);
+    HitTestResult hitResult = frame->eventHandler().hitTestResultAtPoint(protect(frame->view())->windowToContents(flooredIntPoint(event->position())), hitType);
     if (auto remoteUserInputEventData = remoteUserInputEventDataForHitInRemoteFrame(hitResult, event))
         return completionHandler(WTF::move(*remoteUserInputEventData));
     if (hitResult.isSelected())
@@ -668,8 +667,7 @@ void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> fram
 
 void WebPage::requestAcceptsFirstMouse(std::optional<FrameIdentifier> frameID, int eventNumber, Ref<WebKit::WebMouseEvent>&& eventRefMoveIn)
 {
-    const Ref eventRef = WTF::move(eventRefMoveIn);
-    const auto& event = eventRef.get();
+    const Ref event = WTF::move(eventRefMoveIn);
     if (WebProcess::singleton().parentProcessConnection()->inSendSync()) {
         // In case we're already inside a sendSync message, it's possible that the page is in a
         // transitionary state, so any hit-testing could cause crashes  so we just return early in that case.
@@ -682,7 +680,7 @@ void WebPage::requestAcceptsFirstMouse(std::optional<FrameIdentifier> frameID, i
         return;
 
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent };
-    HitTestResult hitResult = frame->eventHandler().hitTestResultAtPoint(protect(frame->view())->windowToContents(flooredIntPoint(event.position())), hitType);
+    HitTestResult hitResult = frame->eventHandler().hitTestResultAtPoint(protect(frame->view())->windowToContents(flooredIntPoint(event->position())), hitType);
     frame->eventHandler().setActivationEventNumber(eventNumber);
     if (auto remoteUserInputEventData = remoteUserInputEventDataForHitInRemoteFrame(hitResult, event)) {
         send(Messages::WebPageProxy::HandleAcceptsFirstMouse(WTF::move(*remoteUserInputEventData)));

@@ -434,8 +434,8 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node&);
 // A highlighted quad is in its own frame's view, and everything else is in the local root's view.
 static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const LocalFrameView& localRootView, const LocalFrameView& quadView)
 {
-    const auto mapPoint = [&](const FloatPoint& point) {
-        return localRootView.convertToRootViewAcrossIsolatedFrames(point);
+    const auto mapPoint = [localRootView = Ref { localRootView }](const FloatPoint& point) {
+        return localRootView->convertToRootViewAcrossIsolatedFrames(point);
     };
 
     const auto mapQuad = [&](FloatQuad& quad) {

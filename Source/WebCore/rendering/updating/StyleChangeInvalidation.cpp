@@ -585,7 +585,7 @@ void StyleChangeInvalidation::invalidateEnclosingFragmentedFlowInfo(const Style:
 void StyleChangeInvalidation::initializeLoadedImage(const Style::ComputedStyle* oldStyle)
 {
     if (CheckedPtr image = dynamicDowncast<RenderImage>(m_renderer); image && !oldStyle)
-        image->initializeLoadedImage(image->styleImage());
+        image->initializeLoadedImage(protect(image->styleImage()));
 }
 
 #if ENABLE(SMART_IMAGE_RESIZER)

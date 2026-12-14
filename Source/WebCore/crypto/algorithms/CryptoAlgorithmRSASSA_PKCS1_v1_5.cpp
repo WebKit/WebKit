@@ -174,11 +174,10 @@ void CryptoAlgorithmRSASSA_PKCS1_v1_5::importKey(CryptoKeyFormat format, KeyData
 
 void CryptoAlgorithmRSASSA_PKCS1_v1_5::exportKey(CryptoKeyFormat format, Ref<CryptoKey>&& keyMoveIn, KeyDataCallback&& callback, ExceptionCallback&& exceptionCallback)
 {
-    const Ref key = WTF::move(keyMoveIn);
     using namespace CryptoAlgorithmRSASSA_PKCS1_v1_5Internal;
-    const auto& rsaKey = downcast<CryptoKeyRSA>(key.get());
+    const Ref rsaKey = downcast<CryptoKeyRSA>(WTF::move(keyMoveIn));
 
-    if (!rsaKey.keySizeInBits()) {
+    if (!rsaKey->keySizeInBits()) {
         exceptionCallback(ExceptionCode::OperationError);
         return;
     }
@@ -186,8 +185,8 @@ void CryptoAlgorithmRSASSA_PKCS1_v1_5::exportKey(CryptoKeyFormat format, Ref<Cry
     KeyData result;
     switch (format) {
     case CryptoKeyFormat::Jwk: {
-        JsonWebKey jwk = rsaKey.exportJwk();
-        switch (rsaKey.hashAlgorithmIdentifier()) {
+        JsonWebKey jwk = rsaKey->exportJwk();
+        switch (rsaKey->hashAlgorithmIdentifier()) {
         case CryptoAlgorithmIdentifier::SHA_1:
             jwk.alg = String(ALG1);
             break;
@@ -207,7 +206,7 @@ void CryptoAlgorithmRSASSA_PKCS1_v1_5::exportKey(CryptoKeyFormat format, Ref<Cry
         break;
     }
     case CryptoKeyFormat::Spki: {
-        auto spki = rsaKey.exportSpki();
+        auto spki = rsaKey->exportSpki();
         if (spki.hasException()) {
             exceptionCallback(spki.releaseException().code());
             return;
@@ -216,7 +215,7 @@ void CryptoAlgorithmRSASSA_PKCS1_v1_5::exportKey(CryptoKeyFormat format, Ref<Cry
         break;
     }
     case CryptoKeyFormat::Pkcs8: {
-        auto pkcs8 = rsaKey.exportPkcs8();
+        auto pkcs8 = rsaKey->exportPkcs8();
         if (pkcs8.hasException()) {
             exceptionCallback(pkcs8.releaseException().code());
             return;
