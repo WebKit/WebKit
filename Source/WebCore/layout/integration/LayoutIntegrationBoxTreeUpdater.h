@@ -48,10 +48,6 @@ void tearDown(RenderBlock& rootRenderer);
 // Partial removal in an inline formatting context.
 void remove(RenderObject& child);
 
-// The renderer is content of a formatting context whose root has a live LineLayout or GridLayout. Constant time, except
-// for content of inline boxes, which walks up to the block container.
-inline bool isInLiveFormattingContext(const RenderObject&);
-
 // The text content of the box and the flags derived from it.
 void updateContent(RenderText&);
 // Simplified measuring also depends on the style.
@@ -63,27 +59,6 @@ bool updateCombinedText(RenderText&);
 Layout::Box::ElementAttributes elementAttributes(const RenderObject&);
 // Whether the box may have a first-line style. Changes with the style, and for anonymous blocks, with the parent.
 void updateFirstLineStyleState(RenderElement&);
-
-inline bool isInLiveFormattingContext(const RenderObject& renderer)
-{
-    SUPPRESS_UNCHECKED_LOCAL auto* parent = renderer.parent();
-    if (!parent)
-        return false;
-    // These renderers have a parent but are not in its child list.
-    auto isOutsideChildList = [&] {
-        return renderer.isRenderReplica() || renderer.isRenderScrollbarPart() || Layout::isExcludedFromLayoutBoxNavigation(renderer);
-    };
-    if (!parent->childrenInline()) [[likely]]
-        return parent->layoutBox().isGridIntegrationRoot() && !isOutsideChildList();
-    if (isOutsideChildList()) [[unlikely]]
-        return false;
-    while (parent->isInlineBox()) {
-        parent = parent->parent();
-        if (!parent)
-            return false;
-    }
-    return parent->layoutBox().isInlineIntegrationRoot();
-}
 
 }
 

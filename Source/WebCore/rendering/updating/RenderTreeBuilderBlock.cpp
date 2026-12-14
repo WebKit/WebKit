@@ -424,11 +424,12 @@ void RenderTreeBuilder::Block::dropAnonymousBoxChild(RenderBlock& parent, Render
         childBlockFlow->destroyLineLayout();
 
     parent.setNeedsLayoutAndInvalidateContentLogicalWidths();
-    parent.setChildrenInline(child.childrenInline());
+    auto childrenInline = child.childrenInline();
 
     // FIXME: This should really just be a moveAllChilrenTo (see webkit.org/b/182495)
     moveAllChildrenToInternal(child, parent);
     auto toBeDeleted = m_builder.detachFromRenderElement(parent, child, WillBeDestroyed::Yes);
+    parent.setChildrenInline(childrenInline);
 
     // Delete the now-empty block's lines and nuke it.
     if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(parent))

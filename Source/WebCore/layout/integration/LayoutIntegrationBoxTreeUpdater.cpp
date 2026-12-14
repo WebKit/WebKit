@@ -55,6 +55,22 @@ namespace LayoutIntegration {
 
 namespace BoxTreeUpdater {
 
+// FFC keeps no data on its boxes, so only IFC and GFC content counts.
+static bool participatesInParentFormattingContext(const RenderBlock& root)
+{
+    CheckedPtr parent = root.parent();
+    if (!parent || Layout::isExcludedFromLayoutBoxNavigation(root))
+        return false;
+    if (!parent->childrenInline())
+        return parent->layoutBox().isGridIntegrationRoot();
+    while (parent->isInlineBox()) {
+        parent = parent->parent();
+        if (!parent)
+            return false;
+    }
+    return parent->layoutBox().isInlineIntegrationRoot();
+}
+
 void tearDown(RenderBlock& rootRenderer)
 {
     if (rootRenderer.renderTreeBeingDestroyed())
@@ -71,7 +87,7 @@ void tearDown(RenderBlock& rootRenderer)
             textRenderer->updateLayoutBoxContentIfNeeded();
     }
 
-    if (!isInLiveFormattingContext(rootRenderer))
+    if (!participatesInParentFormattingContext(rootRenderer))
         rootLayoutBox->clearFormattingContextData();
 }
 

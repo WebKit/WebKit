@@ -273,7 +273,7 @@ void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style:
             text.layoutBoxContentDidChange();
         auto combinedTextMayHaveChanged = oldStyle->textCombine() != newStyle->textCombine()
             || (newStyle->textCombine() != TextCombine::None && (fontChanged || oldStyle->writingMode() != newStyle->writingMode()));
-        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(text) && LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(text)) {
+        if (combinedTextMayHaveChanged && LayoutIntegration::BoxTreeUpdater::updateCombinedText(text) && LayoutIntegration::LineLayout::containing(text)) {
             // Combined text is a single inline item.
             if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(text))
                 container->invalidateLineLayout(RenderBlockFlow::InvalidationReason::ContentChange);
@@ -464,8 +464,6 @@ void StyleChangeInvalidation::invalidateLineLayout(const Style::ComputedStyle& n
         if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
             inlineLayout->rootStyleWillChange(*blockFlow, newStyle);
     }
-    if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
-        return;
     if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
         lineLayout->styleWillChange(renderer, newStyle, m_diff);
 }

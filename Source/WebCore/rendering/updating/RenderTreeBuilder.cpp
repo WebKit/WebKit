@@ -146,7 +146,7 @@ static void invalidateLineLayout(RenderObject& renderer, IsRemoval isRemoval)
 // The layout box is part of the renderer. When a removal doesn't go through the line layout, the line layout that refers to the box goes instead.
 static void destroyLineLayoutReferringTo(const RenderObject& renderer)
 {
-    if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
+    if (!LayoutIntegration::LineLayout::containing(renderer))
         return;
     if (CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(renderer))
         container->destroyLineLayout();
