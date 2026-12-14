@@ -63,6 +63,7 @@ class AsyncGeneratorPrototype;
 class AsyncIteratorPrototype;
 class ChainedWatchpoint;
 class ConsoleClient;
+class DataOnlyCallLinkInfo;
 class Debugger;
 class FunctionConstructor;
 class FunctionPrototype;
@@ -223,6 +224,7 @@ private:
     bool m_associatedContextIsFullyActive { true };
     bool m_canFastQueueMicrotask { true };
     Ref<MicrotaskQueue> m_microtaskQueue;
+    std::unique_ptr<DataOnlyCallLinkInfo> m_asyncFunctionResumeCallLinkInfo;
 
     ALWAYS_INLINE void updateCanFastQueueMicrotask()
     {
@@ -1288,6 +1290,19 @@ public:
 
     QueuedTaskResult microtaskRunnability() const { return m_microtaskRunnability; }
     void setMicrotaskRunnability(QueuedTaskResult runnability) { m_microtaskRunnability = runnability; }
+
+    // The async function resume loop thunk reads these.
+    static constexpr ptrdiff_t offsetOfCanFastQueueMicrotask() { return OBJECT_OFFSETOF(JSGlobalObject, m_canFastQueueMicrotask); }
+    static constexpr ptrdiff_t offsetOfMicrotaskRunnability() { return OBJECT_OFFSETOF(JSGlobalObject, m_microtaskRunnability); }
+    static constexpr ptrdiff_t offsetOfDebugger() { return OBJECT_OFFSETOF(JSGlobalObject, m_debugger); }
+    static constexpr ptrdiff_t offsetOfMicrotaskQueue() { return OBJECT_OFFSETOF(JSGlobalObject, m_microtaskQueue); }
+    static constexpr ptrdiff_t offsetOfPromiseSpeciesWatchpointSet() { return OBJECT_OFFSETOF(JSGlobalObject, m_promiseSpeciesWatchpointSet); }
+    static constexpr ptrdiff_t offsetOfAsyncFunctionGeneratorStructure() { return OBJECT_OFFSETOF(JSGlobalObject, m_asyncFunctionGeneratorStructure); }
+    static constexpr ptrdiff_t offsetOfPromiseStructure() { return OBJECT_OFFSETOF(JSGlobalObject, m_promiseStructure); }
+    static constexpr ptrdiff_t offsetOfAsyncFunctionResumeCallLinkInfo() { return OBJECT_OFFSETOF(JSGlobalObject, m_asyncFunctionResumeCallLinkInfo); }
+
+    // The call site through which the resume loop calls async function bodies of this realm.
+    DataOnlyCallLinkInfo& ensureAsyncFunctionResumeCallLinkInfo();
 
     void setAssociatedContextIsFullyActive(bool value)
     {

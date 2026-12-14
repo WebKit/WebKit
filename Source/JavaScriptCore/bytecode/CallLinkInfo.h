@@ -313,7 +313,7 @@ public:
     {
     }
 
-    void initialize(VM&, CodeBlock*, CallType, CodeOrigin);
+    void initialize(VM&, JSCell* owner, CallType, CodeOrigin);
 };
 
 struct UnlinkedCallLinkInfo { };

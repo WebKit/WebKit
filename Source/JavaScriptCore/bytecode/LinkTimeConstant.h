@@ -64,6 +64,7 @@ class JSGlobalObject;
     v(asyncGeneratorPrototypeNext, nullptr) \
     v(asyncIteratorPrototypeSymbolAsyncIterator, nullptr) \
     v(asyncFunctionDrive, nullptr) \
+    v(asyncFunctionResumeLoop, nullptr) \
     v(newHandledRejectedPromise, nullptr) \
     v(promiseReturnUndefinedOnFulfilled, nullptr) \
     v(promiseResolve, nullptr) \

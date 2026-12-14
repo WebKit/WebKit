@@ -106,6 +106,7 @@ namespace JSC {
     macro(asyncGeneratorPrototypeNext) \
     macro(asyncIteratorPrototypeSymbolAsyncIterator) \
     macro(asyncFunctionDrive) \
+    macro(asyncFunctionResumeLoop) \
     macro(newHandledRejectedPromise) \
     macro(promiseReturnUndefinedOnFulfilled) \
     macro(promiseResolve) \

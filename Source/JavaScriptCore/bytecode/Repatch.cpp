@@ -133,7 +133,8 @@ void linkPolymorphicCall(VM& vm, JSCell* owner, CallFrame* callFrame, CallLinkIn
         return;
     }
 
-    CodeBlock* callerCodeBlock = dynamicDowncast<CodeBlock>(owner); // WebAssembly -> JS stubs don't have a valid CodeBlock.
+    // WebAssembly -> JS stubs and the async function resume loop have no caller CodeBlock.
+    CodeBlock* callerCodeBlock = dynamicDowncast<CodeBlock>(owner);
     ASSERT(owner);
 #if ENABLE(WEBASSEMBLY)
     bool isWebAssembly = owner->inherits<JSWebAssemblyModule>();
@@ -172,7 +173,7 @@ void linkPolymorphicCall(VM& vm, JSCell* owner, CallFrame* callFrame, CallLinkIn
     unsigned maxPolymorphicCallVariantListSize;
     if (isWebAssembly)
         maxPolymorphicCallVariantListSize = Options::maxPolymorphicCallVariantListSizeForWasmToJS();
-    else if (callerCodeBlock->jitType() == JITCode::topTierJIT())
+    else if (!callerCodeBlock || callerCodeBlock->jitType() == JITCode::topTierJIT())
         maxPolymorphicCallVariantListSize = Options::maxPolymorphicCallVariantListSizeForTopTier();
     else
         maxPolymorphicCallVariantListSize = Options::maxPolymorphicCallVariantListSize();
@@ -244,7 +245,7 @@ void linkPolymorphicCall(VM& vm, JSCell* owner, CallFrame* callFrame, CallLinkIn
         callSlots.append(WTF::move(slot));
     }
 
-    bool notUsingCounting = isWebAssembly || callerCodeBlock->jitType() == JITCode::topTierJIT();
+    bool notUsingCounting = isWebAssembly || !callerCodeBlock || callerCodeBlock->jitType() == JITCode::topTierJIT();
     if (callSlots.isEmpty())
         notUsingCounting = true;
 

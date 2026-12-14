@@ -189,6 +189,30 @@ JSC_DEFINE_JIT_OPERATION(operationMaterializeBoundFunctionTargetCode, UGPRPair, 
     OPERATION_RETURN(scope, materializeTargetCode(vm, targetFunction));
 }
 
+JSC_DEFINE_JIT_OPERATION(operationAsyncFunctionResumeLoopContinue, size_t, (VM* vmPointer, EncodedJSValue encodedValue))
+{
+    VM& vm = *vmPointer;
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    bool result = asyncFunctionResumeLoopContinue(vm, callFrame, JSValue::decode(encodedValue));
+    OPERATION_RETURN(scope, result);
+}
+
+JSC_DEFINE_JIT_OPERATION(operationAsyncFunctionResumeLoopContinueAfterThrow, size_t, (VM* vmPointer))
+{
+    VM& vm = *vmPointer;
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    RELEASE_ASSERT(scope.exception());
+    JSValue error = scope.exception()->value();
+    if (!scope.tryClearException()) [[unlikely]]
+        OPERATION_RETURN(scope, false);
+    bool result = asyncFunctionResumeLoopContinue(vm, callFrame, JSValue(), error);
+    OPERATION_RETURN(scope, result);
+}
+
 JSC_DEFINE_JIT_OPERATION(operationThrowIteratorResultIsNotObject, void, (JSGlobalObject* globalObject))
 {
     VM& vm = globalObject->vm();

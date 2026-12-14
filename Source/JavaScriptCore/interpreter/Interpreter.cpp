@@ -951,6 +951,9 @@ public:
     UnwindFunctor(VM& vm, CallFrame*& callFrame, Exception* exception, JSValue thrownValue, CodeBlock*& codeBlock, CatchInfo& handler)
         : UnwindFunctorBase(vm)
         , m_callFrame(callFrame)
+#if ENABLE(JIT)
+        , m_initialCallFrame(callFrame)
+#endif
         , m_isTermination(vm.isTerminationException(exception))
         , m_codeBlock(codeBlock)
         , m_handler(handler)
@@ -996,6 +999,18 @@ public:
         }
 
         CalleeBits callee = visitor->callee();
+#if ENABLE(JIT)
+        if (!m_isTermination && !m_codeBlock && m_callFrame != m_initialCallFrame && !callee.isNativeCallee()) {
+            if (auto* function = dynamicDowncast<JSFunction>(callee.asCell()); function && function->executable()->intrinsic() == AsyncFunctionResumeLoopIntrinsic) {
+                if (auto catchHandler = m_vm.asyncFunctionResumeLoopCatchHandler()) {
+                    m_handler.m_valid = true;
+                    m_handler.m_type = HandlerType::Catch;
+                    m_handler.m_nativeCode = catchHandler;
+                    return IterationStatus::Done;
+                }
+            }
+        }
+#endif
         if (callee.isNativeCallee()) {
             NativeCallee* nativeCallee = callee.asNativeCallee();
             switch (nativeCallee->category()) {
@@ -1039,6 +1054,9 @@ public:
 
 private:
     CallFrame*& m_callFrame;
+#if ENABLE(JIT)
+    CallFrame* m_initialCallFrame;
+#endif
     bool m_isTermination;
     CodeBlock*& m_codeBlock;
     CatchInfo& m_handler;

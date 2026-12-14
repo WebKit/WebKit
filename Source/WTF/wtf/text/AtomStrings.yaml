@@ -800,6 +800,7 @@
 - fromAsync
 - fromEntries
 - generatorResume
+- asyncFunctionResumeLoop
 - getAsyncDisposeMethod
 - getDisposeMethod
 - getIteratorFlattenable

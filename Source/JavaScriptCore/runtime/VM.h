@@ -109,6 +109,7 @@ enum class CallMode;
 enum class CommonJITThunkID : uint8_t;
 struct CheckpointOSRExitSideState;
 class CodeBlock;
+class DataOnlyCallLinkInfo;
 class CodeCache;
 enum class CodeSpecializationKind : uint8_t;
 class CompactTDZEnvironmentMap;
@@ -945,6 +946,7 @@ public:
     std::unique_ptr<Profiler::Database> m_perBytecodeProfiler;
     RefPtr<TypedArrayController> m_typedArrayController;
     CrossTaskToken* crossTaskToken() const { return m_crossTaskToken.get(); }
+    const void* addressOfCrossTaskToken() const { return &m_crossTaskToken; }
     JS_EXPORT_PRIVATE void setCrossTaskToken(RefPtr<CrossTaskToken>&&);
     std::unique_ptr<RegExpCache> m_regExpCache;
     BumpPointerAllocator m_regExpAllocator;
@@ -968,6 +970,8 @@ public:
     JSONCache& jsonCache() { return m_jsonCache.get(); }
 
     const UniqueRef<MicrotaskCallCache> m_syncResumeCallCache;
+    // Owned by global objects, which are not all in one subspace, so the VM reconciles them at the end of each GC.
+    HashSet<DataOnlyCallLinkInfo*> m_asyncFunctionResumeCallLinkInfos;
     MicrotaskCallCache& syncResumeCallCache() { return m_syncResumeCallCache.get(); }
     void clearMicrotaskCallCaches();
 
@@ -1051,11 +1055,30 @@ public:
 
     MicrotaskQueue& defaultMicrotaskQueue();
 
+    // Set while a drain loop runs its plain internal microtasks for a global object. A microtask that the loop itself
+    // dispatches (so topEntryFrame is still |entryFrame|) may run the following tasks of the same kind, as the loop would.
+    struct InternalMicrotaskDrain {
+        MicrotaskQueue* queue { nullptr };
+        JSGlobalObject* globalObject { nullptr };
+        EntryFrame* entryFrame { nullptr };
+    };
+    InternalMicrotaskDrain internalMicrotaskDrain;
+
+#if ENABLE(JIT)
+    CodePtr<ExceptionHandlerPtrTag> asyncFunctionResumeLoopCatchHandler() const { return m_asyncFunctionResumeLoopCatchHandler; }
+    void setAsyncFunctionResumeLoopCatchHandler(CodePtr<ExceptionHandlerPtrTag> handler) { m_asyncFunctionResumeLoopCatchHandler = handler; }
+    CodePtr<ExceptionHandlerPtrTag> m_asyncFunctionResumeLoopCatchHandler;
+#endif
+
+    void registerAsyncFunctionResumeCallLinkInfo(DataOnlyCallLinkInfo& callLinkInfo) { m_asyncFunctionResumeCallLinkInfos.add(&callLinkInfo); }
+    void unregisterAsyncFunctionResumeCallLinkInfo(DataOnlyCallLinkInfo& callLinkInfo) { m_asyncFunctionResumeCallLinkInfos.remove(&callLinkInfo); }
+
     DrainMicrotaskDelayScope drainMicrotaskDelayScope() { return DrainMicrotaskDelayScope { *this }; }
     JS_EXPORT_PRIVATE void drainMicrotasks();
     void setMicrotaskTickCallback(WTF::Function<void(VM&)>&& func) { m_microtaskTickCallback = WTF::move(func); }
     CONCURRENT_SAFE void requestMicrotaskTickCallback() { m_isMicrotaskTickCallbackRequested.store(true, std::memory_order_release); }
     bool isMicrotaskTickCallbackRequested() const { return m_isMicrotaskTickCallbackRequested.load(std::memory_order_relaxed); }
+    const void* addressOfIsMicrotaskTickCallbackRequested() const { return &m_isMicrotaskTickCallbackRequested; }
     void callMicrotaskTickCallback()
     {
         if (!m_isMicrotaskTickCallbackRequested.exchange(false, std::memory_order_acquire))

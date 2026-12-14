@@ -316,6 +316,8 @@ public:
         return adoptMallocSpan<T, Malloc>(unsafeMakeSpan(std::exchange(m_buffer, nullptr), std::exchange(m_size, 0)));
     }
 
+    static constexpr ptrdiff_t offsetOfBuffer() { return OBJECT_OFFSETOF(VectorBufferBase, m_buffer); }
+
 protected:
     VectorBufferBase()
         : m_buffer(nullptr)
@@ -405,6 +407,8 @@ public:
     }
     
     void restoreInlineBufferIfNeeded() { }
+
+    using Base::offsetOfBuffer;
 
 #if ASAN_ENABLED
     void* endOfBuffer() LIFETIME_BOUND

@@ -112,7 +112,7 @@ public:
     QueuedTask(JSMicrotaskDispatcher* dispatcher, InternalMicrotask job, uint8_t payload, JSGlobalObject* globalObject, Args&&...args)
         : m_dispatcher(
             dispatcher ? std::bit_cast<JSCell*>(std::bit_cast<uintptr_t>(dispatcher) | isJSMicrotaskDispatcherFlag) : std::bit_cast<JSCell*>(globalObject),
-            static_cast<uint16_t>(job) | (static_cast<uint16_t>(payload) << 8))
+            packType(job, payload))
         , m_arguments { std::forward<Args>(args)... }
     {
     }
@@ -135,7 +135,23 @@ public:
     uint8_t payload() const { return static_cast<uint8_t>(m_dispatcher.type() >> 8); }
     std::span<const JSValue, maxArguments> arguments() const { return std::span<const JSValue, maxArguments> { m_arguments, maxArguments }; }
 
+    using Dispatcher = CompactPointerTuple<JSCell*, uint16_t>;
+    static constexpr unsigned jobShift = Dispatcher::maxNumberOfBitsInPointer;
+    static constexpr unsigned payloadShift = Dispatcher::maxNumberOfBitsInPointer + 8;
+    static constexpr uint64_t encodeType(InternalMicrotask job, uint8_t payload)
+    {
+        return static_cast<uint64_t>(packType(job, payload)) << jobShift;
+    }
+
+    static constexpr ptrdiff_t offsetOfDispatcher() { return OBJECT_OFFSETOF(QueuedTask, m_dispatcher); }
+    static constexpr ptrdiff_t offsetOfArguments() { return OBJECT_OFFSETOF(QueuedTask, m_arguments); }
+
 private:
+    static constexpr uint16_t packType(InternalMicrotask job, uint8_t payload)
+    {
+        return static_cast<uint16_t>(job) | (static_cast<uint16_t>(payload) << 8);
+    }
+
     bool isJSMicrotaskDispatcher() const
     {
         return std::bit_cast<uintptr_t>(m_dispatcher.pointer()) & isJSMicrotaskDispatcherFlag;
@@ -193,6 +209,10 @@ public:
     }
 
     size_t size() const { return m_queue.size(); }
+
+    static constexpr ptrdiff_t offsetOfQueue() { return OBJECT_OFFSETOF(MarkedMicrotaskDeque, m_queue); }
+    static constexpr ptrdiff_t offsetOfMarkedBefore() { return OBJECT_OFFSETOF(MarkedMicrotaskDeque, m_markedBefore); }
+    using QueueType = Deque<QueuedTask>;
 
     void clear()
     {
@@ -271,7 +291,14 @@ public:
         return m_queue.hasMicrotasksForFullyActiveDocument();
     }
 
+    // Whether the front task resumes an async function of |currentGlobalObject| that its drain would run next.
+    inline bool frontIsAsyncFunctionResume(JSGlobalObject* currentGlobalObject) const;
+    inline bool tryDequeueAsyncFunctionResume(JSGlobalObject* currentGlobalObject, JSValue& resolution, JSValue& generator, uint8_t& payload);
+
     bool isScheduledToRun() const { return m_isScheduledToRun; }
+
+    static constexpr ptrdiff_t offsetOfQueue() { return OBJECT_OFFSETOF(MicrotaskQueue, m_queue); }
+    static constexpr ptrdiff_t offsetOfIsScheduledToRun() { return OBJECT_OFFSETOF(MicrotaskQueue, m_isScheduledToRun); }
     void setIsScheduledToRun(bool value) { m_isScheduledToRun = value; }
 
     bool isPerformingMicrotaskCheckpoint() const { return m_isPerformingMicrotaskCheckpoint; }

@@ -50,5 +50,7 @@ void enqueueAsyncGeneratorDriver(JSGlobalObject*, JSAsyncGenerator* iterator, JS
 JSValue asyncIteratorNextWithDriver(JSGlobalObject*, JSObject* iterator, JSObject* driver, JSValue resumeValue, MicrotaskCallCache*);
 
 JSC_DECLARE_HOST_FUNCTION(asyncFunctionDrive);
+JSC_DECLARE_HOST_FUNCTION(asyncFunctionResumeLoop);
+bool asyncFunctionResumeLoopContinue(VM&, CallFrame* loopFrame, JSValue, JSValue error = JSValue());
 
 } // namespace JSC

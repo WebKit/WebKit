@@ -26,13 +26,21 @@
 #include "config.h"
 #include "ThunkGenerators.h"
 
+#include "BaselineJITRegisters.h"
+#include "CallLinkInfo.h"
 #include "JITOperations.h"
 #include "JITThunks.h"
+#include "JSAsyncFunctionGenerator.h"
 #include "JSBoundFunction.h"
+#include "JSPromise.h"
 #include "LLIntThunks.h"
 #include "MaxFrameExtentForSlowPathCall.h"
+#include "MicrotaskQueue.h"
 #include "SpecializedThunkJIT.h"
 #include "ThunkGenerator.h"
+#include "VMEntryRecord.h"
+#include "Watchpoint.h"
+#include <bit>
 #include <wtf/InlineASM.h>
 #include <wtf/StdIntExtras.h>
 #include <wtf/StringPrintStream.h>
@@ -1310,6 +1318,32 @@ MacroAssemblerCodeRef<JITThunkPtrTag> randomThunkGenerator(VM& vm)
     return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "random");
 }
 
+static void emitThunkStackLimitCheck(CCallHelpers& jit, VM& vm, GPRReg newSPGPR)
+{
+    CCallHelpers::Jump haveStackSpace = jit.branchPtr(CCallHelpers::LessThanOrEqual, CCallHelpers::AbsoluteAddress(vm.addressOfSoftStackLimit()), newSPGPR);
+    jit.copyCalleeSavesToEntryFrameCalleeSavesBuffer(vm.topEntryFrame, GPRInfo::regT3);
+    jit.loadValue(CCallHelpers::addressFor(CallFrameSlot::callee), GPRInfo::regT0);
+    jit.loadPtr(CCallHelpers::Address(GPRInfo::regT0, JSCallee::offsetOfScopeChain()), GPRInfo::regT3);
+    jit.setupArguments<decltype(operationThrowStackOverflowErrorFromThunk)>(GPRInfo::regT3);
+    jit.prepareCallOperation(vm);
+    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationThrowStackOverflowErrorFromThunk)), GPRInfo::nonArgGPR0);
+    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.jumpToExceptionHandler(vm);
+    haveStackSpace.link(&jit);
+}
+
+static void emitThunkExceptionHandler(CCallHelpers& jit, VM& vm)
+{
+    jit.copyCalleeSavesToEntryFrameCalleeSavesBuffer(vm.topEntryFrame, GPRInfo::argumentGPR0);
+    jit.setupArguments<decltype(operationLookupExceptionHandler)>(CCallHelpers::TrustedImmPtr(&vm));
+    jit.prepareCallOperation(vm);
+    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationLookupExceptionHandler)), GPRInfo::nonArgGPR0);
+    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.jumpToExceptionHandler(vm);
+}
+
 MacroAssemblerCodeRef<JITThunkPtrTag> boundFunctionCallGenerator(VM& vm)
 {
     CCallHelpers jit;
@@ -1356,19 +1390,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> boundFunctionCallGenerator(VM& vm)
     
     jit.negPtr(GPRInfo::regT2);
     jit.addPtr(CCallHelpers::stackPointerRegister, GPRInfo::regT2);
-    CCallHelpers::Jump haveStackSpace = jit.branchPtr(CCallHelpers::LessThanOrEqual, CCallHelpers::AbsoluteAddress(vm.addressOfSoftStackLimit()), GPRInfo::regT2);
-
-    // Throw Stack Overflow exception
-    jit.copyCalleeSavesToEntryFrameCalleeSavesBuffer(vm.topEntryFrame, GPRInfo::regT3);
-    jit.loadPtr(CCallHelpers::Address(GPRInfo::regT0, JSCallee::offsetOfScopeChain()), GPRInfo::regT3);
-    jit.setupArguments<decltype(operationThrowStackOverflowErrorFromThunk)>(GPRInfo::regT3);
-    jit.prepareCallOperation(vm);
-    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationThrowStackOverflowErrorFromThunk)), GPRInfo::nonArgGPR0);
-    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
-    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
-    jit.jumpToExceptionHandler(vm);
-
-    haveStackSpace.link(&jit);
+    emitThunkStackLimitCheck(jit, vm, GPRInfo::regT2);
     jit.move(GPRInfo::regT2, CCallHelpers::stackPointerRegister);
 
     // Do basic callee frame setup, including 'this'.
@@ -1465,16 +1487,217 @@ MacroAssemblerCodeRef<JITThunkPtrTag> boundFunctionCallGenerator(VM& vm)
     jit.jump().linkTo(dispatch, &jit);
 
     exceptionChecks.link(&jit);
-    jit.copyCalleeSavesToEntryFrameCalleeSavesBuffer(vm.topEntryFrame, GPRInfo::argumentGPR0);
-    jit.setupArguments<decltype(operationLookupExceptionHandler)>(CCallHelpers::TrustedImmPtr(&vm));
-    jit.prepareCallOperation(vm);
-    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationLookupExceptionHandler)), GPRInfo::nonArgGPR0);
-    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
-    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
-    jit.jumpToExceptionHandler(vm);
+    emitThunkExceptionHandler(jit, vm);
 
     LinkBuffer linkBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::Thunk);
     return FINALIZE_THUNK(linkBuffer, JITThunkPtrTag, "bound"_s, "Specialized thunk for bound function calls with no arguments");
+}
+
+MacroAssemblerCodeRef<JITThunkPtrTag> asyncFunctionResumeLoopThunkGenerator(VM& vm)
+{
+    CCallHelpers jit;
+
+    jit.emitFunctionPrologue();
+
+    jit.storePtr(CCallHelpers::TrustedImmPtr(nullptr), CCallHelpers::addressFor(CallFrameSlot::codeBlock));
+    jit.store32(CCallHelpers::TrustedImm32(0), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
+
+    constexpr unsigned stackMisalignment = sizeof(CallerFrameAndPC) % stackAlignmentBytes();
+    constexpr unsigned extraStackNeeded = stackMisalignment ? stackAlignmentBytes() - stackMisalignment : 0;
+    constexpr unsigned numberOfCalleeParameters = static_cast<unsigned>(JSGenerator::Argument::NumberOfArguments) + 1;
+    constexpr unsigned frameSize = WTF::roundUpToMultipleOf(stackAlignmentBytes(), (numberOfCalleeParameters + (CallFrame::headerSizeInRegisters - CallerFrameAndPC::sizeInRegisters)) * sizeof(Register)) + extraStackNeeded;
+
+    jit.subPtr(CCallHelpers::stackPointerRegister, CCallHelpers::TrustedImm32(frameSize), GPRInfo::regT2);
+    emitThunkStackLimitCheck(jit, vm, GPRInfo::regT2);
+    jit.move(GPRInfo::regT2, CCallHelpers::stackPointerRegister);
+
+    constexpr GPRReg generatorGPR = GPRInfo::regT1;
+    constexpr GPRReg scratchGPR = GPRInfo::regT3;
+    static_assert(noOverlap(BaselineJITRegisters::Call::calleeGPR, BaselineJITRegisters::Call::callLinkInfoGPR, generatorGPR, scratchGPR));
+
+    CCallHelpers::Label loop = jit.label();
+
+    jit.loadValue(CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(1)), generatorGPR);
+
+    jit.loadValue(CCallHelpers::Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::State))), scratchGPR);
+    jit.store64(CCallHelpers::TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::State::Executing)))),
+        CCallHelpers::Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::State))));
+
+    jit.store64(CCallHelpers::TrustedImm64(numberOfCalleeParameters), CCallHelpers::calleeFrameSlot(CallFrameSlot::argumentCountIncludingThis));
+    jit.storeValue(generatorGPR, CCallHelpers::calleeArgumentSlot(static_cast<int>(JSGenerator::Argument::Generator)));
+    jit.storeValue(scratchGPR, CCallHelpers::calleeArgumentSlot(static_cast<int>(JSGenerator::Argument::State)));
+
+    jit.loadValue(CCallHelpers::Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::This))), scratchGPR);
+    jit.storeValue(scratchGPR, CCallHelpers::calleeArgumentSlot(static_cast<int>(JSGenerator::Argument::ThisValue)));
+
+    jit.loadValue(CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(2)), scratchGPR);
+    jit.storeValue(scratchGPR, CCallHelpers::calleeArgumentSlot(static_cast<int>(JSGenerator::Argument::Value)));
+
+    jit.loadValue(CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(3)), scratchGPR);
+    jit.storeValue(scratchGPR, CCallHelpers::calleeArgumentSlot(static_cast<int>(JSGenerator::Argument::ResumeMode)));
+
+    jit.loadValue(CCallHelpers::Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::Next))), BaselineJITRegisters::Call::calleeGPR);
+    jit.storeValue(BaselineJITRegisters::Call::calleeGPR, CCallHelpers::calleeFrameSlot(CallFrameSlot::callee));
+
+    jit.loadPtr(&vm.internalMicrotaskDrain.globalObject, BaselineJITRegisters::Call::callLinkInfoGPR);
+    jit.loadPtr(CCallHelpers::Address(BaselineJITRegisters::Call::callLinkInfoGPR, JSGlobalObject::offsetOfAsyncFunctionResumeCallLinkInfo()), BaselineJITRegisters::Call::callLinkInfoGPR);
+    CallLinkInfo::emitDataICFastPath(jit);
+
+    jit.subPtr(GPRInfo::callFrameRegister, CCallHelpers::TrustedImm32(frameSize), CCallHelpers::stackPointerRegister);
+
+    static_assert(std::has_single_bit(sizeof(QueuedTask)));
+    constexpr unsigned queuedTaskShift = std::countr_zero(sizeof(QueuedTask));
+    static_assert(sizeof(WriteBarrierStructureID) == sizeof(uint32_t));
+    static_assert(sizeof(StructureID) == sizeof(uint32_t));
+    constexpr ptrdiff_t dequeOffset = MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue();
+    using QueueType = MarkedMicrotaskDeque::QueueType;
+
+    constexpr GPRReg valueGPR = GPRInfo::returnValueGPR;
+    constexpr GPRReg globalObjectGPR = GPRInfo::regT2;
+    constexpr GPRReg queueGPR = GPRInfo::regT3;
+    constexpr GPRReg startGPR = GPRInfo::regT4;
+    constexpr GPRReg endGPR = GPRInfo::regT5;
+    constexpr GPRReg capacityMaskGPR = GPRInfo::regT6;
+    constexpr GPRReg fastScratchGPR = GPRInfo::regT7;
+    static_assert(noOverlap(valueGPR, generatorGPR, globalObjectGPR, queueGPR, startGPR, endGPR, capacityMaskGPR, fastScratchGPR));
+
+    CCallHelpers::JumpList slowCases;
+    CCallHelpers::JumpList endBatch;
+    CCallHelpers::JumpList exceptionChecks;
+
+    jit.loadValue(CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(1)), generatorGPR);
+    jit.loadPtr(&vm.internalMicrotaskDrain.globalObject, globalObjectGPR);
+
+    slowCases.append(jit.branch64(CCallHelpers::Equal,
+        CCallHelpers::Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::State))),
+        CCallHelpers::TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::State::Executing))))));
+    slowCases.append(jit.branchIfNotCell(valueGPR, DoNotHaveTagRegisters));
+    jit.load32(CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfPromiseStructure()), fastScratchGPR);
+    slowCases.append(jit.branch32(CCallHelpers::NotEqual, CCallHelpers::Address(valueGPR, JSCell::structureIDOffset()), fastScratchGPR));
+
+    jit.loadPtr(CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfPromiseSpeciesWatchpointSet() + InlineWatchpointSet::offsetOfData()), fastScratchGPR);
+    CCallHelpers::Jump watchpointIsWatched = jit.branchPtr(CCallHelpers::Equal, fastScratchGPR, CCallHelpers::TrustedImmPtr(InlineWatchpointSet::encodeState(IsWatched)));
+    slowCases.append(jit.branchTestPtr(CCallHelpers::NonZero, fastScratchGPR, CCallHelpers::TrustedImm32(InlineWatchpointSet::IsThinFlag)));
+    slowCases.append(jit.branch8(CCallHelpers::NotEqual, CCallHelpers::Address(fastScratchGPR, WatchpointSet::offsetOfState()), CCallHelpers::TrustedImm32(IsWatched)));
+    watchpointIsWatched.link(&jit);
+
+    jit.load64(CCallHelpers::Address(valueGPR, JSPromise::offsetOfPacked()), fastScratchGPR);
+    jit.urshift64(CCallHelpers::TrustedImm32(JSPromise::flagsShift), fastScratchGPR);
+    jit.and64(CCallHelpers::TrustedImm64(JSPromise::stateMask), fastScratchGPR);
+    slowCases.append(jit.branch64(CCallHelpers::NotEqual, fastScratchGPR, CCallHelpers::TrustedImm64(static_cast<uint64_t>(JSPromise::Status::Fulfilled))));
+    slowCases.append(jit.branchTest8(CCallHelpers::Zero, CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfCanFastQueueMicrotask())));
+    slowCases.append(jit.branchTestPtr(CCallHelpers::NonZero, CCallHelpers::AbsoluteAddress(vm.addressOfCrossTaskToken())));
+
+    jit.loadPtr(CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfMicrotaskQueue()), queueGPR);
+    slowCases.append(jit.branchTest8(CCallHelpers::Zero, CCallHelpers::Address(queueGPR, MicrotaskQueue::offsetOfIsScheduledToRun())));
+    jit.load64(CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfStart()), startGPR);
+    jit.load64(CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfEnd()), endGPR);
+    jit.load64(CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfCapacityMask()), capacityMaskGPR);
+    jit.add64(CCallHelpers::TrustedImm32(1), endGPR, fastScratchGPR);
+    jit.and64(capacityMaskGPR, fastScratchGPR);
+    slowCases.append(jit.branch64(CCallHelpers::Equal, fastScratchGPR, startGPR));
+
+    // From here on the fast path cannot fail.
+    jit.store64(fastScratchGPR, CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfEnd()));
+    jit.load64(CCallHelpers::Address(valueGPR, JSPromise::offsetOfSlot()), fastScratchGPR);
+    constexpr GPRReg bufferGPR = valueGPR;
+    jit.loadPtr(CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfBufferPointer()), bufferGPR);
+    jit.lshift64(CCallHelpers::TrustedImm32(queuedTaskShift), endGPR);
+    jit.addPtr(bufferGPR, endGPR);
+    jit.store64(fastScratchGPR, CCallHelpers::Address(endGPR, QueuedTask::offsetOfArguments() + sizeof(JSValue)));
+    jit.store64(CCallHelpers::TrustedImm64(JSValue::encode(jsUndefined())), CCallHelpers::Address(endGPR, QueuedTask::offsetOfArguments()));
+    jit.store64(generatorGPR, CCallHelpers::Address(endGPR, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)));
+
+    jit.move(globalObjectGPR, fastScratchGPR);
+    jit.or64(CCallHelpers::TrustedImm64(QueuedTask::encodeType(InternalMicrotask::AsyncFunctionResume, static_cast<uint8_t>(JSPromise::Status::Fulfilled))), fastScratchGPR);
+    jit.store64(fastScratchGPR, CCallHelpers::Address(endGPR, QueuedTask::offsetOfDispatcher()));
+
+    endBatch.append(jit.branchPtr(CCallHelpers::NotEqual, CCallHelpers::AbsoluteAddress(&vm.internalMicrotaskDrain.queue), queueGPR));
+    endBatch.append(jit.branchTest8(CCallHelpers::NonZero, CCallHelpers::AbsoluteAddress(vm.addressOfIsMicrotaskTickCallbackRequested())));
+    endBatch.append(jit.branch8(CCallHelpers::NotEqual, CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfMicrotaskRunnability()), CCallHelpers::TrustedImm32(static_cast<int32_t>(QueuedTaskResult::Executed))));
+    endBatch.append(jit.branchTestPtr(CCallHelpers::NonZero, CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfDebugger())));
+
+    // The queue holds at least the task just enqueued.
+    jit.lshift64(startGPR, CCallHelpers::TrustedImm32(queuedTaskShift), endGPR);
+    jit.addPtr(bufferGPR, endGPR);
+    constexpr GPRReg frontGPR = endGPR;
+    constexpr GPRReg frontDispatcherGPR = bufferGPR;
+    jit.load64(CCallHelpers::Address(frontGPR, QueuedTask::offsetOfDispatcher()), frontDispatcherGPR);
+    jit.urshift64(frontDispatcherGPR, CCallHelpers::TrustedImm32(QueuedTask::jobShift), fastScratchGPR);
+    jit.and64(CCallHelpers::TrustedImm32(0xff), fastScratchGPR);
+    endBatch.append(jit.branch64(CCallHelpers::NotEqual, fastScratchGPR, CCallHelpers::TrustedImm32(static_cast<uint8_t>(InternalMicrotask::AsyncFunctionResume))));
+    jit.move(CCallHelpers::TrustedImm64(QueuedTask::Dispatcher::pointerMask), fastScratchGPR);
+    jit.and64(frontDispatcherGPR, fastScratchGPR);
+    endBatch.append(jit.branchPtr(CCallHelpers::NotEqual, fastScratchGPR, globalObjectGPR));
+
+    jit.load64(CCallHelpers::Address(frontGPR, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)), generatorGPR);
+    jit.load32(CCallHelpers::Address(globalObjectGPR, JSGlobalObject::offsetOfAsyncFunctionGeneratorStructure()), fastScratchGPR);
+    endBatch.append(jit.branch32(CCallHelpers::NotEqual, CCallHelpers::Address(generatorGPR, JSCell::structureIDOffset()), fastScratchGPR));
+
+    jit.add64(CCallHelpers::TrustedImm32(1), startGPR);
+    jit.and64(capacityMaskGPR, startGPR);
+    jit.store64(startGPR, CCallHelpers::Address(queueGPR, dequeOffset + QueueType::offsetOfStart()));
+    jit.load64(CCallHelpers::Address(queueGPR, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfMarkedBefore()), fastScratchGPR);
+    CCallHelpers::Jump markedNone = jit.branchTest64(CCallHelpers::Zero, fastScratchGPR);
+    jit.sub64(CCallHelpers::TrustedImm32(1), fastScratchGPR);
+    jit.store64(fastScratchGPR, CCallHelpers::Address(queueGPR, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfMarkedBefore()));
+    markedNone.link(&jit);
+
+    jit.storeValue(generatorGPR, CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(1)));
+    jit.load64(CCallHelpers::Address(frontGPR, QueuedTask::offsetOfArguments() + sizeof(JSValue)), fastScratchGPR);
+    jit.storeValue(fastScratchGPR, CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(2)));
+    jit.urshift64(frontDispatcherGPR, CCallHelpers::TrustedImm32(QueuedTask::payloadShift), fastScratchGPR);
+    jit.and64(CCallHelpers::TrustedImm32(0xff), fastScratchGPR);
+    jit.move(CCallHelpers::TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode)))), capacityMaskGPR);
+    CCallHelpers::Jump notRejected = jit.branch64(CCallHelpers::NotEqual, fastScratchGPR, CCallHelpers::TrustedImm32(static_cast<int32_t>(JSPromise::Status::Rejected)));
+    jit.move(CCallHelpers::TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode)))), capacityMaskGPR);
+    notRejected.link(&jit);
+    jit.storeValue(capacityMaskGPR, CCallHelpers::addressFor(virtualRegisterForArgumentIncludingThis(3)));
+
+    jit.loadPtr(&vm.topEntryFrame, fastScratchGPR);
+    jit.storePtr(generatorGPR, CCallHelpers::Address(fastScratchGPR, EntryFrame::vmEntryRecordOffset() + VMEntryRecord::offsetOfContext()));
+    jit.jump().linkTo(loop, &jit);
+
+    slowCases.link(&jit);
+    jit.setupArguments<decltype(operationAsyncFunctionResumeLoopContinue)>(CCallHelpers::TrustedImmPtr(&vm), GPRInfo::returnValueGPR);
+    jit.prepareCallOperation(vm);
+    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationAsyncFunctionResumeLoopContinue)), GPRInfo::nonArgGPR0);
+    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
+
+    exceptionChecks.append(jit.emitJumpIfException(vm));
+    jit.branchTest32(CCallHelpers::NonZero, GPRInfo::returnValueGPR).linkTo(loop, &jit);
+
+    CCallHelpers::Label endBatchLabel = jit.label();
+    endBatch.link(&jit);
+    jit.move(CCallHelpers::TrustedImm64(JSValue::encode(jsUndefined())), GPRInfo::returnValueGPR);
+    jit.emitFunctionEpilogue();
+    jit.ret();
+
+    CCallHelpers::Label catchHandler = jit.label();
+    jit.restoreCalleeSavesFromEntryFrameCalleeSavesBuffer(vm.topEntryFrame);
+    jit.move(CCallHelpers::TrustedImmPtr(&vm), GPRInfo::regT3);
+    jit.loadPtr(CCallHelpers::Address(GPRInfo::regT3, VM::callFrameForCatchOffset()), GPRInfo::callFrameRegister);
+    jit.storePtr(CCallHelpers::TrustedImmPtr(nullptr), CCallHelpers::Address(GPRInfo::regT3, VM::callFrameForCatchOffset()));
+    jit.subPtr(GPRInfo::callFrameRegister, CCallHelpers::TrustedImm32(frameSize), CCallHelpers::stackPointerRegister);
+
+    jit.setupArguments<decltype(operationAsyncFunctionResumeLoopContinueAfterThrow)>(CCallHelpers::TrustedImmPtr(&vm));
+    jit.prepareCallOperation(vm);
+    jit.move(CCallHelpers::TrustedImmPtr(tagCFunction<OperationPtrTag>(operationAsyncFunctionResumeLoopContinueAfterThrow)), GPRInfo::nonArgGPR0);
+    emitPointerValidation(jit, GPRInfo::nonArgGPR0, OperationPtrTag);
+    jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
+
+    exceptionChecks.append(jit.emitJumpIfException(vm));
+    jit.branchTest32(CCallHelpers::NonZero, GPRInfo::returnValueGPR).linkTo(loop, &jit);
+    jit.jump().linkTo(endBatchLabel, &jit);
+
+    exceptionChecks.link(&jit);
+    emitThunkExceptionHandler(jit, vm);
+
+    LinkBuffer linkBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::Thunk);
+    auto result = FINALIZE_THUNK(linkBuffer, JITThunkPtrTag, "asyncFunctionResumeLoop"_s, "Async function resume loop");
+    vm.setAsyncFunctionResumeLoopCatchHandler(linkBuffer.locationOf<ExceptionHandlerPtrTag>(catchHandler));
+    return result;
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> returnFromBaselineGenerator()

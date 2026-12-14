@@ -820,6 +820,8 @@ NODELETE static ThunkGenerator thunkGeneratorForIntrinsic(Intrinsic intrinsic)
         return objectIsThunkGenerator;
     case BoundFunctionCallIntrinsic:
         return boundFunctionCallGenerator;
+    case AsyncFunctionResumeLoopIntrinsic:
+        return asyncFunctionResumeLoopThunkGenerator;
     case NumberConstructorIntrinsic:
         return numberConstructorCallThunkGenerator;
     case StringConstructorIntrinsic:
@@ -1894,12 +1896,16 @@ void VM::beginMarking()
 void VM::reconcileWeakReferencesAtGCEnd()
 {
     m_syncResumeCallCache->reconcileWeakReferencesAtGCEnd(*this);
+    for (auto* callLinkInfo : m_asyncFunctionResumeCallLinkInfos)
+        callLinkInfo->reconcileWeakReferencesAtGCEnd(*this);
     m_jsonCache->reconcileTransitionsAtGCEnd();
 }
 
 void VM::clearMicrotaskCallCaches()
 {
     m_syncResumeCallCache->clear();
+    for (auto* callLinkInfo : m_asyncFunctionResumeCallLinkInfos)
+        callLinkInfo->unlinkOrUpgrade(*this, nullptr, nullptr);
 }
 
 template<typename Visitor>

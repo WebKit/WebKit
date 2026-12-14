@@ -57,6 +57,7 @@
 #include "BooleanObjectInlines.h"
 #include "BooleanPrototypeInlines.h"
 #include "BuiltinNames.h"
+#include "CallLinkInfo.h"
 #include "ChainedWatchpoint.h"
 #include "ClonedArguments.h"
 #include "CodeBlock.h"
@@ -901,6 +902,8 @@ JSGlobalObject::JSGlobalObject(VM& vm, Structure* structure, const GlobalObjectM
 JSGlobalObject::~JSGlobalObject()
 {
     clearWeakTickets();
+    if (m_asyncFunctionResumeCallLinkInfo)
+        vm().unregisterAsyncFunctionResumeCallLinkInfo(*m_asyncFunctionResumeCallLinkInfo);
 #if ENABLE(REMOTE_INSPECTOR)
     protect(inspectorController())->globalObjectDestroyed();
     m_inspectorDebuggable->globalObjectDestroyed();
@@ -908,6 +911,17 @@ JSGlobalObject::~JSGlobalObject()
 
     if (m_debugger)
         m_debugger->detach(this, Debugger::GlobalObjectIsDestructing);
+}
+
+DataOnlyCallLinkInfo& JSGlobalObject::ensureAsyncFunctionResumeCallLinkInfo()
+{
+    if (!m_asyncFunctionResumeCallLinkInfo) {
+        auto callLinkInfo = makeUnique<DataOnlyCallLinkInfo>();
+        callLinkInfo->initialize(vm(), this, CallLinkInfo::CallType::Call, CodeOrigin { });
+        vm().registerAsyncFunctionResumeCallLinkInfo(*callLinkInfo);
+        m_asyncFunctionResumeCallLinkInfo = WTF::move(callLinkInfo);
+    }
+    return *m_asyncFunctionResumeCallLinkInfo;
 }
 
 void JSGlobalObject::destroy(JSCell* cell)
@@ -1972,6 +1986,9 @@ capitalName ## Constructor* lowerName ## Constructor = featureFlag ? capitalName
         });
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::asyncFunctionDrive)].initLater([] (const Initializer<JSCell>& init) {
             init.set(JSFunction::create(init.vm, init.owner, 2, "asyncFunctionDrive"_s, asyncFunctionDrive, ImplementationVisibility::Private));
+        });
+    m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::asyncFunctionResumeLoop)].initLater([] (const Initializer<JSCell>& init) {
+            init.set(JSFunction::create(init.vm, init.owner, 3, "asyncFunctionResumeLoop"_s, asyncFunctionResumeLoop, ImplementationVisibility::Private, AsyncFunctionResumeLoopIntrinsic));
         });
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::newHandledRejectedPromise)].initLater([] (const Initializer<JSCell>& init) {
             init.set(JSFunction::create(init.vm, init.owner, 1, "newHandledRejectedPromise"_s, newHandledRejectedPromise, ImplementationVisibility::Private));

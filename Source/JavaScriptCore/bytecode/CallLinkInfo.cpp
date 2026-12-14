@@ -253,7 +253,7 @@ void CallLinkInfo::revertCallToStub()
     m_monomorphicCallDestination = nullptr;
 }
 
-void DataOnlyCallLinkInfo::initialize(VM& vm, CodeBlock* owner, CallType callType, CodeOrigin codeOrigin)
+void DataOnlyCallLinkInfo::initialize(VM& vm, JSCell* owner, CallType callType, CodeOrigin codeOrigin)
 {
     m_owner = owner;
     m_type = static_cast<unsigned>(Type::DataOnly);
@@ -313,6 +313,8 @@ JSGlobalObject* CallLinkInfo::globalObjectForSlowPath(JSCell* owner)
     auto [codeBlock, bytecodeIndex] = retrieveCaller(owner);
     if (codeBlock)
         return codeBlock->globalObject();
+    if (auto* globalObject = dynamicDowncast<JSGlobalObject>(owner))
+        return globalObject;
 #if ENABLE(WEBASSEMBLY)
     auto* module = dynamicDowncast<JSWebAssemblyModule>(owner);
     if (module)

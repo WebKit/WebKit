@@ -66,6 +66,7 @@
 #include "ScriptFetcher.h"
 #include "ThrowScope.h"
 #include "TopExceptionScope.h"
+#include "VMEntryRecord.h"
 #include "VMTrapsInlines.h"
 #if ENABLE(WEBASSEMBLY)
 #include "JSWebAssemblyStreamingContext.h"
@@ -1762,6 +1763,20 @@ static void asyncFunctionArrangeAwaitResume(JSGlobalObject* globalObject, VM& vm
     JSPromise::resolveWithInternalMicrotaskForAsyncAwait(globalObject, vm, value, InternalMicrotask::AsyncFunctionResume, generator);
 }
 
+// Settles the async function's promise, or arranges its next await, after its body returned |value| or threw |error|.
+static void asyncFunctionSettleOrAwait(JSGlobalObject* generatorGlobalObject, VM& vm, JSAsyncFunctionGenerator* generator, JSValue value, JSValue error)
+{
+    if (error) {
+        uncheckedDowncast<JSPromise>(generator->context())->reject(vm, error);
+        return;
+    }
+    if (generator->state() == static_cast<int32_t>(JSGenerator::State::Executing)) {
+        uncheckedDowncast<JSPromise>(generator->context())->resolve(generatorGlobalObject, vm, value);
+        return;
+    }
+    asyncFunctionArrangeAwaitResume(generatorGlobalObject, vm, generator, value);
+}
+
 // Drives one step of a suspended async function's continuation.
 static void asyncFunctionGeneratorBodyCall(JSGlobalObject* generatorGlobalObject, VM& vm, JSAsyncFunctionGenerator* generator, JSValue resolution, JSGenerator::ResumeMode resumeMode, MicrotaskCallCache* microtaskCallCache)
 {
@@ -1786,21 +1801,8 @@ static void asyncFunctionGeneratorBodyCall(JSGlobalObject* generatorGlobalObject
         }
     }
 
-    if (error) {
-        auto* promise = uncheckedDowncast<JSPromise>(generator->context());
-        promise->reject(vm, error);
-        return;
-    }
-
-    if (generator->state() == static_cast<int32_t>(JSGenerator::State::Executing)) {
-        auto* promise = uncheckedDowncast<JSPromise>(generator->context());
-        scope.release();
-        promise->resolve(generatorGlobalObject, vm, value);
-        return;
-    }
-
     scope.release();
-    asyncFunctionArrangeAwaitResume(generatorGlobalObject, vm, generator, value);
+    asyncFunctionSettleOrAwait(generatorGlobalObject, vm, generator, value, error);
 }
 
 JSC_DEFINE_HOST_FUNCTION(asyncFunctionDrive, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1816,6 +1818,44 @@ static JSGenerator::ResumeMode resumeModeForStatus(JSPromise::Status status)
 {
     RELEASE_ASSERT(status != JSPromise::Status::Pending);
     return status == JSPromise::Status::Rejected ? JSGenerator::ResumeMode::ThrowMode : JSGenerator::ResumeMode::NormalMode;
+}
+
+// The resume loop keeps the resumption it runs in its own arguments: the generator, its resolution and its resume mode.
+static void setAsyncFunctionResumeLoopArguments(CallFrame* loopFrame, JSValue generator, JSValue resolution, JSGenerator::ResumeMode resumeMode)
+{
+    loopFrame->uncheckedR(virtualRegisterForArgumentIncludingThis(1)) = generator;
+    loopFrame->uncheckedR(virtualRegisterForArgumentIncludingThis(2)) = resolution;
+    loopFrame->uncheckedR(virtualRegisterForArgumentIncludingThis(3)) = jsNumber(static_cast<int32_t>(resumeMode));
+}
+
+// Settles the promise of the async function the loop just resumed, whose body returned |value| or threw |error|,
+// or arranges its next await. Then returns whether it dequeued the next resumption into the loop's arguments,
+// which happens only if the drain would run it next.
+bool asyncFunctionResumeLoopContinue(VM& vm, CallFrame* loopFrame, JSValue value, JSValue error)
+{
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    auto* generator = uncheckedDowncast<JSAsyncFunctionGenerator>(loopFrame->uncheckedArgument(0));
+    asyncFunctionSettleOrAwait(generator->realm(), vm, generator, value, error);
+    RETURN_IF_EXCEPTION(scope, false);
+
+    auto drain = vm.internalMicrotaskDrain;
+    if (!drain.queue || vm.isMicrotaskTickCallbackRequested())
+        return false;
+    JSValue resolution;
+    JSValue nextGenerator;
+    uint8_t payload;
+    if (!drain.queue->tryDequeueAsyncFunctionResume(drain.globalObject, resolution, nextGenerator, payload))
+        return false;
+
+    vmEntryRecord(vm.topEntryFrame)->m_context = nextGenerator.asCell();
+    setAsyncFunctionResumeLoopArguments(loopFrame, nextGenerator, resolution, resumeModeForStatus(static_cast<JSPromise::Status>(payload)));
+    return true;
+}
+
+JSC_DEFINE_HOST_FUNCTION(asyncFunctionResumeLoop, (JSGlobalObject*, CallFrame*))
+{
+    RELEASE_ASSERT_NOT_REACHED();
+    return encodedJSUndefined();
 }
 
 // A for-await driver (op_async_iterator_next's fast branch) resumed directly by the producer it is
@@ -2014,6 +2054,17 @@ static void runAsyncFunctionResume(JSGlobalObject*, VM& vm, InternalMicrotask, u
     auto* generator = uncheckedDowncast<JSAsyncFunctionGenerator>(argument2);
     JSGlobalObject* generatorGlobalObject = generator->realm();
     JSGenerator::ResumeMode resumeMode = resumeModeForStatus(static_cast<JSPromise::Status>(payload));
+#if ENABLE(JIT) && (CPU(ARM64) || CPU(X86_64)) && CPU(ADDRESS64) && !ENABLE(C_LOOP)
+    // Running further resumptions from the JIT thunk pays off once another one is queued right behind this one.
+    auto drain = vm.internalMicrotaskDrain;
+    if (Options::useJIT() && drain.queue && drain.entryFrame == vm.topEntryFrame && generatorGlobalObject == drain.globalObject && drain.queue->frontIsAsyncFunctionResume(drain.globalObject) && !generatorGlobalObject->debugger() && vm.isSafeToRecurseSoft()) {
+        generatorGlobalObject->ensureAsyncFunctionResumeCallLinkInfo();
+        auto* loopFunction = uncheckedDowncast<JSFunction>(generatorGlobalObject->linkTimeConstant(LinkTimeConstant::asyncFunctionResumeLoop));
+        vmEntryToJavaScriptWith3Arguments(loopFunction->executable()->generatedJITCodeAddressForCall(), &vm, nullptr, loopFunction, jsUndefined(), generator,
+            generator, resolution, jsNumber(static_cast<int32_t>(resumeMode)));
+        return;
+    }
+#endif
     asyncFunctionGeneratorBodyCall(generatorGlobalObject, vm, generator, resolution, resumeMode, microtaskCallCache);
 }
 
