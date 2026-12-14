@@ -120,11 +120,6 @@ GridLanesResult GridLanesLayout::placeGridLanesItems(const GridTrackSizingAlgori
     if (!gridAxisTracksCount())
         return { };
 
-    struct PlacedItem {
-        CheckedRef<RenderBox> gridItem;
-        GridArea area;
-        LayoutUnit marginBoxStart;
-    };
     Vector<PlacedItem> placedItems;
     LayoutUnit gridContentSize;
     auto& gridAxisTracks = algorithm.tracks(gridAxisDirection());
@@ -150,23 +145,49 @@ GridLanesResult GridLanesLayout::placeGridLanesItems(const GridTrackSizingAlgori
     for (auto placedItem : placedItems)
         grid.insert(placedItem.gridItem, placedItem.area);
 
+    return { stackingAxisPositions(placedItems), gridContentSize };
+}
+
+// placedItems lists the items of each track in stacking axis order. An item's alignment container depends on the items
+// that follow it in its tracks, so this walks the items backwards.
+HashMap<SingleThreadWeakRef<const RenderBox>, GridLanesResult::StackingAxisPosition> GridLanesLayout::stackingAxisPositions(const Vector<PlacedItem>& placedItems) const
+{
+    ASSERT(gridAxisTracksCount());
+
     // "For the last item in a track, the alignment container extends to the lowest bottom outer edge among all the last items in all tracks."
     auto lowestLastItemEdge = std::ranges::max(m_runningPositions) - m_stackingAxisGridGap;
-    Vector<LayoutUnit> alignmentContainerEnds(FillWith { }, gridAxisTracksCount(), lowestLastItemEdge);
-    HashMap<SingleThreadWeakRef<const RenderBox>, GridLanesResult::StackingAxisAlignmentContainer> stackingAxisAlignmentContainers;
-    // "In the stacking axis, the self-alignment properties only apply to items that are adjacent to a “gap” in the layout,
-    // i.e. placed in their grid track(s) either immediately before a spanning item or as the last item."
-    for (auto placedItem : std::views::reverse(placedItems)) {
-        auto alignmentContainerEnd = lowestLastItemEdge;
-        // Walking backwards, alignmentContainerEnds[track] is where the next item in the track starts, less the gap.
-        for (auto track : clampedGridAxisTracks(placedItem.area)) {
-            alignmentContainerEnd = std::min(alignmentContainerEnd, alignmentContainerEnds[track]);
-            alignmentContainerEnds[track] = placedItem.marginBoxStart - m_stackingAxisGridGap;
-        }
-        stackingAxisAlignmentContainers.set(placedItem.gridItem.get(), GridLanesResult::StackingAxisAlignmentContainer { placedItem.marginBoxStart, alignmentContainerEnd - placedItem.marginBoxStart });
-    }
 
-    return { WTF::move(stackingAxisAlignmentContainers), gridContentSize };
+    struct NextItemInTrack {
+        LayoutUnit marginBoxStart;
+        bool isSpanningItem { false };
+    };
+    // nextItemInTrack[track] is the item that follows the current item in that track in the stacking axis, or std::nullopt
+    // when the current item is the last item in the track.
+    Vector<std::optional<NextItemInTrack>> nextItemInTrack(gridAxisTracksCount());
+    HashMap<SingleThreadWeakRef<const RenderBox>, GridLanesResult::StackingAxisPosition> positions;
+    for (auto placedItem : std::views::reverse(placedItems)) {
+        auto occupiedTracks = clampedGridAxisTracks(placedItem.area);
+        bool isSpanningItem = occupiedTracks.integerSpan() > 1;
+        // "In the stacking axis, the self-alignment properties only apply to items that are adjacent to a “gap” in the layout,
+        // i.e. placed in their grid track(s) either immediately before a spanning item or as the last item."
+        bool isAdjacentToGap = false;
+        // The alignment container ends at the start of the highest next item in the item's tracks, less the gutter, so an
+        // aligned item doesn't overlap it.
+        auto alignmentContainerEnd = lowestLastItemEdge;
+        for (auto track : occupiedTracks) {
+            auto nextItem = nextItemInTrack[track];
+            if (!nextItem || nextItem->isSpanningItem)
+                isAdjacentToGap = true;
+            if (nextItem)
+                alignmentContainerEnd = std::min(alignmentContainerEnd, nextItem->marginBoxStart - m_stackingAxisGridGap);
+            nextItemInTrack[track] = NextItemInTrack { placedItem.marginBoxStart, isSpanningItem };
+        }
+        std::optional<LayoutUnit> alignmentContainerSize;
+        if (isAdjacentToGap)
+            alignmentContainerSize = alignmentContainerEnd - placedItem.marginBoxStart;
+        positions.set(placedItem.gridItem.get(), GridLanesResult::StackingAxisPosition { placedItem.marginBoxStart, alignmentContainerSize });
+    }
+    return positions;
 }
 
 GridArea GridLanesLayout::gridAreaForDefiniteGridAxisItem(const RenderBox& gridItem) const
@@ -456,9 +477,9 @@ GridArea GridLanesLayout::gridAreaForIndefiniteGridAxisItem(const RenderBox& ite
     return gridAreaFromGridAxisSpan(gridAxisPosition);
 }
 
-GridLanesResult::StackingAxisAlignmentContainer GridLanesResult::stackingAxisAlignmentContainerForGridItem(const RenderBox& gridItem) const
+GridLanesResult::StackingAxisPosition GridLanesResult::stackingAxisPositionForGridItem(const RenderBox& gridItem) const
 {
-    return m_stackingAxisAlignmentContainers.getOptional(gridItem).value_or(StackingAxisAlignmentContainer { });
+    return m_stackingAxisPositions.getOptional(gridItem).value_or(StackingAxisPosition { });
 }
 
 inline Style::GridTrackSizingDirection GridLanesLayout::gridAxisDirection() const
