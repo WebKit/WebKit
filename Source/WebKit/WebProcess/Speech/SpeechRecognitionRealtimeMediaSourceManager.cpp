@@ -79,6 +79,7 @@ public:
         bool wasProducing = m_source->isProducingData();
         if (wasProducing)
             m_source->stop();
+        m_source->requestToEnd(*this);
 
         if (RefPtr manager = mediaSessionManager()) {
             if (wasProducing)

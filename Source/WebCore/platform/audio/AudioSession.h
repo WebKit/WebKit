@@ -136,6 +136,7 @@ public:
     using ActivationCountPromise = NativePromise<uint64_t, void>;
     virtual Ref<ActivationCountPromise> systemActivationCountForTesting();
     NODELETE uint64_t activationCountForTesting() const;
+    NODELETE uint64_t deactivationRequestCountForTesting() const;
 
     virtual void clearInterruptionFlagForTesting() { }
 
@@ -181,6 +182,7 @@ protected:
     bool m_active { false }; // Used only for testing.
     bool m_isInterrupted { false };
     uint64_t m_activationCountForTesting { 0 };
+    uint64_t m_deactivationRequestCountForTesting { 0 };
 };
 
 class AudioSessionInterruptionObserver : public AbstractRefCountedAndCanMakeWeakPtr<AudioSessionInterruptionObserver> {

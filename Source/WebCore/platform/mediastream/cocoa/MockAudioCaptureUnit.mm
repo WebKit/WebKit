@@ -46,6 +46,7 @@
 #import <numbers>
 #import <pal/cf/CoreAudioExtras.h>
 #import <wtf/IndexedRange.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/RunLoop.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -99,10 +100,52 @@ public:
 
     NODELETE bool isProducingData() const { return m_isProducingData; }
     NODELETE void setIsProducingData(bool value) { m_isProducingData = value; }
+    uint64_t deactivationRequestCountAtStart() const { return m_deactivationRequestCountAtStart; }
+    void setDeactivationRequestCountAtStart(uint64_t count) { m_deactivationRequestCountAtStart = count; }
 
 private:
     bool m_isProducingData { false };
+    uint64_t m_deactivationRequestCountAtStart { 0 };
 };
+
+#if PLATFORM(IOS_FAMILY)
+static Vector<Ref<MockAudioCaptureInternalUnitState>>& internalUnitStates()
+{
+    static NeverDestroyed<Vector<Ref<MockAudioCaptureInternalUnitState>>> states;
+    return states;
+}
+
+class MockAudioSessionDeactivationObserver final : public AudioSessionInterruptionObserver, public RefCounted<MockAudioSessionDeactivationObserver> {
+public:
+    static void ensureRegistered()
+    {
+        static NeverDestroyed<Ref<MockAudioSessionDeactivationObserver>> observer = [] {
+            Ref observer = adoptRef(*new MockAudioSessionDeactivationObserver);
+            AudioSession::addInterruptionObserver(observer);
+            return observer;
+        }();
+    }
+
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
+
+private:
+    void beginAudioSessionInterruption() final { }
+    void endAudioSessionInterruption(AudioSession::MayResume) final { }
+
+    // Like iOS, stop the I/O of units that were started before the audio session deactivation was requested.
+    void audioSessionActiveStateChanged() final
+    {
+        if (AudioSession::singleton().isActive())
+            return;
+        auto deactivationRequestCount = AudioSession::singleton().deactivationRequestCountForTesting();
+        for (Ref state : internalUnitStates()) {
+            if (state->deactivationRequestCountAtStart() < deactivationRequestCount)
+                state->setIsProducingData(false);
+        }
+    }
+};
+#endif
 
 class MockAudioCaptureInternalUnit :  public CoreAudioCaptureUnit::InternalUnit {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(MockAudioCaptureInternalUnit);
@@ -228,11 +271,20 @@ MockAudioCaptureInternalUnit::MockAudioCaptureInternalUnit(bool enableEchoCancel
     , m_workQueue(WorkQueue::create("MockAudioCaptureInternalUnit Capture Queue"_s, WorkQueue::QOS::UserInteractive))
 {
     m_streamFormat = m_outputStreamFormat = createAudioFormat(44100, 2);
+#if PLATFORM(IOS_FAMILY)
+    MockAudioSessionDeactivationObserver::ensureRegistered();
+    internalUnitStates().append(m_internalState);
+#endif
 }
 
 MockAudioCaptureInternalUnit::~MockAudioCaptureInternalUnit()
 {
     ASSERT(!m_internalState->isProducingData());
+#if PLATFORM(IOS_FAMILY)
+    internalUnitStates().removeFirstMatching([&](auto& state) {
+        return state.ptr() == m_internalState.ptr();
+    });
+#endif
 }
 
 OSStatus MockAudioCaptureInternalUnit::initialize()
@@ -251,6 +303,7 @@ OSStatus MockAudioCaptureInternalUnit::start()
 
     m_lastRenderTime = MonotonicTime::now();
 
+    m_internalState->setDeactivationRequestCountAtStart(AudioSession::singleton().deactivationRequestCountForTesting());
     m_internalState->setIsProducingData(true);
     m_workQueue->dispatch([this, renderTime = m_lastRenderTime] {
         generateSampleBuffers(renderTime);

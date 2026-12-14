@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+function recognizeOnce(label)
+{
+    return new Promise((resolve, reject) => {
+        const recognition = new webkitSpeechRecognition();
+        let transcript;
+        recognition.onresult = (event) => transcript = event.results[0][0].transcript;
+        recognition.onerror = (event) => reject(`${label} recognition: error ${event.error}`);
+        recognition.onend = () => transcript ? resolve(transcript) : reject(`${label} recognition: ended without a result`);
+        recognition.start();
+    });
+}
+
+promise_test(async () => {
+    assert_true(!!window.internals, "Test requires window.internals");
+    internals.settings.setShouldDeactivateAudioSession(true);
+
+    assert_equals(await recognizeOnce("first"), "Test", "first recognition");
+    assert_equals(await recognizeOnce("second"), "Test", "second recognition");
+}, "A second recognition receives audio after the first one ends");
+</script>
+</body>
+</html>

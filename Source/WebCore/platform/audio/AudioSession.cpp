@@ -134,6 +134,8 @@ void AudioSession::addAudioSessionChangedObserver(const ChangedObserver& observe
 
 Ref<AudioSession::SetActivePromise> AudioSession::tryToSetActive(bool active)
 {
+    if (!active)
+        ++m_deactivationRequestCountForTesting;
     bool previousIsActive = isActive();
     bool previousIsInterrupted = m_isInterrupted;
     auto logSiteIdentifier = LOGIDENTIFIER;
@@ -162,6 +164,11 @@ Ref<AudioSession::ActivationCountPromise> AudioSession::systemActivationCountFor
 uint64_t AudioSession::activationCountForTesting() const
 {
     return m_activationCountForTesting;
+}
+
+uint64_t AudioSession::deactivationRequestCountForTesting() const
+{
+    return m_deactivationRequestCountForTesting;
 }
 
 void AudioSession::setActive(bool active)
