@@ -5024,7 +5024,7 @@ ALWAYS_INLINE void BBQJIT::willParseOpcode()
             ASSERT(m_localsOnExpressionStack.get(expr.value().asLocal()));
     }
 
-    if (shouldFuseBranchCompare && isCompareOpType(m_prevOpcode)
+    if (shouldFuseBranchCompare && (isCompareOpType(m_prevOpcode) || m_prevOpcode == OpType::I32And)
         && (m_parser->currentOpcode() == OpType::BrIf || m_parser->currentOpcode() == OpType::If)) {
         m_prevOpcode = m_parser->currentOpcode();
         return;
@@ -5165,6 +5165,8 @@ BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, Expres
     if (!left.isConst() || !right.isConst())
         return BranchNotFolded;
     switch (opType) {
+    case OpType::I32And:
+        return left.asI32() & right.asI32() ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I32LtS:
         return left.asI32() < right.asI32() ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I32LtU:
@@ -5274,6 +5276,14 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType 
         return branchIfTrue ? condition : MacroAssembler::invert(condition);
     };
     switch (opType) {
+    case OpType::I32And: {
+        ResultCondition condition = branchIfTrue ? ResultCondition::NonZero : ResultCondition::Zero;
+        if (right.isConst())
+            return m_jit.branchTest32(condition, leftLocation.asGPR(), TrustedImm32(right.asI32()));
+        if (left.isConst())
+            return m_jit.branchTest32(condition, rightLocation.asGPR(), TrustedImm32(left.asI32()));
+        return m_jit.branchTest32(condition, leftLocation.asGPR(), rightLocation.asGPR());
+    }
     case OpType::I32LtS:
         return emitBranchI32(m_jit, relational(RelationalCondition::GreaterThanOrEqual), left, leftLocation, right, rightLocation);
     case OpType::I32LtU:

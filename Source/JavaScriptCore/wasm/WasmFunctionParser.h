@@ -1459,7 +1459,8 @@ WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::parseBinaryOp(FunctionPa
     if (left.type() != lhsType || right.type() != rhsType) [[unlikely]]
         MUST_TAIL_CALL return failBinaryOp<op, lhsKind>(parser, pc, dispatchTable, pendingCostOps);
 
-    if constexpr (isCompare && Context::shouldFuseBranchCompare) {
+    // An i32.and that feeds a branch is a bit test, so it fuses the way a comparison does.
+    if constexpr ((isCompare || op == OpType::I32And) && Context::shouldFuseBranchCompare) {
         if (!pc.empty() && (pc[0] == OpType::BrIf || pc[0] == OpType::If)) {
             parser->commitPop(stackSize, "WasmFunctionParser.h binary"_s, right, left);
             uint8_t nextOpcode = pc[0];
