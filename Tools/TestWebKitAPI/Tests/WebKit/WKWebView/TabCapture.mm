@@ -40,6 +40,7 @@
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFeature.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 using DisplayCaptureDecisionHandler = void (^)(WKDisplayCapturePermissionDecision);
 
@@ -101,6 +102,9 @@ protected:
         RetainPtr webView = createWebView(@"<body>Capturing page</body>");
         [webView _setTabPickedForGetDisplayMediaForTesting:m_capturedWebView];
         m_capturingWebViews.append(webView);
+        m_capturingWebViewDelegates.append(setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+            decisionHandler(WKDisplayCapturePermissionDecisionTabPrompt);
+        }));
         return webView;
     }
 
@@ -113,6 +117,38 @@ protected:
     static NSString *captureResult(TestWKWebView *webView)
     {
         return [webView objectByCallingAsyncFunction:@"try { window.stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); return window.stream.getVideoTracks()[0].label; } catch (error) { return error.name; }" withArguments:nil];
+    }
+
+    // Calls getDisplayMedia, waits for the surface type prompt and answers it by clicking the button with the given title.
+    static NSString *captureResultAfterClickingPromptButton(TestWKWebView *webView, NSString *buttonTitle)
+    {
+        __block RetainPtr<NSString> result;
+        __block bool done = false;
+        [webView callAsyncJavaScript:@"try { window.stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); return window.stream.getVideoTracks()[0].label; } catch (error) { return error.name; }" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id value, NSError *) {
+            result = value;
+            done = true;
+        }];
+
+        EXPECT_TRUE(Util::waitFor([&] {
+            return !![[webView window] attachedSheet];
+        }));
+        EXPECT_TRUE(clickButton([[[webView window] attachedSheet] contentView], buttonTitle));
+
+        Util::run(&done);
+        return result.autorelease();
+    }
+
+    static bool clickButton(NSView *view, NSString *title)
+    {
+        for (NSView *subview in view.subviews) {
+            if (RetainPtr button = dynamic_objc_cast<NSButton>(subview); button && [[button title] isEqualToString:title]) {
+                [button performClick:nil];
+                return true;
+            }
+            if (clickButton(subview, title))
+                return true;
+        }
+        return false;
     }
 
     RetainPtr<TabCaptureUIDelegate> setDisplayCaptureRequestHandler(TestWKWebView *webView, void (^handler)(WKWebView *, DisplayCaptureDecisionHandler))
@@ -197,6 +233,7 @@ protected:
     RetainPtr<WKWebViewConfiguration> m_configuration;
     RetainPtr<TestWKWebView> m_capturedWebView;
     Vector<RetainPtr<TestWKWebView>> m_capturingWebViews;
+    Vector<RetainPtr<TabCaptureUIDelegate>> m_capturingWebViewDelegates;
 };
 
 TEST_F(TabCaptureTest, PicksTab)
@@ -219,14 +256,14 @@ TEST_F(TabCaptureTest, TabPromptDecisionPicksTab)
     EXPECT_WK_STREQ(@"browser", videoTrackProperty(webView, @"getSettings().displaySurface"));
 }
 
-TEST_F(TabCaptureTest, TabPromptDecisionWithoutPickedTabIsDenied)
+TEST_F(TabCaptureTest, TabPromptDecisionWithoutPickedTab)
 {
     RetainPtr webView = createWebView(@"<body>Capturing page</body>");
     RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
         decisionHandler(WKDisplayCapturePermissionDecisionTabPrompt);
     });
 
-    EXPECT_WK_STREQ(@"NotAllowedError", captureResult(webView));
+    EXPECT_WK_STREQ(@"Mock tab device 1", captureResult(webView));
 }
 
 TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksTab)
@@ -236,7 +273,7 @@ TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksTab)
         decisionHandler(WKDisplayCapturePermissionDecisionUserChoosePrompt);
     });
 
-    EXPECT_WK_STREQ(@"Mock tab device 1", captureResult(webView));
+    EXPECT_WK_STREQ(@"Mock tab device 1", captureResultAfterClickingPromptButton(webView, @"Allow to Share Tab"));
 }
 
 TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksScreen)
@@ -246,7 +283,17 @@ TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksScreen)
         decisionHandler(WKDisplayCapturePermissionDecisionUserChoosePrompt);
     });
 
-    EXPECT_WK_STREQ(@"Mock screen device 1", captureResult(webView));
+    EXPECT_WK_STREQ(@"Mock screen device 1", captureResultAfterClickingPromptButton(webView, @"Allow to Share Window or Screen"));
+}
+
+TEST_F(TabCaptureTest, UserChoosePromptDecisionIsDenied)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionUserChoosePrompt);
+    });
+
+    EXPECT_WK_STREQ(@"NotAllowedError", captureResultAfterClickingPromptButton(webView, @"Don’t Allow"));
 }
 
 TEST_F(TabCaptureTest, WindowOrScreenPromptDecisionPicksScreen)
