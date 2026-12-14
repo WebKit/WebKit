@@ -35,7 +35,6 @@
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
 #include "HTMLNames.h"
-#include "HTMLSelectElement.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorInlineBox.h"
 #include "InlineIteratorLineBox.h"
@@ -438,28 +437,22 @@ void OutlinePainter::collectFocusRingRects(const RenderElement& renderer, Vector
 
 bool OutlinePainter::collectFocusRingRectsForListBox(const RenderListBox& renderer, Vector<FocusRingRect>& rects, const LayoutPoint& additionalOffset, const RenderLayerModelObject*)
 {
-    if (!renderer.selectElement().allowsNonContiguousSelection())
+    auto& state = renderer.selectState();
+    if (!state.allowsNonContiguousSelection)
         return false;
 
-    CheckedRef selectElement = renderer.selectElement();
-
     // Focus the last selected item.
-    int selectedItem = selectElement->activeSelectionEndListIndex();
-    if (selectedItem >= 0) {
-        rects.append({ snappedIntRect(renderer.itemBoundingBoxRect(additionalOffset, selectedItem)), nullptr });
+    if (state.activeSelectionEndIndex >= 0) {
+        rects.append({ snappedIntRect(renderer.itemBoundingBoxRect(additionalOffset, state.activeSelectionEndIndex)), nullptr });
         return true;
     }
 
     // No selected items, find the first non-disabled item.
-    int indexOfFirstEnabledOption = 0;
-    for (RefPtr item : selectElement->listItems()) {
-        if (is<HTMLOptionElement>(item) && !item->isDisabledFormControl()) {
-            selectElement->setActiveSelectionEndIndex(indexOfFirstEnabledOption);
-            rects.append({ renderer.itemBoundingBoxRect(additionalOffset, indexOfFirstEnabledOption), nullptr });
-            return true;
-        }
-        indexOfFirstEnabledOption++;
-    }
+    auto firstEnabledOptionIndex = state.items.findIf([](auto& item) {
+        return item.kind == RenderListBox::Item::Kind::Option && !item.isDisabled;
+    });
+    if (firstEnabledOptionIndex != notFound)
+        rects.append({ renderer.itemBoundingBoxRect(additionalOffset, firstEnabledOptionIndex), nullptr });
     return true;
 }
 

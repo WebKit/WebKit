@@ -1,0 +1,27 @@
+<!DOCTYPE html><!-- webkit-test-runner [ HTMLEnhancedSelectMultipleDropdownBoxEnabled=false ] -->
+<html class="reftest-wait">
+<style>
+select { height: 100px; width: 100px; font: 16px Ahem; color: red; }
+select.changed { color: green; }
+#direct-select { color: green; }
+option.red { color: red; }
+</style>
+<p>The list boxes should show three green options.</p>
+<select multiple size="1">
+    <option>a</option>
+    <option>b</option>
+    <option>c</option>
+</select>
+<select multiple size="1" id="direct-select">
+    <option class="red" id="direct">a</option>
+    <option>b</option>
+    <option>c</option>
+</select>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelector("select").classList.add("changed");
+    document.getElementById("direct").classList.remove("red");
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

@@ -31,11 +31,14 @@
 
 #pragma once
 
+#include "Color.h"
 #include "RenderBlockFlow.h"
 #include "ScrollableArea.h"
+#include "StyleTextAlign.h"
 
 namespace WebCore {
 
+class HTMLElement;
 class HTMLOptGroupElement;
 class HTMLOptionElement;
 class HTMLSelectElement;
@@ -50,8 +53,52 @@ class RenderListBox final : public RenderBlockFlow, public ScrollableArea {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderListBox);
     friend class Paint::FormControlHitTester;
     friend class Paint::FormControlPainter;
+    friend class RenderTreeUpdater;
     friend class StyleChangeInvalidation;
 public:
+    // An option, group label or separator of the <select>.
+    struct Item {
+        enum class Kind : uint8_t { Option, GroupLabel, Separator };
+
+        WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> element;
+        String label;
+        Kind kind { Kind::Separator };
+        bool isSelected { false };
+        bool isDisabled { false };
+        // The item of the label of the group of an option.
+        std::optional<size_t> groupLabelIndex;
+
+        // From the style of the item.
+        bool hasStyle { false };
+        bool isHidden { false };
+        Color color;
+        Color backgroundColor;
+        WritingMode writingMode;
+        bool hasBidiOverride { false };
+        Style::TextAlign textAlign { Style::TextAlign::Start };
+
+        bool operator==(const Item&) const = default;
+    };
+
+    // The state of the <select> that the list box shows. RenderTreeUpdater transfers it.
+    struct SelectState {
+        Vector<Item> items;
+        unsigned size { 0 };
+        bool allowsNonContiguousSelection { false };
+        bool isDisabled { false };
+        bool isFocused { false };
+        int activeSelectionStartIndex { -1 };
+        int activeSelectionEndIndex { -1 };
+
+        bool operator==(const SelectState&) const = default;
+    };
+
+    const SelectState& selectState() const LIFETIME_BOUND { return m_selectState; }
+#if ASSERT_ENABLED
+    // Whether the state matches the <select>, unless an update is pending.
+    bool selectStateIsCurrent() const;
+#endif
+
     RenderListBox(HTMLSelectElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderListBox();
 
@@ -65,8 +112,6 @@ public:
     NODELETE HTMLSelectElement& selectElement() const;
 
     void selectionChanged();
-
-    void setOptionsChanged(bool changed) { m_optionsChanged = changed; }
 
     int listIndexAtOffset(const LayoutSize&) const;
     LayoutRect itemBoundingBoxRect(const LayoutPoint&, int index) const;
@@ -194,6 +239,8 @@ private:
 
     std::optional<int> optionRowIndex(const HTMLOptionElement&) const;
 
+    void setSelectState(SelectState&&);
+
     NODELETE float deviceScaleFactor() const final;
 
     LayoutRect rectForScrollbar(const Scrollbar&) const;
@@ -207,6 +254,9 @@ private:
 
     int indexOffset() const;
 
+    void setOptionsChanged() { m_optionsChanged = true; }
+
+    SelectState m_selectState;
     bool m_optionsChanged { true };
     bool m_scrollToRevealSelectionAfterLayout { false };
     bool m_inAutoscroll { false };

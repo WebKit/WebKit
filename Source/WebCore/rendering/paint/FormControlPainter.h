@@ -62,7 +62,6 @@ private:
     static void paintListBoxItemForeground(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
     static void paintListBoxItemBackground(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
     static void paintListBoxScrollbar(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, Scrollbar&);
-    static LayoutSize listBoxItemOffsetForAlignment(TextRun, const Style::ComputedStyle& elementStyle, const Style::ComputedStyle* itemStyle, FontCascade itemFont, LayoutRect itemBoundingBox);
 
     static void paintFileUploadControl(const RenderFileUploadControl&, PaintInfo&, const LayoutPoint& paintOffset);
 };

@@ -327,9 +327,11 @@ void HTMLSelectElement::closePickerIfNoLongerBaseAppearance()
 
 void HTMLSelectElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
 {
-    // Even though the options didn't necessarily change, we will call setOptionsChangedOnRenderer for its side effect
-    // of recomputing the width of the element. We need to do that if the style change included a change in zoom level.
-    setOptionsChangedOnRenderer();
+    // Recompute the width of a menu list, the style change may have included a change in zoom level. A list box does
+    // it when its font changes.
+    if (CheckedPtr renderMenuList = dynamicDowncast<RenderMenuList>(renderer()))
+        renderMenuList->setOptionsChanged(true);
+    updatePopupIfVisible();
 
     // When the select's style changes, invalidate the fallback button's style since it depends on
     // the host's usedAppearance() to compute the padding and whether it is rendered at all.
@@ -448,6 +450,42 @@ bool HTMLSelectElement::valueMissing() const
 
     // If a non-placeholer label option is selected (firstSelectionIndex > 0), it's not value-missing.
     return firstSelectionIndex < 0 || (!firstSelectionIndex && hasPlaceholderLabelOption());
+}
+
+RefPtr<HTMLSelectElement> HTMLSelectElement::listBoxSelectForContent(const Element& element)
+{
+    RefPtr<const Element> content = &element;
+    if (!content->isInSelectOrDataListSubtree()) {
+        RefPtr shadowRoot = content->containingShadowRoot();
+        content = shadowRoot ? shadowRoot->host() : nullptr;
+        if (!content || !content->isInSelectOrDataListSubtree())
+            return nullptr;
+    }
+    for (RefPtr ancestor = content; ancestor; ancestor = ancestor->parentElement()) {
+        if (RefPtr select = dynamicDowncast<HTMLSelectElement>(*ancestor)) {
+            if (select->usesMenuList())
+                return nullptr;
+            return const_cast<HTMLSelectElement*>(select.get());
+        }
+        // The descendants of a <datalist> are never resolved since it is display:none.
+        if (is<HTMLDataListElement>(*ancestor))
+            return nullptr;
+    }
+    return nullptr;
+}
+
+void HTMLSelectElement::invalidateListBoxRendererState()
+{
+    // RenderTreeUpdater transfers the list items and the select state to a list box.
+    if (!usesMenuList())
+        invalidateRendererState();
+}
+
+bool HTMLSelectElement::isListBoxContentRequiringDescendantStyles(const Element& element)
+{
+    // A list box paints the options in a display:none group or other element. The shadow trees and the <select>
+    // itself are not included.
+    return element.isInSelectOrDataListSubtree() && !is<HTMLSelectElement>(element) && listBoxSelectForContent(element);
 }
 
 bool HTMLSelectElement::usesMenuList() const
@@ -1400,6 +1438,7 @@ void HTMLSelectElement::saveLastSelection()
 void HTMLSelectElement::setActiveSelectionAnchorIndex(int index)
 {
     m_activeSelectionAnchorIndex = index;
+    invalidateListBoxRendererState();
 
     // Cache the selection state so we can restore the old selection as the new
     // selection pivots around this anchor index.
@@ -1412,6 +1451,7 @@ void HTMLSelectElement::setActiveSelectionAnchorIndex(int index)
 void HTMLSelectElement::setActiveSelectionEndIndex(int index)
 {
     m_activeSelectionEndIndex = index;
+    invalidateListBoxRendererState();
 }
 
 void HTMLSelectElement::updateListBoxSelection(bool deselectOtherOptions)
@@ -1536,13 +1576,14 @@ void HTMLSelectElement::scrollToSelection()
 
 void HTMLSelectElement::setOptionsChangedOnRenderer()
 {
-    if (auto* renderer = this->renderer()) {
-        if (auto* renderMenuList = dynamicDowncast<RenderMenuList>(*renderer))
-            renderMenuList->setOptionsChanged(true);
-        else if (auto* renderListBox = dynamicDowncast<RenderListBox>(*renderer))
-            renderListBox->setOptionsChanged(true);
-    }
+    if (CheckedPtr renderMenuList = dynamicDowncast<RenderMenuList>(renderer()))
+        renderMenuList->setOptionsChanged(true);
+    invalidateListBoxRendererState();
+    updatePopupIfVisible();
+}
 
+void HTMLSelectElement::updatePopupIfVisible()
+{
 #if !PLATFORM(IOS_FAMILY)
     if (!m_popupIsVisible)
         return;
@@ -1792,6 +1833,29 @@ int HTMLSelectElement::listToOptionIndex(int listIndex) const
     }
 
     return optionIndex;
+}
+
+void HTMLSelectElement::disabledStateChanged()
+{
+    HTMLFormControlElement::disabledStateChanged();
+    invalidateListBoxRendererState();
+}
+
+void HTMLSelectElement::setFocus(bool shouldBeFocused, FocusVisibility visibility)
+{
+    HTMLFormControlElement::setFocus(shouldBeFocused, visibility);
+
+    // The focus ring of a list box without a selection is on the first enabled option, and keyboard navigation starts there.
+    if (shouldBeFocused && allowsNonContiguousSelection() && activeSelectionEndListIndex() < 0) {
+        auto firstEnabledIndex = listItems().findIf([](auto& item) {
+            RefPtr option = dynamicDowncast<HTMLOptionElement>(item);
+            return option && !option->isDisabledFormControl();
+        });
+        if (firstEnabledIndex != notFound)
+            setActiveSelectionEndIndex(firstEnabledIndex);
+    }
+    // A focused list box paints the selection in the active color.
+    invalidateListBoxRendererState();
 }
 
 void HTMLSelectElement::dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions& options)
@@ -2383,13 +2447,15 @@ void HTMLSelectElement::listBoxDefaultEventHandler(Event& event)
                 setActiveSelectionAnchorIndex(m_activeSelectionEndIndex);
             }
 
+            if (selectNewItem)
+                updateListBoxSelection(deselectOthers);
+
+            // The list box gets the list items and the selection with the next render tree update.
+            protect(document())->updateLayoutIgnorePendingStylesheets();
             if (CheckedPtr renderListBox = dynamicDowncast<RenderListBox>(this->renderer()))
                 renderListBox->scrollToRevealElementAtListIndex(endIndex);
-            if (selectNewItem) {
-                updateListBoxSelection(deselectOthers);
+            if (selectNewItem)
                 listBoxOnChange();
-            } else
-                scrollToSelection();
 
             keyboardEvent->setDefaultHandled();
         }

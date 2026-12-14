@@ -1,0 +1,10 @@
+
+
+PASS option text change updates the width
+PASS group label change updates the width
+PASS text-transform change updates the width
+PASS inserted and removed options are hit tested
+PASS option color change repaints the list box
+PASS grouped option color change updates its style and repaints the list box
+PASS selection change repaints the list box
+

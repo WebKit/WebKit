@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<style>
+select option { color: red; }
+.hidden { display: none; }
+.hidden * { color: green; }
+</style>
+<select size="4">
+    <option id="remove">a</option>
+    <option id="move">b</option>
+    <optgroup id="group" label="c"><option id="grouped">d</option></optgroup>
+</select>
+<select size="4" id="wrapper-select"></select>
+<div class="hidden" id="hidden"></div>
+<script>
+const hidden = document.getElementById("hidden");
+
+const wrapper = document.createElement("div");
+wrapper.id = "wrapper";
+wrapper.innerHTML = `<option id="wrapped">e</option>`;
+document.getElementById("wrapper-select").append(wrapper);
+
+function removeAndAppend(element) { element.remove(); hidden.append(element); }
+function moveBefore(element) { hidden.moveBefore(element, null); }
+
+function testMove(id, move, checkedId = id)
+{
+    test(() => {
+        document.body.offsetTop;
+        move(document.getElementById(id));
+        document.body.offsetTop;
+        const style = getComputedStyle(document.getElementById(checkedId));
+        assert_equals(style.display, "block");
+        assert_equals(style.color, "rgb(0, 128, 0)");
+    }, `#${checkedId} after ${move.name} into a display:none subtree`);
+}
+
+testMove("remove", removeAndAppend);
+testMove("move", moveBefore);
+testMove("group", moveBefore, "grouped");
+testMove("wrapper", moveBefore, "wrapped");
+</script>

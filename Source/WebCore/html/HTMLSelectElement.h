@@ -98,6 +98,13 @@ public:
     NODELETE bool isBaseListBox(const Style::ComputedStyle* = nullptr) const;
 
     NODELETE bool usesMenuList() const;
+
+    // The list box <select> that shows the element: the select itself, its descendants, its shadow tree or the shadow
+    // tree of a descendant. The list box uses their styles although they have no renderers.
+    static RefPtr<HTMLSelectElement> listBoxSelectForContent(const Element&);
+    // The descendants of these display:none elements still require their style.
+    static bool isListBoxContentRequiringDescendantStyles(const Element&);
+    void invalidateListBoxRendererState();
     NODELETE bool isSingleSelectDropdownBox() const;
     NODELETE bool canHaveBaseAppearance() const;
 
@@ -191,7 +198,7 @@ public:
     int optionToListIndex(int optionIndex) const;
     int activeSelectionStartListIndex() const;
     int activeSelectionEndListIndex() const;
-    NODELETE void setActiveSelectionEndIndex(int);
+    void setActiveSelectionEndIndex(int);
     void updateListBoxSelection(bool deselectOtherOptions);
     bool updateListBoxSelectionForDrag(int listIndex);
     void handleListBoxMouseRelease();
@@ -264,6 +271,8 @@ private:
     bool isMouseFocusable() const final;
     NODELETE bool hasCustomFocusLogic() const final { return true; }
 
+    void disabledStateChanged() final;
+    void setFocus(bool, FocusVisibility = FocusVisibility::Invisible) final;
     void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&) final;
     void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement) final;
     
@@ -335,6 +344,7 @@ private:
     bool platformHandleKeydownEvent(KeyboardEvent*);
     void listBoxDefaultEventHandler(Event&);
     void setOptionsChangedOnRenderer();
+    void updatePopupIfVisible();
     size_t searchOptionsForValue(const String&, size_t listIndexStart, size_t listIndexEnd) const;
 
     enum class SkipDirection : bool { Backwards, Forwards };

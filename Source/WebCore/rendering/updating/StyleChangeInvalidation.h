@@ -79,6 +79,7 @@ private:
     void updateImageAltTextSize();
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
+    void updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle);
     void updateViewForWritingModeChange(const Style::ComputedStyle* oldStyle);
 #if ENABLE(MATHML)
     void invalidateMathMLGlyphs(const Style::ComputedStyle* oldStyle);

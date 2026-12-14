@@ -50,14 +50,14 @@ bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const Hi
 {
     if (!BlockHitTester::hitTestAtOrigin(listBox, request, result, locationInContainer, origin, hitTestAction))
         return false;
-    Ref element = listBox.selectElement();
-    const auto& listItems = element->listItems();
+    ASSERT(listBox.selectStateIsCurrent());
+    auto& items = listBox.selectState().items;
     int size = listBox.numItems();
 
     for (int i = 0; i < size; ++i) {
         if (!listBox.itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
             continue;
-        if (RefPtr node = listItems[i]) {
+        if (RefPtr node = items[i].element) {
             result.setInnerNode(node.get());
             if (!result.innerNonSharedNode())
                 result.setInnerNonSharedNode(node.get());

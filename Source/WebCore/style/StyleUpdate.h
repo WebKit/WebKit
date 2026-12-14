@@ -94,6 +94,11 @@ public:
     void addRenderViewStateUpdate();
     void addInitialContainingBlockUpdate(std::unique_ptr<Style::ComputedStyle>);
 
+    // Elements that require their style without having a renderer, like the options of a list box.
+    // The render tree walk may not reach them.
+    const Vector<Ref<Element>>& nonRenderedElementsRequiringStyle() const LIFETIME_BOUND { return m_nonRenderedElementsRequiringStyle; }
+    void addNonRenderedElementRequiringStyle(Element&);
+
 private:
     void addPossibleRoot(Element*);
     void addPossibleRebuildRoot(Element&, Element* parent);
@@ -104,6 +109,7 @@ private:
     HashMap<Ref<const Element>, ElementUpdate> m_elements;
     HashMap<Ref<const Text>, TextUpdate> m_texts;
     std::unique_ptr<Style::ComputedStyle> m_initialContainingBlockUpdate;
+    Vector<Ref<Element>> m_nonRenderedElementsRequiringStyle;
 };
 
 }

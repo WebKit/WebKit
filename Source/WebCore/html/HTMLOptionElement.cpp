@@ -504,8 +504,10 @@ void HTMLOptionElement::parseDisabledAttribute(const AtomString& value)
         m_disabled = newDisabled;
     }
 
-    if (select)
+    if (select) {
         select->resetSelectedness(oldSelectedOption.get());
+        select->invalidateListBoxRendererState();
+    }
 }
 
 String HTMLOptionElement::value() const
@@ -578,6 +580,12 @@ void HTMLOptionElement::setSelectedState(bool selected, AllowStyleInvalidation a
         emplace(checkedInvalidation, *this, { { CSSSelector::PseudoClass::Checked, selected } });
 
     m_isSelected = selected;
+
+    // Without style invalidation the select's list items are being recalculated, which invalidates the select.
+    if (allowStyleInvalidation == AllowStyleInvalidation::Yes) {
+        if (RefPtr select = ownerSelectElement())
+            select->invalidateListBoxRendererState();
+    }
 
     if (CheckedPtr cache = protect(document())->existingAXObjectCache())
         cache->onSelectedOptionChanged(*this);

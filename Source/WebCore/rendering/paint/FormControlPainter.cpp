@@ -36,8 +36,6 @@
 #include "FrameSelection.h"
 #include "GraphicsContext.h"
 #include "HTMLInputElement.h"
-#include "HTMLOptGroupElement.h"
-#include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
 #include "Icon.h"
 #include "InlineIteratorTextBox.h"
@@ -57,10 +55,44 @@
 #include "Scrollbar.h"
 #include "TextRun.h"
 #include "UnicodeBidi.h"
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 
 namespace WebCore {
 namespace Paint {
+
+static LayoutSize listBoxItemOffsetForAlignment(TextRun textRun, const Style::ComputedStyle& elementStyle, const RenderListBox::Item& item, FontCascade itemFont, LayoutRect itemBoundingBox, int optionsSpacingInlineStart)
+{
+    Style::TextAlign actualAlignment = item.textAlign;
+    // FIXME: Firefox doesn't respect Style::TextAlign::Justify. Should we?
+    // FIXME: Handle Style::TextAlign::End here
+    if (actualAlignment == Style::TextAlign::Start || actualAlignment == Style::TextAlign::Justify)
+        actualAlignment = item.writingMode.isLogicalLeftInlineStart() ? Style::TextAlign::Left : Style::TextAlign::Right;
+
+    bool isHorizontalWritingMode = elementStyle.writingMode().isHorizontal();
+
+    auto itemBoundingBoxLogicalWidth = isHorizontalWritingMode ? itemBoundingBox.width() : itemBoundingBox.height();
+    auto itemBoundingBoxLogicalHeight = isHorizontalWritingMode ? itemBoundingBox.height() : itemBoundingBox.width();
+    auto offset = LayoutSize(0, itemFont.metricsOfPrimaryFont().intAscent());
+    if (actualAlignment == Style::TextAlign::Right || actualAlignment == Style::TextAlign::WebKitRight) {
+        float textWidth = itemFont.width(textRun);
+        offset.setWidth(itemBoundingBoxLogicalWidth - textWidth - optionsSpacingInlineStart);
+    } else if (actualAlignment == Style::TextAlign::Center || actualAlignment == Style::TextAlign::WebKitCenter) {
+        float textWidth = itemFont.width(textRun);
+        offset.setWidth((itemBoundingBoxLogicalWidth - textWidth) / 2);
+    } else
+        offset.setWidth(optionsSpacingInlineStart);
+
+    if (elementStyle.writingMode().isLineOverLeft()) {
+        offset.setWidth(offset.width() + itemFont.width(textRun));
+        offset.setHeight(itemBoundingBoxLogicalHeight - offset.height());
+    }
+
+    if (!isHorizontalWritingMode)
+        return LayoutSize { -offset.height(), offset.width() };
+
+    return offset;
+}
 
 bool FormControlPainter::paintsPartsAroundBlock(const RenderBlock& block)
 {
@@ -73,6 +105,7 @@ bool FormControlPainter::paintBeforeBlock(const RenderBlock& block, PaintInfo& p
         return false;
 
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(block)) {
+        ASSERT(listBox->selectStateIsCurrent());
         if (paintInfo.phase == PaintPhase::Foreground) {
             paintListBoxItems(*listBox, paintInfo, paintOffset, [&](PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listItemIndex) {
                 paintListBoxItemForeground(*listBox, paintInfo, paintOffset, listItemIndex);
@@ -125,36 +158,22 @@ void FormControlPainter::paintListBoxItems(const RenderListBox& listBox, PaintIn
 
 void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
 {
-    Ref element = listBox.selectElement();
-    const auto& listItems = element->listItems();
-    RefPtr listItemElement = listItems[listIndex];
-
-    CheckedPtr itemStyle = listItemElement->computedStyleForEditability();
-    if (!itemStyle)
+    auto items = borrow(listBox.selectState().items);
+    auto& item = items[listIndex];
+    if (!item.hasStyle || item.isHidden)
         return;
 
-    if ((itemStyle->visibility() == Visibility::Hidden || itemStyle->isForceHidden()))
-        return;
-
-    String itemText;
-    RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(*listItemElement);
-    RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(*listItemElement);
-    if (optionElement)
-        itemText = optionElement->textIndentedToRespectGroupLabel();
-    else if (optGroupElement)
-        itemText = optGroupElement->groupLabelText();
     CheckedRef style = listBox.style();
-    itemText = applyTextTransform(style, itemText);
-
+    auto itemText = applyTextTransform(style, item.label);
     if (itemText.isNull())
         return;
 
-    Color textColor = itemStyle->visitedDependentColorApplyingColorFilter();
-    if (optionElement && optionElement->selected()) {
-        if (listBox.frame().selection().isFocusedAndActive() && listBox.document().focusedElement() == &listBox.selectElement())
+    Color textColor = item.color;
+    if (item.kind == RenderListBox::Item::Kind::Option && item.isSelected) {
+        if (listBox.frame().selection().isFocusedAndActive() && listBox.selectState().isFocused)
             textColor = listBox.theme().activeListBoxSelectionForegroundColor(listBox.styleColorOptions(StyleColorOptionsPurpose::Rendering));
         // Honor the foreground color for disabled items
-        else if (!listItemElement->isDisabledFormControl() && !listBox.selectElement().isDisabledFormControl())
+        else if (!item.isDisabled && !listBox.selectState().isDisabled)
             textColor = listBox.theme().inactiveListBoxSelectionForegroundColor(listBox.styleColorOptions(StyleColorOptionsPurpose::Rendering));
     }
 
@@ -162,10 +181,10 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
 
     paintInfo.context().setFillColor(textColor);
 
-    TextRun textRun(itemText, 0, 0, ExpansionBehavior::allowRightOnly(), itemStyle->writingMode().bidiDirection(), isOverride(itemStyle->unicodeBidi()), true);
+    TextRun textRun(itemText, 0, 0, ExpansionBehavior::allowRightOnly(), item.writingMode.bidiDirection(), item.hasBidiOverride, true);
     FontCascade itemFont { style->fontCascade() };
     LayoutRect r = listBox.itemBoundingBoxRect(paintOffset, listIndex);
-    r.move(listBoxItemOffsetForAlignment(textRun, style, itemStyle, itemFont, r));
+    r.move(listBoxItemOffsetForAlignment(textRun, style, item, itemFont, r, RenderListBox::optionsSpacingInlineStart));
 
     bool isHorizontalWritingMode = listBox.writingMode().isHorizontal();
     if (!isHorizontalWritingMode) {
@@ -178,7 +197,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
         paintInfo.context().translate(-rotationOrigin);
     }
 
-    if (optGroupElement) {
+    if (item.kind == RenderListBox::Item::Kind::GroupLabel) {
         auto description = itemFont.fontDescription();
         description.setWeight(description.bolderWeight());
         itemFont = FontCascade(WTF::move(description), itemFont);
@@ -191,24 +210,22 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
 
 void FormControlPainter::paintListBoxItemBackground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
 {
-    Ref element = listBox.selectElement();
-    const auto& listItems = element->listItems();
-    RefPtr listItemElement = listItems[listIndex];
-    CheckedPtr itemStyle = listItemElement->computedStyleForEditability();
-    if (!itemStyle)
+    auto items = borrow(listBox.selectState().items);
+    auto& item = items[listIndex];
+    if (!item.hasStyle)
         return;
 
     Color backColor;
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*listItemElement); option && option->selected()) {
-        if (listBox.frame().selection().isFocusedAndActive() && listBox.document().focusedElement() == &listBox.selectElement())
+    if (item.kind == RenderListBox::Item::Kind::Option && item.isSelected) {
+        if (listBox.frame().selection().isFocusedAndActive() && listBox.selectState().isFocused)
             backColor = listBox.theme().activeListBoxSelectionBackgroundColor(listBox.styleColorOptions(StyleColorOptionsPurpose::Rendering));
         else
             backColor = listBox.theme().inactiveListBoxSelectionBackgroundColor(listBox.styleColorOptions(StyleColorOptionsPurpose::Rendering));
     } else
-        backColor = itemStyle->visitedDependentUsedBackgroundColorApplyingColorFilter();
+        backColor = item.backgroundColor;
 
     // Draw the background for &listBox list box item
-    if ((itemStyle->visibility() == Visibility::Hidden || itemStyle->isForceHidden()))
+    if (item.isHidden)
         return;
 
     LayoutRect itemRect = listBox.itemBoundingBoxRect(paintOffset, listIndex);
@@ -222,39 +239,6 @@ void FormControlPainter::paintListBoxScrollbar(const RenderListBox& listBox, Pai
     scrollRect.moveBy(paintOffset);
     scrollbar.setFrameRect(snappedIntRect(scrollRect));
     scrollbar.paint(paintInfo.context(), snappedIntRect(paintInfo.rect));
-}
-
-LayoutSize FormControlPainter::listBoxItemOffsetForAlignment(TextRun textRun, const Style::ComputedStyle& elementStyle, const Style::ComputedStyle* itemStyle, FontCascade itemFont, LayoutRect itemBoundingBox)
-{
-    Style::TextAlign actualAlignment = itemStyle->textAlign();
-    // FIXME: Firefox doesn't respect Style::TextAlign::Justify. Should we?
-    // FIXME: Handle Style::TextAlign::End here
-    if (actualAlignment == Style::TextAlign::Start || actualAlignment == Style::TextAlign::Justify)
-        actualAlignment = itemStyle->writingMode().isLogicalLeftInlineStart() ? Style::TextAlign::Left : Style::TextAlign::Right;
-
-    bool isHorizontalWritingMode = elementStyle.writingMode().isHorizontal();
-
-    auto itemBoundingBoxLogicalWidth = isHorizontalWritingMode ? itemBoundingBox.width() : itemBoundingBox.height();
-    auto itemBoundingBoxLogicalHeight = isHorizontalWritingMode ? itemBoundingBox.height() : itemBoundingBox.width();
-    auto offset = LayoutSize(0, itemFont.metricsOfPrimaryFont().intAscent());
-    if (actualAlignment == Style::TextAlign::Right || actualAlignment == Style::TextAlign::WebKitRight) {
-        float textWidth = itemFont.width(textRun);
-        offset.setWidth(itemBoundingBoxLogicalWidth - textWidth - RenderListBox::optionsSpacingInlineStart);
-    } else if (actualAlignment == Style::TextAlign::Center || actualAlignment == Style::TextAlign::WebKitCenter) {
-        float textWidth = itemFont.width(textRun);
-        offset.setWidth((itemBoundingBoxLogicalWidth - textWidth) / 2);
-    } else
-        offset.setWidth(RenderListBox::optionsSpacingInlineStart);
-
-    if (elementStyle.writingMode().isLineOverLeft()) {
-        offset.setWidth(offset.width() + itemFont.width(textRun));
-        offset.setHeight(itemBoundingBoxLogicalHeight - offset.height());
-    }
-
-    if (!isHorizontalWritingMode)
-        return LayoutSize { -offset.height(), offset.width() };
-
-    return offset;
 }
 
 void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& control, PaintInfo& paintInfo, const LayoutPoint& paintOffset)

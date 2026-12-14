@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<style>
+select { font: 16px Ahem; color: green; height: 100px; width: 100px; }
+#dynamic { color: red; }
+#dynamic.changed { color: green; }
+#dynamic.changed optgroup { display: none; }
+#child-change option { color: red; }
+#child-change option.changed { color: green; }
+</style>
+<p>All list boxes should show the group and its options in green.</p>
+<select size="4"><optgroup label="gg" style="display: none"><option>xxxx</option></optgroup><option>yy</option></select>
+<select size="4" id="dynamic"><optgroup label="gg"><option>xxxx</option></optgroup><option>yy</option></select>
+<select size="4" id="child-change"><optgroup label="gg" style="display: none; color: green"><option id="child">xxxx</option></optgroup><option class="changed">yy</option></select>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("dynamic").classList.add("changed");
+    document.getElementById("child").classList.add("changed");
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

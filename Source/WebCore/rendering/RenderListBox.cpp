@@ -32,7 +32,6 @@
 #include "RenderListBox.h"
 
 #include "BlockHitTester.h"
-#include <wtf/Borrow.h>
 #include "CSSFontSelector.h"
 #include "DocumentInlines.h"
 #include "DocumentView.h"
@@ -63,6 +62,7 @@
 #include "RenderScrollbar.h"
 #include "RenderText.h"
 #include "RenderTheme.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "RenderView.h"
 #include "ScrollAnimator.h"
 #include "Scrollbar.h"
@@ -76,6 +76,7 @@
 #include "WheelEventTestMonitor.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <math.h>
+#include <wtf/Borrow.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -108,6 +109,13 @@ void RenderListBox::willBeDestroyed()
     RenderBlockFlow::willBeDestroyed();
 }
 
+#if ASSERT_ENABLED
+bool RenderListBox::selectStateIsCurrent() const
+{
+    return RenderTreeUpdater::ElementState::listBoxSelectStateIsCurrent(*this);
+}
+#endif
+
 NODELETE HTMLSelectElement& RenderListBox::selectElement() const
 {
     return downcast<HTMLSelectElement>(nodeForNonAnonymous());
@@ -128,15 +136,9 @@ void RenderListBox::updateFromElement()
         float logicalWidth = 0;
         CheckedRef style = this->style();
         std::optional<FontCascade> boldFont;
-        for (auto& element : protect(selectElement())->listItems()) {
-            String text;
-            bool isGroupLabel = false;
-            if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(element.get()))
-                text = optionElement->textIndentedToRespectGroupLabel();
-            else if (RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(element.get())) {
-                text = optGroupElement->groupLabelText();
-                isGroupLabel = true;
-            }
+        for (auto& item : borrow(m_selectState.items)) {
+            auto text = item.label;
+            bool isGroupLabel = item.kind == Item::Kind::GroupLabel;
             if (text.isEmpty())
                 continue;
             if (isGroupLabel && !boldFont) {
@@ -163,12 +165,37 @@ void RenderListBox::updateFromElement()
 void RenderListBox::selectionChanged()
 {
     repaint();
-    if (!m_inAutoscroll) {
-        if (m_optionsChanged || needsLayout())
-            m_scrollToRevealSelectionAfterLayout = true;
-        else
-            scrollToRevealSelection();
-    }
+    if (m_inAutoscroll)
+        return;
+    // The selection reaches the list box with the next render tree update, so reveal it after layout.
+    m_scrollToRevealSelectionAfterLayout = true;
+    setNeedsLayout();
+}
+
+void RenderListBox::setSelectState(SelectState&& state)
+{
+    if (m_selectState == state)
+        return;
+
+    bool itemsChanged = !std::ranges::equal(m_selectState.items, state.items, [](auto& a, auto& b) {
+        return a.label == b.label && a.kind == b.kind;
+    });
+    bool sizeChanged = m_selectState.size != state.size;
+
+    m_selectState = WTF::move(state);
+
+    if (itemsChanged)
+        m_optionsChanged = true;
+
+    if (!parent())
+        return;
+
+    // Before the list box is attached, HTMLFormControlElement::didAttachRenderers() calls updateFromElement().
+    if (itemsChanged)
+        updateFromElement();
+    else if (sizeChanged)
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+    repaint();
 }
 
 void RenderListBox::layout()
@@ -206,8 +233,8 @@ void RenderListBox::scrollToRevealSelection()
 {    
     m_scrollToRevealSelectionAfterLayout = false;
 
-    int firstIndex = protect(selectElement())->activeSelectionStartListIndex();
-    if (firstIndex >= 0 && !listIndexIsVisible(protect(selectElement())->activeSelectionEndListIndex()))
+    int firstIndex = m_selectState.activeSelectionStartIndex;
+    if (firstIndex >= 0 && !listIndexIsVisible(m_selectState.activeSelectionEndIndex))
         scrollToRevealElementAtListIndex(firstIndex);
 }
 
@@ -263,7 +290,7 @@ unsigned RenderListBox::size() const
     if (style().fieldSizing() == FieldSizing::Content)
         return static_cast<unsigned>(numItems());
 
-    unsigned specifiedSize = selectElement().size();
+    unsigned specifiedSize = m_selectState.size;
     if (specifiedSize >= 1)
         return specifiedSize;
 
@@ -282,7 +309,7 @@ int RenderListBox::numVisibleItems(ConsiderPadding considerPadding) const
 
 int RenderListBox::numItems() const
 {
-    return protect(selectElement())->listItems().size();
+    return m_selectState.items.size();
 }
 
 LayoutUnit RenderListBox::listLogicalHeight() const
@@ -326,15 +353,12 @@ LayoutRect RenderListBox::itemBoundingBoxRect(const LayoutPoint& additionalOffse
 std::optional<int> RenderListBox::optionRowIndex(const HTMLOptionElement& optionElement) const
 {
     // We can't use optionElement.index(), because it doesn't account for optgroup items.
-    int rowIndex = 0;
-    for (auto& item : protect(selectElement())->listItems()) {
-        if (item == &optionElement)
-            return rowIndex;
-
-        ++rowIndex;
-    }
-
-    return { };
+    auto index = m_selectState.items.findIf([&](auto& item) {
+        return item.element == &optionElement;
+    });
+    if (index == notFound)
+        return { };
+    return index;
 }
 
 std::optional<LayoutRect> RenderListBox::localBoundsOfOption(const HTMLOptionElement& optionElement) const
@@ -348,23 +372,23 @@ std::optional<LayoutRect> RenderListBox::localBoundsOfOption(const HTMLOptionEle
 
 std::optional<LayoutRect> RenderListBox::localBoundsOfOptGroup(const HTMLOptGroupElement& optGroupElement) const
 {
-    if (optGroupElement.ownerSelectElement() != &selectElement())
+    auto groupLabelIndex = m_selectState.items.findIf([&](auto& item) {
+        return item.kind == Item::Kind::GroupLabel && item.element == &optGroupElement;
+    });
+    if (groupLabelIndex == notFound)
         return { };
 
-    std::optional<LayoutRect> boundingBox;
-    int rowIndex = 0;
-
-    for (auto& item : protect(selectElement())->listItems()) {
-        if (boundingBox) {
-            if (!item->isDescendantOf(optGroupElement))
-                break;
-
-            boundingBox->setHeight(boundingBox->height() + itemBoundingBoxRect({ }, rowIndex).height());
-        } else if (item == &optGroupElement)
-            boundingBox = itemBoundingBoxRect({ }, rowIndex);
-        ++rowIndex;
-    }
-
+    // Groups can be nested when built with the DOM, so the items of the group include those of its groups.
+    auto isInGroup = [&](size_t index) {
+        for (auto label = m_selectState.items[index].groupLabelIndex; label; label = m_selectState.items[*label].groupLabelIndex) {
+            if (*label == groupLabelIndex)
+                return true;
+        }
+        return false;
+    };
+    auto boundingBox = itemBoundingBoxRect({ }, groupLabelIndex);
+    for (size_t index = groupLabelIndex + 1; index < m_selectState.items.size() && isInGroup(index); ++index)
+        boundingBox.setHeight(boundingBox.height() + itemBoundingBoxRect({ }, index).height());
     return boundingBox;
 }
 
@@ -488,7 +512,7 @@ void RenderListBox::autoscroll(const IntPoint&)
     IntPoint pos = flooredIntPoint(protect(frame().view())->windowToContents(frame().eventHandler().lastKnownMousePosition()));
 
     int endIndex = scrollToward(pos);
-    if (selectElement().isDisabledFormControl())
+    if (m_selectState.isDisabled)
         return;
 
     if (endIndex >= 0) {
@@ -500,7 +524,7 @@ void RenderListBox::autoscroll(const IntPoint&)
 
 void RenderListBox::stopAutoscroll()
 {
-    if (selectElement().isDisabledFormControl())
+    if (m_selectState.isDisabled)
         return;
 
     protect(selectElement())->handleListBoxMouseRelease();

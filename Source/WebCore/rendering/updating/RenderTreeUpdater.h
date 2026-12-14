@@ -120,13 +120,12 @@ private:
     static void tearDownLeftoverPaginationRenderersIfNeeded(Element&, RenderTreeBuilder&);
 
     void updateRebuildRoots();
+    void updateNonRenderedElementsRequiringStyle();
 
     NODELETE RenderView& renderView();
 
     const Ref<Document> m_document;
     std::unique_ptr<Style::Update> m_styleUpdate;
-    // Renderers whose state depends on elements that come after them in the tree. Updated after the tree walk.
-    Vector<Ref<Element>> m_pendingRendererStateUpdates;
 
     Vector<Parent> m_parentStack;
 

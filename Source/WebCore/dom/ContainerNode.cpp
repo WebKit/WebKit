@@ -71,6 +71,7 @@
 #include "SlotAssignment.h"
 #include "StaticNodeList.h"
 #include "TemplateContentDocumentFragment.h"
+#include "TypedElementDescendantIteratorInlines.h"
 #include <algorithm>
 #include <wtf/TZoneMallocInlines.h>
 #include "AsyncNodeDeletionQueueInlines.h"
@@ -542,13 +543,38 @@ NODELETE static inline bool hasDisplayContents(Element *element)
     return element && element->hasDisplayContents();
 }
 
+// The parent or shadow host of an element with a stored style has one too or a renderer, so the stored styles
+// below an element without a renderer can be found by descending through elements with stored styles.
+static void clearStoredStylesWithoutRenderers(Element& root)
+{
+    if (!root.renderOrDisplayContentsOrNoneStyle())
+        return;
+    auto clearStoredStyle = [](Element& element) {
+        element.clearDisplayContentsOrNoneStyle();
+        if (RefPtr shadowRoot = element.shadowRoot()) {
+            for (Ref child : childrenOfType<Element>(*shadowRoot))
+                clearStoredStylesWithoutRenderers(child);
+        }
+    };
+    clearStoredStyle(root);
+    for (auto it = descendantsOfType<Element>(root).begin(); it;) {
+        Ref element = *it;
+        if (!element->renderOrDisplayContentsOrNoneStyle()) {
+            it.traverseNextSkippingChildren();
+            continue;
+        }
+        clearStoredStyle(element);
+        it.traverseNext();
+    }
+}
+
 static inline void destroyRenderTreeIfNeeded(Node& child)
 {
     auto childAsElement = dynamicDowncast<Element>(child);
     if (!child.renderer() && !hasDisplayContents(childAsElement)) {
-        // There are no renderers to tear down but there may be a stored display:none style.
+        // There are no renderers to tear down but there may be stored styles.
         if (childAsElement)
-            childAsElement->clearDisplayContentsOrNoneStyle();
+            clearStoredStylesWithoutRenderers(*childAsElement);
         return;
     }
     if (childAsElement)

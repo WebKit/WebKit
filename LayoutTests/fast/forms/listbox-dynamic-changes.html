@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+select { display: block; font: 16px Ahem; }
+option.red { color: red; }
+</style>
+<select id="select" size="4">
+    <option id="first">a</option>
+    <optgroup id="group" label="b">
+        <option id="grouped">c</option>
+    </optgroup>
+    <option id="last">d</option>
+</select>
+<select id="transformed" size="2" style="font: 16px sans-serif">
+    <option>aaaaaaaaaaaaaaaaaaaa</option>
+</select>
+<script>
+const select = document.getElementById("select");
+const first = document.getElementById("first");
+const group = document.getElementById("group");
+
+function repaintRectsAfter(mutate)
+{
+    document.body.offsetTop;
+    internals.startTrackingRepaints();
+    mutate();
+    document.body.offsetTop;
+    const rects = internals.repaintRectsAsText();
+    internals.stopTrackingRepaints();
+    return rects;
+}
+
+test(() => {
+    const width = select.offsetWidth;
+    first.textContent = "aaaaaaaaaa";
+    assert_greater_than(select.offsetWidth, width);
+    first.textContent = "a";
+    assert_equals(select.offsetWidth, width);
+}, "option text change updates the width");
+
+test(() => {
+    const width = select.offsetWidth;
+    group.label = "bbbbbbbbbb";
+    assert_greater_than(select.offsetWidth, width);
+    group.label = "b";
+    assert_equals(select.offsetWidth, width);
+}, "group label change updates the width");
+
+test(() => {
+    const transformed = document.getElementById("transformed");
+    const width = transformed.offsetWidth;
+    transformed.style.textTransform = "uppercase";
+    assert_greater_than(transformed.offsetWidth, width);
+    transformed.style.textTransform = "";
+    assert_equals(transformed.offsetWidth, width);
+}, "text-transform change updates the width");
+
+test(() => {
+    const rect = select.getBoundingClientRect();
+    const option = document.createElement("option");
+    option.textContent = "e";
+    select.insertBefore(option, first);
+    assert_equals(document.elementFromPoint(rect.left + 5, rect.top + 5), option);
+    option.remove();
+    assert_equals(document.elementFromPoint(rect.left + 5, rect.top + 5), first);
+}, "inserted and removed options are hit tested");
+
+test(() => {
+    if (!window.internals)
+        return;
+    const rects = repaintRectsAfter(() => first.classList.add("red"));
+    assert_not_equals(rects.indexOf("(rect "), -1, rects);
+    first.classList.remove("red");
+}, "option color change repaints the list box");
+
+test(() => {
+    const grouped = document.getElementById("grouped");
+    const rects = repaintRectsAfter(() => grouped.classList.add("red"));
+    assert_equals(getComputedStyle(grouped).color, "rgb(255, 0, 0)");
+    if (window.internals)
+        assert_not_equals(rects.indexOf("(rect "), -1, rects);
+    grouped.classList.remove("red");
+    document.body.offsetTop;
+    assert_not_equals(getComputedStyle(grouped).color, "rgb(255, 0, 0)");
+}, "grouped option color change updates its style and repaints the list box");
+
+test(() => {
+    if (!window.internals)
+        return;
+    const rects = repaintRectsAfter(() => select.selectedIndex = 2);
+    assert_not_equals(rects.indexOf("(rect "), -1, rects);
+}, "selection change repaints the list box");
+</script>

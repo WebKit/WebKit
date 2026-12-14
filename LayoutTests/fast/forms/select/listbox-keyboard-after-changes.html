@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<select id="grown" size="2">
+    <option>a</option>
+    <option>b</option>
+</select>
+<script>
+test(() => {
+    const select = document.getElementById("grown");
+    select.focus();
+    document.body.offsetTop;
+    for (let i = 0; i < 10; ++i)
+        select.append(new Option(`option ${i}`));
+    eventSender.keyDown("end");
+    assert_equals(select.selectedIndex, select.length - 1);
+    assert_greater_than(select.scrollTop, 0);
+}, "keyboard navigation scrolls to options added before the next layout");
+</script>
