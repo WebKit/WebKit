@@ -1579,6 +1579,10 @@ webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.ht
 
 webkit.org/b/325853 [ x86_64 ] imported/w3c/web-platform-tests/xml/xslt/encoding-single-chunk.html [ ImageOnlyFailure Pass ]
 
+# Crash inside system libxslt (double free in xsltFreeTransformContext; segfault in xsltLoadStylesheetPI).
+webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-embedded-entity-crash.html [ Skip ]
+webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-number-pattern-cache-reentrancy-crash.html [ Skip ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of DOM-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
