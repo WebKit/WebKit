@@ -36,7 +36,11 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SkiaImageAtlasLayoutBuilder);
 
-SkiaImageAtlasLayoutBuilder::SkiaImageAtlasLayoutBuilder() = default;
+SkiaImageAtlasLayoutBuilder::SkiaImageAtlasLayoutBuilder(int maxTextureSize)
+    : m_maxAtlasSize(std::clamp(maxTextureSize, minAtlasSize, maxAtlasSize))
+{
+}
+
 SkiaImageAtlasLayoutBuilder::~SkiaImageAtlasLayoutBuilder() = default;
 
 void SkiaImageAtlasLayoutBuilder::collectRasterImage(const sk_sp<SkImage>& image)
@@ -119,7 +123,7 @@ Vector<Ref<SkiaImageAtlasLayout>> SkiaImageAtlasLayoutBuilder::finalize()
         return { createAtlasLayout(bestResult) };
 
     // Fallback: try max atlas size if optimal size failed.
-    bestResult = packWithBestAlgorithm(sizes, IntSize(maxAtlasSize, maxAtlasSize));
+    bestResult = packWithBestAlgorithm(sizes, IntSize(m_maxAtlasSize, m_maxAtlasSize));
     if (!bestResult.isEmpty())
         return { createAtlasLayout(bestResult) };
 
@@ -127,7 +131,7 @@ Vector<Ref<SkiaImageAtlasLayout>> SkiaImageAtlasLayoutBuilder::finalize()
     return packMultipleAtlases(sizes);
 }
 
-int SkiaImageAtlasLayoutBuilder::calculateOptimalAtlasSize(const Vector<IntSize>& sizes)
+int SkiaImageAtlasLayoutBuilder::calculateOptimalAtlasSize(const Vector<IntSize>& sizes) const
 {
     // Calculate total pixel area of all images.
     uint64_t totalArea = 0;
@@ -153,7 +157,7 @@ int SkiaImageAtlasLayoutBuilder::calculateOptimalAtlasSize(const Vector<IntSize>
     side = std::max(side, maxHeight);
 
     // Clamp to valid range.
-    side = std::clamp(side, minAtlasSize, maxAtlasSize);
+    side = std::clamp(side, minAtlasSize, m_maxAtlasSize);
     return side;
 }
 
@@ -172,7 +176,7 @@ Vector<Ref<SkiaImageAtlasLayout>> SkiaImageAtlasLayoutBuilder::packMultipleAtlas
         return allSizes[a].unclampedArea() > allSizes[b].unclampedArea();
     });
 
-    IntSize atlasSize(maxAtlasSize, maxAtlasSize);
+    IntSize atlasSize(m_maxAtlasSize, m_maxAtlasSize);
     while (totalPacked < allSizes.size() && result.size() < maxAtlasCount) {
         // Collect unpacked images for this atlas.
         Vector<IntSize> batchSizes;
