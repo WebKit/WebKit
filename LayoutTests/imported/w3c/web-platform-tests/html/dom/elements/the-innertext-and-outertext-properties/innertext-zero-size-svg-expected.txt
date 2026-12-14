@@ -1,0 +1,8 @@
+abc
+def
+ghi
+
+PASS innerText includes the text of an svg element with a zero size
+PASS innerText includes the text of an svg element with a zero width
+PASS innerText includes the text of an svg element with a zero height
+
