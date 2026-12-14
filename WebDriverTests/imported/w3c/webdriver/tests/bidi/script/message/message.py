@@ -97,3 +97,41 @@ async def test_subscribe_to_one_context(
     assert len(events) == 1
 
     remove_listener()
+
+
+async def test_message_serialization_respects_context_subscription(
+    bidi_session, subscribe_events, top_context, new_tab, evaluate, wait_for_event, wait_for_future_safe
+):
+    await subscribe_events([MESSAGE_EVENT], contexts=[top_context["context"]])
+
+    channel = {
+        "type": "channel",
+        "value": {"channel": "channel_name", "serializationOptions": {"maxObjectDepth": 1}},
+    }
+    send_with_getter = """channel => {
+        globalThis.channelGetterCalled = false;
+        channel({get value() {
+            globalThis.channelGetterCalled = true;
+            return "foo";
+        }});
+    }"""
+
+    on_message = wait_for_event(MESSAGE_EVENT)
+    for context in (new_tab["context"], top_context["context"]):
+        await bidi_session.script.call_function(
+            function_declaration=send_with_getter,
+            arguments=[channel],
+            await_promise=False,
+            target=ContextTarget(context),
+        )
+
+    event = await wait_for_future_safe(on_message)
+    assert event["source"]["context"] == top_context["context"]
+    assert await evaluate("channelGetterCalled", context=new_tab["context"]) == {
+        "type": "boolean",
+        "value": False,
+    }
+    assert event["data"] == {
+        "type": "object",
+        "value": [["value", {"type": "string", "value": "foo"}]],
+    }

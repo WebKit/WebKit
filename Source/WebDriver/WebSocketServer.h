@@ -144,6 +144,7 @@ public:
     String getWebSocketURL(const RefPtr<WebSocketListener>, const String& sessionId);
     String getSessionID(const String& resource);
     void sendMessage(const String& sessionId, const String& message);
+    void sendEvent(const String& sessionId, const String& message);
     void sendErrorResponse(const String& sessionId, std::optional<unsigned> commandId, CommandResult::ErrorCode, const String& errorMessage, std::optional<String> stacktrace = std::nullopt);
 
     // Non-spec method

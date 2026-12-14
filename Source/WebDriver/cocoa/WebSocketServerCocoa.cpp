@@ -346,6 +346,9 @@ void WebSocketServer::didCloseConnection(const WebSocketMessageHandler::Connecti
 void WebSocketServer::sendMessage(WebSocketMessageHandler::Connection connection, const String& message)
 {
     ASSERT(connection);
+    if (!m_openConnections.contains(connection))
+        return;
+
     RELEASE_LOG(WebDriverBiDi, "Sending message: %s", message);
     sendText(connection.get(), makeUTF8CString(message).span());
 }

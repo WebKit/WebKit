@@ -185,31 +185,35 @@ static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteVal
     return remoteValue;
 }
 
-static bool validateChannelValue(const JSON::Object& object)
+static String validatedChannelName(const JSON::Object& object)
 {
     if (object.getString("type"_s) != "channel"_s)
-        return false;
+        return { };
 
     auto value = object.getObject("value"_s);
-    if (!value || value->getString("channel"_s).isNull())
-        return false;
+    if (!value)
+        return { };
+
+    auto name = value->getString("channel"_s);
+    if (name.isNull())
+        return { };
 
     if (auto ownershipField = value->getValue("ownership"_s)) {
         auto ownership = ownershipField->asString();
         if (ownership != "root"_s && ownership != "none"_s)
-            return false;
+            return { };
     }
 
     if (auto serializationOptionsField = value->getValue("serializationOptions"_s)) {
         auto serializationOptions = serializationOptionsField->asObject();
         if (!serializationOptions || !WebDriverBidiProcessor::validateSerializationOptions(*serializationOptions))
-            return false;
+            return { };
     }
 
-    return true;
+    return name;
 }
 
-static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
+static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& channelNames)
 {
     auto object = jsonValue.asObject();
     if (!object)
@@ -221,9 +225,10 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
 
     auto type = object->getString("type"_s);
     if (type == "channel"_s) {
-        if (!validateChannelValue(*object))
+        auto name = validatedChannelName(*object);
+        if (name.isNull())
             return false;
-        usesChannel = true;
+        channelNames.add(WTF::move(name));
         return true;
     }
 
@@ -265,7 +270,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
             return false;
 
         for (auto& value : *values) {
-            if (!validateLocalValue(value.get(), usesChannel))
+            if (!validateLocalValue(value.get(), channelNames))
                 return false;
         }
         return true;
@@ -282,9 +287,9 @@ static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
                 return false;
 
             Ref key = pair->get(0);
-            if (key->asString().isNull() && !validateLocalValue(key, usesChannel))
+            if (key->asString().isNull() && !validateLocalValue(key, channelNames))
                 return false;
-            if (!validateLocalValue(pair->get(1), usesChannel))
+            if (!validateLocalValue(pair->get(1), channelNames))
                 return false;
         }
         return true;
@@ -317,18 +322,18 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     else
         ASYNC_FAIL_WITH_PREDEFINED_ERROR(InvalidParameter);
 
-    bool usesChannel = false;
+    HashSet<String> channelNames;
     auto argumentsArray = JSON::Array::create();
     if (arguments) {
         for (size_t i = 0; i < arguments->length(); ++i) {
             Ref argument = arguments->get(i);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get(), usesChannel), InvalidParameter);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get(), channelNames), InvalidParameter);
             argumentsArray->pushValue(WTF::move(argument));
         }
     }
 
     if (optionalThis)
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis, usesChannel), InvalidParameter);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis, channelNames), InvalidParameter);
 
     if (optionalSerializationOptions) {
         auto result = WebDriverBidiProcessor::validateSerializationOptions(*optionalSerializationOptions);
@@ -367,12 +372,11 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     }
 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sandbox.isEmpty(), NotImplemented, "Sandbox targets are not supported yet."_s);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(usesChannel, NotImplemented, "Channels are not supported yet."_s);
 
     // FIXME: Handle the `resultOwnership` option.
     // https://bugs.webkit.org/show_bug.cgi?id=328254
 
-    session->evaluateBidiCallFunction(topLevelContextHandle, frameHandle, targetRealmIdentifier, functionDeclaration, WTF::move(argumentsArray), WTF::move(optionalThis), awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, optionalUserActivation.value_or(false), std::nullopt,
+    session->evaluateBidiCallFunction(topLevelContextHandle, frameHandle, targetRealmIdentifier, functionDeclaration, WTF::move(argumentsArray), WTF::move(optionalThis), WTF::move(channelNames), awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, optionalUserActivation.value_or(false), std::nullopt,
         [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](Inspector::CommandResultOf<String, RealmIdentifier>&& result) mutable {
             CheckedPtr protectedThis = weakThis;
             if (!protectedThis) {
@@ -665,7 +669,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
     if (optionalArguments) {
         for (auto& argument : *optionalArguments) {
             auto channel = argument->asObject();
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!channel || !validateChannelValue(*channel), InvalidParameter, "arguments must contain valid channel values"_s);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!channel || validatedChannelName(*channel).isNull(), InvalidParameter, "arguments must contain valid channel values"_s);
         }
     }
 
@@ -703,7 +707,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
         }
     }
 
-    // FIXME: Create channels in the target realm. <https://webkit.org/b/288065>
+    // FIXME: Create channels in the target realm. <https://webkit.org/b/335949>
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(optionalArguments && optionalArguments->length(), NotImplemented, "Preload script channels are not supported"_s);
 
     // FIXME: Execute preload scripts in the requested sandbox realm. <https://webkit.org/b/305819>

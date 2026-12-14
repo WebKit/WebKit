@@ -238,6 +238,14 @@ void WebSocketServer::sendMessage(const String& sessionId, const String& message
     sendMessage(*connection, message);
 }
 
+void WebSocketServer::sendEvent(const String& sessionId, const String& message)
+{
+    for (auto& pair : m_connectionToSession) {
+        if (pair.value == sessionId)
+            sendMessage(pair.key, message);
+    }
+}
+
 void WebSocketServer::sendErrorResponse(const String& sessionId, std::optional<unsigned> commandId, CommandResult::ErrorCode errorCode, const String& errorMessage, std::optional<String> stacktrace)
 {
     auto connection = this->connection(sessionId);

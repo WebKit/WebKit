@@ -440,8 +440,12 @@ String WebAutomationSession::handleForWebPageProxy(const WebPageProxy& webPagePr
 void WebAutomationSession::didDestroyFrame(FrameIdentifier frameID)
 {
     auto handle = m_webFrameHandleMap.take(frameID);
-    if (!handle.isEmpty())
+    if (!handle.isEmpty()) {
+#if ENABLE(WEBDRIVER_BIDI)
+        m_bidiChannelNamesByContext.remove(handle);
+#endif
         m_handleWebFrameMap.remove(handle);
+    }
 
     for (auto& callback : m_pendingNormalNavigationInBrowsingContextCallbacksPerFrame.take(frameID))
         callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(FrameNotFound)));
@@ -2359,6 +2363,7 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
         m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, WTF::move(originalOpener), Inspector::Nullable<String> { Inspector::NullTag { } }, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
     });
 
+    m_bidiChannelNamesByContext.remove(contextHandle);
     m_handleWebPageMap.remove(contextHandle);
     m_webPageHandleMap.remove(page.identifier());
     m_clientWindowHandleWebPageMap.remove(m_webPageClientWindowHandleMap.take(page.identifier()));
@@ -4031,7 +4036,7 @@ void WebAutomationSession::getBidiRealmInfo(const Inspector::Protocol::Automatio
 #endif
 
 #if ENABLE(WEBDRIVER_BIDI)
-void WebAutomationSession::evaluateBidiCallFunction(const Inspector::Protocol::Automation::BrowsingContextHandle& browsingContextHandle, const Inspector::Protocol::Automation::FrameHandle& frameHandle, std::optional<RealmIdentifier> expectedRealmIdentifier, const String& functionDeclaration, Ref<JSON::Array>&& argumentsMoveIn, RefPtr<JSON::Object>&& thisValueMoveIn, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, CommandCallbackOf<String, RealmIdentifier>&& callback)
+void WebAutomationSession::evaluateBidiCallFunction(const Inspector::Protocol::Automation::BrowsingContextHandle& browsingContextHandle, const Inspector::Protocol::Automation::FrameHandle& frameHandle, std::optional<RealmIdentifier> expectedRealmIdentifier, const String& functionDeclaration, Ref<JSON::Array>&& argumentsMoveIn, RefPtr<JSON::Object>&& thisValueMoveIn, HashSet<String>&& channelNames, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, CommandCallbackOf<String, RealmIdentifier>&& callback)
 {
     const Ref arguments = WTF::move(argumentsMoveIn);
     const RefPtr thisValue = WTF::move(thisValueMoveIn);
@@ -4045,6 +4050,15 @@ void WebAutomationSession::evaluateBidiCallFunction(const Inspector::Protocol::A
         return argument->toJSONString();
     });
     auto thisString = thisValue ? std::optional { thisValue->toJSONString() } : std::nullopt;
+
+    // A channel can send before the command replies. The browsing context also
+    // stays the target if a context-targeted call runs in a replacement realm.
+    if (!channelNames.isEmpty()) {
+        auto& names = m_bidiChannelNamesByContext.ensure(frameHandle.isEmpty() ? browsingContextHandle : frameHandle, [] {
+            return HashSet<String> { };
+        }).iterator->value;
+        names.addAll(channelNames);
+    }
 
     uint64_t callbackID = m_nextEvaluateJavaScriptCallbackID++;
     m_bidiScriptResultCallbacks.set(callbackID, WTF::move(callback));
@@ -4760,6 +4774,56 @@ static RefPtr<WebFrameProxy> frameControlledBySession(const WebAutomationSession
         return nullptr;
 
     return frame;
+}
+
+void WebAutomationSession::canSendBidiScriptMessage(IPC::Connection& connection, const String& sessionIdentifier, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, CompletionHandler<void(bool)>&& completionHandler)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_COMPLETION_BASE(realmIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection, completionHandler(false));
+    if (sessionIdentifier != m_sessionIdentifier || !m_frontendRouter->hasFrontends())
+        return completionHandler(false);
+
+    RefPtr frame = frameControlledBySession(*this, connection, frameID);
+    if (!frame || !m_bidiProcessor->eventIsEnabled(BidiEventNames::Script::Message, bidiSubscriptionScopeForFrame(*frame)))
+        return completionHandler(false);
+
+    completionHandler(m_bidiProcessor->scriptAgent().realmIdentifierForBrowsingContext(effectiveHandleForWebFrameProxy(*frame)) == realmIdentifier);
+}
+
+void WebAutomationSession::bidiScriptMessageSent(IPC::Connection& connection, const String& sessionIdentifier, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, const String& channel, const String& serializedMessage, const String& handle, CompletionHandler<void(bool)>&& completionHandler)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_COMPLETION_BASE(realmIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection, completionHandler(false));
+    if (sessionIdentifier != m_sessionIdentifier || !m_frontendRouter->hasFrontends())
+        return completionHandler(false);
+
+    RefPtr frame = frameControlledBySession(*this, connection, frameID);
+    if (!frame)
+        return completionHandler(false);
+
+    CheckedRef scriptAgent = m_bidiProcessor->scriptAgent();
+    auto source = scriptAgent->sourceForFrame(*frame, realmIdentifier);
+    if (!source)
+        return completionHandler(false);
+
+    auto channels = m_bidiChannelNamesByContext.find(effectiveHandleForWebFrameProxy(*frame));
+    MESSAGE_CHECK_COMPLETION_BASE(channels != m_bidiChannelNamesByContext.end() && channels->value.contains(channel), connection, completionHandler(false));
+
+    // The client can unsubscribe while the WebProcess serializes the payload.
+    if (!m_bidiProcessor->eventIsEnabled(BidiEventNames::Script::Message, bidiSubscriptionScopeForFrame(*frame)))
+        return completionHandler(false);
+
+    RefPtr value = JSON::Value::parseJSON(serializedMessage);
+    RefPtr object = value ? value->asObject() : nullptr;
+    if (!object || !Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiScript::RemoteValueType>(object->getString("type"_s)))
+        return completionHandler(false);
+
+    // Page code can change the serialized value through a JSON hook.
+    if (handle.isEmpty() ? !!object->getValue("handle"_s) : object->getString("handle"_s) != handle)
+        return completionHandler(false);
+
+    m_bidiProcessor->scriptDomainNotifier().message(channel, scriptAgent->remoteValueFromSerializedValue(*object), source.releaseNonNull());
+    completionHandler(true);
 }
 
 void WebAutomationSession::logEntryAdded(IPC::Connection& connection, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, JSC::MessageSource messageSource, JSC::MessageLevel messageLevel, JSC::MessageType messageType, const String& messageText, WallTime timestamp, std::optional<String>&& serializedConsoleArguments, Vector<Inspector::InitiatorCallFrame>&& stackFrames)

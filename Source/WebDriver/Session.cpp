@@ -3449,7 +3449,7 @@ void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& messageMoveIn)
             return;
         }
 
-        server->sendMessage(this->id(), bidiMessage->toJSONString());
+        server->sendEvent(this->id(), bidiMessage->toJSONString());
         return;
     }
 

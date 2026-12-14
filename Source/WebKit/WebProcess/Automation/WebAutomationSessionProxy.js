@@ -25,7 +25,7 @@
 
 //# sourceURL=__InjectedScript_WebAutomationSessionProxy.js
 
-(function (sessionIdentifier, currentFrameIdentifier, evaluate, createUUID, isValidNodeIdentifier, isKnownReference, addKnownReference, shadowRootForElement, bidiRemoteValueType, frameIdentifierForWindowProxy, shadowRootMode, accessibilityPropertiesForElement, callFunctionWithUserActivation, isPromise, textForError) {
+(function (sessionIdentifier, currentFrameIdentifier, evaluate, createUUID, isValidNodeIdentifier, isKnownReference, addKnownReference, shadowRootForElement, bidiRemoteValueType, frameIdentifierForWindowProxy, shadowRootMode, accessibilityPropertiesForElement, callFunctionWithUserActivation, isPromise, textForError, createBidiChannel) {
 
 const sessionNodePropertyName = "session-node-" + sessionIdentifier;
 
@@ -36,6 +36,7 @@ const dateToISOString = Date.prototype.toISOString;
 const defineProperty = Object.defineProperty;
 const jsonParse = JSON.parse;
 const jsonStringify = JSON.stringify;
+const mapConstructor = Map;
 const mapDelete = Map.prototype.delete;
 const mapForEach = Map.prototype.forEach;
 const mapGet = Map.prototype.get;
@@ -76,6 +77,12 @@ const dateTimeStringFormat = (() => {
 // How deep in JSON the remote value being built is. Page script could intercept this if it were a property
 // of the proxy object.
 let bidiRemoteValueJSONDepth = 0;
+
+function bidiValueCanHaveHandle(value)
+{
+    return value !== undefined && value !== null
+        && typeof value !== "boolean" && typeof value !== "number" && typeof value !== "string" && typeof value !== "bigint";
+}
 
 function safelyReadStringProperty(value, property)
 {
@@ -168,9 +175,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
             let serializedResult;
             let serializationError;
             try {
-                let canHaveHandle = value !== undefined && value !== null
-                    && typeof value !== "boolean" && typeof value !== "number" && typeof value !== "string" && typeof value !== "bigint";
-                if (resultOwnershipRoot && canHaveHandle && handleGeneration === this._bidiHandleState?.generation) {
+                if (resultOwnershipRoot && bidiValueCanHaveHandle(value) && handleGeneration === this._bidiHandleState?.generation) {
                     handle = "handle-" + createUUID();
                     let remoteValue = result.success ? result.result : result.error.exception;
                     defineProperty(remoteValue, "handle", { __proto__: null, value: handle, enumerable: true });
@@ -551,6 +556,16 @@ let AutomationSessionProxy = class AutomationSessionProxy
         }
 
         switch (localValue.type) {
+        case "channel": {
+            let properties = localValue.value;
+            let options = objectHasOwn(properties, "serializationOptions") ? properties.serializationOptions : { __proto__: null };
+            let maxObjectDepth = objectHasOwn(options, "maxObjectDepth") ? options.maxObjectDepth : null;
+            let maxDomDepth = objectHasOwn(options, "maxDomDepth") ? options.maxDomDepth : 0;
+            let includeShadowTree = objectHasOwn(options, "includeShadowTree") ? options.includeShadowTree : "none";
+            let rootOwnership = objectHasOwn(properties, "ownership") && properties.ownership === "root";
+            return createBidiChannel(sessionIdentifier, currentFrameIdentifier, properties.channel, rootOwnership, message =>
+                this._serializeBidiChannelMessage(message, maxObjectDepth, maxDomDepth, includeShadowTree, rootOwnership));
+        }
         case "undefined":
             return undefined;
         case "null":
@@ -614,6 +629,29 @@ let AutomationSessionProxy = class AutomationSessionProxy
             let key = typeof entry[0] === "string" ? entry[0] : this._deserializeBidiLocalValue(entry[0]);
             return [key, this._deserializeBidiLocalValue(entry[1])];
         });
+    }
+
+    _serializeBidiChannelMessage(message, maxObjectDepth, maxDomDepth, includeShadowTree, rootOwnership)
+    {
+        let retainRoot = rootOwnership && bidiValueCanHaveHandle(message);
+        let handleState = retainRoot ? this._bidiHandleState ??= { __proto__: null, generation: {}, handles: new mapConstructor } : null;
+        let data = this.serializeBidiRemoteValue(message, maxObjectDepth, maxDomDepth, includeShadowTree, new mapConstructor);
+        let handle = "";
+        if (handleState) {
+            handle = "handle-" + createUUID();
+            defineProperty(data, "handle", { __proto__: null, value: handle, enumerable: true });
+        }
+        let serialized = jsonStringify(data);
+        if (typeof serialized !== "string")
+            return undefined;
+
+        if (handleState) {
+            // Serialization can run page code that retires the realm or ends the session.
+            if (handleState !== this._bidiHandleState)
+                return undefined;
+            reflectApply(mapSet, handleState.handles, [handle, message]);
+        }
+        return [serialized, handle];
     }
 
     _jsonParse(string)
