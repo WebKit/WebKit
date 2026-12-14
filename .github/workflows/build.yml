@@ -977,38 +977,14 @@ jobs:
             --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
-      # Preflight and both Ninja build stages share the restored Docker ccache.
+      # This step audits cache validity only. Ninja performs all real compilation below.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
         shell: bash
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          # Reset counters only; preserve every cached compiler result.
-          ccache --zero-stats
           python3 "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py"
-
-      - name: Save compiler cache after preflight
-        id: save-ccache-preflight
-        if: success() && !cancelled() && (steps.preflight-changed-cpp.outcome == 'success')
-        shell: bash
-        run: |
-          ccache --show-stats || true
-          python3 Tools/wiiu/persistent_oci_cache.py update \
-            --root .ghcr-cache --name ccache --source .ccache --optional
-
-      - name: Publish Docker ccache populated by preflight
-        if: success() && !cancelled() && (github.event_name != 'pull_request' && steps.save-ccache-preflight.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success')
-        id: publish-preflight-ccache
-        shell: bash
-        env:
-          GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 Tools/wiiu/persistent_oci_cache.py publish \
-            --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
-            --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
       - name: Build WKC library
         id: build-wkc
@@ -1232,6 +1208,31 @@ jobs:
             echo "::error::WebKit WKC/bootstrap object compilation failed (exit $BUILD_STATUS)."
             exit "$BUILD_STATUS"
           fi
+
+      # ccache stores only completed successful compiler results. Save it after
+      # Ninja, not after the diagnostic preflight, so the next run can reuse the
+      # exact commands and outputs used by the actual WKC build.
+      - name: Save compiler cache after WKC build attempt
+        id: save-ccache-wkc
+        if: always() && steps.build-wkc.outcome != 'skipped'
+        shell: bash
+        run: |
+          ccache --show-stats || true
+          python3 Tools/wiiu/persistent_oci_cache.py update \
+            --root .ghcr-cache --name ccache --source .ccache --optional
+
+      - name: Publish Docker ccache populated by WKC build
+        id: publish-wkc-ccache
+        if: always() && github.event_name != 'pull_request' && steps.save-ccache-wkc.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success'
+        shell: bash
+        env:
+          GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 Tools/wiiu/persistent_oci_cache.py publish \
+            --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
+            --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
       # Advance the source baseline before taking the snapshot so the saved
       # successful-output cache carries the same baseline as its object files.
