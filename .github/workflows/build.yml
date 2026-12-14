@@ -463,6 +463,7 @@ jobs:
             --root .ghcr-cache --name cmake-build --destination .cmake-build-cache
 
       - name: Use successful-only CMake cache snapshot
+        id: use_cmake_cache
         shell: bash
         run: |
           if [ -e build ] || [ -L build ]; then
@@ -479,6 +480,15 @@ jobs:
             fi
           else
             echo "No successful-output CMake cache found; starting with a clean build directory."
+          fi
+
+          if [ -s build/CMakeCache.txt ] &&
+             grep -qx 'WKC_ENABLE_FULL_WEBCORE:BOOL=ON' build/CMakeCache.txt &&
+             [ -s build/.wkc-bootstrap-objects ]; then
+            echo "full_profile_cache=true" >> "$GITHUB_OUTPUT"
+            echo "Complete full-profile cache restored; Ninja will validate object targets during the build."
+          else
+            echo "full_profile_cache=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Add devkitPPC to PATH
@@ -983,7 +993,7 @@ jobs:
       # identical preprocessed translation units and recompiling changed inputs.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
-        if: \${{ hashFiles('.cmake-build-cache/CMakeCache.txt') == '' || hashFiles('.cmake-build-cache/.wkc-bootstrap-objects') == '' }}
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
