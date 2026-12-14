@@ -293,7 +293,7 @@ class DirtyOutputParsingTests(unittest.TestCase):
                 stderr=f"ninja explain: output {external_output} is dirty\n",
             )
             with patch.object(cache.subprocess, "run", return_value=result):
-                with self.assertRaisesRegex(ValueError, "outside the build directory"):
+                with self.assertRaisesRegex(ValueError, "outside the workspace"):
                     cache.read_dirty_outputs(build_dir, workspace)
 
 
