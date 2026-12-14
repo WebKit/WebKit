@@ -34,7 +34,6 @@ class HitTestRequest;
 class HitTestResult;
 class LayoutPoint;
 class RenderEmbeddedObject;
-class RenderHTMLCanvas;
 class RenderImage;
 class RenderReplaced;
 class RenderWidget;
@@ -49,7 +48,6 @@ public:
 private:
     static bool hitTestBox(const RenderReplaced&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTestImage(const RenderImage&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-    static bool hitTestCanvas(const RenderHTMLCanvas&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTestWidget(const RenderWidget&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTestEmbeddedObject(const RenderEmbeddedObject&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 };

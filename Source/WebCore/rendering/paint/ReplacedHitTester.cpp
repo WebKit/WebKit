@@ -42,10 +42,8 @@
 #include "PaintDispatcher.h"
 #include "PluginViewBase.h"
 #include "RenderBoxInlines.h"
-#include "RenderChildIterator.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderEmbeddedObject.h"
-#include "RenderHTMLCanvas.h"
 #include "RenderImage.h"
 #include "RenderReplaced.h"
 #include "RenderTreeUpdaterElementState.h"
@@ -63,8 +61,6 @@ bool ReplacedHitTester::hitTest(const RenderReplaced& replaced, const HitTestReq
         return hitTestWidget(*widget, request, result, locationInContainer, origin, action);
     if (CheckedPtr image = dynamicDowncast<RenderImage>(replaced))
         return hitTestImage(*image, request, result, locationInContainer, origin, action);
-    if (CheckedPtr canvas = dynamicDowncast<RenderHTMLCanvas>(replaced))
-        return hitTestCanvas(*canvas, request, result, locationInContainer, origin, action);
     return hitTestBox(replaced, request, result, locationInContainer, origin, action);
 }
 
@@ -115,20 +111,6 @@ bool ReplacedHitTester::hitTestImage(const RenderImage& image, const HitTestRequ
     if (inside)
         result = tempResult;
     return inside;
-}
-
-bool ReplacedHitTester::hitTestCanvas(const RenderHTMLCanvas& canvas, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
-{
-    if (CheckedPtr innerRenderer = canvas.innerRenderer()) {
-        ASSERT(canvas.canHaveChildren());
-
-        for (CheckedRef child : childrenOfType<RenderBox>(*innerRenderer)) {
-            if (Paint::hitTest(child.get(), request, result, locationInContainer, origin - toLayoutSize(canvas.location()), hitTestAction))
-                return true;
-        }
-    }
-
-    return hitTestBox(canvas, request, result, locationInContainer, origin, hitTestAction);
 }
 
 bool ReplacedHitTester::hitTestEmbeddedObject(const RenderEmbeddedObject& embeddedObject, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
