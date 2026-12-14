@@ -1856,12 +1856,38 @@ ByteCodeParser::Terminality ByteCodeParser::handleCall(const JSInstruction* pc, 
     CallLinkStatus callLinkStatus = CallLinkStatus::computeFor(
         m_inlineStackTop->m_profiledBlock, currentCodeOrigin(),
         m_inlineStackTop->m_baselineMap, m_icContextStack);
+    refineStatically(callLinkStatus, callTarget);
 
     InlineCallFrame::Kind kind = InlineCallFrame::kindFor(callMode);
     ASSERT(osrExitIndex);
 
-    return handleCall(destinationFor(bytecode, m_currentIndex.checkpoint(), JITType::DFGJIT), op, kind, osrExitIndex, callTarget,
-        argumentCountIncludingThisFor(bytecode, m_currentIndex.checkpoint()), registerOffset, callLinkStatus, getPrediction(), newTarget);
+    // A linked call to JS functions with an empty result profile has only ever thrown: exit only if it returns
+    // so throwing calls do not exit-loop, while host callees stay behind a pre-call exit before intrinsics run.
+    SpeculatedType prediction = getPredictionWithoutOSRExit();
+    bool forceOSRExitAfterCall = false;
+    if (prediction == SpecNone) {
+        bool onlyCallsJSFunctions = callLinkStatus.size();
+        for (unsigned i = 0; i < callLinkStatus.size(); ++i) {
+            if (!dynamicDowncast<FunctionExecutable>(callLinkStatus[i].executable()))
+                onlyCallsJSFunctions = false;
+        }
+        if (onlyCallsJSFunctions)
+            forceOSRExitAfterCall = true;
+        else
+            addToGraph(ForceOSRExit);
+    }
+
+    Terminality terminality = handleCall(destinationFor(bytecode, m_currentIndex.checkpoint(), JITType::DFGJIT), op, kind, osrExitIndex, callTarget,
+        argumentCountIncludingThisFor(bytecode, m_currentIndex.checkpoint()), registerOffset, callLinkStatus, prediction, newTarget);
+    if (forceOSRExitAfterCall && terminality == NonTerminal && !m_currentBlock->terminal()) {
+        BytecodeIndex savedIndex = m_currentIndex;
+        m_currentIndex = osrExitIndex;
+        m_exitOK = true;
+        processSetLocalQueue();
+        addToGraph(ForceOSRExit);
+        m_currentIndex = savedIndex;
+    }
+    return terminality;
 }
 
 void ByteCodeParser::refineStatically(CallLinkStatus& callLinkStatus, Node* callTarget)
