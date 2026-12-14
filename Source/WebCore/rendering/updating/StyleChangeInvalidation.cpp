@@ -1247,8 +1247,9 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
     invalidateFlexItems();
 
     auto clearLegacyLineClamp = [&] {
+        // The line clamp only applies to vertical boxes, see RenderDeprecatedFlexibleBox::layoutVerticalBox().
         CheckedPtr deprecatedFlexibleBox = dynamicDowncast<RenderDeprecatedFlexibleBox>(*box);
-        if (!deprecatedFlexibleBox || !oldStyle->hasLegacyLineClamp())
+        if (!deprecatedFlexibleBox || !oldStyle->hasLegacyLineClamp() || oldStyle->boxOrient() == BoxOrient::Horizontal)
             return;
         if (newStyle->hasLegacyLineClamp() && newStyle->boxOrient() != BoxOrient::Horizontal)
             return;
