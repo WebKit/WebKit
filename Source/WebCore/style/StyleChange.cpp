@@ -30,7 +30,32 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/text/AtomString.h>
 
+#if PLATFORM(COCOA)
+#include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
+#endif
+
 namespace WebCore::Style {
+
+bool columnPropertiesCreateMultiColumnFlow(const Style::ComputedStyle& style)
+{
+    if (!style.specifiesColumns())
+        return false;
+
+    // column-axis with opposite writing direction initiates MultiColumnFlow.
+    if (!style.hasInlineColumnAxis())
+        return true;
+
+    // Non-auto column-width always initiates MultiColumnFlow.
+    if (!style.columnWidth().isAuto())
+        return true;
+
+    // Non-auto column-count always initiates MultiColumnFlow (except in iBooks, see bug 314330).
+#if PLATFORM(COCOA)
+    return !style.columnCount().isAuto() && (!WTF::CocoaApplication::isAppleBooks() || style.columnCount().tryValue().value() > 1);
+#else
+    return !style.columnCount().isAuto();
+#endif
+}
 
 OptionSet<Change> determineChanges(const Style::ComputedStyle& s1, const Style::ComputedStyle& s2)
 {
@@ -58,6 +83,15 @@ OptionSet<Change> determineChanges(const Style::ComputedStyle& s1, const Style::
             || s1.hasOutOfFlowPosition() != s2.hasOutOfFlowPosition();
     };
 
+    // A block container that gains or loses its multi-column flow is rebuilt, so its content, column spanners
+    // included, is built inside the flow instead of being moved into or out of it.
+    auto multiColumnFlowNeedsNewRenderer = [&] {
+        auto createsMultiColumnFlow = [](auto& style) {
+            return style.overflowY() == Overflow::PagedX || style.overflowY() == Overflow::PagedY || columnPropertiesCreateMultiColumnFlow(style);
+        };
+        return createsMultiColumnFlow(s1) != createsMultiColumnFlow(s2);
+    };
+
     auto needsRendererUpdate = [&] {
         if (s1.display() != s2.display())
             return true;
@@ -66,6 +100,8 @@ OptionSet<Change> determineChanges(const Style::ComputedStyle& s1, const Style::
         if (s1.hasPseudoStyle(PseudoElementType::FirstLetter) != s2.hasPseudoStyle(PseudoElementType::FirstLetter))
             return true;
         if (columnSpanNeedsNewRenderer())
+            return true;
+        if (multiColumnFlowNeedsNewRenderer())
             return true;
         if (s1.content() != s2.content())
             return true;
