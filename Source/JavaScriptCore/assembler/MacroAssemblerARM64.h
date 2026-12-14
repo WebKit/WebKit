@@ -4321,6 +4321,12 @@ public:
         // we restore its original value.
         RegisterID reg = dataTempRegister;
 
+        // The second slot only holds the register while the immediate is built, and zero needs no building.
+        if (!imm.m_value) {
+            pushPair(ARM64Registers::zr, ARM64Registers::zr);
+            return;
+        }
+
         pushPair(reg, reg);
         move(imm, reg);
         store64(reg, Address(stackPointerRegister));
