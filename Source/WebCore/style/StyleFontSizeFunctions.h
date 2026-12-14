@@ -28,8 +28,6 @@
 namespace WebCore {
 
 class Document;
-class FontMetrics;
-struct FontSizeAdjust;
 struct SettingsValues;
 
 enum class CSSValueID : uint16_t;
@@ -49,7 +47,6 @@ NODELETE float usedFontSizeFromComputedSize(float computedSize, bool isAbsoluteS
 NODELETE float textZoomFactorForFontSize(const ComputedStyle&, const Document&);
 NODELETE UsedFontSize usedFontSizeFromComputedSize(float computedSize, bool isAbsoluteSize, bool useSVGZoomRules, const ComputedStyle&, const Document&);
 NODELETE float usedFontSizeFromComputedSizeForSVGInlineText(float computedSize, bool isAbsoluteSize, float zoomFactor, const Document&);
-NODELETE float adjustedFontSize(float size, const WebCore::FontSizeAdjust&, const FontMetrics&);
 
 // Given a CSS keyword id in the range (CSSValueID::XxSmall to CSSValueID::XxxLarge), this function will return
 // the correct font size scaled relative to the user's default (medium).

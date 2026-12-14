@@ -29,7 +29,6 @@
 #include "Font.h"
 #include "FontCustomPlatformData.h"
 #include "FontDescription.h"
-#include "StyleFontSizeFunctions.h"
 #include <wtf/Assertions.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/CharacterProperties.h>

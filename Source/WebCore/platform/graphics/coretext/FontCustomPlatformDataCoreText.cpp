@@ -29,7 +29,6 @@
 #include "FontPlatformData.h"
 #include "FontTechnology.h"
 #include "SharedBuffer.h"
-#include "StyleFontSizeFunctions.h"
 #include "UnrealizedCoreTextFont.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>

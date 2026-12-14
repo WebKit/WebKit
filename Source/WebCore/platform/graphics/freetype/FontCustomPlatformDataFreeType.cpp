@@ -31,7 +31,6 @@
 #include "FontPlatformData.h"
 #include "FontTechnology.h"
 #include "SharedBuffer.h"
-#include "StyleFontSizeFunctions.h"
 #include <cairo-ft.h>
 #include <cairo.h>
 #include <ft2build.h>

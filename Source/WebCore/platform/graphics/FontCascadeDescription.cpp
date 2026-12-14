@@ -152,7 +152,7 @@ void FontCascadeDescription::resolveFontSizeAdjustFromFontIfNeeded(const Font& f
     if (!fontSizeAdjust.shouldResolveFromFont())
         return;
 
-    auto aspectValue = fontSizeAdjust.resolve(usedSize(), font.fontMetrics());
+    auto aspectValue = fontSizeAdjust.aspectValue(usedSize(), font.fontMetrics());
     setFontSizeAdjust({ fontSizeAdjust.metric, FontSizeAdjust::ValueType::FromFont, aspectValue });
 }
 

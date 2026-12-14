@@ -37,7 +37,6 @@
 #include "FontMetricsNormalization.h"
 #include "FontPaletteValues.h"
 #include "Logging.h"
-#include "StyleFontSizeFunctions.h"
 #include "SystemFontDatabaseCoreText.h"
 #include "UnrealizedCoreTextFont.h"
 #include <CoreText/SFNTLayoutTypes.h>

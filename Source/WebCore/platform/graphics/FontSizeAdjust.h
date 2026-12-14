@@ -43,7 +43,7 @@ struct FontSizeAdjust {
         IcHeight
     };
 
-    std::optional<float> resolve(float computedSize, const FontMetrics& fontMetrics) const
+    std::optional<float> aspectValue(float computedSize, const FontMetrics& fontMetrics) const
     {
         std::optional<float> metricValue;
         switch (metric) {
@@ -66,6 +66,15 @@ struct FontSizeAdjust {
         return metricValue.has_value() && computedSize
             ? std::make_optional(*metricValue / computedSize)
             : std::nullopt;
+    }
+
+    float adjustedFontSize(float size, const FontMetrics& fontMetrics) const
+    {
+        ASSERT(value && *value > 0);
+        // FIXME: The behavior for missing metrics has yet to be defined.
+        // https://github.com/w3c/csswg-drafts/issues/6384
+        auto fontAspectValue = aspectValue(size, fontMetrics);
+        return fontAspectValue ? size * (*value / *fontAspectValue) : size;
     }
 
     bool isNone() const { return !value && type != ValueType::FromFont; }
