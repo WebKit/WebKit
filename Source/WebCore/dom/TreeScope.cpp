@@ -67,6 +67,7 @@
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
 #include <algorithm>
+#include <pal/text/TextEncoding.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/CString.h>
@@ -561,6 +562,17 @@ RefPtr<Element> TreeScope::findAnchor(StringView name)
             return &anchor;
     }
     return nullptr;
+}
+
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#select-the-indicated-part
+RefPtr<Element> TreeScope::findAnchorForFragmentIdentifier(StringView fragmentIdentifier)
+{
+    if (RefPtr element = findAnchor(fragmentIdentifier))
+        return element;
+    auto decodedFragmentIdentifier = PAL::decodeURLEscapeSequences(fragmentIdentifier);
+    if (decodedFragmentIdentifier == fragmentIdentifier)
+        return nullptr;
+    return findAnchor(decodedFragmentIdentifier);
 }
 
 bool TreeScope::isMatchingAnchor(HTMLAnchorElement& anchor, StringView name)
