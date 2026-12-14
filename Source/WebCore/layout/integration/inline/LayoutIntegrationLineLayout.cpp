@@ -36,6 +36,7 @@
 #include "HitTestLocation.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
+#include "InlineContentAligner.h"
 #include "InlineContentCache.h"
 #include "InlineContentConstrainer.h"
 #include "InlineDisplayBoxInlines.h"
@@ -1615,36 +1616,33 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
     return false;
 }
 
-void LineLayout::shiftLinesByInBlockDirection(LayoutUnit blockShift)
+LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight)
 {
     if (!m_inlineContent)
-        return;
-    bool isHorizontalWritingMode = flow().writingMode().isHorizontal();
+        return { };
 
-    auto& displayContent = m_inlineContent->displayContent();
-    for (size_t lineIndex = 0; lineIndex < displayContent.lines.size(); ++lineIndex)
-        displayContent.moveLineInBlockDirection(lineIndex, blockShift);
+    CheckedRef blockFlow = flow();
+    auto& placedFloats = blockFlow->placedFloats();
+    auto blockShift = Layout::InlineContentAligner::applyAlignContent(rootLayoutBox(), contentBoxLogicalHeight, contentLogicalHeight, m_inlineContent->displayContent(), placedFloats);
+    if (!blockShift)
+        return { };
 
     // An outside marker is on one of these lines without being part of the content that moves with them, so the
     // position it was given has to move too (see RenderListItem::placeOutsideMarker). Nested list items can have
     // their markers on the same line.
-    for (auto& listItemWithOutsideMarker : flow().view().frameView().layoutContext().listItemsWithOutsideMarker()) {
+    for (auto& listItemWithOutsideMarker : blockFlow->view().frameView().layoutContext().listItemsWithOutsideMarker()) {
         CheckedPtr listItem = listItemWithOutsideMarker.get();
         auto markerPosition = listItem->outsideMarkerPosition();
-        if (!markerPosition || markerPosition->firstFormattedLineRoot.get() != &flow())
+        if (!markerPosition || markerPosition->firstFormattedLineRoot.get() != blockFlow.ptr())
             continue;
         markerPosition->topLeft.move(0, blockShift.toFloat());
         listItem->setOutsideMarkerPosition(WTF::move(*markerPosition));
     }
 
+    bool isHorizontalWritingMode = blockFlow->writingMode().isHorizontal();
     auto deltaX = isHorizontalWritingMode ? 0_lu : blockShift;
     auto deltaY = isHorizontalWritingMode ? blockShift : 0_lu;
     for (auto& box : m_inlineContent->displayContent().boxes) {
-        if (isHorizontalWritingMode)
-            box.moveVertically(blockShift);
-        else
-            box.moveHorizontally(blockShift);
-
         if (box.isAtomicInlineBox() || box.isBlockLevelBox()) {
             auto& renderer = downcast<RenderBox>(*box.layoutBox().rendererForIntegration());
             renderer.move(deltaX, deltaY);
@@ -1661,6 +1659,16 @@ void LineLayout::shiftLinesByInBlockDirection(LayoutUnit blockShift)
                 renderBox->move(deltaX, deltaY);
         }
     }
+
+    auto floatShiftX = isHorizontalWritingMode ? 0_lu : -blockShift;
+    auto floatShiftY = isHorizontalWritingMode ? blockShift : 0_lu;
+    for (auto& floatItem : placedFloats.list()) {
+        // Only a float this container lays out moves with this container's content. Anything else in the list is a copy of an entry in another box's list.
+        CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
+        if (floatBox->containingBlock() == blockFlow.ptr())
+            floatBox->move(floatShiftX, floatShiftY);
+    }
+    return blockShift;
 }
 
 bool LineLayout::insertedIntoTree(RenderObject& child)

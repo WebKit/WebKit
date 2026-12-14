@@ -888,6 +888,20 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
 
 LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
 {
+    auto updateRepaintRange = [&](LayoutUnit space) {
+        if (space < 0_lu)
+            repaintLogicalTop += space;
+        else
+            repaintLogicalBottom += space;
+    };
+
+    if (CheckedPtr inlineLayout = this->inlineLayout()) {
+        auto borderPaddingAndScrollbarLogicalHeight = borderAndPaddingLogicalHeight() + scrollbarLogicalHeight();
+        auto space = inlineLayout->applyAlignContent(logicalHeight() - borderPaddingAndScrollbarLogicalHeight, intrinsicLogicalHeight - borderPaddingAndScrollbarLogicalHeight);
+        updateRepaintRange(space);
+        return space;
+    }
+
     auto alignment = style().alignContent().resolve();
 
     // Exit if no alignment necessary.
@@ -908,19 +922,15 @@ LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeig
         space = space / 2;
 
     // Now shift all our content.
-    if (CheckedPtr inlineLayout = this->inlineLayout())
-        inlineLayout->shiftLinesByInBlockDirection(space);
-    else {
-        for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
-            // A float is in our float list too and moves with it below, so leave it alone here.
-            if (child->isFloating())
-                continue;
-            setLogicalTopForChild(*child, logicalTopForChild(*child) + space);
-            if (child->isOutOfFlowPositioned() && child->style().hasStaticBlockPosition(isHorizontalWritingMode())) {
-                ASSERT(child->layer());
-                child->layer()->setStaticBlockPosition(child->layer()->staticBlockPosition() + space);
-                child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            }
+    for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
+        // A float is in our float list too and moves with it below, so leave it alone here.
+        if (child->isFloating())
+            continue;
+        setLogicalTopForChild(*child, logicalTopForChild(*child) + space);
+        if (child->isOutOfFlowPositioned() && child->style().hasStaticBlockPosition(isHorizontalWritingMode())) {
+            ASSERT(child->layer());
+            child->layer()->setStaticBlockPosition(child->layer()->staticBlockPosition() + space);
+            child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
         }
     }
     if (m_placedFloats) {
@@ -935,12 +945,7 @@ LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeig
         }
     }
 
-    // Update repaint region.
-    if (space < 0_lu)
-        repaintLogicalTop += space;
-    else
-        repaintLogicalBottom += space;
-
+    updateRepaintRange(space);
     return space;
 }
 
