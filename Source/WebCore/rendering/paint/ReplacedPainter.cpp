@@ -45,6 +45,7 @@
 #include "RenderEmbeddedObject.h"
 #include "RenderImage.h"
 #include "RenderLayer.h"
+#include "RenderLayerBacking.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderObjectInlines.h"
 #include "RenderReplaced.h"
@@ -56,6 +57,12 @@
 
 namespace WebCore {
 namespace Paint {
+
+static bool paintsBoxDecorationsInBlockBackgroundPhase(const RenderReplaced& replaced)
+{
+    CheckedPtr layer = replaced.layer();
+    return layer && layer->backing() && layer->backing()->foregroundLayer();
+}
 
 static void clipToContentBoxShape(const RenderBox& box, GraphicsContext& context, const LayoutPoint& accumulatedOffset, float deviceScaleFactor)
 {
@@ -177,7 +184,8 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         }
     }
 
-    if (replaced.hasVisibleBoxDecorations() && paintInfo.phase == PaintPhase::Foreground)
+    auto boxDecorationPhase = paintsBoxDecorationsInBlockBackgroundPhase(replaced) ? PaintPhase::BlockBackground : PaintPhase::Foreground;
+    if (replaced.hasVisibleBoxDecorations() && paintInfo.phase == boxDecorationPhase)
         BoxDecorationPainter { replaced, paintInfo, origin }.paintBoxDecorations();
 
     if (paintInfo.phase == PaintPhase::Mask) {
@@ -318,6 +326,7 @@ bool ReplacedPainter::shouldPaint(const RenderReplaced& replaced, PaintInfo& pai
         return false;
 
     if (paintInfo.phase != PaintPhase::Foreground
+        && (paintInfo.phase != PaintPhase::BlockBackground || !paintsBoxDecorationsInBlockBackgroundPhase(replaced))
         && paintInfo.phase != PaintPhase::Outline
         && paintInfo.phase != PaintPhase::SelfOutline
         && paintInfo.phase != PaintPhase::Selection
