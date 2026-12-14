@@ -78,8 +78,8 @@ struct PortalPromotedChild {
     FloatSize childSize;
     TransformationMatrix transform;
 #if ENABLE(VIDEO)
-    std::optional<MediaPlayerIdentifier> videoMediaPlayerIdentifier;
-    Markable<LayerHostingContextIdentifier> videoLayerHostingContextID;
+    std::optional<MediaPlayerIdentifier> videoMediaPlayerIdentifier { };
+    Markable<LayerHostingContextIdentifier> videoLayerHostingContextID { };
 #endif
     float cornerRadius { 0 };
 };
