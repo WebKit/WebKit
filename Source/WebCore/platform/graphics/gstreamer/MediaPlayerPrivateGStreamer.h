@@ -404,6 +404,7 @@ protected:
     mutable std::optional<bool> m_isLiveStream;
 
     bool isSeamlessSeekingEnabled() const;
+    void primeInitialSegmentSeek();
     bool m_isSegmentSeekAllowed { true };
 
     // Must reflect whether the last successfull call to gst_element_set_state() was for PLAYING.
@@ -431,6 +432,7 @@ protected:
     std::optional<MediaTimePromise::AutoRejectProducer> m_seekPromise;
     bool m_isSeekPending { false };
     bool m_isLoopRestartSeekPending { false };
+    bool m_isInitialPrimingSeekPending { false };
     SeekTarget m_seekTarget;
     GRefPtr<GstElement> m_source { nullptr };
     bool m_areVolumeAndMuteInitialized { false };
