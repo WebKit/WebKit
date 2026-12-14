@@ -285,6 +285,10 @@ def read_dirty_outputs(
 
     dirty: set[Path] = set()
     patterns = (
+        # Ninja appends this explanation to a source-tree path for a phony
+        # edge with no inputs. Strip the explanation before resolving the path.
+        ("output ", " of phony edge with no inputs doesn't exist"),
+        ("output ", " of phony edge with no inputs is dirty"),
         ("output ", " doesn't exist"),
         ("output ", " older than most recent input "),
         ("output ", " is dirty"),
@@ -313,6 +317,16 @@ def read_dirty_outputs(
                 try:
                     output.relative_to(build_dir)
                 except ValueError:
+                    # A workspace source path referenced by a phony edge with no
+                    # inputs is a Ninja dependency, not a build-directory output.
+                    # Keep it out of the cached-output set; Ninja reports any
+                    # dependent dirty object/archive outputs separately.
+                    if (
+                        " of phony edge with no inputs" in suffix
+                        and output.is_relative_to(workspace)
+                    ):
+                        matched = True
+                        break
                     raise ValueError(
                         f"Ninja reported a dirty output outside the build directory: {target}"
                     )
