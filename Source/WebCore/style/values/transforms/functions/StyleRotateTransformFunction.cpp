@@ -24,6 +24,7 @@
 #include "StyleRotateTransformFunction.h"
 
 #include "AnimationUtilities.h"
+#include "Quaternion.h"
 #include "RotateTransformOperation.h"
 #include "StyleKeyword+Logging.h"
 #include "StylePrimitiveNumericTypes+Blending.h"
@@ -119,33 +120,21 @@ Ref<const TransformFunctionBase> RotateTransformFunction::blend(const TransformF
         return RotateTransformFunction::create(vector.x(), vector.y(), vector.z(), Style::blend(fromAngle, toAngle, context), *outputType);
     }
 
-    // Create the 2 rotation matrices
-    TransformationMatrix fromT;
-    TransformationMatrix toT;
-    fromT.rotate3d((fromOp ? fromOp->m_x.value : 0),
-        (fromOp ? fromOp->m_y.value : 0),
-        (fromOp ? fromOp->m_z.value : 1),
-        (fromOp ? fromOp->m_angle.value : 0));
+    auto quaternion = [](const RotateTransformFunction* op) -> Quaternion {
+        auto length = op ? std::hypot(op->m_x.value, op->m_y.value, op->m_z.value) : 0;
+        if (!length)
+            return { 0, 0, 0, 1 };
+        auto halfAngle = deg2rad(op->m_angle.value) / 2;
+        auto scale = std::sin(halfAngle) / length;
+        return { op->m_x.value * scale, op->m_y.value * scale, op->m_z.value * scale, std::cos(halfAngle) };
+    };
 
-    toT.rotate3d((toOp ? toOp->m_x.value : 0),
-        (toOp ? toOp->m_y.value : 0),
-        (toOp ? toOp->m_z.value : 1),
-        (toOp ? toOp->m_angle.value : 0));
-
-    // Blend them
-    toT.blend(fromT, context.progress, context.compositeOperation);
-
-    // Extract the result as a quaternion
-    TransformationMatrix::Decomposed4Type decomposed;
-    if (!toT.decompose4(decomposed)) {
-        RefPtr usedOperation = context.progress > 0.5 ? this : fromOp;
-        return RotateTransformFunction::create(usedOperation->x(), usedOperation->y(), usedOperation->z(), usedOperation->angle(), TransformFunctionBase::Type::Rotate3D);
-    }
+    auto result = quaternion(fromOp).interpolate(quaternion(toOp), context.progress, context.compositeOperation);
 
     // Convert that to Axis/Angle form
-    double x = decomposed.quaternion.x;
-    double y = decomposed.quaternion.y;
-    double z = decomposed.quaternion.z;
+    double x = result.x;
+    double y = result.y;
+    double z = result.z;
     double length = std::hypot(x, y, z);
     double angle = 0;
 
@@ -153,7 +142,7 @@ Ref<const TransformFunctionBase> RotateTransformFunction::blend(const TransformF
         x /= length;
         y /= length;
         z /= length;
-        angle = rad2deg(acos(decomposed.quaternion.w) * 2);
+        angle = rad2deg(std::acos(std::clamp(result.w, -1.0, 1.0)) * 2);
     } else {
         x = 0;
         y = 0;
