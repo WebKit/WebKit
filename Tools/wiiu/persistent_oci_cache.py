@@ -25,7 +25,6 @@ from pathlib import Path, PurePosixPath
 
 CACHE_NAMES = (
     "ccache",
-    "preflight",
     "generated-webcore",
     "generated-jsc",
     "generated-llint",
@@ -33,6 +32,8 @@ CACHE_NAMES = (
     "cafeglsl",
     "libwebrtc",
 )
+# Remove the obsolete standalone preflight-plan layer from existing images.
+OBSOLETE_CACHE_NAMES = ("preflight",)
 OCI_LAYOUT_VERSION = {"imageLayoutVersion": "1.0.0"}
 OCI_CONFIG_MEDIA_TYPE = "application/vnd.oci.image.config.v1+json"
 OCI_MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
@@ -380,7 +381,7 @@ def append_cache_layers(layout: Path, reference: str, cache_root: Path) -> None:
 
     for layer_descriptor, diff_id in zip(original_layers, original_diff_ids):
         name = layer_descriptor.get("annotations", {}).get(CACHE_LAYER_ANNOTATION)
-        if name in CACHE_NAMES:
+        if name in (*CACHE_NAMES, *OBSOLETE_CACHE_NAMES):
             continue
         kept_layers.append(layer_descriptor)
         kept_diff_ids.append(diff_id)
