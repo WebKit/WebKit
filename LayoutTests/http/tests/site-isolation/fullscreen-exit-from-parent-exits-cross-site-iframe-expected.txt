@@ -1,0 +1,14 @@
+Tests that calling document.exitFullscreen() in the main frame also exits fullscreen in a cross-site iframe whose element is fullscreen.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+iframe entered fullscreen
+PASS document.fullscreenElement.id is "frame"
+PASS document.fullscreenElement is null
+iframe got fullscreenchange for exit
+PASS iframeState is "fullscreenElement=null bodyMatchesFullscreen=false"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

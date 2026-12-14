@@ -1259,6 +1259,15 @@ void WKPageRequestExitFullScreen(WKPageRef pageRef)
 #endif
 }
 
+bool WKPageIsInFullScreenForTesting(WKPageRef pageRef)
+{
+#if ENABLE(FULLSCREEN_API)
+    if (RefPtr manager = toImpl(pageRef)->fullScreenManager())
+        return manager->fullscreenState() != WebFullScreenManagerProxy::FullscreenState::NotInFullscreen;
+#endif
+    return false;
+}
+
 void WKPageSetPageFormClient(WKPageRef pageRef, const WKPageFormClientBase* wkClient)
 {
     CRASH_IF_SUSPENDED;

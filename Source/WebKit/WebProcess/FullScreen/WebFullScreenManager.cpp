@@ -823,6 +823,12 @@ void WebFullScreenManager::requestExitFullScreen()
         return;
     }
 
+    if (!protect(m_element->document())->frame()) {
+        ALWAYS_LOG(LOGIDENTIFIER, "fullscreen element's document has no frame, closing");
+        close();
+        return;
+    }
+
     RefPtr localMainFrame = m_page->localMainFrame();
     RefPtr topDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (topDocument && !protect(topDocument->fullscreen())->fullscreenElement()) {

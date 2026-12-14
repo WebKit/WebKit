@@ -143,7 +143,7 @@ private:
 #if ENABLE(QUICKLOOK_FULLSCREEN)
     void updateImageSource(FullScreenMediaDetails&&);
 #endif
-    Awaitable<void> exitFullScreen();
+    Awaitable<void> exitFullScreen(IPC::Connection&);
     Awaitable<void> enterInWindowFullScreen(IPC::Connection&, WebCore::FrameIdentifier);
     Awaitable<bool> beganEnterFullScreen(IPC::Connection&, WebCore::FrameIdentifier, WebCore::IntRect initialFrameInMainFrameCoordinates, WebCore::IntRect finalFrameInMainFrameCoordinates);
     Awaitable<void> beganExitFullScreen(WebCore::IntRect initialFrameInMainFrameCoordinates, WebCore::IntRect finalFrameInMainFrameCoordinates);
