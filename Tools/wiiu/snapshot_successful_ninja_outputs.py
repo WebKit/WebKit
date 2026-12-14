@@ -321,18 +321,16 @@ def read_dirty_outputs(
                 try:
                     output.relative_to(build_dir)
                 except ValueError:
-                    # A workspace source path referenced by a phony edge with no
-                    # inputs is a Ninja dependency, not a build-directory output.
-                    # Keep it out of the cached-output set; Ninja reports any
-                    # dependent dirty object/archive outputs separately.
-                    if (
-                        " of phony edge with no inputs" in suffix
-                        and output.is_relative_to(workspace)
-                    ):
+                    # The snapshot contains build-directory outputs only. Ninja may
+                    # also explain why a source-tree input is dirty (including
+                    # generated/phony headers), but those paths are dependencies,
+                    # never cache outputs. Their dependent build outputs are reported
+                    # separately and are the only paths that belong in this set.
+                    if output.is_relative_to(workspace):
                         matched = True
                         break
                     raise ValueError(
-                        f"Ninja reported a dirty output outside the build directory: {target}"
+                        f"Ninja reported a dirty output outside the workspace: {target}"
                     )
                 dirty.add(output)
                 matched = True
