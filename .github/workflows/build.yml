@@ -1214,25 +1214,12 @@ jobs:
       # exact commands and outputs used by the actual WKC build.
       - name: Save compiler cache after WKC build attempt
         id: save-ccache-wkc
-        if: always() && steps.build-wkc.outcome != 'skipped'
+        if: always() && steps.pull-ghcr-cache.outcome == 'success'
         shell: bash
         run: |
           ccache --show-stats || true
           python3 Tools/wiiu/persistent_oci_cache.py update \
             --root .ghcr-cache --name ccache --source .ccache --optional
-
-      - name: Publish Docker ccache populated by WKC build
-        id: publish-wkc-ccache
-        if: always() && github.event_name != 'pull_request' && steps.save-ccache-wkc.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success'
-        shell: bash
-        env:
-          GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 Tools/wiiu/persistent_oci_cache.py publish \
-            --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
-            --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
       # Advance the source baseline before taking the snapshot so the saved
       # successful-output cache carries the same baseline as its object files.
@@ -1247,7 +1234,7 @@ jobs:
         id: prepare-wkc-manifest
         # Keep the trusted object manifest outside build/ so cache collection
         # never writes into the active CMake/Ninja build tree.
-        if: always() && steps.build-wkc.outcome != 'skipped' && steps.build-wkc.outcome != 'cancelled'
+        if: always() && steps.build-wkc.outcome != 'skipped'
         shell: bash
         env:
           BUILD_OUTCOME: ${{ steps.build-wkc.outcome }}
@@ -1270,6 +1257,30 @@ jobs:
               --build-dir build --log build.log --manifest-only \
               --object-manifest .cache-manifests/wkc-bootstrap-objects "${SNAPSHOT_ARGS[@]}"
           fi
+
+      # Snapshot after the WKC attempt as well as after the full-engine attempt.
+      # Ninja's success log is the allowlist: unfinished, failed, and dirty outputs
+      # are excluded; unchanged successful outputs are carried forward from the
+      # previous CMake cache snapshot. This step also runs after cancellation.
+      - name: Save successful CMake outputs after WKC attempt
+        id: save-wkc-cmake-cache
+        if: always() && steps.pull-ghcr-cache.outcome == 'success' && hashFiles('build/.ninja_log', 'build/compile_commands.json') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache-manifests
+          if [ ! -s .cache-manifests/wkc-bootstrap-objects ] && [ -s build/.wkc-bootstrap-objects ]; then
+            cp build/.wkc-bootstrap-objects .cache-manifests/wkc-bootstrap-objects
+          fi
+          SNAPSHOT_ARGS=()
+          if [ -s .cache-manifests/wkc-bootstrap-objects ]; then
+            SNAPSHOT_ARGS+=(--trusted-object-manifest .cache-manifests/wkc-bootstrap-objects)
+          fi
+          python3 "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" \
+            --build-dir build --destination .cmake-build-cache-after-wkc --log build.log \
+            --previous-cache .cmake-build-cache "${SNAPSHOT_ARGS[@]}"
+          python3 Tools/wiiu/persistent_oci_cache.py update \
+            --root .ghcr-cache --name cmake-build --source .cmake-build-cache-after-wkc
 
       # The object manifest was generated from successful, clean Ninja outputs
       # by the snapshot step. Preserve only the verified bootstrap archive here.
@@ -1709,7 +1720,7 @@ jobs:
 
       - name: Create full-engine cache snapshot from successful outputs
         id: prepare-full-cache-snapshot
-        if: always() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != '')
+        if: always() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build/.ninja_log') != '')
         shell: bash
         run: |
           # Always snapshot after a build attempt. The collector includes only
@@ -1717,7 +1728,7 @@ jobs:
           # Failed, incomplete, and dirty outputs are excluded.
           python3 "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" \
             --build-dir build --destination .cmake-build-cache-next --log build-full.log \
-            --previous-cache .cmake-build-cache \
+            --previous-cache .cmake-build-cache-after-wkc \
             --trusted-object-manifest .cache-manifests/wkc-bootstrap-objects \
             --require-no-cmake-regeneration
 
@@ -1875,7 +1886,7 @@ jobs:
       # Its original toolchain layers remain intact; BuildKit's registry cache
       # is maintained separately because it uses BuildKit's cache-manifest format.
       - name: Publish combined GHCR toolchain and build caches
-        if: always() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && steps.build-full-engine.outputs.compile_started == 'true')
+        if: always() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && (steps.save-wkc-cmake-cache.outcome == 'success' || steps.save-full-engine-cache.outcome == 'success' || steps.save-ccache-wkc.outcome == 'success' || steps.save-ccache-full.outcome == 'success'))
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
