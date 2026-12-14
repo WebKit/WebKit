@@ -59,7 +59,7 @@ jobs:
       - name: Validate cache collector and target-aware cache tests
         shell: bash
         run: |
-          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/build_gx2_objects.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_gx2_object_targets.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
+          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/build_gx2_objects.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_gx2_object_targets.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
           python3 -m unittest discover -s "$GITHUB_WORKSPACE/Tools/wiiu" -p 'test_*.py' -v
 
 
@@ -470,6 +470,9 @@ jobs:
             exit 1
           fi
           if [ -d .cmake-build-cache ]; then
+            # Discard the obsolete preflight decision plan from older snapshots.
+            # Actual preflight compiler outputs are persisted in the shared Docker ccache.
+            rm -rf -- .cmake-build-cache/.preflight-cache
             mkdir build
             cp -a .cmake-build-cache/. build/
             if [ -s build/build.ninja ]; then
@@ -953,32 +956,11 @@ jobs:
             --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
-      # The preflight plan travels inside the successful-only CMake/Ninja snapshot.
-      # Restoring that one cache restores both compiler outputs and the matching plan.
-      - name: Validate bundled preflight result
-        id: preflight-cache-result
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          PLAN=".cmake-build-cache/.preflight-cache/plan.json"
-          if [ -s "$PLAN" ]; then
-            python3 Tools/wiiu/preflight_cache.py check \
-              --workspace "$GITHUB_WORKSPACE" \
-              --build-dir "$GITHUB_WORKSPACE/build" \
-              --plan "$PLAN" \
-              --github-output "$GITHUB_OUTPUT"
-          else
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "No preflight plan is bundled in the restored CMake/Ninja cache."
-          fi
-
-      # Cache hits above skip this duplicate compile: changed inputs keep their
-      # timestamps and are compiled once by the real Ninja build below. Only a
-      # cache miss uses this early changed-C++ preflight as a diagnostic fallback.
+      # Run the changed-translation-unit preflight using the shared Docker ccache.
+      # Successful preflight compiler results are saved into the same ccache family
+      # used by WKC and the full WebKit build; there is no separate preflight-plan cache.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
-        if: steps.preflight-cache-result.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -996,9 +978,9 @@ jobs:
           python3 Tools/wiiu/persistent_oci_cache.py update \
             --root .ghcr-cache --name ccache --source .ccache --optional
 
-      - name: Publish preflight compiler cache
+      - name: Publish Docker ccache populated by preflight
         if: success() && !cancelled() && (github.event_name != 'pull_request' && steps.save-ccache-preflight.outcome == 'success' && steps.pull-ghcr-cache.outcome == 'success')
-        id: publish-preflight-cache
+        id: publish-preflight-ccache
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
@@ -1709,28 +1691,6 @@ jobs:
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
             --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
-
-      - name: Save successful preflight result cache
-        # The page-engine compile may fail. The filtered snapshot still contains
-        # only validated new outputs and carried-forward successful objects.
-        if: always() && !cancelled() && (steps.prepare-full-cache-snapshot.outcome == 'success' && steps.save-full-engine-cache.outcome == 'success')
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .cmake-build-cache-next/.preflight-cache
-          python3 Tools/wiiu/preflight_cache.py finalize \
-            --workspace "$GITHUB_WORKSPACE" \
-            --build-dir "$GITHUB_WORKSPACE/build" \
-            --object-manifest .cache-manifests/wkc-bootstrap-objects \
-            --cache-snapshot .cmake-build-cache-next \
-            --output-dir .cmake-build-cache-next/.preflight-cache
-          if [ -s .cmake-build-cache-next/.preflight-cache/plan.json ]; then
-            # Merge the plan into the same OCI cache family as CMake/Ninja outputs.
-            python3 Tools/wiiu/persistent_oci_cache.py update \
-              --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
-          else
-            echo "::notice::No reusable preflight plan was produced from the verified successful-only object snapshot."
-          fi
 
       # Publish the successfully built page engine as a public release asset.
       # GitHub Actions artifacts are not a reliable cross-repository download
