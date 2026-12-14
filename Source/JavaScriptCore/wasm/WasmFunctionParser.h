@@ -3956,6 +3956,15 @@ WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::parseRefIsNullOp(Functio
     WASM_HANDLER_TRY_PEEK_EXPRESSION_STACK_INTO(stackSize, 1, value, "ref.is_null"_s);
     WASM_HANDLER_VALIDATOR_FAIL_IF(!isRefType(value.type()), "ref.is_null to type "_s, value.type(), " expected a reference type"_s);
 
+    if constexpr (Context::shouldFuseBranchCompare) {
+        if (!pc.empty() && (pc[0] == OpType::BrIf || pc[0] == OpType::If)) {
+            parser->commitPop(stackSize, "WasmFunctionParser.h ref.is_null"_s, value);
+            uint8_t nextOpcode = pc[0];
+            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedUnaryCompare(pc, OpType::RefIsNull, value, nextOpcode, isInstrumentedDispatch(dispatchTable)));
+            WASM_DISPATCH_NEXT(parser, pc, dispatchTable, pendingCostOps);
+        }
+    }
+
     WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->commitPopAndPush(stackSize, Types::I32, "WasmFunctionParser.h ref.is_null"_s, [&](ExpressionType& result) {
         return parser->m_context.at(pc).addRefIsNull(value, result);
     }, value));
@@ -4059,6 +4068,15 @@ WASM_PARSER_PRESERVE_NONE auto FunctionParser<Context>::parseRefEqOp(FunctionPar
 
     WASM_HANDLER_VALIDATOR_FAIL_IF(!isSubtype(ref0.type(), eqrefType()), "ref.eq ref0 to type "_s, ref0.type().kind(), " expected "_s, TypeKind::Eqref);
     WASM_HANDLER_VALIDATOR_FAIL_IF(!isSubtype(ref1.type(), eqrefType()), "ref.eq ref1 to type "_s, ref1.type().kind(), " expected "_s, TypeKind::Eqref);
+
+    if constexpr (Context::shouldFuseBranchCompare) {
+        if (!pc.empty() && (pc[0] == OpType::BrIf || pc[0] == OpType::If)) {
+            parser->commitPop(stackSize, "WasmFunctionParser.h ref.eq"_s, ref0, ref1);
+            uint8_t nextOpcode = pc[0];
+            WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->parseFusedBinaryCompare(pc, OpType::RefEq, ref1, ref0, nextOpcode, isInstrumentedDispatch(dispatchTable)));
+            WASM_DISPATCH_NEXT(parser, pc, dispatchTable, pendingCostOps);
+        }
+    }
 
     WASM_HANDLER_FAIL_IF_HELPER_FAILS(parser->commitPopAndPush(stackSize, Types::I32, "WasmFunctionParser.h ref.eq"_s, [&](ExpressionType& result) {
         return parser->m_context.at(pc).addRefEq(ref0, ref1, result);
