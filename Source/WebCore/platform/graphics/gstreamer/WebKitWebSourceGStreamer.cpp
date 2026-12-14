@@ -543,8 +543,10 @@ static GstFlowReturn webKitWebSrcCreate(GstPushSrc* pushSrc, GstBuffer** buffer)
         members->responseCondition.wait(members.mutex(), [&] {
             return members->isFlushing || gst_adapter_available(members->adapter.get()) || members->doesHaveEOS;
         });
-        if (members->isFlushing)
+        if (members->isFlushing) {
+            GST_TRACE_OBJECT(src, "Still flushing");
             return GST_FLOW_FLUSHING;
+        }
 
         queueSize = gst_adapter_available(members->adapter.get());
         GST_TRACE_OBJECT(src, "available %" G_GSIZE_FORMAT, queueSize);
@@ -744,6 +746,11 @@ static gboolean webKitWebSrcGetSize(GstBaseSrc* baseSrc, guint64* size)
 static gboolean webKitWebSrcIsSeekable(GstBaseSrc* baseSrc)
 {
     WebKitWebSrc* src = WEBKIT_WEB_SRC(baseSrc);
+    URL url(src->priv->originalURI);
+    if (url.protocolIsFile()) {
+        return TRUE;
+    }
+
     DataMutexLocker members { src->priv->dataMutex };
     GST_DEBUG_OBJECT(src, "isSeekable: %s", boolForPrinting(members->isSeekable));
     return members->isSeekable;
@@ -795,16 +802,18 @@ static gboolean webKitWebSrcQuery(GstBaseSrc* baseSrc, GstQuery* query)
         result = TRUE;
     }
 
+    if (GST_QUERY_TYPE(query) == GST_QUERY_SCHEDULING) {
+        URL url { priv->originalURI };
+        if (url.protocolIsFile())
+            gst_query_set_scheduling(query, GST_SCHEDULING_FLAG_SEEKABLE, 1, -1, 0);
+        else
+            gst_query_set_scheduling(query, static_cast<GstSchedulingFlags>(GST_SCHEDULING_FLAG_BANDWIDTH_LIMITED | GST_SCHEDULING_FLAG_SEEKABLE), 1, -1, 0);
+        gst_query_add_scheduling_mode (query, GST_PAD_MODE_PUSH);
+        result = TRUE;
+    }
+
     if (!result)
         result = GST_BASE_SRC_CLASS(webkit_web_src_parent_class)->query(baseSrc, query);
-
-    if (GST_QUERY_TYPE(query) == GST_QUERY_SCHEDULING) {
-        GstSchedulingFlags flags;
-        int minSize, maxSize, align;
-
-        gst_query_parse_scheduling(query, &flags, &minSize, &maxSize, &align);
-        gst_query_set_scheduling(query, static_cast<GstSchedulingFlags>(flags | GST_SCHEDULING_FLAG_BANDWIDTH_LIMITED), minSize, maxSize, align);
-    }
 
     return result;
 }
@@ -846,6 +855,7 @@ static gboolean webKitWebSrcUnLock(GstBaseSrc* baseSrc)
         RunLoop::mainSingleton().dispatch([resource = WTF::move(members->resource), requestNumber = members->requestNumber] {
             GST_DEBUG("Stopping resource request R%u", requestNumber);
             resource->shutdown();
+            GST_DEBUG("Stopping resource request R%u DONE", requestNumber);
         });
     }
     ASSERT(!members->resource);
@@ -875,7 +885,7 @@ static gboolean webKitWebSrcUnLockStop(GstBaseSrc* baseSrc)
 
 static bool urlHasSupportedProtocol(const URL& url)
 {
-    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
+    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || url.protocolIsFile() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
 }
 
 // uri handler interface
@@ -896,21 +906,17 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
     Locker locker { protocolsLock };
     if (!cachedProtocols || generation != cachedSchemesGeneration) {
         auto schemes = LegacySchemeRegistry::allURLSchemesRegisteredAsHandledBySchemeHandler();
-        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 4);
+        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 5);
         g_ptr_array_add(cachedProtocols, const_cast<char*>("http"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("https"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("blob"));
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("file"));
         for (auto& scheme : schemes)
             g_ptr_array_add(cachedProtocols, gStrdup(makeUTF8CString(scheme)));
         g_ptr_array_add(cachedProtocols, nullptr);
         cachedSchemesGeneration = generation;
     }
     return reinterpret_cast<const gchar* const*>(cachedProtocols->pdata);
-}
-
-static URL convertPlaybinURI(String&& uriString)
-{
-    return URL { WTF::move(uriString) };
 }
 
 static gchar* webKitWebSrcGetUri(GstURIHandler* handler)
@@ -939,7 +945,7 @@ static gboolean webKitWebSrcSetUri(GstURIHandler* handler, const gchar* uri, GEr
         return FALSE;
     }
 
-    URL url = convertPlaybinURI(byteCast<char8_t>(unsafeSpan(uri)));
+    URL url(byteCast<char8_t>(unsafeSpan(uri)));
 
     if (!urlHasSupportedProtocol(url)) {
         g_set_error(error, GST_URI_ERROR, GST_URI_ERROR_BAD_URI, "Invalid URI '%s'", uri);
@@ -1053,7 +1059,11 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
         members->redirectedURI = WTF::move(responseURI);
 
     // length will be zero (unknown) if no Content-Length is provided or the response is compressed with Content-Encoding.
-    uint64_t length = !response.httpHeaderFields().contains(HTTPHeaderName::ContentEncoding) ? response.expectedContentLength() : 0;
+    uint64_t length = 0;
+    if (response.url().protocolIsInHTTPFamily())
+        length = !response.httpHeaderFields().contains(HTTPHeaderName::ContentEncoding) ? response.expectedContentLength() : 0;
+    else
+        length = response.expectedContentLength();
 
     // But in some cases, Content-Encoding: chunked can specify the total length. Use it.
     std::optional<uint64_t> contentLength;
@@ -1110,6 +1120,8 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
             // A URI scheme handler has no way to advertise range request support, so one that lacks it answers
             // with the whole resource.
             GST_WARNING_OBJECT(src.get(), "R%u: Scheme handler answered the range request with 200, skipping the first %" G_GUINT64_FORMAT " bytes", m_requestNumber, members->requestedPosition);
+        } else if (!response.httpStatusCode() && response.url().protocolIsFile()) {
+            GST_DEBUG_OBJECT(src.get(), "R%u: Skipping %zu bytes on file URI", m_requestNumber, members->bytesToSkip);
             members->bytesToSkip = members->requestedPosition;
         } else {
             // Range request completely failed.
@@ -1121,7 +1133,10 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
         }
     }
 
-    members->isSeekable = length > 0 && g_ascii_strcasecmp("none", makeUTF8CString(response.httpHeaderField(HTTPHeaderName::AcceptRanges)).legacyCStringPointer());
+    if (response.url().protocolIsFile())
+        members->isSeekable = TRUE;
+    else
+        members->isSeekable = length > 0 && g_ascii_strcasecmp("none", makeUTF8CString(response.httpHeaderField(HTTPHeaderName::AcceptRanges)).legacyCStringPointer());
 
     GST_DEBUG_OBJECT(src.get(), "R%u: Size: %" G_GUINT64_FORMAT ", isSeekable: %s", m_requestNumber, length, boolForPrinting(members->isSeekable));
     if (length > 0)
@@ -1183,6 +1198,8 @@ void CachedResourceStreamingClient::recalculateLengthAndSeekableIfNeeded(DataMut
 
     GstBaseSrc* baseSrc = GST_BASE_SRC_CAST(src.get());
     baseSrc->segment.duration = *members->size;
+    baseSrc->segment.format = GST_FORMAT_BYTES;
+    GST_DEBUG_OBJECT(src.get(), "Segment: %" GST_SEGMENT_FORMAT, &baseSrc->segment);
 
     RefPtr player = src->priv->player.get();
     if (player) {
@@ -1215,9 +1232,8 @@ void CachedResourceStreamingClient::dataReceived(PlatformMediaResource&, const S
         GST_TRACE_OBJECT(src.get(), "R%u: downloaded %" G_GUINT64_FORMAT " bytes in %f seconds =~ %1.0f bytes/second", m_requestNumber, members->totalDownloadedBytes, timeSinceStart
             , timeSinceStart ? members->totalDownloadedBytes / timeSinceStart : 0);
 #endif
-    } else {
+    } else
         members->downloadStartTime = WallTime::now();
-    }
 
     uint64_t length = data.size();
     GST_LOG_OBJECT(src.get(), "R%u: Have %" G_GUINT64_FORMAT " bytes of data", m_requestNumber, length);
