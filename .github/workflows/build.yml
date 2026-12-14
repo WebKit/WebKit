@@ -1430,7 +1430,7 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/dist-full/lib" "$GITHUB_WORKSPACE/dist-full/diagnostics"
           cmake --install build --prefix "$GITHUB_WORKSPACE/dist-full"
-          find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \\;
+          find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \;
           cp build-full-configure.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
           cp build-full.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
           if [ -s build/wkc-missing-webcore-sources.txt ]; then
@@ -1446,7 +1446,7 @@ jobs:
             echo "Build: incremental CMake/Ninja build resumed from the restored successful-output cache"
             echo
             echo "Static archives included:"
-            find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\\n' | sort
+            find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\n' | sort
           } > "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
           echo "Full WebKit page-engine bundle ready at dist-full/."
 
