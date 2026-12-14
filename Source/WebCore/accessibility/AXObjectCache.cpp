@@ -4827,9 +4827,14 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
 
     if (attrName == roleAttr)
         handleRoleChanged(*element, oldValue, newValue);
-    else if (attrName == altAttr || attrName == titleAttr)
+    else if (attrName == altAttr || attrName == titleAttr) {
+        // A section is a region only when it's named, so its role depends on its title.
+        if (attrName == titleAttr && element->elementName() == ElementName::HTML_section) {
+            if (RefPtr axObject = get(*element))
+                axObject->updateRole();
+        }
         handleTextChanged(protect(getOrCreate(*element)));
-    else if (attrName == contenteditableAttr) {
+    } else if (attrName == contenteditableAttr) {
         if (RefPtr axObject = get(*element)) {
             auto previousRole = axObject->role();
             axObject->updateRole();
@@ -4977,9 +4982,9 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
         if (!axObject)
             return;
 
-        if (hasAnyRole(*element, { "form"_s, "region"_s })) {
+        if (hasAnyRole(*element, { "form"_s, "region"_s }) || element->elementName() == ElementName::HTML_section) {
             // https://w3c.github.io/aria/#document-handling_author-errors_roles
-            // The computed role of ARIA forms and regions is dependent on whether they have a label.
+            // The computed role of ARIA forms and regions, and of sections, is dependent on whether they have a label.
             if (oldValue.isEmpty() || newValue.isEmpty())
                 axObject->updateRole();
         }
