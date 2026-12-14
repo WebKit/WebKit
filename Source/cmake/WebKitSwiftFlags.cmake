@@ -145,6 +145,7 @@ set(WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS
 )
 
 set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
+    "-Werror AvailabilityUnrecognizedName"
     "-Werror ExistentialAny"
     "-Werror ImplementationOnlyDeprecated"
     "-Werror InconsistentImportAccess"
@@ -153,6 +154,7 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror OptionObsoletedByModuleSelectors"
     "-Werror UnnecessaryEffectMarker"
+    "-Werror UselessAvailabilityCheck"
     "-Werror UselessConditionalStatement"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}
 )
