@@ -156,10 +156,6 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-#if PLATFORM(IOS_FAMILY)
-static const Seconds scrollFrequency { 1000_s / 60. };
-#endif
-
 struct OverrideScreenSize {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(OverrideScreenSize);
 

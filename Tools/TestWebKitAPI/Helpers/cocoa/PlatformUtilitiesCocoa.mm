@@ -30,6 +30,10 @@
 #import <wtf/StdLibExtras.h>
 #import <wtf/UniqueArray.h>
 
+#if PLATFORM(IOS_FAMILY)
+#import <UIKit/UIKit.h>
+#endif
+
 namespace TestWebKitAPI {
 namespace Util {
 

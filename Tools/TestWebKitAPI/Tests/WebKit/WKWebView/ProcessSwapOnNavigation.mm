@@ -539,18 +539,6 @@ window.onload = function() {
 </script>
 )PSONRESOURCE"_s;
 
-#if PLATFORM(MAC)
-static constexpr auto linkToAppleTestBytes = R"PSONRESOURCE(
-<script>
-window.addEventListener('pageshow', function(event) {
-    if (event.persisted)
-        window.webkit.messageHandlers.pson.postMessage("Was persisted");
-});
-</script>
-<a id="testLink" href="pson://www.apple.com/main.html">Navigate</a>
-)PSONRESOURCE"_s;
-#endif
-
 static RetainPtr<_WKProcessPoolConfiguration> psonProcessPoolConfiguration()
 {
     RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);

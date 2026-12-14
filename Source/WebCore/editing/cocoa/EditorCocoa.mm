@@ -84,6 +84,10 @@
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/MakeString.h>
 
+#if PLATFORM(IOS_FAMILY)
+#import "UIFoundationSoftLink.h"
+#endif
+
 namespace WebCore {
 
 Vector<BlockPresentationIntent> Editor::blockPresentationIntentsAtSelectionStart() const

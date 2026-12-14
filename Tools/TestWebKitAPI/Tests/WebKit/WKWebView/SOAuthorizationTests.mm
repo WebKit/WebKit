@@ -156,8 +156,10 @@ static constexpr auto samlResponse =
 "</script>"
 "</html>";
 
+#if PLATFORM(MAC)
 constexpr Seconds actionAbsenceTimeout = 300_ms;
 constexpr Seconds actionDoneTimeout = 1000_ms;
+#endif
 
 static RetainPtr<WKNavigationAction> delegateNavigationAction;
 

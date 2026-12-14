@@ -54,6 +54,7 @@
 #import "IntRect.h"
 #import "LocalFrame.h"
 #import "LocalFrameInlines.h"
+#import "LocalFrameView.h"
 #import "LocalizedStrings.h"
 #import "Page.h"
 #import "Range.h"
@@ -84,10 +85,10 @@
 
 #if ENABLE(SPATIAL_IMAGE_CONTROLS)
 #import "HTMLImageElement.h"
-#import "LocalFrameView.h"
 #import "SpatialImageControls.h"
-#import <pal/ios/UIKitSoftLink.h>
 #endif
+
+#import <pal/ios/UIKitSoftLink.h>
 
 @interface NSObject (AccessibilityPrivate)
 - (void)_accessibilityUnregister;

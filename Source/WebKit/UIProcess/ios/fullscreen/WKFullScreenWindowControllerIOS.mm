@@ -90,11 +90,6 @@ namespace WebKit {
 using namespace WebKit;
 using namespace WebCore;
 
-static constexpr float ZoomForFullscreenWindow = 1.0;
-#if PLATFORM(VISION)
-static constexpr float ZoomForVisionFullscreenVideoWindow = 1.36;
-#endif
-
 #if PLATFORM(VISION)
 #if HAVE(FULLSCREEN_LIGHTSPILL)
 static constexpr WKSurroundingsEffectType DefaultFullscreenSurroundingsEffect = WKSurroundingsEffectTypeNone;

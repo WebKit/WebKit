@@ -37,6 +37,7 @@
 #import <WebCore/Element.h>
 #import <WebCore/HTMLCollection.h>
 #import <WebCore/HTMLNames.h>
+#import <WebCore/IntRect.h>
 #import <WebCore/JSExecState.h>
 #import <WebCore/NodeList.h>
 #import <WebCore/ScrollIntoViewOptions.h>

@@ -813,6 +813,7 @@ void RenderLayerCompositor::scheduleRenderingUpdate()
     protect(page())->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
 }
 
+#if !PLATFORM(IOS_FAMILY)
 NODELETE static inline ScrollableArea::VisibleContentRectIncludesScrollbars scrollbarInclusionForVisibleRect()
 {
 #if USE(COORDINATED_GRAPHICS)
@@ -821,6 +822,7 @@ NODELETE static inline ScrollableArea::VisibleContentRectIncludesScrollbars scro
     return ScrollableArea::VisibleContentRectIncludesScrollbars::No;
 #endif
 }
+#endif
 
 FloatRect RenderLayerCompositor::visibleRectForLayerFlushing() const
 {
