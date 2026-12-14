@@ -200,7 +200,7 @@ private:
     }
 
     // AudioCaptureSource
-    bool isCapturingAudio() const final { return m_source->isProducingData() && !m_source->muted(); }
+    bool needsActiveAudioSession() const final { return m_source->isProducingData() && !m_source->muted(); }
     bool wantsToCaptureAudio() const final { return m_source->isProducingData() && !m_source->muted(); }
 
     // CheckedPtr interface

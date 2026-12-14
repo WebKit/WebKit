@@ -174,7 +174,7 @@ bool MediaSessionManagerInterface::activeAudioSessionRequired() const
         return true;
 
     return std::ranges::any_of(m_audioCaptureSources, [](auto& source) {
-        return Ref { source }->isCapturingAudio();
+        return Ref { source }->needsActiveAudioSession();
     });
 #else
     return false;
@@ -193,7 +193,7 @@ bool MediaSessionManagerInterface::audioSessionActivationRequired() const
         return true;
 
     return std::ranges::any_of(m_audioCaptureSources, [](auto& source) {
-        return Ref { source }->isCapturingAudio();
+        return Ref { source }->needsActiveAudioSession();
     });
 #else
     return false;
@@ -394,7 +394,7 @@ void MediaSessionManagerInterface::processWillSuspend()
     });
 #endif
 
-    if (std::ranges::any_of(m_audioCaptureSources, [](auto& source) { return Ref { source }->isCapturingAudio(); }))
+    if (std::ranges::any_of(m_audioCaptureSources, [](auto& source) { return Ref { source }->needsActiveAudioSession(); }))
         MEDIASESSIONMANAGERINTERFACE_RELEASE_LOG(ProcessWillSuspendWhileCapturing);
 
 

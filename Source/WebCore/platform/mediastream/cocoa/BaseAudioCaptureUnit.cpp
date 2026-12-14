@@ -288,6 +288,17 @@ void BaseAudioCaptureUnit::setIsRenderingAudio(bool value)
         stopRunning();
 }
 
+void BaseAudioCaptureUnit::audioSessionWasDeactivated()
+{
+    ASSERT(isMainThread());
+    bool isRunningWithoutProducingClients = isProducingData() && !m_producingCount;
+    if (!isRunningWithoutProducingClients)
+        return;
+
+    RELEASE_LOG_INFO(WebRTC, "BaseAudioCaptureUnit::audioSessionWasDeactivated, stopping unit that has no producing client");
+    stopRunning();
+}
+
 void BaseAudioCaptureUnit::stopRunning()
 {
     stopInternal();

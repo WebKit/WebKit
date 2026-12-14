@@ -347,6 +347,8 @@ bool MockAudioCaptureInternalUnit::setVoiceActivityDetection(bool shouldEnable)
 
 void MockAudioCaptureInternalUnit::voiceDetected()
 {
+    if (!m_internalState->isProducingData())
+        return;
     CoreAudioCaptureUnit::defaultSingleton().voiceActivityDetected();
     CoreAudioCaptureUnit::defaultSingleton().disableVoiceActivityThrottleTimerForTesting();
 }

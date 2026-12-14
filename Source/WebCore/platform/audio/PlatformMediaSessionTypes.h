@@ -144,7 +144,7 @@ using MediaSessionRestrictions = OptionSet<MediaSessionRestriction>;
 class AudioCaptureSource : public AbstractRefCountedAndCanMakeWeakPtr<AudioCaptureSource> {
 public:
     virtual ~AudioCaptureSource() = default;
-    virtual bool isCapturingAudio() const = 0;
+    virtual bool needsActiveAudioSession() const = 0;
     virtual bool wantsToCaptureAudio() const = 0;
 };
 

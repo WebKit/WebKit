@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+promise_test(async (test) => {
+    assert_true(!!window.internals, "Test requires window.internals");
+    internals.settings.setShouldDeactivateAudioSession(true);
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    test.add_cleanup(() => stream.getTracks().forEach(track => track.stop()));
+
+    const voiceActivity = new Promise(resolve => navigator.mediaSession.setActionHandler("voiceactivity", resolve));
+    await navigator.mediaSession.setMicrophoneActive(false);
+    await voiceActivity;
+}, "Voice activity is detected while the microphone is muted");
+</script>
+</body>
+</html>

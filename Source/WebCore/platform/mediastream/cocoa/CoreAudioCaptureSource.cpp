@@ -138,6 +138,21 @@ void CoreAudioCaptureSourceFactory::endInterruption()
     });
 }
 
+#if PLATFORM(IOS_FAMILY)
+void CoreAudioCaptureSourceFactory::audioSessionActiveStateChanged()
+{
+    // iOS stops the I/O unit when the audio session is deactivated.
+    ensureOnMainThread([] {
+        if (AudioSession::singleton().isActive())
+            return;
+
+        CoreAudioCaptureUnit::forEach([](auto& unit) {
+            unit.audioSessionWasDeactivated();
+        });
+    });
+}
+#endif
+
 void CoreAudioCaptureSourceFactory::scheduleReconfiguration()
 {
     ensureOnMainThread([] {

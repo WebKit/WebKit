@@ -68,6 +68,7 @@ public:
 
     OSStatus resume();
     OSStatus suspend();
+    void audioSessionWasDeactivated();
 
     bool isSuspended() const { return m_suspended; }
 

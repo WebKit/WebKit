@@ -237,8 +237,9 @@ private:
     void trackConfigurationChanged(MediaStreamTrackPrivate&) final;
 
     // AudioCaptureSource
-    NODELETE bool isCapturingAudio() const final;
-    NODELETE bool wantsToCaptureAudio() const final;
+    bool needsActiveAudioSession() const final;
+    bool wantsToCaptureAudio() const final;
+    bool isListeningToVoiceActivity() const;
 
     RefPtr<MediaSessionManagerInterface> mediaSessionManager() const;
 

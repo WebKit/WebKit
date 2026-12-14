@@ -1878,6 +1878,7 @@ public:
     void microphoneCaptureStateDidChange();
     void screenshareCaptureStateDidChange();
     void setShouldListenToVoiceActivity(bool);
+    bool shouldListenToVoiceActivity() const { return m_shouldListenToVoiceActivity; }
     void voiceActivityDetected();
     NODELETE bool hasMutedAudioCaptureDevice() const;
 #endif

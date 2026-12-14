@@ -675,16 +675,22 @@ RefPtr<WebAudioSourceProvider> MediaStreamTrack::createAudioSourceProvider()
 }
 #endif
 
-bool MediaStreamTrack::isCapturingAudio() const
+bool MediaStreamTrack::needsActiveAudioSession() const
 {
     ASSERT(isCaptureTrack() && m_private->isAudio());
-    return !ended() && !m_private->muted();
+    return !ended() && (!m_private->muted() || isListeningToVoiceActivity());
 }
 
 bool MediaStreamTrack::wantsToCaptureAudio() const
 {
     ASSERT(isCaptureTrack() && m_private->isAudio());
-    return !ended() && (!m_private->muted() || m_private->interrupted());
+    return !ended() && (!m_private->muted() || m_private->interrupted() || isListeningToVoiceActivity());
+}
+
+bool MediaStreamTrack::isListeningToVoiceActivity() const
+{
+    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    return document && document->shouldListenToVoiceActivity();
 }
 
 UniqueRef<MediaStreamTrackDataHolder> MediaStreamTrack::detach()

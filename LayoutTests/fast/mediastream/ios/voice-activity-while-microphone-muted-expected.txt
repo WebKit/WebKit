@@ -1,0 +1,3 @@
+
+PASS Voice activity is detected while the microphone is muted
+

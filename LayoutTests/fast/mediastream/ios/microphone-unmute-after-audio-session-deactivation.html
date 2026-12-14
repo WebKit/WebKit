@@ -1,0 +1,43 @@
+<!-- webkit-test-runner [ allowTestOnlyIPC=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+promise_test(async (test) => {
+    assert_true(!!window.internals, "Test requires window.internals");
+    internals.settings.setShouldDeactivateAudioSession(true);
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    test.add_cleanup(() => stream.getTracks().forEach(track => track.stop()));
+    const track = stream.getAudioTracks()[0];
+    const ended = new Promise((resolve, reject) => track.onended = () => reject("track ended"));
+    internals.observeMediaStreamTrack(track);
+
+    const muted = new Promise(resolve => track.onmute = resolve);
+    await navigator.mediaSession.setMicrophoneActive(false);
+    await muted;
+    assert_false(internals.audioSessionActive(), "AudioSession is inactive after muting");
+
+    // Make sure the GPU process has handled the deactivation before unmuting.
+    await internals.systemAudioSessionActivationCount();
+    await internals.systemAudioSessionActivationCount();
+
+    const unmuted = new Promise(resolve => track.onunmute = resolve);
+    let unmute;
+    internals.withUserGesture(() => {
+        unmute = navigator.mediaSession.setMicrophoneActive(true);
+    });
+    await unmute;
+    await unmuted;
+
+    const sampleCount = internals.trackAudioSampleCount;
+    await Promise.race([ended, new Promise(resolve => {
+        const check = () => internals.trackAudioSampleCount > sampleCount ? resolve() : requestAnimationFrame(check);
+        check();
+    })]);
+}, "Microphone capture produces audio after unmuting following an audio session deactivation");
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+
+PASS Microphone capture produces audio after unmuting following an audio session deactivation
+

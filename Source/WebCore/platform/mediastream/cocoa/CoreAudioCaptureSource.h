@@ -161,6 +161,9 @@ private:
     // AudioSessionInterruptionObserver
     void beginAudioSessionInterruption() final { beginInterruption(); }
     void endAudioSessionInterruption(AudioSession::MayResume) final { endInterruption(); }
+#if PLATFORM(IOS_FAMILY)
+    void audioSessionActiveStateChanged() final;
+#endif
 
     // AudioCaptureFactory
     CaptureSourceOrError createAudioCaptureSource(const CaptureDevice&, MediaDeviceHashSalts&&, const MediaConstraints*, std::optional<PageIdentifier>) override;
