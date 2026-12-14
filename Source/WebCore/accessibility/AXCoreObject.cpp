@@ -837,8 +837,13 @@ size_t AXCoreObject::indexInSiblings(const AccessibilityChildrenVector& siblings
 {
     unsigned indexOfThis = indexInParent();
     if (indexOfThis >= siblings.size() || siblings[indexOfThis]->objectID() != objectID()) [[unlikely]] {
+#if ENABLE(INCLUDE_IGNORED_IN_CORE_AX_TREE)
         // If this happens, the accessibility tree is an incorrect state.
         AX_ASSERT_NOT_REACHED();
+#else
+        // Ignored objects are never among their unignored parent's children, so only a miss for an unignored object means the tree is in an incorrect state.
+        AX_ASSERT(isIgnored());
+#endif
 
         return siblings.findIf([this] (const Ref<AXCoreObject>& object) {
             return object.ptr() == this;
