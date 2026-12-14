@@ -1,0 +1,38 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/fonts/ahem.css">
+  <title>CSS Grid Lanes Test: flex tracks of a grid container are sized by a grid lanes subgrid's auto-placed item in every track it could be placed in</title>
+  <link rel="author" title="Joanne Pan" href="https://github.com/J0pan">
+  <link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing-subgrid">
+  <link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-flex-tracks">
+  <link rel="match" href="grid-lanes-subgrid-flex-max-content-ref.html">
+  <style>
+    grid {
+      display: inline grid;
+      grid-template-columns: 1fr 3fr 3fr 1fr;
+      border: 1px solid;
+      background: lightgrey;
+      font: 8px/1 Ahem;
+    }
+    subgrid {
+      display: grid-lanes;
+      grid-template-columns: subgrid;
+      grid-column: 2 / span 3;
+      background: lightblue;
+    }
+  </style>
+</head>
+<body>
+<grid>
+  <item>1</item>
+  <subgrid>
+    <item>2</item>
+    <item>aaaa aaaa</item>
+    <item>4</item>
+  </subgrid>
+  <item>5</item>
+</grid>
+</body>
+</html>
