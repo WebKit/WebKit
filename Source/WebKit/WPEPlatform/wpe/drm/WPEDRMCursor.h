@@ -47,8 +47,11 @@ public:
     void setFromName(UTF8CStringView, double);
     void setFromBytes(GBytes*, uint32_t width, uint32_t height, uint32_t stride, uint32_t hotspotX, uint32_t hotspotY, double scale);
     bool setPosition(uint32_t x, uint32_t y);
-    uint32_t x() const { return m_position.x - m_hotspot.x; }
-    uint32_t y() const { return m_position.y - m_hotspot.y; }
+    // The plane position is negative when the pointer is closer to the top or left edge than the hotspot
+    // is to the top-left corner of the image. The kernel reads CRTC_X and CRTC_Y as signed values, so keep
+    // this signed: a negative int32_t is sign-extended into the uint64_t property value.
+    int32_t x() const { return static_cast<int32_t>(m_position.x) - static_cast<int32_t>(m_hotspot.x); }
+    int32_t y() const { return static_cast<int32_t>(m_position.y) - static_cast<int32_t>(m_hotspot.y); }
     uint32_t width() const { return m_deviceWidth; }
     uint32_t height() const { return m_deviceHeight; }
 

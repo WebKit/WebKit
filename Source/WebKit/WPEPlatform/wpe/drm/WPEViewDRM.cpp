@@ -288,12 +288,12 @@ WPE::DRM::Plane::Properties cursorPlaneProperties(uint32_t crtcID, const WPE::DR
     properties.crtcX.second = cursor.x();
     properties.crtcY.second = cursor.y();
     properties.crtcW.second = gbm_bo_get_width(cursor.buffer()->bufferObject());
-    properties.crtcH.second = gbm_bo_get_width(cursor.buffer()->bufferObject());
+    properties.crtcH.second = gbm_bo_get_height(cursor.buffer()->bufferObject());
     properties.fbID.second = cursor.buffer()->frameBufferID();
     properties.srcX.second = 0;
     properties.srcY.second = 0;
     properties.srcW.second = (static_cast<uint64_t>(gbm_bo_get_width(cursor.buffer()->bufferObject())) << 16);
-    properties.srcH.second = (static_cast<uint64_t>(gbm_bo_get_width(cursor.buffer()->bufferObject())) << 16);
+    properties.srcH.second = (static_cast<uint64_t>(gbm_bo_get_height(cursor.buffer()->bufferObject())) << 16);
     return properties;
 }
 
