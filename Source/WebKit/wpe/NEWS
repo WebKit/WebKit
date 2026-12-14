@@ -1,4 +1,24 @@
 =================
+WPE WebKit 2.54.5
+=================
+
+What's new in WPE WebKit 2.54.5?
+
+  - Add missing PGO instrumentation for the Skia graphics library.
+  - Fix font optical sizing not being applied.
+  - Fix jitter in WebXR experiences caused by incorrect repeated calls to
+    xrLocateViews().
+  - Fix collapsed table borders not being painted when CSS zoom makes them
+    thinner than half a pixel.
+  - Fix setting colors with wpe_input_method_underline_set_color() and
+    wpe_input_method_underline_copy().
+  - Fix loading of media content over custom URI schemes.
+  - Fix video playback on rts.ch.
+  - Fix emission of the PropertyChanged AT-SPI accessibility signal.
+  - Fix the build on BSD.
+  - Fix several crashes and rendering issues.
+
+=================
 WPE WebKit 2.54.4
 =================
 
