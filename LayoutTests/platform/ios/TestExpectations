@@ -2911,6 +2911,7 @@ accessibility/selected-state-changed-notifications.html [ Pass ]
 accessibility/element-line-rects-and-text.html [ Pass ]
 accessibility/modal-dialog-hides-control-parts.html [ Pass ]
 accessibility/focusable-image-in-link-name.html [ Pass ]
+accessibility/nested-radiogroup-position.html [ Pass ]
 accessibility/svg-font-face.html [ Pass ]
 accessibility/announcement-notification.html [ Pass Timeout ]
 

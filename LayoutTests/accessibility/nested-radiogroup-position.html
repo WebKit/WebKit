@@ -1,0 +1,55 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="radiogroup" aria-label="Outer">
+    <div role="radio" aria-checked="true" id="outer-a">Outer A</div>
+    <div role="radio" aria-checked="false" id="outer-b">Outer B</div>
+    <div role="radiogroup" aria-label="Inner" id="inner-group">
+        <div role="radio" aria-checked="true" id="inner-x">Inner X</div>
+        <div role="radio" aria-checked="false">Inner Y</div>
+        <div role="radio" aria-checked="false" id="inner-z">Inner Z</div>
+    </div>
+</div>
+
+<script>
+var output = "This test ensures radios in a radiogroup aren't grouped with the radios of a nested radiogroup.\n\n";
+
+function radioPosition(id) {
+    var radio = accessibilityController.accessibleElementById(id);
+    if (accessibilityController.platformName === "ios")
+        return radio.rowIndexRange();
+
+    var count = 0;
+    var index = -1;
+    for (var linked = radio.linkedUIElementAtIndex(0); linked; linked = radio.linkedUIElementAtIndex(++count)) {
+        if (linked.isEqual(radio))
+            index = count;
+    }
+    return `{${index}, ${count}}`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("radioPosition('outer-a')", "'{0, 2}'");
+    output += expect("radioPosition('outer-b')", "'{1, 2}'");
+    output += expect("radioPosition('inner-x')", "'{0, 3}'");
+    output += expect("radioPosition('inner-z')", "'{2, 3}'");
+
+    document.getElementById("inner-group").removeAttribute("role");
+    setTimeout(async function() {
+        output += await expectAsync("radioPosition('outer-a')", "'{0, 5}'");
+        output += expect("radioPosition('inner-z')", "'{4, 5}'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
