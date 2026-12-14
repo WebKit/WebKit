@@ -113,6 +113,48 @@ class PreflightCacheTests(unittest.TestCase):
         marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
         self.assertEqual(marker.read_text(encoding="utf-8"), "objects-preflighted\n")
 
+    def test_committed_header_change_reuses_cache_and_leaves_header_newer(self) -> None:
+        plan = self.make_plan()
+        # The successful snapshot only fingerprints tracked files that were
+        # modified/untracked at snapshot time. This committed header is covered by
+        # the Git Source-tree guard instead.
+        plan["workspace_fingerprints"] = {}
+        old_source_tree = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:Source"], cwd=self.root, text=True
+        ).strip()
+        self.header.write_text("#define VALUE 2\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "add", "Source/WebCore/Header.h"], cwd=self.root, check=True
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "Update tracked test header"], cwd=self.root, check=True
+        )
+        current_source_tree = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:Source"], cwd=self.root, text=True
+        ).strip()
+        self.header.touch()
+        current_signature = {
+            "source_trees": {
+                "Source": current_source_tree,
+                "Tools/wiiu": "tools-tree",
+                ".github/workflows/build.yml": "workflow-tree",
+            },
+        }
+        plan["signature"] = current_signature
+        plan["source_tree_before_rebase"] = old_source_tree
+        plan["rebased_source_changes"] = ["WebCore/Header.h"]
+
+        with patch.object(
+            preflight_cache, "compute_signature", return_value=current_signature
+        ):
+            hit, reason = preflight_cache.check_plan(self.root, self.build, plan)
+
+        self.assertTrue(hit, reason)
+        self.assertIn("skipping the duplicate preflight compilation", reason)
+        self.assertGreater(self.header.stat().st_mtime_ns, self.object_file.stat().st_mtime_ns)
+        marker = self.root / ".cache-manifests" / "wkc-preflight-objects-safe"
+        self.assertEqual(marker.read_text(encoding="utf-8"), "objects-preflighted\n")
+
     def test_empty_object_cache_falls_back_to_normal_preflight(self) -> None:
         plan = self.make_plan()
         self.object_file.unlink()
