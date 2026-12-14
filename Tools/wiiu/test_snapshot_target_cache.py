@@ -258,5 +258,44 @@ class ExternalInputFingerprintTests(unittest.TestCase):
         self.assertEqual(leave_newer, set(current))
 
 
+class DirtyOutputParsingTests(unittest.TestCase):
+    def test_workspace_phony_edge_does_not_abort_snapshot_collection(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            build_dir = workspace / "build"
+            build_dir.mkdir(parents=True)
+            phony_input = workspace / "Source/WebKit/WKC/stubs/WebCore/StyleTextEdge.h"
+            dirty_object = build_dir / "CMakeFiles/WebKitWKC.dir/dirty.obj"
+            result = SimpleNamespace(
+                returncode=0,
+                stdout="",
+                stderr=(
+                    f"ninja explain: output {phony_input} "
+                    "of phony edge with no inputs is dirty\\n"
+                    f"ninja explain: output {dirty_object} older than most recent input "
+                    f"{workspace / 'changed-header.h'}\\n"
+                ),
+            )
+            with patch.object(cache.subprocess, "run", return_value=result):
+                dirty = cache.read_dirty_outputs(build_dir, workspace)
+
+            self.assertEqual(dirty, {dirty_object})
+
+    def test_unrelated_external_dirty_output_still_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            build_dir = workspace / "build"
+            build_dir.mkdir(parents=True)
+            external_output = Path(temporary) / "outside" / "unexpected.obj"
+            result = SimpleNamespace(
+                returncode=0,
+                stdout="",
+                stderr=f"ninja explain: output {external_output} is dirty\\n",
+            )
+            with patch.object(cache.subprocess, "run", return_value=result):
+                with self.assertRaisesRegex(ValueError, "outside the build directory"):
+                    cache.read_dirty_outputs(build_dir, workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
