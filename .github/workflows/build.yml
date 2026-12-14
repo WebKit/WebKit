@@ -489,7 +489,7 @@ jobs:
 
       - name: Inventory and audit every WKC source tree
         id: validate-wkc-inventory
-        if: \${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         run: python3 Tools/wiiu/validate_wkc_inventory.py
 
       - name: Add devkitPPC to PATH
