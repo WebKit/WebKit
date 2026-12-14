@@ -216,6 +216,13 @@ if (DATADETECTORSCORE_FRAMEWORK)
     list(APPEND WebCore_LIBRARIES ${DATADETECTORSCORE_FRAMEWORK})
 endif ()
 
+find_library(URLFORMATTING_FRAMEWORK URLFormatting HINTS ${CMAKE_OSX_SYSROOT}/System/Library/PrivateFrameworks)
+if (URLFORMATTING_FRAMEWORK)
+    # Only Objective-C category methods are used, so keep the framework despite -dead_strip_dylibs.
+    get_filename_component(_url_formatting_frameworks_dir "${URLFORMATTING_FRAMEWORK}" DIRECTORY)
+    list(APPEND WebCore_EXTRA_LINK_OPTIONS "-F${_url_formatting_frameworks_dir}" "LINKER:-needed_framework,URLFormatting")
+endif ()
+
 set(_libwebrtc_fwd "${CMAKE_BINARY_DIR}/libwebrtc-forwarding")
 file(MAKE_DIRECTORY "${_libwebrtc_fwd}/libwebrtc")
 foreach (_h opus_defines.h opus_types.h)
