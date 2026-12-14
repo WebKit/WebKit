@@ -668,6 +668,7 @@ set(WTF_SOURCES
     text/AtomStrings.cpp
     text/Base64.cpp
     text/CString.cpp
+    text/CharacterProperties.cpp
     text/ExternalStringImpl.cpp
     text/LineEnding.cpp
     text/StringBuffer.cpp

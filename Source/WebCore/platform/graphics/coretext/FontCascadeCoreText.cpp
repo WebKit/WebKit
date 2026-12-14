@@ -66,7 +66,7 @@ static RefPtr<const Font> fontForOrientation(const Font& font, char32_t characte
 {
     if (font.platformData().orientation() != FontOrientation::Vertical)
         return &font;
-    if (FontCascade::isCJKIdeographOrSymbol(character)) {
+    if (isCJKIdeographOrSymbol(character)) {
         if (!font.hasVerticalGlyphs())
             return &font.brokenIdeographFont();
     } else if (nonCJKGlyphOrientation == NonCJKGlyphOrientation::Mixed) {

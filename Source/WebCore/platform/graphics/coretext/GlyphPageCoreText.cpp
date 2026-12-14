@@ -30,9 +30,9 @@
 #include "GlyphPage.h"
 
 #include "Font.h"
-#include "FontCascade.h"
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <pal/spi/cg/CoreGraphicsSPI.h>
+#include <wtf/text/CharacterProperties.h>
 
 namespace WebCore {
 
@@ -41,7 +41,7 @@ NODELETE static bool shouldFillWithVerticalGlyphs(std::span<const char16_t> buff
     if (!font.hasVerticalGlyphs())
         return false;
     for (auto character : buffer) {
-        if (!FontCascade::isCJKIdeograph(character))
+        if (!isCJKIdeograph(character))
             return true;
     }
     return false;

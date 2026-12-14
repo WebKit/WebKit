@@ -33,7 +33,7 @@
 
 #include "CairoUtilities.h"
 #include "Font.h"
-#include "FontCascadeInlines.h"
+#include "TextRenderingPolicies.h"
 #include <cairo-ft.h>
 #include <cairo.h>
 #include <fontconfig/fcfreetype.h>
@@ -69,7 +69,7 @@ bool GlyphPage::fill(std::span<const char16_t> buffer)
         char32_t character;
         U16_NEXT(buffer, bufferOffset, buffer.size(), character);
 
-        Glyph glyph = FcFreeTypeCharIndex(face, FontCascade::treatAsSpace(character) ? space : character);
+        Glyph glyph = FcFreeTypeCharIndex(face, TextRenderingPolicies::treatAsSpace(character) ? space : character);
         // If the font doesn't support a Default_Ignorable character, replace it with zero with space.
         if (!glyph && (isDefaultIgnorableCodePoint(character) || isControlCharacter(character)))
             glyph = zeroWidthSpaceGlyph();

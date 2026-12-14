@@ -122,18 +122,6 @@ inline const FontMetrics& FontCascade::metricsOfPrimaryFont() const
     return primaryFont().fontMetrics();
 }
 
-inline bool FontCascade::isInvisibleReplacementObjectCharacter(char32_t character)
-{
-    if (character != objectReplacementCharacter)
-        return false;
-#if PLATFORM(COCOA)
-    // We make an exception for Books because some already available books when converted to EPUBS might contain object replacement character that should not be visible to the user.
-    return WTF::CocoaApplication::isAppleBooks();
-#else
-    return false;
-#endif
-}
-
 inline char32_t mirrorCharacterIfNeeded(char32_t character)
 {
 #if HAVE(CORE_TEXT_BIDI_MIRRORING)
@@ -142,54 +130,6 @@ inline char32_t mirrorCharacterIfNeeded(char32_t character)
 #else
     return u_charMirror(character);
 #endif
-}
-
-inline bool FontCascade::treatAsSpace(char32_t c)
-{
-    return c == space || c == tabCharacter || c == newlineCharacter || c == noBreakSpace;
-}
-
-inline bool FontCascade::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(char32_t character)
-{
-    // https://www.w3.org/TR/css-text-3/#white-space-processing
-    // "Control characters (Unicode category Cc)—other than tabs (U+0009), line feeds (U+000A), carriage returns (U+000D) and sequences that form a segment break—must be rendered as a visible glyph"
-    if (character == tabCharacter || character == newlineCharacter || character == carriageReturn)
-        return true;
-    // Also, we're omitting Null (U+0000) from this set because Chrome and Firefox do so and it's needed for compat. See https://github.com/w3c/csswg-drafts/pull/6983.
-    if (character == nullCharacter)
-        return true;
-    if (isControlCharacter(character))
-        return false;
-    // "Unsupported Default_ignorable characters must be ignored for text rendering."
-    return isDefaultIgnorableCodePoint(character) || isInvisibleReplacementObjectCharacter(character);
-}
-
-inline bool FontCascade::treatAsZeroWidthSpace(char32_t c)
-{
-    return treatAsZeroWidthSpaceInComplexScript(c) || c == zeroWidthNonJoiner || c == zeroWidthJoiner;
-}
-
-inline bool FontCascade::treatAsZeroWidthSpaceInComplexScript(char32_t c)
-{
-    return c < space
-        || (c >= deleteCharacter && c < noBreakSpace)
-        || c == softHyphen
-        || c == zeroWidthSpace
-        || (c >= leftToRightMark && c <= rightToLeftMark)
-        || (c >= leftToRightEmbed && c <= rightToLeftOverride)
-        || c == zeroWidthNoBreakSpace
-        || isInvisibleReplacementObjectCharacter(c);
-}
-
-inline char16_t FontCascade::normalizeSpaces(char16_t character)
-{
-    if (treatAsSpace(character))
-        return space;
-
-    if (treatAsZeroWidthSpace(character))
-        return zeroWidthSpace;
-
-    return character;
 }
 
 inline float FontCascade::widthOfSpaceString() const

@@ -120,7 +120,7 @@ static std::optional<HBRun> findNextRun(std::span<const char16_t> characters, un
 
     unsigned startIndex = offset;
     for (textIterator.advance(clusterLength); textIterator.consume(character, clusterLength); textIterator.advance(clusterLength)) {
-        if (FontCascade::treatAsZeroWidthSpace(character))
+        if (TextRenderingPolicies::treatAsZeroWidthSpace(character))
             continue;
 
         auto nextScript = characterScript(character);

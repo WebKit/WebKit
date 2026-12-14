@@ -367,7 +367,7 @@ bool isWordStartMatch(std::span<const char16_t> buffer, size_t start, size_t len
 
     // Chinese and Japanese lack word boundary marks, and there is no clear agreement on what constitutes
     // a word, so treat the position before any CJK character as a word start.
-    if (FontCascade::isCJKIdeographOrSymbol(firstCharacter))
+    if (isCJKIdeographOrSymbol(firstCharacter))
         return true;
 
     auto [contextBuffer, contextOffset] = wordBreakContext(buffer, start, length, firstCharacter);

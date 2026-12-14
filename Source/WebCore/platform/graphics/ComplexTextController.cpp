@@ -762,7 +762,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             }
             char16_t character = charactersSpan[characterIndex];
 
-            bool treatAsSpace = FontCascade::treatAsSpace(character);
+            bool treatAsSpace = TextRenderingPolicies::treatAsSpace(character);
             bool isTabWithTabStops = character == tabCharacter && m_run.allowTabs();
             CGGlyph glyph = glyphs[glyphIndex];
             FloatSize advance = treatAsSpace ? FloatSize(spaceWidth, advances[glyphIndex].height()) : advances[glyphIndex];
@@ -794,7 +794,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
 #if USE(CORE_TEXT) || USE(SKIA)
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
 #endif
-            } else if (!treatAsSpace && FontCascade::treatAsZeroWidthSpace(character)) {
+            } else if (!treatAsSpace && TextRenderingPolicies::treatAsZeroWidthSpace(character)) {
                 advance.setWidth(0);
                 glyph = font->spaceGlyph();
 #if USE(CORE_TEXT) || USE(SKIA)
@@ -853,7 +853,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 if (runForbidsRightExpansion)
                     forbidRightExpansion = m_run.ltr() ? isLastCharacter : isFirstCharacter;
                 // Handle justification and word-spacing.
-                bool ideograph = FontCascade::canExpandAroundIdeographsInComplexText() && FontCascade::isCJKIdeographOrSymbol(character);
+                bool ideograph = FontCascade::canExpandAroundIdeographsInComplexText() && isCJKIdeographOrSymbol(character);
                 if (treatAsSpace || ideograph || forceLeftExpansion || forceRightExpansion) {
                     // Distribute the run's total expansion evenly over all expansion opportunities in the run.
                     if (m_expansion) {
@@ -989,7 +989,7 @@ ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::spa
         U16_NEXT(m_characters, r, stringLength(), character);
         // https://drafts.csswg.org/css-text-3/#white-space-processing
         // "Unsupported Default_ignorable characters must be ignored for text rendering."
-        if (!FontCascade::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
+        if (!TextRenderingPolicies::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
             m_coreTextIndices.append(currentIndex);
     }
     m_glyphCount = m_coreTextIndices.size();

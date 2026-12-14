@@ -388,7 +388,7 @@ GlyphData FontCascadeFonts::glyphDataForSystemFallback(char32_t character, const
         systemFallbackFont = const_cast<Font*>(&systemFallbackFont->invisibleFont());
     }
 
-    if (systemFallbackFont->platformData().orientation() == FontOrientation::Vertical && !systemFallbackFont->hasVerticalGlyphs() && FontCascade::isCJKIdeographOrSymbol(character))
+    if (systemFallbackFont->platformData().orientation() == FontOrientation::Vertical && !systemFallbackFont->hasVerticalGlyphs() && isCJKIdeographOrSymbol(character))
         variant = FontVariant::BrokenIdeograph;
 
     GlyphData fallbackGlyphData;
@@ -398,7 +398,7 @@ GlyphData FontCascadeFonts::glyphDataForSystemFallback(char32_t character, const
         fallbackGlyphData = protect(systemFallbackFont->variantFont(description, variant))->glyphDataForCharacter(character);
 
     if (fallbackGlyphData.font && fallbackGlyphData.font->platformData().orientation() == FontOrientation::Vertical && !fallbackGlyphData.font->isTextOrientationFallback()) {
-        if (variant == FontVariant::Normal && !FontCascade::isCJKIdeographOrSymbol(character))
+        if (variant == FontVariant::Normal && !isCJKIdeographOrSymbol(character))
             fallbackGlyphData = glyphDataForNonCJKCharacterWithGlyphOrientation(character, description.nonCJKGlyphOrientation(), fallbackGlyphData);
     }
 
@@ -465,7 +465,7 @@ GlyphData FontCascadeFonts::glyphDataForVariant(char32_t character, const FontCa
 
         if (variant == FontVariant::Normal) {
             if (data.font->platformData().orientation() == FontOrientation::Vertical && !data.font->isTextOrientationFallback()) {
-                if (!FontCascade::isCJKIdeographOrSymbol(character))
+                if (!isCJKIdeographOrSymbol(character))
                     return glyphDataForNonCJKCharacterWithGlyphOrientation(character, description.nonCJKGlyphOrientation(), data);
 
                 if (!data.font->hasVerticalGlyphs()) {

@@ -151,7 +151,7 @@ static Vector<unsigned> stringIndicesFromClusters(const Vector<WORD>& clusters, 
         auto targetStringIndex = startStringIndex;
         for (auto s = startStringIndex; s < endStringIndex; s++) {
             auto character = string[s];
-            auto isSpace = FontCascade::treatAsSpace(character) || FontCascade::treatAsZeroWidthSpace(character);
+            auto isSpace = TextRenderingPolicies::treatAsSpace(character) || TextRenderingPolicies::treatAsZeroWidthSpace(character);
             if (!isSpace) {
                 targetStringIndex = s;
                 break;

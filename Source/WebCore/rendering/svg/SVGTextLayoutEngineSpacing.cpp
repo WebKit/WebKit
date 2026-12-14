@@ -39,7 +39,7 @@ float SVGTextLayoutEngineSpacing::calculateCSSSpacing(char32_t currentCharacter)
 {
     float spacing = m_font.letterSpacing();
 
-    if (m_font.wordSpacing() && FontCascade::treatAsSpace(currentCharacter) && !FontCascade::treatAsSpace(m_lastCharacter))
+    if (m_font.wordSpacing() && TextRenderingPolicies::treatAsSpace(currentCharacter) && !TextRenderingPolicies::treatAsSpace(m_lastCharacter))
         spacing += m_font.wordSpacing();
 
     m_lastCharacter = currentCharacter;

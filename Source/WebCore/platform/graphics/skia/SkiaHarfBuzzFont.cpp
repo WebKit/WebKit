@@ -28,10 +28,10 @@
 
 #if USE(SKIA)
 #include "FontCache.h"
-#include "FontCascadeInlines.h"
 #include "FontPlatformData.h"
 #include "NotImplemented.h"
 #include "SkiaHarfBuzzFontCache.h"
+#include "TextRenderingPolicies.h"
 #include <wtf/unicode/CharacterNames.h>
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
@@ -166,9 +166,9 @@ hb_font_t* SkiaHarfBuzzFont::scaledFont(const FontPlatformData& fontPlatformData
 
 std::optional<hb_codepoint_t> SkiaHarfBuzzFont::glyph(hb_codepoint_t unicode, std::optional<hb_codepoint_t> variation)
 {
-    if (FontCascade::treatAsSpace(unicode))
+    if (TextRenderingPolicies::treatAsSpace(unicode))
         unicode = space;
-    else if (FontCascade::treatAsZeroWidthSpaceInComplexScript(unicode))
+    else if (TextRenderingPolicies::treatAsZeroWidthSpaceInComplexScript(unicode))
         unicode = zeroWidthSpace;
 
     hb_codepoint_t returnValue;

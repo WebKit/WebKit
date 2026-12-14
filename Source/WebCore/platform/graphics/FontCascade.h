@@ -28,6 +28,7 @@
 #include <WebCore/FontCascadeDescription.h>
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/GlyphBuffer.h>
+#include <WebCore/TextRenderingPolicies.h>
 #include <WebCore/TextShapingResult.h>
 #include <optional>
 #include <wtf/TZoneMalloc.h>
@@ -163,9 +164,6 @@ public:
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
 
-    NODELETE static bool isCJKIdeograph(char32_t);
-    NODELETE static bool isCJKIdeographOrSymbol(char32_t);
-
     // FIXME: This is a layering violation. Platform code should not reference types in the Style namespace.
     NODELETE static bool canUseGlyphDisplayList(const Style::ComputedStyle&);
 
@@ -235,19 +233,7 @@ public:
     bool hasFontSelector() const { return !!m_fontSelector; }
     inline FontSelector* fontSelector() const; // Defined in FontCascadeInlines.h
 
-    inline static bool isInvisibleReplacementObjectCharacter(char32_t); // Defined in FontCascadeInlines.h
-    inline static bool treatAsSpace(char32_t); // Defined in FontCascadeInlines.h
-    inline static bool isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(char32_t); // Defined in FontCascadeInlines.h
-    // FIXME: Callers of treatAsZeroWidthSpace() and treatAsZeroWidthSpaceInComplexScript() should probably be calling isCharacterWhoseGlyphsShouldBeDeletedForTextRendering() instead.
-    inline static bool treatAsZeroWidthSpace(char32_t); // Defined in FontCascadeInlines.h
-    inline static bool treatAsZeroWidthSpaceInComplexScript(char32_t); // Defined in FontCascadeInlines.h
     static bool canReceiveTextEmphasis(char32_t);
-
-    inline static char16_t normalizeSpaces(char16_t); // Defined in FontCascadeInlines.h
-
-    static String normalizeSpaces(std::span<const Latin1Character>);
-    static String normalizeSpaces(std::span<const char16_t>);
-    static String normalizeSpaces(StringView);
 
     bool useBackslashAsYenSymbol() const { return m_useBackslashAsYenSymbol; }
     FontCascadeFonts* fonts() const LIFETIME_BOUND { return m_fonts.get(); }
