@@ -31,18 +31,34 @@
 #include <chrono>
 #include <thread>
 
+#if PLATFORM(WPE)
+#include "WPEUtilities.h"
+#endif
+
 namespace WebKit {
 
-std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorTimer::create(PlatformDisplayID displayID)
+static unsigned refreshRateForDisplay(PlatformDisplayID displayID)
 {
-    auto refreshRate = WebCore::FullSpeedFramesPerSecond;
+#if PLATFORM(WPE)
+    // The legacy API does not use a WPEDisplay, so there is no screen to query and the ScreenManager
+    // must not be created, since its constructor requires the primary display.
+    if (!WKWPE::isUsingWPEPlatformAPI()) {
+        UNUSED_PARAM(displayID);
+        return WebCore::FullSpeedFramesPerSecond;
+    }
+#endif
 #if PLATFORM(GTK) || ENABLE(WPE_PLATFORM)
     if (RefPtr screen = ScreenManager::singleton().screen(displayID)) {
         if (auto rate = screen->refreshRate())
-            refreshRate = rate;
+            return rate;
     }
 #endif
-    return makeUnique<DisplayVBlankMonitorTimer>(refreshRate);
+    return WebCore::FullSpeedFramesPerSecond;
+}
+
+std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorTimer::create(PlatformDisplayID displayID)
+{
+    return makeUnique<DisplayVBlankMonitorTimer>(refreshRateForDisplay(displayID));
 }
 
 DisplayVBlankMonitorTimer::DisplayVBlankMonitorTimer(unsigned refreshRate)
