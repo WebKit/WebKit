@@ -309,6 +309,7 @@ struct PerWebProcessState {
 
     std::optional<WebKit::TransactionID> resetViewStateAfterTransactionID;
     std::optional<WebKit::TransactionID> lastTransactionID;
+    std::optional<CGFloat> lastTransactionPageScaleFactor;
 
     std::optional<WebKit::TransactionID> firstTransactionIDAfterPageRestore;
 
