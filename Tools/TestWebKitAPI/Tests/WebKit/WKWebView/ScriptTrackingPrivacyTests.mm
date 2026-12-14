@@ -348,7 +348,7 @@ static constexpr auto formFieldIndexHTML = R"markup(
                 <input type="tel" name="telField" id="telField" value="telFieldValue">
                 <input type="time" name="timeField" id="timeField" value="00:00:00">
                 <input type="url" name="urlField" id="urlField" value="urlFieldValue">
-                <input type="week" name="weekField" id="weekField" value="weekFieldValue">
+                <input type="week" name="weekField" id="weekField" value="1999-W52">
             </form>
             <textarea id="textAreaField">Text Area</textarea>
             <select name="selectField" id="selectField">
@@ -696,6 +696,8 @@ TEST(ScriptTrackingPrivacyTests, DirectFormFieldAccess)
             return "1999-12"_str;
         if (field == "timeField"_s)
             return "00:00:00"_str;
+        if (field == "weekField"_s)
+            return "1999-W52"_str;
         if (field == "textAreaField"_s)
             return "Text Area"_str;
         if (field == "textAreaInput"_s)
